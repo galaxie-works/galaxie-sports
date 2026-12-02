@@ -11,9 +11,16 @@ Extensão mínima e declarativa da regra que o motor (`packages/game-rules`, `ac
 
 Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal`, da temporada), e o Degrau sai quando a contagem chega ao limite.
 
-**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (`count`, outros fatos) nunca conta.
+**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (outros fatos) nunca conta.
 
 **Desde a #1279:** o `where` (seção 4) conta nas três entradas (`where.ts`). A varredura monta o contexto do jogo (`core.event`: esporte, `derby_id`, participantes, `starts_at`; `core.competition.type`; `core.stage.kind`) e do torcedor (`fan.profile.favorite_team_id`, fuso do programa). `knockout` cobre `playoff`, `knockout_round`, `round_of_128` a `round_of_16`, `quarter_final`, `semi_final`, `third_place` e `final`. `local_hour` inclui as duas pontas e cruza a meia-noite quando `from` > `to`. Sem contexto (voto em enquete, jogo apagado), regra com `where` não conta. Chave de `where` fora da lista nunca conta. A 0210 ligou as 69 Conquistas que só esperavam o `where`.
+
+**Desde a #1280:** `count.distinct` e `count.streak` contam (`count.ts`). O `distinct` guarda as chaves vistas em `game.achievement_progress_key` e soma 1 por chave nova; jogo sem a chave (competição sem país, por exemplo) não conta. O `streak` guarda a sequência em `streak_len`/`streak_last` e o `count` acompanha: Degrau já concedido fica quando ela zera. O que zera cada unidade:
+- `prediction`: Palpite fechado que está no alcance da Conquista (mesmo tipo, esporte e `where`, sem as condições de acerto) e errou. Palpite de outro esporte não mexe na sequência de um esporte; o da Conquista `common.*` mexe. Palpite anulado (jogo cancelado) não conta nem zera.
+- `game`: jogo encerrado do time do coração entre o último contado e este, que não contou como assistido (menos de 2/3 ou nem abriu). Jogo cancelado ou adiado não zera.
+- `day`: dia local sem jogo assistido. Dois jogos no mesmo dia contam um.
+- `round`: rodada da fase regular (`core.stage.order`) pulada ou outra temporada; fase sem rodada numerada não conta nem zera. Limitação: quem palpita em duas ligas alternadas recomeça a cada troca.
+A 0211 ligou as 60 Conquistas que só esperavam a contagem.
 
 ## 2. A extensão: três partes em toda regra
 

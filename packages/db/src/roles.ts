@@ -65,6 +65,8 @@ const GAME_API_WRITE = [
   'game.fraud_signal',
   // Conquistas de momento (#1277): a varredura marca o Perfil e o jogo avaliados
   'game.moment_counted',
+  // contagem distinct (#1280): as chaves vistas de cada Conquista
+  'game.achievement_progress_key',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */

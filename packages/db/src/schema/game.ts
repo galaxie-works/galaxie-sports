@@ -403,6 +403,9 @@ export const gameAchievementProgress = game.table(
     achievementId: text('achievement_id').notNull(),
     season: text('season').notNull().default('all'),
     count: integer('count').notNull().default(0),
+    /** `count.streak` (#1280): tamanho da sequência atual (o `count` acompanha) e a última unidade contada. */
+    streakLen: integer('streak_len').notNull().default(0),
+    streakLast: text('streak_last'),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -427,6 +430,39 @@ export const gameAchievementProgress = game.table(
       sql`${t.season} = 'all' or ${t.season} ~ '^[0-9]{4}(-[0-9]{2,4})?$'`,
     ),
     check('achievement_progress_count', sql`${t.count} >= 0`),
+  ],
+);
+
+/**
+ * `count.distinct` (#1280): as chaves já vistas por Perfil, Conquista e temporada (a competição, o mês, o time...). O
+ * `count` do progresso é o tamanho deste conjunto.
+ */
+export const gameAchievementProgressKey = game.table(
+  'achievement_progress_key',
+  {
+    tenantId: tenantRef(),
+    programCountry: programCountry(),
+    profileId: uuid('profile_id').notNull(),
+    achievementId: text('achievement_id').notNull(),
+    season: text('season').notNull(),
+    key: text('key').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'achievement_progress_key_pkey',
+      columns: [t.tenantId, t.programCountry, t.profileId, t.achievementId, t.season, t.key],
+    }),
+    foreignKey({
+      name: 'achievement_progress_key_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'achievement_progress_key_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
   ],
 );
 

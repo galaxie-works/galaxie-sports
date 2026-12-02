@@ -2,7 +2,16 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb, createDb, event, participant, runMigrations, sport, type Database } from '@galaxie/db';
+import {
+  closeDb,
+  competition,
+  createDb,
+  event,
+  participant,
+  runMigrations,
+  sport,
+  type Database,
+} from '@galaxie/db';
 import { INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
 import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -627,5 +636,95 @@ describe('Conquistas de momento no futebol (#1277)', () => {
                               sql`, `,
                             )})`);
     }
+  });
+});
+
+describe('Contagem distinct e streak (#1280)', () => {
+  it('jogos seguidos do time do coração: o jogo que ficou sem ver zera a sequência e o Degrau fica; competições diferentes contam uma vez', async () => {
+    const t = await tenantKey('game-count', ['core_data', 'gamification']);
+    const f = await fan(t.key);
+    const [home, rival] = await db
+      .insert(participant)
+      .values([
+        { sport: 'football', kind: 'club', name: 'Coração FC' },
+        { sport: 'football', kind: 'club', name: 'Rival FC' },
+      ])
+      .returning({ id: participant.id });
+    const [compA, compB] = await db
+      .insert(competition)
+      .values([
+        { sport: 'football', slug: 'liga-a-1280', name: 'Liga A', type: 'league' },
+        { sport: 'football', slug: 'copa-b-1280', name: 'Copa B', type: 'cup' },
+      ])
+      .returning({ id: competition.id });
+    await db.execute(
+      sql`update fan.profile set favorite_team_id = ${home!.id} where tenant_id = ${t.id} and external_profile_id = ${f.profile}`,
+    );
+    const play = async (competitionId: string, hoursAgo: number, watched: boolean) => {
+      const start = new Date(Date.now() - hoursAgo * 3_600_000);
+      const [row] = await db
+        .insert(event)
+        .values({
+          sport: 'football',
+          competitionId,
+          startsAt: start,
+          endsAtExpected: new Date(start.getTime() + 90 * 60_000),
+          status: 'finished',
+          score: { home: 1, away: 0 },
+        })
+        .returning({ id: event.id });
+      const ev = row!.id;
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                            values (${ev}, ${home!.id}, 'home'), (${ev}, ${rival!.id}, 'away')`);
+      if (watched)
+        await db.execute(sql`
+          insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+          select p.tenant_id, p.id, ${ev}::uuid, ${start.toISOString()}::timestamptz,
+                 ${new Date(start.getTime() + 90 * 60_000).toISOString()}::timestamptz, ${start.toISOString()}::timestamptz
+            from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}`);
+      clock = Date.now() + 120_000;
+      return (await scorer.sweep()).watched;
+    };
+    const progress = async (id: string) => {
+      const [row] = await db.execute<{ count: number; streak_len: number }>(sql`
+        select ap.count, ap.streak_len from game.achievement_progress ap
+          join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}
+           and ap.achievement_id = ${id} and ap.season = 'all'`);
+      return row ? { count: row.count, streak: row.streak_len } : null;
+    };
+    const steps = async (id: string) => {
+      const rows = await db.execute<{ step: number }>(sql`
+        select sg.step from game.step_grant sg join fan.profile p on p.tenant_id = sg.tenant_id and p.id = sg.profile_id
+         where sg.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}
+           and sg.achievement_id = ${id} and sg.season = 'all' order by 1`);
+      return rows.map((r) => r.step);
+    };
+    expect(await play(compA!.id, 40, true)).toBe(1);
+    expect(await play(compA!.id, 30, true)).toBe(1);
+    expect(await progress('football.loyalty.favorite_streak')).toEqual({ count: 2, streak: 2 });
+    expect(await steps('football.loyalty.favorite_streak')).toEqual([1]); // Bronze: 2 jogos seguidos
+    expect(await progress('common.explorer.competitions')).toMatchObject({ count: 1 }); // a Liga A duas vezes
+    expect(await play(compB!.id, 20, false)).toBe(0); // jogo do time que ele não viu
+    expect(await play(compB!.id, 10, true)).toBe(1);
+    expect(await progress('football.loyalty.favorite_streak')).toEqual({ count: 1, streak: 1 });
+    expect(await steps('football.loyalty.favorite_streak')).toEqual([1]); // o Degrau fica
+    expect(await progress('common.explorer.competitions')).toMatchObject({ count: 2 });
+    expect(await steps('common.explorer.competitions')).toEqual([1]);
+    const [keys] = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from game.achievement_progress_key
+       where tenant_id = ${t.id} and achievement_id = 'common.explorer.competitions' and season = 'all'`);
+    expect(keys!.n).toBe(2);
+    // a exclusão do torcedor leva as chaves junto
+    await eraseFan(db, {
+      tenantId: t.id,
+      externalAccountId: f.account,
+      externalProfileId: f.profile,
+      requestedBy: 'test',
+    });
+    const [left] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from game.achievement_progress_key where tenant_id = ${t.id}`,
+    );
+    expect(left!.n).toBe(0);
   });
 });

@@ -8,12 +8,13 @@
  * uma vez só, a participação que entra uma vez por partida). Reprocessar o mesmo fato não chega aqui de novo, e o
  * Degrau e a Carta têm chave única de qualquer forma.
  */
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
 import {
   gameAchievementProgress,
+  gameAchievementProgressKey,
   gameCardGrant,
   gameCatalogAchievement,
   gameCatalogStep,
@@ -100,8 +101,119 @@ export interface GameStepReached {
 }
 
 /**
- * Soma 1 no progresso das Conquistas `matched` e concede os Degraus novos. `season` = a temporada do jogo (`2026`),
- * usada nas Conquistas sazonais além da vitalícia (`all`).
+ * Como o progresso de uma Conquista anda nesta entrada (#1280). Sem ele, soma 1 (`each`).
+ * - `distinct`: soma 1 por chave nova (para o Perfil, a Conquista e a temporada); chave já vista não soma.
+ * - `streak`: `advance` recebe a sequência guardada e devolve a nova (null = não muda); o `count` vira o tamanho da
+ *   sequência. Degrau já concedido fica.
+ */
+export type GameProgressStep =
+  | { mode: 'each' }
+  | { mode: 'distinct'; keys: readonly string[] }
+  | {
+      mode: 'streak';
+      advance: (prev: {
+        len: number;
+        last: string | null;
+      }) => Promise<{ len: number; last: string } | null> | { len: number; last: string } | null;
+    };
+
+export type GameMatchedAchievement = GameActiveAchievement & { progress?: GameProgressStep };
+
+type ProgressKey = GameProgramKey & { profileId: string; achievementId: string; season: string };
+
+const progressWhere = (k: ProgressKey) =>
+  and(
+    eq(gameAchievementProgress.tenantId, k.tenantId),
+    eq(gameAchievementProgress.programCountry, k.programCountry),
+    eq(gameAchievementProgress.profileId, k.profileId),
+    eq(gameAchievementProgress.achievementId, k.achievementId),
+    eq(gameAchievementProgress.season, k.season),
+  );
+
+/** Novo `count` da Conquista nesta temporada, ou null quando a entrada não muda o progresso. */
+async function advanceProgress(tx: Tx, k: ProgressKey, step: GameProgressStep): Promise<number | null> {
+  const base = {
+    tenantId: k.tenantId,
+    programCountry: k.programCountry,
+    profileId: k.profileId,
+    achievementId: k.achievementId,
+    season: k.season,
+  };
+  const target = [
+    gameAchievementProgress.tenantId,
+    gameAchievementProgress.programCountry,
+    gameAchievementProgress.profileId,
+    gameAchievementProgress.achievementId,
+    gameAchievementProgress.season,
+  ];
+  let add = 1;
+  if (step.mode === 'distinct') {
+    if (!step.keys.length) return null;
+    const fresh = await tx
+      .insert(gameAchievementProgressKey)
+      .values([...new Set(step.keys)].map((key) => ({ ...base, key })))
+      .onConflictDoNothing()
+      .returning({ key: gameAchievementProgressKey.key });
+    if (!fresh.length) return null;
+    add = fresh.length;
+  }
+  if (step.mode === 'streak') {
+    await tx
+      .insert(gameAchievementProgress)
+      .values({ ...base, count: 0 })
+      .onConflictDoNothing();
+    const [cur] = await tx
+      .select({ len: gameAchievementProgress.streakLen, last: gameAchievementProgress.streakLast })
+      .from(gameAchievementProgress)
+      .where(progressWhere(k))
+      .for('update');
+    const next = await step.advance({ len: cur?.len ?? 0, last: cur?.last ?? null });
+    if (!next) return null;
+    await tx
+      .update(gameAchievementProgress)
+      .set({ count: next.len, streakLen: next.len, streakLast: next.last, updatedAt: sql`now()` as never })
+      .where(progressWhere(k));
+    return next.len;
+  }
+  const [row] = await tx
+    .insert(gameAchievementProgress)
+    .values({ ...base, count: add })
+    .onConflictDoUpdate({
+      target,
+      set: { count: sql`${gameAchievementProgress.count} + ${add}`, updatedAt: sql`now()` as never },
+    })
+    .returning({ count: gameAchievementProgress.count });
+  return row!.count;
+}
+
+/**
+ * Falhou a unidade da sequência (#1280): Palpite errado no alcance da Conquista. A sequência e o `count` voltam a 0
+ * (vitalícia e temporada); Degraus, Cartas e bônus já concedidos ficam.
+ */
+export async function breakAchievementStreak(
+  tx: Tx,
+  input: GameProgramKey & { profileId: string; achievementIds: readonly string[]; mark: string },
+): Promise<number> {
+  if (!input.achievementIds.length) return 0;
+  const rows = await tx
+    .update(gameAchievementProgress)
+    .set({ count: 0, streakLen: 0, streakLast: input.mark, updatedAt: sql`now()` as never })
+    .where(
+      and(
+        eq(gameAchievementProgress.tenantId, input.tenantId),
+        eq(gameAchievementProgress.programCountry, input.programCountry),
+        eq(gameAchievementProgress.profileId, input.profileId),
+        inArray(gameAchievementProgress.achievementId, [...input.achievementIds]),
+        sql`${gameAchievementProgress.streakLen} > 0`,
+      ),
+    )
+    .returning({ id: gameAchievementProgress.achievementId });
+  return rows.length;
+}
+
+/**
+ * Anda o progresso das Conquistas `matched` (1 por padrão; `progress` para distinct e streak) e concede os Degraus
+ * novos. `season` = a temporada do jogo (`2026`), usada nas Conquistas sazonais além da vitalícia (`all`).
  */
 export async function applyAchievementProgress(
   tx: Tx,
@@ -112,34 +224,18 @@ export async function applyAchievementProgress(
     /** Períodos do Ranking (mês e ano) em que o bônus entra. */
     periods: readonly string[];
     sourceEvent: string;
-    matched: readonly GameActiveAchievement[];
+    matched: readonly GameMatchedAchievement[];
   },
 ): Promise<GameStepReached[]> {
   const reached: GameStepReached[] = [];
   for (const a of input.matched) {
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
-      const [row] = await tx
-        .insert(gameAchievementProgress)
-        .values({
-          tenantId: input.tenantId,
-          programCountry: input.programCountry,
-          profileId: input.profileId,
-          achievementId: a.id,
-          season,
-          count: 1,
-        })
-        .onConflictDoUpdate({
-          target: [
-            gameAchievementProgress.tenantId,
-            gameAchievementProgress.programCountry,
-            gameAchievementProgress.profileId,
-            gameAchievementProgress.achievementId,
-            gameAchievementProgress.season,
-          ],
-          set: { count: sql`${gameAchievementProgress.count} + 1`, updatedAt: sql`now()` as never },
-        })
-        .returning({ count: gameAchievementProgress.count });
-      const count = row!.count;
+      const count = await advanceProgress(
+        tx,
+        { ...input, achievementId: a.id, season },
+        a.progress ?? { mode: 'each' },
+      );
+      if (count === null) continue;
       for (let i = 0; i < a.thresholds.length; i++) {
         if (count < a.thresholds[i]!) break;
         const step = i + 1;
@@ -857,6 +953,10 @@ export async function markMomentCounted(
 /** O jogo como o filtro `where` das Conquistas lê (#1279). O fuso e o time do coração vêm do programa e do Perfil. */
 export interface GameWhereEvent {
   sport: string;
+  competitionId: string | null;
+  competitionCountry: string | null;
+  seasonId: string | null;
+  stageOrder: number | null;
   competitionType: string | null;
   stageKind: string | null;
   derby: boolean;
@@ -870,13 +970,18 @@ export async function whereEvent(
 ): Promise<GameWhereEvent | null> {
   const [ev] = await db.execute<{
     sport: string;
+    competition_id: string | null;
+    competition_country: string | null;
+    season_id: string | null;
+    stage_order: number | null;
     competition_type: string | null;
     stage_kind: string | null;
     derby: boolean;
     starts_at: string | Date;
     participants: string[] | null;
   }>(sql`
-    select e.sport, c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+    select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
+           c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
            e.starts_at,
            (select array_agg(ep.participant_id::text order by ep.participant_id)
               from core.event_participant ep where ep.event_id = e.id) as participants
@@ -887,6 +992,10 @@ export async function whereEvent(
   if (!ev) return null;
   return {
     sport: ev.sport,
+    competitionId: ev.competition_id,
+    competitionCountry: ev.competition_country,
+    seasonId: ev.season_id,
+    stageOrder: ev.stage_order,
     competitionType: ev.competition_type,
     stageKind: ev.stage_kind,
     derby: ev.derby,
@@ -904,4 +1013,21 @@ export async function profileFavoriteTeam(
     sql`select favorite_team_id from fan.profile where tenant_id = ${key.tenantId} and id = ${key.profileId}`,
   );
   return row?.favorite_team_id ?? null;
+}
+
+/**
+ * Jogos encerrados do time entre dois instantes (exclusivos), para a sequência `game` (#1280): algum deles ficou sem
+ * contar, então a sequência recomeça. Jogo cancelado ou adiado não entra: não era jogo para assistir.
+ */
+export async function teamGamesBetween(
+  db: Pick<Database, 'execute'>,
+  input: { teamId: string; sport: string; after: Date; before: Date },
+): Promise<number> {
+  const [row] = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from core.event e
+     where e.sport = ${input.sport} and e.status = 'finished'
+       and e.starts_at > ${input.after.toISOString()}::timestamptz
+       and e.starts_at < ${input.before.toISOString()}::timestamptz
+       and exists (select 1 from core.event_participant ep where ep.event_id = e.id and ep.participant_id = ${input.teamId})`);
+  return row?.n ?? 0;
 }

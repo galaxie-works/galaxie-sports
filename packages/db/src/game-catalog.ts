@@ -109,8 +109,34 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
 
 /** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
 const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where']),
-  participation: new Set(['input', 'action', 'where']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  participation: new Set(['input', 'action', 'where', 'count']),
+};
+
+/** `count` que o motor lê (`parseCount` do `@galaxie/game-rules`, #1280). */
+const COUNT_DISTINCT = new Set([
+  'competition',
+  'country',
+  'sport',
+  'team',
+  'stage',
+  'season',
+  'month',
+  'weekday',
+]);
+const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction']);
+
+const countGap = (count: unknown): string[] => {
+  if (count === undefined) return [];
+  const c = (count && typeof count === 'object' && !Array.isArray(count) ? count : {}) as Record<
+    string,
+    unknown
+  >;
+  const n = Object.keys(c).length;
+  if (c.mode === 'each' && n === 1) return [];
+  if (c.mode === 'distinct' && n === 2 && COUNT_DISTINCT.has(String(c.key))) return [];
+  if (c.mode === 'streak' && n === 2 && COUNT_STREAK.has(String(c.unit))) return [];
+  return [`count ${JSON.stringify(count)}`];
 };
 
 /** Chaves do `where` que o motor lê (`whereSupported` do `@galaxie/game-rules`, #1279). */
@@ -148,7 +174,6 @@ const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'pr
 /** Issue que ensina o motor a ler cada parte da regra. */
 const ENGINE_ISSUE: Readonly<Record<string, string>> = {
   moment: 'entrada moment (#1277, #1278)',
-  count: 'contagem distinct/streak (#1280)',
 };
 
 /**
@@ -172,7 +197,7 @@ export function engineGap(rule: Record<string, unknown>): string | null {
   const missing = Object.keys(rule)
     .filter((k) => !known.has(k))
     .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
-  missing.push(...whereGap(rule.where));
+  missing.push(...whereGap(rule.where), ...countGap(rule.count));
   return missing.length ? missing.join(', ') : null;
 }
 

@@ -73,6 +73,18 @@ describe('importador do Catálogo (#1275)', () => {
     expect(w?.active).toBe(true);
     expect(x?.active).toBe(false);
     expect(x?.inactiveReason).toContain('where.altitude');
+    // desde a #1280 o motor lê distinct e streak conhecidos
+    const [d, y] = planCatalogImport([
+      { ...base, rule: { input: 'prediction', count: { mode: 'distinct', key: 'competition' } } },
+      {
+        ...base,
+        id: 'common.test.other',
+        rule: { input: 'prediction', count: { mode: 'streak', unit: 'week' } },
+      },
+    ]);
+    expect(d?.active).toBe(true);
+    expect(y?.active).toBe(false);
+    expect(y?.inactiveReason).toContain('count');
   });
 
   it('recusa Conquista ativa com caminho sem coluna real ou proposed.', () => {
