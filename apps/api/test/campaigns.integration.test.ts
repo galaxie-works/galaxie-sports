@@ -3,7 +3,7 @@
  * Conta, Titular menor passa ao próximo, sem informação fica pendente, congelado fora), gatilho de Nível por ordem de
  * chegada, código do lote só para Perfil 18+ e as rotas do torcedor.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +16,7 @@ import {
   createDb,
   creditPoints,
   listCampaignAwards,
+  listTenantCampaigns,
   markPrizeDelivered,
   publishCampaign,
   runMigrations,
@@ -370,6 +371,28 @@ describe('Campanha de Ranking (#941, #945)', () => {
     expect((await get(a1.token, '/v1/fans/me/prizes')).json().data.prizes[0].status).toBe('delivered');
     // fechada continua na lista por 60 dias
     expect((await get(a1.token, '/v1/campaigns')).json().data.campaigns[0].status).toBe('closed');
+
+    // o painel lista a Campanha com códigos e o placar dos ganhadores
+    const panel = await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR' });
+    expect(panel).toHaveLength(1);
+    expect(panel[0]).toMatchObject({ id: campaignId, status: 'closed', organizerAccepted: true });
+    expect(panel[0]!.codes[couponId]).toEqual({ free: 0, used: 1 });
+    expect(panel[0]!.awards).toEqual({ awarded: 1, pendingClient: 1, delivered: 1, skippedMinorHolder: 1 });
+    // outro cliente não vê nada
+    expect(await listTenantCampaigns(db, { tenantId: randomUUID(), programCountry: 'BR' })).toEqual([]);
+    // patrocinador que não é do cliente é recusado
+    expect(
+      await createCampaign(db, {
+        tenantId: t.id,
+        programCountry: 'BR',
+        basis: 'ranking_month',
+        period: '2026-12',
+        title: { pt: 'Dezembro' },
+        currency: 'BRL',
+        sponsorId: randomUUID(),
+        actor: 'panel:u1',
+      }),
+    ).toEqual({ ok: false, error: 'invalid_sponsor' });
   });
 });
 
