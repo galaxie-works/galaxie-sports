@@ -1,5 +1,5 @@
 {
-  "id": "7de6fed4-bd2a-4ab9-a7bd-00c1ad5db8d7",
+  "id": "a38e50dd-7c33-4a41-9df9-1201b9aa3ed8",
   "prevId": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
   "version": "7",
   "dialect": "postgresql",
@@ -28875,8 +28875,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sort_order": {
-          "name": "sort_order",
+        "display_seq": {
+          "name": "display_seq",
           "type": "smallint",
           "primaryKey": false,
           "notNull": true,
@@ -28914,7 +28914,7 @@
               "nulls": "last"
             },
             {
-              "expression": "sort_order",
+              "expression": "display_seq",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
