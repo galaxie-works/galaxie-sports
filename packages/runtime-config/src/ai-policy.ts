@@ -99,6 +99,27 @@ export function bandLimitsUsd(
   };
 }
 
+/**
+ * Padrões dos tetos de IA (#1440): a única definição. O registro (padrão do painel) e o ledger leem daqui; o compose
+ * não define padrão, só repassa o que houver no .env. O painel vale por cima; agente tirado de AI_AGENT_USD_BUDGETS
+ * volta ao teto padrão dele (decisão do Wagner, 02/12/2026), e o painel mostra o efetivo com a origem.
+ *
+ * - dailyTokens 1.000.000: o que a produção já usava (era o padrão do compose; o do código, 2.000.000, não valia lá);
+ * - dailyUsd 10: média da semana de 17/10 ~US$ 5/dia; 10 dá folga para o dia normal e corta a pesquisa descontrolada;
+ * - agentUsd: teto de cada agente pelo uso esperado (lineups 2, wtw 3, context 1,5, related 0,5, f1profile 2, f1bio 1,
+ *   curator 1, review 0,5, channels 1, live 0,5, assets 1; motivo de cada um em packages/ai-ledger/src/state.ts);
+ * - agentDefaultUsd 0,5: agente fora da lista (novo), conservador, com aviso diário no log;
+ * - p0MinAudience 25: a Série B e a Sul-Americana entram na P0; as europeias (16–20), não.
+ */
+export const AI_BUDGET_DEFAULTS = {
+  dailyTokens: 1_000_000,
+  dailyUsd: 10,
+  agentUsd:
+    'lineups=2,wtw=3,context=1.5,related=0.5,f1profile=2,f1bio=1,curator=1,review=0.5,channels=1,live=0.5,assets=1',
+  agentDefaultUsd: 0.5,
+  p0MinAudience: 25,
+} as const;
+
 /** Dia de orçamento: começa em `start` (HH:MM) no fuso `timeZone`. */
 export interface BudgetDay {
   timeZone: string;

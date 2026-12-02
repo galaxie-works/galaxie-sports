@@ -167,7 +167,7 @@ describe('onboarding de tenant', () => {
       status: 'active',
     });
     expect(body.key.key).toMatch(/^gs_live_[0-9a-f]{12}_/);
-    expect(body.key.notice).toMatch(/não será exibida novamente/);
+    expect(body.key.notice).toMatch(/will not be shown again/);
     tenantId = body.tenant.id;
     firstKey = body.key.key;
 
@@ -608,7 +608,7 @@ describe('rotação não gera chave eterna (auditoria API-1)', () => {
     }
     const sixth = await adminReq('POST', `/internal/admin/tenants/${tenantId}/keys`, { env: 'live' });
     expect(sixth.statusCode).toBe(409);
-    expect(sixth.json().detail).toMatch(/5 chaves live/);
+    expect(sixth.json().detail).toMatch(/5 valid live keys/);
     // o teto é por ambiente: teste tem as próprias 5
     expect(
       (await adminReq('POST', `/internal/admin/tenants/${tenantId}/keys`, { env: 'test' })).statusCode,
