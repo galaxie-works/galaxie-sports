@@ -630,7 +630,8 @@ services:
   # em tokens (AI_DAILY_TOKEN_BUDGET) e em US$ (AI_DAILY_USD_BUDGET, tokens + buscas na web;
   # AI_AGENT_USD_BUDGETS por agente, AI_AGENT_DEFAULT_USD_BUDGET para o agente fora da lista), somando
   # todos os agentes e a ordem das fotos da F1 (ledger ops.llm_usage). Tetos: número
-  # ou "unlimited"; 0 é inválido.
+  # ou "unlimited"; 0 é inválido. Sem valor no .env vale o padrão único do código (AI_BUDGET_DEFAULTS em
+  # packages/runtime-config, #1440): o compose não define padrão de IA.
   agents:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
     pull_policy: ${PULL_POLICY:-always}
@@ -670,8 +671,8 @@ services:
       AI_MODEL_RESEARCH: ${AI_MODEL_RESEARCH:-}
       AI_STATUS: ${AI_STATUS:-on}
       AI_AGENT_STATUS: ${AI_AGENT_STATUS:-}
-      AI_DAILY_TOKEN_BUDGET: ${AI_DAILY_TOKEN_BUDGET:-1000000}
-      AI_DAILY_USD_BUDGET: ${AI_DAILY_USD_BUDGET:-10}
+      AI_DAILY_TOKEN_BUDGET: ${AI_DAILY_TOKEN_BUDGET:-}
+      AI_DAILY_USD_BUDGET: ${AI_DAILY_USD_BUDGET:-}
       AI_AGENT_USD_BUDGETS: ${AI_AGENT_USD_BUDGETS:-}
       AI_AGENT_DEFAULT_USD_BUDGET: ${AI_AGENT_DEFAULT_USD_BUDGET:-}
       # política de execução (#357; vazio = padrão do código; também em Ajustes → Operação → IA): faixas por
