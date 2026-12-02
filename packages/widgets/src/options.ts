@@ -1364,6 +1364,7 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       ],
     },
     bool('readOnly', l('Só leitura', 'Solo lectura', 'Read-only'), false),
+    bool('showSponsor', l('Patrocinador da sala', 'Patrocinador de la sala', 'Room sponsor'), true),
   ],
   fan_achievements: [
     {

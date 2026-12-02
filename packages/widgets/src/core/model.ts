@@ -1992,6 +1992,11 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-author{font-weight:600;margin-right:6px}
 .gs-chat-game{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.85em}
 .gs-chat-game[data-gs-cancelled] .gs-chat-body{text-decoration:line-through}
+.gs-chat-sponsor{display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid var(--gs-chat-brand,var(--gs-primary));background:var(--gs-background);font-size:.85em}
+.gs-chat-sponsor a{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}
+.gs-chat-sponsor a:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
+.gs-chat-sponsor img{max-height:24px;max-width:96px;object-fit:contain}
+.gs-chat-sponsor-msg{border-left-color:var(--gs-chat-brand,var(--gs-primary))}
 .gs-chat-pinned{display:flex;gap:6px;padding:6px 8px;border-left:3px solid var(--gs-primary);background:var(--gs-background);font-size:.85em}
 .gs-chat-form{display:flex;gap:8px;align-items:flex-end}
 .gs-chat-input{flex:1;min-width:0;resize:none;padding:6px 10px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);color:var(--gs-foreground);font:inherit}
@@ -2692,6 +2697,10 @@ export interface WidgetTexts {
     show: string;
     hidden: string;
     pinned: string;
+    /** Selo da faixa do patrocinador da sala (#985). */
+    sponsoredBy: string;
+    /** Selo da mensagem fixada do patrocinador. */
+    sponsorMessage: string;
     /** Mensagem retida pela moderação: só o autor vê. */
     onlyYou: string;
     unknownAuthor: string;
@@ -3398,6 +3407,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar o chat',
       hidden: 'Chat escondido.',
       pinned: 'Fixada',
+      sponsoredBy: 'Patrocínio',
+      sponsorMessage: 'Mensagem do patrocinador',
       onlyYou: 'Só você vê esta mensagem',
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
@@ -4114,6 +4125,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar el chat',
       hidden: 'Chat oculto.',
       pinned: 'Fijado',
+      sponsoredBy: 'Patrocinio',
+      sponsorMessage: 'Mensaje del patrocinador',
       onlyYou: 'Solo tú ves este mensaje',
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
@@ -4823,6 +4836,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Show the chat',
       hidden: 'Chat hidden.',
       pinned: 'Pinned',
+      sponsoredBy: 'Sponsored by',
+      sponsorMessage: 'Sponsor message',
       onlyYou: 'Only you can see this message',
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
@@ -5471,6 +5486,25 @@ export interface GsChatGameMessage {
 }
 
 /** `GET /v1/chat/rooms/{jogo}`. */
+/** Patrocínio da sala (#985): `GET /v1/chat/rooms/{jogo}/sponsor` (ou `/sponsor/me`). */
+export interface GsChatSponsor {
+  scope: 'room' | 'competition' | 'tenant';
+  sponsor: {
+    id: string;
+    name: string;
+    link_url: string | null;
+    logo_light_url: string | null;
+    logo_dark_url: string | null;
+  };
+  pinned_text: string | null;
+  brand_color: string | null;
+}
+
+/** Cor da marca só no formato `#rrggbb` (nada de CSS vindo da rede). */
+export function chatSponsorColor(color: string | null | undefined): string | null {
+  return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null;
+}
+
 export interface GsChatRoom {
   room_id: string | null;
   fixture_id: string;
