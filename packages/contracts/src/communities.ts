@@ -71,6 +71,9 @@ export const CommunityDetail = z
       features: z.object({
         member_posts: z.boolean(),
         chat: z.boolean().meta({ description: 'Chat da Comunidade ligado pelo cliente.' }),
+        member_photos: z
+          .boolean()
+          .meta({ description: 'Membro adulto pode pôr foto no post (#946). Desligado por padrão.' }),
       }),
     }),
   })
@@ -116,15 +119,9 @@ export type CommunityTerms = z.infer<typeof CommunityTerms>;
 
 /** Jogos da Âncora (#949): a Comunidade leva à Sala do Jogo de cada partida (uma por jogo e cliente, torcidas juntas). */
 export const CommunityGamesQuery = z.object({
-  days: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(30)
-    .default(14)
-    .meta({
-      description: 'Até quantos dias à frente (padrão 14). Jogos em andamento e das últimas 6 h entram.',
-    }),
+  days: z.coerce.number().int().min(1).max(30).default(14).meta({
+    description: 'Até quantos dias à frente (padrão 14). Jogos em andamento e das últimas 6 h entram.',
+  }),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 export type CommunityGamesQuery = z.infer<typeof CommunityGamesQuery>;

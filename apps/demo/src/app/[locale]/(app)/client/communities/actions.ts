@@ -144,6 +144,7 @@ export const saveCommunityConfigAction = withStaffAudit(
     memberPosts?: unknown;
     chatEnabled?: unknown;
     autoPolls?: unknown;
+    memberPhotos?: unknown;
     historyDays?: unknown;
   }): Promise<CommunityActionResult> => {
     const c = await context();
@@ -155,6 +156,7 @@ export const saveCommunityConfigAction = withStaffAudit(
       memberPosts: input.memberPosts,
       chatEnabled: input.chatEnabled,
       autoPolls: input.autoPolls,
+      memberPhotos: input.memberPhotos,
       historyDays: input.historyDays,
     });
     if (!v.ok) return { ok: false, error: c.t.errors.invalid };
@@ -349,6 +351,8 @@ export interface StaffPostView {
   nickname: string | null;
   body: string | null;
   photoUrl: string | null;
+  /** Foto de membro: o estado na moderação de imagem (null = foto da equipe ou sem foto). */
+  photoStatus: string | null;
   attachmentType: string | null;
   visibility: string;
   pinned: boolean;
@@ -362,14 +366,18 @@ const STAFF_POST_MAX_CHARS = 5000;
 const STAFF_POST_KEEP_DAYS = 730;
 const ATTACHMENT_TYPES = { event: 'event', team: 'participant', person: 'person' } as const;
 
-function staffPostView(p: CommunityPostRow, locale: string): StaffPostView {
+function staffPostView(
+  p: CommunityPostRow & { memberPhoto: { url: string; status: string } | null },
+  locale: string,
+): StaffPostView {
   const auto = (p.data?.text ?? null) as Record<string, string> | null;
   return {
     id: p.id,
     author: p.author,
     nickname: p.nickname,
     body: p.body ?? auto?.[locale] ?? auto?.['pt-BR'] ?? null,
-    photoUrl: p.photoUrl,
+    photoUrl: p.memberPhoto?.url ?? p.photoUrl,
+    photoStatus: p.memberPhoto?.status ?? null,
     attachmentType: p.attachmentType,
     visibility: p.visibility,
     pinned: p.pinned,

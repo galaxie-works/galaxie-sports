@@ -390,6 +390,7 @@ function ConfigDialog({
   const [memberPosts, setMemberPosts] = useState(c.memberPosts);
   const [chatEnabled, setChatEnabled] = useState(c.chatEnabled);
   const [autoPolls, setAutoPolls] = useState(c.autoPolls);
+  const [memberPhotos, setMemberPhotos] = useState(c.memberPhotos);
   const [historyDays, setHistoryDays] = useState(c.historyDays === null ? '' : String(c.historyDays));
   const name = c.name ?? T.list.unnamed;
   return (
@@ -427,6 +428,16 @@ function ConfigDialog({
             <Switch id="auto-polls" checked={autoPolls} onCheckedChange={setAutoPolls} />
             <FieldLabel htmlFor="auto-polls">{T.config.autoPolls}</FieldLabel>
           </Field>
+          <Field orientation="horizontal">
+            <Switch
+              id="member-photos"
+              checked={memberPhotos}
+              disabled={!memberPosts}
+              onCheckedChange={setMemberPhotos}
+            />
+            <FieldLabel htmlFor="member-photos">{T.config.memberPhotos}</FieldLabel>
+          </Field>
+          <FieldDescription>{T.config.memberPhotosHint}</FieldDescription>
           <Field>
             <FieldLabel htmlFor="history-days">{T.config.historyDays}</FieldLabel>
             <Input
@@ -454,6 +465,7 @@ function ConfigDialog({
                     memberPosts,
                     chatEnabled,
                     autoPolls,
+                    memberPhotos,
                     historyDays: historyDays === '' ? null : Number(historyDays),
                   }),
                 onClose,
@@ -845,6 +857,11 @@ function FeedDialog({ c, timeZone, onClose }: { c: CommunityView; timeZone: stri
                 {p.body ? <p className="text-sm whitespace-pre-wrap">{p.body}</p> : null}
                 {p.photoUrl ? (
                   <img src={p.photoUrl} alt="" className="max-h-48 w-auto self-start rounded" />
+                ) : null}
+                {p.photoStatus && p.photoStatus !== 'visible' ? (
+                  <Badge variant="warning-light" className="self-start">
+                    {T.feed.photoStatus[p.photoStatus as keyof typeof T.feed.photoStatus] ?? p.photoStatus}
+                  </Badge>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground text-xs">

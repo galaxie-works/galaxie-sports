@@ -81,6 +81,14 @@ export const CommunityPostBody = z
   .strictObject({
     body: z.string().min(1).max(5000),
     attachment: z.object({ type: z.enum(COMMUNITY_POST_ATTACHMENT_VALUES), id: z.uuid() }).nullish(),
+    photo_url: z
+      .url({ protocol: /^https$/ })
+      .max(2048)
+      .nullish()
+      .meta({
+        description:
+          'Foto do membro (HTTPS), só com `features.member_photos` ligado na Comunidade. A foto passa pela moderação de imagem: até a decisão, só o autor vê (#946).',
+      }),
   })
   .meta({ id: 'CommunityPostBody' });
 export type CommunityPostBody = z.infer<typeof CommunityPostBody>;

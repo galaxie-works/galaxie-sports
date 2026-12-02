@@ -24,10 +24,15 @@ import {
 } from './engage/presence-routes.js';
 import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
-import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
+import {
+  communityFeedRoutes,
+  startCommunityPurge,
+  type CommunityFeedRoutesDeps,
+} from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
+import { startPostPhotoRetry } from './engage/community-post-photo.js';
 import { ChatHub } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
@@ -225,6 +230,8 @@ export interface ServerOptions {
   fanTokens?: FanTokenSigner | null;
   /** Moderação da foto de perfil (#1025); os testes passam a própria para esperar o resultado. */
   fanAvatarCheck?: FanRoutesDeps['avatarCheck'];
+  /** Moderação da foto do post de membro nas Comunidades (#946); testes trocam. */
+  communityPhotoCheck?: CommunityFeedRoutesDeps['photoCheck'];
   /** Marca de Perfil excluído (Valkey; memória sem Valkey). */
   fanRevocations?: FanRevocations;
   /** Diretório dos regulamentos (padrão: config/rules do monorepo). */
@@ -706,7 +713,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
-    await communityFeedRoutes(instance, { db: options.db, now: options.now });
+    await communityFeedRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      photoCheck: options.communityPhotoCheck,
+    });
     await communityPollRoutes(instance, { db: options.db, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
@@ -828,6 +839,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     if (app.realtime) app.realtime.subscribe(autoPosts.handle);
     const stopAutoPosts = startCommunityAutoPosts(autoPosts, app.log);
     app.addHook('onClose', async () => stopAutoPosts());
+    const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
+    app.addHook('onClose', async () => stopPhotoRetry());
   }
 
   return app;

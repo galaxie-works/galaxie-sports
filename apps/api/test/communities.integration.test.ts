@@ -22,6 +22,7 @@ import {
   runMigrations,
   setCommunitySuspended,
   setContentVisibility,
+  readCommunity,
   updateCommunityConfig,
   type Database,
 } from '@galaxie/db';
@@ -33,6 +34,7 @@ import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { clocksFor } from '../src/engage/moderation-routes.js';
 import { CommunityAutoPosts } from '../src/engage/community-auto-posts.js';
 import { buildServer } from '../src/server.js';
+import { checkPostPhoto, type PostPhotoCheckInput } from '../src/engage/community-post-photo.js';
 
 /** Faixa do catálogo (`modules.yaml`, #1446): o teto de Comunidades de verdade, não um número do teste. */
 const limitDef = moduleLimitDefs(loadCatalog())['communities.max_communities'];
@@ -54,6 +56,7 @@ let pg: postgres.Sql;
 let db: Database;
 let redis: Redis;
 let app: FastifyInstance;
+const photoChecks: PostPhotoCheckInput[] = [];
 
 beforeAll(async () => {
   pg = postgres(adminUrl, { max: 1, onnotice: () => {} });
@@ -69,6 +72,10 @@ beforeAll(async () => {
     moduleUsage: false,
     authenticator: { cacheTtlMs: 0 },
     fanTokens: new FanTokenSigner({ secret: 's'.repeat(48) }),
+    // a foto do post de membro: o teste roda a moderação na mão, com fetch e decisão falsos
+    communityPhotoCheck: async (_db, input) => {
+      photoChecks.push(input);
+    },
     admin: { keyHashes: [hashAdminKey(ADMIN_KEY)], ipAllowlist: ['10.0.0.0/8'], plans: loadPlans() },
   });
   await app.ready();
@@ -606,6 +613,75 @@ describe('Feed da Comunidade (#946)', () => {
     const fanView = (await get(a.token, `/v1/communities/${c.id}/posts`)).json().data;
     expect(fanView.pinned.map((x: { id: string }) => x.id)).toEqual([staff.id]);
     expect(fanView.posts).toEqual([]);
+  });
+
+  it('foto de membro: só com a Comunidade ligada; pendente só o autor vê; liberada aparece para todos', async () => {
+    const { t, c, adult: a } = await member('feed-photo');
+    const b = await fan(t.key);
+    await post(b.token, `/v1/communities/${c.id}/join`);
+    const url = 'https://cdn.cliente.example/fotos/1.jpg';
+    // desligada por padrão
+    const off = await post(a.token, `/v1/communities/${c.id}/posts`, { body: 'Com foto', photo_url: url });
+    expect(off.statusCode).toBe(400);
+    expect((await get(a.token, `/v1/communities/${c.id}`)).json().data.features.member_photos).toBe(false);
+    await updateCommunityConfig(db, {
+      tenantId: t.id,
+      id: c.id,
+      expectedVersion: (await readCommunity(db, t.id, c.id))!.version,
+      patch: { memberPhotos: true },
+    });
+    expect((await get(a.token, `/v1/communities/${c.id}`)).json().data.features.member_photos).toBe(true);
+    // só HTTPS
+    expect(
+      (
+        await post(a.token, `/v1/communities/${c.id}/posts`, {
+          body: 'x',
+          photo_url: 'http://a.example/1.jpg',
+        })
+      ).statusCode,
+    ).toBe(400);
+    photoChecks.length = 0;
+    const created = await post(a.token, `/v1/communities/${c.id}/posts`, {
+      body: 'Com foto',
+      photo_url: url,
+    });
+    expect(created.statusCode).toBe(201);
+    const p = created.json().data;
+    expect(p.photo_url).toBe(url); // o autor vê a pendente
+    expect(photoChecks).toHaveLength(1);
+    const photoOf = async (token: string) =>
+      (await get(token, `/v1/communities/${c.id}/posts`))
+        .json()
+        .data.posts.find((x: { id: string }) => x.id === p.id).photo_url;
+    expect(await photoOf(b.token)).toBeNull();
+    // a moderação segura sem caso: fica pendente (a varredura tenta de novo)
+    const fetchOk = (async () => new Response(new Uint8Array([1, 2, 3]))) as never;
+    expect(
+      await checkPostPhoto(db, photoChecks[0]!, {
+        fetch: fetchOk,
+        screen: null,
+        moderate: async () => ({ visible: false, caseId: null }) as never,
+      }),
+    ).toBeNull();
+    expect(await photoOf(b.token)).toBeNull();
+    // liberada: aparece para todos, e uma segunda decisão não muda nada
+    expect(
+      await checkPostPhoto(db, photoChecks[0]!, {
+        fetch: fetchOk,
+        screen: null,
+        moderate: async () => ({ visible: true, caseId: null }) as never,
+      }),
+    ).toBe('visible');
+    expect(await photoOf(b.token)).toBe(url);
+    expect(await checkPostPhoto(db, photoChecks[0]!, { fetch: fetchOk, screen: null })).toBeNull();
+    // na visão da equipe, a foto e o estado
+    const staffRows = await listStaffFeed(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      limit: 10,
+      now: new Date(),
+    });
+    expect(staffRows.find((r) => r.id === p.id)!.memberPhoto).toEqual({ url, status: 'visible' });
   });
 
   it('bloqueio vale nos dois sentidos: Feed, comentários, contadores e acesso pelo id', async () => {

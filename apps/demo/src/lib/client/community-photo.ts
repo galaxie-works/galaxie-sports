@@ -51,7 +51,10 @@ export async function preparePostPhoto(tenantId: string, input: Uint8Array): Pro
 }
 
 /** URL pública da foto (a base do bucket/CDN); null sem ASSETS_PUBLIC_BASE_URL. */
-export function publicPhotoUrl(key: string, env: NodeJS.ProcessEnv = process.env): string | null {
+export function publicPhotoUrl(
+  key: string,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
   const base = env.ASSETS_PUBLIC_BASE_URL;
   return base ? `${base.replace(/\/$/, '')}/${key}` : null;
 }

@@ -9,6 +9,7 @@
 import { and, desc, eq, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { SQLWrapper } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { postPhotoForStaff, postPhotoUrlFor } from './community-post-photo.js';
 import { fanAvatarPublicUrl } from './fan-avatar-public.js';
 import {
   communityAcceptance,
@@ -66,6 +67,7 @@ export interface CommunityPostRow {
   data: Record<string, unknown> | null;
   attachmentType: CommunityPostAttachment | null;
   attachmentId: string | null;
+  /** Foto da equipe, ou a foto do membro que quem lê pode ver (#946). */
   photoUrl: string | null;
   visibility: CommunityContentVisibility;
   pinned: boolean;
@@ -105,6 +107,7 @@ const postCols = (viewer: string) => ({
   attachmentType: communityPost.attachmentType,
   attachmentId: communityPost.attachmentId,
   photoUrl: communityPost.photoUrl,
+  memberPhotoUrl: postPhotoUrlFor(viewer),
   visibility: communityPost.visibility,
   pinnedAt: communityPost.pinnedAt,
   createdAt: communityPost.createdAt,
@@ -144,7 +147,7 @@ const toPost = (r: RawPost): CommunityPostRow => ({
   data: r.data,
   attachmentType: r.attachmentType,
   attachmentId: r.attachmentId,
-  photoUrl: r.photoUrl,
+  photoUrl: r.photoUrl ?? r.memberPhotoUrl,
   visibility: r.visibility,
   pinned: r.pinnedAt !== null,
   likes: r.likes,
@@ -243,8 +246,14 @@ const NO_VIEWER = '00000000-0000-0000-0000-000000000000';
 export async function listStaffFeed(
   db: Database,
   input: { tenantId: string; communityId: string; limit: number; now: Date },
-): Promise<CommunityPostRow[]> {
-  const rows = await selectPosts(db, NO_VIEWER)
+): Promise<(CommunityPostRow & { memberPhoto: { url: string; status: string } | null })[]> {
+  const rows = await db
+    .select({ ...postCols(NO_VIEWER), memberPhoto: postPhotoForStaff() })
+    .from(communityPost)
+    .leftJoin(
+      fanProfile,
+      and(eq(fanProfile.tenantId, communityPost.tenantId), eq(fanProfile.id, communityPost.profileId)),
+    )
     .where(
       and(
         eq(communityPost.tenantId, input.tenantId),
@@ -254,7 +263,7 @@ export async function listStaffFeed(
     )
     .orderBy(sql`${communityPost.pinnedAt} desc nulls last`, desc(communityPost.id))
     .limit(Math.min(Math.max(input.limit, 1), 100));
-  return rows.map(toPost);
+  return rows.map((r) => ({ ...toPost(r), memberPhoto: r.memberPhoto }));
 }
 
 export async function insertPost(

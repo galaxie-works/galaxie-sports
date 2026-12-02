@@ -10,6 +10,7 @@
  * regra barra volta para o autor com aviso. Suspensão e banimento no cliente, e silêncio na Comunidade, barram a
  * escrita. Foto no post só da equipe (console), até a moderação de imagem do Feed (#1025).
  */
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   CommentsQuery,
@@ -31,6 +32,7 @@ import {
   communityOfPost,
   insertComment,
   insertPost,
+  insertPostPhoto,
   lastWriteAt,
   listComments,
   listFeed,
@@ -49,11 +51,15 @@ import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { readFan } from './fans.js';
 import { clocksFor } from './moderation-routes.js';
+import { checkPostPhoto, type PostPhotoCheckInput } from './community-post-photo.js';
+import { scheduleAvatarCheck } from './fan-avatar.js';
 import { ModerationLists } from './moderation.js';
 
 export interface CommunityFeedRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Moderação da foto do post de membro (testes trocam). */
+  photoCheck?: ((db: Database, input: PostPhotoCheckInput) => Promise<unknown>) | undefined;
 }
 
 const READ = { fan: true, age: 'read' } as const;
@@ -230,7 +236,7 @@ export async function communityFeedRoutes(
       ...(shadowMuted ? ['muted'] : []),
     ];
     const clocks = await clocksFor(database, fan.tenantId, profile.country, at);
-    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, profile, at };
+    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, clocks, profile, at };
   }
 
   app.get(
@@ -265,6 +271,10 @@ export async function communityFeedRoutes(
     const body = parseInput(CommunityPostBody, request.body);
     const { c, acceptedTermsVersion } = await asMember(fan, communityId);
     if (!c.memberPosts) throw refuse('member_posts_off', 'Nesta Comunidade, só a equipe publica no Feed.');
+    if (body.photo_url && !c.memberPhotos)
+      throw problems.invalidParams([
+        { path: 'photo_url', message: 'foto de membro desligada nesta Comunidade (features.member_photos)' },
+      ]);
     const w = await screenWrite(fan, c, acceptedTermsVersion, body.body);
     const saved = await insertPost(db(), {
       tenantId: fan.tenantId,
@@ -277,6 +287,29 @@ export async function communityFeedRoutes(
       flags: w.flags,
       purgeAt: w.purgeAt,
     });
+    if (body.photo_url) {
+      // a foto fica pendente (só o autor vê) e a moderação roda depois da resposta; lotado, a varredura tenta depois
+      const ref = randomUUID();
+      await insertPostPhoto(db(), {
+        tenantId: fan.tenantId,
+        postId: saved.id,
+        url: body.photo_url,
+        ref,
+        now: w.at,
+      });
+      const database = db();
+      scheduleAvatarCheck(
+        () =>
+          (deps.photoCheck ?? checkPostPhoto)(database, {
+            tenantId: fan.tenantId,
+            ref,
+            locale: fan.locale,
+            ageBand: w.profile.ageBand,
+            clocks: w.clocks,
+          }),
+        (err) => request.log.error({ err, tenantId: fan.tenantId }, 'moderação da foto do post falhou'),
+      );
+    }
     const post = await readPost(db(), fan.tenantId, saved.id, fan.profileId, { now: w.at });
     const res: CommunityPostResponse = { data: postView(post!) };
     return reply.code(201).send(res);

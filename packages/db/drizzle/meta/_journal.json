@@ -974,6 +974,13 @@
       "when": 1796248007188,
       "tag": "0206_comunidades_enquetes_automaticas",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796249088479,
+      "tag": "0209_comunidades_foto_de_membro",
+      "breakpoints": true
     }
   ]
 }

@@ -34,6 +34,7 @@ export {
   setContentVisibility,
   type CommunityPostRow,
 } from './community-feed.js';
+export { insertPostPhoto } from './community-post-photo.js';
 import { competition, event, eventParticipant, participant, person, season, sport } from './schema/core.js';
 import { isValidModuleLimit, type ModuleLimitDef } from './engage-modules.js';
 
@@ -320,6 +321,8 @@ export interface CommunityRow {
   chatEnabled: boolean;
   /** Enquetes automáticas do jogo (#947). */
   autoPolls: boolean;
+  /** Foto no post de membro (#946). */
+  memberPhotos: boolean;
   historyDays: number | null;
   state: CommunityState;
   termsVersion: number | null;
@@ -343,6 +346,7 @@ const communityCols = {
   memberPosts: communityCommunity.memberPosts,
   chatEnabled: communityCommunity.chatEnabled,
   autoPolls: communityCommunity.autoPolls,
+  memberPhotos: communityCommunity.memberPhotos,
   historyDays: communityCommunity.historyDays,
   state: communityCommunity.state,
   termsVersion: communityCommunity.termsVersion,
@@ -575,6 +579,7 @@ export interface CommunityConfigPatch {
   memberPosts?: boolean;
   chatEnabled?: boolean;
   autoPolls?: boolean;
+  memberPhotos?: boolean;
   historyDays?: number | null;
 }
 

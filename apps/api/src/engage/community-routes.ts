@@ -161,7 +161,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       return {
         data: {
           ...communitySummary(c, view),
-          features: { member_posts: c.memberPosts, chat: c.chatEnabled },
+          features: { member_posts: c.memberPosts, chat: c.chatEnabled, member_photos: c.memberPhotos },
         },
       };
     },
