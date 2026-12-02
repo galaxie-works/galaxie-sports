@@ -1587,6 +1587,47 @@ export default defineMessages(
         description: 'Usado pela API para alertar quando o dado ao vivo atrasa.',
         unit: 's',
       },
+      AI_JOB_WTW_RUN_LIMIT: {
+        label: 'Onde Assistir: jogos por execução',
+        description: 'Quantos jogos o Onde Assistir confere a cada rodada do job.',
+      },
+      AI_JOB_WTW_RUN_CALLS: {
+        label: 'Onde Assistir: pesquisas de IA por execução',
+        description: 'Teto de chamadas ao modelo em cada rodada do job do Onde Assistir.',
+      },
+      AI_JOB_WTW_CHANNEL_CALLS: {
+        label: 'Canal do jogo: pesquisas de IA por execução',
+        description: 'Teto de chamadas ao modelo em cada rodada da busca do canal pela escala.',
+      },
+      AI_JOB_WTW_RIGHTS_CALLS: {
+        label: 'Direitos de transmissão: pesquisas por execução',
+        description: 'Teto de pesquisas de direitos por competição em cada rodada (duas por dia).',
+      },
+      AI_JOB_REVIEW_MAX: {
+        label: 'Revisão semântica: sugestões por execução',
+        description: 'Quantas sugestões de edição a IA decide em cada rodada.',
+      },
+      AI_JOB_LINEUPS_REVISIT_DAYS: {
+        label: 'Grade de canais: revisitar depois de',
+        description: 'Idade mínima do que foi visto para entrar na revisita semanal.',
+        unit: 'dias',
+      },
+      AI_JOB_LINEUPS_REVISIT_MAX: {
+        label: 'Grade de canais: chamadas de IA na revisita',
+        description: 'Teto de chamadas ao modelo em cada revisita semanal.',
+      },
+      AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+        label: 'Grade de canais: páginas na revisita',
+        description: 'Páginas buscadas em cada revisita semanal; o resto fica para a semana seguinte.',
+      },
+      AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+        label: 'Página oficial do plano: páginas por execução',
+        description: 'Páginas de planos lidas em cada rodada diária (sem IA, com cache de 25 dias).',
+      },
+      AI_JOB_CHANNEL_LISTS_MAX: {
+        label: 'Listas de canais do cliente: listas por execução',
+        description: 'Quantas listas pendentes a IA confere em cada rodada.',
+      },
       CHANGE_FEED_RETENTION_DAYS: {
         label: 'Retenção do feed de mudanças',
         description: 'Por quantos dias as mudanças ficam no feed antes da limpeza.',
@@ -3645,6 +3686,47 @@ export default defineMessages(
           label: 'Expected live freshness',
           description: 'Used by the API to alert when live data falls behind.',
           unit: 's',
+        },
+        AI_JOB_WTW_RUN_LIMIT: {
+          label: 'Where to Watch: fixtures per run',
+          description: 'How many fixtures Where to Watch checks in each run of the job.',
+        },
+        AI_JOB_WTW_RUN_CALLS: {
+          label: 'Where to Watch: AI searches per run',
+          description: 'Cap on model calls in each run of the Where to Watch job.',
+        },
+        AI_JOB_WTW_CHANNEL_CALLS: {
+          label: 'Fixture channel: AI searches per run',
+          description: 'Cap on model calls in each run of the channel search from the round schedule.',
+        },
+        AI_JOB_WTW_RIGHTS_CALLS: {
+          label: 'Broadcast rights: searches per run',
+          description: 'Cap on rights searches per competition in each run (twice a day).',
+        },
+        AI_JOB_REVIEW_MAX: {
+          label: 'Semantic review: suggestions per run',
+          description: 'How many edit suggestions the AI decides in each run.',
+        },
+        AI_JOB_LINEUPS_REVISIT_DAYS: {
+          label: 'Channel lineup: revisit after',
+          description: 'Minimum age of what was seen to enter the weekly revisit.',
+          unit: 'days',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX: {
+          label: 'Channel lineup: AI calls in the revisit',
+          description: 'Cap on model calls in each weekly revisit.',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+          label: 'Channel lineup: pages in the revisit',
+          description: 'Pages fetched in each weekly revisit; the rest waits for the next week.',
+        },
+        AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+          label: 'Official plan page: pages per run',
+          description: 'Plan pages read in each daily run (no AI, 25-day cache).',
+        },
+        AI_JOB_CHANNEL_LISTS_MAX: {
+          label: 'Client channel lists: lists per run',
+          description: 'How many pending lists the AI checks in each run.',
         },
         CHANGE_FEED_RETENTION_DAYS: {
           label: 'Change feed retention',
@@ -5728,6 +5810,48 @@ export default defineMessages(
           label: 'Frescura esperada del en vivo',
           description: 'La API lo usa para alertar cuando el dato en vivo se atrasa.',
           unit: 's',
+        },
+        AI_JOB_WTW_RUN_LIMIT: {
+          label: 'Dónde ver: partidos por ejecución',
+          description: 'Cuántos partidos revisa Dónde ver en cada ejecución del job.',
+        },
+        AI_JOB_WTW_RUN_CALLS: {
+          label: 'Dónde ver: búsquedas de IA por ejecución',
+          description: 'Tope de llamadas al modelo en cada ejecución del job de Dónde ver.',
+        },
+        AI_JOB_WTW_CHANNEL_CALLS: {
+          label: 'Canal del partido: búsquedas de IA por ejecución',
+          description:
+            'Tope de llamadas al modelo en cada ejecución de la búsqueda del canal por la programación.',
+        },
+        AI_JOB_WTW_RIGHTS_CALLS: {
+          label: 'Derechos de transmisión: búsquedas por ejecución',
+          description: 'Tope de búsquedas de derechos por competición en cada ejecución (dos por día).',
+        },
+        AI_JOB_REVIEW_MAX: {
+          label: 'Revisión semántica: sugerencias por ejecución',
+          description: 'Cuántas sugerencias de edición decide la IA en cada ejecución.',
+        },
+        AI_JOB_LINEUPS_REVISIT_DAYS: {
+          label: 'Grilla de canales: revisitar después de',
+          description: 'Antigüedad mínima de lo visto para entrar en la revisita semanal.',
+          unit: 'días',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX: {
+          label: 'Grilla de canales: llamadas de IA en la revisita',
+          description: 'Tope de llamadas al modelo en cada revisita semanal.',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+          label: 'Grilla de canales: páginas en la revisita',
+          description: 'Páginas buscadas en cada revisita semanal; el resto queda para la semana siguiente.',
+        },
+        AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+          label: 'Página oficial del plan: páginas por ejecución',
+          description: 'Páginas de planes leídas en cada ejecución diaria (sin IA, con caché de 25 días).',
+        },
+        AI_JOB_CHANNEL_LISTS_MAX: {
+          label: 'Listas de canales del cliente: listas por ejecución',
+          description: 'Cuántas listas pendientes revisa la IA en cada ejecución.',
         },
         CHANGE_FEED_RETENTION_DAYS: {
           label: 'Retención del feed de cambios',
