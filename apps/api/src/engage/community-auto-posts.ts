@@ -39,6 +39,7 @@ const matchedCommunities = (eventId: string) => sql`
      where r.participant_id in (select participant_id from parts)
        and r.role in ('player', 'coach')
        and (r.season_id is null or r.season_id = ev.season_id)
+       and (r.valid_from is null or r.valid_from <= (ev.starts_at at time zone 'UTC')::date)
        and (r.valid_to is null or r.valid_to >= (ev.starts_at at time zone 'UTC')::date)
   )
   select c.tenant_id, c.id
@@ -222,8 +223,9 @@ export class CommunityAutoPosts {
       .from(event)
       .where(
         and(
-          sql`${event.status} in ('scheduled', 'live', 'break')`,
-          sql`${event.startsAt} > ${new Date(now - 6 * 3_600_000).toISOString()}::timestamptz`,
+          // os agendados das próximas 24 h e os ainda em andamento, mesmo longos (teto de 3 dias)
+          sql`${event.status} in ('scheduled', 'live', 'break', 'suspended')`,
+          sql`${event.startsAt} > ${new Date(now - 3 * 86_400_000).toISOString()}::timestamptz`,
           sql`${event.startsAt} <= ${new Date(now + UPCOMING_WINDOW_MS).toISOString()}::timestamptz`,
           sql`not ${event.isProvisional}`,
           // só jogos com alguma Âncora de Comunidade ativa (barato: a maioria dos jogos não tem)

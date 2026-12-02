@@ -908,6 +908,24 @@ describe('Salas do Jogo a partir da Comunidade (#949)', () => {
     expect(short.json().data.map((g: { fixture_id: string }) => g.fixture_id)).toEqual([now.fixture_id]);
   });
 
+  it('jogo longo ainda em andamento continua na lista depois da margem de 6 h', async () => {
+    const { t, home } = await setup('games-long', ['core_data', 'communities', 'live_chat']);
+    const a = await fan(t.key);
+    await post(a.token, `/v1/communities/${home.id}/join`);
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select e.id from core.event e
+           join core.event_participant ep on ep.event_id = e.id and ep.participant_id = ${home.anchorId}::uuid
+          where e.starts_at > now() - interval '1 hour' and e.starts_at < now() + interval '1 hour' limit 1`,
+    );
+    await db.execute(
+      sql`update core.event set status = 'live', starts_at = now() - interval '10 hours',
+                 ends_at_expected = now() + interval '1 hour' where id = ${ev!.id}`,
+    );
+    const res = await get(a.token, `/v1/communities/${home.id}/games`);
+    const g = res.json().data.find((x: { fixture_id: string }) => x.fixture_id === ev!.id);
+    expect(g).toMatchObject({ status: 'live', room: { state: 'open' } });
+  });
+
   it('sem o Chat ao vivo, o acesso à sala não aparece', async () => {
     const { t, home } = await setup('games-nochat', ['core_data', 'communities']);
     const a = await fan(t.key);

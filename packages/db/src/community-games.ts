@@ -30,6 +30,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Jogos em andamento ou recém-terminados entram na lista por esta margem antes de agora. */
 export const COMMUNITY_GAMES_LOOKBACK_HOURS = 6;
+/** Jogo ainda em andamento entra mesmo começado antes da margem, até este teto (fornecedor que esqueceu de encerrar). */
+const IN_PLAY_MAX_DAYS = 3;
 
 export async function anchorGames(
   db: Database,
@@ -46,6 +48,7 @@ export async function anchorGames(
   if (anchorType !== 'sport' && !UUID.test(anchorId)) return [];
   const from = new Date(input.now.getTime() - COMMUNITY_GAMES_LOOKBACK_HOURS * 3_600_000).toISOString();
   const to = new Date(input.now.getTime() + input.days * 86_400_000).toISOString();
+  const inPlayFrom = new Date(input.now.getTime() - IN_PLAY_MAX_DAYS * 86_400_000).toISOString();
   const anchor =
     anchorType === 'sport'
       ? sql`e.sport = ${anchorId}`
@@ -59,6 +62,7 @@ export async function anchorGames(
                          where ep.event_id = e.id and r.person_id = ${anchorId}::uuid
                            and r.role in ('player', 'coach')
                            and (r.season_id is null or r.season_id = e.season_id)
+                           and (r.valid_from is null or r.valid_from <= (e.starts_at at time zone 'UTC')::date)
                            and (r.valid_to is null or r.valid_to >= (e.starts_at at time zone 'UTC')::date))`;
   // o esporte inteiro tem milhares de jogos: os mais importantes primeiro; nas outras Âncoras, a ordem do calendário
   const order =
@@ -87,7 +91,11 @@ export async function anchorGames(
              where ep.event_id = e.id) as participants
       from core.event e
       left join core.competition c on c.id = e.competition_id
-     where e.starts_at >= ${from}::timestamptz and e.starts_at < ${to}::timestamptz
+     where e.starts_at < ${to}::timestamptz
+       -- recém-começados e recém-terminados pela margem; o jogo ainda em andamento entra mesmo se começou antes
+       -- (jogo longo), até o teto de 3 dias
+       and (e.starts_at >= ${from}::timestamptz
+            or (e.status in ('live', 'break', 'suspended') and e.starts_at >= ${inPlayFrom}::timestamptz))
        and not e.is_provisional
        and ${anchor}
      order by ${order}
