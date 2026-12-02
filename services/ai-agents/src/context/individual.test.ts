@@ -114,6 +114,52 @@ describe('F1: o que está em jogo no campeonato (#1492)', () => {
   });
 });
 
+describe('F1: o validador e o título (#1492)', () => {
+  const check = (facts: IndividualFacts, text: string) =>
+    checkGeneratedText(text, { locale: 'pt-BR', facts: individualFactSheet(facts), surface: 'tv' }).map(
+      (v) => v.kind,
+    );
+
+  it('título em aberto: ninguém do topo é campeão; decidido: só o líder', () => {
+    const open = buildF1Facts({ ...vegas, racesAfter: 5, sprintsAfter: 2 }, 'scenario')!;
+    expect(open.championship?.title).toBe('open');
+    expect(check(open, 'Max Verstappen é campeão do Mundial.')).toContain('wrong_outcome');
+    expect(check(open, 'Norris se sagrou campeão.')).toContain('wrong_outcome');
+    const decided = buildF1Facts({ ...vegas, racesAfter: 0, sprintsAfter: 0 }, 'recap');
+    const won = buildF1Facts(
+      {
+        ...vegas,
+        racesAfter: 0,
+        sprintsAfter: 0,
+        result: [{ name: 'George Russell', position: 1, team: 'Mercedes' }],
+      },
+      'recap',
+    )!;
+    expect(decided).toBeNull();
+    expect(won.championship?.title).toBe('decided');
+    expect(check(won, 'Max Verstappen é campeão do Mundial.')).not.toContain('wrong_outcome');
+    expect(check(won, 'Lando Norris é campeão do Mundial.')).toContain('wrong_outcome');
+  });
+
+  it('as equipes do campeonato de construtores são citáveis', () => {
+    const facts = buildF1Facts(
+      {
+        ...vegas,
+        constructors: [
+          { name: 'McLaren', points: 608, rank: 1 },
+          { name: 'Ferrari', points: 557, rank: 2 },
+          { name: 'Red Bull Racing', points: 544, rank: 3 },
+        ],
+      },
+      'scenario',
+    )!;
+    expect(facts.teams).toEqual(['McLaren', 'Ferrari', 'Red Bull Racing']);
+    expect(check(facts, 'Max Verstappen, da Red Bull Racing, lidera o Mundial.')).not.toContain(
+      'unknown_name',
+    );
+  });
+});
+
 describe('MMA: card, categoria e cartel (#1492)', () => {
   it('cenário da luta principal com o cartel dos dois', () => {
     const facts = buildMmaFacts(mma, 'scenario')!;
@@ -152,6 +198,23 @@ describe('MMA: card, categoria e cartel (#1492)', () => {
     // vitória sem vencedor informado: sem texto
     expect(buildMmaFacts({ ...mma, result: { winner: null, method: 'ko', round: 1 } }, 'recap')).toBeNull();
     expect(buildMmaFacts(mma, 'recap')).toBeNull();
+  });
+
+  it('o validador barra o vencedor trocado, pelo nome ou pelo sobrenome', () => {
+    const ko = buildMmaFacts({ ...mma, result: { winner: 'red', method: 'ko', round: 1 } }, 'recap')!;
+    const check = (text: string, locale: 'pt-BR' | 'es-AR' | 'en' = 'pt-BR') =>
+      checkGeneratedText(text, { locale, facts: individualFactSheet(ko), surface: 'tv' }).filter(
+        (v) => v.kind === 'wrong_outcome',
+      );
+    expect(check('Jamahal Hill venceu Alex Pereira por nocaute no round 1.')).toHaveLength(1);
+    expect(check('Hill derrotou Pereira no round 1.')).toHaveLength(1);
+    expect(check('Pereira perdeu para Hill no primeiro round.')).toHaveLength(1);
+    expect(check('Hill beat Pereira by knockout in round 1.', 'en')).toHaveLength(1);
+    expect(check('Hill venció a Pereira por nocaut en el round 1.', 'es-AR')).toHaveLength(1);
+    // o certo passa, inclusive na voz passiva e com quem perdeu como objeto
+    expect(check('Pereira venceu Hill por nocaute no round 1.')).toEqual([]);
+    expect(check('Hill perdeu para Pereira no round 1.')).toEqual([]);
+    expect(check('Pereira knocked out Hill in round 1.', 'en')).toEqual([]);
   });
 
   it('o prompt não deixa falar de ranking nem cinturão (o fornecedor não tem ranking)', () => {

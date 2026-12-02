@@ -34,7 +34,11 @@ export interface FactSheet {
    * Desfecho do confronto decidido (mata-mata): nomes de quem passou/foi campeão e de quem caiu. Ausente =
    * não checa (confronto em aberto ou fora do mata-mata).
    */
-  outcome?: { winners: readonly string[]; losers: readonly string[] };
+  /**
+   * `duel`: confronto de um contra um (luta): "venceu", "derrotou" e "perdeu" também contam como desfecho. Fora
+   * dele não contam (no futebol, vencer o jogo não é passar no confronto).
+   */
+  outcome?: { winners: readonly string[]; losers: readonly string[]; duel?: boolean };
   /** Minutos citáveis (resumo). Ausente = minutos só são checados como números. */
   minutes?: readonly FactMinute[];
 }
@@ -353,6 +357,22 @@ const OUTCOME_VERBS: Record<AgentLanguage, { advance: RegExp; out: RegExp; objec
  * Verbo que não afirma o desfecho de quem vem antes: negação ("não se classificou"), infinitivo ("perto de ser
  * eliminado", "evitou ser eliminado") e clivada ("quem avançou foi o X", o sujeito vem depois).
  */
+/** Desfecho de um duelo (`outcome.duel`): quem venceu a luta (`win`) e quem perdeu (`lose`). */
+const DUEL_VERBS: Record<AgentLanguage, { win: RegExp; lose: RegExp }> = {
+  pt: {
+    win: /\b(?:venceu|vence|derrotou|derrota|bateu|superou|finalizou|nocauteou|ganhou (?:de|a luta|por))\b/g,
+    lose: /\b(?:perdeu|perde|foi derrotad[oa]|foi finalizad[oa]|foi nocautead[oa])\b/g,
+  },
+  es: {
+    win: /\b(?:vencio|vence|derroto|derrota|supero|finalizo|noqueo|gano (?:a|la pelea|por))\b/g,
+    lose: /\b(?:perdio|pierde|fue derrotad[oa]|fue finalizad[oa]|fue noquead[oa])\b/g,
+  },
+  en: {
+    win: /\b(?:beat|beats|defeated|defeats|submitted|stopped|knocked out|won (?:the fight|by|over))\b/g,
+    lose: /\b(?:lost|loses|was defeated|was submitted|was stopped|was knocked out)\b/g,
+  },
+};
+
 const NOT_AN_OUTCOME =
   /\b(nao|no|nunca|sem|sin|ser|evitou|evitar|evito|quase|casi|quem|quien|not|never|without|be|avoided|avoid|nearly|almost|who|failed to|could|can|would|might|may|chance to|hopes? to)\s+(?:(?:se|foi|fue|esta|esteve|ser|be|been|have|has)\s+)?$/;
 /** Oração relativa entre o time e o verbo: "o Corinthians, que foi eliminado", "…nos pênaltis, que acabou eliminado". */
@@ -634,10 +654,12 @@ function outcomeViolations(
     return before.find((x) => !verbs.objectMarker.test(normalized.slice(0, x.start)));
   };
   const out: string[] = [];
-  for (const [re, wrongIfWinner] of [
+  const checks: (readonly [RegExp, boolean])[] = [
     [verbs.advance, false],
     [verbs.out, true],
-  ] as const) {
+  ];
+  if (outcome.duel) checks.push([DUEL_VERBS[lang].win, false], [DUEL_VERBS[lang].lose, true]);
+  for (const [re, wrongIfWinner] of checks) {
     for (const m of normalized.matchAll(re)) {
       if (NOT_AN_OUTCOME.test(normalized.slice(0, m.index))) continue;
       const subject = subjectBefore(m.index);
@@ -672,7 +694,7 @@ export class FactSheetBuilder {
     assist: new Set<string>(),
     missed_penalty: new Set<string>(),
   };
-  private outcomeSides: { winners: string[]; losers: string[] } | null = null;
+  private outcomeSides: { winners: string[]; losers: string[]; duel?: boolean } | null = null;
   private readonly minutes: FactMinute[] = [];
   private withResults = false;
   private withMinutes = false;
@@ -718,11 +740,16 @@ export class FactSheetBuilder {
   outcome(
     winners: readonly (string | null | undefined)[],
     losers: readonly (string | null | undefined)[],
+    opts: { duel?: boolean } = {},
   ): this {
     const clean = (list: readonly (string | null | undefined)[]) => [
       ...new Set(list.filter((v): v is string => !!v && !!v.trim()).map((v) => v.trim())),
     ];
-    this.outcomeSides = { winners: clean(winners), losers: clean(losers) };
+    this.outcomeSides = {
+      winners: clean(winners),
+      losers: clean(losers),
+      ...(opts.duel ? { duel: true } : {}),
+    };
     return this;
   }
 

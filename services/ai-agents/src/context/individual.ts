@@ -76,6 +76,8 @@ export interface F1Facts {
     title: F1TitleStatus;
   } | null;
   result: { winner: string; winner_team: string | null; podium: string[] } | null;
+  /** As equipes do campeonato de construtores (citáveis: o texto pode nomear a equipe de um piloto). */
+  teams: string[];
 }
 
 /** Pontos que ainda estão em jogo: corridas e sprints que faltam. */
@@ -131,8 +133,17 @@ export function buildF1Facts(input: F1Input, kind: 'scenario' | 'recap'): F1Fact
           podium: ordered.slice(0, 3).map((r) => r.name),
         }
       : null,
+    teams: [...input.constructors].sort((a, b) => a.rank - b.rank).map((r) => r.name),
   };
 }
+
+/** O nome completo e o sobrenome (o texto costuma citar o atleta só pelo sobrenome). */
+const nameForms = (name: string | null | undefined): string[] => {
+  if (!name?.trim()) return [];
+  const parts = name.trim().split(/\s+/);
+  const last = parts.at(-1)!;
+  return parts.length > 1 && last.length > 3 ? [name.trim(), last] : [name.trim()];
+};
 
 function f1FactSheet(facts: F1Facts): FactSheet {
   const b = new FactSheetBuilder().name(
@@ -146,12 +157,18 @@ function f1FactSheet(facts: F1Facts): FactSheet {
   );
   if (facts.circuit) b.name(facts.circuit);
   b.number(facts.round, facts.total_rounds, facts.races_left_after);
+  b.name(...facts.teams);
   const c = facts.championship;
   if (c) {
     b.name(c.leader.name).number(c.leader.points);
     if (c.second) b.name(c.second.name).number(c.second.points, c.second.gap);
     if (c.third) b.name(c.third.name).number(c.third.points);
     if (c.constructors_leader) b.name(c.constructors_leader.name).number(c.constructors_leader.points);
+    // campeão só com o título decidido; em aberto, ninguém do topo pode aparecer como campeão
+    const top = [c.leader.name, c.second?.name, c.third?.name].flatMap(nameForms);
+    if (c.title === 'decided')
+      b.outcome(nameForms(c.leader.name), top.slice(nameForms(c.leader.name).length));
+    else b.outcome([], top);
   }
   if (facts.result) {
     b.name(facts.result.winner, ...facts.result.podium);
@@ -356,6 +373,9 @@ function mmaFactSheet(facts: MmaFacts): FactSheet {
     if (rec) b.number(rec.wins, rec.losses, rec.draws).score(rec.wins, rec.losses);
   if (facts.result) {
     b.name(...Object.values(facts.result.method_label)).number(facts.result.round);
+    // quem venceu a luta não pode aparecer como derrotado (nem o contrário)
+    if (facts.result.winner && facts.result.loser)
+      b.outcome(nameForms(facts.result.winner), nameForms(facts.result.loser), { duel: true });
   }
   // o número do evento no nome do card ("UFC 300") é citável
   for (const n of (facts.card ?? '').match(/\d+/g) ?? []) b.number(Number(n));

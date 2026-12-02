@@ -133,6 +133,12 @@ interface LoadedEvent {
   }[];
 }
 
+/** Esporte de um evento (o `--evento` dos CLIs escolhe o agente por ele); desconhecido = null. */
+export async function eventSport(db: Database, id: string): Promise<string | null> {
+  const [row] = await db.select({ sport: event.sport }).from(event).where(eq(event.id, id)).limit(1);
+  return row?.sport ?? null;
+}
+
 async function loadEvent(db: Database, id: string): Promise<LoadedEvent | null> {
   const [row] = await db
     .select({
@@ -253,7 +259,7 @@ async function f1Facts(db: Database, ev: LoadedEvent, kind: ContextKind): Promis
         (s) => s.stageId === ev.stageId && s.startsAt < ev.startsAt && s.status !== 'finished',
       ),
       drivers: table('drivers').slice(0, 3),
-      constructors: table('constructors').slice(0, 1),
+      constructors: table('constructors'),
       ...(kind === 'recap' ? { result } : {}),
     },
     kind,
@@ -279,25 +285,39 @@ export function parseMmaRecord(body: unknown): MmaRecord | null {
   return { wins, losses, draws: n('draw', 'draws') ?? 0 };
 }
 
-async function mmaRecord(db: Database, providerId: string | null): Promise<MmaRecord | null> {
+/** Cartel mais velho que isso não entra: pode não contar a última luta do atleta (o espelho busca perto da luta). */
+const MMA_RECORD_MAX_AGE_DAYS = 60;
+
+async function mmaRecord(db: Database, providerId: string | null, now: Date): Promise<MmaRecord | null> {
   if (!providerId) return null;
+  const seen = sql`coalesce(${apiResponse.lastSeenAt}, ${apiResponse.fetchedAt})`;
+  const since = new Date(now.getTime() - MMA_RECORD_MAX_AGE_DAYS * 86_400_000);
+  // provider + sport + endpoint + coalesce(visto): desce o `api_response_endpoint_seen_idx` só nas linhas de
+  // `/fighters/records`, sem varrer o raw do MMA
   const [row] = await db
     .select({ body: apiResponse.body })
     .from(apiResponse)
     .where(
       and(
+        eq(apiResponse.provider, 'api-sports'),
         eq(apiResponse.sport, 'mma'),
         eq(apiResponse.endpoint, '/fighters/records'),
+        sql`${seen} >= ${since.toISOString()}`,
         eq(apiResponse.statusCode, 200),
         sql`(${apiResponse.params} ->> 'id') = ${providerId}`,
       ),
     )
-    .orderBy(desc(apiResponse.fetchedAt))
+    .orderBy(desc(seen))
     .limit(1);
   return row ? parseMmaRecord(row.body) : null;
 }
 
-async function mmaFacts(db: Database, ev: LoadedEvent, kind: ContextKind): Promise<IndividualFacts | null> {
+async function mmaFacts(
+  db: Database,
+  ev: LoadedEvent,
+  kind: ContextKind,
+  now: Date,
+): Promise<IndividualFacts | null> {
   const fighters = (ev.summary['fighters'] ?? {}) as Record<string, { id?: unknown } | undefined>;
   const red = ev.participants.find((p) => p.side === 'corner_red');
   const blue = ev.participants.find((p) => p.side === 'corner_blue');
@@ -313,8 +333,8 @@ async function mmaFacts(db: Database, ev: LoadedEvent, kind: ContextKind): Promi
       weightClass: wc
         ? { pt: wc.name['pt-BR'] ?? wc.code, es: wc.name['es'] ?? wc.code, en: wc.name['en'] ?? wc.code }
         : null,
-      red: { name: red.name, record: kind === 'scenario' ? await mmaRecord(db, pid('first')) : null },
-      blue: { name: blue.name, record: kind === 'scenario' ? await mmaRecord(db, pid('second')) : null },
+      red: { name: red.name, record: kind === 'scenario' ? await mmaRecord(db, pid('first'), now) : null },
+      blue: { name: blue.name, record: kind === 'scenario' ? await mmaRecord(db, pid('second'), now) : null },
       result: outcome ? { winner, method: outcome.method, round: outcome.round } : null,
     },
     kind,
@@ -370,7 +390,7 @@ export async function runIndividualAgent(db: Database, opts: IndividualRunOption
         continue;
       }
       const facts =
-        ev.sport === 'formula-1' ? await f1Facts(db, ev, opts.kind) : await mmaFacts(db, ev, opts.kind);
+        ev.sport === 'formula-1' ? await f1Facts(db, ev, opts.kind) : await mmaFacts(db, ev, opts.kind, now);
       if (!facts) {
         item.reason =
           ev.sport === 'formula-1'

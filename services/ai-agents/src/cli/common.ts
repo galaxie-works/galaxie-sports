@@ -194,6 +194,7 @@ export function printAgentReport(report: AgentRunReport, plan: boolean): void {
     console.log(
       `status: budget_skipped · ${report.budgetSkipped} evento(s) com o texto determinístico (orçamento de IA recusou)`,
     );
-    process.exitCode = EXIT_BUDGET_SKIPPED;
+    // um erro de outro relatório da mesma execução (futebol, depois F1/MMA) vale mais que o orçamento
+    if (process.exitCode !== 1) process.exitCode = EXIT_BUDGET_SKIPPED;
   }
 }

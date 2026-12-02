@@ -18,7 +18,7 @@ import {
   runtimeEnv,
 } from './common.js';
 import { aiContentSports, moduleTiers } from '../common/tiers.js';
-import { runIndividualAgent } from '../context/individual-run.js';
+import { eventSport, runIndividualAgent } from '../context/individual-run.js';
 import { isIndividualSport } from '../context/individual.js';
 
 const { values } = parseArgs({
@@ -43,27 +43,32 @@ try {
   const limit = intFlag(values.limite, 'limite');
   const locales = localesFlag(values.locales);
   const env = await runtimeEnv(db);
-  const report = await runRecapAgent(db, {
-    llm,
-    priorityOf: await priorityFor(db),
-    budgetDay: await budgetDayFor(db),
-    plan: values.plan,
-    force: values.forcar,
-    ...(values.evento ? { eventId: values.evento } : {}),
-    ...(lookback !== undefined ? { lookbackHours: lookback } : {}),
-    // tiers do módulo `ai-content` do painel (MODULES_FOOTBALL); --tier vale por cima
-    tiers: moduleTiers(env, 'ai-content'),
-    ...(tier !== undefined ? { maxTier: tier } : {}),
-    ...(limit !== undefined ? { limit } : {}),
-    ...(locales ? { locales } : {}),
-    // validade do carimbo do insumo (painel › IA, RECAP_INPUT_MAX_AGE_HOURS)
-    inputMaxAgeMs: recapInputMaxAgeMs(env),
-  });
-  printAgentReport(report, values.plan);
+  // --evento: só o agente do esporte do evento (F1 e MMA no individual, os demais no do futebol)
+  const evSport = values.evento ? await eventSport(db, values.evento) : null;
+  const onlyIndividual = evSport !== null && isIndividualSport(evSport);
+  if (!onlyIndividual) {
+    const report = await runRecapAgent(db, {
+      llm,
+      priorityOf: await priorityFor(db),
+      budgetDay: await budgetDayFor(db),
+      plan: values.plan,
+      force: values.forcar,
+      ...(values.evento ? { eventId: values.evento } : {}),
+      ...(lookback !== undefined ? { lookbackHours: lookback } : {}),
+      // tiers do módulo `ai-content` do painel (MODULES_FOOTBALL); --tier vale por cima
+      tiers: moduleTiers(env, 'ai-content'),
+      ...(tier !== undefined ? { maxTier: tier } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+      ...(locales ? { locales } : {}),
+      // validade do carimbo do insumo (painel › IA, RECAP_INPUT_MAX_AGE_HOURS)
+      inputMaxAgeMs: recapInputMaxAgeMs(env),
+    });
+    printAgentReport(report, values.plan);
+  }
   // F1 e MMA (#1492): os esportes com o `ai-context` ligado no painel e gerador aqui
   const sports = aiContentSports(env);
   const individual = Object.fromEntries(Object.entries(sports).filter(([api]) => isIndividualSport(api)));
-  if (Object.keys(individual).length || values.evento) {
+  if (values.evento ? onlyIndividual : Object.keys(individual).length) {
     const other = await runIndividualAgent(db, {
       kind: 'recap',
       sports: individual,
