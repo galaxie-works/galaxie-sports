@@ -138,6 +138,26 @@ export function sportOf(rel: string): KnowledgeSport | null {
   return (KNOWLEDGE_SPORTS as readonly string[]).includes(first) ? (first as KnowledgeSport) : null;
 }
 
+/** Esportes do mais longo ao mais curto: `formula-1-x.yaml` casa com `formula-1`, nunca com um prefixo menor. */
+const SPORTS_LONGEST_FIRST = [...KNOWLEDGE_SPORTS].sort((a, b) => b.length - a.length);
+
+/**
+ * Esporte de qualquer arquivo da base: a pasta (`football/teams/br.yaml`) ou, nas competições, o começo do nome do
+ * arquivo (`competitions/football.yaml`, `competitions/football-europe-world.yaml`). É a mesma regra do
+ * `sourceFileSport` (SQL, sobre o `source_file` gravado nos perfis). Null quando o arquivo não diz o esporte.
+ */
+export function sportOfKnowledgeFile(rel: string): KnowledgeSport | null {
+  const folder = sportOf(rel);
+  if (folder) return folder;
+  const m = /^competitions\/([a-z0-9-]+)\.ya?ml$/.exec(rel);
+  if (!m) return null;
+  const base = m[1]!;
+  return SPORTS_LONGEST_FIRST.find((s) => base === s || base.startsWith(`${s}-`)) ?? null;
+}
+
+/** Expressão regular do `sourceFileSport`: `data/knowledge/[competitions/]<esporte>` seguido de `/`, `-` ou `.`. */
+export const SOURCE_FILE_SPORT_PATTERN = `^data/knowledge/(?:competitions/)?(${SPORTS_LONGEST_FIRST.join('|')})[-/.]`;
+
 async function listYamlFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const out: string[] = [];
@@ -249,7 +269,7 @@ export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): Knowled
             ...t,
             countryCode: t.entry.country ?? '',
             kind: 'national_team',
-            sport: 'football',
+            sport: sportOf(file.rel)!,
             listKey: 'teams',
             textLocale,
           });
