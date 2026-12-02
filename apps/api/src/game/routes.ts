@@ -249,7 +249,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const { limit } = parseInput(RankingQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const period = resolveRankingPeriod(params.period, program.timeZone, now());
-    const rows = await readRanking(db(), { ...program, period, limit });
+    const rows = await readRanking(db(), { ...program, period, limit, viewerProfileId: fan.profileId });
     reply.header('cache-control', 'private, max-age=30');
     const out: Ranking = {
       data: {

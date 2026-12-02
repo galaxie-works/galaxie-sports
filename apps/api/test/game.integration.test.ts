@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb, createDb, event, runMigrations, sport, type Database } from '@galaxie/db';
+import { closeDb, createDb, event, fanProfile, runMigrations, sport, type Database } from '@galaxie/db';
 import { INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
 import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -360,6 +360,23 @@ describe('Palpite e Ranking (#942)', () => {
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
     const meC = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(c.token) });
     expect(meC.json().data).toMatchObject({ position: null, points: 0 });
+
+    // responsável autorizou pela Galaxie sem `ranking` (#1108): segue na contagem, sem o apelido para os outros
+    const bId = (ranking.json().data.entries as { profile_id: string }[])[1]!.profile_id;
+    await db
+      .update(fanProfile)
+      .set({ guardianStatus: 'granted', guardianConsentId: 'galaxie:teste', guardianFeatures: ['read'] })
+      .where(eq(fanProfile.id, bId));
+    const hidden = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(hidden.json().data.entries[1]).toMatchObject({ position: 2, profile_id: bId, nickname: null, points: 40 });
+    const own = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(b.token) });
+    expect(own.json().data.entries[1]).toMatchObject({ nickname: expect.any(String), is_me: true });
+    await db
+      .update(fanProfile)
+      .set({ guardianFeatures: ['read', 'ranking'] })
+      .where(eq(fanProfile.id, bId));
+    const shown = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(shown.json().data.entries[1].nickname).toEqual(expect.any(String));
 
     // outro cliente não vê este Ranking
     const other = await tenantKey('game-b', ['core_data', 'gamification']);
