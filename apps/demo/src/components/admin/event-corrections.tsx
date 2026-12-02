@@ -164,7 +164,7 @@ function CorrectionForm({ event, onClose }: { event: CorrectionEvent; onClose: (
             onValueChange={(v) => setStatus((v as CorrectionStatus | null) ?? null)}
           >
             <SelectTrigger id={`${base}-status`} size="sm" className="w-48">
-              <SelectValue />
+              <SelectValue placeholder={F.statusPlaceholder} />
             </SelectTrigger>
             <SelectContent>
               {statusItems.map((i) => (
@@ -212,7 +212,11 @@ function CorrectionForm({ event, onClose }: { event: CorrectionEvent; onClose: (
       <ReasonField id={`${base}-reason`} value={reason} onChange={setReason} />
       <ErrorNote error={error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={pending || !reason.trim()}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={pending || !reason.trim() || (field === 'status' && !status)}
+        >
           {pending ? <Spinner /> : <FilePen />}
           {F.submit}
         </Button>

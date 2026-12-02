@@ -141,7 +141,8 @@ export async function searchCorrectionEvents(query: string): Promise<CorrectionE
   let params: unknown[];
   if (/^\d+$/.test(q)) {
     where = `exists (select 1 from core.provider_map m
-                      where m.entity_type = 'event' and m.entity_id = e.id and m.provider_id = $1)`;
+                      where m.provider = 'api-sports' and m.entity_type = 'event'
+                        and m.entity_id = e.id and m.provider_id = $1)`;
     params = [q];
   } else if (UUID.test(q)) {
     where = 'e.id = $1::uuid';

@@ -92,8 +92,6 @@ export async function revokeCorrection(input: {
               ? t.notFound
               : t.invalid,
       };
-    // dois "desfazer" ao mesmo tempo: o índice único em `revokes` barra o segundo
-    if ((err as { code?: string })?.code === '23505') return { ok: false, error: t.alreadyRevoked };
     console.error('[ajustes] falha ao desfazer a correção do jogo', err);
     return { ok: false, error: t.generic };
   }
