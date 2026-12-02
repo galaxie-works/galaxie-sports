@@ -17,6 +17,8 @@ import {
   runtimeEnv,
 } from './common.js';
 import { aiContentSports, moduleTiers } from '../common/tiers.js';
+import { runIndividualAgent } from '../context/individual-run.js';
+import { isIndividualSport } from '../context/individual.js';
 
 const { values } = parseArgs({
   options: {
@@ -54,8 +56,27 @@ try {
     ...(locales ? { locales } : {}),
   });
   printAgentReport(report, values.plan);
-  // na prévia: ligado no painel para outros esportes, mas o gerador ainda é só do futebol (#1490, #1491)
-  const pending = Object.entries(aiContentSports(await runtimeEnv(db)));
+  // F1 e MMA (#1492): os esportes com o `ai-context` ligado no painel e gerador aqui
+  const sports = aiContentSports(await runtimeEnv(db));
+  const individual = Object.fromEntries(Object.entries(sports).filter(([api]) => isIndividualSport(api)));
+  if (Object.keys(individual).length || values.evento) {
+    const other = await runIndividualAgent(db, {
+      kind: 'scenario',
+      sports: individual,
+      ...(values.evento ? { eventId: values.evento } : {}),
+      llm,
+      priorityOf: await priorityFor(db),
+      budgetDay: await budgetDayFor(db),
+      plan: values.plan,
+      force: values.forcar,
+      ...(horizon !== undefined ? { hours: horizon } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+      ...(locales ? { locales } : {}),
+    });
+    printAgentReport(other, values.plan);
+  }
+  // na prévia: ligado no painel para outros esportes, mas sem gerador ainda (#1490, #1491)
+  const pending = Object.entries(sports).filter(([api]) => !isIndividualSport(api));
   if (values.plan && pending.length)
     console.log(
       `ai-content ligado sem gerador ainda: ${pending.map(([api, t]) => `${api} (tier ${t.join(', ')})`).join('; ')}`,
