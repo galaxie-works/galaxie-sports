@@ -186,9 +186,9 @@ const caseSeverity = (v: Verdict) => v.severity * 25;
 /** Chave do lote: o mesmo cliente, o mesmo escopo e o mesmo módulo. */
 const batchKey = (item: ModerationItem) => {
   const scope = scopeOf(item);
-  // com contexto do lugar (gírias por idioma, #981), o idioma separa o lote: cada um leva as gírias dele
-  const lang = item.context ? (item.locale ?? 'pt').slice(0, 2) : '';
-  return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}|${lang}`;
+  // com contexto do lugar (gírias por locale, #981), o locale inteiro separa o lote: es-AR e es-MX têm gírias próprias
+  const locale = item.context ? (item.locale ?? 'pt-BR') : '';
+  return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}|${locale}`;
 };
 
 /** Imagem no caso: o tipo e a referência do arquivo (o caso apaga junto com o conteúdo, pelo relógio da ficha). */
