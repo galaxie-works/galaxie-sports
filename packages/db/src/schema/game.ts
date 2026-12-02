@@ -298,7 +298,14 @@ export const gameCatalogAchievement = game.table(
     category: text('category').$type<GameAchievementCategory>().notNull(),
     /** Família (Fidelidade, Palpites, Explorador...), para agrupar na estante. */
     family: text('family').notNull(),
+    /** Coleção de Cartas a que a Conquista pertence (`common.predictions`), do Catálogo (#1275, #1281). */
+    collection: text('collection'),
     rule: jsonb('rule').$type<Record<string, unknown>>().notNull(),
+    /** Caminhos do contrato de dados que a regra lê (`docs/gamificacao/catalogo/regras/contrato-dados.md`). */
+    requiresData: text('requires_data')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Conquista de momento não tem Degrau: é única. */
     stepped: boolean('stepped').notNull().default(true),
     /** Versão sazonal além da vitalícia. */

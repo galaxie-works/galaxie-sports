@@ -185,6 +185,48 @@ describe('schema game', () => {
     expect(ar!.rule_version).toBe(1);
   });
 
+  it('Catálogo importado (#1275): as 9 antigas mantêm Degraus e bônus; o motor só vê o que sabe contar', async () => {
+    const legacy = await pg<{ id: string; steps: string }[]>`
+      select a.id, string_agg(s.step || ':' || s.threshold || ':' || s.bonus_points || ':' || s.card_key, ',' order by s.step) as steps
+        from game.catalog_achievement a join game.catalog_step s on s.achievement_id = a.id
+       where a.id in ('predictions.correct', 'predictions.exact_score', 'predictions.placed', 'loyalty.watched')
+       group by a.id order by a.id`;
+    expect(legacy).toEqual([
+      {
+        id: 'loyalty.watched',
+        steps:
+          '1:1:0:loyalty.watched.1,2:5:0:loyalty.watched.2,3:15:0:loyalty.watched.3,4:38:0:loyalty.watched.4,5:100:0:loyalty.watched.5',
+      },
+      {
+        id: 'predictions.correct',
+        steps:
+          '1:3:20:predictions.correct.1,2:10:40:predictions.correct.2,3:30:80:predictions.correct.3,4:75:150:predictions.correct.4,5:200:300:predictions.correct.5',
+      },
+      {
+        id: 'predictions.exact_score',
+        steps:
+          '1:1:20:predictions.exact_score.1,2:3:40:predictions.exact_score.2,3:10:80:predictions.exact_score.3,4:25:150:predictions.exact_score.4,5:60:300:predictions.exact_score.5',
+      },
+      {
+        id: 'predictions.placed',
+        steps:
+          '1:5:0:predictions.placed.1,2:15:0:predictions.placed.2,3:40:0:predictions.placed.3,4:100:0:predictions.placed.4,5:250:0:predictions.placed.5',
+      },
+    ]);
+    const [counts] = await pg<{ total: number; active: number }[]>`
+      select count(*)::int as total, count(*) filter (where active)::int as active from game.catalog_achievement`;
+    expect(counts?.total).toBe(360);
+    // nenhuma regra ativa tem parte que o motor ainda não lê (where, count, moment)
+    const unsupported = await pg`select id from game.catalog_achievement
+      where active and (rule ? 'where' or rule ? 'count' or rule->>'input' = 'moment')`;
+    expect(unsupported).toEqual([]);
+    expect(counts?.active).toBeGreaterThanOrEqual(8);
+    const [lvl] = await pg<
+      { name: string }[]
+    >`select name->>'pt' as name from game.level_def where level = 10`;
+    expect(lvl?.name).toBe('Lenda da arquibancada');
+  });
+
   it('nenhuma tabela tem coluna de compra ou pagamento', async () => {
     const cols = await pg`select table_name, column_name from information_schema.columns
       where table_schema = 'game' and column_name ~ '(purchase|order|payment|price|shop|checkout)'`;

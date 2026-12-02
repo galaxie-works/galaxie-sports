@@ -143,6 +143,11 @@ jobs:
       - name: Testes do status dos PRs
         run: pnpm test:status-prs
 
+      # Catálogo de Conquistas (#1275): formato, ids, Degraus, raridade, caminhos do contrato de dados e três idiomas.
+      # Roda sempre (menos de 1 s); o importador (`pnpm game:catalog:import`) roda o mesmo validador antes de gerar SQL.
+      - name: Catálogo da Gamificação
+        run: node docs/gamificacao/catalogo/_validar.mjs
+
       - name: Build
         run: pnpm exec turbo run build $AFFECTED $BUILD_FILTER
 
