@@ -2624,6 +2624,8 @@ export interface WidgetTexts {
     status: Record<'published' | 'closed', string>;
     /** "De {from} a {to}". */
     window: string;
+    /** "A partir de {from}". */
+    from: string;
     /** "Ranking do ano {year}". */
     year: string;
     /** "Ranking de {month}". */
@@ -2635,7 +2637,7 @@ export interface WidgetTexts {
     step: string;
     kinds: Record<GsPrizeKind, string>;
     /** "{n} unidades". */
-    quantity: string;
+    quantity: PluralText;
     /** "Valor de referência {value}". */
     value: string;
     regulation: string;
@@ -3391,6 +3393,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       empty: 'Nenhuma Campanha aberta agora.',
       status: { published: 'Aberta', closed: 'Encerrada' },
       window: 'De {from} a {to}',
+      from: 'A partir de {from}',
       year: 'Ranking do ano {year}',
       month: 'Ranking de {month}',
       rank: '{n}º lugar',
@@ -3404,7 +3407,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         experience: 'Experiência',
         badge: 'Selo',
       },
-      quantity: '{n} unidades',
+      quantity: { one: '{n} unidade', other: '{n} unidades' },
       value: 'Valor de referência {value}',
       regulation: 'Ver regulamento',
       hideRegulation: 'Fechar regulamento',
@@ -4156,6 +4159,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       empty: 'No hay campañas abiertas ahora.',
       status: { published: 'Abierta', closed: 'Cerrada' },
       window: 'Del {from} al {to}',
+      from: 'Desde el {from}',
       year: 'Ranking del año {year}',
       month: 'Ranking de {month}',
       rank: '{n}.º puesto',
@@ -4169,7 +4173,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         experience: 'Experiencia',
         badge: 'Insignia',
       },
-      quantity: '{n} unidades',
+      quantity: { one: '{n} unidad', other: '{n} unidades' },
       value: 'Valor de referencia {value}',
       regulation: 'Ver reglamento',
       hideRegulation: 'Cerrar reglamento',
@@ -4908,6 +4912,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       empty: 'No open campaigns right now.',
       status: { published: 'Open', closed: 'Closed' },
       window: 'From {from} to {to}',
+      from: 'From {from}',
       year: '{year} leaderboard',
       month: '{month} leaderboard',
       rank: '{n}{ord} place',
@@ -4921,7 +4926,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         experience: 'Experience',
         badge: 'Badge',
       },
-      quantity: '{n} units',
+      quantity: { one: '{n} unit', other: '{n} units' },
       value: 'Reference value {value}',
       regulation: 'Official rules',
       hideRegulation: 'Close rules',
@@ -6285,6 +6290,8 @@ export interface GsCampaign {
 
 export interface GsCampaigns {
   program_country: string;
+  /** Fuso do país do programa (IANA): as datas da Campanha valem nele. */
+  time_zone: string;
   campaigns: GsCampaign[];
 }
 
@@ -6312,7 +6319,14 @@ export function sortCampaigns(
   options: { showClosed?: boolean } = {},
 ): GsCampaign[] {
   const { showClosed = true } = options;
-  const end = (c: GsCampaign) => c.ends_at ?? c.period ?? '';
+  // sem fim gravado (Ranking do ano ou do mês), o fim do período; sem nada, por último entre as abertas
+  const end = (c: GsCampaign) =>
+    c.ends_at ??
+    (c.period && /^\d{4}$/.test(c.period)
+      ? `${Number(c.period) + 1}-01-01`
+      : c.period && /^\d{4}-\d{2}$/.test(c.period)
+        ? `${c.period}-32`
+        : '9999');
   const open = campaigns.filter((c) => c.status === 'published').sort((a, b) => end(a).localeCompare(end(b)));
   const closed = showClosed
     ? campaigns.filter((c) => c.status === 'closed').sort((a, b) => end(b).localeCompare(end(a)))

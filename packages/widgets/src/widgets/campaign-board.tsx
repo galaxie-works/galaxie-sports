@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   fillText,
   gameText,
+  pluralText,
   englishOrdinal,
   prizeWhen,
   sortCampaigns,
@@ -62,6 +63,8 @@ function BoardBody({ view = 'campaigns', showClosed = true }: CampaignBoardProps
   const fan = useFanSession();
   const adult = fan.me?.age_band === '18plus';
   const [tab, setTab] = useState<(typeof TABS)[number]>(view);
+  // o Builder troca a opção com o widget montado: a aba acompanha
+  useEffect(() => setTab(view), [view]);
   if (!adult) return <p className="gs-chat-note">{T.adultsOnly}</p>;
   return (
     <div className="gs-group">
@@ -101,6 +104,7 @@ function CampaignList({ showClosed }: { showClosed: boolean }) {
         <li key={c.id}>
           <CampaignItem
             campaign={c}
+            timeZone={data.data!.time_zone}
             achievementNames={names}
             regulationOpen={open === c.id}
             onToggleRegulation={() => setOpen(open === c.id ? null : c.id)}
@@ -111,9 +115,28 @@ function CampaignList({ showClosed }: { showClosed: boolean }) {
   );
 }
 
-function usePeriodText() {
+/** Dia no fuso do programa (as datas da Campanha valem lá, não no fuso de quem vê). */
+function useProgramDate(timeZone: string | undefined) {
+  const fmt = useFormatters();
+  return useMemo(() => {
+    let f: Intl.DateTimeFormat;
+    try {
+      f = new Intl.DateTimeFormat(fmt.intl, { day: '2-digit', month: '2-digit', year: '2-digit', timeZone });
+    } catch {
+      // fuso desconhecido no navegador: o formato padrão do widget
+      return fmt.date;
+    }
+    return (iso: string) => {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '' : f.format(d);
+    };
+  }, [fmt, timeZone]);
+}
+
+function usePeriodText(timeZone: string | undefined) {
   const { texts } = useGalaxieWidget();
   const fmt = useFormatters();
+  const day = useProgramDate(timeZone);
   return (c: GsCampaign): string => {
     const T = texts.campaigns;
     if (c.basis === 'ranking_year' && c.period) return fillText(T.year, { year: c.period });
@@ -129,26 +152,29 @@ function usePeriodText() {
     if (c.starts_at && c.ends_at) {
       // o fim gravado é o começo do dia seguinte (exclusivo): o último dia é um instante antes
       const last = new Date(new Date(c.ends_at).getTime() - 1).toISOString();
-      return fillText(T.window, { from: fmt.date(c.starts_at), to: fmt.date(last) });
+      return fillText(T.window, { from: day(c.starts_at), to: day(last) });
     }
+    if (c.starts_at) return fillText(T.from, { from: day(c.starts_at) });
     return '';
   };
 }
 
 function CampaignItem({
   campaign: c,
+  timeZone,
   achievementNames,
   regulationOpen,
   onToggleRegulation,
 }: {
   campaign: GsCampaign;
+  timeZone: string;
   achievementNames: Map<string, GsAchievementCatalogEntry['name']>;
   regulationOpen: boolean;
   onToggleRegulation: () => void;
 }) {
   const { texts, locale } = useGalaxieWidget();
   const T = texts.campaigns;
-  const period = usePeriodText()(c);
+  const period = usePeriodText(timeZone)(c);
   const title = gameText(c.title, locale);
   const description = gameText(c.description, locale);
   return (
@@ -199,7 +225,7 @@ function PrizeLine({
     const value = new Intl.NumberFormat(fmt.intl, { style: 'currency', currency }).format(p.unit_value);
     extra.push(fillText(T.value, { value }));
   }
-  if (p.quantity) extra.push(fillText(T.quantity, { n: fmt.integer(p.quantity) }));
+  if (p.quantity) extra.push(pluralText(T.quantity, p.quantity, fmt.intl, fmt.integer));
   return (
     <span className="gs-small">
       <strong>{prizeWhen(p, texts, achievementName)}</strong>: {gameText(p.name, locale)}{' '}

@@ -337,6 +337,9 @@ export const Campaigns = z
   .object({
     data: z.object({
       program_country: z.string().length(2),
+      time_zone: z.string().meta({
+        description: 'Fuso do país do programa (IANA): as datas da Campanha e o período valem nele.',
+      }),
       campaigns: z.array(
         z.object({
           id: z.uuid(),

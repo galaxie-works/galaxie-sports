@@ -151,6 +151,43 @@ describe('<CampaignBoard>', () => {
     expect(screen.getByRole('button', { name: T.hideRegulation })).toBeTruthy();
   });
 
+  it('as datas valem no fuso do programa, não no de quem vê', async () => {
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.test"
+        publishableKey="pk_test"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        timeZone="Europe/Lisbon"
+        fetch={createPreviewFetch()}
+        fanToken={PREVIEW_FAN_TOKEN}
+      >
+        <CampaignBoard />
+      </GalaxieWidgetProvider>,
+    );
+    // a encerrada vai de 01/10 a 31/10 em São Paulo (o fim gravado é 01/11 03:00 UTC, exclusivo)
+    expect(await screen.findByText('De 01/10/26 a 31/10/26')).toBeTruthy();
+    expect(screen.getByText(/100 unidades/)).toBeTruthy();
+  });
+
+  it('trocar a aba nas opções acompanha com o widget montado', async () => {
+    const view = renderBoard();
+    await screen.findByText('Craque do Palpite de Dezembro');
+    view.rerender(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.test"
+        publishableKey="pk_test"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={createPreviewFetch()}
+        fanToken={PREVIEW_FAN_TOKEN}
+      >
+        <CampaignBoard view="prizes" />
+      </GalaxieWidgetProvider>,
+    );
+    expect(await screen.findByText('EXEMPLO-20')).toBeTruthy();
+  });
+
   it('sem as encerradas, só a aberta', async () => {
     renderBoard({ showClosed: false });
     await screen.findByText('Craque do Palpite de Dezembro');

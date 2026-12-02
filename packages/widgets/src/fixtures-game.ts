@@ -381,7 +381,7 @@ export function gamePreviewBody(url: URL, init?: RequestInit): unknown {
     return { data: { program_country: 'BR', achievements: list } };
   }
   if (path.endsWith('/v1/campaigns'))
-    return { data: { program_country: 'BR', campaigns: PREVIEW_CAMPAIGNS } };
+    return { data: { program_country: 'BR', time_zone: 'America/Sao_Paulo', campaigns: PREVIEW_CAMPAIGNS } };
   if (path.endsWith('/v1/fans/me/prizes'))
     return { data: { program_country: 'BR', prizes: PREVIEW_FAN_PRIZES } };
   const regulation = /\/v1\/campaigns\/([^/]+)\/regulation$/.exec(path);
