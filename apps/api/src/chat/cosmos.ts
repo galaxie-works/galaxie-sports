@@ -138,15 +138,23 @@ export class ChatCosmos {
     const key = `${tenantId}:${roomId}:${locale}`;
     const hit = this.contexts.get(key);
     if (hit && this.now() - hit.at < CONTEXT_TTL_MS) return hit.value;
-    const value = Promise.all([
+    // uma parte que falha não derruba a outra: sem o jogo, vão as gírias; sem as gírias, vai o jogo
+    const value = Promise.allSettled([
       this.roomFacts(tenantId, roomId),
       this.slang ? this.slang(locale) : Promise.resolve([] as readonly string[]),
-    ])
-      .then(([facts, slang]) => formatRoomContext(facts, slang))
-      .catch((err: unknown) => {
-        console.error('[chat] contexto da sala para a Cosmos indisponível', { tenantId, roomId, err });
-        return '';
-      });
+    ]).then(([facts, slang]) => {
+      for (const r of [facts, slang])
+        if (r.status === 'rejected')
+          console.error('[chat] contexto da sala para a Cosmos incompleto', {
+            tenantId,
+            roomId,
+            err: r.reason,
+          });
+      return formatRoomContext(
+        facts.status === 'fulfilled' ? facts.value : null,
+        slang.status === 'fulfilled' ? slang.value : [],
+      );
+    });
     if (this.contexts.size > CONFIG_CACHE_MAX) this.contexts.clear();
     this.contexts.set(key, { at: this.now(), value });
     return value;

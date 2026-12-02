@@ -702,7 +702,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
           // gírias de torcida do idioma (glossário da base semântica) no contexto da sala (#981, parte 2)
           slang: glossarySlang(() =>
             loadGlossary(...(options.semantic?.knowledgeDir ? [options.semantic.knowledgeDir] : [])).then(
-              (terms) => terms.map((t) => ({ term: t.entry.term, locale: t.locale })),
+              (terms) =>
+                terms.map((t) => ({ term: t.entry.term, locale: t.locale, category: t.entry.category })),
             ),
           ),
         })
