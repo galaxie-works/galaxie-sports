@@ -827,7 +827,7 @@ Last-Event-ID: 1041
 | `topics` | Nomes curtos ou completos; padrão: todos os do plano. Tópico de módulo não contratado → 403 `MODULE_NOT_IN_PLAN` |
 | `Last-Event-ID` / `?last_event_id=` | Retoma: reenvia do `ops.change_feed`, em ordem, as mudanças após esse ID (até 5000; acima disso chega `event: replay_truncated` com `reason: "max_replay"` e o cliente deve recarregar o estado pela REST). O change feed guarda `CHANGE_FEED_RETENTION_DAYS` dias (padrão 7; job `change-feed-prune` do ingestor, que mantém a última mudança de cada entidade e o que os webhooks ainda não leram). ID anterior ao que a retenção já apagou (`ops.change_feed_prune`): o que restou é reenviado e chega `replay_truncated` com `reason: "retention"` |
 | `?token=` | Token curto (5 min) para o `EventSource` do navegador, que não envia headers: `POST /v1/stream/token` (abaixo) |
-| `?key=` | **Obsoleto** desde 28/10/2026, aceito até 27/12/2026: a chave secreta na URL (ver abaixo) |
+| `?key=` | **Obsoleto** desde 28/10/2026, aceito até 27/12/2026 (depois, 401): a chave secreta na URL (ver abaixo) |
 
 Mensagens: `id:` (ID da mudança), `event:` (tópico), `data:` (JSON). O stream começa com `retry: 3000` e, depois da retomada, `event: ready` com `{ "last_event_id": "...", "topics": [...] }`. Heartbeat a cada 15 s (comentário `: hb <ts>`), que mantém proxies e balanceadores com a conexão aberta. A cada heartbeat a chave é revalidada (cache de 60 s do autenticador): chave revogada ou expirada, tenant suspenso ou módulo/esporte retirado do plano encerram o stream com `event: access_revoked` (`{ code, message, detail }`) — a reconexão do `EventSource` recebe então o 401/403. A resposta leva os mesmos headers de segurança e de CORS (`CORS_ORIGINS`) das demais rotas, então `EventSource` de outra origem autorizada funciona.
 
@@ -875,7 +875,9 @@ conectar();
 **`?key=` (obsoleto).** A chave secreta na query fica em histórico do navegador, logs de proxies/CDN e no `Referer`.
 Continua aceita até **27/12/2026**, e a resposta leva `Deprecation: @1793145600`,
 `Sunset: Sun, 27 Dec 2026 00:00:00 GMT` e `Link: </docs>; rel="deprecation"`. A API registra um aviso por tenant por
-dia (`sse.query_key_deprecated`), para o time da Galaxie avisar quem ainda usa. A API remove `key=` e `token=` dos
+dia (`sse.query_key_deprecated`), para o time da Galaxie avisar quem ainda usa. A partir de 27/12/2026 00:00 UTC
+(decisão de 02/12/2026, #1649), `/v1/stream?key=` responde `401 INVALID_KEY` com o detalhe dizendo para trocar
+para o token curto; o corte liga sozinho pela data, sem deploy. A API remove `key=` e `token=` dos
 próprios logs. `?key=` e `?token=` só valem para `/v1/stream`. No servidor ou em apps, use o header `x-galaxie-key`
 (ex.: `fetch` lendo o stream).
 
