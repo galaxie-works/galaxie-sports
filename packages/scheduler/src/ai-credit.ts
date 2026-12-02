@@ -14,6 +14,7 @@
  */
 
 import {
+  parseAgentStatus,
   AI_FUNCTIONS,
   AI_PROVIDER_KEY_ENV,
   aiProvidersInUse,
@@ -188,15 +189,10 @@ export async function checkAiCredit(
 
 const SEVERITY: Record<CreditStatus, number> = { pass: 0, warn: 1, fail: 2 };
 
-/** Agentes desligados em AI_AGENT_STATUS (`agente=off`): as funções só deles não contam. */
+/** Agentes desligados em AI_AGENT_STATUS (`agente=off`), pelo mesmo leitor do painel: as funções só deles não contam. */
 function agentsOff(env: NodeJS.ProcessEnv): Set<string> {
-  return new Set(
-    (env.AI_AGENT_STATUS ?? '')
-      .split(/[\s,]+/)
-      .map((p) => p.split('='))
-      .filter(([, v]) => v?.trim().toLowerCase() === 'off')
-      .map(([k]) => k!.trim()),
-  );
+  const status = parseAgentStatus(env.AI_AGENT_STATUS) ?? {};
+  return new Set(Object.keys(status).filter((k) => status[k] === 'off'));
 }
 
 /**

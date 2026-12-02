@@ -223,4 +223,17 @@ describe('checkAiCreditAll (cada provedor em uso, #1439)', () => {
     expect(r).toEqual({ status: 'pass', detail: { code: 'ok', provider: 'openai', model: 'gpt-6-luna' } });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it('AI_AGENT_STATUS em qualquer formato aceito pelo painel (ponto e vírgula, maiúsculas)', async () => {
+    const fetch = vi.fn(async () => json(200, {}));
+    for (const status of ['REVIEW=off;channels=off;wtw=off', 'Review=OFF ; Channels=off ; WTW=off']) {
+      fetch.mockClear();
+      const r = await checkAiCreditAll(
+        { AI_PROVIDER: 'openai', OPENAI_API_KEY: 'sk', AI_AGENT_STATUS: status },
+        fetch,
+      );
+      expect(r.status).toBe('pass');
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
 });
