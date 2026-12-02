@@ -27,6 +27,7 @@ import {
   type WtwOutputEvidence,
   type WtwRightsOutput,
 } from './schema.js';
+import { callOptions } from '../llm/call-options.js';
 
 export type LlmMeta = Omit<LlmResult<unknown>, 'data'>;
 
@@ -122,7 +123,7 @@ export class WhereToWatchAgent {
         { broadcasterIds: new Map([...holders].filter(([, ids]) => ids.length > 0)) },
       ),
       // inclui o raciocínio do modelo: várias linhas por jogo × país
-      maxOutputTokens: this.options.maxOutputTokens ?? 12_000,
+      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.allocation').maxOutputTokens,
       purpose: allocationPurpose(input.competition.slug, input.round, countries),
       competition: { slug: input.competition.slug },
     });
@@ -175,7 +176,7 @@ export class WhereToWatchAgent {
       webSearch: true,
       allowedDomains: jointAllowedDomains(input.directories),
       // 8+ países com detentores e evidências, mais o raciocínio do modelo
-      maxOutputTokens: this.options.maxOutputTokens ?? 16_000,
+      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.rights').maxOutputTokens,
       purpose: rightsPurpose(input.competition.slug, input.season, countries),
       competition: { slug: input.competition.slug },
     });

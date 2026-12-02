@@ -22,6 +22,7 @@ import {
   WTW_CHANNEL_SCHEMA_NAME,
   type ChannelOutput,
 } from './schema.js';
+import { callOptions } from '../../llm/call-options.js';
 
 export interface ChannelResearchInput {
   competition: { slug: string; name: string };
@@ -100,7 +101,7 @@ export class MatchChannelAgent {
         input.markets.map((m) => m.directory),
         { broadcasterIds: new Map(input.markets.map((m) => [m.directory.country, m.holders])) },
       ),
-      maxOutputTokens: this.options.maxOutputTokens ?? 10_000,
+      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.channel').maxOutputTokens,
       purpose: channelPurpose(input.competition.slug, input.round, input.window, countries),
       // faixa de orçamento pela prioridade da competição (#357)
       competition: { slug: input.competition.slug },
