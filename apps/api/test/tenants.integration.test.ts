@@ -214,6 +214,9 @@ describe('onboarding de tenant', () => {
     const patch = await adminReq('PATCH', `/internal/admin/tenants/${tenantId}`, { plan: 'platinum' });
     expect(patch.statusCode).toBe(400);
     expect(patch.json().errors.map((e: { path: string }) => e.path)).toEqual(['plan']);
+    const list = await adminReq('GET', '/internal/admin/tenants?plan=platinum');
+    expect(list.statusCode).toBe(400);
+    expect(list.json().errors.map((e: { path: string }) => e.path)).toEqual(['plan']);
     const bad = await adminReq('POST', '/internal/admin/tenants', {
       slug: 'x-y',
       name: 'X',

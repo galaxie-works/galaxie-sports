@@ -236,6 +236,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
 
   app.get('/internal/admin/tenants', { config }, async (request) => {
     const q = parseInput(ListTenantsQuery, request.query);
+    knownPlan(q.plan);
     return {
       data: await listTenants(db, {
         limit: q.limit,
