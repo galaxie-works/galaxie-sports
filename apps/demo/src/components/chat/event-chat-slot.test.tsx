@@ -13,7 +13,16 @@ const state = vi.hoisted(() => ({
   focused: null as string | null,
 }));
 
-vi.mock('@/lib/galaxie/demo-modules', () => ({ demoKeyAccess: async () => state.access }));
+// fora de um pedido do Next o `connection()` lança; o slot chama ele antes de ler o relógio (#1647)
+const calls = vi.hoisted(() => [] as string[]);
+const connection = vi.hoisted(() => vi.fn(async () => void calls.push('connection')));
+vi.mock('next/server', () => ({ connection }));
+vi.mock('@/lib/galaxie/demo-modules', () => ({
+  demoKeyAccess: async () => {
+    calls.push('demoKeyAccess');
+    return state.access;
+  },
+}));
 vi.mock('@/lib/client/session', () => ({
   readClientContext: async () =>
     state.role
@@ -54,10 +63,16 @@ beforeEach(() => {
   state.access = null;
   state.role = null;
   state.focused = null;
+  calls.length = 0;
 });
 afterEach(cleanup);
 
 describe('chat na página do jogo (#1389)', () => {
+  it('a decisão é por pedido: connection() vem antes da leitura dos módulos, que olha o relógio (#1647)', async () => {
+    await view();
+    expect(calls).toEqual(['connection', 'demoKeyAccess']);
+  });
+
   it('com o live_chat na chave da demo, o chat monta', async () => {
     state.access = { tenantId: DEMO.id, tenantName: 'Demo', modules: ['core_data', 'live_chat'] };
     await view();
