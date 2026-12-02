@@ -49,6 +49,7 @@ let coreKey: string;
 const cdn = new RecordingCdnPurger();
 const ev: Record<string, string> = {};
 const clients: SseClient[] = [];
+const extraServers: FastifyInstance[] = [];
 /** Latências medidas (mudança no banco → mensagem SSE), em ms. */
 const latencies: Record<string, number> = {};
 
@@ -138,6 +139,7 @@ afterAll(async () => {
   for (const c of clients) c.close();
   await apiA?.close();
   await apiB?.close();
+  for (const api of extraServers) await api.close();
   if (redis) {
     let cursor = '0';
     do {
@@ -154,6 +156,27 @@ afterAll(async () => {
 });
 
 describe('GET /v1/stream (SSE)', () => {
+  // ?key= depende da data (Sunset em 27/12/2026, #1649): instâncias com o relógio fixo de cada lado do corte
+  const BEFORE_SUNSET = '2026-12-20T12:00:00Z';
+  const AFTER_SUNSET = '2026-12-27T00:00:00Z';
+  const queryKeyBases = new Map<string, Promise<string>>();
+  const queryKeyServer = (at: string) => {
+    let base = queryKeyBases.get(at);
+    if (!base) {
+      const api = buildServer({
+        db,
+        redis,
+        keyPrefix: `${keyPrefix}qk${queryKeyBases.size}:`,
+        realtime: { pollIntervalMs: 200, heartbeatMs: 300 },
+        now: () => new Date(at),
+      });
+      extraServers.push(api);
+      base = start(api);
+      queryKeyBases.set(at, base);
+    }
+    return base;
+  };
+
   it('trigger → change_feed → SSE nas duas instâncias, em ≤ 5 s', async () => {
     const id = await newEvent();
     const onA = await open(baseA, `/v1/stream?events=${id}&topics=score`);
@@ -285,9 +308,13 @@ describe('GET /v1/stream (SSE)', () => {
     }
   });
 
-  it('aceita ?key= (EventSource), valida chave, plano e parâmetros', async () => {
+  it('aceita ?key= (EventSource) antes do Sunset, valida chave, plano e parâmetros', async () => {
     const id = await newEvent();
-    const viaQuery = await open(baseA, `/v1/stream?events=${id}&key=${encodeURIComponent(key)}`, {});
+    const viaQuery = await open(
+      await queryKeyServer(BEFORE_SUNSET),
+      `/v1/stream?events=${id}&key=${encodeURIComponent(key)}`,
+      {},
+    );
     expect(viaQuery.status).toBe(200);
     const ready = await viaQuery.waitFor((m) => m.event === 'ready');
     expect(parse(ready.data).topics).toEqual([
@@ -317,9 +344,13 @@ describe('GET /v1/stream (SSE)', () => {
     expect(badId.status).toBe(400);
   });
 
-  it('?key= continua aceito, com Deprecation e Sunset (60 dias)', async () => {
+  it('?key= aceito até o Sunset, com Deprecation e Sunset (60 dias)', async () => {
     const id = await newEvent();
-    const viaQuery = await open(baseA, `/v1/stream?events=${id}&key=${encodeURIComponent(key)}`, {});
+    const viaQuery = await open(
+      await queryKeyServer(BEFORE_SUNSET),
+      `/v1/stream?events=${id}&key=${encodeURIComponent(key)}`,
+      {},
+    );
     expect(viaQuery.status).toBe(200);
     expect(viaQuery.headers.deprecation).toBe('@1793145600'); // 28/10/2026 00:00 UTC
     expect(viaQuery.headers.sunset).toBe('Sun, 27 Dec 2026 00:00:00 GMT');
@@ -328,6 +359,19 @@ describe('GET /v1/stream (SSE)', () => {
     // com a chave no header, nada de aviso
     const viaHeader = await open(baseA, `/v1/stream?events=${id}`);
     expect(viaHeader.headers.deprecation).toBeUndefined();
+    viaHeader.close();
+  });
+
+  it('a partir de 27/12/2026, ?key= responde 401 apontando o token curto; header e ?token= seguem (#1649)', async () => {
+    const id = await newEvent();
+    const base = await queryKeyServer(AFTER_SUNSET);
+    const viaQuery = await open(base, `/v1/stream?events=${id}&key=${encodeURIComponent(key)}`, {});
+    expect(viaQuery.status).toBe(401);
+    expect(viaQuery.body).toMatchObject({ code: 'INVALID_KEY' });
+    expect(JSON.stringify(viaQuery.body)).toContain('POST /v1/stream/token');
+    expect(JSON.stringify(viaQuery.body)).not.toContain(key);
+    const viaHeader = await open(base, `/v1/stream?events=${id}`);
+    expect(viaHeader.status).toBe(200);
     viaHeader.close();
   });
 

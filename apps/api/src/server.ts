@@ -77,7 +77,9 @@ import { RulesRegistry } from './events/rules-registry.js';
 import { MemoryRateLimiter, RedisRateLimiter, type RateLimiter } from './rate-limit.js';
 import {
   apiKeyFrom,
+  queryKeyRetired,
   queryKeyUsed,
+  QUERY_KEY_RETIRED_DETAIL,
   QUERY_KEY_DEPRECATION_HEADERS,
   registerRealtime,
   streamTokenFrom,
@@ -477,6 +479,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const streamToken = streamTokenFrom(request);
     const secretKey = streamToken ? undefined : apiKeyFrom(request);
     const pk = secretKey || streamToken ? undefined : publishableKeyFrom(request);
+    // `?key=` no SSE acabou no Sunset (#1649): 401 antes de olhar a chave, que veio na URL
+    if (secretKey && queryKeyRetired(request, options.now?.() ?? new Date()))
+      throw problems.invalidKey(QUERY_KEY_RETIRED_DETAIL);
     let authenticate: (maxAgeMs?: number) => Promise<TenantContext>;
     const origin = pk ? requestOrigin(request) : undefined;
     if (streamToken) {
@@ -519,7 +524,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     }
     const tenant = await authenticate();
     if (secretKey && queryKeyUsed(request)) {
-      // `?key=` aceito até o Sunset; o cliente troca para o token curto (docs/05 §5.1)
+      // `?key=` aceito até o Sunset (o corte está acima); o cliente troca para o token curto (docs/05 §5.1)
       reply.headers(QUERY_KEY_DEPRECATION_HEADERS);
       const warnKey = `${utcDay()}|${tenant.tenantId}`;
       if (!queryKeyWarned.has(warnKey)) {
