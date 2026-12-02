@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events';
 import type { ServerResponse } from 'node:http';
+import type { FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { RealtimeChange } from '@galaxie/contracts';
 import { GAP_TIMEOUT_MS, type AbandonedGap } from '@galaxie/db';
 import { scopeChange, toRealtimeChange, topicsForTenant, type ChangeFilter } from './changes.js';
 import { GapCursor } from './gap-cursor.js';
+import { queryKeyAccepted, queryKeyRetired, QUERY_KEY_RETIRED_DETAIL, QUERY_KEY_SUNSET_AT } from './index.js';
 import { formatSse, redactKey, SseConnection } from './sse.js';
 
 describe('GapCursor', () => {
@@ -237,5 +239,36 @@ describe('redactKey', () => {
     // token curto do SSE também não vai para o log
     expect(redactKey('/v1/stream?token=gst_abc.def&events=x')).toBe('/v1/stream?token=[redacted]&events=x');
     expect(redactKey('/v1/stream?TOKEN=1&key=2')).toBe('/v1/stream?TOKEN=[redacted]&key=[redacted]');
+  });
+});
+
+describe('fim do ?key= no SSE (#1649)', () => {
+  const req = (opts: { key?: string; header?: string; allowQueryKey?: boolean }) =>
+    ({
+      headers: opts.header ? { 'x-galaxie-key': opts.header } : {},
+      query: opts.key ? { key: opts.key } : {},
+      routeOptions: { config: { allowQueryKey: opts.allowQueryKey ?? true } },
+    }) as unknown as FastifyRequest;
+  const before = new Date('2026-12-26T23:59:59Z');
+  const after = new Date('2026-12-27T00:00:00Z');
+
+  it('aceito até a véspera do Sunset; a partir de 27/12/2026 00:00 UTC, não', () => {
+    expect(QUERY_KEY_SUNSET_AT.toISOString()).toBe('2026-12-27T00:00:00.000Z');
+    expect(queryKeyAccepted(before)).toBe(true);
+    expect(queryKeyAccepted(after)).toBe(false);
+    expect(queryKeyRetired(req({ key: 'gs_live_x' }), before)).toBe(false);
+    expect(queryKeyRetired(req({ key: 'gs_live_x' }), after)).toBe(true);
+  });
+
+  it('header, token curto e rotas sem allowQueryKey não são afetados', () => {
+    expect(queryKeyRetired(req({ header: 'gs_live_x' }), after)).toBe(false);
+    expect(queryKeyRetired(req({ header: 'gs_live_x', key: 'gs_live_y' }), after)).toBe(false);
+    expect(queryKeyRetired(req({}), after)).toBe(false);
+    expect(queryKeyRetired(req({ key: 'gs_live_x', allowQueryKey: false }), after)).toBe(false);
+  });
+
+  it('o 401 diz o que trocar, sem a chave', () => {
+    expect(QUERY_KEY_RETIRED_DETAIL).toContain('POST /v1/stream/token');
+    expect(QUERY_KEY_RETIRED_DETAIL).toContain('?token=');
   });
 });
