@@ -43,7 +43,7 @@ try {
   const tier = intFlag(values.tier, 'tier');
   const limit = intFlag(values.limite, 'limite');
   const locales = localesFlag(values.locales);
-  // --evento: só o agente do esporte do evento (F1 e MMA no individual, os demais no do futebol)
+  // --evento: só o agente do esporte do evento (F1 e MMA no individual, os de liga no league, o futebol no próprio)
   const evSport = values.evento ? await eventSport(db, values.evento) : null;
   const onlyIndividual = evSport !== null && isIndividualSport(evSport);
   const onlyLeague = evSport !== null && isLeagueSport(evSport);

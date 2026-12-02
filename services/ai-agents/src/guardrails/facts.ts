@@ -358,6 +358,10 @@ const OUTCOME_VERBS: Record<AgentLanguage, { advance: RegExp; out: RegExp; objec
  * eliminado", "evitou ser eliminado") e clivada ("quem avançou foi o X", o sujeito vem depois).
  */
 /** Desfecho de um duelo (`outcome.duel`): quem venceu a luta (`win`) e quem perdeu (`lose`). */
+/** Logo depois do verbo, uma parcial (set, quarto, período, tempo, entrada, round), nos três idiomas, já sem acento. */
+const PARTIAL_OBJECT =
+  /^\s+(?:o|a|os|as|el|la|los|las|the|um|uma|un|una)\s+(?:(?:primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|ultim[oa]|primer|primera|tercer|tercera|first|second|third|fourth|fifth|last|opening|final|\d+(?:o|a|st|nd|rd|th)?)\s+)?(?:sets?|quartos?|cuartos?|quarters?|periodos?|periods?|tempos?|tiempos?|half|halves|entradas?|innings?|parciais|parciales|parcial|rounds?|assaltos?)\b/u;
+
 const DUEL_VERBS: Record<AgentLanguage, { win: RegExp; lose: RegExp }> = {
   pt: {
     win: /\b(?:venceu|vence|derrotou|derrota|bateu|superou|finalizou|nocauteou|ganhou (?:de|a luta|por))\b/g,
@@ -658,10 +662,13 @@ function outcomeViolations(
     [verbs.advance, false],
     [verbs.out, true],
   ];
-  if (outcome.duel) checks.push([DUEL_VERBS[lang].win, false], [DUEL_VERBS[lang].lose, true]);
+  const duel = outcome.duel ? [DUEL_VERBS[lang].win, DUEL_VERBS[lang].lose] : [];
+  checks.push(...duel.map((re, i) => [re, i === 0] as const).map(([re, win]) => [re, !win] as const));
   for (const [re, wrongIfWinner] of checks) {
     for (const m of normalized.matchAll(re)) {
       if (NOT_AN_OUTCOME.test(normalized.slice(0, m.index))) continue;
+      // "venceu o segundo set", "lost the third quarter": uma parcial, não o resultado
+      if (duel.includes(re) && PARTIAL_OBJECT.test(normalized.slice(m.index + m[0].length))) continue;
       const subject = subjectBefore(m.index);
       if (subject && subject.winner === wrongIfWinner) out.push(subject.name);
     }

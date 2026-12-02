@@ -193,11 +193,11 @@ describe('esportes de liga: resumo (#1491)', () => {
         result: {
           home: 5,
           away: 4,
-          periods: Array.from({ length: 10 }, (_, i) => ({
-            code: `i${i + 1}`,
-            home: i === 9 ? 1 : 0,
-            away: 0,
-          })),
+          // o normalizador guarda i1..i9 e as extras somadas em `extra`
+          periods: [
+            ...Array.from({ length: 9 }, (_, i) => ({ code: `i${i + 1}`, home: 0, away: 0 })),
+            { code: 'extra', home: 1, away: 0 },
+          ],
         },
       },
       'recap',
@@ -207,6 +207,87 @@ describe('esportes de liga: resumo (#1491)', () => {
       'Boston Celtics venció a Milwaukee Bucks por 5 a 4 en entradas extra (MLB).',
     ]);
     expectClean(baseball, 'recap');
+  });
+
+  it('NBA em duas prorrogações: só os quatro quartos no texto; handebol nos tiros de 7 metros pela situação final', () => {
+    const nba2ot = buildLeagueFacts(
+      {
+        ...nba,
+        result: {
+          home: 130,
+          away: 127,
+          periods: [
+            { code: 'q1', home: 28, away: 20 },
+            { code: 'q2', home: 30, away: 25 },
+            { code: 'q3', home: 25, away: 22 },
+            { code: 'q4', home: 20, away: 36 },
+            { code: 'ot', home: 12, away: 12 },
+            { code: 'ot2', home: 15, away: 12 },
+          ],
+        },
+      },
+      'recap',
+    )!;
+    expect(nba2ot.result).toMatchObject({ extra: 'ot' });
+    expect(nba2ot.result?.periods).toHaveLength(4);
+    const handball = buildLeagueFacts(
+      {
+        ...nba,
+        sport: 'handball',
+        competition: 'Liga ASOBAL',
+        result: {
+          home: 33,
+          away: 31,
+          periods: [
+            { code: 'h1', home: 14, away: 13 },
+            { code: 'h2', home: 14, away: 15 },
+          ],
+          statusDetail: 'AP',
+        },
+      },
+      'recap',
+    )!;
+    expect(leagueFallback(handball, 'recap', 'pt-BR')[0]).toBe(
+      'Boston Celtics venceu Milwaukee Bucks por 33 a 31 nos tiros de 7 metros (Liga ASOBAL).',
+    );
+    const afl = buildLeagueFacts(
+      {
+        ...nba,
+        sport: 'afl',
+        competition: 'AFL',
+        result: { home: 90, away: 84, periods: [], statusDetail: 'AET' },
+      },
+      'recap',
+    )!;
+    expect(afl.result).toMatchObject({ extra: 'ot' });
+  });
+
+  it('o validador aceita quem perdeu o jogo vencendo um set', () => {
+    const facts = buildLeagueFacts(
+      {
+        ...nba,
+        sport: 'volleyball',
+        competition: 'Superliga',
+        result: {
+          home: 3,
+          away: 1,
+          periods: [
+            { code: 's1', home: 25, away: 20 },
+            { code: 's2', home: 23, away: 25 },
+            { code: 's3', home: 25, away: 18 },
+            { code: 's4', home: 25, away: 22 },
+          ],
+        },
+      },
+      'recap',
+    )!;
+    const text =
+      'Boston Celtics venceu Milwaukee Bucks por 3 sets a 1 na Superliga. Milwaukee Bucks venceu o segundo set, mas não segurou o ritmo.';
+    expect(
+      checkGeneratedText(text, { locale: 'pt-BR', facts: leagueFactSheet(facts), surface: 'tv' }).map(
+        (v) => v.kind,
+      ),
+    ).not.toContain('wrong_outcome');
   });
 
   it('o validador barra o vencedor trocado e placar inventado', () => {

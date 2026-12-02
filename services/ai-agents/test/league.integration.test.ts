@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   competition,
@@ -6,11 +7,12 @@ import {
   participant,
   season,
   sport,
+  stage,
   standing,
   type Database,
   type EventScore,
 } from '@galaxie/db';
-import { runLeagueAgent } from '../src/context/league-run.js';
+import { orderedPeriods, runLeagueAgent } from '../src/context/league-run.js';
 import { readEventContext } from '../src/context/store.js';
 import { disposableDb } from './helpers.js';
 
@@ -21,7 +23,13 @@ import { disposableDb } from './helpers.js';
 
 const env = disposableDb();
 let db: Database;
-const ids = {} as { nbaNext: string; nbaDone: string; volleyDone: string; football: string };
+const ids = {} as {
+  nbaNext: string;
+  nbaDone: string;
+  volleyDone: string;
+  football: string;
+  crossConf: string;
+};
 const SPORTS = { nba: [1], volleyball: [1] };
 
 const HOUR = 3_600_000;
@@ -119,6 +127,17 @@ beforeAll(async () => {
       won: 52,
       lost: 14,
     },
+    // Denver no Oeste: com Boston não há grupo em comum
+    {
+      seasonId: s24!.id,
+      group: 'Western Conference',
+      participantId: others[1]!,
+      rank: 1,
+      points: 0,
+      played: 66,
+      won: 46,
+      lost: 20,
+    },
   ]);
   const base = { sport: 'nba', competitionId: nba!.id, seasonId: s24!.id };
   // forma: com o Bucks x Celtics da véspera (vitória de Boston), Boston venceu 4 dos últimos 5 e Milwaukee, 2
@@ -143,6 +162,32 @@ beforeAll(async () => {
       score: milwaukeeForm[i] ? { home: 101, away: 112 } : { home: 115, away: 108 },
     });
   }
+  // pré-temporada (estágio `friendly`) não entra na forma: uma derrota de Boston que mudaria o 4 de 5
+  const [pre] = await db
+    .insert(stage)
+    .values({
+      seasonId: s24!.id,
+      kind: 'friendly',
+      name: { 'pt-BR': 'Pré-temporada' },
+      providerLabel: 'stage-1',
+    })
+    .returning();
+  const preId = await game({
+    ...base,
+    home: boston,
+    away: others[0]!,
+    startsAt: new Date(+GAME - 40 * HOUR), // fora da janela do resumo
+    status: 'finished',
+    score: { home: 90, away: 120 },
+  });
+  await db.update(event).set({ stageId: pre!.id }).where(eq(event.id, preId));
+  ids.crossConf = await game({
+    ...base,
+    home: boston,
+    away: others[1]!,
+    startsAt: new Date(+GAME + 24 * HOUR),
+    status: 'scheduled',
+  });
   ids.nbaNext = await game({ ...base, home: boston, away: milwaukee, startsAt: GAME, status: 'scheduled' });
   ids.nbaDone = await game({
     ...base,
@@ -232,11 +277,13 @@ describe('cenário e resumo dos esportes de liga (#1491)', () => {
       now,
       hours: 72,
     });
-    expect(plan.items.map((i) => i.eventId)).toEqual([ids.nbaNext]);
+    expect(plan.items.map((i) => i.eventId)).toEqual([ids.nbaNext, ids.crossConf]);
     expect(plan.items[0]?.summary).toBe('Boston Celtics (1º) x Milwaukee Bucks (2º)');
+    // conferências diferentes: sem as posições, que pareceriam uma tabela só
+    expect(plan.items[1]?.summary).toBe('Boston Celtics x Denver Nuggets');
 
     const report = await runLeagueAgent(db, { kind: 'scenario', sports: SPORTS, llm: null, now, hours: 72 });
-    expect(report.generated).toBe(1);
+    expect(report.generated).toBe(2);
     expect(await textOf(ids.nbaNext, 'scenario', 'pt-BR')).toBe(
       'NBA: Boston Celtics recebe Milwaukee Bucks. Na tabela, Boston Celtics é 1º, com 52 vitórias e 14 derrotas; ' +
         'Milwaukee Bucks é 2º, com 43 vitórias e 24 derrotas. Nos últimos 5 jogos, Boston Celtics venceu 4 e ' +
@@ -263,6 +310,22 @@ describe('cenário e resumo dos esportes de liga (#1491)', () => {
     expect(await textOf(ids.volleyDone, 'recap', 'pt-BR')).toBe(
       'Sada Cruzeiro venceu Minas por 3 sets a 1 (Superliga). Sets (Sada Cruzeiro x Minas): 25-20, 23-25, 25-18 e 25-22.',
     );
+  });
+
+  it('parciais em ordem: os quatro quartos e depois as prorrogações', () => {
+    const p = orderedPeriods({
+      home: 130,
+      away: 127,
+      periods: {
+        ot: { home: 12, away: 12 },
+        q1: { home: 28, away: 20 },
+        q2: { home: 30, away: 25 },
+        q3: { home: 25, away: 22 },
+        q4: { home: 20, away: 36 },
+        ot2: { home: 15, away: 12 },
+      },
+    });
+    expect(p.map((x) => x.code)).toEqual(['q1', 'q2', 'q3', 'q4', 'ot', 'ot2']);
   });
 
   it('--evento: jogo de futebol não é deste agente', async () => {

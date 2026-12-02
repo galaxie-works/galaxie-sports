@@ -44,27 +44,51 @@ interface SportTerms {
   /** Nome das parciais no resumo ("Quartos: 28-20, ..."); null = o resumo não lista as parciais. */
   periods: Words | null;
   overtime: Words;
+  /** Desempate depois da prorrogação (pênaltis no hóquei, tiros de 7 metros no handebol). */
+  shootout: Words;
 }
 
 const OVERTIME: Words = { pt: 'na prorrogação', es: 'en la prórroga', en: 'in overtime' };
 const QUARTERS: Words = { pt: 'Quartos', es: 'Cuartos', en: 'By quarter' };
+const SHOOTOUT: Words = { pt: 'nos pênaltis', es: 'en la tanda de penales', en: 'in a shootout' };
 
 const TERMS: Record<LeagueSport, SportTerms> = {
-  basketball: { sets: false, periods: QUARTERS, overtime: OVERTIME },
-  nba: { sets: false, periods: QUARTERS, overtime: OVERTIME },
-  'american-football': { sets: false, periods: QUARTERS, overtime: OVERTIME },
+  basketball: { sets: false, periods: QUARTERS, overtime: OVERTIME, shootout: SHOOTOUT },
+  nba: { sets: false, periods: QUARTERS, overtime: OVERTIME, shootout: SHOOTOUT },
+  'american-football': { sets: false, periods: QUARTERS, overtime: OVERTIME, shootout: SHOOTOUT },
   // nove entradas (e extras) não cabem num texto de TV
   baseball: {
     sets: false,
     periods: null,
     overtime: { pt: 'nas entradas extras', es: 'en entradas extra', en: 'in extra innings' },
+    shootout: SHOOTOUT,
   },
-  volleyball: { sets: true, periods: { pt: 'Sets', es: 'Sets', en: 'By set' }, overtime: OVERTIME },
-  hockey: { sets: false, periods: { pt: 'Períodos', es: 'Períodos', en: 'By period' }, overtime: OVERTIME },
-  handball: { sets: false, periods: { pt: 'Tempos', es: 'Tiempos', en: 'By half' }, overtime: OVERTIME },
-  rugby: { sets: false, periods: { pt: 'Tempos', es: 'Tiempos', en: 'By half' }, overtime: OVERTIME },
+  volleyball: {
+    sets: true,
+    periods: { pt: 'Sets', es: 'Sets', en: 'By set' },
+    overtime: OVERTIME,
+    shootout: SHOOTOUT,
+  },
+  hockey: {
+    sets: false,
+    periods: { pt: 'Períodos', es: 'Períodos', en: 'By period' },
+    overtime: OVERTIME,
+    shootout: SHOOTOUT,
+  },
+  handball: {
+    sets: false,
+    periods: { pt: 'Tempos', es: 'Tiempos', en: 'By half' },
+    overtime: OVERTIME,
+    shootout: { pt: 'nos tiros de 7 metros', es: 'en los lanzamientos de 7 metros', en: 'on 7-metre throws' },
+  },
+  rugby: {
+    sets: false,
+    periods: { pt: 'Tempos', es: 'Tiempos', en: 'By half' },
+    overtime: OVERTIME,
+    shootout: SHOOTOUT,
+  },
   // a parcial da AFL soma gols e behinds: fica de fora do texto
-  afl: { sets: false, periods: null, overtime: OVERTIME },
+  afl: { sets: false, periods: null, overtime: OVERTIME, shootout: SHOOTOUT },
 };
 
 /** Termos de cada esporte para o prompt (o LLM usa os do esporte, não os do futebol). */
@@ -107,6 +131,8 @@ export interface LeagueInput {
     home: number;
     away: number;
     periods: readonly { code: string; home: number; away: number }[];
+    /** Situação final do fornecedor: AOT/AET = depois da prorrogação, AP = depois dos pênaltis. */
+    statusDetail?: string | null;
   };
 }
 
@@ -160,18 +186,20 @@ function teamFacts(t: LeagueTeamInput, kind: 'scenario' | 'recap', usesPoints: b
   };
 }
 
-const EXTRA_CODES = new Set(['ot', 'so', 'et']);
+/** Além do tempo normal: prorrogações (`ot`, `ot2`, `ot3`...), `et`, pênaltis (`so`) e as entradas extras (`extra`). */
+export const isExtraPeriod = (code: string) => /^(ot\d*|et|so|extra)$/.test(code);
 
 export function buildLeagueFacts(input: LeagueInput, kind: 'scenario' | 'recap'): LeagueFacts | null {
   const r = input.result;
   if (kind === 'recap' && !r) return null;
   const terms = TERMS[input.sport];
-  const regular = (r?.periods ?? []).filter(
-    (p) => !EXTRA_CODES.has(p.code) && !/^i(1\d|[2-9]\d)$/.test(p.code),
-  );
+  const regular = (r?.periods ?? []).filter((p) => !isExtraPeriod(p.code));
   const codes = new Set((r?.periods ?? []).map((p) => p.code));
-  // beisebol: entrada 10 em diante = extras
-  const extraInnings = (r?.periods ?? []).some((p) => /^i(1\d|[2-9]\d)$/.test(p.code));
+  // a AFL não traz parciais e o handebol decide nos tiros de 7 metros sem período próprio: vale a situação final
+  const detail = (r?.statusDetail ?? '').toUpperCase();
+  const shootout = codes.has('so') || detail === 'AP';
+  const overtime =
+    [...codes].some((c) => c !== 'so' && isExtraPeriod(c)) || detail === 'AOT' || detail === 'AET';
   return {
     sport: input.sport,
     competition: input.competition,
@@ -188,7 +216,7 @@ export function buildLeagueFacts(input: LeagueInput, kind: 'scenario' | 'recap')
               terms.periods && regular.length >= 2 && regular.length <= 5
                 ? regular.map((p) => ({ home: p.home, away: p.away }))
                 : [],
-            extra: codes.has('so') ? 'so' : codes.has('ot') || codes.has('et') || extraInnings ? 'ot' : null,
+            extra: shootout ? 'so' : overtime ? 'ot' : null,
           }
         : null,
   };
@@ -220,6 +248,7 @@ export function leagueFactSheet(facts: LeagueFacts): FactSheet {
     // quem venceu não pode aparecer como derrotado (nem o contrário)
     if (r.winner) {
       const loser = r.winner === 'home' ? 'away' : 'home';
+      // "venceu/perdeu" vale como resultado; "venceu o segundo set" fala de uma parcial e não conta (guardrail)
       b.outcome(teamNames(facts[r.winner]), teamNames(facts[loser]), { duel: true });
     }
   }
@@ -289,7 +318,7 @@ function recapFallback(f: LeagueFacts, locale: AgentLocale): string[] {
   const terms = TERMS[f.sport];
   const extra =
     r.extra === 'so'
-      ? inLanguage(locale, { pt: ' nos pênaltis', es: ' en la tanda de penales', en: ' in a shootout' })
+      ? ` ${inLanguage(locale, terms.shootout)}`
       : r.extra === 'ot'
         ? ` ${inLanguage(locale, terms.overtime)}`
         : '';

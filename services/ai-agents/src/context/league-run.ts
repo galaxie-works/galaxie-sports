@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import {
   competition,
   event,
   eventParticipant,
   participant,
+  stage,
   standing,
   type Database,
   type EventScore,
@@ -115,6 +116,7 @@ interface LoadedGame {
   competitionName: string;
   competitionSlug: string;
   score: EventScore | null;
+  statusDetail: string | null;
   home: { id: string; name: string; shortName: string | null };
   away: { id: string; name: string; shortName: string | null };
 }
@@ -128,6 +130,7 @@ async function loadGame(db: Database, id: string): Promise<LoadedGame | null> {
       startsAt: event.startsAt,
       seasonId: event.seasonId,
       score: event.score,
+      statusDetail: event.statusDetail,
       competitionName: competition.name,
       competitionSlug: competition.slug,
     })
@@ -184,7 +187,10 @@ async function standings(db: Database, g: LoadedGame) {
     .orderBy(asc(standing.group));
   const groupsOf = (pid: string) => new Set(rows.filter((r) => r.participantId === pid).map((r) => r.group));
   const awayGroups = groupsOf(g.away.id);
-  const shared = [...groupsOf(g.home.id)].find((x) => awayGroups.has(x));
+  const homeGroups = groupsOf(g.home.id);
+  const shared = [...homeGroups].find((x) => awayGroups.has(x));
+  // conferências ou divisões diferentes: "1º" de cada um parece uma tabela só e engana
+  if (shared === undefined && homeGroups.size > 0 && awayGroups.size > 0) return { home: null, away: null };
   const pick = (pid: string) =>
     rows.find((r) => r.participantId === pid && (shared === undefined || r.group === shared)) ?? null;
   return { home: pick(g.home.id), away: pick(g.away.id) };
@@ -197,9 +203,12 @@ async function form(db: Database, g: LoadedGame, teamId: string): Promise<('W' |
     .select({ side: eventParticipant.side, score: event.score })
     .from(eventParticipant)
     .innerJoin(event, eq(event.id, eventParticipant.eventId))
+    .leftJoin(stage, eq(stage.id, event.stageId))
     .where(
       and(
         eq(eventParticipant.participantId, teamId),
+        // pré-temporada (NBA, NFL, NHL) e amistosos não contam na forma
+        or(isNull(event.stageId), ne(stage.kind, 'friendly')),
         inArray(eventParticipant.side, ['home', 'away']),
         eq(event.seasonId, g.seasonId),
         eq(event.status, 'finished'),
@@ -220,14 +229,17 @@ async function form(db: Database, g: LoadedGame, teamId: string): Promise<('W' |
 }
 
 /** Ordem das parciais: q1..q4, s1..s5, p1..p3, h1/h2, i1..iN; ot e so por último. */
-function orderedPeriods(score: EventScore | null) {
+export function orderedPeriods(score: EventScore | null) {
   const entries = Object.entries(score?.periods ?? {}).flatMap(([code, v]) =>
     v?.home != null && v.away != null ? [{ code, home: v.home, away: v.away }] : [],
   );
+  // tempo normal pelo número (q1, s2, i9...); depois et/extra, as prorrogações em ordem (ot, ot2...) e os pênaltis
   const rank = (code: string) => {
-    if (code === 'ot' || code === 'et') return 1000;
-    if (code === 'so') return 1001;
-    return Number(/\d+$/.exec(code)?.[0] ?? 999);
+    if (code === 'so') return 3000;
+    if (code === 'et' || code === 'extra') return 1000;
+    const ot = /^ot(\d*)$/.exec(code);
+    if (ot) return 2000 + Number(ot[1] || 1);
+    return Number(/^[a-z]+(\d+)$/.exec(code)?.[1] ?? 999);
   };
   return entries.sort((a, b) => rank(a.code) - rank(b.code));
 }
@@ -260,7 +272,14 @@ async function leagueInput(db: Database, g: LoadedGame, kind: ContextKind) {
     home: await team(g.home, st.home),
     away: await team(g.away, st.away),
     ...(kind === 'recap' && score?.home != null && score.away != null
-      ? { result: { home: score.home, away: score.away, periods: orderedPeriods(score) } }
+      ? {
+          result: {
+            home: score.home,
+            away: score.away,
+            periods: orderedPeriods(score),
+            statusDetail: g.statusDetail,
+          },
+        }
       : {}),
   };
 }
