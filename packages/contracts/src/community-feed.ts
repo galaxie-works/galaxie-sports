@@ -50,7 +50,10 @@ export const CommunityPost = z
       .object({ kind: z.string(), data: z.record(z.string(), z.unknown()) })
       .nullable()
       .meta({
-        description: 'Post automático do jogo: o tipo e os dados (o texto sai no idioma de quem lê).',
+        description:
+          'Post automático do jogo (#1367): `kind` é `upcoming`, `kickoff`, `goal` ou `full_time`; `data` traz os ' +
+          'times, o placar, o lance e `text` com o texto pronto em `pt-BR`, `es` e `en` (mostre o do idioma de quem ' +
+          'lê). Gol anulado pelo VAR continua, com `cancelled: true`.',
       }),
     attachment: z.object({ type: z.enum(COMMUNITY_POST_ATTACHMENT_VALUES), id: z.uuid() }).nullable(),
     photo_url: z.string().nullable(),

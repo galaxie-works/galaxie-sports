@@ -30,6 +30,7 @@ import { loadPlans } from '../src/admin/plans.js';
 import { loadCatalog, moduleLimitDefs } from '@galaxie/billing';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { clocksFor } from '../src/engage/moderation-routes.js';
+import { CommunityAutoPosts } from '../src/engage/community-auto-posts.js';
 import { buildServer } from '../src/server.js';
 
 /** Faixa do catálogo (`modules.yaml`, #1446): o teto de Comunidades de verdade, não um número do teste. */
@@ -926,5 +927,125 @@ describe('Salas do Jogo a partir da Comunidade (#949)', () => {
     const other = await tenantKey('games-other', ['core_data', 'communities', 'live_chat']);
     const stranger = await fan(other.key);
     expect((await get(stranger.token, `/v1/communities/${home.id}/games`)).statusCode).toBe(404);
+  });
+});
+
+describe('Posts automáticos do jogo no Feed (#1367)', () => {
+  it('próximo jogo, começou, gol, gol anulado e fim nas Comunidades das Âncoras, sem duplicar', async () => {
+    const t = await tenantKey('auto-a', ['core_data', 'communities']);
+    const lg = await league('liga-auto-a', ['Casa FC', 'Fora FC']);
+    // o campeonato e os dois times têm Comunidade
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition_participants',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const all = await listCommunities(db, t.id);
+    expect(all).toHaveLength(3);
+    const home = all.find((c) => c.anchorId === lg.teamIds[0])!;
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select e.id from core.event e where e.competition_id = ${lg.id} limit 1`,
+    );
+    const eventId = ev!.id;
+    const f = await fan(t.key);
+    await post(f.token, `/v1/communities/${home.id}/join`);
+    const autos = async () =>
+      (
+        (await get(f.token, `/v1/communities/${home.id}/posts`)).json().data.posts as {
+          author: { kind: string };
+          auto: { kind: string; data: Record<string, unknown> & { text: Record<string, string> } } | null;
+        }[]
+      )
+        .filter((p) => p.auto)
+        .map((p) => p.auto!);
+
+    let clock = Date.now() - 3 * 3_600_000; // 3 h antes do jogo (que começa agora)
+    const feed = new CommunityAutoPosts(db, { now: () => clock });
+    await feed.reconcile(eventId);
+    let posts = await autos();
+    expect(posts.map((p) => p.kind)).toEqual(['upcoming']);
+    expect(posts[0]!.data.text['pt-BR']).toBe('📅 Próximo jogo: Casa FC x Fora FC.');
+    // as três Comunidades receberam o post
+    const [{ n }] = (await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from community.post where attachment_id = ${eventId} and auto_kind = 'upcoming'`,
+    )) as unknown as [{ n: number }];
+    expect(n).toBe(3);
+
+    // começa o jogo e sai um gol
+    clock = Date.now() + 20 * 60_000;
+    const [p1] = await db.execute<{ id: string }>(
+      sql`insert into core.person (name) values ('Artilheiro') returning id`,
+    );
+    await db.execute(
+      sql`update core.event set status = 'live', score = '{"home":1,"away":0}' where id = ${eventId}`,
+    );
+    await db.execute(
+      sql`insert into core.event_incident (event_id, minute, type, detail, participant_id, person_id, sequence)
+          values (${eventId}, 23, 'goal', 'Normal Goal', ${lg.teamIds[0]}, ${p1!.id}, 1)`,
+    );
+    expect(await feed.reconcile(eventId)).toBeGreaterThan(0);
+    // reprocessar não grava nada
+    expect(await feed.reconcile(eventId)).toBe(0);
+    posts = await autos();
+    expect(posts.map((p) => p.kind).sort()).toEqual(['goal', 'kickoff', 'upcoming']);
+    const goal = posts.find((p) => p.kind === 'goal')!;
+    expect(goal.data.text['pt-BR']).toBe("23' ⚽ Gol: Casa FC (Artilheiro). 1-0");
+    expect(goal.data.text.es).toBe("23' ⚽ Gol: Casa FC (Artilheiro). 1-0");
+
+    // o VAR anula: o post é atualizado, não apagado
+    await db.execute(
+      sql`insert into core.event_incident (event_id, minute, type, detail, participant_id, sequence)
+          values (${eventId}, 25, 'var', 'Goal cancelled', ${lg.teamIds[0]}, 2)`,
+    );
+    await db.execute(sql`update core.event set score = '{"home":0,"away":0}' where id = ${eventId}`);
+    await feed.reconcile(eventId);
+    posts = await autos();
+    const cancelled = posts.filter((p) => p.kind === 'goal');
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0]!.data.cancelled).toBe(true);
+    expect(cancelled[0]!.data.text['pt-BR']).toContain('Anulado pelo VAR');
+
+    // fim de jogo
+    await db.execute(sql`update core.event set status = 'finished' where id = ${eventId}`);
+    await feed.reconcile(eventId);
+    posts = await autos();
+    expect(posts.find((p) => p.kind === 'full_time')!.data.text.en).toBe('Full time. 0-0');
+    // a varredura não duplica nada
+    await feed.sweep();
+    const [{ total }] = (await db.execute<{ total: number }>(
+      sql`select count(*)::int as total from community.post where attachment_id = ${eventId}`,
+    )) as unknown as [{ total: number }];
+    expect(total).toBe(3 * 4);
+  });
+
+  it('jogo encerrado sem acompanhamento ao vivo e cliente sem o módulo não recebem posts', async () => {
+    const t = await tenantKey('auto-b', ['core_data', 'communities']);
+    const lg = await league('liga-auto-b', ['Um FC', 'Dois FC']);
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select e.id from core.event e where e.competition_id = ${lg.id} limit 1`,
+    );
+    await db.execute(sql`update core.event set status = 'finished' where id = ${ev!.id}`);
+    const feed = new CommunityAutoPosts(db);
+    expect(await feed.reconcile(ev!.id)).toBe(0);
+    // ao vivo, mas o cliente desligou o módulo
+    await db.execute(sql`update core.event set status = 'live' where id = ${ev!.id}`);
+    await db.execute(sql`update api.tenant set modules = array['core_data'] where id = ${t.id}`);
+    expect(await feed.reconcile(ev!.id)).toBe(0);
   });
 });

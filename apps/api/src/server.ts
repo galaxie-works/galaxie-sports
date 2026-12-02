@@ -27,6 +27,7 @@ import { chatRoutes } from './chat/routes.js';
 import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
 import { communityRoutes } from './engage/community-routes.js';
+import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { ChatHub } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
@@ -822,6 +823,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     if (app.realtime) app.realtime.subscribe(scorer.handle);
     const stopSweep = startGameSweep(scorer, app.log);
     app.addHook('onClose', async () => stopSweep());
+    // posts automáticos do jogo no Feed das Comunidades (#1367): tempo real e varredura de 10 min
+    const autoPosts = new CommunityAutoPosts(options.db, { logger: app.log });
+    if (app.realtime) app.realtime.subscribe(autoPosts.handle);
+    const stopAutoPosts = startCommunityAutoPosts(autoPosts, app.log);
+    app.addHook('onClose', async () => stopAutoPosts());
   }
 
   return app;

@@ -43,7 +43,7 @@ import {
   type CommunityRow,
   type Database,
 } from '@galaxie/db';
-import { needsNewAcceptance, screen, screenNotice } from '@galaxie/engage';
+import { autoKindOf, needsNewAcceptance, screen, screenNotice } from '@galaxie/engage';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
@@ -80,7 +80,7 @@ export function postView(p: CommunityPostRow): CommunityPost {
       avatar_url: p.avatarUrl,
     },
     body: p.body,
-    auto: p.autoKind ? { kind: p.autoKind, data: p.data ?? {} } : null,
+    auto: p.autoKind ? { kind: autoKindOf(p.autoKind), data: p.data ?? {} } : null,
     attachment: p.attachmentType && p.attachmentId ? { type: p.attachmentType, id: p.attachmentId } : null,
     photo_url: p.photoUrl,
     pinned: p.pinned,
