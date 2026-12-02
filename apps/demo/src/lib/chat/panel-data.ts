@@ -248,9 +248,13 @@ export async function loadRoomReportData(
       kind: string;
       data: { minute?: number | null; extra?: number | null; team?: { name?: string } | null };
       created_at: Date;
-    }>(`select kind, data, created_at from chat.game_message where event_id = $1 order by created_at`, [
-      fixtureId,
-    ]),
+    }>(
+      // gol anulado pelo VAR fica gravado com data.cancelled: não é lance de pico
+      `select kind, data, created_at from chat.game_message
+        where event_id = $1 and coalesce((data->>'cancelled')::boolean, false) = false
+        order by created_at`,
+      [fixtureId],
+    ),
     withSpend
       ? pool.query<{ credits: string | null; batches: string }>(
           // lote sem cobrança (crédito 0) não conta
