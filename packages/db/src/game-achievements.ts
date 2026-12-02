@@ -853,3 +853,55 @@ export async function markMomentCounted(
     returning 1 as ok`);
   return rows.length > 0;
 }
+
+/** O jogo como o filtro `where` das Conquistas lê (#1279). O fuso e o time do coração vêm do programa e do Perfil. */
+export interface GameWhereEvent {
+  sport: string;
+  competitionType: string | null;
+  stageKind: string | null;
+  derby: boolean;
+  participants: string[];
+  startsAt: Date;
+}
+
+export async function whereEvent(
+  db: Pick<Database, 'execute'>,
+  eventId: string,
+): Promise<GameWhereEvent | null> {
+  const [ev] = await db.execute<{
+    sport: string;
+    competition_type: string | null;
+    stage_kind: string | null;
+    derby: boolean;
+    starts_at: string | Date;
+    participants: string[] | null;
+  }>(sql`
+    select e.sport, c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+           e.starts_at,
+           (select array_agg(ep.participant_id::text order by ep.participant_id)
+              from core.event_participant ep where ep.event_id = e.id) as participants
+      from core.event e
+      left join core.competition c on c.id = e.competition_id
+      left join core.stage s on s.id = e.stage_id
+     where e.id = ${eventId}`);
+  if (!ev) return null;
+  return {
+    sport: ev.sport,
+    competitionType: ev.competition_type,
+    stageKind: ev.stage_kind,
+    derby: ev.derby,
+    participants: ev.participants ?? [],
+    startsAt: new Date(ev.starts_at),
+  };
+}
+
+/** Time do coração do Perfil (null sem time ou sem Perfil). */
+export async function profileFavoriteTeam(
+  db: Pick<Database, 'execute'>,
+  key: { tenantId: string; profileId: string },
+): Promise<string | null> {
+  const [row] = await db.execute<{ favorite_team_id: string | null }>(
+    sql`select favorite_team_id from fan.profile where tenant_id = ${key.tenantId} and id = ${key.profileId}`,
+  );
+  return row?.favorite_team_id ?? null;
+}

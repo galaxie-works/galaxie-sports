@@ -1,0 +1,85 @@
+-- #1279 (épico #1273): o motor lê o filtro `where` (esporte, tipo de competição, fase com o apelido `knockout`,
+-- clássico, time do coração em campo, hora e dia locais no fuso do programa). Liga as 69 Conquistas do Catálogo
+-- que a 0202 importou inativas só por causa do `where` e que estão ativas no Catálogo. Regra com `count` ou momento
+-- segue inativa. Só liga a linha que ainda carrega o motivo da importação, para não religar o que alguém desligou.
+-- As que esperam `where` e `count` ficam com o motivo só da contagem.
+UPDATE "game"."catalog_achievement"
+   SET "active" = true, "inactive_reason" = NULL
+ WHERE "active" = false
+   AND "inactive_reason" = 'Importada inativa: o motor ainda não lê filtro where (#1279).'
+   AND "id" IN (
+  'afl.loyalty.dawn_games',
+  'afl.loyalty.favorite_games',
+  'afl.loyalty.finals_watched',
+  'afl.predictions.finals_winner',
+  'american_football.loyalty.favorite_games',
+  'american_football.loyalty.playoff_watched',
+  'american_football.loyalty.rivalry_watched',
+  'american_football.predictions.playoff_winner',
+  'american_football.predictions.rivalry_winner',
+  'baseball.loyalty.favorite_games',
+  'baseball.loyalty.finals_watched',
+  'baseball.predictions.exact_score',
+  'baseball.predictions.playoff_winner',
+  'baseball.predictions.runs_quantity',
+  'basketball.loyalty.favorite_games',
+  'basketball.loyalty.playoff_games',
+  'basketball.predictions.favorite_winner',
+  'basketball.predictions.final_winner',
+  'basketball.predictions.playoff_winner',
+  'basketball.rhythm.morning_game',
+  'common.loyalty.derby',
+  'common.loyalty.favorite_watched',
+  'common.loyalty.finals',
+  'common.rhythm.early_bird',
+  'common.rhythm.night_owl',
+  'common.rhythm.weekend',
+  'football.loyalty.derby_watched',
+  'football.loyalty.favorite_games',
+  'football.loyalty.finals_watched',
+  'football.predictions.derby_exact',
+  'football.predictions.final_winner',
+  'football.predictions.knockout_winner',
+  'formula_1.loyalty.races_watched',
+  'formula_1.predictions.every_race',
+  'formula_1.predictions.winner_hits',
+  'formula_1.rhythm.early_bird',
+  'formula_1.rhythm.night_owl',
+  'handball.loyalty.favorite_games',
+  'handball.loyalty.knockout_watched',
+  'handball.loyalty.tournament_games',
+  'handball.predictions.final_winner',
+  'handball.predictions.knockout_winner',
+  'handball.predictions.quantity',
+  'hockey.loyalty.favorite_games',
+  'hockey.loyalty.knockout_watched',
+  'hockey.predictions.exact_score',
+  'hockey.predictions.knockout_winner',
+  'mma.loyalty.fights_watched',
+  'mma.loyalty.saturday_nights',
+  'mma.predictions.night_winner',
+  'mma.predictions.placed',
+  'mma.predictions.winner',
+  'mma.rhythm.early_bird',
+  'mma.rhythm.night_owl',
+  'nba.loyalty.favorite_games',
+  'nba.loyalty.playoff_games',
+  'nba.predictions.favorite_winner',
+  'nba.predictions.final_winner',
+  'nba.predictions.playoff_winner',
+  'nba.rhythm.night_owl',
+  'rugby.loyalty.dawn_games',
+  'rugby.loyalty.favorite_games',
+  'rugby.loyalty.knockout_watched',
+  'rugby.predictions.favorite_winner',
+  'rugby.predictions.knockout_winner',
+  'volleyball.loyalty.favorite_games',
+  'volleyball.loyalty.finals_watched',
+  'volleyball.predictions.playoff_winner',
+  'volleyball.predictions.sets_exact'
+);
+--> statement-breakpoint
+UPDATE "game"."catalog_achievement"
+   SET "inactive_reason" = 'Importada inativa: o motor ainda não lê contagem distinct/streak (#1280).'
+ WHERE "active" = false
+   AND "inactive_reason" = 'Importada inativa: o motor ainda não lê filtro where (#1279), contagem distinct/streak (#1280).';

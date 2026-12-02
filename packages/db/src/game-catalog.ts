@@ -109,9 +109,29 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
 
 /** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
 const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit']),
-  participation: new Set(['input', 'action']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where']),
+  participation: new Set(['input', 'action', 'where']),
 };
+
+/** Chaves do `where` que o motor lê (`whereSupported` do `@galaxie/game-rules`, #1279). */
+const WHERE_KEYS: ReadonlySet<string> = new Set([
+  'sport',
+  'competition_type',
+  'stage',
+  'derby',
+  'favorite_playing',
+  'local_hour',
+  'weekday',
+]);
+
+const whereGap = (where: unknown): string[] =>
+  where && typeof where === 'object' && !Array.isArray(where)
+    ? Object.keys(where)
+        .filter((k) => !WHERE_KEYS.has(k))
+        .map((k) => `where.${k}`)
+    : where === undefined
+      ? []
+      : ['where malformado'];
 
 /** Fatos de momento que o motor avalia (`SUPPORTED_MOMENT_FACTS` do `@galaxie/game-rules`, #1277). */
 const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
@@ -123,18 +143,18 @@ const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
   'football.comeback',
   'football.result',
 ]);
-const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence']);
+const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 
 /** Issue que ensina o motor a ler cada parte da regra. */
 const ENGINE_ISSUE: Readonly<Record<string, string>> = {
   moment: 'entrada moment (#1277, #1278)',
-  where: 'filtro where (#1279)',
   count: 'contagem distinct/streak (#1280)',
 };
 
 /**
  * O que falta no motor para contar esta regra, ou null se ele já conta. O motor ignora chave que não conhece, então
- * ligar uma regra com `where` ou `count` contaria a mais: por isso ela entra inativa até a issue da peça.
+ * ligar uma regra com `count` (ou `where` com chave desconhecida) contaria a mais: por isso ela entra inativa até a
+ * issue da peça.
  */
 export function engineGap(rule: Record<string, unknown>): string | null {
   const input = String(rule.input);
@@ -142,6 +162,7 @@ export function engineGap(rule: Record<string, unknown>): string | null {
     const missing = Object.keys(rule)
       .filter((k) => !MOMENT_KEYS.has(k))
       .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+    missing.push(...whereGap(rule.where));
     if (!MOMENT_FACTS_IN_ENGINE.has(String(rule.fact)))
       missing.unshift(`o fato ${String(rule.fact)} (#1278)`);
     return missing.length ? missing.join(', ') : null;
@@ -151,6 +172,7 @@ export function engineGap(rule: Record<string, unknown>): string | null {
   const missing = Object.keys(rule)
     .filter((k) => !known.has(k))
     .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+  missing.push(...whereGap(rule.where));
   return missing.length ? missing.join(', ') : null;
 }
 

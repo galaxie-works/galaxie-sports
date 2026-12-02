@@ -216,11 +216,17 @@ describe('schema game', () => {
     const [counts] = await pg<{ total: number; active: number }[]>`
       select count(*)::int as total, count(*) filter (where active)::int as active from game.catalog_achievement`;
     expect(counts?.total).toBe(360);
-    // nenhuma regra ativa tem parte que o motor ainda não lê (where, count, moment)
+    // nenhuma regra ativa tem parte que o motor ainda não lê (count, moment); o where conta desde a #1279 (0210)
     const unsupported = await pg`select id from game.catalog_achievement
-      where active and (rule ? 'where' or rule ? 'count' or rule->>'input' = 'moment')`;
+      where active and (rule ? 'count' or rule->>'input' = 'moment')`;
     expect(unsupported).toEqual([]);
-    expect(counts?.active).toBeGreaterThanOrEqual(8);
+    const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
+      where active and rule ? 'where'`;
+    expect(where?.n).toBe(69);
+    expect(counts?.active).toBeGreaterThanOrEqual(77);
+    const mixed = await pg`select id from game.catalog_achievement
+      where inactive_reason like 'Importada inativa:%filtro where%'`;
+    expect(mixed).toEqual([]);
     const [lvl] = await pg<
       { name: string }[]
     >`select name->>'pt' as name from game.level_def where level = 10`;

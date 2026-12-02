@@ -61,11 +61,18 @@ describe('importador do Catálogo (#1275)', () => {
       if (p.active) expect(engineGap(p.entry.rule)).toBeNull();
       if (p.entry.category === 'moment') expect(p.active).toBe(false);
     }
-    const [w] = planCatalogImport([
+    const [w, x] = planCatalogImport([
       { ...base, rule: { input: 'prediction', correct: true, where: { derby: true } } },
+      {
+        ...base,
+        id: 'common.test.other',
+        rule: { input: 'prediction', correct: true, where: { altitude: 3000 } },
+      },
     ]);
-    expect(w?.active).toBe(false);
-    expect(w?.inactiveReason).toContain('#1279');
+    // desde a #1279 o motor lê o where conhecido; chave desconhecida segue inativa
+    expect(w?.active).toBe(true);
+    expect(x?.active).toBe(false);
+    expect(x?.inactiveReason).toContain('where.altitude');
   });
 
   it('recusa Conquista ativa com caminho sem coluna real ou proposed.', () => {
