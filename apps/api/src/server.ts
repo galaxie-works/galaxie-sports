@@ -81,7 +81,9 @@ import { RulesRegistry } from './events/rules-registry.js';
 import { MemoryRateLimiter, RedisRateLimiter, type RateLimiter } from './rate-limit.js';
 import {
   apiKeyFrom,
+  queryKeyRetired,
   queryKeyUsed,
+  QUERY_KEY_RETIRED_DETAIL,
   QUERY_KEY_DEPRECATION_HEADERS,
   registerRealtime,
   streamTokenFrom,
@@ -481,15 +483,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const streamToken = streamTokenFrom(request);
     const secretKey = streamToken ? undefined : apiKeyFrom(request);
     const pk = secretKey || streamToken ? undefined : publishableKeyFrom(request);
+    // `?key=` no SSE acabou no Sunset (#1649): 401 antes de olhar a chave, que veio na URL
+    if (secretKey && queryKeyRetired(request, options.now?.() ?? new Date()))
+      throw problems.invalidKey(QUERY_KEY_RETIRED_DETAIL);
     let authenticate: (maxAgeMs?: number) => Promise<TenantContext>;
     const origin = pk ? requestOrigin(request) : undefined;
     if (streamToken) {
       if (!authenticator || !streamTokens)
-        throw problems.degraded('Autenticação indisponível: banco de dados não configurado.');
+        throw problems.degraded('Authentication unavailable: database not configured.');
       const claims = streamTokens.verify(streamToken);
       if (!claims)
         throw problems.invalidKey(
-          'Token do stream inválido ou expirado: peça outro em POST /v1/stream/token.',
+          'Invalid or expired stream token: request a new one with POST /v1/stream/token.',
         );
       // o stream aberto revalida a CHAVE que pediu o token (revogação encerra em até 60 s)
       authenticate = async (maxAgeMs?: number) => {
@@ -499,11 +504,10 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       };
     } else if (pk) {
       assertPublishableRoute(request);
-      if (!publishable) throw problems.degraded('Autenticação indisponível: banco de dados não configurado.');
+      if (!publishable) throw problems.degraded('Authentication unavailable: database not configured.');
       authenticate = () => publishable.authenticate(pk, origin, { ip: request.ip });
     } else {
-      if (!authenticator)
-        throw problems.degraded('Autenticação indisponível: banco de dados não configurado.');
+      if (!authenticator) throw problems.degraded('Authentication unavailable: database not configured.');
       authenticate = (maxAgeMs?: number) =>
         authenticator.authenticate(secretKey, { ip: request.ip, maxAgeMs });
     }
@@ -523,7 +527,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     }
     const tenant = await authenticate();
     if (secretKey && queryKeyUsed(request)) {
-      // `?key=` aceito até o Sunset; o cliente troca para o token curto (docs/05 §5.1)
+      // `?key=` aceito até o Sunset (o corte está acima); o cliente troca para o token curto (docs/05 §5.1)
       reply.headers(QUERY_KEY_DEPRECATION_HEADERS);
       const warnKey = `${utcDay()}|${tenant.tenantId}`;
       if (!queryKeyWarned.has(warnKey)) {
