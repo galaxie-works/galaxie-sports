@@ -212,8 +212,9 @@ Tudo semeado no banco descartável a cada execução; nada depende da produção
 Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e o critério de aceite.
 
 1. **Login por código e troca de idioma.** Pedir código em `/login`, ler no SMTP falso, entrar, cair na área certa
-   (equipe em Ajustes, cliente no console). Código errado mostra erro sem entrar. Trocar o idioma no seletor muda a URL
-   e os textos (pt-BR, en, es-AR) e a escolha persiste ao navegar.
+   (equipe em Ajustes, cliente no console). Código errado mostra erro sem entrar. Trocar o idioma no seletor muda os textos
+   (pt-BR, en, es-AR) e a escolha persiste ao navegar e ao recarregar (a URL não leva prefixo de idioma: o proxy
+   reescreve por dentro e o idioma fica no cookie `galaxie-idioma`).
 2. **Cadastro `/signup` com a calculadora e provisionamento.** Com `SIGNUP_ENABLED` ligado: e-mail de trabalho, código,
    organização (país, termos), marca (nome, identificador, esportes, domínio, cor), calculadora de capacidade,
    conclusão. Confere marca em `trial`, chaves mostradas uma vez, tema com a cor, widget de exemplo e e-mail de

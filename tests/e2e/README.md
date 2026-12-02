@@ -29,7 +29,7 @@ Projetos do Playwright (`playwright.config.ts`):
 | --- | --- |
 | `setup` | O admin (`e2e.admin@galaxie.test`, o primeiro admin da demo) entra pelo código, cria o cliente de referência (`e2e.cliente@galaxie.test`, papel `client` na `marca-e2e`) e o cliente entra; as sessões ficam em `.auth/` |
 | `api` | `GET /v1/account` com a chave semeada responde 200; sem chave, 401 |
-| `chromium` | A home pública abre; o admin vê Ajustes; o cliente vê o console (falha conhecida, ver abaixo) |
+| `chromium` | Fumaça (`ui/smoke.spec.ts`): a home pública abre, o admin vê Ajustes, o cliente vê o console. Cenário 1 (`ui/login.spec.ts`, #1318): login por código do admin e do Dono, código errado, segundo pedido antes de 45 s, rotas fechadas sem sessão, troca de idioma e sair |
 
 As chaves e o segredo do login só existem no banco descartável e no ambiente do processo do Playwright; nada vai para
 arquivo versionado nem para o log.
@@ -66,4 +66,8 @@ pnpm e2e
 - **Servidores**: a saída da API e da demo aparece no log do job com os prefixos `[API]` e `[demo]` (nível `warn`;
   `E2E_SERVER_LOG_LEVEL=info` para mais).
 - **Limite do login**: a demo aceita um pedido de código a cada 45 s por e-mail e 3 por minuto por IP. Cada papel entra
-  uma vez, no `setup`; um cenário que precise de outra conta usa um e-mail próprio (`<cenário>-<hex>@galaxie.test`).
+  uma vez, no `setup`; um cenário que precise de outra conta cria a sua com `createPerson` e `uniqueEmail`
+  (`src/people.ts`, e-mail `<cenário>-<hex>@galaxie.test`) e chama `ownIp(page)`, que dá à página um IP próprio
+  (`X-Forwarded-For`) nas rotas do login.
+- **Idioma**: a URL não leva prefixo de idioma (o proxy reescreve por dentro); o teste confere o cookie
+  `galaxie-idioma`, o `lang` do `<html>` e os textos.
