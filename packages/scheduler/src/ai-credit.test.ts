@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkAiCredit, reportAiHeartbeat } from './ai-credit.js';
+import { checkAiCredit, checkAiCreditAll, reportAiHeartbeat } from './ai-credit.js';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -192,5 +192,35 @@ describe('reportAiHeartbeat (página de status)', () => {
   it('heartbeat fora do ar: erro para o chamador registrar no log', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 503 }));
     await expect(reportAiHeartbeat('https://uptime.example/hb', 'pass', fetch)).rejects.toThrow('503');
+  });
+});
+
+describe('checkAiCreditAll (cada provedor em uso, #1439)', () => {
+  it('confere o provedor de cada função ligada; o pior resultado vale', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.includes('googleapis')
+        ? json(429, { error: { code: 429, message: 'insufficient_quota' } })
+        : json(200, {}),
+    );
+    const r = await checkAiCreditAll(
+      { AI_PROVIDER: 'openai', OPENAI_API_KEY: 'sk', GEMINI_API_KEY: 'g' },
+      fetch,
+    );
+    expect(r.status).toBe('fail');
+    expect(r.detail).toMatchObject({ provider: 'gemini', reason: 'no_credit' });
+    expect(r.detail.providers?.map((p) => [p.provider, p.status])).toEqual([
+      ['openai', 'pass'],
+      ['gemini', 'fail'],
+    ]);
+  });
+
+  it('funções só de agentes desligados não contam; um provedor só é a checagem simples', async () => {
+    const fetch = vi.fn(async () => json(200, {}));
+    const r = await checkAiCreditAll(
+      { AI_PROVIDER: 'openai', OPENAI_API_KEY: 'sk', AI_AGENT_STATUS: 'review=off, channels=off, wtw=off' },
+      fetch,
+    );
+    expect(r).toEqual({ status: 'pass', detail: { code: 'ok', provider: 'openai', model: 'gpt-6-luna' } });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -13,7 +13,13 @@
  * chamada; `is_available: false` (saldo zerado) vale como o 402 de saldo insuficiente da própria API.
  */
 
-import { AI_PROVIDER_KEY_ENV, defaultModelOf, isAiProvider } from '@galaxie/runtime-config';
+import {
+  AI_FUNCTIONS,
+  AI_PROVIDER_KEY_ENV,
+  aiProvidersInUse,
+  defaultModelOf,
+  isAiProvider,
+} from '@galaxie/runtime-config';
 
 export type CreditStatus = 'pass' | 'warn' | 'fail';
 
@@ -29,6 +35,10 @@ export interface CreditCheckDetail {
   reason?: 'no_credit' | 'auth';
   /** Saldo informado pelo provedor, quando a API tem (DeepSeek), ex.: `USD 12.30`. */
   balance?: string;
+  /** Com mais de um provedor em uso (#1439): o resultado de cada um; o detalhe acima é o do pior. */
+  providers?: Array<
+    Pick<CreditCheckDetail, 'provider' | 'model' | 'code' | 'reason'> & { status: CreditStatus }
+  >;
 }
 
 export interface CreditCheckResult {
@@ -174,6 +184,64 @@ export async function checkAiCredit(
       },
     };
   }
+}
+
+const SEVERITY: Record<CreditStatus, number> = { pass: 0, warn: 1, fail: 2 };
+
+/** Agentes desligados em AI_AGENT_STATUS (`agente=off`): as funções só deles não contam. */
+function agentsOff(env: NodeJS.ProcessEnv): Set<string> {
+  return new Set(
+    (env.AI_AGENT_STATUS ?? '')
+      .split(/[\s,]+/)
+      .map((p) => p.split('='))
+      .filter(([, v]) => v?.trim().toLowerCase() === 'off')
+      .map(([k]) => k!.trim()),
+  );
+}
+
+/**
+ * Crédito de cada provedor em uso pelos agentes (#1439): o AI_PROVIDER global e o de cada função ligada (provedor e
+ * modelo escolhidos em Ajustes → IA). Uma conta sem saldo num provedor que só uma função usa também acende o alerta.
+ * O resultado é o pior; `detail.providers` traz todos quando há mais de um.
+ */
+export async function checkAiCreditAll(
+  env: NodeJS.ProcessEnv,
+  fetchImpl: Fetch = fetch,
+  timeoutMs = 20_000,
+): Promise<CreditCheckResult> {
+  const off = agentsOff(env);
+  const global = env.AI_PROVIDER?.trim().toLowerCase() || 'openai';
+  const live = AI_FUNCTIONS.filter((f) => !f.agents.every((a) => off.has(a)));
+  const providers = aiProvidersInUse(
+    env,
+    live.map((f) => f.id),
+  );
+  if (!providers.includes(global as never) || providers.length <= 1)
+    return checkAiCredit(env, fetchImpl, timeoutMs);
+  const results = await Promise.all(
+    providers.map((p) =>
+      checkAiCredit(
+        // outro provedor: o AI_MODEL_LIGHT é do global, então vale o modelo leve padrão do provedor
+        p === global ? env : { ...env, AI_PROVIDER: p, AI_MODEL_LIGHT: undefined },
+        fetchImpl,
+        timeoutMs,
+      ),
+    ),
+  );
+  const worst = results.reduce((a, b) => (SEVERITY[b.status] > SEVERITY[a.status] ? b : a));
+  return {
+    status: worst.status,
+    detail: {
+      ...worst.detail,
+      providers: results.map((r) => ({
+        provider: r.detail.provider,
+        model: r.detail.model,
+        code: r.detail.code,
+        status: r.status,
+        ...(r.detail.reason ? { reason: r.detail.reason } : {}),
+      })),
+    },
+  };
 }
 
 /**
