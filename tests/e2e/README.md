@@ -21,7 +21,7 @@ com a demo **só por HTTP**; não importa `apps/*` (`pnpm lint:deps`). O `@playw
    com uma chave `gs_test_…` (e outra já revogada) e uma chave publicável `gs_pk_test_…` com a origem da demo; uma
    marca ativa que só contratou futebol; uma marca em cada estado da máquina (`pending_review`, `rejected`,
    `trial_expired`, `suspended`, `cancelled`, `past_due`); os dados esportivos mínimos (`src/sports.ts`: um campeonato
-   de futebol do Brasil, dois times e um jogo marcado para amanhã); e o cadastro ligado em `ops.runtime_setting`;
+   de futebol do Brasil com a tabela, dois times, um jogo marcado para amanhã e um encerrado ontem com gols e estatísticas); e o cadastro ligado em `ops.runtime_setting`;
 3. roda o `playwright test`, que sobe a API (`apps/api/dist`) e a demo (`next start`, `APP_ROLE` vazio) nas portas
    8180 e 3100, apontadas para esse banco, com IA, YouTube e api-sports desligados;
 4. apaga o banco no fim, passe ou falhe o teste (e no Ctrl+C).
@@ -32,7 +32,7 @@ Projetos do Playwright (`playwright.config.ts`):
 | --- | --- |
 | `setup` | O admin (`e2e.admin@galaxie.test`, o primeiro admin da demo) entra pelo código, cria o cliente de referência (`e2e.cliente@galaxie.test`, papel `client` na `marca-e2e`) e o cliente entra; as sessões ficam em `.auth/` |
 | `api` | Fumaça (`api/account.spec.ts`) e cenário 5 (`api/contract.spec.ts`, #1319): `/health` e `/version`; time, jogo e campeonato no formato do OpenAPI; recusas por chave (ausente, malformada, revogada, prefixo trocado), módulo, esporte, mercado, chave publicável (rota de backend, origem) e estado do tenant, todas em `application/problem+json` com o código do `ERROR_CODES` |
-| `chromium` | Fumaça (`ui/smoke.spec.ts`): a home pública abre, o admin vê Ajustes, o cliente vê o console. Cenário 1 (`ui/login.spec.ts`, #1318): login por código do admin e do Dono, código errado, segundo pedido antes de 45 s, rotas fechadas sem sessão, troca de idioma e sair |
+| `chromium` | Fumaça (`ui/smoke.spec.ts`): a home pública abre, o admin vê Ajustes, o cliente vê o console. Cenário 1 (`ui/login.spec.ts`, #1318): login por código do admin e do Dono, código errado, segundo pedido antes de 45 s, rotas fechadas sem sessão, troca de idioma e sair. Cenário 7 (`ui/sport-pages.spec.ts`, #1320): jogo encerrado, time e campeonato ligados pelos links, jogo agendado no fuso do contexto, home e agenda, nos três idiomas, sem termo interno nem erro de console; rotas antigas em português com 301. Dois passos ficam `fixme` até as correções do #1645 (tabela do campeonato) e do #1646 (404 da demo) |
 
 As chaves e o segredo do login só existem no banco descartável e no ambiente do processo do Playwright; nada vai para
 arquivo versionado nem para o log.
