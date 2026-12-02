@@ -224,14 +224,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (conn.closed) return;
         if (b.epoch !== cursor.epoch) {
           if (cursor.epoch !== '' && cursor.id > 0)
-            reset('A sala recomeçou a numeração dos lotes; releia a sala pelo GET.');
+            reset('The room restarted its batch numbering; reload the room with GET.');
           cursor = { epoch: b.epoch, id: b.id - 1 };
         }
         if (b.id <= cursor.id) return;
         if (b.id > cursor.id + 1) {
           const r = await deps.hub.since(room, cursor).catch(() => null);
           if (!r || !r.complete) {
-            reset('Parte das mensagens não chegou; releia a sala pelo GET.');
+            reset('Some messages were not delivered; reload the room with GET.');
             cursor = { epoch: b.epoch, id: b.id - 1 };
           } else for (const missed of r.batches) if (missed.id > cursor.id && missed.id < b.id) write(missed);
         }
@@ -335,14 +335,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (resume) {
           const r = await deps.hub.since(room, resume);
           if (!r.complete) {
-            reset('Parte das mensagens desde o último lote saiu do histórico curto; releia a sala pelo GET.');
+            reset('Some messages since the last batch left the short history; reload the room with GET.');
             cursor = r.latest;
           } else for (const b of r.batches) write(b);
         } else cursor = await deps.hub.latest(room);
       } catch (err) {
         // Valkey fora: a conexão fica (sem tempestade de reconexão no banco); o cliente relê a sala e segue ao vivo
         request.log.warn({ err }, 'chat SSE: histórico indisponível');
-        if (resume) reset('O histórico curto está indisponível; releia a sala pelo GET.');
+        if (resume) reset('The short history is unavailable; reload the room with GET.');
         cursor = { epoch: '', id: 0 };
       }
       try {

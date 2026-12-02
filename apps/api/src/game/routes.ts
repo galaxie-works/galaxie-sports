@@ -208,22 +208,22 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const value = toRules(p);
       const key = `${p.kind}:${predictionSubject(value)}`;
       if (seen.has(key))
-        errors.push({ path: `predictions.${i}`, message: 'Palpite repetido no mesmo pedido.' });
+        errors.push({ path: `predictions.${i}`, message: 'Duplicate prediction in the same request.' });
       seen.add(key);
       const rejection = validatePrediction(value, { now: now(), lockAt: ev.startsAt, floors });
       if (rejection === 'locked') return;
       if (rejection === 'below_floor')
         errors.push({
           path: `predictions.${i}.atLeast`,
-          message: `Abaixo do Piso (${floors[predictionSubject(value)]}).`,
+          message: `Below the floor (${floors[predictionSubject(value)]}).`,
         });
       else if (rejection === 'unknown_subject')
         errors.push({
           path: `predictions.${i}.subject`,
-          message: 'Assunto sem Palpite de quantidade neste esporte.',
+          message: 'This sport has no quantity prediction for this subject.',
         });
       else if (rejection === 'invalid_value')
-        errors.push({ path: `predictions.${i}`, message: 'Palpite inválido.' });
+        errors.push({ path: `predictions.${i}`, message: 'Invalid prediction.' });
     });
     if (errors.length) throw problems.invalidParams(errors);
 
