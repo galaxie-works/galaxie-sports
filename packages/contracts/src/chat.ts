@@ -199,11 +199,15 @@ export const ChatConfigBody = z
       description:
         'Anti-flood: segundos sem enviar depois de passar do limite; `null` = padrão da Galaxie (180).',
     }),
-    autoPolls: z.boolean().nullable().optional().meta({
-      description:
-        'Enquetes automáticas do jogo nas salas ("quem marca primeiro?" antes do jogo e o craque no fim); ' +
-        '`false` desliga, `null` volta ao padrão (ligadas).',
-    }),
+    autoPolls: z
+      .boolean()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Enquetes automáticas do jogo nas salas ("quem marca primeiro?" antes do jogo e o craque no fim); ' +
+          '`false` desliga, `null` volta ao padrão (ligadas).',
+      }),
   })
   .meta({ id: 'ChatConfigBody' });
 export type ChatConfigBody = z.infer<typeof ChatConfigBody>;
