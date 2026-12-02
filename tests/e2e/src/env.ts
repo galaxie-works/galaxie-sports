@@ -49,6 +49,7 @@ export function seeded(
     | 'E2E_CONSOLE_TENANT_ID'
     | 'E2E_CONSOLE_API_KEY'
     | 'E2E_LIFECYCLE'
+    | 'E2E_WIDGET'
     | 'E2E_STATE_KEYS'
     | 'E2E_SPORTS',
 ): string {

@@ -78,6 +78,7 @@ try {
       E2E_CONSOLE_TENANT_ID: seeded.consoleTenantId,
       E2E_CONSOLE_API_KEY: seeded.consoleApiKey,
       E2E_LIFECYCLE: JSON.stringify(seeded.lifecycle),
+      E2E_WIDGET: JSON.stringify(seeded.widget),
       E2E_STATE_KEYS: JSON.stringify(seeded.stateKeys),
       E2E_SPORTS: JSON.stringify(seeded.sports),
       // segredo do Better Auth e prefixo do Valkey só desta execução

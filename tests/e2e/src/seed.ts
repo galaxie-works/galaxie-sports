@@ -38,6 +38,12 @@ import { seedSports, type SportsSeed } from './sports.ts';
 /** Quem grava (created_by, actor dos eventos). */
 const ACTOR = 'cli:e2e-seed';
 
+/**
+ * Origem do "portal" do cliente no cenário do widget no ar (#1324). Ninguém escuta nela: o teste serve a página por
+ * `page.route`. É loopback porque a chave publicável de teste só aceita localhost, 127.0.0.1 e [::1].
+ */
+export const PORTAL_ORIGIN = 'http://127.0.0.1:4555';
+
 /** Prazo do trial da marca de referência. */
 const TRIAL_DAYS = 14;
 
@@ -56,6 +62,8 @@ export interface SeedResult {
   consoleTenantId: string;
   /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
   consoleApiKey: string;
+  /** Marca do cenário do widget no ar (#1324), com a chave publicável presa à origem do portal de teste. */
+  widget: { tenantId: string; publishableKey: string; portalOrigin: string };
   /** Marcas do cenário do painel da equipe (#1323), cada uma levada pelo teste por um caminho do ciclo de vida. */
   lifecycle: LifecycleSeed;
   /** Chave de uma marca ativa que só contratou futebol (esporte fora do plano). */
@@ -249,6 +257,25 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       );
       stateKeys[state] = brand.key;
     }
+    const widgetBrand = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-widget',
+        name: 'Marca E2E Widget',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'trial',
+      },
+      now,
+    );
+    const portal = await createPublishableKey(db, {
+      tenantId: widgetBrand.tenantId,
+      name: 'portal e2e',
+      env: 'test',
+      allowedOrigins: [PORTAL_ORIGIN],
+      actor: ACTOR,
+    });
     const lifecycleBrand = async (
       slug: string,
       name: string,
@@ -296,6 +323,7 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       consoleTenantId: consoleBrand.tenantId,
       consoleApiKey: consoleBrand.key,
       lifecycle,
+      widget: { tenantId: widgetBrand.tenantId, publishableKey: portal.key, portalOrigin: PORTAL_ORIGIN },
       stateKeys,
       sports,
     };
