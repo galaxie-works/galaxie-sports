@@ -94,7 +94,10 @@ export function pointsModel(pr: PointsRule): PointsModel {
   const ot = pr.overtime;
   const range: Record<Result, { min: number; max: number }> = {
     W: { min: Math.min(pr.win, ot?.win ?? pr.win), max: Math.max(pr.win, ot?.win ?? pr.win) + bonus.win },
-    D: { min: pr.draw, max: pr.draw + bonus.draw },
+    // empate decidido nos pênaltis (Leagues Cup): vale shootout.loss ou shootout.win no lugar de `draw`
+    D: pr.shootout
+      ? { min: pr.shootout.loss, max: pr.shootout.win + bonus.draw }
+      : { min: pr.draw, max: pr.draw + bonus.draw },
     L: {
       min: Math.min(pr.loss, ot?.loss ?? pr.loss),
       max: Math.max(pr.loss, ot?.loss ?? pr.loss) + bonus.loss,

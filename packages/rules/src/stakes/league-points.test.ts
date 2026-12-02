@@ -58,6 +58,11 @@ describe('pontos de outros esportes no motor de liga (#1490)', () => {
       max: 3,
     });
     expect(pointsModel(RUGBY).max).toBe(5);
+    // Leagues Cup: o empate vai aos pênaltis e vale 1 ou 2, não o `draw`
+    expect(pointsModel({ win: 3, draw: 1, loss: 0, shootout: { win: 2, loss: 1 } }).range.D).toEqual({
+      min: 1,
+      max: 2,
+    });
   });
 
   it('sem empate no esporte, nada de "com o empate"', () => {

@@ -423,8 +423,12 @@ async function leagueContext(
   if (isFinishedWithScore(core)) {
     // prorrogação e bônus mudam os pontos de um jogo sem aparecer no placar: a tabela de antes não sai dele
     const pr = rules.standings.points;
-    if (pr.overtime || pr.bonus)
-      return { stakes: [], rules, reason: 'os pontos do jogo não saem só do placar (prorrogação ou bônus)' };
+    if (pr.overtime || pr.bonus || pr.shootout)
+      return {
+        stakes: [],
+        rules,
+        reason: 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)',
+      };
     return finishedLeagueContext(db, core, rules, table, options, phase, all);
   }
   const input: LeagueTeamInput[] = table.map((r) => ({
