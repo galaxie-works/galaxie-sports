@@ -82,7 +82,7 @@ const item = (r: GuardianRequestState) => ({
 export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): Promise<void> {
   const now = () => deps.now?.() ?? new Date();
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   let hasher: GuardianContactHasher | null = null;
@@ -113,9 +113,9 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const fan = request.fan!;
       const body = parseInput(GuardianConsentRequestBody, request.body);
       const email = normalizeGuardianEmail(body.guardianEmail);
-      if (!email) throw problems.invalidParams([{ path: 'guardianEmail', message: 'e-mail inválido' }]);
+      if (!email) throw problems.invalidParams([{ path: 'guardianEmail', message: 'invalid email' }]);
       if (!hasher || !deps.config.mailer || !pageUrl)
-        throw problems.degraded('Autorização do responsável não configurada (e-mail).');
+        throw problems.degraded('Guardian consent not configured (email).');
       const database = db();
       const at = now();
       const opened = await openGuardianRequest(database, hasher, {
@@ -130,24 +130,24 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       if (!opened.ok) {
         switch (opened.reason) {
           case 'no_profile':
-            throw problems.invalidFanToken('Perfil excluído.');
+            throw problems.invalidFanToken('Profile deleted.');
           case 'rate_limited':
             throw problems.rateLimited(opened.retryAfterSec);
           case 'minor_voice_required':
             throw problems.invalidParams(
-              [{ path: 'minorVoice', message: 'a ficha do país pede ouvir o adolescente' }],
-              'Falta a manifestação do adolescente.',
+              [{ path: 'minorVoice', message: 'the country policy requires hearing the minor' }],
+              "Missing the minor's own view.",
             );
           case 'already_granted':
-            throw problems.conflict('A autorização do responsável já vale para este Perfil.');
+            throw problems.conflict('Guardian consent is already in place for this Profile.');
           case 'cooldown':
             throw problems.conflict(
-              `O responsável negou; um novo pedido só a partir de ${opened.retryAt?.toISOString()}.`,
+              `The guardian refused; a new request is only allowed from ${opened.retryAt?.toISOString()}.`,
             );
           case 'not_minor':
           case 'under_min_age':
           case 'not_required':
-            throw problems.fanAgeRestricted('Esta faixa não pede a autorização do responsável neste país.');
+            throw problems.fanAgeRestricted('This age band does not need guardian consent in this country.');
         }
       }
       const locale = guardianLocale(opened.locale);
@@ -162,7 +162,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       } catch (err) {
         request.log.warn({ err }, 'autorização do responsável: e-mail não saiu');
         await abandonGuardianRequest(database, fan.tenantId, opened.requestId, at);
-        throw problems.degraded('O e-mail ao responsável não saiu. Tente de novo em instantes.');
+        throw problems.degraded('The email to the guardian was not sent. Try again shortly.');
       }
       request.log.info({ request: opened.requestId }, 'autorização do responsável: pedido aberto');
       reply.header('cache-control', 'no-store');
@@ -237,15 +237,15 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           throw problems.notFound('Link');
         case 'declaration_required':
           throw problems.invalidParams([
-            { path: 'declaration', message: 'declare ser o responsável legal e maior de idade' },
+            { path: 'declaration', message: 'declare being the legal guardian and an adult' },
           ]);
         case 'features_required':
-          throw problems.invalidParams([{ path: 'features', message: 'autorize ao menos ler (read)' }]);
+          throw problems.invalidParams([{ path: 'features', message: 'grant at least read' }]);
         case 'text_changed':
-          throw problems.conflict('O texto mudou. Recarregue a página.');
+          throw problems.conflict('The text changed. Reload the page.');
         case 'verification_required':
           throw problems.conflict(
-            'Neste país o responsável confirma a idade pela estimativa facial antes de autorizar.',
+            'In this country the guardian confirms their age with the age estimate before giving consent.',
           );
       }
     }
