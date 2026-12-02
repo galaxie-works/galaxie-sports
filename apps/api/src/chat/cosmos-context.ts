@@ -30,6 +30,11 @@ export interface RoomFacts {
 const NICKNAMES_PER_TEAM = 6;
 const SLANG_MAX = 20;
 
+/** Um campo da base no contexto: uma linha só, curto (nome de fornecedor ou curadoria não vira instrução nova). */
+const FIELD_MAX = 60;
+const one = (v: string | null | undefined): string =>
+  typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, FIELD_MAX) : '';
+
 const list = (values: readonly (string | null | undefined)[], max: number) =>
   [
     ...new Set(
@@ -43,10 +48,10 @@ function teamLine(t: RoomTeam): string {
   const parts: string[] = [];
   const nick = list(t.nicknames, NICKNAMES_PER_TEAM);
   if (nick.length) parts.push(`apelidos: ${nick.join(', ')}`);
-  if (t.mascot) parts.push(`mascote: ${t.mascot}`);
+  if (one(t.mascot)) parts.push(`mascote: ${one(t.mascot)}`);
   const fans = list([t.demonym, ...t.fanNicknames], NICKNAMES_PER_TEAM);
   if (fans.length) parts.push(`torcida: ${fans.join(', ')}`);
-  return parts.length ? `${t.name} (${parts.join('; ')})` : t.name;
+  return parts.length ? `${one(t.name)} (${parts.join('; ')})` : one(t.name);
 }
 
 const SIDE_ORDER: Record<string, number> = { home: 0, corner_red: 0, away: 1, corner_blue: 1 };
@@ -57,14 +62,16 @@ export function formatRoomContext(facts: RoomFacts | null, slang: readonly strin
   if (facts) {
     const teams = [...facts.teams].sort((a, b) => (SIDE_ORDER[a.side] ?? 2) - (SIDE_ORDER[b.side] ?? 2));
     if (teams.length) lines.push(`Partida: ${teams.map(teamLine).join(' × ')}.`);
-    if (facts.competition) lines.push(`Competição: ${facts.competition}.`);
-    if (facts.derby)
-      lines.push(`Clássico: ${facts.derby} (rivalidade forte; provocação entre as torcidas é comum).`);
+    if (one(facts.competition)) lines.push(`Competição: ${one(facts.competition)}.`);
+    if (one(facts.derby))
+      lines.push(`Clássico: ${one(facts.derby)} (rivalidade forte; provocação entre as torcidas é comum).`);
     const s = facts.score;
     if (s && s.home !== null && s.away !== null) {
       const minute =
         facts.minute !== null ? `, ${facts.minute}${facts.extra ? `+${facts.extra}` : ''} min` : '';
-      lines.push(`Placar: ${s.home} × ${s.away}${minute}${facts.status ? ` (${facts.status})` : ''}.`);
+      lines.push(
+        `Placar: ${s.home} × ${s.away}${minute}${one(facts.status) ? ` (${one(facts.status)})` : ''}.`,
+      );
     }
   }
   const words = list(slang, SLANG_MAX);
@@ -102,7 +109,12 @@ export async function loadRoomFacts(
       left join semantic.derby d on d.id = e.derby_id
       left join core.event_participant ep on ep.event_id = e.id
       left join core.participant p on p.id = ep.participant_id
-      left join semantic.team_profile tp on tp.participant_id = p.id
+      left join lateral (
+             select t.nicknames, t.mascot, t.fans from semantic.team_profile t
+              where t.participant_id = p.id
+              order by t.updated_at desc, t.slug
+              limit 1
+           ) tp on true
      where r.tenant_id = ${tenantId} and r.id = ${roomId}`);
   const first = rows[0];
   if (!first) return null;
@@ -134,7 +146,12 @@ export async function loadRoomFacts(
 export interface SlangTerm {
   term: string;
   locale: string;
+  /** Categoria do glossário; sem ela, entra. Só as de torcida e jogo (`SLANG_CATEGORIES`) viram gíria no contexto. */
+  category?: string;
 }
+
+/** Categorias do glossário que ajudam a moderar (provocação, torcida, jogo); `support` é genérico demais. */
+export const SLANG_CATEGORIES = new Set(['rivalry', 'fans', 'match']);
 
 /**
  * Gírias do idioma do torcedor a partir do glossário: as do locale exato (es-AR) e, se não houver, as da mesma
@@ -149,7 +166,7 @@ export function glossarySlang(
       cache = undefined;
       throw err;
     });
-    const terms = await cache;
+    const terms = (await cache).filter((t) => !t.category || SLANG_CATEGORIES.has(t.category));
     const exact = terms.filter((t) => t.locale === locale);
     const lang = locale.slice(0, 2);
     const pick = exact.length ? exact : terms.filter((t) => t.locale.slice(0, 2) === lang);
