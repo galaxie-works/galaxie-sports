@@ -435,6 +435,10 @@ describe('Faixa de posição e cancelamento (#945)', () => {
       prize: { kind: 'badge', name: { pt: 'Selo' }, trigger: 'rank', rankFrom: 3, rankTo: 3 },
     });
     expect(prize.ok).toBe(true);
+    // selo não leva código
+    expect(
+      await addPrizeCodes(db, box, { tenantId: t.id, prizeId: (prize as { id: string }).id, codes: ['X'] }),
+    ).toEqual({ ok: false, error: 'invalid_code' });
     expect(
       await publishCampaign(db, {
         tenantId: t.id,

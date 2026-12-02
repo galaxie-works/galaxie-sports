@@ -320,11 +320,18 @@ export async function addPrizeCodes(
   const codes = [...new Set(input.codes.map((c) => c.trim()).filter(Boolean))];
   if (codes.length === 0 || codes.length > 10_000 || codes.some((c) => c.length > 200))
     return { ok: false, error: 'invalid_code' };
+  // só cupom e ingresso levam código, e só em Campanha que ainda vai premiar (rascunho ou publicada)
   const [prize] = await db
-    .select({ id: gamePrize.id })
+    .select({ id: gamePrize.id, kind: gamePrize.kind, status: gameCampaign.status })
     .from(gamePrize)
+    .innerJoin(
+      gameCampaign,
+      and(eq(gameCampaign.tenantId, gamePrize.tenantId), eq(gameCampaign.id, gamePrize.campaignId)),
+    )
     .where(and(eq(gamePrize.tenantId, input.tenantId), eq(gamePrize.id, input.prizeId)));
   if (!prize) return { ok: false, error: 'prize_not_found' };
+  if (prize.kind !== 'coupon' && prize.kind !== 'ticket') return { ok: false, error: 'invalid_code' };
+  if (prize.status !== 'draft' && prize.status !== 'published') return { ok: false, error: 'not_draft' };
   await db.insert(gamePrizeCode).values(
     codes.map((c) => ({
       tenantId: input.tenantId,

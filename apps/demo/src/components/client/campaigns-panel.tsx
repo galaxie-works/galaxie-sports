@@ -1,5 +1,6 @@
 'use client';
 
+import { countryTimeZone } from '@galaxie/game-rules';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -101,11 +102,12 @@ function Field({
 export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
   const { t, locale } = useI18n();
   const T = t.campaigns;
-  const f = useFormatters('UTC');
+  const selected = data.selected;
+  // datas no fuso do país do programa (o mesmo do regulamento)
+  const f = useFormatters(countryTimeZone(selected ?? ''));
   const router = useRouter();
   const [pending, start] = useTransition();
   const lang = UI_LANG[locale] ?? 'pt';
-  const selected = data.selected;
   const policy = data.policy;
   const pick = (v: Partial<Record<Lang, string>>) => v[lang] ?? v.pt ?? v.es ?? v.en ?? '';
   const money = (v: number, currency: string) => {
@@ -297,8 +299,9 @@ function CreateCampaign({
                   basis,
                   period: basis === 'ranking_month' ? month : basis === 'ranking_year' ? year : undefined,
                   // datas do calendário viram o começo e o fim do dia em UTC
-                  startsAt: startsAt ? `${startsAt}T00:00:00Z` : undefined,
-                  endsAt: endsAt ? `${endsAt}T23:59:59Z` : undefined,
+                  // dia do calendário; o servidor põe no fuso do país do programa
+                  startsAt: startsAt || undefined,
+                  endsAt: endsAt || undefined,
                   title,
                   sponsorId: sponsor || undefined,
                 }),
@@ -415,7 +418,7 @@ function CampaignDetail({
   const { t } = useI18n();
   const T = t.campaigns;
   const P = T.prizes;
-  const f = useFormatters('UTC');
+  const f = useFormatters(countryTimeZone(c.programCountry));
   const pick = (v: Partial<Record<Lang, string>>) => v[lang] ?? v.pt ?? v.es ?? v.en ?? '';
   const draft = c.status === 'draft';
   const achievementName = (id: string | null) =>
@@ -627,10 +630,7 @@ function CampaignDetail({
                   disabled={pending || c.prizes.length === 0 || data.policy?.missing}
                   onClick={() => {
                     if (!window.confirm(T.publish.ask)) return;
-                    run(
-                      () => publishCampaignAction({ country: data.selected!, campaignId: c.id }),
-                      T.publish.published,
-                    );
+                    run(() => publishCampaignAction({ campaignId: c.id }), T.publish.published);
                   }}
                 >
                   {T.publish.button}
@@ -771,7 +771,6 @@ function PrizeForm({
         run(
           () =>
             savePrizeAction({
-              country: data.selected!,
               campaignId: c.id,
               prize: {
                 kind,

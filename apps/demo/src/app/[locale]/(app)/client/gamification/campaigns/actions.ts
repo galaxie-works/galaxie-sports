@@ -20,8 +20,10 @@ import {
   type CampaignError,
   type PrizeInput,
 } from '@galaxie/db/game';
+import { countryTimeZone } from '@galaxie/game-rules';
 import { revalidatePath } from 'next/cache';
 
+import { pool } from '@/lib/auth/db';
 import { isStaffRole } from '@/lib/auth/roles';
 import { campaignPolicy, regulationTexts, sponsorsOf } from '@/lib/client/campaigns';
 import { gameDb } from '@/lib/client/gamification';
@@ -66,6 +68,15 @@ function failure(c: Ctx, code: CampaignError): CampaignActionResult {
   return { ok: false, error: c.t.errors[code] ?? c.t.errors.generic };
 }
 
+/** País do programa da Campanha, lido do banco com o tenant da sessão. */
+async function campaignCountry(tenantId: string, campaignId: string): Promise<string | null> {
+  const r = await pool.query<{ program_country: string }>(
+    'select program_country from game.campaign where tenant_id = $1 and id = $2',
+    [tenantId, campaignId],
+  );
+  return r.rows[0]?.program_country ?? null;
+}
+
 /** Texto por idioma vindo do formulário: só pt, es e en, aparados; idioma vazio fica de fora. */
 function i18n(v: unknown): Partial<Record<(typeof LOCALES)[number], string>> {
   const out: Partial<Record<(typeof LOCALES)[number], string>> = {};
@@ -82,6 +93,39 @@ const num = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : NaN;
 };
+
+const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Diferença do fuso para o UTC no instante (ms). */
+function zoneOffset(at: number, timeZone: string): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(new Date(at))
+      .map((x) => [x.type, x.value]),
+  );
+  return Date.UTC(+p.year!, +p.month! - 1, +p.day!, +p.hour!, +p.minute!, +p.second!) - at;
+}
+
+/** Meia-noite do dia `AAAA-MM-DD` (mais `plusDays`) no fuso, como instante. */
+function zonedDayStart(v: unknown, timeZone: string, plusDays: number): Date | null {
+  const m = typeof v === 'string' ? YMD.exec(v) : null;
+  if (!m) return null;
+  const guess = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]! + plusDays);
+  if (Number.isNaN(guess)) return null;
+  // duas passadas acertam a virada de horário de verão
+  let at = guess - zoneOffset(guess, timeZone);
+  at = guess - zoneOffset(at, timeZone);
+  return new Date(at);
+}
 
 function readCountry(v: unknown): string | null {
   const s = String(v ?? '').toUpperCase();
@@ -109,20 +153,19 @@ export const createCampaignAction = withStaffAudit(
       return { ok: false, error: c.t.errors.generic };
     const sponsorId = input.sponsorId ? String(input.sponsorId) : null;
     if (sponsorId && !UUID.test(sponsorId)) return failure(c, 'invalid_sponsor');
-    const date = (s: unknown) => {
-      if (typeof s !== 'string' || !s) return null;
-      const d = new Date(s);
-      return Number.isNaN(d.getTime()) ? null : d;
-    };
+    const tz = countryTimeZone(country);
     try {
       const policy = await campaignPolicy(c.tenantId, country);
+      // sem ficha que sirva, a moeda ficaria errada para sempre: nem cria o rascunho
+      if (policy.missing) return { ok: false, error: c.t.errors.noPolicy };
       const r = await createCampaign(gameDb(), {
         tenantId: c.tenantId,
         programCountry: country,
         basis: input.basis,
         period: input.basis === 'achievements' ? null : String(input.period ?? ''),
-        startsAt: input.basis === 'achievements' ? date(input.startsAt) : null,
-        endsAt: input.basis === 'achievements' ? date(input.endsAt) : null,
+        // datas do calendário no fuso do país do programa: começo do primeiro dia e fim do último
+        startsAt: input.basis === 'achievements' ? zonedDayStart(input.startsAt, tz, 0) : null,
+        endsAt: input.basis === 'achievements' ? zonedDayStart(input.endsAt, tz, 1) : null,
         title: i18n(input.title),
         description: i18n(input.description),
         currency: policy.currency,
@@ -143,7 +186,6 @@ export const createCampaignAction = withStaffAudit(
 export const savePrizeAction = withStaffAudit(
   'gamification.prize.save',
   async (input: {
-    country: string;
     campaignId: string;
     prizeId?: string;
     prize: {
@@ -161,8 +203,7 @@ export const savePrizeAction = withStaffAudit(
   }): Promise<CampaignActionResult> => {
     const c = await context();
     if ('error' in c) return { ok: false, error: c.error };
-    const country = readCountry(input.country);
-    if (!country || !UUID.test(String(input.campaignId ?? ''))) return failure(c, 'campaign_not_found');
+    if (!UUID.test(String(input.campaignId ?? ''))) return failure(c, 'campaign_not_found');
     if (input.prizeId && !UUID.test(String(input.prizeId))) return failure(c, 'prize_not_found');
     const p = input.prize ?? ({} as never);
     const prize: PrizeInput = {
@@ -180,6 +221,9 @@ export const savePrizeAction = withStaffAudit(
     if (prize.kind === 'badge') prize.unitValue = null;
     try {
       const db = gameDb();
+      // o país é o da Campanha gravada, nunca o do navegador (teto e Conquistas são do programa dela)
+      const country = await campaignCountry(c.tenantId, input.campaignId);
+      if (!country) return failure(c, 'campaign_not_found');
       if (prize.trigger === 'achievement_step') {
         // só uma Conquista ligada no programa serve de gatilho
         const catalog = await listGameCatalog(db, { tenantId: c.tenantId, programCountry: country });
@@ -240,7 +284,7 @@ export const addPrizeCodesAction = withStaffAudit(
     const box = webhookSecrets();
     if (!box) return { ok: false, error: c.t.errors.noKek };
     const codes = String(raw ?? '')
-      .split(/\r?\n|,|;/)
+      .split(/\r?\n/)
       .map((s) => s.trim())
       .filter(Boolean);
     try {
@@ -287,13 +331,14 @@ export const classifyCampaignAction = withStaffAudit(
 /** Publica: o regulamento é gerado aqui pelo modelo, a partir da Campanha gravada, nos três idiomas. */
 export const publishCampaignAction = withStaffAudit(
   'gamification.campaign.publish',
-  async (input: { country: string; campaignId: string }): Promise<CampaignActionResult> => {
+  async (input: { campaignId: string }): Promise<CampaignActionResult> => {
     const c = await context();
     if ('error' in c) return { ok: false, error: c.error };
-    const country = readCountry(input.country);
-    if (!country || !UUID.test(String(input.campaignId ?? ''))) return failure(c, 'campaign_not_found');
+    if (!UUID.test(String(input.campaignId ?? ''))) return failure(c, 'campaign_not_found');
     try {
       const db = gameDb();
+      const country = await campaignCountry(c.tenantId, input.campaignId);
+      if (!country) return failure(c, 'campaign_not_found');
       const key = { tenantId: c.tenantId, programCountry: country };
       const [policy, campaigns, sponsors, catalog] = await Promise.all([
         campaignPolicy(c.tenantId, country),
