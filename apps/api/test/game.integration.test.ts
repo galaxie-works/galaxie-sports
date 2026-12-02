@@ -368,7 +368,12 @@ describe('Palpite e Ranking (#942)', () => {
       .set({ guardianStatus: 'granted', guardianConsentId: 'galaxie:teste', guardianFeatures: ['read'] })
       .where(eq(fanProfile.id, bId));
     const hidden = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
-    expect(hidden.json().data.entries[1]).toMatchObject({ position: 2, profile_id: bId, nickname: null, points: 40 });
+    expect(hidden.json().data.entries[1]).toMatchObject({
+      position: 2,
+      profile_id: bId,
+      nickname: null,
+      points: 40,
+    });
     const own = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(b.token) });
     expect(own.json().data.entries[1]).toMatchObject({ nickname: expect.any(String), is_me: true });
     await db
