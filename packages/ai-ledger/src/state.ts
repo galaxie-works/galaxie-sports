@@ -4,6 +4,7 @@
  * (@galaxie/runtime-config): o serviço aceita exatamente o que o painel aceita.
  */
 import {
+  AI_BUDGET_DEFAULTS,
   DEFAULT_BUDGET_DAY,
   parseBandShares,
   validateSettingKey,
@@ -24,7 +25,8 @@ export function agentKey(name: string): string {
 /** Estado da IA (AI_STATUS global, AI_AGENT_STATUS por agente): ligada ou desligada. */
 export type AiStatus = 'on' | 'off';
 
-export const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
+/** Padrões dos tetos: definição única em @galaxie/runtime-config (AI_BUDGET_DEFAULTS, #1440). */
+export const DEFAULT_DAILY_TOKEN_BUDGET: number = AI_BUDGET_DEFAULTS.dailyTokens;
 
 /**
  * Teto diário em US$ (dia UTC) somando todos os agentes: custo dos tokens + custo das buscas na web
@@ -32,7 +34,7 @@ export const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
  * (2026-10-24: 1.101 buscas, US$ 20,88 no dia, sem disparar o teto de tokens). Média da semana
  * anterior: ~US$ 5/dia; 10 dá folga para o dia normal e corta o dia de pesquisa descontrolada.
  */
-export const DEFAULT_DAILY_USD_BUDGET = 10;
+export const DEFAULT_DAILY_USD_BUDGET: number = AI_BUDGET_DEFAULTS.dailyUsd;
 
 /**
  * Teto diário em US$ por agente (prefixo de `purpose`), pelo uso esperado de cada um:
@@ -48,8 +50,7 @@ export const DEFAULT_DAILY_USD_BUDGET = 10;
  * A lista configurada (AI_AGENT_USD_BUDGETS, painel ou env) mescla agente a agente sobre esta (ver
  * `mergeAgentUsdBudgets`). Agente fora das duas fica no teto padrão (AI_AGENT_DEFAULT_USD_BUDGET), nunca sem teto.
  */
-export const DEFAULT_AGENT_USD_BUDGETS =
-  'lineups=2,wtw=3,context=1.5,related=0.5,f1profile=2,f1bio=1,curator=1,review=0.5,channels=1,live=0.5,assets=1';
+export const DEFAULT_AGENT_USD_BUDGETS: string = AI_BUDGET_DEFAULTS.agentUsd;
 
 // Agentes com pool de tokens próprio (assets=0.2): mora no registro (@galaxie/runtime-config), que o painel
 // também lê para mostrar o pool à parte da soma global.
@@ -60,7 +61,7 @@ export { SEPARATE_TOKEN_POOLS } from '@galaxie/runtime-config';
  * conservador, para o agente novo ter IA sem poder gastar o dia de todos antes de alguém dar a ele um
  * teto próprio. O log avisa uma vez por dia que o agente está no padrão.
  */
-export const DEFAULT_AGENT_DEFAULT_USD_BUDGET = 0.5;
+export const DEFAULT_AGENT_DEFAULT_USD_BUDGET: number = AI_BUDGET_DEFAULTS.agentDefaultUsd;
 
 /** Formato de AI_AGENT_USD_BUDGETS: `agente=US$` ou `agente=unlimited`, separados por vírgula ou espaço. */
 export const AGENT_USD_BUDGET_ENTRY = /^([a-z0-9][a-z0-9@._-]*)=(\d+(?:\.\d+)?|unlimited)$/i;
@@ -184,7 +185,7 @@ export function agentStatusFromEnv(env: Env = process.env): Record<string, AiSta
   return parseAgentStatus(registryEnv(env, 'AI_AGENT_STATUS')) ?? {};
 }
 
-/** Origem do teto de um agente: `config` = AI_AGENT_USD_BUDGETS (painel ou env); `code` = padrão do código. */
+/** Origem do teto de um agente: `config` = AI_AGENT_USD_BUDGETS (painel ou env); `code` = o padrão (AI_BUDGET_DEFAULTS). */
 export type AgentCapOrigin = 'config' | 'code';
 
 /**
@@ -246,7 +247,7 @@ export interface LedgerSettings {
 }
 
 /** Corte P0/P1 padrão: 25 pontos (a Série B no Brasil e a Sul-Americana entram; as europeias, 16–20, não). */
-export const DEFAULT_P0_MIN_AUDIENCE = 25;
+export const DEFAULT_P0_MIN_AUDIENCE: number = AI_BUDGET_DEFAULTS.p0MinAudience;
 
 /** Lê AI_STATUS, AI_AGENT_STATUS e os tetos do dia; valor inválido falha a configuração (LlmError `config`). */
 export function ledgerSettingsFromEnv(env: Env = process.env): LedgerSettings {
