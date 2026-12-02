@@ -10,10 +10,29 @@
  * - **Sem duplicata:** um post por tipo, jogo e Comunidade (`post_auto_uq`). Reprocessar só regrava o que mudou
  *   (`data is distinct from`); gol anulado atualiza o post, sem apagar.
  * - A Âncora "esporte" fica de fora (seriam todos os jogos do esporte). Sem IA e sem créditos.
+ * - **Enquetes automáticas (#947):** "quem marca primeiro?" nas 24 h antes (fecha no início) e o craque do jogo no fim
+ *   (aberto 12 h, com a escalação), nas Comunidades e nas Salas do Jogo. O cliente desliga por Comunidade
+ *   (`auto_polls`) e nas salas (`chat.tenant_config.auto_polls`).
  */
 import type { RealtimeChange } from '@galaxie/contracts';
-import { event, eventIncident, eventParticipant, participant, person, type Database } from '@galaxie/db';
-import { desiredAutoPosts, desiredGameMessages, UPCOMING_WINDOW_MS } from '@galaxie/engage';
+import {
+  createAutoPoll,
+  event,
+  eventIncident,
+  eventParticipant,
+  participant,
+  person,
+  type Database,
+} from '@galaxie/db';
+import {
+  AUTO_MOM_OPEN_MS,
+  AUTO_POLL_QUESTIONS,
+  desiredAutoPolls,
+  desiredAutoPosts,
+  desiredGameMessages,
+  UPCOMING_WINDOW_MS,
+} from '@galaxie/engage';
+import { buildLineups } from '../events/detail.js';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 const TOPICS = new Set(['event.incident_added', 'event.score_changed', 'event.status_changed']);
@@ -88,30 +107,42 @@ export class CommunityAutoPosts {
     }
   }
 
-  /** Grava os posts que o jogo pede em todas as Comunidades das Âncoras dele. Devolve quantas linhas mudaram. */
+  /**
+   * Grava os posts e as enquetes automáticas que o jogo pede, em todas as Comunidades das Âncoras dele (e, nas
+   * enquetes, nas Salas do Jogo). Devolve quantas linhas mudaram.
+   */
   async reconcile(eventId: string): Promise<number> {
     const [ev] = await this.db
       .select({
+        sport: event.sport,
         status: event.status,
         score: event.score,
         startsAt: event.startsAt,
+        updatedAt: event.updatedAt,
         provisional: event.isProvisional,
       })
       .from(event)
       .where(eq(event.id, eventId))
       .limit(1);
     if (!ev || ev.provisional) return 0;
-    // nenhuma Comunidade no jogo: nem lê a linha do tempo
-    const [any] = await this.db.execute<{ n: number }>(
-      sql`select count(*)::int as n from (${matchedCommunities(eventId)}) m`,
-    );
-    if (!any?.n) return 0;
-
     const teams = await this.db
       .select({ id: participant.id, name: participant.name, side: eventParticipant.side })
       .from(eventParticipant)
       .innerJoin(participant, eq(participant.id, eventParticipant.participantId))
       .where(and(eq(eventParticipant.eventId, eventId), inArray(eventParticipant.side, ['home', 'away'])));
+    // nenhuma Comunidade no jogo: nem lê a linha do tempo
+    const [any] = await this.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from (${matchedCommunities(eventId)}) m`,
+    );
+    const posts = any?.n ? await this.reconcilePosts(eventId, ev, teams) : 0;
+    return posts + (await this.reconcilePolls(eventId, ev, teams));
+  }
+
+  private async reconcilePosts(
+    eventId: string,
+    ev: { status: string; score: { home?: number | null; away?: number | null } | null; startsAt: Date },
+    teams: { id: string; name: string; side: string }[],
+  ): Promise<number> {
     const home = teams.find((t) => t.side === 'home');
     const away = teams.find((t) => t.side === 'away');
     const sides = new Map(teams.map((t) => [t.id, t.side as 'home' | 'away']));
@@ -215,7 +246,82 @@ export class CommunityAutoPosts {
     return changed;
   }
 
-  /** Jogos que começam nas próximas 24 h e os ao vivo: o "próximo jogo" e a rede de segurança do tempo real. */
+  /**
+   * Enquetes automáticas do jogo (#947): "quem marca primeiro?" antes e o craque no fim, nas Comunidades das Âncoras
+   * (com a opção ligada) e nas Salas do Jogo dos clientes com o Chat ao vivo (com a opção ligada) que já têm a sala
+   * ou uma Comunidade no jogo. Uma por tipo, jogo e lugar: repetir não cria outra.
+   */
+  private async reconcilePolls(
+    eventId: string,
+    ev: { sport: string; status: string; startsAt: Date; updatedAt: Date },
+    teams: { id: string; name: string; side: string }[],
+  ): Promise<number> {
+    const home = teams.find((t) => t.side === 'home');
+    const away = teams.find((t) => t.side === 'away');
+    const wanted = desiredAutoPolls({
+      status: ev.status,
+      startsAt: ev.startsAt.getTime(),
+      endedAt: ev.status === 'finished' ? ev.updatedAt.getTime() : null,
+      now: this.now(),
+      hasTeams: !!home && !!away,
+    });
+    if (!wanted.length) return 0;
+    const communities = await this.db.execute<{ tenant_id: string; id: string }>(sql`
+      select m.tenant_id, m.id from (${matchedCommunities(eventId)}) m
+        join community.community c on c.tenant_id = m.tenant_id and c.id = m.id
+       where c.auto_polls`);
+    const rooms = await this.db.execute<{ tenant_id: string }>(sql`
+      select t.id as tenant_id
+        from api.tenant t
+        left join chat.tenant_config tc on tc.tenant_id = t.id
+       where 'live_chat' = any(t.modules)
+         and t.state in ('trial', 'active', 'past_due')
+         and tc.auto_polls is distinct from false
+         and (exists (select 1 from chat.room r where r.tenant_id = t.id and r.event_id = ${eventId}::uuid)
+              or exists (select 1 from (${matchedCommunities(eventId)}) m where m.tenant_id = t.id))`);
+    const targets = [
+      ...communities.map((c) => ({ tenantId: c.tenant_id, scope: 'community' as const, communityId: c.id })),
+      ...rooms.map((r) => ({ tenantId: r.tenant_id, scope: 'room' as const, communityId: null })),
+    ];
+    if (!targets.length) return 0;
+    let created = 0;
+    for (const w of wanted) {
+      let options: { label: string | null; personId: string | null; participantId: string | null }[];
+      if (w.kind === 'first_scorer')
+        options = [home!, away!].map((t) => ({
+          label: t.name.slice(0, 120),
+          personId: null,
+          participantId: t.id,
+        }));
+      else {
+        const lineups = await buildLineups(this.db, { id: eventId, sport: ev.sport }, undefined);
+        options = lineups.lineups.flatMap((l) =>
+          [...l.start_xi, ...l.substitutes]
+            .filter((p) => p.person.id)
+            .map((p) => ({ label: null, personId: p.person.id!, participantId: l.team.id ?? null })),
+        );
+        // sem escalação, sem craque (a equipe pode criar depois, quando sair)
+        if (options.length < 2) continue;
+      }
+      for (const t of targets) {
+        const id = await createAutoPoll(this.db, {
+          tenantId: t.tenantId,
+          scope: t.scope,
+          communityId: t.communityId,
+          eventId,
+          kind: w.kind === 'man_of_match' ? 'man_of_match' : 'free',
+          autoKind: w.kind,
+          question: AUTO_POLL_QUESTIONS[w.kind]['pt-BR'],
+          closesAt: new Date(w.closesAt),
+          options,
+        });
+        if (id) created += 1;
+      }
+    }
+    return created;
+  }
+
+  /** Jogos das próximas 24 h, ao vivo e recém-terminados: "próximo jogo", enquetes e a rede de segurança do tempo real. */
   async sweep(): Promise<{ events: number; changed: number }> {
     const now = this.now();
     const rows = await this.db
@@ -223,13 +329,16 @@ export class CommunityAutoPosts {
       .from(event)
       .where(
         and(
-          // os agendados das próximas 24 h e os ainda em andamento, mesmo longos (teto de 3 dias)
-          sql`${event.status} in ('scheduled', 'live', 'break', 'suspended')`,
+          // os agendados das próximas 24 h, os ainda em andamento (mesmo longos, teto de 3 dias) e os que
+          // terminaram há pouco (o craque do jogo, se o tempo real perdeu o apito)
+          sql`(${event.status} in ('scheduled', 'live', 'break', 'suspended')
+               or (${event.status} = 'finished'
+                   and ${event.updatedAt} > ${new Date(now - AUTO_MOM_OPEN_MS).toISOString()}::timestamptz))`,
           sql`${event.startsAt} > ${new Date(now - 3 * 86_400_000).toISOString()}::timestamptz`,
           sql`${event.startsAt} <= ${new Date(now + UPCOMING_WINDOW_MS).toISOString()}::timestamptz`,
           sql`not ${event.isProvisional}`,
-          // só jogos com alguma Âncora de Comunidade ativa (barato: a maioria dos jogos não tem)
-          sql`exists (
+          // só jogos com sala aberta ou alguma Âncora de Comunidade ativa (a maioria dos jogos não tem)
+          sql`(exists (select 1 from chat.room r where r.event_id = ${event.id}) or exists (
             select 1 from community.community c
              where c.state = 'active'
                and ((c.anchor_type = 'competition' and c.anchor_id = ${event.competitionId}::text)
@@ -238,7 +347,7 @@ export class CommunityAutoPosts {
                  or (c.anchor_type = 'person' and c.anchor_id in (
                        select r.person_id::text from core.roster r
                          join core.event_participant ep on ep.participant_id = r.participant_id
-                        where ep.event_id = ${event.id}))))`,
+                        where ep.event_id = ${event.id})))))`,
         ),
       )
       .limit(2_000);

@@ -1067,3 +1067,94 @@ describe('Posts automáticos do jogo no Feed (#1367)', () => {
     expect(await feed.reconcile(ev!.id)).toBe(0);
   });
 });
+
+describe('Enquetes automáticas do jogo (#947)', () => {
+  async function setup(slug: string) {
+    const t = await tenantKey(slug, ['core_data', 'communities', 'live_chat']);
+    const lg = await league(`liga-${slug}`, ['Mandante FC', 'Visitante FC']);
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const [c] = await listCommunities(db, t.id);
+    const [ev] = await db.execute<{ id: string; starts_at: string }>(
+      sql`select e.id, e.starts_at from core.event e where e.competition_id = ${lg.id} limit 1`,
+    );
+    return { t, c: c!, eventId: ev!.id, startsAt: new Date(ev!.starts_at).getTime() };
+  }
+
+  it('"quem marca primeiro?" na Comunidade e na Sala do Jogo, fecha no início, sem repetir', async () => {
+    const { t, c, eventId, startsAt } = await setup('autopoll-a');
+    const feed = new CommunityAutoPosts(db, { now: () => startsAt - 3 * 3_600_000 });
+    await feed.reconcile(eventId);
+    // a varredura de novo não cria outra
+    await feed.reconcile(eventId);
+    const f = await fan(t.key);
+    await post(f.token, `/v1/communities/${c.id}/join`);
+    const list = await get(f.token, `/v1/communities/${c.id}/polls`);
+    expect(list.statusCode).toBe(200);
+    const polls = list.json().data;
+    expect(polls).toHaveLength(1);
+    expect(polls[0]).toMatchObject({
+      kind: 'free',
+      auto_kind: 'first_scorer',
+      question: 'Quem marca primeiro?',
+      question_i18n: { es: '¿Quién anota primero?', en: 'Who scores first?' },
+      fixture_id: eventId,
+      closes_at: new Date(startsAt).toISOString(),
+    });
+    expect(polls[0].options.map((o: { label: string }) => o.label)).toEqual(['Mandante FC', 'Visitante FC']);
+    expect(polls[0].options[0].team.name).toBe('Mandante FC');
+    const room = await app.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${eventId}/polls`,
+      headers: { 'x-galaxie-key': t.key },
+    });
+    expect(room.json().data).toHaveLength(1);
+    expect(room.json().data[0]).toMatchObject({ scope: 'room', auto_kind: 'first_scorer' });
+  });
+
+  it('o cliente desliga na Comunidade e nas salas; o jogo encerrado sem escalação não ganha craque', async () => {
+    const { t, c, eventId, startsAt } = await setup('autopoll-off');
+    const [row] = await db.execute<{ version: number }>(
+      sql`select version from community.community where id = ${c.id}`,
+    );
+    await updateCommunityConfig(db, {
+      tenantId: t.id,
+      id: c.id,
+      expectedVersion: row!.version,
+      patch: { autoPolls: false },
+    });
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/v1/chat/config',
+      headers: { 'x-galaxie-key': t.key },
+      payload: { autoPolls: false },
+    });
+    expect(put.statusCode).toBe(200);
+    expect(put.json().data.auto_polls).toBe(false);
+    const feed = new CommunityAutoPosts(db, { now: () => startsAt - 3 * 3_600_000 });
+    await feed.reconcile(eventId);
+    const [{ n }] = (await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from community.poll where event_id = ${eventId}`,
+    )) as unknown as [{ n: number }];
+    expect(n).toBe(0);
+    // religado (null = padrão), o jogo encerrado sem escalação não ganha o craque
+    await app.inject({
+      method: 'PUT',
+      url: '/v1/chat/config',
+      headers: { 'x-galaxie-key': t.key },
+      payload: { autoPolls: null },
+    });
+    await db.execute(sql`update core.event set status = 'finished' where id = ${eventId}`);
+    const after = new CommunityAutoPosts(db);
+    await after.reconcile(eventId);
+    const [{ m }] = (await db.execute<{ m: number }>(
+      sql`select count(*)::int as m from community.poll where event_id = ${eventId}`,
+    )) as unknown as [{ m: number }];
+    expect(m).toBe(0);
+  });
+});

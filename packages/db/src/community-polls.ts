@@ -35,6 +35,8 @@ export interface CommunityPollRow {
   eventId: string | null;
   kind: CommunityPollKind;
   question: string | null;
+  /** Enquete automática do jogo (#947): `first_scorer` ou `man_of_match`; null na criada pela equipe. */
+  autoKind: string | null;
   closesAt: Date | null;
   closedAt: Date | null;
   createdAt: Date;
@@ -118,6 +120,56 @@ export async function createPoll(
   });
 }
 
+/**
+ * Enquete automática do jogo (#947), sem a equipe: uma por tipo, jogo e lugar. Repetir não cria outra nem lança
+ * (`null`); o craque do jogo que a equipe já criou no mesmo lugar também vale como o automático.
+ */
+export async function createAutoPoll(
+  db: Database,
+  input: {
+    tenantId: string;
+    scope: CommunityPollScope;
+    communityId: string | null;
+    eventId: string;
+    kind: CommunityPollKind;
+    autoKind: string;
+    question: string | null;
+    closesAt: Date | null;
+    options: { label: string | null; personId: string | null; participantId: string | null }[];
+  },
+): Promise<string | null> {
+  if (input.options.length < 2) return null;
+  return db.transaction(async (tx) => {
+    const [poll] = await tx
+      .insert(communityPoll)
+      .values({
+        tenantId: input.tenantId,
+        scope: input.scope,
+        communityId: input.scope === 'community' ? input.communityId : null,
+        eventId: input.eventId,
+        kind: input.kind,
+        question: input.kind === 'man_of_match' ? null : input.question,
+        autoKind: input.autoKind,
+        closesAt: input.closesAt,
+        createdBy: 'system',
+      })
+      .onConflictDoNothing()
+      .returning({ id: communityPoll.id });
+    if (!poll) return null;
+    await tx.insert(communityPollOption).values(
+      input.options.slice(0, 60).map((o, i) => ({
+        tenantId: input.tenantId,
+        pollId: poll.id,
+        position: i,
+        label: o.label,
+        personId: o.personId,
+        participantId: o.participantId,
+      })),
+    );
+    return poll.id;
+  });
+}
+
 /** Fecha a votação (o resultado continua à vista). */
 export async function closePoll(
   db: Database,
@@ -192,6 +244,7 @@ async function hydrate(
       eventId: p.eventId,
       kind: p.kind,
       question: p.question,
+      autoKind: p.autoKind,
       closesAt: p.closesAt,
       closedAt: p.closedAt,
       createdAt: p.createdAt,

@@ -134,3 +134,51 @@ export function desiredAutoPosts(i: AutoPostInput): DesiredAutoPost[] {
 
 /** O tipo de um `auto_kind` gravado (`goal:...` → `goal`). */
 export const autoKindOf = (stored: string): string => stored.split(':', 1)[0]!;
+
+// ---------------------------------------------------------------- Enquetes automáticas do jogo (#947)
+
+export const AUTO_POLL_KINDS = ['first_scorer', 'man_of_match'] as const;
+export type AutoPollKind = (typeof AUTO_POLL_KINDS)[number];
+
+/** A pergunta da enquete automática nos três idiomas (a gravada é a de pt-BR). */
+export const AUTO_POLL_QUESTIONS: Record<AutoPollKind, GameText> = {
+  first_scorer: { 'pt-BR': 'Quem marca primeiro?', es: '¿Quién anota primero?', en: 'Who scores first?' },
+  man_of_match: {
+    'pt-BR': 'Quem foi o craque do jogo?',
+    es: '¿Quién fue la figura del partido?',
+    en: 'Who was the player of the match?',
+  },
+};
+
+export const autoPollQuestion = (autoKind: string | null): GameText | null =>
+  autoKind && (AUTO_POLL_KINDS as readonly string[]).includes(autoKind)
+    ? AUTO_POLL_QUESTIONS[autoKind as AutoPollKind]
+    : null;
+
+/** Quanto tempo o craque do jogo automático fica aberto depois do fim. */
+export const AUTO_MOM_OPEN_MS = 12 * 3_600_000;
+
+/**
+ * Quais enquetes automáticas o jogo pede agora: "quem marca primeiro?" nas 24 h antes do início (fecha no início) e
+ * o craque do jogo quando o jogo termina (fica aberto 12 h). Fora dessas janelas, nada (a repetição não cria outra).
+ */
+export function desiredAutoPolls(i: {
+  status: string;
+  startsAt: number;
+  /** Quando o jogo terminou (a última mudança do jogo encerrado). */
+  endedAt: number | null;
+  now: number;
+  hasTeams: boolean;
+}): { kind: AutoPollKind; closesAt: number }[] {
+  const out: { kind: AutoPollKind; closesAt: number }[] = [];
+  if (
+    i.hasTeams &&
+    i.status === 'scheduled' &&
+    i.startsAt > i.now &&
+    i.startsAt - i.now <= UPCOMING_WINDOW_MS
+  )
+    out.push({ kind: 'first_scorer', closesAt: i.startsAt });
+  if (i.status === 'finished' && i.endedAt !== null && i.now - i.endedAt < AUTO_MOM_OPEN_MS)
+    out.push({ kind: 'man_of_match', closesAt: i.endedAt + AUTO_MOM_OPEN_MS });
+  return out;
+}

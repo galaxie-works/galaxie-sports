@@ -119,6 +119,8 @@ export interface ChatTenantConfigRow {
   eventKinds: ChatGameKind[] | null;
   floodMaxPerMinute: number | null;
   floodBlockSeconds: number | null;
+  /** Enquetes automáticas do jogo nas salas (#947); null = ligadas. */
+  autoPolls: boolean | null;
 }
 
 const EMPTY_CONFIG: ChatTenantConfigRow = {
@@ -129,6 +131,7 @@ const EMPTY_CONFIG: ChatTenantConfigRow = {
   eventKinds: null,
   floodMaxPerMinute: null,
   floodBlockSeconds: null,
+  autoPolls: null,
 };
 
 export async function readTenantConfig(db: Database, tenantId: string): Promise<ChatTenantConfigRow> {
@@ -141,6 +144,7 @@ export async function readTenantConfig(db: Database, tenantId: string): Promise<
       eventKinds: chatTenantConfig.eventKinds,
       floodMaxPerMinute: chatTenantConfig.floodMaxPerMinute,
       floodBlockSeconds: chatTenantConfig.floodBlockSeconds,
+      autoPolls: chatTenantConfig.autoPolls,
     })
     .from(chatTenantConfig)
     .where(eq(chatTenantConfig.tenantId, tenantId))

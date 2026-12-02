@@ -156,6 +156,8 @@ export const chatTenantConfig = chat.table(
     floodMaxPerMinute: integer('flood_max_per_minute'),
     /** Anti-flood: segundos sem poder enviar depois de passar do limite; null = padrão da Galaxie. */
     floodBlockSeconds: integer('flood_block_seconds'),
+    /** Enquetes automáticas do jogo nas salas (#947); null = ligadas (padrão). */
+    autoPolls: boolean('auto_polls'),
     updatedBy: text('updated_by').notNull(),
     updatedAt: updatedAt(),
   },

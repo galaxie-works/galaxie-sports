@@ -130,6 +130,8 @@ export const communityCommunity = community.table(
     memberPosts: boolean('member_posts').notNull().default(true),
     /** Chat da Comunidade, permanente e só para membros. O cliente liga. */
     chatEnabled: boolean('chat_enabled').notNull().default(false),
+    /** Enquetes automáticas do jogo (#947: "quem marca primeiro?" e craque no fim). Ligadas; o cliente desliga. */
+    autoPolls: boolean('auto_polls').notNull().default(true),
     /** Janela de exibição do Feed e do Chat em dias; null = padrão da Galaxie (teto de 2 anos, nunca a Guarda legal). */
     historyDays: integer('history_days'),
     state: text('state').$type<CommunityState>().notNull().default('active'),
@@ -489,6 +491,8 @@ export const communityPoll = community.table(
     closesAt: timestamp('closes_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: text('closed_by'),
+    /** Enquete automática do jogo (#947): `first_scorer` ou `man_of_match`; null na criada pela equipe. */
+    autoKind: text('auto_kind'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -507,6 +511,13 @@ export const communityPoll = community.table(
     uniqueIndex('poll_mom_community_uq')
       .on(t.tenantId, t.communityId, t.eventId)
       .where(sql`${t.kind} = 'man_of_match' and ${t.scope} = 'community'`),
+    // uma enquete automática por tipo, jogo e lugar (a varredura repetida não cria outra)
+    uniqueIndex('poll_auto_room_uq')
+      .on(t.tenantId, t.eventId, t.autoKind)
+      .where(sql`${t.autoKind} is not null and ${t.scope} = 'room'`),
+    uniqueIndex('poll_auto_community_uq')
+      .on(t.tenantId, t.communityId, t.eventId, t.autoKind)
+      .where(sql`${t.autoKind} is not null and ${t.scope} = 'community'`),
     check('poll_scope', inList('scope', COMMUNITY_POLL_SCOPES)),
     check('poll_kind', inList('kind', COMMUNITY_POLL_KINDS)),
     check(

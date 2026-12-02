@@ -123,7 +123,7 @@ export const removeScopeRuleAction = withStaffAudit(
   },
 );
 
-/** Modo de entrada, post de membro, Chat da Comunidade e janela de exibição, com versão otimista. */
+/** Modo de entrada, post de membro, Chat da Comunidade, enquetes do jogo e janela de exibição, com versão otimista. */
 export const saveCommunityConfigAction = withStaffAudit(
   'communities.config.save',
   async (input: {
@@ -132,6 +132,7 @@ export const saveCommunityConfigAction = withStaffAudit(
     joinMode?: unknown;
     memberPosts?: unknown;
     chatEnabled?: unknown;
+    autoPolls?: unknown;
     historyDays?: unknown;
   }): Promise<CommunityActionResult> => {
     const c = await context();
@@ -142,6 +143,7 @@ export const saveCommunityConfigAction = withStaffAudit(
       joinMode: input.joinMode,
       memberPosts: input.memberPosts,
       chatEnabled: input.chatEnabled,
+      autoPolls: input.autoPolls,
       historyDays: input.historyDays,
     });
     if (!v.ok) return { ok: false, error: c.t.errors.invalid };

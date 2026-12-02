@@ -364,6 +364,7 @@ function ConfigDialog({
   const [joinMode, setJoinMode] = useState(c.joinMode);
   const [memberPosts, setMemberPosts] = useState(c.memberPosts);
   const [chatEnabled, setChatEnabled] = useState(c.chatEnabled);
+  const [autoPolls, setAutoPolls] = useState(c.autoPolls);
   const [historyDays, setHistoryDays] = useState(c.historyDays === null ? '' : String(c.historyDays));
   const name = c.name ?? T.list.unnamed;
   return (
@@ -397,6 +398,10 @@ function ConfigDialog({
             <Switch id="chat-enabled" checked={chatEnabled} onCheckedChange={setChatEnabled} />
             <FieldLabel htmlFor="chat-enabled">{T.config.chatEnabled}</FieldLabel>
           </Field>
+          <Field orientation="horizontal">
+            <Switch id="auto-polls" checked={autoPolls} onCheckedChange={setAutoPolls} />
+            <FieldLabel htmlFor="auto-polls">{T.config.autoPolls}</FieldLabel>
+          </Field>
           <Field>
             <FieldLabel htmlFor="history-days">{T.config.historyDays}</FieldLabel>
             <Input
@@ -423,6 +428,7 @@ function ConfigDialog({
                     joinMode,
                     memberPosts,
                     chatEnabled,
+                    autoPolls,
                     historyDays: historyDays === '' ? null : Number(historyDays),
                   }),
                 onClose,

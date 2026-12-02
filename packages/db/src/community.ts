@@ -308,6 +308,8 @@ export interface CommunityRow {
   joinMode: CommunityJoinMode;
   memberPosts: boolean;
   chatEnabled: boolean;
+  /** Enquetes automáticas do jogo (#947). */
+  autoPolls: boolean;
   historyDays: number | null;
   state: CommunityState;
   termsVersion: number | null;
@@ -330,6 +332,7 @@ const communityCols = {
   joinMode: communityCommunity.joinMode,
   memberPosts: communityCommunity.memberPosts,
   chatEnabled: communityCommunity.chatEnabled,
+  autoPolls: communityCommunity.autoPolls,
   historyDays: communityCommunity.historyDays,
   state: communityCommunity.state,
   termsVersion: communityCommunity.termsVersion,
@@ -561,6 +564,7 @@ export interface CommunityConfigPatch {
   joinMode?: CommunityJoinMode;
   memberPosts?: boolean;
   chatEnabled?: boolean;
+  autoPolls?: boolean;
   historyDays?: number | null;
 }
 
