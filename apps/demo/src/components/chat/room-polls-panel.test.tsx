@@ -6,10 +6,12 @@ import { I18nProvider } from '@/lib/i18n/client';
 import { clientDictionary } from '@/lib/i18n/dictionary';
 import type { RoomPollsData } from '@/lib/chat/room-polls';
 
+type PollResult = { ok: boolean; error?: string };
+
 const actions = vi.hoisted(() => ({
   roomPollsAction: vi.fn(async () => null),
-  launchRoomPollAction: vi.fn(async () => ({ ok: true })),
-  closeRoomPollAction: vi.fn(async () => ({ ok: true })),
+  launchRoomPollAction: vi.fn(async (): Promise<PollResult> => ({ ok: true })),
+  closeRoomPollAction: vi.fn(async (): Promise<PollResult> => ({ ok: true })),
 }));
 vi.mock('@/lib/chat/room-polls', () => actions);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
