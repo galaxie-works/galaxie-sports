@@ -518,6 +518,23 @@ function LlmCard({ snapshot, timeZone }: Ctx) {
   // como o serviço: o pool próprio do assets fica fora da soma contra o teto global de tokens
   const tokenCount = tokenUsage(byAgent, budget);
   const tokens = tokenCount.counted;
+  // todo agente com teto aparece, mesmo sem gasto no dia: o teto efetivo e a origem (painel ou padrão, #1440)
+  const agentRows = [
+    ...byAgent,
+    ...Object.keys(agentUsdBudgets)
+      .filter((agent) => !byAgent.some((a) => a.agent === agent))
+      .sort()
+      .map((agent) => ({
+        agent,
+        calls: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        webSearches: 0,
+        costUsd: 0,
+        errors: 0,
+        overSearchCap: 0,
+      })),
+  ];
   const usd = (v: number) =>
     new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v);
   return (
@@ -603,7 +620,7 @@ function LlmCard({ snapshot, timeZone }: Ctx) {
           </span>
         ) : null}
       </div>
-      {byAgent.length ? (
+      {agentRows.length ? (
         <Table>
           <TableHeader>
             <TableRow>
@@ -614,7 +631,7 @@ function LlmCard({ snapshot, timeZone }: Ctx) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {byAgent.map((a) => {
+            {agentRows.map((a) => {
               // agente fora da lista: o teto padrão (AI_AGENT_DEFAULT_USD_BUDGET), nunca sem teto
               const listed = Object.hasOwn(agentUsdBudgets, a.agent);
               const cap = listed ? (agentUsdBudgets[a.agent] ?? null) : agentDefaultUsdBudget;
