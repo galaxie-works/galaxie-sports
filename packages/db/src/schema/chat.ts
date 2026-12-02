@@ -83,8 +83,6 @@ export const chatRoom = chat.table(
     pinnedMessageId: uuid('pinned_message_id'),
     pinnedBy: text('pinned_by'),
     pinnedAt: timestamp('pinned_at', { withTimezone: true }),
-    /** Modo escudo (#973): só torcedores antigos escrevem enquanto estiver ligado. */
-    shield: boolean('shield').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
