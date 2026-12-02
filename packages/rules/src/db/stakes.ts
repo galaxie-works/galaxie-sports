@@ -578,7 +578,10 @@ export async function computeEventStakes(
   options: StakesOptions = {},
 ): Promise<EventStakes> {
   const result = await baseEventStakes(db, core, options);
-  return options.titles && !result.reason ? withTitles(db, core, result) : result;
+  // títulos anteriores só onde o esporte tem esse dado (capacidade `titles`; hoje só o futebol)
+  return options.titles && !result.reason && sportHas(core.sport, 'titles')
+    ? withTitles(db, core, result)
+    : result;
 }
 
 async function baseEventStakes(
