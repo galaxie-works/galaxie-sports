@@ -44,3 +44,11 @@ export {
   type ScopeGroup,
   type SportGroups,
 } from './grouping.js';
+export {
+  FAN_COUNTRIES,
+  FEATURED_COUNTRIES,
+  MARKET_CODES,
+  PACKAGE_MARKETS,
+  type FanCountryCode,
+  type MarketCode,
+} from './markets.js';
