@@ -14,4 +14,6 @@ CREATE TABLE "game"."moment_counted" (
 ALTER TABLE "game"."moment_counted" ADD CONSTRAINT "moment_counted_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."moment_counted" ADD CONSTRAINT "moment_counted_profile_fk" FOREIGN KEY ("tenant_id","profile_id") REFERENCES "fan"."profile"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."moment_counted" ADD CONSTRAINT "moment_counted_program_fk" FOREIGN KEY ("tenant_id","program_country") REFERENCES "game"."program"("tenant_id","program_country") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "moment_counted_event_idx" ON "game"."moment_counted" USING btree ("tenant_id","profile_id","event_id");
+CREATE INDEX "moment_counted_event_idx" ON "game"."moment_counted" USING btree ("tenant_id","profile_id","event_id");--> statement-breakpoint
+-- Quando o time do coração atual foi escolhido: o time escolhido depois do início do jogo não vale para os lances dele.
+ALTER TABLE "fan"."profile" ADD COLUMN "favorite_team_since" timestamp with time zone;

@@ -530,7 +530,12 @@ describe('Conquistas de momento no futebol (#1277)', () => {
                           )})`);
     try {
       const t = await tenantKey('game-moment', ['core_data', 'gamification']);
-      const [there, left, other] = [await fan(t.key), await fan(t.key), await fan(t.key)];
+      const [there, left, other, switched] = [
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+      ];
       const [home, away] = await db
         .insert(participant)
         .values([
@@ -555,15 +560,19 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
                             values (${ev}, ${home!.id}, 'home'), (${ev}, ${away!.id}, 'away')`);
       // 1º tempo 0'–47', intervalo, 2º tempo a partir de 62'; fim aos 112'
-      await db.execute(sql`insert into core.event_state_log (event_id, to_status, reason, occurred_at) values
-        (${ev}, 'live', 'provider', ${at(0)}::timestamptz), (${ev}, 'break', 'provider', ${at(47)}::timestamptz),
-        (${ev}, 'live', 'provider', ${at(62)}::timestamptz), (${ev}, 'finished', 'provider', ${at(112)}::timestamptz)`);
-      // gol válido do time da casa aos 90+3; gol da casa aos 90+5 anulado pelo VAR; vermelho para o visitante aos 70
-      await db.execute(sql`insert into core.event_incident (event_id, sequence, minute, extra, type, detail, participant_id) values
-        (${ev}, 1, 70, null, 'card', 'Red Card', ${away!.id}),
-        (${ev}, 2, 90, 3, 'goal', 'Normal Goal', ${home!.id}),
-        (${ev}, 3, 90, 5, 'goal', 'Normal Goal', ${home!.id}),
-        (${ev}, 100000, 90, 6, 'var', 'Goal cancelled', ${home!.id})`);
+      await db.execute(sql`insert into core.event_state_log (event_id, from_status, to_status, reason, payload, occurred_at) values
+        (${ev}, 'scheduled', 'live', 'provider', '{"statusDetail":"1H"}', ${at(0)}::timestamptz),
+        (${ev}, 'live', 'break', 'provider', '{"statusDetail":"HT"}', ${at(47)}::timestamptz),
+        (${ev}, 'break', 'live', 'provider', '{"statusDetail":"2H"}', ${at(62)}::timestamptz),
+        (${ev}, 'live', 'finished', 'provider', '{"statusDetail":"FT"}', ${at(112)}::timestamptz)`);
+      // gol válido do time da casa aos 90+3; gol da casa aos 90+5 anulado pelo VAR; vermelho para o visitante aos 70;
+      // a cobrança da disputa (não houve, mas veio no feed) não é gol do jogo
+      await db.execute(sql`insert into core.event_incident (event_id, sequence, minute, extra, type, detail, participant_id, data) values
+        (${ev}, 1, 70, null, 'card', 'Red Card', ${away!.id}, null),
+        (${ev}, 2, 90, 3, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 3, 90, 5, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 4, 90, 6, 'var', 'Goal cancelled', ${home!.id}, null),
+        (${ev}, 5, 120, null, 'penalty_missed', 'Missed Penalty', ${away!.id}, '{"comments":"Penalty Shootout"}')`);
       const favorite = async (externalProfileId: string, team: string) =>
         db.execute(
           sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
@@ -571,6 +580,10 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       await favorite(there.profile, home!.id);
       await favorite(left.profile, home!.id);
       await favorite(other.profile, away!.id);
+      // trocou para o time da casa depois do início do jogo: o lance desse jogo não vale com o time novo
+      await favorite(switched.profile, home!.id);
+      await db.execute(sql`update fan.profile set favorite_team_since = ${at(5)}::timestamptz
+                            where tenant_id = ${t.id} and external_profile_id = ${switched.profile}`);
       const window = async (externalProfileId: string, from: number, to: number) =>
         db.execute(sql`
           insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
@@ -579,6 +592,7 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       await window(there.profile, 0, 112); // o jogo todo
       await window(left.profile, 0, 100); // viu o vermelho (70' = 86') e saiu antes dos acréscimos (90+3 = 109')
       await window(other.profile, 0, 112); // torce para o visitante
+      await window(switched.profile, 0, 112);
       clock = Date.now() + 120_000;
       const first = await scorer.sweep();
       expect(first.moments).toBe(2); // there (gol nos acréscimos e vermelho do adversário) e left (só o vermelho)
@@ -595,7 +609,7 @@ describe('Conquistas de momento no futebol (#1277)', () => {
         ].sort(),
       );
       // where (#1279), pelo jogo assistido: os três viram 2/3 do jogo com o time do coração em campo; não é clássico
-      // nem final, então essas não contam
+      // nem final, então essas não contam. Quem escolheu o time depois do início não conta o jogo como do seu time
       const loyalty = await db.execute<{ ext: string; achievement_id: string }>(sql`
         select p.external_profile_id as ext, ap.achievement_id
           from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
@@ -610,11 +624,11 @@ describe('Conquistas de momento no futebol (#1277)', () => {
           ])
           .sort(),
       );
-      // os três foram avaliados uma vez só, inclusive quem não ganhou nada
+      // os quatro foram avaliados uma vez só, inclusive quem não ganhou nada
       const [marks] = await db.execute<{ n: number }>(
         sql`select count(*)::int as n from game.moment_counted where tenant_id = ${t.id} and event_id = ${ev}`,
       );
-      expect(marks!.n).toBe(3);
+      expect(marks!.n).toBe(4);
       const [audit] = await db.execute<{ n: number }>(sql`
         select count(*)::int as n from game.audit_log
          where tenant_id = ${t.id} and kind in ('achievement.step_reached', 'achievement.completed') and source_event = ${'moment:' + ev}`);
