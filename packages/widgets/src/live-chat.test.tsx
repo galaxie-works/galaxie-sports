@@ -4,13 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_THEMES,
   chatRetryMs,
+  currentChatPoll,
+  fillText,
+  isStaleChatPoll,
   maxReactionTotals,
   mergeChatMessages,
+  mergeChatPolls,
   mergeGameMessages,
   parseSse,
   safeImageUrl,
   textsFor,
   type GsChatGameMessage,
+  type GsChatPoll,
   type GsChatRoom,
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
@@ -52,6 +57,22 @@ const room = (patch: Partial<GsChatRoom> = {}): GsChatRoom => ({
 });
 
 /** SSE de mentira: devolve os blocos e fecha (o widget reconecta depois de 1 s; o teste acaba antes). */
+const poll = (patch: Partial<GsChatPoll> = {}): GsChatPoll => ({
+  id: '0190f000-0000-7000-8000-0000000000p1',
+  kind: 'free',
+  question: 'Quem marca primeiro?',
+  open: true,
+  closes_at: '2026-11-18T21:00:00Z',
+  total_votes: 3,
+  my_option_id: null,
+  options: [
+    { id: 'o1', label: 'São Paulo', person: null, team: null, votes: 2, share: 2 / 3 },
+    { id: 'o2', label: 'Palmeiras', person: null, team: null, votes: 1, share: 1 / 3 },
+  ],
+  created_at: '2026-11-18T19:00:00Z',
+  ...patch,
+});
+
 const sse = (text: string) =>
   new Response(
     new ReadableStream({
@@ -99,6 +120,17 @@ function api(opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRo
     }
     if (u.endsWith('/reactions'))
       return new Response(JSON.stringify({ data: { accepted: true } }), { status: 202 });
+    if (u.endsWith('/votes') && init?.method === 'POST') {
+      const { option_id } = JSON.parse(String(init.body)) as { option_id: string };
+      const voted = poll({ total_votes: 4, my_option_id: option_id });
+      voted.options = voted.options.map((o) =>
+        o.id === option_id
+          ? { ...o, votes: o.votes + 1, share: (o.votes + 1) / 4 }
+          : { ...o, share: o.votes / 4 },
+      );
+      return new Response(JSON.stringify({ data: voted }), { status: 201 });
+    }
+    if (u.includes('/v1/polls/')) return new Response(JSON.stringify({ data: poll() }), { status: 200 });
     if (u.includes(`/v1/chat/rooms/${FIXTURE}`))
       return new Response(JSON.stringify({ data: opts.room ?? room() }), { status: 200 });
     return new Response('{}', { status: 404 });
@@ -142,6 +174,51 @@ describe('chat ao vivo: utilitários', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]!.cancelled).toBe(true);
     expect(maxReactionTotals({ fire: 5, clap: 2 }, { fire: 4, clap: 3 })).toEqual({ fire: 5, clap: 3 });
+  });
+});
+
+describe('chat ao vivo: enquete (#984)', () => {
+  it('leitura mais velha não volta a tela; a abertura troca a lista; a aberta vem primeiro', () => {
+    const a = poll({ total_votes: 10 });
+    expect(isStaleChatPoll(a, poll({ total_votes: 9 }))).toBe(true);
+    expect(isStaleChatPoll(poll({ open: false }), poll({ open: true, total_votes: 50 }))).toBe(true);
+    expect(mergeChatPolls([a], [poll({ total_votes: 9 })])[0]!.total_votes).toBe(10);
+    expect(mergeChatPolls([a], [poll({ total_votes: 11 })])[0]!.total_votes).toBe(11);
+    const old = poll({ id: 'x', open: false, created_at: '2026-11-18T18:00:00Z' });
+    expect(mergeChatPolls([a], [old], true).map((p) => p.id)).toEqual(['x']);
+    const closedNewer = poll({ id: 'y', open: false, created_at: '2026-11-18T20:00:00Z' });
+    expect(currentChatPoll(mergeChatPolls([], [a, closedNewer]))!.id).toBe(a.id);
+    expect(currentChatPoll([])).toBeNull();
+  });
+
+  it('13_17 vota na enquete da sala e vê o resultado com o próprio voto', async () => {
+    const stream = `event: chat.polls\ndata: ${JSON.stringify({ polls: [poll()], snapshot: true })}\n\n`;
+    const { fetchImpl, calls } = api({ band: '13_17', stream });
+    setup(fetchImpl);
+    const option = await screen.findByRole('button', {
+      name: fillText(T.poll.voteFor, { option: 'Palmeiras' }),
+    });
+    await act(async () => {
+      fireEvent.click(option);
+    });
+    const post = calls.find((c) => c.url.endsWith('/votes'));
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ option_id: 'o2' });
+    expect(new Headers(post?.init?.headers).get('authorization')).toBe(`Bearer ${TOKEN}`);
+    expect(await screen.findByText(`Palmeiras · ${T.poll.yourVote}`)).toBeTruthy();
+    expect(screen.getByText(fillText(T.poll.votes, { n: '4' }))).toBeTruthy();
+  });
+
+  it('sem login: vê o resultado e o convite para entrar, sem botão de votar', async () => {
+    const stream = `event: chat.polls\ndata: ${JSON.stringify({ polls: [poll()], snapshot: true })}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl, { token: null });
+    expect(await screen.findByText('Quem marca primeiro?')).toBeTruthy();
+    expect(
+      screen.getByLabelText(fillText(T.poll.result, { option: 'São Paulo', share: '67%' })),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: fillText(T.poll.voteFor, { option: 'São Paulo' }) }),
+    ).toBeNull();
   });
 });
 
