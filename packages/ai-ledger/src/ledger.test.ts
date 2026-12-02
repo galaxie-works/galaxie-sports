@@ -1,4 +1,6 @@
-import { settingDef } from '@galaxie/runtime-config';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { AI_BUDGET_DEFAULTS, settingDef } from '@galaxie/runtime-config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BudgetExceededError, LlmError } from './errors.js';
 import { MemoryTokenBudgetStore, TokenBudget, ledgerPolicy, type BudgetPolicy } from './ledger.js';
@@ -190,5 +192,44 @@ describe('registro do painel × padrões do ledger', () => {
   it('AI_AGENT_DEFAULT_USD_BUDGET e AI_AGENT_USD_BUDGETS: o padrão do registro é o do código', () => {
     expect(settingDef('AI_AGENT_DEFAULT_USD_BUDGET')?.default).toBe(String(DEFAULT_AGENT_DEFAULT_USD_BUDGET));
     expect(settingDef('AI_AGENT_USD_BUDGETS')?.default).toBe(DEFAULT_AGENT_USD_BUDGETS);
+  });
+});
+
+describe('tetos numa fonte só (#1440)', () => {
+  it('agente tirado da lista do painel volta ao teto padrão dele, marcado como padrão', () => {
+    // o painel lista só o lineups: o wtw (fora da lista) segue nos US$ 3 do padrão, não no teto de agente novo
+    const { budgets, origins } = mergeAgentUsdBudgets({ lineups: 5 });
+    expect(budgets).toMatchObject({ lineups: 5, wtw: 3, context: 1.5 });
+    expect(origins).toMatchObject({ lineups: 'config', wtw: 'code' });
+  });
+
+  it('o padrão de cada teto vem de AI_BUDGET_DEFAULTS, no registro e no ledger', () => {
+    expect(settingDef('AI_DAILY_TOKEN_BUDGET')?.default).toBe(String(AI_BUDGET_DEFAULTS.dailyTokens));
+    expect(settingDef('AI_DAILY_USD_BUDGET')?.default).toBe(String(AI_BUDGET_DEFAULTS.dailyUsd));
+    expect(settingDef('AI_AGENT_USD_BUDGETS')?.default).toBe(AI_BUDGET_DEFAULTS.agentUsd);
+    expect(settingDef('AI_P0_MIN_AUDIENCE')?.default).toBe(String(AI_BUDGET_DEFAULTS.p0MinAudience));
+    const s = ledgerSettingsFromEnv({});
+    expect(s).toMatchObject({
+      dailyTokenBudget: AI_BUDGET_DEFAULTS.dailyTokens,
+      dailyUsdBudget: AI_BUDGET_DEFAULTS.dailyUsd,
+      agentDefaultUsdBudget: AI_BUDGET_DEFAULTS.agentDefaultUsd,
+      p0MinAudience: AI_BUDGET_DEFAULTS.p0MinAudience,
+    });
+  });
+
+  it('os composes de produção não definem padrão de teto (só repassam o .env)', () => {
+    const compose = readFileSync(
+      fileURLToPath(new URL('../../../infra/vps-telemetry/compose.yml', import.meta.url)),
+      'utf8',
+    );
+    for (const key of [
+      'AI_DAILY_TOKEN_BUDGET',
+      'AI_DAILY_USD_BUDGET',
+      'AI_AGENT_USD_BUDGETS',
+      'AI_AGENT_DEFAULT_USD_BUDGET',
+      'AI_P0_MIN_AUDIENCE',
+    ])
+      for (const m of compose.matchAll(new RegExp(`${key}: \\$\\{${key}:-([^}]*)\\}`, 'g')))
+        expect(m[1], key).toBe('');
   });
 });

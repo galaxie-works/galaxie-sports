@@ -78,7 +78,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('configuração do orçamento em US$', () => {
   it('padrões: US$ 10/dia, tetos por agente e 5 buscas por chamada; o de tokens continua', () => {
     const s = llmSettingsFromEnv({});
-    expect(s.dailyTokenBudget).toBe(2_000_000);
+    expect(s.dailyTokenBudget).toBe(1_000_000);
     expect(s.dailyUsdBudget).toBe(DEFAULT_DAILY_USD_BUDGET);
     expect(DEFAULT_DAILY_USD_BUDGET).toBe(10);
     expect(s.agentUsdBudgets).toEqual({
@@ -339,7 +339,7 @@ describe('fábrica', () => {
       },
     });
     expect(rt.budget.policy).toMatchObject({
-      dailyLimit: 2_000_000,
+      dailyLimit: 1_000_000,
       dailyUsdLimit: 4,
       agentUsdLimits: { lineups: 1 },
       maxSearchesPerCall: 3,

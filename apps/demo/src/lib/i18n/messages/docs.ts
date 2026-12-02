@@ -380,7 +380,7 @@ export default defineMessages(
         resume: 'Retoma: reenvia em ordem as mudanças depois desse id.',
         token:
           'Token curto (5 min) para o EventSource do navegador, que não envia headers: peça em POST /v1/stream/token, no seu backend.',
-        key: 'Obsoleto: aceito até 27/12/2026, com os headers Deprecation e Sunset. Use ?token= no navegador ou o header.',
+        key: 'Obsoleto: aceito até 27/12/2026, com os headers Deprecation e Sunset; depois, 401. Use ?token= no navegador ou o header.',
         body: 'Cada mensagem tem <c>id:</c>, <c>event:</c> (o tópico) e <c>data:</c> (JSON). O stream começa com <c>retry: 3000</c>, envia <c>event: ready</c> depois da retomada e um comentário de heartbeat a cada 15 s.',
         atLeastOnce:
           'Entrega pelo menos uma vez, em ordem de id: trate as mudanças como idempotentes pelo <c>id</c>.',
@@ -860,7 +860,7 @@ export default defineMessages(
           resume: 'Resume: replays, in order, the changes after that id.',
           token:
             'Short-lived token (5 min) for the browser’s EventSource, which can’t send headers: request it with POST /v1/stream/token from your backend.',
-          key: 'Deprecated: accepted until 2026-12-27, with the Deprecation and Sunset headers. Use ?token= in the browser or the header.',
+          key: 'Deprecated: accepted until 2026-12-27, with the Deprecation and Sunset headers; 401 after that. Use ?token= in the browser or the header.',
           body: 'Each message has <c>id:</c>, <c>event:</c> (the topic) and <c>data:</c> (JSON). The stream starts with <c>retry: 3000</c>, sends <c>event: ready</c> after replaying and a heartbeat comment every 15 s.',
           atLeastOnce: 'At-least-once delivery, in id order: treat changes as idempotent by their <c>id</c>.',
           replay:
@@ -1347,7 +1347,7 @@ export default defineMessages(
           resume: 'Retoma: reenvía en orden los cambios posteriores a ese id.',
           token:
             'Token corto (5 min) para el EventSource del navegador, que no manda headers: pedilo con POST /v1/stream/token desde tu backend.',
-          key: 'Obsoleto: se acepta hasta el 27/12/2026, con los headers Deprecation y Sunset. Usá ?token= en el navegador o el header.',
+          key: 'Obsoleto: se acepta hasta el 27/12/2026, con los headers Deprecation y Sunset; después, 401. Usá ?token= en el navegador o el header.',
           body: 'Cada mensaje tiene <c>id:</c>, <c>event:</c> (el tópico) y <c>data:</c> (JSON). El stream arranca con <c>retry: 3000</c>, manda <c>event: ready</c> después de la retoma y un comentario de heartbeat cada 15 s.',
           atLeastOnce:
             'Entrega al menos una vez, en orden de id: tratá los cambios como idempotentes por su <c>id</c>.',

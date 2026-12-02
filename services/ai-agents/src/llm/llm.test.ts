@@ -34,11 +34,11 @@ const req = (over: Partial<LlmJsonRequest> = {}): LlmJsonRequest => ({
 });
 
 describe('configuração por ambiente', () => {
-  it('padrão OpenAI com modelos por nível e orçamento de 2M', () => {
+  it('padrão OpenAI com modelos por nível e orçamento de 1M (o da produção, #1440)', () => {
     const s = llmSettingsFromEnv({});
     expect(s.provider).toBe('openai');
     expect(s.models).toEqual(DEFAULT_MODELS.openai);
-    expect(s.dailyTokenBudget).toBe(2_000_000);
+    expect(s.dailyTokenBudget).toBe(1_000_000);
     expect(s.apiKey).toBeUndefined();
   });
 
