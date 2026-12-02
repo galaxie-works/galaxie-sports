@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 
-import { STARTED_STATUSES, fillText, sidesOf, type GsEvent, type GsEventContext } from '../core/model.js';
+import {
+  STARTED_STATUSES,
+  contextTexts,
+  fillText,
+  sidesOf,
+  type GsEvent,
+  type GsEventContext,
+} from '../core/model.js';
 import {
   Crest,
   EmptyState,
@@ -41,11 +48,12 @@ export function AiContext({
 }: AiContextProps) {
   const { texts } = useGalaxieWidget();
   const fmt = useFormatters();
-  const t = texts.context;
   const path = eventId ? `/v1/events/${encodeURIComponent(eventId)}` : null;
   const event = useGalaxieQuery<GsEvent>(path, {}, () => CONTEXT_REFRESH_MS);
   const context = useGalaxieQuery<GsEventContext>(path && `${path}/context`, {}, () => CONTEXT_REFRESH_MS);
   const [picked, setPicked] = useState<'scenario' | 'recap' | null>(null);
+  // corrida na F1, luta no MMA, jogo nos demais (épico #731)
+  const t = contextTexts(texts.context, event.data?.sport);
 
   if (!context.data) {
     return (
@@ -67,7 +75,10 @@ export function AiContext({
   const kind = show === 'auto' && picked ? picked : preferred;
   const current = kind === 'recap' ? recap : scenario;
   const both = show === 'auto' && scenario && recap;
-  const { home, away } = event.data ? sidesOf(event.data) : { home: undefined, away: undefined };
+  // F1: o nome do GP no lugar de "casa x fora" (a corrida tem o grid inteiro, não dois lados)
+  const race = event.data?.sport === 'formula-1';
+  const { home, away } = event.data && !race ? sidesOf(event.data) : { home: undefined, away: undefined };
+  const raceName = race ? (event.data?.stage?.name ?? event.data?.competition?.name ?? null) : null;
 
   return (
     <WidgetFrame kind="ai_context">
@@ -93,6 +104,12 @@ export function AiContext({
             {home.short_name ?? home.name} {texts.versus} {away.short_name ?? away.name}
           </span>
           <Crest src={away.logo} name={away.name} size="sm" />
+          <span className="gs-spacer" />
+          <StatusBadge event={event.data} />
+        </div>
+      ) : showHeader && raceName && event.data ? (
+        <div className="gs-line">
+          <span className="gs-truncate">{raceName}</span>
           <span className="gs-spacer" />
           <StatusBadge event={event.data} />
         </div>

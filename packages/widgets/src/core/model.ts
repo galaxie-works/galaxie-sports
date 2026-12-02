@@ -2131,7 +2131,11 @@ export interface WidgetTexts {
     kind: Record<GsPlatformKind, string>;
   };
   /** Contexto de IA: cenário antes do jogo e resumo depois. */
-  context: { title: string; scenario: string; recap: string; empty: string; aiNote: string };
+  /**
+   * Contexto de IA: as palavras do jogo (coletivos) e, em `race` e `fight`, as da corrida (F1) e da luta
+   * (MMA). `contextTexts` escolhe pelo esporte.
+   */
+  context: ContextWords & { race: ContextWords; fight: ContextWords };
   /** O que está em jogo: stakes, tags do torcedor e o grito da torcida. */
   stakes: { title: string; empty: string; cheer: string; derby: string };
   /** Estatísticas do jogo (`/v1/events/{id}/stats`). */
@@ -2850,6 +2854,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Depois do jogo',
       empty: 'O contexto deste jogo sai mais perto da partida.',
       aiNote: 'Texto gerado com IA a partir dos dados do jogo.',
+      race: {
+        title: 'Contexto da corrida',
+        scenario: 'Antes da corrida',
+        recap: 'Depois da corrida',
+        empty: 'O contexto desta corrida sai mais perto da largada.',
+        aiNote: 'Texto gerado com IA a partir dos dados da corrida.',
+      },
+      fight: {
+        title: 'Contexto da luta',
+        scenario: 'Antes da luta',
+        recap: 'Depois da luta',
+        empty: 'O contexto desta luta sai mais perto do evento.',
+        aiNote: 'Texto gerado com IA a partir dos dados da luta.',
+      },
     },
     stakes: {
       title: 'O que está em jogo',
@@ -3561,6 +3579,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Después del partido',
       empty: 'El contexto de este partido se publica más cerca del encuentro.',
       aiNote: 'Texto generado con IA a partir de los datos del partido.',
+      race: {
+        title: 'Contexto de la carrera',
+        scenario: 'Antes de la carrera',
+        recap: 'Después de la carrera',
+        empty: 'El contexto de esta carrera se publica más cerca de la largada.',
+        aiNote: 'Texto generado con IA a partir de los datos de la carrera.',
+      },
+      fight: {
+        title: 'Contexto de la pelea',
+        scenario: 'Antes de la pelea',
+        recap: 'Después de la pelea',
+        empty: 'El contexto de esta pelea se publica más cerca del evento.',
+        aiNote: 'Texto generado con IA a partir de los datos de la pelea.',
+      },
     },
     stakes: {
       title: 'Qué está en juego',
@@ -4277,6 +4309,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'After the match',
       empty: 'The context for this match is published closer to kick-off.',
       aiNote: 'Text generated with AI from the match data.',
+      race: {
+        title: 'Race context',
+        scenario: 'Before the race',
+        recap: 'After the race',
+        empty: 'The context for this race is published closer to the start.',
+        aiNote: 'Text generated with AI from the race data.',
+      },
+      fight: {
+        title: 'Fight context',
+        scenario: 'Before the fight',
+        recap: 'After the fight',
+        empty: 'The context for this fight is published closer to the event.',
+        aiNote: 'Text generated with AI from the fight data.',
+      },
     },
     stakes: {
       title: "What's at stake",
@@ -4925,6 +4971,25 @@ export function sidesOf(event: Pick<GsEvent, 'participants'>): {
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   return { home, away };
+}
+
+/** Palavras do contexto de IA: título, as duas abas, o vazio e a nota de IA. */
+export interface ContextWords {
+  title: string;
+  scenario: string;
+  recap: string;
+  empty: string;
+  aiNote: string;
+}
+
+/** As palavras do contexto de IA no esporte do evento: corrida na F1, luta no MMA, jogo nos demais. */
+export function contextTexts(
+  context: WidgetTexts['context'],
+  sport: string | null | undefined,
+): ContextWords {
+  if (sport === 'formula-1') return context.race;
+  if (sport === 'mma') return context.fight;
+  return context;
 }
 
 /** Minuto do jogo como o torcedor lê: 45+2'. */
