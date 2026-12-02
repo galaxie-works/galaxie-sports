@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import {
   addScopeRuleAction,
+  createCommunityPollAction,
   createInviteAction,
   decideJoinRequestAction,
   publishTermsAction,
@@ -56,6 +57,7 @@ type Dialogs =
   | { kind: 'config'; c: CommunityView }
   | { kind: 'terms'; c: CommunityView }
   | { kind: 'invite'; c: CommunityView }
+  | { kind: 'poll'; c: CommunityView }
   | null;
 
 /**
@@ -256,6 +258,14 @@ export function CommunitiesPanel({
                         >
                           {T.list.invite}
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={c.state !== 'active'}
+                          onClick={() => setDialog({ kind: 'poll', c })}
+                        >
+                          {T.poll.button}
+                        </Button>
                         {galaxie ? (
                           <Button
                             size="sm"
@@ -341,6 +351,9 @@ export function CommunitiesPanel({
       ) : null}
       {dialog?.kind === 'invite' ? (
         <InviteDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'poll' ? (
+        <PollDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
       ) : null}
     </div>
   );
@@ -579,6 +592,119 @@ function InviteDialog({
               {T.invite.create}
             </Button>
           )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const POLL_MAX_OPTIONS = 6;
+
+/** Enquete livre da equipe no Feed da Comunidade (#947): pergunta, de 2 a 6 opções e prazo opcional. */
+function PollDialog({
+  c,
+  pending,
+  run,
+  onClose,
+}: {
+  c: CommunityView;
+  pending: boolean;
+  run: Run;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const [question, setQuestion] = useState('');
+  const [options, setOptions] = useState(['', '']);
+  const [days, setDays] = useState('');
+  const name = c.name ?? T.list.unnamed;
+  const filled = options.filter((o) => o.trim()).length;
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{fill(T.poll.title, { name })}</DialogTitle>
+          <DialogDescription>{T.poll.description}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="poll-question">{T.poll.question}</FieldLabel>
+            <Input
+              id="poll-question"
+              maxLength={200}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>{T.poll.options}</FieldLabel>
+            <div className="flex flex-col gap-2">
+              {options.map((o, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input
+                    aria-label={fill(T.poll.option, { n: i + 1 })}
+                    placeholder={fill(T.poll.option, { n: i + 1 })}
+                    maxLength={200}
+                    value={o}
+                    onChange={(e) => setOptions(options.map((v, j) => (j === i ? e.target.value : v)))}
+                  />
+                  {options.length > 2 ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={T.poll.remove}
+                      onClick={() => setOptions(options.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 />
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+              {options.length < POLL_MAX_OPTIONS ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setOptions([...options, ''])}
+                >
+                  <Plus />
+                  {T.poll.add}
+                </Button>
+              ) : null}
+            </div>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="poll-days">{T.poll.days}</FieldLabel>
+            <Input
+              id="poll-days"
+              inputMode="numeric"
+              value={days}
+              onChange={(e) => setDays(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            />
+          </Field>
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
+          </Button>
+          <Button
+            disabled={pending || !question.trim() || filled < 2}
+            onClick={() =>
+              run(
+                () =>
+                  createCommunityPollAction({
+                    id: c.id,
+                    question,
+                    options,
+                    days: days === '' ? null : Number(days),
+                  }),
+                onClose,
+              )
+            }
+          >
+            {pending ? <Spinner /> : null}
+            {T.poll.create}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

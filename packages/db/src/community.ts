@@ -24,6 +24,8 @@ import {
   type CommunityState,
   type CommunityTermsBody,
 } from './schema/community.js';
+// a enquete criada pelo console (#947): o demo só importa este subcaminho
+export { CommunityPollError, createPoll } from './community-polls.js';
 import { competition, event, eventParticipant, participant, person, season, sport } from './schema/core.js';
 import { isValidModuleLimit, type ModuleLimitDef } from './engage-modules.js';
 

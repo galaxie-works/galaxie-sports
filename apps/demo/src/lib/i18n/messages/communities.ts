@@ -86,6 +86,20 @@ export default defineMessages(
       copy: 'Copiar',
       copied: 'Código copiado.',
     },
+    poll: {
+      button: 'Enquete',
+      title: 'Enquete em {name}',
+      description:
+        'Os membros votam uma vez e não trocam o voto. O texto passa pelas regras da plataforma antes de publicar.',
+      question: 'Pergunta',
+      options: 'Opções (de 2 a 6)',
+      option: 'Opção {n}',
+      add: 'Adicionar opção',
+      remove: 'Tirar opção',
+      days: 'Fecha em quantos dias (vazio = sem prazo)',
+      create: 'Publicar enquete',
+      refused: 'O texto foi recusado pelas regras da plataforma. Reescreva.',
+    },
     requests: {
       title: 'Pedidos de entrada',
       description: 'Das Comunidades com aprovação, do mais antigo para o mais novo.',
@@ -193,6 +207,20 @@ export default defineMessages(
         copy: 'Copy',
         copied: 'Code copied.',
       },
+      poll: {
+        button: 'Poll',
+        title: 'Poll in {name}',
+        description:
+          'Members vote once and cannot change their vote. The text goes through the platform rules before it is published.',
+        question: 'Question',
+        options: 'Options (2 to 6)',
+        option: 'Option {n}',
+        add: 'Add option',
+        remove: 'Remove option',
+        days: 'Closes in how many days (empty = no deadline)',
+        create: 'Publish poll',
+        refused: 'The text was refused by the platform rules. Rewrite it.',
+      },
       requests: {
         title: 'Join requests',
         description: 'From Communities with approval, oldest first.',
@@ -298,6 +326,20 @@ export default defineMessages(
         code: 'Código de invitación',
         copy: 'Copiar',
         copied: 'Código copiado.',
+      },
+      poll: {
+        button: 'Encuesta',
+        title: 'Encuesta en {name}',
+        description:
+          'Los miembros votan una vez y no cambian el voto. El texto pasa por las reglas de la plataforma antes de publicarse.',
+        question: 'Pregunta',
+        options: 'Opciones (de 2 a 6)',
+        option: 'Opción {n}',
+        add: 'Agregar opción',
+        remove: 'Quitar opción',
+        days: 'Cierra en cuántos días (vacío = sin plazo)',
+        create: 'Publicar encuesta',
+        refused: 'El texto fue rechazado por las reglas de la plataforma. Reescríbelo.',
       },
       requests: {
         title: 'Solicitudes de ingreso',

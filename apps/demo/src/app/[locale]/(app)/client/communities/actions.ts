@@ -7,7 +7,10 @@
 import {
   COMMUNITY_SCOPE_KINDS,
   CommunityError,
+  CommunityPollError,
   addScopeRule,
+  createPoll,
+  readCommunity,
   createInvite,
   decideJoinRequest,
   publishTerms,
@@ -17,11 +20,12 @@ import {
   type CommunityScopeKind,
   type CommunitySyncResult,
 } from '@galaxie/db/community';
-import { validateCommunityConfig, validateCommunityTerms } from '@galaxie/engage';
+import { screen, validateCommunityConfig, validateCommunityTerms } from '@galaxie/engage';
 import { revalidatePath } from 'next/cache';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { communityDb } from '@/lib/client/communities';
+import { compiledTenantLists } from '@/lib/engage/moderation-lists';
 import { moduleLimits } from '@/lib/client/entitlements';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
@@ -261,5 +265,70 @@ export const suspendCommunityAction = withStaffAudit(
     }
     revalidatePath(PATH);
     return { ok: true };
+  },
+);
+
+/** Teto de opções da enquete criada pelo console (a API aceita até 60, para o craque do jogo). */
+const POLL_MAX_OPTIONS = 6;
+const POLL_MAX_CHARS = 200;
+
+/**
+ * Enquete livre da equipe do cliente no Feed da Comunidade (#947). Pergunta e opções passam pela base de regras nos
+ * três idiomas (a equipe escreve em qualquer um); o que barraria ou esconderia volta para reescrever, sem fila.
+ */
+export const createCommunityPollAction = withStaffAudit(
+  'communities.poll.create',
+  async (input: {
+    id: string;
+    question: string;
+    options: string[];
+    days: number | null;
+  }): Promise<CommunityActionResult> => {
+    const c = await context();
+    if ('error' in c) return { ok: false, error: c.error };
+    if (!isUuid(input.id)) return { ok: false, error: c.t.errors.not_found };
+    const question = typeof input.question === 'string' ? input.question.trim() : '';
+    const options = Array.isArray(input.options)
+      ? input.options.map((o) => (typeof o === 'string' ? o.trim() : '')).filter(Boolean)
+      : [];
+    const days = input.days;
+    if (
+      !question ||
+      question.length > POLL_MAX_CHARS ||
+      options.length < 2 ||
+      options.length > POLL_MAX_OPTIONS ||
+      options.some((o) => o.length > POLL_MAX_CHARS) ||
+      new Set(options.map((o) => o.toLowerCase())).size !== options.length ||
+      (days !== null && (!Number.isInteger(days) || days < 1 || days > 365))
+    )
+      return { ok: false, error: c.t.errors.invalid };
+    try {
+      const db = communityDb();
+      const community = await readCommunity(db, c.tenantId, input.id);
+      if (!community || community.state !== 'active') return { ok: false, error: c.t.errors.not_found };
+      const lists = await compiledTenantLists(c.tenantId);
+      const refused = [question, ...options].some((text) =>
+        ['pt-BR', 'es', 'en'].some(
+          (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
+        ),
+      );
+      if (refused) return { ok: false, error: c.t.poll.refused };
+      await createPoll(db, {
+        tenantId: c.tenantId,
+        scope: 'community',
+        communityId: community.id,
+        eventId: null,
+        kind: 'free',
+        question,
+        closesAt: days === null ? null : new Date(Date.now() + days * 86_400_000),
+        createdBy: c.actor,
+        options: options.map((label) => ({ label, personId: null, participantId: null })),
+      });
+      revalidatePath(PATH);
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof CommunityPollError) return { ok: false, error: c.t.errors.invalid };
+      return failure(err, c.t);
+    }
   },
 );
