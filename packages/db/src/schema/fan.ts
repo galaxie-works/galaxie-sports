@@ -143,6 +143,11 @@ export const fanProfile = fan.table(
     locale: text('locale').notNull(),
     /** Time do coração (`core.participant.id`), sem chave estrangeira: o espelho reorganiza o que é dele. */
     favoriteTeamId: uuid('favorite_team_id'),
+    /**
+     * Quando o time do coração atual foi escolhido (null = antes de existir a coluna). A Gamificação ignora o time
+     * escolhido depois do início do jogo, para ninguém trocar de time e ganhar o lance que já aconteceu (#1277).
+     */
+    favoriteTeamSince: timestamp('favorite_team_since', { withTimezone: true }),
     visibility: jsonb('visibility').$type<FanVisibility>().notNull().default({}),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),

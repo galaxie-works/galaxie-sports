@@ -3,15 +3,17 @@
  * (placar, lances, participantes, registro de estado) e o torcedor (time do coração, janelas de presença) e diz se a
  * regra de momento conta. A linguagem está em `docs/gamificacao/catalogo/regras/linguagem.md` (seção 3.3).
  *
- * - **Gol válido**: `goal` ou `own_goal` (no `own_goal` o `participant_id` é o time beneficiado, que recebe o gol). Gol
- *   anulado pelo VAR não conta: cada lance `var` que anula gol (`Goal cancelled`, `Goal Disallowed - *`, inclusive o
- *   inferido pelo core-writer) dispensa um gol do mesmo time, no máximo 5 min antes. O gol que o fornecedor já tirou
- *   da timeline nem chega aqui.
+ * - **Gol válido**: `goal` ou `own_goal`, fora as cobranças da disputa de pênaltis. O gol contra vai para o time que o
+ *   recebe pela convenção que reproduz o placar final (`creditedGoals`); sem nenhuma, ele não conta para fato que
+ *   depende de time. Gol anulado pelo VAR não conta: o lance `var` do fornecedor que anula gol (`Goal cancelled`,
+ *   `Goal Disallowed - *`) dispensa um gol do mesmo time, no máximo 5 min antes, só quando a lista tem gol a mais que
+ *   o placar. O gol que o fornecedor já tirou da timeline nem chega aqui (o VAR inferido pela Galaxie só o marca).
  * - **Placar reconstruído** pela `sequence` dos gols válidos. Se não bater com o placar final, os fatos que dependem
  *   dele (`decisive`, `equalizer`, `winner`, virada) não contam: na dúvida, nada é concedido.
  * - **Presença**: `game` = assistiu pelo menos 2/3 do jogo (`watchedEnough`); `at_moment` = alguma janela cobre o
- *   instante do lance, calculado pelo início real de cada tempo no registro de estado. Sem esse início, o lance não é
- *   verificável e não conta. Fato sem minuto (resultado) usa a presença `game`.
+ *   instante do lance, calculado pelo início real de cada tempo confirmado pelo fornecedor no registro de estado
+ *   (`periodStarts`). Sem esse início, o lance não é verificável e não conta. Fato sem minuto usa a presença `game`.
+ * - **Parâmetros**: valor fora do aceito (time desconhecido, número não finito) deixa a regra sem suporte.
  * - **Time**: `any` (padrão), `favorite` (o time do coração está no jogo e é ele) ou `opponent` (o adversário dele).
  */
 import { watchedEnough } from './achievements.js';
@@ -48,10 +50,17 @@ export interface MatchIncident {
   detail: string | null;
   participantId: string | null;
   personId: string | null;
+  /** Cobrança da disputa de pênaltis (`comments = 'penalty shootout'`): não é gol nem pênalti perdido do jogo. */
+  shootout?: boolean;
 }
 
 export interface MatchStateChange {
+  fromStatus?: string | null;
   toStatus: string;
+  /** provider | temporal | temporal_fallback | correction | editorial */
+  reason?: string | null;
+  /** `payload.statusDetail` do fornecedor: 1H, HT, 2H, ET, BT, P... */
+  statusDetail?: string | null;
   occurredAt: Date;
 }
 
@@ -68,6 +77,8 @@ export interface FootballMatch {
   participants: { participantId: string; side: string }[];
   incidents: MatchIncident[];
   stateLog: MatchStateChange[];
+  /** Horário marcado: o `1H` observado só vale como início do jogo até 30 min depois dele. */
+  startsAt?: Date | null;
 }
 
 export interface MomentFan {
@@ -116,7 +127,36 @@ const PARAMS: Readonly<Record<FootballMomentFact, ReadonlySet<string>>> = {
   ]),
 };
 
-/** A regra de momento é uma que o motor sabe avaliar (fato conhecido, só parâmetros conhecidos)? */
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isBool = (v: unknown) => typeof v === 'boolean';
+const oneOf =
+  (...values: string[]) =>
+  (v: unknown) =>
+    typeof v === 'string' && values.includes(v);
+/** O valor aceito por parâmetro: valor fora disso deixa a regra sem suporte (inativa), em vez de contar errado. */
+const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
+  team: oneOf('any', 'favorite', 'opponent'),
+  in_extra: isBool,
+  min_minute: isNum,
+  max_minute: isNum,
+  period: oneOf('1H', '2H', 'ET'),
+  detail: oneOf('normal', 'penalty', 'own_goal'),
+  decisive: isBool,
+  equalizer: isBool,
+  winner: isBool,
+  min_goals: (v) => isNum(v) && Number.isInteger(v) && (v as number) >= 1,
+  from_behind_by: (v) => isNum(v) && (v as number) >= 1,
+  side: oneOf('home', 'away'),
+  outcome: oneOf('win', 'draw', 'loss'),
+  extra_time: isBool,
+  penalties: isBool,
+  clean_sheet: isBool,
+  margin_min: isNum,
+  total_min: isNum,
+  scoreless: isBool,
+};
+
+/** A regra de momento é uma que o motor sabe avaliar (fato conhecido, só parâmetros conhecidos e válidos)? */
 export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input !== 'moment' || typeof rule.fact !== 'string') return false;
   if (!Object.keys(rule).every((k) => RULE_KEYS.has(k))) return false;
@@ -124,8 +164,10 @@ export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (!known) return false;
   if (rule.presence !== undefined && rule.presence !== 'at_moment' && rule.presence !== 'game') return false;
   const params = rule.params ?? {};
-  if (typeof params !== 'object' || Array.isArray(params)) return false;
-  return Object.keys(params as object).every((k) => known.has(k));
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) return false;
+  return Object.entries(params as Record<string, unknown>).every(
+    ([k, v]) => known.has(k) && (PARAM_VALUE[k]?.(v) ?? false),
+  );
 }
 
 const RED = new Set(['Red Card', 'Second Yellow card']);
@@ -137,15 +179,30 @@ export function periodOf(minute: number): '1H' | '2H' | 'ET' {
   return minute <= 45 ? '1H' : minute <= 90 ? '2H' : 'ET';
 }
 
-/** Gols válidos, na ordem da `sequence`, sem os anulados pelo VAR. */
-export function validGoals(incidents: readonly MatchIncident[]): MatchIncident[] {
+/** Faixa de `sequence` dos lances que a Galaxie infere (gol retirado pela fonte vira VAR; ver `retracted-goals.ts`). */
+export const INFERRED_SEQUENCE_BASE = 100_000;
+
+/**
+ * Gols válidos, na ordem da `sequence`: sem as cobranças da disputa de pênaltis e sem os anulados pelo VAR.
+ *
+ * O VAR só tira um gol da lista quando ela tem mais gols daquele time do que o placar final (`goalsBy`): quando o
+ * fornecedor já retirou o gol anulado da timeline, o VAR não leva um gol bom junto. O VAR inferido pela Galaxie
+ * (`sequence` ≥ 100000) nunca anula: ele marca justamente um gol que já saiu da lista. Entre os candidatos (mesmo
+ * time, até 5 min antes do VAR ou no minuto seguinte), fica o do mesmo jogador e, depois, o mais perto antes do VAR.
+ */
+export function validGoals(
+  incidents: readonly MatchIncident[],
+  goalsBy?: ReadonlyMap<string, number> | null,
+): MatchIncident[] {
   const goals = incidents
-    .filter((i) => (i.type === 'goal' || i.type === 'own_goal') && i.participantId)
+    .filter((i) => (i.type === 'goal' || i.type === 'own_goal') && i.participantId && !i.shootout)
     .sort((a, b) => a.sequence - b.sequence);
   const cancelled = new Set<MatchIncident>();
-  for (const v of incidents.filter(isDisallow)) {
-    if (v.minute == null || !v.participantId) continue;
-    // o gol anulado é do mesmo time, até 5 min antes do VAR (ou no mesmo minuto); cada VAR dispensa um gol só
+  const listed = (team: string) => goals.filter((g) => !cancelled.has(g) && g.participantId === team).length;
+  for (const v of incidents.filter(isDisallow).sort((a, b) => a.sequence - b.sequence)) {
+    if (v.minute == null || !v.participantId || v.sequence >= INFERRED_SEQUENCE_BASE) continue;
+    const scored = goalsBy?.get(v.participantId);
+    if (scored != null && listed(v.participantId) <= scored) continue;
     const candidates = goals.filter(
       (g) =>
         !cancelled.has(g) &&
@@ -154,9 +211,10 @@ export function validGoals(incidents: readonly MatchIncident[]): MatchIncident[]
         g.minute <= v.minute! + 1 &&
         g.minute >= v.minute! - 5,
     );
-    const target = candidates.sort(
-      (a, b) => Math.abs(a.minute! - v.minute!) - Math.abs(b.minute! - v.minute!),
-    )[0];
+    const rank = (g: MatchIncident) =>
+      (v.personId && g.personId === v.personId ? 0 : 1000) +
+      (g.minute! <= v.minute! ? v.minute! - g.minute! : 100 + g.minute! - v.minute!);
+    const target = candidates.sort((a, b) => rank(a) - rank(b) || b.sequence - a.sequence)[0];
     if (target) cancelled.add(target);
   }
   return goals.filter((g) => !cancelled.has(g));
@@ -172,30 +230,60 @@ interface Timeline {
   consistent: boolean;
 }
 
-function timeline(match: FootballMatch): Timeline | null {
+/**
+ * Gols válidos com o gol contra já creditado ao time que o recebe. O `participant_id` do gol contra pode ser o time
+ * beneficiado ou o do jogador que marcou contra (as duas convenções aparecem; ver `ownGoalCountsForOpponent` na
+ * timeline da API): vale a que reproduz o placar final, e a de sempre quando as duas reproduzem. Se nenhuma
+ * reproduz e há gol contra, o lado do gol contra fica ambíguo: ele sai da lista (null) e o placar não fecha.
+ */
+export function creditedGoals(match: FootballMatch): { goals: MatchIncident[]; consistent: boolean } | null {
   const home = match.participants.find((p) => p.side === 'home')?.participantId;
   const away = match.participants.find((p) => p.side === 'away')?.participantId;
   if (!home || !away || match.score?.home == null || match.score?.away == null) return null;
+  const goalsBy = new Map([
+    [home, match.score.home],
+    [away, match.score.away],
+  ]);
+  const flip = (id: string | null) => (id === home ? away : id === away ? home : id);
+  const attempt = (flipped: boolean) => {
+    const incidents = flipped
+      ? match.incidents.map((i) =>
+          i.type === 'own_goal' ? { ...i, participantId: flip(i.participantId) } : i,
+        )
+      : match.incidents;
+    const goals = validGoals(incidents, goalsBy);
+    const h = goals.filter((g) => g.participantId === home).length;
+    const a = goals.filter((g) => g.participantId === away).length;
+    return { goals, exact: h === match.score!.home && a === match.score!.away };
+  };
+  const asIs = attempt(false);
+  if (asIs.exact) return { goals: asIs.goals, consistent: true };
+  const hasOwnGoal = match.incidents.some((i) => i.type === 'own_goal' && !i.shootout);
+  if (!hasOwnGoal) return { goals: asIs.goals, consistent: false };
+  const flipped = attempt(true);
+  if (flipped.exact) return { goals: flipped.goals, consistent: true };
+  return { goals: asIs.goals.filter((g) => g.type !== 'own_goal'), consistent: false };
+}
+
+function timeline(match: FootballMatch): Timeline | null {
+  const credited = creditedGoals(match);
+  if (!credited) return null;
+  const home = match.participants.find((p) => p.side === 'home')!.participantId;
+  const away = match.participants.find((p) => p.side === 'away')!.participantId;
   let diff = 0;
-  let h = 0;
-  let a = 0;
   const after: Timeline['after'] = [];
-  for (const g of validGoals(match.incidents)) {
-    if (g.participantId === home) {
-      diff++;
-      h++;
-    } else if (g.participantId === away) {
-      diff--;
-      a++;
-    } else continue;
+  for (const g of credited.goals) {
+    if (g.participantId === home) diff++;
+    else if (g.participantId === away) diff--;
+    else continue;
     after.push({ goal: g, diff });
   }
   return {
     home,
     away,
     after,
-    finalDiff: match.score.home - match.score.away,
-    consistent: h === match.score.home && a === match.score.away,
+    finalDiff: match.score!.home! - match.score!.away!,
+    consistent: credited.consistent,
   };
 }
 
@@ -251,14 +339,14 @@ function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
     case 'football.hat_trick': {
       const min = num(p.min_goals, 3);
       const byPerson = new Map<string, MatchIncident[]>();
-      for (const g of validGoals(inc)) {
+      for (const g of creditedGoals(match)?.goals ?? []) {
         if (g.type !== 'goal' || !g.personId) continue;
         byPerson.set(g.personId, [...(byPerson.get(g.personId) ?? []), g]);
       }
       return [...byPerson.values()].filter((gs) => gs.length >= min).map((gs) => at(gs[min - 1]!));
     }
     case 'football.penalty_missed':
-      return inc.filter((i) => i.type === 'penalty_missed' && i.participantId).map(at);
+      return inc.filter((i) => i.type === 'penalty_missed' && i.participantId && !i.shootout).map(at);
     case 'football.red_card':
       return inc.filter((i) => i.type === 'card' && RED.has(i.detail ?? '') && i.participantId).map(at);
     case 'football.var_goal_disallowed':
@@ -318,28 +406,63 @@ function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
   return [];
 }
 
+/** Atraso máximo do apito para aceitar o `1H` observado como início do jogo (o mesmo da timeline da API). */
+const FIRST_HALF_GRACE_MS = 30 * 60_000;
+
 /**
- * Instante (início do minuto) de um lance do futebol, pelo início real de cada tempo: o 1º `live`, o `live` depois
- * do 1º intervalo e o `live` depois do 2º (prorrogação). Null quando falta o início daquele tempo.
+ * Início de cada tempo pelo log de estados, como `periodAnchors` da timeline da API: só a transição que é de fato a
+ * fronteira do período, confirmada pelo fornecedor (nunca a `temporal`) e com o `statusDetail` do tempo: `1H` saindo
+ * de antes do jogo e perto do horário marcado, `2H` e `ET` saindo de um intervalo (a 2ª `ET` é o 2º tempo da
+ * prorrogação). Se o Live Poller pegou o jogo já no meio, a primeira observação não é o início e o tempo fica sem âncora.
+ */
+export function periodStarts(match: Pick<FootballMatch, 'stateLog' | 'startsAt'>): {
+  first: Date | null;
+  second: Date | null;
+  extraFirst: Date | null;
+  extraSecond: Date | null;
+} {
+  const log = [...match.stateLog].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  const observed = (detail: string, from: (string | null)[], nth = 0) =>
+    log.filter(
+      (l) =>
+        l.toStatus === 'live' &&
+        l.reason != null &&
+        l.reason !== 'temporal' &&
+        l.reason !== 'temporal_fallback' &&
+        (l.statusDetail ?? '').toUpperCase() === detail &&
+        from.includes(l.fromStatus ?? null) &&
+        (detail !== '1H' ||
+          !match.startsAt ||
+          l.occurredAt.getTime() <= match.startsAt.getTime() + FIRST_HALF_GRACE_MS),
+    )[nth]?.occurredAt ?? null;
+  return {
+    first: observed('1H', [null, 'scheduled', 'starting']),
+    second: observed('2H', ['break']),
+    extraFirst: observed('ET', ['break'], 0),
+    extraSecond: observed('ET', ['break'], 1),
+  };
+}
+
+/**
+ * Instante (início do minuto) de um lance do futebol, pelo início real do tempo dele (`periodStarts`). Null quando
+ * falta a âncora daquele tempo: a Conquista `at_moment` não conta sem saber quando foi o lance.
  */
 export function minuteToInstant(
-  stateLog: readonly MatchStateChange[],
+  match: Pick<FootballMatch, 'stateLog' | 'startsAt'>,
   minute: number,
   extra: number | null,
 ): Date | null {
-  const log = [...stateLog].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
-  const starts: Date[] = [];
-  let sawBreak = true;
-  for (const s of log) {
-    if (s.toStatus === 'live' && sawBreak) {
-      starts.push(s.occurredAt);
-      sawBreak = false;
-    } else if (s.toStatus === 'break') sawBreak = true;
-  }
-  const period = minute <= 45 ? 0 : minute <= 90 ? 1 : 2;
-  const base = starts[period];
+  const starts = periodStarts(match);
+  const [base, first] =
+    minute <= 45
+      ? [starts.first, 1]
+      : minute <= 90
+        ? [starts.second, 46]
+        : minute <= 105
+          ? [starts.extraFirst, 91]
+          : [starts.extraSecond, 106];
   if (!base) return null;
-  const offsetMin = minute - [1, 46, 91][period]! + (extra ?? 0);
+  const offsetMin = minute - first + (extra ?? 0);
   return new Date(base.getTime() + Math.max(0, offsetMin) * 60_000);
 }
 
@@ -376,7 +499,7 @@ export function momentMatches(rule: MomentRule, match: FootballMatch, fan: Momen
   return occurrences(rule, match).some((o) => {
     if (!allowed.has(o.team)) return false;
     if (presence === 'game' || o.minute == null) return watched;
-    const instant = minuteToInstant(match.stateLog, o.minute, o.extra);
+    const instant = minuteToInstant(match, o.minute, o.extra);
     return instant !== null && presentAt(fan, instant);
   });
 }
