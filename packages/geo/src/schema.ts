@@ -53,13 +53,20 @@ export const NavigationSport = z.strictObject({ slug: Slug, name: I18nName });
 
 export const GeoFile = z.strictObject({
   schema_version: z.literal(1),
+  /**
+   * Esportes do menu. Os países da navegação não ficam aqui: vêm do catálogo no banco (os que têm liga nacional de
+   * primeira divisão, @galaxie/explore).
+   */
   navigation: z.strictObject({
-    countries: z.array(CountryCode).min(1),
     sports: z.array(NavigationSport).min(1),
   }),
   regions: z.record(z.string().regex(/^[A-Z-]+$/), ConfederationCode).default({}),
   /** Mercados ativos (ISO2): relevância por país (`relevance_by_market`) no detalhe do evento. */
   markets: z.array(CountryCode).default([]),
+  /** Mercados do Onde Assistir (subconjunto de `markets`): os que têm emissoras e direitos pesquisados. */
+  wtw_markets: z.array(CountryCode).default([]),
+  /** América Latina e Caribe hispânico, na ordem de prioridade regional; todo país com `ioc`. */
+  latam: z.array(CountryCode).default([]),
   confederations: z.array(Confederation).min(1),
 });
 export type GeoFile = z.output<typeof GeoFile>;
