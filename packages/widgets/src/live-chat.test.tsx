@@ -56,13 +56,13 @@ const room = (patch: Partial<GsChatRoom> = {}): GsChatRoom => ({
   ...patch,
 });
 
-/** SSE de mentira: devolve os blocos e fecha (o widget reconecta depois de 1 s; o teste acaba antes). */
+/** Enquete da sala como o stream manda (my_option_id sempre null). */
 const poll = (patch: Partial<GsChatPoll> = {}): GsChatPoll => ({
-  id: '0190f000-0000-7000-8000-0000000000p1',
+  id: '0190f000-0000-7000-8000-0000000000f1',
   kind: 'free',
   question: 'Quem marca primeiro?',
   open: true,
-  closes_at: '2026-11-18T21:00:00Z',
+  closes_at: null,
   total_votes: 3,
   my_option_id: null,
   options: [
@@ -73,6 +73,7 @@ const poll = (patch: Partial<GsChatPoll> = {}): GsChatPoll => ({
   ...patch,
 });
 
+/** SSE de mentira: devolve os blocos e fecha (o widget reconecta depois de 1 s; o teste acaba antes). */
 const sse = (text: string) =>
   new Response(
     new ReadableStream({
@@ -84,7 +85,17 @@ const sse = (text: string) =>
     { status: 200, headers: { 'content-type': 'text/event-stream' } },
   );
 
-function api(opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRoom } = {}) {
+function api(
+  opts: {
+    band?: '18plus' | '13_17';
+    stream?: string;
+    room?: GsChatRoom;
+    /** Recusa do voto (409 com o código em errors[path=refusal]). */
+    refusal?: string;
+    /** Voto que o GET da enquete devolve (quem já votou). */
+    mine?: string;
+  } = {},
+) {
   const calls: { url: string; init?: RequestInit | undefined }[] = [];
   const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const u = String(url);
@@ -120,6 +131,11 @@ function api(opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRo
     }
     if (u.endsWith('/reactions'))
       return new Response(JSON.stringify({ data: { accepted: true } }), { status: 202 });
+    if (u.endsWith('/votes') && init?.method === 'POST' && opts.refusal)
+      return new Response(
+        JSON.stringify({ detail: 'recusa', errors: [{ path: 'refusal', message: opts.refusal }] }),
+        { status: 409 },
+      );
     if (u.endsWith('/votes') && init?.method === 'POST') {
       const { option_id } = JSON.parse(String(init.body)) as { option_id: string };
       const voted = poll({ total_votes: 4, my_option_id: option_id });
@@ -130,7 +146,10 @@ function api(opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRo
       );
       return new Response(JSON.stringify({ data: voted }), { status: 201 });
     }
-    if (u.includes('/v1/polls/')) return new Response(JSON.stringify({ data: poll() }), { status: 200 });
+    if (u.includes('/v1/polls/'))
+      return new Response(JSON.stringify({ data: poll({ my_option_id: opts.mine ?? null }) }), {
+        status: 200,
+      });
     if (u.includes(`/v1/chat/rooms/${FIXTURE}`))
       return new Response(JSON.stringify({ data: opts.room ?? room() }), { status: 200 });
     return new Response('{}', { status: 404 });
@@ -138,7 +157,10 @@ function api(opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRo
   return { fetchImpl, calls };
 }
 
-function setup(fetchImpl: typeof fetch, props: { readOnly?: boolean; token?: string | null } = {}) {
+function setup(
+  fetchImpl: typeof fetch,
+  props: { readOnly?: boolean; token?: string | null; showPolls?: boolean } = {},
+) {
   render(
     <GalaxieWidgetProvider
       baseUrl="https://api.exemplo.test"
@@ -148,7 +170,7 @@ function setup(fetchImpl: typeof fetch, props: { readOnly?: boolean; token?: str
       fetch={fetchImpl}
       fanToken={props.token === undefined ? TOKEN : props.token}
     >
-      <LiveChat eventId={FIXTURE} readOnly={props.readOnly} />
+      <LiveChat eventId={FIXTURE} readOnly={props.readOnly} showPolls={props.showPolls} />
     </GalaxieWidgetProvider>,
   );
 }
@@ -213,12 +235,82 @@ describe('chat ao vivo: enquete (#984)', () => {
     const { fetchImpl } = api({ stream });
     setup(fetchImpl, { token: null });
     expect(await screen.findByText('Quem marca primeiro?')).toBeTruthy();
-    expect(
-      screen.getByLabelText(fillText(T.poll.result, { option: 'São Paulo', share: '67%' })),
-    ).toBeTruthy();
+    expect(screen.getByText(fillText(T.poll.result, { option: 'São Paulo', share: '67%' }))).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: fillText(T.poll.voteFor, { option: 'São Paulo' }) }),
     ).toBeNull();
+  });
+});
+
+describe('chat ao vivo: enquete, recusas e voto anterior (#984)', () => {
+  const opened = `event: chat.polls\ndata: ${JSON.stringify({ polls: [poll()], snapshot: true })}\n\n`;
+  const clickVote = async (option: string) => {
+    const btn = await screen.findByRole('button', { name: fillText(T.poll.voteFor, { option }) });
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+  };
+
+  it('quem já votou em outra aba entra direto no resultado com o próprio voto', async () => {
+    const { fetchImpl } = api({ stream: opened, mine: 'o1' });
+    setup(fetchImpl);
+    expect(await screen.findByText(`São Paulo · ${T.poll.yourVote}`)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: fillText(T.poll.voteFor, { option: 'São Paulo' }) }),
+    ).toBeNull();
+  });
+
+  it('already_voted: avisa e busca o voto, saindo dos botões', async () => {
+    const { fetchImpl, calls } = api({ stream: opened, refusal: 'already_voted' });
+    // o primeiro GET (entrada) ainda não acha voto; depois da recusa, acha
+    let gets = 0;
+    const wrapped = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes('/v1/polls/') && !String(url).endsWith('/votes')) {
+        gets += 1;
+        if (gets > 1)
+          return new Response(JSON.stringify({ data: poll({ my_option_id: 'o2' }) }), { status: 200 });
+      }
+      return fetchImpl(url, init);
+    });
+    setup(wrapped);
+    await clickVote('Palmeiras');
+    expect(await screen.findByText(`Palmeiras · ${T.poll.yourVote}`)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(T.poll.alreadyVoted);
+    expect(calls.some((c) => c.url.endsWith('/votes'))).toBe(true);
+  });
+
+  it('closed: fecha a enquete na tela e mostra o texto no idioma do widget', async () => {
+    const { fetchImpl } = api({ stream: opened, refusal: 'closed' });
+    setup(fetchImpl);
+    await clickVote('Palmeiras');
+    expect(await screen.findByText(T.poll.closedNow)).toBeTruthy();
+    expect(screen.getByText(`${T.poll.label} · ${T.poll.closed}`)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: fillText(T.poll.voteFor, { option: 'Palmeiras' }) }),
+    ).toBeNull();
+  });
+
+  it('prazo vencido fecha os botões mesmo sem aviso do stream', async () => {
+    const past = `event: chat.polls\ndata: ${JSON.stringify({
+      polls: [poll({ closes_at: '2020-01-01T00:00:00Z' })],
+      snapshot: true,
+    })}\n\n`;
+    const { fetchImpl } = api({ stream: past });
+    setup(fetchImpl);
+    expect(await screen.findByText(`${T.poll.label} · ${T.poll.closed}`)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: fillText(T.poll.voteFor, { option: 'Palmeiras' }) }),
+    ).toBeNull();
+  });
+
+  it('showPolls={false} não mostra a enquete', async () => {
+    const { fetchImpl } = api({ stream: opened });
+    setup(fetchImpl, { showPolls: false });
+    await screen.findByRole('log');
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByText('Quem marca primeiro?')).toBeNull();
   });
 });
 

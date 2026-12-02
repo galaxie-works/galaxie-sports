@@ -2000,8 +2000,9 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
 .gs-chat-poll{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.9em}
 .gs-chat-poll-q{font-weight:600}
-.gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
-.gs-chat-poll-option{appearance:none;width:100%;text-align:left;padding:4px 10px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;cursor:pointer}
+.gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
+.gs-chat-poll-option{appearance:none;width:100%;text-align:start;padding:4px 10px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;cursor:pointer}
+.gs-chat-poll-option:focus-visible{outline:2px solid var(--gs-primary);outline-offset:1px}
 .gs-chat-poll-option:disabled{cursor:default;opacity:.6}
 .gs-chat-poll-result{display:flex;flex-direction:column;gap:2px}
 .gs-chat-poll-row{display:flex;justify-content:space-between;gap:8px}
@@ -2736,6 +2737,12 @@ export interface WidgetTexts {
       result: string;
       error: string;
       alreadyVoted: string;
+      /** A enquete fechou antes do voto chegar. */
+      closedNow: string;
+      /** Recusa por sanção, idade ou consentimento do responsável. */
+      notAllowed: string;
+      /** Aviso ao leitor de tela depois do voto. */
+      voted: string;
     };
   };
 }
@@ -3461,6 +3468,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         result: '{option}: {share}',
         error: 'Não deu para votar agora. Tente de novo.',
         alreadyVoted: 'Você já votou nesta enquete.',
+        closedNow: 'A votação desta enquete já fechou.',
+        notAllowed: 'Você não pode votar nesta enquete agora.',
+        voted: 'Voto registrado.',
       },
     },
   },
@@ -4187,8 +4197,11 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         yourVote: 'tu voto',
         voteFor: 'Votar por {option}',
         result: '{option}: {share}',
-        error: 'No se pudo votar ahora. Probá de nuevo.',
+        error: 'No se pudo votar ahora. Inténtalo de nuevo.',
         alreadyVoted: 'Ya votaste en esta encuesta.',
+        closedNow: 'La votación de esta encuesta ya cerró.',
+        notAllowed: 'No puedes votar en esta encuesta ahora.',
+        voted: 'Voto registrado.',
       },
     },
   },
@@ -4910,6 +4923,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         result: '{option}: {share}',
         error: "Couldn't vote right now. Try again.",
         alreadyVoted: 'You already voted in this poll.',
+        closedNow: 'Voting on this poll has already closed.',
+        notAllowed: "You can't vote in this poll right now.",
+        voted: 'Vote counted.',
       },
     },
   },
