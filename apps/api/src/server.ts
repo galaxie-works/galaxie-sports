@@ -34,6 +34,8 @@ import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
 import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { glossarySlang } from './chat/cosmos-context.js';
+import { loadGlossary } from '@galaxie/knowledge';
 import { clocksFor } from './engage/moderation-routes.js';
 import { RedisBotGuard } from './chat/bot.js';
 import { MemoryReactionCounter, RedisReactionCounter } from './chat/reactions.js';
@@ -697,6 +699,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ? new ChatCosmos(chatDb, {
           clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at),
           onRemoved: (t, fixtureId, id) => chatHub.broadcast(removedRoomKey(t, fixtureId), { id }),
+          // gírias de torcida do idioma (glossário da base semântica) no contexto da sala (#981, parte 2)
+          slang: glossarySlang(() =>
+            loadGlossary(...(options.semantic?.knowledgeDir ? [options.semantic.knowledgeDir] : [])).then(
+              (terms) => terms.map((t) => ({ term: t.entry.term, locale: t.locale })),
+            ),
+          ),
         })
       : undefined;
     if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
