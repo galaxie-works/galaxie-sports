@@ -26,6 +26,14 @@ import {
 } from './schema/community.js';
 // a enquete criada pelo console (#947): o demo só importa este subcaminho
 export { CommunityPollError, createPoll } from './community-polls.js';
+// o Feed no console (#946)
+export {
+  insertPost,
+  listStaffFeed,
+  pinPost,
+  setContentVisibility,
+  type CommunityPostRow,
+} from './community-feed.js';
 import { competition, event, eventParticipant, participant, person, season, sport } from './schema/core.js';
 import { isValidModuleLimit, type ModuleLimitDef } from './engage-modules.js';
 

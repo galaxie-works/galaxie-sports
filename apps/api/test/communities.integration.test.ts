@@ -10,6 +10,7 @@ import {
   createInvite,
   decideJoinRequest,
   insertPost,
+  listStaffFeed,
   listCommunities,
   listJoinRequests,
   flagChildSafety,
@@ -561,6 +562,50 @@ describe('Feed da Comunidade (#946)', () => {
     });
     const terms = await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Oi' });
     expect(terms.json().errors[0].message).toBe('terms_required');
+  });
+
+  it('console: a equipe vê todas as visibilidades, fixados primeiro, e o tirado do ar some para o torcedor', async () => {
+    const { t, c, adult: a } = await member('feed-console');
+    const pa = (await post(a.token, `/v1/communities/${c.id}/posts`, { body: 'Post do membro' })).json().data;
+    const staff = await insertPost(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      author: 'staff',
+      profileId: null,
+      staffBy: 'panel:1',
+      body: 'Aviso com foto',
+      attachment: null,
+      photoUrl: 'https://assets.example/community/x.webp',
+      visibility: 'public',
+      flags: [],
+      purgeAt: new Date(Date.now() + 86_400_000),
+    });
+    expect(await pinPost(db, { tenantId: t.id, postId: staff.id, pinned: true, actor: 'panel:1' })).toBe(
+      true,
+    );
+    expect(
+      await setContentVisibility(db, {
+        tenantId: t.id,
+        kind: 'post',
+        id: pa.id,
+        visibility: 'hidden',
+        actor: 'panel:1',
+      }),
+    ).toBe(true);
+    const rows = await listStaffFeed(db, { tenantId: t.id, communityId: c.id, limit: 10, now: new Date() });
+    expect(rows.map((r) => [r.id, r.visibility, r.pinned])).toEqual([
+      [staff.id, 'public', true],
+      [pa.id, 'hidden', false],
+    ]);
+    expect(rows[0]!.photoUrl).toBe('https://assets.example/community/x.webp');
+    // outro cliente não vê nada desta Comunidade
+    const other = await tenantKey('feed-console-b', ['core_data', 'communities']);
+    expect(
+      await listStaffFeed(db, { tenantId: other.id, communityId: c.id, limit: 10, now: new Date() }),
+    ).toEqual([]);
+    const fanView = (await get(a.token, `/v1/communities/${c.id}/posts`)).json().data;
+    expect(fanView.pinned.map((x: { id: string }) => x.id)).toEqual([staff.id]);
+    expect(fanView.posts).toEqual([]);
   });
 
   it('bloqueio vale nos dois sentidos: Feed, comentários, contadores e acesso pelo id', async () => {

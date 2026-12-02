@@ -233,6 +233,30 @@ export async function readPost(
   return row ? toPost(row) : null;
 }
 
+/** Ninguém: a equipe vê o Feed sem curtida própria e sem bloqueio entre torcedores. */
+const NO_VIEWER = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * O Feed como a equipe vê no console (#946): todas as visibilidades (pública, retida e tirada do ar), fixados
+ * primeiro, do mais novo para o mais velho. Fora só o que o relógio da ficha já venceu.
+ */
+export async function listStaffFeed(
+  db: Database,
+  input: { tenantId: string; communityId: string; limit: number; now: Date },
+): Promise<CommunityPostRow[]> {
+  const rows = await selectPosts(db, NO_VIEWER)
+    .where(
+      and(
+        eq(communityPost.tenantId, input.tenantId),
+        eq(communityPost.communityId, input.communityId),
+        notExpired(input.now),
+      ),
+    )
+    .orderBy(sql`${communityPost.pinnedAt} desc nulls last`, desc(communityPost.id))
+    .limit(Math.min(Math.max(input.limit, 1), 100));
+  return rows.map(toPost);
+}
+
 export async function insertPost(
   db: Database,
   input: {

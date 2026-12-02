@@ -2,19 +2,24 @@
 
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import {
   addScopeRuleAction,
   createCommunityPollAction,
   createInviteAction,
+  createStaffPostAction,
   decideJoinRequestAction,
+  hideCommunityPostAction,
+  loadCommunityFeedAction,
+  pinCommunityPostAction,
   publishTermsAction,
   removeScopeRuleAction,
   saveCommunityConfigAction,
   suspendCommunityAction,
   type CommunityActionResult,
+  type StaffPostView,
 } from '@/app/[locale]/(app)/client/communities/actions';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
@@ -58,6 +63,7 @@ type Dialogs =
   | { kind: 'terms'; c: CommunityView }
   | { kind: 'invite'; c: CommunityView }
   | { kind: 'poll'; c: CommunityView }
+  | { kind: 'feed'; c: CommunityView }
   | null;
 
 /**
@@ -266,6 +272,9 @@ export function CommunitiesPanel({
                         >
                           {T.poll.button}
                         </Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'feed', c })}>
+                          {T.feed.button}
+                        </Button>
                         {galaxie ? (
                           <Button
                             size="sm"
@@ -351,6 +360,9 @@ export function CommunitiesPanel({
       ) : null}
       {dialog?.kind === 'invite' ? (
         <InviteDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'feed' ? (
+        <FeedDialog c={dialog.c} timeZone={timeZone} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.kind === 'poll' ? (
         <PollDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
@@ -704,6 +716,167 @@ function PollDialog({
           >
             {pending ? <Spinner /> : null}
             {T.poll.create}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const VISIBILITY_BADGE = { public: 'success-light', shadow: 'warning-light', hidden: 'secondary' } as const;
+
+/**
+ * Feed da Comunidade no console (#946): publicar como a equipe (texto, card de jogo, time ou atleta, e foto), fixar e
+ * tirar do ar. Mostra todas as visibilidades, inclusive o retido pela moderação.
+ */
+function FeedDialog({ c, timeZone, onClose }: { c: CommunityView; timeZone: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const f = useFormatters(timeZone);
+  const [posts, setPosts] = useState<StaffPostView[] | null>(null);
+  const [body, setBody] = useState('');
+  const [entity, setEntity] = useState<EntityValue | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [pending, start] = useTransition();
+  const name = c.name ?? T.list.unnamed;
+  const active = c.state === 'active';
+
+  const reload = useCallback(async () => {
+    const r = await loadCommunityFeedAction({ id: c.id });
+    if (!r.ok) toast.error(r.error ?? T.errors.generic);
+    setPosts(r.posts ?? []);
+  }, [c.id, T.errors.generic]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  function act(action: () => Promise<CommunityActionResult>, after?: () => void) {
+    start(async () => {
+      const r = await action();
+      if (!r.ok) {
+        toast.error(r.error ?? T.errors.generic);
+        return;
+      }
+      toast.success(T.saved);
+      after?.();
+      await reload();
+    });
+  }
+
+  function publish() {
+    const form = new FormData();
+    form.set('id', c.id);
+    form.set('body', body);
+    if (entity) {
+      form.set('attachmentType', entity.type);
+      form.set('attachmentId', entity.id);
+    }
+    if (photo) form.set('photo', photo);
+    act(
+      () => createStaffPostAction(form),
+      () => {
+        setBody('');
+        setEntity(null);
+        setPhoto(null);
+        setFormKey((k) => k + 1);
+      },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{fill(T.feed.title, { name })}</DialogTitle>
+          <DialogDescription>{T.feed.description}</DialogDescription>
+        </DialogHeader>
+        {active ? (
+          <FieldGroup key={formKey}>
+            <Field>
+              <FieldLabel htmlFor="feed-body">{T.feed.body}</FieldLabel>
+              <Textarea
+                id="feed-body"
+                rows={3}
+                maxLength={5000}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>{T.feed.attachment}</FieldLabel>
+              <EntityPicker types={['event', 'team', 'person']} value={entity} onChange={setEntity} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="feed-photo">{T.feed.photo}</FieldLabel>
+              <Input
+                id="feed-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+            </Field>
+            <Button className="self-start" disabled={pending || !body.trim()} onClick={publish}>
+              {pending ? <Spinner /> : null}
+              {T.feed.publish}
+            </Button>
+          </FieldGroup>
+        ) : null}
+        <div className="flex max-h-[45vh] flex-col gap-3 overflow-y-auto">
+          {posts === null ? (
+            <Spinner />
+          ) : posts.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{T.feed.empty}</p>
+          ) : (
+            posts.map((p) => (
+              <div key={p.id} className="flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-medium">{p.nickname ?? T.feed.authors[p.author]}</span>
+                  <Badge variant="outline">{T.feed.authors[p.author]}</Badge>
+                  <Badge
+                    variant={VISIBILITY_BADGE[p.visibility as keyof typeof VISIBILITY_BADGE] ?? 'secondary'}
+                  >
+                    {T.feed.visibility[p.visibility as keyof typeof T.feed.visibility] ?? p.visibility}
+                  </Badge>
+                  {p.pinned ? <Badge variant="info-light">{T.feed.pinned}</Badge> : null}
+                  <span className="text-muted-foreground">{f.date(p.createdAt)}</span>
+                </div>
+                {p.body ? <p className="text-sm whitespace-pre-wrap">{p.body}</p> : null}
+                {p.photoUrl ? (
+                  <img src={p.photoUrl} alt="" className="max-h-48 w-auto self-start rounded" />
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground text-xs">
+                    {fill(T.feed.counts, { likes: p.likes, comments: p.comments })}
+                  </span>
+                  <span className="grow" />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending || p.visibility === 'hidden'}
+                    onClick={() => act(() => pinCommunityPostAction({ postId: p.id, pinned: !p.pinned }))}
+                  >
+                    {p.pinned ? T.feed.unpin : T.feed.pin}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() =>
+                      act(() => hideCommunityPostAction({ postId: p.id, hidden: p.visibility !== 'hidden' }))
+                    }
+                  >
+                    {p.visibility === 'hidden' ? T.feed.restore : T.feed.hide}
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
           </Button>
         </DialogFooter>
       </DialogContent>
