@@ -50,6 +50,7 @@ const cdn = new RecordingCdnPurger();
 const ev: Record<string, string> = {};
 const clients: SseClient[] = [];
 const extraServers: FastifyInstance[] = [];
+let streamTokenSecret: string;
 /** Latências medidas (mudança no banco → mensagem SSE), em ms. */
 const latencies: Record<string, number> = {};
 
@@ -122,6 +123,7 @@ beforeAll(async () => {
     maxConnectionsPerTenant: MAX_CONNECTIONS,
     streamTokenSecret: randomBytes(32).toString('hex'),
   };
+  streamTokenSecret = realtime.streamTokenSecret;
   apiA = buildServer({
     db,
     redis,
@@ -167,7 +169,7 @@ describe('GET /v1/stream (SSE)', () => {
         db,
         redis,
         keyPrefix: `${keyPrefix}qk${queryKeyBases.size}:`,
-        realtime: { pollIntervalMs: 200, heartbeatMs: 300 },
+        realtime: { pollIntervalMs: 200, heartbeatMs: 300, streamTokenSecret },
         now: () => new Date(at),
       });
       extraServers.push(api);
@@ -373,6 +375,12 @@ describe('GET /v1/stream (SSE)', () => {
     const viaHeader = await open(base, `/v1/stream?events=${id}`);
     expect(viaHeader.status).toBe(200);
     viaHeader.close();
+    const res = await fetch(`${base}/v1/stream/token`, { method: 'POST', headers: { 'x-galaxie-key': key } });
+    expect(res.status).toBe(201);
+    const { data } = (await res.json()) as { data: { token: string } };
+    const viaToken = await open(base, `/v1/stream?events=${id}&token=${encodeURIComponent(data.token)}`, {});
+    expect(viaToken.status).toBe(200);
+    viaToken.close();
   });
 
   it('token curto: POST /v1/stream/token com a chave no header abre o stream em qualquer instância', async () => {
