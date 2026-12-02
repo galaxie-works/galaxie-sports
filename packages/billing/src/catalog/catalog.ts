@@ -13,6 +13,7 @@ import {
   type ModuleLimitKey,
   type ModuleUsageMetric,
 } from '@galaxie/db/schema';
+import { TENANT_LIMIT_TIERS } from '../entitlements/tenant-limits.js';
 import { defaultCatalogDir } from './paths.js';
 import { parsePlans, PlansConfigError, type PlanCatalog } from './plans.js';
 import {
@@ -96,6 +97,10 @@ export function parseCatalog(texts: Record<CatalogFile, string>): Catalog {
     if (modulesR.data.modules[module] && !modulesR.data.modules[module].tiers[key])
       problems.push(`modules.yaml: ${module}.tiers sem a faixa ${key}`);
   }
+  // limites por tenant lidos dos direitos (#1449): webhooks, temas e chaves publicáveis
+  for (const key of Object.values(TENANT_LIMIT_TIERS))
+    if (modulesR.data.modules.core_data && !modulesR.data.modules.core_data.tiers[key])
+      problems.push(`modules.yaml: core_data.tiers sem a faixa ${key}`);
   if (problems.length) throw new CatalogConfigError(problems);
 
   const catalog: Catalog = {
