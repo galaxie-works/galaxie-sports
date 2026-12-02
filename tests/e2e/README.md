@@ -82,10 +82,10 @@ Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só 
 `pnpm --filter @galaxie/e2e-tests exec playwright show-report <pasta>`; cada captura diferente mostra esperado, atual
 e o diff (com o deslizador entre os dois).
 
-**Aprovar uma mudança visual:** confira o diff, ponha as capturas de antes e depois na descrição do PR e peça a
-aprovação (decisão do dono no #1325). Aprovado, ponha o rótulo `atualizar-capturas` no PR (ou rode
-`gh workflow run visual-atualizar.yml -f pr=<número>`): o workflow regrava só as capturas que mudaram, na mesma imagem,
-e commita no branch do PR; o CI roda de novo nesse commit.
+**Aprovar uma mudança visual:** só o Wagner aprova (decisão de 02/12/2026 no #1325). Confira o diff, ponha as
+capturas de antes e depois na descrição do PR e peça a aprovação dele. Com o OK, ponha o rótulo `atualizar-capturas`
+no PR (ou rode `gh workflow run visual-atualizar.yml -f pr=<número>`): o workflow regrava só as capturas que mudaram,
+na mesma imagem, e commita no branch do PR; o CI roda de novo nesse commit.
 
 Para olhar na máquina (as capturas daqui diferem das do CI por fonte e renderização, então só servem para ver a
 tela): `E2E_VISUAL=1 pnpm e2e -- --project=visual-desktop --update-snapshots` grava em `visual/__screenshots__`; apague
