@@ -66,13 +66,15 @@ pnpm e2e
 Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só com `E2E_VISUAL=1`: `toHaveScreenshot` em
 `visual/*.visual.ts` contra as referências de `visual/__screenshots__/<projeto>/<arquivo>/`.
 
-- **Telas:** home, as quatro páginas de `/example`, login e cadastro em pt-BR, en e es-AR; visão geral do console,
+- **Telas:** home (inteira em pt-BR; nos outros idiomas, a primeira dobra, para não pesar o repositório), as quatro
+  páginas de `/example` (o Campeonato em en fica de fora até o #1701), login e cadastro em pt-BR, en e es-AR; visão geral do console,
   Chaves, Planos e módulos, Builder (lista e editor com o widget fixo do seed), a ficha da organização em Ajustes ›
   Organizações (a lista muda com os cadastros de cada execução), os passos do cadastro depois do código e o widget no
   portal de teste, em pt-BR.
 - **Estabilidade** (`visual/shot.ts`): hora do navegador parada (`page.clock`), `Math.random` com semente,
-  `animations: 'disabled'`, espera de rede e fontes; ficam cobertos (`mask`) os `<time>`, datas e horas no texto, "há N
-  minutos", o que é ao vivo, o fundo de estrelas em canvas e qualquer texto de chave.
+  `animations: 'disabled'`, movimento reduzido (o fundo de estrelas em canvas desenha um quadro parado), espera de rede e
+  fontes; ficam cobertos (`mask`) os `<time>`, datas e horas no texto, "há N minutos", o que é ao vivo e qualquer texto
+  de chave. Tela com erro de JavaScript ou resposta 4xx/5xx falha antes da captura: nunca vira referência.
 - **Tolerância:** `maxDiffPixelRatio: 0.01` e `threshold: 0.2` (`playwright.config.ts`); nunca mais frouxo que 2 %.
 - **Referências só do CI:** o job `visual` do `ci.yml` roda dentro da imagem oficial `mcr.microsoft.com/playwright` na
   mesma versão e digest do `lineup-render` (fontes e Chromium iguais), num banco só dele. Captura feita na máquina não

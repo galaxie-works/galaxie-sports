@@ -22,8 +22,6 @@ const RELATIVE_TEXT = /\bhá \d+|\b\d+ (min|h|d)\b|\bago\b|\bhace \d+/i;
 export function volatile(page: Page): Locator[] {
   return [
     page.locator('time'),
-    // o fundo de estrelas do login e do cadastro: canvas animado, outro quadro a cada captura
-    page.locator('canvas'),
     page.locator('[data-live], [data-gs-live], [aria-live="polite"] [data-time]'),
     page.getByText(DATE_TEXT),
     page.getByText(RELATIVE_TEXT),

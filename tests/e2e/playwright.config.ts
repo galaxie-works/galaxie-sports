@@ -61,6 +61,9 @@ const visualProject = (name: string, viewport: { width: number; height: number }
     // trace e captura de falha ficam desligados: a página do cadastro e o widget mostram texto de chave
     trace: 'off' as const,
     screenshot: 'off' as const,
+    // o fundo de estrelas do login e do cadastro (canvas) desenha um quadro parado, com o Math.random de semente fixa
+    // do shot.ts: mesma imagem a cada execução, sem máscara cobrindo a página
+    contextOptions: { reducedMotion: 'reduce' as const },
     // o portal do widget sai por `page.route` (página sem endereço): sem isto o Local Network Access barra o embed.js
     launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
   },

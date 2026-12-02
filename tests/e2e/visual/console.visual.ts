@@ -65,6 +65,8 @@ test('cadastro-passos', async ({ page }) => {
   const code = otpFrom(await waitForMail(page.request, email, seen));
   await page.getByLabel('Código de acesso').fill(code);
   await page.waitForURL('**/signup/organization');
+  // a troca de página do cadastro entra aos poucos: a captura espera o formulário na tela
+  await expect(page.getByRole('textbox', { name: 'Nome da organização' })).toBeVisible();
   const typed = () => [page.getByText(email), page.getByText(run)];
 
   await shot(page, 'cadastro-organizacao', { mask: typed() });
