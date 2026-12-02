@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { AGENT_LOCALES, checkGeneratedText, joinSentences } from '../guardrails/index.js';
+import {
+  buildLeagueFacts,
+  leagueFactSheet,
+  leagueFallback,
+  leagueSystemPrompt,
+  type LeagueFacts,
+  type LeagueInput,
+} from './league.js';
+
+/** NBA 2023-24, véspera de Celtics x Bucks (março): Boston 1º com 52-14, Milwaukee 2º com 43-24. */
+const nba: LeagueInput = {
+  sport: 'nba',
+  competition: 'NBA',
+  tableUsesPoints: false,
+  home: {
+    name: 'Boston Celtics',
+    shortName: 'Celtics',
+    standing: { rank: 1, points: 0, played: 66, won: 52, drawn: 0, lost: 14 },
+    form: ['W', 'W', 'L', 'W', 'W'],
+  },
+  away: {
+    name: 'Milwaukee Bucks',
+    shortName: 'Bucks',
+    standing: { rank: 2, points: 0, played: 67, won: 43, drawn: 0, lost: 24 },
+    form: ['L', 'W', 'W', 'L', 'W'],
+  },
+};
+
+/** Superliga de vôlei: tabela por pontos e placar em sets. */
+const volley: LeagueInput = {
+  sport: 'volleyball',
+  competition: 'Superliga',
+  tableUsesPoints: true,
+  home: {
+    name: 'Sada Cruzeiro',
+    shortName: null,
+    standing: { rank: 1, points: 40, played: 15, won: 14, drawn: 0, lost: 1 },
+    form: [],
+  },
+  away: {
+    name: 'Minas',
+    shortName: null,
+    standing: { rank: 3, points: 31, played: 15, won: 11, drawn: 0, lost: 4 },
+    form: [],
+  },
+};
+
+function expectClean(facts: LeagueFacts, kind: 'scenario' | 'recap') {
+  for (const locale of AGENT_LOCALES) {
+    const sentences = leagueFallback(facts, kind, locale);
+    expect(sentences.length).toBeGreaterThan(0);
+    expect(sentences.length).toBeLessThanOrEqual(3);
+    const violations = checkGeneratedText(joinSentences(sentences), {
+      locale,
+      facts: leagueFactSheet(facts),
+      surface: 'tv',
+    });
+    expect({ locale, violations }).toEqual({ locale, violations: [] });
+  }
+}
+
+describe('esportes de liga: cenário (#1491)', () => {
+  it('NBA: campanha (sem pontos na tabela) e forma recente', () => {
+    const facts = buildLeagueFacts(nba, 'scenario')!;
+    expect(facts.home).toMatchObject({
+      rank: 1,
+      points: null,
+      won: 52,
+      lost: 14,
+      recent_wins: 4,
+      last_games: 5,
+    });
+    expect(facts.stakes).toBeNull();
+    expect(leagueFallback(facts, 'scenario', 'pt-BR')).toEqual([
+      'NBA: Boston Celtics recebe Milwaukee Bucks.',
+      'Na tabela, Boston Celtics é 1º, com 52 vitórias e 14 derrotas; Milwaukee Bucks é 2º, com 43 vitórias e 24 derrotas.',
+      'Nos últimos 5 jogos, Boston Celtics venceu 4 e Milwaukee Bucks, 3.',
+    ]);
+    expect(leagueFallback(facts, 'scenario', 'en')[1]).toBe(
+      'In the standings, Boston Celtics are 1st at 52-14; Milwaukee Bucks are 2nd at 43-24.',
+    );
+    expectClean(facts, 'scenario');
+  });
+
+  it('vôlei: tabela por pontos; sem forma (menos de 3 jogos), sem a frase', () => {
+    const facts = buildLeagueFacts(volley, 'scenario')!;
+    expect(facts.home.points).toBe(40);
+    expect(leagueFallback(facts, 'scenario', 'es-AR')).toEqual([
+      'Superliga: Sada Cruzeiro recibe a Minas.',
+      'En la tabla, Sada Cruzeiro es 1º, con 40 puntos; Minas es 3º, con 31 puntos.',
+    ]);
+    expectClean(facts, 'scenario');
+  });
+
+  it('sem tabela: só o confronto', () => {
+    const facts = buildLeagueFacts(
+      {
+        ...nba,
+        home: { ...nba.home, standing: null, form: [] },
+        away: { ...nba.away, standing: null, form: [] },
+      },
+      'scenario',
+    )!;
+    expect(leagueFallback(facts, 'scenario', 'pt-BR')).toEqual([
+      'NBA: Boston Celtics recebe Milwaukee Bucks.',
+    ]);
+    expectClean(facts, 'scenario');
+  });
+});
+
+describe('esportes de liga: resumo (#1491)', () => {
+  it('vôlei: 3 sets a 1 com as parciais', () => {
+    const facts = buildLeagueFacts(
+      {
+        ...volley,
+        result: {
+          home: 3,
+          away: 1,
+          periods: [
+            { code: 's1', home: 25, away: 20 },
+            { code: 's2', home: 23, away: 25 },
+            { code: 's3', home: 25, away: 18 },
+            { code: 's4', home: 25, away: 22 },
+          ],
+        },
+      },
+      'recap',
+    )!;
+    expect(facts.home.rank).toBeNull();
+    expect(leagueFallback(facts, 'recap', 'pt-BR')).toEqual([
+      'Sada Cruzeiro venceu Minas por 3 sets a 1 (Superliga).',
+      'Sets (Sada Cruzeiro x Minas): 25-20, 23-25, 25-18 e 25-22.',
+    ]);
+    expectClean(facts, 'recap');
+  });
+
+  it('NBA: visitante vence na prorrogação; as parciais do tempo normal', () => {
+    const facts = buildLeagueFacts(
+      {
+        ...nba,
+        result: {
+          home: 118,
+          away: 122,
+          periods: [
+            { code: 'q1', home: 30, away: 28 },
+            { code: 'q2', home: 25, away: 27 },
+            { code: 'q3', home: 29, away: 31 },
+            { code: 'q4', home: 26, away: 24 },
+            { code: 'ot', home: 8, away: 12 },
+          ],
+        },
+      },
+      'recap',
+    )!;
+    expect(facts.result).toMatchObject({ winner: 'away', extra: 'ot' });
+    expect(facts.result?.periods).toHaveLength(4);
+    expect(leagueFallback(facts, 'recap', 'en')[0]).toBe(
+      'Milwaukee Bucks beat Boston Celtics 122-118 in overtime (NBA).',
+    );
+    expectClean(facts, 'recap');
+  });
+
+  it('hóquei nos pênaltis; beisebol sem parciais no texto', () => {
+    const hockey = buildLeagueFacts(
+      {
+        ...nba,
+        sport: 'hockey',
+        competition: 'NHL',
+        result: {
+          home: 3,
+          away: 2,
+          periods: [
+            { code: 'p1', home: 1, away: 0 },
+            { code: 'p2', home: 1, away: 1 },
+            { code: 'p3', home: 0, away: 1 },
+            { code: 'so', home: 1, away: 0 },
+          ],
+        },
+      },
+      'recap',
+    )!;
+    expect(leagueFallback(hockey, 'recap', 'pt-BR')[0]).toBe(
+      'Boston Celtics venceu Milwaukee Bucks por 3 a 2 nos pênaltis (NHL).',
+    );
+    expectClean(hockey, 'recap');
+    const baseball = buildLeagueFacts(
+      {
+        ...nba,
+        sport: 'baseball',
+        competition: 'MLB',
+        result: {
+          home: 5,
+          away: 4,
+          periods: Array.from({ length: 10 }, (_, i) => ({
+            code: `i${i + 1}`,
+            home: i === 9 ? 1 : 0,
+            away: 0,
+          })),
+        },
+      },
+      'recap',
+    )!;
+    expect(baseball.result).toMatchObject({ periods: [], extra: 'ot' });
+    expect(leagueFallback(baseball, 'recap', 'es-AR')).toEqual([
+      'Boston Celtics venció a Milwaukee Bucks por 5 a 4 en entradas extra (MLB).',
+    ]);
+    expectClean(baseball, 'recap');
+  });
+
+  it('o validador barra o vencedor trocado e placar inventado', () => {
+    const facts = buildLeagueFacts({ ...nba, result: { home: 110, away: 102, periods: [] } }, 'recap')!;
+    const kinds = (text: string) =>
+      checkGeneratedText(text, { locale: 'pt-BR', facts: leagueFactSheet(facts), surface: 'tv' }).map(
+        (v) => v.kind,
+      );
+    expect(kinds('Bucks venceu os Celtics por 110 a 102.')).toContain('wrong_outcome');
+    expect(kinds('Celtics venceu os Bucks por 112 a 102.').length).toBeGreaterThan(0);
+    expect(kinds('Celtics venceu os Bucks por 110 a 102.')).toEqual([]);
+  });
+
+  it('sem placar, sem resumo; o prompt fala os termos do esporte e não deixa falar de vaga sem stakes', () => {
+    expect(buildLeagueFacts(nba, 'recap')).toBeNull();
+    const prompt = leagueSystemPrompt('volleyball', 'scenario');
+    expect(prompt).toMatch(/tie-break/);
+    expect(prompt).toMatch(/`stakes` ausente/);
+  });
+});

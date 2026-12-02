@@ -19,6 +19,8 @@ import {
 import { aiContentSports, moduleTiers } from '../common/tiers.js';
 import { eventSport, runIndividualAgent } from '../context/individual-run.js';
 import { isIndividualSport } from '../context/individual.js';
+import { runLeagueAgent } from '../context/league-run.js';
+import { isLeagueSport } from '../context/league.js';
 
 const { values } = parseArgs({
   options: {
@@ -44,7 +46,8 @@ try {
   // --evento: só o agente do esporte do evento (F1 e MMA no individual, os demais no do futebol)
   const evSport = values.evento ? await eventSport(db, values.evento) : null;
   const onlyIndividual = evSport !== null && isIndividualSport(evSport);
-  if (!onlyIndividual) {
+  const onlyLeague = evSport !== null && isLeagueSport(evSport);
+  if (!onlyIndividual && !onlyLeague) {
     const report = await runScenarioAgent(db, {
       llm,
       priorityOf: await priorityFor(db),
@@ -80,8 +83,26 @@ try {
     });
     printAgentReport(other, values.plan);
   }
-  // na prévia: ligado no painel para outros esportes, mas sem gerador ainda (#1490, #1491)
-  const pending = Object.entries(sports).filter(([api]) => !isIndividualSport(api));
+  // esportes de liga (#1491): basquete, NBA, vôlei, handebol, hóquei, futebol americano, beisebol, rúgbi e AFL
+  const league = Object.fromEntries(Object.entries(sports).filter(([api]) => isLeagueSport(api)));
+  if (values.evento ? onlyLeague : Object.keys(league).length) {
+    const leagues = await runLeagueAgent(db, {
+      kind: 'scenario',
+      sports: league,
+      ...(values.evento ? { eventId: values.evento } : {}),
+      llm,
+      priorityOf: await priorityFor(db),
+      budgetDay: await budgetDayFor(db),
+      plan: values.plan,
+      force: values.forcar,
+      ...(horizon !== undefined ? { hours: horizon } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+      ...(locales ? { locales } : {}),
+    });
+    printAgentReport(leagues, values.plan);
+  }
+  // na prévia: ligado no painel para um esporte ainda sem gerador
+  const pending = Object.entries(sports).filter(([api]) => !isIndividualSport(api) && !isLeagueSport(api));
   if (values.plan && pending.length)
     console.log(
       `ai-content ligado sem gerador ainda: ${pending.map(([api, t]) => `${api} (tier ${t.join(', ')})`).join('; ')}`,
