@@ -21,6 +21,13 @@ import {
   type CommunityActionResult,
   type StaffPostView,
 } from '@/app/[locale]/(app)/client/communities/actions';
+import {
+  communityMemberAction,
+  loadCommunityMembersAction,
+  volunteerAction,
+  type CommunityMemberView,
+  type MemberActionResult,
+} from '@/app/[locale]/(app)/client/communities/member-actions';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import { Button } from '@/components/ui/button';
@@ -64,6 +71,7 @@ type Dialogs =
   | { kind: 'invite'; c: CommunityView }
   | { kind: 'poll'; c: CommunityView }
   | { kind: 'feed'; c: CommunityView }
+  | { kind: 'members'; c: CommunityView }
   | null;
 
 /**
@@ -275,6 +283,9 @@ export function CommunitiesPanel({
                         <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'feed', c })}>
                           {T.feed.button}
                         </Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'members', c })}>
+                          {T.members.button}
+                        </Button>
                         {galaxie ? (
                           <Button
                             size="sm"
@@ -360,6 +371,9 @@ export function CommunitiesPanel({
       ) : null}
       {dialog?.kind === 'invite' ? (
         <InviteDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'members' ? (
+        <MembersDialog c={dialog.c} timeZone={timeZone} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.kind === 'feed' ? (
         <FeedDialog c={dialog.c} timeZone={timeZone} onClose={() => setDialog(null)} />
@@ -889,6 +903,173 @@ function FeedDialog({ c, timeZone, onClose }: { c: CommunityView; timeZone: stri
                 </div>
               </div>
             ))
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const MEMBER_MUTE_HOURS = [1, 24] as const;
+
+/**
+ * Membros da Comunidade (#951): aviso, silêncio e Expulsão com escopo desta Comunidade, e o Voluntário. O servidor
+ * confere o cargo em cada ação; a tela mostra todas e devolve a recusa do cargo.
+ */
+function MembersDialog({
+  c,
+  timeZone,
+  onClose,
+}: {
+  c: CommunityView;
+  timeZone: string;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const M = T.members;
+  const f = useFormatters(timeZone);
+  const [members, setMembers] = useState<CommunityMemberView[] | null>(null);
+  const [search, setSearch] = useState('');
+  const [pending, start] = useTransition();
+  const name = c.name ?? T.list.unnamed;
+
+  const reload = useCallback(
+    async (term: string) => {
+      const r = await loadCommunityMembersAction({ id: c.id, search: term });
+      if (!r.ok) toast.error(r.error ?? M.generic);
+      setMembers(r.members ?? []);
+    },
+    [c.id, M.generic],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void reload(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [reload, search]);
+
+  function act(action: () => Promise<MemberActionResult>) {
+    start(async () => {
+      const r = await action();
+      if (!r.ok) {
+        toast.error(r.error ?? M.generic);
+        return;
+      }
+      toast.success(M.done);
+      await reload(search);
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{fill(M.title, { name })}</DialogTitle>
+          <DialogDescription>{M.description}</DialogDescription>
+        </DialogHeader>
+        <Input
+          aria-label={M.search}
+          placeholder={M.search}
+          value={search}
+          maxLength={40}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="max-h-[50vh] overflow-y-auto">
+          {members === null ? (
+            <Spinner />
+          ) : members.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{M.empty}</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{M.nickname}</TableHead>
+                  <TableHead>{M.joined}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => (
+                  <TableRow key={m.profileId}>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{m.nickname ?? '—'}</span>
+                        {m.adult ? null : <Badge variant="secondary">{M.minor}</Badge>}
+                        {m.volunteer ? <Badge variant="info-light">{M.volunteer}</Badge> : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs">{f.date(m.joinedAt)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            act(() =>
+                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'warn' }),
+                            )
+                          }
+                        >
+                          {M.warn}
+                        </Button>
+                        {MEMBER_MUTE_HOURS.map((hours) => (
+                          <Button
+                            key={hours}
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            onClick={() =>
+                              act(() =>
+                                communityMemberAction({
+                                  id: c.id,
+                                  profileId: m.profileId,
+                                  action: 'mute',
+                                  hours,
+                                }),
+                              )
+                            }
+                          >
+                            {fill(M.mute, { hours })}
+                          </Button>
+                        ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            act(() =>
+                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'expel' }),
+                            )
+                          }
+                        >
+                          {M.expel}
+                        </Button>
+                        {m.adult ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending}
+                            onClick={() =>
+                              act(() =>
+                                volunteerAction({ id: c.id, profileId: m.profileId, promote: !m.volunteer }),
+                              )
+                            }
+                          >
+                            {m.volunteer ? M.demote : M.promote}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </div>
         <DialogFooter>

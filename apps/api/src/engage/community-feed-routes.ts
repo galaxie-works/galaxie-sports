@@ -196,10 +196,17 @@ export async function communityFeedRoutes(
     // a faixa do banco vale sobre a do token (mudou depois de o token sair)
     if (profile.ageBand !== '18plus')
       throw refuse('age_band', 'Só maiores de 18 anos escrevem nas Comunidades.');
+    // vale aqui a punição do cliente inteiro e a desta Comunidade (a fila grava o lugar do caso como `place`, a
+    // Expulsão como `community`; as duas com o id da Comunidade, #951)
     const here = (s: { scope: string; scopeId: string | null }) =>
-      s.scope === 'tenant' || (s.scope === 'community' && s.scopeId === c.id);
+      s.scope === 'tenant' || ((s.scope === 'community' || s.scope === 'place') && s.scopeId === c.id);
     const blocking = sanctions.find(
-      (s) => here(s) && (s.level === 'suspension' || s.level === 'ban' || (s.level === 'mute' && !s.hidden)),
+      (s) =>
+        here(s) &&
+        (s.level === 'suspension' ||
+          s.level === 'ban' ||
+          s.level === 'expulsion' ||
+          (s.level === 'mute' && !s.hidden)),
     );
     if (blocking)
       throw refuse('sanctioned', 'Você não pode escrever agora. Veja suas punições no seu Perfil.');

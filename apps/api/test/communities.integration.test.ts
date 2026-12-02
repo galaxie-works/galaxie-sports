@@ -5,6 +5,10 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addScopeRule,
+  demoteVolunteer,
+  listCommunityMembers,
+  promoteVolunteer,
+  applySanction,
   closeDb,
   createDb,
   createInvite,
@@ -682,6 +686,83 @@ describe('Feed da Comunidade (#946)', () => {
       now: new Date(),
     });
     expect(staffRows.find((r) => r.id === p.id)!.memberPhoto).toEqual({ url, status: 'visible' });
+  });
+
+  it('punição com escopo de Comunidade: vale nesta e não na outra; Expulsão também barra (#951)', async () => {
+    const { t, c, adult: a } = await member('feed-sanction');
+    const sanction = (level: 'mute' | 'expulsion', scope: 'place' | 'community', scopeId: string) =>
+      applySanction(db, {
+        tenantId: t.id,
+        profileId: a.profileId,
+        accountId: null,
+        level,
+        hidden: false,
+        scope,
+        scopeId,
+        reason: 'teste',
+        caseId: null,
+        actor: { id: 'user:mod1', kind: 'person' },
+        endsAt: level === 'mute' ? new Date(Date.now() + 3_600_000) : null,
+        clocks: {
+          contentPurgeAt: new Date(Date.now() + 86_400_000),
+          decisionPurgeAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+    const write = (body: string) => post(a.token, `/v1/communities/${c.id}/posts`, { body });
+    // silêncio no lugar de outra Comunidade (ou de uma sala) não vale aqui
+    const other = await sanction('mute', 'place', '00000000-0000-7000-8000-00000000abcd');
+    expect((await write('Pode')).statusCode).toBe(201);
+    // o silêncio que a fila grava no lugar desta Comunidade barra
+    const muted = await sanction('mute', 'place', c.id);
+    const refused = await write('Não pode');
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().errors[0].message).toBe('sanctioned');
+    await db.execute(
+      sql`update engage.moderation_sanction set revoked_at = now() where id in (${other.id}, ${muted.id})`,
+    );
+    await new Promise((r) => setTimeout(r, 10_100)); // intervalo entre envios
+    expect((await write('Pode de novo')).statusCode).toBe(201);
+    await sanction('expulsion', 'community', c.id);
+    expect((await write('Expulso')).json().errors[0].message).toBe('sanctioned');
+  });
+
+  it('Voluntário: só membro adulto, escopo por Comunidade, rebaixar tira a Comunidade e depois o cargo (#951)', async () => {
+    const { t, c, adult: a } = await member('feed-volunteer');
+    const teen = await fan(t.key, '13_17');
+    // direto no banco: a ficha do país pode pedir autorização e o portão barrar a entrada pela rota
+    await db.execute(
+      sql`insert into community.membership (tenant_id, community_id, profile_id) values (${t.id}, ${c.id}, ${teen.profileId})
+          on conflict do nothing`,
+    );
+    const outsider = await fan(t.key);
+    const args = (profileId: string) => ({ tenantId: t.id, communityId: c.id, profileId, actor: 'panel:1' });
+    await expect(promoteVolunteer(db, args(outsider.profileId))).rejects.toMatchObject({
+      code: 'not_member',
+    });
+    await expect(promoteVolunteer(db, args(teen.profileId))).rejects.toMatchObject({ code: 'not_adult' });
+    await promoteVolunteer(db, args(a.profileId));
+    await promoteVolunteer(db, args(a.profileId)); // de novo não muda nada
+    const scopeOf = async () =>
+      (
+        await db.execute<{ role: string; scope: { communities: string[] } }>(
+          sql`select role, scope from api.tenant_member where tenant_id = ${t.id} and profile_id = ${a.profileId}`,
+        )
+      )[0];
+    expect(await scopeOf()).toEqual({ role: 'volunteer', scope: { communities: [c.id] } });
+    const rows = await listCommunityMembers(db, { tenantId: t.id, communityId: c.id, limit: 10 });
+    expect(rows.find((r) => r.profileId === a.profileId)!.volunteer).toBe(true);
+    expect(rows.find((r) => r.profileId === teen.profileId)!.volunteer).toBe(false);
+    expect(
+      (await listCommunityMembers(db, { tenantId: t.id, communityId: c.id, search: 'zzz-nada', limit: 10 }))
+        .length,
+    ).toBe(0);
+    await demoteVolunteer(db, args(a.profileId));
+    expect(await scopeOf()).toBeUndefined();
+    await expect(demoteVolunteer(db, args(a.profileId))).rejects.toMatchObject({ code: 'not_volunteer' });
+    const events = await db.execute<{ action: string }>(
+      sql`select action from api.tenant_member_event where tenant_id = ${t.id} order by id`,
+    );
+    expect(events.map((e) => e.action)).toEqual(['invited', 'removed']);
   });
 
   it('bloqueio vale nos dois sentidos: Feed, comentários, contadores e acesso pelo id', async () => {

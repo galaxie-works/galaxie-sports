@@ -35,6 +35,14 @@ export {
   type CommunityPostRow,
 } from './community-feed.js';
 export { insertPostPhoto } from './community-post-photo.js';
+// membros e Voluntário no console (#951)
+export {
+  VolunteerError,
+  demoteVolunteer,
+  listCommunityMembers,
+  promoteVolunteer,
+  type CommunityMemberRow,
+} from './community-staff.js';
 import { competition, event, eventParticipant, participant, person, season, sport } from './schema/core.js';
 import { isValidModuleLimit, type ModuleLimitDef } from './engage-modules.js';
 
