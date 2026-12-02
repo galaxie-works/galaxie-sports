@@ -66,9 +66,14 @@ function check<T extends z.ZodType>(schema: T, raw: unknown, file: string): z.ou
  */
 export class GeoConfig {
   readonly confederations: GeoConfederation[];
-  readonly navigationCountries: string[];
   /** Mercados ativos da relevância por país, na ordem do arquivo. */
   readonly markets: string[];
+  /** Mercados do Onde Assistir (subconjunto de `markets`), na ordem do arquivo. */
+  readonly wtwMarkets: string[];
+  /** América Latina (ISO2), na ordem de prioridade regional do arquivo. */
+  readonly latamCountries: string[];
+  /** Os mesmos países pelo código do COI (quadro de medalhas, hipismo), na mesma ordem. */
+  readonly latamNocs: string[];
   readonly navigationSports: { slug: string; name: I18nName }[];
   readonly regions: Record<string, string>;
   /** Audiência das competições por mercado (config/geo/market-audience.yaml). */
@@ -105,19 +110,24 @@ export class GeoConfig {
     }
     this.regions = geo.regions;
 
-    for (const code of geo.navigation.countries) {
-      const c = this.countries.get(code);
-      if (!c) throw new GeoConfigError(`navegação: país ${code} não é membro de nenhuma confederação.`);
-      if (!c.name['pt-BR'] || !c.name.es)
-        throw new GeoConfigError(`navegação: país ${code} precisa de nome em pt-BR e es.`);
-    }
-    if (new Set(geo.navigation.countries).size !== geo.navigation.countries.length)
-      throw new GeoConfigError('navegação: país repetido.');
-    this.navigationCountries = geo.navigation.countries;
     for (const code of geo.markets)
       if (!this.countries.has(code)) throw new GeoConfigError(`markets: país ${code} desconhecido.`);
     if (new Set(geo.markets).size !== geo.markets.length) throw new GeoConfigError('markets: país repetido.');
     this.markets = geo.markets;
+    const marketSet = new Set(geo.markets);
+    for (const code of geo.wtw_markets)
+      if (!marketSet.has(code)) throw new GeoConfigError(`wtw_markets: ${code} não está em markets.`);
+    if (new Set(geo.wtw_markets).size !== geo.wtw_markets.length)
+      throw new GeoConfigError('wtw_markets: país repetido.');
+    this.wtwMarkets = geo.wtw_markets;
+    if (new Set(geo.latam).size !== geo.latam.length) throw new GeoConfigError('latam: país repetido.');
+    this.latamNocs = geo.latam.map((code) => {
+      const c = this.countries.get(code);
+      if (!c) throw new GeoConfigError(`latam: país ${code} desconhecido.`);
+      if (!c.ioc) throw new GeoConfigError(`latam: país ${code} sem código do COI (ioc).`);
+      return c.ioc;
+    });
+    this.latamCountries = geo.latam;
     if (new Set(geo.navigation.sports.map((s) => s.slug)).size !== geo.navigation.sports.length)
       throw new GeoConfigError('navegação: esporte repetido.');
     this.navigationSports = geo.navigation.sports;
