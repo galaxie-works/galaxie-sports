@@ -14,6 +14,7 @@ import {
   getWallet,
   release,
   quoteBrandbook,
+  quoteBrandSite,
   runBrandbook,
   upsertFunctionDef,
   type CosmosSettings,
@@ -306,6 +307,51 @@ describe('tema a partir do brandbook', () => {
     );
     expect([a!, b!].filter((r) => r.ok)).toHaveLength(1);
     expect([a!, b!].filter((r) => !r.ok)).toEqual([{ ok: false, error: 'busy' }]);
+  });
+});
+
+describe('tema a partir do site da marca (#1377)', () => {
+  const site = {
+    url: 'https://www.marca.com/',
+    digest: 'Endereço: https://www.marca.com/\n--brand: #e30613',
+  };
+
+  it('estima pelo resumo (uma leitura) e manda só texto, sem anexo; cobra como o brandbook', async () => {
+    const t = await newTenant();
+    const quote = (await quoteBrandSite(
+      db,
+      { tenantId: t, digestChars: site.digest.length, settings },
+      env,
+    ))!;
+    expect(quote).toMatchObject({ pages: 1, provider: 'anthropic' });
+    expect(quote.credits).toBeGreaterThanOrEqual(60);
+    expect(await quoteBrandSite(db, { tenantId: t, digestChars: 100, settings }, {})).toBeNull();
+    const client = fakeClient(GOOD);
+    const r = await runBrandbook(
+      db,
+      { tenantId: t, userId: 'u1', site, locale: 'pt-BR', quote, settings, client },
+      env,
+    );
+    expect(r.ok).toBe(true);
+    const req = client.requests[0]!;
+    expect(req.attachments).toBeUndefined();
+    expect(String(req.messages[0]!.content)).toContain('<dados_do_site>');
+    expect(String(req.messages[0]!.content)).toContain('--brand: #e30613');
+    const [row] = await db
+      .select({ metadata: ledger.metadata })
+      .from(ledger)
+      .where(and(eq(ledger.tenantId, t), eq(ledger.kind, 'usage')));
+    expect(row!.metadata).toMatchObject({ kind: 'brandbook', source: 'site', host: 'www.marca.com' });
+  });
+
+  it('nem PDF nem site, ou os dois: recusa sem chamar o provedor', async () => {
+    const t = await newTenant();
+    const quote = (await quoteBrandSite(db, { tenantId: t, digestChars: 50, settings }, env))!;
+    const client = fakeClient(GOOD);
+    const base = { tenantId: t, userId: 'u1', locale: 'pt-BR', quote, settings, client };
+    expect(await runBrandbook(db, base, env)).toEqual({ ok: false, error: 'unavailable' });
+    expect(await runBrandbook(db, { ...base, pdf, site }, env)).toEqual({ ok: false, error: 'unavailable' });
+    expect(client.requests).toHaveLength(0);
   });
 });
 

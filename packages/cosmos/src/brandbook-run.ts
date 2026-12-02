@@ -25,6 +25,7 @@ import {
   type BrandbookExtract,
   type BrandbookThemes,
 } from './brandbook.js';
+import { brandSitePrompt, brandSiteTokens } from './brand-site.js';
 import { creditsFor } from './credits.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey, type CosmosProvider } from './models.js';
@@ -171,6 +172,30 @@ export async function quoteBrandbook(
   return { credits, pages, provider: fn.provider, model: fn.model };
 }
 
+/**
+ * Custo estimado da leitura pelo site (#1377): o resumo do site (texto, sem PDF) pelo preço do modelo da função. Vale
+ * qualquer provedor com a chave da Cosmos (não precisa ler PDF). `pages` é 1: o site conta como uma leitura.
+ */
+export async function quoteBrandSite(
+  db: Database,
+  input: { tenantId: string; digestChars: number; settings: CosmosSettings },
+  env: Record<string, string | undefined> = process.env,
+): Promise<BrandbookQuote | null> {
+  const [fn, wallet] = await Promise.all([
+    activeFunction(db, BRANDBOOK_FUNCTION),
+    getWallet(db, input.tenantId),
+  ]);
+  if (!fn || !cosmosApiKey(fn.provider, env)) return null;
+  const costUsd = estimateCostUsd(fn.model, brandSiteTokens(input.digestChars));
+  const credits = creditsFor({
+    costUsd,
+    multiplier: wallet?.multiplier ?? 1,
+    creditUsd: input.settings.creditUsd,
+    minCredits: fn.minCredits,
+  });
+  return { credits, pages: 1, provider: fn.provider, model: fn.model };
+}
+
 export type BrandbookRunResult =
   | { ok: true; extract: BrandbookExtract; themes: BrandbookThemes; charged: number }
   | { ok: false; error: BrandbookErrorCode; notes?: string };
@@ -193,7 +218,10 @@ export async function runBrandbook(
   input: {
     tenantId: string;
     userId: string;
-    pdf: Uint8Array;
+    /** O PDF do manual, ou… */
+    pdf?: Uint8Array;
+    /** …o resumo do site da marca (#1377), montado por `siteDigest` depois da busca com o net-guard. */
+    site?: BrandSiteSource;
     fileName?: string;
     locale: string;
     quote: BrandbookQuote;
@@ -213,6 +241,7 @@ export async function runBrandbook(
   const { quote } = input;
   const apiKey = cosmosApiKey(quote.provider, env);
   if (!input.client && !apiKey) return { ok: false, error: 'unavailable' };
+  if (!input.pdf === !input.site) return { ok: false, error: 'unavailable' };
   if (input.staff) return runBrandbookAsStaff(db, { ...input, staff: input.staff }, apiKey);
   let reservation: { id: string; credits: number };
   try {
@@ -249,7 +278,7 @@ export async function runBrandbook(
 
   let result;
   try {
-    result = await readPdf(input, apiKey);
+    result = await readSource(input, apiKey);
   } catch (err) {
     // sem a contagem do provedor, a reserva volta inteira; um corte no meio (navegador fechado) pode ter sido cobrado
     // pelo provedor e não aparece no extrato: perda aceita, rara e limitada por uma leitura por vez por pessoa
@@ -284,7 +313,9 @@ export async function runBrandbook(
         tokensOut: result.usage.outputTokens,
         model: quote.model,
         ...(usable ? {} : { waive: true }),
-        metadata: { kind: 'brandbook', pages: quote.pages, usable },
+        metadata: input.site
+          ? { kind: 'brandbook', source: 'site', host: new URL(input.site.url).host, usable }
+          : { kind: 'brandbook', pages: quote.pages, usable },
       });
       charged = settled.charged;
       break;
@@ -305,9 +336,15 @@ export async function runBrandbook(
   return { ok: true, extract, themes: buildBrandbookThemes(extract), charged };
 }
 
+export interface BrandSiteSource {
+  url: string;
+  digest: string;
+}
+
 type BrandbookCallInput = {
   tenantId: string;
-  pdf: Uint8Array;
+  pdf?: Uint8Array;
+  site?: BrandSiteSource;
   fileName?: string;
   locale: string;
   quote: BrandbookQuote;
@@ -315,8 +352,8 @@ type BrandbookCallInput = {
   signal?: AbortSignal;
 };
 
-/** Uma chamada ao provedor com o PDF anexado; sem repetição automática (ver `BRANDBOOK_TIMEOUT_MS`). */
-function readPdf(input: BrandbookCallInput, apiKey: string | null) {
+/** Uma chamada ao provedor, com o PDF anexado ou o resumo do site; sem repetição automática (ver `BRANDBOOK_TIMEOUT_MS`). */
+function readSource(input: BrandbookCallInput, apiKey: string | null) {
   const { quote } = input;
   const client =
     input.client ??
@@ -325,6 +362,19 @@ function readPdf(input: BrandbookCallInput, apiKey: string | null) {
       maxRetries: 0,
       timeoutMs: BRANDBOOK_TIMEOUT_MS,
     });
+  if (input.site) {
+    const prompt = brandSitePrompt(input.locale, input.site.digest);
+    return client.complete({
+      model: quote.model,
+      system: prompt.system,
+      messages: [{ role: 'user', content: prompt.message }],
+      maxOutputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS,
+      timeoutMs: BRANDBOOK_TIMEOUT_MS,
+      purpose: `cosmos:brandsite:${input.tenantId}`,
+      ...(input.signal ? { signal: input.signal } : {}),
+    });
+  }
+  if (!input.pdf) throw new Error('brandbook sem PDF nem site');
   const prompt = brandbookPrompt(input.locale);
   return client.complete({
     model: quote.model,
@@ -410,7 +460,7 @@ async function runBrandbookAsStaff(
 
   let result;
   try {
-    result = await readPdf(input, apiKey);
+    result = await readSource(input, apiKey);
   } catch (err) {
     await record({ outcome: 'error', error: String((err as Error)?.message ?? err).slice(0, 500) });
     console.error('[cosmos] leitura do brandbook da equipe falhou', err);
