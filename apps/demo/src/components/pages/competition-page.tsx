@@ -65,6 +65,10 @@ function defaultRound(rounds: Round[]) {
   return rounds.find((r) => r.events.some((e) => !TERMINAL.has(e.status))) ?? rounds.at(-1);
 }
 
+/** Valores das abas: os mesmos na URL (`?tab=`), no `UrlTabs` e nos `TabsTrigger`/`TabsContent` (#1645). */
+const TAB = { standings: 'standings', matches: 'matches' } as const;
+type CompetitionTab = (typeof TAB)[keyof typeof TAB];
+
 /** Aba na URL (`?tab=matches`): o link do jogo de volta para a competição abre direto nos jogos. */
 const TAB_PARAM = 'tab';
 
@@ -132,7 +136,8 @@ export async function CompetitionContent({
   ).filter((g) => g.rows.length > 0);
   const base = mount?.basePath ?? `/competitions/${competition.slug}`;
   const seasonQuery = selected ? `season=${selected.year}` : '';
-  const tab = query[TAB_PARAM] === 'matches' || !groups.length ? 'matches' : 'standings';
+  const tab: CompetitionTab =
+    query[TAB_PARAM] === TAB.matches || !groups.length ? TAB.matches : TAB.standings;
   const sport = sportParent(competition.sport, t);
   const country = competition.country ? countryHref(competition.country.code) : null;
 
@@ -274,14 +279,14 @@ export async function CompetitionContent({
             ) : (
               <UrlTabs key={selected?.year} param={TAB_PARAM} value={tab}>
                 <TabsList>
-                  <TabsTrigger value="classificacao" disabled={!groups.length}>
+                  <TabsTrigger value={TAB.standings} disabled={!groups.length}>
                     {tc.standings}
                   </TabsTrigger>
                   {/* F1: a aba das sessões se chama "Corridas" (a URL segue `?tab=matches`) */}
-                  <TabsTrigger value="jogos">{sessions ? tc.races : tc.matches}</TabsTrigger>
+                  <TabsTrigger value={TAB.matches}>{sessions ? tc.races : tc.matches}</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="classificacao" className="flex flex-col gap-6 pt-4">
+                <TabsContent value={TAB.standings} className="flex flex-col gap-6 pt-4">
                   {groups.map((g) => (
                     <Section
                       key={g.name ?? 'geral'}
@@ -306,7 +311,7 @@ export async function CompetitionContent({
                   ))}
                 </TabsContent>
 
-                <TabsContent value="jogos" className="flex flex-col gap-4 pt-4">
+                <TabsContent value={TAB.matches} className="flex flex-col gap-4 pt-4">
                   {rounds.length > 1 ? (
                     // a largura dos chips (45 cards de MMA, 24 GPs) não alarga a página: a fileira rola, sem barra nativa
                     <ScrollRow
