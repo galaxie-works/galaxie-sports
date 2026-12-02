@@ -220,8 +220,9 @@ Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e 
    conclusão. Confere marca em `trial`, chaves mostradas uma vez, tema com a cor, widget de exemplo e e-mail de
    boas-vindas no SMTP falso. Desligado, `/signup` mostra "em breve" sem formulário. E-mail de provedor grátis não é
    recusado: a organização é criada e fica em revisão manual, sem chaves, até a equipe liberar.
-3. **Console do cliente.** Chaves (criar, ver o texto uma vez, revogar), Planos e módulos (estado de cada cartão,
-   ativar o teste de um módulo uma única vez), Usuários e cargos (convidar, o convite chega no SMTP falso, o convidado
+3. **Console do cliente.** Chaves publicáveis (criar, ver o texto uma vez, revogar; a secreta não passa pelo console:
+   sai no cadastro e gira pela API), Planos e módulos (estado de cada cartão, ativar o teste de um módulo uma única vez
+   quando o catálogo oferecer), Usuários e cargos (convidar, o convite chega no SMTP falso, o convidado
    entra com o cargo certo, um cargo sem permissão não vê o que não deve), Builder (criar widget e tema, pré-visualizar,
    salvar) e o checklist da primeira sessão.
 4. **Widget no ar.** Uma página de "portal" numa origem permitida carrega `/embed.js` e `<galaxie-widget>` com a chave

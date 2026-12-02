@@ -52,6 +52,10 @@ export interface SeedResult {
   revokedApiKey: string;
   /** Chave publicável `gs_pk_test_…` da marca de referência, com a origem da demo permitida. */
   publishableKey: string;
+  /** Marca só do cenário do console (#1322), em trial no Fan Experience: o teste muda chaves, módulos e equipe dela. */
+  consoleTenantId: string;
+  /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
+  consoleApiKey: string;
   /** Chave de uma marca ativa que só contratou futebol (esporte fora do plano). */
   footballOnlyApiKey: string;
   /** Chave de uma marca em cada estado sem acesso (ou com acesso restrito) da máquina de estados. */
@@ -185,6 +189,18 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       allowedOrigins: [DEMO_URL],
       actor: ACTOR,
     });
+    const consoleBrand = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-console',
+        name: 'Marca E2E Console',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'trial',
+      },
+      now,
+    );
     const footballOnly = await createBrand(
       db,
       catalog,
@@ -229,6 +245,8 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       revokedApiKey: revoked.key,
       publishableKey: publishable.key,
       footballOnlyApiKey: footballOnly.key,
+      consoleTenantId: consoleBrand.tenantId,
+      consoleApiKey: consoleBrand.key,
       stateKeys,
       sports,
     };

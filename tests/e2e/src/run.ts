@@ -75,6 +75,8 @@ try {
       E2E_REVOKED_API_KEY: seeded.revokedApiKey,
       E2E_PUBLISHABLE_KEY: seeded.publishableKey,
       E2E_FOOTBALL_ONLY_API_KEY: seeded.footballOnlyApiKey,
+      E2E_CONSOLE_TENANT_ID: seeded.consoleTenantId,
+      E2E_CONSOLE_API_KEY: seeded.consoleApiKey,
       E2E_STATE_KEYS: JSON.stringify(seeded.stateKeys),
       E2E_SPORTS: JSON.stringify(seeded.sports),
       // segredo do Better Auth e prefixo do Valkey só desta execução
