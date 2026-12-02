@@ -563,6 +563,9 @@ importers:
 
   packages/rules:
     dependencies:
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@galaxie/db':
         specifier: workspace:*
         version: link:../db

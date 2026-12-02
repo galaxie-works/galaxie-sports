@@ -21,6 +21,11 @@
 # =============================================================================
 schema_version: 1
 sport: volleyball
+# Dados que só alguns esportes têm (#1452): rules (regulamento e "o que está em jogo"), sidelined (desfalques),
+# fixture_detail (detalhe da partida e espelho reconstruído), people (técnicos, elencos, transferências) e titles
+# (títulos via Wikidata). Ligar aqui exige o leitor do dado na API; a cópia SPORT_CAPABILITIES_BY_SPORT
+# (packages/contracts/src/sports.ts) é cobrada pelo teste do ingestor.
+capabilities: []
 competitions:
 
   # ---------------------------------------------------------------- tier 1

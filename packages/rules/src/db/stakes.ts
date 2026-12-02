@@ -9,6 +9,7 @@ import {
   type Database,
   type TitleRecord,
 } from '@galaxie/db';
+import { sportHas } from '@galaxie/contracts';
 import { loadCompetitionRules } from '../config/loader.js';
 import { knockoutStageRules, rulesStageKey } from '../config/parse.js';
 import type { CompetitionRules, StandingsTableRule } from '../config/types.js';
@@ -585,7 +586,8 @@ async function baseEventStakes(
   core: StakesEventRef,
   options: StakesOptions,
 ): Promise<EventStakes> {
-  if (core.sport !== 'football') return { stakes: [], rules: null, reason: 'stakes só existem para futebol' };
+  if (!sportHas(core.sport, 'rules'))
+    return { stakes: [], rules: null, reason: 'stakes só existem para futebol' };
   const rules = await rulesFor(core, options);
   if (!rules) return { stakes: [], rules: null, reason: 'evento sem competição' };
   const kind = core.stage?.kind ?? null;
