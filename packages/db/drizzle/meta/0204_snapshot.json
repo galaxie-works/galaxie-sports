@@ -1,5 +1,5 @@
 {
-  "id": "9a1102e0-ae87-40a4-af18-f09847ef345c",
+  "id": "7de6fed4-bd2a-4ab9-a7bd-00c1ad5db8d7",
   "prevId": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
   "version": "7",
   "dialect": "postgresql",
@@ -27305,20 +27305,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "campaign_sponsor_id_sponsor_id_fk": {
-          "name": "campaign_sponsor_id_sponsor_id_fk",
-          "tableFrom": "campaign",
-          "tableTo": "sponsor",
-          "schemaTo": "engage",
-          "columnsFrom": [
-            "sponsor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "campaign_program_fk": {
           "name": "campaign_program_fk",
           "tableFrom": "campaign",
@@ -27333,6 +27319,22 @@
             "program_country"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_sponsor_fk": {
+          "name": "campaign_sponsor_fk",
+          "tableFrom": "campaign",
+          "tableTo": "sponsor",
+          "schemaTo": "engage",
+          "columnsFrom": [
+            "tenant_id",
+            "sponsor_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -27370,7 +27372,7 @@
         },
         "campaign_published_shape": {
           "name": "campaign_published_shape",
-          "value": "\"game\".\"campaign\".\"status\" = 'draft' or (\"game\".\"campaign\".\"published_at\" is not null and \"game\".\"campaign\".\"published_by\" is not null)"
+          "value": "\"game\".\"campaign\".\"status\" in ('draft', 'cancelled') or (\"game\".\"campaign\".\"published_at\" is not null and \"game\".\"campaign\".\"published_by\" is not null)"
         }
       },
       "isRLSEnabled": false

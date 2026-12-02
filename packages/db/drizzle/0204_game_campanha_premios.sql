@@ -30,7 +30,7 @@ CREATE TABLE "game"."campaign" (
         or ("game"."campaign"."basis" = 'achievements' and "game"."campaign"."period" is null and "game"."campaign"."starts_at" is not null and "game"."campaign"."ends_at" > "game"."campaign"."starts_at")),
 	CONSTRAINT "campaign_currency" CHECK ("game"."campaign"."currency" ~ '^[A-Z]{3}$'),
 	CONSTRAINT "campaign_legal_len" CHECK ("game"."campaign"."legal_classification" is null or length("game"."campaign"."legal_classification") between 1 and 200),
-	CONSTRAINT "campaign_published_shape" CHECK ("game"."campaign"."status" = 'draft' or ("game"."campaign"."published_at" is not null and "game"."campaign"."published_by" is not null))
+	CONSTRAINT "campaign_published_shape" CHECK ("game"."campaign"."status" in ('draft', 'cancelled') or ("game"."campaign"."published_at" is not null and "game"."campaign"."published_by" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "game"."prize" (
@@ -125,8 +125,8 @@ CREATE TABLE "game"."regulation_version" (
 );
 --> statement-breakpoint
 ALTER TABLE "game"."campaign" ADD CONSTRAINT "campaign_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "game"."campaign" ADD CONSTRAINT "campaign_sponsor_id_sponsor_id_fk" FOREIGN KEY ("sponsor_id") REFERENCES "engage"."sponsor"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."campaign" ADD CONSTRAINT "campaign_program_fk" FOREIGN KEY ("tenant_id","program_country") REFERENCES "game"."program"("tenant_id","program_country") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "game"."campaign" ADD CONSTRAINT "campaign_sponsor_fk" FOREIGN KEY ("tenant_id","sponsor_id") REFERENCES "engage"."sponsor"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."prize" ADD CONSTRAINT "prize_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."prize" ADD CONSTRAINT "prize_campaign_fk" FOREIGN KEY ("tenant_id","campaign_id") REFERENCES "game"."campaign"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."prize_award" ADD CONSTRAINT "prize_award_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

@@ -682,7 +682,7 @@ export const gameCampaign = game.table(
     title: jsonb('title').$type<GameI18n>().notNull(),
     description: jsonb('description').$type<GameI18n>().notNull().default({}),
     /** Patrocinador do cadastro único do cliente (#1021), que já recusa casa de aposta. */
-    sponsorId: uuid('sponsor_id').references(() => sponsor.id, { onDelete: 'set null' }),
+    sponsorId: uuid('sponsor_id'),
     /** Moeda do valor dos Prêmios (ISO 4217), a do país do programa. */
     currency: text('currency').notNull(),
     /** Classificação jurídica marcada pelo cliente antes de publicar (a ficha do país diz se é obrigatória). */
@@ -707,6 +707,12 @@ export const gameCampaign = game.table(
       columns: [t.tenantId, t.programCountry],
       foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
     }).onDelete('cascade'),
+    // patrocinador do mesmo cliente (chave composta); o cadastro arquiva, nunca apaga
+    foreignKey({
+      name: 'campaign_sponsor_fk',
+      columns: [t.tenantId, t.sponsorId],
+      foreignColumns: [sponsor.tenantId, sponsor.id],
+    }),
     index('campaign_program_idx').on(t.tenantId, t.programCountry, t.status),
     check('campaign_status', inList('status', GAME_CAMPAIGN_STATUS)),
     check('campaign_basis', inList('basis', GAME_CAMPAIGN_BASIS)),
@@ -723,7 +729,7 @@ export const gameCampaign = game.table(
     ),
     check(
       'campaign_published_shape',
-      sql`${t.status} = 'draft' or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`,
+      sql`${t.status} in ('draft', 'cancelled') or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`,
     ),
   ],
 );

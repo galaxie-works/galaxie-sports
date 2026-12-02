@@ -9,6 +9,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addPrizeCodes,
+  cancelCampaign,
   classifyCampaign,
   closeDb,
   closeDueCampaigns,
@@ -393,6 +394,59 @@ describe('Campanha de Ranking (#941, #945)', () => {
         actor: 'panel:u1',
       }),
     ).toEqual({ ok: false, error: 'invalid_sponsor' });
+  });
+});
+
+describe('Faixa de posição e cancelamento (#945)', () => {
+  it('respeita a posição inicial da faixa e cancela rascunho', async () => {
+    const t = await tenantKey(`camp-${randomBytes(3).toString('hex')}`);
+    const fans = [];
+    for (let i = 0; i < 4; i++) fans.push(await fan(t, { holderAdult: 'yes' }));
+    await get(fans[0]!.token, '/v1/campaigns'); // cria o programa
+    for (const [i, f] of fans.entries()) await points(t.id, '2026-09', f.profileId, 400 - i * 100);
+
+    const draft = await createCampaign(db, {
+      tenantId: t.id,
+      programCountry: 'BR',
+      basis: 'ranking_month',
+      period: '2026-09',
+      title: { pt: 'Rascunho' },
+      currency: 'BRL',
+      actor: 'panel:u1',
+    });
+    expect(await cancelCampaign(db, { tenantId: t.id, campaignId: (draft as { id: string }).id })).toEqual({
+      ok: true,
+    });
+
+    const created = await createCampaign(db, {
+      tenantId: t.id,
+      programCountry: 'BR',
+      basis: 'ranking_month',
+      period: '2026-09',
+      title: { pt: 'Só o 3º' },
+      currency: 'BRL',
+      actor: 'panel:u1',
+    });
+    const campaignId = (created as { id: string }).id;
+    const prize = await savePrize(db, {
+      tenantId: t.id,
+      campaignId,
+      policy: POLICY,
+      prize: { kind: 'badge', name: { pt: 'Selo' }, trigger: 'rank', rankFrom: 3, rankTo: 3 },
+    });
+    expect(prize.ok).toBe(true);
+    expect(
+      await publishCampaign(db, {
+        tenantId: t.id,
+        campaignId,
+        actor: 'panel:u1',
+        policy: POLICY,
+        regulation: { pt: 'x' },
+      }),
+    ).toEqual({ ok: true });
+    await closeDueCampaigns(db, new Date('2026-10-02T12:00:00Z'));
+    const awards = await listCampaignAwards(db, { tenantId: t.id, campaignId });
+    expect(awards.map((w) => [w.externalAccountId, w.position])).toEqual([[fans[2]!.account, 3]]);
   });
 });
 

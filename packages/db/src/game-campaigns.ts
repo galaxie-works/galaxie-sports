@@ -618,9 +618,10 @@ async function closeCampaign(
            and pp.points > 0 and f.deleted_at is null
          order by pp.points desc, pp.full_hits desc, pp.reached_at, pp.profile_id
          limit ${limit}`);
-      // vagas premiadas em ordem: o 1º Prêmio cobre as posições rank_from..rank_to, e assim por diante
-      const slots = prizes.flatMap((p) => Array.from({ length: p.rankTo! - p.rankFrom! + 1 }, () => p));
-      if (slots.length) {
+      // a k-ésima colocação válida leva o Prêmio cuja faixa cobre k; colocação fora de toda faixa fica sem Prêmio
+      const prizeAt = (place: number) =>
+        prizes.find((p) => place >= p.rankFrom! && place <= p.rankTo!) ?? null;
+      if (maxRank > 0) {
         const rows = await tx.execute<{
           position: number;
           profile_id: string;
@@ -638,12 +639,16 @@ async function closeCampaign(
            where s.tenant_id = ${tenantId} and s.campaign_id = ${campaignId}
            order by s.position`);
         const seen = new Set<string>();
-        let slot = 0;
+        let place = 1;
         for (const r of rows) {
-          if (slot >= slots.length) break;
+          if (place > maxRank) break;
           if (r.frozen || seen.has(r.account_id)) continue;
           seen.add(r.account_id);
-          const prize = slots[slot]!;
+          const prize = prizeAt(place);
+          if (!prize) {
+            place++;
+            continue;
+          }
           const status: GamePrizeAwardStatus =
             r.holder_adult === 'yes'
               ? 'awarded'
@@ -667,7 +672,7 @@ async function closeCampaign(
           if (status === 'skipped_minor_holder') continue; // o Prêmio passa ao próximo colocado
           if (status === 'awarded') awarded++;
           else pendingClient++;
-          slot++;
+          place++;
         }
       }
     } else {
