@@ -48,14 +48,15 @@ export async function detectFraudSignals(
   db: Pick<Database, 'execute'>,
   now = new Date(),
 ): Promise<FraudDetectResult> {
-  const day = now.toISOString().slice(0, 10);
+  const nowIso = now.toISOString();
+  const day = nowIso.slice(0, 10);
   const t = FRAUD_THRESHOLDS;
   const burst = await db.execute<{ n: number }>(sql`
     with recent as (
       select p.tenant_id, p.program_country, p.event_id, p.kind, p.value, p.created_at, p.profile_id, f.account_id
         from game.prediction p
         join fan.profile f on f.tenant_id = p.tenant_id and f.id = p.profile_id
-       where p.created_at > ${now}::timestamptz - interval '1 hour'
+       where p.created_at > ${nowIso}::timestamptz - interval '1 hour'
     ), grouped as (
       select tenant_id, program_country, account_id, event_id, kind, value,
              array_agg(distinct profile_id) as profiles, max(created_at) - min(created_at) as spread
@@ -79,8 +80,8 @@ export async function detectFraudSignals(
       select w.tenant_id, w.profile_id, count(distinct w.event_id) as events,
              array_agg(distinct w.event_id) as event_ids
         from fan.presence_window w
-       where w.last_seen_at > ${now}::timestamptz - interval '2 minutes'
-         and w.started_at < ${now}::timestamptz - interval '5 minutes'
+       where w.last_seen_at > ${nowIso}::timestamptz - interval '2 minutes'
+         and w.started_at < ${nowIso}::timestamptz - interval '5 minutes'
        group by w.tenant_id, w.profile_id
       having count(distinct w.event_id) >= ${t.simultaneousEvents}
     ), ins as (
@@ -100,10 +101,10 @@ export async function detectFraudSignals(
       select f.tenant_id, l.program_country, f.account_id, array_agg(distinct f.id) as profiles
         from fan.profile f
         join fan.points_ledger l on l.tenant_id = f.tenant_id and l.profile_id = f.id
-       where f.created_at > ${now}::timestamptz - interval '24 hours'
+       where f.created_at > ${nowIso}::timestamptz - interval '24 hours'
          and f.deleted_at is null
          and l.source = 'gamification' and l.points_delta > 0
-         and l.created_at > ${now}::timestamptz - interval '24 hours'
+         and l.created_at > ${nowIso}::timestamptz - interval '24 hours'
        group by f.tenant_id, l.program_country, f.account_id
       having count(distinct f.id) >= ${t.newProfiles}
     ), ins as (
