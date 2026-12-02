@@ -48,7 +48,7 @@ CREATE TABLE "game"."prize" (
 	"achievement_id" text,
 	"step" smallint,
 	"quantity" integer,
-	"sort_order" smallint DEFAULT 0 NOT NULL,
+	"display_seq" smallint DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "prize_pkey" PRIMARY KEY("tenant_id","id"),
@@ -140,7 +140,7 @@ ALTER TABLE "game"."ranking_snapshot" ADD CONSTRAINT "ranking_snapshot_campaign_
 ALTER TABLE "game"."regulation_version" ADD CONSTRAINT "regulation_version_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."regulation_version" ADD CONSTRAINT "regulation_version_campaign_fk" FOREIGN KEY ("tenant_id","campaign_id") REFERENCES "game"."campaign"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "campaign_program_idx" ON "game"."campaign" USING btree ("tenant_id","program_country","status");--> statement-breakpoint
-CREATE INDEX "prize_campaign_idx" ON "game"."prize" USING btree ("tenant_id","campaign_id","sort_order");--> statement-breakpoint
+CREATE INDEX "prize_campaign_idx" ON "game"."prize" USING btree ("tenant_id","campaign_id","display_seq");--> statement-breakpoint
 CREATE UNIQUE INDEX "prize_award_scope_account_uq" ON "game"."prize_award" USING btree ("tenant_id","unique_scope","account_id");--> statement-breakpoint
 CREATE INDEX "prize_award_campaign_idx" ON "game"."prize_award" USING btree ("tenant_id","campaign_id","position");--> statement-breakpoint
 CREATE INDEX "prize_award_account_idx" ON "game"."prize_award" USING btree ("tenant_id","account_id");--> statement-breakpoint

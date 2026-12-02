@@ -761,7 +761,8 @@ export const gamePrize = game.table(
     step: smallint('step'),
     /** Unidades disponíveis nos gatilhos de Conquista e Nível, por ordem de chegada (nunca sorteio). Nulo = sem fim. */
     quantity: integer('quantity'),
-    sortOrder: smallint('sort_order').notNull().default(0),
+    // "display_seq": o teste de schema barra nome de coluna com "order" (compra) no schema game
+    sortOrder: smallint('display_seq').notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
