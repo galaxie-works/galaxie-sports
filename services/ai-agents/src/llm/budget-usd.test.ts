@@ -2,7 +2,7 @@
  * Orçamento em US$ (tokens + buscas na web), teto por agente e teto de buscas por chamada.
  * Caso real que motivou: 2026-10-24, 1.101 buscas do Gemini e US$ 20,88 no dia sem bater o teto de tokens.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BudgetedLlmClient,
   estimateRequestUsd,
@@ -506,6 +506,14 @@ describe('o teto em US$ segura', () => {
   });
 
   describe('Gemini via orçamento', () => {
+    // preços com vigência: fixa o relógio antes da troca do Gemini (01/12/2026) para o teste não vencer
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     /** Passo 1 no modelo sem preço (o mais caro do Gemini, 2/12) com 5 consultas; passo 2 fora do schema uma vez. */
     const run = async (researchInputTokens: number, dailyUsdLimit: number) => {
       const bodies: Record<string, unknown>[] = [];

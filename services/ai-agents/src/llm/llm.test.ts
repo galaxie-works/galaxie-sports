@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   agentOf,
   BudgetedLlmClient,
@@ -61,6 +61,15 @@ describe('configuração por ambiente', () => {
 });
 
 describe('preços', () => {
+  // a tabela tem vigência (config/ai-pricing.yaml): os valores abaixo são os de antes da troca do Gemini 4 Argon
+  // em 01/12/2026; sem o relógio fixo o teste vira bomba-relógio
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T12:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('estima custo com cache e buscas na web', () => {
     expect(estimateCostUsd('gpt-6.1-sol', { inputTokens: 1_000_000, outputTokens: 100_000 })).toBe(3);
     expect(
@@ -86,6 +95,17 @@ describe('preços', () => {
     expect(estimateCostUsd('gemini-9-ultra', usage, 10, 0.014)).toBe(3.34);
     expect(budgetPriceFor('gpt-6-luna-2026-05-18')).toEqual(priceFor('gpt-6-luna'));
     expect(budgetPriceFor('fake-light', 'fake')).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it('a troca de preço anunciada vale a partir da data, sem deploy', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const usage = { inputTokens: 1_000_000, outputTokens: 100_000 };
+    expect(priceFor('gemini-4-argon')).toMatchObject({ input: 2, output: 10 });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+    expect(priceFor('gemini-4-argon')).toMatchObject({ input: 4, output: 20 });
+    // o mais caro do Gemini passa a ser o 4 Argon (4/20)
+    expect(estimateCostUsd('gemini-9-ultra', usage, 10, 0.014)).toBe(6.14);
     vi.restoreAllMocks();
   });
 
