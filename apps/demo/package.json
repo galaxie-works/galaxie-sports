@@ -20,6 +20,7 @@
     "@galaxie/apisports-client": "workspace:*",
     "@galaxie/billing": "workspace:*",
     "@galaxie/contracts": "workspace:*",
+    "@galaxie/core-writer": "workspace:*",
     "@galaxie/cosmos": "workspace:*",
     "@galaxie/crests": "workspace:*",
     "@galaxie/db": "workspace:*",

@@ -16,6 +16,7 @@ import crests from './messages/crests';
 import docs from './messages/docs';
 import docsUi from './messages/docs-ui';
 import email from './messages/email';
+import eventCorrections from './messages/event-corrections';
 import landing from './messages/landing';
 import chatPanel from './messages/chat-panel';
 import moderation from './messages/moderation';
@@ -66,6 +67,7 @@ export const NAMESPACES = {
   docsUi,
   email,
   equestrian,
+  eventCorrections,
   event,
   feedback,
   landing,
@@ -129,6 +131,7 @@ export const CLIENT_NAMESPACES = [
   'cosmosStaff',
   'crests',
   'docsUi',
+  'eventCorrections',
   'feedback',
   'lineup',
   'live',

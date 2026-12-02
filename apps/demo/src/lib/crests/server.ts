@@ -12,10 +12,10 @@ import { type CrestKindFilter, type CrestRow, type CrestSource, type CrestTarget
  * Acentos comparados como a letra sem acento (a base não tem a extensão `unaccent`). Em `\u`: o teste de
  * textos fixos recusa letra acentuada solta no código.
  */
-const ACCENTED =
+export const ACCENTED =
   '\u00e1\u00e0\u00e3\u00e2\u00e4\u00e9\u00e8\u00ea\u00eb\u00ed\u00ec\u00ee\u00ef\u00f3\u00f2\u00f5\u00f4\u00f6\u00fa\u00f9\u00fb\u00fc\u00e7\u00f1\u0131\u00df';
-const PLAIN = 'aaaaaeeeeiiiiooooouuuucnis';
-const fold = (s: string) => {
+export const PLAIN = 'aaaaaeeeeiiiiooooouuuucnis';
+export const fold = (s: string) => {
   let out = s.toLowerCase();
   for (let i = 0; i < ACCENTED.length; i++) out = out.split(ACCENTED[i]!).join(PLAIN[i]!);
   return out;

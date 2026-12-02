@@ -137,6 +137,9 @@ importers:
       '@galaxie/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@galaxie/core-writer':
+        specifier: workspace:*
+        version: link:../../packages/core-writer
       '@galaxie/cosmos':
         specifier: workspace:*
         version: link:../../packages/cosmos

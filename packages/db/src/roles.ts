@@ -172,6 +172,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'community.invite',
       'community.join_request',
       'community.membership',
+      // correção manual de evento (#1690): grava a correção e trava a linha para desfazer; nunca apaga
+      'core.event_override',
     ],
     // painel do Chat ao vivo (#973): tirar do ar e devolver mensagem (a visibilidade); a mensagem nunca é apagada aqui
     update: [
@@ -179,6 +181,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // Feed das Comunidades (#946): fixar, tirar do ar e devolver post e comentário; nada é apagado aqui
       'community.post',
       'community.comment',
+      // correção manual de evento (#1690): aplica o status ou o placar corrigido na hora; nunca cria nem apaga jogo
+      'core.event',
     ],
     // o que foi escrito não muda: extrato, alertas de saldo, ações da equipe e o histórico da moderação
     append: [
@@ -201,6 +205,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.program',
       'game.rule_version',
       'game.audit_log',
+      // correção manual de evento (#1690): a transição registrada como `correction`
+      'core.event_state_log',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é
