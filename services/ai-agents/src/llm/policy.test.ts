@@ -3,7 +3,7 @@
  * competição (market-audience.yaml + config/ai-policy.yaml), dia de orçamento às 06:00 em Brasília e o
  * caminho painel → runtime setting → serviço. Nenhuma chamada real a provedor (FakeLlmClient).
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   BudgetExceededError,
@@ -59,10 +59,20 @@ describe('config/ai-policy.yaml', () => {
     // a priorização do ao vivo não leva competição: faixa fixa, não `rest`
     expect(policy.agents.live).toBe('p0');
     expect(policy.agents.lineups).toBe('clients');
-    const catalog = parse(readFileSync(repo('config/competitions/football.yaml'), 'utf8')) as {
-      competitions: { slug: string }[];
-    };
-    const slugs = new Set(catalog.competitions.map((c) => c.slug));
+    // catálogo de todos os esportes (F1 e MMA também entram na faixa por competição)
+    const slugs = new Set(
+      readdirSync(repo('config/competitions'))
+        .filter((f) => f.endsWith('.yaml'))
+        .flatMap(
+          (f) =>
+            (
+              parse(readFileSync(repo(`config/competitions/${f}`), 'utf8')) as {
+                competitions?: { slug: string }[];
+              }
+            ).competitions ?? [],
+        )
+        .map((c) => c.slug),
+    );
     for (const slug of [...policy.competitions.p0, ...policy.competitions.p1])
       expect(slugs.has(slug), slug).toBe(true);
   });
