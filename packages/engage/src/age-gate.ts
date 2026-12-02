@@ -91,8 +91,12 @@ export interface AgeGateInput {
   capability: AgeCapability;
 }
 
-const ADULT = 18;
-const GALAXIE_MIN_PARTICIPATE = 13;
+/** Maioridade dos recursos só para adultos (escrever, prêmio): a regra que os textos de recusa citam. */
+export const AGE_ADULT = 18;
+/** Piso da Galaxie para participar (a ficha do país pode subir, nunca descer). */
+export const AGE_MIN_PARTICIPATE = 13;
+const ADULT = AGE_ADULT;
+const GALAXIE_MIN_PARTICIPATE = AGE_MIN_PARTICIPATE;
 
 const deny = (reason: Exclude<AgeGateReason, 'ok'>, next?: AgeGateNext): AgeGateResult =>
   next ? { allowed: false, reason, next } : { allowed: false, reason };

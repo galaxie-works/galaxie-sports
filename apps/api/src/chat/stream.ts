@@ -116,7 +116,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       const resume = parseCursor((Array.isArray(header) ? header[0] : header) || q.last_event_id);
       if (resume === null)
         throw problems.invalidParams([
-          { path: 'Last-Event-ID', message: 'deve ser o id de um evento chat.batch (<época>-<lote>)' },
+          { path: 'Last-Event-ID', message: 'must be the id of a chat.batch event (<epoch>-<batch>)' },
         ]);
 
       let tenant = request.tenant!;
@@ -127,8 +127,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           503,
           'DEGRADED',
-          'Limite de conexões do chat desta instância atingido',
-          'Tente reconectar após o Retry-After; enquanto isso, leia a sala pelo GET.',
+          'Chat connection limit of this instance reached',
+          'Reconnect after Retry-After; meanwhile, read the room with GET.',
           { headers: { 'retry-after': String(processLimitRetryAfter()) } },
         );
       reserved += 1;
@@ -180,8 +180,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Muitas conexões do chat a partir deste endereço',
-          `Máximo de ${maxPerIp} streams do chat abertos por chave publicável e IP.`,
+          'Too many chat connections from this address',
+          `At most ${maxPerIp} open chat streams per publishable key and IP.`,
           { headers: { 'retry-after': '30' } },
         );
       }

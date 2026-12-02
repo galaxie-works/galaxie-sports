@@ -77,7 +77,7 @@ export class CommunityGate {
   constructor(private readonly database: Database | undefined) {}
 
   db(): Database {
-    if (!this.database) throw problems.degraded('Banco de dados não configurado.');
+    if (!this.database) throw problems.degraded('Database not configured.');
     return this.database;
   }
 
@@ -112,7 +112,7 @@ export class CommunityGate {
 export async function communityRoutes(app: FastifyInstance, deps: CommunityRoutesDeps): Promise<void> {
   const now = () => deps.now?.() ?? new Date();
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
 
@@ -165,7 +165,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       await requireCommunities(fan.tenantId);
       await activeCommunity(fan.tenantId, communityId, fan.locale);
       const terms = await readTerms(db(), fan.tenantId, communityId, version);
-      if (!terms) throw problems.notFound('Versão dos termos');
+      if (!terms) throw problems.notFound('Terms version');
       noIndex(reply);
       return {
         data: {
@@ -231,7 +231,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
     await requireCommunities(fan.tenantId);
     const c = await activeCommunity(fan.tenantId, communityId, fan.locale);
     // só a versão em vigor: aceitar uma antiga não libera a escrita
-    if (c.termsVersion !== version) throw problems.notFound('Versão dos termos');
+    if (c.termsVersion !== version) throw problems.notFound('Terms version');
     const ok = await acceptTerms(db(), {
       tenantId: fan.tenantId,
       communityId,
@@ -239,7 +239,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       version,
       now: now(),
     });
-    if (!ok) throw problems.notFound('Versão dos termos');
+    if (!ok) throw problems.notFound('Terms version');
     return reply.status(204).send();
   });
 }

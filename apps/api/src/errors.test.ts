@@ -52,11 +52,11 @@ describe('catálogo de erros', () => {
 
 /**
  * Guarda nas fontes: nome de recurso do `notFound(...)` e título de `new ProblemError(...)` fora do catálogo não
- * podem voltar ao português. chat/, engage/ e game/ entram com a #1423.
+ * podem voltar ao português (chat/, engage/ e game/ entraram com a #1423).
  */
 describe('erros escritos nas rotas', () => {
   const root = fileURLToPath(new URL('.', import.meta.url));
-  const PENDING = new Set(['chat', 'engage', 'game']);
+  const PENDING = new Set<string>();
   const files: string[] = [];
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir)) {

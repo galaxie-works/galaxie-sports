@@ -59,7 +59,7 @@ const FAN_READ = { fan: true, age: 'read' } as const;
 const FAN_VOTE = { fan: true, age: 'react', fanBucket: { name: 'vote', perMinute: 120 } } as const;
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Voto recusado', detail, {
+  new ProblemError(409, 'CONFLICT', 'Vote refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -91,7 +91,7 @@ export function pollView(p: CommunityPollRow): CommunityPoll {
 function secretTenant(request: FastifyRequest): TenantContext {
   const t = request.tenant!;
   if (t.keyKind !== 'secret' || !t.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
   return t;
 }
 
@@ -113,7 +113,7 @@ export async function communityPollRoutes(
       (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
     );
     if (refused || !text)
-      throw problems.invalidParams([{ path, message: 'texto recusado pelas regras da plataforma' }]);
+      throw problems.invalidParams([{ path, message: 'text refused by the platform rules' }]);
     return text;
   }
 
@@ -125,7 +125,7 @@ export async function communityPollRoutes(
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, poll.communityId!, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, poll.communityId!, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para votar.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to vote.');
     } else if (!(await tenantHasLiveChat(db(), fan.tenantId))) throw problems.moduleNotInPlan('live_chat');
     return poll;
   }
@@ -141,9 +141,7 @@ export async function communityPollRoutes(
     } else {
       requireModule(tenant, 'live_chat');
       if (!body.fixture_id)
-        throw problems.invalidParams([
-          { path: 'fixture_id', message: 'obrigatório na enquete da Sala do Jogo' },
-        ]);
+        throw problems.invalidParams([{ path: 'fixture_id', message: 'required for a Game Room poll' }]);
     }
     const closesAt = body.closes_at ? new Date(body.closes_at) : null;
     if (closesAt && closesAt.getTime() <= now().getTime())
@@ -162,7 +160,9 @@ export async function communityPollRoutes(
     let question: string | null = null;
     if (body.kind === 'man_of_match') {
       if (!ev)
-        throw problems.invalidParams([{ path: 'fixture_id', message: 'obrigatório no craque do jogo' }]);
+        throw problems.invalidParams([
+          { path: 'fixture_id', message: 'required for the player of the match' },
+        ]);
       const lineups = await buildLineups(database, ev, undefined);
       options = lineups.lineups.flatMap((l) =>
         [...l.start_xi, ...l.substitutes]
@@ -170,11 +170,11 @@ export async function communityPollRoutes(
           .map((p) => ({ label: null, personId: p.person.id!, participantId: l.team.id ?? null })),
       );
       if (options.length < 2)
-        throw problems.invalidParams([{ path: 'kind', message: 'a escalação do jogo ainda não saiu' }]);
+        throw problems.invalidParams([{ path: 'kind', message: 'the game lineup is not out yet' }]);
       options = options.slice(0, 60);
     } else {
       if (!body.question || !body.options)
-        throw problems.invalidParams([{ path: 'question', message: 'pergunta e opções são obrigatórias' }]);
+        throw problems.invalidParams([{ path: 'question', message: 'question and options are required' }]);
       question = await cleanText(tenant.tenantId, 'question', body.question);
       options = [];
       for (const [i, o] of body.options.entries())
@@ -203,7 +203,7 @@ export async function communityPollRoutes(
       return reply.code(res.created ? 201 : 200).send(out);
     } catch (err) {
       if (err instanceof CommunityPollError && err.code === 'no_options')
-        throw problems.invalidParams([{ path: 'options', message: 'de 2 a 60 opções' }]);
+        throw problems.invalidParams([{ path: 'options', message: 'from 2 to 60 options' }]);
       throw err;
     }
   });
@@ -248,7 +248,7 @@ export async function communityPollRoutes(
       now: now(),
     });
     if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-      throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+      throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
     try {
       await castVote(db(), {
         tenantId: fan.tenantId,
@@ -259,9 +259,9 @@ export async function communityPollRoutes(
       });
     } catch (err) {
       if (err instanceof CommunityPollError) {
-        if (err.code === 'closed') throw refuse('closed', 'A votação desta enquete já fechou.');
-        if (err.code === 'duplicate') throw refuse('already_voted', 'Você já votou nesta enquete.');
-        if (err.code === 'bad_option') throw refuse('bad_option', 'Essa opção não é desta enquete.');
+        if (err.code === 'closed') throw refuse('closed', 'Voting on this poll is closed.');
+        if (err.code === 'duplicate') throw refuse('already_voted', 'You already voted on this poll.');
+        if (err.code === 'bad_option') throw refuse('bad_option', 'That option is not from this poll.');
         if (err.code === 'not_found') throw problems.notFound('Enquete');
       }
       throw err;
@@ -282,7 +282,7 @@ export async function communityPollRoutes(
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, communityId, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para ver as enquetes.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to see the polls.');
       const rows = await listPolls(db(), {
         tenantId: fan.tenantId,
         where: { communityId },
