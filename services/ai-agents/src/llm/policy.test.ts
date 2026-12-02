@@ -114,6 +114,12 @@ describe('tamanho da resposta e temperature por etapa (#1441)', () => {
         calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: 3 } },
       }),
     ).toThrow(/0 a 2/);
+    expect(() =>
+      parseAiPolicy({
+        ...raw,
+        calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: Number.NaN } },
+      }),
+    ).toThrow(/0 a 2/);
     expect(() => callOptionsOf(EMPTY_AI_POLICY, 'live.prioritize')).toThrow(LlmError);
   });
 

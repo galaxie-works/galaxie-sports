@@ -123,7 +123,8 @@ export class WhereToWatchAgent {
         { broadcasterIds: new Map([...holders].filter(([, ids]) => ids.length > 0)) },
       ),
       // inclui o raciocínio do modelo: várias linhas por jogo × país
-      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.allocation').maxOutputTokens,
+      ...callOptions('wtw.allocation'),
+      ...(this.options.maxOutputTokens ? { maxOutputTokens: this.options.maxOutputTokens } : {}),
       purpose: allocationPurpose(input.competition.slug, input.round, countries),
       competition: { slug: input.competition.slug },
     });
@@ -176,7 +177,8 @@ export class WhereToWatchAgent {
       webSearch: true,
       allowedDomains: jointAllowedDomains(input.directories),
       // 8+ países com detentores e evidências, mais o raciocínio do modelo
-      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.rights').maxOutputTokens,
+      ...callOptions('wtw.rights'),
+      ...(this.options.maxOutputTokens ? { maxOutputTokens: this.options.maxOutputTokens } : {}),
       purpose: rightsPurpose(input.competition.slug, input.season, countries),
       competition: { slug: input.competition.slug },
     });

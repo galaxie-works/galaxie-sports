@@ -134,7 +134,12 @@ function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
       throw invalid(`calls.${step}.max_output_tokens: inteiro de 1 a 64000`);
     const opts: AiCallOptions = { maxOutputTokens: e.max_output_tokens };
     if (e.temperature !== undefined) {
-      if (typeof e.temperature !== 'number' || e.temperature < 0 || e.temperature > 2)
+      if (
+        typeof e.temperature !== 'number' ||
+        !Number.isFinite(e.temperature) ||
+        e.temperature < 0 ||
+        e.temperature > 2
+      )
         throw invalid(`calls.${step}.temperature: número de 0 a 2`);
       opts.temperature = e.temperature;
     }

@@ -101,7 +101,8 @@ export class MatchChannelAgent {
         input.markets.map((m) => m.directory),
         { broadcasterIds: new Map(input.markets.map((m) => [m.directory.country, m.holders])) },
       ),
-      maxOutputTokens: this.options.maxOutputTokens ?? callOptions('wtw.channel').maxOutputTokens,
+      ...callOptions('wtw.channel'),
+      ...(this.options.maxOutputTokens ? { maxOutputTokens: this.options.maxOutputTokens } : {}),
       purpose: channelPurpose(input.competition.slug, input.round, input.window, countries),
       // faixa de orçamento pela prioridade da competição (#357)
       competition: { slug: input.competition.slug },
