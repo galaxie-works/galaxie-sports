@@ -5,6 +5,7 @@
  * nunca têm valor lido, gravado nem exibido.
  */
 
+import { SPORTS } from '@galaxie/contracts/sports';
 import {
   BUDGET_DAY_START_PATTERN,
   DEFAULT_BAND_SHARES_TEXT,
@@ -191,21 +192,8 @@ export const API_PLAN_DAILY_LIMITS: Readonly<Record<(typeof API_PLANS)[number], 
   mega: 150000,
 };
 
-/** APIs da api-sports com plano próprio (APISPORTS_PLAN_<ESPORTE>), na ordem do compose. */
-export const APISPORTS_APIS = [
-  'football',
-  'afl',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'nba',
-  'american-football',
-  'rugby',
-  'volleyball',
-] as const;
+/** APIs da api-sports com plano próprio (APISPORTS_PLAN_<ESPORTE>), na ordem do compose: a lista única dos esportes. */
+export const APISPORTS_APIS = SPORTS;
 
 export function planKey(api: string): string {
   return `APISPORTS_PLAN_${api.toUpperCase().replace(/-/g, '_')}`;

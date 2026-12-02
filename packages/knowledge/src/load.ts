@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPORTS, type SportSlug } from '@galaxie/contracts/sports';
 import { isMap, isSeq, LineCounter, parseDocument, type Document } from 'yaml';
 import type {
   CompetitionEntry,
@@ -44,20 +45,10 @@ export type FileKind =
  * Esportes com pasta própria em data/knowledge (`<esporte>/teams`, `<esporte>/derbies`,
  * `<esporte>/participants`). Os slugs são os do `core.sport`; a NBA fica em `basketball`.
  */
-export const KNOWLEDGE_SPORTS = [
-  'football',
-  'afl',
-  'american-football',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'rugby',
-  'volleyball',
-] as const;
-export type KnowledgeSport = (typeof KNOWLEDGE_SPORTS)[number];
+export type KnowledgeSport = Exclude<SportSlug, 'nba'>;
+export const KNOWLEDGE_SPORTS: readonly KnowledgeSport[] = SPORTS.filter(
+  (s): s is KnowledgeSport => s !== 'nba',
+);
 
 /** Tipo do participante de cada arquivo `<esporte>/participants/*.yaml` (campo `kind` no topo). */
 export const PARTICIPANT_KINDS = ['driver', 'constructor', 'fighter', 'athlete'] as const;
