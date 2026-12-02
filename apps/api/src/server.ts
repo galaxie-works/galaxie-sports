@@ -26,6 +26,7 @@ import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
 import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { ChatHub } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
@@ -459,6 +460,19 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     : new MemoryReactionCounter();
   app.addHook('onReady', () => chatHub.start());
   app.addHook('onClose', () => chatHub.stop());
+  // enquete ao vivo na Sala do Jogo (#984): aviso do Postgres e resultado agregado por segundo
+  const roomPolls = options.db
+    ? new RoomPollFeed({
+        db: options.db,
+        hub: chatHub,
+        logger: app.log,
+        ...(options.now ? { now: options.now } : {}),
+      })
+    : undefined;
+  if (roomPolls) {
+    app.addHook('onReady', () => roomPolls.start());
+    app.addHook('onClose', () => roomPolls.stop());
+  }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
     publishable,
@@ -701,12 +715,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // detecção de robô (#1290), no mesmo Valkey
       ...(options.redis ? { bot: new RedisBotGuard(options.redis, prefix) } : {}),
       stream: options.chat?.stream,
+      polls: roomPolls,
     });
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, { db: options.db, now: options.now });
-    await communityPollRoutes(instance, { db: options.db, now: options.now });
+    await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());

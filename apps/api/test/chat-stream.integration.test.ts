@@ -124,6 +124,8 @@ async function fan(key: string, n: number, ageBand = '18plus'): Promise<string> 
       country: 'br',
       // adulto do Brasil escreve com a estimativa (ficha do país, portão de idade #1106)
       ageAssurance: { method: 'estimated', at: '2026-11-01' },
+      // 13 a 17 no Brasil: autorização do responsável com conta ligada (#1103)
+      ...(ageBand === '13_17' ? { guardian: { status: 'granted', linkedAccount: true } } : {}),
       locale: 'pt-BR',
     },
   });
@@ -366,5 +368,81 @@ describe('Chat ao vivo: reações (#967)', () => {
     expect(((await refused.json()) as { errors: { message: string }[] }).errors[0]!.message).toBe(
       'sanctioned',
     );
+  });
+});
+
+describe('Chat ao vivo: enquete na sala (#984)', () => {
+  const secret = (key: string, method: 'POST' | 'PATCH', url: string, payload: object) =>
+    appA.inject({ method, url, headers: { 'x-galaxie-key': key }, payload });
+  const vote = (base: string, token: string, pollId: string, optionId: string) =>
+    fetch(`${base}/v1/polls/${pollId}/votes`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ option_id: optionId }),
+    });
+  type StreamPoll = { id: string; open: boolean; total_votes: number; my_option_id: string | null };
+  const polls = (c: SseClient) =>
+    c.messages.filter((m) => m.event === 'chat.poll').map((m) => JSON.parse(m.data).poll as StreamPoll);
+
+  it('enquete lançada e resultado do voto chegam à outra instância em até 2 s, só no cliente dela', async () => {
+    const key = await tenantKey('enquete-a');
+    const other = await tenantKey('enquete-b');
+    const fixture = await game();
+    const reader = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    await reader.waitFor((m) => m.event === 'ready');
+    await outside.waitFor((m) => m.event === 'ready');
+    const opening = reader.messages.find((m) => m.event === 'chat.polls')!;
+    expect(JSON.parse(opening.data)).toEqual({ polls: [], snapshot: true });
+
+    const launchedAt = Date.now();
+    const created = await secret(key, 'POST', '/v1/polls', {
+      fixture_id: fixture,
+      question: 'Quem marca primeiro?',
+      options: ['Time X', 'Time Y', 'Ninguém'],
+    });
+    expect(created.statusCode).toBe(201);
+    const poll = created.json().data as { id: string; options: { id: string }[] };
+    const launched = await reader.waitFor((m) => m.event === 'chat.poll', 4_000);
+    expect(launched.receivedAt - launchedAt).toBeLessThanOrEqual(2_000);
+    expect(JSON.parse(launched.data).poll).toMatchObject({ id: poll.id, open: true, total_votes: 0 });
+
+    // 13 a 17 vota (portão `react`); o resultado sai agregado, sem o voto de ninguém
+    const teen = await fan(key, 31, '13_17');
+    const votedAt = Date.now();
+    expect((await vote(baseA, teen, poll.id, poll.options[1]!.id)).status).toBe(201);
+    const counted = await reader.waitFor(() => polls(reader).some((p) => p.total_votes === 1), 4_000);
+    expect(counted.receivedAt - votedAt).toBeLessThanOrEqual(2_000);
+    expect(polls(reader).every((p) => p.my_option_id === null)).toBe(true);
+
+    // fechar também chega ao vivo
+    expect((await secret(key, 'PATCH', `/v1/polls/${poll.id}`, { closed: true })).statusCode).toBe(200);
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 4_000);
+
+    // quem entra depois recebe a enquete na abertura
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    const snap = JSON.parse(late.messages.find((m) => m.event === 'chat.polls')!.data);
+    expect(snap.polls).toHaveLength(1);
+    expect(snap.polls[0]).toMatchObject({ id: poll.id, open: false, total_votes: 1, my_option_id: null });
+
+    // o outro cliente no mesmo jogo não vê a enquete deste
+    expect(polls(outside)).toEqual([]);
+  });
+
+  it('enquete que fecha pelo prazo chega fechada sem ninguém avisar', async () => {
+    const key = await tenantKey('enquete-prazo');
+    const fixture = await game();
+    const created = await secret(key, 'POST', '/v1/polls', {
+      fixture_id: fixture,
+      question: 'Nota do juiz?',
+      options: ['Boa', 'Ruim'],
+      closes_at: new Date(Date.now() + 2_500).toISOString(),
+    });
+    expect(created.statusCode).toBe(201);
+    const reader = await stream(baseB, key, fixture);
+    await reader.waitFor((m) => m.event === 'ready');
+    expect(JSON.parse(reader.messages.find((m) => m.event === 'chat.polls')!.data).polls[0].open).toBe(true);
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 5_000);
   });
 });
