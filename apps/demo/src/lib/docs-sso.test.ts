@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { docsBaseUrl, safeDocsReturn, signDocsPass, verifyDocsPass } from './docs-sso';
+import { createHmac } from 'node:crypto';
+import { docsBaseUrl, docsSsoSecret, safeDocsReturn, signDocsPass, verifyDocsPass } from './docs-sso';
 
 const SECRET = 'segredo-de-teste';
 
@@ -37,5 +38,17 @@ describe('passe do login das docs', () => {
     expect(docsBaseUrl({ DOCS_URL: 'http://localhost:3311/' })).toBe('http://localhost:3311');
     expect(docsBaseUrl({ DOCS_DOMAIN: 'docs.exemplo.test' })).toBe('https://docs.exemplo.test');
     expect(docsBaseUrl({})).toBe('https://docs.galaxiesports.com');
+  });
+
+  it('segredo curto ou vazio conta como não configurado', () => {
+    expect(docsSsoSecret(undefined)).toBeUndefined();
+    expect(docsSsoSecret('curto')).toBeUndefined();
+    expect(docsSsoSecret('a'.repeat(32))).toBe('a'.repeat(32));
+  });
+
+  it('recusa passe sem exp numérico', () => {
+    const body = Buffer.from(JSON.stringify({ sub: 'u', role: 'user', aud: 'galaxie-docs' })).toString('base64url');
+    const sig = createHmac('sha256', 's').update(body).digest('base64url');
+    expect(verifyDocsPass(`${body}.${sig}`, 's')).toBeNull();
   });
 });

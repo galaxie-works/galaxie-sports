@@ -12,6 +12,13 @@ import { internalPath } from './internal-path';
 /** Validade do passe: só o tempo do redirecionamento. */
 export const DOCS_PASS_TTL_SEC = 60;
 export const DOCS_PASS_AUDIENCE = 'galaxie-docs';
+/** Segredo curto pode ser quebrado offline a partir de um passe; as docs aplicam o mesmo mínimo. */
+export const DOCS_SSO_MIN_SECRET = 32;
+
+/** `DOCS_SSO_SECRET` utilizável: vazio ou curto demais conta como não configurado. */
+export function docsSsoSecret(raw: string | undefined = process.env.DOCS_SSO_SECRET): string | undefined {
+  return raw && raw.length >= DOCS_SSO_MIN_SECRET ? raw : undefined;
+}
 
 export interface DocsPass {
   /** id do usuário no Better Auth */
@@ -48,7 +55,8 @@ export function verifyDocsPass(token: string, secret: string, now = Date.now()):
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
   try {
     const pass = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as DocsPass;
-    if (pass.aud !== DOCS_PASS_AUDIENCE || typeof pass.sub !== 'string' || pass.exp * 1000 < now) return null;
+    if (pass.aud !== DOCS_PASS_AUDIENCE || typeof pass.sub !== 'string' || typeof pass.exp !== 'number') return null;
+    if (pass.exp * 1000 < now) return null;
     return pass;
   } catch {
     return null;

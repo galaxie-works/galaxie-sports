@@ -6,10 +6,10 @@
 import { headers } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth, isAccessExpired } from '@/lib/auth/server';
-import { docsBaseUrl, safeDocsReturn, signDocsPass } from '@/lib/docs-sso';
+import { docsBaseUrl, docsSsoSecret, safeDocsReturn, signDocsPass } from '@/lib/docs-sso';
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.DOCS_SSO_SECRET;
+  const secret = docsSsoSecret();
   if (!secret) return new NextResponse('Docs login is not configured', { status: 503 });
 
   const session = await auth.api.getSession({ headers: await headers() });
