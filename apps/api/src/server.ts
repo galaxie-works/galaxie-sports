@@ -24,6 +24,7 @@ import {
 } from './engage/presence-routes.js';
 import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
+import { chatSponsorRoutes } from './chat/sponsor-routes.js';
 import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
 import { communityRoutes } from './engage/community-routes.js';
@@ -702,6 +703,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.redis ? { bot: new RedisBotGuard(options.redis, prefix) } : {}),
       stream: options.chat?.stream,
     });
+    // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
+    await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
