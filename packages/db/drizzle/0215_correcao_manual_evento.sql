@@ -15,6 +15,7 @@ CREATE TABLE "core"."event_override" (
 --> statement-breakpoint
 ALTER TABLE "core"."event_override" ADD CONSTRAINT "event_override_event_id_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "core"."event"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "event_override_event_idx" ON "core"."event_override" USING btree ("event_id","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "event_override_revokes_uq" ON "core"."event_override" USING btree ("revokes") WHERE "core"."event_override"."revokes" is not null;--> statement-breakpoint
 -- Primeira correção (#1187, aval do Wagner em 18/11/2026): Fortaleza x Vila Real do Cearense sub-20 de 2026 em 23/05
 -- (api-sports 1540213) é duplicata do jogo de 04/07 e foi marcado cancelled à mão. Sem o evento (banco novo), não
 -- grava nada.

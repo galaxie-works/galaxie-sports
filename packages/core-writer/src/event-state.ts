@@ -7,6 +7,7 @@ import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { EVENT_STATUSES as DB_EVENT_STATUSES, event, eventStateLog, type Database } from '@galaxie/db';
 import {
   applyObservation,
+  sameState,
   STARTING_WINDOW_MS,
   tick,
   type EventState,
@@ -72,9 +73,9 @@ export async function insertLogs(db: Executor, rows: (typeof eventStateLog.$infe
 
 async function updateStates(
   db: Executor,
-  changes: { id: string; state: EventState; transitions: Transition[] }[],
+  changes: { id: string; prev: EventState; state: EventState; transitions: Transition[] }[],
   provider: string | null,
-): Promise<void> {
+): Promise<{ written: number; transitions: number }> {
   // correção manual (#1372): o relógio e a falha da fonte também não passam por cima dela
   const overrides = await loadOverrides(
     db,
@@ -82,9 +83,10 @@ async function updateStates(
   );
   const forced = changes.map((c) => {
     const f = forceState(c.state, c.transitions, overrides.get(c.id));
-    return { id: c.id, state: f.state, transitions: f.transitions };
+    return { id: c.id, state: f.state, transitions: f.transitions, same: sameState(c.prev, f.state) };
   });
-  for (const c of forced)
+  // a correção desfez a mudança: não regrava a linha (nem dispara o change feed) a cada volta do relógio
+  for (const c of forced.filter((f) => !f.same))
     await db
       .update(event)
       .set({ ...stateColumns(c.state), updatedAt: new Date() })
@@ -93,6 +95,8 @@ async function updateStates(
     db,
     forced.flatMap((c) => logRows(c.id, c.transitions, provider)),
   );
+  const written = forced.filter((f) => !f.same);
+  return { written: written.length, transitions: forced.reduce((n, c) => n + c.transitions.length, 0) };
 }
 
 export interface FailureInput extends ProviderScope {
@@ -122,10 +126,16 @@ export async function applyProviderFailure(
         { kind: 'failure', observedAt: input.at, reason: input.reason },
         options,
       );
-      if (step.changed) changes.push({ id: row.id, state: step.state, transitions: step.transitions });
+      if (step.changed)
+        changes.push({
+          id: row.id,
+          prev: stateFromRow(row),
+          state: step.state,
+          transitions: step.transitions,
+        });
     }
-    await updateStates(tx, changes, null);
-    return { changed: changes.length, transitions: changes.reduce((n, c) => n + c.transitions.length, 0) };
+    const r = await updateStates(tx, changes, null);
+    return { changed: r.written, transitions: r.transitions };
   });
 }
 
@@ -186,11 +196,17 @@ export async function advanceEventClock(
       const changes = [];
       for (const row of rows) {
         const step = tick(stateFromRow(row), now, options);
-        if (step.changed) changes.push({ id: row.id, state: step.state, transitions: step.transitions });
+        if (step.changed)
+          changes.push({
+            id: row.id,
+            prev: stateFromRow(row),
+            state: step.state,
+            transitions: step.transitions,
+          });
       }
-      await updateStates(tx, changes, null);
-      changed += changes.length;
-      transitions += changes.reduce((n, c) => n + c.transitions.length, 0);
+      const r = await updateStates(tx, changes, null);
+      changed += r.written;
+      transitions += r.transitions;
     });
     if (page.length < pageSize) break;
     after = page[page.length - 1]!;

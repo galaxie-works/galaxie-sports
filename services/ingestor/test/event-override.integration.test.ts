@@ -137,6 +137,14 @@ describe('correção manual de evento', () => {
     });
     await poll(REAL, new Date(Date.now() + 120_000));
     expect((await row(real)).score).toMatchObject({ home: 3, away: 2 });
+    const scoreNote = async () =>
+      (await db.select().from(eventOverride).where(eq(eventOverride.eventId, real)))[0]!;
+    const first = await scoreNote();
+    expect(first.providerValue).toEqual({ home: 2, away: 2 });
+    expect(first.divergedAt).toBeInstanceOf(Date);
+    // o mesmo placar do fornecedor no lote seguinte não regrava a anotação (o jsonb volta com as chaves reordenadas)
+    await poll(REAL, new Date(Date.now() + 150_000));
+    expect((await scoreNote()).divergedAt).toEqual(first.divergedAt);
 
     // desfazer é um registro novo; o próximo lote do fornecedor volta a valer
     await revokeEventOverride(db, {

@@ -5,6 +5,7 @@
  * correção por cima do estado que a observação produziu e, quando o fornecedor discorda, anota o valor dele na
  * própria correção (`provider_value`, `diverged_at`) para revisão.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { EVENT_STATUSES, event, eventOverride, eventStateLog } from '@galaxie/db';
@@ -18,6 +19,8 @@ export interface ActiveOverride {
   id: string;
   value: unknown;
   providerValue: unknown;
+  /** Já anotada como divergente (`diverged_at`). */
+  diverged: boolean;
 }
 
 /** Correções que valem, por evento e campo. */
@@ -35,6 +38,7 @@ export async function loadOverrides(db: Executor, eventIds: readonly string[]): 
         field: eventOverride.field,
         value: eventOverride.value,
         providerValue: eventOverride.providerValue,
+        divergedAt: eventOverride.divergedAt,
       })
       .from(eventOverride)
       .where(
@@ -54,7 +58,12 @@ export async function loadOverrides(db: Executor, eventIds: readonly string[]): 
     for (const r of rows) {
       if (!isField(r.field)) continue;
       const current = out.get(r.eventId) ?? {};
-      current[r.field] = { id: r.id, value: r.value, providerValue: r.providerValue };
+      current[r.field] = {
+        id: r.id,
+        value: r.value,
+        providerValue: r.providerValue,
+        diverged: r.divergedAt !== null,
+      };
       out.set(r.eventId, current);
     }
   }
@@ -124,15 +133,20 @@ export function forceState(
   return { state: next, transitions: kept, divergent };
 }
 
-/** Anota na correção o valor do fornecedor que discorda dela (só quando muda, para não regravar a cada lote). */
+/**
+ * Anota na correção o valor do fornecedor que discorda dela (só quando muda, para não regravar a cada lote). A
+ * comparação ignora a ordem das chaves: o jsonb volta com as chaves reordenadas.
+ */
 export async function recordDivergences(db: Executor, divergent: ForcedState['divergent']): Promise<void> {
   for (const { override, providerValue } of divergent) {
-    if (JSON.stringify(override.providerValue ?? null) === JSON.stringify(providerValue ?? null)) continue;
+    if (override.diverged && isDeepStrictEqual(override.providerValue ?? null, providerValue ?? null))
+      continue;
     await db
       .update(eventOverride)
       .set({ providerValue: providerValue ?? null, divergedAt: new Date() })
       .where(eq(eventOverride.id, override.id));
     override.providerValue = providerValue;
+    override.diverged = true;
   }
 }
 
@@ -200,27 +214,34 @@ export async function createEventOverride(
  * do fornecedor, que volta a valer.
  */
 export async function revokeEventOverride(
-  db: Executor,
+  db: { transaction: <T>(fn: (tx: Executor) => Promise<T>) => Promise<T> },
   input: { overrideId: string; reason: string; createdBy: string },
 ): Promise<{ id: string }> {
   if (!input.reason.trim()) throw new Error('motivo obrigatório');
   if (!input.createdBy.trim()) throw new Error('autor obrigatório');
-  const [target] = await db.select().from(eventOverride).where(eq(eventOverride.id, input.overrideId));
-  if (!target || target.revokes) throw new Error(`correção não encontrada: ${input.overrideId}`);
-  const [done] = await db
-    .select({ id: eventOverride.id })
-    .from(eventOverride)
-    .where(eq(eventOverride.revokes, target.id));
-  if (done) throw new Error(`correção já desfeita: ${input.overrideId}`);
-  const [created] = await db
-    .insert(eventOverride)
-    .values({
-      eventId: target.eventId,
-      field: target.field,
-      revokes: target.id,
-      reason: input.reason.trim(),
-      createdBy: input.createdBy.trim(),
-    })
-    .returning({ id: eventOverride.id });
-  return { id: created!.id };
+  return db.transaction(async (tx) => {
+    // a trava na correção serializa dois "desfazer" ao mesmo tempo (o índice único em `revokes` também barra)
+    const [target] = await tx
+      .select()
+      .from(eventOverride)
+      .where(eq(eventOverride.id, input.overrideId))
+      .for('update');
+    if (!target || target.revokes) throw new Error(`correção não encontrada: ${input.overrideId}`);
+    const [done] = await tx
+      .select({ id: eventOverride.id })
+      .from(eventOverride)
+      .where(eq(eventOverride.revokes, target.id));
+    if (done) throw new Error(`correção já desfeita: ${input.overrideId}`);
+    const [created] = await tx
+      .insert(eventOverride)
+      .values({
+        eventId: target.eventId,
+        field: target.field,
+        revokes: target.id,
+        reason: input.reason.trim(),
+        createdBy: input.createdBy.trim(),
+      })
+      .returning({ id: eventOverride.id });
+    return { id: created!.id };
+  });
 }

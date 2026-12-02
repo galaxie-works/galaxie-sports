@@ -1756,6 +1756,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "event_override_revokes_uq": {
+          "name": "event_override_revokes_uq",
+          "columns": [
+            {
+              "expression": "revokes",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"core\".\"event_override\".\"revokes\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {

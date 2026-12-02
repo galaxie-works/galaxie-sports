@@ -918,6 +918,10 @@ export const eventOverride = core.table(
   },
   (t) => [
     index('event_override_event_idx').on(t.eventId, t.createdAt),
+    // uma correção só se desfaz uma vez
+    uniqueIndex('event_override_revokes_uq')
+      .on(t.revokes)
+      .where(sql`${t.revokes} is not null`),
     check('event_override_field_ck', sql`${t.field} in ('status', 'score')`),
     check('event_override_value_ck', sql`(${t.revokes} is null) = (${t.value} is not null)`),
   ],
