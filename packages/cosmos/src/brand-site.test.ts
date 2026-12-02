@@ -5,6 +5,7 @@ import {
   siteDigest,
   siteUrl,
   SITE_DIGEST_MAX_CHARS,
+  SITE_HTML_MAX_BYTES,
   stylesheetLinks,
 } from './brand-site.js';
 
@@ -90,5 +91,20 @@ describe('tema a partir do site (#1377)', () => {
       }),
     );
     expect(r?.primary).toBe('#0a3d91');
+  });
+
+  it('página hostil (tags sem fechar, <style> sem fim) é lida em tempo linear', () => {
+    const big = SITE_HTML_MAX_BYTES;
+    for (const html of [
+      '<a'.repeat(big / 2),
+      '<style>'.repeat(big / 7),
+      '<title>'.repeat(big / 7),
+      '<link '.repeat(big / 6),
+    ]) {
+      const t0 = performance.now();
+      stylesheetLinks(html, 'https://marca.com.br/');
+      siteDigest({ url: 'https://marca.com.br/', html, css: [] });
+      expect(performance.now() - t0).toBeLessThan(1500);
+    }
   });
 });

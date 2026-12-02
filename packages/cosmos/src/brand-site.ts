@@ -9,6 +9,8 @@
  */
 import { BRANDBOOK_MAX_OUTPUT_TOKENS, normalizeHex } from './brandbook.js';
 
+/** Quanto do HTML o resumo lê (o resto da página não muda a paleta). */
+export const SITE_DIGEST_HTML_MAX_CHARS = 300_000;
 /** Teto do resumo que vai ao modelo (caracteres). */
 export const SITE_DIGEST_MAX_CHARS = 8_000;
 /** Teto da página HTML lida (bytes). */
@@ -44,7 +46,7 @@ const decodeEntities = (s: string) =>
 
 /** Texto limpo de um atributo ou título: sem tags, sem quebras, curto. */
 const clean = (s: string, max = 120) =>
-  decodeEntities(s.replace(/<[^>]*>/g, ' '))
+  decodeEntities(s.slice(0, max * 4).replace(/<[^<>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
@@ -54,7 +56,26 @@ function attr(tag: string, name: string): string | null {
   return m ? (m[2] ?? m[3] ?? m[4] ?? '') : null;
 }
 
-const tags = (html: string, name: string) => html.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) ?? [];
+// `[^<>]*`, não `[^>]*`: com `<` no meio, cada tentativa sem `>` varreria a página até o fim (tempo quadrático)
+const tags = (html: string, name: string) => html.match(new RegExp(`<${name}\\b[^<>]*>`, 'gi')) ?? [];
+
+/** Conteúdo de cada `<name ...>...</name>`, por busca linear (sem regex de varredura longa). */
+function blocks(html: string, name: string, max = 50): string[] {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let from = 0;
+  while (out.length < max) {
+    const open = lower.indexOf(`<${name}`, from);
+    if (open < 0) break;
+    const gt = lower.indexOf('>', open);
+    if (gt < 0) break;
+    const close = lower.indexOf(`</${name}`, gt);
+    if (close < 0) break;
+    out.push(html.slice(gt + 1, close));
+    from = close + name.length + 2;
+  }
+  return out;
+}
 
 /** Folhas de estilo do HTML (`<link rel="stylesheet">`), resolvidas contra o endereço final da página. */
 export function stylesheetLinks(html: string, pageUrl: string, max = SITE_STYLESHEETS_MAX): string[] {
@@ -77,11 +98,11 @@ export function stylesheetLinks(html: string, pageUrl: string, max = SITE_STYLES
 
 /** CSS embutido na página (`<style>` e `style="..."`). */
 function inlineCss(html: string): string {
-  const blocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1] ?? '');
+  const styles = blocks(html, 'style');
   const attrs = tags(html, '[a-z][a-z0-9-]*')
     .map((t) => attr(t, 'style'))
     .filter((s): s is string => !!s);
-  return [...blocks, ...attrs].join('\n');
+  return [...styles, ...attrs].join('\n');
 }
 
 const RGB = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)/gi;
@@ -129,9 +150,10 @@ export interface SiteDigest {
  * folhas de estilo já buscadas (o CSS embutido no HTML entra junto).
  */
 export function siteDigest(input: { url: string; html: string; css: readonly string[] }): SiteDigest {
-  const { html } = input;
+  // só o começo da página: cores, fontes e logos ficam no <head> e no topo; o resto só custaria tempo
+  const html = input.html.slice(0, SITE_DIGEST_HTML_MAX_CHARS);
   const css = [inlineCss(html), ...input.css].join('\n');
-  const title = clean(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '');
+  const title = clean(blocks(html, 'title', 1)[0] ?? '');
   const meta = (key: string) => {
     for (const tag of tags(html, 'meta')) {
       const k = (attr(tag, 'name') ?? attr(tag, 'property') ?? '').toLowerCase();

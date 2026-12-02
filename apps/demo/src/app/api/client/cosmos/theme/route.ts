@@ -179,6 +179,8 @@ async function handleSite(
 ) {
   const url = siteUrl(address);
   if (!url) return fail('bad_url');
+  // a busca do site custa rede e CPU mesmo antes da conferência do preço: o `criar` também conta no limite
+  if (step === 'criar' && !quoteAllowed(who.userId)) return fail('rate_limited');
   const site = await fetchBrandSite(url, { signal: request.signal });
   if (!site.ok) return fail(site.error);
   // sem nenhuma cor no HTML nem no CSS (site só em JavaScript): recusa antes de cobrar
