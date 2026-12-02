@@ -57,13 +57,24 @@ export async function detectFraudSignals(
         from game.prediction p
         join fan.profile f on f.tenant_id = p.tenant_id and f.id = p.profile_id
        where p.created_at > ${nowIso}::timestamptz - interval '1 hour'
+    ), windows as (
+      -- janela deslizante: a partir de cada palpite, os palpites iguais da mesma Conta nos N segundos seguintes
+      -- (um palpite igual mais antigo não esconde a rajada)
+      select a.tenant_id, a.program_country, a.account_id, a.event_id, a.kind, a.value, a.created_at as started,
+             array_agg(distinct b.profile_id) as profiles, max(b.created_at) - a.created_at as spread
+        from recent a
+        join recent b
+          on b.tenant_id = a.tenant_id and b.program_country = a.program_country and b.account_id = a.account_id
+         and b.event_id = a.event_id and b.kind = a.kind and b.value is not distinct from a.value
+         and b.created_at >= a.created_at
+         and b.created_at <= a.created_at + make_interval(secs => ${t.burstWindowSeconds})
+       group by a.tenant_id, a.program_country, a.account_id, a.event_id, a.kind, a.value, a.created_at
+      having count(distinct b.profile_id) >= ${t.burstProfiles}
     ), grouped as (
-      select tenant_id, program_country, account_id, event_id, kind, value,
-             array_agg(distinct profile_id) as profiles, max(created_at) - min(created_at) as spread
-        from recent
-       group by tenant_id, program_country, account_id, event_id, kind, value
-      having count(distinct profile_id) >= ${t.burstProfiles}
-         and max(created_at) - min(created_at) <= make_interval(secs => ${t.burstWindowSeconds})
+      select distinct on (tenant_id, program_country, account_id, event_id, kind, value)
+             tenant_id, program_country, account_id, event_id, kind, value, profiles, spread
+        from windows
+       order by tenant_id, program_country, account_id, event_id, kind, value, cardinality(profiles) desc, started
     ), ins as (
       insert into game.fraud_signal (tenant_id, program_country, account_id, kind, detail, dedupe_key)
       select tenant_id, program_country, account_id, 'prediction_burst',
@@ -209,6 +220,7 @@ export async function reviewFraudSignal(
     const frozen: string[] = [];
     if (input.decision === 'confirmed') {
       for (const profileId of profilesOf(row)) {
+        await tx.execute(sql`select pg_advisory_xact_lock(${freezeLockKey({ ...key, profileId })})`);
         const [ins] = await tx
           .insert(gameProfileFreeze)
           .values({
@@ -297,11 +309,19 @@ export async function fanNicknames(
   return new Map(rows.map((r) => [r.id, r.nickname]));
 }
 
+/** Chave da trava que serializa congelar um Perfil e creditar a ele no programa. */
+function freezeLockKey(key: GameProgramKey & { profileId: string }) {
+  return sql`hashtextextended(${`game.freeze:${key.tenantId}:${key.programCountry}:${key.profileId}`}, 0)`;
+}
+
 /** O Perfil está congelado na Gamificação do programa? */
 export async function isProfileFrozen(
   db: Pick<Database, 'execute'>,
   key: GameProgramKey & { profileId: string },
 ): Promise<boolean> {
+  // trava compartilhada até o fim da transação: o congelamento (trava exclusiva) espera os créditos em curso, e o
+  // crédito que começa depois espera o congelamento gravar e já o enxerga
+  await db.execute(sql`select pg_advisory_xact_lock_shared(${freezeLockKey(key)})`);
   const rows = await db.execute<{ x: number }>(sql`
     select 1 as x from game.profile_freeze
      where tenant_id = ${key.tenantId} and program_country = ${key.programCountry} and profile_id = ${key.profileId}
