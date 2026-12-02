@@ -981,6 +981,13 @@
       "when": 1795079405936,
       "tag": "0199_game_antifraude_indices",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796247553112,
+      "tag": "0204_game_campanha_premios",
+      "breakpoints": true
     }
   ]
 }

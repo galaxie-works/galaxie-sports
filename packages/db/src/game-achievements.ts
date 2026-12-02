@@ -11,6 +11,7 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
+import { awardTriggerPrizes } from './game-campaigns.js';
 import { isProfileFrozen } from './game-fraud.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
 import {
@@ -256,6 +257,15 @@ export async function applyAchievementProgress(
             },
           });
         }
+        // Prêmio preso ao Degrau (#945): uma vez por Conta em cada Prêmio
+        await awardTriggerPrizes(tx, {
+          tenantId: input.tenantId,
+          programCountry: input.programCountry,
+          profileId: input.profileId,
+          trigger: 'achievement_step',
+          achievementId: a.id,
+          step,
+        });
         await publishWebhookEvent(tx, {
           tenantId: input.tenantId,
           topic: 'game.achievement.step_reached',
