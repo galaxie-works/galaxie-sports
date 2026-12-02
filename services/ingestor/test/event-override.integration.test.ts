@@ -145,6 +145,9 @@ describe('correção manual de evento', () => {
     // o mesmo placar do fornecedor no lote seguinte não regrava a anotação (o jsonb volta com as chaves reordenadas)
     await poll(REAL, new Date(Date.now() + 150_000));
     expect((await scoreNote()).divergedAt).toEqual(first.divergedAt);
+    // o fornecedor passa a mandar o placar corrigido: a correção deixa de aparecer como contestada
+    await poll({ ...REAL, goals: [3, 2] }, new Date(Date.now() + 160_000));
+    expect(await scoreNote()).toMatchObject({ providerValue: null, divergedAt: null });
 
     // desfazer é um registro novo; o próximo lote do fornecedor volta a valer
     await revokeEventOverride(db, {
@@ -159,6 +162,21 @@ describe('correção manual de evento', () => {
     expect((await row(dup)).status).toBe('finished');
     const history = await db.select().from(eventOverride).where(eq(eventOverride.eventId, dup));
     expect(history).toHaveLength(2);
+  });
+
+  it('desfazer a correção mais nova devolve na hora a anterior do mesmo campo', async () => {
+    const real = await eventIdOf(REAL.id);
+    const by = { reason: 'x', createdBy: 'teste' };
+    await createEventOverride(db, { eventId: real, field: 'status', value: 'postponed', ...by });
+    const { id: newer } = await createEventOverride(db, {
+      eventId: real,
+      field: 'status',
+      value: 'abandoned',
+      ...by,
+    });
+    expect((await row(real)).status).toBe('abandoned');
+    await revokeEventOverride(db, { overrideId: newer, ...by });
+    expect((await row(real)).status).toBe('postponed');
   });
 
   it('recusa correção sem motivo ou com valor inválido', async () => {

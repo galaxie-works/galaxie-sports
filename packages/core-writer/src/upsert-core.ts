@@ -1588,8 +1588,8 @@ async function upsertEvents(
     const observed = applyObservation(prevState, e.observation, options.machine);
     const forced = forceState(observed.state, observed.transitions, overrides.get(id));
     const step = { ...observed, state: forced.state, transitions: forced.transitions };
-    if (forced.divergent.length && step.ignored !== 'out_of_order')
-      await recordDivergences(tx, forced.divergent);
+    if ((forced.divergent.length || forced.agreed.length) && step.ignored !== 'out_of_order')
+      await recordDivergences(tx, forced.divergent, forced.agreed);
     if (step.ignored) stats.events.ignored[step.ignored] = (stats.events.ignored[step.ignored] ?? 0) + 1;
     // observação antiga: o estado fica, mas o detalhe (timeline, escalações) ainda pode ser o melhor conhecido
     allowed.push({
