@@ -39,7 +39,7 @@ const dto = (row: TenantChannelList) => channelListDto(row, (d) => formatInstant
 export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const config = () => {
     const c = ctx.wtwConfig?.();
-    if (!c) throw problems.degraded('Dicionário de emissoras indisponível.');
+    if (!c) throw problems.degraded('Broadcaster dictionary unavailable.');
     return c;
   };
   const noStore = {
@@ -51,7 +51,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
   app.get('/v1/channel-list', { config: MODULE, ...noStore }, async (request) => {
     const t = secretTenant(request);
     const row = await getChannelList(requireDb(ctx), t.tenantId);
-    if (!row) throw problems.notFound('Lista de canais');
+    if (!row) throw problems.notFound('Channel list');
     return dto(row);
   });
 
@@ -62,7 +62,9 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
       const t = secretTenant(request);
       const body = parseInput(ChannelListBody.strict(), request.body ?? {});
       if (body.default_country && !isCountry(body.default_country))
-        throw problems.invalidParams([{ path: 'default_country', message: 'país fora do onde assistir' }]);
+        throw problems.invalidParams([
+          { path: 'default_country', message: 'country not covered by where-to-watch' },
+        ]);
       let parsed;
       try {
         parsed = parseChannelList(body.content, body.format);
@@ -100,7 +102,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
     const t = secretTenant(request);
     const db = requireDb(ctx);
     const current = await getChannelList(db, t.tenantId);
-    if (!current) throw problems.notFound('Lista de canais');
+    if (!current) throw problems.notFound('Channel list');
     const row = await storeChannelList(db, config(), t.tenantId, {
       source: current.source,
       channels: current.channels,
@@ -116,7 +118,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
     const t = secretTenant(request);
     const db = requireDb(ctx);
     const row = await confirmChannelList(db, t.tenantId, `api:${t.keyId}`);
-    if (!row) throw problems.notFound('Lista de canais');
+    if (!row) throw problems.notFound('Channel list');
     ctx.channelLists.invalidate(t.tenantId);
     return dto(row);
   });

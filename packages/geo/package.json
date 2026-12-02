@@ -10,6 +10,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./language": {
+      "types": "./dist/language.d.ts",
+      "default": "./dist/language.js"
+    },
+    "./country": {
+      "types": "./dist/country.d.ts",
+      "default": "./dist/country.js"
     }
   },
   "files": [
@@ -23,5 +31,11 @@
   "dependencies": {
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@galaxie/contracts": "workspace:*",
+    "@galaxie/db": "workspace:*",
+    "@galaxie/engage": "workspace:*",
+    "@galaxie/runtime-config": "workspace:*"
   }
 }

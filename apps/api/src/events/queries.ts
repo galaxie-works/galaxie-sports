@@ -81,7 +81,7 @@ export function filterConds(f: EventFilters): SQL[] {
 
 function marketRequired(param: string) {
   return problems.invalidParams([
-    { path: param, message: 'exige `market` (ou um único mercado no plano do tenant)' },
+    { path: param, message: 'requires `market` (or a single market in the tenant plan)' },
   ]);
 }
 
@@ -154,12 +154,12 @@ export async function eventHead(db: Database, id: string) {
     .from(event)
     .where(eq(event.id, id))
     .limit(1);
-  if (!row) throw problems.notFound('Evento');
+  if (!row) throw problems.notFound('Event');
   return row;
 }
 
 /** Valida a janela from/to. */
 export function assertWindow(start: Date | null, end: Date | null): void {
   if (start && end && start >= end)
-    throw problems.invalidParams([{ path: 'to', message: '`to` deve ser posterior a `from`' }]);
+    throw problems.invalidParams([{ path: 'to', message: '`to` must be after `from`' }]);
 }

@@ -6,6 +6,8 @@
  * Módulo puro: serve ao proxy, ao servidor, ao navegador e aos testes.
  */
 import type { SupportedLocale } from '@galaxie/contracts';
+import { referenceTimeZone } from '@galaxie/geo/country';
+import { SPANISH_VOICE_COUNTRIES } from '@galaxie/geo/language';
 
 export const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -78,17 +80,6 @@ export function apiLocale(locale: ContentLocale): SupportedLocale {
   return locale;
 }
 
-/** Variante de espanhol de cada mercado da API (a voz local: voseo, "hinchada", "afición"…). */
-const SPANISH_BY_COUNTRY: Record<string, SupportedLocale> = {
-  AR: 'es-AR',
-  MX: 'es-MX',
-  CO: 'es-CO',
-  CL: 'es-CL',
-  PE: 'es-PE',
-  UY: 'es-UY',
-  EC: 'es-EC',
-};
-
 /**
  * Locale do conteúdo de um time, jogo, clássico ou competição: o contexto vem do país de origem, no
  * idioma da tela. Em espanhol, um time chileno sai na voz do Chile (`es-CL`) e o Boca na da Argentina;
@@ -99,25 +90,23 @@ const SPANISH_BY_COUNTRY: Record<string, SupportedLocale> = {
 export function contentLocale(locale: Locale, country: string | null | undefined): SupportedLocale {
   const base = apiLocale(locale);
   if (base === 'pt-BR' || base === 'en') return base;
-  return SPANISH_BY_COUNTRY[(country ?? '').toUpperCase()] ?? base;
+  // a voz do país (es-CL, es-MX…) vem do packages/geo; fora dos mercados com voz própria, o espanhol da tela
+  const code = (country ?? '').toUpperCase();
+  return SPANISH_VOICE_COUNTRIES.includes(code) ? (`es-${code}` as SupportedLocale) : base;
 }
 
-const TIME_ZONE_BY_LOCALE: Partial<Record<SupportedLocale, string>> = {
-  'pt-BR': 'America/Sao_Paulo',
-  'es-AR': 'America/Argentina/Buenos_Aires',
-  'es-MX': 'America/Mexico_City',
-  'es-CO': 'America/Bogota',
-  'es-CL': 'America/Santiago',
-  'es-PE': 'America/Lima',
-  'es-UY': 'America/Montevideo',
-  'es-EC': 'America/Guayaquil',
-  // inglês não tem mercado próprio: segue o fuso que a demo em inglês sempre usou (o de es-AR)
-  en: 'America/Argentina/Buenos_Aires',
-};
+/**
+ * País de referência do fuso de cada locale da API: o do próprio locale (`es-CL` → Chile, `pt-BR` → Brasil); o
+ * inglês não tem mercado próprio e segue o fuso que a demo em inglês sempre usou (o de es-AR). O fuso sai do
+ * packages/geo.
+ */
+const TIME_ZONE_COUNTRY: Partial<Record<SupportedLocale, string>> = { en: 'AR' };
+const timeZoneOfLocale = (locale: SupportedLocale): string | null =>
+  referenceTimeZone(TIME_ZONE_COUNTRY[locale] ?? locale.split('-')[1] ?? null);
 
 /** Fuso do mercado do locale da API: vai no `?tz` das chamadas (o "hoje" e o "amanhã" da API). */
 export function apiTimeZone(locale: ContentLocale): string {
-  return TIME_ZONE_BY_LOCALE[apiLocale(locale)] ?? 'America/Sao_Paulo';
+  return timeZoneOfLocale(apiLocale(locale)) ?? 'America/Sao_Paulo';
 }
 
 /** Fuso das datas enquanto o navegador ainda não informou o dele (primeiro acesso). */

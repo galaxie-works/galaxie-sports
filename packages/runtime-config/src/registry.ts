@@ -6,12 +6,14 @@
  */
 
 import {
+  AI_BUDGET_DEFAULTS,
   BUDGET_DAY_START_PATTERN,
   DEFAULT_BAND_SHARES_TEXT,
   DEFAULT_BUDGET_DAY,
   checkBandShares,
   isTimeZone,
 } from './ai-policy.js';
+import { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_TIERS } from './ai-catalog.js';
 import {
   FOOTBALL_MIRROR_GROUPS,
   MIRROR_APIS,
@@ -230,42 +232,16 @@ export function postgameIntervalKey(api: string): string {
   return `${postgameModeKey(api)}_MIN`;
 }
 
-/** Mercados do Onde Assistir (ISO 3166-1 alfa-2; o mesmo de WTW_COUNTRIES). */
+/**
+ * Mercados do Onde Assistir (ISO 3166-1 alfa-2). A fonte é `wtw_markets` em config/geo/confederations.yaml; esta
+ * cópia existe porque o runtime-config (camada base) não lê yaml e roda no navegador. O teste do packages/geo
+ * reprova se as duas divergirem.
+ */
 export const WTW_MARKET_CODES = ['BR', 'AR', 'MX', 'CO', 'CL', 'PE', 'UY', 'EC'] as const;
 
-export const AI_PROVIDERS = ['openai', 'anthropic', 'gemini', 'deepseek'] as const;
-export type AiProvider = (typeof AI_PROVIDERS)[number];
-/** Variável da chave de cada provedor (espelho de API_KEY_ENV em services/ai-agents). */
-export const AI_PROVIDER_KEY_ENV: Readonly<Record<AiProvider, string>> = {
-  openai: 'OPENAI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  gemini: 'GEMINI_API_KEY',
-  deepseek: 'DEEPSEEK_API_KEY',
-};
+export { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_PROVIDER_KEY_ENV, type AiProvider } from './ai-catalog.js';
 /** AI_STATUS: ligada ou desligada (literal; nenhum teto numérico desliga a IA). */
 export const AI_STATUSES = ['on', 'off'] as const;
-
-/** Modelos padrão por nível e provedor (espelho de DEFAULT_MODELS em services/ai-agents). */
-export const AI_DEFAULT_MODELS = {
-  light: {
-    openai: 'gpt-6-luna',
-    anthropic: 'claude-haiku-5-5',
-    gemini: 'gemini-3.5-flash-lite',
-    deepseek: 'deepseek-flash',
-  },
-  standard: {
-    openai: 'gpt-6.1-sol',
-    anthropic: 'claude-sonnet-5-5',
-    gemini: 'gemini-3.8-flash',
-    deepseek: 'deepseek-flash',
-  },
-  research: {
-    openai: 'gpt-6.1-sol',
-    anthropic: 'claude-sonnet-5-5',
-    gemini: 'gemini-3.8-flash',
-    deepseek: 'deepseek-v4-pro',
-  },
-} as const satisfies Record<'light' | 'standard' | 'research', Record<AiProvider, string>>;
 
 /**
  * AI_MODEL_PRICES: `modelo=entrada/cache/saída[/gravação]` (US$ por 1 milhão de tokens) separados por
@@ -470,7 +446,7 @@ export const SETTINGS: readonly SettingDef[] = [
     default: 'openai',
     critical: true,
   }),
-  ...(['light', 'standard', 'research'] as const).map((tier) =>
+  ...AI_TIERS.map((tier) =>
     agents('ai', {
       key: `AI_MODEL_${tier.toUpperCase()}`,
       type: 'text',
@@ -502,7 +478,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 100_000_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '2000000',
+    default: String(AI_BUDGET_DEFAULTS.dailyTokens),
     critical: true,
   }),
   // teto em US$ (tokens + buscas na web) somando todos os agentes; o de tokens acima continua valendo
@@ -513,7 +489,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 10_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '10',
+    default: String(AI_BUDGET_DEFAULTS.dailyUsd),
     critical: true,
   }),
   // teto em US$ por agente (vazio = o padrão; agente fora da lista fica no AI_AGENT_DEFAULT_USD_BUDGET)
@@ -523,8 +499,7 @@ export const SETTINGS: readonly SettingDef[] = [
     pattern: AGENT_USD_BUDGETS_PATTERN,
     zeroInvalid: true,
     allowEmpty: true,
-    default:
-      'lineups=2,wtw=3,context=1.5,related=0.5,f1profile=2,f1bio=1,curator=1,review=0.5,channels=1,live=0.5,assets=1',
+    default: AI_BUDGET_DEFAULTS.agentUsd,
     critical: true,
   }),
   // teto em US$ do agente fora de AI_AGENT_USD_BUDGETS (agente novo): conservador, com aviso diário no log
@@ -535,7 +510,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 1_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '0.5',
+    default: String(AI_BUDGET_DEFAULTS.agentDefaultUsd),
     critical: true,
   }),
   // política de execução (#357): o teto global dividido em faixas por prioridade (% que somam 100)
@@ -551,7 +526,14 @@ export const SETTINGS: readonly SettingDef[] = [
     critical: true,
   }),
   // corte P0/P1: audiência mínima (pontos de config/geo/market-audience.yaml) para a competição ser P0
-  agents('ai', { key: 'AI_P0_MIN_AUDIENCE', type: 'int', min: 1, max: 40, default: '25', critical: true }),
+  agents('ai', {
+    key: 'AI_P0_MIN_AUDIENCE',
+    type: 'int',
+    min: 1,
+    max: 40,
+    default: String(AI_BUDGET_DEFAULTS.p0MinAudience),
+    critical: true,
+  }),
   // virada do dia de orçamento (todos os tetos de IA): horário local e fuso
   agents('ai', {
     key: 'AI_BUDGET_DAY_START',

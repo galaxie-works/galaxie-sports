@@ -51,6 +51,7 @@ export const WIDGET_KINDS = [
   'shop_the_game',
   'live_chat',
   'fan_achievements',
+  'fan_cards',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -1999,6 +2000,12 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
 .gs-chat-note{margin:0;font-size:.8em;color:var(--gs-muted-foreground)}
 .gs-chat-error{margin:0;font-size:.8em;color:var(--gs-danger,#d33)}
+.gs-chat-guidelines{margin:0;padding:.75em;border:1px solid var(--gs-border,#ddd);border-radius:.5em;font-size:.85em;max-height:18em;overflow:auto}
+.gs-chat-guidelines h3{margin:0 0 .4em;font-size:1em}
+.gs-chat-report{margin-left:.4em;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75em;text-decoration:underline;opacity:.7;cursor:pointer}
+.gs-chat-report-form{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.3em 0 0;font-size:.8em}
+.gs-chat-guidelines p{margin:.3em 0}
+.gs-chat-guidelines ul{margin:.3em 0;padding-left:1.2em}
 .gs-ach-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .gs-ach-family{margin:calc(var(--gs-gap)*.6) 0 6px;font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
@@ -2019,6 +2026,13 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-rank-row{display:grid;grid-template-columns:2.5em 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:calc(var(--gs-radius)/2);font-variant-numeric:tabular-nums}
 .gs-rank-row[data-me]{background:color-mix(in srgb,var(--gs-primary) 14%,transparent);font-weight:700}
 .gs-rank-pos{color:var(--gs-muted-foreground);font-weight:700}
+.gs-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.gs-album-card{appearance:none;position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;width:100%;aspect-ratio:3/4;padding:8px;border:2px solid var(--gs-ach-color,var(--gs-border));border-radius:calc(var(--gs-radius)*.6);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--gs-ach-color,var(--gs-primary)) 35%,transparent),transparent 65%),linear-gradient(160deg,#151a3a,#0b1020);color:#fff;font:inherit;font-size:.72em;text-align:left;cursor:pointer;overflow:hidden;transition:border-color .2s cubic-bezier(.22,1,.36,1)}
+.gs-album-card:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
+.gs-album-card[data-missing]{border-style:dashed;background:var(--gs-surface);color:var(--gs-muted-foreground)}
+.gs-album-card strong{font-size:1.05em;line-height:1.2}
+.gs-album-copies{position:absolute;top:6px;right:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700}
+@media (prefers-reduced-motion:reduce){.gs-album-card{transition:none}}
 @keyframes gs-ach-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.gs-ach-toast{animation:none}.gs-ach-item{transition:none}}
 `;
@@ -2600,6 +2614,29 @@ export interface WidgetTexts {
     draws: string;
     scopes: Record<GsDerbyScope, string>;
   };
+  /** Álbum de Cartas do torcedor (#926). */
+  album: {
+    title: string;
+    /** "{n} de {total} Cartas". */
+    count: string;
+    /** "{n} de {total}" (por família). */
+    familyCount: string;
+    empty: string;
+    filterLabel: string;
+    filters: Record<'all' | 'owned' | 'missing', string>;
+    missing: string;
+    /** "x{n}" (ganhou mais de uma vez). */
+    copies: string;
+    /** "Ganha em {date}". */
+    earnedOn: string;
+    /** Como ganhar: "{step} de {name}: {threshold}". */
+    howTo: string;
+    close: string;
+    /** Rótulo da Carta para leitor de tela: "{name}, {step}". */
+    cardLabel: string;
+    /** Sem troca nem fabricação: a Carta é certa por Degrau. */
+    note: string;
+  };
   /** Estante de Conquistas e Ranking do torcedor (#919). */
   achievements: {
     title: string;
@@ -2663,6 +2700,18 @@ export interface WidgetTexts {
     pinned: string;
     /** Mensagem retida pela moderação: só o autor vê. */
     onlyYou: string;
+    /** Denúncia de mensagem (#971, #957). */
+    report: string;
+    reportLabel: string;
+    reportReason: string;
+    reportSend: string;
+    reportCancel: string;
+    reportSent: string;
+    reportError: string;
+    reportReasons: Record<
+      'hate' | 'harassment' | 'threat' | 'sexual' | 'spam' | 'betting' | 'personal_data' | 'other',
+      string
+    >;
     unknownAuthor: string;
     reconnecting: string;
     cancelled: string;
@@ -3297,6 +3346,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    album: {
+      title: 'Álbum de Cartas',
+      count: '{n} de {total} Cartas',
+      familyCount: '{n} de {total}',
+      empty: 'Nenhuma Carta para mostrar aqui ainda.',
+      filterLabel: 'Mostrar',
+      filters: { all: 'Todas', owned: 'Tenho', missing: 'Faltam' },
+      missing: 'Falta',
+      copies: 'x{n}',
+      earnedOn: 'Ganha em {date}',
+      howTo: '{step} de {name}: {threshold}',
+      close: 'Fechar',
+      cardLabel: '{name}, {step}',
+      note: 'Cada Carta vem de um Degrau de Conquista: sem sorteio, sem compra e sem troca.',
+    },
     achievements: {
       title: 'Minhas Conquistas',
       tabShelf: 'Conquistas',
@@ -3353,6 +3417,23 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       hidden: 'Chat escondido.',
       pinned: 'Fixada',
       onlyYou: 'Só você vê esta mensagem',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar a mensagem de {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denúncia',
+      reportCancel: 'Cancelar',
+      reportSent: 'Denúncia enviada. A moderação vai olhar.',
+      reportError: 'Não deu para enviar a denúncia. Tente de novo.',
+      reportReasons: {
+        hate: 'Ódio ou discriminação',
+        harassment: 'Assédio',
+        threat: 'Ameaça',
+        sexual: 'Conteúdo sexual',
+        spam: 'Spam',
+        betting: 'Aposta',
+        personal_data: 'Dados pessoais',
+        other: 'Outro motivo',
+      },
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
       cancelled: 'Anulado',
@@ -3998,6 +4079,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    album: {
+      title: 'Álbum de cartas',
+      count: '{n} de {total} cartas',
+      familyCount: '{n} de {total}',
+      empty: 'Todavía no hay cartas para mostrar aquí.',
+      filterLabel: 'Mostrar',
+      filters: { all: 'Todas', owned: 'Tengo', missing: 'Faltan' },
+      missing: 'Falta',
+      copies: 'x{n}',
+      earnedOn: 'Ganada el {date}',
+      howTo: '{step} de {name}: {threshold}',
+      close: 'Cerrar',
+      cardLabel: '{name}, {step}',
+      note: 'Cada carta viene de un escalón de logro: sin sorteo, sin compra y sin intercambio.',
+    },
     achievements: {
       title: 'Mis logros',
       tabShelf: 'Logros',
@@ -4054,6 +4150,23 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       hidden: 'Chat oculto.',
       pinned: 'Fijado',
       onlyYou: 'Solo tú ves este mensaje',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar el mensaje de {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denuncia',
+      reportCancel: 'Cancelar',
+      reportSent: 'Denuncia enviada. La moderación lo va a revisar.',
+      reportError: 'No se pudo enviar la denuncia. Inténtalo de nuevo.',
+      reportReasons: {
+        hate: 'Odio o discriminación',
+        harassment: 'Acoso',
+        threat: 'Amenaza',
+        sexual: 'Contenido sexual',
+        spam: 'Spam',
+        betting: 'Apuestas',
+        personal_data: 'Datos personales',
+        other: 'Otro motivo',
+      },
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
       cancelled: 'Anulado',
@@ -4686,6 +4799,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'International',
       },
     },
+    album: {
+      title: 'Card album',
+      count: '{n} of {total} cards',
+      familyCount: '{n} of {total}',
+      empty: 'No cards to show here yet.',
+      filterLabel: 'Show',
+      filters: { all: 'All', owned: 'Owned', missing: 'Missing' },
+      missing: 'Missing',
+      copies: 'x{n}',
+      earnedOn: 'Earned on {date}',
+      howTo: '{step} of {name}: {threshold}',
+      close: 'Close',
+      cardLabel: '{name}, {step}',
+      note: 'Each card comes from an achievement tier: no draws, no purchases and no trading.',
+    },
     achievements: {
       title: 'My achievements',
       tabShelf: 'Achievements',
@@ -4748,6 +4876,23 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       hidden: 'Chat hidden.',
       pinned: 'Pinned',
       onlyYou: 'Only you can see this message',
+      report: 'Report',
+      reportLabel: 'Report the message from {name}',
+      reportReason: 'Reason',
+      reportSend: 'Send report',
+      reportCancel: 'Cancel',
+      reportSent: 'Report sent. Moderators will review it.',
+      reportError: "Couldn't send the report. Try again.",
+      reportReasons: {
+        hate: 'Hate or discrimination',
+        harassment: 'Harassment',
+        threat: 'Threat',
+        sexual: 'Sexual content',
+        spam: 'Spam',
+        betting: 'Betting',
+        personal_data: 'Personal data',
+        other: 'Other reason',
+      },
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
       cancelled: 'Disallowed',
@@ -4782,6 +4927,11 @@ export function textsFor(locale: WidgetLocale): WidgetTexts {
 
 // ─── locale, fuso e datas ────────────────────────────────────────────────────────────────────────
 
+/**
+ * Mercados com voz própria em espanhol: os `es-XX` de `SUPPORTED_LOCALES` (@galaxie/contracts), os mesmos de
+ * `SPANISH_VOICE_COUNTRIES` (@galaxie/geo). Cópia porque este arquivo vai sozinho para o app da operadora;
+ * o `locale.test.ts` reprova se divergir.
+ */
 const SPANISH_MARKETS = ['AR', 'MX', 'CO', 'CL', 'PE', 'UY', 'EC'];
 
 /**
@@ -5159,7 +5309,7 @@ export function eventIcs(event: GsEvent, now: Date = new Date()): string {
     'VERSION:2.0',
     'PRODID:-//Galaxie Sports//Widgets//PT',
     'BEGIN:VEVENT',
-    `UID:${event.id}@galaxie.sports`,
+    `UID:${event.id}@galaxiesports.com`,
     `DTSTAMP:${icsDate(now)}`,
     `DTSTART:${icsDate(start)}`,
     `DTEND:${icsDate(end)}`,
@@ -5373,6 +5523,20 @@ export interface GsChatMessage {
   body: string;
   author: { profile_id: string; nickname: string | null; avatar_url: string | null };
   created_at: string;
+}
+
+/** Diretrizes do chat (#957): o torcedor aceita antes da primeira mensagem. */
+export interface GsChatGuidelines {
+  version: number;
+  accepted_version: number | null;
+  title: string;
+  intro: string;
+  not_allowed_title: string;
+  not_allowed: string[];
+  who_writes: string;
+  consequences: string;
+  report: string;
+  accept: string;
 }
 
 export interface GsChatGameMessage {
@@ -5843,4 +6007,107 @@ export function achievementShareSvg(input: {
     text(570, 16, '#8088a8', input.caption.slice(0, 60)) +
     '</svg>'
   );
+}
+
+// ─── Gamificação: álbum de Cartas (#926) ─────────────────────────────────────────────────────────
+
+/** Uma linha de `GET /v1/fans/me/cards`. */
+export interface GsFanCard {
+  card_key: string;
+  achievement_id: string;
+  season: string;
+  step: number;
+  granted_at: string;
+}
+
+/** Uma Carta do álbum: o Degrau de Conquista que a dá, e se o torcedor já tem. */
+export interface GsAlbumCard {
+  cardKey: string;
+  achievement: GsAchievementCatalogEntry;
+  step: number;
+  /** Quanto contar para ganhar (o limite do Degrau no programa). */
+  threshold: number;
+  /** Quantas vezes o torcedor ganhou (a vitalícia e cada temporada contam); 0 = falta. */
+  copies: number;
+  /** Primeira vez que ganhou. */
+  firstAt: string | null;
+}
+
+export interface GsAlbumGroup {
+  family: string;
+  cards: GsAlbumCard[];
+  owned: number;
+}
+
+/**
+ * Monta o álbum (#926): as Cartas do Catálogo ativo agrupadas pela família da Conquista (as Coleções de verdade
+ * chegam com o importador), com as que o torcedor tem e as que faltam. Dentro da família, pela Conquista e pelo
+ * Degrau. Nada aqui consome Carta: o álbum só mostra (sem fabricação nem troca, decisão de 19/11).
+ */
+export function buildAlbum(
+  catalog: readonly GsAchievementCatalogEntry[],
+  cards: readonly GsFanCard[],
+  options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
+): GsAlbumGroup[] {
+  const { show = 'all', locale = 'pt-BR' } = options;
+  const mine = new Map<string, { copies: number; firstAt: string }>();
+  for (const c of cards) {
+    const cur = mine.get(c.card_key);
+    if (!cur) mine.set(c.card_key, { copies: 1, firstAt: c.granted_at });
+    else {
+      cur.copies += 1;
+      if (c.granted_at < cur.firstAt) cur.firstAt = c.granted_at;
+    }
+  }
+  const groups = new Map<string, GsAlbumCard[]>();
+  for (const a of catalog) {
+    for (const s of a.steps) {
+      if (!s.card_key) continue;
+      const got = mine.get(s.card_key);
+      const card: GsAlbumCard = {
+        cardKey: s.card_key,
+        achievement: a,
+        step: s.step,
+        threshold: s.threshold,
+        copies: got?.copies ?? 0,
+        firstAt: got?.firstAt ?? null,
+      };
+      const list = groups.get(a.family) ?? [];
+      list.push(card);
+      groups.set(a.family, list);
+    }
+  }
+  const order = (f: string) => {
+    const i = (GS_ACHIEVEMENT_FAMILIES as readonly string[]).indexOf(f);
+    return i < 0 ? GS_ACHIEVEMENT_FAMILIES.length : i;
+  };
+  return [...groups.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([family, list]) => {
+      const sorted = list.sort(
+        (x, y) =>
+          gameText(x.achievement.name, locale).localeCompare(gameText(y.achievement.name, locale), locale) ||
+          x.step - y.step,
+      );
+      return {
+        family,
+        owned: sorted.filter((c) => c.copies > 0).length,
+        cards: sorted.filter((c) =>
+          show === 'owned' ? c.copies > 0 : show === 'missing' ? c.copies === 0 : true,
+        ),
+      };
+    })
+    .filter((g) => g.cards.length > 0);
+}
+
+/** Cartas do álbum inteiro: quantas o torcedor tem e quantas existem (sem o filtro de exibição). */
+export function albumTotals(
+  catalog: readonly GsAchievementCatalogEntry[],
+  cards: readonly GsFanCard[],
+): { owned: number; total: number } {
+  const keys = new Set(
+    catalog.flatMap((a) => a.steps.map((s) => s.card_key).filter((k): k is string => !!k)),
+  );
+  const owned = new Set(cards.map((c) => c.card_key).filter((k) => keys.has(k)));
+  return { owned: owned.size, total: keys.size };
 }

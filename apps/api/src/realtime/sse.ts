@@ -176,9 +176,7 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
   app.post('/v1/stream/token', { config: { module: 'core_data' } }, async (request, reply) => {
     const tenant = request.tenant!;
     if (tenant.keyKind !== 'secret' || !tenant.keyPrefix)
-      throw problems.invalidKey(
-        'O token do stream é emitido só para a chave secreta (header x-galaxie-key).',
-      );
+      throw problems.invalidKey('The stream token is only issued for the secret key (x-galaxie-key header).');
     // trial: sem tempo real (docs/politica-de-chaves.md §3)
     if (PLANS_WITHOUT_REALTIME.includes(tenant.plan)) throw problems.realtimeNotInPlan(tenant.plan);
     const { token, expiresAt } = deps.tokens.issue({
@@ -215,7 +213,7 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
       const headerId = Array.isArray(header) ? header[0] : header;
       if (headerId != null && headerId !== '' && !/^\d+$/.test(headerId))
         throw problems.invalidParams([
-          { path: 'Last-Event-ID', message: 'deve ser o id numérico de uma mudança' },
+          { path: 'Last-Event-ID', message: 'must be the numeric id of a change' },
         ]);
       const lastEventId = headerId ? Number(headerId) : q.last_event_id;
 
@@ -233,8 +231,8 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
         throw new ProblemError(
           503,
           'DEGRADED',
-          'Limite de conexões de tempo real desta instância atingido',
-          'Tente reconectar após o Retry-After; enquanto isso, o estado pode ser lido pela API REST.',
+          'Real-time connection limit of this instance reached',
+          'Reconnect after Retry-After; meanwhile the state can be read from the REST API.',
           { headers: { 'retry-after': String(processLimitRetryAfter()) } },
         );
       }
@@ -276,8 +274,8 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Limite de conexões simultâneas do tenant atingido',
-          `Máximo de ${tenantMax} conexões SSE abertas por tenant.`,
+          'Tenant concurrent connection limit reached',
+          `At most ${tenantMax} open SSE connections per tenant.`,
           { headers: { 'retry-after': '30' } },
         );
       }

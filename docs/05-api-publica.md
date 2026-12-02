@@ -131,7 +131,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const { path } = await params;
   if (path[0] !== 'v1') return new Response('Not found', { status: 404 });
   const url = new URL(req.url);
-  const res = await fetch(`https://api.galaxie.sports/${path.join('/')}${url.search}`, {
+  const res = await fetch(`https://api.galaxiesports.com/${path.join('/')}${url.search}`, {
     headers: {
       'x-galaxie-key': process.env.GALAXIE_API_KEY!,
       'accept-language': req.headers.get('accept-language') ?? 'pt-BR',
@@ -249,15 +249,15 @@ Convenções implementadas:
 
 Um país participa de confederações e de campeonatos que outros países também jogam (Libertadores e Sul-Americana para os dez da CONMEBOL). O modelo vem de dois arquivos versionados, validados por `packages/geo` (Zod + testes que cruzam com `config/competitions/*.yaml`):
 
-- [`config/geo/confederations.yaml`](../config/geo/confederations.yaml) — as seis confederações com os 218 membros da FIFA (código de país da api-sports, incl. `GB-ENG`/`GB-SCT`/`GB-WLS`/`GB-NIR` e `XK`; código COI; nome `en`/`pt-BR`/`es`), as regiões dos catálogos dos outros esportes (`SOUTH-AMERICA` → CONMEBOL…) e a navegação da demo: os 10 da CONMEBOL + México + Inglaterra, Espanha, Itália, Alemanha, França e Portugal, e a ordem dos 12 esportes.
-- [`config/geo/competition-scope.yaml`](../config/geo/competition-scope.yaml) — por esporte, as competições internacionais com `scope` (`continental_clubs`, `national_teams`, `world_clubs`) e participantes (`confederations`, com `FIFA` = global, e/ou `countries`: convidados da Copa América, México e EUA na Leagues Cup). Competições fora do catálogo (Supercopa da UEFA, Intercontinental, Copa Ouro, Finalíssima) casam pelo `api_sports_id` em `core.provider_map`. `featured` dá a ordem editorial das domésticas (Brasileirão e Copa do Brasil antes dos estaduais); `excluded` tira da navegação o que não tem recorte por país (amistosos de clubes, F1, MMA).
+- [`config/geo/confederations.yaml`](../config/geo/confederations.yaml) — as seis confederações com os 218 membros da FIFA (código de país da api-sports, incl. `GB-ENG`/`GB-SCT`/`GB-WLS`/`GB-NIR` e `XK`; código COI; nome `en`/`pt-BR`/`es`), as regiões dos catálogos dos outros esportes (`SOUTH-AMERICA` → CONMEBOL…) e a ordem dos 12 esportes. Os **países da navegação não ficam no YAML**: vêm do catálogo no banco, os que têm liga nacional do futebol no catálogo ativo (tier 1–2 de `core.competition`, sem estaduais e regionais), agrupados pela confederação deste arquivo (`packages/explore`, `countries.ts`). Ordem: confederação (a do arquivo), peso da liga principal no catálogo (tier, depois a posição em `featured`) e nome; no resumo da home, os jogos dos próximos 7 dias desempatam antes do nome. Hoje são 20: os 10 da CONMEBOL, México e EUA, Inglaterra, Espanha, Itália, Alemanha, França, Portugal e Holanda, e Arábia Saudita (AFC). Bélgica, Escócia e Turquia só têm ligas tier 3 (espelho) e ficam de fora até entrarem no catálogo.
+- [`config/geo/competition-scope.yaml`](../config/geo/competition-scope.yaml) — por esporte, as competições internacionais com `scope` (`continental_clubs`, `national_teams`, `world_clubs`) e participantes (`confederations`, com `FIFA` = global, e/ou `countries`: convidados da Copa América, México e EUA na Leagues Cup). Competições fora do catálogo (Supercopa da UEFA, Intercontinental, Copa Ouro, Finalíssima) casam pelo `api_sports_id` em `core.provider_map`. `featured` dá a ordem editorial das domésticas (Brasileirão e Copa do Brasil antes dos estaduais), e a primeira de cada país é a liga principal: todo país com liga nacional no catálogo tem a primeira divisão ali (o teste de `packages/geo` cobra; sem ela, duas ligas do mesmo tier caíam no desempate por jogos no ano e a Liga Portugal 2 virava a liga principal de Portugal); `excluded` tira da navegação o que não tem recorte por país (amistosos de clubes, F1, MMA).
 
-`pnpm --filter @galaxie/ingestor geo:seed` (também roda ao fim do `bootstrap:catalog`) grava em `core.country` a confederação, o código COI e os nomes pt-BR/es, preservando o `en` do fornecedor; é idempotente, não gasta cota e só cria os países da navegação que faltarem. A API usa o YAML como fallback (nome, confederação) quando o banco ainda não tem o dado.
+`pnpm --filter @galaxie/ingestor geo:seed` (também roda ao fim do `bootstrap:catalog`) grava em `core.country` a confederação, o código COI e os nomes pt-BR/es, preservando o `en` do fornecedor; é idempotente, não gasta cota e não cria país (os da navegação já existem: a liga do catálogo só é gravada com o país). A API usa o YAML como fallback (nome, confederação) quando o banco ainda não tem o dado.
 
 | Rota | Resposta |
 |---|---|
-| `GET /v1/navigation` | `sports[]` — os 12 esportes na ordem do menu (futebol primeiro): `slug`, `name`, `competitions` (todos os tiers), `events`, `has_data` (há competição ou evento no banco), `mirror`; `countries[]` — países da navegação com `name`, `flag` e `confederation` (`code` + nome localizado); `confederations[]` — seções do menu (CONMEBOL, CONCACAF, UEFA) com os códigos dos países |
-| `GET /v1/countries/{code}` | `code`, `name`, `ioc_code`, `flag`, `confederation` e `in_navigation`. Código ISO2 ou extensão (`GB-ENG`), em qualquer caixa; fora do banco e do config/geo → 404 |
+| `GET /v1/navigation` | `sports[]` — os 12 esportes na ordem do menu (futebol primeiro): `slug`, `name`, `competitions` (todos os tiers), `events`, `has_data` (há competição ou evento no banco), `mirror`; `countries[]` — países da navegação (do catálogo, acima) com `name`, `flag` e `confederation` (`code` + nome localizado); `confederations[]` — seções do menu (CONMEBOL, CONCACAF, UEFA e as outras que tiverem país) com os códigos dos países |
+| `GET /v1/countries/{code}` | `code`, `name`, `ioc_code`, `flag`, `confederation` e `in_navigation` (tem liga nacional no catálogo). Código ISO2 ou extensão (`GB-ENG`), em qualquer caixa; fora do banco e do config/geo → 404 |
 | `GET /v1/countries/{code}/competitions` | `country` + `sports[]` (futebol primeiro; só esportes com alguma competição), cada um com `groups[]` na ordem `domestic` → `continental_clubs` → `national_teams` → `world_clubs` (grupo vazio é omitido), com `label` localizado e `competitions[]` no formato de `/v1/competitions` + `scope` e `confederations`. Domésticas: `country_code` = país e `tier ≤ max_tier` (padrão 2 = catalogadas; 3 traz todo o espelho). Ordem no grupo: tier, posição editorial (ordem do arquivo de escopo ou `featured`) e nome |
 
 Todas exigem `core_data`, aceitam `?locale`/`Accept-Language` (nomes de país e de confederação com a cadeia `es-XX → es → en`; nome de competição nacional sempre no idioma do país dela, §1.1) e ficam 24 h no cache (tags `country`, `competition`, `season`, `sport`). As contagens de eventos de `/v1/navigation` podem atrasar até o TTL (a rota não é purgada a cada evento).
@@ -286,7 +286,7 @@ curl -H "x-galaxie-key: $KEY" "http://localhost:8080/v1/countries/BR/competition
 
 #### 3.1.2 Resumo da home "Explorar" (`apps/api/src/routes/v1/explore.ts`)
 
-`GET /v1/explore/summary?locale=&tz=` alimenta a primeira tela da demo sem N+1: uma chamada traz, para os 12 esportes e os 17 países da navegação (§3.1.1), tudo o que os cards mostram. As escolhas e as contas vêm pré-calculadas de `core.explore_summary` (#596; job `explore-summary` do ingestor, código em `packages/explore`, com as escolhas em funções puras e testadas); a rota lê numa consulta, aplica o recorte de esportes do plano e junta por id nomes, logos e os jogos em destaque (`apps/api/src/explore/summary.ts`). Com o pré-cálculo velho (mais de 30 min) segue servindo ele, com um aviso; sem pré-cálculo ou com ele acima de 24 h, faz a mesma conta na requisição: sete consultas em lote, nenhuma por esporte ou por país ([docs/04 §2.3](04-modelo-de-dados.md#23-derivados-para-leitura)).
+`GET /v1/explore/summary?locale=&tz=` alimenta a primeira tela da demo sem N+1: uma chamada traz, para os 12 esportes e os países da navegação (§3.1.1, do catálogo no banco; o job grava a lista junto com o resumo), tudo o que os cards mostram. As escolhas e as contas vêm pré-calculadas de `core.explore_summary` (#596; job `explore-summary` do ingestor, código em `packages/explore`, com as escolhas em funções puras e testadas); a rota lê numa consulta, aplica o recorte de esportes do plano e junta por id nomes, logos e os jogos em destaque (`apps/api/src/explore/summary.ts`). Com o pré-cálculo velho (mais de 30 min) segue servindo ele, com um aviso; sem pré-cálculo ou com ele acima de 24 h, faz a mesma conta na requisição: sete consultas em lote, nenhuma por esporte ou por país ([docs/04 §2.3](04-modelo-de-dados.md#23-derivados-para-leitura)).
 
 | Campo | Conteúdo |
 |---|---|
@@ -294,7 +294,7 @@ curl -H "x-galaxie-key: $KEY" "http://localhost:8080/v1/countries/BR/competition
 | `sports[]` | Na ordem do menu: `competitions` (catálogo, tier 1–2), `participants` (times, seleções, pilotos, equipes ou lutadores no banco), `upcoming` (jogos que começam na janela, sem adiados, cancelados e abandonados), `live` (em andamento agora, com a regra de `/v1/events/live`: dado parado além do horário previsto não conta) e `top_competitions` (até 4: primeiro as que tiveram jogos nos últimos 12 meses, depois menor tier, maior `prestige` e mais jogos — `id`, `slug`, `sport`, `name` localizado, `type`, `tier`, `logo`) |
 | `countries[]` | Na ordem do menu, com `name`, `flag` e `confederation`: `competitions` (domésticas catalogadas, todos os esportes), `main_competition` (a liga de futebol do país: só ligas, menor tier, ordem de `featured` em config/geo, depois mais jogos), `top_teams` (até 5 clubes de futebol do país: os da base semântica primeiro, depois a soma de `importance` dos jogos dos últimos 12 meses; com `logo` e `colors` do escudo), `upcoming` e `live` (jogos da competição do país ou com participante do país, o mesmo recorte de `/v1/events?country=`) e `highlight` |
 | `countries[].highlight` | O próximo jogo (na janela) de maior relevância no mercado do país: `Event` completo, como em `/v1/events/{id}`, com `relevance.market` = código do país (bônus de §3.2 e docs/06 §3.2). A relevância empata muito (toda rodada da liga soma o mesmo bônus), então o desempate é: mais clubes de `top_teams` em campo, jogo da `main_competition` e, por fim, o mais cedo. `null` sem jogo do país na janela |
-| `confederations[]` | Seções (CONMEBOL, CONCACAF, UEFA) com os códigos dos países, como em `/v1/navigation` |
+| `confederations[]` | Seções (CONMEBOL, CONCACAF, UEFA e as outras que tiverem país) com os códigos dos países, como em `/v1/navigation` |
 
 Exige `core_data`. Os esportes do plano do tenant limitam os jogos contados e os destaques; o catálogo é o mesmo para todos. Cache de **60 s** (tags `sport`, `competition`, `country`, `asset`): de propósito sem a tag `event`, para um placar não purgar o resumo inteiro, então `upcoming` e `live` envelhecem no máximo um minuto. Em `es-AR`/`es-XX` os nomes seguem a cadeia `es-XX → es → en` (competição nacional: sempre no idioma do país dela, §1.1); `starts_at` do destaque respeita `?tz`.
 
@@ -373,11 +373,11 @@ Exemplo de evento canônico:
   "status": "scheduled",
   "momentum": "today",
   "participants": [
-    { "side": "home", "id": "0192c7e2-…-palmeiras", "name": "Palmeiras", "logo": "https://assets.galaxie.sports/api-sports/football/teams/121.png?v=9879fc79",
+    { "side": "home", "id": "0192c7e2-…-palmeiras", "name": "Palmeiras", "logo": "https://assets.galaxiesports.com/api-sports/football/teams/121.png?v=9879fc79",
       "nickname": "Verdão",
       "fan_tags": [{ "code": "advances_with_draw", "priority": 34, "text": { "pt-BR": "Avança com empate" } }],
       "cheer": { "text": "Avanti, Palestra!", "source_url": "https://pt.wikipedia.org/wiki/Sociedade_Esportiva_Palmeiras" } },
-    { "side": "away", "id": "0192c7e2-…-fluminense", "name": "Fluminense", "logo": "https://assets.galaxie.sports/api-sports/football/teams/124.png?v=1f0c2a7e",
+    { "side": "away", "id": "0192c7e2-…-fluminense", "name": "Fluminense", "logo": "https://assets.galaxiesports.com/api-sports/football/teams/124.png?v=1f0c2a7e",
       "nickname": "Tricolor",
       "fan_tags": [
         { "code": "needs_win_by_2", "priority": 31, "text": { "pt-BR": "Precisa vencer por 2 gols" } },
@@ -452,7 +452,7 @@ Convenções implementadas (`apps/api/src/routes/v1/events.ts`, montagem em `app
   Exemplo: `{ "type": "Ball Possession", "value": "54%", "code": "possession_pct", "label": "Posse de bola", "numeric": 54, "source": "provider" }`.
 - **`/h2h?limit=`** (1–50, padrão 10): confrontos **encerrados** entre os dois participantes no `core` (qualquer competição), do mais recente ao mais antigo. Inclui o próprio evento quando ele já terminou: na página de um jogo encerrado, ele está na lista e entra no `summary`, para a barra de vitórias não contradizer o placar da página; antes do apito final (agendado ou ao vivo), o confronto é só o histórico anterior. `summary` (`played`, `draws`, `wins`/`goals` por time; `scope: database`) considera todos os confrontos da base, não só os `limit` da lista. Nunca chama o fornecedor.
 - **`/card`** (só MMA; demais esportes → 404): a noite de lutas (fase `fight_card`) da luta, com `card` (`id`, `name`, `starts_at`, `ends_at`) e `fights` (eventos completos) na ordem de exibição — luta principal, card principal, preliminares, preliminares iniciais. Toda luta de MMA traz `fight`: `card`, `segment` (`main_card`/`prelims`/`early_prelims`, pelos blocos de horário do fornecedor e `is_main`), `main_event` (os dois sobrenomes no nome do card), `weight_class` (`code` do fornecedor e nome no locale) e `result` (`method` canônico — `ko`, `submission`, `decision_unanimous`, `decision_split`, `decision_majority`, `disqualification`, `draw`, `no_contest`, `other` —, `method_name` no locale, `detail`, `round`, `time`, `scorecards`; null até o desfecho chegar). Os cantos saem em ordem (`corner_red`, `corner_blue`), o `/h2h` conta vitórias pelo `winner` e a forma do lutador (`/teams/{id}/overview`) usa o vencedor e o método.
-- **`/{id}.ics`**: `text/calendar` (RFC 5545) com um `VEVENT`: `UID <id>@galaxie.sports`, `DTSTART`/`DTEND` em UTC (`starts_at` e `ends_at_expected`), `SUMMARY` "Mandante × Visitante · Competição", `LOCATION`, `STATUS` (`CANCELLED` para cancelado/abandonado, `TENTATIVE` para adiado), linhas CRLF dobradas em 75 octetos. O título segue o locale; os horários não dependem de `tz`.
+- **`/{id}.ics`**: `text/calendar` (RFC 5545) com um `VEVENT`: `UID <id>@galaxiesports.com`, `DTSTART`/`DTEND` em UTC (`starts_at` e `ends_at_expected`), `SUMMARY` "Mandante × Visitante · Competição", `LOCATION`, `STATUS` (`CANCELLED` para cancelado/abandonado, `TENTATIVE` para adiado), linhas CRLF dobradas em 75 octetos. O título segue o locale; os horários não dependem de `tz`.
 - **`/context?locale=&kind=scenario|recap`** (módulo `live_intelligence`; `apps/api/src/routes/v1/event-context.ts`): cenário pré-jogo e resumo pós-jogo dos agentes de IA (docs/07 §2.3), lidos de `enrich.event_context` por `readEventContext` (`@galaxie/db`, a mesma leitura dos agentes): a versão vigente por tipo no locale pedido, ignorando as rejeitadas pela revisão editorial — sem fallback entre locales (a copy é por mercado; locale sem texto → `data: []`). Cada item traz `text`, `sentences`, `origin` (`llm` aprovado pelos guardrails ou `fallback` determinístico), `model`, `confidence`, `review_status` (`auto`/`reviewed`), `generated_at` (no `tz`), `fits` (TV/mobile/web) e `sources` (core, regulamento com URL). Sem `kind`, os dois tipos. Evento inexistente → 404; esporte fora do plano → 403. TTL 1 h, purgado por `event.context_published` (tags `event_context:<id>` e `event:<id>`) e, quando a revisão rejeita um texto que já estava no ar, pelo tópico interno `event_context.rejected` (mesmas tags; não vai para SSE nem webhooks).
 - **`context` no detalhe**: para tenants com `live_intelligence`, `GET /v1/events/{id}` traz `context: { scenario, recap }` (texto vigente no locale, `origin` e `generated_at`, ou `null`) — uma consulta indexada a mais; para os demais planos o campo não aparece (a resposta em cache varia por isso).
 - **Cache**: detalhe com TTL de 10 s se ao vivo ou começando em até 2 h, 5 min se agendado e 1 h se encerrado; agenda até 5 min. No pico, `/v1/events`, `/v1/events/live`, `/v1/events/:id` e a tabela (`/standings`) recalculam uma vez por vencimento: quem chega durante o recálculo recebe o valor anterior por alguns segundos (`x-galaxie-cache: STALE`, `Cache-Control: no-cache`; janela de 5 s no ao vivo e no detalhe, 30 s na agenda, 60 s na tabela), e requisições simultâneas sem cache esperam um único load. Um purge apaga a entrada na hora: depois de uma mudança, o valor anterior nunca é servido. Tags `event:<id>` (e `event` nas listas): `publishChange(db, { entityType: 'event', entityId })` purga. O plano do tenant (esporte) é verificado também quando a resposta vem do cache.
@@ -827,7 +827,7 @@ Last-Event-ID: 1041
 | `topics` | Nomes curtos ou completos; padrão: todos os do plano. Tópico de módulo não contratado → 403 `MODULE_NOT_IN_PLAN` |
 | `Last-Event-ID` / `?last_event_id=` | Retoma: reenvia do `ops.change_feed`, em ordem, as mudanças após esse ID (até 5000; acima disso chega `event: replay_truncated` com `reason: "max_replay"` e o cliente deve recarregar o estado pela REST). O change feed guarda `CHANGE_FEED_RETENTION_DAYS` dias (padrão 7; job `change-feed-prune` do ingestor, que mantém a última mudança de cada entidade e o que os webhooks ainda não leram). ID anterior ao que a retenção já apagou (`ops.change_feed_prune`): o que restou é reenviado e chega `replay_truncated` com `reason: "retention"` |
 | `?token=` | Token curto (5 min) para o `EventSource` do navegador, que não envia headers: `POST /v1/stream/token` (abaixo) |
-| `?key=` | **Obsoleto** desde 28/10/2026, aceito até 27/12/2026: a chave secreta na URL (ver abaixo) |
+| `?key=` | **Obsoleto** desde 28/10/2026, aceito até 27/12/2026 (depois, 401): a chave secreta na URL (ver abaixo) |
 
 Mensagens: `id:` (ID da mudança), `event:` (tópico), `data:` (JSON). O stream começa com `retry: 3000` e, depois da retomada, `event: ready` com `{ "last_event_id": "...", "topics": [...] }`. Heartbeat a cada 15 s (comentário `: hb <ts>`), que mantém proxies e balanceadores com a conexão aberta. A cada heartbeat a chave é revalidada (cache de 60 s do autenticador): chave revogada ou expirada, tenant suspenso ou módulo/esporte retirado do plano encerram o stream com `event: access_revoked` (`{ code, message, detail }`) — a reconexão do `EventSource` recebe então o 401/403. A resposta leva os mesmos headers de segurança e de CORS (`CORS_ORIGINS`) das demais rotas, então `EventSource` de outra origem autorizada funciona.
 
@@ -875,7 +875,9 @@ conectar();
 **`?key=` (obsoleto).** A chave secreta na query fica em histórico do navegador, logs de proxies/CDN e no `Referer`.
 Continua aceita até **27/12/2026**, e a resposta leva `Deprecation: @1793145600`,
 `Sunset: Sun, 27 Dec 2026 00:00:00 GMT` e `Link: </docs>; rel="deprecation"`. A API registra um aviso por tenant por
-dia (`sse.query_key_deprecated`), para o time da Galaxie avisar quem ainda usa. A API remove `key=` e `token=` dos
+dia (`sse.query_key_deprecated`), para o time da Galaxie avisar quem ainda usa. A partir de 27/12/2026 00:00 UTC
+(decisão de 02/12/2026, #1649), `/v1/stream?key=` responde `401 INVALID_KEY` com o detalhe dizendo para trocar
+para o token curto; o corte liga sozinho pela data, sem deploy. A API remove `key=` e `token=` dos
 próprios logs. `?key=` e `?token=` só valem para `/v1/stream`. No servidor ou em apps, use o header `x-galaxie-key`
 (ex.: `fetch` lendo o stream).
 
@@ -968,7 +970,7 @@ O segredo fica em `api.webhook_endpoint.secret` **cifrado** (AES-256-GCM) com a 
 Formato RFC 9457 (`application/problem+json`):
 
 ```json
-{ "type": "https://docs.galaxie.sports/errors/quota", "title": "Plano não inclui o módulo where_to_watch", "status": 403, "code": "MODULE_NOT_IN_PLAN" }
+{ "type": "https://docs.galaxiesports.com/errors/quota", "title": "Plano não inclui o módulo where_to_watch", "status": 403, "code": "MODULE_NOT_IN_PLAN" }
 ```
 
 | Código | Situação |
@@ -993,7 +995,7 @@ Formato RFC 9457 (`application/problem+json`):
 | 503 `MAINTENANCE` | Stack em atualização (deploy ou reinício, segundos): quem responde é o serviço de manutenção na frente da API, com `Retry-After: 30`; tente de novo depois dele (infra/vps-telemetry/README.md › Página de manutenção) |
 | 500 `INTERNAL_ERROR` | Erro inesperado (registrado em log) |
 
-`type` segue `https://docs.galaxie.sports/errors/<código-em-kebab-case>` (ex.: `.../errors/module-not-in-plan`); `instance` é o caminho da requisição; `INVALID_PARAMS` traz `errors: [{ path, message }]`. Rotas inexistentes também respondem 404 `NOT_FOUND` em `application/problem+json`. Erros nunca são cacheados (`Cache-Control: no-store`).
+`type` segue `https://docs.galaxiesports.com/errors/<código-em-kebab-case>` (ex.: `.../errors/module-not-in-plan`); `instance` é o caminho da requisição; `INVALID_PARAMS` traz `errors: [{ path, message }]`. Rotas inexistentes também respondem 404 `NOT_FOUND` em `application/problem+json`. Erros nunca são cacheados (`Cache-Control: no-store`).
 
 ## 7. TTLs de cache recomendados
 
@@ -1142,7 +1144,7 @@ Faixa que desce de `18plus` para menor no mesmo Perfil congela as ações de adu
 **Exemplo em Node** (no servidor do cliente):
 
 ```js
-const res = await fetch('https://api.galaxie.sports/v1/fans/tokens', {
+const res = await fetch('https://api.galaxiesports.com/v1/fans/tokens', {
   method: 'POST',
   headers: { 'x-galaxie-key': process.env.GALAXIE_KEY, 'content-type': 'application/json' },
   body: JSON.stringify({
@@ -1165,7 +1167,7 @@ const { data } = await res.json(); // data.token vai para o widget; peça outro 
 **Exemplo em PHP:**
 
 ```php
-$ch = curl_init('https://api.galaxie.sports/v1/fans/tokens');
+$ch = curl_init('https://api.galaxiesports.com/v1/fans/tokens');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
@@ -1237,7 +1239,7 @@ Sem o módulo, sem as chaves do provedor, com um Perfil que não pode (403 ou 50
 
 ```tsx
 <GalaxieWidgetProvider
-  baseUrl="https://api.galaxie.sports"
+  baseUrl="https://api.galaxiesports.com"
   publishableKey="gs_pk_live_..."
   theme={theme}
   locale="pt-BR"
