@@ -1,5 +1,5 @@
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
-import type { ReportPlay, RoomReport } from '@/lib/chat/room-report';
+import { REPORT_FLAGGED_MAX, type ReportPlay, type RoomReport } from '@/lib/chat/room-report';
 import type { Formatters } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
@@ -10,7 +10,7 @@ type ReportTexts = {
   rules: string;
   cases: string;
   repeat: string;
-  repeatCount: string;
+  truncated: string;
   peaks: string;
   peakAt: string;
   peakAfter: string;
@@ -40,8 +40,10 @@ export function RoomReportPanel({
   const reason = (r: string) => T.reasons[r] ?? r;
   const play = (p: ReportPlay) => {
     const name = T.play[p.kind] ?? p.kind;
+    // início, intervalo e fim não têm minuto que ajude
+    const timed = !['kickoff', 'half_time', 'full_time'].includes(p.kind);
     const minute =
-      p.minute !== null
+      timed && p.minute !== null
         ? fill(T.playMinute, { play: name, minute: p.extra ? `${p.minute}+${p.extra}` : p.minute })
         : name;
     return p.team ? fill(T.playTeam, { play: minute, team: p.team }) : minute;
@@ -81,7 +83,6 @@ export function RoomReportPanel({
                 title={T.repeat}
                 rows={report.repeat.map((r) => [r.nickname ?? unknown, r.count])}
                 f={f}
-                suffix={T.repeatCount}
               />
               <section className="flex flex-col gap-1">
                 <h3 className="font-medium">{T.peaks}</h3>
@@ -105,32 +106,30 @@ export function RoomReportPanel({
               </section>
             </div>
           )}
-          <p>
-            <span className="font-medium">{T.spend}: </span>
-            {report.spend.batches > 0
-              ? fill(T.spendValue, {
-                  credits: f.number(report.spend.credits),
-                  batches: f.number(report.spend.batches),
-                })
-              : T.spendNone}
-          </p>
+          {report.truncated ? (
+            <p className="text-muted-foreground">
+              {fill(T.truncated, { count: f.number(REPORT_FLAGGED_MAX) })}
+            </p>
+          ) : null}
+          {/* gasto da Cosmos: só para quem vê o extrato (cosmos.view) */}
+          {report.spend ? (
+            <p>
+              <span className="font-medium">{T.spend}: </span>
+              {report.spend.batches > 0
+                ? fill(T.spendValue, {
+                    credits: f.number(report.spend.credits),
+                    batches: f.number(report.spend.batches),
+                  })
+                : T.spendNone}
+            </p>
+          ) : null}
         </div>
       </FramePanel>
     </Frame>
   );
 }
 
-function Counts({
-  title,
-  rows,
-  f,
-  suffix,
-}: {
-  title: string;
-  rows: [string, number][];
-  f: Formatters;
-  suffix?: string;
-}) {
+function Counts({ title, rows, f }: { title: string; rows: [string, number][]; f: Formatters }) {
   return (
     <section className="flex flex-col gap-1">
       <h3 className="font-medium">{title}</h3>
@@ -141,9 +140,7 @@ function Counts({
           {rows.map(([label, n], i) => (
             <li key={`${label}-${i}`} className="flex justify-between gap-2">
               <span className="truncate">{label}</span>
-              <span className="text-muted-foreground tabular-nums">
-                {suffix ? fill(suffix, { count: f.number(n) }) : f.number(n)}
-              </span>
+              <span className="text-muted-foreground tabular-nums">{f.number(n)}</span>
             </li>
           ))}
         </ul>

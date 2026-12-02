@@ -30,14 +30,17 @@ export interface RoomReportInput {
   /** Motivos dos casos da fila desta sala (filtro, denúncia, Cosmos), com quantos casos têm cada um. */
   caseReasons: readonly { reason: string; count: number }[];
   plays: readonly ReportPlay[];
-  spend: { credits: number; batches: number };
+  /** Gasto da Cosmos na sala; `null` quando quem vê não tem `cosmos.view` (o extrato é dinheiro do cliente). */
+  spend: { credits: number; batches: number } | null;
+  /** A lista de barradas chegou ao teto da consulta. */
+  truncated?: boolean;
 }
 
 export interface TensionPeak {
-  /** Início da janela de `PEAK_WINDOW_MS`. */
+  /** Primeira mensagem barrada da rajada (a janela de `PEAK_WINDOW_MS` começa nela). */
   from: Date;
   count: number;
-  /** Lance mais recente até o fim da janela, se veio nos `PEAK_LEAD_MS` antes dela. */
+  /** Lance mais recente antes da rajada, se veio até `PEAK_LEAD_MS` antes dela. */
   play: ReportPlay | null;
 }
 
@@ -50,18 +53,49 @@ export interface RoomReport {
   /** Quem teve 2 ou mais mensagens retidas ou fora do ar. */
   repeat: { profileId: string; nickname: string | null; count: number }[];
   peaks: TensionPeak[];
+  /** `null` quando quem vê não pode ver o extrato da Cosmos (`cosmos.view`). */
   spend: RoomReportInput['spend'];
+  /** A consulta chegou ao teto: motivos, reincidentes e picos contam só as últimas barradas. */
+  truncated: boolean;
 }
 
+/** Teto de mensagens barradas lidas para o relatório (as últimas); o resto só entra nas contagens. */
+export const REPORT_FLAGGED_MAX = 20_000;
+
 export const PEAK_WINDOW_MS = 2 * 60_000;
-/** O lance que puxou o pico: até 3 min antes da janela. */
+/** O lance que puxou o pico: até 3 min antes da primeira barrada da rajada. */
 export const PEAK_LEAD_MS = 3 * 60_000;
-/** Pico só a partir de 3 mensagens barradas na janela; mostra os 3 maiores. */
+/** Pico só a partir de 3 mensagens barradas na janela; mostra os 3 maiores, sem sobreposição. */
 export const PEAK_MIN = 3;
 const PEAKS_MAX = 3;
 const REPEAT_MAX = 5;
 /** Marcas que não são motivo (o filtro marcou para a Cosmos; o autor estava em silêncio invisível). */
 const NOT_REASONS = new Set(['suspect', 'muted', 'restored', 'was_shadow']);
+
+/** Janela deslizante: para cada barrada, quantas vêm nos 2 min seguintes; as maiores, sem se sobrepor. */
+function tensionPeaks(times: number[], plays: readonly ReportPlay[]): TensionPeak[] {
+  const at = [...times].sort((a, b) => a - b);
+  const windows: { from: number; count: number }[] = [];
+  for (let i = 0, j = 0; i < at.length; i++) {
+    if (j < i) j = i;
+    while (j < at.length && at[j]! - at[i]! < PEAK_WINDOW_MS) j++;
+    if (j - i >= PEAK_MIN) windows.push({ from: at[i]!, count: j - i });
+  }
+  windows.sort((a, b) => b.count - a.count || a.from - b.from);
+  const picked: { from: number; count: number }[] = [];
+  for (const w of windows) {
+    if (picked.length >= PEAKS_MAX) break;
+    if (picked.some((p) => Math.abs(p.from - w.from) < PEAK_WINDOW_MS)) continue;
+    picked.push(w);
+  }
+  const ordered = [...plays].sort((a, b) => a.at.getTime() - b.at.getTime());
+  return picked.map(({ from, count }) => ({
+    from: new Date(from),
+    count,
+    play:
+      ordered.filter((p) => p.at.getTime() <= from && p.at.getTime() >= from - PEAK_LEAD_MS).at(-1) ?? null,
+  }));
+}
 
 const ranked = (counts: Map<string, number>) =>
   [...counts]
@@ -71,27 +105,12 @@ const ranked = (counts: Map<string, number>) =>
 export function buildRoomReport(input: RoomReportInput): RoomReport {
   const rules = new Map<string, number>();
   const authors = new Map<string, { nickname: string | null; count: number }>();
-  const windows = new Map<number, number>();
   for (const m of input.flagged) {
     for (const f of new Set(m.flags)) if (!NOT_REASONS.has(f)) rules.set(f, (rules.get(f) ?? 0) + 1);
     const a = authors.get(m.profileId) ?? { nickname: m.nickname, count: 0 };
     a.count += 1;
     authors.set(m.profileId, a);
-    const w = Math.floor(m.at.getTime() / PEAK_WINDOW_MS) * PEAK_WINDOW_MS;
-    windows.set(w, (windows.get(w) ?? 0) + 1);
   }
-
-  const plays = [...input.plays].sort((a, b) => a.at.getTime() - b.at.getTime());
-  const peaks = [...windows]
-    .filter(([, count]) => count >= PEAK_MIN)
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-    .slice(0, PEAKS_MAX)
-    .map(([from, count]) => {
-      const end = from + PEAK_WINDOW_MS;
-      const play =
-        plays.filter((p) => p.at.getTime() < end && p.at.getTime() >= from - PEAK_LEAD_MS).at(-1) ?? null;
-      return { from: new Date(from), count, play };
-    });
 
   const caseReasons = new Map<string, number>();
   for (const c of input.caseReasons) caseReasons.set(c.reason, (caseReasons.get(c.reason) ?? 0) + c.count);
@@ -106,7 +125,11 @@ export function buildRoomReport(input: RoomReportInput): RoomReport {
       .map(([profileId, a]) => ({ profileId, ...a }))
       .sort((a, b) => b.count - a.count || a.profileId.localeCompare(b.profileId))
       .slice(0, REPEAT_MAX),
-    peaks,
+    peaks: tensionPeaks(
+      input.flagged.map((m) => m.at.getTime()),
+      input.plays,
+    ),
     spend: input.spend,
+    truncated: input.truncated ?? false,
   };
 }

@@ -38,10 +38,16 @@ async function Room({ fixtureId }: { fixtureId: string }) {
         if (!UUID.test(fixtureId) || !allowed(ctx, 'moderation.queue.view', place).ok)
           return <EmptyState title={t.client.tenant.denyTitle} description={t.client.tenant.denyBody} />;
         const room = await loadChatRoom(ctx.tenant.id, fixtureId);
+        // o relatório não derruba a sala: se a leitura falhar, a sala aparece sem ele
         const [messages, reportData] = room
           ? await Promise.all([
               loadRoomMessages(ctx.tenant.id, room.roomId),
-              loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId),
+              loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId, allowed(ctx, 'cosmos.view').ok).catch(
+                (err: unknown) => {
+                  console.error('[chat] relatório da sala indisponível', err);
+                  return null;
+                },
+              ),
             ])
           : [[], null];
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo

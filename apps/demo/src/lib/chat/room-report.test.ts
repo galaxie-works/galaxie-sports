@@ -43,14 +43,14 @@ describe('relatório de fim de jogo do chat', () => {
     expect(r.spend).toEqual({ credits: 12.5, batches: 3 });
   });
 
-  it('pico de tensão: janela de 2 min com 3 ou mais, colada no lance que veio antes', () => {
+  it('pico de tensão: janela deslizante de 2 min, colada no lance que veio antes da rajada', () => {
     const flagged = [
-      // pico depois do gol (min 20): 4 barradas entre 20:30 e 21:50
-      ...[30, 45, 80, 110].map((s) => msg({ at: at(20, s), profileId: `a${s}` })),
+      // rajada que cruza a virada do minuto par (20:50 a 21:40): 4 em 50 s, um pico só
+      ...[50, 70, 80, 100].map((s) => msg({ at: at(20, s), profileId: `a${s}` })),
       // 2 barradas isoladas: não é pico
       msg({ at: at(50), profileId: 'b1' }),
       msg({ at: at(50, 30), profileId: 'b2' }),
-      // pico sem lance perto
+      // pico com um lance DEPOIS da rajada (não puxou nada) e nenhum antes
       ...[0, 10, 20].map((s) => msg({ at: at(80, s), profileId: `c${s}` })),
     ];
     const r = buildRoomReport({
@@ -60,13 +60,28 @@ describe('relatório de fim de jogo do chat', () => {
       plays: [
         { kind: 'kickoff', minute: 0, extra: null, team: null, at: at(0) },
         { kind: 'goal', minute: 19, extra: null, team: 'Aurora', at: at(19, 50) },
-        { kind: 'red_card', minute: 60, extra: null, team: 'Serra', at: at(60) },
+        { kind: 'red_card', minute: 80, extra: null, team: 'Serra', at: at(81) },
       ],
-      spend: { credits: 0, batches: 0 },
+      spend: null,
     });
     expect(r.peaks.map((p) => [p.from.toISOString(), p.count, p.play?.kind ?? null])).toEqual([
-      [at(20).toISOString(), 4, 'goal'],
+      [at(20, 50).toISOString(), 4, 'goal'],
       [at(80).toISOString(), 3, null],
     ]);
+    expect(r.spend).toBeNull();
+    expect(r.truncated).toBe(false);
+  });
+
+  it('picos não se sobrepõem: a mesma rajada não aparece duas vezes', () => {
+    const flagged = [0, 5, 10, 15, 20].map((s) => msg({ at: at(30, s), profileId: `x${s}` }));
+    const r = buildRoomReport({
+      counts: { public: 0, shadow: 0, hidden: 5 },
+      flagged,
+      caseReasons: [],
+      plays: [],
+      spend: null,
+    });
+    expect(r.peaks).toHaveLength(1);
+    expect(r.peaks[0]!.count).toBe(5);
   });
 });

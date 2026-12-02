@@ -37,12 +37,12 @@ describe('relatório do jogo no painel da sala', () => {
       />,
     );
     expect(screen.getByText('Relatório do jogo')).toBeTruthy();
-    expect(screen.getByText('44 mensagens: 40 publicadas, 1 retidas e 3 fora do ar.')).toBeTruthy();
+    expect(screen.getByText('Total: 44 · Publicadas: 40 · Retidas: 1 · Fora do ar: 3')).toBeTruthy();
     expect(screen.getByText('Palavrão')).toBeTruthy();
     expect(screen.getByText('Ódio')).toBeTruthy();
     expect(screen.getByText('Fiel_10')).toBeTruthy();
     expect(screen.getByText(/gol aos 9′ \(Aurora\)/)).toBeTruthy();
-    expect(screen.getByText('12,5 créditos em 4 lotes')).toBeTruthy();
+    expect(screen.getByText('Créditos: 12,5 · Lotes: 4')).toBeTruthy();
   });
 
   it('sala sem nada barrado e sem Cosmos', () => {
@@ -64,5 +64,27 @@ describe('relatório do jogo no painel da sala', () => {
     );
     expect(screen.getByText('Nada bloqueado en esta sala.')).toBeTruthy();
     expect(screen.getByText('Cosmos no leyó nada en esta sala.')).toBeTruthy();
+  });
+
+  it('sem cosmos.view, a linha do gasto não aparece; sala grande avisa do corte', () => {
+    const T = getDictionary('pt-BR').chatPanel;
+    const report = buildRoomReport({
+      counts: { public: 5, shadow: 0, hidden: 0 },
+      flagged: [],
+      caseReasons: [],
+      plays: [],
+      spend: null,
+      truncated: true,
+    });
+    render(
+      <RoomReportPanel
+        report={report}
+        T={T.report}
+        unknown={T.room.author.unknown}
+        f={createFormatters('pt-BR', 'UTC')}
+      />,
+    );
+    expect(screen.queryByText(/Cosmos nesta sala/)).toBeNull();
+    expect(screen.getByText(/contam as últimas 20.000 barradas/)).toBeTruthy();
   });
 });

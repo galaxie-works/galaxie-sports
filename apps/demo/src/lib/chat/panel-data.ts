@@ -5,7 +5,7 @@
  */
 import { pool } from '@/lib/auth/db';
 
-import type { ReportMessage, RoomReportInput } from './room-report';
+import { REPORT_FLAGGED_MAX, type ReportMessage, type RoomReportInput } from './room-report';
 
 export interface ChatRoomRow {
   roomId: string;
@@ -202,9 +202,6 @@ export async function profileInRoom(tenantId: string, roomId: string, profileId:
   return rows.length > 0;
 }
 
-/** Teto de mensagens barradas lidas para o relatório (jogo grande ainda cabe; o resto só entra nas contagens). */
-const REPORT_FLAGGED_MAX = 20_000;
-
 /**
  * Dados do relatório de fim de jogo da sala (#981, parte 2): contagens por visibilidade, as mensagens retidas ou fora
  * do ar (sem o texto), os motivos dos casos da fila desta sala, os lances do jogo e o gasto da Cosmos na sala (escopo
@@ -214,6 +211,8 @@ export async function loadRoomReportData(
   tenantId: string,
   roomId: string,
   fixtureId: string,
+  /** Só com `cosmos.view`: o extrato é dinheiro do cliente (admin), não da moderação. */
+  withSpend: boolean,
 ): Promise<RoomReportInput> {
   const [counts, flagged, cases, plays, spend] = await Promise.all([
     pool.query<{ visibility: string; n: string }>(
@@ -228,12 +227,12 @@ export async function loadRoomReportData(
       nickname: string | null;
       created_at: Date;
     }>(
-      `select m.visibility, m.flags, m.profile_id,
-              case when p.deleted_at is null then p.nickname end as nickname, m.created_at
+      // as últimas barradas (o fim do jogo é o que mais importa); Perfil excluído não aparece, como no histórico
+      `select m.visibility, m.flags, m.profile_id, p.nickname, m.created_at
          from chat.message m
-         left join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id
-        where m.tenant_id = $1 and m.room_id = $2 and m.visibility <> 'public'
-        order by m.id
+         join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id
+        where m.tenant_id = $1 and m.room_id = $2 and m.visibility <> 'public' and p.deleted_at is null
+        order by m.id desc
         limit $3`,
       [tenantId, roomId, REPORT_FLAGGED_MAX],
     ),
@@ -241,6 +240,7 @@ export async function loadRoomReportData(
       `select r.reason, count(*) as n
          from engage.moderation_case c, unnest(c.reasons) as r(reason)
         where c.tenant_id = $1 and c.module = 'chat' and c.room in ($2, $3) and c.source <> 'appeal'
+          and c.status <> 'dismissed'
         group by r.reason`,
       [tenantId, roomId, fixtureId],
     ),
@@ -251,11 +251,14 @@ export async function loadRoomReportData(
     }>(`select kind, data, created_at from chat.game_message where event_id = $1 order by created_at`, [
       fixtureId,
     ]),
-    pool.query<{ credits: string | null; batches: string }>(
-      `select -sum(credits) as credits, count(*) as batches from cosmos.ledger
-        where tenant_id = $1 and scope = $2 and kind = 'usage'`,
-      [tenantId, `chat:${roomId}`],
-    ),
+    withSpend
+      ? pool.query<{ credits: string | null; batches: string }>(
+          // lote sem cobrança (crédito 0) não conta
+          `select -sum(credits) as credits, count(*) filter (where credits <> 0) as batches from cosmos.ledger
+            where tenant_id = $1 and scope = $2 and kind = 'usage'`,
+          [tenantId, `chat:${roomId}`],
+        )
+      : null,
   ]);
   const count = (v: string) => Number(counts.rows.find((r) => r.visibility === v)?.n ?? 0);
   return {
@@ -275,6 +278,9 @@ export async function loadRoomReportData(
       team: r.data.team?.name ?? null,
       at: r.created_at,
     })),
-    spend: { credits: Number(spend.rows[0]?.credits ?? 0), batches: Number(spend.rows[0]?.batches ?? 0) },
+    spend: spend
+      ? { credits: Number(spend.rows[0]?.credits ?? 0), batches: Number(spend.rows[0]?.batches ?? 0) }
+      : null,
+    truncated: flagged.rows.length >= REPORT_FLAGGED_MAX,
   };
 }
