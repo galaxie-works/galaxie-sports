@@ -15,6 +15,7 @@
  * - **Time**: `any` (padrão), `favorite` (o time do coração está no jogo e é ele) ou `opponent` (o adversário dele).
  */
 import { watchedEnough } from './achievements.js';
+import { OTHER_MOMENT_FACTS, OTHER_MOMENT_PARAMS, factSports, otherOccurrences } from './score-moments.js';
 import { whereMatches, whereSupported, type WhereContext } from './where.js';
 
 export const FOOTBALL_MOMENT_FACTS = [
@@ -28,8 +29,11 @@ export const FOOTBALL_MOMENT_FACTS = [
 ] as const;
 export type FootballMomentFact = (typeof FOOTBALL_MOMENT_FACTS)[number];
 
-/** Fatos que o motor já avalia. Os outros (`score.*`, `game.*`, `race.result`, `fight.result`) são da #1278. */
-export const SUPPORTED_MOMENT_FACTS: ReadonlySet<string> = new Set(FOOTBALL_MOMENT_FACTS);
+/** Fatos que o motor avalia: os do futebol (#1277) e os de placar por período, F1 e MMA (#1278). */
+export const SUPPORTED_MOMENT_FACTS: ReadonlySet<string> = new Set([
+  ...FOOTBALL_MOMENT_FACTS,
+  ...OTHER_MOMENT_FACTS,
+]);
 
 export type MomentPresence = 'at_moment' | 'game';
 export type MomentTeam = 'any' | 'favorite' | 'opponent';
@@ -66,11 +70,26 @@ export interface FootballMatch {
     home: number | null;
     away: number | null;
     penalty?: { home: number | null; away: number | null } | null;
+    /** Parciais fora do futebol (`q1`..`q4`, `p1`..`p3`, `s1`..`s5`, `h1`/`h2`, `i1`..`i9`, `ot`, `ot2`, `so`, `extra`). */
+    periods?: Record<string, { home: number | null; away: number | null } | null> | null;
+    /** Beisebol (`hits`, `errors`) e AFL (`goals`, `behinds`). */
+    breakdown?: Record<string, Record<string, number | null> | null> | null;
   } | null;
-  participants: { participantId: string; side: string }[];
+  /** Na F1, `position` é a classificação final e `result` traz `grid` e `pits` (`core.event_participant`). */
+  participants: {
+    participantId: string;
+    side: string;
+    position?: number | null;
+    result?: Record<string, unknown> | null;
+  }[];
   incidents: MatchIncident[];
   stateLog: MatchStateChange[];
+  /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`). */
+  fight?: { wonType: string | null; round: number | null; minute: string | null } | null;
 }
+
+/** O jogo encerrado como o motor de momento lê, em qualquer esporte (#1278). */
+export type MomentMatch = FootballMatch;
 
 export interface MomentFan {
   favoriteTeamId: string | null;
@@ -81,8 +100,9 @@ export interface MomentFan {
 }
 
 /** Um acontecimento do fato: o time a que ele se refere e, quando houver, o minuto. */
-interface Occurrence {
-  team: string;
+export interface Occurrence {
+  /** null em F1 e MMA: não há time do coração. */
+  team: string | null;
   minute: number | null;
   extra: number | null;
 }
@@ -123,7 +143,7 @@ export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input !== 'moment' || typeof rule.fact !== 'string') return false;
   if (!Object.keys(rule).every((k) => RULE_KEYS.has(k))) return false;
   if (rule.where !== undefined && !whereSupported(rule.where)) return false;
-  const known = PARAMS[rule.fact as FootballMomentFact];
+  const known = PARAMS[rule.fact as FootballMomentFact] ?? OTHER_MOMENT_PARAMS[rule.fact];
   if (!known) return false;
   if (rule.presence !== undefined && rule.presence !== 'at_moment' && rule.presence !== 'game') return false;
   const params = rule.params ?? {};
@@ -206,6 +226,22 @@ const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
+  // os fatos comuns de time, no futebol, são os do futebol (a virada pela sequência dos gols, o resultado com AET/PEN)
+  if (match.sport === 'football' && rule.fact === 'game.result') {
+    const { overtime, shutout, ...rest } = rule.params ?? {};
+    const params: Record<string, unknown> = { ...rest };
+    if (overtime !== undefined) params.extra_time = overtime;
+    if (shutout !== undefined) params.clean_sheet = shutout;
+    return occurrences({ ...rule, fact: 'football.result', params }, match);
+  }
+  if (match.sport === 'football' && rule.fact === 'game.comeback') {
+    const { trailing_by_min, ...rest } = rule.params ?? {};
+    return occurrences(
+      { ...rule, fact: 'football.comeback', params: { ...rest, from_behind_by: num(trailing_by_min, 1) } },
+      match,
+    );
+  }
+  if (!rule.fact.startsWith('football.')) return otherOccurrences(rule, match);
   const p = rule.params ?? {};
   const inc = match.incidents;
   const at = (i: MatchIncident): Occurrence => ({ team: i.participantId!, minute: i.minute, extra: i.extra });
@@ -311,6 +347,8 @@ function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
         if (p.penalties !== undefined && p.penalties !== pens) continue;
         if (p.clean_sheet !== undefined && p.clean_sheet !== (against === 0)) continue;
         if (p.margin_min !== undefined && Math.abs(margin) < num(p.margin_min, 0)) continue;
+        // `margin_max` só chega pelo `game.result` (jogo decidido por até N)
+        if (p.margin_max !== undefined && Math.abs(margin) > num(p.margin_max, 999)) continue;
         if (p.total_min !== undefined && own + against < num(p.total_min, 0)) continue;
         if (p.scoreless !== undefined && p.scoreless !== (own + against === 0)) continue;
         out.push({ team, minute: null, extra: null });
@@ -367,7 +405,7 @@ export function momentMatches(
   context?: WhereContext,
 ): boolean {
   if (!momentRuleSupported(rule as unknown as Record<string, unknown>)) return false;
-  if (match.status !== 'finished' || match.sport !== 'football') return false;
+  if (match.status !== 'finished' || !factSports(rule.fact).has(match.sport)) return false;
   if (!whereMatches(rule.where, context)) return false;
   const team = (rule.params?.team ?? 'any') as MomentTeam;
   const ids = match.participants.map((p) => p.participantId);
@@ -383,7 +421,7 @@ export function momentMatches(
   const watched = watchedEnough(fan.presentMs, fan.eventMs);
   const presence = rule.presence ?? 'game';
   return occurrences(rule, match).some((o) => {
-    if (!allowed.has(o.team)) return false;
+    if (o.team === null ? team !== 'any' : !allowed.has(o.team)) return false;
     if (presence === 'game' || o.minute == null) return watched;
     const instant = minuteToInstant(match.stateLog, o.minute, o.extra);
     return instant !== null && presentAt(fan, instant);
