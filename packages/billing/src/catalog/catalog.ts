@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import {
   API_MODULES,
-  API_PLANS,
   MODULE_LIMIT_KEYS,
   MODULE_LIMIT_MODULES,
   type ApiModule,
@@ -190,6 +189,8 @@ export function checkConsistency(catalog: Omit<Catalog, 'version'>): string[] {
     if (requirementModules(def.requires).includes(m)) problems.push(`módulo ${m} exige a si mesmo`);
     if (def.kind === 'data' && def.requires?.plans)
       problems.push(`módulo de dados ${m} não pode exigir plano: ele entra pelo plano`);
+    for (const p of def.requires?.plans ?? [])
+      if (!catalog.plans[p]) problems.push(`módulo ${m} exige o plano ${p}, que não existe em plans.yaml`);
 
     for (const [key, t] of Object.entries(def.tiers)) {
       if (!key.startsWith(`${m}.`)) problems.push(`faixa ${key} fora do prefixo do módulo ${m}`);
@@ -212,8 +213,11 @@ export function checkConsistency(catalog: Omit<Catalog, 'version'>): string[] {
       for (const p of f.requires?.plans ?? [])
         if (modulePlans && !modulePlans.includes(p))
           problems.push(`feature ${key} exige o plano ${p}, que o módulo ${m} não aceita`);
+      for (const p of [...(f.plans ?? []), ...(f.requires?.plans ?? [])])
+        if (!catalog.plans[p])
+          problems.push(`feature ${key} cita o plano ${p}, que não existe em plans.yaml`);
       for (const p of f.plans ?? [])
-        if (!catalog.plans[p].modules.includes(m))
+        if (catalog.plans[p] && !catalog.plans[p].modules.includes(m))
           problems.push(`feature ${key} limitada ao plano ${p}, que não inclui o módulo ${m}`);
     }
   }
@@ -240,8 +244,7 @@ export function checkConsistency(catalog: Omit<Catalog, 'version'>): string[] {
   };
   for (const m of API_MODULES) visit(m, []);
 
-  for (const p of API_PLANS) {
-    const plan = catalog.plans[p];
+  for (const [p, plan] of Object.entries(catalog.plans)) {
     for (const m of plan.modules) {
       if (catalog.modules[m].kind !== 'data')
         problems.push(`plano ${p} inclui o módulo de engajamento ${m}: engajamento é contratado à parte`);
