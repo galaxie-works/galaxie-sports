@@ -5485,7 +5485,6 @@ export interface GsChatGameMessage {
   updated_at: string;
 }
 
-/** `GET /v1/chat/rooms/{jogo}`. */
 /** Patrocínio da sala (#985): `GET /v1/chat/rooms/{jogo}/sponsor` (ou `/sponsor/me`). */
 export interface GsChatSponsor {
   scope: 'room' | 'competition' | 'tenant';
@@ -5505,6 +5504,7 @@ export function chatSponsorColor(color: string | null | undefined): string | nul
   return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null;
 }
 
+/** `GET /v1/chat/rooms/{jogo}`. */
 export interface GsChatRoom {
   room_id: string | null;
   fixture_id: string;

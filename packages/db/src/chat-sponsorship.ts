@@ -82,7 +82,7 @@ export async function chatSponsorshipCandidates(
       ),
     )
     .orderBy(asc(rank), desc(chatSponsorship.createdAt), asc(chatSponsorship.id))
-    .limit(20);
+    .limit(100);
   return rows.map((r) => ({
     sponsorshipId: r.sponsorshipId,
     scope: r.scope,

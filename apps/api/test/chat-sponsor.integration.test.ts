@@ -157,7 +157,7 @@ const mine = (token: string, fixtureId: string) =>
     url: `/v1/chat/rooms/${fixtureId}/sponsor/me`,
     headers: { authorization: `Bearer ${token}` },
   });
-const minor = async (key: string, n: number) => {
+const minor = async (key: string, n: number, country = 'br') => {
   const res = await app.inject({
     method: 'POST',
     url: '/v1/fans/tokens',
@@ -167,7 +167,7 @@ const minor = async (key: string, n: number) => {
       externalProfileId: `prof_${n}`,
       nickname: `Jovem${n}`,
       ageBand: '13_17',
-      country: 'br',
+      country,
       guardian: { status: 'granted', linkedAccount: true },
       ageAssurance: { method: 'estimated', at: '2026-11-01' },
       locale: 'pt-BR',
@@ -246,31 +246,27 @@ describe('Chat ao vivo: patrocínio da sala (#985)', () => {
     expect((await anon(t.key, g)).json().data).toBeNull();
     expect((await anon(t.key, g2)).json().data).toBeNull();
 
-    // ficha liberando publicidade a menor: a loja aparece, a cerveja continua fora
+    // ficha liberando publicidade a menor (país de teste ZZ, cópia da ficha do Brasil, para não mexer na ficha que
+    // os outros testes leem): a loja aparece, a cerveja continua fora
     await db.execute(
-      sql`update engage.country_policy set policy = jsonb_set(policy, '{adsToMinors}', 'true') where country = 'BR'`,
+      sql`insert into engage.country_policy (country, policy, updated_by)
+          select 'ZZ', jsonb_set(policy, '{adsToMinors}', 'true'), 'teste' from engage.country_policy
+          where country = 'BR' on conflict (country) do nothing`,
     );
-    try {
-      // a ficha fica 60 s no cache por cliente e país: um cliente novo lê a ficha já liberada
-      const fresh = await tenantKey('chat-sp-minor2', ['core_data', 'live_chat']);
-      await db.execute(
-        sql`insert into engage.tenant_country (tenant_id, country, is_primary, updated_by)
-            values (${fresh.id}, 'BR', true, 'teste')`,
-      );
-      await sponsorship(fresh.id, await sponsor(fresh.id, 'Cerveja', 'alcohol'), 'tenant');
-      await sponsorship(fresh.id, await sponsor(fresh.id, 'Loja', 'retail'), 'room', { eventId: g2 });
-      expect((await anon(fresh.key, g)).json().data).toBeNull();
-      expect((await anon(fresh.key, g2)).json().data.sponsor.name).toBe('Loja');
-      const kid = await minor(fresh.key, 8602);
-      expect((await mine(kid, g2)).json().data.sponsor.name).toBe('Loja');
-      expect((await mine(kid, g)).json().data).toBeNull();
-      const grown = await fan(fresh.key, 8603);
-      expect((await mine(grown.token, g)).json().data.sponsor.name).toBe('Cerveja');
-    } finally {
-      await db.execute(
-        sql`update engage.country_policy set policy = jsonb_set(policy, '{adsToMinors}', 'false') where country = 'BR'`,
-      );
-    }
+    const fresh = await tenantKey('chat-sp-minor2', ['core_data', 'live_chat']);
+    await db.execute(
+      sql`insert into engage.tenant_country (tenant_id, country, is_primary, updated_by)
+          values (${fresh.id}, 'ZZ', true, 'teste')`,
+    );
+    await sponsorship(fresh.id, await sponsor(fresh.id, 'Cerveja', 'alcohol'), 'tenant');
+    await sponsorship(fresh.id, await sponsor(fresh.id, 'Loja', 'retail'), 'room', { eventId: g2 });
+    expect((await anon(fresh.key, g)).json().data).toBeNull();
+    expect((await anon(fresh.key, g2)).json().data.sponsor.name).toBe('Loja');
+    const kid = await minor(fresh.key, 8602, 'zz');
+    expect((await mine(kid, g2)).json().data.sponsor.name).toBe('Loja');
+    expect((await mine(kid, g)).json().data).toBeNull();
+    const grown = await fan(fresh.key, 8603);
+    expect((await mine(grown.token, g)).json().data.sponsor.name).toBe('Cerveja');
   });
 
   it('sem live_chat: 403; jogo que não existe: 404', async () => {
@@ -281,7 +277,7 @@ describe('Chat ao vivo: patrocínio da sala (#985)', () => {
     expect((await anon(ok.key, '0190f000-0000-7000-8000-000000000000')).statusCode).toBe(404);
   });
 
-  it('impressões somam por patrocinador, sala e dia, e voltam à fila se a gravação falha', async () => {
+  it('impressões somam por patrocinador, sala e dia, e um patrocinador apagado não trava o lote', async () => {
     const t = await tenantKey('chat-sp-imp', ['core_data', 'live_chat']);
     const s = await sponsor(t.id, 'Marca', 'retail');
     const g = await game(10);
@@ -297,5 +293,33 @@ describe('Chat ao vivo: patrocínio da sala (#985)', () => {
           where tenant_id = ${t.id} and sponsor_id = ${s} and surface_id = ${g}`,
     );
     expect(row).toEqual({ impressions: 3, surface: 'chat_room', day: '2026-12-02' });
+
+    // patrocinador apagado entre a contagem e a gravação: só a linha dele sai, o resto do lote grava
+    const gone = await sponsor(t.id, 'Some', 'retail');
+    imp.add(t.id, gone, g);
+    imp.add(t.id, s, g);
+    await db.execute(sql`delete from engage.sponsor where id = ${gone}`);
+    await imp.flush();
+    const [after] = await db.execute<{ impressions: number }>(
+      sql`select impressions::int as impressions from engage.sponsor_impression_daily
+          where tenant_id = ${t.id} and sponsor_id = ${s} and surface_id = ${g}`,
+    );
+    expect(after!.impressions).toBe(4);
+  });
+
+  it('a mesma pessoa conta uma impressão por sala e patrocinador na janela', async () => {
+    clock = Date.now();
+    const t = await tenantKey('chat-sp-dedupe', ['core_data', 'live_chat']);
+    const s = await sponsor(t.id, 'Marca', 'retail');
+    await sponsorship(t.id, s, 'tenant');
+    const g = await game(10);
+    const adult = await fan(t.key, 8701);
+    for (let i = 0; i < 5; i++) expect((await mine(adult.token, g)).json().data.sponsor.id).toBe(s);
+    await app.close();
+    const [row] = await db.execute<{ impressions: number }>(
+      sql`select impressions::int as impressions from engage.sponsor_impression_daily
+          where tenant_id = ${t.id} and sponsor_id = ${s} and surface_id = ${g}`,
+    );
+    expect(row!.impressions).toBe(1);
   });
 });

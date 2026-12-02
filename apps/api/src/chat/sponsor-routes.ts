@@ -33,6 +33,9 @@ export interface ChatSponsorRoutesDeps {
   flushMs?: number | undefined;
 }
 
+/** Janela em que a mesma pessoa conta uma impressão só por sala e patrocinador. */
+const IMPRESSION_WINDOW_MS = 5 * 60_000;
+
 type Viewer = { country: string; ageBand: 'under13' | '13_17' | '18plus' };
 
 /** Impressões da sala somadas em memória até a próxima gravação. */
@@ -53,7 +56,11 @@ export class ChatSponsorImpressions {
       this.pending.set(k, { tenantId, sponsorId, surface: 'chat_room', surfaceId: fixtureId, day, count: 1 });
   }
 
-  /** Grava o que juntou. Falhou: devolve à fila para a próxima vez (o número só cresce). */
+  /**
+   * Grava o que juntou. Patrocinador (ou cliente) apagado no meio do caminho (chave estrangeira, 23503): grava linha
+   * a linha e descarta só a dele, senão o lote travaria todos os outros. Outra falha: devolve à fila para a próxima
+   * vez (o número só cresce).
+   */
   async flush(): Promise<void> {
     if (!this.pending.size) return;
     const batch = [...this.pending.values()];
@@ -61,15 +68,35 @@ export class ChatSponsorImpressions {
     try {
       await recordSponsorImpressions(this.db, batch);
     } catch (err) {
-      for (const r of batch) {
-        const k = `${r.tenantId}:${r.sponsorId}:${r.surfaceId}:${r.day}`;
-        const cur = this.pending.get(k);
-        if (cur) cur.count += r.count;
-        else this.pending.set(k, r);
+      if (pgCode(err) === '23503') {
+        for (const r of batch)
+          await recordSponsorImpressions(this.db, [r]).catch((e: unknown) => {
+            if (pgCode(e) !== '23503') this.requeue([r]);
+          });
+        return;
       }
+      this.requeue(batch);
       throw err;
     }
   }
+
+  private requeue(rows: SponsorImpression[]) {
+    for (const r of rows) {
+      const k = `${r.tenantId}:${r.sponsorId}:${r.surfaceId}:${r.day}`;
+      const cur = this.pending.get(k);
+      if (cur) cur.count += r.count;
+      else this.pending.set(k, { ...r });
+    }
+  }
+}
+
+/** Código do Postgres no erro (o drizzle embrulha o do driver em `cause`). */
+function pgCode(err: unknown): string | undefined {
+  for (let e: unknown = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return undefined;
 }
 
 export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorRoutesDeps): Promise<void> {
@@ -139,7 +166,24 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
     };
   }
 
-  async function answer(tenantId: string, fixtureId: string, viewer: Viewer | null): Promise<ChatSponsor> {
+  // uma impressão por pessoa (torcedor, ou chave e IP sem login), sala e patrocinador a cada 5 minutos nesta
+  // instância: recarregar a página em série não infla o número do patrocinador
+  const seen = new Map<string, number>();
+  const firstView = (k: string) => {
+    const t = Date.now();
+    const at = seen.get(k);
+    if (at !== undefined && t - at < IMPRESSION_WINDOW_MS) return false;
+    if (seen.size > 100_000) seen.clear();
+    seen.set(k, t);
+    return true;
+  };
+
+  async function answer(
+    tenantId: string,
+    fixtureId: string,
+    viewer: Viewer | null,
+    viewerKey: string,
+  ): Promise<ChatSponsor> {
     if (!(await liveChat(tenantId))) throw problems.moduleNotInPlan('live_chat');
     if (!(await eventExists(fixtureId))) throw problems.notFound('Jogo');
     const list = await candidates(`${tenantId}:${fixtureId}`);
@@ -159,7 +203,8 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
       ),
     );
     if (!pick) return { data: null };
-    impressions?.add(tenantId, pick.sponsor.id, fixtureId);
+    if (firstView(`${tenantId}:${fixtureId}:${pick.sponsor.id}:${viewerKey}`))
+      impressions?.add(tenantId, pick.sponsor.id, fixtureId);
     return { data: view(pick) };
   }
 
@@ -171,7 +216,12 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
       const tenantId = request.tenant!.tenantId;
       const country = await primaryCountry(tenantId);
       // sem login a idade é desconhecida: trata como menor (a regra mais restrita)
-      const body = await answer(tenantId, fixtureId, country ? { country, ageBand: '13_17' } : null);
+      const body = await answer(
+        tenantId,
+        fixtureId,
+        country ? { country, ageBand: '13_17' } : null,
+        `k:${request.tenant!.keyId}:${request.ip}`,
+      );
       reply.header('cache-control', 'no-store');
       return body;
     },
@@ -183,7 +233,12 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
     async (request, reply) => {
       const fan = request.fan!;
       const { fixtureId } = parseInput(ChatRoomParams, request.params);
-      const body = await answer(fan.tenantId, fixtureId, { country: fan.country, ageBand: fan.ageBand });
+      const body = await answer(
+        fan.tenantId,
+        fixtureId,
+        { country: fan.country, ageBand: fan.ageBand },
+        `p:${fan.profileId}`,
+      );
       reply.header('cache-control', 'private, no-store');
       return body;
     },

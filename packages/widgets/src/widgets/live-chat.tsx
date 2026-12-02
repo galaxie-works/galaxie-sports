@@ -29,6 +29,7 @@ import {
   useFanSession,
   useFormatters,
   useGalaxieQuery,
+  useFanJson,
   useGalaxieWidget,
 } from '../core/react.js';
 
@@ -121,46 +122,35 @@ function LiveChatRoom({
   const query = useGalaxieQuery<{ data: GsChatRoom }>(path, {}, roomRefreshMs);
   const room = query.data?.data ?? null;
 
-  // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor
-  const sponsorAsFan = fan.status === 'ready';
-  const sponsorWaits = fan.status === 'checking';
-  const anonSponsor = useGalaxieQuery<{ data: GsChatSponsor | null }>(
-    showSponsor && path && !sponsorAsFan && !sponsorWaits ? `${path}/sponsor` : null,
-    {},
-    sponsorRefreshMs,
-  );
-  const [fanSponsor, setFanSponsor] = useState<GsChatSponsor | null>(null);
-  useEffect(() => {
-    if (!showSponsor || !path || !sponsorAsFan) {
-      setFanSponsor(null);
-      return;
-    }
-    let live = true;
-    const load = () =>
-      void fan
-        .fetch(`${path}/sponsor/me`)
-        .then(async (res) => {
-          if (!res.ok) return;
-          const body = (await res.json().catch(() => null)) as { data?: GsChatSponsor | null } | null;
-          if (live && body) setFanSponsor(body.data ?? null);
-        })
-        .catch(() => undefined);
-    load();
-    const t = setInterval(load, SPONSOR_REFRESH_MS);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [showSponsor, path, sponsorAsFan, fan]);
-  const rawSponsor = sponsorAsFan ? fanSponsor : (anonSponsor.data?.data ?? null);
-  const sponsor = rawSponsor?.sponsor?.name ? rawSponsor : null;
-
   const [mounted, setMounted] = useState(false);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     setMounted(true);
     setHidden(readHidden());
   }, []);
+
+  // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor. Só pede
+  // com o chat à vista (cada resposta com patrocinador conta uma impressão)
+  const sponsorOn = mounted && !hidden && showSponsor && Boolean(path);
+  const sponsorAsFan = fan.status === 'ready';
+  const sponsorWaits = fan.status === 'checking';
+  const anonSponsor = useGalaxieQuery<{ data: GsChatSponsor | null }>(
+    sponsorOn && !sponsorAsFan && !sponsorWaits ? `${path}/sponsor` : null,
+    {},
+    sponsorRefreshMs,
+  );
+  const fanSponsor = useFanJson<GsChatSponsor | null>(
+    sponsorOn && sponsorAsFan ? `${path}/sponsor/me` : null,
+    SPONSOR_REFRESH_MS,
+  );
+  const freshSponsor = sponsorAsFan ? fanSponsor.data : (anonSponsor.data?.data ?? null);
+  // a sessão relendo o token (checking) não apaga a faixa: fica a última até a resposta nova
+  const lastSponsor = useRef<GsChatSponsor | null>(null);
+  useEffect(() => {
+    if (!sponsorWaits) lastSponsor.current = freshSponsor ?? null;
+  }, [sponsorWaits, freshSponsor]);
+  const rawSponsor = !sponsorOn ? null : sponsorWaits ? lastSponsor.current : freshSponsor;
+  const sponsor = rawSponsor?.sponsor?.name ? rawSponsor : null;
 
   const [messages, setMessages] = useState<GsChatMessage[]>([]);
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
