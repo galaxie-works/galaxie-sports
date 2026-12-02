@@ -835,3 +835,96 @@ describe('Enquetes (#947)', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('Salas do Jogo a partir da Comunidade (#949)', () => {
+  /** Um time por Comunidade (todos os times do campeonato), com o jogo de agora e jogos fora e dentro da janela. */
+  async function setup(slug: string, modules: string[]) {
+    const t = await tenantKey(slug, modules);
+    const lg = await league(`liga-${slug}`, ['Casa FC', 'Fora FC']);
+    const sport = await sportSlug();
+    const [s] = await db.execute<{ id: string }>(
+      sql`select id from core.season where competition_id = ${lg.id} limit 1`,
+    );
+    const at = async (offset: string) => {
+      const [e] = await db.execute<{ id: string }>(
+        sql`insert into core.event (sport, competition_id, season_id, starts_at, ends_at_expected, status)
+            values (${sport}, ${lg.id}, ${s!.id}, now() + ${offset}::interval,
+                    now() + ${offset}::interval + interval '2 hours', 'scheduled') returning id`,
+      );
+      await db.execute(
+        sql`insert into core.event_participant (event_id, participant_id, side)
+            values (${e!.id}, ${lg.teamIds[1]}, 'home'), (${e!.id}, ${lg.teamIds[0]}, 'away')`,
+      );
+      return e!.id;
+    };
+    const later = await at('3 days');
+    await at('-10 days');
+    await at('40 days');
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition_participants',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const all = await listCommunities(db, t.id);
+    const home = all.find((c) => c.anchorId === lg.teamIds[0])!;
+    const away = all.find((c) => c.anchorId === lg.teamIds[1])!;
+    return { t, home, away, later };
+  }
+
+  it('cada torcida chega pela sua Comunidade à mesma Sala do Jogo, com a janela da sala', async () => {
+    const { t, home, away, later } = await setup('games-a', ['core_data', 'communities', 'live_chat']);
+    const a = await fan(t.key);
+    const b = await fan(t.key);
+    expect((await post(a.token, `/v1/communities/${home.id}/join`)).statusCode).toBe(200);
+    expect((await post(b.token, `/v1/communities/${away.id}/join`)).statusCode).toBe(200);
+    const ga = await get(a.token, `/v1/communities/${home.id}/games`);
+    expect(ga.statusCode).toBe(200);
+    const gb = await get(b.token, `/v1/communities/${away.id}/games`);
+    // o jogo de agora e o de daqui a 3 dias; o de 10 dias atrás e o de 40 dias à frente ficam de fora
+    expect(ga.json().data).toHaveLength(2);
+    const [now, next] = ga.json().data;
+    expect(next.fixture_id).toBe(later);
+    expect(now.participants.map((p: { name: string }) => p.name).sort()).toEqual(['Casa FC', 'Fora FC']);
+    expect(now.room).toMatchObject({ state: 'open', href: `/v1/chat/rooms/${now.fixture_id}` });
+    expect(next.room.state).toBe('scheduled');
+    expect(new Date(next.room.opens_at).getTime()).toBeLessThan(new Date(next.starts_at).getTime());
+    // as duas torcidas caem na mesma sala
+    expect(gb.json().data.map((g: { room: { href: string } }) => g.room.href)).toEqual(
+      ga.json().data.map((g: { room: { href: string } }) => g.room.href),
+    );
+    // e a sala é a mesma da leitura pela chave do cliente
+    const room = await app.inject({
+      method: 'GET',
+      url: now.room.href,
+      headers: { 'x-galaxie-key': t.key },
+    });
+    expect(room.statusCode).toBe(200);
+    expect(room.json().data).toMatchObject({ fixture_id: now.fixture_id, state: 'open' });
+    // a janela pedida encurta a lista
+    const short = await get(a.token, `/v1/communities/${home.id}/games?days=1`);
+    expect(short.json().data.map((g: { fixture_id: string }) => g.fixture_id)).toEqual([now.fixture_id]);
+  });
+
+  it('sem o Chat ao vivo, o acesso à sala não aparece', async () => {
+    const { t, home } = await setup('games-nochat', ['core_data', 'communities']);
+    const a = await fan(t.key);
+    await post(a.token, `/v1/communities/${home.id}/join`);
+    const res = await get(a.token, `/v1/communities/${home.id}/games`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toHaveLength(2);
+    expect(res.json().data.every((g: { room: unknown }) => g.room === null)).toBe(true);
+  });
+
+  it('só membros veem os jogos; outro cliente não acha a Comunidade', async () => {
+    const { t, home } = await setup('games-guest', ['core_data', 'communities', 'live_chat']);
+    const guest = await fan(t.key);
+    const res = await get(guest.token, `/v1/communities/${home.id}/games`);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().errors[0].message).toBe('not_member');
+    const other = await tenantKey('games-other', ['core_data', 'communities', 'live_chat']);
+    const stranger = await fan(other.key);
+    expect((await get(stranger.token, `/v1/communities/${home.id}/games`)).statusCode).toBe(404);
+  });
+});
