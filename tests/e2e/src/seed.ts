@@ -27,7 +27,7 @@ import {
 import { apiKey, closeDb, createDb, organization, tenant, type ApiPlan, type Database } from '@galaxie/db';
 import { createApiKey } from '@galaxie/db/api-keys';
 import type { TenantState } from '@galaxie/db/schema';
-import { createPublishableKey } from '@galaxie/db/widgets';
+import { createPublishableKey, saveWidget, type WidgetConfig } from '@galaxie/db/widgets';
 import { eq } from 'drizzle-orm';
 import { recordKeyEvent } from '@galaxie/db/key-events';
 import { writeRuntimeSetting } from '@galaxie/db/runtime-settings';
@@ -39,8 +39,8 @@ import { seedSports, type SportsSeed } from './sports.ts';
 const ACTOR = 'cli:e2e-seed';
 
 /**
- * Origem do "portal" do cliente no cenário do widget no ar (#1324). Ninguém escuta nela: o teste serve a página por
- * `page.route`. É loopback porque a chave publicável de teste só aceita localhost, 127.0.0.1 e [::1].
+ * Origem do "portal" do cliente no cenário do widget no ar (#1324): o teste sobe um servidor http nela só durante o
+ * arquivo. É loopback porque a chave publicável de teste só aceita localhost, 127.0.0.1 e [::1].
  */
 export const PORTAL_ORIGIN = 'http://127.0.0.1:4555';
 
@@ -63,7 +63,7 @@ export interface SeedResult {
   /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
   consoleApiKey: string;
   /** Marca do cenário do widget no ar (#1324), com a chave publicável presa à origem do portal de teste. */
-  widget: { tenantId: string; publishableKey: string; portalOrigin: string };
+  widget: { tenantId: string; publishableKey: string; portalOrigin: string; visualWidgetId: string };
   /** Marcas do cenário do painel da equipe (#1323), cada uma levada pelo teste por um caminho do ciclo de vida. */
   lifecycle: LifecycleSeed;
   /** Chave de uma marca ativa que só contratou futebol (esporte fora do plano). */
@@ -306,6 +306,39 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       extend: await lifecycleBrand('marca-e2e-prazo', 'Marca E2E Prazo', 'trial'),
     };
     const sports = await seedSports(db, now);
+    // Teste visual (#1325): o placar do jogo encerrado, fixo, no portal da marca do widget e no Builder da marca de
+    // referência (o widget do Builder não muda entre execuções, ao contrário dos que os cenários criam)
+    const visualConfig = (eventId: string): WidgetConfig => ({
+      theme: {
+        mode: 'dark',
+        primary: '#e11d48',
+        background: '#0b0d12',
+        surface: '#131722',
+        foreground: '#f3f5fa',
+        mutedForeground: '#8d95a8',
+        border: '#252b39',
+        radius: 12,
+        density: 'comfortable',
+        fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+      },
+      locale: 'pt-BR',
+      market: 'BR',
+      defaults: { sport: 'football', eventId },
+    });
+    const visualWidget = await saveWidget(db, {
+      tenantId: widgetBrand.tenantId,
+      kind: 'match_card',
+      name: 'Placar visual',
+      config: visualConfig(sports.finishedEventId),
+      createdBy: ACTOR,
+    });
+    await saveWidget(db, {
+      tenantId: client.tenantId,
+      kind: 'match_card',
+      name: 'Placar da marca',
+      config: visualConfig(sports.finishedEventId),
+      createdBy: ACTOR,
+    });
     await writeRuntimeSetting(db, { key: 'SIGNUP_ENABLED', value: 'on', valueType: 'enum', by: ACTOR });
     await writeRuntimeSetting(db, {
       key: 'SIGNUP_TERMS_VERSION',
@@ -323,7 +356,12 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       consoleTenantId: consoleBrand.tenantId,
       consoleApiKey: consoleBrand.key,
       lifecycle,
-      widget: { tenantId: widgetBrand.tenantId, publishableKey: portal.key, portalOrigin: PORTAL_ORIGIN },
+      widget: {
+        tenantId: widgetBrand.tenantId,
+        publishableKey: portal.key,
+        portalOrigin: PORTAL_ORIGIN,
+        visualWidgetId: visualWidget.id,
+      },
       stateKeys,
       sports,
     };

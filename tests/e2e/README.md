@@ -61,6 +61,36 @@ pnpm e2e
   `E2E_SMTP_PORT`, `E2E_MAILPIT_URL`.
 - Os e-mails que a demo mandou ficam em <http://localhost:8025>.
 
+## Teste visual (#1325)
+
+Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só com `E2E_VISUAL=1`: `toHaveScreenshot` em
+`visual/*.visual.ts` contra as referências de `visual/__screenshots__/<projeto>/<arquivo>/`.
+
+- **Telas:** home, as quatro páginas de `/example`, login e cadastro em pt-BR, en e es-AR; visão geral do console,
+  Chaves, Planos e módulos, Builder (lista e editor com o widget fixo do seed), a ficha da organização em Ajustes ›
+  Organizações (a lista muda com os cadastros de cada execução), os passos do cadastro depois do código e o widget no
+  portal de teste, em pt-BR.
+- **Estabilidade** (`visual/shot.ts`): hora do navegador parada (`page.clock`), `Math.random` com semente,
+  `animations: 'disabled'`, espera de rede e fontes; ficam cobertos (`mask`) os `<time>`, datas e horas no texto, "há N
+  minutos", o que é ao vivo, o fundo de estrelas em canvas e qualquer texto de chave.
+- **Tolerância:** `maxDiffPixelRatio: 0.01` e `threshold: 0.2` (`playwright.config.ts`); nunca mais frouxo que 2 %.
+- **Referências só do CI:** o job `visual` do `ci.yml` roda dentro da imagem oficial `mcr.microsoft.com/playwright` na
+  mesma versão e digest do `lineup-render` (fontes e Chromium iguais), num banco só dele. Captura feita na máquina não
+  vale como referência: não commite `visual/__screenshots__` gerado fora do CI.
+
+**Ler uma falha:** baixe o artefato `visual-playwright-report` do job e abra com
+`pnpm --filter @galaxie/e2e-tests exec playwright show-report <pasta>`; cada captura diferente mostra esperado, atual
+e o diff (com o deslizador entre os dois).
+
+**Aprovar uma mudança visual:** confira o diff, ponha as capturas de antes e depois na descrição do PR e peça a
+aprovação (decisão do dono no #1325). Aprovado, ponha o rótulo `atualizar-capturas` no PR (ou rode
+`gh workflow run visual-atualizar.yml -f pr=<número>`): o workflow regrava só as capturas que mudaram, na mesma imagem,
+e commita no branch do PR; o CI roda de novo nesse commit.
+
+Para olhar na máquina (as capturas daqui diferem das do CI por fonte e renderização, então só servem para ver a
+tela): `E2E_VISUAL=1 pnpm e2e -- --project=visual-desktop --update-snapshots` grava em `visual/__screenshots__`; apague
+antes de commitar.
+
 ## Smoke na produção (#1326)
 
 `smoke/prod.spec.ts`, com a configuração própria `playwright.smoke.config.ts` (sem banco, sem servidor, sem `setup`):

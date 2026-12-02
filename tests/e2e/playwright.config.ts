@@ -5,7 +5,9 @@
  * Projetos:
  * - `setup`: login de verdade por código (Mailpit) do admin e do cliente de referência; grava as sessões em `.auth/`;
  * - `api`: chamadas HTTP à API com a chave semeada, sem navegador;
- * - `chromium`: os testes no navegador, com as sessões do `setup`.
+ * - `chromium`: os testes no navegador, com as sessões do `setup`;
+ * - `visual-desktop` e `visual-mobile` (só com `E2E_VISUAL=1`): capturas comparadas com as referências de
+ *   `visual/__screenshots__/`, que só o CI grava, na imagem oficial do Playwright (README › Teste visual).
  *
  * Servidores: a API (`apps/api/dist`) e a demo em build de produção (`next start`, `APP_ROLE` vazio = site e console
  * num processo só), nas portas do `src/env.ts`. Os dois precisam estar construídos antes (`pnpm build`, ou o passo de
@@ -39,6 +41,30 @@ function isolatedFromRootEnv(): Record<string, string> {
 }
 
 const runId = process.env.E2E_RUN_ID ?? 'e2e-local';
+
+/**
+ * Teste visual (#1325). Fica de fora da execução comum: as referências dependem das fontes e do Chromium da imagem
+ * oficial do Playwright, e o job `visual` do CI roda só ele, dentro dela, num banco só dele.
+ */
+const VISUAL = process.env.E2E_VISUAL === '1';
+const visualProject = (name: string, viewport: { width: number; height: number }, mobile: boolean) => ({
+  name,
+  testDir: './visual',
+  testMatch: /.*\.visual\.ts/,
+  dependencies: ['setup'],
+  use: {
+    ...devices['Desktop Chrome'],
+    viewport,
+    deviceScaleFactor: 1,
+    isMobile: mobile,
+    hasTouch: mobile,
+    // trace e captura de falha ficam desligados: a página do cadastro e o widget mostram texto de chave
+    trace: 'off' as const,
+    screenshot: 'off' as const,
+    // o portal do widget sai por `page.route` (página sem endereço): sem isto o Local Network Access barra o embed.js
+    launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
+  },
+});
 const databaseUrl = process.env.E2E_DATABASE_URL ?? '';
 
 /** O que a API e a demo de teste nunca fazem: chamar fornecedor, YouTube ou LLM (nem gastar cota). */
@@ -67,7 +93,19 @@ export default defineConfig({
   retries: CI ? 1 : 0,
   ...(CI ? { workers: 2 } : {}),
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    // nunca mais frouxo que 2 % (#1325); a tolerância por pixel cobre o anti-aliasing
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.01,
+      threshold: 0.2,
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+    },
+  },
+  // as referências não levam o sistema no nome: só o CI (Linux, imagem oficial) grava e compara
+  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
   reporter: CI
     ? [['github'], ['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
@@ -87,6 +125,12 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'] },
     },
+    ...(VISUAL
+      ? [
+          visualProject('visual-desktop', { width: 1440, height: 900 }, false),
+          visualProject('visual-mobile', { width: 390, height: 844 }, true),
+        ]
+      : []),
   ],
   webServer: [
     {
