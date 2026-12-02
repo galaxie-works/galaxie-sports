@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -888,6 +889,38 @@ export const eventStateLog = core.table(
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('event_state_log_event_idx').on(t.eventId, t.occurredAt)],
+);
+
+/**
+ * Correção manual de um evento que a reingestão do fornecedor não desfaz (#1372). Só acréscimo: desfazer é uma linha
+ * nova com `revokes` apontando a desfeita. Vale a correção mais recente de cada campo que ninguém desfez; o writer a
+ * aplica por cima do que vem do fornecedor e anota em `provider_value`/`diverged_at` quando o fornecedor discorda.
+ * Campos: `status` (valor = o status, ex.: "cancelled") e `score` (valor = { home, away }).
+ */
+export const eventOverride = core.table(
+  'event_override',
+  {
+    id: pkUuidV7(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => event.id, { onDelete: 'cascade' }),
+    field: text('field').notNull(),
+    /** O valor imposto; null numa linha que só desfaz outra. */
+    value: jsonb('value'),
+    /** Linha que esta desfaz (a correção volta a não valer). */
+    revokes: uuid('revokes'),
+    reason: text('reason').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** O que o fornecedor mandou da última vez que discordou da correção (para revisão). */
+    providerValue: jsonb('provider_value'),
+    divergedAt: timestamp('diverged_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('event_override_event_idx').on(t.eventId, t.createdAt),
+    check('event_override_field_ck', sql`${t.field} in ('status', 'score')`),
+    check('event_override_value_ck', sql`(${t.revokes} is null) = (${t.value} is not null)`),
+  ],
 );
 
 export const eventIncident = core.table(

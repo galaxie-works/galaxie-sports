@@ -17,6 +17,7 @@ import {
   type Transition,
 } from '@galaxie/providers';
 import { chunks, resolveIds, type Executor, type ProviderScope } from './sql-helpers.js';
+import { forceState, loadOverrides } from './event-overrides.js';
 
 // O enum do banco e o da lógica pura precisam ser idênticos.
 type DbStatus = (typeof DB_EVENT_STATUSES)[number];
@@ -74,14 +75,23 @@ async function updateStates(
   changes: { id: string; state: EventState; transitions: Transition[] }[],
   provider: string | null,
 ): Promise<void> {
-  for (const c of changes)
+  // correção manual (#1372): o relógio e a falha da fonte também não passam por cima dela
+  const overrides = await loadOverrides(
+    db,
+    changes.map((c) => c.id),
+  );
+  const forced = changes.map((c) => {
+    const f = forceState(c.state, c.transitions, overrides.get(c.id));
+    return { id: c.id, state: f.state, transitions: f.transitions };
+  });
+  for (const c of forced)
     await db
       .update(event)
       .set({ ...stateColumns(c.state), updatedAt: new Date() })
       .where(eq(event.id, c.id));
   await insertLogs(
     db,
-    changes.flatMap((c) => logRows(c.id, c.transitions, provider)),
+    forced.flatMap((c) => logRows(c.id, c.transitions, provider)),
   );
 }
 
