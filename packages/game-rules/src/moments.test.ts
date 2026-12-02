@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  creditedGoals,
   minuteToInstant,
   momentMatches,
   momentRuleSupported,
@@ -27,14 +28,23 @@ const inc = (
   person: string | null = null,
 ): MatchIncident => ({ sequence: ++seq, minute, extra, type, detail, participantId: team, personId: person });
 
-/** 1º tempo 19:00–19:47, 2º 20:02–20:52 (padrão), prorrogação 20:57–21:30. */
+const st = (fromStatus: string | null, toStatus: string, min: number, statusDetail: string | null) => ({
+  fromStatus,
+  toStatus,
+  reason: 'provider',
+  statusDetail,
+  occurredAt: at(min),
+});
+/** 1º tempo 19:00–19:47, 2º 20:02–20:52 (padrão), prorrogação 20:57–21:13 e 21:15–21:32. */
 const STATE = [
-  { toStatus: 'live', occurredAt: at(0) },
-  { toStatus: 'break', occurredAt: at(47) },
-  { toStatus: 'live', occurredAt: at(62) },
-  { toStatus: 'break', occurredAt: at(112) },
-  { toStatus: 'live', occurredAt: at(117) },
-  { toStatus: 'finished', occurredAt: at(150) },
+  st('scheduled', 'live', 0, '1H'),
+  st('live', 'break', 47, 'HT'),
+  st('break', 'live', 62, '2H'),
+  st('live', 'break', 112, 'BT'),
+  st('break', 'live', 117, 'ET'),
+  st('live', 'break', 133, 'BT'),
+  st('break', 'live', 135, 'ET'),
+  st('live', 'finished', 152, 'PEN'),
 ];
 
 const match = (
@@ -52,7 +62,8 @@ const match = (
     { participantId: AWAY, side: 'away' },
   ],
   incidents,
-  stateLog: STATE.slice(0, 4).concat({ toStatus: 'finished', occurredAt: at(112) }),
+  stateLog: STATE.slice(0, 3).concat(st('live', 'finished', 112, 'FT')),
+  startsAt: KICKOFF,
   ...extra,
 });
 
@@ -79,7 +90,8 @@ describe('entrada moment, futebol (#1277)', () => {
       momentRuleSupported(rule('football.goal', { team: 'favorite', in_extra: true }, 'at_moment') as never),
     ).toBe(true);
     expect(momentRuleSupported(rule('football.goal', { foo: 1 }) as never)).toBe(false);
-    expect(momentRuleSupported(rule('score.comeback', { team: 'any' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('score.comeback', { team: 'any' }) as never)).toBe(true);
+    expect(momentRuleSupported(rule('nope.fact', { team: 'any' }) as never)).toBe(false);
     expect(ruleSupported(rule('football.red_card') as never)).toBe(true);
     expect(
       ruleMatches(rule('football.red_card') as never, {
@@ -229,13 +241,92 @@ describe('entrada moment, futebol (#1277)', () => {
     expect(momentMatches(rule('football.result'), { ...big, status: 'live' }, watchedAll)).toBe(false);
   });
 
-  it('instante do lance pelo início real de cada tempo', () => {
-    expect(minuteToInstant(STATE, 1, null)).toEqual(at(0));
-    expect(minuteToInstant(STATE, 45, 2)).toEqual(at(46));
-    expect(minuteToInstant(STATE, 46, null)).toEqual(at(62));
-    expect(minuteToInstant(STATE, 90, 3)).toEqual(at(62 + 47));
-    expect(minuteToInstant(STATE, 105, null)).toEqual(at(117 + 14));
-    expect(minuteToInstant(STATE.slice(0, 2), 60, null)).toBeNull();
-    expect(minuteToInstant([], 10, null)).toBeNull();
+  it('instante do lance pelo início real de cada tempo, confirmado pelo fornecedor', () => {
+    const m = { stateLog: STATE, startsAt: KICKOFF };
+    expect(minuteToInstant(m, 1, null)).toEqual(at(0));
+    expect(minuteToInstant(m, 45, 2)).toEqual(at(46));
+    expect(minuteToInstant(m, 46, null)).toEqual(at(62));
+    expect(minuteToInstant(m, 90, 3)).toEqual(at(62 + 47));
+    expect(minuteToInstant(m, 105, null)).toEqual(at(117 + 14));
+    // 2º tempo da prorrogação tem âncora própria
+    expect(minuteToInstant(m, 106, null)).toEqual(at(135));
+    expect(minuteToInstant(m, 120, 1)).toEqual(at(135 + 15));
+    expect(minuteToInstant({ stateLog: STATE.slice(0, 2) }, 60, null)).toBeNull();
+    expect(minuteToInstant({ stateLog: [] }, 10, null)).toBeNull();
+    // transição temporal não é início de tempo; Live Poller que pegou o jogo no meio (1H 40 min depois) também não
+    const temporal = STATE.map((l, i) => (i === 2 ? { ...l, reason: 'temporal' } : l));
+    expect(minuteToInstant({ stateLog: temporal }, 60, null)).toBeNull();
+    const late = [st('scheduled', 'live', 40, '1H'), ...STATE.slice(1)];
+    expect(minuteToInstant({ stateLog: late, startsAt: KICKOFF }, 10, null)).toBeNull();
+    expect(minuteToInstant({ stateLog: late, startsAt: KICKOFF }, 50, null)).toEqual(at(62 + 4));
+  });
+
+  it('cobrança da disputa de pênaltis não é gol nem pênalti perdido do jogo', () => {
+    const shoot = (type: string, team: string) => ({ ...inc(type, team, 120), shootout: true });
+    const m = match([inc('goal', HOME, 30), shoot('goal', HOME), shoot('penalty_missed', AWAY)], 1, 0);
+    expect(validGoals(m.incidents)).toHaveLength(1);
+    expect(momentMatches(rule('football.goal', { min_minute: 100 }), m, watchedAll)).toBe(false);
+    expect(momentMatches(rule('football.penalty_missed'), m, watchedAll)).toBe(false);
+    // hat-trick com cobranças da disputa não sai
+    const p = 'p1';
+    const ht = match(
+      [
+        inc('goal', HOME, 10, null, null, p),
+        { ...inc('goal', HOME, 120, null, null, p), shootout: true },
+        { ...inc('goal', HOME, 120, null, null, p), shootout: true },
+      ],
+      1,
+      0,
+    );
+    expect(momentMatches(rule('football.hat_trick'), ht, watchedAll)).toBe(false);
+  });
+
+  it('gol contra vai para quem recebe pela convenção que fecha o placar; ambíguo não conta', () => {
+    // o participant_id do gol contra é o do jogador que marcou contra (AWAY), e o placar 1x0 diz que foi para HOME
+    const m = match([inc('own_goal', AWAY, 80)], 1, 0);
+    expect(creditedGoals(m)).toMatchObject({ consistent: true, goals: [{ participantId: HOME }] });
+    expect(momentMatches(rule('football.goal', { team: 'favorite', winner: true }), m, watchedAll)).toBe(
+      true,
+    );
+    expect(momentMatches(rule('football.goal', { team: 'opponent' }), m, watchedAll)).toBe(false);
+    // a convenção de sempre (time beneficiado) continua valendo
+    const asIs = match([inc('own_goal', HOME, 80)], 1, 0);
+    expect(momentMatches(rule('football.goal', { team: 'favorite', winner: true }), asIs, watchedAll)).toBe(
+      true,
+    );
+    // nenhuma convenção fecha (lance faltando): o gol contra não conta para time nenhum
+    const amb = match([inc('own_goal', AWAY, 80)], 2, 0);
+    expect(creditedGoals(amb)).toMatchObject({ consistent: false, goals: [] });
+    expect(momentMatches(rule('football.goal', { team: 'any' }), amb, watchedAll)).toBe(false);
+  });
+
+  it('VAR: o inferido não anula, só anula com gol a mais que o placar, e prefere o mesmo jogador', () => {
+    // fornecedor já tirou o gol anulado da lista: o VAR não leva o gol bom junto
+    const kept = match(
+      [inc('goal', HOME, 30), inc('var', HOME, 33, null, 'Goal Disallowed - offside')],
+      1,
+      0,
+    );
+    expect(validGoals(kept.incidents, new Map([[HOME, 1]]))).toHaveLength(1);
+    expect(momentMatches(rule('football.goal', { team: 'favorite' }), kept, watchedAll)).toBe(true);
+    // VAR inferido (sequence ≥ 100000) só marca o gol retirado
+    const inferred = { ...inc('var', HOME, 31, null, 'Goal cancelled'), sequence: 100_001 };
+    expect(validGoals([inc('goal', HOME, 30), inferred])).toHaveLength(1);
+    // dois gols perto do VAR: sai o do mesmo jogador
+    const a = inc('goal', HOME, 29, null, null, 'pa');
+    const b = inc('goal', HOME, 31, null, null, 'pb');
+    const v = { ...inc('var', HOME, 32, null, 'Goal Disallowed - handball'), personId: 'pa' };
+    expect(validGoals([a, b, v], new Map([[HOME, 1]]))).toEqual([b]);
+  });
+
+  it('parâmetro com valor fora do aceito deixa a regra sem suporte', () => {
+    expect(momentRuleSupported(rule('football.goal', { team: 'favourite' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('football.goal', { min_minute: Number.NaN }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('football.goal', { min_minute: '80' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('football.hat_trick', { min_goals: 0 }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('football.result', { outcome: 'won' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('football.result', { outcome: 'win', margin_min: 2 }) as never)).toBe(
+      true,
+    );
   });
 });

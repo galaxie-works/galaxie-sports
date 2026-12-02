@@ -48,6 +48,11 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
   it('aceita só fato e parâmetro conhecidos; o fato só vale no esporte dele', () => {
     expect(momentRuleSupported(rule('score.result', { team: 'favorite', sets: '3-2' }) as never)).toBe(true);
     expect(momentRuleSupported(rule('race.result', { team: 'favorite' }) as never)).toBe(false);
+    // o valor do parâmetro também é conferido, e `period` muda de sentido por fato
+    expect(momentRuleSupported(rule('score.period', { period: 'q4' }) as never)).toBe(true);
+    expect(momentRuleSupported(rule('score.period', { period: '1H' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { won_type: 'KO/TKO' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { minute_max: '1:00' }) as never)).toBe(true);
     expect(momentRuleSupported(rule('score.result', { foo: 1 }) as never)).toBe(false);
     const nba = game('nba', 100, 90, { q1: [25, 20], q2: [25, 20], q3: [25, 25], q4: [25, 25] });
     expect(momentMatches(rule('score.result', { team: 'favorite', outcome: 'win' }), nba, fan)).toBe(true);

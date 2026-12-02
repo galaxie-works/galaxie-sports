@@ -236,6 +236,7 @@ export async function upsertFan(
         country: input.country,
         locale: input.locale,
         favoriteTeamId: input.favoriteTeamId ?? null,
+        favoriteTeamSince: input.favoriteTeamId ? (sql`now()` as never) : null,
       })
       .onConflictDoUpdate({
         target: [fanProfile.tenantId, fanProfile.accountId, fanProfile.externalProfileId],
@@ -249,7 +250,12 @@ export async function upsertFan(
           ...ageFields,
           country: input.country,
           locale: input.locale,
-          ...(input.favoriteTeamId ? { favoriteTeamId: input.favoriteTeamId } : {}),
+          ...(input.favoriteTeamId
+            ? {
+                favoriteTeamId: input.favoriteTeamId,
+                favoriteTeamSince: favoriteSince(input.favoriteTeamId),
+              }
+            : {}),
           updatedAt: sql`now()`,
         },
       })
@@ -361,6 +367,11 @@ export async function findFanByExternal(
   return row ?? null;
 }
 
+/** Data da escolha do time do coração: muda só quando o time muda (reenviar o mesmo time não mexe). */
+const favoriteSince = (teamId: string) =>
+  sql`case when ${fanProfile.favoriteTeamId} is not distinct from ${teamId}::uuid
+           then ${fanProfile.favoriteTeamSince} else now() end` as never;
+
 /** O torcedor muda a visibilidade campo a campo e o time do coração. */
 export async function patchFan(
   db: Database,
@@ -374,7 +385,10 @@ export async function patchFan(
   opts: { adultOnly?: boolean } = {},
 ): Promise<boolean> {
   const set: Partial<typeof fanProfile.$inferInsert> = {};
-  if (patch.favoriteTeamId !== undefined) set.favoriteTeamId = patch.favoriteTeamId;
+  if (patch.favoriteTeamId !== undefined) {
+    set.favoriteTeamId = patch.favoriteTeamId;
+    set.favoriteTeamSince = patch.favoriteTeamId === null ? null : favoriteSince(patch.favoriteTeamId);
+  }
   const visibility = Object.fromEntries(
     Object.entries(patch.visibility ?? {}).filter(([, v]) => v !== undefined),
   );
@@ -441,6 +455,7 @@ export async function eraseFan(
         avatarHash: null,
         avatarCheckedAt: null,
         favoriteTeamId: null,
+        favoriteTeamSince: null,
         visibility: {},
         ageAssuranceProvider: null,
         guardianConsentId: null,

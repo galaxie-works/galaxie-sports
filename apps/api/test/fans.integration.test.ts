@@ -287,6 +287,18 @@ describe('identidade do torcedor (#937)', () => {
       favorite_team_id: team,
       visibility: { avatar: 'private', badges: 'private' },
     });
+    // a data da escolha do time (Gamificação, #1277) só muda quando o time muda
+    const since = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<{ since: Date | null }[]>`
+        select favorite_team_since as since from fan.profile where favorite_team_id = ${team}`;
+      await sql.end();
+      return row?.since ?? null;
+    };
+    const first = await since();
+    expect(first).not.toBeNull();
+    await me(token, 'PATCH', { favoriteTeamId: team });
+    expect(await since()).toEqual(first);
     // o torcedor não troca Apelido nem faixa
     const bad = await me(token, 'PATCH', { nickname: 'outro' });
     expect(bad.statusCode).toBe(400);
