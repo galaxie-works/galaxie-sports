@@ -971,12 +971,26 @@
     {
       "idx": 138,
       "version": "7",
+      "when": 1795076087489,
+      "tag": "0196_chat_aceite_diretrizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1795077760701,
+      "tag": "0197_moderacao_guarda_no_gatilho",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
       "when": 1795079236988,
       "tag": "0198_game_antifraude",
       "breakpoints": true
     },
     {
-      "idx": 139,
+      "idx": 141,
       "version": "7",
       "when": 1795079405936,
       "tag": "0199_game_antifraude_indices",
