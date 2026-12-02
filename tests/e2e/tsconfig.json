@@ -9,5 +9,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "tests", "playwright.config.ts"]
+  "include": ["src", "tests", "smoke", "playwright.config.ts", "playwright.smoke.config.ts"]
 }

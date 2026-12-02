@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "e2e": "node src/run.ts",
-    "e2e:report": "playwright show-report playwright-report"
+    "e2e:report": "playwright show-report playwright-report",
+    "smoke": "playwright test -c playwright.smoke.config.ts"
   },
   "devDependencies": {
     "@galaxie/billing": "workspace:*",

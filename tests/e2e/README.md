@@ -61,6 +61,28 @@ pnpm e2e
   `E2E_SMTP_PORT`, `E2E_MAILPIT_URL`.
 - Os e-mails que a demo mandou ficam em <http://localhost:8025>.
 
+## Smoke na produção (#1326)
+
+`smoke/prod.spec.ts`, com a configuração própria `playwright.smoke.config.ts` (sem banco, sem servidor, sem `setup`):
+de fora da VPS e **só GET**, o caminho que o cliente usa. API (`/health` e `/version` com a imagem que o deploy
+publicou), demo (`/api/version`), o exemplo público (`/example/team`) em pt-BR, en e es-AR sem erro de console,
+`/embed.js` com `etag` e cache, e o widget de referência desenhado numa página de portal que o próprio teste serve na
+origem do site (`page.route`). Cada teste falha se o navegador pedir outro método aos hosts da produção. O tempo de
+cada passo vai para o resumo do job.
+
+Roda no workflow `smoke-producao.yml`: depois de cada deploy (job `smoke` do `deploy.yml`) e de hora em hora. Vermelho
+não desfaz o deploy (quem derruba é o `infra/vps-telemetry/smoke.mjs`, dentro dos contêineres): manda o aviso por push.
+As URLs vêm das variáveis do repositório `SMOKE_SITE_URL` e `SMOKE_API_URL`; o widget, de `SMOKE_WIDGET_ID` e
+`SMOKE_WIDGET_KEY` (sem elas, o passo do widget fica de fora).
+
+```bash
+SMOKE_SITE_URL=https://platform.galaxiesports.com SMOKE_API_URL=https://api.galaxiesports.com \
+  pnpm --filter @galaxie/e2e-tests smoke
+```
+
+Para conferir o próprio teste na máquina, aponte as duas URLs para a API e a demo do `pnpm e2e` (`localhost:8180` e
+`localhost:3100`).
+
 ## Como depurar uma falha
 
 - **Relatório**: `pnpm --filter @galaxie/e2e-tests e2e:report` abre o `playwright-report/` da última execução.
