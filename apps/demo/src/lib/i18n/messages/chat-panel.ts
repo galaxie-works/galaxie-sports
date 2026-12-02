@@ -17,6 +17,8 @@ export default defineMessages(
     },
     room: {
       back: 'Voltar às salas',
+      peak: 'Pico desta sala: {n} pessoas ao mesmo tempo ({time}).',
+      overflow: 'A faixa do contrato estourou: {n} entrada(s) ficaram só leitura, a primeira às {time}.',
       live: 'Ao vivo: atualiza a cada 3 s',
       empty: 'Nenhuma mensagem ainda.',
       noRoom: 'Ninguém escreveu nesta sala ainda.',
@@ -142,6 +144,8 @@ export default defineMessages(
       },
       room: {
         back: 'Back to rooms',
+        peak: 'Peak in this room: {n} people at once ({time}).',
+        overflow: 'The contract tier was exceeded: {n} connection(s) joined read-only, the first at {time}.',
         live: 'Live: refreshes every 3 s',
         empty: 'No messages yet.',
         noRoom: 'Nobody has written in this room yet.',
@@ -266,6 +270,9 @@ export default defineMessages(
       },
       room: {
         back: 'Volver a las salas',
+        peak: 'Pico de esta sala: {n} personas a la vez ({time}).',
+        overflow:
+          'Se superó el rango del contrato: {n} conexión(es) entraron solo lectura, la primera a las {time}.',
         live: 'En vivo: se actualiza cada 3 s',
         empty: 'Todavía no hay mensajes.',
         noRoom: 'Nadie escribió en esta sala todavía.',

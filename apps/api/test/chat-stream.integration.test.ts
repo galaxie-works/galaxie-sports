@@ -4,11 +4,23 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applySanction, closeDb, createDb, event, runMigrations, sport, type Database } from '@galaxie/db';
+import {
+  applySanction,
+  chatOverflowInMonth,
+  closeDb,
+  createDb,
+  event,
+  readChatRoomStats,
+  runMigrations,
+  saveChatRoomStats,
+  sport,
+  type Database,
+} from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { buildServer } from '../src/server.js';
+import { RedisChatRoomStats } from '../src/chat/room-stats.js';
 import { openSse, type SseClient } from './sse-client.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -277,6 +289,34 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect((await send(baseB, veteran, fixture, 'sigo aqui')).status).toBe(201);
     // quem excedeu a faixa continua lendo
     await late.waitFor((m) => m.event === 'chat.batch', 3_000);
+
+    // pico da sala e estouro medidos no Valkey pelas duas instâncias, e gravados no banco (#987)
+    const tenantId = tenantIds.get(key)!;
+    const hash = `${keyPrefix}chat:stats:h:${tenantId}:${fixture}`;
+    let h: Record<string, string> = {};
+    for (let i = 0; i < 40 && h.peak !== '3'; i++) {
+      h = await redis.hgetall(hash);
+      if (h.peak !== '3') await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(h).toMatchObject({ peak: '3', overflow: '1' });
+    expect(Number(h.first_overflow_at)).toBeGreaterThan(0);
+    const stats = new RedisChatRoomStats(redis, keyPrefix);
+    await saveChatRoomStats(db, await stats.drain());
+    const saved = await readChatRoomStats(db, tenantId, fixture);
+    expect(saved).toMatchObject({ peakConnections: 3, overflowConnections: 1 });
+    expect(saved!.firstOverflowAt).toBeInstanceOf(Date);
+    // leitura velha (outra instância, gravação repetida) não volta o número para trás
+    await saveChatRoomStats(db, [
+      { ...saved!, peakConnections: 1, overflowConnections: 0, firstOverflowAt: null, peakAt: new Date() },
+    ]);
+    expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({
+      peakConnections: 3,
+      overflowConnections: 1,
+      peakAt: saved!.peakAt,
+      firstOverflowAt: saved!.firstOverflowAt,
+    });
+    const month = saved!.firstOverflowAt!.toISOString().slice(0, 7);
+    expect(await chatOverflowInMonth(db, tenantId, month)).toEqual({ rooms: 1, connections: 1 });
   });
 });
 

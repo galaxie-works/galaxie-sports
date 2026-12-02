@@ -85,6 +85,35 @@ export async function loadChatRoom(tenantId: string, fixtureId: string): Promise
   return rows[0] ? roomRow(rows[0]) : null;
 }
 
+export interface RoomStats {
+  peak: number;
+  peakAt: string | null;
+  overflow: number;
+  firstOverflowAt: string | null;
+}
+
+/** Pico da sala e estouro da faixa (#987); null se ninguém abriu a sala ainda. */
+export async function loadRoomStats(tenantId: string, fixtureId: string): Promise<RoomStats | null> {
+  const { rows } = await pool.query<{
+    peak: number;
+    peak_at: Date | null;
+    overflow: number;
+    first_overflow_at: Date | null;
+  }>(
+    `select peak_connections as peak, peak_at, overflow_connections as overflow, first_overflow_at
+       from chat.room_stats where tenant_id = $1 and event_id = $2`,
+    [tenantId, fixtureId],
+  );
+  const r = rows[0];
+  if (!r || r.peak <= 0) return null;
+  return {
+    peak: r.peak,
+    peakAt: r.peak_at?.toISOString() ?? null,
+    overflow: r.overflow,
+    firstOverflowAt: r.first_overflow_at?.toISOString() ?? null,
+  };
+}
+
 export interface PanelMessage {
   id: string;
   body: string;

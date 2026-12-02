@@ -232,3 +232,28 @@ export const chatGameMessage = chat.table(
     check('game_message_kind', inList('kind', CHAT_GAME_KINDS)),
   ],
 );
+
+/**
+ * Pico da Sala do Jogo (#987): o maior número de pessoas ligadas ao mesmo tempo na sala e quantas conexões entraram
+ * só leitura porque a faixa do cliente estourou (D6). Medido no Valkey a cada entrada e gravado de tempos em tempos
+ * (só cresce: duas instâncias gravando juntas não perdem nada). Só contagem: nenhum torcedor, sessão ou IP.
+ */
+export const chatRoomStats = chat.table(
+  'room_stats',
+  {
+    tenantId: tenantRef(),
+    /** `core.event.id`, sem chave estrangeira. */
+    eventId: uuid('event_id').notNull(),
+    peakConnections: integer('peak_connections').notNull().default(0),
+    peakAt: timestamp('peak_at', { withTimezone: true }),
+    /** Conexões que entraram só leitura pela faixa (cada reconexão conta de novo). */
+    overflowConnections: integer('overflow_connections').notNull().default(0),
+    firstOverflowAt: timestamp('first_overflow_at', { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'room_stats_pkey', columns: [t.tenantId, t.eventId] }),
+    index('room_stats_overflow_idx').on(t.tenantId, t.firstOverflowAt),
+    check('room_stats_counts', sql`${t.peakConnections} >= 0 and ${t.overflowConnections} >= 0`),
+  ],
+);

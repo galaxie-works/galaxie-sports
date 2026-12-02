@@ -271,6 +271,7 @@ export * from './game.js';
 export * from './game-predictions.js';
 export * from './game-achievements.js';
 export * from './sponsors.js';
+export * from './chat-room-stats.js';
 export * from './moderation-queue.js';
 export {
   listTenantAccessErrors,

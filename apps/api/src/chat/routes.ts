@@ -26,6 +26,7 @@ import {
   activeSanctions,
   CHAT_GAME_KINDS,
   holdContent,
+  saveChatRoomStats,
   type ChatStrictness,
   type Database,
 } from '@galaxie/db';
@@ -71,6 +72,8 @@ import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
+import { MemoryChatRoomStats, type ChatRoomStats } from './room-stats.js';
+import type { ModuleUsageMeter } from '../engage/module-usage.js';
 
 export interface ChatRoutesDeps {
   db: Database | undefined;
@@ -89,6 +92,12 @@ export interface ChatRoutesDeps {
   flood?: FloodGuard | undefined;
   /** Detecção de robô (#1290); sem ela, em memória. */
   bot?: BotGuard | undefined;
+  /** Pico por sala e estouro da faixa (#987); sem ele, em memória. */
+  roomStats?: ChatRoomStats | undefined;
+  /** Medição do módulo (#1018): o pico do mês do cliente. */
+  usage?: (() => ModuleUsageMeter | undefined) | undefined;
+  /** Grava o pico das salas a cada `ms`. Padrão 30 s. */
+  statsFlushMs?: number | undefined;
 }
 
 const MODULE = { module: 'live_chat' as const };
@@ -185,6 +194,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   reactionTimer.unref();
   app.addHook('onClose', async () => clearInterval(reactionTimer));
   const peak = deps.peak ?? new MemoryChatPeak(() => now().getTime());
+  const roomStats = deps.roomStats ?? new MemoryChatRoomStats(() => now().getTime());
   if (!deps.hub) {
     app.addHook('onReady', () => hub.start());
     app.addHook('onClose', () => hub.stop());
@@ -696,7 +706,34 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     gameKinds: (tenantId) => cachedKinds(tenantId),
     gameSnapshot: (fixtureId) => cachedGame(fixtureId),
     reactionTotals: (tenantId, fixtureId) => reactions.totals(`${tenantId}:${fixtureId}`),
+    stats: roomStats,
+    usage: deps.usage,
   });
+
+  // pico das salas (#987): o que o Valkey mediu vai para chat.room_stats; falhou, a sala volta para a próxima vez
+  const flushStats = async () => {
+    if (!deps.db) return;
+    for (let round = 0; round < 20; round++) {
+      const rows = await roomStats.drain(500);
+      if (!rows.length) return;
+      try {
+        await saveChatRoomStats(deps.db, rows);
+      } catch (err) {
+        await roomStats.requeue(rows).catch(() => {});
+        throw err;
+      }
+    }
+  };
+  if (deps.db) {
+    const timer = setInterval(() => {
+      flushStats().catch((err: unknown) => app.log.warn({ err }, 'chat: pico das salas'));
+    }, deps.statsFlushMs ?? 30_000);
+    timer.unref();
+    app.addHook('onClose', async () => {
+      clearInterval(timer);
+      await flushStats().catch((err: unknown) => app.log.warn({ err }, 'chat: pico das salas'));
+    });
+  }
 
   async function configBody(tenantId: string): Promise<ChatConfig> {
     const [cfg, g] = await Promise.all([readTenantConfig(db(), tenantId), settings.get()]);
