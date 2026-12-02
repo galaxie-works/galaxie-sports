@@ -39,7 +39,7 @@ export interface AiContextProps {
 /** O texto muda poucas vezes por jogo (cenário de véspera, resumo depois do apito): 5 minutos. */
 const CONTEXT_REFRESH_MS = 5 * 60_000;
 
-/** Contexto de IA do jogo: o cenário antes da partida e o resumo depois, no idioma do widget. */
+/** Contexto de IA do jogo, da corrida ou da luta: o cenário antes e o resumo depois, no idioma do widget. */
 export function AiContext({
   eventId,
   show = 'auto',
@@ -55,11 +55,13 @@ export function AiContext({
   // corrida na F1, luta no MMA, jogo nos demais (épico #731)
   const t = contextTexts(texts.context, event.data?.sport);
 
-  if (!context.data) {
+  // as palavras dependem do esporte do evento: espera a leitura dele para não trocar "jogo" por "corrida" na tela
+  const eventPending = event.loading && !event.data;
+  if (!context.data || eventPending) {
     return (
-      <WidgetFrame kind="ai_context" busy={context.loading}>
+      <WidgetFrame kind="ai_context" busy={context.loading || eventPending}>
         <h3 className="gs-title">{t.title}</h3>
-        {context.loading ? (
+        {context.loading || eventPending ? (
           <LoadingState lines={4} />
         ) : (
           <ErrorState error={context.error} onRetry={context.retry} />
@@ -78,7 +80,12 @@ export function AiContext({
   // F1: o nome do GP no lugar de "casa x fora" (a corrida tem o grid inteiro, não dois lados)
   const race = event.data?.sport === 'formula-1';
   const { home, away } = event.data && !race ? sidesOf(event.data) : { home: undefined, away: undefined };
-  const raceName = race ? (event.data?.stage?.name ?? event.data?.competition?.name ?? null) : null;
+  // o GP e a sessão ("GP de Las Vegas · Corrida"), como no resultado da corrida
+  const raceName = race
+    ? [event.data?.stage?.name ?? event.data?.competition?.name, event.data?.session?.name]
+        .filter(Boolean)
+        .join(' · ') || null
+    : null;
 
   return (
     <WidgetFrame kind="ai_context">
