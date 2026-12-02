@@ -669,6 +669,58 @@ describe('auditoria do espelho (change feed, prévias, filtros)', () => {
     const full = await runRawDiscovery(db, store, { denylist, full: true });
     expect(full).toMatchObject({ after: null, urls: first.urls + 3, added: 0 });
   });
+
+  it('--descobrir-raw anda por faixas de id e, interrompida no meio, continua de onde parou (#1380)', async () => {
+    const store = new PgAssetStore(db);
+    const denylist = new MediaDenylist();
+    // ponto de partida: tudo o que os testes anteriores gravaram já foi visto
+    await runRawDiscovery(db, store, { denylist });
+    const team = (id: number) => `https://media.api-sports.io/handball/teams/${id}.png`;
+    const ids = [201, 202, 203, 204, 205];
+    for (const id of ids)
+      await db.insert(apiResponse).values({
+        provider: 'api-sports',
+        sport: 'handball',
+        apiVersion: 'v1',
+        endpoint: '/teams',
+        params: {},
+        requestHash: randomBytes(8).toString('hex'),
+        statusCode: 200,
+        body: { response: [{ team: { id, logo: team(id) } }] },
+        bodyHash: randomBytes(8).toString('hex'),
+        fetchedAt: new Date(),
+      });
+    const registered = async (id: number) =>
+      (
+        await db
+          .select()
+          .from(asset)
+          .where(eq(asset.sourceUrl, team(id)))
+      ).length;
+
+    // a 3ª faixa falha (como o tempo esgotado na produção): as duas primeiras já ficaram registradas e com posição
+    const range = store.discoverFromRawRange.bind(store);
+    let calls = 0;
+    store.discoverFromRawRange = async (from, to) => {
+      if (++calls === 3) throw new Error('canceling statement due to statement timeout');
+      return range(from, to);
+    };
+    await expect(runRawDiscovery(db, store, { denylist, chunk: 1 })).rejects.toThrow(/statement timeout/);
+    expect(await registered(201)).toBe(1);
+    expect(await registered(202)).toBe(1);
+    expect(await registered(203)).toBe(0);
+
+    // a próxima execução retoma da posição gravada, não do começo
+    calls = 0;
+    store.discoverFromRawRange = range;
+    const resumed = await runRawDiscovery(db, store, { denylist, chunk: 1 });
+    expect(resumed).toMatchObject({ resumed: true, chunks: 3, added: 3 });
+    for (const id of ids) expect(await registered(id)).toBe(1);
+
+    // e a seguinte já parte da marca concluída
+    const next = await runRawDiscovery(db, store, { denylist, chunk: 1 });
+    expect(next).toMatchObject({ resumed: false, chunks: 0, added: 0, after: resumed.watermark });
+  });
 });
 
 describe('cursor do espelho no Postgres (ops.sync_cursor)', () => {
