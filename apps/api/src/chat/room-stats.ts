@@ -50,8 +50,8 @@ redis.call('SADD', KEYS[4], ARGV[6])
 return {r, t}`;
 
 const RENEW_SCRIPT = `
-redis.call('ZADD', KEYS[1], 'XX', ARGV[1], ARGV[2])
-redis.call('ZADD', KEYS[2], 'XX', ARGV[1], ARGV[2])
+redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2])
+redis.call('ZADD', KEYS[2], ARGV[1], ARGV[2])
 redis.call('PEXPIRE', KEYS[1], ARGV[3])
 redis.call('PEXPIRE', KEYS[2], ARGV[3])
 return 1`;
@@ -163,6 +163,12 @@ export class MemoryChatRoomStats implements ChatRoomStats {
     return set;
   }
 
+  private drop(map: Map<string, Map<string, number>>, key: string, connectionId: string) {
+    const set = map.get(key);
+    set?.delete(connectionId);
+    if (set && !set.size) map.delete(key);
+  }
+
   async join(tenantId: string, fixtureId: string, connectionId: string, overflow: boolean) {
     const member = `${tenantId}:${fixtureId}`;
     const t = this.now();
@@ -176,22 +182,22 @@ export class MemoryChatRoomStats implements ChatRoomStats {
       h.overflow = String(Number(h.overflow ?? 0) + 1);
       h.first_overflow_at ??= String(t);
     }
+    h.touched = String(t);
     this.hashes.set(member, h);
     this.dirty.add(member);
     return { room: room.size, tenant: tenant.size };
   }
 
   async renew(tenantId: string, fixtureId: string, connectionId: string) {
+    // sem "só se existir": uma conexão que perdeu a vaga (Valkey piscou, heartbeat atrasou) volta a contar
     const exp = this.now() + ROOM_LEASE_MS;
-    const room = this.rooms.get(`${tenantId}:${fixtureId}`);
-    if (room?.has(connectionId)) room.set(connectionId, exp);
-    const tenant = this.tenants.get(tenantId);
-    if (tenant?.has(connectionId)) tenant.set(connectionId, exp);
+    this.live(this.rooms, `${tenantId}:${fixtureId}`).set(connectionId, exp);
+    this.live(this.tenants, tenantId).set(connectionId, exp);
   }
 
   async leave(tenantId: string, fixtureId: string, connectionId: string) {
-    this.rooms.get(`${tenantId}:${fixtureId}`)?.delete(connectionId);
-    this.tenants.get(tenantId)?.delete(connectionId);
+    this.drop(this.rooms, `${tenantId}:${fixtureId}`, connectionId);
+    this.drop(this.tenants, tenantId, connectionId);
   }
 
   async drain(max = 500) {
@@ -200,6 +206,12 @@ export class MemoryChatRoomStats implements ChatRoomStats {
       this.dirty.delete(m);
       const r = reading(m, this.hashes.get(m) ?? {});
       if (r) out.push(r);
+      if (!this.live(this.rooms, m).size) this.rooms.delete(m);
+    }
+    // como o PEXPIRE do Valkey: sala sem entrada há 2 dias sai da memória (o banco já tem a leitura)
+    const t = this.now();
+    for (const [m, h] of this.hashes) {
+      if (t - Number(h.touched ?? 0) > STATS_TTL_MS && !this.dirty.has(m)) this.hashes.delete(m);
     }
     return out;
   }

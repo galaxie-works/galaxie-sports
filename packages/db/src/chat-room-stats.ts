@@ -2,8 +2,9 @@
  * Pico da Sala do Jogo (#987): grava o que o Valkey mediu (só cresce, então duas instâncias gravando juntas ou a
  * mesma leitura gravada de novo não estragam nada) e lê para o painel e o relatório. Só contagem.
  */
-import { and, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { tenant } from './schema/api.js';
 import { chatRoomStats } from './schema/chat.js';
 
 export interface ChatRoomStatsReading {
@@ -38,10 +39,17 @@ export async function saveChatRoomStats(db: Database, rows: ChatRoomStatsReading
           },
     );
   }
+  // cliente apagado entre a medição e a gravação: a linha dele sai (senão a FK derruba o lote inteiro a cada rodada)
+  const ids = [...new Set([...merged.values()].map((r) => r.tenantId))];
+  const alive = new Set(
+    (await db.select({ id: tenant.id }).from(tenant).where(inArray(tenant.id, ids))).map((r) => r.id),
+  );
+  const values = [...merged.values()].filter((r) => alive.has(r.tenantId));
+  if (!values.length) return;
   const t = chatRoomStats;
   await db
     .insert(t)
-    .values([...merged.values()])
+    .values(values)
     .onConflictDoUpdate({
       target: [t.tenantId, t.eventId],
       set: {

@@ -41,7 +41,8 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           loadRoomStats(ctx.tenant.id, fixtureId),
         ]);
         const messages = room ? await loadRoomMessages(ctx.tenant.id, room.roomId) : [];
-        const clock = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+        const clock = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
+        const num = new Intl.NumberFormat(locale);
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>
           MUTE_MINUTES.filter((m) => allowed(ctx, rule, { ...place, durationSec: m * 60 }).ok);
@@ -69,14 +70,14 @@ async function Room({ fixtureId }: { fixtureId: string }) {
               <div className="flex flex-col gap-1 text-sm">
                 <p className="text-muted-foreground">
                   {fill(T.room.peak, {
-                    n: stats.peak,
+                    n: num.format(stats.peak),
                     time: stats.peakAt ? clock.format(new Date(stats.peakAt)) : '–',
                   })}
                 </p>
                 {stats.overflow > 0 ? (
                   <p className="text-destructive" role="status">
                     {fill(T.room.overflow, {
-                      n: stats.overflow,
+                      n: num.format(stats.overflow),
                       time: stats.firstOverflowAt ? clock.format(new Date(stats.firstOverflowAt)) : '–',
                     })}
                   </p>

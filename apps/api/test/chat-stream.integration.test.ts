@@ -317,6 +317,14 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     });
     const month = saved!.firstOverflowAt!.toISOString().slice(0, 7);
     expect(await chatOverflowInMonth(db, tenantId, month)).toEqual({ rooms: 1, connections: 1 });
+    // cliente apagado com a leitura ainda no Valkey: a linha dele sai e o resto do lote grava
+    const ghost = '00000000-0000-4000-8000-0000000009ee';
+    await saveChatRoomStats(db, [
+      { ...saved!, tenantId: ghost, peakConnections: 9 },
+      { ...saved!, peakConnections: 4, peakAt: new Date() },
+    ]);
+    expect(await readChatRoomStats(db, ghost, fixture)).toBeNull();
+    expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({ peakConnections: 4 });
   });
 });
 
