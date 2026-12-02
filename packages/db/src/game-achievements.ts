@@ -8,7 +8,7 @@
  * uma vez só, a participação que entra uma vez por partida). Reprocessar o mesmo fato não chega aqui de novo, e o
  * Degrau e a Carta têm chave única de qualquer forma.
  */
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
@@ -568,7 +568,14 @@ export interface GameWatchedCandidate {
   startsAt: Date;
   presentMs: number;
   eventMs: number;
+  /** Time do coração para este jogo: null se não há, ou se foi escolhido depois do início dele (#1277). */
+  favoriteTeamId: string | null;
 }
+
+/** Time do coração que vale para um jogo que começou em `startsAt`: o escolhido depois do início não vale. */
+const FAVORITE_FOR_EVENT = (startsAt: SQL) =>
+  sql`case when p.favorite_team_since is null or p.favorite_team_since <= ${startsAt}
+           then p.favorite_team_id end`;
 
 /**
  * Perfis que assistiram a jogos encerrados entre `since` e `until` (a janela de correção), nos clientes com a
@@ -595,6 +602,7 @@ export async function watchedCandidates(
     starts_at: string | Date;
     present_ms: string;
     event_ms: string;
+    favorite_team_id: string | null;
   }>(sql`
     with recent as (
       select distinct w.event_id from fan.presence_window w
@@ -614,6 +622,7 @@ export async function watchedCandidates(
          and real_end > real_start
     )
     select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
+           ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -625,7 +634,8 @@ export async function watchedCandidates(
          select 1 from game.participation_daily pd
           where pd.tenant_id = w.tenant_id and pd.profile_id = w.profile_id
             and pd.action = 'watched' and pd.ref = 'event:' || d.id::text)
-     group by w.tenant_id, w.profile_id, p.country, d.id, d.sport, d.starts_at, d.real_start, d.real_end
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, d.id, d.sport,
+              d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
            >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))`);
   return rows.map((r) => ({
@@ -637,6 +647,7 @@ export async function watchedCandidates(
     startsAt: new Date(r.starts_at),
     presentMs: Number(r.present_ms),
     eventMs: Number(r.event_ms),
+    favoriteTeamId: r.favorite_team_id,
   }));
 }
 
@@ -768,9 +779,7 @@ export async function readProgramCatalog(
   return [...out.values()];
 }
 
-export interface GameMomentCandidate extends GameWatchedCandidate {
-  favoriteTeamId: string | null;
-}
+export type GameMomentCandidate = GameWatchedCandidate;
 
 /**
  * Perfis com presença em jogos de futebol encerrados entre `since` e `until` (a janela de correção), nos clientes com
@@ -816,7 +825,9 @@ export async function momentCandidates(
          and real_end <= ${window.until.toISOString()}::timestamptz
          and real_end > real_start
     )
-    select w.tenant_id, w.profile_id, p.country, p.favorite_team_id, d.id as event_id, d.sport, d.starts_at,
+    select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
+           -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance)
+           ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -827,7 +838,8 @@ export async function momentCandidates(
      where not exists (
          select 1 from game.moment_counted mc
           where mc.tenant_id = w.tenant_id and mc.profile_id = w.profile_id and mc.event_id = d.id)
-     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, d.id, d.sport, d.starts_at, d.real_start, d.real_end`);
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, d.id, d.sport,
+              d.starts_at, d.real_start, d.real_end`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
     profileId: r.profile_id,
@@ -860,8 +872,16 @@ export interface GameMomentMatch {
     detail: string | null;
     participantId: string | null;
     personId: string | null;
+    shootout: boolean;
   }[];
-  stateLog: { toStatus: string; occurredAt: Date }[];
+  stateLog: {
+    fromStatus: string | null;
+    toStatus: string;
+    reason: string;
+    statusDetail: string | null;
+    occurredAt: Date;
+  }[];
+  startsAt: Date | null;
 }
 
 export async function momentMatch(
@@ -873,7 +893,8 @@ export async function momentMatch(
     status: string;
     status_detail: string | null;
     score: GameMomentMatch['score'];
-  }>(sql`select sport, status, status_detail, score from core.event where id = ${eventId}`);
+    starts_at: string | Date | null;
+  }>(sql`select sport, status, status_detail, score, starts_at from core.event where id = ${eventId}`);
   if (!ev) return null;
   const participants = await db.execute<{ participant_id: string; side: string }>(
     sql`select participant_id, side from core.event_participant where event_id = ${eventId}`,
@@ -886,10 +907,19 @@ export async function momentMatch(
     detail: string | null;
     participant_id: string | null;
     person_id: string | null;
-  }>(sql`select sequence, minute, extra, type, detail, participant_id, person_id
+    shootout: boolean;
+  }>(sql`select sequence, minute, extra, type, detail, participant_id, person_id,
+                coalesce(lower(trim(data->>'comments')) = 'penalty shootout', false) as shootout
            from core.event_incident where event_id = ${eventId} order by sequence`);
-  const log = await db.execute<{ to_status: string; occurred_at: string | Date }>(
-    sql`select to_status, occurred_at from core.event_state_log where event_id = ${eventId} order by occurred_at`,
+  const log = await db.execute<{
+    from_status: string | null;
+    to_status: string;
+    reason: string;
+    status_detail: string | null;
+    occurred_at: string | Date;
+  }>(
+    sql`select from_status, to_status, reason, payload->>'statusDetail' as status_detail, occurred_at
+          from core.event_state_log where event_id = ${eventId} order by occurred_at`,
   );
   return {
     sport: ev.sport,
@@ -905,8 +935,16 @@ export async function momentMatch(
       detail: i.detail,
       participantId: i.participant_id,
       personId: i.person_id,
+      shootout: i.shootout,
     })),
-    stateLog: log.map((l) => ({ toStatus: l.to_status, occurredAt: new Date(l.occurred_at) })),
+    stateLog: log.map((l) => ({
+      fromStatus: l.from_status,
+      toStatus: l.to_status,
+      reason: l.reason,
+      statusDetail: l.status_detail,
+      occurredAt: new Date(l.occurred_at),
+    })),
+    startsAt: ev.starts_at ? new Date(ev.starts_at) : null,
   };
 }
 
@@ -1007,10 +1045,11 @@ export async function whereEvent(
 /** Time do coração do Perfil (null sem time ou sem Perfil). */
 export async function profileFavoriteTeam(
   db: Pick<Database, 'execute'>,
-  key: { tenantId: string; profileId: string },
+  key: { tenantId: string; profileId: string; startsAt: Date },
 ): Promise<string | null> {
   const [row] = await db.execute<{ favorite_team_id: string | null }>(
-    sql`select favorite_team_id from fan.profile where tenant_id = ${key.tenantId} and id = ${key.profileId}`,
+    sql`select ${FAVORITE_FOR_EVENT(sql`${key.startsAt.toISOString()}::timestamptz`)} as favorite_team_id
+          from fan.profile p where p.tenant_id = ${key.tenantId} and p.id = ${key.profileId}`,
   );
   return row?.favorite_team_id ?? null;
 }

@@ -1,7 +1,8 @@
 -- #1280 (épico #1273): contagem distinct e streak das Conquistas. Só expande.
 -- game.achievement_progress_key guarda as chaves vistas (competição, mês, time...) por Perfil, Conquista e temporada;
--- streak_len e streak_last no progresso guardam a sequência atual. No fim, liga as 60 Conquistas do Catálogo que
--- esperavam só a contagem (filtra pelo motivo exato da importação, para não religar o que alguém desligou).
+-- streak_len e streak_last no progresso guardam a sequência atual. No fim, liga 45 das 60 Conquistas do Catálogo que
+-- esperavam só a contagem (filtra pelo motivo exato da importação, para não religar o que alguém desligou). As outras
+-- 15 são de Palpite em esporte que ainda não tem Palpite no app (PREDICTION_SPORTS) e ficam inativas com esse motivo.
 CREATE TABLE "game"."achievement_progress_key" (
 	"tenant_id" uuid NOT NULL,
 	"program_country" text NOT NULL,
@@ -27,16 +28,13 @@ UPDATE "game"."catalog_achievement"
   'afl.explorer.all_teams',
   'afl.explorer.months',
   'afl.loyalty.favorite_streak',
-  'afl.predictions.hit_streak',
   'american_football.explorer.months',
   'american_football.explorer.teams',
   'american_football.loyalty.favorite_streak',
   'american_football.predictions.hit_streak',
-  'baseball.explorer.competitions',
   'baseball.explorer.countries',
   'baseball.explorer.months',
   'baseball.loyalty.favorite_streak',
-  'baseball.predictions.hit_streak',
   'basketball.explorer.competitions',
   'basketball.explorer.countries',
   'basketball.explorer.months',
@@ -56,32 +54,42 @@ UPDATE "game"."catalog_achievement"
   'football.loyalty.favorite_streak',
   'football.predictions.hit_streak',
   'formula_1.explorer.months',
-  'formula_1.predictions.hit_streak',
-  'handball.explorer.competitions',
   'handball.explorer.months',
   'handball.loyalty.favorite_streak',
-  'handball.predictions.hit_streak',
-  'hockey.explorer.competitions',
   'hockey.explorer.countries',
   'hockey.explorer.months',
   'hockey.loyalty.favorite_streak',
-  'hockey.predictions.hit_streak',
   'mma.explorer.countries',
   'mma.explorer.months',
-  'mma.explorer.months_predicted',
-  'mma.predictions.hit_streak',
   'nba.explorer.months',
   'nba.explorer.teams',
   'nba.loyalty.favorite_streak',
   'nba.predictions.hit_streak',
-  'rugby.explorer.competitions',
   'rugby.explorer.months',
   'rugby.explorer.teams',
   'rugby.loyalty.favorite_streak',
+  'volleyball.explorer.months',
+  'volleyball.loyalty.favorite_streak'
+);
+--> statement-breakpoint
+UPDATE "game"."catalog_achievement"
+   SET "inactive_reason" = 'Importada inativa: o esporte ainda não tem Palpite no app (#904).'
+ WHERE "active" = false
+   AND "inactive_reason" = 'Importada inativa: o motor ainda não lê contagem distinct/streak (#1280).'
+   AND "id" IN (
+  'afl.predictions.hit_streak',
+  'baseball.explorer.competitions',
+  'baseball.predictions.hit_streak',
+  'formula_1.predictions.hit_streak',
+  'handball.explorer.competitions',
+  'handball.predictions.hit_streak',
+  'hockey.explorer.competitions',
+  'hockey.predictions.hit_streak',
+  'mma.explorer.months_predicted',
+  'mma.predictions.hit_streak',
+  'rugby.explorer.competitions',
   'rugby.predictions.hit_streak',
   'rugby.predictions.round_streak',
   'volleyball.explorer.competitions',
-  'volleyball.explorer.months',
-  'volleyball.loyalty.favorite_streak',
   'volleyball.predictions.hit_streak'
 );

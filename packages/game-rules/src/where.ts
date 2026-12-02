@@ -93,11 +93,15 @@ export function localClock(at: Date, timeZone: string): { minutes: number; weekd
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-/** A janela `from`..`to` (inclusive, em minutos do dia) contém `m`? Cruza a meia-noite quando `from` > `to`. */
+/**
+ * A janela `from`..`to` (em minutos do dia) contém `m`? Meio aberta: inclui `from` e exclui `to`, para janelas
+ * vizinhas (00:00–06:00 e 06:00–12:00) não contarem o mesmo jogo às 06:00 nas duas. Cruza a meia-noite quando
+ * `from` > `to`.
+ */
 export function inLocalWindow(m: number, from: string, to: string): boolean {
   const f = toMinutes(from);
   const t = toMinutes(to);
-  return f <= t ? m >= f && m <= t : m >= f || m <= t;
+  return f <= t ? m >= f && m < t : m >= f || m < t;
 }
 
 /** O jogo e o torcedor atendem ao `where`? */
