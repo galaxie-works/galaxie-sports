@@ -166,6 +166,7 @@ export async function upsertFan(
         guardianStatus: fanProfile.guardianStatus,
         guardianConsentId: fanProfile.guardianConsentId,
         guardianFeatures: fanProfile.guardianFeatures,
+        country: fanProfile.country,
         avatarUrl: fanProfile.avatarUrl,
         avatarStatus: fanProfile.avatarStatus,
         avatarRef: fanProfile.avatarRef,
@@ -217,10 +218,12 @@ export async function upsertFan(
           ageAssuranceProvider: input.ageAssurance.provider,
         };
     // a autorização dada pelo fluxo da Galaxie (#1108) tem prova aqui e vale mais que o token: o pedido seguinte do
-    // cliente sem o bloco `guardian` não a desfaz. Só o `revoked` explícito do cliente desfaz (revogação, #1112).
+    // cliente sem o bloco `guardian` não a desfaz. Só o `revoked` explícito do cliente desfaz (revogação, #1112). A
+    // prova vale para a ficha do país em que foi dada: mudou o país, ela cai e o responsável autoriza de novo.
     const keepGalaxieGuardian =
       before?.guardianStatus === 'granted' &&
       isGalaxieConsentId(before.guardianConsentId) &&
+      before.country === input.country &&
       input.guardian.status !== 'revoked';
     const guardian = keepGalaxieGuardian
       ? {

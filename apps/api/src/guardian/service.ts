@@ -84,63 +84,69 @@ export async function openGuardianRequest(
     now: Date;
   },
 ): Promise<RequestOutcome> {
-  const [profile] = await db
-    .select({
-      band: fanProfile.ageBand,
-      bandDetail: fanProfile.ageBandDetail,
-      frozenAt: fanProfile.ageFrozenAt,
-      guardianStatus: fanProfile.guardianStatus,
-      guardianConsentId: fanProfile.guardianConsentId,
-      country: fanProfile.country,
-      locale: fanProfile.locale,
-      client: tenantTable.name,
-    })
-    .from(fanProfile)
-    .innerJoin(tenantTable, eq(tenantTable.id, fanProfile.tenantId))
-    .where(
-      and(
-        eq(fanProfile.tenantId, input.tenantId),
-        eq(fanProfile.id, input.profileId),
-        isNull(fanProfile.deletedAt),
-      ),
-    )
-    .limit(1);
-  if (!profile) return { ok: false, reason: 'no_profile' };
-  const policy = await policyForFan(db, input.tenantId, profile.country);
-  const [denied] = await db
-    .select({ at: fanGuardianRequest.decidedAt })
-    .from(fanGuardianRequest)
-    .where(
-      and(
-        eq(fanGuardianRequest.tenantId, input.tenantId),
-        eq(fanGuardianRequest.profileId, input.profileId),
-        eq(fanGuardianRequest.status, 'denied'),
-      ),
-    )
-    .orderBy(desc(fanGuardianRequest.decidedAt))
-    .limit(1);
-  const check = guardianRequestCheck({
-    policy,
-    // congelada vale a larga gravada (a de menor); senão a fina, ou a larga de antes do #1105
-    band: profile.frozenAt !== null ? profile.band : (profile.bandDetail ?? profile.band),
-    grantedByGalaxie: profile.guardianStatus === 'granted' && isGalaxieConsentId(profile.guardianConsentId),
-    minorVoice: input.minorVoice,
-    lastDeniedAt: denied?.at ?? null,
-    now: input.now,
-  });
-  if (!check.ok) return check;
-  const method: GuardianMethod = guardianMethodFor(policy!);
-  const contactHash = hasher.hash(input.email);
-  const token = newGuardianToken();
-  const expiresAt = new Date(input.now.getTime() + GUARDIAN_LINK_TTL_MS);
-  const day = new Date(input.now.getTime() - 86_400_000);
-  const hour = new Date(input.now.getTime() - 3_600_000);
-
   return db.transaction(async (tx) => {
     // um pedido por Perfil de cada vez, e o contato contado com todos os Perfis do cliente
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`fan.guardian_request:${input.tenantId}`}, 0))`,
     );
+    // o Perfil lido e travado aqui dentro: a decisão do responsável trava a mesma linha antes do pedido (sem corrida
+    // entre um pedido novo e uma autorização que acabou de entrar)
+    await tx
+      .select({ id: fanProfile.id })
+      .from(fanProfile)
+      .where(and(eq(fanProfile.tenantId, input.tenantId), eq(fanProfile.id, input.profileId)))
+      .for('update');
+    const [profile] = await tx
+      .select({
+        band: fanProfile.ageBand,
+        bandDetail: fanProfile.ageBandDetail,
+        frozenAt: fanProfile.ageFrozenAt,
+        guardianStatus: fanProfile.guardianStatus,
+        guardianConsentId: fanProfile.guardianConsentId,
+        country: fanProfile.country,
+        locale: fanProfile.locale,
+        client: tenantTable.name,
+      })
+      .from(fanProfile)
+      .innerJoin(tenantTable, eq(tenantTable.id, fanProfile.tenantId))
+      .where(
+        and(
+          eq(fanProfile.tenantId, input.tenantId),
+          eq(fanProfile.id, input.profileId),
+          isNull(fanProfile.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (!profile) return { ok: false, reason: 'no_profile' } as const;
+    const policy = await policyForFan(db, input.tenantId, profile.country);
+    const [denied] = await tx
+      .select({ at: fanGuardianRequest.decidedAt })
+      .from(fanGuardianRequest)
+      .where(
+        and(
+          eq(fanGuardianRequest.tenantId, input.tenantId),
+          eq(fanGuardianRequest.profileId, input.profileId),
+          eq(fanGuardianRequest.status, 'denied'),
+        ),
+      )
+      .orderBy(desc(fanGuardianRequest.decidedAt))
+      .limit(1);
+    const check = guardianRequestCheck({
+      policy,
+      // congelada vale a larga gravada (a de menor); senão a fina, ou a larga de antes do #1105
+      band: profile.frozenAt !== null ? profile.band : (profile.bandDetail ?? profile.band),
+      grantedByGalaxie: profile.guardianStatus === 'granted' && isGalaxieConsentId(profile.guardianConsentId),
+      minorVoice: input.minorVoice,
+      lastDeniedAt: denied?.at ?? null,
+      now: input.now,
+    });
+    if (!check.ok) return check;
+    const method: GuardianMethod = guardianMethodFor(policy!);
+    const contactHash = hasher.hash(input.email);
+    const token = newGuardianToken();
+    const expiresAt = new Date(input.now.getTime() + GUARDIAN_LINK_TTL_MS);
+    const day = new Date(input.now.getTime() - 86_400_000);
+    const hour = new Date(input.now.getTime() - 3_600_000);
     const [[perProfile], [perContact], [perTenant]] = await Promise.all([
       tx
         .select({ n: count() })
@@ -361,6 +367,19 @@ export async function decideGuardianRequest(
   return db.transaction(async (tx) => {
     const [row] = await pendingByToken(tx, token);
     if (!row) return { ok: false, reason: 'invalid_link' } as const;
+    // Perfil antes do pedido, na mesma ordem do `openGuardianRequest` (sem deadlock e sem corrida com um pedido novo).
+    // Excluído enquanto o link esperava: nada a autorizar
+    const [profile] = await tx
+      .select({ id: fanProfile.id, country: fanProfile.country })
+      .from(fanProfile)
+      .where(
+        and(
+          eq(fanProfile.tenantId, row.tenantId),
+          eq(fanProfile.id, row.profileId),
+          isNull(fanProfile.deletedAt),
+        ),
+      )
+      .for('update');
     const [locked] = await tx
       .select({ status: fanGuardianRequest.status })
       .from(fanGuardianRequest)
@@ -399,19 +418,8 @@ export async function decideGuardianRequest(
     if (!features) return { ok: false, reason: 'features_required' } as const;
     if (row.method !== 'self_declared') return { ok: false, reason: 'verification_required' } as const;
 
-    // o Perfil foi excluído enquanto o link esperava: nada a autorizar
-    const [profile] = await tx
-      .select({ id: fanProfile.id })
-      .from(fanProfile)
-      .where(
-        and(
-          eq(fanProfile.tenantId, row.tenantId),
-          eq(fanProfile.id, row.profileId),
-          isNull(fanProfile.deletedAt),
-        ),
-      )
-      .for('update');
-    if (!profile) {
+    // sem Perfil, ou o país mudou depois do pedido (a ficha e o método do link eram os do país antigo)
+    if (!profile || profile.country !== row.country) {
       await tx
         .update(fanGuardianRequest)
         .set({ status: 'expired', decidedAt: input.now, updatedAt: sql`now()` })

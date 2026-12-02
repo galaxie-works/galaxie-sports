@@ -218,6 +218,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     await expect(
       sql`update fan.guardian_consent set features = '{read}' where id = ${consent!.id}`,
     ).rejects.toThrow(/só inserção/);
+    // apagar o pedido direto não leva a prova junto (só a exclusão do Perfil ou do cliente apaga)
+    await expect(sql`delete from fan.guardian_request where id = ${req!.id}`).rejects.toThrow(/foreign key/);
     // o próximo token do cliente, sem o bloco `guardian`, não desfaz a autorização da Galaxie
     const again = await fanToken(t.key, {
       externalAccountId: `acc_${fanSeq}`,
@@ -247,6 +249,37 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       guardian_features: null,
     });
     expect((await wallet(revoked.token)).json().age_gate.reason).toBe('guardian_consent');
+  });
+
+  it('mudou o país: a autorização da Galaxie cai e o link aberto deixa de valer', async () => {
+    const t = await tenantKey('guardiao-pais');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    expect((await grant(linkSecret(outbox.at(-1)))).statusCode).toBe(200);
+    const moved = await fanToken(t.key, {
+      externalAccountId: `acc_${fanSeq}`,
+      externalProfileId: `prof_${fanSeq}`,
+      country: 'AR',
+      locale: 'es-AR',
+    });
+    expect(moved.profileId).toBe(fan.profileId);
+    const [profile] = await sql`select guardian_status, guardian_consent_id, guardian_features
+      from fan.profile where id = ${fan.profileId}`;
+    expect(profile).toMatchObject({ guardian_consent_id: null, guardian_features: null });
+    expect(profile!.guardian_status).not.toBe('granted');
+
+    // pedido aberto num país e o Perfil mudou de país antes da decisão: o link não autoriza
+    const other = await fanToken(t.key);
+    await ask(other.token);
+    const secret = linkSecret(outbox.at(-1));
+    await fanToken(t.key, {
+      externalAccountId: `acc_${fanSeq}`,
+      externalProfileId: `prof_${fanSeq}`,
+      country: 'AR',
+      locale: 'es-AR',
+    });
+    expect((await grant(secret)).statusCode).toBe(404);
+    expect((await latest(other.token)).json().data.status).toBe('expired');
   });
 
   it('negou: o adolescente vê `denied` e só pede de novo depois de 30 dias', async () => {

@@ -571,7 +571,9 @@ export const fanGuardianConsent = fan.table(
       name: 'guardian_consent_request_fk',
       columns: [t.tenantId, t.requestId],
       foreignColumns: [fanGuardianRequest.tenantId, fanGuardianRequest.id],
-    }).onDelete('cascade'),
+      // sem cascata: apagar o pedido direto não leva a prova junto. `no action` confere no fim do comando, então a
+      // exclusão do Perfil ou do cliente (que apaga os dois em cascata) continua passando
+    }),
     uniqueIndex('guardian_consent_request_uq').on(t.tenantId, t.requestId),
     index('guardian_consent_profile_idx').on(t.tenantId, t.profileId, t.grantedAt),
     check('guardian_consent_method', inList('method', GUARDIAN_CONSENT_METHODS)),

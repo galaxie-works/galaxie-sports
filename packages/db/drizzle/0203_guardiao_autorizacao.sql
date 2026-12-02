@@ -52,7 +52,7 @@ CREATE TABLE "fan"."guardian_request" (
 ALTER TABLE "fan"."profile" ADD COLUMN "guardian_features" text[];--> statement-breakpoint
 ALTER TABLE "fan"."guardian_consent" ADD CONSTRAINT "guardian_consent_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan"."guardian_consent" ADD CONSTRAINT "guardian_consent_profile_fk" FOREIGN KEY ("tenant_id","profile_id") REFERENCES "fan"."profile"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "fan"."guardian_consent" ADD CONSTRAINT "guardian_consent_request_fk" FOREIGN KEY ("tenant_id","request_id") REFERENCES "fan"."guardian_request"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "fan"."guardian_consent" ADD CONSTRAINT "guardian_consent_request_fk" FOREIGN KEY ("tenant_id","request_id") REFERENCES "fan"."guardian_request"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan"."guardian_request" ADD CONSTRAINT "guardian_request_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan"."guardian_request" ADD CONSTRAINT "guardian_request_profile_fk" FOREIGN KEY ("tenant_id","profile_id") REFERENCES "fan"."profile"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "guardian_consent_request_uq" ON "fan"."guardian_consent" USING btree ("tenant_id","request_id");--> statement-breakpoint
