@@ -356,9 +356,6 @@ export async function creditPoints(
     const band = await activeAgeBand(tx, input);
     if (!band) return { ok: false, error: 'profile_not_found' };
     if (band === 'under13') return { ok: false, error: 'age_restricted' };
-    // Perfil congelado pelo antifraude (#934) não ganha Pontos da Gamificação até alguém liberar
-    if (input.source === 'gamification' && (await isProfileFrozen(tx, input)))
-      return { ok: false, error: 'frozen' };
     const dup = await existingEntry(tx, input, input.source, input.sourceEvent, input.reason);
     // evento já estornado (palpite recalculado usa um `sourceEvent` novo, ex.: `palpite:1:v2`)
     if (dup)
@@ -371,6 +368,10 @@ export async function creditPoints(
       .from(fanPointsRevokedEvent)
       .where(revokedWhere(input));
     if (revoked) return { ok: false, error: 'reverted' };
+    // Perfil congelado pelo antifraude (#934) não ganha Pontos da Gamificação até alguém liberar; vem depois da
+    // repetição, que continua devolvendo o lançamento já feito
+    if (input.source === 'gamification' && (await isProfileFrozen(tx, input)))
+      return { ok: false, error: 'frozen' };
     // só cria a carteira quando vai creditar: crédito recusado não deixa carteira vazia (nem linha no Ranking)
     const current = (await lockWallet(tx, input))!;
     const entry = await apply(tx, input, current, {

@@ -564,6 +564,18 @@ describe('Antifraude (#934)', () => {
     const other = await tenantKey('game-fraude-b', ['core_data', 'gamification']);
     expect(await listFraudSignals(db, { tenantId: other.id })).toEqual([]);
 
+    // crédito feito antes do congelamento: a repetição depois continua devolvendo o lançamento (idempotente)
+    const before = {
+      tenantId: t.id,
+      profileId: open[0]!.profileIds[0]!,
+      programCountry: 'BR',
+      amount: 5,
+      reason: 'prediction' as const,
+      source: 'gamification' as const,
+      sourceEvent: 'teste:fraude:0',
+    };
+    expect((await creditPoints(db, before)).ok).toBe(true);
+
     const reviewed = await reviewFraudSignal(db, {
       tenantId: t.id,
       signalId: open[0]!.id,
@@ -593,6 +605,7 @@ describe('Antifraude (#934)', () => {
       sourceEvent: 'teste:fraude:1',
     });
     expect(credit).toMatchObject({ ok: false, error: 'frozen' });
+    expect(await creditPoints(db, before)).toMatchObject({ ok: true, duplicate: true });
 
     const audit = await db.execute<{ subject: string }>(
       sql`select subject from game.audit_log where tenant_id = ${t.id} and kind = 'fraud.flagged' order by id`,
@@ -610,5 +623,41 @@ describe('Antifraude (#934)', () => {
       sourceEvent: 'teste:fraude:2',
     });
     expect(again.ok).toBe(true);
+  });
+
+  it('um palpite igual mais antigo não esconde a rajada (janela deslizante)', async () => {
+    const t = await tenantKey('game-fraude-janela', ['core_data', 'gamification']);
+    const tokens: string[] = [];
+    for (const p of ['j1', 'j2', 'j3', 'j4']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/fans/tokens',
+        headers: { 'x-galaxie-key': t.key },
+        payload: {
+          externalAccountId: 'acc_janela',
+          externalProfileId: `prof_janela_${p}`,
+          nickname: `Janela${p}`,
+          ageBand: '18plus',
+          country: 'br',
+          locale: 'pt-BR',
+          ageAssurance: { method: 'estimated', at: '2026-11-01' },
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      tokens.push(res.json().data.token as string);
+    }
+    const ev = await game();
+    for (const token of tokens)
+      expect((await put(token, ev, [{ kind: 'exact_score', home: 5, away: 1 }])).statusCode).toBe(200);
+    // o primeiro palpite foi 20 minutos antes; os outros três, agora
+    await db.execute(sql`
+      update game.prediction p set created_at = now() - interval '20 minutes'
+        from fan.profile f
+       where f.tenant_id = p.tenant_id and f.id = p.profile_id
+         and f.tenant_id = ${t.id} and f.external_profile_id = 'prof_janela_j1'`);
+    await detectFraudSignals(db);
+    const open = await listFraudSignals(db, { tenantId: t.id, status: 'open' });
+    expect(open).toHaveLength(1);
+    expect(open[0]!.profileIds).toHaveLength(3);
   });
 });
