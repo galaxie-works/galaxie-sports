@@ -196,6 +196,10 @@ describe('foto de perfil na moderação de imagem (#1025)', () => {
     await settle();
     // a foto muda; a decisão atrasada da anterior não vale para a nova
     verdict = false;
+    // a análise da foto nova fica parada até o fim das conferências: sem isso ela às vezes termina antes da leitura
+    // e o estado já vem 'held' (#1496)
+    let release!: () => void;
+    gate = new Promise((r) => (release = r));
     await issue(t.key, { ...base, avatarUrl: photo(4) });
     const now = await profileRow(t.id, profile_id);
     expect(now.ref).not.toBe(old.ref);
@@ -213,6 +217,8 @@ describe('foto de perfil na moderação de imagem (#1025)', () => {
       { fetch: async () => new Response(png), moderate: async () => ({ visible: true }) as never },
     );
     expect(late).toBeNull();
+    gate = null;
+    release();
     await settle();
     expect((await profileRow(t.id, profile_id)).status).toBe('held');
     // sem foto no pedido: o estado sai junto
