@@ -113,6 +113,18 @@ const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   participation: new Set(['input', 'action']),
 };
 
+/** Fatos de momento que o motor avalia (`SUPPORTED_MOMENT_FACTS` do `@galaxie/game-rules`, #1277). */
+const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
+  'football.goal',
+  'football.hat_trick',
+  'football.penalty_missed',
+  'football.red_card',
+  'football.var_goal_disallowed',
+  'football.comeback',
+  'football.result',
+]);
+const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence']);
+
 /** Issue que ensina o motor a ler cada parte da regra. */
 const ENGINE_ISSUE: Readonly<Record<string, string>> = {
   moment: 'entrada moment (#1277, #1278)',
@@ -126,6 +138,14 @@ const ENGINE_ISSUE: Readonly<Record<string, string>> = {
  */
 export function engineGap(rule: Record<string, unknown>): string | null {
   const input = String(rule.input);
+  if (input === 'moment') {
+    const missing = Object.keys(rule)
+      .filter((k) => !MOMENT_KEYS.has(k))
+      .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+    if (!MOMENT_FACTS_IN_ENGINE.has(String(rule.fact)))
+      missing.unshift(`o fato ${String(rule.fact)} (#1278)`);
+    return missing.length ? missing.join(', ') : null;
+  }
   const known = ENGINE_KEYS[input];
   if (!known) return ENGINE_ISSUE[input] ?? `entrada ${input}`;
   const missing = Object.keys(rule)

@@ -11,6 +11,8 @@ Extensão mínima e declarativa da regra que o motor (`packages/game-rules`, `ac
 
 Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal`, da temporada), e o Degrau sai quando a contagem chega ao limite.
 
+**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (`where`, `count`, outros fatos) nunca conta.
+
 ## 2. A extensão: três partes em toda regra
 
 ```json

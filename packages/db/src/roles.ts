@@ -63,6 +63,8 @@ const GAME_API_WRITE = [
   'game.card_grant',
   'game.participation_daily',
   'game.fraud_signal',
+  // Conquistas de momento (#1277): a varredura marca o Perfil e o jogo avaliados
+  'game.moment_counted',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */

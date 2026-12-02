@@ -974,6 +974,13 @@
       "when": 1796247278927,
       "tag": "0202_game_catalogo_importado",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796248232562,
+      "tag": "0208_game_momento_futebol",
+      "breakpoints": true
     }
   ]
 }
