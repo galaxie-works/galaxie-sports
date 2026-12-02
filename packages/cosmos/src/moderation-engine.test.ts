@@ -314,6 +314,28 @@ describe('juntador de lotes', () => {
     expect(b.size).toBe(0);
   });
 
+  it('com contexto do lugar, o locale inteiro separa o lote (cada um leva as gírias dele)', async () => {
+    const batches: ModerationItem[][] = [];
+    const b = new ModerationBatcher(
+      async (items) => void batches.push(items),
+      async () => {},
+      { batchItems: 25, batchWaitMs: 10_000, concurrentBatches: 4, pendingMax: 1_000 },
+    );
+    const locales = ['es-AR', 'es-MX', 'es-AR', 'pt-BR'];
+    locales.forEach((locale, i) => b.submit({ ...item(i), locale, context: `gírias ${locale}` }));
+    // sem contexto, o idioma não separa: vai no lote comum da sala
+    b.submit({ ...item(9), locale: 'es-AR' });
+    b.submit({ ...item(10), locale: 'pt-BR' });
+    await b.drain();
+    const groups = batches.map((x) =>
+      x
+        .map((i) => `${i.locale}${i.context ? '+ctx' : ''}`)
+        .sort()
+        .join(','),
+    );
+    expect(groups.sort()).toEqual(['es-AR+ctx,es-AR+ctx', 'es-AR,pt-BR', 'es-MX+ctx', 'pt-BR+ctx']);
+  });
+
   it('lote incompleto sai pela espera; acima do teto, o excedente vai direto para a fila', async () => {
     vi.useFakeTimers();
     try {
