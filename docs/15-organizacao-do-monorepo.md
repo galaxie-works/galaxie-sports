@@ -151,8 +151,9 @@ nome da regra:
 
 Outras convenções do grafo, que a ferramenta ainda não cobra:
 
-1. **`contracts`, `net-guard`, `geo` e `runtime-config` não dependem de nenhum outro pacote do repo** (`widgets` só do
-   `contracts`). São os mais fáceis de reaproveitar fora daqui.
+1. **`contracts`, `net-guard` e `geo` não dependem de nenhum outro pacote do repo**; `widgets` e `runtime-config` só do
+   `contracts` (o `runtime-config` lê dele a lista única de esportes, pelo subcaminho sem zod `@galaxie/contracts/sports`,
+   #1450). São os mais fáceis de reaproveitar fora daqui.
 2. **O banco tem um dono de schema**: `packages/db`. Tabela nova entra por migration Drizzle.
 
 **Exceções.** A lista de [`scripts/deps/exceptions.json`](../scripts/deps/exceptions.json) está vazia desde 03/11/2026 (#577):
