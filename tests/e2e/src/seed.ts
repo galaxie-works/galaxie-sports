@@ -56,11 +56,25 @@ export interface SeedResult {
   consoleTenantId: string;
   /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
   consoleApiKey: string;
+  /** Marcas do cenário do painel da equipe (#1323), cada uma levada pelo teste por um caminho do ciclo de vida. */
+  lifecycle: LifecycleSeed;
   /** Chave de uma marca ativa que só contratou futebol (esporte fora do plano). */
   footballOnlyApiKey: string;
   /** Chave de uma marca em cada estado sem acesso (ou com acesso restrito) da máquina de estados. */
   stateKeys: Record<StateCase, string>;
   sports: SportsSeed;
+}
+
+/** Marcas do painel da equipe: duas na fila de revisão, uma em trial para o ciclo e outra para estender o prazo. */
+export interface LifecycleSeed {
+  /** Em revisão, sem chave: a equipe aprova e as chaves nascem. */
+  approve: { tenantId: string; name: string };
+  /** Em revisão, com chave de teste: a equipe recusa e a chave passa a ouvir 401 `TENANT_REJECTED`. */
+  reject: { tenantId: string; name: string; key: string };
+  /** Em trial: suspender, reativar e cancelar. */
+  cycle: { tenantId: string; name: string; key: string };
+  /** Em trial: estender o prazo. */
+  extend: { tenantId: string; name: string; key: string };
 }
 
 /** Estados da máquina (F3) que o cenário da API confere, cada um numa marca própria. */
@@ -95,6 +109,10 @@ interface BrandInput {
   state: keyof typeof STATE_PATH;
   /** Esportes contratados; vazio = todos. */
   sports?: string[];
+  /** Revisão do cadastro da organização (`pending` = na fila da equipe). */
+  reviewStatus?: 'none' | 'pending';
+  /** false = nasce sem chave, como o cadastro que ficou em revisão (a aprovação emite). */
+  withKey?: boolean;
 }
 
 /** Organização + marca (draft → estado final, com os eventos da máquina de estados) + uma chave `test`. */
@@ -111,7 +129,7 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
         currency: 'brl',
         billingEntity: 'ltda',
         capacityTier: 'C1',
-        reviewStatus: 'none',
+        reviewStatus: input.reviewStatus ?? 'none',
         locale: 'pt-BR',
         isGalaxie: input.isGalaxie,
         createdBy: ACTOR,
@@ -144,6 +162,7 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
       await transitionTenantState(tx, id, to, { cause: 'provision', actor: ACTOR, now });
     return id;
   });
+  if (input.withKey === false) return { tenantId, key: '' };
   const key = await createApiKey(db, tenantId, { env: 'test', label: 'e2e' });
   await recordKeyEvent(db, {
     tenantId,
@@ -230,6 +249,35 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       );
       stateKeys[state] = brand.key;
     }
+    const lifecycleBrand = async (
+      slug: string,
+      name: string,
+      state: 'pending_review' | 'trial',
+      withKey = true,
+    ) => {
+      const brand = await createBrand(
+        db,
+        catalog,
+        {
+          slug,
+          name,
+          isGalaxie: false,
+          plan: 'fan_experience',
+          state,
+          withKey,
+          ...(state === 'pending_review' ? { reviewStatus: 'pending' as const } : {}),
+        },
+        now,
+      );
+      return { tenantId: brand.tenantId, name, key: brand.key };
+    };
+    const approve = await lifecycleBrand('marca-e2e-aprovar', 'Marca E2E Aprovar', 'pending_review', false);
+    const lifecycle: LifecycleSeed = {
+      approve: { tenantId: approve.tenantId, name: approve.name },
+      reject: await lifecycleBrand('marca-e2e-recusar', 'Marca E2E Recusar', 'pending_review'),
+      cycle: await lifecycleBrand('marca-e2e-ciclo', 'Marca E2E Ciclo', 'trial'),
+      extend: await lifecycleBrand('marca-e2e-prazo', 'Marca E2E Prazo', 'trial'),
+    };
     const sports = await seedSports(db, now);
     await writeRuntimeSetting(db, { key: 'SIGNUP_ENABLED', value: 'on', valueType: 'enum', by: ACTOR });
     await writeRuntimeSetting(db, {
@@ -247,6 +295,7 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       footballOnlyApiKey: footballOnly.key,
       consoleTenantId: consoleBrand.tenantId,
       consoleApiKey: consoleBrand.key,
+      lifecycle,
       stateKeys,
       sports,
     };
