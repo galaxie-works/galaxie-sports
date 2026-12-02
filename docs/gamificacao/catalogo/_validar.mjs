@@ -81,14 +81,16 @@ const FACTS = {
   'football.result': ['team', 'side', 'outcome', 'extra_time', 'penalties', 'clean_sheet', 'margin_min', 'total_min', 'scoreless'],
   'game.result': ['team', 'side', 'outcome', 'overtime', 'margin_min', 'margin_max', 'shutout', 'total_min'],
   'game.comeback': ['team', 'trailing_by_min'],
-  'score.result': ['team', 'side', 'outcome', 'overtime', 'shootout', 'margin_min', 'margin_max', 'total_min', 'shutout', 'sets', 'period_sweep'],
+  'score.result': ['team', 'side', 'outcome', 'overtime', 'shootout', 'margin_min', 'margin_max', 'total_min', 'shutout', 'sets', 'period_sweep', 'team_points_min', 'opponent_points_max', 'total_max', 'overtimes_min', 'walk_off'],
+  'score.breakdown': ['team', 'stat', 'min', 'max', 'of'],
   'score.comeback': ['team', 'trailing_by_min', 'at'],
   'score.period': ['team', 'period', 'points_min', 'margin_min', 'shutout'],
   'baseball.no_hitter': ['team'],
   'race.result': ['position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max'],
-  'fight.result': ['won_type', 'round_max', 'minute_max'],
+  'fight.result': ['won_type', 'round_max', 'minute_max', 'round_min'],
 };
 const FACT_SPORTS = {
+  'score.breakdown': ['baseball', 'afl'],
   'football.': ['football'],
   'game.': ['football', 'basketball', 'nba', 'american-football', 'baseball', 'hockey', 'volleyball', 'handball', 'rugby', 'afl'],
   'score.': ['basketball', 'nba', 'american-football', 'baseball', 'hockey', 'volleyball', 'handball', 'rugby', 'afl'],
@@ -96,7 +98,7 @@ const FACT_SPORTS = {
   'race.': ['formula-1'],
   'fight.': ['mma'],
 };
-const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday'];
+const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday', 'competition'];
 const COUNT_KEYS = ['competition', 'country', 'sport', 'team', 'stage', 'season', 'month', 'weekday'];
 const COUNT_UNITS = ['round', 'game', 'day', 'prediction'];
 

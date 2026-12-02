@@ -148,6 +148,7 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
   'favorite_playing',
   'local_hour',
   'weekday',
+  'competition',
 ]);
 
 const whereGap = (where: unknown): string[] =>

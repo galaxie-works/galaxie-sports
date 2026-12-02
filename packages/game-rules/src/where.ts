@@ -18,6 +18,8 @@ export interface WhereContext {
   startsAt: Date;
   /** Fuso do programa (`game.program.time_zone`): o país do torcedor no cliente. */
   timeZone: string;
+  /** `core.event.competition_id`, para `where.competition` (#1284); ausente quando a varredura não leu. */
+  competitionId?: string | null;
 }
 
 /**
@@ -47,6 +49,7 @@ const WHERE_KEYS = new Set([
   'favorite_playing',
   'local_hour',
   'weekday',
+  'competition',
 ]);
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -58,7 +61,8 @@ export function whereSupported(where: unknown): boolean {
   const w = where as Record<string, unknown>;
   for (const [k, v] of Object.entries(w)) {
     if (!WHERE_KEYS.has(k)) return false;
-    if ((k === 'sport' || k === 'competition_type' || k === 'stage') && !strings(v)) return false;
+    if ((k === 'sport' || k === 'competition_type' || k === 'stage' || k === 'competition') && !strings(v))
+      return false;
     if (k === 'weekday' && !(strings(v) && v.every((d) => (WEEKDAYS as readonly string[]).includes(d))))
       return false;
     if ((k === 'derby' || k === 'favorite_playing') && v !== true) return false;
@@ -119,8 +123,10 @@ export function whereMatches(
     favorite_playing?: true;
     local_hour?: { from: string; to: string };
     weekday?: string[];
+    competition?: string[];
   };
   if (w.sport && !w.sport.includes(ctx.sport)) return false;
+  if (w.competition && (!ctx.competitionId || !w.competition.includes(ctx.competitionId))) return false;
   if (w.competition_type && (!ctx.competitionType || !w.competition_type.includes(ctx.competitionType)))
     return false;
   if (w.stage) {
