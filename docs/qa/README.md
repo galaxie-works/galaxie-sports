@@ -218,8 +218,8 @@ Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e 
 2. **Cadastro `/signup` com a calculadora e provisionamento.** Com `SIGNUP_ENABLED` ligado: e-mail de trabalho, código,
    organização (país, termos), marca (nome, identificador, esportes, domínio, cor), calculadora de capacidade,
    conclusão. Confere marca em `trial`, chaves mostradas uma vez, tema com a cor, widget de exemplo e e-mail de
-   boas-vindas no SMTP falso. Desligado, `/signup` mostra "em breve" sem formulário. E-mail de provedor grátis é
-   recusado.
+   boas-vindas no SMTP falso. Desligado, `/signup` mostra "em breve" sem formulário. E-mail de provedor grátis não é
+   recusado: a organização é criada e fica em revisão manual, sem chaves, até a equipe liberar.
 3. **Console do cliente.** Chaves (criar, ver o texto uma vez, revogar), Planos e módulos (estado de cada cartão,
    ativar o teste de um módulo uma única vez), Usuários e cargos (convidar, o convite chega no SMTP falso, o convidado
    entra com o cargo certo, um cargo sem permissão não vê o que não deve), Builder (criar widget e tema, pré-visualizar,

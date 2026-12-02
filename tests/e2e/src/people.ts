@@ -41,14 +41,15 @@ export async function createPerson(input: {
 }
 
 /**
- * Dá à página um IP próprio nas rotas do login (`X-Forwarded-For`, o cabeçalho que a demo lê atrás do Traefik). O
- * Better Auth limita os pedidos de código a 3 por minuto por IP; sem isto, todos os cenários dividiriam o mesmo
- * 127.0.0.1 e um bloquearia o outro conforme a ordem em que rodam.
+ * Dá à página um IP próprio nas chamadas à demo (`X-Forwarded-For`, o cabeçalho que a demo lê atrás do Traefik),
+ * inclusive nas ações de servidor do cadastro. O Better Auth limita os pedidos de código a 3 por minuto por IP; sem
+ * isto, todos os cenários dividiriam o mesmo 127.0.0.1 e um bloquearia o outro conforme a ordem em que rodam. As
+ * chamadas à API (outra origem) ficam como estão: um cabeçalho a mais nelas pediria preflight de CORS.
  */
 export async function ownIp(page: Page): Promise<void> {
   const bytes = randomBytes(3);
   const ip = `10.${bytes[0]}.${bytes[1]}.${bytes[2]}`;
-  await page.route('**/api/auth/**', (route) =>
+  await page.route(`${DEMO_URL}/**`, (route) =>
     route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
   );
 }
