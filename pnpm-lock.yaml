@@ -798,6 +798,9 @@ importers:
       '@galaxie/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@galaxie/db':
         specifier: workspace:*
         version: link:../../packages/db

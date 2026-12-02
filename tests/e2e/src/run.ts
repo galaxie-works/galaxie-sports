@@ -72,6 +72,11 @@ try {
       E2E_CLIENT_TENANT_ID: seeded.clientTenantId,
       E2E_API_KEY: seeded.clientApiKey,
       E2E_DEMO_KEY: seeded.demoApiKey,
+      E2E_REVOKED_API_KEY: seeded.revokedApiKey,
+      E2E_PUBLISHABLE_KEY: seeded.publishableKey,
+      E2E_FOOTBALL_ONLY_API_KEY: seeded.footballOnlyApiKey,
+      E2E_STATE_KEYS: JSON.stringify(seeded.stateKeys),
+      E2E_SPORTS: JSON.stringify(seeded.sports),
       // segredo do Better Auth e prefixo do Valkey só desta execução
       E2E_AUTH_SECRET: randomBytes(32).toString('hex'),
       E2E_RUN_ID: db.name,

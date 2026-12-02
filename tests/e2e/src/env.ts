@@ -38,7 +38,16 @@ export const CLIENT_STATE = fileURLToPath(new URL('../.auth/client.json', import
 
 /** Valor que o executor (`run.ts`) passa ao Playwright; faltando, o teste foi chamado fora do `pnpm e2e`. */
 export function seeded(
-  name: 'E2E_DATABASE_URL' | 'E2E_API_KEY' | 'E2E_DEMO_KEY' | 'E2E_CLIENT_TENANT_ID',
+  name:
+    | 'E2E_DATABASE_URL'
+    | 'E2E_API_KEY'
+    | 'E2E_DEMO_KEY'
+    | 'E2E_CLIENT_TENANT_ID'
+    | 'E2E_REVOKED_API_KEY'
+    | 'E2E_PUBLISHABLE_KEY'
+    | 'E2E_FOOTBALL_ONLY_API_KEY'
+    | 'E2E_STATE_KEYS'
+    | 'E2E_SPORTS',
 ): string {
   const value = process.env[name];
   if (!value)
