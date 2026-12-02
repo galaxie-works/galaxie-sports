@@ -26,6 +26,7 @@ import {
   mirrorPeriodsError,
   mirrorPeriodsKey,
 } from './mirror.js';
+import { COSMOS_LIMIT_DEFAULTS, COSMOS_LIMIT_KEYS, type CosmosLimits } from './cosmos-limits.js';
 import { DAILY_CAP_KEYS, DAILY_CAP_MAX, MODULE_APIS, modulesError, modulesKey } from './modules.js';
 import type { ValidationError } from './resolve.js';
 
@@ -1038,6 +1039,18 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: 'auto',
   },
+  // limites operacionais da Cosmos (#1442): ritmo por pessoa e por cliente e a parte do teto do dia de cada cliente.
+  // Padrões em cosmos-limits.ts (os valores que estavam no código); relidos a cada pedido
+  ...(Object.keys(COSMOS_LIMIT_KEYS) as (keyof CosmosLimits)[]).map((id): SettingDef => ({
+    key: COSMOS_LIMIT_KEYS[id].key,
+    section: 'cosmos',
+    type: 'int',
+    min: COSMOS_LIMIT_KEYS[id].min,
+    max: COSMOS_LIMIT_KEYS[id].max,
+    services: COSMOS_LIMIT_KEYS[id].services,
+    apply: 'refresh',
+    default: String(COSMOS_LIMIT_DEFAULTS[id]),
+  })),
 
   // ── Engajamento (#1017) ───────────────────────────────────────────────────────────────────────
   // apagamento automático da moderação e do chat (dados pessoais): cada linha sai no prazo da ficha do país em que foi
