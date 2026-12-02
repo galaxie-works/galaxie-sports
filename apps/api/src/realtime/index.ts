@@ -89,6 +89,20 @@ export function streamTokenFrom(request: FastifyRequest): string | undefined {
 /** Início do aviso de obsolescência do `?key=` no SSE (decisão de 28/10/2026) e o fim, 60 dias depois. */
 export const QUERY_KEY_DEPRECATED_AT = new Date('2026-10-28T00:00:00Z');
 export const QUERY_KEY_SUNSET_AT = new Date('2026-12-27T00:00:00Z');
+/**
+ * `?key=` ainda aceito neste instante? A partir do Sunset (decisão do Wagner em 02/12/2026, #1649) a chave na URL
+ * responde 401 e o cliente usa o token curto (`POST /v1/stream/token` → `?token=`). O corte liga sozinho pela data.
+ */
+export function queryKeyAccepted(now: Date): boolean {
+  return now.getTime() < QUERY_KEY_SUNSET_AT.getTime();
+}
+/** A requisição traz a chave secreta em `?key=` (sem header) e o prazo já passou? */
+export function queryKeyRetired(request: FastifyRequest, now: Date): boolean {
+  return queryKeyUsed(request) && !queryKeyAccepted(now);
+}
+/** Detalhe do 401 depois do Sunset: diz o que trocar, sem repetir a chave. */
+export const QUERY_KEY_RETIRED_DETAIL =
+  'The secret key in ?key= is no longer accepted on SSE (sunset 2026-12-27). Request a short-lived token with POST /v1/stream/token and open the stream with ?token=, or send the key in the x-galaxie-key header.';
 /** RFC 9745 (Deprecation) e RFC 8594 (Sunset), com o link para a documentação do token. */
 export const QUERY_KEY_DEPRECATION_HEADERS = {
   deprecation: `@${Math.floor(QUERY_KEY_DEPRECATED_AT.getTime() / 1000)}`,
