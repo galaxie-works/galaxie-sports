@@ -1,6 +1,6 @@
 {
-  "id": "29d8a89f-312a-4fbc-bbb9-eede98c5f88a",
-  "prevId": "e1809ed0-390e-44db-9470-6ef42ddf86ee",
+  "id": "fd6e87ae-63c7-4d19-987b-9c41706645bb",
+  "prevId": "a5fadd18-0c49-40cf-8bb8-b502c4fe215d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -24566,6 +24566,72 @@
         "game_message_kind": {
           "name": "game_message_kind",
           "value": "kind in ('kickoff', 'goal', 'red_card', 'var', 'half_time', 'full_time')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.guidelines_acceptance": {
+      "name": "guidelines_acceptance",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guidelines_acceptance_tenant_id_tenant_id_fk": {
+          "name": "guidelines_acceptance_tenant_id_tenant_id_fk",
+          "tableFrom": "guidelines_acceptance",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "guidelines_acceptance_pkey": {
+          "name": "guidelines_acceptance_pkey",
+          "columns": [
+            "tenant_id",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "guidelines_acceptance_version": {
+          "name": "guidelines_acceptance_version",
+          "value": "\"chat\".\"guidelines_acceptance\".\"version\" >= 1"
         }
       },
       "isRLSEnabled": false

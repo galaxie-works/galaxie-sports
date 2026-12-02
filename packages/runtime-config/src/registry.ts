@@ -6,6 +6,7 @@
  */
 
 import {
+  AI_BUDGET_DEFAULTS,
   BUDGET_DAY_START_PATTERN,
   DEFAULT_BAND_SHARES_TEXT,
   DEFAULT_BUDGET_DAY,
@@ -477,7 +478,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 100_000_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '2000000',
+    default: String(AI_BUDGET_DEFAULTS.dailyTokens),
     critical: true,
   }),
   // teto em US$ (tokens + buscas na web) somando todos os agentes; o de tokens acima continua valendo
@@ -488,7 +489,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 10_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '10',
+    default: String(AI_BUDGET_DEFAULTS.dailyUsd),
     critical: true,
   }),
   // teto em US$ por agente (vazio = o padrão; agente fora da lista fica no AI_AGENT_DEFAULT_USD_BUDGET)
@@ -498,8 +499,7 @@ export const SETTINGS: readonly SettingDef[] = [
     pattern: AGENT_USD_BUDGETS_PATTERN,
     zeroInvalid: true,
     allowEmpty: true,
-    default:
-      'lineups=2,wtw=3,context=1.5,related=0.5,f1profile=2,f1bio=1,curator=1,review=0.5,channels=1,live=0.5,assets=1',
+    default: AI_BUDGET_DEFAULTS.agentUsd,
     critical: true,
   }),
   // teto em US$ do agente fora de AI_AGENT_USD_BUDGETS (agente novo): conservador, com aviso diário no log
@@ -510,7 +510,7 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 1_000,
     unlimited: true,
     zeroInvalid: true,
-    default: '0.5',
+    default: String(AI_BUDGET_DEFAULTS.agentDefaultUsd),
     critical: true,
   }),
   // política de execução (#357): o teto global dividido em faixas por prioridade (% que somam 100)
@@ -526,7 +526,14 @@ export const SETTINGS: readonly SettingDef[] = [
     critical: true,
   }),
   // corte P0/P1: audiência mínima (pontos de config/geo/market-audience.yaml) para a competição ser P0
-  agents('ai', { key: 'AI_P0_MIN_AUDIENCE', type: 'int', min: 1, max: 40, default: '25', critical: true }),
+  agents('ai', {
+    key: 'AI_P0_MIN_AUDIENCE',
+    type: 'int',
+    min: 1,
+    max: 40,
+    default: String(AI_BUDGET_DEFAULTS.p0MinAudience),
+    critical: true,
+  }),
   // virada do dia de orçamento (todos os tetos de IA): horário local e fuso
   agents('ai', {
     key: 'AI_BUDGET_DAY_START',
