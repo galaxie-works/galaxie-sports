@@ -126,7 +126,7 @@ const CLIENT: PanelGuideChunk[] = [
     title: 'Cosmos AI: créditos, pacotes, cotas e moderação',
     href: '/client/cosmos',
     text:
-      'A Cosmos é a IA que o cliente liga e paga por uso, com créditos pré-pagos. Cada função mostra "cerca de N créditos" antes de rodar e o gasto real depois; resposta que não serve não é cobrada. ' +
+      'A Cosmos é a IA que o cliente liga e paga por uso, com créditos pré-pagos. Cada função mostra "cerca de N créditos" antes de rodar e o gasto real depois. Se nada chega a ser entregue (falha antes da resposta), a reserva volta inteira; no assistente, o que já foi entregue é cobrado pelo uso, mesmo se a resposta parar no meio. As funções que conferem o resultado (tema, widget) não cobram o que sai inválido. ' +
       'Na área Cosmos AI: o saldo e o extrato, a compra de pacotes de créditos (os pacotes e preços de cada mercado são definidos pela Galaxie), a recarga automática (compra um pacote sozinha quando o saldo fica abaixo do limite, no cartão salvo), as cotas (reparte o saldo do ciclo entre o chat ao vivo, cada comunidade e o bolão) e o tom da marca para os textos de pré e pós-jogo. ' +
       'Na moderação da Cosmos o cliente escolhe o que ela modera (chat, comunidades, imagens, apelações, resumo da sala), com que rigor e até onde age sozinha; no padrão ela lê só o que foi denunciado ou marcado. Ler tudo é opção paga, com teto.',
   },
