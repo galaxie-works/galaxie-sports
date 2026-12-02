@@ -182,6 +182,9 @@ export function createRacingFixtures(now: Date): RacingFixtures {
       i + 1,
     );
   });
+  const raceDays = [...weekend, ...others].map((e) => e.starts_at.slice(0, 10)).sort();
+  const seasonStart = raceDays[0]!;
+  const seasonEnd = raceDays[raceDays.length - 1]!;
   const standingRows = DRIVERS.map(([name, team], i) => {
     const t = RACE_TEAMS[team]!;
     return {
@@ -225,7 +228,9 @@ export function createRacingFixtures(now: Date): RacingFixtures {
       sport: 'formula-1',
       name: 'Campeonato Exemplo de F1',
       logo: null,
-      seasons: [{ year, label: String(year), start_date: null, end_date: null, current: true }],
+      // A temporada cobre o calendário gerado: perto da virada do ano os GPs
+      // seguintes caem no ano novo e sumiriam de um filtro por ano civil.
+      seasons: [{ year, label: String(year), start_date: seasonStart, end_date: seasonEnd, current: true }],
     },
     events: [...weekend, ...others],
     standings: {
