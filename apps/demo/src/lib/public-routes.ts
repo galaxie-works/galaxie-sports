@@ -23,10 +23,17 @@ export const PUBLIC_FILES = ['/robots.txt', '/sitemap.xml', '/icon.png', '/apple
 const VERSION_ROUTE = '/api/version';
 
 /**
+ * Página do responsável legal (#1108): o link de uso único do e-mail abre sem sessão; o segredo vai no fragmento e a
+ * página fala com a API pelas rotas de `/api/guardian`. Fora do sitemap (não está em `PUBLIC_PAGES`).
+ */
+export const GUARDIAN_PAGE = '/guardian';
+const GUARDIAN_API = '/api/guardian';
+
+/**
  * Login, o cadastro em autoatendimento (`/signup`, com o assistente em `/signup/organization`, que exige sessão por
  * conta própria) e a API do próprio auth: públicos com tudo o que vem abaixo deles.
  */
-const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth'];
+const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
 
 /**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens

@@ -104,7 +104,7 @@ services:
       # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
       # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503
       GUARDIAN_CONTACT_KEY: ${GUARDIAN_CONTACT_KEY:-}
-      GUARDIAN_PAGE_URL: ${GUARDIAN_PAGE_URL:-}
+      GUARDIAN_PAGE_URL: ${GUARDIAN_PAGE_URL:-https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/guardian}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_USER: ${SMTP_USER:-}

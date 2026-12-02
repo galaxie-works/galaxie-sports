@@ -6,7 +6,8 @@
  * - `POST /v1/guardian-consent/view` e `/decide` (públicas): a página do responsável lê o pedido e decide. O segredo
  *   do link vai no corpo, nunca na URL (não cai em log de acesso nem em `Referer`). Limite por IP.
  *
- * Sem SMTP ou sem `GUARDIAN_CONTACT_KEY`, o pedido responde 503 e nada é aberto.
+ * Sem SMTP, sem `GUARDIAN_CONTACT_KEY` ou sem `GUARDIAN_PAGE_URL`, o pedido responde 503 e nada é aberto. O endereço
+ * da página vem do `.env` (o compose monta a partir do `DEMO_DOMAIN`), nunca do código (#626).
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -36,9 +37,12 @@ import {
 } from './service.js';
 import { guardianEmail, guardianLocale } from './texts.js';
 
-export const DEFAULT_GUARDIAN_PAGE_URL = 'https://platform.galaxiesports.com/guardian';
-/** Leituras e decisões da página por IP e minuto. */
-const PAGE_PER_MINUTE = 30;
+/**
+ * Leituras e decisões da página por IP e minuto. A página da plataforma chama por um proxy (um IP só para todos os
+ * responsáveis), que limita por pessoa; aqui é a trava geral. O segredo tem 256 bits: o limite é contra excesso, não
+ * contra adivinhação.
+ */
+const PAGE_PER_MINUTE = 120;
 
 export interface GuardianConfig {
   /** Chave do HMAC do e-mail do responsável (nunca troque: os hashes gravados deixam de bater). */
@@ -89,7 +93,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       app.log.error({ err }, 'autorização do responsável: GUARDIAN_CONTACT_KEY inválida');
     }
   }
-  const pageUrl = deps.config.pageUrl ?? DEFAULT_GUARDIAN_PAGE_URL;
+  const pageUrl = deps.config.pageUrl?.replace(/\/+$/, '');
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
@@ -110,7 +114,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const body = parseInput(GuardianConsentRequestBody, request.body);
       const email = normalizeGuardianEmail(body.guardianEmail);
       if (!email) throw problems.invalidParams([{ path: 'guardianEmail', message: 'e-mail inválido' }]);
-      if (!hasher || !deps.config.mailer)
+      if (!hasher || !deps.config.mailer || !pageUrl)
         throw problems.degraded('Autorização do responsável não configurada (e-mail).');
       const database = db();
       const at = now();
