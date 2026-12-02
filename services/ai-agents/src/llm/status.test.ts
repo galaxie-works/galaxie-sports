@@ -222,7 +222,7 @@ describe('estado literal (logs, CLI, painel)', () => {
     });
     const budget = new TokenBudget(new MemoryTokenBudgetStore(), budgetPolicyFromSettings(settings));
     const lines = await aiStatusLines(budget);
-    expect(lines[0]).toBe('IA: ligado · limitado · US$ 10/dia · 2.000.000 tokens/dia (hoje: US$ 0,00)');
+    expect(lines[0]).toBe('IA: ligado · limitado · US$ 10/dia · 1.000.000 tokens/dia (hoje: US$ 0,00)');
     // de onde vem cada teto: a lista configurada (painel/env) ou o padrão do código
     expect(lines).toContain('  lineups: ligado · limitado · US$ 2/dia (teto do painel/env) (hoje: US$ 0,00)');
     expect(lines).toContain('  related: ligado · sem limite (teto do painel/env) (hoje: US$ 0,00)');
