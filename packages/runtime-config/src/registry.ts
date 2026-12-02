@@ -1066,6 +1066,8 @@ export const SETTINGS: readonly SettingDef[] = [
     default: '900',
   },
   secret('FAN_TOKEN_SECRET', 'engage', ['api']),
+  // HMAC do e-mail do responsável (#1108); só no .env, gerada no deploy, nunca trocada
+  secret('GUARDIAN_CONTACT_KEY', 'engage', ['api']),
   // jogos ao mesmo tempo em que um Perfil conta presença ao vivo (#906, antirrobô). O cliente só pode baixar
   {
     key: 'FAN_PRESENCE_MAX_GAMES',
@@ -1320,9 +1322,16 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('S3_SECRET_KEY', 'credentials', ['ingestor', 'demo'], SECRET_FORMATS.plain, 'next-run', {
     demo: 'refresh',
   }),
-  panelSecret('SMTP_HOST', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_USER', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_PASSWORD', 'credentials', ['demo'], SECRET_FORMATS.password, 'refresh'),
+  panelSecret('SMTP_HOST', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  panelSecret('SMTP_USER', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  // a API manda o e-mail ao responsável (#1108): lê o SMTP na partida
+  panelSecret('SMTP_PASSWORD', 'credentials', ['demo', 'api'], SECRET_FORMATS.password, 'refresh', {
+    api: 'restart',
+  }),
   // só no .env: não dá para guardar no banco a chave que abre o cofre, o login ou o próprio banco
   // o Prometheus manda o mesmo token lido do .env: trocar só no painel cortaria as métricas
   secret('METRICS_TOKEN', 'credentials', ['api']),

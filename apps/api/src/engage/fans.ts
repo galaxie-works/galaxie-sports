@@ -21,7 +21,7 @@ import {
   type FanHolderAdult,
   type FanVisibility,
 } from '@galaxie/db';
-import type { FanAgeFacts } from '@galaxie/engage';
+import { isGalaxieConsentId, type FanAgeFacts } from '@galaxie/engage';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { planAvatar, type AvatarPlan } from './fan-avatar.js';
 
@@ -90,6 +90,8 @@ export interface FanProfileView {
   ageAssurance: FanAgeAssurance;
   ageAssuranceAt: Date | null;
   guardianStatus: FanGuardianStatus;
+  /** Recursos que o responsável autorizou no fluxo da Galaxie (#1108); null = sem lista. */
+  guardianFeatures: string[] | null;
   guardianLinked: boolean;
   ageFrozenAt: Date | null;
   country: string;
@@ -107,13 +109,15 @@ export function profileAgeFacts(
   p: Pick<
     FanProfileView,
     'ageBand' | 'ageBandDetail' | 'ageAssurance' | 'guardianStatus' | 'guardianLinked' | 'ageFrozenAt'
-  >,
+  > &
+    Partial<Pick<FanProfileView, 'guardianFeatures'>>,
 ): FanAgeFacts {
   return {
     band: p.ageFrozenAt !== null ? p.ageBand : (p.ageBandDetail ?? p.ageBand),
     assurance: p.ageAssurance,
     guardianStatus: p.guardianStatus,
     guardianLinked: p.guardianLinked,
+    guardianFeatures: p.guardianFeatures ?? null,
     frozen: p.ageFrozenAt !== null,
   };
 }
@@ -161,6 +165,7 @@ export async function upsertFan(
         ageFrozenAt: fanProfile.ageFrozenAt,
         guardianStatus: fanProfile.guardianStatus,
         guardianConsentId: fanProfile.guardianConsentId,
+        guardianFeatures: fanProfile.guardianFeatures,
         avatarUrl: fanProfile.avatarUrl,
         avatarStatus: fanProfile.avatarStatus,
         avatarRef: fanProfile.avatarRef,
@@ -191,6 +196,7 @@ export async function upsertFan(
       input.ageBand !== '18plus' &&
       input.guardian.status === 'granted' &&
       input.guardian.consentId === null &&
+      !isGalaxieConsentId(before?.guardianConsentId) &&
       (before?.guardianStatus !== 'granted' || before.guardianConsentId !== null);
     // a verificação feita pela Galaxie (#1109, provedor `galaxie:…`) vale mais que o token: o adulto que ela comprovou
     // continua comprovado mesmo que o cliente mande só `self` no pedido seguinte. Descer de faixa a desfaz.
@@ -210,14 +216,31 @@ export async function upsertFan(
           ageAssuranceAt: input.ageAssurance.at,
           ageAssuranceProvider: input.ageAssurance.provider,
         };
+    // a autorização dada pelo fluxo da Galaxie (#1108) tem prova aqui e vale mais que o token: o pedido seguinte do
+    // cliente sem o bloco `guardian` não a desfaz. Só o `revoked` explícito do cliente desfaz (revogação, #1112).
+    const keepGalaxieGuardian =
+      before?.guardianStatus === 'granted' &&
+      isGalaxieConsentId(before.guardianConsentId) &&
+      input.guardian.status !== 'revoked';
+    const guardian = keepGalaxieGuardian
+      ? {
+          guardianStatus: before!.guardianStatus,
+          guardianConsentId: before!.guardianConsentId,
+          guardianFeatures: before!.guardianFeatures,
+        }
+      : {
+          guardianStatus: input.guardian.status,
+          // o cliente não usa o prefixo da Galaxie: um id `galaxie:` só nasce aqui, com a prova gravada
+          guardianConsentId: isGalaxieConsentId(input.guardian.consentId) ? null : input.guardian.consentId,
+          guardianFeatures: null,
+        };
     // menor (ou faixa congelada) não tem foto própria: o widget mostra um avatar do catálogo (#1107)
     const avatarUrl = ageBand === '18plus' ? (input.avatarUrl ?? null) : null;
     const ageFields = {
       ageBand,
       ageBandDetail,
       ...assurance,
-      guardianStatus: input.guardian.status,
-      guardianConsentId: input.guardian.consentId,
+      ...guardian,
       guardianLinked: input.guardian.linked,
       ...(downgradedFrom ? { ageFrozenAt: sql`now()` as never } : unfrozen ? { ageFrozenAt: null } : {}),
     };
@@ -318,6 +341,7 @@ export async function readFan(
       ageAssurance: fanProfile.ageAssurance,
       ageAssuranceAt: fanProfile.ageAssuranceAt,
       guardianStatus: fanProfile.guardianStatus,
+      guardianFeatures: fanProfile.guardianFeatures,
       guardianLinked: fanProfile.guardianLinked,
       ageFrozenAt: fanProfile.ageFrozenAt,
       country: fanProfile.country,
@@ -444,6 +468,7 @@ export async function eraseFan(
         visibility: {},
         ageAssuranceProvider: null,
         guardianConsentId: null,
+        guardianFeatures: null,
         deletedAt: sql`now()` as never,
         updatedAt: sql`now()` as never,
       })

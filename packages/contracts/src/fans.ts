@@ -368,8 +368,175 @@ export const AgeVerificationLatest = z
   .meta({ id: 'AgeVerificationLatest' });
 export type AgeVerificationLatest = z.infer<typeof AgeVerificationLatest>;
 
+/** Recursos que o responsável autoriza um a um no fluxo da Galaxie (#1108). */
+export const GUARDIAN_FEATURES = ['read', 'predict', 'earnPoints', 'ranking'] as const;
+export const GUARDIAN_REQUEST_STATUSES = ['pending', 'granted', 'denied', 'expired'] as const;
+
+/** `POST /v1/fans/me/guardian-consent` (#1108): o adolescente pede a autorização do responsável. */
+export const GuardianConsentRequestBody = z
+  .strictObject({
+    guardianEmail: z.string().trim().min(6).max(254).meta({
+      description: 'E-mail do responsável legal. Nunca é gravado em claro.',
+      example: 'mae@exemplo.com',
+    }),
+    minorVoice: z
+      .strictObject({
+        wants: z.enum(['yes', 'unsure']).meta({ description: 'O adolescente quer participar.' }),
+        note: z.string().trim().max(500).nullable().optional(),
+      })
+      .optional()
+      .meta({
+        description:
+          'O que o adolescente diz, com as próprias palavras. Obrigatório onde a ficha do país pede para ouvir o ' +
+          'menor (Colômbia e demais da América Latina); fica só na prova.',
+      }),
+  })
+  .meta({ id: 'GuardianConsentRequestBody' });
+export type GuardianConsentRequestBody = z.infer<typeof GuardianConsentRequestBody>;
+
+const GuardianRequestItem = z.object({
+  request_id: z.uuid(),
+  status: z.enum(GUARDIAN_REQUEST_STATUSES).meta({
+    description:
+      '`pending` até o responsável decidir; `granted` = autorizado; `denied` = negado (novo pedido só depois de ' +
+      '30 dias); `expired` = o link venceu (7 dias) ou foi trocado por um pedido mais novo.',
+  }),
+  expires_at: z.iso.datetime(),
+  decided_at: z.iso.datetime().nullable(),
+  created_at: z.iso.datetime(),
+});
+
+export const GuardianConsentRequestResponse = z
+  .object({ data: GuardianRequestItem })
+  .meta({ id: 'GuardianConsentRequestResponse' });
+export type GuardianConsentRequestResponse = z.infer<typeof GuardianConsentRequestResponse>;
+
+export const GuardianConsentLatest = z
+  .object({ data: GuardianRequestItem.nullable() })
+  .meta({ id: 'GuardianConsentLatest' });
+export type GuardianConsentLatest = z.infer<typeof GuardianConsentLatest>;
+
+const GuardianToken = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/)
+  .meta({
+    description: 'Segredo do link enviado ao responsável (vai no fragmento da URL, nunca no caminho).',
+  });
+
+/** `POST /v1/guardian-consent/view` (#1108): a página do responsável lê o pedido. */
+export const GuardianConsentViewBody = z
+  .strictObject({ token: GuardianToken })
+  .meta({ id: 'GuardianConsentViewBody' });
+export type GuardianConsentViewBody = z.infer<typeof GuardianConsentViewBody>;
+
+export const GuardianConsentView = z
+  .object({
+    data: z.object({
+      client: z.string().meta({ description: 'Nome do cliente que pede.' }),
+      country: z.string().length(2),
+      locale: z.string(),
+      method: z.enum(['self_declared', 'estimated']).meta({
+        description:
+          'Como o responsável confirma a maioridade: declaração, ou estimativa facial onde a ficha do país pede.',
+      }),
+      features: z.array(z.enum(GUARDIAN_FEATURES)),
+      text_version: z.string(),
+      expires_at: z.iso.datetime(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentView' });
+export type GuardianConsentView = z.infer<typeof GuardianConsentView>;
+
+/** `POST /v1/guardian-consent/decide` (#1108): o responsável autoriza ou nega. */
+export const GuardianConsentDecideBody = z
+  .strictObject({
+    token: GuardianToken,
+    decision: z.enum(['grant', 'deny']),
+    features: z.array(z.enum(GUARDIAN_FEATURES)).max(GUARDIAN_FEATURES.length).default([]),
+    declaration: z
+      .strictObject({ legalGuardian: z.boolean(), adult: z.boolean() })
+      .default({ legalGuardian: false, adult: false })
+      .meta({
+        description: 'Declara ser o responsável legal e maior de idade (obrigatório para autorizar).',
+      }),
+    textVersion: z.string().trim().min(1).max(64),
+  })
+  .meta({ id: 'GuardianConsentDecideBody' });
+export type GuardianConsentDecideBody = z.infer<typeof GuardianConsentDecideBody>;
+
+export const GuardianConsentDecision = z
+  .object({ data: z.object({ decision: z.enum(['granted', 'denied']) }) })
+  .meta({ id: 'GuardianConsentDecision' });
+export type GuardianConsentDecision = z.infer<typeof GuardianConsentDecision>;
+
 /** Paths da identidade do torcedor para o documento OpenAPI. */
 export const fanPaths: ZodOpenApiPathsObject = {
+  '/v1/fans/me/guardian-consent': {
+    post: {
+      summary: 'Pede a autorização do responsável',
+      description:
+        'Fluxo hospedado da Galaxie (#1108), para quem não tem o próprio. O adolescente informa o e-mail do ' +
+        'responsável; a Galaxie manda um link de uso único (7 dias) e guarda só um HMAC do e-mail. Quem tem fluxo ' +
+        'próprio continua mandando `guardian.status` no token. Um pedido aberto por Perfil: o novo invalida o ' +
+        'anterior.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(GuardianConsentRequestBody) },
+      responses: {
+        '201': {
+          description: 'Pedido aberto e e-mail enviado',
+          content: json(GuardianConsentRequestResponse),
+        },
+        '400': problem('Campo inválido, e-mail inválido ou falta a manifestação do menor (INVALID_PARAMS)'),
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+        '403': problem('A faixa não precisa ou não pode pedir autorização (FAN_AGE_RESTRICTED)'),
+        '409': problem('Já autorizado, ou negado há menos de 30 dias (CONFLICT)'),
+        '429': problem('Limite de pedidos do Perfil, do contato ou do cliente (RATE_LIMITED)'),
+        '503': problem('E-mail ou chave do contato não configurados (DEGRADED)'),
+      },
+    },
+    get: {
+      summary: 'Último pedido de autorização do torcedor',
+      tags: [TAG],
+      security: fanAuth,
+      responses: {
+        '200': { description: 'OK (`data` null sem pedido)', content: json(GuardianConsentLatest) },
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/view': {
+    post: {
+      summary: 'Página do responsável: lê o pedido',
+      description:
+        'Sem chave: o segredo do link é a autorização. Link desconhecido, usado ou vencido dá 404, sem dizer qual.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentViewBody) },
+      responses: {
+        '200': { description: 'OK', content: json(GuardianConsentView) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/decide': {
+    post: {
+      summary: 'Página do responsável: autoriza ou nega',
+      description:
+        'Autorizar exige declarar ser o responsável legal e maior de idade, marcar ao menos `read` e confirmar a ' +
+        'versão do texto mostrado. Onde a ficha pede estimativa de idade do responsável, a autorização passa por ela.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentDecideBody) },
+      responses: {
+        '200': { description: 'Decisão gravada', content: json(GuardianConsentDecision) },
+        '400': problem('Campo inválido, sem declaração ou sem `read` (INVALID_PARAMS)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '409': problem('O texto mudou, ou falta a estimativa de idade do responsável (CONFLICT)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
   '/v1/fans/me/age-verification': {
     post: {
       summary: 'Abre a verificação de idade',

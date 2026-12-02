@@ -92,6 +92,7 @@ import {
   ageVerificationWebhookRoutes,
   type AgeVerificationConfig,
 } from './age-verification/routes.js';
+import { guardianConfigFromEnv, guardianRoutes, type GuardianConfig } from './guardian/routes.js';
 import { internalShopRoutes } from './routes/internal/shop.js';
 import { galaxieShopTenants, shopRoutes } from './routes/v1/shop.js';
 import { ShopClickRecorder, shopClickRoutes } from './shop/clicks.js';
@@ -242,6 +243,8 @@ export interface ServerOptions {
   cosmos?: { stripeWebhookSecret?: string };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
+  /** Autorização do responsável pelo fluxo da Galaxie (#1108); padrão: GUARDIAN_CONTACT_KEY, SMTP_* e GUARDIAN_PAGE_URL. */
+  guardian?: GuardianConfig;
 }
 
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
@@ -675,6 +678,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     await ageVerificationFanRoutes(instance, {
       db: options.db,
       config: ageVerificationConfig,
+      now: options.now,
+    });
+    await guardianRoutes(instance, {
+      db: options.db,
+      config: options.guardian ?? guardianConfigFromEnv(),
+      limiter,
+      invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
       now: options.now,
     });
     await presenceRoutes(instance, {
