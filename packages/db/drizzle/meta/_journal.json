@@ -971,7 +971,21 @@
     {
       "idx": 138,
       "version": "7",
-      "when": 1796251568475,
+      "when": 1795076087489,
+      "tag": "0196_chat_aceite_diretrizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1795077760701,
+      "tag": "0197_moderacao_guarda_no_gatilho",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796253714647,
       "tag": "0214_indice_var_detail",
       "breakpoints": true
     }
