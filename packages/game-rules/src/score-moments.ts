@@ -28,6 +28,8 @@ const REGULAR: Readonly<Record<string, readonly string[]>> = {
 };
 export const PERIOD_SPORTS: ReadonlySet<string> = new Set(Object.keys(REGULAR));
 const TEAM_SPORTS: ReadonlySet<string> = new Set(['football', ...PERIOD_SPORTS]);
+/** Esportes com algum fato de momento: a varredura de momento só olha jogos deles. */
+export const MOMENT_SPORTS: readonly string[] = [...TEAM_SPORTS, 'formula-1', 'mma'].sort();
 
 export const OTHER_MOMENT_FACTS = [
   'score.result',

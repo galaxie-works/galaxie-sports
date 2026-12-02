@@ -168,6 +168,15 @@ const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
   'football.var_goal_disallowed',
   'football.comeback',
   'football.result',
+  // #1278: placar por período, resultado comum, beisebol, F1 e MMA
+  'score.result',
+  'score.comeback',
+  'score.period',
+  'game.result',
+  'game.comeback',
+  'baseball.no_hitter',
+  'race.result',
+  'fight.result',
 ]);
 const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 

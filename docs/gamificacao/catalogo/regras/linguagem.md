@@ -22,6 +22,8 @@ Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal
 - `round`: rodada da fase regular (`core.stage.order`) pulada ou outra temporada; fase sem rodada numerada não conta nem zera. Limitação: quem palpita em duas ligas alternadas recomeça a cada troca.
 A 0211 ligou 45 das 60 Conquistas que só esperavam a contagem; as outras 15 são de Palpite em esporte que ainda não tem Palpite no app (#904).
 
+**Desde a #1278:** os outros fatos de momento também contam (`score-moments.ts`): `score.result`, `score.comeback` e `score.period` pelas parciais de `core.event.score.periods` (vôlei soma sets; no beisebol a 9ª entrada sem a casa vale 0), `game.result` e `game.comeback` em todo esporte de time (no futebol, os fatos `football.*`), `baseball.no_hitter` pelo `breakdown.hits`, `race.result` pela classificação e pelo `result.grid`/`result.pits` de `core.event_participant`, e `fight.result` pelo `sport_event_detail.detail.result` (`won_type` do fornecedor normalizado: KO/TKO → `ko_tko`, SUB → `submission`, Points e as decisões → `decision`). O valor de cada parâmetro é conferido (`period` segue o fato: `1H`/`2H`/`ET` no futebol, `q4`, `ot2`, `last`... nos outros); fora disso, a regra fica sem suporte. As Conquistas desses fatos continuam inativas até a conferência contra jogos reais (#1276).
+
 ## 2. A extensão: três partes em toda regra
 
 ```json
