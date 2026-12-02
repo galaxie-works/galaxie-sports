@@ -50,9 +50,9 @@ const TEMPLATES: Record<RoomPollTemplateId, TemplateDef> = {
   },
   next_period: {
     football: {
-      'pt-BR': { question: 'Sai gol no segundo tempo?', options: ['Sim', 'Não'] },
-      es: { question: '¿Hay gol en el segundo tiempo?', options: ['Sí', 'No'] },
-      en: { question: 'Will there be a goal in the second half?', options: ['Yes', 'No'] },
+      'pt-BR': { question: 'Sai mais um gol no jogo?', options: ['Sim', 'Não'] },
+      es: { question: '¿Habrá otro gol en el partido?', options: ['Sí', 'No'] },
+      en: { question: 'Will there be another goal?', options: ['Yes', 'No'] },
     },
     basketball: {
       'pt-BR': { question: 'Quem vence o próximo quarto?', options: [HOME, AWAY] },

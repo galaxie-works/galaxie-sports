@@ -60,8 +60,9 @@ export function RoomPollsPanel({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       if (!document.hidden) {
-        const next = await roomPollsAction(fixtureId).catch(() => null);
-        if (alive && next) setData(next);
+        const next = await roomPollsAction(fixtureId, false).catch(() => null);
+        // os modelos não mudam: a releitura traz só as enquetes
+        if (alive && next) setData((cur) => ({ ...cur, polls: next.polls }));
       }
       if (alive) timer = setTimeout(tick, POLL_MS);
     };
@@ -73,36 +74,54 @@ export function RoomPollsPanel({
   }, [fixtureId]);
 
   const refresh = async () => {
-    const next = await roomPollsAction(fixtureId).catch(() => null);
-    if (next) setData(next);
+    const next = await roomPollsAction(fixtureId, false).catch(() => null);
+    if (next) setData((cur) => ({ ...cur, polls: next.polls }));
   };
 
+  // escolher um modelo preenche o formulário; "do zero" limpa
   const pick = (id: string) => {
     setTemplate(id);
     const tpl = data.templates.find((x) => x.id === id);
-    if (!tpl) return;
-    setQuestion(tpl.question);
-    setOptions(tpl.options.slice(0, ROOM_POLL_MAX_OPTIONS));
+    setQuestion(tpl?.question ?? '');
+    setOptions(tpl ? tpl.options.slice(0, ROOM_POLL_MAX_OPTIONS) : ['', '']);
   };
 
-  const launch = () =>
+  // falha de rede ou do servidor vira aviso, não a tela de erro
+  const act = (fn: () => Promise<{ ok: boolean; error?: string }>, ok: string, after?: () => void) =>
     start(async () => {
-      const r = await launchRoomPollAction({ fixtureId, question, options, duration });
-      if (!r.ok) return void toast.error(r.error ?? T.errors.generic);
-      toast.success(T.launched);
-      setTemplate(NONE);
-      setQuestion('');
-      setOptions(['', '']);
+      try {
+        const r = await fn();
+        if (r.ok) {
+          toast.success(ok);
+          after?.();
+        } else toast.error(r.error ?? T.errors.generic);
+      } catch {
+        toast.error(T.errors.generic);
+      }
       await refresh();
     });
 
-  const close = (pollId: string) =>
-    start(async () => {
-      const r = await closeRoomPollAction({ fixtureId, pollId });
-      if (!r.ok) return void toast.error(r.error ?? T.errors.generic);
-      toast.success(T.closedOk);
-      await refresh();
-    });
+  const launch = () =>
+    act(
+      () => launchRoomPollAction({ fixtureId, question, options, duration }),
+      T.launched,
+      () => {
+        setTemplate(NONE);
+        setQuestion('');
+        setOptions(['', '']);
+      },
+    );
+
+  const close = (pollId: string) => act(() => closeRoomPollAction({ fixtureId, pollId }), T.closedOk);
+
+  const templateItems = [
+    { value: NONE, label: T.templateNone },
+    ...data.templates.map((x) => ({ value: x.id, label: T.templates[x.id] })),
+  ];
+  const durationItems = ROOM_POLL_DURATIONS.map((d) => ({
+    value: String(d),
+    label: T.durations[String(d) as keyof typeof T.durations],
+  }));
 
   const filled = question.trim() && options.filter((o) => o.trim()).length >= 2;
 
@@ -125,15 +144,14 @@ export function RoomPollsPanel({
               <div className="flex flex-wrap gap-3">
                 <div className="flex flex-col gap-1.5">
                   <Label>{T.template}</Label>
-                  <Select value={template} onValueChange={(v) => pick(v ?? NONE)}>
+                  <Select items={templateItems} value={template} onValueChange={(v) => pick(v ?? NONE)}>
                     <SelectTrigger aria-label={T.template} className="w-56">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>{T.templateNone}</SelectItem>
-                      {data.templates.map((x) => (
-                        <SelectItem key={x.id} value={x.id}>
-                          {T.templates[x.id]}
+                      {templateItems.map((x) => (
+                        <SelectItem key={x.value} value={x.value}>
+                          {x.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -142,6 +160,7 @@ export function RoomPollsPanel({
                 <div className="flex flex-col gap-1.5">
                   <Label>{T.duration}</Label>
                   <Select
+                    items={durationItems}
                     value={String(duration)}
                     onValueChange={(v) => {
                       const next = v === 'game' ? 'game' : Number(v);
@@ -152,9 +171,9 @@ export function RoomPollsPanel({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {ROOM_POLL_DURATIONS.map((d) => (
-                        <SelectItem key={d} value={String(d)}>
-                          {T.durations[String(d) as keyof typeof T.durations]}
+                      {durationItems.map((d) => (
+                        <SelectItem key={d.value} value={d.value}>
+                          {d.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -249,7 +268,7 @@ export function RoomPollsPanel({
                     );
                   })}
                   <span className="text-xs text-muted-foreground">
-                    {fill(T.votes, { count: p.totalVotes })}
+                    {p.totalVotes === 1 ? T.oneVote : fill(T.votes, { count: p.totalVotes })}
                   </span>
                 </li>
               ))}

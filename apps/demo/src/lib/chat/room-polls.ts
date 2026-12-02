@@ -100,14 +100,20 @@ const view = (p: Awaited<ReturnType<typeof listPolls>>[number], manOfMatch: stri
   })),
 });
 
-/** Enquetes da sala (as mais novas) e os modelos do esporte do jogo; null sem o cargo ou o módulo. */
-export async function roomPollsAction(rawFixtureId: string): Promise<RoomPollsData | null> {
+/**
+ * Enquetes da sala (as mais novas) e, na abertura, os modelos do esporte do jogo; null sem o cargo ou o módulo. A
+ * releitura do painel (a cada 5 s) pede sem os modelos, que não mudam.
+ */
+export async function roomPollsAction(
+  rawFixtureId: string,
+  withTemplates = true,
+): Promise<RoomPollsData | null> {
   const s = await session();
   const fixtureId = fixtureOf(rawFixtureId);
   if ('error' in s || !fixtureId || !hasLiveChat(s.ctx)) return null;
   if (!allowed(s.ctx, 'moderation.queue.view', { room: fixtureId }).ok) return null;
   const [facts, rows] = await Promise.all([
-    fixtureFacts(fixtureId),
+    withTemplates ? fixtureFacts(fixtureId) : null,
     listPolls(builderDb(), {
       tenantId: s.ctx.tenant.id,
       where: { roomEventId: fixtureId },
@@ -149,8 +155,11 @@ export const launchRoomPollAction = withStaffAudit(
     if (!fixtureId) return { ok: false, error: T.invalid };
     if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_ACTION_RULE, { room: fixtureId }).ok)
       return { ok: false, error: T.role };
+    // a ação do servidor recebe o que o navegador mandar: confere o formato antes de usar
+    if (typeof input.question !== 'string' || !Array.isArray(input.options))
+      return { ok: false, error: T.invalid };
     const question = input.question.trim();
-    const options = input.options.map((o) => o.trim()).filter(Boolean);
+    const options = input.options.map((o) => (typeof o === 'string' ? o.trim() : '')).filter(Boolean);
     if (
       !question ||
       question.length > 200 ||
@@ -181,24 +190,27 @@ export const launchRoomPollAction = withStaffAudit(
     const by = actor.kind === 'galaxie' ? actor.id : `tenant:${actor.id}`;
     const db = builderDb();
     try {
-      const res = await createPoll(db, {
-        tenantId: ctx.tenant.id,
-        scope: 'room',
-        communityId: null,
-        eventId: fixtureId,
-        kind: 'free',
-        question,
-        closesAt,
-        createdBy: by,
-        options: options.map((label) => ({ label, personId: null, participantId: null })),
-      });
-      await recordModerationDecision(db, {
-        tenantId: ctx.tenant.id,
-        actor,
-        action: 'chat.poll.launch',
-        clocks,
-        reason: 'chat.poll.launch',
-        rules: { room: fixtureId, poll: res.id },
+      // a enquete e a auditoria entram juntas (o aviso ao stream sai no commit)
+      await db.transaction(async (tx) => {
+        const res = await createPoll(tx as unknown as typeof db, {
+          tenantId: ctx.tenant.id,
+          scope: 'room',
+          communityId: null,
+          eventId: fixtureId,
+          kind: 'free',
+          question,
+          closesAt,
+          createdBy: by,
+          options: options.map((label) => ({ label, personId: null, participantId: null })),
+        });
+        await recordModerationDecision(tx as unknown as typeof db, {
+          tenantId: ctx.tenant.id,
+          actor,
+          action: 'chat.poll.launch',
+          clocks,
+          reason: 'chat.poll.launch',
+          rules: { room: fixtureId, poll: res.id },
+        });
       });
     } catch (err) {
       if (err instanceof CommunityPollError) return { ok: false, error: T.invalid };
@@ -216,7 +228,8 @@ export const closeRoomPollAction = withStaffAudit(
     if ('error' in s) return { ok: false, error: s.error };
     const { ctx, actor, T } = s;
     const fixtureId = fixtureOf(input.fixtureId);
-    if (!fixtureId || !UUID.test(input.pollId)) return { ok: false, error: T.invalid };
+    if (!fixtureId || typeof input.pollId !== 'string' || !UUID.test(input.pollId))
+      return { ok: false, error: T.invalid };
     if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_ACTION_RULE, { room: fixtureId }).ok)
       return { ok: false, error: T.role };
     const db = builderDb();

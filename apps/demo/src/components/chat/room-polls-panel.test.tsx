@@ -77,6 +77,21 @@ describe('RoomPollsPanel (#984)', () => {
     });
   });
 
+  it('os seletores mostram o nome, não o valor; fechada já fechada vira aviso', async () => {
+    view(true);
+    expect(screen.getByRole('combobox', { name: 'Modelo' }).textContent).toContain('Escrever do zero');
+    expect(screen.getByRole('combobox', { name: 'Votação aberta por' }).textContent).toContain('10 min');
+    actions.closeRoomPollAction.mockResolvedValueOnce({
+      ok: false,
+      error: 'Esta votação já estava fechada.',
+    });
+    const { toast } = await import('sonner');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Fechar votação' })));
+    expect(toast.error).toHaveBeenCalledWith('Esta votação já estava fechada.');
+    // a tela relê as enquetes, sem os modelos
+    expect(actions.roomPollsAction).toHaveBeenCalledWith(FIXTURE, false);
+  });
+
   it('sem o cargo da sala: só o resultado, sem lançar nem fechar', () => {
     view(false);
     expect(screen.queryByRole('button', { name: 'Lançar enquete' })).toBeNull();
