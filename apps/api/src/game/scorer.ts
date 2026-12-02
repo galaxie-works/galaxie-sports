@@ -341,13 +341,7 @@ export class GameScorer {
           }
           const active = (await activeAchievements(tx, key)).filter((a) => entryAppliesTo(a, c.sport));
           const context = needsWhere(active)
-            ? await whereContext(
-                tx,
-                events,
-                c.eventId,
-                await profileFavoriteTeam(tx, { tenantId: c.tenantId, profileId: c.profileId }),
-                program.timeZone,
-              )
+            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, program.timeZone)
             : undefined;
           const input = {
             type: 'participation' as const,
@@ -604,7 +598,11 @@ export class GameScorer {
                 tx,
                 events,
                 ev.id,
-                await profileFavoriteTeam(tx, { tenantId: r.tenantId, profileId: r.profileId }),
+                await profileFavoriteTeam(tx, {
+                  tenantId: r.tenantId,
+                  profileId: r.profileId,
+                  startsAt: ev.startsAt,
+                }),
                 zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
               )
             : undefined;

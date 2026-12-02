@@ -56,7 +56,10 @@ describe('filtros where (#1279)', () => {
   it('janela que cruza a meia-noite', () => {
     expect(inLocalWindow(23 * 60 + 30, '22:00', '02:00')).toBe(true);
     expect(inLocalWindow(60, '22:00', '02:00')).toBe(true);
-    expect(inLocalWindow(2 * 60, '22:00', '02:00')).toBe(true);
+    // meio aberta: 02:00 já está fora, e o jogo às 06:00 conta só na janela que começa às 06:00
+    expect(inLocalWindow(2 * 60, '22:00', '02:00')).toBe(false);
+    expect(inLocalWindow(6 * 60, '00:00', '06:00')).toBe(false);
+    expect(inLocalWindow(6 * 60, '06:00', '12:00')).toBe(true);
     expect(inLocalWindow(12 * 60, '22:00', '02:00')).toBe(false);
     const late = { local_hour: { from: '22:00', to: '02:00' } };
     expect(whereMatches(late, ctx())).toBe(true);

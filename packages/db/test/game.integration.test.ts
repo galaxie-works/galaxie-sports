@@ -222,8 +222,18 @@ describe('schema game', () => {
     expect(unsupported).toEqual([]);
     const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'where'`;
-    expect(where?.n).toBe(69);
-    expect(counts?.active).toBeGreaterThanOrEqual(77);
+    expect(where?.n).toBe(46);
+    expect(counts?.active).toBeGreaterThanOrEqual(54);
+    // as 23 que o where sozinho contaria errado ficaram inativas com o motivo de cada uma
+    const held = await pg<{ reason: string; n: number }[]>`
+      select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
+       where inactive_reason ~ '#(904|1679|1680|1681)[)]' group by 1 order by 1`;
+    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#1679:3', '#1680:1', '#1681:1', '#904:18']);
+    // Palpite ativo só em esporte que tem Palpite no app
+    const noPrediction = await pg`select id from game.catalog_achievement
+      where active and rule->>'input' = 'prediction'
+        and sport is not null and sport not in ('football', 'basketball', 'nba', 'american-football')`;
+    expect(noPrediction).toEqual([]);
     const mixed = await pg`select id from game.catalog_achievement
       where inactive_reason like 'Importada inativa:%filtro where%'`;
     expect(mixed).toEqual([]);
