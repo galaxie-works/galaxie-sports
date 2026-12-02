@@ -114,6 +114,8 @@ export interface ForcedState {
   transitions: Transition[];
   /** Campos em que o fornecedor discorda da correção, com o valor dele. */
   divergent: { override: ActiveOverride; providerValue: unknown }[];
+  /** Correções que o fornecedor contestava e agora confirma: a anotação sai. */
+  agreed: ActiveOverride[];
 }
 
 /** O estado que o fornecedor produziu com as correções por cima. */
@@ -122,16 +124,17 @@ export function forceState(
   transitions: Transition[],
   overrides: Partial<Record<OverrideField, ActiveOverride>> | undefined,
 ): ForcedState {
-  if (!overrides) return { state, transitions, divergent: [] };
+  if (!overrides) return { state, transitions, divergent: [], agreed: [] };
   let next = state;
   let kept = transitions;
   const divergent: ForcedState['divergent'] = [];
+  const agreed: ActiveOverride[] = [];
   const status = overrides.status;
   if (status && isEventStatus(status.value)) {
     if (state.status !== status.value) {
       divergent.push({ override: status, providerValue: state.status });
       next = { ...next, status: status.value };
-    }
+    } else if (status.diverged) agreed.push(status);
     kept = kept.filter((t) => t.to === status.value);
   }
   const score = overrides.score;
@@ -143,16 +146,29 @@ export function forceState(
         providerValue: state.score ? { home: state.score.home, away: state.score.away } : null,
       });
       next = { ...next, score: forced };
-    }
+    } else if (score.diverged) agreed.push(score);
   }
-  return { state: next, transitions: kept, divergent };
+  return { state: next, transitions: kept, divergent, agreed };
 }
 
 /**
  * Anota na correção o valor do fornecedor que discorda dela (só quando muda, para não regravar a cada lote). A
  * comparação ignora a ordem das chaves: o jsonb volta com as chaves reordenadas.
  */
-export async function recordDivergences(db: Executor, divergent: ForcedState['divergent']): Promise<void> {
+export async function recordDivergences(
+  db: Executor,
+  divergent: ForcedState['divergent'],
+  agreed: ForcedState['agreed'] = [],
+): Promise<void> {
+  // o fornecedor passou a mandar o valor corrigido: a correção deixa de aparecer como contestada
+  for (const override of agreed) {
+    await db
+      .update(eventOverride)
+      .set({ providerValue: null, divergedAt: null })
+      .where(eq(eventOverride.id, override.id));
+    override.providerValue = null;
+    override.diverged = false;
+  }
   for (const { override, providerValue } of divergent) {
     if (override.diverged && isDeepStrictEqual(override.providerValue ?? null, providerValue ?? null))
       continue;
@@ -171,6 +187,36 @@ export interface NewOverride {
   value: unknown;
   reason: string;
   createdBy: string;
+}
+
+/** Põe o valor da correção no evento já travado; a mudança de status fica no log como `correction`. */
+async function applyToEvent(
+  tx: Executor,
+  row: typeof event.$inferSelect,
+  field: OverrideField,
+  value: unknown,
+  overrideId: string,
+  by: string,
+): Promise<void> {
+  if (field === 'status' && isEventStatus(value) && row.status !== value) {
+    await tx.update(event).set({ status: value, updatedAt: new Date() }).where(eq(event.id, row.id));
+    await tx.insert(eventStateLog).values({
+      eventId: row.id,
+      fromStatus: row.status,
+      toStatus: value,
+      reason: 'correction',
+      payload: { override: overrideId, by },
+    });
+  }
+  if (field === 'score' && isOverrideScore(value)) {
+    await tx
+      .update(event)
+      .set({
+        score: { ...(row.score ?? {}), home: value.home, away: value.away } as EventScore,
+        updatedAt: new Date(),
+      })
+      .where(eq(event.id, row.id));
+  }
 }
 
 /**
@@ -197,36 +243,14 @@ export async function createEventOverride(
         createdBy: input.createdBy.trim(),
       })
       .returning({ id: eventOverride.id });
-    if (input.field === 'status' && row.status !== value) {
-      await tx
-        .update(event)
-        .set({ status: value as EventStatus, updatedAt: new Date() })
-        .where(eq(event.id, row.id));
-      await tx.insert(eventStateLog).values({
-        eventId: row.id,
-        fromStatus: row.status,
-        toStatus: value as EventStatus,
-        reason: 'correction',
-        payload: { override: created!.id, by: input.createdBy.trim() },
-      });
-    }
-    if (input.field === 'score') {
-      const s = value as EventScore;
-      await tx
-        .update(event)
-        .set({
-          score: { ...(row.score ?? {}), home: s.home, away: s.away } as EventScore,
-          updatedAt: new Date(),
-        })
-        .where(eq(event.id, row.id));
-    }
+    await applyToEvent(tx, row, input.field, value, created!.id, input.createdBy.trim());
     return { id: created!.id };
   });
 }
 
 /**
- * Desfaz uma correção com uma linha nova (o histórico fica). O evento guarda o valor corrigido até o próximo lote
- * do fornecedor, que volta a valer.
+ * Desfaz uma correção com uma linha nova (o histórico fica). Se havia uma correção anterior do mesmo campo, ela volta
+ * a valer na hora; senão o evento guarda o valor corrigido até o próximo lote do fornecedor, que volta a valer.
  */
 export async function revokeEventOverride(
   db: { transaction: <T>(fn: (tx: Executor) => Promise<T>) => Promise<T> },
@@ -258,6 +282,21 @@ export async function revokeEventOverride(
         createdBy: input.createdBy.trim(),
       })
       .returning({ id: eventOverride.id });
+    const previous = (await loadOverrides(tx, [target.eventId])).get(target.eventId)?.[
+      target.field as OverrideField
+    ];
+    if (previous) {
+      const [row] = await tx.select().from(event).where(eq(event.id, target.eventId)).for('update');
+      if (row)
+        await applyToEvent(
+          tx,
+          row,
+          target.field as OverrideField,
+          previous.value,
+          previous.id,
+          input.createdBy.trim(),
+        );
+    }
     return { id: created!.id };
   });
 }
