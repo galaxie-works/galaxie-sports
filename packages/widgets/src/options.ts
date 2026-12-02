@@ -1410,6 +1410,24 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       ],
     },
   ],
+  fan_campaigns: [
+    {
+      key: 'view',
+      type: 'enum',
+      default: 'campaigns',
+      label: l('Abrir em', 'Abrir en', 'Open on'),
+      values: [
+        { value: 'campaigns', label: l('Campanhas', 'Campañas', 'Campaigns') },
+        { value: 'prizes', label: l('Meus Prêmios', 'Mis premios', 'My prizes') },
+      ],
+    },
+    {
+      key: 'showClosed',
+      type: 'boolean',
+      default: true,
+      label: l('Mostrar as encerradas', 'Mostrar las cerradas', 'Show closed ones'),
+    },
+  ],
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

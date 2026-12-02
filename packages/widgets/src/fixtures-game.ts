@@ -4,6 +4,8 @@
 import type {
   GsAchievementCatalogEntry,
   GsAchievementEarners,
+  GsCampaign,
+  GsFanPrize,
   GsFanAchievement,
   GsFanCard,
   GsFanMe,
@@ -246,6 +248,121 @@ export function previewEarners(achievementId: string, season: string): GsAchieve
   };
 }
 
+const CAMPAIGN_OPEN = '00000000-0000-7000-8000-0000000ca001';
+const CAMPAIGN_DONE = '00000000-0000-7000-8000-0000000ca002';
+
+/** Campanhas de exemplo (#941): uma aberta, do Ranking do mês, e uma encerrada, por Conquista. Prêmios fictícios. */
+export const PREVIEW_CAMPAIGNS: GsCampaign[] = [
+  {
+    id: CAMPAIGN_OPEN,
+    status: 'published',
+    basis: 'ranking_month',
+    period: '2026-12',
+    starts_at: '2026-12-01T03:00:00.000Z',
+    ends_at: '2027-01-01T03:00:00.000Z',
+    title: {
+      pt: 'Craque do Palpite de Dezembro',
+      es: 'Crack del pronóstico de diciembre',
+      en: 'December Prediction Ace',
+    },
+    description: {
+      pt: 'Os melhores do Ranking do mês levam prêmios do clube.',
+      es: 'Los mejores del ranking del mes se llevan premios del club.',
+      en: "The month's leaderboard leaders win club prizes.",
+    },
+    currency: 'BRL',
+    sponsor_id: null,
+    prizes: [
+      {
+        id: '00000000-0000-7000-8000-0000000cb001',
+        kind: 'physical',
+        name: {
+          pt: 'Camisa oficial autografada',
+          es: 'Camiseta oficial autografiada',
+          en: 'Signed official shirt',
+        },
+        description: {},
+        unit_value: 450,
+        trigger: 'rank',
+        rank_from: 1,
+        rank_to: 1,
+        level: null,
+        achievement_id: null,
+        step: null,
+        quantity: null,
+      },
+      {
+        id: '00000000-0000-7000-8000-0000000cb002',
+        kind: 'ticket',
+        name: { pt: 'Par de ingressos', es: 'Par de entradas', en: 'Pair of tickets' },
+        description: {},
+        unit_value: 200,
+        trigger: 'rank',
+        rank_from: 2,
+        rank_to: 5,
+        level: null,
+        achievement_id: null,
+        step: null,
+        quantity: null,
+      },
+    ],
+  },
+  {
+    id: CAMPAIGN_DONE,
+    status: 'closed',
+    basis: 'achievements',
+    period: null,
+    starts_at: '2026-10-01T03:00:00.000Z',
+    ends_at: '2026-11-01T03:00:00.000Z',
+    title: { pt: 'Palpiteiro de Ouro', es: 'Pronosticador de oro', en: 'Golden Forecaster' },
+    description: {},
+    currency: 'BRL',
+    sponsor_id: null,
+    prizes: [
+      {
+        id: '00000000-0000-7000-8000-0000000cb003',
+        kind: 'coupon',
+        name: { pt: 'Cupom de 20% na loja', es: 'Cupón de 20% en la tienda', en: '20% store coupon' },
+        description: {},
+        unit_value: 50,
+        trigger: 'achievement_step',
+        rank_from: null,
+        rank_to: null,
+        level: null,
+        achievement_id: 'predictions.correct',
+        step: 3,
+        quantity: 100,
+      },
+    ],
+  },
+];
+
+export const PREVIEW_FAN_PRIZES: GsFanPrize[] = [
+  {
+    award_id: '00000000-0000-7000-8000-0000000cc001',
+    campaign_id: CAMPAIGN_DONE,
+    campaign_title: PREVIEW_CAMPAIGNS[1]!.title,
+    prize_id: '00000000-0000-7000-8000-0000000cb003',
+    kind: 'coupon',
+    name: PREVIEW_CAMPAIGNS[1]!.prizes[0]!.name,
+    status: 'awarded',
+    position: null,
+    awarded_at: '2026-10-18T22:10:00.000Z',
+    code: 'EXEMPLO-20',
+  },
+];
+
+/** Regulamento de exemplo da prévia (o de verdade sai do modelo da Galaxie na publicação). */
+export function previewRegulation(campaignId: string, locale: string) {
+  const lang = locale === 'es' || locale === 'en' ? locale : 'pt';
+  const body = {
+    pt: 'Regulamento de exemplo.\n\nParticipar é grátis: não há compra, pagamento nem sorteio.',
+    es: 'Reglamento de ejemplo.\n\nParticipar es gratis: no hay compra, pago ni sorteo.',
+    en: 'Sample rules.\n\nTaking part is free: no purchase, payment or draw.',
+  }[lang];
+  return { campaign_id: campaignId, version: 1, locale: lang, body };
+}
+
 /**
  * Respostas da prévia para as rotas da Gamificação (null = não é rota daqui). Só com o token de exemplo: sem ele,
  * a prévia segue sem torcedor (os outros widgets não ganham um torcedor de mentira).
@@ -263,6 +380,15 @@ export function gamePreviewBody(url: URL, init?: RequestInit): unknown {
     const list = PREVIEW_ACHIEVEMENT_CATALOG.filter((a) => !sport || a.sport === null || a.sport === sport);
     return { data: { program_country: 'BR', achievements: list } };
   }
+  if (path.endsWith('/v1/campaigns'))
+    return { data: { program_country: 'BR', campaigns: PREVIEW_CAMPAIGNS } };
+  if (path.endsWith('/v1/fans/me/prizes'))
+    return { data: { program_country: 'BR', prizes: PREVIEW_FAN_PRIZES } };
+  const regulation = /\/v1\/campaigns\/([^/]+)\/regulation$/.exec(path);
+  if (regulation)
+    return {
+      data: previewRegulation(decodeURIComponent(regulation[1]!), url.searchParams.get('locale') ?? 'pt'),
+    };
   const earners = /\/v1\/achievements\/([^/]+)\/earners$/.exec(path);
   if (earners)
     return { data: previewEarners(decodeURIComponent(earners[1]!), url.searchParams.get('season') ?? 'all') };

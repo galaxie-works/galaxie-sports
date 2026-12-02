@@ -3,6 +3,7 @@
 import {
   AchievementShelf,
   CardAlbum,
+  CampaignBoard,
   AiContext,
   ChannelGuide,
   GalaxieWidgetProvider,
@@ -335,6 +336,8 @@ function PreviewWidget({
         return <FanShelfPreview o={o} sport={sport} />;
       case 'fan_cards':
         return <FanShelfPreview o={o} sport={sport} album />;
+      case 'fan_campaigns':
+        return <FanShelfPreview o={o} sport={sport} campaigns />;
     }
   }
   switch (kind) {
@@ -433,6 +436,8 @@ function PreviewWidget({
       return <FanShelfPreview o={o} sport={sport} />;
     case 'fan_cards':
       return <FanShelfPreview o={o} sport={sport} album />;
+    case 'fan_campaigns':
+      return <FanShelfPreview o={o} sport={sport} campaigns />;
   }
 }
 
@@ -447,10 +452,12 @@ function FanShelfPreview({
   o,
   sport,
   album = false,
+  campaigns = false,
 }: {
   o: Record<string, unknown>;
   sport: string | null;
   album?: boolean;
+  campaigns?: boolean;
 }) {
   const ctx = useGalaxieWidget();
   return (
@@ -463,7 +470,9 @@ function FanShelfPreview({
       market={ctx.market}
       fanToken={PREVIEW_FAN_TOKEN}
     >
-      {album ? (
+      {campaigns ? (
+        <CampaignBoard {...o} />
+      ) : album ? (
         <CardAlbum {...o} sport={sport ?? undefined} />
       ) : (
         <AchievementShelf {...o} sport={sport ?? undefined} />
