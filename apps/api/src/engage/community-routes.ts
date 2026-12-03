@@ -15,12 +15,14 @@ import {
   CommunityAcceptBody,
   CommunityGamesQuery,
   CommunityJoinBody,
+  CommunityMembersQuery,
   CommunityParams,
   CommunityTermsParams,
   type CommunityDetail,
   type CommunityGameList,
   type CommunityJoinResponse,
   type CommunityList,
+  type CommunityMemberList,
   type CommunitySummary,
   type CommunityTerms,
 } from '@galaxie/contracts';
@@ -31,6 +33,7 @@ import {
   joinCommunity,
   leaveCommunity,
   listCommunities,
+  communityMemberDirectory,
   readCommunity,
   memberStanding,
   readTerms,
@@ -258,6 +261,55 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
             room,
           };
         }),
+      };
+    },
+  );
+
+  /** Página da lista de membros: `<joined_at ISO>_<profile_id>`, em base64url. */
+  const memberCursor = {
+    encode: (m: { joinedAt: Date; profileId: string }) =>
+      Buffer.from(`${m.joinedAt.toISOString()}_${m.profileId}`).toString('base64url'),
+    decode: (value: string) => {
+      const [at, id] = Buffer.from(value, 'base64url').toString().split('_');
+      const joinedAt = new Date(at ?? '');
+      if (Number.isNaN(joinedAt.getTime()) || !/^[0-9a-f-]{36}$/i.test(id ?? ''))
+        throw problems.invalidParams([{ path: 'cursor', message: 'Invalid cursor.' }]);
+      return { joinedAt, profileId: id! };
+    },
+  };
+
+  app.get(
+    '/v1/communities/:communityId/members',
+    { config: READ },
+    async (request, reply): Promise<CommunityMemberList> => {
+      const fan = request.fan!;
+      const { communityId } = parseInput(CommunityParams, request.params);
+      const q = parseInput(CommunityMembersQuery, request.query);
+      await requireCommunities(fan.tenantId);
+      await activeCommunity(fan.tenantId, communityId, fan.locale);
+      const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
+      if (!standing.member)
+        throw new ProblemError(409, 'CONFLICT', 'Members only', 'Join the Community to see the members.', {
+          errors: [{ path: 'refusal', message: 'not_member' }],
+        });
+      const page = await communityMemberDirectory(db(), {
+        tenantId: fan.tenantId,
+        communityId,
+        limit: q.limit + 1,
+        after: q.cursor ? memberCursor.decode(q.cursor) : undefined,
+      });
+      const more = page.members.length > q.limit;
+      const members = page.members.slice(0, q.limit);
+      noIndex(reply);
+      return {
+        total: page.total,
+        data: members.map((m) => ({
+          profile_id: m.profileId,
+          nickname: m.nickname,
+          avatar_url: m.avatarUrl,
+          joined_at: m.joinedAt.toISOString(),
+        })),
+        next: more ? memberCursor.encode(members[members.length - 1]!) : null,
       };
     },
   );
