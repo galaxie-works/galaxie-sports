@@ -700,7 +700,6 @@ export async function guardianProof(db: Database, tenantId: string, profileId: s
       grantedAt: fanGuardianConsent.grantedAt,
       requestedAt: fanGuardianRequest.createdAt,
       verifiedAt: fanGuardianRequest.verifiedAt,
-      verifiedMethod: fanGuardianRequest.verifiedMethod,
       revokedAt: fanGuardianRevocation.revokedAt,
       revokedBy: fanGuardianRevocation.revokedBy,
     })
@@ -737,5 +736,14 @@ export async function guardianProof(db: Database, tenantId: string, profileId: s
       ),
     )
     .orderBy(desc(fanGuardianRequest.decidedAt));
-  return { consents, denials };
+  // em vigor só a autorização para onde o Perfil aponta: a troca de país derruba a da Galaxie sem revogação
+  const [profile] = await db
+    .select({ consentId: fanProfile.guardianConsentId })
+    .from(fanProfile)
+    .where(and(eq(fanProfile.tenantId, tenantId), eq(fanProfile.id, profileId)));
+  const current = profile?.consentId ?? null;
+  return {
+    consents: consents.map((c) => ({ ...c, active: current === `${GALAXIE_CONSENT_PREFIX}${c.id}` })),
+    denials,
+  };
 }

@@ -85,13 +85,16 @@ afterAll(async () => {
   await pg.end();
 });
 
-async function tenantKey(slug: string): Promise<{ id: string; key: string }> {
+async function tenantKey(
+  slug: string,
+  modules: string[] = ['core_data', 'live_chat'],
+): Promise<{ id: string; key: string }> {
   const res = await app.inject({
     method: 'POST',
     url: '/internal/admin/tenants',
     remoteAddress: '10.1.2.3',
     headers: { 'x-galaxie-admin-key': ADMIN_KEY },
-    payload: { slug, name: `Clube ${slug}`, plan: 'enterprise', modules: ['core_data', 'live_chat'] },
+    payload: { slug, name: `Clube ${slug}`, plan: 'enterprise', modules },
   });
   expect(res.statusCode).toBe(201);
   return { id: res.json().tenant.id, key: res.json().key.key };
@@ -318,6 +321,7 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       method: 'self_declared',
       age_confirmed_at: null,
       revoked: { by: 'guardian' },
+      active: false,
     });
     expect(proof.json().data.denials).toEqual([]);
     expect(proof.body).not.toMatch(/ejemplo|contact|hash/i);
@@ -328,6 +332,40 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       headers: { authorization: `Bearer ${fan.token}` },
     });
     expect(asFan.statusCode).toBe(401);
+  });
+
+  it('a prova diz qual autorização vale; a troca de país a derruba; chave sem engajamento ou de outro cliente não lê', async () => {
+    const t = await tenantKey('guardiao-prova');
+    const fan = await fanToken(t.key);
+    const seq = fanSeq;
+    await ask(fan.token);
+    expect((await grant(linkSecret(outbox.at(-1)))).statusCode).toBe(200);
+    const proofUrl = `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`;
+    const read = (key: string) =>
+      app.inject({ method: 'GET', url: proofUrl, headers: { 'x-galaxie-key': key } });
+    expect((await read(t.key)).json().data.consents[0]).toMatchObject({ active: true, revoked: null });
+
+    // o cliente troca o país: a autorização da Galaxie cai sem revogação, e a prova diz que não vale mais
+    const moved = await app.inject({
+      method: 'POST',
+      url: '/v1/fans/tokens',
+      headers: { 'x-galaxie-key': t.key },
+      payload: {
+        externalAccountId: `acc_${seq}`,
+        externalProfileId: `prof_${seq}`,
+        nickname: `Torcedor_${seq}`,
+        ageBand: '16_17',
+        country: 'AR',
+        locale: 'es-AR',
+      },
+    });
+    expect(moved.statusCode).toBe(201);
+    expect((await read(t.key)).json().data.consents[0]).toMatchObject({ active: false, revoked: null });
+
+    const other = await tenantKey('guardiao-prova-outro');
+    expect((await read(other.key)).statusCode).toBe(404);
+    const noEngage = await tenantKey('guardiao-prova-sem', ['core_data']);
+    expect((await read(noEngage.key)).statusCode).toBe(403);
   });
 
   it('o próprio adolescente revoga; sem autorização da Galaxie dá 404', async () => {

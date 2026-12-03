@@ -28,7 +28,7 @@ import {
   type GuardianConsentView,
 } from '@galaxie/contracts';
 import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from '@galaxie/engage';
-import type { Database } from '@galaxie/db';
+import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
   tenantHasAgeVerification,
@@ -247,6 +247,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const t = request.tenant;
       if (!t || t.keyKind !== 'secret' || !t.keyPrefix)
         throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
+      // como as outras rotas do torcedor: chave de um módulo sem engajamento não lê a prova
+      if (!t.modules.some(isEngageModule)) throw problems.moduleNotInPlan('engagement');
       const params = parseInput(FanProfileParams, request.params);
       const database = db();
       const fan = await findFanByExternal(database, { tenantId: t.tenantId, ...params });
@@ -269,6 +271,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             requested_at: c.requestedAt.toISOString(),
             granted_at: c.grantedAt.toISOString(),
             revoked: c.revokedAt && c.revokedBy ? { at: c.revokedAt.toISOString(), by: c.revokedBy } : null,
+            active: c.active,
           })),
           denials: proof.denials.map((d) => ({
             request_id: d.requestId,

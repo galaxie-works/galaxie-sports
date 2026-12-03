@@ -573,6 +573,10 @@ export const GuardianConsentProof = z
           requested_at: z.iso.datetime(),
           granted_at: z.iso.datetime(),
           revoked: z.object({ at: z.iso.datetime(), by: z.enum(['guardian', 'client', 'fan']) }).nullable(),
+          active: z.boolean().meta({
+            description:
+              'Se é a autorização em vigor no Perfil. Revogada, substituída ou derrubada pela troca de país: `false`.',
+          }),
         }),
       ),
       denials: z.array(
