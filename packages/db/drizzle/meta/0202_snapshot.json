@@ -1,6 +1,6 @@
 {
   "id": "99405e99-66fc-4827-a62b-dd57fecde9ce",
-  "prevId": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
+  "prevId": "774312ce-190f-453d-95c2-cbda58f0f13a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15875,6 +15875,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_locale": {
+          "name": "default_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "trial_ends_at": {
           "name": "trial_ends_at",
           "type": "timestamp with time zone",
@@ -16945,6 +16951,12 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
+        },
+        "default_locale": {
+          "name": "default_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "widget_id": {
           "name": "widget_id",
