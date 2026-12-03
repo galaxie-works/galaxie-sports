@@ -87,6 +87,41 @@ describe('importador do Catálogo (#1275)', () => {
     expect(y?.inactiveReason).toContain('count');
   });
 
+  it('where com chave conhecida e valor fora do formato entra inativa, como o motor o recusaria', () => {
+    const bad = [
+      { derby: false },
+      { weekday: ['sab'] },
+      { local_hour: { from: '25:00', to: '23:00' } },
+      { sport: 'football' },
+    ];
+    const plans = planCatalogImport(
+      bad.map((where, i) => ({
+        ...base,
+        id: `common.test.bad${i}`,
+        rule: { input: 'prediction', correct: true, where },
+      })),
+    );
+    for (const p of plans) {
+      expect(p.active).toBe(false);
+      expect(p.inactiveReason).toMatch(/where\.\w+ malformado/);
+    }
+    const [ok] = planCatalogImport([
+      {
+        ...base,
+        rule: {
+          input: 'prediction',
+          correct: true,
+          where: {
+            weekday: ['sat', 'sun'],
+            local_hour: { from: '18:00', to: '23:59' },
+            favorite_playing: true,
+          },
+        },
+      },
+    ]);
+    expect(ok?.active).toBe(true);
+  });
+
   it('recusa Conquista ativa com caminho sem coluna real ou proposed.', () => {
     expect(() => planCatalogImport([{ ...base, requires_data: ['proposed.fan.time_zone'] }])).toThrow(
       CatalogImportError,
