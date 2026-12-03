@@ -95,6 +95,15 @@ describe('webhooks no portal do cliente', () => {
     const err = await createTenantWebhook(db, tenantB, input('https://b.example/x'), box).catch((e) => e);
     expect(err).toBeInstanceOf(WebhookPortalError);
     expect(err.code).toBe('limit');
+    // o teto efetivo vem dos direitos (#1449): com 7, mais duas vagas; a mensagem cita o limite efetivo
+    await createTenantWebhook(db, tenantB, input('https://b.example/y'), box, 7);
+    await createTenantWebhook(db, tenantB, input('https://b.example/z'), box, 7);
+    await expect(
+      createTenantWebhook(db, tenantB, input('https://b.example/w'), box, 7),
+    ).rejects.toMatchObject({
+      code: 'limit',
+      message: 'Limite de 7 webhooks por tenant.',
+    });
   });
 
   it('outro tenant não rotaciona, desativa, testa, reenvia nem apaga', async () => {

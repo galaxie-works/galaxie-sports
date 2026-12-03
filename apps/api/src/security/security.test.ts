@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildOpenApiDocument } from '@galaxie/contracts';
-import { API_PLANS, type Database } from '@galaxie/db';
+import type { Database } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../admin/guard.js';
 import { parsePlans } from '../admin/plans.js';
 import { generateApiKey } from '../auth/keys.js';
@@ -12,7 +12,16 @@ import { normalizeOrigin } from './cors.js';
 
 const PLANS = parsePlans({
   plans: Object.fromEntries(
-    [...API_PLANS].map((p) => [p, { name: p, modules: ['core_data'], rateLimitPerMinute: 60 }]),
+    ['trial', 'core_data', 'fan_experience', 'live_intelligence', 'enterprise'].map((p) => [
+      p,
+      {
+        name: p,
+        modules: ['core_data'],
+        rateLimitPerMinute: 60,
+        selfService: true,
+        signup: p === 'core_data',
+      },
+    ]),
   ),
 });
 
@@ -158,6 +167,9 @@ describe('auditoria de rotas', () => {
     'POST /webhooks/didit/age-verification',
     // "Comprar" do Shopping (#918): o torcedor clica sem chave; destino só do produto curado, limite por origem
     'GET /go/shop/:productId',
+    // página do responsável (#1108): o segredo do link de uso único é a autorização; limite por IP
+    'POST /v1/guardian-consent/view',
+    'POST /v1/guardian-consent/decide',
   ]);
 
   it('toda rota é pública por decisão explícita ou exige chave (tenant ou admin)', async () => {

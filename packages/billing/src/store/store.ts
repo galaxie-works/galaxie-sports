@@ -1,4 +1,4 @@
-import { API_PLANS, type ApiModule, type ApiPlan } from '@galaxie/db/schema';
+import type { ApiModule, ApiPlan } from '@galaxie/db/schema';
 import { meetsRequirement, type Catalog } from '../catalog/catalog.js';
 import type { Entitlements } from '../entitlements/resolve.js';
 import { STATES_WITHOUT_ACCESS } from '../tenant-state/state.js';
@@ -54,8 +54,10 @@ export type StoreOptions = {
 
 /** Planos acima do atual, vendáveis pela loja, que passam no filtro; na ordem do catálogo (do menor para o maior). */
 function upgradePlans(catalog: Catalog, current: ApiPlan, keep: (p: ApiPlan) => boolean): ApiPlan[] {
-  const from = API_PLANS.indexOf(current);
-  return API_PLANS.filter((p, i) => i > from && catalog.plans[p].selfService && keep(p));
+  // a ordem do plans.yaml é a escada (#1447); plano fora do catálogo (legado) vê todos os vendáveis
+  const order = Object.keys(catalog.plans);
+  const from = order.indexOf(current);
+  return order.filter((p, i) => i > from && catalog.plans[p]!.selfService && keep(p));
 }
 
 /** Um cartão por módulo do catálogo, na ordem do catálogo (dados primeiro, depois engajamento). */
@@ -90,7 +92,7 @@ export function storeView(catalog: Catalog, ent: StoreEntitlements, opts: StoreO
     if (def.kind === 'data') {
       // módulo de dados vem pelo plano: os planos acima do atual, vendáveis pela loja, que o incluem. Sem nenhum (o plano
       // atual já o inclui e ele foi retirado por acordo, ou só o Enterprise o tem): por contrato
-      const plans = upgradePlans(catalog, ent.plan, (p) => catalog.plans[p].modules.includes(m));
+      const plans = upgradePlans(catalog, ent.plan, (p) => catalog.plans[p]!.modules.includes(m));
       out.push(plans.length ? { ...base, state: 'needs_plan', plans } : { ...base, state: 'contract' });
       continue;
     }

@@ -8,3 +8,4 @@ export * from './achievements.js';
 export * from './moments.js';
 export * from './where.js';
 export * from './count.js';
+export * from './regulation.js';

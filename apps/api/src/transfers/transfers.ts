@@ -23,6 +23,7 @@ import { competitionName } from '../i18n.js';
 import { selectPeople } from '../people/person.js';
 import { loadTeamNames, type TeamNameOptions } from '../teams/display-name.js';
 import { assetUrl, UUID_RE } from '../util.js';
+import { sportPreferenceOrder } from '../sport-order.js';
 
 const DAY_MS = 86_400_000;
 
@@ -282,7 +283,7 @@ export async function loadCompetitionTransfers(
     .leftJoin(competitionProfile, competitionProfileJoin(opts.minReview))
     .leftJoin(asset, eq(asset.id, competitionLogoId(opts.customLogos)))
     .where(UUID_RE.test(idOrSlug) ? eq(competition.id, idOrSlug) : eq(competition.slug, idOrSlug))
-    .orderBy(sql`(${competition.sport} = 'football') desc`)
+    .orderBy(sportPreferenceOrder(competition.sport))
     .limit(1);
   if (!row) throw problems.notFound('Competition');
   const labels = { ...(row.labels ?? {}), ...(row.profileLabels ?? {}) } as Record<string, string>;

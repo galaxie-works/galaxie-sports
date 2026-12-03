@@ -8,9 +8,10 @@
  * `release` só valem para a tomada corrente. O worker que travou, perdeu a concessão e voltou recebe `false`/`null`
  * e precisa parar, em vez de sobrescrever o trabalho de quem retomou.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { jobRequest, jobRun } from './schema/ops.js';
+import { taskTypeNames } from './queue-types.js';
 
 /** Prazo da concessão: sem renovar por este tempo, a tarefa fica livre para outro worker. */
 export const QUEUE_LEASE_MS = 90_000;
@@ -95,6 +96,22 @@ export async function enqueue(
     runAfter: input.runAfter ?? sql`now()`,
     dedupeKey: input.dedupeKey ?? null,
   };
+  // a mesma chave viva com o nome antigo do tipo (#633) também conta: o índice único não enxerga entre os nomes
+  const legacy = taskTypeNames(input.type).filter((t) => t !== input.type);
+  if (input.dedupeKey && legacy.length) {
+    const [live] = await db
+      .select({ id: jobRequest.id })
+      .from(jobRequest)
+      .where(
+        and(
+          inArray(jobRequest.type, legacy),
+          eq(jobRequest.dedupeKey, input.dedupeKey),
+          sql`${jobRequest.status} in ('pending', 'running')`,
+        ),
+      )
+      .limit(1);
+    if (live) return { id: live.id, created: false };
+  }
   // a tarefa viva pode encerrar entre o conflito e a leitura: aí a chave ficou livre, e tenta de novo
   for (let i = 0; i < 3; i++) {
     const [row] = await db

@@ -726,6 +726,27 @@ describe('AiContext', () => {
   });
 });
 
+describe('AiContext na F1 e no MMA (#1493)', () => {
+  it('corrida: o nome do GP no lugar de casa x fora e as palavras da corrida', async () => {
+    const { container } = setup(<AiContext eventId={PREVIEW_IDS.raceEvent} />);
+    expect(await screen.findByText(/venceu o GP Exemplo de ponta a ponta/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Depois da corrida' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Antes da corrida' })).toBeTruthy();
+    expect(screen.getByText('Contexto da corrida')).toBeTruthy();
+    expect(container.querySelector('.gs-line')?.textContent).toContain('GP Exemplo');
+    expect(container.textContent).not.toMatch(/ x /);
+    expect(screen.getByText(/dados da corrida/)).toBeTruthy();
+  });
+
+  it('luta: os dois lutadores e as palavras da luta, em inglês também', async () => {
+    const { container } = setup(<AiContext eventId={PREVIEW_IDS.fightEvent} />, { locale: 'en' });
+    expect(await screen.findByText(/beat Diego Navarro by TKO/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'After the fight' })).toBeTruthy();
+    expect(screen.getByText('Fight context')).toBeTruthy();
+    expect(container.querySelector('.gs-line')?.textContent).toMatch(/Caio Ribeiro .* Diego Navarro/);
+  });
+});
+
 describe('MatchStakes', () => {
   it('por time: as tags do torcedor, o que está em jogo e o grito da torcida, com o clássico no topo', async () => {
     const { container } = setup(<MatchStakes eventId={PREVIEW_IDS.scheduledEvent} />);

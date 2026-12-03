@@ -5,6 +5,9 @@
 #
 # Preço não mora aqui: o repositório é público. Preço de lista, moeda e ids do Stripe ficam no banco (billing.price).
 #
+# Plano novo é só uma entrada nova aqui (chave em snake_case): vale sem deploy de código (#1447). A ordem dos planos é a
+# escada de upgrade da loja (do menor para o maior). O código só exige o plano `trial` (ver abaixo).
+#
 # Campos:
 #   name                  nome comercial exibido
 #   modules               módulos de dados incluídos (lista em config/catalog/modules.yaml). Os módulos de engajamento
@@ -17,6 +20,7 @@
 #   defaultKeyEnv         ambiente da chave inicial: live | test
 #   trialDays             plano com prazo: dias a partir do onboarding (depois nenhuma chave do tenant vale)
 #   selfService           o cliente contrata sozinho, pela loja (false = só por contrato com a Galaxie)
+#   signup                o plano com que a conta nasce no cadastro em autoatendimento (exatamente um, com selfService)
 #   tiers                 faixas dos módulos que o plano fixa (chave `modulo.faixa`, ver modules.yaml), além das
 #                         que já são colunas do tenant (cota diária e limite por minuto)
 #
@@ -69,6 +73,8 @@ plans:
     dailyRequestQuota: 500000
     defaultKeyEnv: live
     selfService: true
+    # a conta nasce neste plano, com os três módulos em teste (PL3)
+    signup: true
     tiers:
       where_to_watch.markets: 3
 

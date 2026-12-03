@@ -1,5 +1,5 @@
 /**
- * Worker da fila (#542) no Postgres: dois workers e uma tarefa `exemplo.eco` com lotes lentos; o primeiro recebe o
+ * Worker da fila (#542) no Postgres: dois workers e uma tarefa `example.echo` com lotes lentos; o primeiro recebe o
  * SIGTERM no meio (o `docker stop`), drena e devolve a tarefa com o checkpoint, e o segundo continua do lote seguinte.
  *
  * Duas versões: o laço (`TaskWorker`) com o `runTask` no mesmo processo, que roda em qualquer sistema, e os processos
@@ -22,7 +22,7 @@ import { disposableDb } from './db.js';
 const disposable = disposableDb();
 let db: Database;
 const log = createLogger({ service: 'test', level: 'silent' });
-const ECO = 'exemplo.eco';
+const ECO = 'example.echo';
 const LOTES = 6;
 
 beforeAll(async () => {
@@ -181,7 +181,7 @@ describe.skipIf(!posix)('worker da fila: processos de verdade (node dist/cli/wor
     const health = (await (await fetch('http://127.0.0.1:18481/health')).json()) as Record<string, unknown>;
     expect(health).toMatchObject({ status: 'ok', service: 'worker', idle: false, task: { id, type: ECO } });
     const metrics = await (await fetch('http://127.0.0.1:18481/metrics')).text();
-    expect(metrics).toContain('worker_tasks_running{type="exemplo.eco"} 1');
+    expect(metrics).toContain('worker_tasks_running{type="example.echo"} 1');
 
     const b = startWorker('worker-b', 18_482);
     a.child.kill('SIGTERM');

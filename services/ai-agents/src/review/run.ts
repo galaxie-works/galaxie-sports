@@ -32,6 +32,7 @@ import { REVIEW_SYSTEM_PROMPT, reviewUserPrompt } from './prompt.js';
 import { REVIEW_SUGGESTION_SCHEMA, REVIEW_SUGGESTION_SCHEMA_NAME, type ReviewModelOutput } from './schema.js';
 import { finalFields, type SuggestionItem } from './validate.js';
 import { pendingSuggestions, type PendingOptions } from './pending.js';
+import { callOptions } from '../llm/call-options.js';
 
 export { hasPendingSuggestions, pendingSuggestions, type PendingOptions } from './pending.js';
 
@@ -110,8 +111,7 @@ export class SuggestionReviewer {
       messages: [{ role: 'user', content: reviewUserPrompt(item) }],
       schema: REVIEW_SUGGESTION_SCHEMA,
       schemaName: REVIEW_SUGGESTION_SCHEMA_NAME,
-      maxOutputTokens: 8_000,
-      temperature: 0.1,
+      ...callOptions('review.decide'),
       purpose: reviewPurpose(item.id),
     });
     const cost = result.usage.costUsd ?? null;

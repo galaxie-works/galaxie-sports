@@ -5,6 +5,7 @@ import {
   MODULE_APIS,
   dailyCapDefault,
   mirrorPeriodsKey,
+  moduleDefs,
   modulesKey,
   type DailyCapDef,
   type ModuleDef,
@@ -100,8 +101,9 @@ export function ModulesTab({ snapshot }: { snapshot: OpsSnapshot }) {
           const s = settingOf(snapshot, c.key);
           return s ? [{ def: c, setting: s }] : [];
         });
-        // os tetos diários são do sync diário do futebol
-        const caps = api === 'football' ? capSettings : [];
+        // os tetos diários do esporte: os dos módulos dele (`cap`); hoje só o sync diário do futebol tem
+        const apiCaps = new Set(moduleDefs(api).flatMap((d) => (d.cap ? [d.cap] : [])));
+        const caps = capSettings.filter((c) => apiCaps.has(c.def.key));
         return (
           <SportModules
             key={`${api}:${modulesSetting.value ?? ''}:${mirrorSetting.value ?? ''}:${caps.map((c) => c.setting.value ?? '').join('|')}`}
