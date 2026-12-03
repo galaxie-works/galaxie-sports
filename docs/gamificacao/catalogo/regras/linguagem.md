@@ -11,6 +11,8 @@ Extensão mínima e declarativa da regra que o motor (`packages/game-rules`, `ac
 
 Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal`, da temporada), e o Degrau sai quando a contagem chega ao limite.
 
+**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (`where`, `count`, outros fatos) nunca conta.
+
 ## 2. A extensão: três partes em toda regra
 
 ```json
@@ -61,7 +63,7 @@ Um fato do jogo, detectável pelos dados do [contrato](contrato-dados.md), que c
 | --- | --- | --- |
 | `fact` | id da tabela abaixo | o fato |
 | `params` | objeto | os parâmetros daquele fato (tabela abaixo); todos opcionais |
-| `presence` | `at_moment`, `game` | `at_moment`: existe janela de `fan.presence` cobrindo o instante do lance (fatos com minuto); `game`: presença em pelo menos 2/3 do jogo (fatos sem minuto, ou de fim de jogo). Padrão: `game` |
+| `presence` | `at_moment`, `game` | `at_moment`: existe janela de `fan.presence` cobrindo o instante do lance (fatos com minuto; o instante sai do início do tempo confirmado pelo fornecedor no log de estados, e sem ele o lance não conta); `game`: presença em pelo menos 2/3 do jogo (fatos sem minuto, ou de fim de jogo). Padrão: `game` |
 
 O instante do lance sai do `minute`/`extra` do lance e do `core.event_state_log` (o `live` real e as trocas de período). Fatos de resultado (`*.result`, `score.comeback`, `race.result`, `fight.result`) são sempre de fim de jogo: `presence` é `game`.
 
@@ -70,16 +72,16 @@ O parâmetro **`team`** aparece em quase todo fato e significa:
 | Valor | Significado |
 | --- | --- |
 | `any` | qualquer um dos participantes (padrão) |
-| `favorite` | o time do coração do torcedor (`fan.favorite_team_id` igual a um `event.participants[].participant_id`); se o time dele não joga, a regra não conta |
+| `favorite` | o time do coração do torcedor (`fan.favorite_team_id` igual a um `event.participants[].participant_id`); se o time dele não joga, a regra não conta. Time escolhido depois do início do jogo (`fan.favorite_team_since > event.starts_at`) não vale para aquele jogo |
 | `opponent` | o adversário do time do coração, no jogo em que o time dele joga |
 
 #### Fatos
 
 | `fact` | Esportes | Parâmetros | Semântica | Dados (`requires_data`) |
 | --- | --- | --- | --- | --- |
-| `football.goal` | football | `team`; `in_extra` (bool: `minute >= 90 and extra > 0`, ou `minute >= 45 and extra > 0` no 1º tempo); `min_minute`, `max_minute` (int); `period` (`1H`, `2H`, `ET`); `detail` (`normal`, `own_goal`, `penalty`); `decisive` (bool: o gol mudou o resultado final em relação ao placar antes dele: de derrota para empate, de empate para vitória); `equalizer` (bool: empatou); `winner` (bool: colocou o time na frente e assim terminou) | um gol válido (gol anulado pelo VAR não conta) que atende a todos os parâmetros | `event.incidents.type=goal`, `event.incidents.minute`, `event.incidents.extra`, `event.incidents.detail`, `event.incidents.participant_id`, `event.score` |
+| `football.goal` | football | `team`; `in_extra` (bool: `minute >= 90 and extra > 0`, ou `minute >= 45 and extra > 0` no 1º tempo); `min_minute`, `max_minute` (int); `period` (`1H`, `2H`, `ET`); `detail` (`normal`, `own_goal`, `penalty`); `decisive` (bool: o gol mudou o resultado final em relação ao placar antes dele: de derrota para empate, de empate para vitória); `equalizer` (bool: empatou); `winner` (bool: colocou o time na frente e assim terminou) | um gol válido que atende a todos os parâmetros. Não contam: a cobrança da disputa de pênaltis (`comments = penalty shootout`) e o gol anulado pelo VAR (só o lance `var` do fornecedor anula, e só quando a lista tem gol a mais que o placar). O gol contra vai para o time que o recebe pela convenção que fecha o placar final; se nenhuma fecha, não conta | `event.incidents.type=goal`, `event.incidents.minute`, `event.incidents.extra`, `event.incidents.detail`, `event.incidents.participant_id`, `event.score` |
 | `football.hat_trick` | football | `team`; `min_goals` (int, padrão 3) | um jogador marcou `min_goals` gols válidos (`own_goal` não conta) no mesmo jogo | `event.incidents.type=goal`, `event.incidents.person_id`, `event.incidents.detail` |
-| `football.penalty_missed` | football | `team` (quem perdeu) | lance `penalty_missed` | `event.incidents.type=penalty_missed` |
+| `football.penalty_missed` | football | `team` (quem perdeu) | lance `penalty_missed` no jogo (a cobrança da disputa de pênaltis não conta) | `event.incidents.type=penalty_missed` |
 | `football.red_card` | football | `team` (quem recebeu) | lance `card` com `detail` `Red Card` ou `Second Yellow card` | `event.incidents.type=card`, `event.incidents.detail` |
 | `football.var_goal_disallowed` | football | `team` (de quem era o gol) | lance `var` com `detail` que anula gol (`Goal cancelled`, `Goal Disallowed - *`), incluindo o inferido | `event.incidents.type=var`, `event.incidents.detail` |
 | `football.comeback` | football | `team`; `from_behind_by` (int, padrão 2) | reconstruindo o placar pela sequência dos gols, o time esteve `from_behind_by` gols atrás e terminou vencendo (prorrogação inclusa, pênaltis não) | `event.incidents.type=goal`, `event.incidents.sequence`, `event.score` |

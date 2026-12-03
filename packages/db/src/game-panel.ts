@@ -18,6 +18,30 @@ import { tenantCountry } from './schema/engage.js';
 import { gameProgram, gameProgramAchievement, type GameI18n } from './schema/game.js';
 
 export { ensureGameProgram } from './game.js';
+// Campanha e Prêmios no painel do cliente (#941, #945)
+export {
+  addPrizeCodes,
+  cancelCampaign,
+  CAMPAIGN_CHECKS,
+  campaignChecklist,
+  campaignRegulation,
+  checkPrize,
+  classifyCampaign,
+  createCampaign,
+  listCampaignAwards,
+  listTenantCampaigns,
+  markPrizeDelivered,
+  publishCampaign,
+  removePrize,
+  savePrize,
+  type CampaignCheckItem,
+  type CampaignCheckKey,
+  type CampaignError,
+  type CampaignLocale,
+  type CampaignPolicy,
+  type PrizeInput,
+  type TenantCampaignView,
+} from './game-campaigns.js';
 
 export interface GameProgramView {
   country: string;
