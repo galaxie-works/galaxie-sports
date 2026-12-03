@@ -5,6 +5,7 @@
  * nunca têm valor lido, gravado nem exibido.
  */
 
+import { SPORTS } from '@galaxie/contracts/sports';
 import {
   AI_BUDGET_DEFAULTS,
   BUDGET_DAY_START_PATTERN,
@@ -27,6 +28,7 @@ import {
   mirrorPeriodsError,
   mirrorPeriodsKey,
 } from './mirror.js';
+import { AI_JOB_VOLUMES } from './ai-jobs.js';
 import { COSMOS_LIMIT_DEFAULTS, COSMOS_LIMIT_KEYS, type CosmosLimits } from './cosmos-limits.js';
 import { DAILY_CAP_KEYS, DAILY_CAP_MAX, MODULE_APIS, modulesError, modulesKey } from './modules.js';
 import type { ValidationError } from './resolve.js';
@@ -193,21 +195,8 @@ export const API_PLAN_DAILY_LIMITS: Readonly<Record<(typeof API_PLANS)[number], 
   mega: 150000,
 };
 
-/** APIs da api-sports com plano próprio (APISPORTS_PLAN_<ESPORTE>), na ordem do compose. */
-export const APISPORTS_APIS = [
-  'football',
-  'afl',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'nba',
-  'american-football',
-  'rugby',
-  'volleyball',
-] as const;
+/** APIs da api-sports com plano próprio (APISPORTS_PLAN_<ESPORTE>), na ordem do compose: a lista única dos esportes. */
+export const APISPORTS_APIS = SPORTS;
 
 export function planKey(api: string): string {
   return `APISPORTS_PLAN_${api.toUpperCase().replace(/-/g, '_')}`;
@@ -246,7 +235,7 @@ export const AI_STATUSES = ['on', 'off'] as const;
 
 /**
  * AI_MODEL_PRICES: `modelo=entrada/cache/saída[/gravação]` (US$ por 1 milhão de tokens) separados por
- * vírgula. Espelho de MODEL_PRICES_PATTERN em packages/ai-ledger/src/pricing.ts.
+ * vírgula. Único padrão do formato: o ledger (packages/ai-ledger/src/pricing.ts) importa daqui.
  */
 const PRICE_NUM = '\\d+(?:\\.\\d+)?';
 const PRICE_ENTRY = `[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,80}=${PRICE_NUM}/(?:${PRICE_NUM})?/${PRICE_NUM}(?:/(?:${PRICE_NUM})?)?`;
@@ -415,6 +404,18 @@ export const SETTINGS: readonly SettingDef[] = [
     default: j.cron,
     job: j.name,
     critical: j.name === 'live-run' || j.name === 'sync-daily',
+  })),
+  // volume de cada job de IA (#1443): chamadas, itens e páginas por execução; o scheduler dos agentes monta os
+  // argumentos com o valor efetivo a cada rodada (ai-jobs.ts)
+  ...AI_JOB_VOLUMES.map((v): SettingDef => ({
+    key: v.key,
+    section: 'schedule',
+    type: 'int',
+    services: ['agents'],
+    apply: 'next-run',
+    min: v.min,
+    max: v.max,
+    default: String(v.default),
   })),
   {
     key: 'CHANGE_FEED_RETENTION_DAYS',

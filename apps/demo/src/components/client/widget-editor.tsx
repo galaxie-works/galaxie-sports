@@ -109,6 +109,7 @@ import type {
 import { useI18n } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/config';
 import { fill, rich } from '@/lib/i18n/text';
+import { countryName } from '@/lib/navigation';
 
 import { BrandThemePicker } from './brand-theme-picker';
 import { CodeSnippet } from './code-snippet';
@@ -550,7 +551,7 @@ export function WidgetEditor({
   cosmosInstall?: { minCredits: number | null } | null;
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale: uiLocale } = useI18n();
   const e = t.client.editor;
   const b = t.client.builder;
   const [draft, setDraft] = useState(initial);
@@ -584,7 +585,7 @@ export function WidgetEditor({
   }));
   const marketItems = markets.map((m) => ({
     value: m,
-    label: t.nav.countries[m as keyof typeof t.nav.countries] ?? m,
+    label: countryName(t, uiLocale, m),
   }));
   const localeItems = WIDGET_LOCALES.map((l) => ({ value: l, label: l }));
   // esporte: nos tipos de vários esportes ("Todos os esportes" só nos que valem para todos); nos de um

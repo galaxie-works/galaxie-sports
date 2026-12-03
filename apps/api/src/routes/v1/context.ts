@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { ContextParams, ContextQuery, type CompetitionContext, type Event } from '@galaxie/contracts';
 import {
@@ -35,6 +35,7 @@ import { assetUrl, parseInput, UUID_RE } from '../../util.js';
 import { buildCtx, localeOf, sportCheck } from './events.js';
 import { loadTeamNames, teamNameOptions, type TeamNamer } from '../../teams/display-name.js';
 import { competitionProfileJoin } from '../../competitions/profile.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 type Group = CompetitionContext['groups'][number];
@@ -98,7 +99,7 @@ export async function contextRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .leftJoin(asset, eq(asset.id, competitionLogoId(ctx.logos.enabled())))
           .leftJoin(competitionProfile, competitionProfileJoin(bctx.minReview ?? 'approved'))
           .where(UUID_RE.test(params.id) ? eq(competition.id, params.id) : eq(competition.slug, params.id))
-          .orderBy(sql`(${competition.sport} = 'football') desc`)
+          .orderBy(sportPreferenceOrder(competition.sport))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db
