@@ -8,7 +8,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { EVENT_STATUSES, event, eventOverride, eventStateLog } from '@galaxie/db';
+import { EVENT_STATUSES, event, eventOverride, eventStateLog } from '@galaxie/db/schema';
 import type { EventScore, EventState, EventStatus, Transition } from '@galaxie/providers';
 import { chunks, type Executor } from './sql-helpers.js';
 
