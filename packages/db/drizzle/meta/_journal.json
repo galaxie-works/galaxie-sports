@@ -1093,6 +1093,13 @@
       "when": 1796337239817,
       "tag": "0218_guardiao_estimativa",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796338673445,
+      "tag": "0219_guardiao_revogacao",
+      "breakpoints": true
     }
   ]
 }

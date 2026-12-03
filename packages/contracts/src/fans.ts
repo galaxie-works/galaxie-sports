@@ -498,6 +498,15 @@ export const GuardianConsentView = z
       features: z.array(z.enum(GUARDIAN_FEATURES)),
       text_version: z.string(),
       expires_at: z.iso.datetime(),
+      status: z.enum(['pending', 'granted']).meta({
+        description:
+          '`pending`: falta decidir. `granted`: o responsável já autorizou e a autorização vale; o mesmo link ' +
+          'serve para revogar (#1112), sem prazo.',
+      }),
+      granted: z
+        .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
+        .nullable()
+        .meta({ description: 'A autorização em vigor, quando `status` é `granted`.' }),
     }),
   })
   .meta({ id: 'GuardianConsentView' });
@@ -524,6 +533,64 @@ export const GuardianConsentVerifyStart = z
   })
   .meta({ id: 'GuardianConsentVerifyStart' });
 export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
+
+/** `POST /v1/guardian-consent/revoke` (#1112): o responsável revoga, pelo link do e-mail. */
+export const GuardianConsentRevokeBody = z
+  .strictObject({ token: GuardianToken })
+  .meta({ id: 'GuardianConsentRevokeBody' });
+export type GuardianConsentRevokeBody = z.infer<typeof GuardianConsentRevokeBody>;
+
+export const GuardianConsentRevoked = z
+  .object({ data: z.object({ revoked: z.literal(true), revoked_at: z.iso.datetime() }) })
+  .meta({ id: 'GuardianConsentRevoked' });
+export type GuardianConsentRevoked = z.infer<typeof GuardianConsentRevoked>;
+
+/** `GET /v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent` (#1112): a prova, para o cliente. */
+export const GuardianConsentProof = z
+  .object({
+    data: z.object({
+      consents: z.array(
+        z.object({
+          consent_id: z.uuid(),
+          request_id: z.uuid(),
+          country: z.string().length(2),
+          locale: z.string(),
+          text_version: z.string().meta({ description: 'Versão do texto que o responsável leu.' }),
+          features: z.array(z.enum(GUARDIAN_FEATURES)),
+          method: z.enum(['self_declared', 'estimated']).meta({
+            description:
+              'Como a maioridade do responsável foi confirmada: declaração ou estimativa de idade.',
+          }),
+          method_provider: z.string().nullable(),
+          age_confirmed_at: z.iso.datetime().nullable().meta({
+            description:
+              'Quando a estimativa aprovou a maioridade do responsável (só onde `method` é `estimated`).',
+          }),
+          minor_voice: z
+            .object({ wants: z.enum(['yes', 'unsure']), note: z.string().nullable() })
+            .nullable()
+            .meta({ description: 'O que o adolescente disse, onde a ficha do país pede para ouvi-lo.' }),
+          requested_at: z.iso.datetime(),
+          granted_at: z.iso.datetime(),
+          revoked: z.object({ at: z.iso.datetime(), by: z.enum(['guardian', 'client', 'fan']) }).nullable(),
+          active: z.boolean().meta({
+            description:
+              'Se é a autorização em vigor no Perfil. Revogada, substituída ou derrubada pela troca de país: `false`.',
+          }),
+        }),
+      ),
+      denials: z.array(
+        z.object({
+          request_id: z.uuid(),
+          country: z.string().length(2),
+          requested_at: z.iso.datetime(),
+          decided_at: z.iso.datetime().nullable(),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'GuardianConsentProof' });
+export type GuardianConsentProof = z.infer<typeof GuardianConsentProof>;
 
 /** `POST /v1/guardian-consent/decide` (#1108): o responsável autoriza ou nega. */
 export const GuardianConsentDecideBody = z
@@ -582,6 +649,19 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
       },
     },
+    delete: {
+      summary: 'O torcedor revoga a autorização do responsável',
+      description:
+        'Revoga a autorização dada pelo fluxo da Galaxie (#1112). Só tira acesso: o Perfil volta a pedir a ' +
+        'autorização onde a ficha do país exige. A revogação fica registrada como prova.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: {
+        '200': { description: 'Revogada', content: json(GuardianConsentRevoked) },
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+        '404': problem('Sem autorização da Galaxie em vigor (NOT_FOUND)'),
+      },
+    },
   },
   '/v1/guardian-consent/view': {
     post: {
@@ -615,6 +695,39 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '409': problem('Este pedido não precisa de estimativa, ou ela já foi aprovada (CONFLICT)'),
         '429': problem('Limite por IP ou de estimativas do pedido (RATE_LIMITED)'),
         '503': problem('Provedor não configurado ou fora do ar (DEGRADED)'),
+      },
+    },
+  },
+  '/v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent': {
+    get: {
+      summary: 'Prova da autorização do responsável (servidor do cliente)',
+      description:
+        'Chave secreta. As autorizações dadas pelo fluxo da Galaxie (#1108) com a versão do texto, os recursos, ' +
+        'como a maioridade do responsável foi confirmada e a revogação, e as negativas (#1112). Para atender o ' +
+        'titular, o responsável ou a autoridade. Nunca traz o e-mail do responsável.',
+      tags: [TAG],
+      security: [{ galaxieKey: [] }],
+      requestParams: { path: FanProfileParams },
+      responses: {
+        '200': { description: 'OK', content: json(GuardianConsentProof) },
+        '401': problem('Chave ausente, inválida ou publicável (INVALID_KEY)'),
+        '404': problem('Perfil não encontrado (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/revoke': {
+    post: {
+      summary: 'Página do responsável: revoga a autorização',
+      description:
+        'O mesmo link do e-mail, enquanto a autorização vale (#1112). O Perfil volta a precisar da autorização e ' +
+        'perde o que ela liberava em segundos. A revogação fica registrada como prova.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentRevokeBody) },
+      responses: {
+        '200': { description: 'Revogada', content: json(GuardianConsentRevoked) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '404': problem('Link inválido ou autorização que já não vale (NOT_FOUND)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
       },
     },
   },

@@ -5,7 +5,8 @@
  * no `Referer`), mostra o pedido e manda a decisão. Recurso a recurso; `read` vem marcado e é obrigatório para
  * autorizar. Onde a ficha do país pede estimativa de idade do responsável (Brasil), ela vem antes: o segredo fica na
  * aba (`sessionStorage`) enquanto o responsável vai à tela do provedor, que nunca o recebe, e a página espera a decisão
- * chegar pelo webhook. Sem o módulo do cliente, só deixa negar.
+ * chegar pelo webhook. Sem o módulo do cliente, só deixa negar. Depois de autorizar, o mesmo link mostra o que vale e
+ * deixa revogar (#1112).
  */
 import { useEffect, useId, useState } from 'react';
 
@@ -25,13 +26,15 @@ interface Request {
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   text_version: string;
   expires_at: string;
+  status?: 'pending' | 'granted';
+  granted?: { at: string; features: Feature[] } | null;
 }
 
 type State =
   | { step: 'loading' }
   | { step: 'invalid' }
   | { step: 'form'; token: string; request: Request; returning: boolean }
-  | { step: 'done'; decision: 'granted' | 'denied' };
+  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' };
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
@@ -69,7 +72,7 @@ const viewData = (status: number, json: unknown): Request | null =>
     : null;
 
 async function post(
-  action: 'view' | 'verify' | 'decide',
+  action: 'view' | 'verify' | 'decide' | 'revoke',
   body: object,
 ): Promise<{ status: number; json: unknown }> {
   const res = await fetch(`/api/guardian/${action}`, {
@@ -91,6 +94,7 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   const id = useId();
 
   const [biometric, setBiometric] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [polls, setPolls] = useState(0);
 
   useEffect(() => {
@@ -162,7 +166,8 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
       </section>
     );
   if (state.step === 'done') {
-    const done = state.decision === 'granted' ? t.granted : t.denied;
+    const done =
+      state.decision === 'granted' ? t.granted : state.decision === 'revoked' ? t.revoked : t.denied;
     return (
       <section className="max-w-2xl py-12 sm:py-16" role="status">
         <h1 className="text-3xl font-semibold tracking-tight">{done.title}</h1>
@@ -172,6 +177,62 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   }
 
   const { token, request } = state;
+
+  if (request.status === 'granted' && request.granted) {
+    const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(request.granted.at));
+    const revoke = async () => {
+      setError(null);
+      setSending(true);
+      try {
+        const { status } = await post('revoke', { token });
+        if (status === 200) return setState({ step: 'done', decision: 'revoked' });
+        if (status === 404) return setState({ step: 'invalid' });
+        setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
+      } catch {
+        setError(t.errors.generic);
+      } finally {
+        setSending(false);
+      }
+    };
+    return (
+      <article className="max-w-2xl py-12 sm:py-16">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t.manage.title}</h1>
+        <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
+          {fill(t.manage.intro, { client: request.client, date: at })}
+        </p>
+        <ul className="mt-4 flex list-disc flex-col gap-2 pl-6">
+          {FEATURES.filter((f) => request.granted!.features.includes(f)).map((f) => (
+            <li key={f}>{t.features[f].label}</li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground mt-6 leading-relaxed">{t.manage.body}</p>
+        {error ? (
+          <p className="text-destructive mt-6" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          {confirming ? (
+            <>
+              <Button size="lg" variant="destructive" disabled={sending} onClick={() => void revoke()}>
+                {sending ? t.manage.sending : t.manage.confirm}
+              </Button>
+              <Button size="lg" variant="outline" disabled={sending} onClick={() => setConfirming(false)}>
+                {t.manage.cancel}
+              </Button>
+            </>
+          ) : (
+            <Button size="lg" variant="outline" onClick={() => setConfirming(true)}>
+              {t.manage.button}
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground mt-8 text-xs">
+          {fill(t.version, { version: request.text_version })}
+        </p>
+      </article>
+    );
+  }
   // ainda sem poder autorizar: falta a estimativa, ou ela não existe para este pedido
   const estimated = request.verification === 'required' || request.verification === 'unavailable';
   const client = { client: request.client };
