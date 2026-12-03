@@ -13,6 +13,17 @@ import type { EventScore, EventState, EventStatus, Transition } from '@galaxie/p
 import { chunks, type Executor } from './sql-helpers.js';
 
 export const OVERRIDE_FIELDS = ['status', 'score'] as const;
+
+/** Erro de uma correção pedida pelo painel ou pela CLI, com o código para a tela traduzir. */
+export class EventOverrideError extends Error {
+  constructor(
+    readonly code: 'not_found' | 'already_revoked' | 'invalid' | 'reason' | 'author',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EventOverrideError';
+  }
+}
 export type OverrideField = (typeof OVERRIDE_FIELDS)[number];
 
 export interface ActiveOverride {
@@ -85,11 +96,15 @@ export const isOverrideScore = (v: unknown): v is EventScore => {
 /** Valida o valor de uma correção nova (o banco só confere o campo). */
 export function parseOverrideValue(field: OverrideField, value: unknown): EventStatus | EventScore {
   if (field === 'status') {
-    if (!isEventStatus(value)) throw new Error(`status inválido: ${JSON.stringify(value)}`);
+    if (!isEventStatus(value))
+      throw new EventOverrideError('invalid', `status inválido: ${JSON.stringify(value)}`);
     return value;
   }
   if (!isOverrideScore(value))
-    throw new Error(`placar inválido: ${JSON.stringify(value)} (esperado {home, away})`);
+    throw new EventOverrideError(
+      'invalid',
+      `placar inválido: ${JSON.stringify(value)} (esperado {home, away})`,
+    );
   return { home: value.home, away: value.away };
 }
 
@@ -213,11 +228,11 @@ export async function createEventOverride(
   input: NewOverride,
 ): Promise<{ id: string }> {
   const value = parseOverrideValue(input.field, input.value);
-  if (!input.reason.trim()) throw new Error('motivo obrigatório');
-  if (!input.createdBy.trim()) throw new Error('autor obrigatório');
+  if (!input.reason.trim()) throw new EventOverrideError('reason', 'motivo obrigatório');
+  if (!input.createdBy.trim()) throw new EventOverrideError('author', 'autor obrigatório');
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(event).where(eq(event.id, input.eventId)).for('update');
-    if (!row) throw new Error(`evento não encontrado: ${input.eventId}`);
+    if (!row) throw new EventOverrideError('not_found', `evento não encontrado: ${input.eventId}`);
     const [created] = await tx
       .insert(eventOverride)
       .values({
@@ -241,8 +256,8 @@ export async function revokeEventOverride(
   db: { transaction: <T>(fn: (tx: Executor) => Promise<T>) => Promise<T> },
   input: { overrideId: string; reason: string; createdBy: string },
 ): Promise<{ id: string }> {
-  if (!input.reason.trim()) throw new Error('motivo obrigatório');
-  if (!input.createdBy.trim()) throw new Error('autor obrigatório');
+  if (!input.reason.trim()) throw new EventOverrideError('reason', 'motivo obrigatório');
+  if (!input.createdBy.trim()) throw new EventOverrideError('author', 'autor obrigatório');
   return db.transaction(async (tx) => {
     // a trava na correção serializa dois "desfazer" ao mesmo tempo (o índice único em `revokes` também barra)
     const [target] = await tx
@@ -250,12 +265,13 @@ export async function revokeEventOverride(
       .from(eventOverride)
       .where(eq(eventOverride.id, input.overrideId))
       .for('update');
-    if (!target || target.revokes) throw new Error(`correção não encontrada: ${input.overrideId}`);
+    if (!target || target.revokes)
+      throw new EventOverrideError('not_found', `correção não encontrada: ${input.overrideId}`);
     const [done] = await tx
       .select({ id: eventOverride.id })
       .from(eventOverride)
       .where(eq(eventOverride.revokes, target.id));
-    if (done) throw new Error(`correção já desfeita: ${input.overrideId}`);
+    if (done) throw new EventOverrideError('already_revoked', `correção já desfeita: ${input.overrideId}`);
     const [created] = await tx
       .insert(eventOverride)
       .values({
