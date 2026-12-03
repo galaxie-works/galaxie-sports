@@ -119,7 +119,7 @@ flowchart TB
   packages_llm --> packages_ai_ledger & packages_runtime_config
   packages_observability --> packages_apisports_client & packages_contracts & packages_db & packages_runtime_config
   packages_providers --> packages_apisports_client & packages_contracts
-  packages_rules --> packages_db
+  packages_rules --> packages_contracts & packages_db
   packages_runtime_config --> packages_contracts
   packages_scheduler --> packages_db & packages_observability & packages_runtime_config
   packages_where_to_watch --> packages_db & packages_geo & packages_runtime_config

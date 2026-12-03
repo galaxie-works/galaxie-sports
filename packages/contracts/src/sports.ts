@@ -37,3 +37,49 @@ export function isSport(value: string): value is SportSlug {
 export function isOtherSport(value: string): value is OtherSportSlug {
   return value !== 'football' && isSport(value);
 }
+
+/**
+ * Dados que só alguns esportes têm (#1452). A fonte é o campo `capabilities` de cada config/competitions/<esporte>.yaml;
+ * esta cópia existe porque os pacotes de base (db, rules) e a API não leem yaml no caminho da requisição. O teste do
+ * ingestor (competitions-config.test.ts) reprova se as duas divergirem.
+ *
+ * - `rules`: regulamento do campeonato (packages/rules) e o "o que está em jogo";
+ * - `sidelined`: desfalques (lesões e suspensões);
+ * - `fixture_detail`: detalhe da partida guardado no core (escalações, eventos, estatísticas) e o espelho reconstruído;
+ * - `people`: técnicos, elencos por temporada e transferências;
+ * - `titles`: títulos dos times (Wikidata).
+ *
+ * Hoje a api-sports só dá esses dados no futebol. Ligar em outro esporte é mudar o yaml e esta cópia, e escrever o
+ * leitor do dado daquele esporte (as consultas de hoje leem as tabelas e o raw do futebol).
+ */
+export const SPORT_CAPABILITIES = ['rules', 'sidelined', 'fixture_detail', 'people', 'titles'] as const;
+export type SportCapability = (typeof SPORT_CAPABILITIES)[number];
+
+export const SPORT_CAPABILITIES_BY_SPORT: Readonly<Record<SportSlug, readonly SportCapability[]>> = {
+  football: SPORT_CAPABILITIES,
+  afl: [],
+  baseball: [],
+  basketball: [],
+  'formula-1': [],
+  handball: [],
+  hockey: [],
+  mma: [],
+  nba: [],
+  'american-football': [],
+  rugby: [],
+  volleyball: [],
+};
+
+/** O esporte tem o dado? Esporte fora da lista não tem nenhum. */
+export function sportHas(sport: string, capability: SportCapability): boolean {
+  return isSport(sport) && SPORT_CAPABILITIES_BY_SPORT[sport].includes(capability);
+}
+
+/**
+ * Desempate quando o mesmo slug de competição existe em mais de um esporte: vale o primeiro da lista única (o futebol
+ * primeiro). Posição de 1 a 12; esporte fora da lista vai para o fim.
+ */
+export function sportPreference(sport: string): number {
+  const i = (SPORTS as readonly string[]).indexOf(sport);
+  return i < 0 ? SPORTS.length + 1 : i + 1;
+}
