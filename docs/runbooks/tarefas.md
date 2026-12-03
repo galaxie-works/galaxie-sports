@@ -38,8 +38,8 @@ como `cli:<usuário>@<máquina>` (ou `GS_REQUESTED_BY`, se definida).
 ```bash
 pnpm --filter @galaxie/ingestor build                       # uma vez, ou depois de atualizar
 pnpm --filter @galaxie/ingestor gs tarefa tipos             # tipos, parâmetros e quais pedem prévia
-pnpm --filter @galaxie/ingestor gs tarefa enfileirar exemplo.eco --param mensagem=oi --param repeticoes=5
-pnpm --filter @galaxie/ingestor gs tarefa enfileirar exemplo.eco --param mensagem=oi --previa --prioridade 10
+pnpm --filter @galaxie/ingestor gs tarefa enfileirar example.echo --param mensagem=oi --param repeticoes=5
+pnpm --filter @galaxie/ingestor gs tarefa enfileirar example.echo --param mensagem=oi --previa --prioridade 10
 pnpm --filter @galaxie/ingestor gs tarefa listar --status pending,running
 pnpm --filter @galaxie/ingestor gs tarefa ver <id>
 pnpm --filter @galaxie/ingestor gs tarefa cancelar <id>
@@ -65,14 +65,22 @@ Cada tipo anda em lotes idempotentes: grava o checkpoint depois de cada lote (os
 encerramento do worker entre dois lotes e, na retomada, pula os concluídos. O lote que estava em andamento roda de
 novo, com o mesmo resultado.
 
+**Nomes em inglês (#633).** Os tipos tinham nome em português até o #633: `acervo.importar` virou `assets.import`,
+`assets.espelhar` virou `assets.mirror`, `carga.historica` virou `load.historical`, `backfill.normalizar` virou
+`backfill.normalize`, `backfill.tabelas` virou `backfill.standings` e `exemplo.eco` virou `example.echo`. Por um
+ciclo de deploy, o nome antigo ainda vale: a CLI aceita e enfileira com o novo, o worker toma e roda a tarefa que já
+estava na fila com o antigo (a prévia antiga se aprova com o mesmo nome), e a variável `WORKER_CONCURRENCY_<TIPO>`
+antiga vale quando a nova não está no `.env`. O painel mostra o nome do tipo pelo dicionário, no idioma de quem vê.
+Os `params` continuam com os nomes de antes.
+
 | Tipo | O que faz | Lote e checkpoint | Prévia | Destrutiva |
 | --- | --- | --- | --- | --- |
-| `acervo.importar` | Importa o acervo de escudos de um pacote no S3 (o `assets:acervo` da [runbook do acervo](acervo-de-logos.md)) | Por país, até `lote` escudos (padrão 100); depois do último, desliga os que saíram do manifesto | Plano como o `--plan` (ligados, desligados, ignorados, lotes) e relatório de cobertura em `tasks/<id da prévia>/cobertura.md` do bucket privado das tarefas e em `checkpoint.cobertura` | Sim: religa escudos |
-| `assets.espelhar` | Espelha logos, bandeiras e fotos da CDN de mídia no S3 (o `mirror-assets`) | Lotes de `lote` assets (padrão 200) até `limite` (padrão 2000), com o cursor por tipo de asset em `ops.sync_cursor` | Quantos pendentes e quantos lotes | Não |
-| `carga.historica` | Carga histórica do futebol (#417): `bootstrap:seasons`, `:details`, `:people` e `:perfis` | Temporadas e detalhes, uma liga por lote; pessoas e perfis, um lote cada | Chamadas de cota que gastaria (rede), do raw (cache) e já feitas | Não (gasta cota) |
-| `backfill.normalizar` | Normalização completa raw → core do futebol (o `normalize:football --tudo`) | Um endpoint do raw por lote | Respostas por endpoint | Não |
-| `backfill.tabelas` | Recálculo local das tabelas (o `standings:recompute`) | Lotes de `lote` temporadas (padrão 20) | Quantas temporadas | Não |
-| `exemplo.eco` | Exemplo e teste da fila (`pausaMs` faz cada lote demorar, para exercitar a drenagem) | Um lote por repetição | Quantos lotes | Não |
+| `assets.import` | Importa o acervo de escudos de um pacote no S3 (o `assets:acervo` da [runbook do acervo](acervo-de-logos.md)) | Por país, até `lote` escudos (padrão 100); depois do último, desliga os que saíram do manifesto | Plano como o `--plan` (ligados, desligados, ignorados, lotes) e relatório de cobertura em `tasks/<id da prévia>/cobertura.md` do bucket privado das tarefas e em `checkpoint.cobertura` | Sim: religa escudos |
+| `assets.mirror` | Espelha logos, bandeiras e fotos da CDN de mídia no S3 (o `mirror-assets`) | Lotes de `lote` assets (padrão 200) até `limite` (padrão 2000), com o cursor por tipo de asset em `ops.sync_cursor` | Quantos pendentes e quantos lotes | Não |
+| `load.historical` | Carga histórica do futebol (#417): `bootstrap:seasons`, `:details`, `:people` e `:perfis` | Temporadas e detalhes, uma liga por lote; pessoas e perfis, um lote cada | Chamadas de cota que gastaria (rede), do raw (cache) e já feitas | Não (gasta cota) |
+| `backfill.normalize` | Normalização completa raw → core do futebol (o `normalize:football --tudo`) | Um endpoint do raw por lote | Respostas por endpoint | Não |
+| `backfill.standings` | Recálculo local das tabelas (o `standings:recompute`) | Lotes de `lote` temporadas (padrão 20) | Quantas temporadas | Não |
+| `example.echo` | Exemplo e teste da fila (`pausaMs` faz cada lote demorar, para exercitar a drenagem) | Um lote por repetição | Quantos lotes | Não |
 | `tenant.verify_domain` | Confere o TXT `_galaxie-verify.<host>` de um domínio da marca (`billing.domain`) e grava `verified_at` quando o valor bate; sempre grava `last_checked_at` e `last_error`. Comprovado, põe `https://<host>` (e `https://www.<host>`) nas origens das chaves publicáveis `live` da marca que ainda não as têm | Uma consulta, sem lotes; o painel do cliente enfileira uma por domínio (`dedupe_key` = id) e o `tenant.lifecycle` reenfileira os comprovados há mais de 24 h | Sem prévia | Não |
 | `tenant.lifecycle` | Relógio da máquina de estados do tenant ([runbook](ciclo-de-vida-do-tenant.md)): trial vencido → `trial_expired`; `trial_expired`, `past_due` e `suspended` passam dos prazos de `runtime_setting`; reconferência diária dos domínios comprovados. Não apaga nada | Uma passada por todos os tenants do relógio; o scheduler enfileira uma por dia (`SCHEDULE_TENANT_LIFECYCLE`) | Sem prévia | Não |
 
@@ -80,11 +88,11 @@ Parâmetros (`gs tarefa tipos` mostra todos, com o padrão):
 
 | Tipo | Parâmetros |
 | --- | --- |
-| `acervo.importar` | `pacote` (`s3://galaxie-sports-tasks/tasks/<id>/<arquivo>.tgz`), `acervo` (id do acervo.yaml), `manifesto` (opcional, `s3://…/<acervo>.yaml`; padrão: o versionado), `lote` |
-| `assets.espelhar` | `limite`, `lote`, `descobrirRaw` (padrão sim), `retentarAusentes`, `caminho` (pasta da CDN: `volley`…), `concorrencia` |
-| `carga.historica` | `etapas` (lista JSON: `temporadas`, `detalhes`, `pessoas`, `perfis`; padrão todas), `tierMax` (padrão 2), `ligas` (lista JSON de ids da api-sports), `semLive`, `maxChamadasPorLote` |
-| `backfill.normalizar` | `endpoints` (lista JSON, ex. `["/fixtures"]`; padrão: todos os do raw) |
-| `backfill.tabelas` | `dias` (padrão 4), `temporadas` (lista JSON de ids), `lote` |
+| `assets.import` | `pacote` (`s3://galaxie-sports-tasks/tasks/<id>/<arquivo>.tgz`), `acervo` (id do acervo.yaml), `manifesto` (opcional, `s3://…/<acervo>.yaml`; padrão: o versionado), `lote` |
+| `assets.mirror` | `limite`, `lote`, `descobrirRaw` (padrão sim), `retentarAusentes`, `caminho` (pasta da CDN: `volley`…), `concorrencia` |
+| `load.historical` | `etapas` (lista JSON: `temporadas`, `detalhes`, `pessoas`, `perfis`; padrão todas), `tierMax` (padrão 2), `ligas` (lista JSON de ids da api-sports), `semLive`, `maxChamadasPorLote` |
+| `backfill.normalize` | `endpoints` (lista JSON, ex. `["/fixtures"]`; padrão: todos os do raw) |
+| `backfill.standings` | `dias` (padrão 4), `temporadas` (lista JSON de ids), `lote` |
 | `tenant.verify_domain` | `domainId` (id em `billing.domain`) |
 | `tenant.lifecycle` | `now` (opcional, ISO 8601: instante de referência, só para ensaio) |
 
@@ -92,24 +100,24 @@ Exemplos (no contêiner, troque `pnpm --filter @galaxie/ingestor gs` por `node d
 
 ```bash
 # acervo: o pacote vai antes para o bucket privado (runbook do acervo); a prévia vai para o painel, onde um admin aprova
-gs tarefa enfileirar acervo.importar --previa --param pacote=s3://galaxie-sports-tasks/tasks/<id>/acervo-galaxie-proprio.tgz \
+gs tarefa enfileirar assets.import --previa --param pacote=s3://galaxie-sports-tasks/tasks/<id>/acervo-galaxie-proprio.tgz \
   --param acervo=galaxie-proprio --param manifesto=s3://galaxie-sports-tasks/tasks/<id>/galaxie-proprio.yaml
 # espelho maior que o do horário
-gs tarefa enfileirar assets.espelhar --param limite=20000 --param lote=500
+gs tarefa enfileirar assets.mirror --param limite=20000 --param lote=500
 # carga Ultra (#417): só as ligas do Brasil e da Argentina, primeiro a prévia de quanto gasta
-gs tarefa enfileirar carga.historica --previa --param 'ligas=[71,72,128]' --param semLive=true
-gs tarefa enfileirar carga.historica --param 'ligas=[71,72,128]' --param semLive=true --prioridade 5
+gs tarefa enfileirar load.historical --previa --param 'ligas=[71,72,128]' --param semLive=true
+gs tarefa enfileirar load.historical --param 'ligas=[71,72,128]' --param semLive=true --prioridade 5
 # backfills
-gs tarefa enfileirar backfill.normalizar --param 'endpoints=["/fixtures","/standings"]'
-gs tarefa enfileirar backfill.tabelas --param dias=400 --param lote=50
+gs tarefa enfileirar backfill.normalize --param 'endpoints=["/fixtures","/standings"]'
+gs tarefa enfileirar backfill.standings --param dias=400 --param lote=50
 ```
 
-- **Cota do dia esgotada** (`carga.historica`): a tarefa não falha. O lote que parou fica pendente e a tarefa volta à
+- **Cota do dia esgotada** (`load.historical`): a tarefa não falha. O lote que parou fica pendente e a tarefa volta à
   fila para o próximo dia de cota (00:30 UTC), sem gastar tentativa. No painel ela aparece como **Retomada**, com a
   hora em `run_after` e o motivo no detalhe. O limite de requisições do fornecedor (`rate_limited`) faz o mesmo, com
   volta em 15 min.
-- **CDN pedindo pausa** (`assets.espelhar`, 429 em sequência): volta à fila em 30 min.
-- **A aprovação vale para o que a prévia viu** (`acervo.importar`): a prévia guarda o sha256 do pacote e do manifesto
+- **CDN pedindo pausa** (`assets.mirror`, 429 em sequência): volta à fila em 30 min.
+- **A aprovação vale para o que a prévia viu** (`assets.import`): a prévia guarda o sha256 do pacote e do manifesto
   em `checkpoint.prova`. Se o pacote ou o manifesto mudou no S3 (ou o versionado mudou num deploy) antes da execução,
   ela é recusada na hora, sem nova tentativa. Rode outra prévia.
 
@@ -120,7 +128,7 @@ Pacotes, manifestos e relatórios das tarefas moram em `tasks/<id>/` do bucket *
 leitura anônima (um `curl` sem assinatura devolve 403), sem listagem e fora do Traefik, que só roteia o bucket de
 assets. Quem lê é quem tem a chave do RustFS: o `ingestor` (CLI avulso), o `worker` e o `backup`.
 
-- **Executores:** o relatório da prévia do `acervo.importar` vai para `s3://$S3_TASKS_BUCKET/tasks/<id da prévia>/`. O
+- **Executores:** o relatório da prévia do `assets.import` vai para `s3://$S3_TASKS_BUCKET/tasks/<id da prévia>/`. O
   `pacote` e o `manifesto` ainda podem apontar para o bucket de assets (o que já estava lá antes): a tarefa roda e o log
   da prévia leva um aviso. `S3_TASKS_BUCKET` igual a `S3_BUCKET` é recusado.
 - **Painel (upload, #543/#544, ainda não feito):** quando o painel subir arquivos de tarefa, grava em
@@ -133,10 +141,10 @@ assets. Quem lê é quem tem a chave do RustFS: o `ingestor` (CLI avulso), o `wo
 - **O que ficou no bucket de assets** antes da #587: `infra/ops/mover-tasks-para-bucket-privado.sh` (passo a passo em
   [dados](stack-dados-e-observabilidade.md#bucket-privado-das-tarefas-587)). Prévia concluída e ainda não aprovada que
   aponte para o bucket de assets: depois da migração, rode a prévia de novo com o endereço novo.
-- **Normalização com erro** (`backfill.normalizar`): o endpoint com resposta que não normalizou não conta como feito; a
+- **Normalização com erro** (`backfill.normalize`): o endpoint com resposta que não normalizou não conta como feito; a
   tarefa tenta de novo e, esgotadas as tentativas, encerra em falha (as respostas ficam em `ops.normalize_failure`).
   Corrigida a causa, **Reprocessar** continua dos endpoints que faltam.
-- **Teto de chamadas do lote** (`carga.historica`, `maxChamadasPorLote`): o lote roda de novo até terminar; o teto só
+- **Teto de chamadas do lote** (`load.historical`, `maxChamadasPorLote`): o lote roda de novo até terminar; o teto só
   divide o trabalho em rodadas menores, com a parada do deploy conferida entre elas.
 - **Deploy no meio** (SIGTERM): o executor termina o lote em andamento, grava o checkpoint e a tarefa volta à fila na
   hora (`release`), sem gastar tentativa. O espelho também para no meio do lote e grava o cursor.
@@ -147,7 +155,7 @@ CLIs continuam funcionando como antes, para rodar como contêiner avulso enquant
 
 ## O scheduler e a fila (QUEUE_MODE)
 
-O job agendado que tem tarefa equivalente (hoje, `assets-mirror` → `assets.espelhar`) segue a variável `QUEUE_MODE`
+O job agendado que tem tarefa equivalente (hoje, `assets-mirror` → `assets.mirror`) segue a variável `QUEUE_MODE`
 do contêiner do scheduler:
 
 - `run` (padrão do código): o horário executa o CLI dentro do `ingestor`, como antes do worker. Vale no dev e na
@@ -169,8 +177,9 @@ executa a fila:
   concessão a cada 30 s, do processo pai. O filho grava o checkpoint a cada lote e encerra a tomada (`finish`). Sem
   tarefa, espera de 1 a 10 s (a fila não tem NOTIFY). O filho que morre sem dizer o destino (heap estourado, código
   134) encerra a tomada em erro, e a tarefa tenta de novo com backoff.
-- **Vagas:** `WORKER_CONCURRENCY_<TIPO>` por tipo (`assets.espelhar` → `WORKER_CONCURRENCY_ASSETS_ESPELHAR`; padrão 1,
-  o espelho 2; 0 tira o tipo deste worker) e o teto `WORKER_TASK_SLOTS` no `.env` (padrão 1; vira `WORKER_MAX_TASKS` no processo) somando os tipos. Teto de CPU
+- **Vagas:** `WORKER_CONCURRENCY_<TIPO>` por tipo (`assets.mirror` → `WORKER_CONCURRENCY_ASSETS_MIRROR`; padrão 1,
+  o espelho 2; 0 tira o tipo deste worker; a variável com o nome antigo do tipo, como
+  `WORKER_CONCURRENCY_ASSETS_ESPELHAR`, ainda vale quando a nova não está no `.env`) e o teto `WORKER_TASK_SLOTS` no `.env` (padrão 1; vira `WORKER_MAX_TASKS` no processo) somando os tipos. Teto de CPU
   `cpus: 0.2`; o `mem_limit` (384m) é a conta do README da stack › Memória dos jobs: mudou o teto ou o heap, refaça.
 - **Cota:** as chamadas à api-sports da carga passam pelo Quota Governor, com a reserva do ao vivo. Cota do dia
   esgotada: a tarefa volta à fila para o próximo dia de cota, sem falhar e sem gastar tentativa.
@@ -226,8 +235,8 @@ Conexões); confira a folga antes. Para um worker dedicado a um tipo (por exempl
 suba um contêiner avulso com as vagas dele, e tire o tipo do serviço:
 
 ```bash
-docker compose run -d --no-deps --name worker-carga -e WORKER_CONCURRENCY_ASSETS_ESPELHAR=0 \
-  -e WORKER_CONCURRENCY_CARGA_HISTORICA=1 -e WORKER_MAX_TASKS=1 worker
+docker compose run -d --no-deps --name worker-carga -e WORKER_CONCURRENCY_ASSETS_MIRROR=0 \
+  -e WORKER_CONCURRENCY_LOAD_HISTORICAL=1 -e WORKER_MAX_TASKS=1 worker
 docker stop -t 75 worker-carga && docker rm worker-carga   # no fim: drena e sai
 ```
 
@@ -307,5 +316,5 @@ O resto do checkpoint é livre e aparece em JSON.
    depois (cota), devolva `runAfter` no resultado.
 3. CLI e painel passam a mostrar o tipo e o formulário sozinhos, pelo schema.
 
-O upload de pacote pelo painel direto para o S3 ainda não existe: o pacote do `acervo.importar` sobe pelo `aws s3 cp`
+O upload de pacote pelo painel direto para o S3 ainda não existe: o pacote do `assets.import` sobe pelo `aws s3 cp`
 do contêiner `s3-init` ([runbook do acervo](acervo-de-logos.md#produção-vps)).

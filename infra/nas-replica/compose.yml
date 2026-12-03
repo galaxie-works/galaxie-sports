@@ -147,6 +147,8 @@ services:
       DUMP_PREFIX: ${DUMP_PREFIX:-galaxie_sports_}
       # réplica atrasada mais que isto (MB de WAL por aplicar, medido contra a produção pelo túnel) = sem dump
       DUMP_MAX_LAG_MB: ${DUMP_MAX_LAG_MB:-256}
+      # quanto o dump diário, o gatilho .dump-now e o --se-velho esperam a trava (.lock, a mesma do nas-pull.sh), em s
+      DUMP_LOCK_WAIT: ${DUMP_LOCK_WAIT:-1800}
       # retenção de daily/weekly/monthly (a mesma do nas-pull.sh) e dos dumps pré-migrate (/dump.sh pre-migrate <rótulo>)
       NAS_KEEP_DAILY: ${NAS_KEEP_DAILY:-7}
       NAS_KEEP_WEEKLY: ${NAS_KEEP_WEEKLY:-4}

@@ -206,7 +206,7 @@ describe('presença ao vivo (#906)', () => {
       headers: { authorization: `Bearer ${a}` },
     });
     expect(gone.statusCode).toBe(401);
-    expect(gone.json().detail).toBe('Perfil excluído.');
+    expect(gone.json().detail).toBe('Profile deleted.');
   });
 
   it('sinal que chega depois da exclusão não grava janela', async () => {
