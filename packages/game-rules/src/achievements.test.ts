@@ -43,7 +43,7 @@ describe('motor de Conquistas', () => {
     expect(ruleMatches(byId('loyalty.watched'), hit)).toBe(false);
   });
 
-  it('regra com parte que o motor ainda não lê nunca conta (where, count, moment)', () => {
+  it('regra com parte que o motor ainda não lê nunca conta (count, where desconhecido); where sem contexto não conta', () => {
     const hit = {
       type: 'prediction',
       kind: 'winner',
@@ -59,9 +59,11 @@ describe('motor de Conquistas', () => {
       count: { distinct: 'event.competition.id' },
     };
     const moment = { input: 'moment', fact: 'goal.stoppage_time', params: {}, presence: 'at_moment' };
-    expect(ruleSupported(withWhere)).toBe(false);
+    expect(ruleSupported(withWhere)).toBe(true);
+    expect(ruleSupported({ ...withWhere, where: { altitude: 3000 } })).toBe(false);
     expect(ruleSupported(withCount)).toBe(false);
     expect(ruleSupported(moment)).toBe(false);
+    // sem contexto do jogo, regra com where não conta (na dúvida, nada)
     expect(ruleMatches(withWhere as never, hit)).toBe(false);
     expect(ruleMatches(withCount as never, watched)).toBe(false);
     expect(ruleSupported({ input: 'prediction', correct: true, fullHit: true })).toBe(true);
