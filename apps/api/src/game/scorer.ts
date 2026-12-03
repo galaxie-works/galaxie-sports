@@ -40,6 +40,10 @@ import {
   type GameActiveAchievement,
   type GamePendingPrediction,
   type GameWhereEvent,
+  type GameMatchedAchievement,
+  type GameProgressStep,
+  breakAchievementStreak,
+  teamGamesBetween,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -58,7 +62,12 @@ import {
   type MatchOutcome,
   type PointsScale,
   type PredictionValue,
-  type WhereContext,
+  type CountContext,
+  distinctKeys,
+  parseCount,
+  streakAdvance,
+  streakMark,
+  streakScopeMatches,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -68,9 +77,15 @@ const NOT_STARTED = new Set(['scheduled', 'postponed']);
 const FINISHED = new Set(['finished']);
 const VOIDED = new Set(['cancelled', 'abandoned']);
 
-/** Alguma Conquista candidata tem filtro `where` (#1279)? Só então o contexto do jogo e do torcedor é lido. */
+/**
+ * Alguma Conquista candidata tem filtro `where` (#1279) ou contagem distinct/streak (#1280)? Só então o contexto do
+ * jogo e do torcedor é lido.
+ */
 const needsWhere = (list: readonly GameActiveAchievement[]) =>
-  list.some((a) => (a.rule as { where?: unknown }).where !== undefined);
+  list.some((a) => {
+    const rule = a.rule as { where?: unknown; count?: unknown };
+    return rule.where !== undefined || rule.count !== undefined;
+  });
 
 /** Só as Conquistas desta entrada: regra de outra entrada nunca casa, então não deve pedir contexto. */
 const ofInput = (list: readonly GameActiveAchievement[], input: string) =>
@@ -83,17 +98,70 @@ const needsFavorite = (list: readonly GameActiveAchievement[]) =>
     return !!where && typeof where === 'object' && 'favorite_playing' in where;
   });
 
-/** Contexto do `where`: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
+/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
 async function whereContext(
   db: Pick<Database, 'execute'>,
   cache: Map<string, GameWhereEvent | null>,
   eventId: string,
   favoriteTeamId: string | null,
   timeZone: string,
-): Promise<WhereContext | undefined> {
+): Promise<CountContext | undefined> {
   if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
   const ev = cache.get(eventId);
   return ev ? { ...ev, favoriteTeamId, timeZone } : undefined;
+}
+
+/**
+ * Como a Conquista anda nesta entrada (#1280), ou null quando o jogo não serve à contagem dela (sem a chave do
+ * `distinct`, sem rodada numerada para a sequência de rodadas, sem contexto do jogo): aí a Conquista não conta.
+ */
+function progressStep(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext | undefined,
+  closedAt?: Date,
+): GameProgressStep | null {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (!count) return null;
+  if (count.mode === 'each') return { mode: 'each' };
+  if (!ctx) return null;
+  if (count.mode === 'distinct') {
+    const keys = distinctKeys(count.key, ctx);
+    return keys.length ? { mode: 'distinct', keys } : null;
+  }
+  const mark = streakMark(count.unit, ctx, closedAt);
+  if (!mark) return null;
+  return {
+    mode: 'streak',
+    advance: async (prev) => {
+      // jogos seguidos do time do coração: jogo encerrado no meio que não contou zera a sequência
+      const missed =
+        count.unit === 'game' && prev.len > 0 && prev.last !== null && ctx.favoriteTeamId !== null
+          ? (await teamGamesBetween(db, {
+              teamId: ctx.favoriteTeamId,
+              sport: ctx.sport,
+              after: new Date(prev.last),
+              before: ctx.startsAt,
+            })) > 0
+          : false;
+      return streakAdvance(count.unit, prev, mark, missed);
+    },
+  };
+}
+
+/** As Conquistas que casaram, cada uma com o jeito de andar o progresso; tira as que o jogo não serve. */
+function withProgress(
+  db: Pick<Database, 'execute'>,
+  matched: readonly GameActiveAchievement[],
+  ctx: CountContext | undefined,
+  closedAt?: Date,
+): GameMatchedAchievement[] {
+  const out: GameMatchedAchievement[] = [];
+  for (const a of matched) {
+    const progress = progressStep(db, a, ctx, closedAt);
+    if (progress) out.push({ ...a, progress });
+  }
+  return out;
 }
 
 type Logger = { warn(obj: object, msg?: string): void; info?(obj: object, msg?: string): void };
@@ -363,7 +431,11 @@ export class GameScorer {
             sport: c.sport,
             ...(context ? { context } : {}),
           };
-          const matched = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
+          const matched = withProgress(
+            tx,
+            active.filter((a) => ruleMatches(a.rule as AchievementRule, input)),
+            context,
+          );
           if (matched.length)
             await applyAchievementProgress(tx, {
               ...key,
@@ -631,7 +703,28 @@ export class GameScorer {
             sport: ev.sport,
             ...(context ? { context } : {}),
           };
-          const matched = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
+          const closedAt = new Date(this.now());
+          const hits = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
+          const matched = withProgress(tx, hits, context, closedAt);
+          // sequência de acertos (#1280): Palpite no alcance da Conquista que errou zera a sequência
+          const broken = active.filter((a) => {
+            const count = parseCount((a.rule as { count?: unknown }).count);
+            return (
+              count?.mode === 'streak' &&
+              count.unit === 'prediction' &&
+              !hits.includes(a) &&
+              streakScopeMatches(a.rule as AchievementRule, input)
+            );
+          });
+          if (broken.length)
+            await breakAchievementStreak(tx, {
+              tenantId: r.tenantId,
+              programCountry: r.programCountry,
+              profileId: r.profileId,
+              achievementIds: broken.map((a) => a.id),
+              mark: closedAt.toISOString(),
+              season: keys.year,
+            });
           if (matched.length)
             await applyAchievementProgress(tx, {
               tenantId: r.tenantId,
