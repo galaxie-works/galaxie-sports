@@ -105,6 +105,26 @@ export const SAMPLE_TEXTS: Record<string, [string, string]> = {
       'Real Planalto está en la final. Tras un 0 a 0 trabado, con Vale más peligroso en el segundo tiempo, el arquero de Planalto atajó dos penales y aseguró el 4 a 3 en la tanda.',
       'Real Planalto are into the final. After a scrappy 0-0, with Vale the more dangerous side after the break, the Planalto goalkeeper saved two kicks to seal a 4-3 shootout win.',
     ],
+  'Lucas Andrade larga na frente no GP Exemplo e chega como líder do campeonato. A Equipe Aurora venceu duas das três últimas corridas.':
+    [
+      'Lucas Andrade larga adelante en el GP Ejemplo y llega como líder del campeonato. El Equipo Aurora ganó dos de las últimas tres carreras.',
+      'Lucas Andrade starts the Sample GP from the front and arrives as championship leader. Team Aurora have won two of the last three races.',
+    ],
+  'Lucas Andrade venceu o GP Exemplo de ponta a ponta, 3,4 segundos à frente do segundo colocado, e aumentou a vantagem na liderança do campeonato.':
+    [
+      'Lucas Andrade ganó el GP Ejemplo de punta a punta, 3,4 segundos delante del segundo, y amplió su ventaja al frente del campeonato.',
+      'Lucas Andrade won the Sample GP from lights to flag, 3.4 seconds clear of second place, and extended the championship lead.',
+    ],
+  'Caio Ribeiro e Diego Navarro fazem a luta principal da Liga Exemplo 50, no peso-leve. Os dois chegam de vitória por nocaute na última luta.':
+    [
+      'Caio Ribeiro y Diego Navarro hacen la pelea estelar de la Liga Ejemplo 50, en peso ligero. Los dos llegan de ganar por nocaut su última pelea.',
+      'Caio Ribeiro and Diego Navarro headline Sample League 50 at lightweight. Both come in off a knockout win in their last fight.',
+    ],
+  'Caio Ribeiro venceu Diego Navarro por nocaute técnico no segundo round, aos 3:41, e soma a terceira vitória seguida no peso-leve.':
+    [
+      'Caio Ribeiro venció a Diego Navarro por nocaut técnico en el segundo asalto, a los 3:41, y suma su tercera victoria seguida en peso ligero.',
+      'Caio Ribeiro beat Diego Navarro by TKO in the second round at 3:41, a third straight win at lightweight.',
+    ],
   'Real Planalto e Sporting Vale decidem a vaga na final em jogo único. Em caso de empate, a decisão vai para os pênaltis.':
     [
       'Real Planalto y Sporting Vale definen el pase a la final en partido único. Si empatan, se define por penales.',

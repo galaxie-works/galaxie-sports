@@ -1,3 +1,4 @@
+import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
 import { randomBytes } from 'node:crypto';
 import { ledger, reservation, staffUsage, tenant, type Database } from '@galaxie/db';
 import type { CompletionClient, CompletionRequest } from '@galaxie/llm';
@@ -7,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   addEntry,
   BRANDBOOK_FUNCTION,
-  BRANDBOOK_LIMITS,
   contrastReport,
   defaultModelFor,
   ensureWallet,
@@ -241,7 +241,7 @@ describe('tema a partir do brandbook', () => {
     const t = await newTenant();
     const quote = (await quoteBrandbook(db, { tenantId: t, pdf, settings }, env))!;
     const junk = '{"colors":[],"notes":"Não é um manual."}';
-    for (let i = 0; i < BRANDBOOK_LIMITS.tenantWaivedPerDay; i++) {
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.brandbookWaivedPerDay; i++) {
       const r = await runBrandbook(
         db,
         { tenantId: t, userId: `u${i}`, pdf, locale: 'pt-BR', quote, settings, client: fakeClient(junk) },
@@ -262,7 +262,7 @@ describe('tema a partir do brandbook', () => {
   it('leituras por pessoa por hora têm teto', async () => {
     const t = await newTenant(100_000);
     const quote = (await quoteBrandbook(db, { tenantId: t, pdf, settings }, env))!;
-    for (let i = 0; i < BRANDBOOK_LIMITS.userPerHour; i++)
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.brandbookUserPerHour; i++)
       expect(
         (
           await runBrandbook(
@@ -350,7 +350,7 @@ describe('brandbook lido pela equipe Galaxie (#1392)', () => {
     const t = await newTenant();
     const quote = (await quoteBrandbook(db, { tenantId: t, pdf, settings }, env))!;
     const user = `staff-${randomBytes(4).toString('hex')}`;
-    for (let i = 0; i < BRANDBOOK_LIMITS.userPerHour; i++)
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.brandbookUserPerHour; i++)
       await db.insert(staffUsage).values({
         tenantId: t,
         userId: user,

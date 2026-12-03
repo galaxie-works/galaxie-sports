@@ -28,7 +28,7 @@ import {
 import { creditsFor } from './credits.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey, type CosmosProvider } from './models.js';
-import type { CosmosSettings } from './settings.js';
+import { cosmosLimits, type CosmosSettings } from './settings.js';
 import { activeFunction, getWallet, release, reserve, settle, utcDayStart } from './wallet.js';
 
 /** Prazo da reserva: maior que o tempo máximo da chamada, com folga para o acerto. */
@@ -39,18 +39,13 @@ export const BRANDBOOK_RESERVATION_TTL_SECONDS = 300;
  */
 export const BRANDBOOK_TIMEOUT_MS = 150_000;
 
-/** Limites da leitura de brandbook. Fora daqui, nada; ajustar é mudar estes números. */
+/**
+ * Limites da leitura de brandbook. Ritmo, leituras sem tema e parte do teto do dia vêm de Ajustes → Cosmos (#1442,
+ * `settings.limits`); aqui fica só "uma leitura por vez por pessoa".
+ */
 export const BRANDBOOK_LIMITS = {
   /** Leituras em andamento por pessoa. */
   userConcurrent: 1,
-  /** Leituras por pessoa por hora. */
-  userPerHour: 5,
-  /** Leituras por tenant por hora (todas as pessoas). */
-  tenantPerHour: 15,
-  /** Leituras sem tema (não era um manual) por tenant no dia: a Galaxie paga essas, então o número é baixo. */
-  tenantWaivedPerDay: 3,
-  /** Parte do teto diário de segurança da Cosmos que um tenant pode gastar sozinho em brandbooks. */
-  tenantDailyShare: 0.1,
 } as const;
 
 export const providerReadsPdf = (provider: CosmosProvider) =>
@@ -129,18 +124,18 @@ export async function brandbookLimitError(
       .from(ledger)
       .where(usage),
   ]);
+  const limits = cosmosLimits(input.settings);
   if ((open?.n ?? 0) >= BRANDBOOK_LIMITS.userConcurrent) return 'busy';
-  if ((userHour?.n ?? 0) >= BRANDBOOK_LIMITS.userPerHour) return 'rate_limited';
-  if ((tenantHour?.n ?? 0) >= BRANDBOOK_LIMITS.tenantPerHour) return 'rate_limited';
+  if ((userHour?.n ?? 0) >= limits.brandbookUserPerHour) return 'rate_limited';
+  if ((tenantHour?.n ?? 0) >= limits.brandbookTenantPerHour) return 'rate_limited';
   // leitura em andamento pode terminar sem tema: conta como sem tema até acertar, para leituras ao mesmo tempo não
   // passarem juntas do teto
-  if ((today?.waived ?? 0) + (tenantOpen?.n ?? 0) >= BRANDBOOK_LIMITS.tenantWaivedPerDay)
-    return 'rate_limited';
+  if ((today?.waived ?? 0) + (tenantOpen?.n ?? 0) >= limits.brandbookWaivedPerDay) return 'rate_limited';
   const ceiling = input.settings.dailyUsdCeiling;
   if (
     ceiling !== null &&
     ceiling > 0 &&
-    Number(today?.usd ?? 0) >= ceiling * BRANDBOOK_LIMITS.tenantDailyShare
+    Number(today?.usd ?? 0) >= (ceiling * limits.brandbookTenantDailyPercent) / 100
   )
     return 'tenant_limit';
   return null;
@@ -353,7 +348,7 @@ function readPdf(input: BrandbookCallInput, apiKey: string | null) {
  */
 async function runBrandbookAsStaff(
   db: Database,
-  input: BrandbookCallInput & { userId: string; staff: { route: string } },
+  input: BrandbookCallInput & { userId: string; staff: { route: string }; settings?: CosmosSettings },
   apiKey: string | null,
   now: Date = new Date(),
 ): Promise<BrandbookRunResult> {
@@ -384,7 +379,8 @@ async function runBrandbookAsStaff(
         .where(and(mine, gte(staffUsage.createdAt, new Date(now.getTime() - 3_600_000)))),
     ]);
     if ((pending?.n ?? 0) >= BRANDBOOK_LIMITS.userConcurrent) return { limited: 'busy' as const };
-    if ((hour?.n ?? 0) >= BRANDBOOK_LIMITS.userPerHour) return { limited: 'rate_limited' as const };
+    if ((hour?.n ?? 0) >= cosmosLimits(input.settings).brandbookUserPerHour)
+      return { limited: 'rate_limited' as const };
     const [inserted] = await tx
       .insert(staffUsage)
       .values({

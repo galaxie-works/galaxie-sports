@@ -5,7 +5,14 @@
 // subcaminhos, não o índice: o índice traz o migrator (pasta drizzle/), que o bundler do Next não resolve
 import type { Database } from '@galaxie/db/client';
 import { readRuntimeOverrides } from '@galaxie/db/runtime-settings';
-import { resolveSetting, settingDef, validateSettingKey } from '@galaxie/runtime-config';
+import {
+  COSMOS_LIMIT_DEFAULTS,
+  COSMOS_LIMIT_KEYS,
+  resolveSetting,
+  settingDef,
+  validateSettingKey,
+  type CosmosLimits,
+} from '@galaxie/runtime-config';
 import { AUTONOMY_STEPS, type AutonomyStep, type ModerationCeiling } from './moderation-rules.js';
 
 export interface CosmosSettings {
@@ -13,7 +20,18 @@ export interface CosmosSettings {
   dailyUsdCeiling: number | null;
   /** US$ de custo que valem 1 crédito; null = não configurado (cada chamada cobra o mínimo). */
   creditUsd: number | null;
+  /**
+   * Limites operacionais (#1442), lidos junto com o teto. Opcional para quem monta as flags à mão (testes, jobs): sem
+   * eles valem os padrões (`cosmosLimits`).
+   */
+  limits?: CosmosLimits;
 }
+
+export type { CosmosLimits };
+
+/** Os limites efetivos: os lidos do painel ou, sem eles, os padrões. */
+export const cosmosLimits = (settings?: Pick<CosmosSettings, 'limits'> | null): CosmosLimits =>
+  settings?.limits ?? COSMOS_LIMIT_DEFAULTS;
 
 type Env = Record<string, string | undefined>;
 
@@ -52,10 +70,35 @@ export async function readCosmosSettings(
   env: Env = process.env,
 ): Promise<CosmosSettings> {
   const overrides = await readRuntimeOverrides(db);
-  return parseCosmosSettings({
-    ceiling: value('COSMOS_DAILY_USD_CEILING', overrides, env),
-    creditUsd: value('COSMOS_CREDIT_USD', overrides, env),
-  });
+  return {
+    ...parseCosmosSettings({
+      ceiling: value('COSMOS_DAILY_USD_CEILING', overrides, env),
+      creditUsd: value('COSMOS_CREDIT_USD', overrides, env),
+    }),
+    limits: parseCosmosLimits((key) => value(key, overrides, env)),
+  };
+}
+
+/** Interpreta os limites já resolvidos (texto); fora da faixa ou ilegível, fica o padrão. */
+export function parseCosmosLimits(read: (key: string) => string | null): CosmosLimits {
+  const out = { ...COSMOS_LIMIT_DEFAULTS };
+  for (const id of Object.keys(COSMOS_LIMIT_KEYS) as (keyof CosmosLimits)[]) {
+    const { key, min, max } = COSMOS_LIMIT_KEYS[id];
+    const raw = read(key)?.trim();
+    if (!raw) continue;
+    const n = Number(raw);
+    if (Number.isInteger(n) && n >= min && n <= max) out[id] = n;
+  }
+  return out;
+}
+
+/** Só os limites (estimativa e teste da moderação, que não precisam do resto). */
+export async function readCosmosLimits(
+  db: Pick<Database, 'select'>,
+  env: Env = process.env,
+): Promise<CosmosLimits> {
+  const overrides = await readRuntimeOverrides(db);
+  return parseCosmosLimits((key) => value(key, overrides, env));
 }
 
 const asStep = (raw: string | null, fallback: AutonomyStep): AutonomyStep =>

@@ -999,7 +999,28 @@
     {
       "idx": 142,
       "version": "7",
-      "when": 1796247553112,
+      "when": 1796260117329,
+      "tag": "0200_locale_padrao_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796312871412,
+      "tag": "0202_game_catalogo_importado",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796314385435,
+      "tag": "0203_guardiao_autorizacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796319409943,
       "tag": "0204_game_campanha_premios",
       "breakpoints": true
     }

@@ -6,6 +6,7 @@
  * pelo schema do tipo. A regra mora no servidor (task-actions.ts → @galaxie/db/queue-admin); aqui só se desenha.
  */
 import { CheckCircle2, Eye, ListPlus, RotateCcw, XCircle } from 'lucide-react';
+import { canonicalTaskType } from '@galaxie/db/queue-types';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -52,6 +53,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
+import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
 import type {
   OpsTasks,
@@ -126,6 +128,19 @@ function useTaskAction() {
       router.refresh();
     });
   return { pending, run };
+}
+
+type TasksText = Dictionary['ops']['tasks'];
+
+/**
+ * Nome do tipo de tarefa para gente (#633), pelo dicionário; a tarefa antiga, com o nome em português, usa o rótulo
+ * do nome novo. Tipo sem rótulo mostra a chave técnica.
+ */
+function typeText(T: TasksText, type: string): { label: string; description: string | null } {
+  const text = (T.types as Record<string, { label: string; description: string } | undefined>)[
+    canonicalTaskType(type)
+  ];
+  return text ? { label: text.label, description: text.description } : { label: type, description: null };
 }
 
 export function TaskStateBadge({ item }: { item: TaskListItem }) {
@@ -203,7 +218,7 @@ export function WorkersPanel({
               {w.tasks.map((task) => (
                 <span key={task.id} className="flex flex-col gap-0.5 pl-1">
                   <span>
-                    <span className="font-mono">{task.type}</span>{' '}
+                    <span>{typeText(t.ops.tasks, task.type).label}</span>{' '}
                     <span className="text-muted-foreground">
                       {fill(W.task, { attempt: task.attempts })}
                       {task.batch ? ` · ${fill(W.batch, { batch: task.batch })}` : ''}
@@ -317,8 +332,8 @@ export function TasksTab({
                 <TableRow key={item.id} data-task={item.id}>
                   <TableCell className="pl-4 align-top">
                     <div className="flex flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5 font-mono text-xs">
-                        {item.type}
+                      <span className="flex items-center gap-1.5">
+                        {typeText(T, item.type).label}
                         {item.previa ? <Badge variant="info-outline">{T.previewBadge}</Badge> : null}
                         {item.previaId ? <Badge variant="primary-light">{T.approvedBadge}</Badge> : null}
                       </span>
@@ -420,7 +435,7 @@ function TaskSheet({
       <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="border-b">
           <SheetTitle className="font-mono">
-            {task ? fill(T.detail.title, { type: task.type }) : T.detail.loading}
+            {task ? fill(T.detail.title, { type: typeText(T, task.type).label }) : T.detail.loading}
           </SheetTitle>
           <SheetDescription className="font-mono text-[11px]">{id}</SheetDescription>
         </SheetHeader>
@@ -753,7 +768,7 @@ function TaskActions({
       {task.awaitingApproval ? (
         <ConfirmButton
           label={A.approve}
-          title={fill(A.approveTitle, { type: task.type })}
+          title={fill(A.approveTitle, { type: typeText(T, task.type).label })}
           body={A.approveBody}
           icon={<CheckCircle2 />}
           variant="default"
@@ -770,7 +785,7 @@ function TaskActions({
       {canCancel ? (
         <ConfirmButton
           label={A.cancel}
-          title={fill(A.cancelTitle, { type: task.type })}
+          title={fill(A.cancelTitle, { type: typeText(T, task.type).label })}
           body={A.cancelBody}
           icon={<XCircle />}
           variant="destructive"
@@ -787,7 +802,7 @@ function TaskActions({
       {canReprocess ? (
         <ConfirmButton
           label={A.reprocess}
-          title={fill(A.reprocessTitle, { type: task.type })}
+          title={fill(A.reprocessTitle, { type: typeText(T, task.type).label })}
           body={task.destrutiva && !task.previa ? A.reprocessPreviewBody : A.reprocessBody}
           icon={<RotateCcw />}
           disabled={pending}
@@ -934,7 +949,7 @@ export function EnqueueDialog({
       },
     );
 
-  const typeItems = types.map((d) => ({ value: d.type, label: d.type }));
+  const typeItems = types.map((d) => ({ value: d.type, label: typeText(T, d.type).label }));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -959,12 +974,12 @@ export function EnqueueDialog({
                   onValueChange={(next) => next && chooseType(String(next))}
                   disabled={pending}
                 >
-                  <SelectTrigger id="task-type" className="w-full font-mono">
+                  <SelectTrigger id="task-type" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {typeItems.map((i) => (
-                      <SelectItem key={i.value} value={i.value} className="font-mono">
+                      <SelectItem key={i.value} value={i.value}>
                         {i.label}
                       </SelectItem>
                     ))}
@@ -972,7 +987,8 @@ export function EnqueueDialog({
                 </Select>
                 {def ? (
                   <FieldDescription>
-                    {def.descricao}
+                    {typeText(T, def.type).description ?? def.descricao}{' '}
+                    <span className="font-mono">{def.type}</span>
                     {def.destrutiva ? (
                       <Badge variant="destructive-light" className="ml-1.5">
                         {T.destructiveBadge}
