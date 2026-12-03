@@ -135,6 +135,12 @@ import {
 
 export interface ServerOptions {
   db?: Database;
+  /**
+   * Varredura do pontuador da Gamificação a cada minuto (#942). Padrão: ligada, salvo `GAME_SWEEP=off`. Os testes de
+   * integração desligam: os arquivos rodam em paralelo no mesmo banco e a varredura de um servidor contava os jogos
+   * que o teste de outro arquivo ia varrer com o próprio relógio (#1744).
+   */
+  gameSweep?: boolean;
   /** Valkey/Redis: cache de respostas e rate limit compartilhados. Sem ele, usa memória. */
   redis?: Redis;
   /** Prefixo das chaves no Valkey (permite isolar ambientes/testes). Padrão `gs:`. */
@@ -879,7 +885,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (options.db) {
     const scorer = new GameScorer(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
-    const stopSweep = startGameSweep(scorer, app.log);
+    const stopSweep =
+      (options.gameSweep ?? process.env.GAME_SWEEP !== 'off') ? startGameSweep(scorer, app.log) : () => {};
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
     const stopFraud = startFraudSweep(options.db, app.log);
     // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min

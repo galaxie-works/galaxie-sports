@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    // a varredura do pontuador em segundo plano disputava os jogos com o pontuador de relógio fixo dos testes (#1744)
+    env: { GAME_SWEEP: 'off' },
   },
 });
