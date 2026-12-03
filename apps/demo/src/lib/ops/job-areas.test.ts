@@ -1,4 +1,4 @@
-import { SCHEDULED_JOBS, SETTINGS } from '@galaxie/runtime-config';
+import { AI_JOB_VOLUMES, SCHEDULED_JOBS, SETTINGS } from '@galaxie/runtime-config';
 import { describe, expect, it } from 'vitest';
 
 import { groupJobs, jobArea, jobsWithArea } from './job-areas';
@@ -9,9 +9,9 @@ describe('Agenda dos jobs agrupada por área (#1075)', () => {
     expect(jobsWithArea().sort()).toEqual(SCHEDULED_JOBS.map((j) => j.name).sort());
   });
 
-  it('os mesmos 32 ajustes continuam na Agenda (31 e o tenant-lifecycle da F3)', () => {
+  it('os 32 ajustes da Agenda (31 e o tenant-lifecycle da F3) e o volume dos jobs de IA (#1443)', () => {
     const schedule = SETTINGS.filter((d) => settingPage(d.key)?.item === 'schedule');
-    expect(schedule).toHaveLength(32);
+    expect(schedule).toHaveLength(32 + AI_JOB_VOLUMES.length);
     expect(schedule.filter((d) => d.job)).toHaveLength(SCHEDULED_JOBS.length);
   });
 

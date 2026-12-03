@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 
-import { STARTED_STATUSES, fillText, sidesOf, type GsEvent, type GsEventContext } from '../core/model.js';
+import {
+  STARTED_STATUSES,
+  contextTexts,
+  fillText,
+  sidesOf,
+  type GsEvent,
+  type GsEventContext,
+} from '../core/model.js';
 import {
   Crest,
   EmptyState,
@@ -32,7 +39,7 @@ export interface AiContextProps {
 /** O texto muda poucas vezes por jogo (cenário de véspera, resumo depois do apito): 5 minutos. */
 const CONTEXT_REFRESH_MS = 5 * 60_000;
 
-/** Contexto de IA do jogo: o cenário antes da partida e o resumo depois, no idioma do widget. */
+/** Contexto de IA do jogo, da corrida ou da luta: o cenário antes e o resumo depois, no idioma do widget. */
 export function AiContext({
   eventId,
   show = 'auto',
@@ -41,17 +48,20 @@ export function AiContext({
 }: AiContextProps) {
   const { texts } = useGalaxieWidget();
   const fmt = useFormatters();
-  const t = texts.context;
   const path = eventId ? `/v1/events/${encodeURIComponent(eventId)}` : null;
   const event = useGalaxieQuery<GsEvent>(path, {}, () => CONTEXT_REFRESH_MS);
   const context = useGalaxieQuery<GsEventContext>(path && `${path}/context`, {}, () => CONTEXT_REFRESH_MS);
   const [picked, setPicked] = useState<'scenario' | 'recap' | null>(null);
+  // corrida na F1, luta no MMA, jogo nos demais (épico #731)
+  const t = contextTexts(texts.context, event.data?.sport);
 
-  if (!context.data) {
+  // as palavras dependem do esporte do evento: espera a leitura dele para não trocar "jogo" por "corrida" na tela
+  const eventPending = event.loading && !event.data;
+  if (!context.data || eventPending) {
     return (
-      <WidgetFrame kind="ai_context" busy={context.loading}>
+      <WidgetFrame kind="ai_context" busy={context.loading || eventPending}>
         <h3 className="gs-title">{t.title}</h3>
-        {context.loading ? (
+        {context.loading || eventPending ? (
           <LoadingState lines={4} />
         ) : (
           <ErrorState error={context.error} onRetry={context.retry} />
@@ -67,7 +77,15 @@ export function AiContext({
   const kind = show === 'auto' && picked ? picked : preferred;
   const current = kind === 'recap' ? recap : scenario;
   const both = show === 'auto' && scenario && recap;
-  const { home, away } = event.data ? sidesOf(event.data) : { home: undefined, away: undefined };
+  // F1: o nome do GP no lugar de "casa x fora" (a corrida tem o grid inteiro, não dois lados)
+  const race = event.data?.sport === 'formula-1';
+  const { home, away } = event.data && !race ? sidesOf(event.data) : { home: undefined, away: undefined };
+  // o GP e a sessão ("GP de Las Vegas · Corrida"), como no resultado da corrida
+  const raceName = race
+    ? [event.data?.stage?.name ?? event.data?.competition?.name, event.data?.session?.name]
+        .filter(Boolean)
+        .join(' · ') || null
+    : null;
 
   return (
     <WidgetFrame kind="ai_context">
@@ -93,6 +111,12 @@ export function AiContext({
             {home.short_name ?? home.name} {texts.versus} {away.short_name ?? away.name}
           </span>
           <Crest src={away.logo} name={away.name} size="sm" />
+          <span className="gs-spacer" />
+          <StatusBadge event={event.data} />
+        </div>
+      ) : showHeader && raceName && event.data ? (
+        <div className="gs-line">
+          <span className="gs-truncate">{raceName}</span>
           <span className="gs-spacer" />
           <StatusBadge event={event.data} />
         </div>

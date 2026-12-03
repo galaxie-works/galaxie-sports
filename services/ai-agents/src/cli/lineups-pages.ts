@@ -16,7 +16,7 @@ import { closeDb, getPlatformLineup, platform } from '@galaxie/db';
 import { loadWtwConfig } from '@galaxie/where-to-watch';
 import { candidatePages, confirmFromPages } from '../lineups/confirm.js';
 import { dbPageStore, OfficialPageReader, type PageRenderer } from '../lineups/pages.js';
-import { LINEUP_COUNTRIES } from '../lineups/research.js';
+import { lineupCountries } from '../lineups/research.js';
 import { dbFromEnv, intFlag } from './common.js';
 
 async function main(): Promise<void> {
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
     values.pais
       ?.split(',')
       .map((s) => s.trim().toUpperCase())
-      .filter(Boolean) ?? [...LINEUP_COUNTRIES]
+      .filter(Boolean) ?? lineupCountries()
   ).filter((c, i, all) => all.indexOf(c) === i);
   const config = loadWtwConfig();
   const db = dbFromEnv();
