@@ -26,6 +26,7 @@ import {
   AchievementEarnersQuery,
   CampaignParams,
   CampaignRegulationQuery,
+  FanCollectionsQuery,
   type AchievementCatalog,
   type CampaignRegulation,
   type Campaigns,
@@ -33,6 +34,7 @@ import {
   type AchievementEarners,
   type FanAchievements,
   type FanCards,
+  type FanCollections,
   type FanGameSummary,
   type MyRanking,
   type OpenPredictions,
@@ -51,6 +53,7 @@ import {
   WebhookSecretBox,
   readFanAchievements,
   readFanCards,
+  readFanCollections,
   levelForPoints,
   peakPoints,
   readWallets,
@@ -139,6 +142,8 @@ function cardsView(cards: CardRows): FanCards['data']['cards'] {
     season: c.season,
     step: c.step,
     granted_at: c.grantedAt.toISOString(),
+    rarity: c.rarity,
+    collection_id: c.collectionId,
   }));
 }
 
@@ -330,6 +335,41 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const cards = await readFanCards(db(), { ...program, profileId: fan.profileId });
     reply.header('cache-control', 'no-store');
     const out: FanCards = { data: { program_country: program.programCountry, cards: cardsView(cards) } };
+    return out;
+  });
+
+  app.get('/v1/fans/me/collections', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const { sport } = parseInput(FanCollectionsQuery, request.query);
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const rows = await readFanCollections(db(), {
+      ...program,
+      profileId: fan.profileId,
+      ...(sport ? { sport } : {}),
+    });
+    reply.header('cache-control', 'no-store');
+    const out: FanCollections = {
+      data: {
+        program_country: program.programCountry,
+        collections: rows.map((c) => ({
+          collection_id: c.collectionId,
+          sport: c.sport,
+          name: c.name,
+          description: c.description,
+          unlock: c.unlock,
+          cards_total: c.cardsTotal,
+          cards_owned: c.cardsOwned,
+          completable: c.completable,
+          completed_at: c.completedAt?.toISOString() ?? null,
+          cards: c.cards.map((k) => ({
+            card_key: k.cardKey,
+            rarity: k.rarity,
+            owned: k.owned,
+            available: k.available,
+          })),
+        })),
+      },
+    };
     return out;
   });
 

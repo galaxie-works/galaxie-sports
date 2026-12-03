@@ -205,6 +205,38 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     }),
   },
   {
+    topic: 'game.collection.completed',
+    modules: WEBHOOK_TOPIC_PREFIXES.game,
+    status: 'live',
+    label: { pt: 'Coleção completa', es: 'Colección completa', en: 'Collection completed' },
+    description:
+      'Um torcedor completou uma Coleção de Cartas e destravou o cosmético dela (moldura, fundo ou título). Sai uma ' +
+      'vez só por Coleção e Perfil. Coleção com Carta de Conquista desligada não fecha até a Conquista voltar.',
+    payload: engageEnvelope('WebhookGameCollectionCompleted', 'game.collection.completed', {
+      profile_id: profileId,
+      program_country: z.string().length(2),
+      collection_id: z.string().meta({ description: 'Id estável da Coleção no Catálogo (`afl.comebacks`).' }),
+      cards: z.number().int().positive().meta({ description: 'Quantas Cartas a Coleção tem.' }),
+      unlock: z
+        .object({
+          kind: z.enum(['frame', 'background', 'title']),
+          id: z.string().meta({ description: 'Id do cosmético no Catálogo (`title.last_quarter_hero`).' }),
+        })
+        .meta({ description: 'O cosmético que a Coleção destravou.' }),
+      rule_version: z
+        .number()
+        .int()
+        .positive()
+        .meta({
+          description: 'Versão das regras do programa que valia quando a Carta que fechou foi ganha.',
+        }),
+      source_event: z.string().meta({
+        description:
+          'Id do fato real que deu a última Carta, opaco e estável: a Coleção nunca fecha duas vezes.',
+      }),
+    }),
+  },
+  {
     topic: 'game.level.reached',
     modules: WEBHOOK_TOPIC_PREFIXES.game,
     status: 'live',

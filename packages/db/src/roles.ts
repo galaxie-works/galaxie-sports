@@ -76,6 +76,8 @@ const GAME_API_WRITE = [
   'game.moment_counted',
   // contagem distinct (#1280): as chaves vistas de cada Conquista
   'game.achievement_progress_key',
+  // Coleções (#1281): a concessão da Carta fecha a Coleção e grava o cosmético destravado
+  'game.collection_completed',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */

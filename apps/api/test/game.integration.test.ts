@@ -265,6 +265,37 @@ describe('Palpite e Ranking (#942)', () => {
       'predictions.exact_score.1',
     ]);
 
+    // a raridade da Carta vem do Catálogo, com a Coleção dela (#1281)
+    const full = (
+      cards.json().data.cards as { card_key: string; rarity: string; collection_id: string }[]
+    ).find((c) => c.card_key === 'common.predictions.full_hit.1');
+    expect(full).toMatchObject({ rarity: expect.any(String), collection_id: 'common.predictions' });
+    // estante de Coleções (#1281): as Cartas da Coleção, as que ele tem e se ela pode fechar
+    const albums = await app.inject({
+      method: 'GET',
+      url: '/v1/fans/me/collections?sport=football',
+      headers: auth(a.token),
+    });
+    expect(albums.statusCode).toBe(200);
+    const collections = albums.json().data.collections as {
+      collection_id: string;
+      sport: string | null;
+      cards_total: number;
+      cards_owned: number;
+      completable: boolean;
+      completed_at: string | null;
+      unlock: { kind: string; id: string };
+      cards: { card_key: string; owned: boolean; available: boolean }[];
+    }[];
+    expect(collections.every((c) => c.sport === 'football' || c.sport === null)).toBe(true);
+    const predictions = collections.find((c) => c.collection_id === 'common.predictions')!;
+    expect(predictions.cards_owned).toBe(predictions.cards.filter((c) => c.owned).length);
+    expect(predictions.cards_owned).toBeGreaterThanOrEqual(3);
+    expect(predictions.cards_total).toBe(predictions.cards.length);
+    expect(predictions.completed_at).toBeNull();
+    expect(['frame', 'background', 'title']).toContain(predictions.unlock.kind);
+    // Carta de Conquista desligada no Catálogo aparece em silhueta e a Coleção dela não fecha
+    for (const c of collections) expect(c.completable).toBe(c.cards.every((k) => k.available));
     // Catálogo ativo do programa (#919): a estante mostra também as bloqueadas, com nome e Degraus
     const catalog = await app.inject({ method: 'GET', url: '/v1/achievements', headers: auth(a.token) });
     expect(catalog.statusCode).toBe(200);

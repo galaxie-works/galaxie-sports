@@ -75,6 +75,7 @@ export const GAME_AUDIT_KINDS = [
   'achievement.step_reached',
   'achievement.completed',
   'card.granted',
+  'collection.completed',
   'level.reached',
   'program.rules_changed',
   'program.achievement_changed',
@@ -558,6 +559,99 @@ export const gameCardGrant = game.table(
     // tiragem conhecida ("1.204 existem")
     index('card_grant_card_idx').on(t.tenantId, t.programCountry, t.cardKey),
     check('card_grant_step', sql`${t.step} between 1 and 5`),
+  ],
+);
+
+export const GAME_CARD_RARITIES = ['common', 'special', 'rare', 'historic', 'legendary'] as const;
+export type GameCardRarity = (typeof GAME_CARD_RARITIES)[number];
+
+export const GAME_COSMETIC_KINDS = ['frame', 'background', 'title'] as const;
+export type GameCosmeticKind = (typeof GAME_COSMETIC_KINDS)[number];
+
+/**
+ * Coleção de Cartas do Catálogo (#1281), global como o Catálogo de Conquistas. Completar destrava um cosmético
+ * (moldura, fundo ou título) e nada mais: sem troca, sem limite, sem fabricação.
+ */
+export const gameCatalogCollection = game.table(
+  'catalog_collection',
+  {
+    /** Slug estável (`afl.comebacks`). */
+    id: text('id').primaryKey(),
+    /** null = comum a todos os esportes. */
+    sport: text('sport'),
+    name: jsonb('name').$type<GameI18n>().notNull(),
+    description: jsonb('description').$type<GameI18n>().notNull().default({}),
+    unlockKind: text('unlock_kind').$type<GameCosmeticKind>().notNull(),
+    /** Id do cosmético no Catálogo (`title.last_quarter_hero`); a tabela de cosméticos vem no #1282. */
+    unlockId: text('unlock_id').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('catalog_collection_id', sql`${t.id} ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$' and length(${t.id}) <= 80`),
+    check('catalog_collection_unlock_kind', inList('unlock_kind', GAME_COSMETIC_KINDS)),
+    check('catalog_collection_unlock_id', sql`length(${t.unlockId}) between 1 and 120`),
+  ],
+);
+
+/** As Cartas de cada Coleção, com a raridade e os textos do Catálogo. Cada Carta está numa Coleção só. */
+export const gameCatalogCollectionCard = game.table(
+  'catalog_collection_card',
+  {
+    cardKey: text('card_key').primaryKey(),
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => gameCatalogCollection.id, { onDelete: 'cascade' }),
+    rarity: text('rarity').$type<GameCardRarity>().notNull(),
+    name: jsonb('name').$type<GameI18n>().notNull(),
+    flavor: jsonb('flavor').$type<GameI18n>().notNull().default({}),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('catalog_collection_card_collection_idx').on(t.collectionId),
+    check('catalog_collection_card_rarity', inList('rarity', GAME_CARD_RARITIES)),
+  ],
+);
+
+/**
+ * Coleção completa por Perfil (#1281): uma vez só, com o cosmético que ela destrava. Fecha quando o Perfil tem todas
+ * as Cartas e todas as Conquistas delas estão ligadas no programa.
+ */
+export const gameCollectionCompleted = game.table(
+  'collection_completed',
+  {
+    tenantId: tenantRef(),
+    programCountry: programCountry(),
+    profileId: uuid('profile_id').notNull(),
+    collectionId: text('collection_id').notNull(),
+    unlockKind: text('unlock_kind').$type<GameCosmeticKind>().notNull(),
+    unlockId: text('unlock_id').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    sourceEvent: text('source_event'),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'collection_completed_pkey',
+      columns: [t.tenantId, t.programCountry, t.profileId, t.collectionId],
+    }),
+    foreignKey({
+      name: 'collection_completed_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'collection_completed_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'collection_completed_rule_version_fk',
+      columns: [t.tenantId, t.programCountry, t.ruleVersion],
+      foreignColumns: [gameRuleVersion.tenantId, gameRuleVersion.programCountry, gameRuleVersion.version],
+    }).onDelete('cascade'),
+    check('collection_completed_unlock_kind', inList('unlock_kind', GAME_COSMETIC_KINDS)),
   ],
 );
 

@@ -90,6 +90,7 @@ describe('registro de tópicos de webhook', () => {
       'game.prediction.reverted',
       'game.achievement.step_reached',
       'game.card.granted',
+      'game.collection.completed',
       'game.level.reached',
       'game.prize.awarded',
       'game.campaign.closed',

@@ -161,12 +161,21 @@ export const FanAchievements = z
   .meta({ id: 'FanAchievements' });
 export type FanAchievements = z.infer<typeof FanAchievements>;
 
+const CardRarity = z
+  .enum(['common', 'special', 'rare', 'historic', 'legendary'])
+  .meta({ description: 'Raridade da Carta no Catálogo: Comum, Especial, Rara, Histórica ou Lendária.' });
+
 const FanCardView = z.object({
   card_key: z.string(),
   achievement_id: z.string(),
   season: z.string(),
   step: z.number().int(),
   granted_at: z.string(),
+  rarity: CardRarity.nullable().optional().meta({
+    description:
+      'Raridade do Catálogo (#1281). Null na Carta de Conquista própria do cliente, fora das Coleções.',
+  }),
+  collection_id: z.string().nullable().optional().meta({ description: 'Coleção da Carta no Catálogo.' }),
 });
 
 export const FanCards = z
@@ -178,6 +187,57 @@ export const FanCards = z
   })
   .meta({ id: 'FanCards' });
 export type FanCards = z.infer<typeof FanCards>;
+
+const I18nText = z.object({
+  pt: z.string().optional(),
+  es: z.string().optional(),
+  en: z.string().optional(),
+});
+
+const FanCollectionView = z.object({
+  collection_id: z.string().meta({ description: 'Id estável da Coleção no Catálogo (`afl.comebacks`).' }),
+  sport: z.string().nullable().meta({ description: 'Null = Coleção comum a todos os esportes.' }),
+  name: I18nText,
+  description: I18nText,
+  unlock: z
+    .object({ kind: z.enum(['frame', 'background', 'title']), id: z.string() })
+    .meta({ description: 'O cosmético que completar a Coleção destrava, uma vez só.' }),
+  cards_total: z.number().int(),
+  cards_owned: z.number().int(),
+  completable: z.boolean().meta({
+    description:
+      'Todas as Conquistas das Cartas estão ligadas no programa. Com alguma desligada, a Coleção não fecha até ela ' +
+      'voltar.',
+  }),
+  completed_at: z.string().nullable(),
+  cards: z.array(
+    z.object({
+      card_key: z.string(),
+      rarity: CardRarity,
+      owned: z.boolean(),
+      available: z
+        .boolean()
+        .meta({ description: 'False = Carta de Conquista desligada no programa: mostre em silhueta.' }),
+    }),
+  ),
+});
+
+export const FanCollectionsQuery = z.object({
+  sport: z.string().min(1).max(40).optional().meta({
+    description: 'Só as Coleções do esporte, mais as comuns a todos os esportes.',
+  }),
+});
+export type FanCollectionsQuery = z.infer<typeof FanCollectionsQuery>;
+
+export const FanCollections = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      collections: z.array(FanCollectionView),
+    }),
+  })
+  .meta({ id: 'FanCollections' });
+export type FanCollections = z.infer<typeof FanCollections>;
 
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
@@ -550,6 +610,19 @@ export const gamePaths: ZodOpenApiPathsObject = {
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanCards) }, ...common },
+    },
+  },
+  '/v1/fans/me/collections': {
+    get: {
+      summary: 'Minhas Coleções',
+      description:
+        'As Coleções de Cartas do Catálogo com as Cartas que o torcedor tem. Completar uma Coleção destrava um ' +
+        'cosmético (moldura, fundo ou título), uma vez só; não há troca nem compra. Carta de Conquista desligada no ' +
+        'programa aparece com `available: false`, e a Coleção dela não fecha.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCollectionsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCollections) }, ...common },
     },
   },
   '/v1/rankings/{period}/me': {

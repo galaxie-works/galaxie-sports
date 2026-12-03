@@ -355,3 +355,80 @@ export function catalogImportSummary(entries: readonly CatalogFileEntry[]) {
     heldByEngine: [...byReason.entries()].sort((a, b) => b[1] - a[1]),
   };
 }
+
+/** Coleção em `cartas/colecoes.json` (#1281). */
+export interface CatalogFileCollection {
+  id: string;
+  sport: string | null;
+  name: I18n;
+  description: I18n;
+  cards: string[];
+  /** Um cosmético só: `{ "frame": "frame.x" }`, `{ "background": "bg.x" }` ou `{ "title": "title.x" }`. */
+  unlock: Record<string, string>;
+}
+
+/** Carta em `cartas/<esporte>.json` (#1281); a arte e o prompt ficam fora do banco. */
+export interface CatalogFileCard {
+  card_key: string;
+  collection: string;
+  rarity: string;
+  name: I18n;
+  flavor?: I18n;
+}
+
+const COSMETIC_KINDS: ReadonlySet<string> = new Set(['frame', 'background', 'title']);
+const CARD_RARITIES: ReadonlySet<string> = new Set(['common', 'special', 'rare', 'historic', 'legendary']);
+
+/**
+ * SQL das Coleções (#1281): `game.catalog_collection` e `game.catalog_collection_card`, com `ON CONFLICT DO NOTHING`
+ * (rodar duas vezes não muda nada). Recusa Carta sem Coleção ou em duas, Coleção com Carta que não existe, raridade
+ * desconhecida e destrave que não seja um único cosmético (moldura, fundo ou título).
+ */
+export function collectionImportSql(
+  collections: readonly CatalogFileCollection[],
+  cards: readonly CatalogFileCard[],
+): string {
+  const errors: string[] = [];
+  const byKey = new Map(cards.map((c) => [c.card_key, c]));
+  if (byKey.size !== cards.length) errors.push('Carta repetida nos arquivos de cartas.');
+  const seen = new Map<string, string>();
+  for (const col of collections) {
+    const kinds = Object.keys(col.unlock ?? {});
+    if (kinds.length !== 1 || !COSMETIC_KINDS.has(kinds[0]!) || !col.unlock[kinds[0]!])
+      errors.push(`${col.id}: destrave precisa ser um cosmético só (frame, background ou title).`);
+    if (!col.cards.length) errors.push(`${col.id}: Coleção sem Carta.`);
+    for (const k of col.cards) {
+      const card = byKey.get(k);
+      if (!card) errors.push(`${col.id}: Carta ${k} não existe.`);
+      else if (card.collection !== col.id)
+        errors.push(`${col.id}: Carta ${k} diz ser da Coleção ${card.collection}.`);
+      if (seen.has(k)) errors.push(`${k}: Carta em duas Coleções (${seen.get(k)} e ${col.id}).`);
+      seen.set(k, col.id);
+    }
+  }
+  for (const c of cards) {
+    if (!CARD_RARITIES.has(c.rarity)) errors.push(`${c.card_key}: raridade ${c.rarity} desconhecida.`);
+    if (!seen.has(c.card_key)) errors.push(`${c.card_key}: Carta fora de qualquer Coleção.`);
+  }
+  if (errors.length) throw new CatalogImportError(errors.join('\n'));
+
+  const cols = [...collections].sort((a, b) => a.id.localeCompare(b.id));
+  const colRows = cols.map((c) => {
+    const [kind, id] = Object.entries(c.unlock)[0]!;
+    return `  (${q(c.id)}, ${qn(c.sport)}, ${json(c.name)}, ${json(c.description)}, ${q(kind)}, ${q(id)})`;
+  });
+  const cardRows = cols.flatMap((c) =>
+    [...c.cards].sort().map((k) => {
+      const card = byKey.get(k)!;
+      return `  (${q(k)}, ${q(c.id)}, ${q(card.rarity)}, ${json(card.name)}, ${json(card.flavor ?? {})})`;
+    }),
+  );
+  return (
+    [
+      `INSERT INTO "game"."catalog_collection" ("id", "sport", "name", "description", "unlock_kind", "unlock_id")\nVALUES\n` +
+        `${colRows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;`,
+      `INSERT INTO "game"."catalog_collection_card" ("card_key", "collection_id", "rarity", "name", "flavor")\nVALUES\n` +
+        `${cardRows.join(',\n')}\nON CONFLICT ("card_key") DO NOTHING;`,
+    ].join('\n--> statement-breakpoint\n') + '\n'
+  );
+}
