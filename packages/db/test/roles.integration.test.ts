@@ -131,6 +131,18 @@ describe('papéis por serviço', () => {
     }
   });
 
+  it('api: grava as tabelas da Gamificação que o torcedor e a varredura escrevem (Coleções e Cosméticos)', async () => {
+    // a matriz só confere o que está nela: tabela nova que a API escreve e ficou de fora quebra o equipar e o apagamento
+    const role = roleName('api', prefix);
+    for (const table of ['game.collection_completed', 'game.cosmetic_equip']) {
+      const [p] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${role}, ${table}, 'insert')
+           and has_table_privilege(${role}, ${table}, 'update')
+           and has_table_privilege(${role}, ${table}, 'delete') as ok`;
+      expect({ table, ok: p!.ok }).toEqual({ table, ok: true });
+    }
+  });
+
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {
     // tabelas de PRs ainda abertos: o GRANT é pulado até a migration entrar
     const pending = new Set(['cosmos.doc_embedding']);
