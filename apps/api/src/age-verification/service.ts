@@ -334,19 +334,25 @@ export async function applyDiditEvent(
       const unfreeze = profile?.ageFrozenAt != null && profile.ageBandDetail === '18plus';
       // adulto solto: nunca rebaixa a comprovação que o Perfil já tem; com o pedido da equipe aberto (#1376), a
       // verificação do mesmo nível também vale, porque é ela que responde ao pedido
+      const adult = profile?.ageFrozenAt === null && profile.ageBand === '18plus';
       const assure =
-        profile?.ageFrozenAt === null &&
-        profile.ageBand === '18plus' &&
+        adult &&
         (RANK[outcome.method] > RANK[profile.ageAssurance] ||
           (profile.ageProofRequestedAt !== null && RANK[outcome.method] >= RANK[profile.ageAssurance]));
-      if (profile && (unfreeze || assure)) {
+      // a estimativa nova responde ao pedido mesmo quando o Perfil já tem um documento (que fica, por valer mais)
+      const answers = adult && profile.ageProofRequestedAt !== null;
+      if (profile && (unfreeze || assure || answers)) {
         await tx
           .update(fanProfile)
           .set({
             ...(unfreeze ? { ageBand: '18plus' as const, ageFrozenAt: null } : {}),
-            ageAssurance: outcome.method,
-            ageAssuranceAt: opts.now,
-            ageAssuranceProvider: GALAXIE_DIDIT_PROVIDER,
+            ...(unfreeze || assure
+              ? {
+                  ageAssurance: outcome.method,
+                  ageAssuranceAt: opts.now,
+                  ageAssuranceProvider: GALAXIE_DIDIT_PROVIDER,
+                }
+              : {}),
             ageProofRequestedAt: null,
             updatedAt: sql`now()`,
           })

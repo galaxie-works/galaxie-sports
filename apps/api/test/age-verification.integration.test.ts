@@ -315,12 +315,32 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       age_assurance_provider: 'galaxie:didit',
     });
     // a faixa presa por decisão da equipe: verificar é o caminho de soltar
+    // (o token emitido depois do congelamento diz 13–17, e mesmo assim pode iniciar)
     const b = await fanToken(t.key);
     expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: b.profileId, now: new Date() })).toBe(
       true,
     );
-    await approve(b.token);
+    const refreshed = await app.inject({
+      method: 'POST',
+      url: '/v1/fans/tokens',
+      headers: { 'x-galaxie-key': t.key },
+      payload: b.body,
+    });
+    expect(refreshed.statusCode).toBe(201);
+    await approve(refreshed.json().data.token as string);
     expect(await row(b.profileId)).toMatchObject({ age_band: '18plus', age_frozen_at: null });
+    // já tinha documento: a estimativa nova responde ao pedido, e o documento fica
+    const c = await fanToken(t.key, { ageAssurance: { method: 'verified', at: '2026-11-01' } });
+    expect(
+      await requestAgeProof(db, {
+        tenantId: t.id,
+        profileId: c.profileId,
+        now: new Date(Date.now() - 60_000),
+      }),
+    ).toBe(true);
+    await approve(c.token);
+    expect(await row(c.profileId)).toMatchObject({ age_band: '18plus', age_proof_requested_at: null });
+    expect(await profileRow(c.profileId)).toMatchObject({ age_assurance: 'verified' });
   });
 
   it('documento aprovado mede como documento; aprovação manual de quem tem 15 estimados não comprova', async () => {

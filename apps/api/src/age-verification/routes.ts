@@ -108,18 +108,17 @@ export async function ageVerificationFanRoutes(
       if (!(await tenantHasAgeVerification(database, fan.tenantId)))
         throw problems.moduleNotInPlan('age_verification');
       // só o Perfil declarado adulto: a verificação comprova 18+ e não muda a faixa, então o menor passaria o rosto pelo
-      // provedor sem ganhar nada (revisão jurídica do #1109). Menor de 13 tem o caminho do responsável (#1108)
-      if (fan.ageBand !== '18plus')
+      // provedor sem ganhar nada (revisão jurídica do #1109). Menor de 13 tem o caminho do responsável (#1108). Vale a
+      // faixa gravada, não a do token (o cliente pode ter descido o Perfil depois de emitir). A faixa presa de quem o
+      // cliente declara adulto (decisão da equipe, #1376) é a exceção: o token dela diz 13–17, e verificar é o caminho
+      // de soltar
+      const profile = await readFan(database, fan.tenantId, fan.profileId);
+      if (!profile) throw problems.invalidFanToken('Profile deleted.');
+      const frozenAdult = profile.ageFrozenAt !== null && profile.ageBandDetail === '18plus';
+      if ((fan.ageBand !== '18plus' || profile.ageBand !== '18plus') && !frozenAdult)
         throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       const body = parseInput(AgeVerificationStartBody, request.body);
       if (!client) throw problems.degraded('Age verification not configured.');
-      const profile = await readFan(database, fan.tenantId, fan.profileId);
-      if (!profile) throw problems.invalidFanToken('Profile deleted.');
-      // a faixa gravada vale mais que a do token (o cliente pode ter descido o Perfil depois de emitir). A faixa presa
-      // de quem o cliente declara adulto (decisão da equipe, #1376) é a exceção: verificar é o caminho de soltar
-      const frozenAdult = profile.ageFrozenAt !== null && profile.ageBandDetail === '18plus';
-      if (profile.ageBand !== '18plus' && !frozenAdult)
-        throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       // só origem e caminho vão ao provedor: query e fragmento podem levar dado do torcedor
       const back = new URL(body.returnUrl);
       back.search = '';
