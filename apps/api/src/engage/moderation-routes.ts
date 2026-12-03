@@ -181,19 +181,34 @@ export async function settleAgeProofTimeouts(
   at: Date,
   gate: FanAgeGate | null,
   log?: { warn: (obj: object, msg: string) => void },
+  page = 200,
 ): Promise<{ frozen: number; dropped: number; skipped: number }> {
   let frozen = 0;
   let dropped = 0;
   let skipped = 0;
-  for (const f of await dueAgeProofs(db, at)) {
+  // em páginas: o país sem ficha fica aberto e não pode tapar a vez dos pedidos depois dele (de outros clientes)
+  let after: { requestedAt: Date; profileId: string } | undefined;
+  for (let n = 0; n < 50; n++) {
+    const due = await dueAgeProofs(db, at, page, after);
+    for (const f of due) {
+      const r = await settleOne(f);
+      if (r === 'frozen') frozen++;
+      else if (r === 'dropped') dropped++;
+      else if (r === 'skipped') skipped++;
+    }
+    if (due.length < page) break;
+    after = due[due.length - 1];
+  }
+  return { frozen, dropped, skipped };
+
+  async function settleOne(f: { tenantId: string; profileId: string; country: string }) {
     const policy = await policyForFan(db, f.tenantId, f.country);
     if (!policy) {
-      skipped++;
       log?.warn(
         { tenantId: f.tenantId, country: f.country },
         'denúncia de idade: país sem ficha, prazo não fecha',
       );
-      continue;
+      return 'skipped' as const;
     }
     const outcome = await db.transaction(async (tx) => {
       const ok = await freezeAgeByDecision(tx, {
@@ -213,12 +228,9 @@ export async function settleAgeProofTimeouts(
       });
       return 'frozen';
     });
-    if (outcome === 'frozen') {
-      frozen++;
-      gate?.invalidate(f.tenantId, f.profileId);
-    } else if (outcome === 'dropped') dropped++;
+    if (outcome === 'frozen') gate?.invalidate(f.tenantId, f.profileId);
+    return outcome;
   }
-  return { frozen, dropped, skipped };
 }
 
 export async function moderationRoutes(app: FastifyInstance, deps: ModerationRoutesDeps): Promise<void> {

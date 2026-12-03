@@ -329,6 +329,22 @@ describe('verificação de idade da Galaxie (#1109)', () => {
     expect(refreshed.statusCode).toBe(201);
     await approve(refreshed.json().data.token as string);
     expect(await row(b.profileId)).toMatchObject({ age_band: '18plus', age_frozen_at: null });
+    // a sessão aberta antes do congelamento, com o webhook depois, não solta: é comprovação de antes
+    const d = await fanToken(t.key);
+    const early = await start(d.token);
+    expect(early.statusCode).toBe(201);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: d.profileId, now: new Date() })).toBe(
+      true,
+    );
+    const sd = await sessionOf(early.json().data.verification_id);
+    didit.sessions.get(sd)!.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 29.5 }],
+      face_matches: null,
+    };
+    expect((await webhook(sd)).statusCode).toBe(200);
+    expect(await row(d.profileId)).toMatchObject({ age_band: '13_17' });
     // já tinha documento: a estimativa nova responde ao pedido, e o documento fica
     const c = await fanToken(t.key, { ageAssurance: { method: 'verified', at: '2026-11-01' } });
     expect(

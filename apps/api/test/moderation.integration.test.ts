@@ -387,6 +387,17 @@ describe('denúncia de adulto que parece menor (#1376)', () => {
     // o token seguinte com `18plus` e sem comprovação nova não descongela
     await token(1, { method: 'estimated', at: '2026-11-01' });
     expect((await me(late.token)).age_band).toBe('13_17');
+    // em páginas: com uma linha por página, os dois vencidos de outro cliente também fecham
+    const t2 = await tenantKey('idade-pagina', ['core_data', 'live_chat']);
+    const p1 = await fan(t2.key, 1);
+    const p2 = await fan(t2.key, 2);
+    for (const p of [p1, p2])
+      expect(await requestAgeProof(db, { tenantId: t2.id, profileId: p.profileId, now: asked })).toBe(true);
+    expect(await settleAgeProofTimeouts(db, new Date(), null, undefined, 1)).toEqual({
+      frozen: 2,
+      dropped: 0,
+      skipped: 0,
+    });
     // a varredura seguinte não tem o que fazer
     expect(await settleAgeProofTimeouts(db, new Date(), null)).toEqual({ frozen: 0, dropped: 0, skipped: 0 });
   });

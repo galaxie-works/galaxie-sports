@@ -872,20 +872,38 @@ export function ageProofCutoff(now: Date): Date {
 }
 
 /**
- * Pedidos de comprovação vencidos (#1376), os mais antigos primeiro. A comprovação que chega fecha o pedido na hora
- * (token do cliente ou fluxo da Galaxie), então pedido aberto e vencido = ninguém comprovou.
+ * Pedidos de comprovação vencidos (#1376), os mais antigos primeiro, em páginas (`after` = o último da página
+ * anterior). A comprovação que chega fecha o pedido na hora (token do cliente ou fluxo da Galaxie), então pedido
+ * aberto e vencido = ninguém comprovou.
  */
 export async function dueAgeProofs(
   db: Executor,
   now: Date,
   limit = 200,
-): Promise<{ tenantId: string; profileId: string; country: string }[]> {
-  return db
-    .select({ tenantId: fanProfile.tenantId, profileId: fanProfile.id, country: fanProfile.country })
+  after?: { requestedAt: Date; profileId: string },
+): Promise<{ tenantId: string; profileId: string; country: string; requestedAt: Date }[]> {
+  const rows = await db
+    .select({
+      tenantId: fanProfile.tenantId,
+      profileId: fanProfile.id,
+      country: fanProfile.country,
+      requestedAt: fanProfile.ageProofRequestedAt,
+    })
     .from(fanProfile)
-    .where(and(lte(fanProfile.ageProofRequestedAt, ageProofCutoff(now)), isNull(fanProfile.deletedAt)))
-    .orderBy(fanProfile.ageProofRequestedAt)
+    .where(
+      and(
+        lte(fanProfile.ageProofRequestedAt, ageProofCutoff(now)),
+        isNull(fanProfile.deletedAt),
+        ...(after
+          ? [
+              sql`(${fanProfile.ageProofRequestedAt}, ${fanProfile.id}) > (${after.requestedAt.toISOString()}::timestamptz, ${after.profileId}::uuid)`,
+            ]
+          : []),
+      ),
+    )
+    .orderBy(fanProfile.ageProofRequestedAt, fanProfile.id)
     .limit(limit);
+  return rows.map((r) => ({ ...r, requestedAt: r.requestedAt! }));
 }
 
 /** Fecha o pedido vencido de quem já não é adulto (o cliente desceu a faixa): o pedido perde o sentido. */
