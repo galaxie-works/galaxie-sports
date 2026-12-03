@@ -127,6 +127,9 @@ interface Board {
 
 const OT_RE = /^ot(\d*)$/;
 
+/** `statusDetail` final de jogo que passou do tempo normal (prorrogação, pênaltis, shootout), fora do futebol. */
+const EXTRA_TIME_STATUS: ReadonlySet<string> = new Set(['OT', 'AOT', 'ET', 'AET', 'PT', 'AP', 'PEN']);
+
 function board(match: FootballMatch): Board | null {
   const regular = REGULAR[match.sport];
   const s = match.score;
@@ -345,6 +348,8 @@ function noHitter(match: FootballMatch, b: Board): Occurrence[] {
   return out;
 }
 
+const UNCLASSIFIED: ReadonlySet<string> = new Set(['DNF', 'NC', 'DSQ', 'EX']);
+
 interface Driver {
   position: number | null;
   grid: number | null;
@@ -352,8 +357,12 @@ interface Driver {
 }
 
 function raceResult(p: Record<string, unknown>, match: FootballMatch): Occurrence[] {
+  // DNF, NC, DSQ e EX chegam com posição (a ordem de exibição do F1DB), mas não terminaram classificados
   const drivers: Driver[] = match.participants.map((x) => ({
-    position: isNum(x.position) ? x.position : null,
+    position:
+      isNum(x.position) && !UNCLASSIFIED.has(String(x.result?.position_text ?? '').toUpperCase())
+        ? x.position
+        : null,
     grid: isNum(x.result?.grid) && (x.result!.grid as number) > 0 ? (x.result!.grid as number) : null,
     pits: isNum(x.result?.pits) ? (x.result!.pits as number) : null,
   }));
@@ -430,7 +439,9 @@ export function otherOccurrences(rule: MomentRule, match: FootballMatch): Occurr
     case 'score.result':
       return scoreResult(p, b, b.overtime);
     case 'game.result':
-      return scoreResult(p, b, b.overtime);
+      // o fato comum inclui os pênaltis e o shootout pelo status final: no handebol decidido nos pênaltis (`AP`) o
+      // fornecedor só manda os dois tempos regulares
+      return scoreResult(p, b, b.overtime || EXTRA_TIME_STATUS.has((match.statusDetail ?? '').toUpperCase()));
     case 'score.comeback':
       return scoreComeback(p, b);
     case 'game.comeback':
