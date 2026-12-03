@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { ChampionsParams, ChampionsQuery, type CompetitionChampions } from '@galaxie/contracts';
 import { asset, competition, competitionProfile, participant } from '@galaxie/db';
@@ -18,6 +18,7 @@ import {
   rankChampions,
   rankingComplete,
 } from '../../competitions/champions.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 
@@ -54,7 +55,7 @@ export async function championRoutes(app: FastifyInstance, ctx: AppContext): Pro
           )
           .leftJoin(asset, eq(asset.id, competitionLogoId(ctx.logos.enabled())))
           .where(where)
-          .orderBy(sql`(${competition.sport} = 'football') desc`)
+          .orderBy(sportPreferenceOrder(competition.sport))
           .limit(1);
         if (!row) throw problems.notFound('Competition');
         const c = row.c;

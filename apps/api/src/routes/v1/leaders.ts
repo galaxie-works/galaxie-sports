@@ -17,6 +17,7 @@ import { formatInstant, requestLocale } from '../../i18n.js';
 import { teamLogoId } from '../../assets/custom-logos.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
 import { assetUrl, parseInput, UUID_RE } from '../../util.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 
@@ -51,7 +52,7 @@ export async function leadersRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .select({ id: competition.id, sport: competition.sport })
           .from(competition)
           .where(where)
-          .orderBy(sql`(${competition.sport} = 'football') desc`)
+          .orderBy(sportPreferenceOrder(competition.sport))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db

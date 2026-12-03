@@ -327,6 +327,10 @@ export async function upsertBatchInTx(
     await tx.insert(competition).values({
       id,
       sport: batch.sport,
+      // Regra de verdade, não sobra de hard-code (#1455): os slugs do futebol estão congelados no formato antigo
+      // (país-nome-id do fornecedor). Já saíram em URLs públicas e estão na base de conhecimento, que liga
+      // o perfil de competição pelo slug; trocar o formato quebraria tudo isso. Os outros esportes nasceram depois e
+      // usam o slug limpo de `competitionSlugBase`.
       slug:
         batch.sport === 'football'
           ? `${prefix}${slugify(countryName)}-${slugify(c.name)}-${slugify(c.id)}`
