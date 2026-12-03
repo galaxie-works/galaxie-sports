@@ -6,26 +6,13 @@
  * pré-jogo viram `scheduled`; a máquina de estados decide entre `scheduled` e `starting` pelo horário.
  * Código desconhecido devolve `null` (a observação é descartada como `unknown_status`).
  */
+import { isOtherSport, OTHER_SPORTS, type OtherSportSlug } from '@galaxie/contracts/sports';
 import type { EventStatus } from '../../event/status.js';
 
-export const API_SPORTS_OTHER_SPORTS = [
-  'afl',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'nba',
-  'american-football',
-  'rugby',
-  'volleyball',
-] as const;
-export type ApiSportsOtherSport = (typeof API_SPORTS_OTHER_SPORTS)[number];
-
-export function isApiSportsOtherSport(value: string): value is ApiSportsOtherSport {
-  return (API_SPORTS_OTHER_SPORTS as readonly string[]).includes(value);
-}
+/** As 11 APIs além do futebol: a lista única dos esportes (@galaxie/contracts/sports) sem o futebol. */
+export const API_SPORTS_OTHER_SPORTS = OTHER_SPORTS;
+export type ApiSportsOtherSport = OtherSportSlug;
+export const isApiSportsOtherSport = isOtherSport;
 
 type StatusMap = Readonly<Record<string, EventStatus>>;
 

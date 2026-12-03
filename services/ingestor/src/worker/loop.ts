@@ -10,6 +10,7 @@
  * do filho ocupado num lote pesado.
  */
 import { QUEUE_LEASE_MS, QUEUE_RENEW_MS, type QueueFinishResult, type QueueTask } from '@galaxie/db/queue';
+import { canonicalTaskType, taskTypeNames } from '@galaxie/db/queue-types';
 import type { Logger } from '@galaxie/observability';
 
 /** O destino que o `runTask` do filho devolveu (null: a tomada perdeu a tarefa no caminho). */
@@ -160,7 +161,11 @@ export class TaskWorker {
   /** Tarefas em execução por tipo (os tipos sem nenhuma com 0), para `worker_tasks_running`. */
   runningByType(): Record<string, number> {
     const out: Record<string, number> = Object.fromEntries(this.types.map((t) => [t, 0]));
-    for (const s of this.slots.values()) out[s.task.type] = (out[s.task.type] ?? 0) + 1;
+    // a tarefa com o nome antigo do tipo (#633) ocupa a vaga do nome novo
+    for (const s of this.slots.values()) {
+      const type = canonicalTaskType(s.task.type);
+      out[type] = (out[type] ?? 0) + 1;
+    }
     return out;
   }
 
@@ -216,7 +221,7 @@ export class TaskWorker {
       }
       let task: QueueTask | null;
       try {
-        task = await this.deps.take(types);
+        task = await this.deps.take(types.flatMap(taskTypeNames));
       } catch (err) {
         this.log.warn({ err }, 'não foi possível tomar tarefa da fila; tentando de novo');
         await this.pause(this.options.errorBackoffMs ?? 5000);
@@ -327,7 +332,7 @@ export class TaskWorker {
       result = (await this.deps.fail(task, why)) ?? 'lost';
     }
     const seconds = (this.now() - slot.startedAt) / 1000;
-    this.deps.observe?.(task.type, result, seconds);
+    this.deps.observe?.(canonicalTaskType(task.type), result, seconds);
     const fields = {
       task: task.id,
       type: task.type,

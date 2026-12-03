@@ -102,6 +102,8 @@
         "winner_from_grid_min": { "type": "integer", "minimum": 2 },
         "finishers_min": { "type": "integer", "minimum": 1 },
         "pits_max": { "type": "integer", "minimum": 0 },
+        "driver": { "enum": ["any", "favorite"] },
+        "fighter": { "enum": ["any", "favorite"] },
         "won_type": { "enum": ["ko_tko", "submission", "decision"] },
         "round_max": { "type": "integer", "minimum": 1 },
         "minute_max": { "type": "string", "pattern": "^[0-9]:[0-5][0-9]$" }

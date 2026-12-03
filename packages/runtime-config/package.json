@@ -25,6 +25,7 @@
     "test": "vitest run --dir src"
   },
   "dependencies": {
+    "@galaxie/contracts": "workspace:*",
     "croner": "^11.0.1"
   }
 }

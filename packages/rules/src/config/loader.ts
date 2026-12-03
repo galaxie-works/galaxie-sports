@@ -47,6 +47,11 @@ export async function loadCompetitionRules(
   return { ...fallback, slug };
 }
 
+/** Existe regulamento próprio da competição (sem contar o `default`, que é do futebol)? */
+export function hasCompetitionRules(slug: string, dir: string = defaultRulesDir()): boolean {
+  return slug !== DEFAULT_RULES_SLUG && existsSync(join(dir, `${slug}.yaml`));
+}
+
 /** Carrega todos os regulamentos do diretório, indexados por slug. */
 export async function loadAllCompetitionRules(
   options: Omit<LoadRulesOptions, 'fallbackToDefault'> = {},

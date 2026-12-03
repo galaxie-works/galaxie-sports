@@ -21,6 +21,7 @@ import {
   type FanWallet,
 } from '@galaxie/contracts';
 import {
+  AGE_ADULT,
   ageGate,
   detailAgeBand,
   effectiveVisibility,
@@ -80,8 +81,8 @@ export interface FanRoutesDeps {
 function engageTenant(request: FastifyRequest): TenantContext {
   const tenant = request.tenant;
   if (!tenant || tenant.keyKind !== 'secret' || !tenant.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
-  if (!tenant.modules.some(isEngageModule)) throw problems.moduleNotInPlan('de engajamento');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
+  if (!tenant.modules.some(isEngageModule)) throw problems.moduleNotInPlan('engagement');
   return tenant;
 }
 
@@ -108,6 +109,8 @@ function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
       country: p.country,
       locale: p.locale,
       favorite_team_id: p.favoriteTeamId,
+      favorite_person_id: p.favoritePersonId,
+      time_zone: p.timeZone,
       // o que vale para os outros torcedores: menor fica privado (#1107)
       visibility: effectiveVisibility(facts, p.visibility),
       minor_protections: minorDefaultsApply(facts)
@@ -129,12 +132,12 @@ function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
 
 export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Promise<void> {
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   const moderation = deps.db ? new ModerationLists(deps.db) : null;
   const signer = () => {
-    if (!deps.signer) throw problems.degraded('Tokens do torcedor não configurados (FAN_TOKEN_SECRET).');
+    if (!deps.signer) throw problems.degraded('Fan tokens not configured (FAN_TOKEN_SECRET).');
     return deps.signer;
   };
 
@@ -160,8 +163,8 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       );
       if (screened.action !== 'allow')
         throw problems.invalidParams(
-          [{ path: 'nickname', message: screenNotice(screened, 'pt-BR') ?? 'Apelido não permitido.' }],
-          'Apelido não permitido pelas regras de moderação.',
+          [{ path: 'nickname', message: screenNotice(screened, body.locale) ?? 'Nickname not allowed.' }],
+          'Nickname not allowed by the moderation rules.',
         );
     }
     // a ficha do país antes de gravar: a fila e a auditoria usam os relógios dela
@@ -190,6 +193,8 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
         locale: body.locale,
         holderAdult: body.holderAdult,
         favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
       },
       // caso na fila e auditoria na mesma transação: falhou, nada fica gravado e a nova tentativa refaz tudo
       async (tx, done) => {
@@ -197,7 +202,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
         if (!policy) {
           // a troca de faixa sozinha não trava o token: sem ficha, só fica fora da auditoria
           if (!done.downgradedFrom && !done.guardianDeclared && !done.unfrozen) return;
-          throw problems.degraded('Ficha do país não configurada para este cliente.');
+          throw problems.degraded('Country rules sheet not configured for this client.');
         }
         const now = new Date();
         const clocks = clocksFrom(policy, now);
@@ -304,7 +309,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
   app.get('/v1/fans/me', { config: { fan: true, age: 'exempt' } }, async (request) => {
     const fan = request.fan!;
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     // a ficha do país do token, a mesma do portão
     return meBody(profile, await policyForFan(db(), fan.tenantId, fan.country));
   });
@@ -318,16 +323,21 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       db(),
       fan.tenantId,
       fan.profileId,
-      { favoriteTeamId: body.favoriteTeamId, visibility: body.visibility },
+      {
+        favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
+        visibility: body.visibility,
+      },
       { adultOnly: opens },
     );
     if (!changed && opens && (await readFan(db(), fan.tenantId, fan.profileId)))
-      throw problems.fanAgeRestricted('Perfil de menor de 18 anos fica privado para os outros torcedores.', {
+      throw problems.fanAgeRestricted(`A Profile under ${AGE_ADULT} stays private to other fans.`, {
         reason: 'adult_only',
       });
-    if (!changed) throw problems.invalidFanToken('Perfil excluído.');
+    if (!changed) throw problems.invalidFanToken('Profile deleted.');
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     // a ficha do país do token, a mesma do portão
     return meBody(profile, await policyForFan(db(), fan.tenantId, fan.country));
   });
@@ -336,7 +346,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
   async function walletFan(request: FastifyRequest) {
     const fan = request.fan!;
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     return { fan, profile };
   }
 

@@ -35,6 +35,11 @@ modules:
       # (SSE_MAX_CONNECTIONS_PER_TENANT, 100); o modelo `trial` de plans.yaml fixa 5 para a conta em teste (doc 02
       # §O trial, F3 decisão 14) e a API aplica o menor entre o teto e a faixa dos direitos
       core_data.sse_connections: { min: 1, max: 1000, default: 100 }
+      # limites por tenant (#1449): o console e a API leem dos direitos, com estes padrões; plano ou exceção
+      # (tenant_override) podem mudar. Os padrões são os tetos que valiam fixos no código.
+      core_data.webhooks: { min: 1, max: 100, default: 5 }
+      core_data.widget_themes: { min: 1, max: 500, default: 50 }
+      core_data.publishable_keys: { min: 1, max: 200, default: 20 }
     features:
       core_data.rest: {}
       # tempo real: o trial não tem (PLANS_WITHOUT_REALTIME)
