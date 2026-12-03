@@ -1,5 +1,15 @@
 import { ledgerSettingsFromEnv, type LedgerSettings } from '@galaxie/ai-ledger';
-import { AI_PROVIDERS, AI_PROVIDER_KEY_ENV, defaultModelsOf, type AiProvider } from '@galaxie/runtime-config';
+import {
+  AI_FUNCTIONS,
+  AI_PROVIDERS,
+  AI_PROVIDER_KEY_ENV,
+  aiFunction,
+  aiFunctionProblem,
+  defaultModelsOf,
+  resolveAiFunction,
+  type AiFunctionId,
+  type AiProvider,
+} from '@galaxie/runtime-config';
 import { LlmError } from './errors.js';
 import type { LlmTier } from './types.js';
 
@@ -94,79 +104,64 @@ export function llmSettingsFromEnv(env: Env = process.env): LlmSettings {
 }
 
 /**
- * Ambiente do cliente da pesquisa de direitos por temporada (`wtw-rights`): `AI_RIGHTS_PROVIDER`
- * escolhe um provedor só para ela (ex.: `gemini`, com `GEMINI_API_KEY`) e `AI_RIGHTS_MODEL` o modelo.
- * Sem `AI_RIGHTS_PROVIDER`, vale o `AI_PROVIDER` dos demais agentes. Trocando de provedor, os
- * `AI_MODEL_*` (nomes de modelo do outro provedor) não se aplicam.
+ * Ambiente do cliente de uma função de IA (#1439): o provedor e o modelo escolhidos em Ajustes → IA para a função
+ * (catálogo `AI_FUNCTIONS` em @galaxie/runtime-config). Com o mesmo provedor do `AI_PROVIDER`, o modelo da função
+ * troca só o nível dela; com outro provedor, os `AI_MODEL_*` (nomes de modelo do outro provedor) não se aplicam.
+ * Configuração impossível (provedor sem busca numa função que pesquisa, modelo de outro provedor) lança LlmError
+ * `config` com o motivo, antes de qualquer chamada.
  */
-export function rightsLlmEnv(env: Env = process.env): Env {
-  return agentLlmEnv(env, env.AI_RIGHTS_PROVIDER, env.AI_RIGHTS_MODEL, 'AI_MODEL_RESEARCH');
-}
-
-/**
- * Ambiente do cliente da revisão de sugestões (`review-suggestions`): o Gemini por padrão
- * (`AI_REVIEW_PROVIDER`, com `GEMINI_API_KEY`), modelo `AI_REVIEW_MODEL` (nível standard). Com
- * `AI_REVIEW_PROVIDER` igual ao `AI_PROVIDER`, valem os `AI_MODEL_*` dos demais agentes.
- */
-export function reviewLlmEnv(env: Env = process.env): Env {
-  return agentLlmEnv(env, env.AI_REVIEW_PROVIDER || 'gemini', env.AI_REVIEW_MODEL, 'AI_MODEL_STANDARD');
-}
-
-/**
- * Ambiente do casamento da lista de canais do cliente (`channel-lists`): o Gemini por padrão
- * (`AI_CHANNELS_PROVIDER`, com `GEMINI_API_KEY`), modelo `AI_CHANNELS_MODEL` (nível standard). A IA
- * só vê as sobras do casamento por código e só devolve índices e enums.
- */
-export function channelsLlmEnv(env: Env = process.env): Env {
-  return agentLlmEnv(env, env.AI_CHANNELS_PROVIDER || 'gemini', env.AI_CHANNELS_MODEL, 'AI_MODEL_STANDARD');
-}
-
-/**
- * Ambiente do canal do jogo (`wtw-channel`): o Gemini por padrão (`AI_MATCH_CHANNEL_PROVIDER`, com
- * `GEMINI_API_KEY`) — o pedido em dois passos garante que toda URL de evidência veio da busca —,
- * modelo `AI_MATCH_CHANNEL_MODEL` (nível research).
- */
-export function matchChannelLlmEnv(env: Env = process.env): Env {
-  return agentLlmEnv(
-    env,
-    env.AI_MATCH_CHANNEL_PROVIDER || 'gemini',
-    env.AI_MATCH_CHANNEL_MODEL,
-    'AI_MODEL_RESEARCH',
-  );
-}
-
-function agentLlmEnv(
-  env: Env,
-  providerValue: string | undefined,
-  modelValue: string | undefined,
-  modelKey: 'AI_MODEL_RESEARCH' | 'AI_MODEL_STANDARD',
-): Env {
-  const provider = providerValue?.trim().toLowerCase();
-  const model = modelValue?.trim();
+export function functionLlmEnv(id: AiFunctionId, env: Env = process.env): Env {
+  const problem = aiFunctionProblem(env, id);
+  if (problem) throw new LlmError(problem, 'config', false);
+  const fn = aiFunction(id);
+  const { provider, model } = resolveAiFunction(env, id);
+  const modelKey = TIER_MODEL_KEY[fn.tier];
   const current = env.AI_PROVIDER?.trim().toLowerCase() || 'openai';
-  if (!provider || provider === current) return model ? { ...env, [modelKey]: model } : env;
+  if (provider === current) return model ? { ...env, [modelKey]: model } : env;
   return {
     ...env,
     AI_PROVIDER: provider,
     AI_MODEL_LIGHT: undefined,
     AI_MODEL_STANDARD: undefined,
     AI_MODEL_RESEARCH: undefined,
-    [modelKey]: model || undefined,
+    [modelKey]: model,
   };
 }
 
+const TIER_MODEL_KEY = {
+  light: 'AI_MODEL_LIGHT',
+  standard: 'AI_MODEL_STANDARD',
+  research: 'AI_MODEL_RESEARCH',
+} as const satisfies Record<LlmTier, string>;
+
+/** `functionLlmEnv` pronto para `createAgentLlm(db, agente, envFor)`. */
+export const envForFunction =
+  (id: AiFunctionId) =>
+  (env: Env): Env =>
+    functionLlmEnv(id, env);
+
+/** Pesquisa de direitos por temporada (`wtw-rights`): AI_RIGHTS_PROVIDER / AI_RIGHTS_MODEL. */
+export const rightsLlmEnv = (env: Env = process.env): Env => functionLlmEnv('rights', env);
+/** Revisão de sugestões (`review-suggestions`): AI_REVIEW_PROVIDER (Gemini por padrão) / AI_REVIEW_MODEL. */
+export const reviewLlmEnv = (env: Env = process.env): Env => functionLlmEnv('review', env);
+/** Casamento da lista de canais (`channel-lists`): AI_CHANNELS_PROVIDER (Gemini por padrão) / AI_CHANNELS_MODEL. */
+export const channelsLlmEnv = (env: Env = process.env): Env => functionLlmEnv('channels', env);
+/** Canal do jogo (`wtw-channel`): AI_MATCH_CHANNEL_PROVIDER (Gemini por padrão) / AI_MATCH_CHANNEL_MODEL. */
+export const matchChannelLlmEnv = (env: Env = process.env): Env => functionLlmEnv('matchChannel', env);
+
 /**
- * Modelos que os agentes usam com este ambiente: os três níveis do AI_PROVIDER e os modelos das funções com provedor
- * próprio (revisão, canais, canal do jogo, direitos). Para os avisos da tabela de preços (#1438).
+ * Modelos que os agentes usam com este ambiente: os três níveis do AI_PROVIDER e os de cada função (com provedor ou
+ * modelo próprios). Para os avisos da tabela de preços (#1438).
  */
 export function modelsInUseFromEnv(env: Env = process.env): string[] {
   const models = new Set<string>();
-  for (const e of [env, reviewLlmEnv(env), channelsLlmEnv(env), matchChannelLlmEnv(env), rightsLlmEnv(env)]) {
+  const envs = [() => env, ...AI_FUNCTIONS.map((f) => () => functionLlmEnv(f.id, env))];
+  for (const e of envs) {
     try {
-      const m = llmSettingsFromEnv(e).models;
+      const m = llmSettingsFromEnv(e()).models;
       models.add(m.light).add(m.standard).add(m.research);
     } catch {
-      // provedor inválido: o próprio job falha com a mensagem de configuração
+      // provedor inválido ou configuração impossível: o próprio job falha com a mensagem de configuração
     }
   }
   return [...models];

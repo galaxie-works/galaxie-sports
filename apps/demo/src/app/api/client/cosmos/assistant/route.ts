@@ -120,6 +120,7 @@ export async function POST(request: Request) {
           model: prepared.model,
           signingKey: assistantSigningKey(),
           attachments: prepared.attachments,
+          settings: prepared.settings,
         },
         deps,
       )

@@ -1,9 +1,9 @@
 /**
  * Backfills manuais de mais de um minuto como tarefas da fila, sem chamada ao fornecedor:
  *
- * - `backfill.normalizar`: o `normalize:football --tudo`, um endpoint do raw por lote (reprocessar o mesmo endpoint
+ * - `backfill.normalize`: o `normalize:football --tudo`, um endpoint do raw por lote (reprocessar o mesmo endpoint
  *   dá o mesmo core; o cursor incremental não anda, como no `--endpoints` da CLI).
- * - `backfill.tabelas`: o `standings:recompute`, em lotes de temporadas.
+ * - `backfill.standings`: o `standings:recompute`, em lotes de temporadas.
  */
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -14,7 +14,7 @@ import { recomputeStandings, seasonsWithNewResults } from '../standings/recomput
 import { runLots, type Lot } from './lotes.js';
 import type { TaskHandler } from './run.js';
 
-// ── backfill.normalizar ──────────────────────────────────────────────────────────────────────────
+// ── backfill.normalize ──────────────────────────────────────────────────────────────────────────
 
 export interface NormalizarDeps {
   /** Endpoints do raw do futebol, com quantas respostas cada. */
@@ -76,7 +76,7 @@ export function backfillNormalizar(deps: NormalizarDeps = normalizarDeps): TaskH
   };
 }
 
-// ── backfill.tabelas ─────────────────────────────────────────────────────────────────────────────
+// ── backfill.standings ─────────────────────────────────────────────────────────────────────────────
 
 export interface TabelasDeps {
   /** Temporadas com resultado novo nos últimos `dias`. */

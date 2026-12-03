@@ -999,14 +999,35 @@
     {
       "idx": 142,
       "version": "7",
-      "when": 1796247278927,
-      "tag": "0202_game_catalogo_importado",
+      "when": 1796260117329,
+      "tag": "0200_locale_padrao_tenant",
       "breakpoints": true
     },
     {
       "idx": 143,
       "version": "7",
-      "when": 1796248232562,
+      "when": 1796312871412,
+      "tag": "0202_game_catalogo_importado",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796314385435,
+      "tag": "0203_guardiao_autorizacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796319409943,
+      "tag": "0204_game_campanha_premios",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796321167751,
       "tag": "0208_game_momento_futebol",
       "breakpoints": true
     }

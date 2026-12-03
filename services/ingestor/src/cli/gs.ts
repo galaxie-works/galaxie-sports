@@ -4,7 +4,7 @@
  *
  *   pnpm --filter @galaxie/ingestor gs tarefa listar                      # a fila de tarefas (docs/runbooks/tarefas.md)
  *   pnpm --filter @galaxie/ingestor gs dev:esquema                        # o esquema do dev está em dia com a main? (#550)
- *   node services/ingestor/dist/cli/gs.js tarefa enfileirar exemplo.eco --param mensagem=oi --previa
+ *   node services/ingestor/dist/cli/gs.js tarefa enfileirar example.echo --param mensagem=oi --previa
  */
 import { hostname, userInfo } from 'node:os';
 import { closeDb, createDb, devDatabaseWarning } from '@galaxie/db';

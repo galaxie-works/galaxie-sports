@@ -65,6 +65,13 @@ const GAME_API_WRITE = [
   'game.fraud_signal',
   // antifraude (#934): a API lê o congelamento e a varredura grava o alerta
   'game.profile_freeze',
+  // Campanha e Prêmios (#941, #945): o fechamento grava o Ranking congelado, os Prêmios e liga os códigos
+  'game.campaign',
+  'game.prize',
+  'game.prize_code',
+  'game.ranking_snapshot',
+  'game.prize_award',
+  'game.regulation_version',
   // Conquistas de momento (#1277): a varredura marca o Perfil e o jogo avaliados
   'game.moment_counted',
 ] as const;
@@ -125,6 +132,9 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'ops',
       // antifraude da Gamificação (#934): congelar e liberar Perfil no painel do cliente
       'game.profile_freeze',
+      // Campanha e Prêmios no painel do cliente (#941, #945): Prêmio e código saem enquanto a Campanha é rascunho
+      'game.prize',
+      'game.prize_code',
       'semantic',
       'enrich',
       'api',
@@ -183,6 +193,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
     update: [
       // antifraude da Gamificação (#934): revisar o alerta (confirmar ou descartar); o alerta nunca é apagado
       'game.fraud_signal',
+      // Prêmio atribuído (#945): o cliente marca a entrega; a atribuição é do fechamento, na API
+      'game.prize_award',
       'chat.message',
       // Feed das Comunidades (#946): fixar, tirar do ar e devolver post e comentário; nada é apagado aqui
       'community.post',
@@ -209,6 +221,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.program',
       'game.rule_version',
       'game.audit_log',
+      // regulamento por versão e idioma (#945): versão nova é linha nova
+      'game.regulation_version',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é
