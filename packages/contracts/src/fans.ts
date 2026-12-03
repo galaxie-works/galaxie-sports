@@ -229,7 +229,11 @@ export const FanWallet = z
           .string()
           .meta({ description: 'País do programa (Pontos e Ranking são por cliente e país).' }),
         points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-        balance: z.number().int().meta({ description: 'Saldo: o que se pode gastar no resgate (só 18+).' }),
+        balance: z.number().int().meta({
+          deprecated: true,
+          description:
+            '**Obsoleto** (#1632): o resgate saiu do produto e o Saldo só repete os Pontos. Use `points`; o campo sai numa versão futura.',
+        }),
         level: z
           .object({
             level: z.number().int().positive(),
@@ -276,9 +280,21 @@ export const FanLedger = z
         id: z.uuid(),
         reason: z.enum(FAN_LEDGER_REASONS),
         points_delta: z.number().int(),
-        balance_delta: z.number().int(),
+        balance_delta: z
+          .number()
+          .int()
+          .meta({
+            deprecated: true,
+            description: '**Obsoleto** (#1632): acompanha `points_delta`; use ele.',
+          }),
         points_after: z.number().int(),
-        balance_after: z.number().int(),
+        balance_after: z
+          .number()
+          .int()
+          .meta({
+            deprecated: true,
+            description: '**Obsoleto** (#1632): acompanha `points_after`; use ele.',
+          }),
         reverts_id: z.uuid().nullable(),
         note: z.string().nullable(),
         created_at: z.string().meta({ description: 'ISO 8601.' }),

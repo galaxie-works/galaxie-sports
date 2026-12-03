@@ -9,7 +9,6 @@ import {
   closeDb,
   createDb,
   creditPoints,
-  debitBalance,
   fanProfile,
   moderationList,
   revertPoints,
@@ -355,7 +354,7 @@ describe('carteira de pontos (#938)', () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  it('mostra Pontos, Saldo e o extrato do programa, com estorno e resgate', async () => {
+  it('mostra Pontos, Saldo e o extrato do programa, com estorno', async () => {
     const t = await tenantKey('wallet-a', ['core_data', 'gamification']);
     const { token, profile_id } = (await issue(t.key, { ...base, externalProfileId: 'prof_w1' })).json().data;
     expect((await wallet(token)).json()).toEqual({ data: [] });
@@ -369,7 +368,6 @@ describe('carteira de pontos (#938)', () => {
         sourceEvent: `p${i}`,
       });
     await revertPoints(db, { ...k, reason: 'prediction', source: 'gamification', sourceEvent: 'p1' });
-    await debitBalance(db, { ...k, amount: 5, source: 'gamification', sourceEvent: 'r1' });
     const w = await wallet(token);
     expect(w.statusCode).toBe(200);
     expect(w.headers['cache-control']).toBe('no-store');
@@ -378,7 +376,7 @@ describe('carteira de pontos (#938)', () => {
         {
           program_country: 'BR',
           points: 20,
-          balance: 15,
+          balance: 20,
           level: { level: 1, min_points: 0, next_min_points: 100 },
         },
       ],
@@ -387,10 +385,14 @@ describe('carteira de pontos (#938)', () => {
     expect(page1.statusCode).toBe(200);
     const body = page1.json();
     expect(body.program_country).toBe('BR');
-    expect(body.data.map((e: { reason: string }) => e.reason)).toEqual(['redeem', 'revert', 'prediction']);
-    expect(body.data[1].reverts_id).not.toBeNull();
+    expect(body.data.map((e: { reason: string }) => e.reason)).toEqual([
+      'revert',
+      'prediction',
+      'prediction',
+    ]);
+    expect(body.data[0].reverts_id).not.toBeNull();
     const page2 = (await wallet(token, '/ledger', `?limit=3&before=${body.next_before}`)).json();
-    expect(page2.data).toHaveLength(2);
+    expect(page2.data).toHaveLength(1);
     expect(page2.next_before).toBeNull();
     expect((await wallet(token, '/ledger', '?limit=0')).statusCode).toBe(400);
   });
