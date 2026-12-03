@@ -2171,6 +2171,7 @@ export default defineMessages(
           'Os tenants do site e do app Galaxie, os únicos que recebem o código de afiliado da Galaxie. Vazio, nenhum tenant recebe. Ids separados por vírgula.',
       },
       FAN_TOKEN_SECRET: { label: 'Segredo do token do torcedor (.env)' },
+      GUARDIAN_CONTACT_KEY: { label: 'Chave do e-mail do responsável (.env)' },
       CHAT_ROOM_OPEN_BEFORE_MINUTES: {
         label: 'Chat: abertura da sala',
         description:
@@ -4377,6 +4378,7 @@ export default defineMessages(
             "The Galaxie site and app tenants, the only ones that get Galaxie's affiliate code. Empty, no tenant gets it. Ids separated by commas.",
         },
         FAN_TOKEN_SECRET: { label: 'Fan token secret (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Guardian email key (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: room opening',
           description:
@@ -6612,6 +6614,7 @@ export default defineMessages(
             'Los tenants del sitio y de la app Galaxie, los únicos que reciben el código de afiliado de Galaxie. Vacío, ningún tenant lo recibe. Ids separados por comas.',
         },
         FAN_TOKEN_SECRET: { label: 'Secreto del token del hincha (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Clave del correo del representante (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: apertura de la sala',
           description:

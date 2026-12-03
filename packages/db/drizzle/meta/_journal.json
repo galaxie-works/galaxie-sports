@@ -1009,6 +1009,13 @@
       "when": 1796312871412,
       "tag": "0202_game_catalogo_importado",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796314385435,
+      "tag": "0203_guardiao_autorizacao",
+      "breakpoints": true
     }
   ]
 }

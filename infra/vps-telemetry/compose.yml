@@ -101,6 +101,15 @@ services:
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}
+      # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
+      # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503
+      GUARDIAN_CONTACT_KEY: ${GUARDIAN_CONTACT_KEY:-}
+      GUARDIAN_PAGE_URL: ${GUARDIAN_PAGE_URL:-https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/guardian}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       API_PUBLIC_URL: https://${API_DOMAIN:?defina API_DOMAIN}
       # base do `type` dos erros (RFC 9457): as docs da plataforma (#1431); DOCS_DOMAIN no .env troca
       DOCS_PUBLIC_URL: https://${DOCS_DOMAIN:-docs.galaxiesports.com}
