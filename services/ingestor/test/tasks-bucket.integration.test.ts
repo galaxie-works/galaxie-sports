@@ -1,7 +1,7 @@
 /**
  * Bucket privado das tarefas (#587) contra o RustFS de verdade (S3_ENDPOINT do .env; pulado sem ele): um bucket
  * descartável criado como o s3-init cria o `galaxie-sports-tasks` (sem política), a leitura anônima recusada (403) no
- * pacote, na listagem e no relatório da prévia, e o `acervo.importar` lendo o pacote e o manifesto de lá, de ponta a ponta
+ * pacote, na listagem e no relatório da prévia, e o `assets.import` lendo o pacote e o manifesto de lá, de ponta a ponta
  * na fila (prévia → aprovação → execução). Confere também que o bucket de assets (S3_BUCKET) não lista anonimamente.
  */
 import { randomBytes } from 'node:crypto';
@@ -169,10 +169,10 @@ describe.skipIf(!S3_ENDPOINT || !S3_ACCESS_KEY || !S3_SECRET_KEY)(
       }
     });
 
-    it('acervo.importar pela fila: prévia com o relatório no bucket privado, aprovação e importação', async () => {
+    it('assets.import pela fila: prévia com o relatório no bucket privado, aprovação e importação', async () => {
       const objects = new InMemoryObjectStore();
       const handlers: Record<string, TaskHandler> = {
-        'acervo.importar': acervoImportar({
+        'assets.import': acervoImportar({
           packages: () => packages,
           objects: () => objects,
           manifestDir: join(work, 'nao-usado'),
@@ -187,12 +187,12 @@ describe.skipIf(!S3_ENDPOINT || !S3_ACCESS_KEY || !S3_SECRET_KEY)(
         lote: 10,
       };
       const { id: previewId } = await requestTask(db, {
-        type: 'acervo.importar',
+        type: 'assets.import',
         params,
         previa: true,
         requestedBy: 'teste',
       });
-      expect(await runTask(db, (await takeNext(db, 'w', ['acervo.importar']))!, { handlers })).toBe('done');
+      expect(await runTask(db, (await takeNext(db, 'w', ['assets.import']))!, { handlers })).toBe('done');
       const plan = readPreview((await getTask(db, previewId)).checkpoint);
       expect(plan?.contagens).toMatchObject({ ligados: 7, lotes: 4 });
       const report: S3Uri = { bucket: BUCKET, key: coverageKey(previewId) };
@@ -203,7 +203,7 @@ describe.skipIf(!S3_ENDPOINT || !S3_ACCESS_KEY || !S3_SECRET_KEY)(
       await anon.arrayBuffer();
 
       const { id: realId } = await approvePreview(db, previewId, 'aprovador');
-      expect(await runTask(db, (await takeNext(db, 'w', ['acervo.importar']))!, { handlers })).toBe('done');
+      expect(await runTask(db, (await takeNext(db, 'w', ['assets.import']))!, { handlers })).toBe('done');
       expect((await getTask(db, realId)).status).toBe('done');
       const linked = await db.execute<{ n: number }>(sql`
       select (select count(*) from core.participant where custom_logo_asset_id is not null)

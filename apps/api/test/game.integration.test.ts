@@ -10,7 +10,9 @@ import {
   creditPoints,
   detectFraudSignals,
   event,
+  fanProfile,
   isProfileFrozen,
+  participant,
   listFraudSignals,
   releaseProfileFreeze,
   reviewFraudSignal,
@@ -18,7 +20,8 @@ import {
   sport,
   type Database,
 } from '@galaxie/db';
-import { INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
+import { GOAL_CANCELLING_VAR_DETAIL as CONTRACT_VAR_DETAIL } from '@galaxie/contracts';
+import { GOAL_CANCELLING_VAR_DETAIL, INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
 import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
@@ -228,8 +231,9 @@ describe('Palpite e Ranking (#942)', () => {
       sql`select w.points from fan.wallet w join fan.profile p on p.tenant_id = w.tenant_id and p.id = w.profile_id
            where p.external_profile_id = ${a.profile}`,
     );
-    // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro" e de "Na mosca" (20 + 20)
-    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20);
+    // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro", "Na mosca" e, com os dois
+    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275)
+    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20);
 
     // Conquistas e Cartas: o primeiro Degrau de "Palpiteiro" (3 acertos) e de "Na mosca" (1 placar exato)
     const shelf = await app.inject({
@@ -253,7 +257,11 @@ describe('Palpite e Ranking (#942)', () => {
       .filter((c) => c.season === 'all')
       .map((c) => c.card_key)
       .sort();
-    expect(keys).toEqual(['predictions.correct.1', 'predictions.exact_score.1']);
+    expect(keys).toEqual([
+      'common.predictions.full_hit.1',
+      'predictions.correct.1',
+      'predictions.exact_score.1',
+    ]);
 
     // Catálogo ativo do programa (#919): a estante mostra também as bloqueadas, com nome e Degraus
     const catalog = await app.inject({ method: 'GET', url: '/v1/achievements', headers: auth(a.token) });
@@ -286,9 +294,9 @@ describe('Palpite e Ranking (#942)', () => {
     const [steps] = await db.execute<{ n: number }>(
       sql`select count(*)::int as n from ops.change_feed where topic = 'game.achievement.step_reached'`,
     );
-    expect(steps!.n).toBe(4); // vitalícia e temporada de cada um
+    expect(steps!.n).toBe(6); // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275)
 
-    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (320 = Nível 3), com a regra e o fato
+    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (340 = Nível 3), com a regra e o fato
     const feed = async (topic: string) =>
       (
         await db.execute<{ data: Record<string, unknown> }>(
@@ -309,7 +317,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(levels.every((d) => !('email' in d) && !('nickname' in d))).toBe(true);
     const walletRes = await app.inject({ method: 'GET', url: '/v1/fans/me/wallet', headers: auth(a.token) });
     expect(walletRes.json().data[0]).toMatchObject({
-      points: 320,
+      points: 340,
       level: { level: 3, min_points: 300, next_min_points: 700 },
     });
 
@@ -320,7 +328,7 @@ describe('Palpite e Ranking (#942)', () => {
       headers: { 'x-galaxie-key': t.key },
     });
     expect(summary.statusCode).toBe(200);
-    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 320, level: { level: 3 } });
+    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 340, level: { level: 3 } });
     expect((summary.json().data.cards as unknown[]).length).toBeGreaterThanOrEqual(2);
     // o token do torcedor não serve nessa rota
     const asFan = await app.inject({
@@ -369,12 +377,34 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(ranking.statusCode).toBe(200);
     const entries = ranking.json().data.entries as { position: number; nickname: string; points: number }[];
-    expect(entries.map((e) => e.points)).toEqual([320, 40]);
+    expect(entries.map((e) => e.points)).toEqual([340, 40]);
     expect(ranking.json().data.program_country).toBe('BR');
     const me = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(b.token) });
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
     const meC = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(c.token) });
     expect(meC.json().data).toMatchObject({ position: null, points: 0 });
+
+    // responsável autorizou pela Galaxie sem `ranking` (#1108): segue na contagem, sem o apelido para os outros
+    const bId = (ranking.json().data.entries as { profile_id: string }[])[1]!.profile_id;
+    await db
+      .update(fanProfile)
+      .set({ guardianStatus: 'granted', guardianConsentId: 'galaxie:teste', guardianFeatures: ['read'] })
+      .where(eq(fanProfile.id, bId));
+    const hidden = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(hidden.json().data.entries[1]).toMatchObject({
+      position: 2,
+      profile_id: bId,
+      nickname: null,
+      points: 40,
+    });
+    const own = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(b.token) });
+    expect(own.json().data.entries[1]).toMatchObject({ nickname: expect.any(String), is_me: true });
+    await db
+      .update(fanProfile)
+      .set({ guardianFeatures: ['read', 'ranking'] })
+      .where(eq(fanProfile.id, bId));
+    const shown = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(shown.json().data.entries[1].nickname).toEqual(expect.any(String));
 
     // outro cliente não vê este Ranking
     const other = await tenantKey('game-b', ['core_data', 'gamification']);
@@ -401,7 +431,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(serverRanking.statusCode).toBe(200);
     expect((serverRanking.json().data.entries as { points: number }[]).map((e) => e.points)).toEqual([
-      320, 40,
+      340, 40,
     ]);
     const noCountry = await app.inject({
       method: 'GET',
@@ -429,10 +459,13 @@ describe('Palpite e Ranking (#942)', () => {
     const rows = await db.execute<{ id: string; active: boolean; steps: number }>(sql`
       select a.id, a.active, (select count(*)::int from game.catalog_step s where s.achievement_id = a.id) as steps
         from game.catalog_achievement a order by a.id`);
+    // as 9 do seed da 0179 continuam iguais às do pacote; o resto do Catálogo veio da importação (#1275, 0202)
     const want = [...INITIAL_CATALOG]
       .map((e) => ({ id: e.id, active: e.active, steps: e.steps.length }))
       .sort((x, y) => x.id.localeCompare(y.id));
-    expect([...rows]).toEqual(want);
+    const ids = new Set(want.map((w) => w.id));
+    expect([...rows].filter((r) => ids.has(r.id))).toEqual(want);
+    expect(rows.length).toBe(360);
     const [levels] = await db.execute<{ n: number }>(sql`select count(*)::int as n from game.level_def`);
     expect(levels!.n).toBe(LEVELS.length);
   });
@@ -581,6 +614,129 @@ describe('Palpite e Ranking (#942)', () => {
     } else {
       // a emissão de token já recusa menor de 13
       expect([400, 403]).toContain(kid.statusCode);
+    }
+  });
+});
+
+describe('Conquistas de momento no futebol (#1277)', () => {
+  it('o critério de gol anulado do motor segue igual ao do @galaxie/contracts', () => {
+    expect(GOAL_CANCELLING_VAR_DETAIL.source).toBe(CONTRACT_VAR_DETAIL.source);
+    expect(GOAL_CANCELLING_VAR_DETAIL.flags).toBe(CONTRACT_VAR_DETAIL.flags);
+  });
+
+  it('gol nos acréscimos do time do coração conta só para quem estava lá; gol anulado não conta; uma vez por jogo', async () => {
+    const ids = ['football.moments.stoppage_time_goal', 'football.moments.red_card_opponent'];
+    // no Catálogo elas esperam a conferência contra jogos reais (#1276): o teste liga as duas só aqui
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+                          where id in (${sql.join(
+                            ids.map((i) => sql`${i}`),
+                            sql`, `,
+                          )})`);
+    try {
+      const t = await tenantKey('game-moment', ['core_data', 'gamification']);
+      const [there, left, other, switched, regretted] = [
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+      ];
+      const [home, away] = await db
+        .insert(participant)
+        .values([
+          { sport: 'football', kind: 'club', name: 'Casa FC' },
+          { sport: 'football', kind: 'club', name: 'Fora FC' },
+        ])
+        .returning({ id: participant.id });
+      const kickoff = new Date(Date.now() - 3 * 3_600_000);
+      const at = (min: number) => new Date(kickoff.getTime() + min * 60_000).toISOString();
+      const [row] = await db
+        .insert(event)
+        .values({
+          sport: 'football',
+          startsAt: kickoff,
+          endsAtExpected: new Date(kickoff.getTime() + 112 * 60_000),
+          status: 'finished',
+          statusDetail: 'FT',
+          score: { home: 1, away: 0 },
+        })
+        .returning({ id: event.id });
+      const ev = row!.id;
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                            values (${ev}, ${home!.id}, 'home'), (${ev}, ${away!.id}, 'away')`);
+      // 1º tempo 0'–47', intervalo, 2º tempo a partir de 62'; fim aos 112'
+      await db.execute(sql`insert into core.event_state_log (event_id, from_status, to_status, reason, payload, occurred_at) values
+        (${ev}, 'scheduled', 'live', 'provider', '{"statusDetail":"1H"}', ${at(0)}::timestamptz),
+        (${ev}, 'live', 'break', 'provider', '{"statusDetail":"HT"}', ${at(47)}::timestamptz),
+        (${ev}, 'break', 'live', 'provider', '{"statusDetail":"2H"}', ${at(62)}::timestamptz),
+        (${ev}, 'live', 'finished', 'provider', '{"statusDetail":"FT"}', ${at(112)}::timestamptz)`);
+      // gol válido do time da casa aos 90+3; gol da casa aos 90+5 anulado pelo VAR; vermelho para o visitante aos 70;
+      // a cobrança da disputa (não houve, mas veio no feed) não é gol do jogo
+      await db.execute(sql`insert into core.event_incident (event_id, sequence, minute, extra, type, detail, participant_id, data) values
+        (${ev}, 1, 70, null, 'card', 'Red Card', ${away!.id}, null),
+        (${ev}, 2, 90, 3, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 3, 90, 5, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 4, 90, 6, 'var', 'Goal cancelled', ${home!.id}, null),
+        (${ev}, 5, 120, null, 'penalty_missed', 'Missed Penalty', ${away!.id}, '{"comments":"Penalty Shootout"}')`);
+      const favorite = async (externalProfileId: string, team: string) =>
+        db.execute(
+          sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
+        );
+      await favorite(there.profile, home!.id);
+      await favorite(left.profile, home!.id);
+      await favorite(other.profile, away!.id);
+      // trocou para o time da casa depois do início do jogo: o lance desse jogo não vale com o time novo
+      await favorite(switched.profile, home!.id);
+      await db.execute(sql`update fan.profile set favorite_team_since = ${at(5)}::timestamptz
+                            where tenant_id = ${t.id} and external_profile_id = ${switched.profile}`);
+      // torcia para a casa antes do jogo e trocou para o visitante depois do início, antes da varredura: conta pela casa
+      await db.execute(sql`update fan.profile set favorite_team_id = ${away!.id}, favorite_team_since = ${at(100)}::timestamptz,
+                                  favorite_team_prev_id = ${home!.id}, favorite_team_prev_since = ${at(-60)}::timestamptz
+                            where tenant_id = ${t.id} and external_profile_id = ${regretted.profile}`);
+      const window = async (externalProfileId: string, from: number, to: number) =>
+        db.execute(sql`
+          insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+          select p.tenant_id, p.id, ${ev}::uuid, ${at(from)}::timestamptz, ${at(to)}::timestamptz, ${at(from)}::timestamptz
+            from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${externalProfileId}`);
+      await window(there.profile, 0, 112); // o jogo todo
+      await window(left.profile, 0, 100); // viu o vermelho (70' = 86') e saiu antes dos acréscimos (90+3 = 109')
+      await window(other.profile, 0, 112); // torce para o visitante
+      await window(switched.profile, 0, 112);
+      await window(regretted.profile, 0, 112);
+      clock = Date.now() + 120_000;
+      const first = await scorer.sweep();
+      // there e regretted (gol nos acréscimos e vermelho do adversário) e left (só o vermelho)
+      expect(first.moments).toBe(3);
+      expect((await scorer.sweep()).moments).toBe(0);
+      const got = await db.execute<{ ext: string; achievement_id: string; count: number }>(sql`
+        select p.external_profile_id as ext, ap.achievement_id, ap.count
+          from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like 'football.%' order by 1, 2`);
+      expect([...got].map((g) => `${g.ext}:${g.achievement_id}:${g.count}`).sort()).toEqual(
+        [
+          `${left.profile}:football.moments.red_card_opponent:1`,
+          `${there.profile}:football.moments.red_card_opponent:1`,
+          `${there.profile}:football.moments.stoppage_time_goal:1`,
+          `${regretted.profile}:football.moments.red_card_opponent:1`,
+          `${regretted.profile}:football.moments.stoppage_time_goal:1`,
+        ].sort(),
+      );
+      // os cinco foram avaliados uma vez só, inclusive quem não ganhou nada
+      const [marks] = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from game.moment_counted where tenant_id = ${t.id} and event_id = ${ev}`,
+      );
+      expect(marks!.n).toBe(5);
+      const [audit] = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n from game.audit_log
+         where tenant_id = ${t.id} and kind in ('achievement.step_reached', 'achievement.completed') and source_event = ${'moment:' + ev}`);
+      expect(audit!.n).toBe(10); // 5 Conquistas que contaram, cada uma na vitalícia e na temporada
+    } finally {
+      await db.execute(sql`update game.catalog_achievement set active = false,
+                             inactive_reason = 'Importada inativa: falta conferir o fato contra jogos reais da base (#1276).'
+                            where id in (${sql.join(
+                              ids.map((i) => sql`${i}`),
+                              sql`, `,
+                            )})`);
     }
   });
 });

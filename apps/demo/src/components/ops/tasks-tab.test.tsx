@@ -27,7 +27,7 @@ const NOW = '2026-11-02T12:00:00.000Z';
 function item(over: Partial<TaskListItem> = {}): TaskListItem {
   return {
     id: '019a0000-0000-7000-8000-000000000001',
-    type: 'exemplo.eco',
+    type: 'example.echo',
     status: 'pending',
     state: 'pendente',
     previa: false,
@@ -66,7 +66,7 @@ function detail(over: Partial<TaskDetailView> = {}): TaskDetailView {
 
 const TYPES: OpsTasks['types'] = [
   {
-    type: 'exemplo.eco',
+    type: 'example.echo',
     descricao: 'Exemplo',
     previa: true,
     destrutiva: false,
@@ -99,6 +99,7 @@ describe('lista de tarefas', () => {
       item({ id: 'b', status: 'done', state: 'concluida', previa: true, awaitingApproval: true }),
       item({ id: 'c', status: 'pending', state: 'retomada' }),
       item({ id: 'd', status: 'error', state: 'falha', lastError: 'boom' }),
+      item({ id: 'e', type: 'assets.espelhar', status: 'done', state: 'concluida' }),
     ],
   };
 
@@ -106,7 +107,10 @@ describe('lista de tarefas', () => {
     const { container } = wrap(<TasksTab tasks={tasks} timeZone="America/Sao_Paulo" now={NOW} />);
     const rows = () =>
       [...container.querySelectorAll('tr[data-task]')].map((r) => r.getAttribute('data-task'));
-    expect(rows()).toEqual(['a', 'b', 'c', 'd']);
+    expect(rows()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    // o tipo aparece pelo nome do dicionário, também a tarefa antiga com o nome em português (#633)
+    expect(container.querySelector('tr[data-task="a"]')!.textContent).toContain('Exemplo da fila');
+    expect(container.querySelector('tr[data-task="e"]')!.textContent).toContain('Espelhar mídia');
     const running = container.querySelector('tr[data-task="a"]')!;
     expect(running.textContent).toContain('Rodando');
     expect(running.textContent).toContain('1/3');
@@ -238,7 +242,7 @@ describe('workers da fila', () => {
             tasks: [
               {
                 id: 't1',
-                type: 'carga.historica',
+                type: 'load.historical',
                 attempts: 2,
                 batch: 'detalhes · liga 71',
                 done: 3,
@@ -256,7 +260,7 @@ describe('workers da fila', () => {
     );
     const busy = container.querySelector('li[data-worker="c0ffee:1"]')!;
     expect(busy.textContent).toContain('Rodando');
-    expect(busy.textContent).toContain('carga.historica');
+    expect(busy.textContent).toContain('Carga histórica');
     expect(busy.textContent).toContain('tentativa 2');
     expect(busy.textContent).toContain('Lote: detalhes · liga 71');
     expect(busy.textContent).toContain('3 de 10');

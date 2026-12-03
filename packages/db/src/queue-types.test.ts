@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   EXEMPLO_ECO,
+  LEGACY_TASK_TYPES,
   TASK_TYPES,
   appendLog,
+  canonicalTaskType,
   checkRunnable,
   coerceParams,
   defineTaskType,
@@ -15,6 +17,7 @@ import {
   readPreview,
   readProgress,
   taskType,
+  taskTypeNames,
   TASK_LOG_MAX,
   type TaskTypeDef,
 } from './queue-types.js';
@@ -29,8 +32,8 @@ const DESTRUTIVA = defineTaskType({
 }) as unknown as TaskTypeDef;
 
 describe('registro de tipos', () => {
-  it('tem o exemplo.eco, com prévia e sem ser destrutivo', () => {
-    expect(taskType('exemplo.eco')).toBe(eco);
+  it('tem o example.echo, com prévia e sem ser destrutivo', () => {
+    expect(taskType('example.echo')).toBe(eco);
     expect(taskType('nao.existe')).toBeUndefined();
     expect(eco).toMatchObject({ previa: true, destrutiva: false });
   });
@@ -43,6 +46,21 @@ describe('registro de tipos', () => {
     });
     expect(parseParams(def, { domainId: 'x' }).ok).toBe(false);
     expect(parseParams(def, {}).ok).toBe(false);
+  });
+
+  it('nomes em inglês; o nome antigo, em português, ainda acha o tipo (#633)', () => {
+    for (const def of TASK_TYPES) expect(def.type).not.toMatch(/[àáâãçéêíóôõú]|eco$|importar|espelhar/);
+    for (const [old, current] of Object.entries(LEGACY_TASK_TYPES)) {
+      expect(taskType(current)?.type).toBe(current);
+      expect(taskType(old)).toBe(taskType(current));
+      expect(canonicalTaskType(old)).toBe(current);
+      expect(taskTypeNames(current)).toEqual([current, old]);
+      expect(taskTypeNames(old)).toEqual([current, old]);
+    }
+    expect(canonicalTaskType('tenant.lifecycle')).toBe('tenant.lifecycle');
+    expect(taskTypeNames('nao.existe')).toEqual(['nao.existe']);
+    expect(canonicalTaskType('toString')).toBe('toString');
+    expect(checkRunnable({ type: 'exemplo.eco', params: { mensagem: 'oi' } })).toBeNull();
   });
 
   it('todo tipo destrutivo roda em prévia, e nenhum declara chave reservada', () => {
@@ -169,7 +187,7 @@ describe('checkRunnable', () => {
     expect(checkRunnable({ type: 'teste.apaga', params: { pais: 'BR', dryRun: false } }, registry)).toMatch(
       /destrutiva/,
     );
-    expect(checkRunnable({ type: 'exemplo.eco', params: { mensagem: '' } }, registry)).toMatch(
+    expect(checkRunnable({ type: 'example.echo', params: { mensagem: '' } }, registry)).toMatch(
       /params inválidos/,
     );
   });
@@ -178,6 +196,6 @@ describe('checkRunnable', () => {
     const params = { pais: 'BR', dryRun: false };
     expect(checkRunnable({ type: 'teste.apaga', params: { ...params, previa: true } }, registry)).toBeNull();
     expect(checkRunnable({ type: 'teste.apaga', params: { ...params, previaId: 'x' } }, registry)).toBeNull();
-    expect(checkRunnable({ type: 'exemplo.eco', params: { mensagem: 'oi', repeticoes: 1 } })).toBeNull();
+    expect(checkRunnable({ type: 'example.echo', params: { mensagem: 'oi', repeticoes: 1 } })).toBeNull();
   });
 });

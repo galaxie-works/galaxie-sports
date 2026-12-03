@@ -20,6 +20,10 @@ import {
   pollVoteCandidates,
   triviaAnswerCandidates,
   watchedCandidates,
+  momentCandidates,
+  momentMatch,
+  momentPresence,
+  markMomentCounted,
   applyAchievementProgress,
   creditPoints,
   event,
@@ -43,6 +47,9 @@ import {
   WATCHED_MIN_FRACTION,
   outcomeFromScore,
   ruleMatches,
+  momentMatches,
+  type FootballMatch,
+  type MomentRule,
   periodKeys,
   scorePrediction,
   type AchievementRule,
@@ -231,6 +238,7 @@ export class GameScorer {
     watched: number;
     polls: number;
     trivia: number;
+    moments: number;
   }> {
     await lockPredictions(this.db);
     let finalized = 0;
@@ -251,7 +259,8 @@ export class GameScorer {
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
     const trivia = await this.sweepTrivia();
-    return { finalized, voided, watched, polls, trivia };
+    const moments = await this.sweepMoments();
+    return { finalized, voided, watched, polls, trivia, moments };
   }
 
   /**
@@ -330,6 +339,75 @@ export class GameScorer {
         if (done) counted++;
       } catch (err) {
         this.options.logger?.warn({ err, event: c.eventId }, 'gamificação: jogo assistido falhou');
+      }
+    }
+    return counted;
+  }
+
+  /**
+   * Conquistas de momento do futebol (#1277): depois da janela de correção, cada Perfil com presença num jogo
+   * encerrado é avaliado uma vez (`game.moment_counted`). A regra pura (`momentMatches`) confere o fato pelos lances,
+   * o time do coração e a presença (no instante do lance ou 2/3 do jogo). Cada Conquista que conta soma 1, uma vez por
+   * jogo, com o Degrau, a Carta e o bônus de sempre, na mesma transação da marca.
+   */
+  async sweepMoments(): Promise<number> {
+    const until = new Date(this.now() - this.windowMs);
+    const since = new Date(until.getTime() - 48 * 3_600_000);
+    const matches = new Map<string, FootballMatch | null>();
+    let counted = 0;
+    for (const c of await momentCandidates(this.db, { since, until })) {
+      try {
+        if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
+        const match = matches.get(c.eventId);
+        if (!match) continue;
+        const program = await resolveProgram(this.db, c.tenantId, c.profileCountry);
+        const key = { tenantId: c.tenantId, programCountry: program.programCountry };
+        const candidates = (await activeAchievements(this.db, key)).filter(
+          (a) => (a.rule as { input?: string }).input === 'moment' && entryAppliesTo(a, c.sport),
+        );
+        const presence = candidates.length
+          ? await momentPresence(this.db, {
+              tenantId: c.tenantId,
+              profileId: c.profileId,
+              eventId: c.eventId,
+            })
+          : [];
+        const fan = {
+          favoriteTeamId: c.favoriteTeamId,
+          presence,
+          presentMs: c.presentMs,
+          eventMs: c.eventMs,
+        };
+        const matched = candidates.filter((a) => momentMatches(a.rule as unknown as MomentRule, match, fan));
+        const keys = periodKeys(c.startsAt, program.timeZone);
+        const done = await this.db.transaction(async (tx) => {
+          const [alive] = await tx.execute<{ ok: number }>(
+            sql`select 1 as ok from fan.profile where tenant_id = ${c.tenantId} and id = ${c.profileId} and deleted_at is null for share`,
+          );
+          if (!alive) return false;
+          const marked = await markMomentCounted(tx, {
+            ...key,
+            profileId: c.profileId,
+            eventId: c.eventId,
+            ruleVersion: program.ruleVersion,
+            achievementIds: matched.map((a) => a.id),
+          });
+          if (!marked) return false;
+          if (matched.length)
+            await applyAchievementProgress(tx, {
+              ...key,
+              profileId: c.profileId,
+              ruleVersion: program.ruleVersion,
+              season: keys.year,
+              periods: [keys.month, keys.year],
+              sourceEvent: `moment:${c.eventId}`,
+              matched,
+            });
+          return matched.length > 0;
+        });
+        if (done) counted++;
+      } catch (err) {
+        this.options.logger?.warn({ err, event: c.eventId }, 'gamificação: Conquistas de momento falharam');
       }
     }
     return counted;
@@ -598,8 +676,8 @@ export function startGameSweep(scorer: GameScorer, log: Logger, everyMs = 60_000
     scorer
       .sweep()
       .then((r) => {
-        if (r.finalized || r.voided || r.watched)
-          log.info?.(r, 'gamificação: Palpites fechados e jogos assistidos contados');
+        if (r.finalized || r.voided || r.watched || r.moments)
+          log.info?.(r, 'gamificação: Palpites fechados, jogos assistidos e momentos contados');
       })
       .catch((err: unknown) => log.warn({ err }, 'gamificação: varredura do Palpite falhou'))
       .finally(() => {

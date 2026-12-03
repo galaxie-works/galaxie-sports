@@ -61,7 +61,7 @@ const FAN_READ = { fan: true, age: 'read' } as const;
 const FAN_ANSWER = { fan: true, age: 'react', fanBucket: { name: 'trivia', perMinute: 60 } } as const;
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Resposta recusada', detail, {
+  new ProblemError(409, 'CONFLICT', 'Answer refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -90,7 +90,7 @@ export function triviaView(q: TriviaRow): CommunityTrivia {
 function secretTenant(request: FastifyRequest): TenantContext {
   const t = request.tenant!;
   if (t.keyKind !== 'secret' || !t.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
   return t;
 }
 
@@ -111,7 +111,7 @@ export async function communityTriviaRoutes(
       (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
     );
     if (refused || !text)
-      throw problems.invalidParams([{ path, message: 'texto recusado pelas regras da plataforma' }]);
+      throw problems.invalidParams([{ path, message: 'text refused by the platform rules' }]);
     return text;
   }
 
@@ -120,7 +120,7 @@ export async function communityTriviaRoutes(
     if (communityId) {
       await gate.requireModule(tenant.tenantId);
       const c = await readCommunity(db(), tenant.tenantId, communityId);
-      if (!c || c.state !== 'active') throw problems.notFound('Comunidade');
+      if (!c || c.state !== 'active') throw problems.notFound('Community');
     } else requireModule(tenant, 'live_chat');
   }
 
@@ -132,12 +132,12 @@ export async function communityTriviaRoutes(
       viewerProfileId: fan.profileId,
       now: now(),
     });
-    if (!q || !q.aired) throw problems.notFound('Pergunta');
+    if (!q || !q.aired) throw problems.notFound('Question');
     if (q.scope === 'community') {
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, q.communityId!, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, q.communityId!, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para jogar a trivia.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to play the trivia.');
     } else if (!(await tenantHasLiveChat(db(), fan.tenantId))) throw problems.moduleNotInPlan('live_chat');
     return q;
   }
@@ -148,14 +148,12 @@ export async function communityTriviaRoutes(
     const database = db();
     await staffPlace(tenant, body.community_id ?? null);
     if (!body.community_id && !body.fixture_id)
-      throw problems.invalidParams([
-        { path: 'fixture_id', message: 'obrigatório na trivia da Sala do Jogo' },
-      ]);
+      throw problems.invalidParams([{ path: 'fixture_id', message: 'required for the Match Room trivia' }]);
     if (body.correct_index >= body.options.length)
-      throw problems.invalidParams([{ path: 'correct_index', message: 'precisa apontar uma das opções' }]);
+      throw problems.invalidParams([{ path: 'correct_index', message: 'must point to one of the options' }]);
     const closesAt = body.closes_at ? new Date(body.closes_at) : null;
     if (closesAt && closesAt.getTime() <= now().getTime())
-      throw problems.invalidParams([{ path: 'closes_at', message: 'precisa ser no futuro' }]);
+      throw problems.invalidParams([{ path: 'closes_at', message: 'must be in the future' }]);
     let ev: { id: string; endsAtExpected: Date } | null = null;
     if (body.fixture_id) {
       const [row] = await database
@@ -163,7 +161,7 @@ export async function communityTriviaRoutes(
         .from(event)
         .where(eq(event.id, body.fixture_id))
         .limit(1);
-      if (!row) throw problems.notFound('Jogo');
+      if (!row) throw problems.notFound('Fixture');
       ev = row;
     }
     const question = await cleanText(tenant.tenantId, 'question', body.question);
@@ -171,7 +169,7 @@ export async function communityTriviaRoutes(
     for (const [i, o] of body.options.entries())
       options.push(await cleanText(tenant.tenantId, `options.${i}`, o));
     if (new Set(options.map((o) => o.toLocaleLowerCase())).size !== options.length)
-      throw problems.invalidParams([{ path: 'options', message: 'opções repetidas' }]);
+      throw problems.invalidParams([{ path: 'options', message: 'repeated options' }]);
     const explanation = body.explanation
       ? await cleanText(tenant.tenantId, 'explanation', body.explanation)
       : null;
@@ -207,7 +205,7 @@ export async function communityTriviaRoutes(
     const tenant = secretTenant(request);
     const q = parseInput(TriviaStaffQuery, request.query);
     if (!q.community_id === !q.fixture_id)
-      throw problems.invalidParams([{ path: 'community_id', message: 'informe community_id ou fixture_id' }]);
+      throw problems.invalidParams([{ path: 'community_id', message: 'send community_id or fixture_id' }]);
     await staffPlace(tenant, q.community_id ?? null);
     const rows = await listTrivia(db(), {
       tenantId: tenant.tenantId,
@@ -238,7 +236,7 @@ export async function communityTriviaRoutes(
           reveal: true,
         });
       const before = await read();
-      if (!before) throw problems.notFound('Pergunta');
+      if (!before) throw problems.notFound('Question');
       const input = {
         tenantId: tenant.tenantId,
         questionId,
@@ -250,8 +248,8 @@ export async function communityTriviaRoutes(
         throw new ProblemError(
           409,
           'CONFLICT',
-          'Pergunta já mudou',
-          'published' in body ? 'Só o rascunho pode ir ao ar.' : 'A pergunta já está fechada.',
+          'Question already changed',
+          'published' in body ? 'Only a draft can be published.' : 'The question is already closed.',
         );
       return { data: triviaView((await read())!) };
     },
@@ -282,7 +280,7 @@ export async function communityTriviaRoutes(
       now: now(),
     });
     if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-      throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+      throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
     let result: Awaited<ReturnType<typeof answerTrivia>>;
     try {
       result = await answerTrivia(db(), {
@@ -294,10 +292,10 @@ export async function communityTriviaRoutes(
       });
     } catch (err) {
       if (err instanceof CommunityTriviaError) {
-        if (err.code === 'closed') throw refuse('closed', 'Esta pergunta já fechou.');
-        if (err.code === 'duplicate') throw refuse('already_answered', 'Você já respondeu esta pergunta.');
-        if (err.code === 'bad_option') throw refuse('bad_option', 'Essa opção não é desta pergunta.');
-        if (err.code === 'not_found') throw problems.notFound('Pergunta');
+        if (err.code === 'closed') throw refuse('closed', 'This question is closed.');
+        if (err.code === 'duplicate') throw refuse('already_answered', 'You already answered this question.');
+        if (err.code === 'bad_option') throw refuse('bad_option', 'This option is not from this question.');
+        if (err.code === 'not_found') throw problems.notFound('Question');
       }
       throw err;
     }
@@ -328,7 +326,7 @@ export async function communityTriviaRoutes(
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, communityId, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para jogar a trivia.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to play the trivia.');
       const rows = await listTrivia(db(), {
         tenantId: fan.tenantId,
         where: { communityId },

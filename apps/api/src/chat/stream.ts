@@ -25,7 +25,7 @@ import { isStalePoll } from '../engage/room-poll-feed.js';
 import { formatSse, processLimitRetryAfter, SseConnection } from '../realtime/sse.js';
 import { parseInput } from '../util.js';
 import { gameRoomKey } from './game.js';
-import { reactionRoomKey } from './hub.js';
+import { reactionRoomKey, removedRoomKey } from './hub.js';
 import { ChatHub, formatCursor, parseCursor, type ChatBatch, type ChatCursor } from './hub.js';
 import { PEAK_FLAG_MS, type ChatPeak } from './peak.js';
 
@@ -122,7 +122,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       const resume = parseCursor((Array.isArray(header) ? header[0] : header) || q.last_event_id);
       if (resume === null)
         throw problems.invalidParams([
-          { path: 'Last-Event-ID', message: 'deve ser o id de um evento chat.batch (<época>-<lote>)' },
+          { path: 'Last-Event-ID', message: 'must be the id of a chat.batch event (<epoch>-<batch>)' },
         ]);
 
       let tenant = request.tenant!;
@@ -133,8 +133,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           503,
           'DEGRADED',
-          'Limite de conexões do chat desta instância atingido',
-          'Tente reconectar após o Retry-After; enquanto isso, leia a sala pelo GET.',
+          'Chat connection limit of this instance reached',
+          'Reconnect after Retry-After; meanwhile, read the room with GET.',
           { headers: { 'retry-after': String(processLimitRetryAfter()) } },
         );
       reserved += 1;
@@ -186,8 +186,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Muitas conexões do chat a partir deste endereço',
-          `Máximo de ${maxPerIp} streams do chat abertos por chave publicável e IP.`,
+          'Too many chat connections from this address',
+          `At most ${maxPerIp} open chat streams per publishable key and IP.`,
           { headers: { 'retry-after': '30' } },
         );
       }
@@ -230,14 +230,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (conn.closed) return;
         if (b.epoch !== cursor.epoch) {
           if (cursor.epoch !== '' && cursor.id > 0)
-            reset('A sala recomeçou a numeração dos lotes; releia a sala pelo GET.');
+            reset('The room restarted its batch numbering; reload the room with GET.');
           cursor = { epoch: b.epoch, id: b.id - 1 };
         }
         if (b.id <= cursor.id) return;
         if (b.id > cursor.id + 1) {
           const r = await deps.hub.since(room, cursor).catch(() => null);
           if (!r || !r.complete) {
-            reset('Parte das mensagens não chegou; releia a sala pelo GET.');
+            reset('Some messages were not delivered; reload the room with GET.');
             cursor = { epoch: b.epoch, id: b.id - 1 };
           } else for (const missed of r.batches) if (missed.id > cursor.id && missed.id < b.id) write(missed);
         }
@@ -266,6 +266,13 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       const unsubscribeReactions = deps.hub.subscribe(reactionRoomKey(tenant.tenantId, fixtureId), (b) => {
         if (!reactionsReady) return void reactionBacklog.push(...b.messages);
         if (!conn.closed) for (const tally of b.messages) conn.write(formatSse('chat.reactions', tally));
+      });
+      // mensagem tirada do ar depois de entregue (Cosmos, #981): o widget tira da tela
+      const unsubscribeRemoved = deps.hub.subscribe(removedRoomKey(tenant.tenantId, fixtureId), (b) => {
+        const ids = (b.messages as { id?: unknown }[]).flatMap((m) =>
+          typeof m.id === 'string' ? [m.id] : [],
+        );
+        if (ids.length && !conn.closed) conn.write(formatSse('chat.removed', { ids }));
       });
       // enquetes (#984): a enquete inteira a cada mudança; a que chega antes da lista inicial espera e sai depois dela
       // (a lista podia ter sido lida antes do voto e voltaria o resultado para trás)
@@ -342,6 +349,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         unsubscribe();
         unsubscribeGame();
         unsubscribeReactions();
+        unsubscribeRemoved();
         unsubscribePolls();
         open.delete(conn);
         releaseSlot();
@@ -360,14 +368,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (resume) {
           const r = await deps.hub.since(room, resume);
           if (!r.complete) {
-            reset('Parte das mensagens desde o último lote saiu do histórico curto; releia a sala pelo GET.');
+            reset('Some messages since the last batch left the short history; reload the room with GET.');
             cursor = r.latest;
           } else for (const b of r.batches) write(b);
         } else cursor = await deps.hub.latest(room);
       } catch (err) {
         // Valkey fora: a conexão fica (sem tempestade de reconexão no banco); o cliente relê a sala e segue ao vivo
         request.log.warn({ err }, 'chat SSE: histórico indisponível');
-        if (resume) reset('O histórico curto está indisponível; releia a sala pelo GET.');
+        if (resume) reset('The short history is unavailable; reload the room with GET.');
         cursor = { epoch: '', id: 0 };
       }
       try {
