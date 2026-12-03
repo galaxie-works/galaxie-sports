@@ -1353,6 +1353,7 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       true,
     ),
     bool('showReactions', l('Reações', 'Reacciones', 'Reactions'), true),
+    bool('showPolls', l('Enquetes', 'Encuestas', 'Polls'), true),
     {
       key: 'inputPosition',
       type: 'enum',

@@ -1999,6 +1999,17 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reactions{display:flex;flex-wrap:wrap;gap:4px}
 .gs-chat-reaction{appearance:none;display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;cursor:pointer}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
+.gs-chat-poll{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.9em}
+.gs-chat-poll-q{font-weight:600}
+.gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
+.gs-chat-poll-option{appearance:none;width:100%;text-align:start;padding:4px 10px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;cursor:pointer}
+.gs-chat-poll-option:focus-visible{outline:2px solid var(--gs-primary);outline-offset:1px}
+.gs-chat-poll-option:disabled{cursor:default;opacity:.6}
+.gs-chat-poll-result{display:flex;flex-direction:column;gap:2px}
+.gs-chat-poll-row{display:flex;justify-content:space-between;gap:8px}
+.gs-chat-poll-result[data-gs-mine] .gs-chat-poll-row{font-weight:600}
+.gs-chat-poll-bar{height:6px;border-radius:999px;background:var(--gs-border);overflow:hidden}
+.gs-chat-poll-fill{height:100%;background:var(--gs-primary)}
 .gs-chat-note{margin:0;font-size:.8em;color:var(--gs-muted-foreground)}
 .gs-chat-error{margin:0;font-size:.8em;color:var(--gs-danger,#d33)}
 .gs-chat-guidelines{margin:0;padding:.75em;border:1px solid var(--gs-border,#ddd);border-radius:.5em;font-size:.85em;max-height:18em;overflow:auto}
@@ -2146,7 +2157,11 @@ export interface WidgetTexts {
     kind: Record<GsPlatformKind, string>;
   };
   /** Contexto de IA: cenário antes do jogo e resumo depois. */
-  context: { title: string; scenario: string; recap: string; empty: string; aiNote: string };
+  /**
+   * Contexto de IA: as palavras do jogo (coletivos) e, em `race` e `fight`, as da corrida (F1) e da luta
+   * (MMA). `contextTexts` escolhe pelo esporte.
+   */
+  context: ContextWords & { race: ContextWords; fight: ContextWords };
   /** O que está em jogo: stakes, tags do torcedor e o grito da torcida. */
   stakes: { title: string; empty: string; cheer: string; derby: string };
   /** Estatísticas do jogo (`/v1/events/{id}/stats`). */
@@ -2788,6 +2803,29 @@ export interface WidgetTexts {
     unavailable: string;
     /** Chave presa a um widget: lê a sala, mas o torcedor precisa da chave do site. */
     siteKey: string;
+    /** Enquete da sala (#984). */
+    poll: {
+      label: string;
+      /** Pergunta do craque do jogo (a enquete vem sem texto). */
+      manOfMatch: string;
+      closed: string;
+      /** "{n} votos" */
+      votes: string;
+      oneVote: string;
+      yourVote: string;
+      /** "Votar em {option}" (leitor de tela) */
+      voteFor: string;
+      /** "{option}: {share}" (leitor de tela) */
+      result: string;
+      error: string;
+      alreadyVoted: string;
+      /** A enquete fechou antes do voto chegar. */
+      closedNow: string;
+      /** Recusa por sanção, idade ou consentimento do responsável. */
+      notAllowed: string;
+      /** Aviso ao leitor de tela depois do voto. */
+      voted: string;
+    };
   };
 }
 
@@ -2928,6 +2966,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Depois do jogo',
       empty: 'O contexto deste jogo sai mais perto da partida.',
       aiNote: 'Texto gerado com IA a partir dos dados do jogo.',
+      race: {
+        title: 'Contexto da corrida',
+        scenario: 'Antes da corrida',
+        recap: 'Depois da corrida',
+        empty: 'O contexto desta corrida sai mais perto da largada.',
+        aiNote: 'Texto gerado com IA a partir dos dados da corrida.',
+      },
+      fight: {
+        title: 'Contexto da luta',
+        scenario: 'Antes da luta',
+        recap: 'Depois da luta',
+        empty: 'O contexto desta luta sai mais perto do evento.',
+        aiNote: 'Texto gerado com IA a partir dos dados da luta.',
+      },
     },
     stakes: {
       title: 'O que está em jogo',
@@ -3562,6 +3614,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'O chat não está disponível agora. As mensagens param de atualizar.',
       siteKey: 'Para participar do chat, o site precisa da chave publicável do site (sem widget).',
+      poll: {
+        label: 'Enquete',
+        manOfMatch: 'Quem foi o craque do jogo?',
+        closed: 'Votação encerrada',
+        votes: '{n} votos',
+        oneVote: '1 voto',
+        yourVote: 'seu voto',
+        voteFor: 'Votar em {option}',
+        result: '{option}: {share}',
+        error: 'Não deu para votar agora. Tente de novo.',
+        alreadyVoted: 'Você já votou nesta enquete.',
+        closedNow: 'A votação desta enquete já fechou.',
+        notAllowed: 'Você não pode votar nesta enquete agora.',
+        voted: 'Voto registrado.',
+      },
     },
   },
   es: {
@@ -3700,6 +3767,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Después del partido',
       empty: 'El contexto de este partido se publica más cerca del encuentro.',
       aiNote: 'Texto generado con IA a partir de los datos del partido.',
+      race: {
+        title: 'Contexto de la carrera',
+        scenario: 'Antes de la carrera',
+        recap: 'Después de la carrera',
+        empty: 'El contexto de esta carrera se publica más cerca de la largada.',
+        aiNote: 'Texto generado con IA a partir de los datos de la carrera.',
+      },
+      fight: {
+        title: 'Contexto de la pelea',
+        scenario: 'Antes de la pelea',
+        recap: 'Después de la pelea',
+        empty: 'El contexto de esta pelea se publica más cerca del evento.',
+        aiNote: 'Texto generado con IA a partir de los datos de la pelea.',
+      },
     },
     stakes: {
       title: 'Qué está en juego',
@@ -4339,6 +4420,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'El chat no está disponible ahora. Los mensajes dejan de actualizarse.',
       siteKey: 'Para participar del chat, el sitio necesita la clave publicable del sitio (sin widget).',
+      poll: {
+        label: 'Encuesta',
+        manOfMatch: '¿Quién fue la figura del partido?',
+        closed: 'Votación cerrada',
+        votes: '{n} votos',
+        oneVote: '1 voto',
+        yourVote: 'tu voto',
+        voteFor: 'Votar por {option}',
+        result: '{option}: {share}',
+        error: 'No se pudo votar ahora. Inténtalo de nuevo.',
+        alreadyVoted: 'Ya votaste en esta encuesta.',
+        closedNow: 'La votación de esta encuesta ya cerró.',
+        notAllowed: 'No puedes votar en esta encuesta ahora.',
+        voted: 'Voto registrado.',
+      },
     },
   },
   en: {
@@ -4477,6 +4573,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'After the match',
       empty: 'The context for this match is published closer to kick-off.',
       aiNote: 'Text generated with AI from the match data.',
+      race: {
+        title: 'Race context',
+        scenario: 'Before the race',
+        recap: 'After the race',
+        empty: 'The context for this race is published closer to the start.',
+        aiNote: 'Text generated with AI from the race data.',
+      },
+      fight: {
+        title: 'Fight context',
+        scenario: 'Before the fight',
+        recap: 'After the fight',
+        empty: 'The context for this fight is published closer to the event.',
+        aiNote: 'Text generated with AI from the fight data.',
+      },
     },
     stakes: {
       title: "What's at stake",
@@ -5109,6 +5219,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'The chat is not available right now. Messages stop updating.',
       siteKey: "To join the chat, the site needs the site's publishable key (not a widget key).",
+      poll: {
+        label: 'Poll',
+        manOfMatch: 'Who was the player of the match?',
+        closed: 'Voting closed',
+        votes: '{n} votes',
+        oneVote: '1 vote',
+        yourVote: 'your vote',
+        voteFor: 'Vote for {option}',
+        result: '{option}: {share}',
+        error: "Couldn't vote right now. Try again.",
+        alreadyVoted: 'You already voted in this poll.',
+        closedNow: 'Voting on this poll has already closed.',
+        notAllowed: "You can't vote in this poll right now.",
+        voted: 'Vote counted.',
+      },
     },
   },
 };
@@ -5186,6 +5311,25 @@ export function sidesOf(event: Pick<GsEvent, 'participants'>): {
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   return { home, away };
+}
+
+/** Palavras do contexto de IA: título, as duas abas, o vazio e a nota de IA. */
+export interface ContextWords {
+  title: string;
+  scenario: string;
+  recap: string;
+  empty: string;
+  aiNote: string;
+}
+
+/** As palavras do contexto de IA no esporte do evento: corrida na F1, luta no MMA, jogo nos demais. */
+export function contextTexts(
+  context: WidgetTexts['context'],
+  sport: string | null | undefined,
+): ContextWords {
+  if (sport === 'formula-1') return context.race;
+  if (sport === 'mma') return context.fight;
+  return context;
 }
 
 /** Minuto do jogo como o torcedor lê: 45+2'. */
@@ -5861,6 +6005,65 @@ export function maxReactionTotals(
     if (typeof v === 'number' && v > (out[k] ?? 0)) out[k] = v;
   }
   return out;
+}
+
+/** Enquete da Sala do Jogo (#984), como vem no stream (`chat.polls`, `chat.poll`) e no voto. */
+export interface GsChatPollOption {
+  id: string;
+  label: string | null;
+  person: { id: string; name: string | null } | null;
+  team: { id: string; name: string | null } | null;
+  votes: number;
+  share: number;
+}
+export interface GsChatPoll {
+  id: string;
+  kind: string;
+  question: string | null;
+  open: boolean;
+  closes_at: string | null;
+  total_votes: number;
+  /** No stream vem sempre null (o stream é igual para todos); o voto do torcedor vem na resposta do voto. */
+  my_option_id: string | null;
+  options: GsChatPollOption[];
+  created_at: string;
+}
+
+/** Enquetes guardadas na tela (as mais novas). */
+export const GS_CHAT_POLLS_MAX = 5;
+
+/** Leitura mais velha (outra instância, fora de ordem): fechada não reabre e aberta não perde voto. */
+export function isStaleChatPoll(prev: GsChatPoll | undefined, next: GsChatPoll): boolean {
+  if (!prev) return false;
+  if (!prev.open && next.open) return true;
+  return prev.open === next.open && next.total_votes < prev.total_votes;
+}
+
+/** Junta as enquetes que chegaram, pelo id, da mais nova para a mais velha. A abertura (`snapshot`) troca a lista. */
+export function mergeChatPolls(
+  current: GsChatPoll[],
+  incoming: GsChatPoll[],
+  snapshot = false,
+): GsChatPoll[] {
+  const byId = new Map((snapshot ? [] : current).map((p) => [p.id, p]));
+  for (const p of incoming) {
+    if (!p || typeof p.id !== 'string' || !Array.isArray(p.options)) continue;
+    if (isStaleChatPoll(byId.get(p.id), p)) continue;
+    byId.set(p.id, p);
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, GS_CHAT_POLLS_MAX);
+}
+
+/** A enquete que a sala mostra: a aberta mais nova, senão a mais nova (com o resultado). */
+export function currentChatPoll(polls: GsChatPoll[]): GsChatPoll | null {
+  return polls.find((p) => p.open) ?? polls[0] ?? null;
+}
+
+/** Nome da opção: o texto, ou o jogador (craque do jogo), ou o time. */
+export function chatPollOptionLabel(o: GsChatPollOption): string {
+  return o.label ?? o.person?.name ?? o.team?.name ?? '?';
 }
 
 export const FAN_TOKEN_PREFIX = 'gft_';

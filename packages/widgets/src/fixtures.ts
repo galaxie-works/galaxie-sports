@@ -555,6 +555,31 @@ function previewContexts(now: Date): Record<string, EventContext> {
         now,
       ),
     ]),
+    // F1 e MMA (#1493): a corrida e a luta principal de exemplo, encerradas ontem
+    [PREVIEW_IDS.raceEvent]: ctx(PREVIEW_IDS.raceEvent, [
+      contextText(
+        'scenario',
+        'Lucas Andrade larga na frente no GP Exemplo e chega como líder do campeonato. A Equipe Aurora venceu duas das três últimas corridas.',
+        new Date(now.getTime() - 30 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'Lucas Andrade venceu o GP Exemplo de ponta a ponta, 3,4 segundos à frente do segundo colocado, e aumentou a vantagem na liderança do campeonato.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.fightEvent]: ctx(PREVIEW_IDS.fightEvent, [
+      contextText(
+        'scenario',
+        'Caio Ribeiro e Diego Navarro fazem a luta principal da Liga Exemplo 50, no peso-leve. Os dois chegam de vitória por nocaute na última luta.',
+        new Date(now.getTime() - 30 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'Caio Ribeiro venceu Diego Navarro por nocaute técnico no segundo round, aos 3:41, e soma a terceira vitória seguida no peso-leve.',
+        now,
+      ),
+    ]),
   };
 }
 

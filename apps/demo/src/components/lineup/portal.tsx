@@ -13,6 +13,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
+import { countryName } from '@/lib/navigation';
 import { plural } from '@/lib/i18n/text';
 import type { ItemView, LibraryEntry, LineupView, PlanView, RequestView } from '@/lib/lineup/types';
 
@@ -207,8 +208,7 @@ export function LineupPortal({ lineup, showOtherOperators, pending, requests, li
                 <span className="text-lg">{lineup.platform.name}</span>
                 <span className="text-muted-foreground text-xs font-normal">
                   {[
-                    (t.nav.countries as Record<string, string>)[lineup.platform.country] ??
-                      lineup.platform.country,
+                    countryName(t, locale, lineup.platform.country),
                     t.lineup.kinds[lineup.platform.kind],
                     plural(locale, lineup.plans.length, P.plans),
                   ].join(' · ')}

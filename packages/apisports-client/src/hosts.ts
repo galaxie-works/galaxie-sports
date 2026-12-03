@@ -1,4 +1,6 @@
-/** Bases das 12 APIs da api-sports. Uma chave do dashboard vale para todas; a cota é separada por API. */
+import { SPORTS, type SportSlug } from '@galaxie/contracts/sports';
+
+/** Bases das 12 APIs da api-sports (uma por esporte da lista única). Uma chave do dashboard vale para todas; a cota é separada por API. */
 export const API_HOSTS = {
   football: { base: 'https://v3.football.api-sports.io', version: 'v3' },
   afl: { base: 'https://v1.afl.api-sports.io', version: 'v1' },
@@ -12,11 +14,11 @@ export const API_HOSTS = {
   'american-football': { base: 'https://v1.american-football.api-sports.io', version: 'v1' },
   rugby: { base: 'https://v1.rugby.api-sports.io', version: 'v1' },
   volleyball: { base: 'https://v1.volleyball.api-sports.io', version: 'v1' },
-} as const;
+} as const satisfies Record<SportSlug, { base: string; version: string }>;
 
 export type ApiSport = keyof typeof API_HOSTS;
 
-export const API_SPORTS = Object.keys(API_HOSTS) as ApiSport[];
+export const API_SPORTS: readonly ApiSport[] = SPORTS;
 
 /** Cabeçalho em que a api-sports recebe a chave. */
 export const API_KEY_HEADER = 'x-apisports-key';

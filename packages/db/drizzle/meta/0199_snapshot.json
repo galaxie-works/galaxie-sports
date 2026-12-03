@@ -1,6 +1,6 @@
 {
-  "id": "4759cb32-e54d-4a07-910f-55fe3b511fe1",
-  "prevId": "a5fadd18-0c49-40cf-8bb8-b502c4fe215d",
+  "id": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
+  "prevId": "2edafc34-a8f2-4595-a067-cdcf85b56b24",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21487,10 +21487,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"fan\".\"points_ledger\".\"reverts_id\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "points_ledger_revert_uq": {
           "name": "points_ledger_revert_uq",
@@ -21509,10 +21509,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"fan\".\"points_ledger\".\"reverts_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "points_ledger_wallet_uq": {
           "name": "points_ledger_wallet_uq",
@@ -21543,63 +21543,79 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
+        },
+        "points_ledger_game_recent_idx": {
+          "name": "points_ledger_game_recent_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"fan\".\"points_ledger\".\"source\" = 'gamification' and \"fan\".\"points_ledger\".\"points_delta\" > 0",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "points_ledger_tenant_id_tenant_id_fk": {
           "name": "points_ledger_tenant_id_tenant_id_fk",
           "tableFrom": "points_ledger",
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "points_ledger_wallet_fk": {
           "name": "points_ledger_wallet_fk",
           "tableFrom": "points_ledger",
+          "tableTo": "wallet",
+          "schemaTo": "fan",
           "columnsFrom": [
             "tenant_id",
             "profile_id",
             "program_country"
           ],
-          "tableTo": "wallet",
-          "schemaTo": "fan",
           "columnsTo": [
             "tenant_id",
             "profile_id",
             "program_country"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "points_ledger_reverts_fk": {
           "name": "points_ledger_reverts_fk",
           "tableFrom": "points_ledger",
+          "tableTo": "points_ledger",
+          "schemaTo": "fan",
           "columnsFrom": [
             "tenant_id",
             "profile_id",
             "program_country",
             "reverts_id"
           ],
-          "tableTo": "points_ledger",
-          "schemaTo": "fan",
           "columnsTo": [
             "tenant_id",
             "profile_id",
             "program_country",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -24541,12 +24557,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "auto_polls": {
-          "name": "auto_polls",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_by": {
           "name": "updated_by",
           "type": "text",
@@ -24566,16 +24576,16 @@
         "tenant_config_tenant_id_tenant_id_fk": {
           "name": "tenant_config_tenant_id_tenant_id_fk",
           "tableFrom": "tenant_config",
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -27682,6 +27692,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -27691,6 +27707,27 @@
         }
       },
       "indexes": {
+        "fraud_signal_dedupe_uq": {
+          "name": "fraud_signal_dedupe_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "fraud_signal_open_idx": {
           "name": "fraud_signal_open_idx",
           "columns": [
@@ -27720,25 +27757,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fraud_signal_tenant_id_tenant_id_fk": {
           "name": "fraud_signal_tenant_id_tenant_id_fk",
           "tableFrom": "fraud_signal",
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -28368,9 +28405,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "prediction_event_idx": {
           "name": "prediction_event_idx",
@@ -28401,9 +28438,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "prediction_lock_idx": {
           "name": "prediction_lock_idx",
@@ -28428,75 +28465,90 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
+        },
+        "prediction_created_idx": {
+          "name": "prediction_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "prediction_tenant_id_tenant_id_fk": {
           "name": "prediction_tenant_id_tenant_id_fk",
           "tableFrom": "prediction",
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "prediction_profile_fk": {
           "name": "prediction_profile_fk",
           "tableFrom": "prediction",
+          "tableTo": "profile",
+          "schemaTo": "fan",
           "columnsFrom": [
             "tenant_id",
             "profile_id"
           ],
-          "tableTo": "profile",
-          "schemaTo": "fan",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "prediction_program_fk": {
           "name": "prediction_program_fk",
           "tableFrom": "prediction",
+          "tableTo": "program",
+          "schemaTo": "game",
           "columnsFrom": [
             "tenant_id",
             "program_country"
           ],
-          "tableTo": "program",
-          "schemaTo": "game",
           "columnsTo": [
             "tenant_id",
             "program_country"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "prediction_rule_version_fk": {
           "name": "prediction_rule_version_fk",
           "tableFrom": "prediction",
+          "tableTo": "rule_version",
+          "schemaTo": "game",
           "columnsFrom": [
             "tenant_id",
             "program_country",
             "rule_version"
           ],
-          "tableTo": "rule_version",
-          "schemaTo": "game",
           "columnsTo": [
             "tenant_id",
             "program_country",
             "version"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -29430,13 +29482,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_polls": {
-          "name": "auto_polls",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "history_days": {
           "name": "history_days",
           "type": "integer",
@@ -29514,9 +29559,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "community_state_idx": {
           "name": "community_state_idx",
@@ -29535,25 +29580,25 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "community_tenant_id_tenant_id_fk": {
           "name": "community_tenant_id_tenant_id_fk",
           "tableFrom": "community",
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -30189,12 +30234,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "auto_kind": {
-          "name": "auto_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30227,9 +30266,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "poll_event_idx": {
           "name": "poll_event_idx",
@@ -30254,9 +30293,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "poll_mom_room_uq": {
           "name": "poll_mom_room_uq",
@@ -30275,10 +30314,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"community\".\"poll\".\"kind\" = 'man_of_match' and \"community\".\"poll\".\"scope\" = 'room'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"community\".\"poll\".\"kind\" = 'man_of_match' and \"community\".\"poll\".\"scope\" = 'room'",
+          "concurrently": false
         },
         "poll_mom_community_uq": {
           "name": "poll_mom_community_uq",
@@ -30303,104 +30342,42 @@
             }
           ],
           "isUnique": true,
+          "with": {},
+          "method": "btree",
           "where": "\"community\".\"poll\".\"kind\" = 'man_of_match' and \"community\".\"poll\".\"scope\" = 'community'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "poll_auto_room_uq": {
-          "name": "poll_auto_room_uq",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "auto_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"community\".\"poll\".\"auto_kind\" is not null and \"community\".\"poll\".\"scope\" = 'room'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "poll_auto_community_uq": {
-          "name": "poll_auto_community_uq",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "auto_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"community\".\"poll\".\"auto_kind\" is not null and \"community\".\"poll\".\"scope\" = 'community'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "poll_tenant_id_tenant_id_fk": {
           "name": "poll_tenant_id_tenant_id_fk",
           "tableFrom": "poll",
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "poll_community_fk": {
           "name": "poll_community_fk",
           "tableFrom": "poll",
-          "tableTo": "community",
-          "schemaTo": "community",
           "columnsFrom": [
             "tenant_id",
             "community_id"
           ],
+          "tableTo": "community",
+          "schemaTo": "community",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -31391,6 +31368,123 @@
         "terms_version_positive": {
           "name": "terms_version_positive",
           "value": "\"community\".\"terms_version\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.profile_freeze": {
+      "name": "profile_freeze",
+      "schema": "game",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_country": {
+          "name": "program_country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signal_id": {
+          "name": "signal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frozen_by": {
+          "name": "frozen_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frozen_at": {
+          "name": "frozen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_freeze_tenant_id_tenant_id_fk": {
+          "name": "profile_freeze_tenant_id_tenant_id_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_freeze_profile_fk": {
+          "name": "profile_freeze_profile_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_freeze_program_fk": {
+          "name": "profile_freeze_program_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "program",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "tenant_id",
+            "program_country"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "program_country"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_freeze_pkey": {
+          "name": "profile_freeze_pkey",
+          "columns": [
+            "tenant_id",
+            "program_country",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "profile_freeze_reason_len": {
+          "name": "profile_freeze_reason_len",
+          "value": "\"game\".\"profile_freeze\".\"reason\" is null or length(\"game\".\"profile_freeze\".\"reason\") <= 500"
         }
       },
       "isRLSEnabled": false

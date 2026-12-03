@@ -33,7 +33,7 @@ import {
   type UpsertStats,
 } from '@galaxie/core-writer';
 import { linkNbaLogos } from '../catalog/nba-logos.js';
-import { SPORTS } from '../catalog/persist.js';
+import { sportRows } from '../catalog/persist.js';
 import { logger } from '../logger.js';
 import { recomputeNbaStandings } from '../standings/nba.js';
 
@@ -536,7 +536,7 @@ export async function runNormalizeSportsJob(
   options: NormalizeSportsJobOptions = {},
 ): Promise<{ sport: ApiSportsOtherSport; result: NormalizeRawResult }[]> {
   // o core exige o esporte cadastrado (o bootstrap do catálogo já faz isso; aqui é só garantia)
-  await db.insert(sportTable).values(SPORTS).onConflictDoNothing();
+  await db.insert(sportTable).values(sportRows()).onConflictDoNothing();
   const out: { sport: ApiSportsOtherSport; result: NormalizeRawResult }[] = [];
   for (const sport of options.sports ?? API_SPORTS_OTHER_SPORTS) {
     // NBA: a tabela do fornecedor vem defasada (a dos jogos a substitui) e os logos vêm do api-basketball;

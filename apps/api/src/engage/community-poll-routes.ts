@@ -47,10 +47,13 @@ import { buildLineups } from '../events/detail.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { ModerationLists } from './moderation.js';
+import type { RoomPollFeed } from './room-poll-feed.js';
 
 export interface CommunityPollRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Resultado ao vivo na Sala do Jogo (#984): o voto marca a enquete, que sai no stream no próximo segundo. */
+  roomPolls?: Pick<RoomPollFeed, 'changed'> | undefined;
 }
 
 /** Servidor do cliente: chave do tenant (a rota confere que é a secreta). */
@@ -268,9 +271,9 @@ export async function communityPollRoutes(
       }
       throw err;
     }
-    const out: CommunityPollResponse = {
-      data: pollView((await readPoll(db(), fan.tenantId, pollId, fan.profileId, now()))!),
-    };
+    const after = (await readPoll(db(), fan.tenantId, pollId, fan.profileId, now()))!;
+    if (after.scope === 'room') deps.roomPolls?.changed(fan.tenantId, pollId);
+    const out: CommunityPollResponse = { data: pollView(after) };
     return reply.code(201).send(out);
   });
 

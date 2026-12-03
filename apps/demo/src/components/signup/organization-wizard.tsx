@@ -23,9 +23,11 @@ import { fill, rich } from '@/lib/i18n/text';
 import { normalizeUsage, recommendCapacityTier } from '@/lib/signup/capacity';
 import {
   billingFor,
+  firstCallCurl,
   NAME_MAX,
   SIGNUP_MARKETS,
   slugFromName,
+  SLUG_PATTERN,
   SLUG_RE,
   type SignupMarket,
 } from '@/lib/signup/organization';
@@ -184,7 +186,7 @@ export function OrganizationWizard({ termsVersion, tiers, prices, sports }: Prop
     const pendingReview = created.reviewStatus === 'pending';
     const proposal = !created.selfService;
     const testKey = created.keys.test ?? 'gs_test_…';
-    const curl = `curl -H "Authorization: Bearer ${testKey}" ${PUBLIC_API_URL}/v1/account`;
+    const curl = firstCallCurl(testKey, PUBLIC_API_URL);
     const dateFmt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'long', year: 'numeric' });
     return (
       <div className="flex flex-col gap-5 text-left">
@@ -421,7 +423,7 @@ export function OrganizationWizard({ termsVersion, tiers, prices, sports }: Prop
                 id="brand-slug"
                 required
                 spellCheck={false}
-                pattern="[a-z0-9][a-z0-9-]{1,62}"
+                pattern={SLUG_PATTERN}
                 value={slug}
                 onChange={(e) => {
                   setSlugTouched(true);
