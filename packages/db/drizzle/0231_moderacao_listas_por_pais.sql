@@ -12,7 +12,7 @@ INSERT INTO "engage"."moderation_list" ("list", "locale", "terms", "version", "u
   ('hate', 'es-EC', ARRAY['veneco*', 'longo de mierda']::text[], 1, 'migration'),
   ('threat', 'es-AR', ARRAY['te voy a cagar a trompadas', 'te voy a cagar a palos', 'te vamos a cagar a palos']::text[], 1, 'migration'),
   ('threat', 'es-MX', ARRAY['te voy a partir la madre', 'te voy a romper la madre', 'te voy a dar en la madre']::text[], 1, 'migration'),
-  ('threat', 'es-CO', ARRAY['te voy a quebrar', 'lo vamos a quebrar', 'te vamos a quebrar', 'te voy a dar plomo']::text[], 1, 'migration'),
+  ('threat', 'es-CO', ARRAY['te voy a dar plomo', 'te vamos a dar plomo']::text[], 1, 'migration'),
   ('threat', 'es-CL', ARRAY['te voy a sacar la chucha', 'te vamos a sacar la chucha']::text[], 1, 'migration'),
   ('threat', 'es-PE', ARRAY['te voy a sacar la mierda', 'te voy a sacar la chucha']::text[], 1, 'migration'),
   ('profanity', 'es-AR', ARRAY['la puta que te pario', 'forro*', 'conchud*', 'pajer*', 'sorete*']::text[], 1, 'migration'),

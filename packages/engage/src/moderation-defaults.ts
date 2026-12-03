@@ -84,7 +84,8 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
       ],
       'es-AR': ['te voy a cagar a trompadas', 'te voy a cagar a palos', 'te vamos a cagar a palos'],
       'es-MX': ['te voy a partir la madre', 'te voy a romper la madre', 'te voy a dar en la madre'],
-      'es-CO': ['te voy a quebrar', 'lo vamos a quebrar', 'te vamos a quebrar', 'te voy a dar plomo'],
+      // `quebrar` fica de fora: `te voy a quebrar la cintura` é drible
+      'es-CO': ['te voy a dar plomo', 'te vamos a dar plomo'],
       'es-CL': ['te voy a sacar la chucha', 'te vamos a sacar la chucha'],
       'es-PE': ['te voy a sacar la mierda', 'te voy a sacar la chucha'],
       en: ['i will kill you', 'ill kill you', 'gonna kill you', 'i know where you live', 'you will die'],

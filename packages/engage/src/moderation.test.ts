@@ -675,6 +675,13 @@ describe('listas por país (#986)', () => {
     expect(at(text, locale).categories).toContain('threat');
   });
 
+  it.each([
+    ['te voy a quebrar la cintura con ese caño', 'es-AR'],
+    ['a este equipo lo vamos a quebrar en el segundo tiempo', 'es'],
+  ])('papo de jogo não é ameaça: %s', (text, locale) => {
+    expect(at(text, locale).categories).not.toContain('threat');
+  });
+
   it('o grito ao goleiro fica no México; em português é outra coisa', () => {
     expect(swear('eeeh puto', 'es-MX')).toBe(true);
     expect(at('eh puto da vida com esse juiz', 'pt-BR')).toMatchObject({ action: 'allow', categories: [] });
