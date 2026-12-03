@@ -157,5 +157,6 @@ describe('tipos de widget', () => {
     expect(WIDGET_KIND_MODULES.fan_achievements).toEqual(['core_data', 'gamification']);
     expect(WIDGET_KIND_MODULES.fan_cards).toEqual(['core_data', 'gamification']);
     expect(WIDGET_KIND_MODULES.community_feed).toEqual(['core_data', 'communities']);
+    expect(WIDGET_KIND_MODULES.fan_campaigns).toEqual(['core_data', 'gamification']);
   });
 });

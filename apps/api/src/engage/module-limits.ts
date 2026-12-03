@@ -94,8 +94,8 @@ export async function setModuleLimits(
       throw new ModuleLimitError(
         key,
         def.tiers
-          ? `valor fora das faixas (${def.tiers.join(', ')})`
-          : `valor fora do teto (${def.min} a ${def.max})`,
+          ? `value outside the tiers (${def.tiers.join(', ')})`
+          : `value outside the range (${def.min} to ${def.max})`,
       );
     }
   }

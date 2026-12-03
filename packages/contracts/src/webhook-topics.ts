@@ -99,7 +99,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     modules: WEBHOOK_TOPIC_PREFIXES.community,
     status: 'planned',
     label: { pt: 'Campanha encerrada', es: 'Campaña cerrada', en: 'Campaign closed' },
-    description: 'Uma campanha de uma Comunidade terminou; o resultado já pode ser lido na API.',
+    description:
+      'Não será emitido: a Campanha é do módulo Gamificação e sai em `game.campaign.closed` (arquitetura de 08/11).',
     payload: engageEnvelope('WebhookCommunityCampaignClosed', 'community.campaign.closed', {
       community_id: z.uuid(),
       campaign_id: z.uuid(),
@@ -253,6 +254,57 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
       program_id: z.uuid(),
       points: z.number().int().positive(),
       expires_at: z.iso.datetime(),
+    }),
+  },
+  {
+    topic: 'game.prize.awarded',
+    modules: WEBHOOK_TOPIC_PREFIXES.game,
+    status: 'live',
+    label: { pt: 'Prêmio atribuído', es: 'Premio asignado', en: 'Prize awarded' },
+    description:
+      'Uma Conta ganhou um Prêmio de uma Campanha (posição no Ranking, Nível ou Degrau de Conquista). Quem entrega é ' +
+      'você, ao Titular da Conta, pelo seu canal. Com `status` = `pending_client`, o Titular não foi informado como ' +
+      'adulto: resolva antes de entregar. Sai uma vez por Prêmio atribuído; Titular menor não gera aviso (o Prêmio ' +
+      'do Ranking passa ao próximo colocado).',
+    payload: engageEnvelope('WebhookGamePrizeAwarded', 'game.prize.awarded', {
+      award_id: z.uuid(),
+      campaign_id: z.uuid(),
+      prize_id: z.uuid(),
+      program_country: z.string().length(2),
+      external_account_id: z.string().meta({ description: 'O id da Conta no seu sistema (o do token).' }),
+      profile_id: profileId,
+      status: z.enum(['awarded', 'pending_client']),
+      trigger: z.enum(['rank', 'level', 'achievement_step']),
+      position: z
+        .number()
+        .int()
+        .positive()
+        .nullable()
+        .meta({ description: 'Posição no Ranking; `null` nos gatilhos.' }),
+      has_code: z
+        .boolean()
+        .meta({ description: 'Um código do lote foi ligado ao Prêmio (só aparece ao Perfil 18+).' }),
+    }),
+  },
+  {
+    topic: 'game.campaign.closed',
+    modules: WEBHOOK_TOPIC_PREFIXES.game,
+    status: 'live',
+    label: { pt: 'Campanha encerrada', es: 'Campaña cerrada', en: 'Campaign closed' },
+    description:
+      'O período de uma Campanha terminou: o Ranking foi congelado e os Prêmios atribuídos (cada um sai também em ' +
+      '`game.prize.awarded`). A lista completa de vencedores fica no painel e na exportação.',
+    payload: engageEnvelope('WebhookGameCampaignClosed', 'game.campaign.closed', {
+      campaign_id: z.uuid(),
+      program_country: z.string().length(2),
+      basis: z.enum(['ranking_month', 'ranking_year', 'achievements']),
+      period: z.string().nullable(),
+      awarded: z
+        .number()
+        .int()
+        .nonnegative()
+        .meta({ description: 'Prêmios atribuídos (inclui os pendentes).' }),
+      pending_client: z.number().int().nonnegative(),
     }),
   },
   {

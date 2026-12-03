@@ -196,23 +196,33 @@ describe('foto de perfil na moderação de imagem (#1025)', () => {
     await settle();
     // a foto muda; a decisão atrasada da anterior não vale para a nova
     verdict = false;
-    await issue(t.key, { ...base, avatarUrl: photo(4) });
-    const now = await profileRow(t.id, profile_id);
-    expect(now.ref).not.toBe(old.ref);
-    expect(now.status).toBe('pending');
-    const late = await checkAvatar(
-      db,
-      {
-        tenantId: t.id,
-        profileId: profile_id,
-        ref: old.ref!,
-        url: photo(3),
-        previous: null,
-        clocks: { contentPurgeAt: new Date(), decisionPurgeAt: new Date() },
-      },
-      { fetch: async () => new Response(png), moderate: async () => ({ visible: true }) as never },
-    );
-    expect(late).toBeNull();
+    // a análise da foto nova fica parada até o fim das conferências: sem isso ela às vezes termina antes da leitura
+    // e o estado já vem 'held' (#1496)
+    let release!: () => void;
+    gate = new Promise((r) => (release = r));
+    try {
+      await issue(t.key, { ...base, avatarUrl: photo(4) });
+      const now = await profileRow(t.id, profile_id);
+      expect(now.ref).not.toBe(old.ref);
+      expect(now.status).toBe('pending');
+      const late = await checkAvatar(
+        db,
+        {
+          tenantId: t.id,
+          profileId: profile_id,
+          ref: old.ref!,
+          url: photo(3),
+          previous: null,
+          clocks: { contentPurgeAt: new Date(), decisionPurgeAt: new Date() },
+        },
+        { fetch: async () => new Response(png), moderate: async () => ({ visible: true }) as never },
+      );
+      expect(late).toBeNull();
+    } finally {
+      // solta sempre: uma conferência que falha não pode deixar o gate preso para os testes seguintes
+      gate = null;
+      release();
+    }
     await settle();
     expect((await profileRow(t.id, profile_id)).status).toBe('held');
     // sem foto no pedido: o estado sai junto

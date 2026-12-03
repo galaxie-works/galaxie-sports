@@ -55,6 +55,7 @@ import { LiveChat } from '../widgets/live-chat.js';
 import { AchievementShelf } from '../widgets/achievement-shelf.js';
 import { CardAlbum } from '../widgets/card-album.js';
 import { CommunityFeed } from '../widgets/community-feed.js';
+import { CampaignBoard } from '../widgets/campaign-board.js';
 import { FightCard } from '../widgets/fight-card.js';
 import { MatchTimeline } from '../widgets/match-timeline.js';
 import { EquestrianResults } from '../widgets/equestrian-results.js';
@@ -317,6 +318,8 @@ function EmbeddedWidget({ config, overrides }: { config: EmbedConfig; overrides:
           sport={sport}
         />
       );
+    case 'fan_campaigns':
+      return <CampaignBoard {...o} />;
     case 'upcoming_derbies':
       return <UpcomingDerbies {...o} />;
     case 'shop_the_game':

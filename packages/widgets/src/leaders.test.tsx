@@ -65,7 +65,9 @@ describe('artilharia e líderes', () => {
     const { container } = setup(
       <CompetitionLeaders competitionId={PREVIEW_IDS.competition} category="cards" showAppearances={false} />,
     );
-    expect(await screen.findByText('Cartões')).toBeTruthy();
+    // o título aparece antes dos dados: esperar a linha, não só o título (#1194)
+    expect(await screen.findByText('Juan Herrera')).toBeTruthy();
+    expect(screen.getByText('Cartões')).toBeTruthy();
     const head = container.querySelectorAll('[data-gs-leaders="cards"] thead th');
     expect(head).toHaveLength(4);
     const first = container.querySelector('[data-gs-leaders="cards"] tbody tr')!;
@@ -83,7 +85,9 @@ describe('artilharia e líderes', () => {
       />,
       'es',
     );
-    expect(await screen.findByText('Asistencias')).toBeTruthy();
+    // o título aparece antes dos dados: esperar a linha, não só o título (#1194)
+    expect(await screen.findByText('Bruno Teles')).toBeTruthy();
+    expect(screen.getByText('Asistencias')).toBeTruthy();
     expect(container.querySelector('.gs-leader-team')).toBeNull();
     expect(container.querySelector('tbody tr')!.textContent).toContain('Bruno Teles');
   });
