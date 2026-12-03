@@ -548,7 +548,8 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       face_matches: null,
     };
     await webhook(second!.provider_session_id);
-    const [req] = await sql`select status, verified_at from fan.guardian_request where profile_id = ${fan.profileId}`;
+    const [req] =
+      await sql`select status, verified_at from fan.guardian_request where profile_id = ${fan.profileId}`;
     expect(req).toEqual({ status: 'denied', verified_at: null });
     expect((await verify(fan.secret)).statusCode).not.toBe(201);
   });
