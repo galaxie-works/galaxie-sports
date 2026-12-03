@@ -572,10 +572,15 @@ export interface GameWatchedCandidate {
   favoriteTeamId: string | null;
 }
 
-/** Time do coração que vale para um jogo que começou em `startsAt`: o escolhido depois do início não vale. */
+/**
+ * Time do coração que vale para um jogo que começou em `startsAt`: o escolhido depois do início não vale; quem trocou
+ * depois do início (a varredura roda depois do jogo) conta pelo time anterior, se ele já valia no início.
+ */
 const FAVORITE_FOR_EVENT = (startsAt: SQL) =>
   sql`case when p.favorite_team_since is null or p.favorite_team_since <= ${startsAt}
-           then p.favorite_team_id end`;
+           then p.favorite_team_id
+           when p.favorite_team_prev_since is null or p.favorite_team_prev_since <= ${startsAt}
+           then p.favorite_team_prev_id end`;
 
 /**
  * Perfis que assistiram a jogos encerrados entre `since` e `until` (a janela de correção), nos clientes com a
@@ -634,7 +639,8 @@ export async function watchedCandidates(
          select 1 from game.participation_daily pd
           where pd.tenant_id = w.tenant_id and pd.profile_id = w.profile_id
             and pd.action = 'watched' and pd.ref = 'event:' || d.id::text)
-     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, d.id, d.sport,
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
+              p.favorite_team_prev_since, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
            >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))`);
@@ -826,7 +832,8 @@ export async function momentCandidates(
          and real_end > real_start
     )
     select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
-           -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance)
+           -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance);
+           -- quem trocou depois do início conta pelo time anterior, se ele já valia no início
            ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
@@ -838,7 +845,8 @@ export async function momentCandidates(
      where not exists (
          select 1 from game.moment_counted mc
           where mc.tenant_id = w.tenant_id and mc.profile_id = w.profile_id and mc.event_id = d.id)
-     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, d.id, d.sport,
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
+              p.favorite_team_prev_since, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
