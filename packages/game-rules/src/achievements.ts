@@ -7,6 +7,8 @@
  * pelo VAR nunca chegou a contar e não há concessão provisória para desfazer.
  */
 import { momentRuleSupported } from './moments.js';
+import { countSupported } from './count.js';
+import { whereMatches, whereSupported, type WhereContext } from './where.js';
 import type { PredictionKind } from './prediction.js';
 
 export type AchievementInput =
@@ -16,16 +18,31 @@ export type AchievementInput =
       correct: boolean;
       fullHit: boolean;
       sport: string;
+      /** Jogo e torcedor, para o `where` (#1279). Sem ele, regra com `where` não conta. */
+      context?: WhereContext;
     }
   | {
       type: 'participation';
       action: 'watched' | 'poll' | 'trivia' | 'consumption';
       sport: string | null;
+      context?: WhereContext;
     };
 
 export type AchievementRule =
-  | { input: 'prediction'; correct?: boolean; fullHit?: boolean; kind?: PredictionKind }
-  | { input: 'participation'; action: 'watched' | 'poll' | 'trivia' | 'consumption' };
+  | {
+      input: 'prediction';
+      correct?: boolean;
+      fullHit?: boolean;
+      kind?: PredictionKind;
+      where?: Record<string, unknown>;
+      count?: Record<string, unknown>;
+    }
+  | {
+      input: 'participation';
+      action: 'watched' | 'poll' | 'trivia' | 'consumption';
+      where?: Record<string, unknown>;
+      count?: Record<string, unknown>;
+    };
 
 const PARTICIPATION = new Set(['watched', 'poll', 'trivia', 'consumption']);
 const KINDS = new Set(['exact_score', 'winner', 'quantity']);
@@ -59,8 +76,8 @@ export function parseAchievementInput(raw: unknown): AchievementInput | null {
 
 /** Chaves que o motor sabe ler em cada entrada. O importador do Catálogo (#1275) usa a mesma lista. */
 const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit']),
-  participation: new Set(['input', 'action']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  participation: new Set(['input', 'action', 'where', 'count']),
 };
 
 /**
@@ -70,6 +87,8 @@ const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
 export function ruleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input === 'moment') return momentRuleSupported(rule);
   const keys = RULE_KEYS[String(rule.input)];
+  if (rule.where !== undefined && !whereSupported(rule.where)) return false;
+  if (!countSupported(rule.count)) return false;
   return !!keys && Object.keys(rule).every((k) => keys.has(k));
 }
 
@@ -83,9 +102,11 @@ export function ruleMatches(rule: AchievementRule, input: AchievementInput): boo
     if (rule.kind && rule.kind !== input.kind) return false;
     if (rule.correct !== undefined && rule.correct !== input.correct) return false;
     if (rule.fullHit !== undefined && rule.fullHit !== input.fullHit) return false;
-    return true;
+    return whereMatches(rule.where, input.context);
   }
-  return input.type === 'participation' && input.action === rule.action;
+  return (
+    input.type === 'participation' && input.action === rule.action && whereMatches(rule.where, input.context)
+  );
 }
 
 export interface CatalogStep {
@@ -306,4 +327,16 @@ export const WATCHED_MIN_FRACTION = 2 / 3;
 /** A presença somada no jogo basta para contar como assistido? */
 export function watchedEnough(presentMs: number, eventMs: number): boolean {
   return eventMs > 0 && presentMs >= WATCHED_MIN_FRACTION * eventMs;
+}
+
+/**
+ * O Palpite está no alcance da sequência de acertos (#1280)? É a regra sem as condições de acerto (`correct`,
+ * `fullHit`): Palpite do mesmo tipo, esporte e `where` que errou zera a sequência; o de outro esporte não mexe nela.
+ */
+export function streakScopeMatches(rule: AchievementRule, input: AchievementInput): boolean {
+  if (rule.input !== 'prediction') return ruleMatches(rule, input);
+  const scope = { ...rule };
+  delete scope.correct;
+  delete scope.fullHit;
+  return ruleMatches(scope, input);
 }

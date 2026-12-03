@@ -17,6 +17,7 @@ import {
   gameStepGrant,
   type GameAuditKind,
   gameMomentCounted,
+  gameAchievementProgressKey,
 } from './schema/game.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -133,6 +134,7 @@ export async function eraseGame(tx: Executor, tenantId: string, profileId: strin
     gamePrediction,
     gamePeriodPoints,
     gameAchievementProgress,
+    gameAchievementProgressKey,
     gameStepGrant,
     gameCardGrant,
     gameParticipationDaily,
