@@ -179,6 +179,9 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // Feed das Comunidades (#946): fixar, tirar do ar e devolver post e comentário; nada é apagado aqui
       'community.post',
       'community.comment',
+      // curadoria do Catálogo em Ajustes (#910): texto, ligar ou desligar e o limite do Degrau; nada é criado aqui
+      'game.catalog_achievement',
+      'game.catalog_step',
     ],
     // o que foi escrito não muda: extrato, alertas de saldo, ações da equipe e o histórico da moderação
     append: [
@@ -201,6 +204,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.program',
       'game.rule_version',
       'game.audit_log',
+      // histórico da curadoria do Catálogo em Ajustes (#910)
+      'game.catalog_revision',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é

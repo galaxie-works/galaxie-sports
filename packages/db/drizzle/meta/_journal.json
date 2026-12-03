@@ -981,6 +981,13 @@
       "when": 1795077760701,
       "tag": "0197_moderacao_guarda_no_gatilho",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796257310127,
+      "tag": "0220_game_curadoria_catalogo",
+      "breakpoints": true
     }
   ]
 }
