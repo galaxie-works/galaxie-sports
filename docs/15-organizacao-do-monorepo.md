@@ -107,7 +107,7 @@ flowchart TB
   apps_api --> packages_apisports_client & packages_billing & packages_contracts & packages_cosmos & packages_db & packages_engage & packages_explore & packages_game_rules & packages_geo & packages_knowledge & packages_net_guard & packages_observability & packages_providers & packages_rules & packages_runtime_config & packages_where_to_watch
   apps_demo --> packages_apisports_client & packages_billing & packages_contracts & packages_cosmos & packages_crests & packages_db & packages_engage & packages_game_rules & packages_geo & packages_net_guard & packages_runtime_config & packages_where_to_watch & packages_widgets
   packages_ai_ledger --> packages_db & packages_runtime_config
-  packages_apisports_client --> packages_db
+  packages_apisports_client --> packages_contracts & packages_db
   packages_billing --> packages_db
   packages_core_writer --> packages_apisports_client & packages_db & packages_knowledge & packages_observability & packages_providers & packages_rules
   packages_cosmos --> packages_ai_ledger & packages_db & packages_engage & packages_llm & packages_runtime_config
@@ -115,11 +115,12 @@ flowchart TB
   packages_db --> packages_contracts
   packages_explore --> packages_contracts & packages_db & packages_geo & packages_providers
   packages_game_rules --> packages_geo
-  packages_knowledge --> packages_db
+  packages_knowledge --> packages_contracts & packages_db
   packages_llm --> packages_ai_ledger & packages_runtime_config
   packages_observability --> packages_apisports_client & packages_contracts & packages_db & packages_runtime_config
-  packages_providers --> packages_apisports_client
-  packages_rules --> packages_db
+  packages_providers --> packages_apisports_client & packages_contracts
+  packages_rules --> packages_contracts & packages_db
+  packages_runtime_config --> packages_contracts
   packages_scheduler --> packages_db & packages_observability & packages_runtime_config
   packages_where_to_watch --> packages_db & packages_geo & packages_runtime_config
   packages_widgets --> packages_contracts
@@ -151,8 +152,9 @@ nome da regra:
 
 Outras convenções do grafo, que a ferramenta ainda não cobra:
 
-1. **`contracts`, `net-guard`, `geo` e `runtime-config` não dependem de nenhum outro pacote do repo** (`widgets` só do
-   `contracts`). São os mais fáceis de reaproveitar fora daqui.
+1. **`contracts`, `net-guard` e `geo` não dependem de nenhum outro pacote do repo**; `widgets` e `runtime-config` só do
+   `contracts` (o `runtime-config` lê dele a lista única de esportes, pelo subcaminho sem zod `@galaxie/contracts/sports`,
+   #1450). São os mais fáceis de reaproveitar fora daqui.
 2. **O banco tem um dono de schema**: `packages/db`. Tabela nova entra por migration Drizzle.
 
 **Exceções.** A lista de [`scripts/deps/exceptions.json`](../scripts/deps/exceptions.json) está vazia desde 03/11/2026 (#577):
