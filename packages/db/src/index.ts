@@ -273,6 +273,7 @@ export * from './game-achievements.js';
 export * from './game-fraud.js';
 export * from './sponsors.js';
 export * from './moderation-queue.js';
+export * from './moderation-health.js';
 export {
   listTenantAccessErrors,
   listTenantSecretKeyStates,
