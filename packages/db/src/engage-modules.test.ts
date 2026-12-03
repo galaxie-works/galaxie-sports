@@ -1,26 +1,11 @@
 import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import {
-  API_PLANS,
-  DATA_MODULES,
-  ENGAGE_MODULES,
-  isValidModuleLimit,
-  MODULE_LIMIT_MODULES,
-  PLAN_MODULES,
-} from './schema/api.js';
+import { ENGAGE_MODULES, isValidModuleLimit, MODULE_LIMIT_MODULES } from './schema/api.js';
 import { organization } from './schema/billing.js';
 import { CAPACITY_TIERS, tenant } from './schema/api.js';
 
 describe('módulos de engajamento (#1018)', () => {
-  it('nenhum plano inclui módulo de engajamento: entram por contrato, tenant a tenant', () => {
-    for (const plan of API_PLANS)
-      for (const m of ENGAGE_MODULES) expect(PLAN_MODULES[plan], `${plan} com ${m}`).not.toContain(m);
-  });
-
-  it('o Enterprise tem todos os módulos de dados', () => {
-    expect([...PLAN_MODULES.enterprise].sort()).toEqual([...DATA_MODULES].sort());
-  });
-
+  // planos × módulos de engajamento: conferido no catálogo (`checkConsistency`, @galaxie/billing, #1447)
   it('toda faixa que o código lê aponta para um módulo de engajamento dono da chave', () => {
     for (const [key, module] of Object.entries(MODULE_LIMIT_MODULES)) {
       expect(ENGAGE_MODULES).toContain(module);

@@ -80,9 +80,11 @@ export interface DataScope {
 
 /**
  * Rotas presas a um esporte ou a um módulo pelo próprio caminho. A consulta sai com a chave da demonstração, então o
- * plano do cliente é aplicado aqui: rota de esporte ou módulo fora do plano nem entra no catálogo.
+ * plano do cliente é aplicado aqui: rota de esporte ou módulo fora do plano nem entra no catálogo. Os módulos daqui são
+ * conferidos contra o `modules.yaml` (teste em `docs-catalog/modules.test.ts`, #1448): módulo de dados novo sem rota
+ * nesta lista reprova.
  */
-const PATH_PLAN: { re: RegExp; sport?: string; module?: string }[] = [
+export const PATH_PLAN: { re: RegExp; sport?: string; module?: string }[] = [
   { re: /^\/v1\/equestrian(\/|$)/, sport: 'equestrian' },
   { re: /^\/v1\/sports\/formula-1(\/|$)/, sport: 'formula-1' },
   { re: /^\/v1\/multisport(\/|$)/, module: 'multisport' },

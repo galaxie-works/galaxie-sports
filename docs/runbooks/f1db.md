@@ -1,5 +1,7 @@
 # F1DB: histórico da Fórmula 1 (segunda fonte da F1)
 
+> `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`).
+
 O [F1DB](https://github.com/f1db/f1db) cobre todas as temporadas de 1950 até hoje. A licença é **CC BY 4.0**: o uso
 comercial é permitido, com atribuição. A importação lê o release SQLite fixado no código, grava as tabelas no raw store
 e normaliza no core como segunda fonte da F1, ao lado da api-sports. Estudo e decisão:
@@ -83,7 +85,7 @@ Na base de dev (NAS, 23/10/2026), com a api-sports de 2024 já carregada:
 - cerca de 30 s de importação.
 
 ```bash
-ssh root@145.223.94.149
+ssh "$VPS"
 cd /docker/galaxie-sports
 # 1. backup do banco antes (serviço backup da VPS; o diário nasce no NAS, docs/16)
 docker compose -f compose.dados.yml exec -T backup backup.sh

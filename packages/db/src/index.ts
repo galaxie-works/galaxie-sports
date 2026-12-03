@@ -117,6 +117,7 @@ export {
   createPublishableKey,
   listPublishableKeys,
   revokePublishableKey,
+  setPublishableKeyLocale,
   verifyPublishableKey,
   touchPublishableKey,
   listActivePublishableOrigins,
@@ -253,7 +254,6 @@ export * from './webhooks-admin.js';
 export { publishWebhookEvent, webhookReactivation, type WebhookEventInput } from './webhooks.js';
 export {
   creditPoints,
-  debitBalance,
   readLedger,
   readWallets,
   levelForPoints,
@@ -270,6 +270,7 @@ export * from './presence.js';
 export * from './game.js';
 export * from './game-predictions.js';
 export * from './game-achievements.js';
+export * from './game-fraud.js';
 export * from './sponsors.js';
 export * from './moderation-queue.js';
 export {

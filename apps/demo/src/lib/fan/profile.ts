@@ -5,30 +5,16 @@
  * recursos do torcedor; o nome e o e-mail do login nunca vão para a API.
  */
 
+import { FAN_COUNTRIES as GEO_FAN_COUNTRIES } from '@galaxie/geo/markets';
+
 export const FAN_AGE_BANDS = ['under13', '13_17', '18plus'] as const;
 export type FanAgeBand = (typeof FAN_AGE_BANDS)[number];
 
-/** Países do perfil de torcedor (ISO 3166-1 alfa-2); o nome sai do `Intl.DisplayNames` no idioma da tela. */
-export const FAN_COUNTRIES = [
-  'BR',
-  'AR',
-  'UY',
-  'CL',
-  'CO',
-  'PY',
-  'PE',
-  'EC',
-  'BO',
-  'VE',
-  'MX',
-  'US',
-  'PT',
-  'ES',
-  'IT',
-  'DE',
-  'FR',
-  'GB',
-] as const;
+/**
+ * Países do perfil de torcedor (ISO 3166-1 alfa-2): os mercados de config/geo e os países extras do yaml
+ * (`fan_extra_countries`). O nome sai do `Intl.DisplayNames` no idioma da tela.
+ */
+export const FAN_COUNTRIES = GEO_FAN_COUNTRIES;
 export type FanCountry = (typeof FAN_COUNTRIES)[number];
 
 export const NICKNAME_MIN = 2;

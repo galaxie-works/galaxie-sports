@@ -12,8 +12,13 @@
  * iniciais na cor do clube ficam de reserva). Sem nomes de canais: o "onde assistir" aparece só pelo
  * tipo de mídia.
  */
+import { countryLanguage, SPANISH_VOICE_COUNTRIES } from '@galaxie/geo/language';
+import { MARKET_CODES } from '@galaxie/geo/markets';
+import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
+
 import type { Locale } from './i18n/config';
 import { PROPER_NAMES as N } from './i18n/messages/proper-names';
+import { SPORTS } from './navigation';
 
 export interface ShowcaseTeam {
   name: string;
@@ -305,25 +310,33 @@ export const ZONES = [
   { city: N.mexicoCity, timeZone: 'America/Mexico_City', market: 'MX' },
 ] as const;
 
-/** Números fixos de configuração (não contagens ao vivo). */
-export const HEADLINE = { sports: 12, markets: 13, watch: 8, voices: 7 };
+/**
+ * Voz do conteúdo no mercado: a variante local do espanhol quando o país tem voz própria; senão o idioma do país
+ * (`es` = espanhol sem variante própria, que a API serve em es-AR).
+ */
+function marketVoice(code: string): string {
+  if (SPANISH_VOICE_COUNTRIES.includes(code)) return `es-${code}`;
+  const lang = countryLanguage(code);
+  return lang === 'pt' ? 'pt-BR' : (lang ?? 'en');
+}
 
-/** Mercados com relevância própria, a voz do conteúdo e se há "onde assistir" no país. */
-export const MARKETS = [
-  { code: 'BR', voice: 'pt-BR', watch: true },
-  { code: 'AR', voice: 'es-AR', watch: true },
-  { code: 'UY', voice: 'es-UY', watch: true },
-  { code: 'CL', voice: 'es-CL', watch: true },
-  { code: 'CO', voice: 'es-CO', watch: true },
-  { code: 'PE', voice: 'es-PE', watch: true },
-  { code: 'EC', voice: 'es-EC', watch: true },
-  { code: 'PY', voice: 'es', watch: false },
-  { code: 'BO', voice: 'es', watch: false },
-  { code: 'VE', voice: 'es', watch: false },
-  { code: 'MX', voice: 'es-MX', watch: true },
-  { code: 'US', voice: 'en', watch: false },
-  { code: 'CA', voice: 'en', watch: false },
-] as const;
+/** Mercados com relevância própria (config/geo), a voz do conteúdo e se há "onde assistir" no país. */
+export const MARKETS: readonly { code: string; voice: string; watch: boolean }[] = MARKET_CODES.map(
+  (code) => ({
+    code,
+    voice: marketVoice(code),
+    watch: (WTW_MARKET_CODES as readonly string[]).includes(code),
+  }),
+);
+
+/** Números de configuração da landing (não contagens ao vivo), calculados das mesmas listas. */
+export const HEADLINE = {
+  sports: SPORTS.length,
+  markets: MARKET_CODES.length,
+  watch: WTW_MARKET_CODES.length,
+  /** Variantes regionais do espanhol (a landing soma o português). */
+  voices: SPANISH_VOICE_COUNTRIES.length,
+};
 
 /**
  * O que cada esporte entrega hoje (levantado no código e nas notas de cada esporte). Hipismo fica fora:

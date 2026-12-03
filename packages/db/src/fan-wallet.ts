@@ -1,14 +1,16 @@
 /**
- * Serviço da carteira de pontos (#938, B6), usado pelos módulos de engajamento: `credit`, `debit` (resgate do
- * Saldo) e `revert` (estorno do evento de origem). Cada lançamento trava a linha da carteira (`for update`), grava o
- * extrato com o valor depois do lançamento e é idempotente: repetir o mesmo evento devolve o lançamento que já existe.
+ * Serviço da carteira de pontos (#938, B6), usado pelos módulos de engajamento: `credit` e `revert` (estorno do
+ * evento de origem). O resgate do Saldo saiu do produto (#1632): o Saldo ainda acompanha os Pontos na coluna
+ * `balance`, mas nada o gasta, e a coluna sai num PR `contrair`. Cada lançamento trava a linha da carteira
+ * (`for update`), grava o extrato com o valor depois do lançamento e é idempotente: repetir o mesmo evento devolve o
+ * lançamento que já existe.
  *
  * Regras que valem aqui, para todos os módulos:
  * - compra e clique na loja nunca creditam (o tipo não aceita `shopping`, e o banco recusa);
- * - Perfil `under13` fica fora; `13_17` ganha Pontos mas não resgata (D1);
+ * - Perfil `under13` fica fora; `13_17` ganha Pontos (D1);
  * - Perfil excluído não recebe lançamento novo;
- * - o estorno tira o que o lançamento deu; se parte do Saldo já foi gasta, tira só o que sobrou (os Pontos saem
- *   inteiros, porque nunca foram gastos);
+ * - o estorno tira o que o lançamento deu; o Saldo nunca fica negativo (lançamentos `redeem` antigos podem tê-lo
+ *   gastado), e os Pontos saem inteiros;
  * - evento estornado não credita mais, nem quando o estorno chega antes do crédito (`fan.points_revoked_event`);
  * - o Nível vem do maior total de Pontos que o torcedor já teve no programa (o estorno não tira Nível); o crédito
  *   que passa desse maior total e do mínimo de um Nível novo (`game.level_def`) avisa o cliente
@@ -26,9 +28,10 @@ import {
   type FanPointsReason,
   type FanPointsSource,
 } from './schema/fan.js';
+import { isProfileFrozen } from './game-fraud.js';
 import { publishWebhookEvent } from './webhooks.js';
 
-/** Motivos que creditam (o resgate e o estorno têm função própria). */
+/** Motivos que creditam (o estorno tem função própria; `redeem` só existe em lançamentos antigos). */
 export type FanCreditReason = Exclude<FanPointsReason, 'redeem' | 'revert'>;
 
 export interface FanWalletKey {
@@ -63,12 +66,7 @@ export type FanWalletResult =
   | {
       ok: false;
       error:
-        | 'profile_not_found'
-        | 'age_restricted'
-        | 'insufficient_balance'
-        | 'entry_not_found'
-        | 'not_revertible'
-        | 'reverted';
+        'profile_not_found' | 'age_restricted' | 'frozen' | 'entry_not_found' | 'not_revertible' | 'reverted';
     };
 
 const COUNTRY = /^[A-Z]{2}$/;
@@ -106,7 +104,7 @@ type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
  * da transação: uma exclusão em andamento (`for update`) termina antes, e o lançamento vê o `deleted_at`. A edição
  * do Perfil (Apelido) não espera.
  *
- * Depois trava a carteira pela chave (advisory lock da transação), exista ela ou não: crédito, resgate e estorno da
+ * Depois trava a carteira pela chave (advisory lock da transação), exista ela ou não: crédito e estorno da
  * mesma carteira passam um de cada vez, inclusive o primeiro crédito contra um estorno que chega ao mesmo tempo.
  */
 async function lockProfile(
@@ -355,6 +353,10 @@ export async function creditPoints(
       .from(fanPointsRevokedEvent)
       .where(revokedWhere(input));
     if (revoked) return { ok: false, error: 'reverted' };
+    // Perfil congelado pelo antifraude (#934) não ganha Pontos da Gamificação até alguém liberar; vem depois da
+    // repetição, que continua devolvendo o lançamento já feito
+    if (input.source === 'gamification' && (await isProfileFrozen(tx, input)))
+      return { ok: false, error: 'frozen' };
     // só cria a carteira quando vai creditar: crédito recusado não deixa carteira vazia (nem linha no Ranking)
     const current = (await lockWallet(tx, input))!;
     const entry = await apply(tx, input, current, {
@@ -370,41 +372,9 @@ export async function creditPoints(
 }
 
 /**
- * Gasta Saldo num resgate (só `18plus`). Os Pontos e o Ranking não mudam. Idempotente pelo `sourceEvent` do
- * resgate.
- */
-export async function debitBalance(
-  db: Database,
-  input: FanWalletKey & { amount: number; source: FanPointsSource; sourceEvent: string; note?: string },
-): Promise<FanWalletResult> {
-  check(input, input.amount);
-  checkSource(input.source);
-  return db.transaction(async (tx) => {
-    const band = await activeAgeBand(tx, input);
-    if (!band) return { ok: false, error: 'profile_not_found' };
-    if (band !== '18plus') return { ok: false, error: 'age_restricted' };
-    // não cria carteira: sem carteira não há Saldo, e o resgate recusado não deixa linha vazia
-    const current = await lockWallet(tx, input, false);
-    if (!current) return { ok: false, error: 'insufficient_balance' };
-    const dup = await existingEntry(tx, input, input.source, input.sourceEvent, 'redeem');
-    if (dup) return { ok: true, entry: dup, duplicate: true };
-    if (current.balance < input.amount) return { ok: false, error: 'insufficient_balance' };
-    const entry = await apply(tx, input, current, {
-      reason: 'redeem',
-      source: input.source,
-      sourceEvent: input.sourceEvent,
-      pointsDelta: 0,
-      balanceDelta: -input.amount,
-      note: input.note,
-    });
-    return { ok: true, entry, duplicate: false };
-  });
-}
-
-/**
  * Estorna o crédito de um evento de origem (gol anulado, palpite recalculado). Tira os Pontos inteiros e o Saldo
- * até o que sobrou. Estornar de novo devolve o estorno já feito. Resgate não se estorna por aqui (é a Gamificação
- * que devolve, com um crédito `adjustment`). Funciona também com o Perfil excluído ou com faixa mudada.
+ * até o que sobrou. Estornar de novo devolve o estorno já feito. Um `redeem` antigo não se estorna por aqui.
+ * Funciona também com o Perfil excluído ou com faixa mudada.
  *
  * Estorno que chega antes do crédito (fila fora de ordem) responde `entry_not_found`, mas fica marcado: o crédito
  * desse evento que chegar depois é recusado (`reverted`). Depois de estornado, o mesmo evento não credita de novo;

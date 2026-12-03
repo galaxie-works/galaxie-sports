@@ -13,3 +13,4 @@ export * from './entitlements/load.js';
 export * from './usage/assess.js';
 export * from './store/store.js';
 export * from './module-trial/start.js';
+export * from './entitlements/tenant-limits.js';
