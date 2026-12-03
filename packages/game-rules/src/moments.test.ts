@@ -431,6 +431,7 @@ describe('estatística do espelho do fornecedor (#1284)', () => {
           statistics: [
             { type: 'Ball Possession', value: '29%' },
             { type: 'Goalkeeper Saves', value: null },
+            { type: 'Red Cards', value: null },
           ],
         },
         { team: { id: 99 }, statistics: [{ type: 'Fouls', value: 3 }] },
@@ -450,7 +451,7 @@ describe('estatística do espelho do fornecedor (#1284)', () => {
     expect(footballStatsFromDetail(detail, { home: 10, away: 20 })).toEqual({
       teams: [
         { side: 'home', stats: { possession_pct: 71, saves: 6 } },
-        { side: 'away', stats: { possession_pct: 29 } },
+        { side: 'away', stats: { possession_pct: 29, red_cards: 0 } },
       ],
       players: [{ side: 'home', stats: { rating: 9.4, minutes: 90, goals: 2 } }],
     });

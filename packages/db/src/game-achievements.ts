@@ -891,7 +891,8 @@ export interface GameMomentMatch {
   fight: { wonType: string | null; round: number | null; minute: string | null } | null;
   /**
    * Futebol (#1284): blocos `statistics` e `players` do espelho (`core.football_fixture.detail`) e os ids dos times
-   * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho.
+   * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho ou com
+   * espelho baixado antes do fim do jogo.
    */
   footballDetail?: {
     detail: { statistics: unknown; players: unknown };
@@ -938,7 +939,11 @@ export async function momentMatch(
       ? await db.execute<{ statistics: unknown; players: unknown; home: number | null; away: number | null }>(
           sql`select detail->'statistics' as statistics, detail->'players' as players,
                      (summary->'teams'->'home'->>'id')::int as home, (summary->'teams'->'away'->>'id')::int as away
-                from core.football_fixture where event_id = ${eventId}`,
+                from core.football_fixture f
+               where f.event_id = ${eventId}
+                 -- só o espelho baixado depois do apito final: o do meio do jogo ainda muda (nota, posse)
+                 and f.detail_fetched_at >= (select max(l.occurred_at) from core.event_state_log l
+                                              where l.event_id = f.event_id and l.to_status = 'finished')`,
         )
       : [];
   const incidents = await db.execute<{
@@ -1107,17 +1112,31 @@ export async function whereEvent(
 export const EVENTS_BETWEEN_CAP = 2000;
 
 /**
- * Eventos encerrados do esporte entre dois instantes (exclusivo), com o contexto do `where`, para a sequência
- * `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a sequência.
- * `competitionIds` corta antes no banco quando a regra filtra a competição. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
+ * Eventos já começados do esporte entre dois instantes (inclusivo, fora os `excludeIds`), com o contexto do `where`,
+ * para a sequência `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a
+ * sequência. Entram também os que ainda não encerraram (atrasado, suspenso, ao vivo): quando eles fecharem, a marca
+ * deles já é mais antiga e não conta, então só zerar agora evita contar a mais. Inclusivo porque dois eventos podem
+ * começar no mesmo horário. `competitionIds` corta antes no banco. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
  */
 export async function finishedEventsBetween(
   db: Pick<Database, 'execute'>,
-  input: { sport: string; after: Date; before: Date; competitionIds?: readonly string[] },
+  input: {
+    sport: string;
+    after: Date;
+    before: Date;
+    competitionIds?: readonly string[];
+    excludeIds?: readonly string[];
+  },
 ): Promise<GameWhereEvent[]> {
+  const exclude = input.excludeIds?.length
+    ? sql`and e.id not in (${sql.join(
+        input.excludeIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`
+    : sql``;
   const byCompetition = input.competitionIds?.length
     ? sql`and e.competition_id in (${sql.join(
-        input.competitionIds.map((id) => sql`${id}`),
+        input.competitionIds.map((id) => sql`${id}::uuid`),
         sql`, `,
       )})`
     : sql``;
@@ -1141,10 +1160,12 @@ export async function finishedEventsBetween(
       from core.event e
       left join core.competition c on c.id = e.competition_id
       left join core.stage s on s.id = e.stage_id
-     where e.sport = ${input.sport} and e.status = 'finished'
-       and e.starts_at > ${input.after.toISOString()}::timestamptz
-       and e.starts_at < ${input.before.toISOString()}::timestamptz
+     where e.sport = ${input.sport}
+       and e.status not in ('scheduled', 'postponed', 'cancelled', 'abandoned')
+       and e.starts_at >= ${input.after.toISOString()}::timestamptz
+       and e.starts_at <= ${input.before.toISOString()}::timestamptz
        ${byCompetition}
+       ${exclude}
      order by e.starts_at
      limit ${EVENTS_BETWEEN_CAP + 1}`);
   return rows.map((ev) => ({

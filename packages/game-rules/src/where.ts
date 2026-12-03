@@ -52,6 +52,7 @@ const WHERE_KEYS = new Set([
   'competition',
 ]);
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
@@ -63,6 +64,8 @@ export function whereSupported(where: unknown): boolean {
     if (!WHERE_KEYS.has(k)) return false;
     if ((k === 'sport' || k === 'competition_type' || k === 'stage' || k === 'competition') && !strings(v))
       return false;
+    // o id da competição vai ao banco (`finishedEventsBetween`): só uuid
+    if (k === 'competition' && !(strings(v) && v.length > 0 && v.every((id) => UUID.test(id)))) return false;
     if (k === 'weekday' && !(strings(v) && v.every((d) => (WEEKDAYS as readonly string[]).includes(d))))
       return false;
     if ((k === 'derby' || k === 'favorite_playing') && v !== true) return false;

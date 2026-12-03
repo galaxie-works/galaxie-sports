@@ -103,7 +103,7 @@ async function whereContext(
 ): Promise<CountContext | undefined> {
   if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
   const ev = cache.get(eventId);
-  return ev ? { ...ev, favoriteTeamId, timeZone } : undefined;
+  return ev ? { ...ev, eventId, favoriteTeamId, timeZone } : undefined;
 }
 
 /**
@@ -145,8 +145,8 @@ function progressStep(
 }
 
 /**
- * Sequência de eventos (`unit: event`, #1284): algum evento encerrado do mesmo esporte entre a marca anterior e este,
- * no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
+ * Sequência de eventos (`unit: event`, #1284): algum evento já começado do mesmo esporte entre a marca anterior e
+ * este, no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
  */
 async function eventMissed(
   db: Pick<Database, 'execute'>,
@@ -159,11 +159,14 @@ async function eventMissed(
     return false;
   const where = (a.rule as { where?: Record<string, unknown> }).where;
   const competitionIds = Array.isArray(where?.competition) ? (where.competition as string[]) : undefined;
+  // marca `ISO|id` (streakMark): o evento contado por último sai da conta, os do mesmo horário entram
+  const [lastAt, lastId] = prev.last.split('|');
   const between = await finishedEventsBetween(db, {
     sport: ctx.sport,
-    after: new Date(prev.last),
+    after: new Date(lastAt!),
     before: ctx.startsAt,
     ...(competitionIds ? { competitionIds } : {}),
+    excludeIds: [lastId, ctx.eventId].filter((x): x is string => !!x),
   });
   if (between.length > EVENTS_BETWEEN_CAP) return true;
   return between.some((ev) =>

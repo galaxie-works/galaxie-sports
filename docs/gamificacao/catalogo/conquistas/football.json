@@ -903,7 +903,8 @@
       "params": {
         "team": "favorite",
         "stat": "rating",
-        "min": 9
+        "min": 9,
+        "min_minutes": 45
       },
       "presence": "game"
     },

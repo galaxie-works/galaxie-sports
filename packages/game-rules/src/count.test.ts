@@ -92,6 +92,23 @@ describe('contagem distinct e streak (#1280)', () => {
 
   it('eventos seguidos (#1284): marca pelo início; evento do alcance que ficou no meio zera', () => {
     expect(parseCount({ mode: 'streak', unit: 'event' })).toEqual({ mode: 'streak', unit: 'event' });
+    // a marca leva o id: dois eventos no mesmo horário são marcas diferentes; sem id, não conta
+    const base = {
+      sport: 'formula-1',
+      competitionType: null,
+      stageKind: null,
+      derby: false,
+      participants: [],
+      favoriteTeamId: null,
+      startsAt: new Date('2026-11-01T17:00:00Z'),
+      timeZone: 'UTC',
+      competitionId: null,
+      competitionCountry: null,
+      seasonId: null,
+      stageOrder: null,
+    };
+    expect(streakMark('event', { ...base, eventId: 'e1' })).toBe('2026-11-01T17:00:00.000Z|e1');
+    expect(streakMark('event', base)).toBeNull();
     const a = streakAdvance('event', { len: 0, last: null }, '2026-11-01T17:00:00.000Z')!;
     const b = streakAdvance('event', a, '2026-11-15T17:00:00.000Z')!;
     expect(b.len).toBe(2);

@@ -52,6 +52,8 @@ export const countSupported = (count: unknown): boolean => parseCount(count) !==
 
 /** O jogo como a contagem lê: o contexto do `where` mais a competição, a temporada e a rodada. */
 export interface CountContext extends WhereContext {
+  /** `core.event.id`: desempata a marca da sequência de eventos (`unit: event`) entre eventos do mesmo horário. */
+  eventId?: string;
   competitionId: string | null;
   /** País da competição (ISO alfa-2); null em competição internacional. */
   competitionCountry: string | null;
@@ -103,7 +105,8 @@ export function distinctKeys(key: DistinctKey, ctx: CountContext): string[] {
  * - `round`: temporada e ordem da rodada (`season:order`); só a fase regular numerada.
  * - `game`: o início do jogo (ISO), para achar os jogos do time do coração que ficaram no meio.
  * - `prediction`: o instante do fechamento (ISO); a ordem é a do fechamento.
- * - `event`: o início do jogo (ISO), para achar os eventos do alcance da regra (`where`) que ficaram no meio (#1284).
+ * - `event`: o início do jogo (ISO) e o id do evento (`ISO|id`), para achar os eventos do alcance da regra (`where`)
+ *   que ficaram no meio (#1284) e não confundir dois eventos do mesmo horário.
  */
 export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date): string | null {
   switch (unit) {
@@ -114,8 +117,9 @@ export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date)
         ? `${ctx.seasonId}:${ctx.stageOrder}`
         : null;
     case 'game':
-    case 'event':
       return ctx.startsAt.toISOString();
+    case 'event':
+      return ctx.eventId ? `${ctx.startsAt.toISOString()}|${ctx.eventId}` : null;
     case 'prediction':
       return (closedAt ?? ctx.startsAt).toISOString();
   }

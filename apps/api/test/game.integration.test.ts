@@ -909,10 +909,15 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
       const ev = row!.id;
       await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
                             values (${ev}, ${home!.id}, 'home'), (${ev}, ${away!.id}, 'away')`);
+      await db.execute(sql`insert into core.event_state_log (event_id, from_status, to_status, reason, payload, occurred_at)
+        values (${ev}, 'live', 'finished', 'provider', '{"statusDetail":"FT"}',
+                ${new Date(kickoff.getTime() + 112 * 60_000).toISOString()}::timestamptz)`);
       await db.insert(footballFixture).values({
         eventId: ev,
         providerFixtureId: 9_128_401,
         summary: { teams: { home: { id: 501 }, away: { id: 502 } } },
+        // baixado depois do apito final (o do meio do jogo não vale)
+        detailFetchedAt: new Date(kickoff.getTime() + 130 * 60_000),
         detail: {
           statistics: [
             { team: { id: 501 }, statistics: [{ type: 'Goalkeeper Saves', value: 7 }] },

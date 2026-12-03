@@ -37,6 +37,9 @@ function statNumber(value: unknown): number | undefined {
   return m ? Number(m[1]!.replace(',', '.')) : undefined;
 }
 
+/** Estatísticas em que null do fornecedor quer dizer 0. */
+const CARDS = new Set(['yellow_cards', 'red_cards']);
+
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -85,14 +88,16 @@ export function footballStatsFromDetail(
     const stats = only(
       list(block.statistics)
         .map(obj)
-        .map((s): [string, number | undefined] => [
-          TEAM_TYPES[
-            String(s.type ?? '')
-              .trim()
-              .toLowerCase()
-          ] ?? '',
-          statNumber(s.value),
-        ])
+        .map((s): [string, number | undefined] => {
+          const code =
+            TEAM_TYPES[
+              String(s.type ?? '')
+                .trim()
+                .toLowerCase()
+            ] ?? '';
+          // a api-sports manda null, não 0, para cartão que não houve
+          return [code, s.value === null && CARDS.has(code) ? 0 : statNumber(s.value)];
+        })
         .filter(([k]) => k !== ''),
     );
     out.teams.push({ side, stats });
