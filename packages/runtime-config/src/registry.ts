@@ -339,6 +339,8 @@ const SECRET_FORMATS = {
   google: /^AIza[0-9A-Za-z_-]{30,60}$/,
   stripeSecret: /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,300}$/,
   stripeWebhook: /^whsec_[A-Za-z0-9+/=_-]{10,300}$/,
+  /** Um ou mais segredos de webhook do Stripe, separados por vírgula (troca sem perder evento). */
+  stripeWebhookList: /^whsec_[A-Za-z0-9+/=_-]{10,300}(\s*,\s*whsec_[A-Za-z0-9+/=_-]{10,300})*$/,
   /** Token de GitHub, de métricas, chave do S3: ASCII visível, sem espaço. */
   token: /^[\x21-\x7e]{16,512}$/,
   /** Usuário e chave de acesso do S3, host e usuário do SMTP. */
@@ -906,8 +908,27 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('FEEDBACK_GITHUB_TOKEN', 'feedback', ['demo'], SECRET_FORMATS.token, 'refresh'),
   // Stripe da Galaxie Works LLC (#993): a chave secreta abre o checkout no painel do cliente; o segredo do webhook confere
   // a assinatura na API. Sem elas a compra fica indisponível
-  panelSecret('STRIPE_SECRET_KEY', 'cosmos', ['demo', 'ingestor'], SECRET_FORMATS.stripeSecret, 'refresh'),
+  // a mesma chave abre o Checkout e o portal da assinatura (F4 #1638, demo) e lê a assinatura no webhook (API, na partida)
+  panelSecret(
+    'STRIPE_SECRET_KEY',
+    'cosmos',
+    ['demo', 'ingestor', 'api'],
+    SECRET_FORMATS.stripeSecret,
+    'refresh',
+    {
+      api: 'restart',
+    },
+  ),
   panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhook, 'restart'),
+  // F4 #1638: segredo do endpoint da assinatura (POST /webhooks/stripe), separado do da Cosmos; na troca, o novo e o
+  // antigo separados por vírgula
+  panelSecret(
+    'STRIPE_BILLING_WEBHOOK_SECRET',
+    'cosmos',
+    ['api'],
+    SECRET_FORMATS.stripeWebhookList,
+    'restart',
+  ),
   // IAs externas da Cosmos AI (assistente e moderação dos clientes), separadas das chaves da IA interna: o gasto de cada
   // lado fica na conta própria do provedor. Quem lê é o assistente na demo, a cada pedido (process.env): a chave trocada
   // no painel vale em até 1 minuto. Vazia, o assistente responde "indisponível"

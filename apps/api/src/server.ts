@@ -89,6 +89,7 @@ import {
 import { StreamTokenSigner } from './realtime/stream-token.js';
 import { docsRoutes } from './routes/docs.js';
 import { cosmosStripeRoutes } from './routes/internal/cosmos-stripe.js';
+import { billingStripeRoutes } from './routes/billing-stripe.js';
 import {
   ageVerificationConfigFromEnv,
   ageVerificationFanRoutes,
@@ -243,6 +244,11 @@ export interface ServerOptions {
   lineup?: LineupOptions;
   /** Webhook do Stripe da Cosmos AI (#993); padrão: STRIPE_WEBHOOK_SECRET do ambiente. */
   cosmos?: { stripeWebhookSecret?: string };
+  /**
+   * Webhook do Stripe da assinatura das organizações (F4 #1638); padrão: STRIPE_BILLING_WEBHOOK_SECRET e
+   * STRIPE_SECRET_KEY do ambiente.
+   */
+  billingStripe?: { webhookSecret?: string; secretKey?: string; fetchImpl?: typeof fetch };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
 }
@@ -731,6 +737,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     db: options.db,
     webhookSecret: options.cosmos?.stripeWebhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET,
     now: options.now,
+  });
+
+  // escopo próprio, como o da Cosmos: o corpo cru da assinatura do Stripe (F4 #1638)
+  app.register(billingStripeRoutes, {
+    db: options.db,
+    webhookSecret: options.billingStripe?.webhookSecret ?? process.env.STRIPE_BILLING_WEBHOOK_SECRET,
+    secretKey: options.billingStripe?.secretKey ?? process.env.STRIPE_SECRET_KEY,
+    ...(resolveEntitlements ? { invalidate: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    now: options.now,
+    fetchImpl: options.billingStripe?.fetchImpl,
   });
 
   if (options.admin?.keyHashes.length && options.db) {
