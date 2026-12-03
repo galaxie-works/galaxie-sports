@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 
-import { createKey, revokeKey, setDefaultLocale } from '@/app/[locale]/(app)/client/actions';
+import { createKey, revokeKey, setDefaultLocale, setKeyLocale } from '@/app/[locale]/(app)/client/actions';
 import { Alert, AlertDescription } from '@/components/reui/alert';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
@@ -324,6 +324,39 @@ function CreateKeyDialog({ widgets }: { widgets: { id: string; name: string }[] 
   );
 }
 
+/** Idioma de uma chave ativa, trocável na linha (#1445); revogada só mostra o valor. */
+function KeyLanguageCell({ row }: { row: KeyRow }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const k = t.client.keys;
+  const [current, setCurrent] = useState(row.defaultLocale);
+  const [pending, startTransition] = useTransition();
+  function change(locale: string | null) {
+    const previous = current;
+    setCurrent(locale);
+    startTransition(async () => {
+      const res = await setKeyLocale(row.id, locale);
+      if (!res.ok) {
+        setCurrent(previous);
+        return void toast.error(res.error ?? t.client.errors.generic);
+      }
+      toast.success(k.keyLanguageSaved);
+      router.refresh();
+    });
+  }
+  return (
+    <div className="w-48" aria-label={fill(k.keyLanguageLabel, { name: row.name })}>
+      <LocaleSelect
+        id={`key-language-${row.id}`}
+        value={current}
+        inheritLabel={k.languageInherit}
+        onChange={change}
+        disabled={pending}
+      />
+    </div>
+  );
+}
+
 function RevokeButton({ row }: { row: KeyRow }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -419,7 +452,15 @@ export function KeysPanel({
                   </TableCell>
                   <TableCell className="text-sm">{widgetName(row.widgetId)}</TableCell>
                   <TableCell className="text-sm">
-                    {row.defaultLocale ? localeLabel(row.defaultLocale) : k.languageInherit}
+                    {row.revokedAt ? (
+                      row.defaultLocale ? (
+                        localeLabel(row.defaultLocale)
+                      ) : (
+                        k.languageInherit
+                      )
+                    ) : (
+                      <KeyLanguageCell key={`${row.id}:${row.defaultLocale ?? ''}`} row={row} />
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">{f.date(row.createdAt)}</TableCell>
                   <TableCell>

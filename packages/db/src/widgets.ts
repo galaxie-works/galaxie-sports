@@ -697,6 +697,27 @@ export async function setTenantDefaultLocale(
     .where(eq(tenant.id, tenantId));
 }
 
+/**
+ * Troca o idioma padrão de uma chave ativa do tenant (#1445); null volta a herdar o do tenant. A API lê o
+ * novo valor em até 60 s. false se a chave não é do tenant ou já foi revogada.
+ */
+export async function setPublishableKeyLocale(
+  db: Database,
+  tenantId: string,
+  id: string,
+  locale: string | null,
+): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const rows = await db
+    .update(publishableKey)
+    .set({ defaultLocale: locale })
+    .where(
+      and(eq(publishableKey.id, id), eq(publishableKey.tenantId, tenantId), isNull(publishableKey.revokedAt)),
+    )
+    .returning({ id: publishableKey.id });
+  return rows.length > 0;
+}
+
 /** Todas as chaves do tenant (inclusive revogadas), das mais novas às mais antigas. */
 export async function listPublishableKeys(db: Database, tenantId: string): Promise<PublishableKeySummary[]> {
   return db

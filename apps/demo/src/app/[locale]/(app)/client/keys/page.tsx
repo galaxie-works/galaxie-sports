@@ -49,7 +49,7 @@ async function Keys() {
               timeZone={timeZone}
             />
             {/* #1445: idioma das respostas das chaves quando o pedido não diz */}
-            <TenantLanguagePanel value={defaultLocale} />
+            <TenantLanguagePanel key={`${tenant.id}:${defaultLocale ?? ''}`} value={defaultLocale} />
           </div>
         );
       }}

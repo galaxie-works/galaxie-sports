@@ -117,6 +117,7 @@ export {
   createPublishableKey,
   listPublishableKeys,
   revokePublishableKey,
+  setPublishableKeyLocale,
   verifyPublishableKey,
   touchPublishableKey,
   listActivePublishableOrigins,
