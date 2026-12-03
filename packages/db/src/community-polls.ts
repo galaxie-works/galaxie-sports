@@ -55,6 +55,38 @@ export class CommunityPollError extends Error {
   }
 }
 
+/**
+ * Canal do Postgres que avisa a API de enquete da Sala do Jogo criada ou fechada (#984), por quem quer que a grave (a
+ * rota do cliente, o painel, a regra automática). O aviso sai no commit; a API relê a enquete e manda no stream da sala.
+ * Voto não avisa por aqui: a própria rota do voto marca a enquete e o resultado sai agregado por segundo.
+ */
+export const ROOM_POLL_CHANNEL = 'chat_room_poll';
+
+/** Avisa o canal das enquetes da Sala (`<tenant>:<enquete>`). Dentro da transação, sai no commit. */
+export async function notifyRoomPoll(
+  db: Pick<Database, 'execute'>,
+  tenantId: string,
+  pollId: string,
+): Promise<void> {
+  await db.execute(sql`select pg_notify(${ROOM_POLL_CHANNEL}, ${`${tenantId}:${pollId}`})`);
+}
+
+/**
+ * Enquetes da Sala do Jogo criadas ou fechadas desde `since`: a API relê ao reconectar no canal (o aviso dado com a
+ * conexão caída se perde). Roda só na reconexão.
+ */
+export async function roomPollsChangedSince(
+  db: Pick<Database, 'execute'>,
+  since: Date,
+): Promise<{ tenantId: string; pollId: string }[]> {
+  const rows = await db.execute<{ tenant_id: string; id: string }>(sql`
+    select tenant_id, id from community.poll
+     where scope = 'room'
+       and (created_at >= ${since.toISOString()}::timestamptz or closed_at >= ${since.toISOString()}::timestamptz)
+     limit 500`);
+  return rows.map((r) => ({ tenantId: r.tenant_id, pollId: r.id }));
+}
+
 /** Cria a enquete e as opções numa transação. O craque do jogo é único por jogo e lugar: repetir devolve o mesmo. */
 export async function createPoll(
   db: Database,
@@ -116,6 +148,7 @@ export async function createPoll(
         participantId: o.participantId,
       })),
     );
+    if (input.scope === 'room') await notifyRoomPoll(tx, input.tenantId, poll.id);
     return { id: poll.id, created: true };
   });
 }
@@ -185,7 +218,8 @@ export async function closePoll(
         isNull(communityPoll.closedAt),
       ),
     )
-    .returning({ id: communityPoll.id });
+    .returning({ id: communityPoll.id, scope: communityPoll.scope });
+  if (rows[0]?.scope === 'room') await notifyRoomPoll(db, input.tenantId, rows[0].id);
   return rows.length > 0;
 }
 

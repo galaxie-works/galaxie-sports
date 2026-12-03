@@ -26,6 +26,7 @@ import {
   type FanPointsReason,
   type FanPointsSource,
 } from './schema/fan.js';
+import { isProfileFrozen } from './game-fraud.js';
 import { publishWebhookEvent } from './webhooks.js';
 
 /** Motivos que creditam (o resgate e o estorno têm função própria). */
@@ -65,6 +66,7 @@ export type FanWalletResult =
       error:
         | 'profile_not_found'
         | 'age_restricted'
+        | 'frozen'
         | 'insufficient_balance'
         | 'entry_not_found'
         | 'not_revertible'
@@ -355,6 +357,10 @@ export async function creditPoints(
       .from(fanPointsRevokedEvent)
       .where(revokedWhere(input));
     if (revoked) return { ok: false, error: 'reverted' };
+    // Perfil congelado pelo antifraude (#934) não ganha Pontos da Gamificação até alguém liberar; vem depois da
+    // repetição, que continua devolvendo o lançamento já feito
+    if (input.source === 'gamification' && (await isProfileFrozen(tx, input)))
+      return { ok: false, error: 'frozen' };
     // só cria a carteira quando vai creditar: crédito recusado não deixa carteira vazia (nem linha no Ranking)
     const current = (await lockWallet(tx, input))!;
     const entry = await apply(tx, input, current, {

@@ -30,12 +30,14 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
 import { ChatHub } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
+import { startFraudSweep } from './game/fraud.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
@@ -469,6 +471,19 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     : new MemoryReactionCounter();
   app.addHook('onReady', () => chatHub.start());
   app.addHook('onClose', () => chatHub.stop());
+  // enquete ao vivo na Sala do Jogo (#984): aviso do Postgres e resultado agregado por segundo
+  const roomPolls = options.db
+    ? new RoomPollFeed({
+        db: options.db,
+        hub: chatHub,
+        logger: app.log,
+        ...(options.now ? { now: options.now } : {}),
+      })
+    : undefined;
+  if (roomPolls) {
+    app.addHook('onReady', () => roomPolls.start());
+    app.addHook('onClose', () => roomPolls.stop());
+  }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
     publishable,
@@ -713,6 +728,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // detecção de robô (#1290), no mesmo Valkey
       ...(options.redis ? { bot: new RedisBotGuard(options.redis, prefix) } : {}),
       stream: options.chat?.stream,
+      polls: roomPolls,
     });
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
@@ -722,7 +738,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       now: options.now,
       photoCheck: options.communityPhotoCheck,
     });
-    await communityPollRoutes(instance, { db: options.db, now: options.now });
+    await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -837,7 +853,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const scorer = new GameScorer(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
     const stopSweep = startGameSweep(scorer, app.log);
-    app.addHook('onClose', async () => stopSweep());
+    // antifraude (#934): os alertas para revisão humana, a cada 15 min
+    const stopFraud = startFraudSweep(options.db, app.log);
+    app.addHook('onClose', async () => {
+      stopSweep();
+      stopFraud();
+    });
     // posts automáticos do jogo no Feed das Comunidades (#1367): tempo real e varredura de 10 min
     const autoPosts = new CommunityAutoPosts(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(autoPosts.handle);

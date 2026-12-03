@@ -23,6 +23,7 @@ import {
   type TeamPhotos,
   type TeamSeason,
   type TeamSummary,
+  sportHas,
 } from '@galaxie/contracts';
 import {
   asset,
@@ -438,8 +439,9 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         for (const [competitionId, seasonId] of pickedSeason) {
           const candidates = st.filter((r) => r.c.id === competitionId && r.season.id === seasonId);
           const first = candidates[0]!;
-          const rules =
-            team.sport === 'football' ? await ctx.rules.get(first.c.slug, first.season.year) : null;
+          const rules = sportHas(team.sport, 'rules')
+            ? await ctx.rules.get(first.c.slug, first.season.year)
+            : null;
           if (!rules?.tables.length) {
             chosen.set(competitionId, { row: first, label: defaultGroupLabel(first.s.group, locale) });
             continue;
@@ -763,7 +765,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
         // quem entrou em campo pelo time no ano (escalações), com os números somados das partidas
         const teamPid =
-          year !== undefined && p.sport === 'football'
+          year !== undefined && sportHas(p.sport, 'people')
             ? (await providerIds(db, 'participant', [p.id])).get(p.id)
             : undefined;
         const [lines, coachGames] = teamPid

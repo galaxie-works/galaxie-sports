@@ -1,3 +1,4 @@
+import { SPORTS as CANONICAL_SPORTS } from '@galaxie/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { LOCALES } from './i18n/config';
@@ -12,6 +13,20 @@ import {
   sortFamilyCompetitions,
   sportHref,
 } from './sport-families';
+
+describe('lista única dos esportes na demo (#1451)', () => {
+  it('o menu tem os esportes da lista única, cada um com ícone', () => {
+    expect(SPORTS.map((s) => s.slug).sort()).toEqual([...CANONICAL_SPORTS].sort());
+    for (const s of SPORTS) expect(s.icon, s.slug).toBeTruthy();
+  });
+
+  it('cada esporte da lista tem rótulo nos três idiomas', () => {
+    for (const locale of LOCALES) {
+      const labels = getDictionary(locale).nav.sports as Record<string, string>;
+      for (const slug of CANONICAL_SPORTS) expect(labels[slug], `${locale}: ${slug}`).toBeTruthy();
+    }
+  });
+});
 
 describe('famílias de esporte', () => {
   it('cada esporte da API está em exatamente uma família', () => {

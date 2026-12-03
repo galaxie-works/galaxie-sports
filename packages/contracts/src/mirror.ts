@@ -1,21 +1,9 @@
 import 'zod-openapi';
 import * as z from 'zod';
+import { SPORTS } from './sports.js';
 
-/** Esportes do espelho compatível (mesmos prefixos do fornecedor; docs/05 §2). */
-export const MIRROR_SPORTS = [
-  'football',
-  'afl',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'nba',
-  'american-football',
-  'rugby',
-  'volleyball',
-] as const;
+/** Esportes do espelho compatível (mesmos prefixos do fornecedor; docs/05 §2): a lista única de ./sports.ts. */
+export const MIRROR_SPORTS = SPORTS;
 export type MirrorSport = (typeof MIRROR_SPORTS)[number];
 
 /** Origem da resposta do espelho (header `x-galaxie-source`). */

@@ -6,7 +6,7 @@
  */
 import type { RelatedStatus } from '@galaxie/db';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
-import { DEFAULT_MARKET_WEIGHTS, parseMarketWeights, type QueueGroup } from './budget.js';
+import { defaultMarketWeights, parseMarketWeights, type QueueGroup } from './budget.js';
 import { languageOfCountry, type RelatedLanguage } from './queries.js';
 
 export const DEFAULT_RELATED_MARKETS: string[] = [...WTW_MARKET_CODES];
@@ -89,7 +89,7 @@ export function relatedPolicyFromEnv(env: Record<string, string | undefined> = p
   return {
     markets: markets.length ? markets : DEFAULT_RELATED_MARKETS,
     minRelevance: Math.min(100, int(env.RELATED_MIN_RELEVANCE, DEFAULT_MIN_RELEVANCE)),
-    marketWeights: parseMarketWeights(env.RELATED_MARKET_WEIGHTS) ?? { ...DEFAULT_MARKET_WEIGHTS },
+    marketWeights: parseMarketWeights(env.RELATED_MARKET_WEIGHTS) ?? { ...defaultMarketWeights() },
     maxSearchesPerEvent: int(env.RELATED_MAX_SEARCHES_PER_EVENT, DEFAULT_MAX_SEARCHES_PER_EVENT, 0),
     maxSearchesPerRun: int(env.RELATED_MAX_SEARCHES_PER_RUN, DEFAULT_MAX_SEARCHES_PER_RUN, 0),
     maxVideos: int(env.RELATED_MAX_VIDEOS, DEFAULT_MAX_VIDEOS, 1),
