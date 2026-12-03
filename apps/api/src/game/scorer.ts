@@ -188,7 +188,10 @@ async function eventMissed(
 }
 
 /** Alguma Conquista de momento lê um complemento do fornecedor que o jogo ainda não tem? */
-export function waitsForComplement(candidates: readonly GameActiveAchievement[], match: FootballMatch): boolean {
+export function waitsForComplement(
+  candidates: readonly GameActiveAchievement[],
+  match: FootballMatch,
+): boolean {
   return candidates.some((a) => {
     switch ((a.rule as { fact?: string }).fact) {
       case 'fight.result':
