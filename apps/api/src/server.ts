@@ -32,6 +32,7 @@ import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
+import { startCampaignSweep } from './game/campaigns.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
@@ -881,9 +882,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const stopSweep = startGameSweep(scorer, app.log);
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
     const stopFraud = startFraudSweep(options.db, app.log);
+    // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min
+    const stopCampaigns = startCampaignSweep(options.db, app.log);
     app.addHook('onClose', async () => {
       stopSweep();
       stopFraud();
+      stopCampaigns();
     });
   }
 

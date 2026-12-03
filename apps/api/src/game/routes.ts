@@ -24,7 +24,12 @@ import {
   GameFanParams,
   GameRankingServerQuery,
   AchievementEarnersQuery,
+  CampaignParams,
+  CampaignRegulationQuery,
   type AchievementCatalog,
+  type CampaignRegulation,
+  type Campaigns,
+  type FanPrizes,
   type AchievementEarners,
   type FanAchievements,
   type FanCards,
@@ -40,6 +45,10 @@ import {
   activeAchievements,
   readAchievementEarners,
   event,
+  listPublicCampaigns,
+  readCampaignRegulation,
+  readFanPrizes,
+  WebhookSecretBox,
   readFanAchievements,
   readFanCards,
   levelForPoints,
@@ -73,6 +82,8 @@ const PREDICTABLE_STATUSES = new Set(['scheduled', 'postponed']);
 export interface GameRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Cofre dos códigos de Prêmio (a KEK dos webhooks); padrão: lido do ambiente. */
+  secrets?: WebhookSecretBox | undefined;
 }
 
 /** O Palpite no formato da API (camelCase do corpo) para o das regras e de volta. */
@@ -150,6 +161,17 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     return deps.db;
   };
   const now = () => deps.now?.() ?? new Date();
+  let secrets: WebhookSecretBox | null | undefined = deps.secrets;
+  const box = () => {
+    if (secrets === undefined) {
+      try {
+        secrets = WebhookSecretBox.fromEnv();
+      } catch {
+        secrets = null;
+      }
+    }
+    return secrets;
+  };
 
   /** Torcedor com o módulo ligado e o Perfil ativo; devolve o programa (cliente + país). */
   async function fanProgram(tenantId: string, profileId: string) {
@@ -430,4 +452,88 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       return out;
     },
   );
+
+  // ─── Campanha e Prêmios (#941, #945) ───
+
+  app.get('/v1/campaigns', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const rows = await listPublicCampaigns(db(), program);
+    reply.header('cache-control', 'private, max-age=60');
+    const out: Campaigns = {
+      data: {
+        program_country: program.programCountry,
+        campaigns: rows.map((c) => ({
+          id: c.id,
+          status: c.status as 'published' | 'closed',
+          basis: c.basis,
+          period: c.period,
+          starts_at: c.startsAt?.toISOString() ?? null,
+          ends_at: c.endsAt?.toISOString() ?? null,
+          title: c.title,
+          description: c.description,
+          currency: c.currency,
+          sponsor_id: c.sponsorId,
+          prizes: c.prizes.map((p) => ({
+            id: p.id,
+            kind: p.kind,
+            name: p.name,
+            description: p.description,
+            unit_value: p.unitValue,
+            trigger: p.trigger,
+            rank_from: p.rankFrom,
+            rank_to: p.rankTo,
+            level: p.level,
+            achievement_id: p.achievementId,
+            step: p.step,
+            quantity: p.quantity,
+          })),
+        })),
+      },
+    };
+    return out;
+  });
+
+  app.get(
+    '/v1/campaigns/:campaignId/regulation',
+    { config: { fan: true, age: 'read' } },
+    async (request, reply) => {
+      const fan = request.fan!;
+      const { campaignId } = parseInput(CampaignParams, request.params);
+      const { locale } = parseInput(CampaignRegulationQuery, request.query);
+      const program = await fanProgram(fan.tenantId, fan.profileId);
+      const r = await readCampaignRegulation(db(), { ...program, campaignId, locale });
+      if (!r) throw problems.notFound('Campanha');
+      reply.header('cache-control', 'private, max-age=300');
+      const out: CampaignRegulation = {
+        data: { campaign_id: campaignId, version: r.version, locale: r.locale, body: r.body },
+      };
+      return out;
+    },
+  );
+
+  app.get('/v1/fans/me/prizes', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const rows = await readFanPrizes(db(), box(), { ...program, profileId: fan.profileId });
+    reply.header('cache-control', 'no-store');
+    const out: FanPrizes = {
+      data: {
+        program_country: program.programCountry,
+        prizes: rows.map((r) => ({
+          award_id: r.awardId,
+          campaign_id: r.campaignId,
+          campaign_title: r.campaignTitle,
+          prize_id: r.prizeId,
+          kind: r.kind,
+          name: r.name,
+          status: r.status,
+          position: r.position,
+          awarded_at: r.awardedAt.toISOString(),
+          code: r.code,
+        })),
+      },
+    };
+    return out;
+  });
 }

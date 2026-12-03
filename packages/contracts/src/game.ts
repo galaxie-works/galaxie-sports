@@ -306,6 +306,109 @@ export const AchievementCatalog = z
   .meta({ id: 'AchievementCatalog' });
 export type AchievementCatalog = z.infer<typeof AchievementCatalog>;
 
+// ─── Campanha e Prêmios (#941, #945) ───
+
+const PrizeKind = z.enum(['physical', 'coupon', 'ticket', 'experience', 'badge']).meta({
+  description: '`badge` é só um selo, sem valor. Quem entrega os outros é o cliente.',
+});
+const PrizeTrigger = z.enum(['rank', 'level', 'achievement_step']);
+
+const CampaignPrizeView = z.object({
+  id: z.uuid(),
+  kind: PrizeKind,
+  name: GameI18nView,
+  description: GameI18nView,
+  unit_value: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .meta({ description: 'Valor de referência por unidade, na moeda.' }),
+  trigger: PrizeTrigger,
+  rank_from: z.number().int().positive().nullable(),
+  rank_to: z.number().int().positive().nullable(),
+  level: z.number().int().positive().nullable(),
+  achievement_id: z.string().nullable(),
+  step: z.number().int().min(1).max(5).nullable(),
+  quantity: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .meta({ description: 'Unidades por ordem de chegada; `null` = sem fim.' }),
+});
+
+export const Campaigns = z
+  .object({
+    data: z.object({
+      program_country: z.string().length(2),
+      campaigns: z.array(
+        z.object({
+          id: z.uuid(),
+          status: z.enum(['published', 'closed']),
+          basis: z.enum(['ranking_month', 'ranking_year', 'achievements']),
+          period: z.string().nullable().meta({ description: 'Mês (`AAAA-MM`) ou ano do Ranking.' }),
+          starts_at: z.iso.datetime().nullable(),
+          ends_at: z.iso.datetime().nullable(),
+          title: GameI18nView,
+          description: GameI18nView,
+          currency: z.string().length(3),
+          sponsor_id: z.uuid().nullable(),
+          prizes: z.array(CampaignPrizeView),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'Campaigns' });
+export type Campaigns = z.infer<typeof Campaigns>;
+
+export const CampaignParams = z.object({ campaignId: z.uuid() });
+export const CampaignRegulationQuery = z.object({
+  locale: z.enum(['pt', 'es', 'en']).default('pt'),
+});
+
+export const CampaignRegulation = z
+  .object({
+    data: z.object({
+      campaign_id: z.uuid(),
+      version: z.number().int().positive(),
+      locale: z
+        .enum(['pt', 'es', 'en'])
+        .meta({ description: 'O idioma entregue (cai no pt quando falta o pedido).' }),
+      body: z.string(),
+    }),
+  })
+  .meta({ id: 'CampaignRegulation' });
+export type CampaignRegulation = z.infer<typeof CampaignRegulation>;
+
+export const FanPrizes = z
+  .object({
+    data: z.object({
+      program_country: z.string().length(2),
+      prizes: z.array(
+        z.object({
+          award_id: z.uuid(),
+          campaign_id: z.uuid(),
+          campaign_title: GameI18nView,
+          prize_id: z.uuid(),
+          kind: PrizeKind,
+          name: GameI18nView,
+          status: z.enum(['awarded', 'pending_client', 'delivered']).meta({
+            description:
+              '`pending_client`: o Titular da Conta não foi informado como adulto; o cliente resolve.',
+          }),
+          position: z.number().int().positive().nullable(),
+          awarded_at: z.iso.datetime(),
+          code: z.string().nullable().meta({
+            description:
+              'Código do lote (cupom, ingresso). Só para Perfil 18+, com o Prêmio atribuído ou entregue.',
+          }),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'FanPrizes' });
+export type FanPrizes = z.infer<typeof FanPrizes>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
@@ -453,6 +556,42 @@ export const gamePaths: ZodOpenApiPathsObject = {
       security: fanAuth,
       requestParams: { path: RankingParams },
       responses: { '200': { description: 'OK', content: json(MyRanking) }, ...common },
+    },
+  },
+  '/v1/campaigns': {
+    get: {
+      summary: 'Campanhas do programa',
+      description:
+        'Campanhas publicadas (e as fechadas nos últimos 60 dias) do programa do torcedor, com os Prêmios. Sempre ' +
+        'grátis: sem compra, sem entrada paga e sem sorteio.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(Campaigns) }, ...common },
+    },
+  },
+  '/v1/campaigns/{campaignId}/regulation': {
+    get: {
+      summary: 'Regulamento da Campanha',
+      description: 'O regulamento vigente, no idioma pedido (cai no pt quando falta).',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CampaignParams, query: CampaignRegulationQuery },
+      responses: {
+        '200': { description: 'OK', content: json(CampaignRegulation) },
+        '404': problem('Campanha não encontrada (NOT_FOUND)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/me/prizes': {
+    get: {
+      summary: 'Meus Prêmios',
+      description:
+        'Prêmios da Conta do torcedor no programa. O Perfil pontua; o Titular recebe. O código do lote só aparece ' +
+        'para Perfil 18+.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(FanPrizes) }, ...common },
     },
   },
 };
