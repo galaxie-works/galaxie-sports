@@ -4,10 +4,12 @@
  * montado aqui com o modelo do `@galaxie/game-rules` (o mesmo texto que a publicação grava).
  */
 import {
+  campaignChecklist,
   listCampaignAwards,
   listGameCatalog,
   listGamePrograms,
   listTenantCampaigns,
+  type CampaignCheckItem,
   type CampaignPolicy,
   type GameProgramView,
   type TenantCampaignView,
@@ -44,12 +46,20 @@ export async function campaignPolicy(tenantId: string, country: string): Promise
       hardening: (c.hardening as PolicyHardening | null) ?? null,
     })),
   );
-  if (!resolved) return { currency: 'USD', maxValue: 0, legalClassificationRequired: true, missing: true };
+  if (!resolved)
+    return {
+      currency: 'USD',
+      maxValue: 0,
+      legalClassificationRequired: true,
+      excludedRegions: [],
+      missing: true,
+    };
   const p = resolved.policy;
   return {
     currency: p.currency,
     maxValue: p.prizeCampaign.maxValue,
     legalClassificationRequired: p.prizeCampaign.legalClassificationRequired,
+    excludedRegions: p.prizeCampaign.excludedRegions,
     missing: false,
   };
 }
@@ -59,6 +69,8 @@ export function regulationTexts(input: {
   campaign: TenantCampaignView;
   organizer: string;
   sponsor: string | null;
+  /** Regiões excluídas pela ficha do país, que entram no regulamento (#1730). */
+  excludedRegions: readonly string[];
   achievementNames: Record<string, Partial<Record<RegulationLocale, string>>>;
 }): Record<RegulationLocale, string> {
   const c = input.campaign;
@@ -77,6 +89,7 @@ export function regulationTexts(input: {
         currency: c.currency,
         sponsor: input.sponsor,
         legalClassification: c.legalClassification,
+        excludedRegions: input.excludedRegions,
         timeZone: countryTimeZone(c.programCountry),
         prizes: c.prizes.map((p) => ({
           kind: p.kind,
@@ -131,6 +144,8 @@ export interface CampaignsOverview {
   open: {
     id: string;
     regulation: Record<RegulationLocale, string>;
+    /** Lista de checagem da ficha do país (#1730); os itens `confirm` o organizador marca ao publicar. */
+    checklist: CampaignCheckItem[];
     awards: {
       awardId: string;
       prizeId: string;
@@ -198,8 +213,10 @@ export async function campaignsOverview(
         campaign: current,
         organizer,
         sponsor: sponsors.find((s) => s.id === current.sponsorId)?.name ?? null,
+        excludedRegions: policy.excludedRegions,
         achievementNames: Object.fromEntries(achievements.map((a) => [a.id, a.name])),
       }),
+      checklist: campaignChecklist(policy, current),
       awards: awards.map((w) => ({
         awardId: w.awardId,
         prizeId: w.prizeId,

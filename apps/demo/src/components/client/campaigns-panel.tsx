@@ -437,6 +437,15 @@ function CampaignDetail({
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [classification, setClassification] = useState(c.legalClassification ?? '');
   const [organizer, setOrganizer] = useState(c.organizerAccepted);
+  // itens da lista de checagem do país que só o organizador confirma (#1730)
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const K = T.checklist;
+  const checks = detail.checklist.map((i) => ({
+    ...i,
+    state: i.confirm && i.state === 'pending' && confirmed.includes(i.key) ? ('done' as const) : i.state,
+  }));
+  const checklistPending = checks.some((i) => i.state === 'pending');
+  const regions = (data.policy?.excludedRegions ?? []).join(', ');
 
   return (
     <div className="flex flex-col gap-4">
@@ -606,6 +615,55 @@ function CampaignDetail({
         </Frame>
       ) : null}
 
+      {draft ? (
+        <Frame>
+          <FramePanel className="p-0">
+            <FrameHeader className="flex flex-col gap-1 p-4">
+              <FrameTitle>{K.title}</FrameTitle>
+              <FrameDescription>{K.description}</FrameDescription>
+            </FrameHeader>
+            <ul className="flex flex-col divide-y border-t">
+              {checks.map((i) => {
+                const text = fill(K.items[i.key], { regions });
+                return (
+                  <li key={i.key} className="flex items-start justify-between gap-3 p-4 text-sm">
+                    {i.confirm && i.state !== 'not_applicable' ? (
+                      <label className="flex items-start gap-2">
+                        <Checkbox
+                          checked={confirmed.includes(i.key)}
+                          onCheckedChange={(v) =>
+                            setConfirmed((prev) =>
+                              v === true ? [...prev, i.key] : prev.filter((k) => k !== i.key),
+                            )
+                          }
+                        />
+                        <span>{text}</span>
+                      </label>
+                    ) : (
+                      <span className={i.state === 'not_applicable' ? 'text-muted-foreground' : undefined}>
+                        {text}
+                      </span>
+                    )}
+                    <Badge
+                      className="shrink-0"
+                      variant={
+                        i.state === 'done'
+                          ? 'success-light'
+                          : i.state === 'pending'
+                            ? 'warning-light'
+                            : 'secondary'
+                      }
+                    >
+                      {i.state === 'done' ? K.done : i.state === 'pending' ? K.pending : K.na}
+                    </Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </FramePanel>
+        </Frame>
+      ) : null}
+
       <Frame>
         <FramePanel className="p-0">
           <FrameHeader className="flex flex-col gap-1 p-4">
@@ -632,10 +690,10 @@ function CampaignDetail({
             {draft ? (
               <div className="mt-4 flex justify-end">
                 <Button
-                  disabled={pending || c.prizes.length === 0 || data.policy?.missing}
+                  disabled={pending || c.prizes.length === 0 || data.policy?.missing || checklistPending}
                   onClick={() => {
                     if (!window.confirm(T.publish.ask)) return;
-                    run(() => publishCampaignAction({ campaignId: c.id }), T.publish.published);
+                    run(() => publishCampaignAction({ campaignId: c.id, confirmed }), T.publish.published);
                   }}
                 >
                   {T.publish.button}

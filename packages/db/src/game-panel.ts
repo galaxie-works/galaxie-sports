@@ -22,6 +22,8 @@ export { ensureGameProgram } from './game.js';
 export {
   addPrizeCodes,
   cancelCampaign,
+  CAMPAIGN_CHECKS,
+  campaignChecklist,
   checkPrize,
   classifyCampaign,
   createCampaign,
@@ -31,6 +33,8 @@ export {
   publishCampaign,
   removePrize,
   savePrize,
+  type CampaignCheckItem,
+  type CampaignCheckKey,
   type CampaignError,
   type CampaignLocale,
   type CampaignPolicy,

@@ -115,6 +115,25 @@ export default defineMessages(
       description:
         'Gerado pelo modelo a partir das escolhas acima, nos três idiomas. Revise com o seu jurídico antes de publicar; a versão publicada fica guardada.',
     },
+    checklist: {
+      title: 'Lista de checagem do país',
+      description:
+        'Gerada da ficha do país do programa. A publicação fica travada enquanto houver item pendente.',
+      pending: 'Pendente',
+      done: 'Feito',
+      na: 'Não se aplica',
+      items: {
+        legal_classification: 'A Campanha com prêmio foi classificada pelo jurídico?',
+        organizer: 'O organizador declarou que organiza e entrega os Prêmios?',
+        prize_cap: 'Os Prêmios respeitam o valor máximo do país?',
+        raffle:
+          'Tem autorização, se for sorteio? Os Prêmios nunca usam sorteio, então não há o que autorizar.',
+        excluded_regions:
+          'Confirmo que a Campanha não vale e nenhum Prêmio é entregue a quem reside em: {regions}. O regulamento já traz essa exclusão.',
+        minimum_age:
+          'Idade mínima: o Prêmio só é entregue ao Titular maior de idade, e a plataforma confere isso na entrega.',
+      },
+    },
     publish: {
       button: 'Publicar Campanha',
       ask: 'Publicar? Depois disso os Prêmios e o regulamento não mudam mais, e a Campanha aparece no app.',
@@ -156,6 +175,7 @@ export default defineMessages(
       prize_not_found: 'Prêmio não encontrado.',
       legal_classification_required: 'Preencha a classificação jurídica antes de publicar.',
       organizer_required: 'Declare que você organiza a Campanha antes de publicar.',
+      checklist_pending: 'Resolva os itens pendentes da lista de checagem do país antes de publicar.',
       regulation_required: 'O regulamento está vazio.',
       no_prizes: 'Acrescente pelo menos um Prêmio.',
       rank_overlap: 'Duas faixas de posição se sobrepõem.',
@@ -275,6 +295,25 @@ export default defineMessages(
         description:
           'Generated from the template using the choices above, in three languages. Review them with your legal team before publishing; the published version is kept.',
       },
+      checklist: {
+        title: 'Country checklist',
+        description:
+          "Generated from the program country's rules. Publishing stays locked while any item is pending.",
+        pending: 'Pending',
+        done: 'Done',
+        na: 'Not applicable',
+        items: {
+          legal_classification: 'Has your legal team classified the prize Campaign?',
+          organizer: 'Has the organizer declared that it runs the Campaign and delivers the Prizes?',
+          prize_cap: "Do the Prizes stay within the country's maximum value?",
+          raffle:
+            'Is there an authorization, if it is a drawing? Prizes never use drawings, so there is nothing to authorize.',
+          excluded_regions:
+            'I confirm the Campaign is void and no Prize is delivered to residents of: {regions}. The rules already state this exclusion.',
+          minimum_age:
+            'Minimum age: the Prize is only delivered to an adult account holder, and the platform checks this at delivery.',
+        },
+      },
       publish: {
         button: 'Publish Campaign',
         ask: 'Publish? After that the Prizes and rules no longer change, and the Campaign shows up in the app.',
@@ -316,6 +355,7 @@ export default defineMessages(
         prize_not_found: 'Prize not found.',
         legal_classification_required: 'Fill in the legal classification before publishing.',
         organizer_required: 'Declare that you organize the Campaign before publishing.',
+        checklist_pending: 'Resolve the pending items on the country checklist before publishing.',
         regulation_required: 'The rules are empty.',
         no_prizes: 'Add at least one Prize.',
         rank_overlap: 'Two position ranges overlap.',
@@ -439,6 +479,25 @@ export default defineMessages(
         description:
           'Generado por la plantilla a partir de las opciones de arriba, en tres idiomas. Revísalo con tu equipo legal antes de publicar; la versión publicada queda guardada.',
       },
+      checklist: {
+        title: 'Lista de verificación del país',
+        description:
+          'Generada a partir de la ficha del país del programa. La publicación queda bloqueada mientras haya un ítem pendiente.',
+        pending: 'Pendiente',
+        done: 'Hecho',
+        na: 'No aplica',
+        items: {
+          legal_classification: '¿Tu equipo jurídico clasificó la Campaña con premio?',
+          organizer: '¿El organizador declaró que organiza la Campaña y entrega los Premios?',
+          prize_cap: '¿Los Premios respetan el valor máximo del país?',
+          raffle:
+            '¿Hay autorización, si es un sorteo? Los Premios nunca usan sorteo, así que no hay nada que autorizar.',
+          excluded_regions:
+            'Confirmo que la Campaña no es válida y no se entrega ningún Premio a residentes de: {regions}. El reglamento ya incluye esta exclusión.',
+          minimum_age:
+            'Edad mínima: el Premio solo se entrega al Titular mayor de edad, y la plataforma lo verifica en la entrega.',
+        },
+      },
       publish: {
         button: 'Publicar Campaña',
         ask: '¿Publicar? Después los Premios y el reglamento ya no cambian, y la Campaña aparece en la app.',
@@ -481,6 +540,8 @@ export default defineMessages(
         prize_not_found: 'No se encontró el Premio.',
         legal_classification_required: 'Completa la clasificación jurídica antes de publicar.',
         organizer_required: 'Declara que organizas la Campaña antes de publicar.',
+        checklist_pending:
+          'Resuelve los ítems pendientes de la lista de verificación del país antes de publicar.',
         regulation_required: 'El reglamento está vacío.',
         no_prizes: 'Agrega al menos un Premio.',
         rank_overlap: 'Dos rangos de posición se superponen.',

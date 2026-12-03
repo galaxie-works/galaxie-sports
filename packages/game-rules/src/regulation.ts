@@ -31,6 +31,8 @@ export interface RegulationInput {
   currency: string;
   sponsor?: string | null;
   legalClassification?: string | null;
+  /** Estados ou regiões em que a Campanha não vale (ficha do país, #1730). */
+  excludedRegions?: readonly string[];
   prizes: readonly RegulationPrize[];
   /** Fuso do programa, para as datas. */
   timeZone: string;
@@ -49,6 +51,7 @@ const T = {
       `2. Quem participa. Torcedores com cadastro ativo no programa do organizador no país ${country}, ` +
       'nas faixas de idade que a lei do país permite. Participar é grátis: não há compra, pagamento, taxa de ' +
       'inscrição nem qualquer elemento de sorte.',
+    excluded: (r: string) => `A Campanha não vale para participantes residentes em: ${r}.`,
     periodMonth: (p: string) => `3. Período. O Ranking do mês ${p}, no fuso do país do programa.`,
     periodYear: (p: string) => `3. Período. O Ranking do ano ${p}, no fuso do país do programa.`,
     window: (a: string, b: string) => `3. Período. De ${a} a ${b}, no fuso do país do programa.`,
@@ -94,6 +97,7 @@ const T = {
       `2. Quién participa. Hinchas con registro activo en el programa del organizador en el país ${country}, ` +
       'en las franjas de edad que la ley del país permite. Participar es gratis: no hay compra, pago, cuota de ' +
       'inscripción ni ningún elemento de azar.',
+    excluded: (r: string) => `La Campaña no es válida para participantes residentes en: ${r}.`,
     periodMonth: (p: string) =>
       `3. Período. El Ranking del mes ${p}, en el huso horario del país del programa.`,
     periodYear: (p: string) =>
@@ -143,6 +147,7 @@ const T = {
       `2. Eligibility. Fans with an active account in the organizer's program in ${country}, within the age ` +
       'ranges the local law allows. Participation is free: no purchase, payment or entry fee, and no element of ' +
       'chance.',
+    excluded: (r: string) => `The Campaign is void for participants residing in: ${r}.`,
     periodMonth: (p: string) => `3. Period. The ${p} monthly Ranking, in the program country's time zone.`,
     periodYear: (p: string) => `3. Period. The ${p} yearly Ranking, in the program country's time zone.`,
     window: (a: string, b: string) => `3. Period. From ${a} to ${b}, in the program country's time zone.`,
@@ -221,6 +226,7 @@ export function buildRegulation(input: RegulationInput, locale: RegulationLocale
     ...head,
     '',
     t.who(input.country),
+    ...(input.excludedRegions?.length ? [t.excluded(input.excludedRegions.join(', '))] : []),
     '',
     period,
     '',

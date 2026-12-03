@@ -58,4 +58,16 @@ describe('regulamento gerado (#945)', () => {
     expect(txt).toContain('Degrau 4 da Conquista "Fiel"');
     expect(txt).toContain('por ordem de chegada');
   });
+
+  it('lista as regiões excluídas pela ficha do país (#1730)', () => {
+    expect(buildRegulation(base, 'pt')).not.toContain('não vale para participantes residentes');
+    const r = { ...base, excludedRegions: ['Quebec', 'Porto Rico'] };
+    expect(buildRegulation(r, 'pt')).toContain(
+      'não vale para participantes residentes em: Quebec, Porto Rico.',
+    );
+    expect(buildRegulation(r, 'es')).toContain(
+      'no es válida para participantes residentes en: Quebec, Porto Rico.',
+    );
+    expect(buildRegulation(r, 'en')).toContain('void for participants residing in: Quebec, Porto Rico.');
+  });
 });
