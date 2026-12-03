@@ -96,7 +96,7 @@ describe('runLots', () => {
   });
 });
 
-describe('carga.historica', () => {
+describe('load.historical', () => {
   const lots = cargaLots({ etapas: ['temporadas', 'detalhes', 'pessoas'] }, [71, 13]);
 
   function fakeDeps(script: (lot: CargaLot, call: number) => Awaited<ReturnType<CargaDeps['run']>>) {
@@ -247,7 +247,7 @@ describe('carga.historica', () => {
   });
 });
 
-describe('assets.espelhar', () => {
+describe('assets.mirror', () => {
   const report = (over: Partial<MirrorReport>): MirrorReport => ({
     pending: 0,
     stored: 0,
@@ -364,7 +364,7 @@ describe('assets.espelhar', () => {
 });
 
 describe('backfills', () => {
-  it('backfill.normalizar: um lote por endpoint, retomando do checkpoint', async () => {
+  it('backfill.normalize: um lote por endpoint, retomando do checkpoint', async () => {
     const ran: string[] = [];
     const deps = {
       endpoints: async () => [
@@ -405,7 +405,7 @@ describe('backfills', () => {
     expect((last(previa).previa as { resumo: string }).resumo).toMatch(/Sem raw: \/odds/);
   });
 
-  it('backfill.tabelas: lotes de temporadas com id pelo conteúdo', async () => {
+  it('backfill.standings: lotes de temporadas com id pelo conteúdo', async () => {
     const ids = Array.from(
       { length: 45 },
       (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,

@@ -9,6 +9,7 @@
  */
 import { modelPricingWarnings, PRICES_CHECKED_BY_PROVIDER } from '@galaxie/ai-ledger/pricing';
 import {
+  AI_FUNCTIONS,
   AI_CREDIT_CHECK,
   API_PLAN_DAILY_LIMITS,
   AI_CALL_BANDS,
@@ -424,11 +425,9 @@ const AI_MODELS_IN_USE_KEYS = [
   'AI_MODEL_LIGHT',
   'AI_MODEL_STANDARD',
   'AI_MODEL_RESEARCH',
-  'AI_REVIEW_MODEL',
-  'AI_CHANNELS_MODEL',
-  'AI_MATCH_CHANNEL_MODEL',
-  'AI_RIGHTS_MODEL',
-] as const;
+  // o modelo de cada função (#1439)
+  ...AI_FUNCTIONS.map((f) => f.modelKey),
+];
 
 /**
  * Avisos da tabela de preços sem derrubar o painel: AI_MODEL_PRICES inválido (ex.: vindo do env, que o painel não

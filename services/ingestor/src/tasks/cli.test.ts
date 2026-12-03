@@ -9,7 +9,7 @@ const NOW = new Date('2026-11-02T12:00:00Z');
 function row(over: Partial<TaskRow> = {}): TaskRow {
   return {
     id: '019a0000-0000-7000-8000-000000000001',
-    type: 'exemplo.eco',
+    type: 'example.echo',
     status: 'pending',
     params: { mensagem: 'oi', repeticoes: 3 },
     priority: 0,
@@ -59,7 +59,7 @@ describe('gs tarefa enfileirar', () => {
     });
     const code = await run(
       'enfileirar',
-      'exemplo.eco',
+      'example.echo',
       '--param',
       'mensagem=olá=mundo',
       '--param',
@@ -72,7 +72,7 @@ describe('gs tarefa enfileirar', () => {
     expect(ops.requestTask).toHaveBeenCalledWith(
       db,
       {
-        type: 'exemplo.eco',
+        type: 'example.echo',
         params: { mensagem: 'olá=mundo', repeticoes: 5 },
         priority: 10,
         previa: true,
@@ -85,7 +85,7 @@ describe('gs tarefa enfileirar', () => {
 
   it('--json devolve o resultado em JSON', async () => {
     const { out, run } = setup();
-    expect(await run('enfileirar', 'exemplo.eco', '--param', 'mensagem=oi', '--json')).toBe(0);
+    expect(await run('enfileirar', 'example.echo', '--param', 'mensagem=oi', '--json')).toBe(0);
     expect(JSON.parse(out.join('\n'))).toEqual({ id: 'nova', previa: false });
   });
 
@@ -104,8 +104,8 @@ describe('gs tarefa enfileirar', () => {
   it('uso errado sai com 2', async () => {
     const { err, run } = setup();
     expect(await run('enfileirar')).toBe(2);
-    expect(await run('enfileirar', 'exemplo.eco', '--param', 'semigual')).toBe(1);
-    expect(await run('enfileirar', 'exemplo.eco', '--prioridade', 'alta')).toBe(2);
+    expect(await run('enfileirar', 'example.echo', '--param', 'semigual')).toBe(1);
+    expect(await run('enfileirar', 'example.echo', '--prioridade', 'alta')).toBe(2);
     expect(await run('voar')).toBe(2);
     expect(await run('listar', '--nao-existe')).toBe(2);
     expect(err.join('\n')).toMatch(/--prioridade espera um número inteiro/);
@@ -188,7 +188,7 @@ describe('gs tarefa ver', () => {
     const { out, run } = setup({ getTask: vi.fn(async () => detail) });
     expect(await run('ver', detail.id)).toBe(0);
     const text = out.join('\n');
-    expect(text).toMatch(/tipo\s+exemplo\.eco \(prévia\)/);
+    expect(text).toMatch(/tipo\s+example\.echo \(prévia\)/);
     expect(text).toMatch(/estado\s+concluída, aguarda aprovação/);
     expect(text).toMatch(/params\s+\{"mensagem":"oi","repeticoes":3\}/);
     expect(text).toMatch(/lotes: 3/);
@@ -237,7 +237,7 @@ describe('gs tarefa tipos', () => {
     const { out, run } = setup();
     expect(await run('tipos')).toBe(0);
     const text = out.join('\n');
-    expect(text).toMatch(/^exemplo\.eco \(prévia\)/);
+    expect(text).toMatch(/^example\.echo \(prévia\)/);
     expect(text).toMatch(/--param mensagem=<string>\s+Texto que a tarefa devolve/);
     expect(text).toMatch(/--param repeticoes=<integer> \(opcional\).*\[padrão 3\]/);
   });

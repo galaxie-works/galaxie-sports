@@ -57,7 +57,7 @@ const FAN_PLAY = { fan: true, age: 'react', fanBucket: { name: 'bracket', perMin
 const BRACKET_SPORTS: ReadonlySet<string> = new Set(['football', 'basketball', 'nba']);
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Chaveamento recusado', detail, {
+  new ProblemError(409, 'CONFLICT', 'Bracket refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -89,7 +89,7 @@ const entryView = (e: BracketEntryRow): CommunityBracketEntry => ({
 function secretTenant(request: FastifyRequest): TenantContext {
   const t = request.tenant!;
   if (t.keyKind !== 'secret' || !t.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
   return t;
 }
 
@@ -111,9 +111,11 @@ export async function communityBracketRoutes(
       .from(competition)
       .where(eq(competition.id, body.competition_id))
       .limit(1);
-    if (!c) throw problems.notFound('Competição');
+    if (!c) throw problems.notFound('Competition');
     if (!BRACKET_SPORTS.has(c.sport))
-      throw problems.invalidParams([{ path: 'competition_id', message: 'bolão só de futebol e basquete' }]);
+      throw problems.invalidParams([
+        { path: 'competition_id', message: 'bracket contests are for football and basketball only' },
+      ]);
     const [s] = await database
       .select({ id: season.id, year: season.year, label: season.label })
       .from(season)
@@ -125,7 +127,7 @@ export async function communityBracketRoutes(
       )
       .orderBy(desc(season.year))
       .limit(1);
-    if (!s) throw problems.notFound('Temporada');
+    if (!s) throw problems.notFound('Season');
 
     const { body: bracket } = await loadSeasonBracket(deps.ctx, { competition: c, season: s }, 'en', 'UTC');
     // a 1ª fase do bolão: a primeira fase ainda por começar, com todos os confrontos definidos (a fase preliminar já
@@ -142,13 +144,13 @@ export async function communityBracketRoutes(
         throw new ProblemError(
           409,
           'CONFLICT',
-          'Mata-mata já começou',
-          'O bolão abre antes do primeiro jogo.',
+          'Knockout already started',
+          'The bracket contest opens before the first game.',
         );
       throw problems.invalidParams([
         {
           path: 'competition_id',
-          message: 'a fase do mata-mata precisa ter todos os confrontos definidos, em número potência de 2',
+          message: 'the knockout round needs every tie defined, in a power of 2',
         },
       ]);
     }
@@ -163,14 +165,19 @@ export async function communityBracketRoutes(
         asked.some((k) => !real.has(k))
       )
         throw problems.invalidParams([
-          { path: 'slots', message: 'precisa ter os mesmos confrontos da 1ª fase' },
+          { path: 'slots', message: 'must have the same ties as the first round' },
         ]);
       slots = body.slots.map((x) => [x.home_id, x.away_id]);
     }
     const starts = ties.flatMap((t) => t.legs.map((l) => Date.parse(l.starts_at))).filter(Number.isFinite);
     const locksAt = new Date(Math.min(...starts));
     if (!starts.length)
-      throw new ProblemError(409, 'CONFLICT', 'Mata-mata já começou', 'O bolão abre antes do primeiro jogo.');
+      throw new ProblemError(
+        409,
+        'CONFLICT',
+        'Knockout already started',
+        'The bracket contest opens before the first game.',
+      );
     try {
       const row = await createBracketContest(database, {
         tenantId: tenant.tenantId,
@@ -187,18 +194,21 @@ export async function communityBracketRoutes(
     } catch (err) {
       if (err instanceof CommunityBracketError) {
         if (err.code === 'exists')
-          throw new ProblemError(409, 'CONFLICT', 'Bolão já existe', 'Já há um bolão nesta temporada.');
+          throw new ProblemError(
+            409,
+            'CONFLICT',
+            'Bracket contest already exists',
+            'There is already a bracket contest for this season.',
+          );
         if (err.code === 'started')
           throw new ProblemError(
             409,
             'CONFLICT',
-            'Mata-mata já começou',
-            'O bolão abre antes do primeiro jogo.',
+            'Knockout already started',
+            'The bracket contest opens before the first game.',
           );
         if (err.code === 'bad_slots')
-          throw problems.invalidParams([
-            { path: 'slots', message: 'confrontos repetidos ou fora de potência de 2' },
-          ]);
+          throw problems.invalidParams([{ path: 'slots', message: 'repeated ties, or not a power of 2' }]);
       }
       throw err;
     }
@@ -227,7 +237,7 @@ export async function communityBracketRoutes(
   async function fanContest(fan: { tenantId: string }, contestId: string) {
     await gate.requireModule(fan.tenantId);
     const contest = await getBracketContest(db(), fan.tenantId, contestId);
-    if (!contest) throw problems.notFound('Bolão');
+    if (!contest) throw problems.notFound('Bracket contest');
     return contest;
   }
 
@@ -260,7 +270,7 @@ export async function communityBracketRoutes(
         now: now(),
       });
       if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-        throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+        throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
       try {
         const entry = await saveBracketEntry(db(), {
           tenantId: fan.tenantId,
@@ -273,10 +283,10 @@ export async function communityBracketRoutes(
       } catch (err) {
         if (err instanceof CommunityBracketError) {
           if (err.code === 'locked')
-            throw refuse('locked', 'O mata-mata já começou: o chaveamento está fechado.');
+            throw refuse('locked', 'The knockout already started: the bracket is locked.');
           if (err.code === 'bad_shape' || err.code === 'bad_pick')
-            throw refuse('bad_picks', 'Escolha um vencedor por confronto, fase a fase, até o campeão.');
-          if (err.code === 'not_found') throw problems.notFound('Bolão');
+            throw refuse('bad_picks', 'Pick one winner per tie, round by round, up to the champion.');
+          if (err.code === 'not_found') throw problems.notFound('Bracket contest');
         }
         throw err;
       }

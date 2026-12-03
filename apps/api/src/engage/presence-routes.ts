@@ -151,23 +151,25 @@ export interface PresenceRoutesDeps {
 
 export async function presenceRoutes(app: FastifyInstance, deps: PresenceRoutesDeps): Promise<void> {
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
 
   /** O jogo existe e está ao vivo? */
   async function liveEvent(eventId: string): Promise<void> {
     const [row] = await db().select({ status: event.status }).from(event).where(eq(event.id, eventId));
-    if (!row) throw problems.notFound('Jogo');
+    if (!row) throw problems.notFound('Game');
     if (!LIVE_STATUSES.has(row.status))
-      throw problems.conflict('A presença só conta com o jogo ao vivo (começando, rolando ou no intervalo).');
+      throw problems.conflict(
+        'Presence only counts while the game is live (starting, in play or at half-time).',
+      );
   }
 
   app.post('/v1/fans/me/presence', { config: { fan: true, age: 'earnPoints' } }, async (request, reply) => {
     const fan = request.fan!;
     const body = parseInput(FanPresenceBody, request.body);
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     await liveEvent(body.eventId);
     const maxGames = presenceMaxGames(
       await deps.maxGames.galaxie(),
@@ -182,7 +184,7 @@ export async function presenceRoutes(app: FastifyInstance, deps: PresenceRoutesD
       rules: { gapMs: PRESENCE_GAP_S * 1000, maxGames, verdict: heartbeatVerdict },
     }).catch((err: unknown) => {
       // excluído entre a conferência acima e a gravação
-      if (err instanceof PresenceProfileGoneError) throw problems.invalidFanToken('Perfil excluído.');
+      if (err instanceof PresenceProfileGoneError) throw problems.invalidFanToken('Profile deleted.');
       throw err;
     });
     const at = res.at.getTime();
@@ -217,7 +219,7 @@ export async function presenceRoutes(app: FastifyInstance, deps: PresenceRoutesD
     const { eventId } = parseInput(PresenceEventParams, request.params);
     // a marca de exclusão fica no Valkey e pode faltar: o banco confirma que o Perfil existe
     if (!(await readFan(db(), fan.tenantId, fan.profileId)))
-      throw problems.invalidFanToken('Perfil excluído.');
+      throw problems.invalidFanToken('Profile deleted.');
     let present = 0;
     try {
       present = await deps.counter.count(fan.tenantId, eventId, Date.now());

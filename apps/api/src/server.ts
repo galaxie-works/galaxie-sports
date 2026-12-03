@@ -35,14 +35,19 @@ import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
-import { ChatHub } from './chat/hub.js';
+import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
 import { BracketScorer, startBracketSweep } from './engage/community-bracket-sweep.js';
+import { startCampaignSweep } from './game/campaigns.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
+import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { glossarySlang } from './chat/cosmos-context.js';
+import { loadGlossary } from '@galaxie/knowledge';
+import { clocksFor } from './engage/moderation-routes.js';
 import { RedisBotGuard } from './chat/bot.js';
 import { MemoryReactionCounter, RedisReactionCounter } from './chat/reactions.js';
 import type { ChatStreamOptions } from './chat/stream.js';
@@ -104,6 +109,7 @@ import {
   ageVerificationWebhookRoutes,
   type AgeVerificationConfig,
 } from './age-verification/routes.js';
+import { guardianConfigFromEnv, guardianRoutes, type GuardianConfig } from './guardian/routes.js';
 import { internalShopRoutes } from './routes/internal/shop.js';
 import { galaxieShopTenants, shopRoutes } from './routes/v1/shop.js';
 import { ShopClickRecorder, shopClickRoutes } from './shop/clicks.js';
@@ -256,6 +262,8 @@ export interface ServerOptions {
   cosmos?: { stripeWebhookSecret?: string };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
+  /** Autorização do responsável pelo fluxo da Galaxie (#1108); padrão: GUARDIAN_CONTACT_KEY, SMTP_* e GUARDIAN_PAGE_URL. */
+  guardian?: GuardianConfig;
 }
 
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
@@ -706,6 +714,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: ageVerificationConfig,
       now: options.now,
     });
+    await guardianRoutes(instance, {
+      db: options.db,
+      config: options.guardian ?? guardianConfigFromEnv(),
+      limiter,
+      invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      now: options.now,
+    });
     await presenceRoutes(instance, {
       db: options.db,
       counter: options.redis ? new RedisPresenceCounter(options.redis, prefix) : new MemoryPresenceCounter(),
@@ -718,10 +733,34 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       const stopModerationPurge = startModerationPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopModerationPurge());
     }
-    await moderationRoutes(instance, { db: options.db, now: options.now, gate: fanAgeGate });
+    // Cosmos da sala do chat (#981): só age no cliente com a função de moderação ligada para o chat
+    const chatDb = options.db;
+    const chatCosmos = chatDb
+      ? new ChatCosmos(chatDb, {
+          clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at),
+          onRemoved: (t, fixtureId, id) => chatHub.broadcast(removedRoomKey(t, fixtureId), { id }),
+          // gírias de torcida do idioma (glossário da base semântica) no contexto da sala (#981, parte 2)
+          slang: glossarySlang(() =>
+            loadGlossary(...(options.semantic?.knowledgeDir ? [options.semantic.knowledgeDir] : [])).then(
+              (terms) =>
+                terms.map((t) => ({ term: t.entry.term, locale: t.locale, category: t.entry.category })),
+            ),
+          ),
+        })
+      : undefined;
+    if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    await moderationRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      gate: fanAgeGate,
+      ...(chatCosmos
+        ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+    });
     await chatRoutes(instance, {
       db: options.db,
       now: options.now,
+      cosmos: chatCosmos,
       hub: chatHub,
       peak: chatPeak,
       reactions: chatReactions,
@@ -858,9 +897,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const stopSweep = startGameSweep(scorer, app.log);
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
     const stopFraud = startFraudSweep(options.db, app.log);
+    // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min
+    const stopCampaigns = startCampaignSweep(options.db, app.log);
     app.addHook('onClose', async () => {
       stopSweep();
       stopFraud();
+      stopCampaigns();
     });
     // posts automáticos do jogo no Feed das Comunidades (#1367): tempo real e varredura de 10 min
     const autoPosts = new CommunityAutoPosts(options.db, { logger: app.log });
