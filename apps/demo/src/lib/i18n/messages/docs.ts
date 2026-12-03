@@ -450,7 +450,7 @@ export default defineMessages(
       common:
         'Rotas marcadas com <c>locale · tz</c> aceitam <c>?locale=</c> (ou <c>Accept-Language</c>) e <c>?tz=</c> (veja <a>Conceitos</a>). Os códigos depois do tipo de resposta são os erros possíveis, sempre em <c>application/problem+json</c>; <c>304</c> é a revalidação por ETag.',
       specLanguage:
-        'Resumos, descrições e parâmetros de cada operação vêm direto da especificação OpenAPI, como a API publica.',
+        'Resumos, descrições e parâmetros de cada operação vêm direto da especificação OpenAPI, que a API publica em inglês.',
       sections: 'Seções da referência',
       path: 'caminho',
       required: 'obrigatório',
@@ -929,7 +929,7 @@ export default defineMessages(
         common:
           'Routes tagged <c>locale · tz</c> accept <c>?locale=</c> (or <c>Accept-Language</c>) and <c>?tz=</c> (see <a>Concepts</a>). The codes after the response type are the possible errors, always as <c>application/problem+json</c>; <c>304</c> is ETag revalidation.',
         specLanguage:
-          'Operation summaries, descriptions and parameters come straight from the OpenAPI spec, which is written in Portuguese.',
+          'Operation summaries, descriptions and parameters come straight from the OpenAPI spec, which is written in English.',
         sections: 'Reference sections',
         path: 'path',
         required: 'required',
@@ -1418,7 +1418,7 @@ export default defineMessages(
         common:
           'Las rutas marcadas con <c>locale · tz</c> aceptan <c>?locale=</c> (o <c>Accept-Language</c>) y <c>?tz=</c> (mirá <a>Conceptos</a>). Los códigos después del tipo de respuesta son los errores posibles, siempre en <c>application/problem+json</c>; <c>304</c> es la revalidación por ETag.',
         specLanguage:
-          'Los resúmenes, las descripciones y los parámetros de cada operación vienen tal cual de la especificación OpenAPI, que está escrita en portugués.',
+          'Los resúmenes, las descripciones y los parámetros de cada operación vienen tal cual de la especificación OpenAPI, que está escrita en inglés.',
         sections: 'Secciones de la referencia',
         path: 'ruta',
         required: 'obligatorio',
