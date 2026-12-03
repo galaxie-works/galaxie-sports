@@ -1,23 +1,14 @@
+import { guardrails, SURFACES, type LengthLimits, type Surface } from './config.js';
 import { splitSentences } from './text.js';
 
 /**
- * Limites de tamanho por superfície. TV conectada é lida à distância: textos curtos (docs/06 §4.3).
- * `total` e `sentence` em caracteres; `sentences` = máximo de frases.
+ * Limites de tamanho por superfície, em config/guardrails.yaml (#1444, `surfaces`). TV conectada é lida à distância:
+ * textos curtos (docs/06 §4.3). `total` e `sentence` em caracteres; `sentences` = máximo de frases.
  */
-export const SURFACES = ['tv', 'mobile', 'web'] as const;
-export type Surface = (typeof SURFACES)[number];
+export { SURFACES, type LengthLimits, type Surface } from './config.js';
 
-export interface LengthLimits {
-  total: number;
-  sentence: number;
-  sentences: number;
-}
-
-export const MAX_LENGTH: Record<Surface, LengthLimits> = {
-  tv: { total: 320, sentence: 160, sentences: 3 },
-  mobile: { total: 600, sentence: 240, sentences: 4 },
-  web: { total: 1200, sentence: 320, sentences: 8 },
-};
+/** Limites de cada superfície (do yaml). */
+export const maxLength = (surface: Surface): LengthLimits => guardrails().surfaces[surface];
 
 export interface LengthViolation {
   kind: 'too_long' | 'sentence_too_long' | 'too_many_sentences' | 'empty';
@@ -26,7 +17,7 @@ export interface LengthViolation {
 
 /** Confere o texto contra os limites da superfície. Lista vazia = cabe. */
 export function checkLength(text: string, surface: Surface): LengthViolation[] {
-  const limits = MAX_LENGTH[surface];
+  const limits = maxLength(surface);
   const out: LengthViolation[] = [];
   const trimmed = text.trim();
   if (!trimmed) return [{ kind: 'empty', detail: 'texto vazio' }];

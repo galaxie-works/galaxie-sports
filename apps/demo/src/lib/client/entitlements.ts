@@ -9,7 +9,9 @@ import {
   loadCatalog,
   moduleLimitDefs,
   storeView,
+  tenantLimit,
   type Catalog,
+  type TenantLimit,
   type Entitlements,
   type StoreItem,
 } from '@galaxie/billing';
@@ -58,4 +60,13 @@ export async function getTenantPlanStore(tenantId: string): Promise<TenantPlanSt
       ).map((r) => r.module)
     : [];
   return { entitlements: ent, items: storeView(c, ent, { trialsUsed }) };
+}
+
+/**
+ * Limite efetivo do tenant para webhooks, temas da marca e chaves publicáveis (#1449): a faixa dos direitos (plano ou
+ * exceção do tenant), com o padrão do `modules.yaml` quando o tenant não tem direitos.
+ */
+export async function tenantLimitOf(tenantId: string, limit: TenantLimit): Promise<number> {
+  const c = catalog();
+  return tenantLimit(c, await entitlements({ db: builderDb(), catalog: c }, tenantId), limit);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bucketLimits,
-  DEFAULT_MARKET_WEIGHTS,
+  defaultMarketWeights,
   expectedSearches,
   isForeign,
   marketScore,
@@ -28,8 +28,8 @@ describe('dois baldes de cota', () => {
 
 describe('prioridade: relevância × peso do mercado × rendimento', () => {
   it('o jogo das 21h no Brasil passa à frente da sobra da madrugada no México', () => {
-    const vasco = marketScore({ BR: 95, AR: 70, MX: 60 }, DEFAULT_MARKET_WEIGHTS);
-    const ligaMx = marketScore({ BR: 40, MX: 91 }, DEFAULT_MARKET_WEIGHTS);
+    const vasco = marketScore({ BR: 95, AR: 70, MX: 60 }, defaultMarketWeights());
+    const ligaMx = marketScore({ BR: 40, MX: 91 }, defaultMarketWeights());
     expect(vasco).toBe(95);
     expect(ligaMx).toBeCloseTo(54.6, 1);
   });

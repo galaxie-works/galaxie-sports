@@ -2,6 +2,7 @@ import { loadNarrationOverrides } from './narration-overrides.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { EventLineups, EventStats, EventTimeline, TimelinePerson } from '@galaxie/contracts';
+import { sportHas } from '@galaxie/contracts';
 import { coachPersonId } from '@galaxie/providers';
 import {
   asset,
@@ -369,7 +370,7 @@ export async function buildLineups(
   customLogos = false,
   nameOptions?: TeamNameOptions,
 ): Promise<EventLineups> {
-  const detail = ev.sport === 'football' ? await fixtureDetail(db, ev.id) : null;
+  const detail = sportHas(ev.sport, 'fixture_detail') ? await fixtureDetail(db, ev.id) : null;
   const lineups = Array.isArray(detail?.lineups) ? detail.lineups : [];
   if (!lineups.length) return { event_id: ev.id, available: false, lineups: [] };
   const teams = await eventTeams(db, ev.id, assetsBaseUrl, customLogos, nameOptions);
@@ -417,7 +418,7 @@ export async function buildStats(
   customLogos = false,
   nameOptions?: TeamNameOptions,
 ): Promise<EventStats> {
-  const detail = ev.sport === 'football' ? await fixtureDetail(db, ev.id) : null;
+  const detail = sportHas(ev.sport, 'fixture_detail') ? await fixtureDetail(db, ev.id) : null;
   const statistics = Array.isArray(detail?.statistics) ? detail.statistics : [];
   const players = Array.isArray(detail?.players) ? detail.players : [];
   if (!statistics.length && !players.length)

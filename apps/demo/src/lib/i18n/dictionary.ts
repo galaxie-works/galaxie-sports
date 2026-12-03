@@ -19,12 +19,15 @@ import email from './messages/email';
 import eventCorrections from './messages/event-corrections';
 import landing from './messages/landing';
 import chatPanel from './messages/chat-panel';
+import chatPolls from './messages/chat-polls';
 import moderation from './messages/moderation';
 import moderationLists from './messages/moderation-lists';
 import narrationAdmin from './messages/narration-admin';
+import guardian from './messages/guardian';
 import shopping from './messages/shopping';
 import signup from './messages/signup';
 import communities from './messages/communities';
+import campaigns from './messages/campaigns';
 import gamification from './messages/gamification';
 import sponsors from './messages/sponsors';
 import equestrian from './messages/equestrian';
@@ -56,6 +59,7 @@ export const NAMESPACES = {
   auth,
   channels,
   chatPanel,
+  chatPolls,
   client,
   code,
   common,
@@ -74,10 +78,12 @@ export const NAMESPACES = {
   moderation,
   moderationLists,
   narrationAdmin,
+  guardian,
   shopping,
   signup,
   communities,
   gamification,
+  campaigns,
   sponsors,
   lineup,
   live,
@@ -123,6 +129,7 @@ export const CLIENT_NAMESPACES = [
   'auth',
   'channels',
   'chatPanel',
+  'chatPolls',
   'client',
   'code',
   'common',
@@ -143,6 +150,7 @@ export const CLIENT_NAMESPACES = [
   'signup',
   'communities',
   'gamification',
+  'campaigns',
   'sponsors',
   'nav',
   'notifications',

@@ -13,6 +13,7 @@ import { isStaffRole } from '@/lib/auth/roles';
 
 import { assistantAccessError, parseAssistantRequest, prepareQuestion } from './assistant-server';
 import { allowEstimate } from './assistant-limits';
+import { cosmosLimitsNow } from './limits-server';
 
 export type EstimateResult =
   | { ok: true; credits: number }
@@ -34,7 +35,8 @@ export async function estimateAssistantQuestion(body: unknown): Promise<Estimate
   if (!ctx) return { ok: false, error: 'unauthorized' };
   const denied = assistantAccessError(ctx);
   if (denied) return { ok: false, error: denied };
-  if (!allowEstimate(ctx.userId)) return { ok: false, error: 'rate_limited' };
+  if (!allowEstimate(ctx.userId, Date.now(), (await cosmosLimitsNow()).estimatesPerMinute))
+    return { ok: false, error: 'rate_limited' };
   const req = parseAssistantRequest(body);
   if (!req) return { ok: false, error: 'unavailable' };
   // a estimativa recebe só o tipo e o tamanho dos anexos (#1065); o conteúdo vai na pergunta de verdade

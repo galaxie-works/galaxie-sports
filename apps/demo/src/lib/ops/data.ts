@@ -7,7 +7,9 @@
  * (ops.runtime_env.value fica nulo; na SETTINGS_KEK, só os ids das KEKs) e as da própria demo passam pelo mesmo
  * `envReportWithKek`.
  */
+import { modelPricingWarnings, PRICES_CHECKED_BY_PROVIDER } from '@galaxie/ai-ledger/pricing';
 import {
+  AI_FUNCTIONS,
   AI_CREDIT_CHECK,
   API_PLAN_DAILY_LIMITS,
   AI_CALL_BANDS,
@@ -418,6 +420,27 @@ function budgetDaySetting(settings: OpsSetting[]) {
   };
 }
 
+/** Chaves cujo valor efetivo é um modelo usado pelos agentes (avisos da tabela de preços). */
+const AI_MODELS_IN_USE_KEYS = [
+  'AI_MODEL_LIGHT',
+  'AI_MODEL_STANDARD',
+  'AI_MODEL_RESEARCH',
+  // o modelo de cada função (#1439)
+  ...AI_FUNCTIONS.map((f) => f.modelKey),
+];
+
+/**
+ * Avisos da tabela de preços sem derrubar o painel: AI_MODEL_PRICES inválido (ex.: vindo do env, que o painel não
+ * valida) cai na tabela pura, como nos agentes; a validação da flag segue avisando no próprio ajuste.
+ */
+function pricingWarningsSafe(inUse: string[], now: Date, overrides: string | null) {
+  try {
+    return modelPricingWarnings(inUse, now, overrides);
+  } catch {
+    return modelPricingWarnings(inUse, now, null);
+  }
+}
+
 async function readLlm(now: Date, settings: OpsSetting[]): Promise<LlmSpend> {
   const day = budgetDaySetting(settings);
   // o mesmo dia que o ledger usa nos tetos (vira em AI_BUDGET_DAY_START no fuso AI_BUDGET_TIMEZONE)
@@ -491,7 +514,21 @@ async function readLlm(now: Date, settings: OpsSetting[]): Promise<LlmSpend> {
     }),
     { calls: 0, inputTokens: 0, outputTokens: 0, webSearches: 0, costUsd: 0, errors: 0, overSearchCap: 0 },
   );
+  // modelos em uso (os níveis e as funções com provedor próprio, já resolvidos pelo provedor) contra a tabela vigente
+  // com o AI_MODEL_PRICES do painel por cima
+  const modelsInUse = AI_MODELS_IN_USE_KEYS.map((k) =>
+    settings.find((s) => s.key === k)?.value?.trim(),
+  ).filter((v): v is string => Boolean(v));
+  const pricing = {
+    checkedAt: { ...PRICES_CHECKED_BY_PROVIDER },
+    warnings: pricingWarningsSafe(
+      modelsInUse,
+      now,
+      settings.find((s) => s.key === 'AI_MODEL_PRICES')?.value ?? null,
+    ),
+  };
   return {
+    pricing,
     totals,
     byAgent,
     status,

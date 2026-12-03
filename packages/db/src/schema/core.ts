@@ -959,6 +959,11 @@ export const eventIncident = core.table(
     index('event_incident_var_idx')
       .on(t.eventId)
       .where(sql`${t.type} = 'var'`),
+    // o mesmo recorte com o `detail` junto: a métrica lê só o índice (index-only scan), sem ir ao heap frio de ~10 mi
+    // de linhas (#1250). O 0156 fica até um PR `contrair` tirá-lo.
+    index('event_incident_var_detail_idx')
+      .on(t.eventId, t.detail)
+      .where(sql`${t.type} = 'var'`),
   ],
 );
 

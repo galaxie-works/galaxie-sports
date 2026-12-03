@@ -200,3 +200,4 @@ export {
 export { LiveChat, type LiveChatProps } from './widgets/live-chat.js';
 export { AchievementShelf, type AchievementShelfProps } from './widgets/achievement-shelf.js';
 export { CardAlbum, type CardAlbumProps } from './widgets/card-album.js';
+export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';
