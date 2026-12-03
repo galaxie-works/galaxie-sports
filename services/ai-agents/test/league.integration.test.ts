@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -101,7 +104,7 @@ beforeAll(async () => {
       group: 'Eastern Conference',
       participantId: boston,
       rank: 1,
-      points: 0,
+      points: 52,
       played: 66,
       won: 52,
       lost: 14,
@@ -111,7 +114,7 @@ beforeAll(async () => {
       group: 'Eastern Conference',
       participantId: milwaukee,
       rank: 2,
-      points: 0,
+      points: 43,
       played: 67,
       won: 43,
       lost: 24,
@@ -122,7 +125,7 @@ beforeAll(async () => {
       group: 'League',
       participantId: boston,
       rank: 1,
-      points: 0,
+      points: 52,
       played: 66,
       won: 52,
       lost: 14,
@@ -133,7 +136,7 @@ beforeAll(async () => {
       group: 'Western Conference',
       participantId: others[1]!,
       rank: 1,
-      points: 0,
+      points: 46,
       played: 66,
       won: 46,
       lost: 20,
@@ -310,6 +313,58 @@ describe('cenário e resumo dos esportes de liga (#1491)', () => {
     expect(await textOf(ids.volleyDone, 'recap', 'pt-BR')).toBe(
       'Sada Cruzeiro venceu Minas por 3 sets a 1 (Superliga). Sets (Sada Cruzeiro x Minas): 25-20, 23-25, 25-18 e 25-22.',
     );
+  });
+
+  it('com o regulamento da liga (#1490): o motor de regras calcula o que está em jogo', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rules-nba-'));
+    writeFileSync(
+      join(dir, 'nba.yaml'),
+      [
+        'slug: nba',
+        'name: NBA',
+        'format: league',
+        'standings:',
+        '  points: { win: 1, draw: 0, loss: 0, draws: false }',
+        '  tie_breakers: [wins, drawing_of_lots]',
+        'league:',
+        '  teams: 2',
+        '  matches_per_team: 82',
+        '  meetings_per_pair: 4',
+        '  title: true',
+        '  zones: []',
+        'knockout: null',
+        'sources: []',
+      ].join('\n'),
+    );
+    const now = new Date(+GAME - 10 * HOUR);
+    const plan = await runLeagueAgent(db, {
+      kind: 'scenario',
+      sports: SPORTS,
+      llm: null,
+      plan: true,
+      now,
+      hours: 72,
+      eventId: ids.nbaNext,
+      rulesDir: dir,
+    });
+    // 52-14 contra 43-24, 82 jogos: Boston ainda não fechou o título (Milwaukee chega a 58 vitórias)
+    expect(plan.items[0]?.summary).toBe('Boston Celtics (1º) x Milwaukee Bucks (2º) · home:in_title_race');
+    const report = await runLeagueAgent(db, {
+      kind: 'scenario',
+      sports: SPORTS,
+      llm: null,
+      now,
+      hours: 72,
+      eventId: ids.nbaNext,
+      rulesDir: dir,
+      force: true,
+    });
+    expect(report.generated).toBe(1);
+    expect(await textOf(ids.nbaNext, 'scenario', 'pt-BR')).toBe(
+      'NBA: Boston Celtics recebe Milwaukee Bucks. Na tabela, Boston Celtics é 1º, com 52 vitórias e 14 derrotas; ' +
+        'Milwaukee Bucks é 2º, com 43 vitórias e 24 derrotas. Boston Celtics: ainda briga pelo título.',
+    );
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it('parciais em ordem: os quatro quartos e depois as prorrogações', () => {

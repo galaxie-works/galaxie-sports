@@ -4,12 +4,14 @@ import {
   event,
   eventParticipant,
   participant,
+  season,
   stage,
   standing,
   type Database,
   type EventScore,
 } from '@galaxie/db';
 import { fixMojibake } from '@galaxie/providers';
+import type { Stake } from '@galaxie/rules';
 import type { BudgetDay } from '@galaxie/runtime-config';
 import { tierCondition } from '../common/tiers.js';
 import { AGENT_LOCALES, type AgentLocale } from '../guardrails/index.js';
@@ -27,6 +29,8 @@ import {
   type LeagueSport,
   type LeagueTeamInput,
 } from './league.js';
+import { scenarioStakes } from './scenario.js';
+import { computeEventStakes } from './stakes.js';
 import {
   byPriority,
   countWritten,
@@ -68,6 +72,8 @@ export interface LeagueRunOptions {
   limit?: number;
   priorityOf?: PriorityResolver;
   budgetDay?: BudgetDay;
+  /** Diretório dos regulamentos (padrão: config/rules), para "o que está em jogo" (#1490). */
+  rulesDir?: string;
 }
 
 /** Ligas que classificam por campanha (vitórias e derrotas), sem coluna de pontos que valha citar. */
@@ -113,6 +119,9 @@ interface LoadedGame {
   status: string;
   startsAt: Date;
   seasonId: string | null;
+  seasonYear: number | null;
+  competitionId: string;
+  stage: { id: string; kind: string; providerLabel: string | null } | null;
   competitionName: string;
   competitionSlug: string;
   score: EventScore | null;
@@ -129,6 +138,11 @@ async function loadGame(db: Database, id: string): Promise<LoadedGame | null> {
       status: event.status,
       startsAt: event.startsAt,
       seasonId: event.seasonId,
+      seasonYear: season.year,
+      competitionId: competition.id,
+      stageId: stage.id,
+      stageKind: stage.kind,
+      stageLabel: stage.providerLabel,
       score: event.score,
       statusDetail: event.statusDetail,
       competitionName: competition.name,
@@ -136,6 +150,8 @@ async function loadGame(db: Database, id: string): Promise<LoadedGame | null> {
     })
     .from(event)
     .innerJoin(competition, eq(competition.id, event.competitionId))
+    .leftJoin(season, eq(season.id, event.seasonId))
+    .leftJoin(stage, eq(stage.id, event.stageId))
     .where(eq(event.id, id))
     .limit(1);
   if (!row || !isLeagueSport(row.sport)) return null;
@@ -158,9 +174,11 @@ async function loadGame(db: Database, id: string): Promise<LoadedGame | null> {
   const home = side('home');
   const away = side('away');
   if (!home || !away) return null;
+  const { stageId, stageKind, stageLabel, ...rest } = row;
   return {
-    ...row,
+    ...rest,
     sport: row.sport,
+    stage: stageId && stageKind ? { id: stageId, kind: stageKind, providerLabel: stageLabel } : null,
     competitionName: fixMojibake(row.competitionName),
     score: row.score ?? null,
     home,
@@ -244,7 +262,28 @@ export function orderedPeriods(score: EventScore | null) {
   return entries.sort((a, b) => rank(a.code) - rank(b.code));
 }
 
-async function leagueInput(db: Database, g: LoadedGame, kind: ContextKind) {
+/** Stakes salientes pelo motor de regras (#1490); sem regulamento da liga ou sem tabela, nenhum. */
+async function leagueStakes(db: Database, g: LoadedGame, rulesDir: string | undefined): Promise<Stake[]> {
+  if (!g.seasonId || g.seasonYear == null) return [];
+  const result = await computeEventStakes(
+    db,
+    {
+      id: g.id,
+      sport: g.sport,
+      startsAt: g.startsAt,
+      competition: { slug: g.competitionSlug, id: g.competitionId },
+      season: { id: g.seasonId, year: g.seasonYear },
+      stage: g.stage,
+      home: { id: g.home.id },
+      away: { id: g.away.id },
+      status: g.status,
+    },
+    rulesDir ? { rulesDir } : {},
+  );
+  return result.stakes.length ? scenarioStakes(result) : [];
+}
+
+async function leagueInput(db: Database, g: LoadedGame, kind: ContextKind, rulesDir?: string) {
   const usesPoints = !NO_POINTS.has(g.sport);
   const st = kind === 'scenario' ? await standings(db, g) : { home: null, away: null };
   const team = async (t: LoadedGame['home'], row: Awaited<ReturnType<typeof standings>>['home']) =>
@@ -271,6 +310,7 @@ async function leagueInput(db: Database, g: LoadedGame, kind: ContextKind) {
     tableUsesPoints: usesPoints && [st.home, st.away].some((r) => (r?.points ?? 0) > 0),
     home: await team(g.home, st.home),
     away: await team(g.away, st.away),
+    ...(kind === 'scenario' ? { stakes: await leagueStakes(db, g, rulesDir) } : {}),
     ...(kind === 'recap' && score?.home != null && score.away != null
       ? {
           result: {
@@ -330,7 +370,7 @@ export async function runLeagueAgent(db: Database, opts: LeagueRunOptions): Prom
         item.reason = `jogo ainda não encerrado (${g.status})`;
         continue;
       }
-      const facts = buildLeagueFacts(await leagueInput(db, g, opts.kind), opts.kind);
+      const facts = buildLeagueFacts(await leagueInput(db, g, opts.kind, opts.rulesDir), opts.kind);
       if (!facts) {
         item.reason = 'jogo sem placar final';
         continue;
