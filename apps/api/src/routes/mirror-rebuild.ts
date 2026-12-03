@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { MirrorEnvelope } from '@galaxie/contracts';
+import { sportHas } from '@galaxie/contracts';
 import { event, footballFixture, type Database } from '@galaxie/db';
 import { formatInstant } from '../i18n.js';
 import { addDays, dayRange, zonedMidnight } from '../time.js';
@@ -190,7 +191,7 @@ export async function rebuildFromCore(
   endpoint: string,
   params: Record<string, string>,
 ): Promise<RebuiltResponse | null> {
-  if (sport !== 'football') return null;
+  if (!sportHas(sport, 'fixture_detail')) return null;
   const p = plan(endpoint, params);
   if (!p) return null;
   const rows = await db

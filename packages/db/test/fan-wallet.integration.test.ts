@@ -5,7 +5,6 @@ import {
   closeDb,
   createDb,
   creditPoints,
-  debitBalance,
   readLedger,
   readWallets,
   revertPoints,
@@ -230,7 +229,7 @@ describe('carteira de pontos (B6, #938)', () => {
     expect(await readWallets(db, tenantId, p)).toEqual([]);
   });
 
-  it('resgate gasta só o Saldo; Pontos e Ranking ficam', async () => {
+  it('o Saldo acompanha os Pontos; o estorno nunca deixa o Saldo negativo (resgate antigo, #1632)', async () => {
     const p = await profile('18plus');
     await creditPoints(db, {
       ...key(p),
@@ -239,31 +238,9 @@ describe('carteira de pontos (B6, #938)', () => {
       source: 'gamification',
       sourceEvent: 'c:1',
     });
-    const d = await debitBalance(db, {
-      ...key(p),
-      amount: 70,
-      source: 'gamification',
-      sourceEvent: 'resgate:1',
-    });
-    expect(d.ok).toBe(true);
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 100, balance: 30 }]);
-    expect(
-      await debitBalance(db, { ...key(p), amount: 31, source: 'gamification', sourceEvent: 'resgate:2' }),
-    ).toEqual({
-      ok: false,
-      error: 'insufficient_balance',
-    });
-    // resgate sem carteira (nunca ganhou ponto nesse programa) é recusado e não cria carteira vazia
-    expect(
-      await debitBalance(db, {
-        ...key(p, 'AR'),
-        amount: 1,
-        source: 'gamification',
-        sourceEvent: 'resgate:ar',
-      }),
-    ).toEqual({ ok: false, error: 'insufficient_balance' });
-    expect((await readWallets(db, tenantId, p)).map((w) => w.programCountry)).toEqual(['BR']);
-    // estorno depois do resgate tira os Pontos inteiros e só o Saldo que sobrou
+    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 100, balance: 100 }]);
+    // carteira com Saldo gasto num resgate de antes de o resgate sair do produto
+    await pg`update fan.wallet set balance = 30 where tenant_id = ${tenantId} and profile_id = ${p}`;
     const r = await revertPoints(db, {
       ...key(p),
       reason: 'achievement',
@@ -274,7 +251,7 @@ describe('carteira de pontos (B6, #938)', () => {
     expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0, balance: 0 }]);
   });
 
-  it('13 a 17 ganha Pontos mas não resgata; menor de 13 fica fora (D1)', async () => {
+  it('13 a 17 ganha Pontos; menor de 13 fica fora (D1)', async () => {
     const teen = await profile('13_17');
     const kid = await profile('under13');
     const c = await creditPoints(db, {
@@ -285,12 +262,6 @@ describe('carteira de pontos (B6, #938)', () => {
       sourceEvent: 'e:1',
     });
     expect(c.ok).toBe(true);
-    expect(
-      await debitBalance(db, { ...key(teen), amount: 1, source: 'gamification', sourceEvent: 'r:1' }),
-    ).toEqual({
-      ok: false,
-      error: 'age_restricted',
-    });
     expect(
       await creditPoints(db, {
         ...key(kid),

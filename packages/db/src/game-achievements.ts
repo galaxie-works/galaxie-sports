@@ -11,6 +11,8 @@
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
+import { awardTriggerPrizes } from './game-campaigns.js';
+import { isProfileFrozen } from './game-fraud.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
 import {
   gameAchievementProgress,
@@ -188,11 +190,18 @@ async function advanceProgress(tx: Tx, k: ProgressKey, step: GameProgressStep): 
 
 /**
  * Falhou a unidade da sequência (#1280): Palpite errado no alcance da Conquista. A sequência e o `count` voltam a 0
- * (vitalícia e temporada); Degraus, Cartas e bônus já concedidos ficam.
+ * na vitalícia e na temporada do Palpite (as temporadas anteriores ficam como terminaram); Degraus, Cartas e bônus já
+ * concedidos ficam.
  */
 export async function breakAchievementStreak(
   tx: Tx,
-  input: GameProgramKey & { profileId: string; achievementIds: readonly string[]; mark: string },
+  input: GameProgramKey & {
+    profileId: string;
+    achievementIds: readonly string[];
+    mark: string;
+    /** Temporada do Palpite: zera a vitalícia e essa temporada; as anteriores ficam como terminaram. */
+    season: string;
+  },
 ): Promise<number> {
   if (!input.achievementIds.length) return 0;
   const rows = await tx
@@ -204,6 +213,7 @@ export async function breakAchievementStreak(
         eq(gameAchievementProgress.programCountry, input.programCountry),
         eq(gameAchievementProgress.profileId, input.profileId),
         inArray(gameAchievementProgress.achievementId, [...input.achievementIds]),
+        inArray(gameAchievementProgress.season, ['all', input.season]),
         sql`${gameAchievementProgress.streakLen} > 0`,
       ),
     )
@@ -228,6 +238,8 @@ export async function applyAchievementProgress(
   },
 ): Promise<GameStepReached[]> {
   const reached: GameStepReached[] = [];
+  // Perfil congelado pelo antifraude (#934): nem progresso, nem Degrau, nem Carta até alguém liberar
+  if (await isProfileFrozen(tx, input)) return reached;
   for (const a of input.matched) {
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
       const count = await advanceProgress(
@@ -349,6 +361,15 @@ export async function applyAchievementProgress(
             },
           });
         }
+        // Prêmio preso ao Degrau (#945): uma vez por Conta em cada Prêmio
+        await awardTriggerPrizes(tx, {
+          tenantId: input.tenantId,
+          programCountry: input.programCountry,
+          profileId: input.profileId,
+          trigger: 'achievement_step',
+          achievementId: a.id,
+          step,
+        });
         await publishWebhookEvent(tx, {
           tenantId: input.tenantId,
           topic: 'game.achievement.step_reached',
@@ -643,7 +664,9 @@ export async function watchedCandidates(
               p.favorite_team_prev_since, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
-           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))`);
+           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))
+     -- em ordem de jogo: a sequência (#1280) ignora marca mais antiga que a anterior, então o jogo velho vem antes
+     order by d.starts_at, d.id, w.tenant_id, w.profile_id`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
     profileId: r.profile_id,

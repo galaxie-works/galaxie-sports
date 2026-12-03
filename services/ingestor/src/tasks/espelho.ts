@@ -1,5 +1,5 @@
 /**
- * `assets.espelhar`: o `mirror-assets` como tarefa da fila. Lotes de `lote` assets até `limite`, cada um continuando
+ * `assets.mirror`: o `mirror-assets` como tarefa da fila. Lotes de `lote` assets até `limite`, cada um continuando
  * do cursor por tipo de asset em ops.sync_cursor (o mesmo do job do scheduler); o checkpoint guarda quantos já foram e
  * as contagens. A limpeza (bloqueados, genéricos) roda só no primeiro lote. A CDN pedindo pausa (429 seguidos) não é
  * falha: a tarefa volta à fila daqui a 30 min.

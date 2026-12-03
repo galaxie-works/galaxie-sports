@@ -31,6 +31,7 @@
     "docs:labels": "node dist/cli/write-labels-doc.js"
   },
   "dependencies": {
+    "@galaxie/contracts": "workspace:*",
     "@galaxie/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "yaml": "^2.9.1"

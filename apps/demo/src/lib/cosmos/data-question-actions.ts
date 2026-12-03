@@ -10,6 +10,7 @@ import { isStaffRole } from '@/lib/auth/roles';
 
 import { assistantAccessError } from './assistant-server';
 import { allowEstimate } from './assistant-limits';
+import { cosmosLimitsNow } from './limits-server';
 import {
   askDataQuestion,
   dataQuestionMinCredits,
@@ -28,7 +29,8 @@ export async function dataQuestionMode(): Promise<{
   const ctx = await readClientContext();
   if (!ctx || assistantAccessError(ctx)) return { available: false, minCredits: 0 };
   // a consulta lê o catálogo da Cosmos: com o mesmo limite da estimativa do painel
-  if (!allowEstimate(ctx.userId)) return { available: false, minCredits: 0, retry: true };
+  if (!allowEstimate(ctx.userId, Date.now(), (await cosmosLimitsNow()).estimatesPerMinute))
+    return { available: false, minCredits: 0, retry: true };
   const min = await dataQuestionMinCredits();
   if (min === null) return { available: false, minCredits: 0 };
   return { available: true, minCredits: isStaffRole(ctx.role) ? 0 : min };

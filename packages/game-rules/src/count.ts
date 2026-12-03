@@ -119,6 +119,24 @@ export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date)
   }
 }
 
+/** Quantas ligas a sequência de rodadas acompanha ao mesmo tempo (as mais recentes ficam). */
+const ROUND_LEAGUES_KEPT = 8;
+
+/** Lê o estado da sequência de rodadas: `temporada:rodada:tamanho|...`, ou o formato antigo `temporada:rodada`. */
+function roundLeagues(prev: {
+  len: number;
+  last: string | null;
+}): Map<string, { round: number; len: number }> {
+  const out = new Map<string, { round: number; len: number }>();
+  if (!prev.last) return out;
+  for (const part of prev.last.split('|')) {
+    const [season, round, len] = part.split(':');
+    if (!season || round === undefined) continue;
+    out.set(season, { round: Number(round), len: len === undefined ? prev.len : Number(len) });
+  }
+  return out;
+}
+
 const dayNumber = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
 
 /**
@@ -141,19 +159,34 @@ export function streakAdvance(
       return gap === 1 ? { len: prev.len + 1, last: mark } : { len: 1, last: mark };
     }
     case 'round': {
-      const [ps, po] = prev.last.split(':');
+      // uma sequência por liga (temporada): Palpite em outra liga não zera a desta. `last` guarda
+      // `temporada:rodada:tamanho` de cada liga, separados por `|`; o progresso é a maior sequência em curso
+      const leagues = roundLeagues(prev);
       const [ms, mo] = mark.split(':');
-      if (ps === ms) {
-        const gap = Number(mo) - Number(po);
+      const cur = leagues.get(ms!);
+      let len = 1;
+      if (cur) {
+        const gap = Number(mo) - cur.round;
         if (gap <= 0) return null;
-        if (gap === 1) return { len: prev.len + 1, last: mark };
+        if (gap === 1) len = cur.len + 1;
       }
-      return { len: 1, last: mark };
+      leagues.delete(ms!);
+      leagues.set(ms!, { round: Number(mo), len });
+      const kept = [...leagues].slice(-ROUND_LEAGUES_KEPT);
+      return {
+        len: Math.max(...kept.map(([, v]) => v.len)),
+        last: kept.map(([k, v]) => `${k}:${v.round}:${v.len}`).join('|'),
+      };
     }
-    case 'game':
-    case 'prediction': {
+    case 'game': {
       if (mark <= prev.last) return null;
       return missedBetween ? { len: 1, last: mark } : { len: prev.len + 1, last: mark };
+    }
+    case 'prediction': {
+      // cada Palpite certo soma uma vez (o fechamento é único); dois Palpites fechados na mesma varredura têm a mesma
+      // marca e os dois contam
+      if (mark < prev.last) return null;
+      return { len: prev.len + 1, last: mark };
     }
   }
 }

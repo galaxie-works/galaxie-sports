@@ -1,6 +1,7 @@
 import { jobRun, type Database } from '@galaxie/db';
 import { detectPromptInjection, wrapUntrustedContent } from '../guardrails/index.js';
 import type { LlmClient, LlmUsage } from '../llm/types.js';
+import { callOptions } from '../llm/call-options.js';
 
 /**
  * Priorização por LLM quando a demanda ao vivo excede o orçamento (issue #56, docs/07 §2.1).
@@ -234,8 +235,7 @@ export async function prioritizeLive(req: PriorityRequest, llm: LlmClient | null
       schema: RANKING_SCHEMA as unknown as Record<string, unknown>,
       schemaName: 'live_priority',
       purpose: `live:priority:${(req.now ?? new Date()).toISOString().slice(0, 13)}`,
-      temperature: 0,
-      maxOutputTokens: 2000,
+      ...callOptions('live.prioritize'),
     });
     const parsed = validateRanking(res.data, req);
     if ('error' in parsed) {

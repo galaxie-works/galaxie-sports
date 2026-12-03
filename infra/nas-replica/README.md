@@ -83,6 +83,7 @@ VPS (produção)                                   NAS (LAN do dono)
 | `DUMP_CRON`, `DUMP_ON_START` | `30 3 * * *`, `true` | Agenda (UTC) e o dump na partida (só com o último de `daily/` mais velho que 20 h) |
 | `DUMP_PREFIX` | `galaxie_sports_` | Prefixo dos arquivos (`galaxie_sports_<AAAAMMDD>T<hhmmss>Z.dump`), o mesmo do backup da VPS e do `nas-pull.sh` |
 | `DUMP_MAX_LAG_MB` | `256` | WAL por aplicar (MB, medido contra a produção pelo túnel) acima do qual o dump não sai |
+| `DUMP_LOCK_WAIT` | `1800` | segundos que o dump diário, o gatilho `.dump-now` e o `--se-velho` esperam a trava `.lock` (a mesma do `nas-pull.sh`); o `--pedido` só pega a trava quando há pedido, sem esperar |
 | `NAS_KEEP_DAILY`, `NAS_KEEP_WEEKLY`, `NAS_KEEP_MONTHLY` | `7`, `4`, `6` | Retenção de `daily/weekly/monthly` (a mesma do `nas-pull.sh`; com `NAS_DUMPS_FROM_REPLICA=1` na stack de backup, a rotação passa a ser feita aqui) |
 | `PRE_MIGRATE_KEEP` | `2` | Dumps guardados em `pre-migrate/` |
 | `DUMP_AGE_RECIPIENTS` | vazio | Chaves **públicas** do age (as mesmas `BACKUP_AGE_RECIPIENTS` da VPS): o dump sai `.dump.age`. Vazio = em claro no NAS (que já tem a réplica inteira em claro). Exigido pela cópia fora de casa |
