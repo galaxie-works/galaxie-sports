@@ -202,7 +202,9 @@ export const FanMe = z
             'Proteções do padrão para menores de 18 (#1107), com o texto no idioma do torcedor; vazio para adulto.',
         }),
       capabilities: z.array(z.enum(['read', 'predict', 'write', 'redeem'])).meta({
-        description: 'O que a faixa permite, para o widget esconder o que o Perfil não pode usar.',
+        description:
+          'O que a faixa permite, para o widget esconder o que o Perfil não pode usar. `redeem` é **obsoleto** (#1632): ' +
+          'o resgate de Saldo saiu do produto e a API não devolve mais esse valor.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
     }),
@@ -229,7 +231,11 @@ export const FanWallet = z
           .string()
           .meta({ description: 'País do programa (Pontos e Ranking são por cliente e país).' }),
         points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-        balance: z.number().int().meta({ description: 'Saldo: o que se pode gastar no resgate (só 18+).' }),
+        balance: z.number().int().meta({
+          deprecated: true,
+          description:
+            '**Obsoleto** (#1632): o resgate saiu do produto e o Saldo só repete os Pontos. Use `points`; o campo sai numa versão futura.',
+        }),
         level: z
           .object({
             level: z.number().int().positive(),
@@ -276,9 +282,15 @@ export const FanLedger = z
         id: z.uuid(),
         reason: z.enum(FAN_LEDGER_REASONS),
         points_delta: z.number().int(),
-        balance_delta: z.number().int(),
+        balance_delta: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_delta`; use ele.',
+        }),
         points_after: z.number().int(),
-        balance_after: z.number().int(),
+        balance_after: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_after`; use ele.',
+        }),
         reverts_id: z.uuid().nullable(),
         note: z.string().nullable(),
         created_at: z.string().meta({ description: 'ISO 8601.' }),
@@ -470,7 +482,7 @@ export const fanPaths: ZodOpenApiPathsObject = {
       summary: 'Extrato de pontos do torcedor',
       description:
         'Lançamentos do programa, do mais novo para o mais antigo, com o valor depois de cada um. Estornos ' +
-        '(`revert`) apontam o lançamento estornado; o resgate (`redeem`) gasta só o Saldo.',
+        '(`revert`) apontam o lançamento estornado. `redeem` só aparece em resgate antigo: o resgate saiu do produto (#1632).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanLedgerQuery },
