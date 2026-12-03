@@ -44,7 +44,10 @@ export interface GameActiveAchievement {
 export async function activeAchievements(
   db: Pick<Database, 'select'>,
   key: GameProgramKey,
+  /** Só estas Conquistas (a releitura depois da trava, #1719). */
+  ids?: readonly string[],
 ): Promise<GameActiveAchievement[]> {
+  if (ids && ids.length === 0) return [];
   const rows = await db
     .select({
       id: gameCatalogAchievement.id,
@@ -68,7 +71,11 @@ export async function activeAchievements(
         eq(gameProgramAchievement.achievementId, gameCatalogAchievement.id),
       ),
     )
-    .where(eq(gameCatalogAchievement.active, true))
+    .where(
+      ids
+        ? and(eq(gameCatalogAchievement.active, true), inArray(gameCatalogAchievement.id, [...ids]))
+        : eq(gameCatalogAchievement.active, true),
+    )
     .orderBy(gameCatalogAchievement.id, gameCatalogStep.step);
   const out = new Map<string, GameActiveAchievement>();
   for (const r of rows) {
@@ -228,7 +235,18 @@ export async function applyAchievementProgress(
   },
 ): Promise<GameStepReached[]> {
   const reached: GameStepReached[] = [];
-  for (const a of input.matched) {
+  // Trava com a curadoria (#1719): compartilhada aqui, exclusiva quando a curadoria muda um limite. Em ordem de id,
+  // para duas varreduras nunca se travarem. Depois dela os Degraus são relidos: o limite que vale é o de agora, não o
+  // da lista lida antes da transação.
+  const ids = [...new Set(input.matched.map((a) => a.id))].sort();
+  for (const id of ids)
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('game.achievement'), hashtext(${id}))`);
+  const current = new Map((await activeAchievements(tx, input, ids)).map((a) => [a.id, a]));
+  for (const m of input.matched) {
+    const now = current.get(m.id);
+    // desligada ou tirada do Catálogo enquanto esperava a trava: não conta
+    if (!now) continue;
+    const a = { ...m, thresholds: now.thresholds, bonus: now.bonus, cards: now.cards };
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
       const count = await advanceProgress(
         tx,

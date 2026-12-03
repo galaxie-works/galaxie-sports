@@ -404,3 +404,43 @@ describe('sequência de acertos (#1280)', () => {
     expect(steps.map((s) => `${s.season}:${s.step}`)).toEqual(['2026:1', 'all:1']);
   });
 });
+
+describe('trava com a curadoria (#1719)', () => {
+  it('o motor espera a curadoria e concede pelo limite novo, não pelo lido antes', async () => {
+    const key = { tenantId: tenantA, programCountry: 'BR' };
+    const p = await profile(tenantA);
+    const target = (await activeAchievements(db, key)).find(
+      (a) => a.thresholds[0] === 1 && (a.rule as { count?: unknown }).count === undefined,
+    );
+    expect(target).toBeDefined();
+    const apply = () =>
+      db.transaction((tx) =>
+        applyAchievementProgress(tx, {
+          ...key,
+          profileId: p,
+          ruleVersion: 1,
+          season: '2026',
+          periods: ['2026-11', '2026'],
+          sourceEvent: `trava:${p}`,
+          matched: [target!],
+        }),
+      );
+    let engine: Promise<unknown> | undefined;
+    try {
+      await pg.begin(async (cur) => {
+        await cur`select pg_advisory_xact_lock(hashtext('game.achievement'), hashtext(${target!.id}))`;
+        engine = apply();
+        // o motor fica esperando a trava enquanto a curadoria sobe o limite do 1º Degrau
+        await new Promise((r) => setTimeout(r, 300));
+        await cur`update game.catalog_step set threshold = 3 where achievement_id = ${target!.id} and step = 1`;
+      });
+      expect(await engine).toEqual([]);
+      const [row] = await pg<{ n: number }[]>`select count(*)::int as n from game.step_grant
+        where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${target!.id}`;
+      expect(row?.n).toBe(0);
+    } finally {
+      await engine?.catch(() => undefined);
+      await pg`update game.catalog_step set threshold = 1 where achievement_id = ${target!.id} and step = 1`;
+    }
+  });
+});
