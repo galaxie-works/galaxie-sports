@@ -150,11 +150,38 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
   'weekday',
 ]);
 
+const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const whereStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** O valor da chave tem o formato que `whereSupported` aceita? Mesmo critério do motor, chave a chave. */
+const whereValueOk = (k: string, v: unknown): boolean => {
+  if (k === 'sport' || k === 'competition_type' || k === 'stage') return whereStrings(v);
+  if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
+  if (k === 'derby' || k === 'favorite_playing') return v === true;
+  if (k === 'local_hour') {
+    const h = v as { from?: unknown; to?: unknown } | null;
+    return (
+      !!h &&
+      typeof h === 'object' &&
+      typeof h.from === 'string' &&
+      typeof h.to === 'string' &&
+      WHERE_HHMM.test(h.from) &&
+      WHERE_HHMM.test(h.to)
+    );
+  }
+  return false;
+};
+
+/**
+ * Partes do `where` que o motor não leria: chave desconhecida ou valor fora do formato. Sem isso a regra entraria ativa
+ * e o `whereSupported` a recusaria em toda varredura, sem motivo de inativa.
+ */
 const whereGap = (where: unknown): string[] =>
   where && typeof where === 'object' && !Array.isArray(where)
-    ? Object.keys(where)
-        .filter((k) => !WHERE_KEYS.has(k))
-        .map((k) => `where.${k}`)
+    ? Object.entries(where).flatMap(([k, v]) =>
+        !WHERE_KEYS.has(k) ? [`where.${k}`] : whereValueOk(k, v) ? [] : [`where.${k} malformado`],
+      )
     : where === undefined
       ? []
       : ['where malformado'];
