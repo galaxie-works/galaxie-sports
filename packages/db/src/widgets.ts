@@ -213,7 +213,7 @@ export interface WidgetBrandThemeSummary extends WidgetBrandTheme {
   widgetCount: number;
 }
 
-/** Máximo de temas da marca por tenant. */
+/** Temas da marca por tenant: padrão da faixa `core_data.widget_themes` (#1449); vale o `max` dos direitos. */
 export const MAX_WIDGET_THEMES_PER_TENANT = 50;
 
 /** O widget aponta para um tema da marca que não existe (apagado ou de outro tenant). */
@@ -234,8 +234,8 @@ export class BrandThemeNameTakenError extends Error {
 
 /** O tenant chegou ao limite de temas da marca. */
 export class BrandThemeLimitError extends Error {
-  constructor() {
-    super(`Limite de ${MAX_WIDGET_THEMES_PER_TENANT} temas da marca por tenant.`);
+  constructor(readonly max = MAX_WIDGET_THEMES_PER_TENANT) {
+    super(`Limite de ${max} temas da marca por tenant.`);
     this.name = 'BrandThemeLimitError';
   }
 }
@@ -320,6 +320,8 @@ export interface SaveWidgetThemeInput {
   name: string;
   theme: WidgetTheme;
   createdBy: string;
+  /** Teto de temas do tenant (faixa `core_data.widget_themes` dos direitos, #1449); padrão `MAX_WIDGET_THEMES_PER_TENANT`. */
+  max?: number;
 }
 
 export interface SaveWidgetThemeResult {
@@ -354,7 +356,8 @@ export async function saveWidgetTheme(
           .select({ n: sql<number>`count(*)::int` })
           .from(widgetTheme)
           .where(eq(widgetTheme.tenantId, input.tenantId));
-        if (n >= MAX_WIDGET_THEMES_PER_TENANT) throw new BrandThemeLimitError();
+        const max = input.max ?? MAX_WIDGET_THEMES_PER_TENANT;
+        if (n >= max) throw new BrandThemeLimitError(max);
         const [created] = await tx
           .insert(widgetTheme)
           .values({ tenantId: input.tenantId, name, theme: input.theme, createdBy: input.createdBy })
@@ -441,17 +444,15 @@ export const PUBLISHABLE_KEY_PREFIX = 'gs_pk_live_';
 export const PUBLISHABLE_TEST_KEY_PREFIX = 'gs_pk_test_';
 /** `gs_pk_<live|test>_` + 32 bytes aleatórios em base64url (43 caracteres). */
 const PUBLISHABLE_KEY_RE = /^gs_pk_(live|test)_[A-Za-z0-9_-]{43}$/;
-/** Chaves publicáveis ativas (não revogadas) por tenant. */
+/** Chaves publicáveis ativas por tenant: padrão da faixa `core_data.publishable_keys` (#1449); vale o `max` dos direitos. */
 export const MAX_PUBLISHABLE_KEYS_PER_TENANT = 20;
 
 export type PublishableKeyEnv = 'live' | 'test';
 
 /** Teto de chaves publicáveis ativas do tenant atingido. */
 export class PublishableKeyLimitError extends Error {
-  constructor() {
-    super(
-      `O tenant já tem ${MAX_PUBLISHABLE_KEYS_PER_TENANT} chaves publicáveis ativas; revogue as que não usa.`,
-    );
+  constructor(readonly max = MAX_PUBLISHABLE_KEYS_PER_TENANT) {
+    super(`O tenant já tem ${max} chaves publicáveis ativas; revogue as que não usa.`);
     this.name = 'PublishableKeyLimitError';
   }
 }
@@ -567,6 +568,8 @@ export interface CreatePublishableKeyInput {
   env?: PublishableKeyEnv;
   /** Quem criou, para a auditoria (`panel:<id do usuário>`, `cli:...`). Padrão `panel`. */
   actor?: string;
+  /** Teto de chaves ativas (faixa `core_data.publishable_keys` dos direitos, #1449); padrão `MAX_PUBLISHABLE_KEYS_PER_TENANT`. */
+  max?: number;
 }
 
 /** Origens que não servem ao ambiente: produção sem localhost, teste só com localhost. */
@@ -614,7 +617,8 @@ export async function createPublishableKey(
       .select({ n: sql<number>`count(*)::int` })
       .from(publishableKey)
       .where(and(eq(publishableKey.tenantId, input.tenantId), isNull(publishableKey.revokedAt)));
-    if ((active?.n ?? 0) >= MAX_PUBLISHABLE_KEYS_PER_TENANT) throw new PublishableKeyLimitError();
+    const max = input.max ?? MAX_PUBLISHABLE_KEYS_PER_TENANT;
+    if ((active?.n ?? 0) >= max) throw new PublishableKeyLimitError(max);
     const [row] = await tx
       .insert(publishableKey)
       .values({

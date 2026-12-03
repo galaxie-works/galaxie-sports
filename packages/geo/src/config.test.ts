@@ -3,11 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { SPORTS } from '@galaxie/contracts/sports';
 import { LATAM_NOCS } from '@galaxie/db';
 import { LATAM_COUNTRIES } from '@galaxie/engage';
-import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
+import { settingDef, WTW_MARKET_CODES } from '@galaxie/runtime-config';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { audienceFor } from './audience.js';
 import { GeoConfigError, loadGeoConfig, parseGeoConfig } from './config.js';
+import { FAN_COUNTRIES, FEATURED_COUNTRIES, MARKET_CODES, PACKAGE_MARKETS } from './markets.js';
 
 const competitionsDir = fileURLToPath(new URL('../../../config/competitions/', import.meta.url));
 const geoDir = fileURLToPath(new URL('../../../config/geo/', import.meta.url));
@@ -98,6 +99,24 @@ describe('config/geo do repositório', () => {
 
   it('o espelho WTW_MARKET_CODES do runtime-config (painel e navegador) é igual a wtw_markets', () => {
     expect([...WTW_MARKET_CODES]).toEqual(geo.wtwMarkets);
+  });
+
+  it('o espelho do navegador (@galaxie/geo/markets) é igual ao yaml', () => {
+    expect([...MARKET_CODES]).toEqual(geo.markets);
+    expect([...FEATURED_COUNTRIES]).toEqual(geo.featuredCountries);
+    expect([...PACKAGE_MARKETS]).toEqual(geo.packageMarkets);
+    expect([...FAN_COUNTRIES]).toEqual(geo.fanCountries);
+  });
+
+  it('pesos de mercado dos vídeos relacionados: só mercados, e o padrão do painel é igual ao yaml', () => {
+    expect(geo.marketWeights.BR).toBe(1);
+    const panel = Object.fromEntries(
+      settingDef('RELATED_MARKET_WEIGHTS')!
+        .default!.split(',')
+        .map((pair) => pair.split(':'))
+        .map(([code, weight]) => [code!, Number(weight)]),
+    );
+    expect(panel).toEqual(geo.marketWeights);
   });
 
   it('América Latina: códigos do COI na ordem de prioridade, iguais aos espelhos do db e do engage', () => {
@@ -315,6 +334,18 @@ describe('parseGeoConfig', () => {
     expect(cfg.wtwMarkets).toEqual([]);
   });
 
+  it('países do torcedor: os mercados e depois os extras; pesos só de mercado', () => {
+    const cfg = parseGeoConfig(geo({ markets: ['BR', 'AR'], fan_extra_countries: ['PT'] }), scope(), {
+      schema_version: 1,
+      market_weights: { AR: 0.5 },
+    });
+    expect(cfg.fanCountries).toEqual(['BR', 'AR', 'PT']);
+    expect(cfg.marketWeights).toEqual({ AR: 0.5 });
+    expect(() =>
+      parseGeoConfig(geo({ markets: ['BR'] }), scope(), { schema_version: 1, market_weights: { AR: 0.5 } }),
+    ).toThrow(GeoConfigError);
+  });
+
   it('lê wtw_markets na ordem do arquivo', () => {
     const cfg = parseGeoConfig(geo({ markets: ['BR', 'AR'], wtw_markets: ['AR', 'BR'] }), scope());
     expect(cfg.wtwMarkets).toEqual(['AR', 'BR']);
@@ -340,6 +371,14 @@ describe('parseGeoConfig', () => {
     ['mercado repetido', geo({ markets: ['BR', 'BR'] }), scope()],
     ['mercado do Onde Assistir fora dos mercados', geo({ markets: ['BR'], wtw_markets: ['AR'] }), scope()],
     ['mercado do Onde Assistir repetido', geo({ markets: ['BR'], wtw_markets: ['BR', 'BR'] }), scope()],
+    ['país em destaque fora dos mercados', geo({ markets: ['BR'], featured_countries: ['AR'] }), scope()],
+    ['mercado de pacotes fora dos mercados', geo({ markets: ['BR'], package_markets: ['AR'] }), scope()],
+    ['mercado de escalações repetido', geo({ markets: ['BR'], lineup_markets: ['BR', 'BR'] }), scope()],
+    [
+      'país extra do torcedor que já é mercado',
+      geo({ markets: ['BR'], fan_extra_countries: ['BR'] }),
+      scope(),
+    ],
     ['país latino-americano sem código do COI', geo({ latam: ['AR'] }), scope()],
     ['país latino-americano desconhecido', geo({ latam: ['MX'] }), scope()],
     [

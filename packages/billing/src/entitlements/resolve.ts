@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { ApiModule, ApiPlan, ModuleLimitKey, OverrideKind } from '@galaxie/db/schema';
+import {
+  TRIAL_PLAN,
+  type ApiModule,
+  type ApiPlan,
+  type ModuleLimitKey,
+  type OverrideKind,
+} from '@galaxie/db/schema';
 import {
   featuresFor,
   isValidTierValue,
@@ -180,7 +186,10 @@ export function resolveEntitlements(
   const tiers: Record<string, number> = {};
   for (const m of moduleList)
     for (const [k, def] of Object.entries(catalog.modules[m].tiers)) tiers[k] = def.default;
-  for (const [k, v] of Object.entries(catalog.plans[tenant.plan].tiers)) if (k in tiers) tiers[k] = v;
+  // plano fora do catálogo (tirado do plans.yaml com tenant ainda nele, #1447): sem faixas do plano, com aviso
+  const planDef = catalog.plans[tenant.plan];
+  if (!planDef) warnings.push(`plano do tenant fora do catálogo: ${tenant.plan}`);
+  for (const [k, v] of Object.entries(planDef?.tiers ?? {})) if (k in tiers) tiers[k] = v;
   for (const l of input.moduleLimits) {
     const def = tiersDef.get(l.key);
     if (!def) warnings.push(`faixa do tenant desconhecida no catálogo: ${l.key}`);
@@ -207,7 +216,7 @@ export function resolveEntitlements(
     dailyRequestQuota: tenant.dailyRequestQuota,
   };
   if (state === 'trial') {
-    const trialModel = catalog.plans.trial;
+    const trialModel = catalog.plans[TRIAL_PLAN]!; // parsePlans exige o modelo trial
     limits.rateLimitPerMinute = Math.min(limits.rateLimitPerMinute, trialModel.rateLimitPerMinute);
     limits.dailyRequestQuota = minQuota(limits.dailyRequestQuota, trialModel.dailyRequestQuota);
     for (const [k, v] of Object.entries(trialModel.tiers)) if (k in tiers) tiers[k] = Math.min(tiers[k]!, v);
