@@ -100,7 +100,18 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   api: {
     read: [...APP_SCHEMAS, `${DEMO_AUTH_SCHEMA}.${DEMO_FEED_CURSOR}`],
     // Gamificação (#905): tabela por tabela, para o registro de auditoria ficar só de acréscimo (abaixo)
-    write: ['api', 'enrich', 'ops', 'fan', 'engage', 'chat', 'community', ...GAME_API_WRITE],
+    // F4 #1638: os itens da assinatura espelham o Stripe (item removido lá sai daqui)
+    write: [
+      'api',
+      'enrich',
+      'ops',
+      'fan',
+      'engage',
+      'chat',
+      'community',
+      ...GAME_API_WRITE,
+      'billing.subscription_item',
+    ],
     // Cosmos AI: só o webhook do Stripe (applyStripeEvent: crédito da compra e da recarga automática, #993/#994)
     // Assinatura no Stripe (F4 #1638, applyBillingStripeEvent): o espelho da assinatura e dos itens e o registro dos
     // eventos aplicados
@@ -109,7 +120,6 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'cosmos.wallet',
       'cosmos.recharge_attempt',
       'billing.subscription',
-      'billing.subscription_item',
       'billing.stripe_event',
     ],
     // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado. F4: o webhook

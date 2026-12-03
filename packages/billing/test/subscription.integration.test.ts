@@ -338,4 +338,67 @@ describe('webhook da assinatura', () => {
       ).outcome,
     ).toBe('unknown_organization');
   });
+
+  it('suspensa pela equipe não volta com o pagamento; segunda assinatura viva e leitura velha ficam de fora', async () => {
+    const { organizationId, tenantId } = await setup('assina-d', 'active');
+    await db.update(tenant).set({ state: 'suspended' }).where(eq(tenant.id, tenantId));
+    await db.insert(tenantStateEvent).values({
+      tenantId,
+      fromState: 'active',
+      toState: 'suspended',
+      cause: 'admin',
+      actor: 'galaxie:staff',
+      reason: 'abuso',
+    });
+    const base: StripeSubscription = {
+      id: 'sub_d1',
+      customer: 'cus_d',
+      status: 'active',
+      currency: 'usd',
+      metadata: { organization_id: organizationId, tenant_id: tenantId, kind: 'subscription' },
+      items: { data: [] },
+    };
+    const subs = new Map([
+      ['sub_d1', base],
+      ['sub_d2', { ...base, id: 'sub_d2' }],
+    ]);
+    const stripe = fakeStripe(subs);
+    const opts = { secretKey: 'sk_test_x', catalog, now, fetchImpl: stripe.fetchImpl };
+
+    const paid = await applyBillingStripeEvent(
+      db,
+      event('evt_d1', 'invoice.paid', { subscription: 'sub_d1' }),
+      opts,
+    );
+    expect(paid.outcome).toBe('applied');
+    expect(paid.transitions).toEqual([]);
+    expect((await db.select().from(tenant).where(eq(tenant.id, tenantId)))[0]!.state).toBe('suspended');
+
+    // outro Checkout pago da mesma organização: não quebra o webhook, fica registrado
+    const second = await applyBillingStripeEvent(
+      db,
+      event('evt_d2', 'customer.subscription.created', { id: 'sub_d2' }),
+      opts,
+    );
+    expect(second.outcome).toBe('second_live_subscription');
+    const [ev2] = await db.select().from(billingStripeEvent).where(eq(billingStripeEvent.id, 'evt_d2'));
+    expect(ev2!.outcome).toBe('second_live_subscription');
+
+    // cancelada; depois chega uma leitura velha que ainda a via ativa
+    subs.set('sub_d1', { ...base, status: 'canceled' });
+    await applyBillingStripeEvent(
+      db,
+      event('evt_d3', 'customer.subscription.deleted', { id: 'sub_d1' }),
+      opts,
+    );
+    subs.set('sub_d1', base);
+    const stale = await applyBillingStripeEvent(
+      db,
+      event('evt_d4', 'invoice.paid', { subscription: 'sub_d1' }),
+      opts,
+    );
+    expect(stale.outcome).toBe('stale');
+    const [s1] = await db.select().from(subscription).where(eq(subscription.stripeSubscriptionId, 'sub_d1'));
+    expect(s1!.status).toBe('canceled');
+  });
 });

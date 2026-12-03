@@ -83,8 +83,15 @@ export function buildQuote(
 ): Quote {
   // decisão do Wagner (03/12): tabela em dólar para todos; a moeda da organização vale quando houver preço nela, senão
   // a assinatura inteira sai em dólar (os itens de uma assinatura no Stripe têm de ter a mesma moeda)
-  if (input.currency !== 'usd' && !pickPrice(rows, 'plan', input.plan, input))
-    return buildQuoteIn(catalog, rows, { ...input, currency: 'usd' });
+  if (input.currency !== 'usd') {
+    const usd = { ...input, currency: 'usd' as const };
+    const plan = pickPrice(rows, 'plan', input.plan, input);
+    // a faixa sem preço na moeda mas com preço em dólar não é "incluída": a assinatura inteira vai em dólar
+    const capacityOnlyInUsd =
+      !pickPrice(rows, 'capacity', input.capacityTier, input) &&
+      (pickPrice(rows, 'capacity', input.capacityTier, usd)?.amountMinor ?? 0) > 0;
+    if (!plan || plan.amountMinor <= 0 || capacityOnlyInUsd) return buildQuoteIn(catalog, rows, usd);
+  }
   return buildQuoteIn(catalog, rows, input);
 }
 

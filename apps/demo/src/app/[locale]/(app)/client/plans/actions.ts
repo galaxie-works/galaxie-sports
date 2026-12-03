@@ -20,6 +20,7 @@ import {
   startSubscriptionCheckout,
   stateHasAccess,
   SubscriptionCheckoutError,
+  suspendedForPayment,
 } from '@galaxie/billing';
 
 import { isStaffRole } from '@/lib/auth/roles';
@@ -108,6 +109,9 @@ export const startSubscriptionAction = withStaffAudit(
     if (!tenant.organizationId) return fail(dict.planStore.errors.noOrganization);
     // em revisão, recusada ou cancelada não se assina; o teste vencido e a suspensa sim (é como voltam)
     if (['draft', 'pending_review', 'rejected', 'cancelled'].includes(tenant.state))
+      return fail(s.unavailable);
+    // suspensa pela equipe (não por falta de pagamento): assinar não levanta, então nem cobra
+    if (tenant.state === 'suspended' && !(await suspendedForPayment(builderDb(), tenant.id)))
       return fail(s.unavailable);
     const interval = input?.interval === 'year' ? 'year' : 'month';
     const secret = stripeSecretKey();

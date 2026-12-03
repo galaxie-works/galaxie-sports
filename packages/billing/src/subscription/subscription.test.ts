@@ -60,6 +60,21 @@ describe('cotação da assinatura (#1638)', () => {
     expect(q.lines.map((l) => l.price.id)).toEqual(['fe-zz-usd', 'c2']);
   });
 
+  it('faixa com preço só em dólar leva a assinatura inteira para o dólar; plano a zero na moeda também', () => {
+    const brl = { plan: 'fan_experience', market: 'BR', currency: 'brl', interval: 'month' } as const;
+    const q = buildQuote(catalog, rows, { ...brl, capacityTier: 'C2' });
+    expect(q.currency).toBe('usd');
+    expect(q.lines.map((l) => l.price.id)).toEqual(['fe-zz-usd', 'c2']);
+    expect(buildQuote(catalog, rows, { ...brl, capacityTier: 'C1' }).lines.map((l) => l.price.id)).toEqual([
+      'fe-br-brl',
+    ]);
+    const zero = [
+      row({ id: 'fe-br-zero', market: 'BR', currency: 'brl', amountMinor: 0 }),
+      row({ id: 'fe-usd' }),
+    ];
+    expect(buildQuote(catalog, zero, { ...brl, capacityTier: 'C1' }).lines[0]!.price.id).toBe('fe-usd');
+  });
+
   it('recusa plano e faixa só por contrato, e plano sem preço', () => {
     const base = { market: 'US', currency: 'usd', interval: 'month' } as const;
     const code = (f: () => unknown) => {

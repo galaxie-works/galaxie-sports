@@ -75,5 +75,11 @@ export const canManageOrganization = (ctx: {
  * Quem assina e gerencia a cobrança da organização (F4 #1638, doc 04 §Telas: Dono e Financeiro): a equipe Galaxie
  * (com motivo, pelo `withStaffAudit`), o Dono e o Financeiro. Admin da marca não: assinar é compromisso da conta.
  */
-export const canManageBilling = (ctx: { role: string; memberRole: string | null }): boolean =>
-  isStaffRole(ctx.role) || ctx.memberRole === 'owner' || ctx.memberRole === 'billing';
+export const canManageBilling = (ctx: {
+  role: string;
+  memberRole: string | null;
+  memberSource: 'tenant' | 'organization' | null;
+}): boolean =>
+  isStaffRole(ctx.role) ||
+  // a assinatura é da organização: Dono ou Financeiro da organização, não de uma marca só
+  (ctx.memberSource === 'organization' && (ctx.memberRole === 'owner' || ctx.memberRole === 'billing'));

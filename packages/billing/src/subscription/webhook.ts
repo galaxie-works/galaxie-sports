@@ -12,7 +12,7 @@
  * - `canceled` → `cancelled` (de `active`, `past_due`, `suspended`; causa `request` quando o cliente pediu);
  * - `incomplete`, `incomplete_expired`, `paused` → nada muda.
  */
-import { and, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import type { Database } from '@galaxie/db/client';
 import {
   billingStripeEvent,
@@ -21,6 +21,8 @@ import {
   subscription,
   subscriptionItem,
   tenant,
+  tenantStateEvent,
+  LIVE_SUBSCRIPTION_STATUSES,
   SUBSCRIPTION_STATUSES,
   type ApiModule,
   type CapacityTier,
@@ -49,7 +51,15 @@ export const BILLING_STRIPE_EVENTS = [
 ] as const;
 
 export type BillingEventOutcome =
-  'applied' | 'duplicate' | 'ignored' | 'not_subscription' | 'unknown_organization';
+  | 'applied'
+  | 'duplicate'
+  | 'ignored'
+  | 'not_subscription'
+  | 'unknown_organization'
+  /** A organização já tem outra assinatura viva (dois Checkouts pagos): fica registrada para a equipe resolver. */
+  | 'second_live_subscription'
+  /** Leitura atrasada de uma assinatura que já foi cancelada: não ressuscita o espelho. */
+  | 'stale';
 
 export interface BillingEventResult {
   outcome: BillingEventOutcome;
@@ -104,6 +114,22 @@ export function targetTenantState(
   if (!to || to === current || !canTransition(current, to)) return null;
   return to;
 }
+
+/**
+ * A suspensão da marca foi por falta de pagamento (o webhook ou o relógio do ciclo de vida)? Só essa o pagamento
+ * levanta; a da equipe (abuso, pedido) continua até a equipe reativar.
+ */
+export async function suspendedForPayment(db: Pick<Database, 'select'>, tenantId: string): Promise<boolean> {
+  const [last] = await db
+    .select({ cause: tenantStateEvent.cause })
+    .from(tenantStateEvent)
+    .where(and(eq(tenantStateEvent.tenantId, tenantId), eq(tenantStateEvent.toState, 'suspended')))
+    .orderBy(desc(tenantStateEvent.createdAt), desc(tenantStateEvent.id))
+    .limit(1);
+  return last?.cause === 'payment' || last?.cause === 'clock';
+}
+
+const LIVE = new Set<string>(LIVE_SUBSCRIPTION_STATUSES);
 
 const isStatus = (s: string): s is SubscriptionStatus =>
   (SUBSCRIPTION_STATUSES as readonly string[]).includes(s);
@@ -191,6 +217,29 @@ export async function applyBillingStripeEvent(
       lastEventId: event.id,
       updatedAt: now,
     };
+    // a linha da assinatura, travada: entregas simultâneas do Stripe passam uma de cada vez por aqui
+    const [existing] = await tx
+      .select({ id: subscription.id, status: subscription.status })
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, sub.id))
+      .for('update');
+    // cancelada é final no Stripe: uma leitura mais velha (outra entrega que chegou depois) não volta a deixá-la viva
+    if (existing?.status === 'canceled' && status !== 'canceled') return { skip: 'stale' as const };
+    if (!existing && LIVE.has(status)) {
+      const [other] = await tx
+        .select({ id: subscription.id })
+        .from(subscription)
+        .where(
+          and(
+            eq(subscription.organizationId, organizationId),
+            ne(subscription.stripeSubscriptionId, sub.id),
+            inArray(subscription.status, [...LIVE_SUBSCRIPTION_STATUSES]),
+          ),
+        )
+        .for('update');
+      if (other) return { skip: 'second_live_subscription' as const };
+    }
+
     const [saved] = await tx
       .insert(subscription)
       .values({ stripeSubscriptionId: sub.id, ...values })
@@ -262,6 +311,7 @@ export async function applyBillingStripeEvent(
           })
           .from(tenant)
           .where(inArray(tenant.id, tenantIds))
+          .for('update')
       : [];
 
     const paying = status === 'active' || status === 'trialing';
@@ -289,6 +339,8 @@ export async function applyBillingStripeEvent(
           .where(eq(tenant.id, t.id));
       const to = targetTenantState(status, t.state, event.type);
       if (!to) continue;
+      // suspensa pela equipe não volta com o pagamento
+      if (t.state === 'suspended' && to === 'active' && !(await suspendedForPayment(tx, t.id))) continue;
       await transitionTenantState(tx, t.id, to, {
         cause: to === 'cancelled' && cancelledOnRequest ? 'request' : 'payment',
         actor,
@@ -307,6 +359,17 @@ export async function applyBillingStripeEvent(
   });
 
   if (!outcome) return { outcome: 'duplicate' };
+  if ('skip' in outcome) {
+    await db
+      .update(billingStripeEvent)
+      .set({ outcome: outcome.skip })
+      .where(eq(billingStripeEvent.id, event.id));
+    if (outcome.skip === 'second_live_subscription')
+      console.error(
+        `billing: a organização ${organizationId} já tem assinatura viva; ${sub.id} ficou de fora (cancelar ou reembolsar no Stripe)`,
+      );
+    return { outcome: outcome.skip, subscriptionId: sub.id, organizationId };
+  }
   // direitos: plano, módulos, faixa e estado podem ter mudado
   if (options.invalidate) for (const id of outcome.tenantIds) await options.invalidate(id);
   return { outcome: 'applied', subscriptionId: sub.id, organizationId, transitions: outcome.transitions };
