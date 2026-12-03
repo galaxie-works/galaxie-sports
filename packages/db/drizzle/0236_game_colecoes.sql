@@ -37,14 +37,12 @@ CREATE TABLE "game"."collection_completed" (
 	CONSTRAINT "collection_completed_unlock_kind" CHECK (unlock_kind in ('frame', 'background', 'title'))
 );
 --> statement-breakpoint
-ALTER TABLE "game"."audit_log" DROP CONSTRAINT "audit_log_kind";--> statement-breakpoint
 ALTER TABLE "game"."catalog_collection_card" ADD CONSTRAINT "catalog_collection_card_collection_id_catalog_collection_id_fk" FOREIGN KEY ("collection_id") REFERENCES "game"."catalog_collection"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."collection_completed" ADD CONSTRAINT "collection_completed_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."collection_completed" ADD CONSTRAINT "collection_completed_profile_fk" FOREIGN KEY ("tenant_id","profile_id") REFERENCES "fan"."profile"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."collection_completed" ADD CONSTRAINT "collection_completed_program_fk" FOREIGN KEY ("tenant_id","program_country") REFERENCES "game"."program"("tenant_id","program_country") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game"."collection_completed" ADD CONSTRAINT "collection_completed_rule_version_fk" FOREIGN KEY ("tenant_id","program_country","rule_version") REFERENCES "game"."rule_version"("tenant_id","program_country","version") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "catalog_collection_card_collection_idx" ON "game"."catalog_collection_card" USING btree ("collection_id");--> statement-breakpoint
-ALTER TABLE "game"."audit_log" ADD CONSTRAINT "audit_log_kind" CHECK (kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'collection.completed', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged'));--> statement-breakpoint
 -- #1281: as 109 Coleções e as 1.172 Cartas do Catálogo (pnpm game:catalog:import --collections).
 INSERT INTO "game"."catalog_collection" ("id", "sport", "name", "description", "unlock_kind", "unlock_id")
 VALUES

@@ -487,9 +487,10 @@ describe('Coleções (#1281)', () => {
       expect(await completed()).toEqual([]);
       await earn('test.colecao.b');
       expect(await completed()).toEqual(['test.dupla:title.test_dupla']);
-      const audit = await pg<{ subject: string }[]>`select subject from game.audit_log
-        where tenant_id = ${tenantA} and profile_id = ${p} and kind = 'collection.completed'`;
-      expect(audit.map((a) => a.subject)).toEqual(['collection:test.dupla']);
+      const [row] = await pg<{ source_event: string; rule_version: number }[]>`
+        select source_event, rule_version from game.collection_completed
+         where tenant_id = ${tenantA} and profile_id = ${p} and collection_id = 'test.dupla'`;
+      expect(row).toEqual({ source_event: 'poll:test.colecao.b', rule_version: 1 });
       // contar de novo a mesma Conquista não fecha de novo
       await earn('test.colecao.b');
       expect(await completed()).toEqual(['test.dupla:title.test_dupla']);

@@ -75,7 +75,6 @@ export const GAME_AUDIT_KINDS = [
   'achievement.step_reached',
   'achievement.completed',
   'card.granted',
-  'collection.completed',
   'level.reached',
   'program.rules_changed',
   'program.achievement_changed',

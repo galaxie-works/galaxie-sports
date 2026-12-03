@@ -27851,7 +27851,7 @@
       "checkConstraints": {
         "audit_log_kind": {
           "name": "audit_log_kind",
-          "value": "kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'collection.completed', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged')"
+          "value": "kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged')"
         },
         "audit_log_subject_len": {
           "name": "audit_log_subject_len",

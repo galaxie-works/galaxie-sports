@@ -412,8 +412,9 @@ export async function applyAchievementProgress(
 /**
  * Fecha a Coleção da Carta (#1281) quando o Perfil tem todas as Cartas dela e todas as Conquistas dessas Cartas estão
  * ligadas no programa (no Catálogo e não desligadas pelo cliente). Coleção com Carta de Conquista inativa não fecha.
- * Grava `game.collection_completed` uma vez só, com a auditoria `collection.completed` e o webhook
- * `game.collection.completed`. Devolve a Coleção fechada agora, ou null.
+ * Grava `game.collection_completed` uma vez só (a própria linha é o registro: versão de regra, evento de origem e
+ * data) e publica o webhook `game.collection.completed`. Devolve a Coleção fechada agora, ou null. A auditoria
+ * `collection.completed` espera o PR `contrair` que amplia o check de `game.audit_log.kind` (#1746).
  */
 export async function completeCollection(
   tx: Tx,
@@ -464,16 +465,6 @@ export async function completeCollection(
     .returning({ collectionId: gameCollectionCompleted.collectionId });
   if (done.length === 0) return null;
   const unlock = { kind: col.unlock_kind, id: col.unlock_id };
-  await appendGameAudit(tx, {
-    tenantId: input.tenantId,
-    programCountry: input.programCountry,
-    profileId: input.profileId,
-    kind: 'collection.completed',
-    subject: `collection:${col.id}`,
-    sourceEvent: input.sourceEvent,
-    ruleVersion: input.ruleVersion,
-    detail: { collection_id: col.id, cards: col.total, unlock },
-  });
   await publishWebhookEvent(tx, {
     tenantId: input.tenantId,
     topic: 'game.collection.completed',
