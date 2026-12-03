@@ -2,7 +2,7 @@
  * Captura estável para o teste visual (#1325): espera a página assentar, congela o relógio do navegador e cobre o que
  * muda sozinho entre execuções (hora, data relativa ao dia, "há N minutos", ao vivo, texto de chave).
  *
- * A tolerância (`maxDiffPixelRatio` 1 %, `threshold` 0,2), `animations: 'disabled'` e o caminho das referências ficam
+ * A tolerância (`maxDiffPixelRatio` 0,2 %, `threshold` 0,2), `animations: 'disabled'` e o caminho das referências ficam
  * no `playwright.config.ts`.
  */
 import { expect, type Locator, type Page } from '@playwright/test';

@@ -75,7 +75,7 @@ Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só 
   `animations: 'disabled'`, movimento reduzido (o fundo de estrelas em canvas desenha um quadro parado), espera de rede e
   fontes; ficam cobertos (`mask`) os `<time>`, datas e horas no texto, "há N minutos", o que é ao vivo e qualquer texto
   de chave. Tela com erro de JavaScript ou resposta 4xx/5xx falha antes da captura: nunca vira referência.
-- **Tolerância:** `maxDiffPixelRatio: 0.01` e `threshold: 0.2` (`playwright.config.ts`); nunca mais frouxo que 2 %.
+- **Tolerância:** `maxDiffPixelRatio: 0.002` e `threshold: 0.2` (`playwright.config.ts`); nunca mais frouxo que 2 %. Com 1 %, o botão de enviar do login trocado de cor passou despercebido no computador (a área dele é ~1 % da tela).
 - **Referências só do CI:** o job `visual` do `ci.yml` roda dentro da imagem oficial `mcr.microsoft.com/playwright` na
   mesma versão e digest do `lineup-render` (fontes e Chromium iguais), num banco só dele. Captura feita na máquina não
   vale como referência: não commite `visual/__screenshots__` gerado fora do CI.

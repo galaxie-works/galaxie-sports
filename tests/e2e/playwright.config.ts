@@ -100,7 +100,7 @@ export default defineConfig({
     timeout: 10_000,
     // nunca mais frouxo que 2 % (#1325); a tolerância por pixel cobre o anti-aliasing
     toHaveScreenshot: {
-      maxDiffPixelRatio: 0.01,
+      maxDiffPixelRatio: 0.002,
       threshold: 0.2,
       animations: 'disabled',
       caret: 'hide',
