@@ -1030,6 +1030,13 @@
       "when": 1796321167751,
       "tag": "0208_game_momento_futebol",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796322761478,
+      "tag": "0210_game_where_ativas",
+      "breakpoints": true
     }
   ]
 }

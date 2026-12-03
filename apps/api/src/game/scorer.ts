@@ -23,6 +23,8 @@ import {
   momentMatch,
   momentPresence,
   markMomentCounted,
+  profileFavoriteTeam,
+  whereEvent,
   applyAchievementProgress,
   creditPoints,
   event,
@@ -37,6 +39,7 @@ import {
   type Database,
   type GameActiveAchievement,
   type GamePendingPrediction,
+  type GameWhereEvent,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -55,6 +58,7 @@ import {
   type MatchOutcome,
   type PointsScale,
   type PredictionValue,
+  type WhereContext,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -63,6 +67,34 @@ const TOPICS = new Set(['event.score_changed', 'event.status_changed', 'event.in
 const NOT_STARTED = new Set(['scheduled', 'postponed']);
 const FINISHED = new Set(['finished']);
 const VOIDED = new Set(['cancelled', 'abandoned']);
+
+/** Alguma Conquista candidata tem filtro `where` (#1279)? Só então o contexto do jogo e do torcedor é lido. */
+const needsWhere = (list: readonly GameActiveAchievement[]) =>
+  list.some((a) => (a.rule as { where?: unknown }).where !== undefined);
+
+/** Só as Conquistas desta entrada: regra de outra entrada nunca casa, então não deve pedir contexto. */
+const ofInput = (list: readonly GameActiveAchievement[], input: string) =>
+  list.filter((a) => (a.rule as { input?: unknown }).input === input);
+
+/** Alguma regra filtra pelo time do coração? Só então o favorito do torcedor é lido. */
+const needsFavorite = (list: readonly GameActiveAchievement[]) =>
+  list.some((a) => {
+    const where = (a.rule as { where?: unknown }).where;
+    return !!where && typeof where === 'object' && 'favorite_playing' in where;
+  });
+
+/** Contexto do `where`: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
+async function whereContext(
+  db: Pick<Database, 'execute'>,
+  cache: Map<string, GameWhereEvent | null>,
+  eventId: string,
+  favoriteTeamId: string | null,
+  timeZone: string,
+): Promise<WhereContext | undefined> {
+  if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
+  const ev = cache.get(eventId);
+  return ev ? { ...ev, favoriteTeamId, timeZone } : undefined;
+}
 
 type Logger = { warn(obj: object, msg?: string): void; info?(obj: object, msg?: string): void };
 
@@ -269,6 +301,7 @@ export class GameScorer {
     const until = new Date(this.now() - this.windowMs);
     const since = new Date(until.getTime() - 48 * 3_600_000);
     let counted = 0;
+    const events = new Map<string, GameWhereEvent | null>();
     for (const c of await watchedCandidates(this.db, { since, until, minFraction: WATCHED_MIN_FRACTION })) {
       // o corte já vem do SQL; a regra pura confere de novo
       if (!watchedEnough(c.presentMs, c.eventMs)) continue;
@@ -317,10 +350,20 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'watched' as const, sport: c.sport };
-          const matched = (await activeAchievements(tx, key)).filter(
-            (a) => entryAppliesTo(a, c.sport) && ruleMatches(a.rule as AchievementRule, input),
+          const active = ofInput(
+            (await activeAchievements(tx, key)).filter((a) => entryAppliesTo(a, c.sport)),
+            'participation',
           );
+          const context = needsWhere(active)
+            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, program.timeZone)
+            : undefined;
+          const input = {
+            type: 'participation' as const,
+            action: 'watched' as const,
+            sport: c.sport,
+            ...(context ? { context } : {}),
+          };
+          const matched = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
           if (matched.length)
             await applyAchievementProgress(tx, {
               ...key,
@@ -351,6 +394,7 @@ export class GameScorer {
     const until = new Date(this.now() - this.windowMs);
     const since = new Date(until.getTime() - 48 * 3_600_000);
     const matches = new Map<string, FootballMatch | null>();
+    const events = new Map<string, GameWhereEvent | null>();
     let counted = 0;
     for (const c of await momentCandidates(this.db, { since, until })) {
       try {
@@ -375,7 +419,12 @@ export class GameScorer {
           presentMs: c.presentMs,
           eventMs: c.eventMs,
         };
-        const matched = candidates.filter((a) => momentMatches(a.rule as unknown as MomentRule, match, fan));
+        const context = needsWhere(candidates)
+          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, program.timeZone)
+          : undefined;
+        const matched = candidates.filter((a) =>
+          momentMatches(a.rule as unknown as MomentRule, match, fan, context),
+        );
         const keys = periodKeys(c.startsAt, program.timeZone);
         const done = await this.db.transaction(async (tx) => {
           const [alive] = await tx.execute<{ ok: number }>(
@@ -501,6 +550,7 @@ export class GameScorer {
     if (rows.length === 0) return 0;
     const scales = outcome ? await this.scales(rows) : new Map<string, PointsScale>();
     const zones = await this.timeZones(rows);
+    const events = new Map<string, GameWhereEvent | null>();
     const cache = new Map<string, Promise<GameActiveAchievement[]>>();
     const achievements = (tenantId: string, programCountry: string) => {
       const k = `${tenantId}|${programCountry}`;
@@ -554,16 +604,34 @@ export class GameScorer {
               );
           }
           // Conquistas da família Palpites (#912): contam só o definitivo
+          const active = ofInput(
+            (await achievements(r.tenantId, r.programCountry)).filter((a) => entryAppliesTo(a, ev.sport)),
+            'prediction',
+          );
+          const context = needsWhere(active)
+            ? await whereContext(
+                tx,
+                events,
+                ev.id,
+                needsFavorite(active)
+                  ? await profileFavoriteTeam(tx, {
+                      tenantId: r.tenantId,
+                      profileId: r.profileId,
+                      startsAt: ev.startsAt,
+                    })
+                  : null,
+                zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
+              )
+            : undefined;
           const input = {
             type: 'prediction' as const,
             kind: r.kind,
             correct: result.correct,
             fullHit: result.fullHit,
             sport: ev.sport,
+            ...(context ? { context } : {}),
           };
-          const matched = (await achievements(r.tenantId, r.programCountry)).filter(
-            (a) => entryAppliesTo(a, ev.sport) && ruleMatches(a.rule as AchievementRule, input),
-          );
+          const matched = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
           if (matched.length)
             await applyAchievementProgress(tx, {
               tenantId: r.tenantId,

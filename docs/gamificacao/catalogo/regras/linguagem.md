@@ -11,7 +11,9 @@ Extensão mínima e declarativa da regra que o motor (`packages/game-rules`, `ac
 
 Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal`, da temporada), e o Degrau sai quando a contagem chega ao limite.
 
-**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (`where`, `count`, outros fatos) nunca conta.
+**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (`count`, outros fatos) nunca conta.
+
+**Desde a #1279:** o `where` (seção 4) conta nas três entradas (`where.ts`). A varredura monta o contexto do jogo (`core.event`: esporte, `derby_id`, participantes, `starts_at`; `core.competition.type`; `core.stage.kind`) e do torcedor (`fan.profile.favorite_team_id`, fuso do programa). `knockout` cobre `playoff`, `knockout_round`, `round_of_128` a `round_of_16`, `quarter_final`, `semi_final`, `third_place` e `final`. `local_hour` é meio aberta (inclui `from`, exclui `to`: o jogo às 06:00 conta em 06:00–12:00, não em 00:00–06:00) e cruza a meia-noite quando `from` > `to`. Time do coração escolhido depois do início do jogo não vale para ele (`favorite_playing` e `favorite`). Limitações conhecidas: no futebol americano a NCAA grava todo bowl como `playoff` (#1682), e a NBA grava play-in e Finais como `playoff` e a final da NBA Cup como `final` (#1680). Sem contexto (voto em enquete, jogo apagado), regra com `where` não conta. Chave de `where` fora da lista nunca conta. A 0210 ligou 46 das 69 Conquistas que só esperavam o `where`. Ficaram inativas, com o motivo: as 18 de Palpite em esporte que ainda não tem Palpite no app (`PREDICTION_SPORTS`; #904), as 3 de F1 que contariam treino e classificação como corrida (#1679), `nba.predictions.final_winner` (#1680) e `handball.loyalty.tournament_games` (#1681).
 
 ## 2. A extensão: três partes em toda regra
 
@@ -107,10 +109,10 @@ Todos opcionais; combinam por **e**.
 | --- | --- | --- | --- |
 | `sport` | lista de slugs | o jogo é de um desses esportes (redundante na Conquista de esporte, útil nas comuns) | `event.sport` |
 | `competition_type` | lista de `league`, `cup`, `tournament` | | `event.competition.type` |
-| `stage` | lista de `core.stage.kind` (`regular`, `group`, `round_of_16`, `quarter_final`, `semi_final`, `final`, `race_weekend`…) ou o apelido `knockout` (= `knockout_round`, `round_of_128`, `round_of_64`, `round_of_32`, `round_of_16`, `quarter_final`, `semi_final`, `final`) | a fase do jogo | `event.stage.kind` |
+| `stage` | lista de `core.stage.kind` (`regular`, `group`, `round_of_16`, `quarter_final`, `semi_final`, `final`, `race_weekend`…) ou o apelido `knockout` (= `playoff`, `knockout_round`, `round_of_128`, `round_of_64`, `round_of_32`, `round_of_16`, `quarter_final`, `semi_final`, `third_place`, `final`) | a fase do jogo | `event.stage.kind` |
 | `derby` | `true` | clássico detectado | `event.derby_id` |
 | `favorite_playing` | `true` | o time do coração do torcedor está no jogo | `fan.favorite_team_id`, `event.participants` |
-| `local_hour` | `{ "from": "HH:MM", "to": "HH:MM" }` | hora local de `event.starts_at` no fuso do programa (`program.time_zone`, o fuso do país do torcedor no cliente); a janela pode cruzar a meia-noite (`from` 23:00, `to` 05:00) | `event.starts_at`, `program.time_zone` |
+| `local_hour` | `{ "from": "HH:MM", "to": "HH:MM" }` | hora local de `event.starts_at` no fuso do programa (`program.time_zone`, o fuso do país do torcedor no cliente); a janela inclui `from` e exclui `to`, e pode cruzar a meia-noite (`from` 23:00, `to` 05:00) | `event.starts_at`, `program.time_zone` |
 | `weekday` | lista de `mon`…`sun` | dia da semana local do jogo | `event.starts_at`, `program.time_zone` |
 
 Não existe `fan.time_zone` no Perfil (o [contrato](contrato-dados.md) corrige isso): a hora local vem do fuso do programa, que é o do país. Para o torcedor de um país com vários fusos, isso é uma aproximação declarada.

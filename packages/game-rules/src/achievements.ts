@@ -7,6 +7,7 @@
  * pelo VAR nunca chegou a contar e não há concessão provisória para desfazer.
  */
 import { momentRuleSupported } from './moments.js';
+import { whereMatches, whereSupported, type WhereContext } from './where.js';
 import type { PredictionKind } from './prediction.js';
 
 export type AchievementInput =
@@ -16,16 +17,29 @@ export type AchievementInput =
       correct: boolean;
       fullHit: boolean;
       sport: string;
+      /** Jogo e torcedor, para o `where` (#1279). Sem ele, regra com `where` não conta. */
+      context?: WhereContext;
     }
   | {
       type: 'participation';
       action: 'watched' | 'poll' | 'trivia' | 'consumption';
       sport: string | null;
+      context?: WhereContext;
     };
 
 export type AchievementRule =
-  | { input: 'prediction'; correct?: boolean; fullHit?: boolean; kind?: PredictionKind }
-  | { input: 'participation'; action: 'watched' | 'poll' | 'trivia' | 'consumption' };
+  | {
+      input: 'prediction';
+      correct?: boolean;
+      fullHit?: boolean;
+      kind?: PredictionKind;
+      where?: Record<string, unknown>;
+    }
+  | {
+      input: 'participation';
+      action: 'watched' | 'poll' | 'trivia' | 'consumption';
+      where?: Record<string, unknown>;
+    };
 
 const PARTICIPATION = new Set(['watched', 'poll', 'trivia', 'consumption']);
 const KINDS = new Set(['exact_score', 'winner', 'quantity']);
@@ -59,8 +73,8 @@ export function parseAchievementInput(raw: unknown): AchievementInput | null {
 
 /** Chaves que o motor sabe ler em cada entrada. O importador do Catálogo (#1275) usa a mesma lista. */
 const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit']),
-  participation: new Set(['input', 'action']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where']),
+  participation: new Set(['input', 'action', 'where']),
 };
 
 /**
@@ -70,6 +84,7 @@ const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
 export function ruleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input === 'moment') return momentRuleSupported(rule);
   const keys = RULE_KEYS[String(rule.input)];
+  if (rule.where !== undefined && !whereSupported(rule.where)) return false;
   return !!keys && Object.keys(rule).every((k) => keys.has(k));
 }
 
@@ -83,9 +98,11 @@ export function ruleMatches(rule: AchievementRule, input: AchievementInput): boo
     if (rule.kind && rule.kind !== input.kind) return false;
     if (rule.correct !== undefined && rule.correct !== input.correct) return false;
     if (rule.fullHit !== undefined && rule.fullHit !== input.fullHit) return false;
-    return true;
+    return whereMatches(rule.where, input.context);
   }
-  return input.type === 'participation' && input.action === rule.action;
+  return (
+    input.type === 'participation' && input.action === rule.action && whereMatches(rule.where, input.context)
+  );
 }
 
 export interface CatalogStep {

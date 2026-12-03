@@ -650,7 +650,7 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       const got = await db.execute<{ ext: string; achievement_id: string; count: number }>(sql`
         select p.external_profile_id as ext, ap.achievement_id, ap.count
           from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
-         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like 'football.%' order by 1, 2`);
+         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like 'football.moments.%' order by 1, 2`);
       expect([...got].map((g) => `${g.ext}:${g.achievement_id}:${g.count}`).sort()).toEqual(
         [
           `${left.profile}:football.moments.red_card_opponent:1`,
@@ -659,6 +659,22 @@ describe('Conquistas de momento no futebol (#1277)', () => {
           `${regretted.profile}:football.moments.red_card_opponent:1`,
           `${regretted.profile}:football.moments.stoppage_time_goal:1`,
         ].sort(),
+      );
+      // where (#1279), pelo jogo assistido: os quatro viram 2/3 do jogo com o time do coração em campo; não é clássico
+      // nem final, então essas não contam. Quem escolheu o time depois do início não conta o jogo como do seu time; quem trocou depois conta pelo anterior
+      const loyalty = await db.execute<{ ext: string; achievement_id: string }>(sql`
+        select p.external_profile_id as ext, ap.achievement_id
+          from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and ap.season = 'all'
+           and ap.achievement_id in ('football.loyalty.favorite_games', 'football.loyalty.derby_watched',
+                                     'football.loyalty.finals_watched', 'common.loyalty.favorite_watched')`);
+      expect([...loyalty].map((g) => `${g.ext}:${g.achievement_id}`).sort()).toEqual(
+        [there, left, other, regretted]
+          .flatMap((f) => [
+            `${f.profile}:football.loyalty.favorite_games`,
+            `${f.profile}:common.loyalty.favorite_watched`,
+          ])
+          .sort(),
       );
       // os cinco foram avaliados uma vez só, inclusive quem não ganhou nada
       const [marks] = await db.execute<{ n: number }>(
