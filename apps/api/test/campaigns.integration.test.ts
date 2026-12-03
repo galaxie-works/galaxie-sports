@@ -295,7 +295,10 @@ describe('Campanha de Ranking (#941, #945)', () => {
       }),
     ).toEqual({ ok: false, error: 'not_draft' });
 
-    const list = (await get(a1.token, '/v1/campaigns')).json().data.campaigns;
+    const listed = (await get(a1.token, '/v1/campaigns')).json().data;
+    // as datas da Campanha valem no fuso do país do programa
+    expect(listed.time_zone).toBe('America/Sao_Paulo');
+    const list = listed.campaigns;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: campaignId, status: 'published', period: '2026-10' });
     expect(list[0].prizes.map((p: { rank_from: number }) => p.rank_from)).toEqual([1, 2]);

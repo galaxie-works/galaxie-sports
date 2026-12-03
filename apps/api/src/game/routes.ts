@@ -463,6 +463,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const out: Campaigns = {
       data: {
         program_country: program.programCountry,
+        time_zone: countryTimeZone(program.programCountry),
         campaigns: rows.map((c) => ({
           id: c.id,
           status: c.status as 'published' | 'closed',

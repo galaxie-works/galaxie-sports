@@ -33,6 +33,7 @@ import type { CountdownProps } from './widgets/countdown.js';
 import type { LiveChatProps } from './widgets/live-chat.js';
 import type { AchievementShelfProps } from './widgets/achievement-shelf.js';
 import type { CardAlbumProps } from './widgets/card-album.js';
+import type { CampaignBoardProps } from './widgets/campaign-board.js';
 import type { TeamSquadProps } from './widgets/team-squad.js';
 import type { PlayerProfileProps } from './widgets/player-profile.js';
 import type { LineupsProps } from './widgets/lineups.js';
@@ -95,6 +96,7 @@ export interface WidgetPropsByKind {
   live_chat: LiveChatProps;
   fan_achievements: AchievementShelfProps;
   fan_cards: CardAlbumProps;
+  fan_campaigns: CampaignBoardProps;
 }
 
 export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
@@ -146,7 +148,8 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'ShopTheGame'
     | 'LiveChat'
     | 'AchievementShelf'
-    | 'CardAlbum';
+    | 'CardAlbum'
+    | 'CampaignBoard';
   /** Componente que o arquivo instalado pelo registry exporta (com provider e tema embutidos). */
   registryComponent: string;
   name: Record<WidgetLocale, string>;
@@ -1104,6 +1107,24 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     optionalProps: ['sport', 'show'],
     exampleProps: {},
     // não segue o ao vivo do jogo: relê as Cartas sozinho a cada 5 min (a Carta sai com o Degrau, no definitivo)
+    polling: false,
+    sports: [],
+  },
+  fan_campaigns: {
+    kind: 'fan_campaigns',
+    component: 'CampaignBoard',
+    registryComponent: 'GalaxieCampaignBoard',
+    name: { 'pt-BR': 'Campanhas e Prêmios', es: 'Campañas y premios', en: 'Campaigns and prizes' },
+    description: {
+      'pt-BR':
+        'As Campanhas do programa com os Prêmios, quando cada um sai e o regulamento, e os Prêmios que o torcedor ganhou, com o código quando há. Grátis, sem compra e sem sorteio. Prêmio é só para maiores de 18. Precisa do login do torcedor.',
+      es: 'Las campañas del programa con los premios, cuándo sale cada uno y el reglamento, y los premios que ganó el hincha, con el código cuando lo hay. Gratis, sin compra ni sorteo. Los premios son solo para mayores de 18. Requiere la sesión del hincha.',
+      en: "The program's campaigns with their prizes, when each one is won and the official rules, plus the prizes the fan has won, with the code when there is one. Free, no purchase and no draw. Prizes are for adults (18+) only. Needs the fan's sign-in.",
+    },
+    requiredProps: [],
+    optionalProps: ['view', 'showClosed'],
+    exampleProps: {},
+    // não segue o ao vivo do jogo: relê as Campanhas a cada 5 min e os Prêmios a cada 2 min
     polling: false,
     sports: [],
   },
