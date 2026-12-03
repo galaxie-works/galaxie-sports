@@ -61,11 +61,65 @@ describe('importador do Catálogo (#1275)', () => {
       if (p.active) expect(engineGap(p.entry.rule)).toBeNull();
       if (p.entry.category === 'moment') expect(p.active).toBe(false);
     }
-    const [w] = planCatalogImport([
+    const [w, x] = planCatalogImport([
       { ...base, rule: { input: 'prediction', correct: true, where: { derby: true } } },
+      {
+        ...base,
+        id: 'common.test.other',
+        rule: { input: 'prediction', correct: true, where: { altitude: 3000 } },
+      },
     ]);
-    expect(w?.active).toBe(false);
-    expect(w?.inactiveReason).toContain('#1279');
+    // desde a #1279 o motor lê o where conhecido; chave desconhecida segue inativa
+    expect(w?.active).toBe(true);
+    expect(x?.active).toBe(false);
+    expect(x?.inactiveReason).toContain('where.altitude');
+    // desde a #1280 o motor lê distinct e streak conhecidos
+    const [d, y] = planCatalogImport([
+      { ...base, rule: { input: 'prediction', count: { mode: 'distinct', key: 'competition' } } },
+      {
+        ...base,
+        id: 'common.test.other',
+        rule: { input: 'prediction', count: { mode: 'streak', unit: 'week' } },
+      },
+    ]);
+    expect(d?.active).toBe(true);
+    expect(y?.active).toBe(false);
+    expect(y?.inactiveReason).toContain('count');
+  });
+
+  it('where com chave conhecida e valor fora do formato entra inativa, como o motor o recusaria', () => {
+    const bad = [
+      { derby: false },
+      { weekday: ['sab'] },
+      { local_hour: { from: '25:00', to: '23:00' } },
+      { sport: 'football' },
+    ];
+    const plans = planCatalogImport(
+      bad.map((where, i) => ({
+        ...base,
+        id: `common.test.bad${i}`,
+        rule: { input: 'prediction', correct: true, where },
+      })),
+    );
+    for (const p of plans) {
+      expect(p.active).toBe(false);
+      expect(p.inactiveReason).toMatch(/where\.\w+ malformado/);
+    }
+    const [ok] = planCatalogImport([
+      {
+        ...base,
+        rule: {
+          input: 'prediction',
+          correct: true,
+          where: {
+            weekday: ['sat', 'sun'],
+            local_hour: { from: '18:00', to: '23:59' },
+            favorite_playing: true,
+          },
+        },
+      },
+    ]);
+    expect(ok?.active).toBe(true);
   });
 
   it('recusa Conquista ativa com caminho sem coluna real ou proposed.', () => {
