@@ -200,15 +200,9 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
         inviteUsable,
       );
       if (!decision.ok)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Join refused',
-          `Join refused: ${decision.refusal}.`,
-          {
-            errors: [{ path: 'refusal', message: decision.refusal }],
-          },
-        );
+        throw new ProblemError(409, 'CONFLICT', 'Join refused', `Join refused: ${decision.refusal}.`, {
+          errors: [{ path: 'refusal', message: decision.refusal }],
+        });
       return { data: { result: decision.result } };
     },
   );
