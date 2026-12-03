@@ -66,7 +66,7 @@ describe('ChatHub em memória', () => {
     expect(got.map((b) => b.messages.length)).toEqual([2, 1]);
   });
 
-  it('modo multidão (#979): fila cheia vira seleção de ~1 KB, um por autor primeiro; desliga depois do tempo', async () => {
+  it('modo multidão (#979): fila cheia vira seleção, um por autor primeiro; desliga depois do tempo', async () => {
     let now = 0;
     const hub = new ChatHub({ crowdThreshold: 10, crowdHoldMs: 5_000, crowdMax: 4, now: () => now });
     const got: ChatBatch[] = [];
@@ -77,6 +77,7 @@ describe('ChatHub em memória', () => {
     await hub.tick();
     const first = got[0]!;
     expect(first.crowd).toBe(true);
+    expect(first.omitted).toBe(8);
     const ids = (first.messages as { id: string }[]).map((x) => x.id);
     // a mais nova de cada autor primeiro (c, b, a), depois a mais nova que sobrou; na ordem em que chegaram
     expect(ids).toEqual(['m8', 'm9', 'm10', 'm11']);

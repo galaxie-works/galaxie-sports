@@ -51,6 +51,8 @@ const MAX_MESSAGES = 200;
 const HIDDEN_KEY = 'gs-live-chat-hidden';
 /** Releitura da sala (estado, fixada) enquanto o stream não manda a mudança: a cada minuto. */
 const ROOM_REFRESH_MS = 60_000;
+// o modo multidão dura 60 s depois do último ciclo cheio no servidor
+const CROWD_NOTICE_MS = 60_000;
 
 type Item =
   | { type: 'message'; at: string; message: GsChatMessage; held: boolean }
@@ -129,6 +131,14 @@ function LiveChatRoom({
   const [reconnecting, setReconnecting] = useState(false);
   // modo multidão (#979): o último lote da sala veio com só uma seleção
   const [crowd, setCrowd] = useState(false);
+  const crowdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // o aviso sai sozinho se a sala esfriar e nenhum lote novo chegar (intervalo, sala congelada)
+  const markCrowd = useCallback((on: boolean) => {
+    clearTimeout(crowdTimer.current);
+    setCrowd(on);
+    if (on) crowdTimer.current = setTimeout(() => setCrowd(false), CROWD_NOTICE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(crowdTimer.current), []);
   const [unavailable, setUnavailable] = useState(false);
 
   // a leitura da sala (e a releitura depois de um `chat.reset`) é a base; o stream soma por cima
@@ -170,7 +180,7 @@ function LiveChatRoom({
             : cur,
         );
         setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
-        setCrowd(p.crowd === true);
+        markCrowd(p.crowd === true);
       } else if (event === 'chat.state' && p && typeof p.state === 'string') {
         setState(p.state as GsChatRoomState);
       } else if (event === 'chat.game' && p && Array.isArray(p.messages)) {
@@ -183,6 +193,7 @@ function LiveChatRoom({
         lastIdRef.current = p.last_event_id || lastIdRef.current;
       } else if (event === 'chat.reset') {
         lastIdRef.current = null;
+        markCrowd(false);
         retryRoom();
       }
     };
@@ -246,7 +257,7 @@ function LiveChatRoom({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [mounted, path, hidden, baseUrl, publishableKey, fetchImpl, retryRoom]);
+  }, [mounted, path, hidden, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
 
   // rolagem: segue o fim da conversa enquanto a pessoa está lá embaixo
   const logRef = useRef<HTMLDivElement | null>(null);

@@ -31,6 +31,8 @@ export interface ChatBatch {
   room: string;
   /** Modo multidão (#979): o lote é uma seleção da fila, não a fila inteira. */
   crowd?: boolean;
+  /** No modo multidão: quantas mensagens da fila ficaram de fora do lote (estão no banco e no GET). */
+  omitted?: number;
   /**
    * Época da sequência: muda se o Valkey perder a sequência (reinício sem persistência, expiração). Com ela o cliente
    * sabe que o número recomeçou e relê a sala, em vez de descartar os lotes novos por número "velho".
@@ -81,7 +83,7 @@ export interface ChatHubOptions {
   crowdHoldMs?: number;
   /** Mensagens por lote no modo. Padrão 15. */
   crowdMax?: number;
-  /** Bytes das mensagens por lote no modo (o lote fica perto de 1 KB por tela). Padrão 1024. */
+  /** Bytes das mensagens por lote no modo (uma mensagem real, com ids e avatar, tem ~350 bytes). Padrão 6 KB. */
   crowdBytes?: number;
   now?: () => number;
   logger?: { warn(obj: object, msg?: string): void };
@@ -96,6 +98,7 @@ if n == 0 then redis.call('SREM', KEYS[2], ARGV[1]) return 0 end
 if n >= tonumber(ARGV[6]) then redis.call('SET', KEYS[7], '1', 'PX', tonumber(ARGV[7])) end
 local crowd = redis.call('EXISTS', KEYS[7]) == 1
 local items
+local omitted = 0
 if crowd then
   -- a fila inteira sai; o lote leva a seleção (o resto já está no banco e no GET)
   local all = redis.call('LRANGE', KEYS[1], 0, -1)
@@ -104,7 +107,8 @@ if crowd then
   local picked, authors, count, bytes = {}, {}, 0, 0
   local function author(i)
     local ok, m = pcall(cjson.decode, all[i])
-    if ok and type(m) == 'table' and type(m.author) == 'table' and m.author.profile_id then
+    if ok and type(m) == 'table' and type(m.author) == 'table' and m.author.profile_id
+      and m.author.profile_id ~= cjson.null then
       return tostring(m.author.profile_id)
     end
     return '#' .. i
@@ -114,14 +118,20 @@ if crowd then
     count = count + 1
     bytes = bytes + #all[i] + 1
   end
+  -- para cedo: com 2000 na fila, decodificar tudo a cada segundo seguraria o Valkey
   for i = #all, 1, -1 do
-    local a = author(i)
-    if count < max and not authors[a] and bytes + #all[i] <= budget then authors[a] = true take(i) end
+    if count >= max or budget - bytes < 64 then break end
+    if bytes + #all[i] <= budget then
+      local a = author(i)
+      if not authors[a] then authors[a] = true take(i) end
+    end
   end
   for i = #all, 1, -1 do
-    if count < max and not picked[i] and bytes + #all[i] <= budget then take(i) end
+    if count >= max or budget - bytes < 64 then break end
+    if not picked[i] and bytes + #all[i] <= budget then take(i) end
   end
   if count == 0 then take(#all) end
+  omitted = #all - count
   items = {}
   for i = 1, #all do if picked[i] then items[#items + 1] = all[i] end end
 else
@@ -139,7 +149,7 @@ if id == 1 or not epoch then
 end
 redis.call('PEXPIRE', KEYS[3], tonumber(ARGV[4]) * 10)
 redis.call('PEXPIRE', KEYS[6], tonumber(ARGV[4]) * 10)
-local batch = '{"room":' .. cjson.encode(ARGV[1]) .. ',"epoch":' .. cjson.encode(epoch) .. ',"id":' .. id .. (crowd and ',"crowd":true' or '') .. ',"messages":[' .. table.concat(items, ',') .. ']}'
+local batch = '{"room":' .. cjson.encode(ARGV[1]) .. ',"epoch":' .. cjson.encode(epoch) .. ',"id":' .. id .. (crowd and (',"crowd":true,"omitted":' .. omitted) or '') .. ',"messages":[' .. table.concat(items, ',') .. ']}'
 redis.call('ZADD', KEYS[4], id, batch)
 redis.call('ZREMRANGEBYRANK', KEYS[4], 0, -1 - tonumber(ARGV[3]))
 redis.call('PEXPIRE', KEYS[4], tonumber(ARGV[4]))
@@ -166,15 +176,17 @@ export function selectCrowd<T extends object>(queue: readonly T[], max: number, 
     const a = (m as { author?: { profile_id?: unknown } }).author?.profile_id;
     return a == null ? `#${i}` : String(a);
   };
-  for (let i = queue.length - 1; i >= 0; i--) {
+  const full = () => picked.size >= max || budget - bytes < 64;
+  for (let i = queue.length - 1; i >= 0 && !full(); i--) {
+    if (bytes + size[i]! > budget) continue;
     const a = authorOf(queue[i]!, i);
-    if (picked.size < max && !authors.has(a) && bytes + size[i]! <= budget) {
+    if (!authors.has(a)) {
       authors.add(a);
       take(i);
     }
   }
-  for (let i = queue.length - 1; i >= 0; i--)
-    if (picked.size < max && !picked.has(i) && bytes + size[i]! <= budget) take(i);
+  for (let i = queue.length - 1; i >= 0 && !full(); i--)
+    if (!picked.has(i) && bytes + size[i]! <= budget) take(i);
   if (!picked.size && queue.length) take(queue.length - 1);
   return queue.filter((_, i) => picked.has(i));
 }
@@ -209,7 +221,7 @@ export class ChatHub {
     this.crowdThreshold = options.crowdThreshold ?? 30;
     this.crowdHoldMs = options.crowdHoldMs ?? 60_000;
     this.crowdMax = options.crowdMax ?? 15;
-    this.crowdBytes = options.crowdBytes ?? 1_024;
+    this.crowdBytes = options.crowdBytes ?? 6_144;
     this.now = options.now ?? Date.now;
   }
 
@@ -367,11 +379,13 @@ export class ChatHub {
           continue;
         }
         const t = this.now();
+        for (const [r, until] of this.memCrowdUntil) if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
         if (queue.length >= this.crowdThresholdFor(room)) this.memCrowdUntil.set(room, t + this.crowdHoldMs);
         const crowd = (this.memCrowdUntil.get(room) ?? 0) > t;
         if (!crowd) this.memCrowdUntil.delete(room);
+        const taken = crowd ? queue.splice(0) : [];
         const messages = crowd
-          ? selectCrowd(queue.splice(0), this.crowdMax, this.crowdBytes)
+          ? selectCrowd(taken, this.crowdMax, this.crowdBytes)
           : queue.splice(0, this.maxPerBatch);
         if (!queue.length) this.memQueue.delete(room);
         const prev = this.memSeq.get(room);
@@ -381,7 +395,7 @@ export class ChatHub {
           room,
           epoch: cur.epoch,
           id: cur.id,
-          ...(crowd ? { crowd } : {}),
+          ...(crowd ? { crowd, omitted: taken.length - messages.length } : {}),
           messages,
         };
         const h = this.memHistory.get(room) ?? [];

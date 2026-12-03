@@ -261,6 +261,20 @@ describe('chat ao vivo: widget', () => {
     expect(screen.getByText(T.crowd).getAttribute('role')).toBe('status');
   });
 
+  it('modo multidão (#979): o aviso sai com o chat.reset', async () => {
+    const stream =
+      `event: chat.batch\nid: 1-2\ndata: ${JSON.stringify({
+        batch_id: 2,
+        crowd: true,
+        omitted: 40,
+        messages: [msg('00000000-0000-7000-8000-000000000002', 'Que jogo', '2026-11-18T19:03:00Z')],
+      })}\n\n` + `event: chat.reset\ndata: {}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl);
+    expect(await screen.findByText('Que jogo')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(T.crowd)).toBeNull());
+  });
+
   it('18plus escreve; a mensagem retida fica só para o autor, marcada', async () => {
     const { fetchImpl, calls } = api();
     setup(fetchImpl);
