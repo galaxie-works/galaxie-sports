@@ -26,6 +26,7 @@ import guardian from './messages/guardian';
 import shopping from './messages/shopping';
 import signup from './messages/signup';
 import communities from './messages/communities';
+import campaigns from './messages/campaigns';
 import gamification from './messages/gamification';
 import sponsors from './messages/sponsors';
 import equestrian from './messages/equestrian';
@@ -80,6 +81,7 @@ export const NAMESPACES = {
   signup,
   communities,
   gamification,
+  campaigns,
   sponsors,
   lineup,
   live,
@@ -145,6 +147,7 @@ export const CLIENT_NAMESPACES = [
   'signup',
   'communities',
   'gamification',
+  'campaigns',
   'sponsors',
   'nav',
   'notifications',

@@ -3,7 +3,7 @@
  * Conta, Titular menor passa ao próximo, sem informação fica pendente, congelado fora), gatilho de Nível por ordem de
  * chegada, código do lote só para Perfil 18+ e as rotas do torcedor.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import {
   createDb,
   creditPoints,
   listCampaignAwards,
+  listTenantCampaigns,
   markPrizeDelivered,
   publishCampaign,
   runMigrations,
@@ -120,6 +121,8 @@ const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 const get = (token: string, url: string) => app.inject({ method: 'GET', url, headers: auth(token) });
 
 const POLICY = { maxValue: 5_000, legalClassificationRequired: true };
+/** Antes dos períodos usados aqui (set/out 2026): criar e publicar Campanha de período já encerrado é recusado. */
+const BEFORE = new Date('2026-09-01T12:00:00Z');
 
 async function points(tenantId: string, period: string, profileId: string, pts: number, reachedMin = 0) {
   await db.execute(sql`
@@ -142,27 +145,35 @@ describe('Campanha de Ranking (#941, #945)', () => {
     const d = await fan(t, { holderAdult: 'yes' });
     const e = await fan(t, { holderAdult: 'yes' });
 
-    const created = await createCampaign(db, {
-      tenantId: t.id,
-      programCountry: 'BR',
-      basis: 'ranking_month',
-      period: '2026-10',
-      title: { pt: 'Craque de outubro' },
-      currency: 'BRL',
-      actor: 'panel:u1',
-    });
-    expect(created.ok).toBe(true);
-    const campaignId = (created as { id: string }).id;
-    expect(
-      await createCampaign(db, {
+    const created = await createCampaign(
+      db,
+      {
         tenantId: t.id,
         programCountry: 'BR',
         basis: 'ranking_month',
-        period: '2026',
-        title: { pt: 'x' },
+        period: '2026-10',
+        title: { pt: 'Craque de outubro' },
         currency: 'BRL',
         actor: 'panel:u1',
-      }),
+      },
+      BEFORE,
+    );
+    expect(created.ok).toBe(true);
+    const campaignId = (created as { id: string }).id;
+    expect(
+      await createCampaign(
+        db,
+        {
+          tenantId: t.id,
+          programCountry: 'BR',
+          basis: 'ranking_month',
+          period: '2026',
+          title: { pt: 'x' },
+          currency: 'BRL',
+          actor: 'panel:u1',
+        },
+        BEFORE,
+      ),
     ).toEqual({ ok: false, error: 'invalid_period' });
 
     // teto da ficha do país
@@ -237,13 +248,17 @@ describe('Campanha de Ranking (#941, #945)', () => {
 
     // sem classificação jurídica a ficha não deixa publicar; sem o organizador, também não
     expect(
-      await publishCampaign(db, {
-        tenantId: t.id,
-        campaignId,
-        actor: 'panel:u1',
-        policy: POLICY,
-        regulation,
-      }),
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy: POLICY,
+          regulation: () => regulation,
+        },
+        BEFORE,
+      ),
     ).toEqual({
       ok: false,
       error: 'legal_classification_required',
@@ -256,13 +271,17 @@ describe('Campanha de Ranking (#941, #945)', () => {
       actor: 'panel:u1',
     });
     expect(
-      await publishCampaign(db, {
-        tenantId: t.id,
-        campaignId,
-        actor: 'panel:u1',
-        policy: POLICY,
-        regulation,
-      }),
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy: POLICY,
+          regulation: () => regulation,
+        },
+        BEFORE,
+      ),
     ).toEqual({
       ok: false,
       error: 'organizer_required',
@@ -275,13 +294,17 @@ describe('Campanha de Ranking (#941, #945)', () => {
       actor: 'panel:u1',
     });
     expect(
-      await publishCampaign(db, {
-        tenantId: t.id,
-        campaignId,
-        actor: 'panel:u1',
-        policy: POLICY,
-        regulation,
-      }),
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy: POLICY,
+          regulation: () => regulation,
+        },
+        BEFORE,
+      ),
     ).toEqual({
       ok: true,
     });
@@ -374,6 +397,32 @@ describe('Campanha de Ranking (#941, #945)', () => {
     expect((await get(a1.token, '/v1/fans/me/prizes')).json().data.prizes[0].status).toBe('delivered');
     // fechada continua na lista por 60 dias
     expect((await get(a1.token, '/v1/campaigns')).json().data.campaigns[0].status).toBe('closed');
+
+    // o painel lista a Campanha com códigos e o placar dos ganhadores
+    const panel = await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR' });
+    expect(panel).toHaveLength(1);
+    expect(panel[0]).toMatchObject({ id: campaignId, status: 'closed', organizerAccepted: true });
+    expect(panel[0]!.codes[couponId]).toEqual({ free: 0, used: 1 });
+    expect(panel[0]!.awards).toEqual({ awarded: 1, pendingClient: 1, delivered: 1, skippedMinorHolder: 1 });
+    // outro cliente não vê nada
+    expect(await listTenantCampaigns(db, { tenantId: randomUUID(), programCountry: 'BR' })).toEqual([]);
+    // patrocinador que não é do cliente é recusado
+    expect(
+      await createCampaign(
+        db,
+        {
+          tenantId: t.id,
+          programCountry: 'BR',
+          basis: 'ranking_month',
+          period: '2026-12',
+          title: { pt: 'Dezembro' },
+          currency: 'BRL',
+          sponsorId: randomUUID(),
+          actor: 'panel:u1',
+        },
+        BEFORE,
+      ),
+    ).toEqual({ ok: false, error: 'invalid_sponsor' });
   });
 });
 
@@ -385,28 +434,36 @@ describe('Faixa de posição e cancelamento (#945)', () => {
     await get(fans[0]!.token, '/v1/campaigns'); // cria o programa
     for (const [i, f] of fans.entries()) await points(t.id, '2026-09', f.profileId, 400 - i * 100);
 
-    const draft = await createCampaign(db, {
-      tenantId: t.id,
-      programCountry: 'BR',
-      basis: 'ranking_month',
-      period: '2026-09',
-      title: { pt: 'Rascunho' },
-      currency: 'BRL',
-      actor: 'panel:u1',
-    });
+    const draft = await createCampaign(
+      db,
+      {
+        tenantId: t.id,
+        programCountry: 'BR',
+        basis: 'ranking_month',
+        period: '2026-09',
+        title: { pt: 'Rascunho' },
+        currency: 'BRL',
+        actor: 'panel:u1',
+      },
+      BEFORE,
+    );
     expect(await cancelCampaign(db, { tenantId: t.id, campaignId: (draft as { id: string }).id })).toEqual({
       ok: true,
     });
 
-    const created = await createCampaign(db, {
-      tenantId: t.id,
-      programCountry: 'BR',
-      basis: 'ranking_month',
-      period: '2026-09',
-      title: { pt: 'Só o 3º' },
-      currency: 'BRL',
-      actor: 'panel:u1',
-    });
+    const created = await createCampaign(
+      db,
+      {
+        tenantId: t.id,
+        programCountry: 'BR',
+        basis: 'ranking_month',
+        period: '2026-09',
+        title: { pt: 'Só o 3º' },
+        currency: 'BRL',
+        actor: 'panel:u1',
+      },
+      BEFORE,
+    );
     const campaignId = (created as { id: string }).id;
     const prize = await savePrize(db, {
       tenantId: t.id,
@@ -415,14 +472,22 @@ describe('Faixa de posição e cancelamento (#945)', () => {
       prize: { kind: 'badge', name: { pt: 'Selo' }, trigger: 'rank', rankFrom: 3, rankTo: 3 },
     });
     expect(prize.ok).toBe(true);
+    // selo não leva código
     expect(
-      await publishCampaign(db, {
-        tenantId: t.id,
-        campaignId,
-        actor: 'panel:u1',
-        policy: POLICY,
-        regulation: { pt: 'x' },
-      }),
+      await addPrizeCodes(db, box, { tenantId: t.id, prizeId: (prize as { id: string }).id, codes: ['X'] }),
+    ).toEqual({ ok: false, error: 'codes_not_allowed' });
+    expect(
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy: POLICY,
+          regulation: () => ({ pt: 'x' }),
+        },
+        BEFORE,
+      ),
     ).toEqual({ ok: true });
     await closeDueCampaigns(db, new Date('2026-10-02T12:00:00Z'));
     const awards = await listCampaignAwards(db, { tenantId: t.id, campaignId });
@@ -481,13 +546,17 @@ describe('Prêmio preso ao Nível (#945, #931)', () => {
       actor: 'panel:u1',
     });
     expect(
-      await publishCampaign(db, {
-        tenantId: t.id,
-        campaignId,
-        actor: 'panel:u1',
-        policy: POLICY,
-        regulation: { pt: 'Regulamento' },
-      }),
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy: POLICY,
+          regulation: () => ({ pt: 'Regulamento' }),
+        },
+        BEFORE,
+      ),
     ).toEqual({ ok: true });
 
     const credit = (profileId: string, amount: number, ev: string) =>
@@ -517,5 +586,81 @@ describe('Prêmio preso ao Nível (#945, #931)', () => {
 
     const closed = await closeDueCampaigns(db, new Date(Date.now() + 2 * 86_400_000));
     expect(closed).toEqual({ closed: 1, awarded: 1, pendingClient: 1 });
+  });
+});
+
+describe('Período encerrado e passo jurídico opcional (#1664)', () => {
+  it('recusa criar ou publicar Campanha cujo período já terminou; declara o organizador sem classificação', async () => {
+    const t = await tenantKey(`end-${randomBytes(3).toString('hex')}`);
+    const f = await fan(t, { holderAdult: 'yes' });
+    await get(f.token, '/v1/campaigns'); // cria o programa
+    const base = {
+      tenantId: t.id,
+      programCountry: 'BR',
+      basis: 'ranking_month' as const,
+      period: '2026-10',
+      title: { pt: 'Outubro' },
+      currency: 'BRL',
+      actor: 'panel:u1',
+    };
+    // 1º/11 às 13h em São Paulo: outubro acabou e a folga de 12 h passou
+    expect(await createCampaign(db, base, new Date('2026-11-01T16:00:00Z'))).toEqual({
+      ok: false,
+      error: 'period_ended',
+    });
+    const created = await createCampaign(db, base, BEFORE);
+    const campaignId = (created as { id: string }).id;
+    await savePrize(db, {
+      tenantId: t.id,
+      campaignId,
+      policy: POLICY,
+      prize: {
+        kind: 'physical',
+        name: { pt: 'Camisa' },
+        unitValue: 300,
+        trigger: 'rank',
+        rankFrom: 1,
+        rankTo: 1,
+      },
+    });
+    // país sem classificação obrigatória: só a declaração do organizador
+    expect(
+      await classifyCampaign(db, {
+        tenantId: t.id,
+        campaignId,
+        legalClassification: '  ',
+        organizerAccepted: true,
+        actor: 'panel:u1',
+      }),
+    ).toEqual({ ok: true });
+    const policy = { maxValue: 5_000, legalClassificationRequired: false };
+    const publish = (now: Date) =>
+      publishCampaign(
+        db,
+        { tenantId: t.id, campaignId, actor: 'panel:u1', policy, regulation: () => ({ pt: 'R' }) },
+        now,
+      );
+    expect(await publish(new Date('2026-11-01T16:00:00Z'))).toEqual({ ok: false, error: 'period_ended' });
+    // o regulamento é gerado com os Prêmios lidos na transação
+    let seen: string[] = [];
+    expect(
+      await publishCampaign(
+        db,
+        {
+          tenantId: t.id,
+          campaignId,
+          actor: 'panel:u1',
+          policy,
+          regulation: (c) => {
+            seen = c.prizes.map((p) => p.name.pt ?? '');
+            return { pt: 'R' };
+          },
+        },
+        BEFORE,
+      ),
+    ).toEqual({ ok: true });
+    expect(seen).toEqual(['Camisa']);
+    const [row] = await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR', campaignId });
+    expect(row).toMatchObject({ id: campaignId, legalClassification: null, organizerAccepted: true });
   });
 });

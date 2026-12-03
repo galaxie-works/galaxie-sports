@@ -62,7 +62,11 @@ export type CampaignError =
   | 'regulation_required'
   | 'no_prizes'
   | 'rank_overlap'
-  | 'invalid_code';
+  | 'invalid_code'
+  | 'codes_not_allowed'
+  | 'campaign_closed'
+  | 'period_ended'
+  | 'invalid_sponsor';
 
 export type CampaignResult<T = object> = ({ ok: true } & T) | { ok: false; error: CampaignError };
 
@@ -124,6 +128,7 @@ export async function createCampaign(
     sponsorId?: string | null;
     actor: string;
   },
+  now = new Date(),
 ): Promise<CampaignResult<{ id: string }>> {
   if (!validI18n(input.title, 120)) return { ok: false, error: 'invalid_title' };
   if (input.description && Object.keys(input.description).length && !validI18n(input.description, 2_000))
@@ -142,13 +147,23 @@ export async function createCampaign(
     if (!period || !re.test(period)) return { ok: false, error: 'invalid_period' };
   }
   if (!/^[A-Z]{3}$/.test(input.currency)) return { ok: false, error: 'invalid_prize' };
+  if (input.sponsorId) {
+    // o patrocinador é do cadastro do próprio cliente e ativo (o cadastro já recusa casa de aposta)
+    const ok = await db.execute<{ x: number }>(sql`
+      select 1 as x from engage.sponsor
+       where tenant_id = ${input.tenantId} and id = ${input.sponsorId} and archived_at is null`);
+    if (ok.length === 0) return { ok: false, error: 'invalid_sponsor' };
+  }
   const [program] = await db
-    .select({ tenantId: gameProgram.tenantId })
+    .select({ tenantId: gameProgram.tenantId, timeZone: gameProgram.timeZone })
     .from(gameProgram)
     .where(
       and(eq(gameProgram.tenantId, input.tenantId), eq(gameProgram.programCountry, input.programCountry)),
     );
   if (!program) return { ok: false, error: 'program_not_found' };
+  // período que já acabou viraria prêmio prometido depois do resultado
+  if (campaignEnded({ basis: input.basis, period, endsAt }, program.timeZone, now))
+    return { ok: false, error: 'period_ended' };
   const [row] = await db
     .insert(gameCampaign)
     .values({
@@ -312,11 +327,19 @@ export async function addPrizeCodes(
   const codes = [...new Set(input.codes.map((c) => c.trim()).filter(Boolean))];
   if (codes.length === 0 || codes.length > 10_000 || codes.some((c) => c.length > 200))
     return { ok: false, error: 'invalid_code' };
+  // só cupom e ingresso levam código, e só em Campanha que ainda vai premiar (rascunho ou publicada)
   const [prize] = await db
-    .select({ id: gamePrize.id })
+    .select({ id: gamePrize.id, kind: gamePrize.kind, status: gameCampaign.status })
     .from(gamePrize)
+    .innerJoin(
+      gameCampaign,
+      and(eq(gameCampaign.tenantId, gamePrize.tenantId), eq(gameCampaign.id, gamePrize.campaignId)),
+    )
     .where(and(eq(gamePrize.tenantId, input.tenantId), eq(gamePrize.id, input.prizeId)));
   if (!prize) return { ok: false, error: 'prize_not_found' };
+  if (prize.kind !== 'coupon' && prize.kind !== 'ticket') return { ok: false, error: 'codes_not_allowed' };
+  if (prize.status !== 'draft' && prize.status !== 'published')
+    return { ok: false, error: 'campaign_closed' };
   await db.insert(gamePrizeCode).values(
     codes.map((c) => ({
       tenantId: input.tenantId,
@@ -338,14 +361,15 @@ export async function classifyCampaign(
     actor: string;
   },
 ): Promise<CampaignResult> {
+  // vazia é permitida: a publicação cobra a classificação só quando a ficha do país exige
   const text = input.legalClassification.trim();
-  if (text.length < 1 || text.length > 200) return { ok: false, error: 'legal_classification_required' };
+  if (text.length > 200) return { ok: false, error: 'legal_classification_required' };
   const rows = await db
     .update(gameCampaign)
     .set({
-      legalClassification: text,
-      legalClassifiedBy: input.actor,
-      legalClassifiedAt: sql`now()` as never,
+      legalClassification: text || null,
+      legalClassifiedBy: text ? input.actor : null,
+      legalClassifiedAt: text ? (sql`now()` as never) : null,
       organizerAccepted: input.organizerAccepted,
       updatedAt: sql`now()` as never,
     })
@@ -382,8 +406,10 @@ export async function publishCampaign(
     campaignId: string;
     actor: string;
     policy: CampaignPolicy;
-    regulation: Partial<Record<CampaignLocale, string>>;
+    /** Gera o regulamento a partir da Campanha e dos Prêmios já travados nesta transação. */
+    regulation: (campaign: TenantCampaignView) => Partial<Record<CampaignLocale, string>>;
   },
+  now = new Date(),
 ): Promise<CampaignResult> {
   return db.transaction(async (tx) => {
     const c = await lockDraft(tx, input.tenantId, input.campaignId);
@@ -392,7 +418,8 @@ export async function publishCampaign(
     const prizes = await tx
       .select()
       .from(gamePrize)
-      .where(and(eq(gamePrize.tenantId, input.tenantId), eq(gamePrize.campaignId, input.campaignId)));
+      .where(and(eq(gamePrize.tenantId, input.tenantId), eq(gamePrize.campaignId, input.campaignId)))
+      .orderBy(asc(gamePrize.sortOrder), asc(gamePrize.rankFrom), asc(gamePrize.createdAt));
     if (prizes.length === 0) return { ok: false, error: 'no_prizes' };
     for (const p of prizes) {
       const err = checkPrize(
@@ -407,14 +434,16 @@ export async function publishCampaign(
     if (real && input.policy.legalClassificationRequired && !c.legalClassification)
       return { ok: false, error: 'legal_classification_required' };
     if (real && !c.organizerAccepted) return { ok: false, error: 'organizer_required' };
-    const texts = Object.entries(input.regulation).filter(
+    const [program] = await tx
+      .select({ ruleVersion: gameProgram.ruleVersion, timeZone: gameProgram.timeZone })
+      .from(gameProgram)
+      .where(and(eq(gameProgram.tenantId, c.tenantId), eq(gameProgram.programCountry, c.programCountry)));
+    if (program && campaignEnded(c, program.timeZone, now)) return { ok: false, error: 'period_ended' };
+    const regulation = input.regulation(campaignView(c, prizes, new Map(), []));
+    const texts = Object.entries(regulation).filter(
       ([k, v]) => (CAMPAIGN_LOCALES as readonly string[]).includes(k) && typeof v === 'string' && v.trim(),
     );
     if (texts.length === 0) return { ok: false, error: 'regulation_required' };
-    const [program] = await tx
-      .select({ ruleVersion: gameProgram.ruleVersion })
-      .from(gameProgram)
-      .where(and(eq(gameProgram.tenantId, c.tenantId), eq(gameProgram.programCountry, c.programCountry)));
     await tx.insert(gameRegulationVersion).values(
       texts.map(([locale, body]) => ({
         tenantId: c.tenantId,
@@ -1018,4 +1047,115 @@ export async function markPrizeDelivered(
     )
     .returning({ id: gamePrizeAward.id });
   return rows.length ? { ok: true } : { ok: false, error: 'prize_not_found' };
+}
+
+export interface TenantCampaignView extends PublicCampaign {
+  programCountry: string;
+  legalClassification: string | null;
+  organizerAccepted: boolean;
+  publishedAt: Date | null;
+  closedAt: Date | null;
+  createdAt: Date;
+  /** Códigos livres e usados por Prêmio. */
+  codes: Record<string, { free: number; used: number }>;
+  awards: { awarded: number; pendingClient: number; delivered: number; skippedMinorHolder: number };
+}
+
+/** Todas as Campanhas do cliente no programa, para o painel (rascunhos e canceladas incluídos). */
+export async function listTenantCampaigns(
+  db: Database,
+  input: { tenantId: string; programCountry: string; campaignId?: string },
+): Promise<TenantCampaignView[]> {
+  const campaigns = await db
+    .select()
+    .from(gameCampaign)
+    .where(
+      and(
+        eq(gameCampaign.tenantId, input.tenantId),
+        eq(gameCampaign.programCountry, input.programCountry),
+        input.campaignId ? eq(gameCampaign.id, input.campaignId) : undefined,
+      ),
+    )
+    .orderBy(sql`${gameCampaign.createdAt} desc`)
+    .limit(100);
+  if (campaigns.length === 0) return [];
+  const ids = sql.join(
+    campaigns.map((c) => sql`${c.id}::uuid`),
+    sql`, `,
+  );
+  const [prizes, codes, awards] = await Promise.all([
+    db
+      .select()
+      .from(gamePrize)
+      .where(and(eq(gamePrize.tenantId, input.tenantId), sql`${gamePrize.campaignId} in (${ids})`))
+      .orderBy(asc(gamePrize.sortOrder), asc(gamePrize.rankFrom), asc(gamePrize.createdAt)),
+    db.execute<{ prize_id: string; free: number; used: number }>(sql`
+      select pc.prize_id, count(*) filter (where pc.award_id is null)::int as free,
+             count(*) filter (where pc.award_id is not null)::int as used
+        from game.prize_code pc join game.prize p on p.tenant_id = pc.tenant_id and p.id = pc.prize_id
+       where pc.tenant_id = ${input.tenantId} and p.campaign_id in (${ids})
+       group by pc.prize_id`),
+    db.execute<{ campaign_id: string; status: GamePrizeAwardStatus; n: number }>(sql`
+      select campaign_id, status, count(*)::int as n from game.prize_award
+       where tenant_id = ${input.tenantId} and campaign_id in (${ids})
+       group by campaign_id, status`),
+  ]);
+  const codeMap = new Map(codes.map((c) => [c.prize_id, { free: c.free, used: c.used }]));
+  return campaigns.map((c) =>
+    campaignView(
+      c,
+      prizes.filter((p) => p.campaignId === c.id),
+      codeMap,
+      awards.filter((a) => a.campaign_id === c.id),
+    ),
+  );
+}
+
+/** A Campanha no formato do painel, a partir das linhas (o publicar usa com Prêmios travados e sem contagens). */
+function campaignView(
+  c: typeof gameCampaign.$inferSelect,
+  mine: (typeof gamePrize.$inferSelect)[],
+  codeMap: Map<string, { free: number; used: number }>,
+  awards: { status: GamePrizeAwardStatus; n: number }[],
+): TenantCampaignView {
+  const count = (st: GamePrizeAwardStatus) => awards.find((a) => a.status === st)?.n ?? 0;
+  return {
+    id: c.id,
+    programCountry: c.programCountry,
+    basis: c.basis,
+    period: c.period,
+    startsAt: c.startsAt,
+    endsAt: c.endsAt,
+    status: c.status,
+    title: c.title,
+    description: c.description,
+    currency: c.currency,
+    sponsorId: c.sponsorId,
+    legalClassification: c.legalClassification,
+    organizerAccepted: c.organizerAccepted,
+    publishedAt: c.publishedAt,
+    closedAt: c.closedAt,
+    createdAt: c.createdAt,
+    prizes: mine.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      name: p.name,
+      description: p.description,
+      unitValue: p.unitValue === null ? null : Number(p.unitValue),
+      trigger: p.trigger,
+      rankFrom: p.rankFrom,
+      rankTo: p.rankTo,
+      level: p.level,
+      achievementId: p.achievementId,
+      step: p.step,
+      quantity: p.quantity,
+    })),
+    codes: Object.fromEntries(mine.map((p) => [p.id, codeMap.get(p.id) ?? { free: 0, used: 0 }])),
+    awards: {
+      awarded: count('awarded'),
+      pendingClient: count('pending_client'),
+      delivered: count('delivered'),
+      skippedMinorHolder: count('skipped_minor_holder'),
+    },
+  };
 }
