@@ -35,6 +35,7 @@ import {
   type LineupPlatform,
   type PlatformKind,
 } from '@galaxie/db';
+import { loadGeoConfig } from '@galaxie/geo';
 import { hostOf, normalizeName, type CountryDirectory, type WtwConfig } from '@galaxie/where-to-watch';
 import { detectPromptInjection, isAllowedUrl } from '../guardrails/index.js';
 import type { UsageWithSearches } from '../llm/budget.js';
@@ -109,8 +110,8 @@ import {
 
 const DAY = 86_400_000;
 
-/** Países do começo da grade. */
-export const LINEUP_COUNTRIES = ['BR', 'AR', 'MX', 'CO', 'CL'] as const;
+/** Países da pesquisa quando a CLI não recebe `--pais` (config/geo/confederations.yaml, `lineup_markets`). */
+export const lineupCountries = (): string[] => loadGeoConfig().lineupMarkets;
 /** Itens vistos há mais que isto entram na revisita. */
 export const LINEUP_STALE_DAYS = 30;
 
