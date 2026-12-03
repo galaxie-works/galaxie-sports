@@ -2120,6 +2120,50 @@ export default defineMessages(
         description:
           'Provedor que lê o sentido da pergunta para achar o trecho certo da documentação. Automático usa o primeiro com chave da Cosmos (OpenAI, depois Gemini); desligado, o assistente busca só por palavras.',
       },
+      COSMOS_ASK_USER_PER_MINUTE: {
+        label: 'Perguntas ao assistente por pessoa por minuto',
+        description:
+          'Quantas perguntas cada pessoa faz à Cosmos AI em um minuto. Passou, o assistente pede para esperar.',
+      },
+      COSMOS_ASK_TENANT_PER_MINUTE: {
+        label: 'Perguntas ao assistente por cliente por minuto',
+        description: 'Soma de todas as pessoas de um cliente em um minuto.',
+      },
+      COSMOS_ASK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia no assistente (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho no assistente.',
+      },
+      COSMOS_BRANDBOOK_USER_PER_HOUR: {
+        label: 'Leituras de brandbook por pessoa por hora',
+        description: 'Quantos manuais de marca cada pessoa manda ler em uma hora.',
+      },
+      COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+        label: 'Leituras de brandbook por cliente por hora',
+        description: 'Soma de todas as pessoas de um cliente em uma hora.',
+      },
+      COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+        label: 'Leituras sem tema por cliente por dia',
+        description:
+          'Arquivos que não eram um manual de marca: a Galaxie paga a leitura, então o número fica baixo.',
+      },
+      COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia em brandbooks (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho lendo brandbooks.',
+      },
+      COSMOS_TASK_USER_PER_MINUTE: {
+        label: 'Tarefas da Cosmos por pessoa por minuto',
+        description:
+          'Pedidos de uma chamada (montar widget, ligar integração, perguntar sobre os dados…) por pessoa em um minuto, em cada função.',
+      },
+      COSMOS_ESTIMATES_PER_MINUTE: {
+        label: 'Estimativas de custo por pessoa por minuto',
+        description:
+          'O "cerca de N créditos" do assistente, recalculado a cada pausa na digitação. Não chama o provedor.',
+      },
+      COSMOS_PREVIEWS_PER_MINUTE: {
+        label: 'Testes da moderação por pessoa por minuto',
+        description: 'O "testar com uma mensagem" da moderação. Cada teste chama o modelo e gasta créditos.',
+      },
       COSMOS_TRIAL_DAYS: {
         label: 'Validade dos créditos de teste',
         description: 'Em quantos dias os créditos de teste da Cosmos AI vencem.',
@@ -4326,6 +4370,51 @@ export default defineMessages(
           label: 'Assistant search by meaning',
           description:
             'Provider that reads the meaning of the question to find the right part of the docs. Automatic uses the first one with a Cosmos key (OpenAI, then Gemini); off, the assistant searches by words only.',
+        },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Assistant questions per person per minute',
+          description:
+            'How many questions each person can ask Cosmos AI in a minute. Past that, the assistant asks them to wait.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Assistant questions per client per minute',
+          description: "All of a client's people combined, in a minute.",
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for the assistant (%)',
+          description: 'How much of the Cosmos AI daily ceiling one client can spend alone on the assistant.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Brandbook reads per person per hour',
+          description: 'How many brand manuals each person can have read in an hour.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Brandbook reads per client per hour',
+          description: "All of a client's people combined, in an hour.",
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Reads without a theme per client per day',
+          description:
+            'Files that were not a brand manual: Galaxie pays for the read, so the number stays low.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for brandbooks (%)',
+          description:
+            'How much of the Cosmos AI daily ceiling one client can spend alone reading brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Cosmos tasks per person per minute',
+          description:
+            'Single-call requests (build a widget, connect an integration, ask about the data…) per person in a minute, for each function.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Cost estimates per person per minute',
+          description:
+            'The assistant\'s "about N credits", recalculated at each typing pause. It does not call the provider.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Moderation tests per person per minute',
+          description: 'Moderation\'s "test with a message". Each test calls the model and spends credits.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Trial credits validity',
@@ -6562,6 +6651,51 @@ export default defineMessages(
           label: 'Búsqueda por significado del asistente',
           description:
             'Proveedor que lee el sentido de la pregunta para encontrar la parte correcta de la documentación. Automático usa el primero con clave de Cosmos (OpenAI, luego Gemini); apagado, el asistente busca solo por palabras.',
+        },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Preguntas al asistente por persona por minuto',
+          description:
+            'Cuántas preguntas hace cada persona a Cosmos AI en un minuto. Pasado eso, el asistente pide esperar.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Preguntas al asistente por cliente por minuto',
+          description: 'Suma de todas las personas de un cliente en un minuto.',
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en el asistente (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente en el asistente.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Lecturas de brandbook por persona por hora',
+          description: 'Cuántos manuales de marca manda leer cada persona en una hora.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Lecturas de brandbook por cliente por hora',
+          description: 'Suma de todas las personas de un cliente en una hora.',
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Lecturas sin tema por cliente por día',
+          description:
+            'Archivos que no eran un manual de marca: Galaxie paga la lectura, así que el número queda bajo.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en brandbooks (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente leyendo brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Tareas de Cosmos por persona por minuto',
+          description:
+            'Pedidos de una llamada (armar widget, conectar integración, preguntar sobre los datos…) por persona en un minuto, en cada función.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Estimaciones de costo por persona por minuto',
+          description:
+            'El "cerca de N créditos" del asistente, recalculado en cada pausa al escribir. No llama al proveedor.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Pruebas de moderación por persona por minuto',
+          description:
+            'El "probar con un mensaje" de la moderación. Cada prueba llama al modelo y gasta créditos.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Vigencia de los créditos de prueba',
