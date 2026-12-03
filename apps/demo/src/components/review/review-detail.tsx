@@ -441,7 +441,7 @@ interface Props {
 }
 
 export function ReviewDetail({ item, preview, serving, timeZone }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const T = t.review;
   const f = useFormatters(timeZone);
   const { send, pending } = useDecide(item.id);
@@ -467,7 +467,7 @@ export function ReviewDetail({ item, preview, serving, timeZone }: Props) {
             </span>
             {item.market ? (
               <span>
-                {T.table.market}: {marketLabel(t, item.market)}
+                {T.table.market}: {marketLabel(t, locale, item.market)}
               </span>
             ) : null}
             {item.locale ? (

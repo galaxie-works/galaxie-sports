@@ -985,6 +985,20 @@
     {
       "idx": 140,
       "version": "7",
+      "when": 1795079236988,
+      "tag": "0198_game_antifraude",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795079405936,
+      "tag": "0199_game_antifraude_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
       "when": 1796257310127,
       "tag": "0220_game_curadoria_catalogo",
       "breakpoints": true

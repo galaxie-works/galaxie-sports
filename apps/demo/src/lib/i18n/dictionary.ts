@@ -18,6 +18,7 @@ import docsUi from './messages/docs-ui';
 import email from './messages/email';
 import landing from './messages/landing';
 import chatPanel from './messages/chat-panel';
+import chatPolls from './messages/chat-polls';
 import moderation from './messages/moderation';
 import moderationLists from './messages/moderation-lists';
 import narrationAdmin from './messages/narration-admin';
@@ -56,6 +57,7 @@ export const NAMESPACES = {
   auth,
   channels,
   chatPanel,
+  chatPolls,
   client,
   code,
   common,
@@ -123,6 +125,7 @@ export const CLIENT_NAMESPACES = [
   'auth',
   'channels',
   'chatPanel',
+  'chatPolls',
   'client',
   'code',
   'common',

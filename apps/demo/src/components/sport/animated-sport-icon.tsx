@@ -3,6 +3,8 @@
 import type { AnimationItem } from 'lottie-web';
 import { useEffect, useRef, useState } from 'react';
 
+import type { SportSlug } from '@galaxie/contracts';
+
 import { cn } from '@/lib/utils';
 
 /**
@@ -24,7 +26,7 @@ const ANIMATIONS: Record<string, () => Promise<{ default: unknown }>> = {
   handball: () => import('./animated-icons/handball.json'),
   equestrian: () => import('./animated-icons/equestrian.json'),
   versus: () => import('./animated-icons/versus.json'),
-};
+} satisfies Record<SportSlug | 'equestrian' | 'versus', () => Promise<{ default: unknown }>>;
 
 type AnimatedIconProps = {
   className?: string;
