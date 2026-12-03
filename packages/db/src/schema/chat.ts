@@ -132,6 +132,10 @@ export const chatMessage = chat.table(
     }).onDelete('cascade'),
     // últimas mensagens da sala (histórico ao entrar) e a última do torcedor (modo lento)
     index('message_room_idx').on(t.tenantId, t.roomId, t.id),
+    // relatório de fim de jogo no painel da sala (#1655): só as seguradas/ocultas, sem percorrer a sala inteira
+    index('message_room_held_idx')
+      .on(t.tenantId, t.roomId, t.id)
+      .where(sql`${t.visibility} <> 'public'`),
     index('message_author_idx').on(t.tenantId, t.roomId, t.profileId, t.createdAt),
     index('message_purge_idx').on(t.purgeAt),
     check('message_visibility', inList('visibility', CHAT_MESSAGE_VISIBILITY)),

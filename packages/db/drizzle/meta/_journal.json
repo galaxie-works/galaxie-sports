@@ -1079,6 +1079,13 @@
       "when": 1796334320351,
       "tag": "0216_fan_pessoa_fuso",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796335804461,
+      "tag": "0217_indices_relatorio_sala",
+      "breakpoints": true
     }
   ]
 }
