@@ -1,6 +1,8 @@
 /**
  * Regras puras da compra de créditos da Cosmos no painel (testáveis sem sessão nem Stripe).
  */
+import { PACKAGE_MARKETS } from '@galaxie/geo/markets';
+
 import { can, type PermissionContext } from '@/lib/client/permissions';
 
 /** Ações da Cosmos AI no painel do cliente: ver (tela, saldo, extrato, CSV) e gerenciar (comprar, recarga, ligar). */
@@ -19,16 +21,14 @@ export function cosmosAccessError(
   return can(ctx, action) ? null : 'role';
 }
 
-/** Mercados com tabela própria de pacotes (BR em reais; EUA e Canadá em dólar). */
-const PACKAGE_MARKETS = ['BR', 'US', 'CA'] as const;
-
 /**
- * Mercado dos pacotes do tenant: o primeiro dos mercados contratados com tabela própria; sem nenhum
- * (lista vazia = todos os mercados, ou só países sem tabela), o Brasil.
+ * Mercado dos pacotes do tenant: o primeiro dos mercados contratados com tabela própria (config/geo,
+ * `package_markets`: BR em reais; EUA e Canadá em dólar); sem nenhum (lista vazia = todos os mercados, ou só
+ * países sem tabela), o primeiro da lista (Brasil).
  */
 export function packageMarket(markets: readonly string[]): string {
   const upper = markets.map((m) => m.toUpperCase());
-  return PACKAGE_MARKETS.find((m) => upper.includes(m)) ?? 'BR';
+  return PACKAGE_MARKETS.find((m) => upper.includes(m)) ?? PACKAGE_MARKETS[0]!;
 }
 
 /** Chave secreta do Stripe (só no servidor); vazia = compra indisponível. */

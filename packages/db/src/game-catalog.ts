@@ -1,0 +1,357 @@
+/**
+ * Importador do Catálogo de Conquistas (#1275, épico #1273), a parte pura: recebe o conteúdo de
+ * `docs/gamificacao/catalogo/` (Conquistas e Níveis) e devolve o SQL que leva o Catálogo para `game.catalog_achievement`,
+ * `game.catalog_step` e `game.level_def`. A leitura dos arquivos e o validador ficam no `game-catalog-cli.ts`.
+ *
+ * Regras da importação:
+ * - **Idempotente**: as 9 Conquistas antigas (seed da 0179) só recebem `UPDATE` de nome, descrição, Coleção e
+ *   `requires_data`; nunca de id, Degrau, bônus, regra nem `active`. As outras entram com `ON CONFLICT DO NOTHING`.
+ *   Rodar duas vezes não muda nada.
+ * - **Inativa nunca vira ativa**: a Conquista `active: false` no Catálogo entra inativa com o motivo dela. A ativa só
+ *   entra ativa se o motor de hoje sabe contar a regra dela (`engineGap`) e, sendo de momento, depois de conferida
+ *   contra jogos reais (#1276). Senão entra inativa, com o motivo. Ligar depois é migration própria.
+ * - **Recusa**: Conquista ativa com caminho de `requires_data` sem coluna real mapeada (`DATA_PATHS`) ou `proposed.`.
+ */
+
+export type I18n = { pt: string; es: string; en: string };
+
+export interface CatalogFileStep {
+  step: number;
+  threshold: number;
+  bonus_points: number;
+  card_key: string | null;
+}
+
+export interface CatalogFileEntry {
+  id: string;
+  sport: string | null;
+  category: 'participation' | 'hit' | 'moment' | 'consumption';
+  family: string;
+  collection?: string | null;
+  rule: Record<string, unknown>;
+  requires_data?: string[];
+  stepped: boolean;
+  seasonal: boolean;
+  active: boolean;
+  inactive_reason?: string | null;
+  real_world_frequency?: string;
+  name: I18n;
+  description: I18n;
+  steps: CatalogFileStep[];
+}
+
+export interface CatalogFileLevel {
+  level: number;
+  min_points: number;
+  name: I18n;
+}
+
+/** As 9 Conquistas do seed da 0179: guardam id, Degraus e bônus; a importação só atualiza textos e metadados. */
+export const LEGACY_ACHIEVEMENT_IDS: ReadonlySet<string> = new Set([
+  'predictions.correct',
+  'predictions.exact_score',
+  'predictions.winner',
+  'predictions.quantity',
+  'predictions.placed',
+  'loyalty.watched',
+  'knowledge.trivia',
+  'community.poll',
+  'consumption.recap',
+]);
+
+/**
+ * Cada caminho do contrato de dados (`regras/contrato-dados.md`) e onde ele está na base. Caminho fora daqui numa
+ * Conquista ativa recusa a importação: ou o caminho entra aqui (com a coluna real), ou a Conquista fica inativa.
+ */
+export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
+  'event.sport': 'core.event.sport',
+  'event.competition.id': 'core.event.competition_id',
+  'event.competition.type': 'core.competition.type (por core.event.competition_id)',
+  'event.competition.country': 'core.competition.country_code (por core.event.competition_id)',
+  'event.stage.kind': 'core.stage.kind (por core.event.stage_id)',
+  'event.stage.round': 'core.stage.provider_label / football_fixture.round (número da rodada)',
+  'event.season': 'core.season (por core.event.season_id)',
+  'event.starts_at': 'core.event.starts_at',
+  'event.status': 'core.event.status',
+  'event.status=finished': "core.event.status = 'finished'",
+  'event.status_detail': 'core.event.status_detail',
+  'event.clock': 'core.event.clock',
+  'event.score': 'core.event.score',
+  'event.score.periods': 'core.event.score -> periods',
+  'event.score.breakdown.hits': 'core.event.score -> breakdown -> <lado> -> hits',
+  'event.derby_id': 'core.event.derby_id',
+  'event.participants': 'core.event_participant (participant_id, side, position)',
+  'event.state_log': 'core.event_state_log (to_status, occurred_at)',
+  'event.incidents.type=goal': "core.event_incident.type = 'goal'",
+  'event.incidents.type=own_goal': "core.event_incident.type = 'own_goal'",
+  'event.incidents.type=penalty_missed': "core.event_incident.type = 'penalty_missed'",
+  'event.incidents.type=card': "core.event_incident.type = 'card'",
+  'event.incidents.type=var': "core.event_incident.type = 'var'",
+  'event.incidents.minute': 'core.event_incident.minute',
+  'event.incidents.extra': 'core.event_incident.extra',
+  'event.incidents.detail': 'core.event_incident.detail',
+  'event.incidents.sequence': 'core.event_incident.sequence',
+  'event.incidents.participant_id': 'core.event_incident.participant_id',
+  'event.incidents.person_id': 'core.event_incident.person_id',
+  'race.detail.results.position': "core.sport_event_detail.detail -> results[].position (kind = 'race')",
+  'race.detail.results.grid': "core.sport_event_detail.detail -> results[].grid (kind = 'race')",
+  'race.detail.results.pits': "core.sport_event_detail.detail -> results[].pits (kind = 'race')",
+  'race.detail.startinggrid.grid': "core.sport_event_detail.detail -> startinggrid[].grid (kind = 'race')",
+  'fight.detail.result.won_type': "core.sport_event_detail.detail -> result.won_type (kind = 'fight')",
+  'fight.detail.result.round': "core.sport_event_detail.detail -> result.round (kind = 'fight')",
+  'fight.detail.result.minute': "core.sport_event_detail.detail -> result.minute (kind = 'fight')",
+  'fan.presence': 'fan.presence_window (started_at..last_seen_at por jogo)',
+  'fan.prediction': 'game.prediction (kind, final_points, full_hit no fechamento)',
+  'fan.favorite_team_id': 'fan.profile.favorite_team_id',
+  'fan.participation': 'game.participation_daily (action)',
+  'program.time_zone': 'game.program.time_zone',
+});
+
+/** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
+const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  participation: new Set(['input', 'action', 'where', 'count']),
+};
+
+/** `count` que o motor lê (`parseCount` do `@galaxie/game-rules`, #1280). */
+const COUNT_DISTINCT = new Set([
+  'competition',
+  'country',
+  'sport',
+  'team',
+  'stage',
+  'season',
+  'month',
+  'weekday',
+]);
+const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction']);
+
+const countGap = (count: unknown): string[] => {
+  if (count === undefined) return [];
+  const c = (count && typeof count === 'object' && !Array.isArray(count) ? count : {}) as Record<
+    string,
+    unknown
+  >;
+  const n = Object.keys(c).length;
+  if (c.mode === 'each' && n === 1) return [];
+  if (c.mode === 'distinct' && n === 2 && COUNT_DISTINCT.has(String(c.key))) return [];
+  if (c.mode === 'streak' && n === 2 && COUNT_STREAK.has(String(c.unit))) return [];
+  return [`count ${JSON.stringify(count)}`];
+};
+
+/** Chaves do `where` que o motor lê (`whereSupported` do `@galaxie/game-rules`, #1279). */
+const WHERE_KEYS: ReadonlySet<string> = new Set([
+  'sport',
+  'competition_type',
+  'stage',
+  'derby',
+  'favorite_playing',
+  'local_hour',
+  'weekday',
+]);
+
+const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const whereStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** O valor da chave tem o formato que `whereSupported` aceita? Mesmo critério do motor, chave a chave. */
+const whereValueOk = (k: string, v: unknown): boolean => {
+  if (k === 'sport' || k === 'competition_type' || k === 'stage') return whereStrings(v);
+  if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
+  if (k === 'derby' || k === 'favorite_playing') return v === true;
+  if (k === 'local_hour') {
+    const h = v as { from?: unknown; to?: unknown } | null;
+    return (
+      !!h &&
+      typeof h === 'object' &&
+      typeof h.from === 'string' &&
+      typeof h.to === 'string' &&
+      WHERE_HHMM.test(h.from) &&
+      WHERE_HHMM.test(h.to)
+    );
+  }
+  return false;
+};
+
+/**
+ * Partes do `where` que o motor não leria: chave desconhecida ou valor fora do formato. Sem isso a regra entraria ativa
+ * e o `whereSupported` a recusaria em toda varredura, sem motivo de inativa.
+ */
+const whereGap = (where: unknown): string[] =>
+  where && typeof where === 'object' && !Array.isArray(where)
+    ? Object.entries(where).flatMap(([k, v]) =>
+        !WHERE_KEYS.has(k) ? [`where.${k}`] : whereValueOk(k, v) ? [] : [`where.${k} malformado`],
+      )
+    : where === undefined
+      ? []
+      : ['where malformado'];
+
+/** Fatos de momento que o motor avalia (`SUPPORTED_MOMENT_FACTS` do `@galaxie/game-rules`, #1277). */
+const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
+  'football.goal',
+  'football.hat_trick',
+  'football.penalty_missed',
+  'football.red_card',
+  'football.var_goal_disallowed',
+  'football.comeback',
+  'football.result',
+]);
+const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
+
+/** Issue que ensina o motor a ler cada parte da regra. */
+const ENGINE_ISSUE: Readonly<Record<string, string>> = {
+  moment: 'entrada moment (#1277, #1278)',
+};
+
+/**
+ * O que falta no motor para contar esta regra, ou null se ele já conta. O motor ignora chave que não conhece, então
+ * ligar uma regra com `count` (ou `where` com chave desconhecida) contaria a mais: por isso ela entra inativa até a
+ * issue da peça.
+ */
+export function engineGap(rule: Record<string, unknown>): string | null {
+  const input = String(rule.input);
+  if (input === 'moment') {
+    const missing = Object.keys(rule)
+      .filter((k) => !MOMENT_KEYS.has(k))
+      .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+    missing.push(...whereGap(rule.where));
+    if (!MOMENT_FACTS_IN_ENGINE.has(String(rule.fact)))
+      missing.unshift(`o fato ${String(rule.fact)} (#1278)`);
+    return missing.length ? missing.join(', ') : null;
+  }
+  const known = ENGINE_KEYS[input];
+  if (!known) return ENGINE_ISSUE[input] ?? `entrada ${input}`;
+  const missing = Object.keys(rule)
+    .filter((k) => !known.has(k))
+    .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+  missing.push(...whereGap(rule.where), ...countGap(rule.count));
+  return missing.length ? missing.join(', ') : null;
+}
+
+/** Caminhos de `requires_data` sem coluna real mapeada (inclui todo `proposed.`). */
+export const unmappedPaths = (entry: Pick<CatalogFileEntry, 'requires_data'>): string[] =>
+  (entry.requires_data ?? []).filter((p) => p.startsWith('proposed.') || !(p in DATA_PATHS));
+
+export interface ImportedAchievement {
+  entry: CatalogFileEntry;
+  legacy: boolean;
+  active: boolean;
+  inactiveReason: string | null;
+}
+
+export class CatalogImportError extends Error {}
+
+/** Decide como cada Conquista entra. Lança `CatalogImportError` com todos os problemas de uma vez. */
+export function planCatalogImport(entries: readonly CatalogFileEntry[]): ImportedAchievement[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const out: ImportedAchievement[] = [];
+  for (const e of entries) {
+    if (seen.has(e.id)) problems.push(`${e.id}: id repetido`);
+    seen.add(e.id);
+    const legacy = LEGACY_ACHIEVEMENT_IDS.has(e.id);
+    if (!e.active) {
+      if (!e.inactive_reason) problems.push(`${e.id}: inativa sem inactive_reason`);
+      out.push({ entry: e, legacy, active: false, inactiveReason: e.inactive_reason ?? null });
+      continue;
+    }
+    const unmapped = unmappedPaths(e);
+    if (unmapped.length) {
+      problems.push(`${e.id}: ativa com caminho sem coluna real: ${unmapped.join(', ')}`);
+      continue;
+    }
+    const reasons: string[] = [];
+    const gap = engineGap(e.rule);
+    if (gap) reasons.push(`o motor ainda não lê ${gap}`);
+    if (e.category === 'moment' || e.rule.input === 'moment')
+      reasons.push('falta conferir o fato contra jogos reais da base (#1276)');
+    out.push({
+      entry: e,
+      legacy,
+      active: reasons.length === 0,
+      inactiveReason: reasons.length ? `Importada inativa: ${reasons.join('; ')}.` : null,
+    });
+  }
+  if (problems.length) throw new CatalogImportError(problems.join('\n'));
+  return out;
+}
+
+const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const qn = (s: string | null | undefined) => (s == null ? 'NULL' : q(s));
+const json = (v: unknown) => `${q(JSON.stringify(v))}::jsonb`;
+const textArray = (a: readonly string[]) =>
+  a.length ? `ARRAY[${a.map(q).join(', ')}]::text[]` : `'{}'::text[]`;
+
+/**
+ * SQL da importação (migration de dados). Ordem estável (por id), para o diff entre duas gerações mostrar só o que
+ * mudou no Catálogo.
+ */
+export function catalogImportSql(
+  entries: readonly CatalogFileEntry[],
+  levels: readonly CatalogFileLevel[],
+): string {
+  const plan = planCatalogImport(entries).sort((a, b) => a.entry.id.localeCompare(b.entry.id));
+  const parts: string[] = [];
+
+  for (const p of plan.filter((x) => x.legacy)) {
+    const e = p.entry;
+    parts.push(
+      `UPDATE "game"."catalog_achievement"\n` +
+        `   SET "name" = ${json(e.name)}, "description" = ${json(e.description)}, ` +
+        `"collection" = ${qn(e.collection)}, "requires_data" = ${textArray(e.requires_data ?? [])}, "updated_at" = now()\n` +
+        ` WHERE "id" = ${q(e.id)}\n` +
+        `   AND ("name", "description", "collection", "requires_data") IS DISTINCT FROM ` +
+        `(${json(e.name)}, ${json(e.description)}, ${qn(e.collection)}, ${textArray(e.requires_data ?? [])});`,
+    );
+  }
+
+  const fresh = plan.filter((x) => !x.legacy);
+  if (fresh.length) {
+    const rows = fresh.map((p) => {
+      const e = p.entry;
+      return (
+        `  (${q(e.id)}, ${qn(e.sport)}, ${q(e.category)}, ${q(e.family)}, ${qn(e.collection)}, ${json(e.rule)}, ` +
+        `${textArray(e.requires_data ?? [])}, ${e.stepped}, ${e.seasonal}, ${p.active}, ${qn(p.inactiveReason)}, ` +
+        `${json(e.name)}, ${json(e.description)})`
+      );
+    });
+    parts.push(
+      `INSERT INTO "game"."catalog_achievement" ("id", "sport", "category", "family", "collection", "rule", ` +
+        `"requires_data", "stepped", "seasonal", "active", "inactive_reason", "name", "description")\nVALUES\n` +
+        `${rows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;`,
+    );
+    const steps = fresh.flatMap((p) =>
+      [...p.entry.steps]
+        .sort((a, b) => a.step - b.step)
+        .map((s) => `  (${q(p.entry.id)}, ${s.step}, ${s.threshold}, ${s.bonus_points}, ${qn(s.card_key)})`),
+    );
+    parts.push(
+      `INSERT INTO "game"."catalog_step" ("achievement_id", "step", "threshold", "bonus_points", "card_key")\nVALUES\n` +
+        `${steps.join(',\n')}\nON CONFLICT ("achievement_id", "step") DO NOTHING;`,
+    );
+  }
+
+  for (const l of [...levels].sort((a, b) => a.level - b.level)) {
+    parts.push(
+      `UPDATE "game"."level_def" SET "name" = ${json(l.name)}, "updated_at" = now()\n` +
+        ` WHERE "level" = ${l.level} AND "min_points" = ${l.min_points} AND "name" IS DISTINCT FROM ${json(l.name)};`,
+    );
+  }
+
+  return parts.join('\n--> statement-breakpoint\n') + '\n';
+}
+
+/** Resumo para o terminal e a descrição do PR. */
+export function catalogImportSummary(entries: readonly CatalogFileEntry[]) {
+  const plan = planCatalogImport(entries);
+  const byReason = new Map<string, number>();
+  for (const p of plan)
+    if (!p.active && p.entry.active)
+      byReason.set(p.inactiveReason!, (byReason.get(p.inactiveReason!) ?? 0) + 1);
+  return {
+    total: plan.length,
+    activeInCatalog: plan.filter((p) => p.entry.active).length,
+    activeInDb: plan.filter((p) => p.active).length,
+    heldByEngine: [...byReason.entries()].sort((a, b) => b[1] - a[1]),
+  };
+}

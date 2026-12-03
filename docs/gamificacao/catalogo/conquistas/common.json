@@ -1702,13 +1702,12 @@
       "action": "poll"
     },
     "requires_data": [
-      "fan.participation",
-      "proposed.fan.participation.poll"
+      "fan.participation"
     ],
     "stepped": true,
     "seasonal": false,
-    "active": false,
-    "inactive_reason": "A enquete ainda não emite o sinal de voto.",
+    "active": true,
+    "inactive_reason": null,
     "real_world_frequency": "uma a três enquetes por jogo acompanhado: 50 a 150 votos por temporada para o torcedor assíduo (estimativa de produto; pesquisa/common.md §7)",
     "name": {
       "pt": "Voz da torcida",

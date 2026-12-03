@@ -25,19 +25,16 @@ import {
   type StreamUsage,
 } from './assistant.js';
 import { isCosmosError } from './errors.js';
-import type { CosmosSettings } from './settings.js';
+import { cosmosLimits, type CosmosSettings } from './settings.js';
 import { getWallet, release, reserve, settle, utcDayStart } from './wallet.js';
 
-/** Limites do assistente. Fora daqui, nada; ajustar é mudar estes números. */
+/**
+ * Limites do assistente. Ritmo e parte do teto do dia vêm de Ajustes → Cosmos (#1442, `settings.limits`); aqui fica só
+ * "uma pergunta por vez por pessoa", a trava contra o pedido duplicado.
+ */
 export const ASSISTANT_LIMITS = {
   /** Perguntas em andamento por pessoa. */
   userConcurrent: 1,
-  /** Perguntas por pessoa por minuto. */
-  userPerMinute: 10,
-  /** Perguntas por tenant por minuto (todas as pessoas). */
-  tenantPerMinute: 60,
-  /** Parte do teto diário de segurança da Cosmos que um tenant pode gastar sozinho no assistente. */
-  tenantDailyShare: 0.25,
 } as const;
 
 /** Prazo da reserva: maior que a duração máxima da rota, para o job de limpeza nunca devolver uma pergunta viva. */
@@ -112,9 +109,10 @@ export async function assistantLimitError(
       .from(reservation)
       .where(and(mine, gte(reservation.createdAt, minuteAgo))),
   ]);
+  const limits = cosmosLimits(input.settings);
   if ((open?.n ?? 0) >= ASSISTANT_LIMITS.userConcurrent) return 'busy';
-  if ((userMinute?.n ?? 0) >= ASSISTANT_LIMITS.userPerMinute) return 'rate_limited';
-  if ((tenantMinute?.n ?? 0) >= ASSISTANT_LIMITS.tenantPerMinute) return 'rate_limited';
+  if ((userMinute?.n ?? 0) >= limits.askUserPerMinute) return 'rate_limited';
+  if ((tenantMinute?.n ?? 0) >= limits.askTenantPerMinute) return 'rate_limited';
   const ceiling = input.settings.dailyUsdCeiling;
   if (ceiling !== null && ceiling > 0) {
     const [row] = await db
@@ -128,7 +126,7 @@ export async function assistantLimitError(
           gte(ledger.createdAt, utcDayStart(now)),
         ),
       );
-    if (Number(row?.usd ?? 0) >= ceiling * ASSISTANT_LIMITS.tenantDailyShare) return 'tenant_limit';
+    if (Number(row?.usd ?? 0) >= (ceiling * limits.askTenantDailyPercent) / 100) return 'tenant_limit';
   }
   return null;
 }
@@ -417,6 +415,8 @@ export interface StaffAskInput {
   model: string;
   signingKey?: string | null;
   attachments?: readonly AttachmentMeta[];
+  /** Flags da Cosmos (o ritmo por pessoa vem delas); sem elas, os padrões. */
+  settings?: Pick<CosmosSettings, 'limits'>;
 }
 
 /**
@@ -441,7 +441,7 @@ export async function* askAssistantAsStaff(
     .where(
       and(eq(staffUsage.userId, input.userId), gte(staffUsage.createdAt, new Date(at.getTime() - 60_000))),
     );
-  if ((recent?.n ?? 0) >= ASSISTANT_LIMITS.userPerMinute) {
+  if ((recent?.n ?? 0) >= cosmosLimits(input.settings).askUserPerMinute) {
     yield { type: 'error', code: 'rate_limited' };
     return;
   }

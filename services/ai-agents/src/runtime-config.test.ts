@@ -23,7 +23,7 @@ import {
   parseAgentStatus,
   parseAgentUsdBudgets,
 } from './llm/config.js';
-import { DEFAULT_MARKET_WEIGHTS, parseMarketWeights } from './related/budget.js';
+import { defaultMarketWeights, parseMarketWeights } from './related/budget.js';
 import { DEFAULT_CREATOR_MIN_SUBSCRIBERS } from './related/channels.js';
 import { relatedPolicyFromEnv } from './related/priority.js';
 import {
@@ -76,7 +76,7 @@ describe('registro do painel × padrões dos agentes', () => {
     expect(dflt('RELATED_SEARCH_AFTER_KICKOFF_MINUTES')).toBe(String(p.searchAfterKickoffMinutes));
     expect(dflt('RELATED_LOOKBACK_HOURS')).toBe(String(p.lookbackHours));
     expect(dflt('RELATED_SECOND_SEARCH_MINUTES')).toBe(String(p.secondSearchMinutes));
-    expect(parseMarketWeights(dflt('RELATED_MARKET_WEIGHTS'))).toEqual(DEFAULT_MARKET_WEIGHTS);
+    expect(parseMarketWeights(dflt('RELATED_MARKET_WEIGHTS'))).toEqual(defaultMarketWeights());
   });
 });
 

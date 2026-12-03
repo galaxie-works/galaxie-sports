@@ -11,6 +11,17 @@ Extensão mínima e declarativa da regra que o motor (`packages/game-rules`, `ac
 
 Cada entrada aceita soma 1 no progresso da Conquista (vitalício e, se `seasonal`, da temporada), e o Degrau sai quando a contagem chega ao limite.
 
+**Desde a #1277:** também `{ "input": "moment", ... }` com os fatos `football.*` da seção 3.3 (`@galaxie/game-rules`, `moments.ts`). A varredura do fim do jogo avalia cada Perfil com presença uma vez por jogo (`game.moment_counted`), depois da janela de correção. Regra com parte que o motor não lê (outros fatos) nunca conta.
+
+**Desde a #1279:** o `where` (seção 4) conta nas três entradas (`where.ts`). A varredura monta o contexto do jogo (`core.event`: esporte, `derby_id`, participantes, `starts_at`; `core.competition.type`; `core.stage.kind`) e do torcedor (`fan.profile.favorite_team_id`, fuso do programa). `knockout` cobre `playoff`, `knockout_round`, `round_of_128` a `round_of_16`, `quarter_final`, `semi_final`, `third_place` e `final`. `local_hour` é meio aberta (inclui `from`, exclui `to`: o jogo às 06:00 conta em 06:00–12:00, não em 00:00–06:00) e cruza a meia-noite quando `from` > `to`. Time do coração escolhido depois do início do jogo não vale para ele (`favorite_playing` e `favorite`). Limitações conhecidas: no futebol americano a NCAA grava todo bowl como `playoff` (#1682), e a NBA grava play-in e Finais como `playoff` e a final da NBA Cup como `final` (#1680). Sem contexto (voto em enquete, jogo apagado), regra com `where` não conta. Chave de `where` fora da lista nunca conta. A 0210 ligou 46 das 69 Conquistas que só esperavam o `where`. Ficaram inativas, com o motivo: as 18 de Palpite em esporte que ainda não tem Palpite no app (`PREDICTION_SPORTS`; #904), as 3 de F1 que contariam treino e classificação como corrida (#1679), `nba.predictions.final_winner` (#1680) e `handball.loyalty.tournament_games` (#1681).
+
+**Desde a #1280:** `count.distinct` e `count.streak` contam (`count.ts`). O `distinct` guarda as chaves vistas em `game.achievement_progress_key` e soma 1 por chave nova; jogo sem a chave (competição sem país, por exemplo) não conta. O `streak` guarda a sequência em `streak_len`/`streak_last` e o `count` acompanha: Degrau já concedido fica quando ela zera. O que zera cada unidade:
+- `prediction`: Palpite fechado que está no alcance da Conquista (mesmo tipo, esporte e `where`, sem as condições de acerto) e errou. Palpite de outro esporte não mexe na sequência de um esporte; o da Conquista `common.*` mexe. Palpite anulado (jogo cancelado) não conta nem zera.
+- `game`: jogo encerrado do time do coração entre o último contado e este, que não contou como assistido (menos de 2/3 ou nem abriu). Jogo cancelado ou adiado não zera.
+- `day`: dia local sem jogo assistido. Dois jogos no mesmo dia contam um.
+- `round`: rodada da fase regular (`core.stage.order`) pulada ou outra temporada; fase sem rodada numerada não conta nem zera. Limitação: quem palpita em duas ligas alternadas recomeça a cada troca.
+A 0211 ligou 45 das 60 Conquistas que só esperavam a contagem; as outras 15 são de Palpite em esporte que ainda não tem Palpite no app (#904).
+
 ## 2. A extensão: três partes em toda regra
 
 ```json
@@ -61,7 +72,7 @@ Um fato do jogo, detectável pelos dados do [contrato](contrato-dados.md), que c
 | --- | --- | --- |
 | `fact` | id da tabela abaixo | o fato |
 | `params` | objeto | os parâmetros daquele fato (tabela abaixo); todos opcionais |
-| `presence` | `at_moment`, `game` | `at_moment`: existe janela de `fan.presence` cobrindo o instante do lance (fatos com minuto); `game`: presença em pelo menos 2/3 do jogo (fatos sem minuto, ou de fim de jogo). Padrão: `game` |
+| `presence` | `at_moment`, `game` | `at_moment`: existe janela de `fan.presence` cobrindo o instante do lance (fatos com minuto; o instante sai do início do tempo confirmado pelo fornecedor no log de estados, e sem ele o lance não conta); `game`: presença em pelo menos 2/3 do jogo (fatos sem minuto, ou de fim de jogo). Padrão: `game` |
 
 O instante do lance sai do `minute`/`extra` do lance e do `core.event_state_log` (o `live` real e as trocas de período). Fatos de resultado (`*.result`, `score.comeback`, `race.result`, `fight.result`) são sempre de fim de jogo: `presence` é `game`.
 
@@ -70,16 +81,16 @@ O parâmetro **`team`** aparece em quase todo fato e significa:
 | Valor | Significado |
 | --- | --- |
 | `any` | qualquer um dos participantes (padrão) |
-| `favorite` | o time do coração do torcedor (`fan.favorite_team_id` igual a um `event.participants[].participant_id`); se o time dele não joga, a regra não conta |
+| `favorite` | o time do coração do torcedor (`fan.favorite_team_id` igual a um `event.participants[].participant_id`); se o time dele não joga, a regra não conta. Time escolhido depois do início do jogo (`fan.favorite_team_since > event.starts_at`) não vale para aquele jogo |
 | `opponent` | o adversário do time do coração, no jogo em que o time dele joga |
 
 #### Fatos
 
 | `fact` | Esportes | Parâmetros | Semântica | Dados (`requires_data`) |
 | --- | --- | --- | --- | --- |
-| `football.goal` | football | `team`; `in_extra` (bool: `minute >= 90 and extra > 0`, ou `minute >= 45 and extra > 0` no 1º tempo); `min_minute`, `max_minute` (int); `period` (`1H`, `2H`, `ET`); `detail` (`normal`, `own_goal`, `penalty`); `decisive` (bool: o gol mudou o resultado final em relação ao placar antes dele: de derrota para empate, de empate para vitória); `equalizer` (bool: empatou); `winner` (bool: colocou o time na frente e assim terminou) | um gol válido (gol anulado pelo VAR não conta) que atende a todos os parâmetros | `event.incidents.type=goal`, `event.incidents.minute`, `event.incidents.extra`, `event.incidents.detail`, `event.incidents.participant_id`, `event.score` |
+| `football.goal` | football | `team`; `in_extra` (bool: `minute >= 90 and extra > 0`, ou `minute >= 45 and extra > 0` no 1º tempo); `min_minute`, `max_minute` (int); `period` (`1H`, `2H`, `ET`); `detail` (`normal`, `own_goal`, `penalty`); `decisive` (bool: o gol mudou o resultado final em relação ao placar antes dele: de derrota para empate, de empate para vitória); `equalizer` (bool: empatou); `winner` (bool: colocou o time na frente e assim terminou) | um gol válido que atende a todos os parâmetros. Não contam: a cobrança da disputa de pênaltis (`comments = penalty shootout`) e o gol anulado pelo VAR (só o lance `var` do fornecedor anula, e só quando a lista tem gol a mais que o placar). O gol contra vai para o time que o recebe pela convenção que fecha o placar final; se nenhuma fecha, não conta | `event.incidents.type=goal`, `event.incidents.minute`, `event.incidents.extra`, `event.incidents.detail`, `event.incidents.participant_id`, `event.score` |
 | `football.hat_trick` | football | `team`; `min_goals` (int, padrão 3) | um jogador marcou `min_goals` gols válidos (`own_goal` não conta) no mesmo jogo | `event.incidents.type=goal`, `event.incidents.person_id`, `event.incidents.detail` |
-| `football.penalty_missed` | football | `team` (quem perdeu) | lance `penalty_missed` | `event.incidents.type=penalty_missed` |
+| `football.penalty_missed` | football | `team` (quem perdeu) | lance `penalty_missed` no jogo (a cobrança da disputa de pênaltis não conta) | `event.incidents.type=penalty_missed` |
 | `football.red_card` | football | `team` (quem recebeu) | lance `card` com `detail` `Red Card` ou `Second Yellow card` | `event.incidents.type=card`, `event.incidents.detail` |
 | `football.var_goal_disallowed` | football | `team` (de quem era o gol) | lance `var` com `detail` que anula gol (`Goal cancelled`, `Goal Disallowed - *`), incluindo o inferido | `event.incidents.type=var`, `event.incidents.detail` |
 | `football.comeback` | football | `team`; `from_behind_by` (int, padrão 2) | reconstruindo o placar pela sequência dos gols, o time esteve `from_behind_by` gols atrás e terminou vencendo (prorrogação inclusa, pênaltis não) | `event.incidents.type=goal`, `event.incidents.sequence`, `event.score` |
@@ -105,10 +116,10 @@ Todos opcionais; combinam por **e**.
 | --- | --- | --- | --- |
 | `sport` | lista de slugs | o jogo é de um desses esportes (redundante na Conquista de esporte, útil nas comuns) | `event.sport` |
 | `competition_type` | lista de `league`, `cup`, `tournament` | | `event.competition.type` |
-| `stage` | lista de `core.stage.kind` (`regular`, `group`, `round_of_16`, `quarter_final`, `semi_final`, `final`, `race_weekend`…) ou o apelido `knockout` (= `knockout_round`, `round_of_128`, `round_of_64`, `round_of_32`, `round_of_16`, `quarter_final`, `semi_final`, `final`) | a fase do jogo | `event.stage.kind` |
+| `stage` | lista de `core.stage.kind` (`regular`, `group`, `round_of_16`, `quarter_final`, `semi_final`, `final`, `race_weekend`…) ou o apelido `knockout` (= `playoff`, `knockout_round`, `round_of_128`, `round_of_64`, `round_of_32`, `round_of_16`, `quarter_final`, `semi_final`, `third_place`, `final`) | a fase do jogo | `event.stage.kind` |
 | `derby` | `true` | clássico detectado | `event.derby_id` |
 | `favorite_playing` | `true` | o time do coração do torcedor está no jogo | `fan.favorite_team_id`, `event.participants` |
-| `local_hour` | `{ "from": "HH:MM", "to": "HH:MM" }` | hora local de `event.starts_at` no fuso do programa (`program.time_zone`, o fuso do país do torcedor no cliente); a janela pode cruzar a meia-noite (`from` 23:00, `to` 05:00) | `event.starts_at`, `program.time_zone` |
+| `local_hour` | `{ "from": "HH:MM", "to": "HH:MM" }` | hora local de `event.starts_at` no fuso do programa (`program.time_zone`, o fuso do país do torcedor no cliente); a janela inclui `from` e exclui `to`, e pode cruzar a meia-noite (`from` 23:00, `to` 05:00) | `event.starts_at`, `program.time_zone` |
 | `weekday` | lista de `mon`…`sun` | dia da semana local do jogo | `event.starts_at`, `program.time_zone` |
 
 Não existe `fan.time_zone` no Perfil (o [contrato](contrato-dados.md) corrige isso): a hora local vem do fuso do programa, que é o do país. Para o torcedor de um país com vários fusos, isso é uma aproximação declarada.

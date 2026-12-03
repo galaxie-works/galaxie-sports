@@ -18,6 +18,7 @@ import {
 import { revalidatePath } from 'next/cache';
 
 import { builderDb } from '@/lib/builder/store';
+import { tenantLimitOf } from '@/lib/client/entitlements';
 import { can } from '@/lib/client/permissions';
 import { withStaffAudit } from '@/lib/client/staff';
 import { readClientContext } from '@/lib/client/session';
@@ -66,9 +67,13 @@ async function tenantOrError(action: 'webhooks.manage' | 'webhooks.view' = 'webh
   return { t, tenant: ctx.tenant } as const;
 }
 
-function portalError(err: unknown, t: Awaited<ReturnType<typeof texts>>): string {
+function portalError(
+  err: unknown,
+  t: Awaited<ReturnType<typeof texts>>,
+  max = MAX_WEBHOOKS_PER_TENANT,
+): string {
   if (err instanceof WebhookPortalError) {
-    if (err.code === 'limit') return fill(t.limit, { max: MAX_WEBHOOKS_PER_TENANT });
+    if (err.code === 'limit') return fill(t.limit, { max });
     if (err.code === 'plan') return t.plan;
     if (err.code === 'no_kek') return t.unavailable;
     return t.errors.notFound;
@@ -90,12 +95,14 @@ export const createWebhook = withStaffAudit(
     }
     const secrets = webhookSecrets();
     if (!secrets) return { ok: false, error: t.unavailable };
+    // teto de endpoints dos direitos do tenant (faixa core_data.webhooks, #1449)
+    const max = await tenantLimitOf(r.tenant.id, 'webhooks');
     try {
-      const { secret } = await createTenantWebhook(builderDb(), r.tenant.id, parsed, secrets);
+      const { secret } = await createTenantWebhook(builderDb(), r.tenant.id, parsed, secrets, max);
       revalidatePath(PATH);
       return { ok: true, secret };
     } catch (err) {
-      return { ok: false, error: portalError(err, t) };
+      return { ok: false, error: portalError(err, t, max) };
     }
   },
 );

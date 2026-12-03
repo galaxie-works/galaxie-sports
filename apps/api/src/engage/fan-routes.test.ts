@@ -186,7 +186,7 @@ describe('token do torcedor no navegador (widget, embed; #1020)', () => {
     const { token } = signer.issue(claims({ tenantId: 'tenant-y' }));
     const res = await me(a, token, { 'x-galaxie-publishable-key': key, origin: site });
     expect(res.statusCode).toBe(401);
-    expect(res.json().detail).toBe('Token de outro cliente.');
+    expect(res.json().detail).toBe("Another client's token.");
     expect(res.headers['access-control-allow-origin']).toBe(site);
   });
 

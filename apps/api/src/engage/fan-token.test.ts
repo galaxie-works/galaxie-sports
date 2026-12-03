@@ -92,7 +92,7 @@ describe('faixas etárias (D1), pelo portão de idade (#1106)', () => {
       );
     expect(caps('under13')).toEqual([]);
     expect(caps('13_17')).toEqual(['read', 'predict']);
-    expect(caps('18plus')).toEqual(['read', 'predict', 'write', 'redeem']);
+    expect(caps('18plus')).toEqual(['read', 'predict', 'write']);
   });
 });
 
