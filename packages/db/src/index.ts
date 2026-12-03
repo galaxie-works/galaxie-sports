@@ -117,6 +117,7 @@ export {
   createPublishableKey,
   listPublishableKeys,
   revokePublishableKey,
+  setPublishableKeyLocale,
   verifyPublishableKey,
   touchPublishableKey,
   listActivePublishableOrigins,
@@ -253,7 +254,6 @@ export * from './webhooks-admin.js';
 export { publishWebhookEvent, webhookReactivation, type WebhookEventInput } from './webhooks.js';
 export {
   creditPoints,
-  debitBalance,
   readLedger,
   readWallets,
   levelForPoints,

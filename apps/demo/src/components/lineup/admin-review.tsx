@@ -29,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
+import { countryName } from '@/lib/navigation';
 import { fill, plural } from '@/lib/i18n/text';
 import {
   ADMIN_TABS,
@@ -94,14 +95,14 @@ function Filters({
   countries: string[];
   platforms: { id: string; name: string }[];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const F = t.lineup.admin.filters;
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const go = (patch: Partial<LineupFilters>) =>
     startTransition(() => router.replace(`${pathname}${lineupFiltersQuery({ ...filters, ...patch })}`));
-  const countryName = (c: string) => (t.nav.countries as Record<string, string>)[c] ?? c;
+  const countryLabel = (c: string) => countryName(t, locale, c);
   const statusName = (s: StatusFilter) => (s === 'pending' ? F.pending : t.lineup.statuses[s]);
 
   const select = (
@@ -137,7 +138,7 @@ function Filters({
       {select(
         F.country,
         filters.country,
-        countries.map((c) => ({ value: c, label: countryName(c) })),
+        countries.map((c) => ({ value: c, label: countryLabel(c) })),
         (country) => go({ country }),
       )}
       {select(
