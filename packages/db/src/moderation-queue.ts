@@ -10,6 +10,7 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { settleAvatarsBeforePurge } from './fan-avatar-public.js';
+import { fanProfile } from './schema/fan.js';
 import {
   fanBlock,
   moderationAppeal,
@@ -790,6 +791,124 @@ export async function closeAgeDowngradeCases(
       closed++;
   }
   return closed;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Denúncia de idade (#1376)
+
+/** Prazo para comprovar a idade depois que a equipe pede (decisão do Wagner, 02/12/2026). */
+export const AGE_PROOF_DAYS = 7;
+const AGE_PROOF_MS = AGE_PROOF_DAYS * 86_400_000;
+
+/**
+ * Congela a faixa de um Perfil adulto por decisão da equipe (#1376): passa a valer como 13–17 (só lê, reage e palpita)
+ * até uma comprovação de idade feita depois do congelamento, como na descida de faixa (#1110). Devolve false se o
+ * Perfil não existe ou já não é adulto.
+ */
+export async function freezeAgeByDecision(
+  db: Executor,
+  input: { tenantId: string; profileId: string; now: Date },
+): Promise<boolean> {
+  const done = await db
+    .update(fanProfile)
+    .set({
+      ageBand: '13_17',
+      ageFrozenAt: input.now,
+      ageProofRequestedAt: null,
+      // menor volta ao padrão protetivo (#1107)
+      visibility: {},
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(fanProfile.tenantId, input.tenantId),
+        eq(fanProfile.id, input.profileId),
+        eq(fanProfile.ageBand, '18plus'),
+        isNull(fanProfile.deletedAt),
+      ),
+    )
+    .returning({ id: fanProfile.id });
+  return done.length > 0;
+}
+
+/**
+ * Pede a comprovação de idade (#1376): a conta segue como está e tem `AGE_PROOF_DAYS` para comprovar (estimativa ou
+ * documento, pela Galaxie ou pelo cliente). Sem comprovação nova no prazo, `settleAgeProofs` congela. Pedir de novo
+ * não reabre o prazo. Devolve false se o Perfil não é adulto.
+ */
+export async function requestAgeProof(
+  db: Executor,
+  input: { tenantId: string; profileId: string; now: Date },
+): Promise<boolean> {
+  const done = await db
+    .update(fanProfile)
+    .set({
+      ageProofRequestedAt: sql`coalesce(${fanProfile.ageProofRequestedAt}, ${input.now.toISOString()}::timestamptz)`,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(fanProfile.tenantId, input.tenantId),
+        eq(fanProfile.id, input.profileId),
+        eq(fanProfile.ageBand, '18plus'),
+        isNull(fanProfile.deletedAt),
+      ),
+    )
+    .returning({ id: fanProfile.id });
+  return done.length > 0;
+}
+
+/**
+ * Fecha os pedidos de comprovação vencidos (#1376): quem comprovou depois do pedido (`estimated` ou `verified`) sai do
+ * pedido; quem não comprovou congela. Devolve os Perfis de cada lado, para a auditoria e o portão.
+ */
+export async function settleAgeProofs(
+  db: Database,
+  now: Date,
+  limit = 200,
+): Promise<{ frozen: { tenantId: string; profileId: string; country: string }[]; proven: number }> {
+  const due = await db
+    .select({
+      tenantId: fanProfile.tenantId,
+      profileId: fanProfile.id,
+      country: fanProfile.country,
+      requestedAt: fanProfile.ageProofRequestedAt,
+      assurance: fanProfile.ageAssurance,
+      assuranceAt: fanProfile.ageAssuranceAt,
+    })
+    .from(fanProfile)
+    .where(
+      and(
+        lte(fanProfile.ageProofRequestedAt, new Date(now.getTime() - AGE_PROOF_MS)),
+        isNull(fanProfile.deletedAt),
+      ),
+    )
+    .limit(limit);
+  const frozen: { tenantId: string; profileId: string; country: string }[] = [];
+  let proven = 0;
+  for (const p of due) {
+    const ok =
+      (p.assurance === 'estimated' || p.assurance === 'verified') &&
+      p.assuranceAt !== null &&
+      p.requestedAt !== null &&
+      p.assuranceAt.getTime() > p.requestedAt.getTime();
+    if (ok) {
+      await db
+        .update(fanProfile)
+        .set({ ageProofRequestedAt: null, updatedAt: now })
+        .where(and(eq(fanProfile.tenantId, p.tenantId), eq(fanProfile.id, p.profileId)));
+      proven++;
+    } else if (await freezeAgeByDecision(db, { tenantId: p.tenantId, profileId: p.profileId, now })) {
+      frozen.push({ tenantId: p.tenantId, profileId: p.profileId, country: p.country });
+    } else {
+      // já não é adulto (o cliente desceu a faixa): o pedido perde o sentido
+      await db
+        .update(fanProfile)
+        .set({ ageProofRequestedAt: null, updatedAt: now })
+        .where(and(eq(fanProfile.tenantId, p.tenantId), eq(fanProfile.id, p.profileId)));
+    }
+  }
+  return { frozen, proven };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

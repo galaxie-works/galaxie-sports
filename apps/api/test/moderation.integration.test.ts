@@ -8,7 +8,9 @@ import {
   closeDb,
   createDb,
   decideAppeal,
+  freezeAgeByDecision,
   listQueue,
+  requestAgeProof,
   readAudit,
   runMigrations,
   type Database,
@@ -17,6 +19,7 @@ import { sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
+import { settleAgeProofTimeouts } from '../src/engage/moderation-routes.js';
 import { buildServer } from '../src/server.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -307,5 +310,91 @@ describe('moderação do torcedor (#953)', () => {
       sql`select note from engage.moderation_report where reporter_profile_id = ${a.profileId}`,
     );
     expect((reports as unknown as Array<{ note: string | null }>)[0]!.note).toBeNull();
+  });
+});
+
+describe('denúncia de adulto que parece menor (#1376)', () => {
+  const me = async (token: string) => (await call(token, 'GET', '/v1/fans/me')).json().data;
+
+  it('a denúncia é do Perfil e não muda nada até o moderador decidir', async () => {
+    const t = await tenantKey('idade-denuncia', ['core_data', 'live_chat']);
+    const target = await fan(t.key, 1);
+    const reporter = await fan(t.key, 2);
+    const res = await call(reporter.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'profile',
+      targetId: target.profileId,
+      module: 'profile',
+      reason: 'underage',
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data.hidden).toBe(false);
+    const [c] = await listQueue(db, t.id);
+    expect(c).toMatchObject({ reasons: ['underage'], targetProfileId: target.profileId });
+    // sobre uma mensagem não vale: a idade é do Perfil
+    const onMessage = await call(reporter.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: 'msg_1',
+      targetProfileId: target.profileId,
+      module: 'chat',
+      room: 'jogo-1',
+      reason: 'underage',
+    });
+    expect(onMessage.statusCode).toBe(400);
+    // a conta segue igual
+    expect(await me(target.token)).toMatchObject({ age_band: '18plus', age_proof_due_at: null });
+  });
+
+  it('pedir comprovação: 7 dias de prazo; sem comprovação congela, com comprovação nova o pedido some', async () => {
+    const t = await tenantKey('idade-prazo', ['core_data', 'live_chat']);
+    const late = await fan(t.key, 1);
+    const proven = await fan(t.key, 2);
+    const asked = new Date(Date.now() - 8 * day);
+    expect(await requestAgeProof(db, { tenantId: t.id, profileId: late.profileId, now: asked })).toBe(true);
+    expect(await requestAgeProof(db, { tenantId: t.id, profileId: proven.profileId, now: asked })).toBe(true);
+    expect((await me(late.token)).age_proof_due_at).toBe(new Date(asked.getTime() + 7 * day).toISOString());
+    // o segundo comprova pelo cliente (estimativa feita agora, depois do pedido)
+    const again = await issue(t.key, {
+      externalAccountId: 'acc_2',
+      externalProfileId: 'prof_2',
+      nickname: 'Torcedor2',
+      ageBand: '18plus',
+      country: 'br',
+      locale: 'pt-BR',
+      ageAssurance: { method: 'estimated', at: new Date().toISOString() },
+    });
+    expect(again.statusCode).toBe(201);
+    expect((await me(proven.token)).age_proof_due_at).toBeNull();
+
+    expect(await settleAgeProofTimeouts(db, new Date(), null)).toMatchObject({ frozen: 1, proven: 1 });
+    expect(await me(late.token)).toMatchObject({ age_band: '13_17', age_proof_due_at: null });
+    expect(await me(proven.token)).toMatchObject({ age_band: '18plus', age_proof_due_at: null });
+    const audit = await readAudit(db, t.id, { subjectProfileId: late.profileId });
+    expect(audit.map((a) => a.action)).toContain('age.frozen');
+    // o token seguinte com `18plus` e sem comprovação nova não descongela
+    await issue(t.key, {
+      externalAccountId: 'acc_1',
+      externalProfileId: 'prof_1',
+      nickname: 'Torcedor1',
+      ageBand: '18plus',
+      country: 'br',
+      locale: 'pt-BR',
+      ageAssurance: { method: 'estimated', at: '2026-11-01' },
+    });
+    expect((await me(late.token)).age_band).toBe('13_17');
+  });
+
+  it('congelar na hora vale só para adulto', async () => {
+    const t = await tenantKey('idade-congela', ['core_data', 'live_chat']);
+    const a = await fan(t.key, 1);
+    expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: a.profileId, now: new Date() })).toBe(
+      true,
+    );
+    expect((await me(a.token)).age_band).toBe('13_17');
+    expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: a.profileId, now: new Date() })).toBe(
+      false,
+    );
+    expect(await requestAgeProof(db, { tenantId: t.id, profileId: a.profileId, now: new Date() })).toBe(
+      false,
+    );
   });
 });

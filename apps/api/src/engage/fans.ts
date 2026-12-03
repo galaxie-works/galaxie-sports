@@ -99,6 +99,8 @@ export interface FanProfileView {
   guardianFeatures: string[] | null;
   guardianLinked: boolean;
   ageFrozenAt: Date | null;
+  /** Comprovação de idade pedida pela equipe (#1376). */
+  ageProofRequestedAt: Date | null;
   country: string;
   locale: string;
   favoriteTeamId: string | null;
@@ -376,6 +378,7 @@ export async function readFan(
       guardianFeatures: fanProfile.guardianFeatures,
       guardianLinked: fanProfile.guardianLinked,
       ageFrozenAt: fanProfile.ageFrozenAt,
+      ageProofRequestedAt: fanProfile.ageProofRequestedAt,
       country: fanProfile.country,
       locale: fanProfile.locale,
       favoriteTeamId: fanProfile.favoriteTeamId,

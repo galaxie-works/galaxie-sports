@@ -208,6 +208,15 @@ export const FanMe = z
           'O que falta para o Perfil usar os recursos sociais no país dele: `blocked`, `needs_guardian`, ' +
           '`needs_verification`, `read_only` ou `can_write`.',
       }),
+      age_proof_due_at: z.iso
+        .datetime()
+        .nullable()
+        .meta({
+          description:
+            'A equipe pediu comprovação de idade depois de uma denúncia (#1376): até esta data a conta segue igual; ' +
+            'sem comprovação (estimativa ou documento) feita depois do pedido, a faixa congela como de menor. ' +
+            'null = nada pedido, ou já comprovado.',
+        }),
       country: z.string(),
       locale: z.string(),
       favorite_team_id: z.uuid().nullable(),
