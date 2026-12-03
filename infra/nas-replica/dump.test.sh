@@ -101,8 +101,9 @@ lsf) ls -1 "$REMOTE" ;;
 deletefile) rm -f "$REMOTE/${1#*/}" ;;
 esac
 FAKE
-# flock falso: o teste roda uma execução por vez (o Git Bash do Windows não tem flock)
-printf '#!/bin/sh\nexit 0\n' >"$work/bin/flock"
+# flock falso: o teste roda uma execução por vez (o Git Bash do Windows não tem flock). Anota os argumentos e, com
+# FLOCK_BUSY=1, faz de conta que outro dump (ou a cópia do NAS) segura a trava
+printf '#!/bin/sh\necho "flock $*" >>"$CALLS"\n[ -n "${FLOCK_BUSY:-}" ] && exit 1\nexit 0\n' >"$work/bin/flock"
 chmod +x "$work/bin/"*
 export PATH="$work/bin:$PATH" CALLS="$work/calls.log" VPS="$vps" REMOTE="$remote" \
   NAS_DIR="$nas" PGDATABASE=galaxie_sports VPS_HOST=vps.example REPLICATOR_PASSWORD=x DUMP_PREFIX=galaxie_sports_
@@ -116,7 +117,7 @@ limpa() {
   rm -rf "$nas/daily" "$nas/weekly" "$nas/monthly" "$nas/pre-migrate" "$nas/incoming" "$nas/last_dump.txt" "$vps/.nas_last_dump" "$vps/.nas_dump_request" "$remote"
   mkdir -p "$remote"
   : >"$CALLS"
-  unset RECOVERY PAUSED RESUME_FAILS LAG_MB SLOT PRIMARY_DOWN SSH_OLD DUMP_AGE_RECIPIENTS OFFSITE_RCLONE_REMOTE OFFSITE_ALLOW_PLAINTEXT
+  unset RECOVERY PAUSED RESUME_FAILS LAG_MB SLOT PRIMARY_DOWN SSH_OLD DUMP_AGE_RECIPIENTS OFFSITE_RCLONE_REMOTE OFFSITE_ALLOW_PLAINTEXT FLOCK_BUSY
 }
 n_daily() { ls -1 "$nas/daily/"*.dump 2>/dev/null | wc -l; }
 
@@ -142,7 +143,7 @@ confere "rótulo inválido é recusado" '! sh "$here/dump.sh" pre-migrate "x y" 
 
 : >"$CALLS"
 dump --se-velho && r=0 || r=$?
-confere "--se-velho com dump recente não faz nada" '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS"'
+confere "--se-velho com dump recente não faz nada (e só decide depois de pegar a trava)" '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS" && grep -q "^flock -n 9" "$CALLS"'
 
 # o pedido do deploy (nas-dump-check.sh com DUMP_MODE=nas): --pedido a cada minuto
 : >"$CALLS"
@@ -158,6 +159,26 @@ printf 'ontem rm -rf /\n' >"$vps/.nas_dump_request"
 dump --pedido && r=0 || r=$?
 confere "--pedido malformado é ignorado" '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS"'
 rm -f "$vps/.nas_dump_request"
+
+# a trava: o --pedido de cada minuto chega junto com o dump diário e não pode fazê-lo desistir (30/11 a 03/12/2026)
+: >"$CALLS"
+dump --pedido
+confere "--pedido sem pedido pendente não toca na trava" '! grep -q "^flock" "$CALLS"'
+: >"$CALLS"
+dump
+confere "dump diário usa o flock -n do BusyBox (sem -w)" 'grep -q "^flock -n 9" "$CALLS" && ! grep -q "^flock -w" "$CALLS"'
+limpa
+export FLOCK_BUSY=1 DUMP_LOCK_WAIT=5
+dump && r=0 || r=$?
+confere "trava ocupada além de DUMP_LOCK_WAIT: sai sem dump, com aviso e last_dump.txt" \
+  '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS" && [ "$(grep -c "^flock -n 9" "$CALLS")" = 2 ] && grep -q "mais de 5 s" "$work/out.log" && grep -q "sem dump: trava ocupada" "$nas/last_dump.txt"'
+printf '2026-11-17T04:00:00Z gha-9-aaa-bbb\n' >"$vps/.nas_dump_request"
+: >"$CALLS"
+dump --pedido && r=0 || r=$?
+confere "--pedido com pedido e trava ocupada: sai calado sem esperar, o pedido fica para o próximo minuto" \
+  '[ "$r" = 0 ] && grep -q "^flock -n 9" "$CALLS" && ! grep -q "pg_dump " "$CALLS" && [ -f "$vps/.nas_dump_request" ] && [ ! -s "$work/out.log" ]'
+rm -f "$vps/.nas_dump_request"
+unset DUMP_LOCK_WAIT
 
 limpa
 export PAUSED=t

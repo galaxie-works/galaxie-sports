@@ -11,6 +11,8 @@
 import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
+import { awardTriggerPrizes } from './game-campaigns.js';
+import { isProfileFrozen } from './game-fraud.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
 import {
   gameAchievementProgress,
@@ -116,6 +118,8 @@ export async function applyAchievementProgress(
   },
 ): Promise<GameStepReached[]> {
   const reached: GameStepReached[] = [];
+  // Perfil congelado pelo antifraude (#934): nem progresso, nem Degrau, nem Carta até alguém liberar
+  if (await isProfileFrozen(tx, input)) return reached;
   for (const a of input.matched) {
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
       const [row] = await tx
@@ -253,6 +257,15 @@ export async function applyAchievementProgress(
             },
           });
         }
+        // Prêmio preso ao Degrau (#945): uma vez por Conta em cada Prêmio
+        await awardTriggerPrizes(tx, {
+          tenantId: input.tenantId,
+          programCountry: input.programCountry,
+          profileId: input.profileId,
+          trigger: 'achievement_step',
+          achievementId: a.id,
+          step,
+        });
         await publishWebhookEvent(tx, {
           tenantId: input.tenantId,
           topic: 'game.achievement.step_reached',

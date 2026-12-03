@@ -27,6 +27,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgSchema,
   primaryKey,
   smallint,
@@ -37,7 +38,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt } from './_shared.js';
 import { tenant } from './api.js';
-import { fanProfile } from './fan.js';
+import { sponsor } from './engage.js';
+import { fanAccount, fanProfile } from './fan.js';
 
 export const game = pgSchema('game');
 
@@ -210,6 +212,8 @@ export const gamePrediction = game.table(
     index('prediction_event_idx').on(t.tenantId, t.programCountry, t.eventId, t.state),
     // fechar os Palpites do jogo que começou, em todos os clientes
     index('prediction_lock_idx').on(t.eventId, t.state, t.lockAt),
+    // antifraude (#934): os Palpites da última hora, sem varrer a tabela
+    index('prediction_created_idx').on(t.createdAt),
     check('prediction_kind', inList('kind', GAME_PREDICTION_KINDS)),
     check('prediction_state', inList('state', GAME_PREDICTION_STATES)),
     check(
@@ -647,12 +651,336 @@ export const gameFraudSignal = game.table(
     status: text('status').notNull().default('open'),
     reviewedBy: text('reviewed_by'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    /** Mesma suspeita, mesmo dia: um alerta só (`tipo:alvo:dia`). Nulo nos alertas antigos. */
+    dedupeKey: text('dedupe_key'),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ name: 'fraud_signal_pkey', columns: [t.tenantId, t.id] }),
+    uniqueIndex('fraud_signal_dedupe_uq').on(t.tenantId, t.dedupeKey),
     index('fraud_signal_open_idx').on(t.tenantId, t.programCountry, t.status, t.createdAt),
     check('fraud_signal_status', sql`${t.status} in ('open', 'dismissed', 'confirmed')`),
     check('fraud_signal_target', sql`${t.accountId} is not null or ${t.profileId} is not null`),
+  ],
+);
+
+/**
+ * Perfil congelado na Gamificação do programa (#934, decisão do Wagner de 19/11): quando a equipe (do cliente ou da
+ * Galaxie) confirma um alerta antifraude, o Perfil deixa de ganhar Pontos, Conquistas e Cartas novas no programa até
+ * alguém liberar. O que ele já tem fica. Liberar apaga a linha; o registro de auditoria guarda as duas pontas.
+ */
+export const gameProfileFreeze = game.table(
+  'profile_freeze',
+  {
+    tenantId: tenantRef(),
+    programCountry: programCountry(),
+    profileId: uuid('profile_id').notNull(),
+    /** Alerta que levou ao congelamento (nulo quando foi direto, sem alerta). */
+    signalId: uuid('signal_id'),
+    /** Quem congelou: `panel:<usuário>` (cliente) ou `galaxie:<usuário>` (equipe). */
+    frozenBy: text('frozen_by').notNull(),
+    reason: text('reason'),
+    frozenAt: timestamp('frozen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'profile_freeze_pkey', columns: [t.tenantId, t.programCountry, t.profileId] }),
+    foreignKey({
+      name: 'profile_freeze_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'profile_freeze_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
+    check('profile_freeze_reason_len', sql`${t.reason} is null or length(${t.reason}) <= 500`),
+  ],
+);
+
+/**
+ * Campanha do cliente (#941, #945; arquitetura 03): Prêmios sobre o Ranking mensal ou anual do programa, ou sobre
+ * Conquistas e Nível. Sem recorte por campeonato e sem ranking próprio: o Ranking é o único do programa. Não existe
+ * entrada paga nem sorteio no modelo de dados, e o desempate nunca é por sorte.
+ *
+ * Estados: `draft` (montando), `published` (visível ao torcedor; com Prêmio, só depois da classificação jurídica
+ * que a ficha do país pede), `closed` (fechamento congelado e Prêmios atribuídos), `cancelled`.
+ */
+export const GAME_CAMPAIGN_STATUS = ['draft', 'published', 'closed', 'cancelled'] as const;
+export type GameCampaignStatus = (typeof GAME_CAMPAIGN_STATUS)[number];
+
+/** Sobre o que a Campanha premia: Ranking do mês, do ano, ou gatilhos de Conquista e Nível. */
+export const GAME_CAMPAIGN_BASIS = ['ranking_month', 'ranking_year', 'achievements'] as const;
+export type GameCampaignBasis = (typeof GAME_CAMPAIGN_BASIS)[number];
+
+export const gameCampaign = game.table(
+  'campaign',
+  {
+    tenantId: tenantRef(),
+    id: gameId(),
+    programCountry: programCountry(),
+    status: text('status').$type<GameCampaignStatus>().notNull().default('draft'),
+    basis: text('basis').$type<GameCampaignBasis>().notNull(),
+    /** Período do Ranking (`AAAA-MM` ou `AAAA`); nulo na Campanha de Conquistas. */
+    period: text('period'),
+    /** Janela da Campanha de Conquistas (nas de Ranking, o período manda). */
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    title: jsonb('title').$type<GameI18n>().notNull(),
+    description: jsonb('description').$type<GameI18n>().notNull().default({}),
+    /** Patrocinador do cadastro único do cliente (#1021), que já recusa casa de aposta. */
+    sponsorId: uuid('sponsor_id'),
+    /** Moeda do valor dos Prêmios (ISO 4217), a do país do programa. */
+    currency: text('currency').notNull(),
+    /** Classificação jurídica marcada pelo cliente antes de publicar (a ficha do país diz se é obrigatória). */
+    legalClassification: text('legal_classification'),
+    legalClassifiedBy: text('legal_classified_by'),
+    legalClassifiedAt: timestamp('legal_classified_at', { withTimezone: true }),
+    /** O cliente declarou ser o organizador da promoção (contrato). */
+    organizerAccepted: boolean('organizer_accepted').notNull().default(false),
+    /** Versão de regra do programa na publicação. */
+    ruleVersion: integer('rule_version'),
+    createdBy: text('created_by').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: text('published_by'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'campaign_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'campaign_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
+    // patrocinador do mesmo cliente (chave composta); o cadastro arquiva, nunca apaga
+    foreignKey({
+      name: 'campaign_sponsor_fk',
+      columns: [t.tenantId, t.sponsorId],
+      foreignColumns: [sponsor.tenantId, sponsor.id],
+    }),
+    index('campaign_program_idx').on(t.tenantId, t.programCountry, t.status),
+    check('campaign_status', inList('status', GAME_CAMPAIGN_STATUS)),
+    check('campaign_basis', inList('basis', GAME_CAMPAIGN_BASIS)),
+    check(
+      'campaign_period_shape',
+      sql`(${t.basis} = 'ranking_month' and ${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
+        or (${t.basis} = 'ranking_year' and ${t.period} ~ '^[0-9]{4}$')
+        or (${t.basis} = 'achievements' and ${t.period} is null and ${t.startsAt} is not null and ${t.endsAt} > ${t.startsAt})`,
+    ),
+    check('campaign_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      'campaign_legal_len',
+      sql`${t.legalClassification} is null or length(${t.legalClassification}) between 1 and 200`,
+    ),
+    check(
+      'campaign_published_shape',
+      sql`${t.status} in ('draft', 'cancelled') or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`,
+    ),
+  ],
+);
+
+/** Tipo do Prêmio. Quem entrega é o cliente; nós só avisamos (webhook) e mostramos o código ao Perfil 18+. */
+export const GAME_PRIZE_KINDS = ['physical', 'coupon', 'ticket', 'experience', 'badge'] as const;
+export type GamePrizeKind = (typeof GAME_PRIZE_KINDS)[number];
+
+/** Gatilho do Prêmio: faixa de posições no Ranking, Nível, ou Degrau de uma Conquista (que é também a Carta). */
+export const GAME_PRIZE_TRIGGERS = ['rank', 'level', 'achievement_step'] as const;
+export type GamePrizeTrigger = (typeof GAME_PRIZE_TRIGGERS)[number];
+
+export const gamePrize = game.table(
+  'prize',
+  {
+    tenantId: tenantRef(),
+    id: gameId(),
+    campaignId: uuid('campaign_id').notNull(),
+    kind: text('kind').$type<GamePrizeKind>().notNull(),
+    name: jsonb('name').$type<GameI18n>().notNull(),
+    description: jsonb('description').$type<GameI18n>().notNull().default({}),
+    /** Valor de referência por unidade, na moeda da Campanha (teto da ficha do país). */
+    unitValue: numeric('unit_value', { precision: 12, scale: 2 }),
+    trigger: text('trigger').$type<GamePrizeTrigger>().notNull(),
+    rankFrom: integer('rank_from'),
+    rankTo: integer('rank_to'),
+    level: smallint('level'),
+    achievementId: text('achievement_id'),
+    step: smallint('step'),
+    /** Unidades disponíveis nos gatilhos de Conquista e Nível, por ordem de chegada (nunca sorteio). Nulo = sem fim. */
+    quantity: integer('quantity'),
+    // "display_seq": o teste de schema barra nome de coluna com "order" (compra) no schema game
+    sortOrder: smallint('display_seq').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'prize_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'prize_campaign_fk',
+      columns: [t.tenantId, t.campaignId],
+      foreignColumns: [gameCampaign.tenantId, gameCampaign.id],
+    }).onDelete('cascade'),
+    index('prize_campaign_idx').on(t.tenantId, t.campaignId, t.sortOrder),
+    check('prize_kind', inList('kind', GAME_PRIZE_KINDS)),
+    check('prize_trigger', inList('trigger', GAME_PRIZE_TRIGGERS)),
+    check(
+      'prize_trigger_shape',
+      sql`(${t.trigger} = 'rank' and ${t.rankFrom} >= 1 and ${t.rankTo} >= ${t.rankFrom} and ${t.rankTo} <= 1000
+           and ${t.level} is null and ${t.achievementId} is null and ${t.step} is null and ${t.quantity} is null)
+        or (${t.trigger} = 'level' and ${t.level} >= 1 and ${t.rankFrom} is null and ${t.rankTo} is null
+           and ${t.achievementId} is null and ${t.step} is null)
+        or (${t.trigger} = 'achievement_step' and ${t.achievementId} is not null and ${t.step} between 1 and 5
+           and ${t.rankFrom} is null and ${t.rankTo} is null and ${t.level} is null)`,
+    ),
+    check('prize_unit_value', sql`${t.unitValue} is null or ${t.unitValue} >= 0`),
+    check('prize_quantity', sql`${t.quantity} is null or ${t.quantity} >= 1`),
+  ],
+);
+
+/**
+ * Códigos de um lote do Prêmio (cupom, ingresso). Cifrados com o cofre de segredo dos webhooks; só aparecem no app
+ * para um Perfil 18+ da Conta vencedora. `award_id` liga o código ao Prêmio atribuído, um por vez.
+ */
+export const gamePrizeCode = game.table(
+  'prize_code',
+  {
+    tenantId: tenantRef(),
+    id: gameId(),
+    prizeId: uuid('prize_id').notNull(),
+    codeCipher: text('code_cipher').notNull(),
+    awardId: uuid('award_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'prize_code_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'prize_code_prize_fk',
+      columns: [t.tenantId, t.prizeId],
+      foreignColumns: [gamePrize.tenantId, gamePrize.id],
+    }).onDelete('cascade'),
+    uniqueIndex('prize_code_award_uq').on(t.tenantId, t.awardId),
+    index('prize_code_free_idx')
+      .on(t.tenantId, t.prizeId)
+      .where(sql`${t.awardId} is null`),
+  ],
+);
+
+/**
+ * Fechamento congelado do Ranking da Campanha: a posição de cada Perfil no fim do período. Não muda depois de
+ * gravado (correção tardia entra no período aberto, P10).
+ */
+export const gameRankingSnapshot = game.table(
+  'ranking_snapshot',
+  {
+    tenantId: tenantRef(),
+    campaignId: uuid('campaign_id').notNull(),
+    position: integer('position').notNull(),
+    profileId: uuid('profile_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    points: bigint('points', { mode: 'number' }).notNull(),
+    fullHits: integer('full_hits').notNull(),
+    reachedAt: timestamp('reached_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'ranking_snapshot_pkey', columns: [t.tenantId, t.campaignId, t.position] }),
+    foreignKey({
+      name: 'ranking_snapshot_campaign_fk',
+      columns: [t.tenantId, t.campaignId],
+      foreignColumns: [gameCampaign.tenantId, gameCampaign.id],
+    }).onDelete('cascade'),
+    uniqueIndex('ranking_snapshot_profile_uq').on(t.tenantId, t.campaignId, t.profileId),
+    check('ranking_snapshot_position', sql`${t.position} >= 1`),
+  ],
+);
+
+/**
+ * Estado do Prêmio atribuído: `awarded` (Titular adulto, aguardando entrega do cliente), `pending_client` (sem
+ * informação sobre o Titular: o cliente resolve), `delivered` (o cliente marcou a entrega), `skipped_minor_holder`
+ * (Titular menor: no Ranking, o Prêmio passa ao próximo colocado com Titular adulto).
+ */
+export const GAME_PRIZE_AWARD_STATUS = [
+  'awarded',
+  'pending_client',
+  'delivered',
+  'skipped_minor_holder',
+] as const;
+export type GamePrizeAwardStatus = (typeof GAME_PRIZE_AWARD_STATUS)[number];
+
+/** Prêmio atribuído a uma Conta. O Perfil pontua; o Titular recebe. Uma Conta leva no máximo um Prêmio por Campanha de Ranking e um por gatilho. */
+export const gamePrizeAward = game.table(
+  'prize_award',
+  {
+    tenantId: tenantRef(),
+    id: gameId(),
+    campaignId: uuid('campaign_id').notNull(),
+    prizeId: uuid('prize_id').notNull(),
+    programCountry: programCountry(),
+    accountId: uuid('account_id').notNull(),
+    /** Perfil que pontuou (ou ganhou a Conquista). */
+    profileId: uuid('profile_id').notNull(),
+    /** Posição no fechamento (só no Ranking). */
+    position: integer('position'),
+    status: text('status').$type<GamePrizeAwardStatus>().notNull(),
+    /** Ranking: igual ao `campaign_id` (uma por Conta na Campanha); gatilho: o `prize_id` (uma por Conta no Prêmio). */
+    uniqueScope: uuid('unique_scope').notNull(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    deliveredBy: text('delivered_by'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'prize_award_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'prize_award_prize_fk',
+      columns: [t.tenantId, t.prizeId],
+      foreignColumns: [gamePrize.tenantId, gamePrize.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'prize_award_campaign_fk',
+      columns: [t.tenantId, t.campaignId],
+      foreignColumns: [gameCampaign.tenantId, gameCampaign.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'prize_award_account_fk',
+      columns: [t.tenantId, t.accountId],
+      foreignColumns: [fanAccount.tenantId, fanAccount.id],
+    }).onDelete('cascade'),
+    uniqueIndex('prize_award_scope_account_uq').on(t.tenantId, t.uniqueScope, t.accountId),
+    index('prize_award_campaign_idx').on(t.tenantId, t.campaignId, t.position),
+    index('prize_award_account_idx').on(t.tenantId, t.accountId),
+    check('prize_award_status', inList('status', GAME_PRIZE_AWARD_STATUS)),
+    check('prize_award_delivered_shape', sql`(${t.status} = 'delivered') = (${t.deliveredAt} is not null)`),
+  ],
+);
+
+/** Regulamento gerado por modelo (grátis), por versão e idioma. Refinar com a Cosmos é opcional e pago (D7). */
+export const gameRegulationVersion = game.table(
+  'regulation_version',
+  {
+    tenantId: tenantRef(),
+    campaignId: uuid('campaign_id').notNull(),
+    version: integer('version').notNull(),
+    locale: text('locale').notNull(),
+    body: text('body').notNull(),
+    /** `template` (modelo da Galaxie) ou `cosmos` (refinado pela Cosmos, a pedido do cliente). */
+    source: text('source').notNull().default('template'),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'regulation_version_pkey',
+      columns: [t.tenantId, t.campaignId, t.version, t.locale],
+    }),
+    foreignKey({
+      name: 'regulation_version_campaign_fk',
+      columns: [t.tenantId, t.campaignId],
+      foreignColumns: [gameCampaign.tenantId, gameCampaign.id],
+    }).onDelete('cascade'),
+    check('regulation_version_locale', sql`${t.locale} in ('pt', 'es', 'en')`),
+    check('regulation_version_source', sql`${t.source} in ('template', 'cosmos')`),
+    check('regulation_version_positive', sql`${t.version} >= 1`),
+    check('regulation_version_body_len', sql`length(${t.body}) between 1 and 60000`),
   ],
 );
