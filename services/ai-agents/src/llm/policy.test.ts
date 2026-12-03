@@ -4,6 +4,7 @@
  * caminho painel → runtime setting → serviço. Nenhuma chamada real a provedor (FakeLlmClient).
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BudgetExceededError,
@@ -12,7 +13,9 @@ import {
   MemoryTokenBudgetStore,
   TokenBudget,
   ledgerSettingsFromEnv,
+  AI_CALL_STEPS,
   EMPTY_AI_POLICY,
+  callOptionsOf,
   loadAiPolicy,
   loadAiPolicyOrEmpty,
   parseAiPolicy,
@@ -90,6 +93,63 @@ describe('config/ai-policy.yaml', () => {
     expect(() =>
       parseAiPolicy({ schema_version: 1, agents: {}, competitions: { p0: ['x'], p1: ['x'] } }),
     ).toThrow(/p0 e p1/);
+  });
+});
+
+describe('tamanho da resposta e temperature por etapa (#1441)', () => {
+  const raw = parse(readFileSync(repo('config/ai-policy.yaml'), 'utf8')) as Record<string, unknown>;
+  const calls = raw.calls as Record<string, Record<string, unknown>>;
+
+  it('o yaml cobre toda etapa do código com os valores de antes', () => {
+    for (const step of AI_CALL_STEPS) expect(policy.calls[step], step).toBeDefined();
+    expect(callOptionsOf(policy, 'review.decide')).toEqual({ maxOutputTokens: 8000, temperature: 0.1 });
+    expect(callOptionsOf(policy, 'lineups.extract')).toEqual({ maxOutputTokens: 16000 });
+    // contexto: piso de 1.500 e 300 por idioma
+    expect(callOptionsOf(policy, 'context.write', 3)).toEqual({ maxOutputTokens: 1500, temperature: 0.3 });
+    expect(callOptionsOf(policy, 'context.write', 8).maxOutputTokens).toBe(2400);
+  });
+
+  it('etapa faltando, desconhecida ou fora da faixa invalida a política; sem política a chamada não sai', () => {
+    const { ['wtw.rights']: _, ...missing } = calls;
+    expect(() => parseAiPolicy({ ...raw, calls: missing })).toThrow(/calls.wtw.rights faltando/);
+    expect(() =>
+      parseAiPolicy({ ...raw, calls: { ...calls, 'wtw.nova': { max_output_tokens: 10 } } }),
+    ).toThrow(/etapa desconhecida/);
+    expect(() =>
+      parseAiPolicy({ ...raw, calls: { ...calls, 'live.prioritize': { max_output_tokens: 0 } } }),
+    ).toThrow(/1 a 64000/);
+    expect(() =>
+      parseAiPolicy({
+        ...raw,
+        calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: 3 } },
+      }),
+    ).toThrow(/0 a 2/);
+    expect(() =>
+      parseAiPolicy({
+        ...raw,
+        calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: Number.NaN } },
+      }),
+    ).toThrow(/0 a 2/);
+    expect(() => callOptionsOf(EMPTY_AI_POLICY, 'live.prioritize')).toThrow(LlmError);
+  });
+
+  it('nenhum maxOutputTokens ou temperature escrito no código dos agentes', () => {
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    const literal = /\b(maxOutputTokens|temperature)\s*:\s*[\d.]/;
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, e.name);
+        if (e.isDirectory()) {
+          if (e.name !== 'testing') walk(path);
+        } else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !path.includes('/llm/'))
+          readFileSync(path, 'utf8')
+            .split('\n')
+            .forEach((line, i) => literal.test(line) && offenders.push(`${path}:${i + 1}`));
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
   });
 });
 

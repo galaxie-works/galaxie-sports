@@ -1,5 +1,5 @@
 # Testes simulados dos alertas: docker run --rm -v "$PWD/infra/observability/prometheus:/w" -w /w \
-#   --entrypoint promtool prom/prometheus:v3.15.1 test rules alerts.test.yml
+#   --entrypoint promtool prom/prometheus:v3.16.0 test rules alerts.test.yml
 rule_files:
   - alerts.yml
 

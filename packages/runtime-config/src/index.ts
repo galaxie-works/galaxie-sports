@@ -69,6 +69,7 @@ export {
   type AiCallBand,
   type BudgetDay,
 } from './ai-policy.js';
+export { AI_JOB_VOLUMES, aiJobVolume, type AiJobVolume } from './ai-jobs.js';
 export {
   applyOverrides,
   envReport,

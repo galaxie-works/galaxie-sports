@@ -44,3 +44,23 @@ competitions:
     # F1 e MMA (#1492): cenário e resumo pelo LLM, dentro do teto de IA (decisão do Wagner, 02/12/2026)
     - formula-1-world-championship
     - mma-all-fights
+
+# tamanho da resposta e temperature de cada chamada (#1441), por agente e etapa (`agente.etapa`). Toda etapa do
+# código (AI_CALL_STEPS em packages/ai-ledger/src/policy.ts) precisa estar aqui: faltou, a política é inválida.
+# - max_output_tokens: teto da resposta (inteiro de 1 a 64000); resposta cortada → suba aqui, por PR;
+# - temperature: de 0 a 2; ausente = a do provedor;
+# - max_output_tokens_per_locale (só o contexto): teto por idioma pedido; vale o maior entre ele × idiomas e o piso.
+calls:
+  context.write: { max_output_tokens: 1500, max_output_tokens_per_locale: 300, temperature: 0.3 } # cenário e resumo
+  curator.team: { max_output_tokens: 1500 } # dados do clube com fontes
+  curator.stadium: { max_output_tokens: 600 } # dados do estádio com fontes
+  wtw.allocation: { max_output_tokens: 12000 } # alocação por rodada
+  wtw.rights: { max_output_tokens: 16000 } # direitos por temporada
+  wtw.channel: { max_output_tokens: 10000 } # canal do jogo
+  lineups.discovery: { max_output_tokens: 8000 } # descoberta das plataformas do país
+  lineups.plan_pages: { max_output_tokens: 2000 } # páginas de planos da plataforma
+  lineups.extract: { max_output_tokens: 16000 } # extração dos planos a partir das páginas (sem busca)
+  lineups.search: { max_output_tokens: 12000 } # catálogo e planos pela busca no site oficial
+  review.decide: { max_output_tokens: 8000, temperature: 0.1 } # revisão das sugestões da base semântica
+  channels.match: { max_output_tokens: 4000, temperature: 0 } # sobras do casamento da lista de canais
+  live.prioritize: { max_output_tokens: 2000, temperature: 0 } # prioridades do ao vivo

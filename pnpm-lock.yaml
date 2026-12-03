@@ -128,6 +128,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@galaxie/ai-ledger':
+        specifier: workspace:*
+        version: link:../../packages/ai-ledger
       '@galaxie/apisports-client':
         specifier: workspace:*
         version: link:../../packages/apisports-client
@@ -303,6 +306,9 @@ importers:
 
   packages/apisports-client:
     dependencies:
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@galaxie/db':
         specifier: workspace:*
         version: link:../db
@@ -485,6 +491,9 @@ importers:
 
   packages/knowledge:
     dependencies:
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@galaxie/db':
         specifier: workspace:*
         version: link:../db
@@ -555,9 +564,15 @@ importers:
       '@galaxie/apisports-client':
         specifier: workspace:*
         version: link:../apisports-client
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/rules:
     dependencies:
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@galaxie/db':
         specifier: workspace:*
         version: link:../db
@@ -574,6 +589,9 @@ importers:
 
   packages/runtime-config:
     dependencies:
+      '@galaxie/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       croner:
         specifier: ^11.0.1
         version: 11.0.1

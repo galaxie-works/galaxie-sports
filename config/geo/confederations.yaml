@@ -29,6 +29,13 @@
 #                               (filtro e destaques "latam" do quadro de medalhas e do hipismo, ficha de
 #                               país LATAM do engajamento). Todo país precisa de `ioc`. Espelhos cobrados
 #                               pelo teste do geo: LATAM_NOCS (@galaxie/db) e LATAM_COUNTRIES (@galaxie/engage).
+#   featured_countries        - países em destaque na home do Explorar (card largo; subconjunto de `markets`).
+#   package_markets           - mercados com tabela própria de pacotes da Cosmos (BR em reais; EUA e Canadá em
+#                               dólar); o tenant sem nenhum deles compra pela tabela do primeiro.
+#   lineup_markets            - mercados da pesquisa de escalações nos portais (services/ai-agents, lineups-*).
+#   fan_extra_countries       - países do perfil do torcedor na demo além dos mercados (ISO2; a Europa com
+#                               audiência na região). Os mercados entram sempre.
+#   Espelho no navegador: packages/geo/src/markets.ts (`@galaxie/geo/markets`), cobrado pelo teste do geo.
 #   (países da navegação)     - não ficam aqui: vêm do catálogo no banco, os que têm liga nacional de
 #                               primeira divisão (packages/explore, countries.ts), agrupados pela confederação
 #                               deste arquivo e ordenados pelo peso da liga (tier e `featured` de
@@ -43,6 +50,10 @@ schema_version: 1
 markets: [BR, AR, UY, CL, CO, PY, PE, EC, BO, VE, MX, US, CA]
 wtw_markets: [BR, AR, MX, CO, CL, PE, UY, EC]
 latam: [BR, AR, MX, CO, CL, PE, UY, EC, CU, DO, VE, PR, PY, BO, GT, CR, PA, SV, HN, NI]
+featured_countries: [BR, AR]
+package_markets: [BR, US, CA]
+lineup_markets: [BR, AR, MX, CO, CL]
+fan_extra_countries: [PT, ES, IT, DE, FR, GB]
 
 navigation:
   sports:
