@@ -1,7 +1,8 @@
 # Conferência dos fatos de momento contra jogos reais (#1276)
 
 Rodada na produção em 03/12/2026, no commit `7163ef72`, só leitura, com o script
-`conferencia-fatos-momento.sql`. Os dados da base estão parados desde 25/11 (ingestor), então a conferência vale
+`conferencia-fatos-momento.sql`; o bloco 3 (gol contra) foi repetido com 30 dias (03/11 a 25/11): os 370 jogos com gol
+contra fecham o placar e 5.141 de 5.179 sem gol contra também. Os dados da base estão parados desde 25/11 (ingestor), então a conferência vale
 para o que entrou até essa data.
 
 Regra (#910, #944): um fato só liga quando há na base pelo menos um jogo encerrado em que ele aconteceu (**sim**) e um
@@ -13,7 +14,7 @@ em que não aconteceu (**não**). Os ids abaixo são `core.event.id` da produç�
 | --- | --- | --- | --- |
 | `football.goal` nos acréscimos (`in_extra`) | `01a163b8-68bc-7a46-80da-c3e8d51c4d79` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido |
 | `football.goal` de pênalti (`detail: penalty`) | `01a1ec25-4cb4-710f-bad5-450e5e84a926` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido |
-| `football.goal` contra (`detail: own_goal`) | `01a163b8-951b-7de8-b410-3743f761b315` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | **falta conferir a quem o gol vai** (o bloco 3 estourou o tempo) |
+| `football.goal` contra (`detail: own_goal`) | `01a163b8-951b-7de8-b410-3743f761b315` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido (bloco 3 com 30 dias: 370 de 370 jogos com gol contra fecham o placar; o `participant_id` é o time beneficiado) |
 | `football.hat_trick` | `01a1af1e-4449-7467-b8d3-02b4c5a92e64` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido |
 | `football.penalty_missed` | `01a163b8-7374-788f-96df-f5dc17779efa` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido |
 | `football.red_card` | `01a163b8-a08e-78a8-90f8-7ed2e1faa422` | `01a1b380-0db3-7472-ac0e-10ef75470e55` | conferido; o motor passou a tirar o vermelho cancelado pelo VAR |
@@ -66,9 +67,14 @@ O que a base mostrou e o motor já trata:
 - `won_type` real: `KO`, `TKO - Dr`, `SUB`, `S Dec`, `M Dec`, `Points`. O motor passou a ler `TKO - Dr` como `ko_tko`.
   Os filtros `'KO/TKO'` e `'Decision%'` do script não acharam nada por isso, e o par acima saiu da amostra 5b.
 
-## O que fica inativo, com motivo
+## O que liga e o que fica inativo
 
-- Gol contra (`detail: own_goal`): falta conferir a atribuição do `participant_id`. Rodar o bloco 3 com janela menor.
-- `football.team_stat` e `football.player_stat`: falta incluir `core.football_fixture.detail` no script.
-- Virada no vôlei, todo fato de rugby e de AFL: sem jogo na base que confirme.
-- F1 por grid (pole, largou de trás, posições ganhas): a base não tem `startinggrid`.
+A migration `0233_game_momentos_conferidos` liga as 118 Conquistas de momento cujo fato foi conferido (só as que ainda
+tinham o motivo exato da importação) e troca o motivo das outras 39 pelo de cada caso:
+
+- AFL (15) e rugby (12): a base ainda não tem jogo que confirme o fato.
+- F1 por grid (8) e por par de corridas (2).
+- Virada no vôlei (2).
+
+Fica para a próxima rodada do script: `football.team_stat` e `football.player_stat`, que dependem de
+`core.football_fixture.detail`. Nenhuma Conquista do Catálogo usa esses fatos hoje.

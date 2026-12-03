@@ -538,7 +538,12 @@ describe('Conquistas de momento no futebol (#1277)', () => {
 
   it('gol nos acréscimos do time do coração conta só para quem estava lá; gol anulado não conta; uma vez por jogo', async () => {
     const ids = ['football.moments.stoppage_time_goal', 'football.moments.red_card_opponent'];
-    // no Catálogo elas esperam a conferência contra jogos reais (#1276): o teste liga as duas só aqui
+    // desde a conferência na produção (#1276, 0233) as duas já ligam no Catálogo; o teste garante e devolve como achou
+    const before = await db.execute<{ id: string; active: boolean; inactive_reason: string | null }>(sql`
+      select id, active, inactive_reason from game.catalog_achievement where id in (${sql.join(
+        ids.map((i) => sql`${i}`),
+        sql`, `,
+      )})`);
     await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
                           where id in (${sql.join(
                             ids.map((i) => sql`${i}`),
@@ -617,20 +622,24 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       await window(regretted.profile, 0, 112);
       clock = Date.now() + 120_000;
       const first = await scorer.sweep();
-      // there e regretted (gol nos acréscimos e vermelho do adversário) e left (só o vermelho)
-      expect(first.moments).toBe(3);
+      // there, left e regretted (time da casa) e other (o VAR anulou um gol do adversário dele); switched não conta
+      expect(first.moments).toBe(4);
       expect((await scorer.sweep()).moments).toBe(0);
       const got = await db.execute<{ ext: string; achievement_id: string; count: number }>(sql`
         select p.external_profile_id as ext, ap.achievement_id, ap.count
           from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
-         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like 'football.moments.%' order by 1, 2`);
+         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like '%.moments.%' order by 1, 2`);
+      // com o Catálogo conferido (#1276), as outras de momento do jogo também contam: vitória do time do coração, gol
+      // da vitória nos acréscimos e gol do adversário anulado pelo VAR
       expect([...got].map((g) => `${g.ext}:${g.achievement_id}:${g.count}`).sort()).toEqual(
         [
-          `${left.profile}:football.moments.red_card_opponent:1`,
-          `${there.profile}:football.moments.red_card_opponent:1`,
-          `${there.profile}:football.moments.stoppage_time_goal:1`,
-          `${regretted.profile}:football.moments.red_card_opponent:1`,
-          `${regretted.profile}:football.moments.stoppage_time_goal:1`,
+          ...[there, left, regretted].map((f) => `${f.profile}:common.moments.favorite_win:1`),
+          ...[there, left, regretted].map((f) => `${f.profile}:football.moments.red_card_opponent:1`),
+          ...[there, regretted].flatMap((f) => [
+            `${f.profile}:football.moments.stoppage_time_goal:1`,
+            `${f.profile}:football.moments.late_winner:1`,
+          ]),
+          `${other.profile}:football.moments.var_goal_disallowed:1`,
         ].sort(),
       );
       // where (#1279), pelo jogo assistido: os quatro viram 2/3 do jogo com o time do coração em campo; não é clássico
@@ -657,14 +666,12 @@ describe('Conquistas de momento no futebol (#1277)', () => {
       const [audit] = await db.execute<{ n: number }>(sql`
         select count(*)::int as n from game.audit_log
          where tenant_id = ${t.id} and kind in ('achievement.step_reached', 'achievement.completed') and source_event = ${'moment:' + ev}`);
-      expect(audit!.n).toBe(10); // 5 Conquistas que contaram, cada uma na vitalícia e na temporada
+      // 14 Conquistas que contaram (as 11 acima e o jogo sem sofrer gol dos três da casa), na vitalícia e na temporada
+      expect(audit!.n).toBe(28);
     } finally {
-      await db.execute(sql`update game.catalog_achievement set active = false,
-                             inactive_reason = 'Importada inativa: falta conferir o fato contra jogos reais da base (#1276).'
-                            where id in (${sql.join(
-                              ids.map((i) => sql`${i}`),
-                              sql`, `,
-                            )})`);
+      for (const b of before)
+        await db.execute(sql`update game.catalog_achievement set active = ${b.active},
+                               inactive_reason = ${b.inactive_reason} where id = ${b.id}`);
     }
   });
 });
@@ -762,7 +769,12 @@ describe('Contagem distinct e streak (#1280)', () => {
 describe('Conquistas de momento fora do futebol (#1278)', () => {
   it('quarto de 40 pontos na NBA, piloto que sobe 10 posições na F1 e decisão no MMA', async () => {
     const ids = ['nba.moments.big_quarter', 'formula_1.moments.big_climb', 'mma.moments.decision'];
-    // como no futebol, as de momento só ligam depois da conferência contra jogos reais (#1276): o teste liga aqui
+    // a da F1 por posições ganhas espera o grid na base (#1276): o teste liga as três e devolve como achou
+    const before = await db.execute<{ id: string; active: boolean; inactive_reason: string | null }>(sql`
+      select id, active, inactive_reason from game.catalog_achievement where id in (${sql.join(
+        ids.map((i) => sql`${i}`),
+        sql`, `,
+      )})`);
     await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
                           where id in (${sql.join(
                             ids.map((i) => sql`${i}`),
@@ -849,6 +861,7 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
          where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like '%.moments.%'`);
       expect([...got].map((g) => `${g.ext}:${g.achievement_id}`).sort()).toEqual(
         [
+          `${nbaFan.profile}:common.moments.favorite_win`, // do Catálogo conferido (#1276): o time dele venceu
           `${nbaFan.profile}:nba.moments.big_quarter`,
           `${f1Fan.profile}:formula_1.moments.big_climb`,
           `${mmaFan.profile}:mma.moments.decision`,
@@ -859,12 +872,9 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
       );
       expect(marks!.n).toBe(4);
     } finally {
-      await db.execute(sql`update game.catalog_achievement set active = false,
-                             inactive_reason = 'Importada inativa: falta conferir o fato contra jogos reais da base (#1276).'
-                            where id in (${sql.join(
-                              ids.map((i) => sql`${i}`),
-                              sql`, `,
-                            )})`);
+      for (const b of before)
+        await db.execute(sql`update game.catalog_achievement set active = ${b.active},
+                               inactive_reason = ${b.inactive_reason} where id = ${b.id}`);
     }
   });
 });
