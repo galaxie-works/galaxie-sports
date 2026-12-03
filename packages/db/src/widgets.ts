@@ -213,7 +213,7 @@ export interface WidgetBrandThemeSummary extends WidgetBrandTheme {
   widgetCount: number;
 }
 
-/** Máximo de temas da marca por tenant. */
+/** Temas da marca por tenant: padrão da faixa `core_data.widget_themes` (#1449); vale o `max` dos direitos. */
 export const MAX_WIDGET_THEMES_PER_TENANT = 50;
 
 /** O widget aponta para um tema da marca que não existe (apagado ou de outro tenant). */
@@ -234,8 +234,8 @@ export class BrandThemeNameTakenError extends Error {
 
 /** O tenant chegou ao limite de temas da marca. */
 export class BrandThemeLimitError extends Error {
-  constructor() {
-    super(`Limite de ${MAX_WIDGET_THEMES_PER_TENANT} temas da marca por tenant.`);
+  constructor(readonly max = MAX_WIDGET_THEMES_PER_TENANT) {
+    super(`Limite de ${max} temas da marca por tenant.`);
     this.name = 'BrandThemeLimitError';
   }
 }
@@ -320,6 +320,8 @@ export interface SaveWidgetThemeInput {
   name: string;
   theme: WidgetTheme;
   createdBy: string;
+  /** Teto de temas do tenant (faixa `core_data.widget_themes` dos direitos, #1449); padrão `MAX_WIDGET_THEMES_PER_TENANT`. */
+  max?: number;
 }
 
 export interface SaveWidgetThemeResult {
@@ -354,7 +356,8 @@ export async function saveWidgetTheme(
           .select({ n: sql<number>`count(*)::int` })
           .from(widgetTheme)
           .where(eq(widgetTheme.tenantId, input.tenantId));
-        if (n >= MAX_WIDGET_THEMES_PER_TENANT) throw new BrandThemeLimitError();
+        const max = input.max ?? MAX_WIDGET_THEMES_PER_TENANT;
+        if (n >= max) throw new BrandThemeLimitError(max);
         const [created] = await tx
           .insert(widgetTheme)
           .values({ tenantId: input.tenantId, name, theme: input.theme, createdBy: input.createdBy })
@@ -441,17 +444,15 @@ export const PUBLISHABLE_KEY_PREFIX = 'gs_pk_live_';
 export const PUBLISHABLE_TEST_KEY_PREFIX = 'gs_pk_test_';
 /** `gs_pk_<live|test>_` + 32 bytes aleatórios em base64url (43 caracteres). */
 const PUBLISHABLE_KEY_RE = /^gs_pk_(live|test)_[A-Za-z0-9_-]{43}$/;
-/** Chaves publicáveis ativas (não revogadas) por tenant. */
+/** Chaves publicáveis ativas por tenant: padrão da faixa `core_data.publishable_keys` (#1449); vale o `max` dos direitos. */
 export const MAX_PUBLISHABLE_KEYS_PER_TENANT = 20;
 
 export type PublishableKeyEnv = 'live' | 'test';
 
 /** Teto de chaves publicáveis ativas do tenant atingido. */
 export class PublishableKeyLimitError extends Error {
-  constructor() {
-    super(
-      `O tenant já tem ${MAX_PUBLISHABLE_KEYS_PER_TENANT} chaves publicáveis ativas; revogue as que não usa.`,
-    );
+  constructor(readonly max = MAX_PUBLISHABLE_KEYS_PER_TENANT) {
+    super(`O tenant já tem ${max} chaves publicáveis ativas; revogue as que não usa.`);
     this.name = 'PublishableKeyLimitError';
   }
 }
@@ -565,8 +566,12 @@ export interface CreatePublishableKeyInput {
   widgetId?: string | null;
   /** `live` (padrão): origens públicas; `test`: só localhost/127.0.0.1/[::1]. */
   env?: PublishableKeyEnv;
+  /** Idioma padrão das respostas desta chave (#1445); null/ausente = o do tenant. */
+  defaultLocale?: string | null;
   /** Quem criou, para a auditoria (`panel:<id do usuário>`, `cli:...`). Padrão `panel`. */
   actor?: string;
+  /** Teto de chaves ativas (faixa `core_data.publishable_keys` dos direitos, #1449); padrão `MAX_PUBLISHABLE_KEYS_PER_TENANT`. */
+  max?: number;
 }
 
 /** Origens que não servem ao ambiente: produção sem localhost, teste só com localhost. */
@@ -614,7 +619,8 @@ export async function createPublishableKey(
       .select({ n: sql<number>`count(*)::int` })
       .from(publishableKey)
       .where(and(eq(publishableKey.tenantId, input.tenantId), isNull(publishableKey.revokedAt)));
-    if ((active?.n ?? 0) >= MAX_PUBLISHABLE_KEYS_PER_TENANT) throw new PublishableKeyLimitError();
+    const max = input.max ?? MAX_PUBLISHABLE_KEYS_PER_TENANT;
+    if ((active?.n ?? 0) >= max) throw new PublishableKeyLimitError(max);
     const [row] = await tx
       .insert(publishableKey)
       .values({
@@ -625,6 +631,7 @@ export async function createPublishableKey(
         keyHash: generated.keyHash,
         allowedOrigins: origins,
         widgetId: input.widgetId ?? null,
+        defaultLocale: input.defaultLocale ?? null,
       })
       .returning({ id: publishableKey.id });
     await recordKeyEvent(tx, {
@@ -648,6 +655,8 @@ export interface PublishableKeySummary {
   prefix: string;
   allowedOrigins: string[];
   widgetId: string | null;
+  /** Idioma padrão das respostas desta chave (#1445); null = o do tenant. */
+  defaultLocale: string | null;
   createdAt: Date;
   revokedAt: Date | null;
   lastUsedAt: Date | null;
@@ -660,10 +669,54 @@ const summaryColumns = {
   prefix: publishableKey.prefix,
   allowedOrigins: publishableKey.allowedOrigins,
   widgetId: publishableKey.widgetId,
+  defaultLocale: publishableKey.defaultLocale,
   createdAt: publishableKey.createdAt,
   revokedAt: publishableKey.revokedAt,
   lastUsedAt: publishableKey.lastUsedAt,
 };
+
+/** Idioma padrão das respostas das chaves do tenant (#1445); null = o padrão da API (pt-BR). */
+export async function getTenantDefaultLocale(db: Database, tenantId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ locale: tenant.defaultLocale })
+    .from(tenant)
+    .where(eq(tenant.id, tenantId))
+    .limit(1);
+  return row?.locale ?? null;
+}
+
+/** Grava o idioma padrão do tenant (#1445); null volta ao padrão da API. A API lê o novo valor em até 60 s. */
+export async function setTenantDefaultLocale(
+  db: Database,
+  tenantId: string,
+  locale: string | null,
+): Promise<void> {
+  await db
+    .update(tenant)
+    .set({ defaultLocale: locale, updatedAt: sql`now()` })
+    .where(eq(tenant.id, tenantId));
+}
+
+/**
+ * Troca o idioma padrão de uma chave ativa do tenant (#1445); null volta a herdar o do tenant. A API lê o
+ * novo valor em até 60 s. false se a chave não é do tenant ou já foi revogada.
+ */
+export async function setPublishableKeyLocale(
+  db: Database,
+  tenantId: string,
+  id: string,
+  locale: string | null,
+): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const rows = await db
+    .update(publishableKey)
+    .set({ defaultLocale: locale })
+    .where(
+      and(eq(publishableKey.id, id), eq(publishableKey.tenantId, tenantId), isNull(publishableKey.revokedAt)),
+    )
+    .returning({ id: publishableKey.id });
+  return rows.length > 0;
+}
 
 /** Todas as chaves do tenant (inclusive revogadas), das mais novas às mais antigas. */
 export async function listPublishableKeys(db: Database, tenantId: string): Promise<PublishableKeySummary[]> {
@@ -728,8 +781,12 @@ export interface VerifiedPublishableKey {
     state: TenantState;
     /** Prazo do estado `trial`; a API o usa como fallback até o job `tenant.lifecycle` rodar. */
     trialEndsAt?: Date | null;
+    /** Idioma padrão do tenant (#1445); null = o da API. */
+    defaultLocale?: string | null;
   };
   allowedOrigins: string[];
+  /** Idioma padrão desta chave (o site dela, #1445); vale antes do do tenant. null = o do tenant. */
+  defaultLocale?: string | null;
   /** Widget a que a chave está presa (null = qualquer). */
   widgetId: string | null;
   /** Tipo do widget preso, para a API restringir os módulos (`WIDGET_KIND_MODULES`). */
@@ -752,6 +809,7 @@ export async function verifyPublishableKey(
       env: publishableKey.env,
       revokedAt: publishableKey.revokedAt,
       allowedOrigins: publishableKey.allowedOrigins,
+      keyLocale: publishableKey.defaultLocale,
       widgetId: publishableKey.widgetId,
       widgetKind: widget.kind,
       widgetArchivedAt: widget.archivedAt,
@@ -783,8 +841,10 @@ export async function verifyPublishableKey(
       dailyRequestQuota: row.tenant.dailyRequestQuota,
       state: row.tenant.state,
       trialEndsAt: row.tenant.trialEndsAt,
+      defaultLocale: row.tenant.defaultLocale,
     },
     allowedOrigins: row.allowedOrigins,
+    defaultLocale: row.keyLocale,
     widgetId: row.widgetId,
     widgetKind: row.widgetId ? (row.widgetKind ?? null) : null,
   };

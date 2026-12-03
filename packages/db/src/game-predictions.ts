@@ -315,10 +315,15 @@ export interface GameRankingRow {
   fullHits: number;
 }
 
-/** Ranking do período no programa. Desempate: Acertos em cheio, depois quem chegou primeiro; nunca sorte. */
+/**
+ * Ranking do período no programa. Desempate: Acertos em cheio, depois quem chegou primeiro; nunca sorte.
+ *
+ * Quem tem autorização do responsável pela Galaxie (#1108) sem o recurso `ranking` continua na contagem (as posições
+ * não mudam), mas sem o apelido para os outros: o próprio Perfil (`viewerProfileId`) ainda vê o dele.
+ */
 export async function readRanking(
   db: Pick<Database, 'execute'>,
-  key: GameProgramKey & { period: string; limit: number },
+  key: GameProgramKey & { period: string; limit: number; viewerProfileId?: string },
 ): Promise<GameRankingRow[]> {
   const rows = await db.execute<{
     position: string;
@@ -329,7 +334,11 @@ export async function readRanking(
   }>(sql`
     select row_number() over (order by pp.points desc, pp.full_hits desc, pp.reached_at asc, pp.profile_id asc)
              as position,
-           pp.profile_id, f.nickname, pp.points, pp.full_hits
+           pp.profile_id,
+           case when f.guardian_features is null or 'ranking' = any(f.guardian_features)
+                  or f.id = ${key.viewerProfileId ?? null}::uuid
+                then f.nickname end as nickname,
+           pp.points, pp.full_hits
       from game.period_points pp
       join fan.profile f on f.tenant_id = pp.tenant_id and f.id = pp.profile_id and f.deleted_at is null
      where pp.tenant_id = ${key.tenantId} and pp.program_country = ${key.programCountry}

@@ -33,6 +33,9 @@ KEYS=(
   # ela. Gerada só quando falta; NUNCA troque nem apague: sem a mesma KEK, os segredos já cadastrados não abrem e cada
   # cliente precisa rotacionar o dele no portal (rotação da KEK pelo runbook docs/runbooks/webhooks.md)
   WEBHOOK_SIGNING_SECRET
+  # HMAC do e-mail do responsável (#1108): api. Gerada só quando falta; NUNCA troque nem apague: os pedidos e as provas
+  # gravados guardam o hash, e uma chave nova não os reconhece mais (limites por contato e conferência da prova)
+  GUARDIAN_CONTACT_KEY
 )
 # o Prometheus (projeto obs) lê o mesmo token só quando o obs sobe de novo: gerar aqui deixaria a coleta caída até lá.
 # Só avisa; troque à mão e suba o obs junto (deploy-gh.sh --project obs)

@@ -22,7 +22,6 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeDb } from '@galaxie/db';
 import { ApiSportsProvider } from '@galaxie/providers';
-import { moduleConfig } from '@galaxie/runtime-config';
 import { panelEnv } from '../assets/commons/panel-env.js';
 import { contextFromEnv } from '../context.js';
 import { PgCursorStore } from '../jobs/runtime/cursor-store.js';
@@ -39,6 +38,7 @@ import {
   reconcileReason,
   type ReconcileTargetOptions,
 } from '../live/reconcile.js';
+import { liveTiers } from '../live/module-tiers.js';
 import type { LiveSchedulerOptions } from '../live/schedule.js';
 import { loadLiveState, pruneReconcileCursors } from '../live/state.js';
 import { PgLiveStore } from '../live/store.js';
@@ -99,10 +99,8 @@ await runCli(async () => {
       force: values.forcar,
       staleMinutes: positive(values['parado-min'], '--parado-min'),
       minPriority,
-      // tiers do módulo `live` do painel (MODULES_FOOTBALL), também quando o job roda à mão
-      tiers: moduleConfig((key) => env[key])
-        .api('football')
-        .tiersOn('live'),
+      // tiers do módulo `live` do esporte no painel (MODULES_<ESPORTE>), também quando o job roda à mão
+      tiers: liveTiers((key) => env[key], sport),
       planIntervalMs: intervalS > 0 ? intervalS * 1000 : null,
       liveBudgetExhausted: !!today && today.included > 0 && today.ticksLeft <= 0,
     };

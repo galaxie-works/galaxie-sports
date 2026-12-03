@@ -81,7 +81,7 @@ if out4="$(cd "$WORK" && bash "$HERE/ensure-secrets.sh" dup.env)"; then ko "dupl
 fi
 [ "$(cat "$WORK/dup.env")" = "$before" ] && ok "duplicada: .env intocado" || ko "duplicada: .env mudou"
 # exemplo esquecido em cima do valor real: vale a última (como no compose), nada a gerar
-printf 'BETTER_AUTH_SECRET=troque-por-x\nBETTER_AUTH_SECRET=real\nFAN_TOKEN_SECRET=a\nSTREAM_TOKEN_SECRET=b\nSETTINGS_KEK=c\nWEBHOOK_SIGNING_SECRET=d\n' > "$WORK/exemplo-em-cima.env"
+printf 'BETTER_AUTH_SECRET=troque-por-x\nBETTER_AUTH_SECRET=real\nFAN_TOKEN_SECRET=a\nSTREAM_TOKEN_SECRET=b\nSETTINGS_KEK=c\nWEBHOOK_SIGNING_SECRET=d\nGUARDIAN_CONTACT_KEY=e\n' > "$WORK/exemplo-em-cima.env"
 (cd "$WORK" && bash "$HERE/ensure-secrets.sh" exemplo-em-cima.env | grep -q "todos definidos") && ok "exemplo em cima do valor real passa" ||
   ko "exemplo em cima do valor real falhou"
 # duas linhas vazias: gera uma só

@@ -398,7 +398,12 @@ export const chatPaths: ZodOpenApiPathsObject = {
         '`ready` com `last_event_id`. Reconexão: header `Last-Event-ID` (ou `?last_event_id=`) reenvia os lotes ' +
         'perdidos do histórico curto; se não dá para emendar (buraco fora do histórico, numeração recomeçada), vem ' +
         '`chat.reset` e o cliente relê a sala pelo GET. Reações (#967): `chat.reactions` uma vez por segundo, ' +
-        '`{delta, total}` (na abertura, o total com `snapshot: true`); use o maior `total` visto por reação. `access_revoked` antes de fechar quando a chave ou o módulo ' +
+        '`{delta, total}` (na abertura, o total com `snapshot: true`); use o maior `total` visto por reação. Enquetes ' +
+        'da sala (#984): `chat.polls` na abertura (`{polls: [CommunityPoll], snapshot: true}`, as 5 mais novas) e ' +
+        '`chat.poll` (`{poll: CommunityPoll}`) quando uma enquete é lançada, fechada ou recebe voto (resultado ' +
+        'agregado, no máximo uma vez por segundo; também quando fecha pelo prazo); troque a enquete pelo `id` (o ' +
+        'stream já descarta leitura mais velha: fechada não reabre, aberta não perde voto). No stream `my_option_id` vem sempre ' +
+        '`null`: o voto do torcedor vem na resposta do voto e em `GET /v1/polls/{id}`. `access_revoked` antes de fechar quando a chave ou o módulo ' +
         'deixam de valer. No navegador use um cliente SSE sobre `fetch` com a chave publicável no header (a chave ' +
         'nunca vai na URL); máximo de 20 streams por chave publicável e IP (429). Exige o módulo `live_chat`.',
       tags: [TAG],

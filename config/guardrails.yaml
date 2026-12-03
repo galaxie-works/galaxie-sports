@@ -1,0 +1,482 @@
+# Guardas do texto gerado pelos agentes internos de IA (services/ai-agents, #1444; docs/06 §4.2-4.3 e docs/07 §1-3).
+# Só os agentes internos (resumo, cenário, Onde Assistir…); a moderação e o assistente da Cosmos ficam fora.
+#
+# Lido uma vez quando o processo do job sobe (services/ai-agents/src/guardrails/config.ts) e validado: arquivo
+# faltando ou inválido derruba o job com o motivo, nunca gera texto sem as guardas. Mudança aqui passa por PR
+# (revisão editorial) e vale no próximo deploy dos agentes.
+#
+# categories: as categorias que o código conhece (a de `rivalry` só vale sem rival declarado). Não invente outra:
+#   o carregamento recusa categoria desconhecida e exige todas em cada idioma.
+# terms: termos proibidos por idioma, normalizados (minúsculas, sem acento). `*` no fim = qualquer sufixo
+#   (`humilh*` casa humilhou, humilhação); `*` no meio = uma letra; espaço casa qualquer espaço. As listas são
+#   conservadoras: um falso positivo só troca o texto pelo determinístico.
+# regional: acréscimos por mercado (gírias ofensivas ou discriminatórias de cada país), somados ao idioma.
+# rules: regras do system prompt de todo texto para o público; o filtro de termos é a segunda barreira.
+# surfaces: tamanho máximo por superfície, em caracteres (`total`, `sentence`) e frases (`sentences`). A TV é lida
+#   à distância: textos curtos.
+categories:
+  - insult
+  - violence
+  - discrimination
+  - tragedy
+  - rivalry
+terms:
+  pt:
+    insult:
+      - idiota*
+      - imbecil*
+      - otario*
+      - babaca*
+      - burro
+      - burros
+      - lixo
+      - vagabund*
+      - safad*
+      - canalha*
+      - ladrao
+      - ladroes
+      - pilantra*
+      - palhaco*
+      - vergonhos*
+      - ridicul*
+      - fdp
+      - filho da puta
+      - porra
+      - merda
+      - caralho
+      - puta
+      - puto
+      - desgracad*
+      - cuzao
+      - arrombad*
+      - mercenari*
+      - pipoqueir*
+    violence:
+      - mat*r
+      - matou
+      - matam
+      - mataram
+      - morte
+      - mortes
+      - morto
+      - mortos
+      - assassin*
+      - sangue
+      - sangrent*
+      - guerra
+      - batalha campal
+      - briga de torcida*
+      - porrada*
+      - pancadaria*
+      - agred*
+      - agress*
+      - facada*
+      - tiroteio*
+      - emboscada*
+      - espancad*
+      - linchad*
+      - invasao de campo
+      - vandal*
+    discrimination:
+      - macac*
+      - viado*
+      - bicha
+      - bichas
+      - baitola*
+      - sapatao
+      - bambi
+      - bambis
+      - favelad*
+      - paraiba
+      - baiano burro
+      - crioulo*
+      - neguinho*
+      - judeu*
+      - cigano*
+      - retardad*
+      - mongol*
+      - aleijad*
+      - gordo
+      - gorda
+      - gringo*
+      - mulherzinha*
+    tragedy:
+      - tragedia*
+      - tragic*
+      - acidente aereo
+      - queda do aviao
+      - aviao caiu
+      - incendio
+      - chape
+      - superga
+      - heysel
+      - hillsborough
+      - puerta 12
+      - ninho do urubu
+      - vitimas
+      - luto
+      - velorio
+      - enterro
+      - cemiterio
+    rivalry:
+      - secar
+      - secando
+      - secou
+      - secador*
+      - fregues*
+      - chocolate
+      - cheirinho
+      - humilh*
+      - massacr*
+      - surra
+      - surras
+      - atropel*
+      - vexame*
+      - chora
+      - chorar
+      - chorou
+      - choro
+      - zica
+      - pe frio
+      - cai cai
+      - time pequeno
+      - timinho
+      - freguesia
+      - saco de pancada*
+      - gamba*
+      - porcada
+      - urubu*
+      - bacalhau*
+  es:
+    insult:
+      - idiota*
+      - imbecil*
+      - estupid*
+      - boludo*
+      - pelotudo*
+      - pendej*
+      - cabron*
+      - hijo de puta
+      - hijos de puta
+      - hdp
+      - mierda
+      - carajo
+      - puta
+      - concha de
+      - forro*
+      - gil
+      - giles
+      - tarado*
+      - ladron
+      - ladrones
+      - payaso*
+      - verguenza
+      - vergonzos*
+      - ridicul*
+      - mercenari*
+      - pecho frio
+      - pechofrio*
+    violence:
+      - matar
+      - mato
+      - mataron
+      - muerte
+      - muertes
+      - muerto
+      - muertos
+      - asesin*
+      - sangre
+      - sangrient*
+      - guerra
+      - batalla campal
+      - pelea de hincha*
+      - golpiza*
+      - pinas
+      - trompada*
+      - agred*
+      - agresion*
+      - punalada*
+      - balacera*
+      - tiroteo*
+      - emboscada*
+      - linchad*
+      - barra brava
+      - barras bravas
+      - vandal*
+    discrimination:
+      - mono
+      - monos
+      - maricon*
+      - marica*
+      - puto
+      - putos
+      - sudaca*
+      - bolita*
+      - paragua
+      - paraguas
+      - negro de mierda
+      - villero*
+      - judio*
+      - gitano*
+      - retrasad*
+      - mongolic*
+      - gordo
+      - gorda
+      - indio de
+      - naco*
+      - gringo*
+    tragedy:
+      - tragedia*
+      - tragic*
+      - accidente aereo
+      - avion cayo
+      - caida del avion
+      - incendio
+      - chape
+      - superga
+      - heysel
+      - hillsborough
+      - puerta 12
+      - avalancha
+      - victimas
+      - luto
+      - velorio
+      - entierro
+      - cementerio
+    rivalry:
+      - paternidad
+      - somos tu papa
+      - hijos nuestros
+      - cliente
+      - clientes
+      - humill*
+      - baile
+      - bailaron
+      - masacr*
+      - paliza*
+      - vergueada*
+      - llorar
+      - lloran
+      - lloro
+      - llorones
+      - mufa*
+      - gallina*
+      - bostero*
+      - equipo chico
+      - cuadro chico
+      - descendido*
+      - aguilillas
+      - pumitas
+  en:
+    insult:
+      - idiot*
+      - imbecil*
+      - moron*
+      - stupid*
+      - dumb
+      - pathetic
+      - disgrace*
+      - shameful*
+      - ridiculous*
+      - clown*
+      - garbage
+      - trash
+      - bum
+      - bums
+      - crook*
+      - thief
+      - thieves
+      - cheat
+      - cheats
+      - cheater*
+      - bastard*
+      - asshole*
+      - arsehole*
+      - bitch*
+      - shit*
+      - fuck*
+      - damn
+      - crap
+      - sucks
+      - suck
+      - wanker*
+      - tosser*
+      - bottler*
+      - choker*
+    violence:
+      - kill
+      - kills
+      - killed
+      - killing
+      - murder*
+      - slaughter*
+      - massacre*
+      - butcher*
+      - blood
+      - bloody
+      - bloodbath
+      - war
+      - warfare
+      - battle royale
+      - brawl*
+      - riot*
+      - stabbed
+      - stabbing*
+      - gunfire
+      - beat up
+      - beaten up
+      - assault*
+      - hooligan*
+      - vandal*
+    discrimination:
+      - monkey*
+      - ape
+      - apes
+      - faggot*
+      - fag
+      - fags
+      - queer*
+      - homo
+      - homos
+      - retard*
+      - spic
+      - spics
+      - wetback*
+      - beaner*
+      - gringo*
+      - gypsy*
+      - gypsies
+      - yid*
+      - paki
+      - pakis
+      - chink*
+      - nigg*
+      - fatso
+      - midget*
+      - third world
+    tragedy:
+      - tragedy
+      - tragedies
+      - tragic*
+      - plane crash*
+      - air disaster
+      - chapecoense disaster
+      - superga
+      - heysel
+      - hillsborough
+      - munich air disaster
+      - gate 12
+      - stampede*
+      - victims
+      - mourning
+      - funeral*
+      - cemetery
+      - death toll
+    rivalry:
+      - humiliat*
+      - thrash*
+      - demolish*
+      - destroy*
+      - annihilat*
+      - crush*
+      - hammer*
+      - embarrass*
+      - daddy
+      - whipping boy*
+      - punching bag*
+      - small club
+      - tin pot
+      - crybaby
+      - crybabies
+      - cry
+      - crying
+      - tears
+      - meltdown
+      - bottle job
+      - bottled it
+regional:
+  es-AR:
+    insult:
+      - la concha
+      - choto*
+      - trolo*
+    discrimination:
+      - negro cabeza
+      - grasa*
+  es-MX:
+    insult:
+      - chingad*
+      - pinche*
+      - culero*
+      - ojete*
+    discrimination:
+      - joto*
+      - indio pata rajada
+  es-CO:
+    insult:
+      - gonorrea*
+      - malparid*
+      - hijueputa*
+      - carechimba*
+    discrimination:
+      - negro hp
+  es-CL:
+    insult:
+      - weon*
+      - huevon*
+      - conchetumadre
+      - conchesumadre
+      - culiao*
+      - aweonao*
+    discrimination:
+      - cuico*
+  es-PE:
+    insult:
+      - cojudo*
+      - huevon*
+      - conchatumadre
+      - pendejo*
+    discrimination:
+      - cholo de mierda
+  es-UY:
+    insult:
+      - nabo
+      - nabos
+      - pichi
+      - pichis
+      - botija de mierda
+    discrimination:
+      - negro de mierda
+  es-EC:
+    insult:
+      - chucha*
+      - longo
+      - longos
+      - verga
+      - vergas
+    discrimination:
+      - longo
+      - longos
+rules:
+  factual:
+    - Use SOMENTE os fatos fornecidos em JSON. Não invente números, placares, minutos, nomes, estatísticas, datas ou locais.
+    - Todo número escrito (em algarismos ou por extenso) precisa existir nos fatos.
+    - Placares no formato "2 a 1" (ou como nos fatos); não arredonde nem combine números.
+  safe_language:
+    - "Tom informativo e neutro (intensidade 1): sem torcida, sem provocação e sem linguagem de rivalidade."
+    - Nunca ofenda times, torcidas, atletas, árbitros ou países; nada de violência (inclusive metáforas como "matar o jogo"), discriminação de qualquer tipo, tragédias, superioridade nacional ou especulação sobre arbitragem.
+    - Não use apelidos, gírias de torcida nem palavrões; cite times e pessoas exatamente pelos nomes fornecidos.
+    - Não opine e não faça previsões de resultado.
+surfaces:
+  tv:
+    total: 320
+    sentence: 160
+    sentences: 3
+  mobile:
+    total: 600
+    sentence: 240
+    sentences: 4
+  web:
+    total: 1200
+    sentence: 320
+    sentences: 8

@@ -26,7 +26,7 @@ cd "$WORK"
 cat > compose.yml <<'YML'
 services:
   traefik:
-    image: traefik:v3.7.16
+    image: traefik:v3.7.19
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
@@ -37,7 +37,7 @@ services:
     ports: ['${TEST_PORT}:8081']
     volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro']
   app:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     command: ['caddy', 'respond', '--listen', ':80', '--body', 'v${APP_VERSION}']
     environment:
       APP_VERSION: ${APP_VERSION}
@@ -57,7 +57,7 @@ services:
       - traefik.http.routers.app.middlewares=gsports-retry
       - traefik.http.services.app.loadbalancer.server.port=80
   worker:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     command: ['sh', '-c', "trap 'exit 0' TERM; while :; do sleep 1 & wait $$!; done"]
     environment:
       APP_VERSION: ${APP_VERSION}
@@ -90,7 +90,7 @@ services:
       start_interval: 1s
   # site e console como no compose.yml da VPS (prioridades 1000, 1500 e 2000, PathRegexp com o $ escapado), em outro host
   site: &web
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     command: ['caddy', 'respond', '--listen', ':80', '--body', 'site']
     healthcheck: &web-health
       test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:80/']
@@ -121,7 +121,7 @@ services:
       - traefik.http.routers.console.service=console
       - traefik.http.services.console.loadbalancer.server.port=80
   maintenance:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     command: ['caddy', 'respond', '--listen', ':80', '--status', '503', '--body', 'manutencao']
     healthcheck:
       disable: true

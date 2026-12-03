@@ -18,7 +18,7 @@ import { closeDb } from '@galaxie/db';
 import { mirrorConfigFromEnv } from '@galaxie/runtime-config';
 import { panelEnv } from '../assets/commons/panel-env.js';
 import { loadSportCatalog } from '../catalog/catalog-config.js';
-import { isOtherSport, OTHER_SPORTS } from '../catalog/sport-catalog.js';
+import { isSport, SPORTS } from '@galaxie/contracts/sports';
 import { jobContextFromEnv } from '../context.js';
 import { mirrorJobs } from '../jobs/mirror-job.js';
 import { PgSportMirrorSource } from '../jobs/mirror-source.js';
@@ -36,12 +36,10 @@ await runCli(async () => {
     'tier-outros': { type: 'string' },
     'sem-normalizar': { type: 'boolean', default: false },
   });
-  const invalid = positionals.filter((s) => s !== 'football' && !isOtherSport(s));
+  const invalid = positionals.filter((s) => !isSport(s));
   if (invalid.length)
-    throw new Error(
-      `Esporte(s) desconhecido(s): ${invalid.join(', ')}. Válidos: football, ${OTHER_SPORTS.join(', ')}.`,
-    );
-  const sports: ApiSport[] = positionals.length ? (positionals as ApiSport[]) : ['football', ...OTHER_SPORTS];
+    throw new Error(`Esporte(s) desconhecido(s): ${invalid.join(', ')}. Válidos: ${SPORTS.join(', ')}.`);
+  const sports: ApiSport[] = positionals.length ? (positionals as ApiSport[]) : [...SPORTS];
   const ctx = jobContextFromEnv();
   try {
     // as flags do painel por cima do env também quando o job roda à mão (pelo scheduler o env já vem com elas);

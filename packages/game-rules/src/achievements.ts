@@ -56,8 +56,24 @@ export function parseAchievementInput(raw: unknown): AchievementInput | null {
   return null;
 }
 
+/** Chaves que o motor sabe ler em cada entrada. O importador do Catálogo (#1275) usa a mesma lista. */
+const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit']),
+  participation: new Set(['input', 'action']),
+};
+
+/**
+ * O motor lê todas as chaves da regra? Regra com parte que ele ainda não conhece (`where`, `count`, entrada `moment`)
+ * nunca conta: ignorar a parte desconhecida contaria a mais (o `where` do clássico viraria "qualquer jogo").
+ */
+export function ruleSupported(rule: Record<string, unknown>): boolean {
+  const keys = RULE_KEYS[String(rule.input)];
+  return !!keys && Object.keys(rule).every((k) => keys.has(k));
+}
+
 /** A regra da Conquista conta esta entrada? */
 export function ruleMatches(rule: AchievementRule, input: AchievementInput): boolean {
+  if (!ruleSupported(rule as Record<string, unknown>)) return false;
   if (rule.input === 'prediction') {
     if (input.type !== 'prediction') return false;
     if (rule.kind && rule.kind !== input.kind) return false;
