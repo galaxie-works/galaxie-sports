@@ -70,8 +70,11 @@ export function GamificationPanel({ data }: { data: GamificationOverview }) {
         [T.report.points, report.pointsIssued],
       ]
     : [];
-  const catalog = [...data.catalog].sort((a, b) =>
-    (a.name[lang] ?? a.id).localeCompare(b.name[lang] ?? b.id, locale, { sensitivity: 'base' }),
+  // as liberadas primeiro: o Catálogo inteiro está no banco (#1275), e a maior parte espera peça do motor
+  const catalog = [...data.catalog].sort(
+    (a, b) =>
+      Number(b.available) - Number(a.available) ||
+      (a.name[lang] ?? a.id).localeCompare(b.name[lang] ?? b.id, locale, { sensitivity: 'base' }),
   );
   const selected = data.selected;
 
