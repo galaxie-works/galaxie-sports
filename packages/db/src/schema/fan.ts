@@ -644,3 +644,43 @@ export const fanGuardianConsent = fan.table(
     ),
   ],
 );
+
+/** Quem revogou a autorização do responsável (#1112). */
+export const GUARDIAN_REVOKERS = ['guardian', 'client', 'fan'] as const;
+export type GuardianRevoker = (typeof GUARDIAN_REVOKERS)[number];
+
+/**
+ * Revogação da autorização do responsável dada pelo fluxo da Galaxie (#1112): um registro novo, nunca uma mudança na
+ * prova (`fan.guardian_consent`). Só inserção, como a prova; uma por autorização. O acesso cai na hora (o Perfil volta
+ * a `revoked`) e o histórico de concessão e revogação fica junto da prova pelo mesmo prazo.
+ */
+export const fanGuardianRevocation = fan.table(
+  'guardian_revocation',
+  {
+    tenantId: tenantRef(),
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    consentId: uuid('consent_id').notNull(),
+    /** `guardian` (link do e-mail), `client` (token com `guardian.status = revoked`) ou `fan` (já não precisa). */
+    revokedBy: text('revoked_by').$type<GuardianRevoker>().notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_revocation_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_revocation_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    // sem cascata, como a prova: só some com o Perfil ou o cliente
+    foreignKey({
+      name: 'guardian_revocation_consent_fk',
+      columns: [t.tenantId, t.consentId],
+      foreignColumns: [fanGuardianConsent.tenantId, fanGuardianConsent.id],
+    }),
+    uniqueIndex('guardian_revocation_consent_uq').on(t.tenantId, t.consentId),
+    index('guardian_revocation_profile_idx').on(t.tenantId, t.profileId, t.revokedAt),
+    check('guardian_revocation_by', inList('revoked_by', GUARDIAN_REVOKERS)),
+  ],
+);

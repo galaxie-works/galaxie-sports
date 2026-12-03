@@ -171,6 +171,7 @@ describe('auditoria de rotas', () => {
     'POST /v1/guardian-consent/view',
     'POST /v1/guardian-consent/decide',
     'POST /v1/guardian-consent/verify',
+    'POST /v1/guardian-consent/revoke',
   ]);
 
   it('toda rota é pública por decisão explícita ou exige chave (tenant ou admin)', async () => {

@@ -30,9 +30,11 @@ import {
   auditFanEvent,
   fanGuardianConsent,
   fanGuardianRequest,
+  fanGuardianRevocation,
   fanProfile,
   tenant as tenantTable,
   type Database,
+  type GuardianRevoker,
   type GuardianRequestStatus,
 } from '@galaxie/db';
 import { and, count, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
@@ -278,6 +280,8 @@ export interface GuardianPageData {
   verified: boolean;
   textVersion: string;
   expiresAt: Date;
+  /** Autorização em vigor dada por este link (#1112): a página vira a de revogar. `null` enquanto o pedido está aberto. */
+  granted: { at: Date; features: GuardianFeature[] } | null;
 }
 
 export type ViewOutcome =
@@ -314,7 +318,14 @@ async function pendingByToken(
 export async function viewGuardianRequest(db: Database, token: string, now: Date): Promise<ViewOutcome> {
   if (!isGuardianToken(token)) return { ok: false, reason: 'invalid_link' };
   const [row] = await pendingByToken(db, token);
-  if (!row || row.status !== 'pending' || row.expiresAt <= now) return { ok: false, reason: 'invalid_link' };
+  if (!row) return { ok: false, reason: 'invalid_link' };
+  let granted: GuardianPageData['granted'] = null;
+  if (row.status === 'granted') {
+    // depois de autorizar, o link só serve para revogar, e só enquanto a autorização vale no Perfil
+    const active = await activeConsentByToken(db, token);
+    if (!active) return { ok: false, reason: 'invalid_link' };
+    granted = { at: active.grantedAt, features: active.features };
+  } else if (row.status !== 'pending' || row.expiresAt <= now) return { ok: false, reason: 'invalid_link' };
   return {
     ok: true,
     page: {
@@ -326,6 +337,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
       verified: row.verifiedAt !== null,
       textVersion: GUARDIAN_TEXT_VERSION,
       expiresAt: row.expiresAt,
+      granted,
     },
   };
 }
@@ -516,4 +528,214 @@ export async function expireGuardianRequests(db: Database, now: Date): Promise<n
     .where(and(eq(fanGuardianRequest.status, 'pending'), lt(fanGuardianRequest.expiresAt, now)))
     .returning({ id: fanGuardianRequest.id });
   return rows.length;
+}
+
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Grava a revogação (#1112) de uma autorização da Galaxie: um registro novo, uma vez por autorização. Devolve false se
+ * ela já estava revogada. Não mexe no Perfil (quem chama decide: o upsert do token já grava o `revoked` do cliente).
+ */
+export async function recordGuardianRevocation(
+  tx: Tx,
+  input: { tenantId: string; profileId: string; consentId: string; by: GuardianRevoker; now: Date },
+): Promise<boolean> {
+  const inserted = await tx
+    .insert(fanGuardianRevocation)
+    .values({
+      tenantId: input.tenantId,
+      profileId: input.profileId,
+      consentId: input.consentId,
+      revokedBy: input.by,
+      revokedAt: input.now,
+    })
+    .onConflictDoNothing({ target: [fanGuardianRevocation.tenantId, fanGuardianRevocation.consentId] })
+    .returning({ id: fanGuardianRevocation.id });
+  return inserted.length > 0;
+}
+
+export interface ActiveGuardianConsent {
+  tenantId: string;
+  profileId: string;
+  consentId: string;
+  client: string;
+  locale: string;
+  features: GuardianFeature[];
+  grantedAt: Date;
+}
+
+/**
+ * A autorização que o link do e-mail deu e que ainda vale (o Perfil aponta para ela). O mesmo link serve para revogar
+ * depois (#1112), sem prazo: revogar só tira acesso. Senão `null`.
+ */
+export async function activeConsentByToken(
+  db: Database | Tx,
+  token: string,
+): Promise<ActiveGuardianConsent | null> {
+  if (!isGuardianToken(token)) return null;
+  const [row] = await db
+    .select({
+      tenantId: fanGuardianConsent.tenantId,
+      profileId: fanGuardianConsent.profileId,
+      consentId: fanGuardianConsent.id,
+      features: fanGuardianConsent.features,
+      grantedAt: fanGuardianConsent.grantedAt,
+      locale: fanGuardianConsent.locale,
+      client: tenantTable.name,
+      profileConsent: fanProfile.guardianConsentId,
+      profileStatus: fanProfile.guardianStatus,
+    })
+    .from(fanGuardianRequest)
+    .innerJoin(
+      fanGuardianConsent,
+      and(
+        eq(fanGuardianConsent.tenantId, fanGuardianRequest.tenantId),
+        eq(fanGuardianConsent.id, fanGuardianRequest.consentId),
+      ),
+    )
+    .innerJoin(
+      fanProfile,
+      and(
+        eq(fanProfile.tenantId, fanGuardianRequest.tenantId),
+        eq(fanProfile.id, fanGuardianRequest.profileId),
+      ),
+    )
+    .innerJoin(tenantTable, eq(tenantTable.id, fanGuardianRequest.tenantId))
+    .where(
+      and(
+        eq(fanGuardianRequest.tokenHash, hashGuardianToken(token)),
+        eq(fanGuardianRequest.status, 'granted'),
+        isNull(fanProfile.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (
+    !row ||
+    row.profileStatus !== 'granted' ||
+    row.profileConsent !== `${GALAXIE_CONSENT_PREFIX}${row.consentId}`
+  )
+    return null;
+  return {
+    tenantId: row.tenantId,
+    profileId: row.profileId,
+    consentId: row.consentId,
+    client: row.client,
+    locale: row.locale,
+    features: row.features as GuardianFeature[],
+    grantedAt: row.grantedAt,
+  };
+}
+
+/**
+ * Revoga a autorização da Galaxie que vale no Perfil (#1112): grava o registro, devolve o Perfil a `revoked` (o portão
+ * relê em segundos) e deixa a trilha de auditoria. Com `consentId`, confere que é a mesma autorização que o link deu;
+ * sem ele (o próprio torcedor), vale a autorização da Galaxie que estiver no Perfil. Devolve o id revogado, ou `null`
+ * se não havia autorização da Galaxie em vigor.
+ */
+export async function revokeGuardianConsent(
+  db: Database,
+  input: { tenantId: string; profileId: string; consentId?: string; by: GuardianRevoker; now: Date },
+): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    const [profile] = await tx
+      .select({
+        status: fanProfile.guardianStatus,
+        consentId: fanProfile.guardianConsentId,
+        country: fanProfile.country,
+      })
+      .from(fanProfile)
+      .where(
+        and(
+          eq(fanProfile.tenantId, input.tenantId),
+          eq(fanProfile.id, input.profileId),
+          isNull(fanProfile.deletedAt),
+        ),
+      )
+      .for('update');
+    if (!profile || profile.status !== 'granted' || !isGalaxieConsentId(profile.consentId)) return null;
+    const consentId = profile.consentId!.slice(GALAXIE_CONSENT_PREFIX.length);
+    if (input.consentId && input.consentId !== consentId) return null;
+    await recordGuardianRevocation(tx, { ...input, consentId });
+    await tx
+      .update(fanProfile)
+      .set({
+        guardianStatus: 'revoked',
+        guardianConsentId: null,
+        guardianFeatures: null,
+        updatedAt: input.now,
+      })
+      .where(and(eq(fanProfile.tenantId, input.tenantId), eq(fanProfile.id, input.profileId)));
+    const policy = await policyForFan(db, input.tenantId, profile.country);
+    if (policy)
+      await auditFanEvent(tx, {
+        tenantId: input.tenantId,
+        actor: { id: `galaxie:guardian-consent:${input.by}`, kind: 'system' },
+        action: 'guardian.revoked',
+        clocks: clocksFrom(policy, input.now),
+        subjectProfileId: input.profileId,
+        reason: 'autorização do responsável revogada',
+        rules: { consentId, by: input.by },
+      });
+    return consentId;
+  });
+}
+
+/**
+ * A prova da autorização do Perfil (#1112), para o cliente mostrar a quem pedir (o titular, o responsável ou a
+ * autoridade): cada autorização com a versão do texto, os recursos, como a maioridade do responsável foi confirmada e a
+ * revogação, se houve; e as negativas. Nunca o e-mail nem o código dele, nem o segredo do link.
+ */
+export async function guardianProof(db: Database, tenantId: string, profileId: string) {
+  const consents = await db
+    .select({
+      id: fanGuardianConsent.id,
+      requestId: fanGuardianConsent.requestId,
+      country: fanGuardianConsent.country,
+      locale: fanGuardianConsent.locale,
+      textVersion: fanGuardianConsent.textVersion,
+      features: fanGuardianConsent.features,
+      method: fanGuardianConsent.method,
+      methodProvider: fanGuardianConsent.methodProvider,
+      minorVoice: fanGuardianConsent.minorVoice,
+      grantedAt: fanGuardianConsent.grantedAt,
+      requestedAt: fanGuardianRequest.createdAt,
+      verifiedAt: fanGuardianRequest.verifiedAt,
+      verifiedMethod: fanGuardianRequest.verifiedMethod,
+      revokedAt: fanGuardianRevocation.revokedAt,
+      revokedBy: fanGuardianRevocation.revokedBy,
+    })
+    .from(fanGuardianConsent)
+    .innerJoin(
+      fanGuardianRequest,
+      and(
+        eq(fanGuardianRequest.tenantId, fanGuardianConsent.tenantId),
+        eq(fanGuardianRequest.id, fanGuardianConsent.requestId),
+      ),
+    )
+    .leftJoin(
+      fanGuardianRevocation,
+      and(
+        eq(fanGuardianRevocation.tenantId, fanGuardianConsent.tenantId),
+        eq(fanGuardianRevocation.consentId, fanGuardianConsent.id),
+      ),
+    )
+    .where(and(eq(fanGuardianConsent.tenantId, tenantId), eq(fanGuardianConsent.profileId, profileId)))
+    .orderBy(desc(fanGuardianConsent.grantedAt));
+  const denials = await db
+    .select({
+      requestId: fanGuardianRequest.id,
+      country: fanGuardianRequest.country,
+      requestedAt: fanGuardianRequest.createdAt,
+      decidedAt: fanGuardianRequest.decidedAt,
+    })
+    .from(fanGuardianRequest)
+    .where(
+      and(
+        eq(fanGuardianRequest.tenantId, tenantId),
+        eq(fanGuardianRequest.profileId, profileId),
+        eq(fanGuardianRequest.status, 'denied'),
+      ),
+    )
+    .orderBy(desc(fanGuardianRequest.decidedAt));
+  return { consents, denials };
 }

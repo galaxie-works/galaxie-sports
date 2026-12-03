@@ -1,7 +1,7 @@
 import { defineMessages } from '../define';
 
 /**
- * Página do responsável legal (#1108, épico #1103): o link de uso único que o e-mail manda. Pública e sem sessão.
+ * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
  * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-1` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
@@ -37,7 +37,8 @@ export default defineMessages(
     data: 'A faixa de idade (nunca a data de nascimento), esta autorização com a data, os recursos que você marcou, a versão deste texto e um código gerado a partir do seu e-mail. O seu e-mail em si não fica guardado.',
     retention:
       'A prova da autorização fica guardada enquanto ela valer e pelo prazo legal depois, só para demonstrar que ela existiu.',
-    revoke: 'Para revogar, fale com {client}. A revogação vale em até 1 minuto.',
+    revoke:
+      'Você pode revogar quando quiser pelo mesmo link do e-mail, ou falando com {client}. A revogação vale em até 1 minuto.',
     declarationTitle: 'Sua declaração',
     legalGuardian: 'Declaro que sou o responsável legal por este adolescente.',
     adult: 'Declaro que tenho 18 anos ou mais.',
@@ -64,6 +65,19 @@ export default defineMessages(
     granted: {
       title: 'Autorização registrada',
       body: 'Obrigado. O adolescente já pode usar os recursos que você marcou.',
+    },
+    manage: {
+      title: 'Autorização em vigor',
+      intro: 'Você autorizou {client} em {date}. Hoje o adolescente pode:',
+      body: 'Revogar tira esses recursos do adolescente em até 1 minuto. Ele pode pedir a sua autorização de novo depois.',
+      confirm: 'Sim, revogar',
+      cancel: 'Voltar',
+      button: 'Revogar a autorização',
+      sending: 'Revogando…',
+    },
+    revoked: {
+      title: 'Autorização revogada',
+      body: 'Pronto. O adolescente perde os recursos que você tinha autorizado em até 1 minuto. A revogação fica registrada como prova.',
     },
     denied: {
       title: 'Pedido não autorizado',
@@ -110,7 +124,8 @@ export default defineMessages(
       data: 'The age band (never the date of birth), this permission with its date, the features you ticked, the version of this text and a code derived from your email. Your email itself is not stored.',
       retention:
         'The record of this permission is kept while it is valid and for the legal period afterwards, only to show that it existed.',
-      revoke: 'To withdraw it, contact {client}. Withdrawal takes effect within 1 minute.',
+      revoke:
+        'You can withdraw it at any time through the same link in the email, or by contacting {client}. Withdrawal takes effect within 1 minute.',
       declarationTitle: 'Your declaration',
       legalGuardian: 'I declare that I am the parent or legal guardian of this teenager.',
       adult: 'I declare that I am 18 or older.',
@@ -136,6 +151,19 @@ export default defineMessages(
       granted: {
         title: 'Permission recorded',
         body: 'Thank you. The teen can now use the features you ticked.',
+      },
+      manage: {
+        title: 'Permission in effect',
+        intro: 'You gave {client} permission on {date}. Today the teen can:',
+        body: 'Withdrawing removes these features from the teen within 1 minute. They can ask for your permission again later.',
+        confirm: 'Yes, withdraw',
+        cancel: 'Back',
+        button: 'Withdraw permission',
+        sending: 'Withdrawing…',
+      },
+      revoked: {
+        title: 'Permission withdrawn',
+        body: 'Done. The teen loses the features you had allowed within 1 minute. The withdrawal is kept on record as proof.',
       },
       denied: {
         title: 'Request not allowed',
@@ -181,7 +209,8 @@ export default defineMessages(
       data: 'La franja de edad (nunca la fecha de nacimiento), esta autorización con la fecha, las funciones que marcó, la versión de este texto y un código generado a partir de su correo. Su correo en sí no se guarda.',
       retention:
         'La prueba de la autorización se guarda mientras esté vigente y por el plazo legal después, solo para demostrar que existió.',
-      revoke: 'Para revocarla, comuníquese con {client}. La revocación vale en hasta 1 minuto.',
+      revoke:
+        'Puede revocarla cuando quiera con el mismo enlace del correo, o comunicándose con {client}. La revocación vale en hasta 1 minuto.',
       declarationTitle: 'Su declaración',
       legalGuardian: 'Declaro que soy el representante legal de este adolescente.',
       adult: 'Declaro que tengo 18 años o más.',
@@ -208,6 +237,19 @@ export default defineMessages(
       granted: {
         title: 'Autorización registrada',
         body: 'Gracias. El adolescente ya puede usar las funciones que marcó.',
+      },
+      manage: {
+        title: 'Autorización vigente',
+        intro: 'Usted autorizó a {client} el {date}. Hoy el adolescente puede:',
+        body: 'Revocar le quita estas funciones al adolescente en hasta 1 minuto. Él puede volver a pedir su autorización después.',
+        confirm: 'Sí, revocar',
+        cancel: 'Volver',
+        button: 'Revocar la autorización',
+        sending: 'Revocando…',
+      },
+      revoked: {
+        title: 'Autorización revocada',
+        body: 'Listo. El adolescente pierde las funciones que usted había autorizado en hasta 1 minuto. La revocación queda registrada como prueba.',
       },
       denied: {
         title: 'Solicitud no autorizada',

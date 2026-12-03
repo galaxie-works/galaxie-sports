@@ -135,6 +135,14 @@ const view = (token: string) =>
   app.inject({ method: 'POST', url: '/v1/guardian-consent/view', payload: { token } });
 const decide = (payload: object) =>
   app.inject({ method: 'POST', url: '/v1/guardian-consent/decide', payload });
+const revoke = (token: string) =>
+  app.inject({ method: 'POST', url: '/v1/guardian-consent/revoke', payload: { token } });
+const revokeMine = (token: string) =>
+  app.inject({
+    method: 'DELETE',
+    url: '/v1/fans/me/guardian-consent',
+    headers: { authorization: `Bearer ${token}` },
+  });
 const wallet = (token: string) =>
   app.inject({ method: 'GET', url: '/v1/fans/me/wallet', headers: { authorization: `Bearer ${token}` } });
 
@@ -211,8 +219,14 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       guardian_features: ['read', 'predict'],
     });
 
-    // o link é de uso único
-    expect((await view(secret)).statusCode).toBe(404);
+    // decidir é uma vez só; depois o link só mostra a autorização em vigor, para revogar (#1112)
+    const manage = await view(secret);
+    expect(manage.statusCode).toBe(200);
+    expect(manage.json().data).toMatchObject({
+      status: 'granted',
+      verification: 'not_needed',
+      granted: { features: ['read', 'predict'] },
+    });
     expect((await grant(secret)).statusCode).toBe(404);
     // a prova é só inserção
     await expect(
@@ -249,6 +263,87 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       guardian_features: null,
     });
     expect((await wallet(revoked.token)).json().age_gate.reason).toBe('guardian_consent');
+    // a revogação do cliente fica registrada como prova (#1112)
+    const rows =
+      await sql`select revoked_by from fan.guardian_revocation where profile_id = ${revoked.profileId}`;
+    expect(rows.map((r) => r.revoked_by)).toEqual(['client']);
+  });
+
+  it('o responsável revoga pelo mesmo link; fica a prova e o portão fecha na hora (#1112)', async () => {
+    const t = await tenantKey('guardiao-revoga-link');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    const secret = linkSecret(outbox.at(-1));
+    // pedido aberto: revogar não vale
+    expect((await revoke(secret)).statusCode).toBe(404);
+    expect((await grant(secret)).statusCode).toBe(200);
+    expect((await wallet(fan.token)).statusCode).toBe(200);
+
+    const res = await revoke(secret);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.revoked).toBe(true);
+    expect((await wallet(fan.token)).json().age_gate.reason).toBe('guardian_consent');
+    const [profile] = await sql`select guardian_status, guardian_consent_id, guardian_features
+      from fan.profile where id = ${fan.profileId}`;
+    expect(profile).toEqual({
+      guardian_status: 'revoked',
+      guardian_consent_id: null,
+      guardian_features: null,
+    });
+    const [consent] = await sql`select id from fan.guardian_consent where profile_id = ${fan.profileId}`;
+    const [rev] = await sql`select * from fan.guardian_revocation where profile_id = ${fan.profileId}`;
+    expect(rev).toMatchObject({ consent_id: consent!.id, revoked_by: 'guardian' });
+    const [audit] = await sql`select actor from engage.moderation_audit
+      where subject_profile_id = ${fan.profileId} and action = 'guardian.revoked'`;
+    expect(audit).toMatchObject({ actor: 'galaxie:guardian-consent:guardian' });
+    // a prova é só inserção
+    await expect(
+      sql`update fan.guardian_revocation set revoked_by = 'fan' where id = ${rev!.id}`,
+    ).rejects.toThrow(/só inserção/);
+    // revogada, o link deixa de valer; o adolescente pode pedir de novo
+    expect((await view(secret)).statusCode).toBe(404);
+    expect((await revoke(secret)).statusCode).toBe(404);
+    expect((await ask(fan.token)).statusCode).toBe(201);
+
+    // o servidor do cliente lê a prova: autorização, revogação e nada do e-mail
+    const proofUrl = `/v1/fans/acc_${fanSeq}/profiles/prof_${fanSeq}/guardian-consent`;
+    const proof = await app.inject({ method: 'GET', url: proofUrl, headers: { 'x-galaxie-key': t.key } });
+    expect(proof.statusCode).toBe(200);
+    expect(proof.json().data.consents).toHaveLength(1);
+    expect(proof.json().data.consents[0]).toMatchObject({
+      consent_id: consent!.id,
+      country: 'MX',
+      text_version: GUARDIAN_TEXT_VERSION,
+      features: ['read', 'predict'],
+      method: 'self_declared',
+      age_confirmed_at: null,
+      revoked: { by: 'guardian' },
+    });
+    expect(proof.json().data.denials).toEqual([]);
+    expect(proof.body).not.toMatch(/ejemplo|contact|hash/i);
+    // nunca pelo token do torcedor
+    const asFan = await app.inject({
+      method: 'GET',
+      url: proofUrl,
+      headers: { authorization: `Bearer ${fan.token}` },
+    });
+    expect(asFan.statusCode).toBe(401);
+  });
+
+  it('o próprio adolescente revoga; sem autorização da Galaxie dá 404', async () => {
+    const t = await tenantKey('guardiao-revoga-fan');
+    const fan = await fanToken(t.key);
+    expect((await revokeMine(fan.token)).statusCode).toBe(404);
+    await ask(fan.token);
+    const secret = linkSecret(outbox.at(-1));
+    expect((await grant(secret)).statusCode).toBe(200);
+    expect((await revokeMine(fan.token)).statusCode).toBe(200);
+    expect((await wallet(fan.token)).json().age_gate.reason).toBe('guardian_consent');
+    const rows =
+      await sql`select revoked_by from fan.guardian_revocation where profile_id = ${fan.profileId}`;
+    expect(rows.map((r) => r.revoked_by)).toEqual(['fan']);
+    expect((await view(secret)).statusCode).toBe(404);
+    expect((await revokeMine(fan.token)).statusCode).toBe(404);
   });
 
   it('mudou o país: a autorização da Galaxie cai e o link aberto deixa de valer', async () => {

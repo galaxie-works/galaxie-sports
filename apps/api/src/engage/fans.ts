@@ -8,6 +8,7 @@ import {
   eraseModerationContent,
   fanAccount,
   fanErasureLog,
+  fanGuardianRevocation,
   fanPointsRevokedEvent,
   fanProfile,
   fanWallet,
@@ -21,7 +22,7 @@ import {
   type FanHolderAdult,
   type FanVisibility,
 } from '@galaxie/db';
-import { isGalaxieConsentId, type FanAgeFacts } from '@galaxie/engage';
+import { GALAXIE_CONSENT_PREFIX, isGalaxieConsentId, type FanAgeFacts } from '@galaxie/engage';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { planAvatar, type AvatarPlan } from './fan-avatar.js';
 
@@ -292,6 +293,22 @@ export async function upsertFan(
         },
       })
       .returning({ id: fanProfile.id });
+    // o `revoked` do cliente sobre a autorização da Galaxie vira prova da revogação (#1112), como a do responsável
+    if (
+      before?.guardianStatus === 'granted' &&
+      isGalaxieConsentId(before.guardianConsentId) &&
+      input.guardian.status === 'revoked'
+    )
+      await tx
+        .insert(fanGuardianRevocation)
+        .values({
+          tenantId: input.tenantId,
+          profileId: profile!.id,
+          consentId: before.guardianConsentId!.slice(GALAXIE_CONSENT_PREFIX.length),
+          revokedBy: 'client',
+          revokedAt: new Date(),
+        })
+        .onConflictDoNothing({ target: [fanGuardianRevocation.tenantId, fanGuardianRevocation.consentId] });
     // Perfil gravado antes da faixa fina (#1105) não tem de onde comparar: nada de troca inventada
     const fromDetail = before?.ageBandDetail ?? null;
     const bandChange =
