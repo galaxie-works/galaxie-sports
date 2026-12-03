@@ -48,12 +48,15 @@ import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { readFan } from './fans.js';
+import type { CommunityCosmos } from './community-cosmos.js';
 import { clocksFor } from './moderation-routes.js';
 import { ModerationLists } from './moderation.js';
 
 export interface CommunityFeedRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Cosmos das Comunidades (#1665): olha o post e o comentário depois de publicados; nunca atrasa a resposta. */
+  cosmos?: Pick<CommunityCosmos, 'submit'> | undefined;
 }
 
 const READ = { fan: true, age: 'read' } as const;
@@ -230,7 +233,39 @@ export async function communityFeedRoutes(
       ...(shadowMuted ? ['muted'] : []),
     ];
     const clocks = await clocksFor(database, fan.tenantId, profile.country, at);
-    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, profile, at };
+    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, profile, at, screened, clocks };
+  }
+
+  /** Depois de gravar: a Cosmos olha o texto marcado (ou tudo, com a Leitura total), fora do caminho da resposta. */
+  function toCosmos(
+    fan: { tenantId: string; profileId: string; locale: string },
+    communityId: string,
+    kind: 'post' | 'comment',
+    contentId: string,
+    w: Awaited<ReturnType<typeof screenWrite>>,
+    log: { warn: (obj: object, msg: string) => void },
+  ) {
+    if (!deps.cosmos) return;
+    void deps.cosmos
+      .submit({
+        tenantId: fan.tenantId,
+        communityId,
+        kind,
+        contentId,
+        profileId: fan.profileId,
+        text: w.text,
+        locale: fan.locale,
+        rules: {
+          action: w.visibility === 'shadow' ? 'shadow' : w.screened.action,
+          reasons: w.screened.reasons,
+          categories: w.screened.categories,
+          suspect: w.screened.suspect,
+          evasion: w.screened.evasion,
+        },
+        clocks: async () => w.clocks,
+        source: 'filter',
+      })
+      .catch((err: unknown) => log.warn({ err }, 'comunidades: texto não foi à Cosmos'));
   }
 
   app.get(
@@ -278,6 +313,7 @@ export async function communityFeedRoutes(
       flags: w.flags,
       purgeAt: w.purgeAt,
     });
+    toCosmos(fan, communityId, 'post', saved.id, w, request.log);
     const post = await readPost(db(), fan.tenantId, saved.id, fan.profileId, { now: w.at });
     const res: CommunityPostResponse = { data: postView(post!) };
     return reply.code(201).send(res);
@@ -314,6 +350,7 @@ export async function communityFeedRoutes(
       flags: w.flags,
       purgeAt: w.purgeAt,
     });
+    toCosmos(fan, c.id, 'comment', saved.id, w, request.log);
     const res: CommunityCommentResponse = {
       data: commentView({
         id: saved.id,

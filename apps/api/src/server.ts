@@ -38,6 +38,7 @@ import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
 import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { CommunityCosmos, type CommunityReportInput } from './engage/community-cosmos.js';
 import { glossarySlang } from './chat/cosmos-context.js';
 import { loadGlossary } from '@galaxie/knowledge';
 import { clocksFor } from './engage/moderation-routes.js';
@@ -746,12 +747,23 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         })
       : undefined;
     if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    // Cosmos das Comunidades (#1665): só age no cliente com a função de moderação ligada para as Comunidades
+    const communityCosmos = chatDb
+      ? new CommunityCosmos(chatDb, { clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at) })
+      : undefined;
+    if (communityCosmos) instance.addHook('onClose', async () => communityCosmos.drain());
     await moderationRoutes(instance, {
       db: options.db,
       now: options.now,
       gate: fanAgeGate,
       ...(chatCosmos
         ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+      ...(communityCosmos
+        ? {
+            onCommunityReport: (r: CommunityReportInput) =>
+              communityCosmos.submitReport(r).then(() => undefined),
+          }
         : {}),
     });
     await chatRoutes(instance, {
@@ -773,7 +785,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
-    await communityFeedRoutes(instance, { db: options.db, now: options.now });
+    await communityFeedRoutes(instance, { db: options.db, now: options.now, cosmos: communityCosmos });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
