@@ -74,7 +74,8 @@ updates:
         update-types: [minor, patch]
 
   # Imagens dos compose: infra local, stack de produção (VPS), dev do NAS e o Traefik da VPS. O
-  # infra/ops/image-pins.test.sh reprova o PR se a mesma imagem ficar com tags diferentes entre eles. As de produção
+  # infra/ops/image-pins.test.sh reprova o PR se a mesma imagem ficar com tags diferentes entre eles, nos Dockerfiles de
+  # infra/ ou nos workflows (mailpit do e2e, promtool, caddy validate): suba junto no mesmo PR. As de produção
   # (postgres, valkey, rustfs, aws-cli, caddy da manutenção, node-exporter) e o Traefik só mudam na VPS pelo deploy;
   # o Traefik, à mão (infra/traefik/README.md).
   - package-ecosystem: docker-compose

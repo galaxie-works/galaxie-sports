@@ -1,6 +1,7 @@
 export * from './common.js';
 export * from './catalog.js';
 export * from './mirror.js';
+export * from './sports.js';
 export * from './events.js';
 export * from './event-context.js';
 export * from './where-to-watch.js';

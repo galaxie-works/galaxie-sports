@@ -22,6 +22,7 @@ import {
   moduleConfig,
   moduleConfigFromEnv,
   moduleDef,
+  moduleDefs,
   moduleTierOf,
   modulesKey,
   parseModules,
@@ -284,5 +285,13 @@ describe('cenário e resumo de IA nos outros esportes (#1489)', () => {
       expect(moduleDef(api, 'ai-context'), api).toMatchObject({ kind: 'job', ai: true });
       expect(DEFAULT_MODULE_CONFIG.api(api).tiersOn('ai-context'), api).toEqual([1]);
     }
+  });
+});
+
+describe('tetos diários por esporte (#1453)', () => {
+  it('o painel mostra o teto de um esporte só quando um módulo dele usa o teto: hoje, os 4 do futebol', () => {
+    const capsOf = (api: string) => new Set(moduleDefs(api).flatMap((d) => (d.cap ? [d.cap] : [])));
+    expect([...capsOf('football')].sort()).toEqual(DAILY_CAPS.map((c) => c.key).sort());
+    for (const api of MODULE_APIS.filter((a) => a !== 'football')) expect(capsOf(api).size, api).toBe(0);
   });
 });

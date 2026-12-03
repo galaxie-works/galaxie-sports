@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SPORTS } from '@galaxie/contracts/sports';
 import { LATAM_NOCS } from '@galaxie/db';
 import { LATAM_COUNTRIES } from '@galaxie/engage';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
@@ -127,6 +128,8 @@ describe('config/geo do repositório', () => {
   it('navegação: os 12 esportes, um por catálogo de competições, futebol primeiro', () => {
     expect(geo.navigationSports[0]!.slug).toBe('football');
     expect(geo.navigationSports.map((s) => s.slug).sort()).toEqual([...catalogs.keys()].sort());
+    // a lista única dos esportes (#1450) é a mesma da navegação
+    expect(geo.navigationSports.map((s) => s.slug).sort()).toEqual([...SPORTS].sort());
     for (const s of geo.navigationSports) expect(s.name['pt-BR'] && s.name.es, s.slug).toBeTruthy();
   });
 
