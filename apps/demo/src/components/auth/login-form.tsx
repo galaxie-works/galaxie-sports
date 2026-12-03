@@ -179,7 +179,12 @@ export function LoginForm() {
           />
           <p className="text-muted-foreground mt-1.5 text-xs">{t.auth.email.help}</p>
         </div>
-        <Button type="submit" size="lg" className="mt-1 w-full gap-3 bg-emerald-600 text-[15px] hover:bg-emerald-700" disabled={loading}>
+        <Button
+          type="submit"
+          size="lg"
+          className="mt-1 w-full gap-3 bg-emerald-600 text-[15px] hover:bg-emerald-700"
+          disabled={loading}
+        >
           {loading ? <Spinner /> : null}
           {loading ? t.auth.email.sending : t.auth.email.submit}
         </Button>
