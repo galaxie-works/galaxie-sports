@@ -262,6 +262,7 @@ export async function upsertFan(
         country: input.country,
         locale: input.locale,
         favoriteTeamId: input.favoriteTeamId ?? null,
+        favoriteTeamSince: input.favoriteTeamId ? (sql`now()` as never) : null,
       })
       .onConflictDoUpdate({
         target: [fanProfile.tenantId, fanProfile.accountId, fanProfile.externalProfileId],
@@ -275,7 +276,7 @@ export async function upsertFan(
           ...ageFields,
           country: input.country,
           locale: input.locale,
-          ...(input.favoriteTeamId ? { favoriteTeamId: input.favoriteTeamId } : {}),
+          ...(input.favoriteTeamId ? favoriteChange(input.favoriteTeamId) : {}),
           updatedAt: sql`now()`,
         },
       })
@@ -388,6 +389,23 @@ export async function findFanByExternal(
   return row ?? null;
 }
 
+/**
+ * Troca do time do coração: a data muda só quando o time muda (reenviar o mesmo time não mexe) e o time anterior fica
+ * guardado com a data dele, para a varredura de momentos que roda depois do jogo usar o time que valia no início (#1277).
+ * Tirar o time também é troca. Todas as expressões leem a linha de antes do UPDATE.
+ */
+const favoriteChange = (teamId: string | null) => {
+  const changed = sql`${fanProfile.favoriteTeamId} is distinct from ${teamId}::uuid`;
+  return {
+    favoriteTeamId: teamId,
+    favoriteTeamSince: sql`case when ${changed} then now() else ${fanProfile.favoriteTeamSince} end` as never,
+    favoriteTeamPrevId: sql`case when ${changed} then ${fanProfile.favoriteTeamId}
+                                 else ${fanProfile.favoriteTeamPrevId} end` as never,
+    favoriteTeamPrevSince: sql`case when ${changed} then ${fanProfile.favoriteTeamSince}
+                                    else ${fanProfile.favoriteTeamPrevSince} end` as never,
+  };
+};
+
 /** O torcedor muda a visibilidade campo a campo e o time do coração. */
 export async function patchFan(
   db: Database,
@@ -401,7 +419,9 @@ export async function patchFan(
   opts: { adultOnly?: boolean } = {},
 ): Promise<boolean> {
   const set: Partial<typeof fanProfile.$inferInsert> = {};
-  if (patch.favoriteTeamId !== undefined) set.favoriteTeamId = patch.favoriteTeamId;
+  if (patch.favoriteTeamId !== undefined) {
+    Object.assign(set, favoriteChange(patch.favoriteTeamId));
+  }
   const visibility = Object.fromEntries(
     Object.entries(patch.visibility ?? {}).filter(([, v]) => v !== undefined),
   );
@@ -468,6 +488,9 @@ export async function eraseFan(
         avatarHash: null,
         avatarCheckedAt: null,
         favoriteTeamId: null,
+        favoriteTeamSince: null,
+        favoriteTeamPrevId: null,
+        favoriteTeamPrevSince: null,
         visibility: {},
         ageAssuranceProvider: null,
         guardianConsentId: null,

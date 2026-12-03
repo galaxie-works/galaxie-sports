@@ -10,6 +10,7 @@ import {
   event,
   fanProfile,
   isProfileFrozen,
+  participant,
   listFraudSignals,
   releaseProfileFreeze,
   reviewFraudSignal,
@@ -17,7 +18,8 @@ import {
   sport,
   type Database,
 } from '@galaxie/db';
-import { INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
+import { GOAL_CANCELLING_VAR_DETAIL as CONTRACT_VAR_DETAIL } from '@galaxie/contracts';
+import { GOAL_CANCELLING_VAR_DETAIL, INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
 import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
@@ -551,6 +553,129 @@ describe('Palpite e Ranking (#942)', () => {
     } else {
       // a emissão de token já recusa menor de 13
       expect([400, 403]).toContain(kid.statusCode);
+    }
+  });
+});
+
+describe('Conquistas de momento no futebol (#1277)', () => {
+  it('o critério de gol anulado do motor segue igual ao do @galaxie/contracts', () => {
+    expect(GOAL_CANCELLING_VAR_DETAIL.source).toBe(CONTRACT_VAR_DETAIL.source);
+    expect(GOAL_CANCELLING_VAR_DETAIL.flags).toBe(CONTRACT_VAR_DETAIL.flags);
+  });
+
+  it('gol nos acréscimos do time do coração conta só para quem estava lá; gol anulado não conta; uma vez por jogo', async () => {
+    const ids = ['football.moments.stoppage_time_goal', 'football.moments.red_card_opponent'];
+    // no Catálogo elas esperam a conferência contra jogos reais (#1276): o teste liga as duas só aqui
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+                          where id in (${sql.join(
+                            ids.map((i) => sql`${i}`),
+                            sql`, `,
+                          )})`);
+    try {
+      const t = await tenantKey('game-moment', ['core_data', 'gamification']);
+      const [there, left, other, switched, regretted] = [
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+      ];
+      const [home, away] = await db
+        .insert(participant)
+        .values([
+          { sport: 'football', kind: 'club', name: 'Casa FC' },
+          { sport: 'football', kind: 'club', name: 'Fora FC' },
+        ])
+        .returning({ id: participant.id });
+      const kickoff = new Date(Date.now() - 3 * 3_600_000);
+      const at = (min: number) => new Date(kickoff.getTime() + min * 60_000).toISOString();
+      const [row] = await db
+        .insert(event)
+        .values({
+          sport: 'football',
+          startsAt: kickoff,
+          endsAtExpected: new Date(kickoff.getTime() + 112 * 60_000),
+          status: 'finished',
+          statusDetail: 'FT',
+          score: { home: 1, away: 0 },
+        })
+        .returning({ id: event.id });
+      const ev = row!.id;
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                            values (${ev}, ${home!.id}, 'home'), (${ev}, ${away!.id}, 'away')`);
+      // 1º tempo 0'–47', intervalo, 2º tempo a partir de 62'; fim aos 112'
+      await db.execute(sql`insert into core.event_state_log (event_id, from_status, to_status, reason, payload, occurred_at) values
+        (${ev}, 'scheduled', 'live', 'provider', '{"statusDetail":"1H"}', ${at(0)}::timestamptz),
+        (${ev}, 'live', 'break', 'provider', '{"statusDetail":"HT"}', ${at(47)}::timestamptz),
+        (${ev}, 'break', 'live', 'provider', '{"statusDetail":"2H"}', ${at(62)}::timestamptz),
+        (${ev}, 'live', 'finished', 'provider', '{"statusDetail":"FT"}', ${at(112)}::timestamptz)`);
+      // gol válido do time da casa aos 90+3; gol da casa aos 90+5 anulado pelo VAR; vermelho para o visitante aos 70;
+      // a cobrança da disputa (não houve, mas veio no feed) não é gol do jogo
+      await db.execute(sql`insert into core.event_incident (event_id, sequence, minute, extra, type, detail, participant_id, data) values
+        (${ev}, 1, 70, null, 'card', 'Red Card', ${away!.id}, null),
+        (${ev}, 2, 90, 3, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 3, 90, 5, 'goal', 'Normal Goal', ${home!.id}, null),
+        (${ev}, 4, 90, 6, 'var', 'Goal cancelled', ${home!.id}, null),
+        (${ev}, 5, 120, null, 'penalty_missed', 'Missed Penalty', ${away!.id}, '{"comments":"Penalty Shootout"}')`);
+      const favorite = async (externalProfileId: string, team: string) =>
+        db.execute(
+          sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
+        );
+      await favorite(there.profile, home!.id);
+      await favorite(left.profile, home!.id);
+      await favorite(other.profile, away!.id);
+      // trocou para o time da casa depois do início do jogo: o lance desse jogo não vale com o time novo
+      await favorite(switched.profile, home!.id);
+      await db.execute(sql`update fan.profile set favorite_team_since = ${at(5)}::timestamptz
+                            where tenant_id = ${t.id} and external_profile_id = ${switched.profile}`);
+      // torcia para a casa antes do jogo e trocou para o visitante depois do início, antes da varredura: conta pela casa
+      await db.execute(sql`update fan.profile set favorite_team_id = ${away!.id}, favorite_team_since = ${at(100)}::timestamptz,
+                                  favorite_team_prev_id = ${home!.id}, favorite_team_prev_since = ${at(-60)}::timestamptz
+                            where tenant_id = ${t.id} and external_profile_id = ${regretted.profile}`);
+      const window = async (externalProfileId: string, from: number, to: number) =>
+        db.execute(sql`
+          insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+          select p.tenant_id, p.id, ${ev}::uuid, ${at(from)}::timestamptz, ${at(to)}::timestamptz, ${at(from)}::timestamptz
+            from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${externalProfileId}`);
+      await window(there.profile, 0, 112); // o jogo todo
+      await window(left.profile, 0, 100); // viu o vermelho (70' = 86') e saiu antes dos acréscimos (90+3 = 109')
+      await window(other.profile, 0, 112); // torce para o visitante
+      await window(switched.profile, 0, 112);
+      await window(regretted.profile, 0, 112);
+      clock = Date.now() + 120_000;
+      const first = await scorer.sweep();
+      // there e regretted (gol nos acréscimos e vermelho do adversário) e left (só o vermelho)
+      expect(first.moments).toBe(3);
+      expect((await scorer.sweep()).moments).toBe(0);
+      const got = await db.execute<{ ext: string; achievement_id: string; count: number }>(sql`
+        select p.external_profile_id as ext, ap.achievement_id, ap.count
+          from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like 'football.%' order by 1, 2`);
+      expect([...got].map((g) => `${g.ext}:${g.achievement_id}:${g.count}`).sort()).toEqual(
+        [
+          `${left.profile}:football.moments.red_card_opponent:1`,
+          `${there.profile}:football.moments.red_card_opponent:1`,
+          `${there.profile}:football.moments.stoppage_time_goal:1`,
+          `${regretted.profile}:football.moments.red_card_opponent:1`,
+          `${regretted.profile}:football.moments.stoppage_time_goal:1`,
+        ].sort(),
+      );
+      // os cinco foram avaliados uma vez só, inclusive quem não ganhou nada
+      const [marks] = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from game.moment_counted where tenant_id = ${t.id} and event_id = ${ev}`,
+      );
+      expect(marks!.n).toBe(5);
+      const [audit] = await db.execute<{ n: number }>(sql`
+        select count(*)::int as n from game.audit_log
+         where tenant_id = ${t.id} and kind in ('achievement.step_reached', 'achievement.completed') and source_event = ${'moment:' + ev}`);
+      expect(audit!.n).toBe(10); // 5 Conquistas que contaram, cada uma na vitalícia e na temporada
+    } finally {
+      await db.execute(sql`update game.catalog_achievement set active = false,
+                             inactive_reason = 'Importada inativa: falta conferir o fato contra jogos reais da base (#1276).'
+                            where id in (${sql.join(
+                              ids.map((i) => sql`${i}`),
+                              sql`, `,
+                            )})`);
     }
   });
 });

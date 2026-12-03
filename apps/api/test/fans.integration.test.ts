@@ -286,6 +286,37 @@ describe('identidade do torcedor (#937)', () => {
       favorite_team_id: team,
       visibility: { avatar: 'private', badges: 'private' },
     });
+    // a data da escolha do time (Gamificação, #1277) só muda quando o time muda
+    const since = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<{ since: Date | null }[]>`
+        select favorite_team_since as since from fan.profile where favorite_team_id = ${team}`;
+      await sql.end();
+      return row?.since ?? null;
+    };
+    const first = await since();
+    expect(first).not.toBeNull();
+    await me(token, 'PATCH', { favoriteTeamId: team });
+    expect(await since()).toEqual(first);
+    // trocar de time guarda o anterior com a data dele; tirar o time também é troca
+    const other = '0190f1c0-0000-7000-8000-00000000beef';
+    const prev = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<
+        { fav: string | null; since: Date | null; prev: string | null; prevSince: Date | null }[]
+      >`
+        select favorite_team_id as fav, favorite_team_since as since, favorite_team_prev_id as prev,
+               favorite_team_prev_since as "prevSince"
+          from fan.profile where favorite_team_prev_id in (${team}, ${other})`;
+      await sql.end();
+      return row;
+    };
+    await me(token, 'PATCH', { favoriteTeamId: other });
+    expect(await prev()).toMatchObject({ fav: other, prev: team, prevSince: first });
+    await me(token, 'PATCH', { favoriteTeamId: null });
+    const cleared = await prev();
+    expect(cleared).toMatchObject({ fav: null, prev: other });
+    expect(cleared?.since).not.toBeNull();
     // o torcedor não troca Apelido nem faixa
     const bad = await me(token, 'PATCH', { nickname: 'outro' });
     expect(bad.statusCode).toBe(400);

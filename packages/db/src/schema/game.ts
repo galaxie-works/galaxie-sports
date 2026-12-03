@@ -567,6 +567,46 @@ export const gameParticipationDaily = game.table(
 );
 
 /**
+ * Conquistas de momento (#1277): cada Perfil e jogo encerrado é avaliado uma vez só, depois da janela de correção.
+ * A linha marca a avaliação (mesmo sem nada concedido) e guarda quais Conquistas contaram: assim uma Conquista de
+ * momento conta no máximo uma vez por Perfil e jogo, e a varredura não reavalia o mesmo jogo a cada minuto.
+ */
+export const gameMomentCounted = game.table(
+  'moment_counted',
+  {
+    tenantId: tenantRef(),
+    programCountry: programCountry(),
+    profileId: uuid('profile_id').notNull(),
+    /** `core.event.id`, sem chave estrangeira. */
+    eventId: uuid('event_id').notNull(),
+    achievementIds: text('achievement_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    ruleVersion: integer('rule_version').notNull(),
+    countedAt: timestamp('counted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'moment_counted_pkey',
+      columns: [t.tenantId, t.programCountry, t.profileId, t.eventId],
+    }),
+    foreignKey({
+      name: 'moment_counted_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'moment_counted_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
+    // "já avaliou?" sem o país do programa, como no jogo assistido
+    index('moment_counted_event_idx').on(t.tenantId, t.profileId, t.eventId),
+  ],
+);
+
+/**
  * Registro de auditoria, só acréscimo. Sem chave estrangeira para o Perfil: o registro sobrevive à exclusão do
  * torcedor com o id interno, que não liga a ninguém depois dela.
  */

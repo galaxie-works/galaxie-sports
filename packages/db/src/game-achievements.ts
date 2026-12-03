@@ -684,3 +684,219 @@ export async function readProgramCatalog(
   }
   return [...out.values()];
 }
+
+export interface GameMomentCandidate extends GameWatchedCandidate {
+  favoriteTeamId: string | null;
+}
+
+/**
+ * Perfis com presença em jogos de futebol encerrados entre `since` e `until` (a janela de correção), nos clientes com
+ * a Gamificação ligada, que ainda não tiveram as Conquistas de momento avaliadas naquele jogo (#1277). Qualquer
+ * presença entra: a Conquista `at_moment` só pede estar lá no instante do lance. A duração real e a presença recortada
+ * saem como no jogo assistido, para a presença `game`.
+ */
+export async function momentCandidates(
+  db: Pick<Database, 'execute'>,
+  window: { since: Date; until: Date; sports?: readonly string[] },
+): Promise<GameMomentCandidate[]> {
+  const presenceSince = new Date(window.since.getTime() - 12 * 3_600_000);
+  const sports = window.sports ?? ['football'];
+  const rows = await db.execute<{
+    tenant_id: string;
+    profile_id: string;
+    country: string;
+    favorite_team_id: string | null;
+    event_id: string;
+    sport: string;
+    starts_at: string | Date;
+    present_ms: string;
+    event_ms: string;
+  }>(sql`
+    with recent as (
+      select distinct w.event_id from fan.presence_window w
+       where w.last_seen_at >= ${presenceSince.toISOString()}::timestamptz
+    ), ev as (
+      select e.id, e.sport, e.starts_at,
+             coalesce((select min(l.occurred_at) from core.event_state_log l
+                        where l.event_id = e.id and l.to_status = 'live'), e.starts_at) as real_start,
+             coalesce((select max(l.occurred_at) from core.event_state_log l
+                        where l.event_id = e.id and l.to_status = 'finished'), e.ends_at_expected) as real_end
+        from recent r join core.event e on e.id = r.event_id
+       where e.status = 'finished'
+         and e.sport in (${sql.join(
+           sports.map((s) => sql`${s}`),
+           sql`, `,
+         )})
+    ), done as (
+      select * from ev
+       where real_end >= ${window.since.toISOString()}::timestamptz
+         and real_end <= ${window.until.toISOString()}::timestamptz
+         and real_end > real_start
+    )
+    select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
+           -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance);
+           -- quem trocou depois do início conta pelo time anterior, se ele já valia no início
+           case when p.favorite_team_since is null or p.favorite_team_since <= d.starts_at
+                then p.favorite_team_id
+                when p.favorite_team_prev_since is null or p.favorite_team_prev_since <= d.starts_at
+                then p.favorite_team_prev_id end as favorite_team_id,
+           sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
+           (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
+      from done d
+      join fan.presence_window w on w.event_id = d.id
+      join fan.profile p on p.tenant_id = w.tenant_id and p.id = w.profile_id
+                        and p.deleted_at is null and p.age_band <> 'under13'
+      join api.tenant t on t.id = w.tenant_id and t.status = 'active' and 'gamification' = any(t.modules)
+     where not exists (
+         select 1 from game.moment_counted mc
+          where mc.tenant_id = w.tenant_id and mc.profile_id = w.profile_id and mc.event_id = d.id)
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
+              p.favorite_team_prev_since, d.id, d.sport,
+              d.starts_at, d.real_start, d.real_end`);
+  return rows.map((r) => ({
+    tenantId: r.tenant_id,
+    profileId: r.profile_id,
+    profileCountry: r.country,
+    favoriteTeamId: r.favorite_team_id,
+    eventId: r.event_id,
+    sport: r.sport,
+    startsAt: new Date(r.starts_at),
+    presentMs: Number(r.present_ms),
+    eventMs: Number(r.event_ms),
+  }));
+}
+
+/** O jogo encerrado como o motor de momento lê (mesmo formato do `FootballMatch` do `@galaxie/game-rules`). */
+export interface GameMomentMatch {
+  sport: string;
+  status: string;
+  statusDetail: string | null;
+  score: {
+    home: number | null;
+    away: number | null;
+    penalty?: { home: number | null; away: number | null } | null;
+  } | null;
+  participants: { participantId: string; side: string }[];
+  incidents: {
+    sequence: number;
+    minute: number | null;
+    extra: number | null;
+    type: string;
+    detail: string | null;
+    participantId: string | null;
+    personId: string | null;
+    shootout: boolean;
+  }[];
+  stateLog: {
+    fromStatus: string | null;
+    toStatus: string;
+    reason: string;
+    statusDetail: string | null;
+    occurredAt: Date;
+  }[];
+  startsAt: Date | null;
+}
+
+export async function momentMatch(
+  db: Pick<Database, 'execute'>,
+  eventId: string,
+): Promise<GameMomentMatch | null> {
+  const [ev] = await db.execute<{
+    sport: string;
+    status: string;
+    status_detail: string | null;
+    score: GameMomentMatch['score'];
+    starts_at: string | Date | null;
+  }>(sql`select sport, status, status_detail, score, starts_at from core.event where id = ${eventId}`);
+  if (!ev) return null;
+  const participants = await db.execute<{ participant_id: string; side: string }>(
+    sql`select participant_id, side from core.event_participant where event_id = ${eventId}`,
+  );
+  const incidents = await db.execute<{
+    sequence: number;
+    minute: number | null;
+    extra: number | null;
+    type: string;
+    detail: string | null;
+    participant_id: string | null;
+    person_id: string | null;
+    shootout: boolean;
+  }>(sql`select sequence, minute, extra, type, detail, participant_id, person_id,
+                coalesce(lower(trim(data->>'comments')) = 'penalty shootout', false) as shootout
+           from core.event_incident where event_id = ${eventId} order by sequence`);
+  const log = await db.execute<{
+    from_status: string | null;
+    to_status: string;
+    reason: string;
+    status_detail: string | null;
+    occurred_at: string | Date;
+  }>(
+    sql`select from_status, to_status, reason, payload->>'statusDetail' as status_detail, occurred_at
+          from core.event_state_log where event_id = ${eventId} order by occurred_at`,
+  );
+  return {
+    sport: ev.sport,
+    status: ev.status,
+    statusDetail: ev.status_detail,
+    score: ev.score,
+    participants: participants.map((p) => ({ participantId: p.participant_id, side: p.side })),
+    incidents: incidents.map((i) => ({
+      sequence: i.sequence,
+      minute: i.minute,
+      extra: i.extra,
+      type: i.type,
+      detail: i.detail,
+      participantId: i.participant_id,
+      personId: i.person_id,
+      shootout: i.shootout,
+    })),
+    stateLog: log.map((l) => ({
+      fromStatus: l.from_status,
+      toStatus: l.to_status,
+      reason: l.reason,
+      statusDetail: l.status_detail,
+      occurredAt: new Date(l.occurred_at),
+    })),
+    startsAt: ev.starts_at ? new Date(ev.starts_at) : null,
+  };
+}
+
+/** Janelas de presença do Perfil no jogo, para a presença `at_moment`. */
+export async function momentPresence(
+  db: Pick<Database, 'execute'>,
+  key: { tenantId: string; profileId: string; eventId: string },
+): Promise<{ startedAt: Date; lastSeenAt: Date }[]> {
+  const rows = await db.execute<{ started_at: string | Date; last_seen_at: string | Date }>(
+    sql`select started_at, last_seen_at from fan.presence_window
+         where tenant_id = ${key.tenantId} and profile_id = ${key.profileId} and event_id = ${key.eventId}
+         order by started_at`,
+  );
+  return rows.map((r) => ({ startedAt: new Date(r.started_at), lastSeenAt: new Date(r.last_seen_at) }));
+}
+
+/**
+ * Marca o Perfil e o jogo como avaliados, com as Conquistas que contaram. Devolve false se outra réplica já marcou:
+ * quem chama desfaz a transação e não aplica nada.
+ */
+export async function markMomentCounted(
+  tx: Pick<Database, 'execute'>,
+  key: GameProgramKey & {
+    profileId: string;
+    eventId: string;
+    ruleVersion: number;
+    achievementIds: readonly string[];
+  },
+): Promise<boolean> {
+  const ids = key.achievementIds.length
+    ? sql`array[${sql.join(
+        key.achievementIds.map((i) => sql`${i}`),
+        sql`, `,
+      )}]::text[]`
+    : sql`'{}'::text[]`;
+  const rows = await tx.execute<{ ok: number }>(sql`
+    insert into game.moment_counted (tenant_id, program_country, profile_id, event_id, achievement_ids, rule_version)
+    values (${key.tenantId}, ${key.programCountry}, ${key.profileId}, ${key.eventId}, ${ids}, ${key.ruleVersion})
+    on conflict do nothing
+    returning 1 as ok`);
+  return rows.length > 0;
+}

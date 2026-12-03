@@ -6,6 +6,7 @@
  * A Conquista conta só o definitivo: o Palpite entra quando fecha, depois da janela de correção, então o gol anulado
  * pelo VAR nunca chegou a contar e não há concessão provisória para desfazer.
  */
+import { momentRuleSupported } from './moments.js';
 import type { PredictionKind } from './prediction.js';
 
 export type AchievementInput =
@@ -67,12 +68,15 @@ const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
  * nunca conta: ignorar a parte desconhecida contaria a mais (o `where` do clássico viraria "qualquer jogo").
  */
 export function ruleSupported(rule: Record<string, unknown>): boolean {
+  if (rule.input === 'moment') return momentRuleSupported(rule);
   const keys = RULE_KEYS[String(rule.input)];
   return !!keys && Object.keys(rule).every((k) => keys.has(k));
 }
 
 /** A regra da Conquista conta esta entrada? */
 export function ruleMatches(rule: AchievementRule, input: AchievementInput): boolean {
+  // momento não é entrada de Palpite nem de participação: o fim do jogo avalia com `momentMatches`
+  if ((rule as { input: string }).input === 'moment') return false;
   if (!ruleSupported(rule as Record<string, unknown>)) return false;
   if (rule.input === 'prediction') {
     if (input.type !== 'prediction') return false;

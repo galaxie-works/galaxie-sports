@@ -72,6 +72,8 @@ const GAME_API_WRITE = [
   'game.ranking_snapshot',
   'game.prize_award',
   'game.regulation_version',
+  // Conquistas de momento (#1277): a varredura marca o Perfil e o jogo avaliados
+  'game.moment_counted',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */
