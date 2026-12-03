@@ -133,6 +133,12 @@ describe('entrada moment, futebol (#1277)', () => {
     );
   });
 
+  it('anulação do VAR com o mesmo critério da linha do tempo: caixa, espaços e canceled', () => {
+    for (const detail of [' goal canceled ', 'GOAL CANCELLED', 'Goal disallowed - foul'])
+      expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, detail)]), detail).toHaveLength(0);
+    expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, 'Goal confirmed')])).toHaveLength(1);
+  });
+
   it('presença game: só com pelo menos 2/3 do jogo', () => {
     const m = match([inc('card', AWAY, 70, null, 'Red Card')], 0, 0);
     const r = rule('football.red_card', { team: 'opponent' });
