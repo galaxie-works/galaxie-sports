@@ -223,13 +223,9 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
           id: z.string().meta({ description: 'Id do cosmético no Catálogo (`title.last_quarter_hero`).' }),
         })
         .meta({ description: 'O cosmético que a Coleção destravou.' }),
-      rule_version: z
-        .number()
-        .int()
-        .positive()
-        .meta({
-          description: 'Versão das regras do programa que valia quando a Carta que fechou foi ganha.',
-        }),
+      rule_version: z.number().int().positive().meta({
+        description: 'Versão das regras do programa que valia quando a Carta que fechou foi ganha.',
+      }),
       source_event: z.string().meta({
         description:
           'Id do fato real que deu a última Carta, opaco e estável: a Coleção nunca fecha duas vezes.',
