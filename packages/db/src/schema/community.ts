@@ -26,6 +26,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -632,5 +633,80 @@ export const communityPollVote = community.table(
     index('poll_vote_option_idx').on(t.tenantId, t.pollId, t.optionId),
     // a Gamificação varre os votos recentes para os Pontos de participação
     index('poll_vote_created_idx').on(t.createdAt),
+  ],
+);
+
+/**
+ * Palpite de chaveamento (#961): o torcedor preenche o mata-mata inteiro antes de começar, individualmente, e ganha
+ * Pontos no Ranking único a cada fase decidida, com peso que dobra por fase. Sem ligas nem grupos privados: um bolão
+ * por cliente e temporada, aberto pelo servidor do cliente.
+ */
+export const communityBracketContest = community.table(
+  'bracket_contest',
+  {
+    tenantId: tenantRef(),
+    id: communityId(),
+    competitionId: uuid('competition_id').notNull(),
+    seasonId: uuid('season_id').notNull(),
+    sport: text('sport').notNull(),
+    /**
+     * Confrontos da primeira fase na ordem do chaveamento (`[mandante, visitante]`, ids de participante): os
+     * vencedores do 1º e do 2º se cruzam na fase seguinte, e assim por diante.
+     */
+    slots: jsonb('slots').$type<[string, string][]>().notNull(),
+    /** Número de fases até a final (log2 dos confrontos da 1ª fase + 1). */
+    rounds: smallint('rounds').notNull(),
+    /** Palpites fechados no começo do primeiro jogo da 1ª fase. */
+    locksAt: timestamp('locks_at', { withTimezone: true }).notNull(),
+    /** Fases já pontuadas, em ordem. */
+    scoredRounds: smallint('scored_rounds').notNull().default(0),
+    /** Vencedores reais das fases já pontuadas (ids de participante, na ordem dos confrontos). */
+    winners: jsonb('winners').$type<string[][]>().notNull().default([]),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** Quem abriu: `tenant:<prefixo da chave>`, `panel:<id>` ou `galaxie:<id>`. */
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'bracket_contest_pkey', columns: [t.tenantId, t.id] }),
+    uniqueIndex('bracket_contest_season_uq').on(t.tenantId, t.seasonId),
+    // a varredura de pontuação olha os bolões em andamento
+    index('bracket_contest_open_idx')
+      .on(t.locksAt)
+      .where(sql`${t.finishedAt} is null`),
+    check('bracket_contest_rounds', sql`${t.rounds} between 1 and 7`),
+    check('bracket_contest_scored', sql`${t.scoredRounds} between 0 and ${t.rounds}`),
+    check('bracket_contest_slots', sql`jsonb_array_length(${t.slots}) = (1 << (${t.rounds} - 1))`),
+  ],
+);
+
+/** O chaveamento de um Perfil no bolão: edita até travar; os Pontos somam por fase decidida. */
+export const communityBracketEntry = community.table(
+  'bracket_entry',
+  {
+    tenantId: tenantRef(),
+    contestId: uuid('contest_id').notNull(),
+    profileId: uuid('profile_id').notNull(),
+    /** Vencedor escolhido em cada confronto, fase a fase (`picks[0]` = 1ª fase … `picks[rounds-1]` = campeão). */
+    picks: jsonb('picks').$type<string[][]>().notNull(),
+    points: integer('points').notNull().default(0),
+    /** Acertos por fase já pontuada. */
+    hits: jsonb('hits').$type<number[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'bracket_entry_pkey', columns: [t.tenantId, t.contestId, t.profileId] }),
+    foreignKey({
+      name: 'bracket_entry_contest_fk',
+      columns: [t.tenantId, t.contestId],
+      foreignColumns: [communityBracketContest.tenantId, communityBracketContest.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'bracket_entry_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    index('bracket_entry_points_idx').on(t.tenantId, t.contestId, t.points),
   ],
 );

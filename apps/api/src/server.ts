@@ -30,6 +30,7 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
@@ -38,6 +39,7 @@ import { ChatHub } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
+import { BracketScorer, startBracketSweep } from './engage/community-bracket-sweep.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
@@ -739,6 +741,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       photoCheck: options.communityPhotoCheck,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -866,6 +869,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.addHook('onClose', async () => stopAutoPosts());
     const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
     app.addHook('onClose', async () => stopPhotoRetry());
+    // Palpite de chaveamento (#961): pontua cada fase decidida, a cada 10 min
+    const stopBracket = startBracketSweep(new BracketScorer({ ...ctx, db: options.db }, app.log), app.log);
+    app.addHook('onClose', async () => stopBracket());
   }
 
   return app;
