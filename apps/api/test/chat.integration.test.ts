@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applySanction, closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { moderationPurgeOn, purgeChatMessages } from '../src/engage/moderation-purge.js';
-import { purgeChatAccessLog } from '../src/chat/access-log.js';
+import { purgeChatAccessLog, purgeChatLegalExports } from '../src/chat/access-log.js';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
@@ -428,6 +428,24 @@ describe('Chat ao vivo: salas (#959)', () => {
       sql`select count(*)::int as n from chat.message where tenant_id = ${t.id}`,
     );
     expect(msgs[0]!.n).toBe(2);
+    // pedido de exportação judicial (#975): some só quando passaram o prazo e a preservação
+    const pid = (
+      await db.execute<{ profile_id: string }>(
+        sql`select profile_id from chat.access_log where tenant_id = ${t.id} limit 1`,
+      )
+    )[0]!.profile_id;
+    const legal = (refs: string, hold: string) =>
+      db.execute(sql`insert into chat.legal_export
+        (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at)
+        values (${t.id}, ${pid}, ${refs}, 'Vara', now() - interval '10 days', now() - interval '1 day', 'dono',
+                now() + ${hold}::interval, now() - interval '1 minute')`);
+    await legal('vencido', '-1 day');
+    await legal('preservado', '30 days');
+    expect(await purgeChatLegalExports(db, new Date())).toBe(1);
+    const legalLeft = await db.execute<{ case_ref: string }>(
+      sql`select case_ref from chat.legal_export where tenant_id = ${t.id}`,
+    );
+    expect(legalLeft.map((r) => r.case_ref)).toEqual(['preservado']);
   });
 
   it('anti-flood: passou do limite do cliente em 60 s, fica sem enviar (429 com retry-after)', async () => {

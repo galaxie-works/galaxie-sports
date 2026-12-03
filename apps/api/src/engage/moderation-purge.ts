@@ -9,7 +9,7 @@
 import { purgeModeration, readRuntimeOverrides, type Database } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { resolveSetting, settingDef } from '@galaxie/runtime-config';
-import { purgeChatAccessLog } from '../chat/access-log.js';
+import { purgeChatAccessLog, purgeChatLegalExports } from '../chat/access-log.js';
 
 /** A chave do painel está ligada? Banco fora ou valor inválido: desligado (apagar só com certeza). */
 export async function moderationPurgeOn(
@@ -71,9 +71,17 @@ export function startModerationPurge(
       const chatMessages = await purgeChatMessages(db, new Date());
       // registro de acesso do chat (#975): relógio próprio da ficha
       const chatAccessLog = await purgeChatAccessLog(db, new Date());
-      const total = Object.values(moderation).reduce((a, b) => a + b, 0) + chatMessages + chatAccessLog;
+      const chatLegalExports = await purgeChatLegalExports(db, new Date());
+      const total =
+        Object.values(moderation).reduce((a, b) => a + b, 0) +
+        chatMessages +
+        chatAccessLog +
+        chatLegalExports;
       if (total)
-        log.info({ ...moderation, chatMessages, chatAccessLog }, 'apagamento automático da moderação');
+        log.info(
+          { ...moderation, chatMessages, chatAccessLog, chatLegalExports },
+          'apagamento automático da moderação',
+        );
     } catch (err) {
       log.warn({ err }, 'apagamento automático da moderação falhou');
     } finally {

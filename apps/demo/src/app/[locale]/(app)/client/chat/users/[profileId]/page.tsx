@@ -5,10 +5,13 @@ import { EmptyState } from '@/components/app-shell/empty-state';
 import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
+import { LegalExportPanel } from '@/components/chat/legal-export-panel';
 import { UserNotesForm } from '@/components/chat/user-notes-form';
 import { ClientArea } from '@/components/client/client-area';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
+import { listLegalExports } from '@/lib/chat/legal-export';
+import { LEGAL_EXPORT_HOLD_DAYS } from '@/lib/chat/legal-export-utils';
 import { loadUserFile } from '@/lib/chat/user-file';
 import { allowed } from '@/lib/client/permissions';
 import { createFormatters } from '@/lib/i18n/format';
@@ -35,6 +38,12 @@ async function UserFileView({ profileId }: { profileId: string }) {
         const file = await loadUserFile(ctx.tenant.id, profileId);
         if (!file) return <EmptyState title={t.chatPanel.errors.notFound} />;
         const canNote = allowed(ctx, 'moderation.hide').ok;
+        // exportação judicial (#975): o Dono pede; a equipe Galaxie gera e decide. Os outros cargos nem veem
+        const galaxie = ctx.actor?.kind === 'galaxie_staff';
+        const canExport = allowed(ctx, 'legal.export').ok;
+        const exports = canExport || galaxie ? await listLegalExports(ctx.tenant.id, file.profileId) : [];
+        const now = Date.now();
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(now));
         return (
           <>
             <Frame>
@@ -113,6 +122,30 @@ async function UserFileView({ profileId }: { profileId: string }) {
                 )}
               </FramePanel>
             </Frame>
+
+            {canExport || galaxie ? (
+              <LegalExportPanel
+                profileId={file.profileId}
+                canRequest={canExport}
+                galaxie={galaxie}
+                holdDays={LEGAL_EXPORT_HOLD_DAYS}
+                today={today}
+                requests={exports.map((e) => ({
+                  id: e.id,
+                  caseRef: e.caseRef,
+                  authority: e.authority,
+                  status: e.status,
+                  requested: f.dateTime(e.requestedAt),
+                  from: f.date(e.periodFrom),
+                  // o fim gravado é o começo do dia seguinte: mostra o último dia do período
+                  to: f.date(new Date(Date.parse(e.periodTo) - 1).toISOString()),
+                  holdUntil: f.date(e.holdUntil),
+                  holdActive: Date.parse(e.holdUntil) > now,
+                  exportedRows: e.exportedRows,
+                  decisionNote: e.decisionNote,
+                }))}
+              />
+            ) : null}
           </>
         );
       }}

@@ -134,7 +134,7 @@ describe('papéis por serviço', () => {
     }
   });
 
-  it('registro de acesso do chat (#975): a API acrescenta e poda, ninguém muda; o painel e os agentes não leem', async () => {
+  it('registro de acesso do chat (#975): a API acrescenta e poda, ninguém muda; o painel só lê e guarda; os agentes não leem', async () => {
     const priv = async (service: (typeof ROLE_SERVICES)[number], p: string) => {
       const [row] = await owner<{ ok: boolean }[]>`
         select has_table_privilege(${roleName(service, prefix)}, 'chat.access_log', ${p}) as ok`;
@@ -143,7 +143,12 @@ describe('papéis por serviço', () => {
     expect(await priv('api', 'insert')).toBe(true);
     expect(await priv('api', 'delete')).toBe(true);
     expect(await priv('api', 'update')).toBe(false);
-    for (const service of ['demo', 'agents', 'ingestor', 'live'] as const)
+    // a demo lê e põe a guarda da exportação judicial, sem criar nem apagar linha
+    expect(await priv('demo', 'select')).toBe(true);
+    expect(await priv('demo', 'update')).toBe(true);
+    expect(await priv('demo', 'insert')).toBe(false);
+    expect(await priv('demo', 'delete')).toBe(false);
+    for (const service of ['agents', 'ingestor', 'live'] as const)
       expect(await priv(service, 'select')).toBe(false);
   });
 

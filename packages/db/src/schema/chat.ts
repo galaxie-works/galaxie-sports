@@ -50,6 +50,10 @@ export type ChatStrictness = (typeof CHAT_STRICTNESS)[number];
 export const CHAT_ACCESS_KINDS = ['message', 'reaction'] as const;
 export type ChatAccessKind = (typeof CHAT_ACCESS_KINDS)[number];
 
+/** Pedido de exportação judicial (#975): esperando a Galaxie, entregue ou recusado. */
+export const CHAT_LEGAL_EXPORT_STATUSES = ['pending', 'delivered', 'rejected'] as const;
+export type ChatLegalExportStatus = (typeof CHAT_LEGAL_EXPORT_STATUSES)[number];
+
 export const CHAT_MESSAGE_VISIBILITY = ['public', 'shadow', 'hidden'] as const;
 export type ChatMessageVisibility = (typeof CHAT_MESSAGE_VISIBILITY)[number];
 
@@ -291,5 +295,49 @@ export const chatAccessLog = chat.table(
     // exportação por torcedor, em ordem de tempo
     index('access_log_profile_idx').on(t.tenantId, t.profileId, t.at),
     index('access_log_purge_idx').on(t.purgeAt),
+  ],
+);
+
+/**
+ * Pedido de exportação judicial (#975): o Dono do cliente pede, com o número do processo e o órgão, os registros de um
+ * torcedor num período; a equipe Galaxie confere, gera o arquivo (mensagens, IPs e horários) e marca entregue, ou
+ * recusa. O pedido já preserva o registro de acesso e as mensagens do período até `hold_until` (Marco Civil, art. 15,
+ * § 2º). Sai pelo relógio de decisões da ficha (`purge_at`).
+ */
+export const chatLegalExport = chat.table(
+  'legal_export',
+  {
+    tenantId: tenantRef(),
+    id: chatId(),
+    profileId: uuid('profile_id').notNull(),
+    caseRef: text('case_ref').notNull(),
+    authority: text('authority').notNull(),
+    periodFrom: timestamp('period_from', { withTimezone: true }).notNull(),
+    periodTo: timestamp('period_to', { withTimezone: true }).notNull(),
+    note: text('note'),
+    /** `user:<id>` do Dono (ou `galaxie:<id>`). */
+    requestedBy: text('requested_by').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Até quando o registro de acesso e as mensagens do período ficam guardados por causa deste pedido. */
+    holdUntil: timestamp('hold_until', { withTimezone: true }).notNull(),
+    status: text('status').$type<ChatLegalExportStatus>().notNull().default('pending'),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+    /** Linhas no arquivo da última geração (a geração em si fica na trilha da equipe). */
+    exportedRows: integer('exported_rows'),
+    purgeAt: timestamp('purge_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'legal_export_pkey', columns: [t.tenantId, t.id] }),
+    check('legal_export_status', inList('status', CHAT_LEGAL_EXPORT_STATUSES)),
+    check('legal_export_case_ref', sql`length(${t.caseRef}) between 1 and 120`),
+    check('legal_export_authority', sql`length(${t.authority}) between 1 and 200`),
+    check('legal_export_note', sql`${t.note} is null or length(${t.note}) <= 1000`),
+    check('legal_export_decision_note', sql`${t.decisionNote} is null or length(${t.decisionNote}) <= 1000`),
+    check('legal_export_period', sql`${t.periodFrom} < ${t.periodTo}`),
+    index('legal_export_status_idx').on(t.status, t.requestedAt),
+    index('legal_export_profile_idx').on(t.tenantId, t.profileId, t.requestedAt),
+    index('legal_export_purge_idx').on(t.purgeAt),
   ],
 );
