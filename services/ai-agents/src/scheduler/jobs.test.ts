@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Database } from '@galaxie/db';
-import { SCHEDULED_JOBS, scheduleKey } from '@galaxie/runtime-config';
+import { AI_JOB_VOLUMES, SCHEDULED_JOBS, scheduleKey, settingDef } from '@galaxie/runtime-config';
 import { envKey, scheduleFromEnv as scheduleJobs } from '@galaxie/scheduler';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -75,6 +75,48 @@ describe('agenda dos agentes de IA', () => {
       const match = /^dist\/cli\/([a-z0-9-]+)\.js$/.exec(job.script);
       expect(match, `${job.name}: ${job.script}`).not.toBeNull();
       expect(existsSync(new URL(`../cli/${match![1]}.ts`, import.meta.url)), job.script).toBe(true);
+    }
+  });
+
+  it('volume de cada execução vem do painel (#1443): padrão igual ao de antes, env efetivo nos args', () => {
+    const byName = (name: string) => AGENT_JOBS.find((j) => j.name === name)!;
+    expect(byName('wtw-run').args).toEqual(['--limite', '100', '--chamadas', '2']);
+    expect(byName('wtw-channel').args).toEqual(['--chamadas', '2']);
+    expect(byName('wtw-rights').args).toEqual(['--chamadas', '4']);
+    expect(byName('review-suggestions').args).toEqual(['--max', '10']);
+    const env = { AI_JOB_WTW_RUN_CALLS: '5', AI_JOB_LINEUPS_REVISIT_DAYS: '14', AI_JOB_REVIEW_MAX: '999' };
+    expect(byName('wtw-run').argsFor!(env)).toEqual(['--limite', '100', '--chamadas', '5']);
+    expect(byName('lineups-revisit').argsFor!(env)).toEqual([
+      '--revisitar',
+      '--dias',
+      '14',
+      '--max',
+      '4',
+      '--max-paginas',
+      '10',
+    ]);
+    // fora da faixa do painel: fica o padrão
+    expect(byName('review-suggestions').argsFor!(env)).toEqual(['--max', '10']);
+    // toda chave de volume é de um job dos agentes e está no registro como inteiro do perfil agents
+    for (const v of AI_JOB_VOLUMES) {
+      expect(byName(v.job), v.key).toBeDefined();
+      expect(settingDef(v.key), v.key).toMatchObject({
+        type: 'int',
+        services: ['agents'],
+        default: String(v.default),
+      });
+    }
+  });
+
+  it('nenhum cron de IA repetido no compose de produção (vazio = o do registro)', () => {
+    const path = fileURLToPath(new URL('../../../../infra/vps-telemetry/compose.yml', import.meta.url));
+    const prod = parse(readFileSync(path, 'utf8'), { merge: true }) as {
+      services: Record<string, { environment?: Record<string, string> }>;
+    };
+    const env = prod.services.agents?.environment ?? {};
+    for (const j of AGENT_JOBS) {
+      const v = env[envKey(j.name)];
+      if (v !== undefined) expect(v, j.name).toBe('${' + envKey(j.name) + ':-}');
     }
   });
 

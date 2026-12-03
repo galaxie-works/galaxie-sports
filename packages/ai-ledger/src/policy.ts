@@ -16,8 +16,39 @@ export type AgentBand = AiCallBand | 'priority';
 /** Prioridade de uma chamada pela competição (`rest` = fora do futebol que o produto prioriza). */
 export type AiPriority = 'p0' | 'p1' | 'rest';
 
+/**
+ * Etapas com chamada ao LLM (#1441): `agente.etapa`. Cada uma tem o tamanho da resposta e a temperature em
+ * config/ai-policy.yaml (`calls:`); etapa fora do arquivo invalida a política (nada de padrão escondido no código).
+ */
+export const AI_CALL_STEPS = [
+  'context.write',
+  'curator.team',
+  'curator.stadium',
+  'wtw.allocation',
+  'wtw.rights',
+  'wtw.channel',
+  'lineups.discovery',
+  'lineups.plan_pages',
+  'lineups.extract',
+  'lineups.search',
+  'review.decide',
+  'channels.match',
+  'live.prioritize',
+] as const;
+export type AiCallStep = (typeof AI_CALL_STEPS)[number];
+
+/** Opções de uma etapa: teto da resposta, temperature (ausente = a do provedor) e, no contexto, o teto por idioma. */
+export interface AiCallOptions {
+  maxOutputTokens: number;
+  temperature?: number;
+  /** Teto por idioma pedido na chamada; vale o maior entre ele × idiomas e `maxOutputTokens` (o piso). */
+  maxOutputTokensPerLocale?: number;
+}
+
 export interface AiPolicy {
   agents: Record<string, AgentBand>;
+  /** Tamanho da resposta e temperature de cada etapa (`calls:`). */
+  calls: Partial<Record<AiCallStep, AiCallOptions>>;
   /** Faixa do agente fora da lista. */
   defaultBand: AiCallBand;
   /** Exceções por competição (slug), acima da regra da audiência. */
@@ -42,6 +73,7 @@ export function parseAiPolicy(raw: unknown): AiPolicy {
     agents?: unknown;
     default_band?: unknown;
     competitions?: unknown;
+    calls?: unknown;
   } | null;
   if (!doc || typeof doc !== 'object') throw invalid('o arquivo precisa ser um objeto');
   if (doc.schema_version !== 1) throw invalid('schema_version precisa ser 1');
@@ -70,7 +102,73 @@ export function parseAiPolicy(raw: unknown): AiPolicy {
   if (both.length) throw invalid(`competição em p0 e p1 ao mesmo tempo: ${both.join(', ')}`);
   for (const key of Object.keys(comps))
     if (key !== 'p0' && key !== 'p1') throw invalid(`competitions.${key}: só p0 e p1`);
-  return { agents, defaultBand: defaultBand as AiCallBand, competitions: { p0, p1 } };
+  return {
+    agents,
+    defaultBand: defaultBand as AiCallBand,
+    competitions: { p0, p1 },
+    calls: parseCalls(doc.calls),
+  };
+}
+
+const CALL_FIELDS = ['max_output_tokens', 'temperature', 'max_output_tokens_per_locale'] as const;
+const isTokens = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 64_000;
+
+/** `calls:`: toda etapa de AI_CALL_STEPS, nenhuma a mais; tokens inteiros de 1 a 64.000, temperature de 0 a 2. */
+function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw invalid('calls precisa ser um mapa agente.etapa: { max_output_tokens, temperature }');
+  const steps: readonly string[] = AI_CALL_STEPS;
+  const entries = raw as Record<string, unknown>;
+  for (const key of Object.keys(entries))
+    if (!steps.includes(key))
+      throw invalid(`calls.${key}: etapa desconhecida (use ${AI_CALL_STEPS.join(', ')})`);
+  const out = {} as Record<AiCallStep, AiCallOptions>;
+  for (const step of AI_CALL_STEPS) {
+    const e = entries[step] as Record<string, unknown> | undefined;
+    if (!e || typeof e !== 'object') throw invalid(`calls.${step} faltando`);
+    for (const k of Object.keys(e))
+      if (!(CALL_FIELDS as readonly string[]).includes(k))
+        throw invalid(`calls.${step}.${k}: use ${CALL_FIELDS.join(', ')}`);
+    if (!isTokens(e.max_output_tokens))
+      throw invalid(`calls.${step}.max_output_tokens: inteiro de 1 a 64000`);
+    const opts: AiCallOptions = { maxOutputTokens: e.max_output_tokens };
+    if (e.temperature !== undefined) {
+      if (
+        typeof e.temperature !== 'number' ||
+        !Number.isFinite(e.temperature) ||
+        e.temperature < 0 ||
+        e.temperature > 2
+      )
+        throw invalid(`calls.${step}.temperature: número de 0 a 2`);
+      opts.temperature = e.temperature;
+    }
+    if (e.max_output_tokens_per_locale !== undefined) {
+      if (!isTokens(e.max_output_tokens_per_locale))
+        throw invalid(`calls.${step}.max_output_tokens_per_locale: inteiro de 1 a 64000`);
+      opts.maxOutputTokensPerLocale = e.max_output_tokens_per_locale;
+    }
+    out[step] = opts;
+  }
+  return out;
+}
+
+/**
+ * Opções da etapa na política. Sem a etapa (política vazia, porque o arquivo faltou ou é inválido) lança LlmError
+ * `config`: a chamada não sai e o job segue com o determinístico, como em qualquer falha de configuração da IA.
+ */
+export function callOptionsOf(
+  policy: Pick<AiPolicy, 'calls'>,
+  step: AiCallStep,
+  locales?: number,
+): { maxOutputTokens: number; temperature?: number } {
+  const o = policy.calls[step];
+  if (!o) throw new LlmError(`config/ai-policy.yaml sem calls.${step}: a chamada não sai.`, 'config', false);
+  const max =
+    o.maxOutputTokensPerLocale && locales
+      ? Math.max(o.maxOutputTokens, o.maxOutputTokensPerLocale * locales)
+      : o.maxOutputTokens;
+  return { maxOutputTokens: max, ...(o.temperature !== undefined ? { temperature: o.temperature } : {}) };
 }
 
 /**
@@ -82,6 +180,7 @@ export const EMPTY_AI_POLICY: AiPolicy = {
   agents: {},
   defaultBand: 'rest',
   competitions: { p0: [], p1: [] },
+  calls: {},
 };
 
 /** Lê e valida a política; sem o arquivo, ou com ele inválido, lança LlmError `config`. */

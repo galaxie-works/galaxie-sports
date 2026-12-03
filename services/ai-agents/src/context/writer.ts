@@ -9,6 +9,7 @@ import {
 } from '../guardrails/index.js';
 import { BudgetExceededError } from '../llm/errors.js';
 import type { BudgetNeed, LlmClient, LlmJsonRequest, LlmMessage, LlmTier, LlmUsage } from '../llm/types.js';
+import { callOptions } from '../llm/call-options.js';
 
 /**
  * Redação localizada com validação (docs/07 §2.3), comum ao Cenário e ao Resumo:
@@ -74,15 +75,6 @@ export interface LocalizedWriteResult {
   budgetSkipped: boolean;
   /** O que a chamada recusada pedia (para conferir, nas rodadas seguintes, se agora cabe). */
   budgetRefusal?: BudgetNeed;
-}
-
-/**
- * Teto de saída padrão: 1.500 tokens cobriam os 8 mercados; com o inglês (9 locales) o resumo de 4 frases por
- * locale passava do limite e o JSON vinha cortado. ~300 tokens por locale pedido (folga para o raciocínio do
- * modelo), nunca menos de 1.500.
- */
-export function defaultMaxOutputTokens(locales: number): number {
-  return Math.max(1500, 300 * locales);
 }
 
 /** Confiança gravada em enrich.event_context: aprovado de primeira 0,9; na 2ª 0,8; determinístico 1,0. */
@@ -189,8 +181,9 @@ export async function writeLocalizedTexts(req: LocalizedWriteRequest): Promise<L
         schema: outputSchema(pending, req.minSentences, req.maxSentences),
         schemaName: 'localized_texts',
         purpose: `${req.purpose}:attempt${attempt}`,
-        temperature: 0.3,
-        maxOutputTokens: req.maxOutputTokens ?? defaultMaxOutputTokens(pending.length),
+        // piso e teto por idioma em config/ai-policy.yaml (calls.context.write)
+        ...callOptions('context.write', pending.length),
+        ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
         ...(req.competition ? { competition: req.competition } : {}),
       });
       result.llmCalls++;

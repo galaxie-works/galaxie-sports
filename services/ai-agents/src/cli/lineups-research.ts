@@ -37,7 +37,7 @@ import { llmSettingsFromEnv, rightsLlmEnv } from '../llm/config.js';
 import type { LlmRuntime } from '../llm/factory.js';
 import {
   estimateLineupCalls,
-  LINEUP_COUNTRIES,
+  lineupCountries,
   LINEUP_STALE_DAYS,
   LineupResearcher,
   planLineupResearch,
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     values.pais
       ?.split(',')
       .map((s) => s.trim().toUpperCase())
-      .filter(Boolean) ?? [...LINEUP_COUNTRIES]
+      .filter(Boolean) ?? lineupCountries()
   ).filter((c, i, all) => all.indexOf(c) === i);
   const maxCalls = intFlag(values.max, 'max') ?? 6;
   const staleDays = intFlag(values.dias, 'dias') ?? LINEUP_STALE_DAYS;
