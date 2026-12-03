@@ -1,3 +1,4 @@
+import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
 import { randomBytes } from 'node:crypto';
 import { ledger, reservation, staffUsage, tenant, type Database } from '@galaxie/db';
 import { and, eq } from 'drizzle-orm';
@@ -11,7 +12,6 @@ import {
   assistantAdmissionError,
   assistantLimitError,
   ASSISTANT_FUNCTION,
-  ASSISTANT_LIMITS,
   ASSISTANT_MODEL,
   assistantCostUsd,
   buildPrompt,
@@ -342,11 +342,23 @@ describe('pergunta ao assistente', () => {
 
   it('limite por minuto da pessoa', async () => {
     const t = await newTenant(1000);
-    for (let i = 0; i < ASSISTANT_LIMITS.userPerMinute; i++)
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.askUserPerMinute; i++)
       await run(t, fakeStream(['ok']), { userId: 'rapido' });
     expect(await run(t, fakeStream(['ok']), { userId: 'rapido' })).toEqual([
       { type: 'error', code: 'rate_limited' },
     ]);
+  });
+
+  it('ritmo e parte do teto vêm de Ajustes → Cosmos (#1442)', async () => {
+    const t = await newTenant(1000);
+    const limits = { ...COSMOS_LIMIT_DEFAULTS, askUserPerMinute: 2 };
+    for (let i = 0; i < 2; i++)
+      await run(t, fakeStream(['ok']), { userId: 'ajuste', settings: { ...settings, limits } });
+    expect(await run(t, fakeStream(['ok']), { userId: 'ajuste', settings: { ...settings, limits } })).toEqual(
+      [{ type: 'error', code: 'rate_limited' }],
+    );
+    // sem os limites lidos, vale o padrão (10): a mesma pessoa ainda pergunta
+    expect(await assistantLimitError(db, { tenantId: t, userId: 'ajuste', settings })).toBeNull();
   });
 
   it('teto diário do tenant: parte do teto de segurança da Cosmos', async () => {
@@ -357,7 +369,7 @@ describe('pergunta ao assistente', () => {
     const [usage] = (await listLedger(db, t, { kinds: ['usage'] })).entries;
     const spent = usage!.costUsd!;
     // o tenant já gastou a parte dele do teto do dia: a próxima pergunta é recusada antes de reservar
-    const ceiling = spent / ASSISTANT_LIMITS.tenantDailyShare;
+    const ceiling = (spent * 100) / COSMOS_LIMIT_DEFAULTS.askTenantDailyPercent;
     expect(
       await assistantLimitError(db, {
         tenantId: t,
@@ -383,7 +395,7 @@ describe('pergunta ao assistente', () => {
     expect((await getWallet(db, t))!.available).toBe(10);
     expect(await statuses(t)).toEqual([]);
 
-    for (let i = 0; i < ASSISTANT_LIMITS.userPerMinute; i++)
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.askUserPerMinute; i++)
       await run(t, fakeStream(['ok']), { userId: 'adm', credits: 0.01 });
     expect(await assistantAdmissionError(db, { ...base, credits: 0.01 })).toBe('rate_limited');
 

@@ -1,6 +1,6 @@
 /**
- * Tarefas longas (#543) de ponta a ponta no Postgres: o `acervo.importar` em prévia e de verdade (cortado por um
- * "deploy" no meio, retomado do checkpoint e com o mesmo resultado de uma execução sem corte), a `carga.historica`
+ * Tarefas longas (#543) de ponta a ponta no Postgres: o `assets.import` em prévia e de verdade (cortado por um
+ * "deploy" no meio, retomado do checkpoint e com o mesmo resultado de uma execução sem corte), a `load.historical`
  * que volta à fila quando a cota do dia acaba, e o scheduler em QUEUE_MODE=enqueue.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -97,7 +97,7 @@ async function linked(): Promise<string[]> {
   return rows.map((r) => `${r.name} → ${r.source_url}`);
 }
 
-describe('acervo.importar', () => {
+describe('assets.import', () => {
   it('prévia → aprovação → execução cortada por um deploy, que retoma do checkpoint e termina igual', async () => {
     const objects = new InMemoryObjectStore();
     const handler = acervoImportar({
@@ -106,20 +106,20 @@ describe('acervo.importar', () => {
       manifestDir: join(work, 'nao-usado'),
       bucket: () => BUCKET,
     });
-    const handlers: Record<string, TaskHandler> = { 'acervo.importar': handler };
+    const handlers: Record<string, TaskHandler> = { 'assets.import': handler };
     const params = { pacote: PACOTE, acervo: 'exemplo', manifesto: MANIFESTO, lote: 10 };
 
     // destrutiva: só entra em prévia
-    await expect(requestTask(db, { type: 'acervo.importar', params, requestedBy: 'ana' })).rejects.toThrow(
+    await expect(requestTask(db, { type: 'assets.import', params, requestedBy: 'ana' })).rejects.toThrow(
       /prévia/,
     );
     const { id: previewId } = await requestTask(db, {
-      type: 'acervo.importar',
+      type: 'assets.import',
       params,
       previa: true,
       requestedBy: 'ana',
     });
-    const preview = await takeNext(db, 'worker-1', ['acervo.importar']);
+    const preview = await takeNext(db, 'worker-1', ['assets.import']);
     expect(await runTask(db, preview!, { handlers })).toBe('done');
     const plan = readPreview((await getTask(db, previewId)).checkpoint);
     expect(plan?.contagens).toMatchObject({ ligados: 7, desligados: 0, ignorados: 0, lotes: 4 });
@@ -134,7 +134,7 @@ describe('acervo.importar', () => {
     // aprovação; o "deploy" chega depois do primeiro lote (AR): a tomada para entre lotes e devolve a tarefa
     const { id: realId } = await approvePreview(db, previewId, 'bia');
     const stop = new AbortController();
-    const first = await takeNext(db, 'worker-1', ['acervo.importar']);
+    const first = await takeNext(db, 'worker-1', ['assets.import']);
     expect(first!.id).toBe(realId);
     const put = objects.put.bind(objects);
     objects.put = async (...args) => {
@@ -150,7 +150,7 @@ describe('acervo.importar', () => {
     expect((await linked()).length).toBeGreaterThan(0);
 
     // outro worker retoma do checkpoint e termina
-    const second = await takeNext(db, 'worker-2', ['acervo.importar']);
+    const second = await takeNext(db, 'worker-2', ['assets.import']);
     expect(second!.resumedFrom).not.toBeNull();
     expect(await runTask(db, second!, { handlers })).toBe('done');
     const done = await getTask(db, realId);
@@ -168,11 +168,11 @@ describe('acervo.importar', () => {
   }, 90_000);
 });
 
-describe('acervo.importar: a aprovação vale para o que a prévia viu', () => {
+describe('assets.import: a aprovação vale para o que a prévia viu', () => {
   it('manifesto trocado no S3 depois da prévia: a execução aprovada é recusada na hora, sem nova tentativa', async () => {
     const objects = new InMemoryObjectStore();
     const handlers: Record<string, TaskHandler> = {
-      'acervo.importar': acervoImportar({
+      'assets.import': acervoImportar({
         packages: () => packages,
         objects: () => objects,
         manifestDir: join(work, 'nao-usado'),
@@ -181,12 +181,12 @@ describe('acervo.importar: a aprovação vale para o que a prévia viu', () => {
     };
     const params = { pacote: PACOTE, acervo: 'exemplo', manifesto: MANIFESTO, lote: 10 };
     const { id: previewId } = await requestTask(db, {
-      type: 'acervo.importar',
+      type: 'assets.import',
       params,
       previa: true,
       requestedBy: 'ana',
     });
-    expect(await runTask(db, (await takeNext(db, 'w', ['acervo.importar']))!, { handlers })).toBe('done');
+    expect(await runTask(db, (await takeNext(db, 'w', ['assets.import']))!, { handlers })).toBe('done');
     const original = packages.objects.get(MANIFESTO)!;
     packages.objects.set(
       MANIFESTO,
@@ -194,7 +194,7 @@ describe('acervo.importar: a aprovação vale para o que a prévia viu', () => {
     );
     try {
       const { id: realId } = await approvePreview(db, previewId, 'bia');
-      expect(await runTask(db, (await takeNext(db, 'w', ['acervo.importar']))!, { handlers })).toBe('error');
+      expect(await runTask(db, (await takeNext(db, 'w', ['assets.import']))!, { handlers })).toBe('error');
       const real = await getTask(db, realId);
       expect(real.status).toBe('error');
       expect(real.lastError).toMatch(/manifesto mudou depois da prévia/);
@@ -205,7 +205,7 @@ describe('acervo.importar: a aprovação vale para o que a prévia viu', () => {
   });
 });
 
-describe('carga.historica com provedor falso', () => {
+describe('load.historical com provedor falso', () => {
   it('cota esgotada: finish com runAfter no próximo dia de cota, sem falhar nem gastar tentativa', async () => {
     const lots = cargaLots({ etapas: ['temporadas', 'pessoas'] }, [71]);
     let calls = 0;
@@ -221,13 +221,13 @@ describe('carga.historica com provedor falso', () => {
     });
     // data longe no futuro: o takeNext abaixo compara o runAfter com o relógio real (com 2026 fixo, o teste quebrou em 04/11/2026 00:30 UTC)
     const now = new Date('2099-11-03T18:00:00Z');
-    const handlers = { 'carga.historica': cargaHistorica(deps, () => now) };
+    const handlers = { 'load.historical': cargaHistorica(deps, () => now) };
     const { id } = await requestTask(db, {
-      type: 'carga.historica',
+      type: 'load.historical',
       params: { etapas: ['temporadas', 'pessoas'], ligas: [71] },
       requestedBy: 'ana',
     });
-    const task = await takeNext(db, 'worker-1', ['carga.historica']);
+    const task = await takeNext(db, 'worker-1', ['load.historical']);
     expect(await runTask(db, task!, { handlers })).toBe('deferred');
     const row = await getTask(db, id);
     expect(row.status).toBe('pending');
@@ -237,14 +237,14 @@ describe('carga.historica com provedor falso', () => {
     expect(row.runs.map((r) => r.status)).toEqual(['ok']);
     expect(row.checkpoint).toMatchObject({ concluidos: ['temporadas:71'], totais: { chamadas: 8 } });
     // antes do dia de cota, nenhum worker pega
-    expect(await takeNext(db, 'worker-1', ['carga.historica'])).toBeNull();
+    expect(await takeNext(db, 'worker-1', ['load.historical'])).toBeNull();
 
     // no dia seguinte, retoma do lote que parou
     await db
       .update(jobRequest)
       .set({ runAfter: sql`now()` })
       .where(eq(jobRequest.id, id));
-    const next = await takeNext(db, 'worker-1', ['carga.historica']);
+    const next = await takeNext(db, 'worker-1', ['load.historical']);
     expect(await runTask(db, next!, { handlers })).toBe('done');
     expect((await getTask(db, id)).checkpoint).toMatchObject({
       concluidos: ['temporadas:71', 'pessoas'],
@@ -265,7 +265,7 @@ describe('QUEUE_MODE=enqueue no scheduler', () => {
     const rows = await db.select().from(jobRequest);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      type: 'assets.espelhar',
+      type: 'assets.mirror',
       dedupeKey: queueDedupeKey(mirror, now),
       requestedBy: 'scheduler:assets-mirror',
       maxAttempts: 5,
@@ -277,12 +277,12 @@ describe('QUEUE_MODE=enqueue no scheduler', () => {
   it('tipo destrutivo ou params inválidos não entram na fila', async () => {
     const r1 = await enqueueJob(
       db,
-      { ...mirror, task: { type: 'acervo.importar', params: {} } },
+      { ...mirror, task: { type: 'assets.import', params: {} } },
       { trigger: 'schedule', logger, registry: TASK_TYPES },
     );
     const r2 = await enqueueJob(
       db,
-      { ...mirror, task: { type: 'assets.espelhar', params: { limite: -1 } } },
+      { ...mirror, task: { type: 'assets.mirror', params: { limite: -1 } } },
       { trigger: 'schedule', logger },
     );
     expect([r1.status, r2.status]).toEqual(['error', 'error']);

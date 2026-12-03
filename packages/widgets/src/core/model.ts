@@ -52,6 +52,7 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'fan_campaigns',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -1992,6 +1993,11 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-author{font-weight:600;margin-right:6px}
 .gs-chat-game{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.85em}
 .gs-chat-game[data-gs-cancelled] .gs-chat-body{text-decoration:line-through}
+.gs-chat-sponsor{display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid var(--gs-chat-brand,var(--gs-primary));background:var(--gs-background);font-size:.85em}
+.gs-chat-sponsor a{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}
+.gs-chat-sponsor a:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
+.gs-chat-sponsor img{max-height:24px;max-width:96px;object-fit:contain}
+.gs-chat-sponsor-msg{border-left-color:var(--gs-chat-brand,var(--gs-primary))}
 .gs-chat-pinned{display:flex;gap:6px;padding:6px 8px;border-left:3px solid var(--gs-primary);background:var(--gs-background);font-size:.85em}
 .gs-chat-form{display:flex;gap:8px;align-items:flex-end}
 .gs-chat-input{flex:1;min-width:0;resize:none;padding:6px 10px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);color:var(--gs-foreground);font:inherit}
@@ -2629,6 +2635,45 @@ export interface WidgetTexts {
     draws: string;
     scopes: Record<GsDerbyScope, string>;
   };
+  /** Campanhas e Prêmios do torcedor (#941, #945). */
+  campaigns: {
+    title: string;
+    tabCampaigns: string;
+    tabPrizes: string;
+    empty: string;
+    status: Record<'published' | 'closed', string>;
+    /** "De {from} a {to}". */
+    window: string;
+    /** "A partir de {from}". */
+    from: string;
+    /** "Ranking do ano {year}". */
+    year: string;
+    /** "Ranking de {month}". */
+    month: string;
+    /** Quando o Prêmio sai: "{n}º lugar", "{from}º ao {to}º lugar", "Nível {n}", "{step} de {name}". */
+    rank: string;
+    rankRange: string;
+    level: string;
+    step: string;
+    kinds: Record<GsPrizeKind, string>;
+    /** "{n} unidades". */
+    quantity: PluralText;
+    /** "Valor de referência {value}". */
+    value: string;
+    regulation: string;
+    hideRegulation: string;
+    prizesEmpty: string;
+    prizeStatus: Record<GsFanPrize['status'], string>;
+    /** "{n}º lugar". */
+    position: string;
+    code: string;
+    /** Sem Perfil 18+ na Conta: o organizador fala com o titular. */
+    pendingNote: string;
+    /** 13 a 17 anos: Prêmio é só para maiores. */
+    adultsOnly: string;
+    /** Grátis, sem compra e sem sorte; quem entrega é o organizador. */
+    note: string;
+  };
   /** Álbum de Cartas do torcedor (#926). */
   album: {
     title: string;
@@ -2713,6 +2758,10 @@ export interface WidgetTexts {
     show: string;
     hidden: string;
     pinned: string;
+    /** Selo da faixa do patrocinador da sala (#985). */
+    sponsoredBy: string;
+    /** Selo da mensagem fixada do patrocinador. */
+    sponsorMessage: string;
     /** Mensagem retida pela moderação: só o autor vê. */
     onlyYou: string;
     /** Denúncia de mensagem (#971, #957). */
@@ -3398,6 +3447,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    campaigns: {
+      title: 'Campanhas e Prêmios',
+      tabCampaigns: 'Campanhas',
+      tabPrizes: 'Meus Prêmios',
+      empty: 'Nenhuma Campanha aberta agora.',
+      status: { published: 'Aberta', closed: 'Encerrada' },
+      window: 'De {from} a {to}',
+      from: 'A partir de {from}',
+      year: 'Ranking do ano {year}',
+      month: 'Ranking de {month}',
+      rank: '{n}º lugar',
+      rankRange: '{from}º ao {to}º lugar',
+      level: 'Ao chegar ao Nível {n}',
+      step: '{step} de {name}',
+      kinds: {
+        physical: 'Produto',
+        coupon: 'Cupom',
+        ticket: 'Ingresso',
+        experience: 'Experiência',
+        badge: 'Selo',
+      },
+      quantity: { one: '{n} unidade', other: '{n} unidades' },
+      value: 'Valor de referência {value}',
+      regulation: 'Ver regulamento',
+      hideRegulation: 'Fechar regulamento',
+      prizesEmpty: 'Você ainda não ganhou Prêmios. Palpite e suba no Ranking.',
+      prizeStatus: { awarded: 'Ganho', pending_client: 'Com o organizador', delivered: 'Entregue' },
+      position: '{n}º lugar',
+      code: 'Código',
+      pendingNote: 'O organizador entra em contato com o titular da conta para entregar.',
+      adultsOnly: 'Prêmios são só para maiores de 18 anos. Você continua ganhando Conquistas e Cartas.',
+      note: 'Participar é grátis: sem compra e sem sorteio. Quem entrega o Prêmio é o organizador.',
+    },
     album: {
       title: 'Álbum de Cartas',
       count: '{n} de {total} Cartas',
@@ -3468,6 +3550,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar o chat',
       hidden: 'Chat escondido.',
       pinned: 'Fixada',
+      sponsoredBy: 'Patrocínio',
+      sponsorMessage: 'Mensagem do patrocinador',
       onlyYou: 'Só você vê esta mensagem',
       report: 'Denunciar',
       reportLabel: 'Denunciar a mensagem de {name}',
@@ -4160,6 +4244,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    campaigns: {
+      title: 'Campañas y premios',
+      tabCampaigns: 'Campañas',
+      tabPrizes: 'Mis premios',
+      empty: 'No hay campañas abiertas ahora.',
+      status: { published: 'Abierta', closed: 'Cerrada' },
+      window: 'Del {from} al {to}',
+      from: 'Desde el {from}',
+      year: 'Ranking del año {year}',
+      month: 'Ranking de {month}',
+      rank: '{n}.º puesto',
+      rankRange: 'Del {from}.º al {to}.º puesto',
+      level: 'Al llegar al nivel {n}',
+      step: '{step} de {name}',
+      kinds: {
+        physical: 'Producto',
+        coupon: 'Cupón',
+        ticket: 'Entrada',
+        experience: 'Experiencia',
+        badge: 'Insignia',
+      },
+      quantity: { one: '{n} unidad', other: '{n} unidades' },
+      value: 'Valor de referencia {value}',
+      regulation: 'Ver reglamento',
+      hideRegulation: 'Cerrar reglamento',
+      prizesEmpty: 'Todavía no ganaste premios. Pronosticá y subí en el ranking.',
+      prizeStatus: { awarded: 'Ganado', pending_client: 'Con el organizador', delivered: 'Entregado' },
+      position: '{n}.º puesto',
+      code: 'Código',
+      pendingNote: 'El organizador se comunica con el titular de la cuenta para la entrega.',
+      adultsOnly: 'Los premios son solo para mayores de 18 años. Seguís ganando logros y cartas.',
+      note: 'Participar es gratis: sin compra y sin sorteo. Quien entrega el premio es el organizador.',
+    },
     album: {
       title: 'Álbum de cartas',
       count: '{n} de {total} cartas',
@@ -4230,6 +4347,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar el chat',
       hidden: 'Chat oculto.',
       pinned: 'Fijado',
+      sponsoredBy: 'Patrocinio',
+      sponsorMessage: 'Mensaje del patrocinador',
       onlyYou: 'Solo tú ves este mensaje',
       report: 'Denunciar',
       reportLabel: 'Denunciar el mensaje de {name}',
@@ -4909,6 +5028,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'International',
       },
     },
+    campaigns: {
+      title: 'Campaigns and prizes',
+      tabCampaigns: 'Campaigns',
+      tabPrizes: 'My prizes',
+      empty: 'No open campaigns right now.',
+      status: { published: 'Open', closed: 'Closed' },
+      window: 'From {from} to {to}',
+      from: 'From {from}',
+      year: '{year} leaderboard',
+      month: '{month} leaderboard',
+      rank: '{n}{ord} place',
+      rankRange: '{from}{ordFrom} to {to}{ordTo} place',
+      level: 'On reaching Level {n}',
+      step: '{step} in {name}',
+      kinds: {
+        physical: 'Product',
+        coupon: 'Coupon',
+        ticket: 'Ticket',
+        experience: 'Experience',
+        badge: 'Badge',
+      },
+      quantity: { one: '{n} unit', other: '{n} units' },
+      value: 'Reference value {value}',
+      regulation: 'Official rules',
+      hideRegulation: 'Close rules',
+      prizesEmpty: "You haven't won any prizes yet. Make predictions and climb the leaderboard.",
+      prizeStatus: { awarded: 'Won', pending_client: 'With the organizer', delivered: 'Delivered' },
+      position: '{n}{ord} place',
+      code: 'Code',
+      pendingNote: 'The organizer will contact the account holder to deliver it.',
+      adultsOnly: 'Prizes are for adults (18+) only. You still earn achievements and cards.',
+      note: 'Taking part is free: no purchase and no draw. The organizer delivers the prize.',
+    },
     album: {
       title: 'Card album',
       count: '{n} of {total} cards',
@@ -4985,6 +5137,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Show the chat',
       hidden: 'Chat hidden.',
       pinned: 'Pinned',
+      sponsoredBy: 'Sponsored by',
+      sponsorMessage: 'Sponsor message',
       onlyYou: 'Only you can see this message',
       report: 'Report',
       reportLabel: 'Report the message from {name}',
@@ -5697,6 +5851,25 @@ export interface GsChatGameMessage {
   updated_at: string;
 }
 
+/** Patrocínio da sala (#985): `GET /v1/chat/rooms/{jogo}/sponsor` (ou `/sponsor/me`). */
+export interface GsChatSponsor {
+  scope: 'room' | 'competition' | 'tenant';
+  sponsor: {
+    id: string;
+    name: string;
+    link_url: string | null;
+    logo_light_url: string | null;
+    logo_dark_url: string | null;
+  };
+  pinned_text: string | null;
+  brand_color: string | null;
+}
+
+/** Cor da marca só no formato `#rrggbb` (nada de CSS vindo da rede). */
+export function chatSponsorColor(color: string | null | undefined): string | null {
+  return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null;
+}
+
 /** `GET /v1/chat/rooms/{jogo}`. */
 export interface GsChatRoom {
   room_id: string | null;
@@ -6313,4 +6486,116 @@ export function albumTotals(
   );
   const owned = new Set(cards.map((c) => c.card_key).filter((k) => keys.has(k)));
   return { owned: owned.size, total: keys.size };
+}
+
+// ─── Gamificação: Campanhas e Prêmios (#941, #945) ───────────────────────────────────────────────
+
+export type GsPrizeKind = 'physical' | 'coupon' | 'ticket' | 'experience' | 'badge';
+
+/** Um Prêmio de `GET /v1/campaigns`. */
+export interface GsCampaignPrize {
+  id: string;
+  kind: GsPrizeKind;
+  name: GsGameI18n;
+  description: GsGameI18n;
+  unit_value: number | null;
+  trigger: 'rank' | 'level' | 'achievement_step';
+  rank_from: number | null;
+  rank_to: number | null;
+  level: number | null;
+  achievement_id: string | null;
+  step: number | null;
+  /** Unidades por ordem de chegada; `null` = sem fim. */
+  quantity: number | null;
+}
+
+/** Uma Campanha publicada ou encerrada (`GET /v1/campaigns`). */
+export interface GsCampaign {
+  id: string;
+  status: 'published' | 'closed';
+  basis: 'ranking_month' | 'ranking_year' | 'achievements';
+  /** Mês (`AAAA-MM`) ou ano do Ranking. */
+  period: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  title: GsGameI18n;
+  description: GsGameI18n;
+  currency: string;
+  sponsor_id: string | null;
+  prizes: GsCampaignPrize[];
+}
+
+export interface GsCampaigns {
+  program_country: string;
+  /** Fuso do país do programa (IANA): as datas da Campanha valem nele. */
+  time_zone: string;
+  campaigns: GsCampaign[];
+}
+
+/** Um Prêmio do torcedor (`GET /v1/fans/me/prizes`). */
+export interface GsFanPrize {
+  award_id: string;
+  campaign_id: string;
+  campaign_title: GsGameI18n;
+  prize_id: string;
+  kind: GsPrizeKind;
+  name: GsGameI18n;
+  status: 'awarded' | 'pending_client' | 'delivered';
+  position: number | null;
+  awarded_at: string;
+  /** Código do lote; só para Perfil 18+, com o Prêmio atribuído ou entregue. */
+  code: string | null;
+}
+
+/**
+ * Ordem das Campanhas no widget: as abertas primeiro, a que termina antes no topo; depois as encerradas, a mais
+ * recente no topo. `showClosed: false` deixa só as abertas.
+ */
+export function sortCampaigns(
+  campaigns: readonly GsCampaign[],
+  options: { showClosed?: boolean } = {},
+): GsCampaign[] {
+  const { showClosed = true } = options;
+  // sem fim gravado (Ranking do ano ou do mês), o fim do período; sem nada, por último entre as abertas
+  const end = (c: GsCampaign) =>
+    c.ends_at ??
+    (c.period && /^\d{4}$/.test(c.period)
+      ? `${Number(c.period) + 1}-01-01`
+      : c.period && /^\d{4}-\d{2}$/.test(c.period)
+        ? `${c.period}-32`
+        : '9999');
+  const open = campaigns.filter((c) => c.status === 'published').sort((a, b) => end(a).localeCompare(end(b)));
+  const closed = showClosed
+    ? campaigns.filter((c) => c.status === 'closed').sort((a, b) => end(b).localeCompare(end(a)))
+    : [];
+  return [...open, ...closed];
+}
+
+/** Sufixo ordinal em inglês (1st, 2nd, 3rd, 4th, 11th...). */
+export function englishOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  return n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+}
+
+/** Quando o Prêmio sai, no idioma do widget ("1º lugar", "2º ao 5º lugar", "Ouro de Palpiteiro"). */
+export function prizeWhen(
+  prize: GsCampaignPrize,
+  texts: Pick<WidgetTexts, 'campaigns' | 'achievements'>,
+  achievementName: string,
+): string {
+  const T = texts.campaigns;
+  if (prize.trigger === 'rank') {
+    const from = prize.rank_from ?? 1;
+    const to = prize.rank_to ?? from;
+    return from === to
+      ? fillText(T.rank, { n: from, ord: englishOrdinal(from) })
+      : fillText(T.rankRange, { from, to, ordFrom: englishOrdinal(from), ordTo: englishOrdinal(to) });
+  }
+  if (prize.trigger === 'level') return fillText(T.level, { n: prize.level ?? 1 });
+  const metal = stepName(prize.step ?? 1);
+  return fillText(T.step, {
+    step: metal ? texts.achievements.steps[metal] : String(prize.step ?? 1),
+    name: achievementName || (prize.achievement_id ?? ''),
+  });
 }

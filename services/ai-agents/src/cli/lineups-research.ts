@@ -33,7 +33,7 @@ import { loadWtwConfig, syncBroadcasterLibrary } from '@galaxie/where-to-watch';
 import { dbPageStore, OfficialPageReader, type PageRenderer } from '../lineups/pages.js';
 import { lineupPromptLimitsFromEnv } from '../lineups/prompt.js';
 import { lineupReport } from '../lineups/report.js';
-import { llmSettingsFromEnv, rightsLlmEnv } from '../llm/config.js';
+import { envForFunction, functionLlmEnv, llmSettingsFromEnv } from '../llm/config.js';
 import type { LlmRuntime } from '../llm/factory.js';
 import {
   estimateLineupCalls,
@@ -184,7 +184,7 @@ async function main(): Promise<void> {
         `${tasks.length} tarefa(s) pendente(s) em ${countries.join(', ')}; até ${maxCalls} chamada(s) ao modelo nesta execução.`,
     );
     if (values.plan) {
-      const models = llmSettingsFromEnv(rightsLlmEnv(process.env)).models;
+      const models = llmSettingsFromEnv(functionLlmEnv('lineups', process.env)).models;
       const est = await estimateLineupCalls(db, tasks, { mode, models, rediscover: values.redescobrir });
       if (est.length)
         console.table(
@@ -254,7 +254,7 @@ async function main(): Promise<void> {
     // o mesmo cliente da pesquisa de direitos (Gemini na VPS): nível research com busca, light sem busca
     let rt: LlmRuntime;
     try {
-      rt = await createAgentLlm(db, 'lineups', rightsLlmEnv);
+      rt = await createAgentLlm(db, 'lineups', envForFunction('lineups'));
     } catch (err) {
       // IA desligada (ou sem configuração): nada pesquisado, nada marcado como falha
       console.log(`LLM indisponível (${err instanceof Error ? err.message : String(err)}): nada pesquisado.`);
