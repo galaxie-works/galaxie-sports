@@ -72,6 +72,17 @@ const VOIDED = new Set(['cancelled', 'abandoned']);
 const needsWhere = (list: readonly GameActiveAchievement[]) =>
   list.some((a) => (a.rule as { where?: unknown }).where !== undefined);
 
+/** Só as Conquistas desta entrada: regra de outra entrada nunca casa, então não deve pedir contexto. */
+const ofInput = (list: readonly GameActiveAchievement[], input: string) =>
+  list.filter((a) => (a.rule as { input?: unknown }).input === input);
+
+/** Alguma regra filtra pelo time do coração? Só então o favorito do torcedor é lido. */
+const needsFavorite = (list: readonly GameActiveAchievement[]) =>
+  list.some((a) => {
+    const where = (a.rule as { where?: unknown }).where;
+    return !!where && typeof where === 'object' && 'favorite_playing' in where;
+  });
+
 /** Contexto do `where`: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
 async function whereContext(
   db: Pick<Database, 'execute'>,
@@ -339,7 +350,10 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const active = (await activeAchievements(tx, key)).filter((a) => entryAppliesTo(a, c.sport));
+          const active = ofInput(
+            (await activeAchievements(tx, key)).filter((a) => entryAppliesTo(a, c.sport)),
+            'participation',
+          );
           const context = needsWhere(active)
             ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, program.timeZone)
             : undefined;
@@ -590,19 +604,22 @@ export class GameScorer {
               );
           }
           // Conquistas da família Palpites (#912): contam só o definitivo
-          const active = (await achievements(r.tenantId, r.programCountry)).filter((a) =>
-            entryAppliesTo(a, ev.sport),
+          const active = ofInput(
+            (await achievements(r.tenantId, r.programCountry)).filter((a) => entryAppliesTo(a, ev.sport)),
+            'prediction',
           );
           const context = needsWhere(active)
             ? await whereContext(
                 tx,
                 events,
                 ev.id,
-                await profileFavoriteTeam(tx, {
-                  tenantId: r.tenantId,
-                  profileId: r.profileId,
-                  startsAt: ev.startsAt,
-                }),
+                needsFavorite(active)
+                  ? await profileFavoriteTeam(tx, {
+                      tenantId: r.tenantId,
+                      profileId: r.profileId,
+                      startsAt: ev.startsAt,
+                    })
+                  : null,
                 zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
               )
             : undefined;
