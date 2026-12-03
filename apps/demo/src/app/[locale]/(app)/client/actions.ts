@@ -203,10 +203,13 @@ export const setDefaultLocale = withStaffAudit(
   },
 );
 
-/** Idioma padrão de uma chave já criada (#1445); null volta a herdar o do tenant. */
+/**
+ * Idioma padrão de uma chave já criada (#1445); null volta a herdar o do tenant. Recebe um objeto só para a auditoria da
+ * equipe gravar a chave e o idioma escolhido (`withStaffAudit` grava o primeiro argumento).
+ */
 export const setKeyLocale = withStaffAudit(
   'keys.key-locale',
-  async (id: string, locale: string | null): Promise<ClientActionResult> => {
+  async ({ id, locale }: { id: string; locale: string | null }): Promise<ClientActionResult> => {
     const t = await texts();
     const r = await tenantOrError('keys.manage');
     if ('error' in r) return { ok: false, error: r.error };

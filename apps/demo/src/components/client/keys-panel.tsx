@@ -335,7 +335,7 @@ function KeyLanguageCell({ row }: { row: KeyRow }) {
     const previous = current;
     setCurrent(locale);
     startTransition(async () => {
-      const res = await setKeyLocale(row.id, locale);
+      const res = await setKeyLocale({ id: row.id, locale });
       if (!res.ok) {
         setCurrent(previous);
         return void toast.error(res.error ?? t.client.errors.generic);
