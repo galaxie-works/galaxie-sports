@@ -150,6 +150,7 @@ export const communityTriviaPaths: ZodOpenApiPathsObject = {
         'Chave secreta. As perguntas da Comunidade (`community_id`) ou da Sala do Jogo (`fixture_id`), com os rascunhos ' +
         'e a resposta certa, da mais nova para a mais velha.',
       tags: [TAG],
+      security: [{ galaxieKey: [] }],
       requestParams: { query: TriviaStaffQuery },
       responses: {
         '200': { description: 'OK', content: json(CommunityTriviaList) },
