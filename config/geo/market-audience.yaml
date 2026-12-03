@@ -18,6 +18,11 @@
 # CAMPOS
 #   common                      - pontos por competição em TODOS os mercados (por esporte).
 #   markets.<ISO2>.<esporte>    - pontos no mercado; substituem os de `common` para a mesma competição.
+#   market_weights.<ISO2>       - peso do mercado (0 a 1) na prioridade das buscas de vídeos relacionados
+#                                 (services/ai-agents, related): o Brasil é o mercado principal; um jogo das 21h
+#                                 no Brasil (relevância 95 × 1) passa à frente da sobra da madrugada no México
+#                                 (91 × 0,6). Mercado sem peso usa o de reserva do agente. O padrão de
+#                                 RELATED_MARKET_WEIGHTS no painel (packages/runtime-config) é cobrado igual.
 # Pontos: inteiros de 0 a 40 (MAX_AUDIENCE). Slugs de config/competitions/<esporte>.yaml.
 #
 # CALIBRAÇÃO (tier 1 = 40 pontos de importância; tier 2 = 25; rodada de pontos corridos = 4–10)
@@ -36,6 +41,8 @@
 # Revisão: out/2026; US e CA em nov/2026.
 # =============================================================================
 schema_version: 1
+
+market_weights: { BR: 1, AR: 0.6, MX: 0.6, CO: 0.45, CL: 0.4, PE: 0.35, UY: 0.35, EC: 0.35 }
 
 common:
   football:

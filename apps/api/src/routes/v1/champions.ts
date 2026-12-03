@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { ChampionsParams, ChampionsQuery, type CompetitionChampions } from '@galaxie/contracts';
 import { asset, competition, competitionProfile, participant } from '@galaxie/db';
@@ -6,7 +6,7 @@ import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
 import { problems } from '../../errors.js';
-import { competitionName, resolveLocale } from '../../i18n.js';
+import { competitionName, requestLocale } from '../../i18n.js';
 import { competitionLogoId, teamLogoId } from '../../assets/custom-logos.js';
 import { assetUrl, parseInput, UUID_RE } from '../../util.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
@@ -18,6 +18,7 @@ import {
   rankChampions,
   rankingComplete,
 } from '../../competitions/champions.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 
@@ -26,7 +27,7 @@ export async function championRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.get('/v1/competitions/:id/champions', { config: MODULE }, async (request, reply) => {
     const params = parseInput(ChampionsParams, request.params);
     const query = parseInput(ChampionsQuery, request.query);
-    const locale = resolveLocale(query.locale, request.headers['accept-language']);
+    const locale = requestLocale(request, query.locale);
     reply.header('content-language', locale);
     const withRunnerUp = query.runner_up === true;
     return sendCached(request, reply, ctx.cache, {
@@ -54,7 +55,7 @@ export async function championRoutes(app: FastifyInstance, ctx: AppContext): Pro
           )
           .leftJoin(asset, eq(asset.id, competitionLogoId(ctx.logos.enabled())))
           .where(where)
-          .orderBy(sql`(${competition.sport} = 'football') desc`)
+          .orderBy(sportPreferenceOrder(competition.sport))
           .limit(1);
         if (!row) throw problems.notFound('Competition');
         const c = row.c;

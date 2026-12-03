@@ -16,11 +16,12 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import * as z from 'zod';
-import { ChatRoomParams } from '@galaxie/contracts';
+import { ChatRoomParams, type CommunityPoll } from '@galaxie/contracts';
 import type { Database } from '@galaxie/db';
 import type { ChatRoomState } from '@galaxie/engage';
 import { ProblemError, problems } from '../errors.js';
 import { moduleLimitCatalog, moduleLimitsOf } from '../engage/module-limits.js';
+import { isStalePoll } from '../engage/room-poll-feed.js';
 import { formatSse, processLimitRetryAfter, SseConnection } from '../realtime/sse.js';
 import { parseInput } from '../util.js';
 import { gameRoomKey } from './game.js';
@@ -54,6 +55,11 @@ interface Deps {
   gameSnapshot(fixtureId: string): Promise<{ kind: string }[]>;
   /** Total das reações do jogo na sala (#967), para quem entra. */
   reactionTotals(tenantId: string, fixtureId: string): Promise<Record<string, number>>;
+  /** Enquetes da sala (#984): as mais novas, para quem entra; sem ele, o stream não manda enquete. */
+  polls?: {
+    roomKey(tenantId: string, fixtureId: string): string;
+    snapshot(tenantId: string, fixtureId: string): Promise<object[]>;
+  };
 }
 
 const StreamQuery = z.object({ last_event_id: z.string().max(40).optional() });
@@ -268,6 +274,24 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         );
         if (ids.length && !conn.closed) conn.write(formatSse('chat.removed', { ids }));
       });
+      // enquetes (#984): a enquete inteira a cada mudança; a que chega antes da lista inicial espera e sai depois dela
+      // (a lista podia ter sido lida antes do voto e voltaria o resultado para trás)
+      let pollsReady = false;
+      const pollBacklog: object[] = [];
+      // última enquete mandada por id: leitura mais velha (outra instância, antes da lista inicial) não volta a tela
+      const sentPolls = new Map<string, CommunityPoll>();
+      const writePoll = (m: object) => {
+        const poll = (m as { poll?: CommunityPoll }).poll;
+        if (!poll || conn.closed || isStalePoll(sentPolls.get(poll.id), poll)) return;
+        sentPolls.set(poll.id, poll);
+        conn.write(formatSse('chat.poll', { poll }));
+      };
+      const unsubscribePolls = deps.polls
+        ? deps.hub.subscribe(deps.polls.roomKey(tenant.tenantId, fixtureId), (b) => {
+            if (!pollsReady) return void pollBacklog.push(...b.messages);
+            for (const m of b.messages) writePoll(m);
+          })
+        : () => {};
       const unsubscribeGame = deps.hub.subscribe(gameRoomKey(fixtureId), (b) => {
         if (!gameReady) return void gameBacklog.push(...b.messages);
         const messages = gameOf(b.messages);
@@ -326,6 +350,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         unsubscribeGame();
         unsubscribeReactions();
         unsubscribeRemoved();
+        unsubscribePolls();
         open.delete(conn);
         releaseSlot();
         conn.closed = true;
@@ -371,6 +396,18 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       }
       reactionsReady = true;
       for (const tally of reactionBacklog.splice(0)) conn.write(formatSse('chat.reactions', tally));
+      if (deps.polls) {
+        try {
+          const polls = (await deps.polls.snapshot(tenant.tenantId, fixtureId)) as CommunityPoll[];
+          for (const p of polls) sentPolls.set(p.id, p);
+          conn.write(formatSse('chat.polls', { polls, snapshot: true }));
+        } catch (err) {
+          // enquete fora: volta na próxima mudança dela
+          request.log.warn({ err }, 'chat SSE: enquetes indisponíveis');
+        }
+        pollsReady = true;
+        for (const m of pollBacklog.splice(0)) writePoll(m);
+      }
       const late = gameOf(gameBacklog.splice(0));
       if (late.length) conn.write(formatSse('chat.game', { messages: late }));
       replaying = false;

@@ -159,6 +159,14 @@ export class ChatHub {
     await redis.publish(this.k('batches'), JSON.stringify(batch));
   }
 
+  /**
+   * Entrega só aos ouvintes desta instância, sem Valkey: para o que toda instância já fica sabendo sozinha (o aviso do
+   * Postgres de enquete criada ou fechada, #984). Como o `broadcast`, sem número nem histórico.
+   */
+  deliverLocal(room: string, message: object): void {
+    this.dispatch({ room, epoch: 'live', id: 0, messages: [message] });
+  }
+
   /** Põe a mensagem aprovada na fila da sala; sai no próximo lote. */
   async enqueue(room: string, message: object): Promise<void> {
     const { redis } = this.options;

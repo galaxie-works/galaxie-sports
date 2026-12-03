@@ -31,6 +31,10 @@
       "types": "./dist/community.d.ts",
       "default": "./dist/community.js"
     },
+    "./community-polls": {
+      "types": "./dist/community-polls.d.ts",
+      "default": "./dist/community-polls.js"
+    },
     "./webhooks": {
       "types": "./dist/webhooks.d.ts",
       "default": "./dist/webhooks.js"
