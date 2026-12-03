@@ -94,7 +94,7 @@ export const SETTINGS_ITEMS = [
   { id: 'fanIdentity', href: '/settings/fan-identity', group: 'engajamento' },
   { id: 'liveChat', href: '/settings/live-chat', group: 'engajamento', soon: { href: issue(915) } },
   { id: 'communities', href: '/settings/communities', group: 'engajamento', soon: { href: issue(936) } },
-  { id: 'gamification', href: '/settings/gamification', group: 'engajamento', soon: { href: issue(904) } },
+  { id: 'gamification', href: '/settings/gamification', group: 'engajamento' },
   // Shopping (#914): lojas da Galaxie e a curadoria dos produtos oficiais por entidade
   { id: 'shopping', href: '/settings/shopping', group: 'engajamento' },
   // Inteligência
