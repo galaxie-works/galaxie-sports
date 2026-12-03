@@ -346,7 +346,17 @@ export default defineMessages(
         open: 'Criar com a Cosmos',
         title: 'Criar o tema a partir do brandbook',
         description:
-          'Envie o PDF do manual da marca ou do design system. A Cosmos lê cores, fontes, cantos e espaçamento e monta as versões clara e escura, com o contraste conferido. Você revisa e salva.',
+          'Envie o PDF do manual da marca ou do design system, ou o endereço do site da marca. A Cosmos lê cores, fontes, cantos e espaçamento e monta as versões clara e escura, com o contraste conferido. Você revisa e salva.',
+        sourcePdf: 'PDF do manual',
+        sourceSite: 'Site da marca',
+        site: 'Endereço do site da marca',
+        sitePlaceholder: 'www.suamarca.com.br',
+        sitePrivacy:
+          'A Cosmos lê só as cores, fontes e cantos do site (o CSS público), nunca o conteúdo das páginas. Endereços internos ou privados são recusados.',
+        costSite: 'Isto deve gastar cerca de {credits} créditos (site: {host}).',
+        staffCostSite:
+          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} créditos; site: {host}).',
+        creatingSite: 'A Cosmos está lendo o site. Pode levar um minuto.',
         file: 'PDF do brandbook (até 20 MB)',
         privacy:
           'A Galaxie não guarda o PDF: ele é lido na hora e descartado. O provedor de IA pode mantê-lo por um tempo curto, conforme a política dele.',
@@ -378,6 +388,10 @@ export default defineMessages(
           no_wallet: 'A Cosmos AI ainda não foi ligada neste cliente.',
           unreadable: 'A Cosmos não achou a identidade visual nesse PDF. Nada foi cobrado.',
           failed: 'A leitura falhou. Nada foi cobrado; tente de novo.',
+          bad_url: 'Esse endereço não parece um site. Use algo como www.suamarca.com.br.',
+          site_blocked: 'Esse endereço não é público. A Cosmos só lê sites abertos na internet.',
+          site_unreachable: 'Não deu para abrir o site agora. Confira o endereço e tente de novo.',
+          site_not_html: 'Esse endereço não é uma página de site.',
           quote_changed: 'O custo mudou. Veja o novo valor antes de confirmar.',
           staff: 'A equipe Galaxie não usa os créditos do cliente para criar temas.',
           module: 'O módulo Cosmos AI não está no contrato.',
@@ -1461,7 +1475,17 @@ export default defineMessages(
           open: 'Create with Cosmos',
           title: 'Create the theme from your brandbook',
           description:
-            'Upload the PDF of your brand guidelines or design system. Cosmos reads colors, fonts, corners and spacing and builds light and dark versions with contrast checked. You review and save.',
+            'Upload the PDF of your brand guidelines or design system, or give your brand website address. Cosmos reads colors, fonts, corners and spacing and builds light and dark versions with contrast checked. You review and save.',
+          sourcePdf: 'Guidelines PDF',
+          sourceSite: 'Brand website',
+          site: 'Brand website address',
+          sitePlaceholder: 'www.yourbrand.com',
+          sitePrivacy:
+            'Cosmos reads only the colors, fonts and corners of the site (its public CSS), never the page content. Internal or private addresses are refused.',
+          costSite: 'This should use about {credits} credits (site: {host}).',
+          staffCostSite:
+            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} credits; site: {host}).",
+          creatingSite: 'Cosmos is reading the site. This can take a minute.',
           file: 'Brandbook PDF (up to 20 MB)',
           privacy:
             'Galaxie does not keep the PDF: it is read on the spot and discarded. The AI provider may keep it for a short time, under its own policy.',
@@ -1493,6 +1517,10 @@ export default defineMessages(
             no_wallet: 'Cosmos AI has not been turned on for this client yet.',
             unreadable: 'Cosmos could not find a visual identity in this PDF. Nothing was charged.',
             failed: 'Reading failed. Nothing was charged; try again.',
+            bad_url: "That address doesn't look like a website. Use something like www.yourbrand.com.",
+            site_blocked: 'That address is not public. Cosmos only reads sites open on the internet.',
+            site_unreachable: "Couldn't open the site right now. Check the address and try again.",
+            site_not_html: 'That address is not a web page.',
             quote_changed: 'The cost changed. Check the new amount before confirming.',
             staff: 'The Galaxie team does not use client credits to create themes.',
             module: 'The Cosmos AI module is not in the contract.',
@@ -2580,7 +2608,17 @@ export default defineMessages(
           open: 'Crear con Cosmos',
           title: 'Crear el tema a partir del brandbook',
           description:
-            'Subí el PDF del manual de marca o del design system. Cosmos lee colores, fuentes, bordes y espaciado y arma las versiones clara y oscura, con el contraste verificado. Vos revisás y guardás.',
+            'Subí el PDF del manual de marca o del design system, o la dirección del sitio de la marca. Cosmos lee colores, fuentes, bordes y espaciado y arma las versiones clara y oscura, con el contraste verificado. Vos revisás y guardás.',
+          sourcePdf: 'PDF del manual',
+          sourceSite: 'Sitio de la marca',
+          site: 'Dirección del sitio de la marca',
+          sitePlaceholder: 'www.tumarca.com',
+          sitePrivacy:
+            'Cosmos lee solo los colores, fuentes y esquinas del sitio (el CSS público), nunca el contenido de las páginas. Las direcciones internas o privadas se rechazan.',
+          costSite: 'Esto debería gastar cerca de {credits} créditos (sitio: {host}).',
+          staffCostSite:
+            'Equipo Galaxie: la lectura sale de la cuenta de Galaxie, no de los créditos del cliente (equivale a cerca de {credits} créditos; sitio: {host}).',
+          creatingSite: 'Cosmos está leyendo el sitio. Puede tardar un minuto.',
           file: 'PDF del brandbook (hasta 20 MB)',
           privacy:
             'Galaxie no guarda el PDF: se lee en el momento y se descarta. El proveedor de IA puede conservarlo por poco tiempo, según su política.',
@@ -2612,6 +2650,10 @@ export default defineMessages(
             no_wallet: 'Cosmos AI todavía no se activó para este cliente.',
             unreadable: 'Cosmos no encontró la identidad visual en ese PDF. No se cobró nada.',
             failed: 'La lectura falló. No se cobró nada; probá de nuevo.',
+            bad_url: 'Esa dirección no parece un sitio. Usá algo como www.tumarca.com.',
+            site_blocked: 'Esa dirección no es pública. Cosmos solo lee sitios abiertos en internet.',
+            site_unreachable: 'No se pudo abrir el sitio ahora. Revisá la dirección y probá de nuevo.',
+            site_not_html: 'Esa dirección no es una página web.',
             quote_changed: 'El costo cambió. Mirá el nuevo valor antes de confirmar.',
             staff: 'El equipo de Galaxie no usa los créditos del cliente para crear temas.',
             module: 'El módulo Cosmos AI no está en el contrato.',

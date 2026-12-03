@@ -1,6 +1,6 @@
 {
-  "id": "40cea589-7ebd-4c94-93a7-03a1e91047de",
-  "prevId": "8690d679-52f3-44c6-b4c2-38ce03187e6c",
+  "id": "f4bda382-415b-490d-800b-66a13c0858f9",
+  "prevId": "364dab1e-f565-4c2d-8a35-3d1c226af01f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -29194,6 +29194,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "inactive_source": {
+          "name": "inactive_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "jsonb",
@@ -29206,6 +29212,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "curated_at": {
+          "name": "curated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -29250,6 +29262,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "catalog_achievement_inactive_source": {
+          "name": "catalog_achievement_inactive_source",
+          "value": "\"game\".\"catalog_achievement\".\"inactive_source\" is null or \"game\".\"catalog_achievement\".\"inactive_source\" in ('engine', 'data', 'curation')"
+        },
         "catalog_achievement_id": {
           "name": "catalog_achievement_id",
           "value": "\"game\".\"catalog_achievement\".\"id\" ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$' and length(\"game\".\"catalog_achievement\".\"id\") <= 80"
@@ -29261,6 +29277,134 @@
         "catalog_achievement_inactive": {
           "name": "catalog_achievement_inactive",
           "value": "\"game\".\"catalog_achievement\".\"active\" or \"game\".\"catalog_achievement\".\"inactive_reason\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.catalog_revision": {
+      "name": "catalog_revision",
+      "schema": "game",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "achievement_id": {
+          "name": "achievement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "catalog_revision_achievement_idx": {
+          "name": "catalog_revision_achievement_idx",
+          "columns": [
+            {
+              "expression": "achievement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_revision_recent_idx": {
+          "name": "catalog_revision_recent_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_revision_achievement_id_catalog_achievement_id_fk": {
+          "name": "catalog_revision_achievement_id_catalog_achievement_id_fk",
+          "tableFrom": "catalog_revision",
+          "tableTo": "catalog_achievement",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "achievement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_revision_step": {
+          "name": "catalog_revision_step",
+          "value": "\"game\".\"catalog_revision\".\"step\" is null or \"game\".\"catalog_revision\".\"step\" between 1 and 5"
+        },
+        "catalog_revision_reason_len": {
+          "name": "catalog_revision_reason_len",
+          "value": "length(\"game\".\"catalog_revision\".\"reason\") between 3 and 500"
+        },
+        "catalog_revision_actor_len": {
+          "name": "catalog_revision_actor_len",
+          "value": "length(\"game\".\"catalog_revision\".\"actor\") between 1 and 200"
         }
       },
       "isRLSEnabled": false
@@ -29297,6 +29441,12 @@
         "card_key": {
           "name": "card_key",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "curated_at": {
+          "name": "curated_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
