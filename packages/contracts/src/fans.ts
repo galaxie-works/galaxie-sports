@@ -280,21 +280,15 @@ export const FanLedger = z
         id: z.uuid(),
         reason: z.enum(FAN_LEDGER_REASONS),
         points_delta: z.number().int(),
-        balance_delta: z
-          .number()
-          .int()
-          .meta({
-            deprecated: true,
-            description: '**Obsoleto** (#1632): acompanha `points_delta`; use ele.',
-          }),
+        balance_delta: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_delta`; use ele.',
+        }),
         points_after: z.number().int(),
-        balance_after: z
-          .number()
-          .int()
-          .meta({
-            deprecated: true,
-            description: '**Obsoleto** (#1632): acompanha `points_after`; use ele.',
-          }),
+        balance_after: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_after`; use ele.',
+        }),
         reverts_id: z.uuid().nullable(),
         note: z.string().nullable(),
         created_at: z.string().meta({ description: 'ISO 8601.' }),
