@@ -123,7 +123,7 @@ describe('identidade do torcedor (#937)', () => {
       country: 'BR',
       age_band: '18plus',
       holder_adult: 'yes',
-      capabilities: ['read', 'predict', 'write', 'redeem'],
+      capabilities: ['read', 'predict', 'write'],
     });
     // o mesmo Perfil, com Apelido novo e outra faixa: atualiza, não cria outro
     const again = await issue(t.key, { ...base, nickname: 'Tricolor_78', ageBand: '13_17' });
@@ -584,10 +584,11 @@ describe('mudança de faixa (#1110)', () => {
     const t16 = (await issue(t.key, { ...who, ageBand: '16_17' })).json().data.token as string;
     expect((await wallet(t16)).statusCode).toBe(200);
     expect((await me(t16)).json().data.capabilities).not.toContain('write');
-    // 18: escreve e resgata, mas o Perfil continua fechado até o torcedor escolher (#1107)
+    // 18: escreve (o resgate saiu com o Saldo, #1632), mas o Perfil continua fechado até o torcedor escolher (#1107)
     const t18 = (await issue(t.key, { ...who, ageBand: '18plus' })).json().data.token as string;
     const adult = (await me(t18)).json().data;
-    expect(adult.capabilities).toEqual(expect.arrayContaining(['write', 'redeem']));
+    expect(adult.capabilities).toContain('write');
+    expect(adult.capabilities).not.toContain('redeem');
     expect(adult.visibility).toEqual({});
     expect(adult.minor_protections).toEqual([]);
     // a auditoria guarda só a troca de faixa, nunca uma data

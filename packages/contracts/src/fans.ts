@@ -202,7 +202,9 @@ export const FanMe = z
             'Proteções do padrão para menores de 18 (#1107), com o texto no idioma do torcedor; vazio para adulto.',
         }),
       capabilities: z.array(z.enum(['read', 'predict', 'write', 'redeem'])).meta({
-        description: 'O que a faixa permite, para o widget esconder o que o Perfil não pode usar.',
+        description:
+          'O que a faixa permite, para o widget esconder o que o Perfil não pode usar. `redeem` é **obsoleto** (#1632): ' +
+          'o resgate de Saldo saiu do produto e a API não devolve mais esse valor.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
     }),
@@ -480,7 +482,7 @@ export const fanPaths: ZodOpenApiPathsObject = {
       summary: 'Extrato de pontos do torcedor',
       description:
         'Lançamentos do programa, do mais novo para o mais antigo, com o valor depois de cada um. Estornos ' +
-        '(`revert`) apontam o lançamento estornado; o resgate (`redeem`) gasta só o Saldo.',
+        '(`revert`) apontam o lançamento estornado. `redeem` só aparece em resgate antigo: o resgate saiu do produto (#1632).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanLedgerQuery },
