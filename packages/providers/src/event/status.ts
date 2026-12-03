@@ -1,3 +1,5 @@
+import type { SportSlug } from '@galaxie/contracts/sports';
+
 /**
  * Estados canônicos do evento (espelham o enum `core.event_status` do banco — docs/04 §3).
  * Mantidos aqui, sem depender do pacote do banco, para que esta lógica seja pura e reutilizável
@@ -54,7 +56,7 @@ export const EXPECTED_DURATION_MIN: Readonly<Record<string, number>> = {
   baseball: 180,
   mma: 30,
   'formula-1': 120,
-};
+} satisfies Record<SportSlug, number>;
 
 /** Minutos extras quando a partida vai para prorrogação/pênaltis (futebol: 2×15 + intervalos + pênaltis). */
 export const EXTRA_TIME_MIN: Readonly<Record<string, number>> = {
