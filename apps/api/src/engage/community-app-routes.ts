@@ -28,11 +28,13 @@ import {
   createCommunityAppHandoff,
   getCommunityAppSession,
   getCommunityAppSite,
+  isOriginAllowed,
   redeemCommunityAppHandoff,
   resolveCommunityAppHost,
   revokeCommunityAppSession,
   saveCommunityAppSite,
   setCommunityAppCustomHost,
+  verifyPublishableKey,
   type CommunityAppResolved,
   type CommunityAppSiteView,
   type Database,
@@ -70,6 +72,7 @@ function siteBody(site: CommunityAppSiteView, baseDomain: string): CommunityAppS
     primary_color: site.primaryColor,
     accent_color: site.accentColor,
     login_url: site.loginUrl,
+    publishable_key: site.publishableKey,
     default_locale: site.defaultLocale as CommunityAppSite['default_locale'],
     enabled: site.enabled,
     updated_at: site.updatedAt.toISOString(),
@@ -107,6 +110,26 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
   app.put('/v1/community-app/site', { config: { authenticated: true } }, async (request, reply) => {
     const tenant = communitiesTenant(request);
     const body = parseInput(CommunityAppSiteBody, request.body);
+    if (body.publishable_key !== null) {
+      // a chave vai para o navegador: tem de ser deste cliente, de produção, sem widget e aceitar a origem do app
+      const verified = await verifyPublishableKey(db(), body.publishable_key);
+      const origin = siteUrl({ slug: body.slug }, baseDomain());
+      const local = /^(localhost|.*\.localhost)$/.test(baseDomain());
+      const problem =
+        !verified || verified.tenantId !== tenant.tenantId
+          ? 'Unknown or revoked publishable key of this client.'
+          : verified.widgetId
+            ? 'Use a site publishable key, not one bound to a widget.'
+            : verified.env !== 'live' && !local
+              ? 'Use a live publishable key.'
+              : !isOriginAllowed(
+                    local ? origin.replace('https://', 'http://') : origin,
+                    verified.allowedOrigins,
+                  )
+                ? `Add ${origin} to the allowed origins of this publishable key.`
+                : null;
+      if (problem) throw problems.invalidParams([{ path: 'publishable_key', message: problem }], problem);
+    }
     try {
       const site = await saveCommunityAppSite(db(), tenant.tenantId, {
         slug: body.slug,
@@ -115,6 +138,7 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
         primaryColor: body.primary_color.toUpperCase(),
         accentColor: body.accent_color?.toUpperCase() ?? null,
         loginUrl: body.login_url,
+        publishableKey: body.publishable_key,
         defaultLocale: body.default_locale,
         enabled: body.enabled,
       });
@@ -206,6 +230,7 @@ function resolvedBody(site: CommunityAppResolved) {
     primary_color: site.primaryColor,
     accent_color: site.accentColor,
     login_url: site.loginUrl,
+    publishable_key: site.publishableKey,
     default_locale: site.defaultLocale,
     modules: {
       gamification: site.gamification,

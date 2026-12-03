@@ -666,6 +666,11 @@ export const communityAppSite = community.table(
     accentColor: text('accent_color'),
     /** Para onde o app manda quem não tem sessão: a página de login do cliente, que volta com o código. */
     loginUrl: text('login_url').notNull(),
+    /**
+     * Chave publicável do cliente que o navegador usa no app (ela é pública por desenho). Conferida ao gravar: do
+     * cliente, ativa, de produção, sem widget e com a origem do app na lista.
+     */
+    publishableKey: text('publishable_key'),
     defaultLocale: text('default_locale').notNull(),
     enabled: boolean('enabled').notNull().default(true),
     createdAt: createdAt(),

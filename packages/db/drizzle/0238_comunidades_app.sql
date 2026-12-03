@@ -29,6 +29,7 @@ CREATE TABLE "community"."app_site" (
 	"primary_color" text NOT NULL,
 	"accent_color" text,
 	"login_url" text NOT NULL,
+	"publishable_key" text,
 	"default_locale" text NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

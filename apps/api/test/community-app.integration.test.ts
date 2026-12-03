@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
+import { closeDb, createDb, createPublishableKey, runMigrations, type Database } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 
@@ -218,6 +218,50 @@ describe('App da Comunidade', () => {
     // sair encerra a sessão
     expect((await internal('sessions/revoke', { host: `clube-a.${BASE}`, session })).statusCode).toBe(204);
     expect((await internal('sessions/profiles', { host: `clube-a.${BASE}`, session })).statusCode).toBe(401);
+  });
+
+  it('a chave publicável do app tem de ser do cliente, sem widget e aceitar a origem do app', async () => {
+    const k = await tenantKey('app-k', ['communities']);
+    const other = await tenantKey('app-k2', ['communities']);
+    const put = (publishable_key: string | null) =>
+      app.inject({
+        method: 'PUT',
+        url: '/v1/community-app/site',
+        headers: { 'x-galaxie-key': k.key },
+        payload: {
+          slug: 'clube-k',
+          brand_name: 'K',
+          primary_color: '#112233',
+          login_url: 'https://k.example.org/login',
+          publishable_key,
+        },
+      });
+    const good = await createPublishableKey(db, {
+      tenantId: k.id,
+      name: 'app',
+      allowedOrigins: [`https://*.${BASE}`],
+    });
+    const wrongOrigin = await createPublishableKey(db, {
+      tenantId: k.id,
+      name: 'site',
+      allowedOrigins: ['https://k.example.org'],
+    });
+    const ofOther = await createPublishableKey(db, {
+      tenantId: other.id,
+      name: 'app',
+      allowedOrigins: [`https://clube-k.${BASE}`],
+    });
+    for (const bad of [wrongOrigin.key, ofOther.key, 'gs_pk_live_nada']) {
+      const res = await put(bad);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errors[0].path).toBe('publishable_key');
+    }
+    const ok = await put(good.key);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().data.publishable_key).toBe(good.key);
+    expect((await internal('sites/resolve', { host: `clube-k.${BASE}` })).json().data.publishable_key).toBe(
+      good.key,
+    );
   });
 
   it('código vence em 60 s e o subdomínio é de um cliente só', async () => {

@@ -1,5 +1,5 @@
 {
-  "id": "a8089829-1462-4589-93db-896c0d0fb1c9",
+  "id": "1737b46e-36a9-4813-941c-05c6ce1ac7e8",
   "prevId": "77ec0240-92d4-451a-b70f-76cfe9e6edb6",
   "version": "7",
   "dialect": "postgresql",
@@ -31601,6 +31601,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "publishable_key": {
+          "name": "publishable_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "default_locale": {
           "name": "default_locale",

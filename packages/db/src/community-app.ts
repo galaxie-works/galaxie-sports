@@ -47,6 +47,8 @@ export interface CommunityAppSiteInput {
   primaryColor: string;
   accentColor: string | null;
   loginUrl: string;
+  /** Chave publicável (pública) que o navegador usa no app; null até o cliente informar. */
+  publishableKey: string | null;
   defaultLocale: string;
   enabled: boolean;
 }
@@ -77,6 +79,7 @@ const siteColumns = {
   primaryColor: communityAppSite.primaryColor,
   accentColor: communityAppSite.accentColor,
   loginUrl: communityAppSite.loginUrl,
+  publishableKey: communityAppSite.publishableKey,
   defaultLocale: communityAppSite.defaultLocale,
   enabled: communityAppSite.enabled,
   updatedAt: communityAppSite.updatedAt,

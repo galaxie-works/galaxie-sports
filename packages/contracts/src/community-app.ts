@@ -37,6 +37,16 @@ export const CommunityAppSiteBody = z
           'Página de login do cliente. O app manda para cá quem não tem sessão, com `return_to` (o caminho do app); ' +
           'depois do login, o servidor do cliente pede o código e redireciona para o app.',
       }),
+    publishable_key: z
+      .string()
+      .max(200)
+      .nullable()
+      .default(null)
+      .meta({
+        description:
+          'Chave publicável de produção do cliente, sem widget, com a origem do app (`url`) na lista de origens. O ' +
+          'navegador do torcedor usa esta chave para ler a API. Sem ela, o app só mostra a entrada.',
+      }),
     default_locale: z.enum(COMMUNITY_APP_LOCALES).default('pt-BR'),
     enabled: z.boolean().default(true),
   })
@@ -57,6 +67,7 @@ export const CommunityAppSite = z
     primary_color: z.string(),
     accent_color: z.string().nullable(),
     login_url: z.string(),
+    publishable_key: z.string().nullable(),
     default_locale: z.enum(COMMUNITY_APP_LOCALES),
     enabled: z.boolean(),
     updated_at: z.string(),
@@ -136,7 +147,7 @@ export const communityAppPaths: ZodOpenApiPathsObject = {
       requestBody: { content: json(CommunityAppSiteBody) },
       responses: {
         '200': { description: 'Site gravado', content: json(CommunityAppSiteResponse) },
-        '400': problem('Campo inválido'),
+        '400': problem('Campo inválido, ou chave publicável que não serve ao app'),
         '409': problem('Subdomínio em uso por outro cliente'),
         ...errors,
       },
