@@ -2,7 +2,7 @@
 
 import { Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -73,8 +73,11 @@ const COMMON = '__common';
 function useText() {
   const { locale } = useI18n();
   const lang: Lang = locale === 'en' ? 'en' : locale.startsWith('es') ? 'es' : 'pt';
-  return (v: I18n) => v[lang] ?? v.pt ?? v.es ?? v.en ?? '';
+  return useCallback((v: I18n) => v[lang] ?? v.pt ?? v.es ?? v.en ?? '', [lang]);
 }
+
+/** Curada quando a Conquista ou algum Degrau dela passou pela curadoria. */
+const isCurated = (a: CurationItemView) => a.curatedAt !== null || a.steps.some((s) => s.curatedAt !== null);
 
 /**
  * Ajustes → Engajamento → Gamificação (#910): o Catálogo de Conquistas com filtros (esporte, situação e busca), em
@@ -120,7 +123,7 @@ export function CatalogCurationPanel({
             ? a.active
             : status === 'inactive'
               ? !a.active
-              : a.curatedAt !== null,
+              : isCurated(a),
       )
       .filter(
         (a) =>
@@ -197,7 +200,7 @@ export function CatalogCurationPanel({
                   <TableHead>{T.list.family}</TableHead>
                   <TableHead>{T.list.steps}</TableHead>
                   <TableHead>{T.list.state}</TableHead>
-                  <TableHead className="sr-only">{T.list.edit}</TableHead>
+                  <TableHead className="sr-only">{T.list.actions}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -224,7 +227,7 @@ export function CatalogCurationPanel({
                             {a.inactiveSource ? ` · ${T.sources[a.inactiveSource]}` : ''}
                           </Badge>
                         )}
-                        {a.curatedAt ? <Badge variant="info-light">{T.list.curated}</Badge> : null}
+                        {isCurated(a) ? <Badge variant="info-light">{T.list.curated}</Badge> : null}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
@@ -301,7 +304,7 @@ export function CatalogCurationPanel({
       </Frame>
 
       <Dialog open={!!open} onOpenChange={(v) => (v ? null : setEditing(null))}>
-        {open ? <CurationDialog key={`${open.id}:${open.updatedAt}`} item={open} /> : null}
+        {open ? <CurationDialog key={open.id} item={open} /> : null}
       </Dialog>
     </div>
   );
@@ -316,6 +319,8 @@ function useSave() {
       const r = await fn();
       if (!r.ok) {
         toast.error(r.error ?? t.catalogCuration.errors.generic);
+        // versão velha (outra pessoa mudou): a lista recarrega e o diálogo pega a versão nova
+        router.refresh();
         return;
       }
       toast.success(t.catalogCuration.edit.saved);
@@ -344,6 +349,8 @@ function CurationDialog({ item }: { item: CurationItemView }) {
   const { pending, save } = useSave();
   // a versão anda a cada gravação: a próxima confere a nova (a lista recarrega por trás)
   const [version, setVersion] = useState(item.updatedAt);
+  // a lista recarregada traz a versão do banco (também depois de um erro de versão velha)
+  useEffect(() => setVersion(item.updatedAt), [item.updatedAt]);
   const [name, setName] = useState<Record<Lang, string>>({
     pt: item.name.pt ?? '',
     es: item.name.es ?? '',

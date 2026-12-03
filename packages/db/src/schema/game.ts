@@ -370,7 +370,7 @@ export const gameCatalogRevision = game.table(
     id: uuid('id').primaryKey().defaultRandom(),
     achievementId: text('achievement_id')
       .notNull()
-      .references(() => gameCatalogAchievement.id, { onDelete: 'cascade' }),
+      .references(() => gameCatalogAchievement.id, { onDelete: 'restrict' }),
     /** Degrau do limite mudado; null = mudança na Conquista. */
     step: smallint('step'),
     /** `galaxie:<id do usuário>`. */

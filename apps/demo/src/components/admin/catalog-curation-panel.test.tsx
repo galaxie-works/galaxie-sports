@@ -42,7 +42,13 @@ const base: Omit<Item, 'id' | 'name'> = {
   steps: [step(1, 3, 2), step(2, 10)],
 };
 const ITEMS: Item[] = [
-  { ...base, id: 'predictions.correct', name: { pt: 'Palpiteiro', es: 'Pronosticador', en: 'Predictor' } },
+  {
+    ...base,
+    id: 'predictions.correct',
+    name: { pt: 'Palpiteiro', es: 'Pronosticador', en: 'Predictor' },
+    // só o limite de um Degrau passou pela curadoria
+    steps: [step(1, 3, 2), { ...step(2, 10), curatedAt: '2026-12-03T00:00:00.000Z' }],
+  },
   {
     ...base,
     id: 'consumption.recap',
@@ -104,6 +110,14 @@ describe('curadoria do Catálogo em Ajustes (#910)', () => {
       active: true,
       reason: 'voltou',
     });
+  });
+
+  it('conta como curada a Conquista em que só um Degrau mudou', () => {
+    renderPanel();
+    const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Palpiteiro'))!;
+    expect(within(row).getByText(T.list.curated)).toBeTruthy();
+    const other = screen.getAllByRole('row').find((r) => r.textContent?.includes('Artilheiro'))!;
+    expect(within(other).queryByText(T.list.curated)).toBeNull();
   });
 
   it('o limite de um Degrau que já tem Perfil fica travado', () => {

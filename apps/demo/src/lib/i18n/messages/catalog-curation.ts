@@ -24,6 +24,7 @@ export default defineMessages(
       count: '{n} de {total}',
       empty: 'Nenhuma Conquista com esses filtros.',
       edit: 'Editar {name}',
+      actions: 'Ações',
     },
     sources: {
       engine: 'O motor ainda não conta',
@@ -106,6 +107,7 @@ export default defineMessages(
         count: '{n} of {total}',
         empty: 'No achievement matches these filters.',
         edit: 'Edit {name}',
+        actions: 'Actions',
       },
       sources: {
         engine: 'The engine does not count it yet',
@@ -189,6 +191,7 @@ export default defineMessages(
         count: '{n} de {total}',
         empty: 'Ningún logro con estos filtros.',
         edit: 'Editar {name}',
+        actions: 'Acciones',
       },
       sources: {
         engine: 'El motor todavía no lo cuenta',

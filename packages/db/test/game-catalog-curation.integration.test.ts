@@ -10,6 +10,7 @@ import {
   setCatalogStepThreshold,
   updateCatalogText,
 } from '../src/game-panel.js';
+import { cleanCatalogText } from '../src/game-catalog-curation.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -117,6 +118,10 @@ describe('curadoria do Catálogo (#910)', () => {
         }),
       ),
     ).toBe('invalid_text');
+    // caractere invisível (largura zero) também não passa
+    expect(() =>
+      cleanCatalogText({ name: { pt: 'Pal\u200bpiteiro', es: 'X', en: 'X' }, description: {} }),
+    ).toThrow(CatalogCurationFailure);
   });
 
   it('desliga pela curadoria e liga de volta; a desligada por falta de dado não liga pela tela', async () => {

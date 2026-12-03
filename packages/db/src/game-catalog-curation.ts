@@ -6,7 +6,7 @@
  *   (`engine`) ou por falta de dado (`data`) mostra o motivo e só liga por migration do importador.
  * - O limite só muda enquanto nenhum Perfil tiver o Degrau (`step_grant`): baixar concederia na próxima contagem e
  *   subir não tiraria o que já saiu. Os limites ficam crescentes do Degrau 1 ao 5.
- * - Toda mudança grava `curated_at` (o importador não sobrescreve) e uma linha em `game.catalog_revision`, com o
+ * - Toda mudança grava `curated_at` (o importador do #1275 deixa de sobrescrever essa linha) e uma linha em `game.catalog_revision`, com o
  *   antes, o depois, quem e o porquê. A gravação confere a versão lida (`updated_at`) para não pisar em outra pessoa.
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
@@ -162,7 +162,9 @@ export function cleanCatalogText(input: { name: GameI18n; description: GameI18n 
 } {
   const name = {} as Required<GameI18n>;
   const description: GameI18n = {};
-  const bad = (v: string) => /[\u0000-\u001f\u007f]/.test(v);
+  // controle, e também os invisíveis (largura zero e direção do texto), que esconderiam texto num nome público
+  // eslint-disable-next-line no-control-regex -- barra caracteres de controle de propósito
+  const bad = (v: string) => /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(v);
   for (const l of LANGS) {
     const n = String(input.name?.[l] ?? '')
       .trim()
@@ -185,7 +187,7 @@ async function lockAchievement(tx: Tx, id: string, expectedUpdatedAt: Date) {
     .select()
     .from(gameCatalogAchievement)
     .where(eq(gameCatalogAchievement.id, id))
-    .for('update');
+    .for('no key update');
   if (!row) throw new CatalogCurationFailure('not_found');
   // a tela leu outra versão: alguém mudou no meio (o milissegundo basta; o banco guarda microssegundo)
   if (Math.abs(row.updatedAt.getTime() - expectedUpdatedAt.getTime()) >= 1)
@@ -302,6 +304,8 @@ export async function setCatalogStepThreshold(
       .from(gameStepGrant)
       .where(and(eq(gameStepGrant.achievementId, row.id), eq(gameStepGrant.step, input.step)))
       .limit(1);
+    // janela conhecida: o motor lê os limites sem trava e pode conceder pelo limite antigo no mesmo instante; o
+    // step_grant guarda o limite da época, e a trava conjunta com o motor está na issue de acompanhamento
     if (grant) throw new CatalogCurationFailure('step_granted');
     await tx
       .update(gameCatalogStep)
