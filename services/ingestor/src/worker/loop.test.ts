@@ -6,7 +6,7 @@ import { TaskWorker, type TaskProcess, type TaskProcessExit, type WorkerDeps } f
 
 const log = createLogger({ service: 'test', level: 'silent' });
 
-const task = (id: string, type = 'exemplo.eco'): QueueTask => ({
+const task = (id: string, type = 'example.echo'): QueueTask => ({
   id,
   type,
   params: {},
@@ -74,22 +74,34 @@ afterEach(() => {
 
 describe('workerConfig', () => {
   it('concorrência por tipo pelo env, o espelho com 2, 0 tira o tipo; valor inválido fica no padrão', () => {
-    const types = ['exemplo.eco', 'assets.espelhar', 'carga.historica'];
-    expect(concurrencyVar('assets.espelhar')).toBe('WORKER_CONCURRENCY_ASSETS_ESPELHAR');
+    const types = ['example.echo', 'assets.mirror', 'load.historical'];
+    expect(concurrencyVar('assets.mirror')).toBe('WORKER_CONCURRENCY_ASSETS_MIRROR');
     const c = workerConfig(types, {
-      WORKER_CONCURRENCY_CARGA_HISTORICA: '0',
-      WORKER_CONCURRENCY_EXEMPLO_ECO: 'x',
+      WORKER_CONCURRENCY_LOAD_HISTORICAL: '0',
+      WORKER_CONCURRENCY_EXAMPLE_ECHO: 'x',
       WORKER_MAX_TASKS: '3',
       WORKER_DRAIN_S: '45',
       WORKER_ID: 'w-a',
     });
-    expect(c.concurrency).toEqual({ 'exemplo.eco': 1, 'assets.espelhar': 2 });
+    expect(c.concurrency).toEqual({ 'example.echo': 1, 'assets.mirror': 2 });
     expect(c.maxTasks).toBe(3);
     expect(c.drainMs).toBe(45_000);
     expect(c.heapMb).toBe(160);
     expect(c.opsPort).toBe(8080);
     expect(c.workerId).toBe('w-a');
-    expect(c.invalid).toEqual(['WORKER_CONCURRENCY_EXEMPLO_ECO']);
+    expect(c.invalid).toEqual(['WORKER_CONCURRENCY_EXAMPLE_ECHO']);
+  });
+
+  it('vale a variável do nome antigo do tipo quando a do novo não está no env (#633)', () => {
+    const types = ['assets.mirror', 'load.historical', 'example.echo'];
+    const c = workerConfig(types, {
+      WORKER_CONCURRENCY_ASSETS_ESPELHAR: '0',
+      WORKER_CONCURRENCY_CARGA_HISTORICA: '3',
+      WORKER_CONCURRENCY_EXAMPLE_ECHO: '2',
+      WORKER_CONCURRENCY_EXEMPLO_ECO: '5',
+    });
+    expect(c.concurrency).toEqual({ 'load.historical': 3, 'example.echo': 2 });
+    expect(c.invalid).toEqual([]);
   });
 });
 
@@ -99,21 +111,25 @@ describe('TaskWorker', () => {
     const queue = [task('a')];
     const { deps, procs } = harness(queue);
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 2, drainMs: 60_000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 2, drainMs: 60_000 },
       deps,
     );
     void w.start();
     await tick();
     expect(deps.spawn).toHaveBeenCalledTimes(1);
-    expect(w.state()).toMatchObject({ idle: false, draining: false, task: { id: 'a', type: 'exemplo.eco' } });
-    expect(w.runningByType()).toEqual({ 'exemplo.eco': 1 });
+    expect(w.state()).toMatchObject({
+      idle: false,
+      draining: false,
+      task: { id: 'a', type: 'example.echo' },
+    });
+    expect(w.runningByType()).toEqual({ 'example.echo': 1 });
     // vaga do tipo cheia: não toma de novo enquanto o filho roda
     await tick(15_000);
     expect(deps.take).toHaveBeenCalledTimes(1);
     procs.get('a')!.exit({ result: 'done', exitCode: 0, signal: null });
     await tick();
     expect(w.state().idle).toBe(true);
-    expect(deps.observe).toHaveBeenCalledWith('exemplo.eco', 'done', expect.any(Number));
+    expect(deps.observe).toHaveBeenCalledWith('example.echo', 'done', expect.any(Number));
     // fila vazia: 1 s, 2 s, 4 s, 8 s, 10 s…
     const calls = deps.take.mock.calls.length;
     await tick(1000);
@@ -131,7 +147,7 @@ describe('TaskWorker', () => {
     const timers = vi.spyOn(globalThis, 'setTimeout');
     const { deps } = harness([]);
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000, idleMinMs: 12_345 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000, idleMinMs: 12_345 },
       deps,
     );
     void w.start();
@@ -147,21 +163,42 @@ describe('TaskWorker', () => {
   it('respeita a vaga por tipo e o teto geral', async () => {
     vi.useFakeTimers();
     const queue = [
-      task('e1', 'assets.espelhar'),
-      task('e2', 'assets.espelhar'),
-      task('e3', 'assets.espelhar'),
+      task('e1', 'assets.mirror'),
+      task('e2', 'assets.mirror'),
+      task('e3', 'assets.mirror'),
       task('x'),
     ];
     const { deps } = harness(queue);
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'assets.espelhar': 2, 'exemplo.eco': 1 }, maxTasks: 3, drainMs: 1000 },
+      { workerId: 'w1', concurrency: { 'assets.mirror': 2, 'example.echo': 1 }, maxTasks: 3, drainMs: 1000 },
       deps,
     );
     void w.start();
     await tick(5000);
-    expect(w.runningByType()).toEqual({ 'assets.espelhar': 2, 'exemplo.eco': 1 });
+    expect(w.runningByType()).toEqual({ 'assets.mirror': 2, 'example.echo': 1 });
     expect(queue.map((t) => t.id)).toEqual(['e3']);
-    expect(deps.take).toHaveBeenLastCalledWith(['exemplo.eco']);
+    // a vaga do tipo também toma a tarefa que entrou na fila com o nome antigo (#633)
+    expect(deps.take).toHaveBeenLastCalledWith(['example.echo', 'exemplo.eco']);
+    void w.drain();
+    await tick(10_000);
+  });
+
+  it('tarefa com o nome antigo do tipo ocupa a vaga do nome novo (#633)', async () => {
+    vi.useFakeTimers();
+    const queue = [
+      task('old', 'assets.espelhar'),
+      task('new', 'assets.mirror'),
+      task('more', 'assets.mirror'),
+    ];
+    const { deps } = harness(queue);
+    const w = new TaskWorker(
+      { workerId: 'w1', concurrency: { 'assets.mirror': 2 }, maxTasks: 3, drainMs: 1000 },
+      deps,
+    );
+    void w.start();
+    await tick(5000);
+    expect(w.runningByType()).toEqual({ 'assets.mirror': 2 });
+    expect(queue.map((t) => t.id)).toEqual(['more']);
     void w.drain();
     await tick(10_000);
   });
@@ -170,7 +207,7 @@ describe('TaskWorker', () => {
     vi.useFakeTimers();
     const { deps, procs } = harness([task('a')], { renewOk: true });
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000 },
       deps,
     );
     void w.start();
@@ -186,7 +223,7 @@ describe('TaskWorker', () => {
     await tick();
     expect(deps.release).not.toHaveBeenCalled();
     expect(deps.fail).not.toHaveBeenCalled();
-    expect(deps.observe).toHaveBeenCalledWith('exemplo.eco', 'lost', expect.any(Number));
+    expect(deps.observe).toHaveBeenCalledWith('example.echo', 'lost', expect.any(Number));
     await w.drain();
   });
 
@@ -194,7 +231,7 @@ describe('TaskWorker', () => {
     vi.useFakeTimers();
     const { deps, procs } = harness([task('a')]);
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000 },
       deps,
     );
     void w.start();
@@ -205,7 +242,7 @@ describe('TaskWorker', () => {
       expect.objectContaining({ id: 'a' }),
       expect.stringContaining('código 134'),
     );
-    expect(deps.observe).toHaveBeenCalledWith('exemplo.eco', 'retry', expect.any(Number));
+    expect(deps.observe).toHaveBeenCalledWith('example.echo', 'retry', expect.any(Number));
     await w.drain();
   });
 
@@ -214,7 +251,7 @@ describe('TaskWorker', () => {
     const queue = [task('a'), task('b')];
     const { deps, procs } = harness(queue, { onStop: 'ignore' });
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000 },
       deps,
     );
     void w.start();
@@ -231,7 +268,7 @@ describe('TaskWorker', () => {
     await drained;
     expect(p.signals).toEqual([]);
     expect(deps.release).not.toHaveBeenCalled();
-    expect(deps.observe).toHaveBeenCalledWith('exemplo.eco', 'released', expect.any(Number));
+    expect(deps.observe).toHaveBeenCalledWith('example.echo', 'released', expect.any(Number));
     expect(deps.take).toHaveBeenCalledTimes(1);
     expect(queue.map((t) => t.id)).toEqual(['b']);
     expect(w.state()).toMatchObject({ idle: true, draining: true });
@@ -241,7 +278,7 @@ describe('TaskWorker', () => {
     vi.useFakeTimers();
     const { deps, procs } = harness([task('a')], { onStop: 'ignore' });
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000, killGraceMs: 5000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000, killGraceMs: 5000 },
       deps,
     );
     void w.start();
@@ -254,14 +291,14 @@ describe('TaskWorker', () => {
     expect(procs.get('a')!.signals).toEqual(['SIGTERM']);
     expect(deps.release).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
     expect(deps.fail).not.toHaveBeenCalled();
-    expect(deps.observe).toHaveBeenCalledWith('exemplo.eco', 'released', expect.any(Number));
+    expect(deps.observe).toHaveBeenCalledWith('example.echo', 'released', expect.any(Number));
   });
 
   it('tarefa tomada depois do SIGTERM volta à fila sem começar', async () => {
     vi.useFakeTimers();
     const { deps } = harness([]);
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 60_000 },
+      { workerId: 'w1', concurrency: { 'example.echo': 1 }, maxTasks: 1, drainMs: 60_000 },
       deps,
     );
     deps.take.mockImplementationOnce(async () => {
@@ -278,7 +315,13 @@ describe('TaskWorker', () => {
     const { deps } = harness([task('a')]);
     deps.take.mockRejectedValueOnce(new Error('conexão recusada'));
     const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'exemplo.eco': 1 }, maxTasks: 1, drainMs: 1000, errorBackoffMs: 5000 },
+      {
+        workerId: 'w1',
+        concurrency: { 'example.echo': 1 },
+        maxTasks: 1,
+        drainMs: 1000,
+        errorBackoffMs: 5000,
+      },
       deps,
     );
     void w.start();

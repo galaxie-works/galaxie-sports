@@ -37,7 +37,7 @@ const { values } = parseArgs({
 
 const db = dbFromEnv();
 try {
-  const llm = values.plan ? null : await llmOrNull(values['sem-llm'], db, 'context');
+  const llm = values.plan ? null : await llmOrNull(values['sem-llm'], db, 'context', 'context');
   const lookback = intFlag(values.horas, 'horas');
   const tier = intFlag(values.tier, 'tier');
   const limit = intFlag(values.limite, 'limite');

@@ -43,7 +43,7 @@ import {
   type CommunityRow,
   type Database,
 } from '@galaxie/db';
-import { needsNewAcceptance, screen, screenNotice } from '@galaxie/engage';
+import { AGE_ADULT, needsNewAcceptance, screen, screenNotice } from '@galaxie/engage';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
@@ -66,7 +66,7 @@ const WRITE_INTERVAL_S = 10;
 const DEFAULT_HISTORY_DAYS = 730;
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Envio recusado', detail, {
+  new ProblemError(409, 'CONFLICT', 'Post refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -138,7 +138,7 @@ export async function communityFeedRoutes(
     await gate.requireModule(fan.tenantId);
     const c = await gate.activeCommunity(fan.tenantId, communityId, fan.locale);
     const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
-    if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para ver e participar do Feed.');
+    if (!standing.member) throw refuse('not_member', 'Join the Community to see and take part in the Feed.');
     return { c, acceptedTermsVersion: standing.acceptedTermsVersion };
   }
 
@@ -173,7 +173,7 @@ export async function communityFeedRoutes(
   ) {
     const database = db();
     if (needsNewAcceptance(c.termsVersion, acceptedTermsVersion))
-      throw refuse('terms_required', 'Aceite a versão nova dos termos da Comunidade antes de escrever.');
+      throw refuse('terms_required', 'Accept the new version of the Community terms before writing.');
     const at = now();
     const [profile, sanctions, last, lists] = await Promise.all([
       readFan(database, fan.tenantId, fan.profileId),
@@ -186,17 +186,17 @@ export async function communityFeedRoutes(
       lastWriteAt(database, fan.tenantId, c.id, fan.profileId),
       moderation!.forTenant(fan.tenantId),
     ]);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     // a faixa do banco vale sobre a do token (mudou depois de o token sair)
     if (profile.ageBand !== '18plus')
-      throw refuse('age_band', 'Só maiores de 18 anos escrevem nas Comunidades.');
+      throw refuse('age_band', `Only people aged ${AGE_ADULT} or over write in Communities.`);
     const here = (s: { scope: string; scopeId: string | null }) =>
       s.scope === 'tenant' || (s.scope === 'community' && s.scopeId === c.id);
     const blocking = sanctions.find(
       (s) => here(s) && (s.level === 'suspension' || s.level === 'ban' || (s.level === 'mute' && !s.hidden)),
     );
     if (blocking)
-      throw refuse('sanctioned', 'Você não pode escrever agora. Veja suas punições no seu Perfil.');
+      throw refuse('sanctioned', 'You cannot write right now. See your sanctions in your Profile.');
     const shadowMuted = sanctions.some((s) => here(s) && s.level === 'mute' && s.hidden);
     const text = raw.trim();
     const screened = screen(
@@ -212,7 +212,7 @@ export async function communityFeedRoutes(
       throw new ProblemError(
         429,
         'RATE_LIMITED',
-        'Devagar',
+        'Slow down',
         screenNotice(screened, fan.locale) ?? undefined,
         {
           headers: { 'retry-after': String(screened.retryAfterS ?? WRITE_INTERVAL_S) },
@@ -220,8 +220,8 @@ export async function communityFeedRoutes(
       );
     if (screened.action === 'block')
       throw problems.invalidParams(
-        [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Texto não permitido.' }],
-        'Texto recusado pelas regras da Comunidade.',
+        [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Text not allowed.' }],
+        'Text refused by the Community rules.',
       );
     const visibility: 'public' | 'shadow' = screened.action === 'shadow' || shadowMuted ? 'shadow' : 'public';
     const flags = [
@@ -264,7 +264,8 @@ export async function communityFeedRoutes(
     const { communityId } = parseInput(CommunityParams, request.params);
     const body = parseInput(CommunityPostBody, request.body);
     const { c, acceptedTermsVersion } = await asMember(fan, communityId);
-    if (!c.memberPosts) throw refuse('member_posts_off', 'Nesta Comunidade, só a equipe publica no Feed.');
+    if (!c.memberPosts)
+      throw refuse('member_posts_off', 'In this Community, only the staff posts in the Feed.');
     const w = await screenWrite(fan, c, acceptedTermsVersion, body.body);
     const saved = await insertPost(db(), {
       tenantId: fan.tenantId,
@@ -350,7 +351,7 @@ export async function communityFeedRoutes(
           now: now(),
         });
         if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-          throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+          throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
         const likes = await setReaction(db(), {
           tenantId: fan.tenantId,
           postId,

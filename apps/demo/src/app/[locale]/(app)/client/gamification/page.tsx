@@ -1,4 +1,6 @@
+import { Trophy } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { LoadingStatus } from '@/components/app-shell/loading-status';
@@ -6,6 +8,7 @@ import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ClientArea } from '@/components/client/client-area';
 import { GamificationPanel } from '@/components/client/gamification-panel';
+import { Button } from '@/components/ui/button';
 import { gamificationOverview } from '@/lib/client/gamification';
 import { getT } from '@/lib/i18n/server';
 
@@ -41,7 +44,17 @@ export default async function ClientGamificationPage({
         title={t.gamification.title}
         kind="cliente"
         parents={[{ path: '/client', label: t.client.title, kind: 'cliente' }]}
-      />
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          render={<Link href="/client/gamification/campaigns" />}
+          nativeButton={false}
+        >
+          <Trophy />
+          {t.campaigns.link}
+        </Button>
+      </PageHeader>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
         {/* Lê a sessão (headers): fica fora do shell estático. */}
         <Suspense
