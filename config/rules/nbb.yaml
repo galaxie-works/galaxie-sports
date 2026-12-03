@@ -1,0 +1,34 @@
+# NBB (Brasil, basquete), temporada 2026/27 (NBB 19).
+# 18 clubes em turno e returno, 34 jogos por time na primeira fase.
+# Pontos: o regulamento dá 2 pela vitória e 1 pela derrota, mas a tabela da api-sports guarda vitórias (o
+# basquete não tem pontos numéricos no /standings). Com todos no mesmo número de jogos, 2V + D = V + jogos, então
+# a ordem e as contas de "o que está em jogo" são as mesmas: aqui a vitória vale 1.
+# 1º–16º vão às oitavas de final dos playoffs (melhor de cinco); 17º fica de fora; 18º cai para a Liga Ouro.
+# O título sai dos playoffs. Os 8 melhores do primeiro turno vão à Copa Super 8 (fora deste regulamento).
+# Desempate: não publicado nas fontes abertas; fica só o sorteio, que o motor trata como empate sem resolver.
+# A CONFERIR: regulamento da LNB (lnb.com.br) para 2026/27; as fontes abaixo são secundárias.
+# Revise a cada temporada.
+slug: nbb
+name: NBB
+format: league
+
+standings:
+  points: { win: 1, draw: 0, loss: 0, draws: false }
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 18
+  matches_per_team: 34
+  meetings_per_pair: 2
+  title: false
+  zones:
+    - { id: round_of_16, kind: playoff, from: 1, to: 16 }
+    - { id: relegation, kind: relegation, from: 18, to: 18 }
+
+knockout: null
+
+sources:
+  - https://lnb.com.br
+  - https://www.jb.com.br/esportes/nas-quadras/2026/10/1061263-sobe-a-bola-para-o-nbb-19.html
+  - https://www.lance.com.br/nbb/corinthians-abre-temporada-2026-27-do-nbb-veja-tabela.html

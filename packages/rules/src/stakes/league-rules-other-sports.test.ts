@@ -34,6 +34,7 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     ['del', 14, 52, 3, false],
     ['top-14', 14, 26, 5, true],
     ['handball-bundesliga', 18, 34, 2, true],
+    ['nbb', 18, 34, 1, false],
   ] as const)('%s: %i times, %i jogos, até %i pontos por jogo', async (slug, teams, matches, max, draws) => {
     const r = await loadCompetitionRules(slug);
     expect(r.league).toMatchObject({ teams, matchesPerTeam: matches });
@@ -84,6 +85,16 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     const r = await loadCompetitionRules('top-14');
     expect(pointsModel(r.standings.points).range.W).toEqual({ min: 4, max: 5 });
     expect(pointsModel(r.standings.points).range.L).toEqual({ min: 0, max: 1 });
+  });
+
+  it('NBB: a tabela é por vitórias; com 3 de folga a 3 jogos do fim, o 16º ainda não garante os playoffs', async () => {
+    const rows = table(18, 31, 40, 1);
+    rows[15]!.points = 18;
+    rows[16]!.points = 15;
+    rows[17]!.points = 10;
+    const codes = await homeCodes('nbb', rows, 'T16', 'T18');
+    expect(codes).not.toContain('qualifies_for_round_of_16');
+    expect(codes.some((c) => c.includes('draw'))).toBe(false);
   });
 
   it('Handball-Bundesliga: campeão pela tabela, com empate de 1 ponto', async () => {
