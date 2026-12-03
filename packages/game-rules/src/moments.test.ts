@@ -90,7 +90,8 @@ describe('entrada moment, futebol (#1277)', () => {
       momentRuleSupported(rule('football.goal', { team: 'favorite', in_extra: true }, 'at_moment') as never),
     ).toBe(true);
     expect(momentRuleSupported(rule('football.goal', { foo: 1 }) as never)).toBe(false);
-    expect(momentRuleSupported(rule('score.comeback', { team: 'any' }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('score.comeback', { team: 'any' }) as never)).toBe(true);
+    expect(momentRuleSupported(rule('nope.fact', { team: 'any' }) as never)).toBe(false);
     expect(ruleSupported(rule('football.red_card') as never)).toBe(true);
     expect(
       ruleMatches(rule('football.red_card') as never, {

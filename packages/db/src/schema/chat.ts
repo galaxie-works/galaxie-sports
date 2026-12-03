@@ -33,6 +33,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt } from './_shared.js';
 import { tenant } from './api.js';
+import { sponsor } from './engage.js';
 import { fanProfile } from './fan.js';
 
 export const chat = pgSchema('chat');
@@ -230,6 +231,89 @@ export const chatGameMessage = chat.table(
     uniqueIndex('game_message_source_uq').on(t.eventId, t.sourceKey),
     index('game_message_event_idx').on(t.eventId, t.id),
     check('game_message_kind', inList('kind', CHAT_GAME_KINDS)),
+  ],
+);
+
+/**
+ * Pico da Sala do Jogo (#987): o maior número de pessoas ligadas ao mesmo tempo na sala e quantas conexões entraram
+ * só leitura porque a faixa do cliente estourou (D6). Medido no Valkey a cada entrada e gravado de tempos em tempos
+ * (só cresce: duas instâncias gravando juntas não perdem nada). Só contagem: nenhum torcedor, sessão ou IP.
+ */
+export const chatRoomStats = chat.table(
+  'room_stats',
+  {
+    tenantId: tenantRef(),
+    /** `core.event.id`, sem chave estrangeira. */
+    eventId: uuid('event_id').notNull(),
+    peakConnections: integer('peak_connections').notNull().default(0),
+    peakAt: timestamp('peak_at', { withTimezone: true }),
+    /** Conexões que entraram só leitura pela faixa (cada reconexão conta de novo). */
+    overflowConnections: integer('overflow_connections').notNull().default(0),
+    firstOverflowAt: timestamp('first_overflow_at', { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'room_stats_pkey', columns: [t.tenantId, t.eventId] }),
+    index('room_stats_overflow_idx').on(t.tenantId, t.firstOverflowAt),
+    check('room_stats_counts', sql`${t.peakConnections} >= 0 and ${t.overflowConnections} >= 0`),
+  ],
+);
+
+/**
+ * Onde vale o patrocínio do Chat ao vivo (#985): toda sala do cliente (`tenant`), as salas de uma competição ou uma
+ * sala (o jogo). O patrocinador é o do cadastro único do cliente (#1021), que já recusa casa de aposta; aqui só o lugar,
+ * o período, a mensagem fixada do patrocinador e a cor da marca. Na sala vale o mais específico (sala, depois
+ * competição, depois o cliente inteiro), e quem vê a peça segue `sponsorVisible` (idade, país, bebida).
+ */
+export const CHAT_SPONSORSHIP_SCOPES = ['tenant', 'competition', 'room'] as const;
+export type ChatSponsorshipScope = (typeof CHAT_SPONSORSHIP_SCOPES)[number];
+
+export const chatSponsorship = chat.table(
+  'sponsorship',
+  {
+    tenantId: tenantRef(),
+    id: chatId(),
+    sponsorId: uuid('sponsor_id').notNull(),
+    scope: text('scope').$type<ChatSponsorshipScope>().notNull(),
+    /** `core.event.id` na sala de um jogo, sem chave estrangeira (o espelho reorganiza o que é dele). */
+    eventId: uuid('event_id'),
+    /** `core.competition.id` nas salas de uma competição, sem chave estrangeira. */
+    competitionId: uuid('competition_id'),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** Mensagem fixada do patrocinador no topo da sala (passa pela base de regras na gravação). */
+    pinnedText: text('pinned_text'),
+    /** Cor da marca (`#rrggbb`) na faixa do patrocinador. */
+    brandColor: text('brand_color'),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'sponsorship_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'sponsorship_sponsor_fk',
+      columns: [t.tenantId, t.sponsorId],
+      foreignColumns: [sponsor.tenantId, sponsor.id],
+    }).onDelete('cascade'),
+    index('sponsorship_event_idx').on(t.tenantId, t.eventId),
+    index('sponsorship_competition_idx').on(t.tenantId, t.competitionId),
+    check('sponsorship_scope', inList('scope', CHAT_SPONSORSHIP_SCOPES)),
+    check(
+      'sponsorship_target',
+      sql`(${t.scope} = 'room' and ${t.eventId} is not null and ${t.competitionId} is null)
+        or (${t.scope} = 'competition' and ${t.competitionId} is not null and ${t.eventId} is null)
+        or (${t.scope} = 'tenant' and ${t.eventId} is null and ${t.competitionId} is null)`,
+    ),
+    check(
+      'sponsorship_pinned_len',
+      sql`${t.pinnedText} is null or length(${t.pinnedText}) between 1 and 200`,
+    ),
+    check('sponsorship_color', sql`${t.brandColor} is null or ${t.brandColor} ~ '^#[0-9a-fA-F]{6}$'`),
+    check(
+      'sponsorship_dates',
+      sql`${t.endsAt} is null or ${t.startsAt} is null or ${t.endsAt} > ${t.startsAt}`,
+    ),
   ],
 );
 

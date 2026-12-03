@@ -233,6 +233,10 @@ export default defineMessages(
         description:
           'Módulos de torcedor do seu contrato, com a faixa contratada e o uso deste mês (atualizado a cada 5 minutos).',
         on: 'Contratado',
+        peakNear:
+          'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
+        peakOverflow:
+          'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -1343,6 +1347,10 @@ export default defineMessages(
           description:
             'Fan modules in your contract, with the contracted tier and this month’s usage (updated every 5 minutes).',
           on: 'Contracted',
+          peakNear:
+            'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
+          peakOverflow:
+            'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -2458,6 +2466,10 @@ export default defineMessages(
           description:
             'Módulos de hinchas de tu contrato, con el rango contratado y el uso de este mes (se actualiza cada 5 minutos).',
           on: 'Contratado',
+          peakNear:
+            'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
+          peakOverflow:
+            'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',

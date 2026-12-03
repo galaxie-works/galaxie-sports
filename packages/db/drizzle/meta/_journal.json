@@ -1048,7 +1048,21 @@
     {
       "idx": 149,
       "version": "7",
-      "when": 1796326210302,
+      "when": 1796325031101,
+      "tag": "0212_chat_patrocinio",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796330085020,
+      "tag": "0213_chat_pico",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796332745024,
       "tag": "0236_game_colecoes",
       "breakpoints": true
     },

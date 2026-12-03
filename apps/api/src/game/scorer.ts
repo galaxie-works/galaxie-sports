@@ -54,6 +54,7 @@ import {
   WATCHED_MIN_FRACTION,
   outcomeFromScore,
   ruleMatches,
+  MOMENT_SPORTS,
   momentMatches,
   type FootballMatch,
   type MomentRule,
@@ -461,7 +462,7 @@ export class GameScorer {
   }
 
   /**
-   * Conquistas de momento do futebol (#1277): depois da janela de correção, cada Perfil com presença num jogo
+   * Conquistas de momento (#1277 no futebol, #1278 nos outros esportes): depois da janela de correção, cada Perfil com presença num jogo
    * encerrado é avaliado uma vez (`game.moment_counted`). A regra pura (`momentMatches`) confere o fato pelos lances,
    * o time do coração e a presença (no instante do lance ou 2/3 do jogo). Cada Conquista que conta soma 1, uma vez por
    * jogo, com o Degrau, a Carta e o bônus de sempre, na mesma transação da marca.
@@ -472,7 +473,7 @@ export class GameScorer {
     const matches = new Map<string, FootballMatch | null>();
     const events = new Map<string, GameWhereEvent | null>();
     let counted = 0;
-    for (const c of await momentCandidates(this.db, { since, until })) {
+    for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
       try {
         if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
         const match = matches.get(c.eventId);

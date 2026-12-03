@@ -849,6 +849,116 @@ describe('Contagem distinct e streak (#1280)', () => {
   });
 });
 
+describe('Conquistas de momento fora do futebol (#1278)', () => {
+  it('quarto de 40 pontos na NBA, piloto que sobe 10 posições na F1 e decisão no MMA', async () => {
+    const ids = ['nba.moments.big_quarter', 'formula_1.moments.big_climb', 'mma.moments.decision'];
+    // como no futebol, as de momento só ligam depois da conferência contra jogos reais (#1276): o teste liga aqui
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+                          where id in (${sql.join(
+                            ids.map((i) => sql`${i}`),
+                            sql`, `,
+                          )})`);
+    try {
+      await db.execute(sql`insert into core.sport (slug, name) values
+        ('nba', '{"pt-BR":"NBA"}'), ('formula-1', '{"pt-BR":"Fórmula 1"}'), ('mma', '{"pt-BR":"MMA"}')
+        on conflict do nothing`);
+      const t = await tenantKey('game-moment-other', ['core_data', 'gamification']);
+      const [nbaFan, f1Fan, mmaFan, nbaRival] = [
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+        await fan(t.key),
+      ];
+      const start = new Date(Date.now() - 4 * 3_600_000);
+      const end = new Date(start.getTime() + 120 * 60_000);
+      const newEvent = async (sport: string, score: unknown) => {
+        const [row] = await db
+          .insert(event)
+          .values({ sport, startsAt: start, endsAtExpected: end, status: 'finished', score: score as never })
+          .returning({ id: event.id });
+        await db.execute(sql`insert into core.event_state_log (event_id, from_status, to_status, reason, occurred_at) values
+          (${row!.id}, 'scheduled', 'live', 'provider', ${start.toISOString()}::timestamptz),
+          (${row!.id}, 'live', 'finished', 'provider', ${end.toISOString()}::timestamptz)`);
+        return row!.id;
+      };
+      const people = async (sport: string, kind: 'club' | 'driver' | 'fighter', names: string[]) =>
+        db
+          .insert(participant)
+          .values(names.map((name) => ({ sport, kind, name })))
+          .returning({ id: participant.id });
+      // NBA: a casa fez 40 no 1º quarto
+      const [lakers, celtics] = await people('nba', 'club', ['Casa NBA', 'Fora NBA']);
+      const nba = await newEvent('nba', {
+        home: 110,
+        away: 100,
+        periods: {
+          q1: { home: 40, away: 20 },
+          q2: { home: 20, away: 30 },
+          q3: { home: 25, away: 25 },
+          q4: { home: 25, away: 25 },
+        },
+      });
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                            values (${nba}, ${lakers!.id}, 'home'), (${nba}, ${celtics!.id}, 'away')`);
+      // F1: largou em 15º e terminou em 3º
+      const drivers = await people('formula-1', 'driver', ['P1', 'P2', 'P3']);
+      const f1 = await newEvent('formula-1', null);
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side, position, result) values
+        (${f1}, ${drivers[0]!.id}, 'grid', 1, '{"grid":1,"pits":2}'),
+        (${f1}, ${drivers[1]!.id}, 'grid', 2, '{"grid":2,"pits":2}'),
+        (${f1}, ${drivers[2]!.id}, 'grid', 3, '{"grid":15,"pits":1}')`);
+      // MMA: vitória por pontos (decisão)
+      const fighters = await people('mma', 'fighter', ['Vermelho', 'Azul']);
+      const mma = await newEvent('mma', null);
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side) values
+        (${mma}, ${fighters[0]!.id}, 'corner_red'), (${mma}, ${fighters[1]!.id}, 'corner_blue')`);
+      await db.execute(sql`insert into core.sport_event_detail (event_id, sport, provider, provider_event_id, kind, summary, detail)
+        values (${mma}, 'mma', 'api-sports', ${'t-' + mma}, 'fight', '{}',
+                '{"result":{"won_type":"Points","round":3,"minute":"5:00"}}')`);
+      const setFavorite = async (externalProfileId: string, team: string) =>
+        db.execute(
+          sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
+        );
+      await setFavorite(nbaFan.profile, lakers!.id);
+      await setFavorite(nbaRival.profile, celtics!.id);
+      const watch = async (externalProfileId: string, ev: string) =>
+        db.execute(sql`
+          insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+          select p.tenant_id, p.id, ${ev}::uuid, ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz,
+                 ${start.toISOString()}::timestamptz
+            from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${externalProfileId}`);
+      await watch(nbaFan.profile, nba);
+      await watch(nbaRival.profile, nba); // torce para o time que levou o quarto de 40: não conta
+      await watch(f1Fan.profile, f1);
+      await watch(mmaFan.profile, mma);
+      clock = Date.now() + 120_000;
+      await scorer.sweep();
+      const got = await db.execute<{ ext: string; achievement_id: string }>(sql`
+        select p.external_profile_id as ext, ap.achievement_id
+          from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and ap.season = 'all' and ap.achievement_id like '%.moments.%'`);
+      expect([...got].map((g) => `${g.ext}:${g.achievement_id}`).sort()).toEqual(
+        [
+          `${nbaFan.profile}:nba.moments.big_quarter`,
+          `${f1Fan.profile}:formula_1.moments.big_climb`,
+          `${mmaFan.profile}:mma.moments.decision`,
+        ].sort(),
+      );
+      const [marks] = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from game.moment_counted where tenant_id = ${t.id}`,
+      );
+      expect(marks!.n).toBe(4);
+    } finally {
+      await db.execute(sql`update game.catalog_achievement set active = false,
+                             inactive_reason = 'Importada inativa: falta conferir o fato contra jogos reais da base (#1276).'
+                            where id in (${sql.join(
+                              ids.map((i) => sql`${i}`),
+                              sql`, `,
+                            )})`);
+    }
+  });
+});
+
 describe('Antifraude (#934)', () => {
   it('Palpites iguais em bloco na mesma Conta viram alerta; confirmar congela e liberar solta', async () => {
     const t = await tenantKey('game-fraude', ['core_data', 'gamification']);
