@@ -1161,11 +1161,12 @@ export async function whereEvent(
 export const EVENTS_BETWEEN_CAP = 2000;
 
 /**
- * Eventos já começados do esporte entre dois instantes (inclusivo, fora os `excludeIds`), com o contexto do `where`,
+ * Eventos já começados do esporte entre dois instantes, com o contexto do `where`,
  * para a sequência `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a
  * sequência. Entram também os que ainda não encerraram (atrasado, suspenso, ao vivo): quando eles fecharem, a marca
- * deles já é mais antiga e não conta, então só zerar agora evita contar a mais. Inclusivo porque dois eventos podem
- * começar no mesmo horário. `competitionIds` corta antes no banco. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
+ * deles já é mais antiga e não conta, então só zerar agora evita contar a mais. Dois eventos podem começar no mesmo
+ * horário: com `afterId`/`beforeId` o limite é o par (início, id), a mesma ordem da marca `ISO|id`, e o evento do
+ * mesmo horário que já entrou na sequência não volta como perdido. `competitionIds` corta antes no banco. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
  */
 export async function finishedEventsBetween(
   db: Pick<Database, 'execute'>,
@@ -1173,16 +1174,20 @@ export async function finishedEventsBetween(
     sport: string;
     after: Date;
     before: Date;
+    /** Com o id, o limite é o par (início, id): no mesmo horário só entram os eventos depois (ou antes) dele. */
+    afterId?: string;
+    beforeId?: string;
     competitionIds?: readonly string[];
-    excludeIds?: readonly string[];
   },
 ): Promise<GameWhereEvent[]> {
-  const exclude = input.excludeIds?.length
-    ? sql`and e.id not in (${sql.join(
-        input.excludeIds.map((id) => sql`${id}::uuid`),
-        sql`, `,
-      )})`
-    : sql``;
+  const after = input.after.toISOString();
+  const before = input.before.toISOString();
+  const lower = input.afterId
+    ? sql`(e.starts_at, e.id) > (${after}::timestamptz, ${input.afterId}::uuid)`
+    : sql`e.starts_at >= ${after}::timestamptz`;
+  const upper = input.beforeId
+    ? sql`(e.starts_at, e.id) < (${before}::timestamptz, ${input.beforeId}::uuid)`
+    : sql`e.starts_at <= ${before}::timestamptz`;
   const byCompetition = input.competitionIds?.length
     ? sql`and e.competition_id in (${sql.join(
         input.competitionIds.map((id) => sql`${id}::uuid`),
@@ -1211,11 +1216,10 @@ export async function finishedEventsBetween(
       left join core.stage s on s.id = e.stage_id
      where e.sport = ${input.sport}
        and e.status not in ('scheduled', 'postponed', 'cancelled', 'abandoned')
-       and e.starts_at >= ${input.after.toISOString()}::timestamptz
-       and e.starts_at <= ${input.before.toISOString()}::timestamptz
+       and ${lower}
+       and ${upper}
        ${byCompetition}
-       ${exclude}
-     order by e.starts_at
+     order by e.starts_at, e.id
      limit ${EVENTS_BETWEEN_CAP + 1}`);
   return rows.map((ev) => ({
     sport: ev.sport,

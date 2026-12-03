@@ -867,9 +867,6 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
       const mma = await newEvent('mma', null);
       await db.execute(sql`insert into core.event_participant (event_id, participant_id, side) values
         (${mma}, ${fighters[0]!.id}, 'corner_red'), (${mma}, ${fighters[1]!.id}, 'corner_blue')`);
-      await db.execute(sql`insert into core.sport_event_detail (event_id, sport, provider, provider_event_id, kind, summary, detail)
-        values (${mma}, 'mma', 'api-sports', ${'t-' + mma}, 'fight', '{}',
-                '{"result":{"won_type":"Points","round":3,"minute":"5:00"}}')`);
       const setFavorite = async (externalProfileId: string, team: string) =>
         db.execute(
           sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
@@ -886,6 +883,16 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
       await watch(nbaRival.profile, nba); // torce para o time que levou o quarto de 40: não conta
       await watch(f1Fan.profile, f1);
       await watch(mmaFan.profile, mma);
+      clock = Date.now() + 120_000;
+      await scorer.sweep();
+      // o resultado da luta ainda não chegou (espelho diário): a luta não é marcada e volta na varredura seguinte
+      const marksBefore = await db.execute<{ ext: string }>(sql`
+        select p.external_profile_id as ext from game.moment_counted m
+          join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id where m.tenant_id = ${t.id}`);
+      expect([...marksBefore].map((m) => m.ext)).not.toContain(mmaFan.profile);
+      await db.execute(sql`insert into core.sport_event_detail (event_id, sport, provider, provider_event_id, kind, summary, detail)
+        values (${mma}, 'mma', 'api-sports', ${'t-' + mma}, 'fight', '{}',
+                '{"result":{"won_type":"Points","round":3,"minute":"5:00"}}')`);
       clock = Date.now() + 120_000;
       await scorer.sweep();
       const got = await db.execute<{ ext: string; achievement_id: string }>(sql`
@@ -1056,8 +1063,9 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
       })}::jsonb where id = ${id}`,
     );
     try {
-      const play = async (competitionId: string, hoursAgo: number, watched: boolean) => {
-        const start = new Date(Date.now() - hoursAgo * 3_600_000);
+      const base = Date.now();
+      const insertGame = async (competitionId: string, hoursAgo: number, watched: boolean) => {
+        const start = new Date(base - hoursAgo * 3_600_000);
         const [row] = await db
           .insert(event)
           .values({
@@ -1078,6 +1086,9 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
             select p.tenant_id, p.id, ${ev}::uuid, ${start.toISOString()}::timestamptz,
                    ${new Date(start.getTime() + 90 * 60_000).toISOString()}::timestamptz, ${start.toISOString()}::timestamptz
               from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}`);
+      };
+      const play = async (competitionId: string, hoursAgo: number, watched: boolean) => {
+        await insertGame(competitionId, hoursAgo, watched);
         clock = Date.now() + 120_000;
         await scorer.sweep();
       };
@@ -1096,6 +1107,14 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
       await play(cup!.id, 22, false); // da Copa, sem ver
       await play(cup!.id, 10, true);
       expect(await streak()).toBe(1);
+      // dois jogos da Copa no mesmo horário, os dois vistos: os dois contam, e o seguinte não acha o primeiro como perdido
+      await insertGame(cup!.id, 6, true);
+      await insertGame(cup!.id, 6, true);
+      clock = Date.now() + 120_000;
+      await scorer.sweep();
+      expect(await streak()).toBe(3);
+      await play(cup!.id, 2, true);
+      expect(await streak()).toBe(4);
     } finally {
       await db.execute(
         sql`update game.catalog_achievement set rule = ${JSON.stringify(old!.rule)}::jsonb where id = ${id}`,

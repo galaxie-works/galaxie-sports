@@ -69,12 +69,16 @@ O que a base mostrou e o motor já trata:
 
 ## O que liga e o que fica inativo
 
-A migration `0233_game_momentos_conferidos` liga as 118 Conquistas de momento cujo fato foi conferido (só as que ainda
-tinham o motivo exato da importação) e troca o motivo das outras 39 pelo de cada caso:
+A migration `0233_game_momentos_conferidos` liga as 117 Conquistas de momento cujo fato foi conferido (só as que ainda
+tinham o motivo exato da importação) e troca o motivo das outras 40 pelo de cada caso:
 
 - AFL (15) e rugby (12): a base ainda não tem jogo que confirme o fato.
 - F1 por grid (8) e por par de corridas (2).
 - Virada no vôlei (2).
+- Segunda prorrogação no basquete fora da NBA (1): o fornecedor soma as prorrogações numa parcial só (`ot`).
+
+O motor espera o complemento do fornecedor antes de avaliar o jogo (o desfecho da luta no MMA, a classificação na F1,
+a estatística do futebol quando a regra usa): sem ele, o jogo volta na varredura seguinte, por até 48 h depois do fim.
 
 Fica para a próxima rodada do script: `football.team_stat` e `football.player_stat`, que dependem de
 `core.football_fixture.detail`. Nenhuma Conquista do Catálogo usa esses fatos hoje.

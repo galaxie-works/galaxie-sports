@@ -222,7 +222,7 @@ describe('schema game', () => {
     // só o fato conferido; o resto fica inativo com o motivo de cada um e nenhum sobra com o motivo genérico da importação
     const [moment] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule->>'input' = 'moment'`;
-    expect(moment?.n).toBe(118);
+    expect(moment?.n).toBe(117);
     const pending = await pg<{ reason: string; n: number }[]>`
       select inactive_reason as reason, count(*)::int as n from game.catalog_achievement
        where inactive_reason like '%(#1276)%' group by 1 order by 1`;
@@ -234,6 +234,7 @@ describe('schema game', () => {
       'a base não tem o grid de largada da F1:8',
       'falta jogo de vôlei na base que confirme a virada:2',
       'falta o par de corridas que confirme o fato na base:2',
+      'o basquete fora da NBA soma as prorrogações numa parcial só (ot), sem a segunda prorrogação:1',
     ]);
     const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'where'`;
@@ -241,7 +242,7 @@ describe('schema game', () => {
     const [counted] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'count'`;
     expect(counted?.n).toBe(45);
-    expect(counts?.active).toBeGreaterThanOrEqual(99 + 118);
+    expect(counts?.active).toBeGreaterThanOrEqual(99 + 117);
     // as que o where ou a contagem sozinhos contariam errado ficaram inativas com o motivo de cada uma
     const held = await pg<{ reason: string; n: number }[]>`
       select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement

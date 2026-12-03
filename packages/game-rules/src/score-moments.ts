@@ -257,16 +257,17 @@ function scoreResult(p: Record<string, unknown>, b: Board, overtime: boolean): O
 }
 
 /**
- * Walk-off (beisebol): o mandante venceu marcando na última entrada jogada sem estar na frente antes dela. Só com o
+ * Walk-off (beisebol): o mandante venceu marcando na última entrada jogada sem estar na frente quando entrou para rebater. Só com o
  * placar por entrada consistente; o visitante nunca tem walk-off.
  */
 function walkOff(b: Board, side: 'home' | 'away'): boolean {
   if (b.sport !== 'baseball' || side !== 'home' || !b.consistent) return false;
   if (b.final.home <= b.final.away) return false;
   const last = b.periods[b.periods.length - 1];
-  const cum = cumulative(b);
-  const before = cum[cum.length - 2];
-  return !!last && !!before && last.home > 0 && before.diff <= 0;
+  if (!last || last.home <= 0 || b.periods.length < 2) return false;
+  // a casa rebate depois do visitante: o que conta é o placar quando ela entra para rebater na última entrada (o dela
+  // até a anterior contra o final do visitante, que já pode ter virado ou empatado no começo da entrada)
+  return b.final.home - last.home <= b.final.away;
 }
 
 /** `score.breakdown`: estatística do time no `breakdown` do placar (beisebol `hits`/`errors`, AFL `goals`/`behinds`). */

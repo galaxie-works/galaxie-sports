@@ -301,6 +301,9 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     expect(momentMatches(rule('score.result', { team: 'opponent', walk_off: true }), walk, fan)).toBe(false);
     const ahead = game('baseball', 3, 2, { ...inn([0, 0]), i1: [3, 2] } as P);
     expect(momentMatches(rule('score.result', { walk_off: true }), ahead, fan)).toBe(false);
+    // a casa vencia por 2 x 1, o visitante fez 2 no começo da 9ª e a casa virou com 2: walk-off de 4 x 3
+    const lost = game('baseball', 4, 3, { ...inn([2, 2]), i1: [2, 1] } as P);
+    expect(momentMatches(rule('score.result', { team: 'favorite', walk_off: true }), lost, fan)).toBe(true);
   });
 
   it('linguagem rodada 2 (#1284): virada na última entrada jogada, breakdown e round mínimo', () => {
