@@ -17,6 +17,7 @@
  * - **Time**: `any` (padrão), `favorite` (o time do coração está no jogo e é ele) ou `opponent` (o adversário dele).
  */
 import { watchedEnough } from './achievements.js';
+import { whereMatches, whereSupported, type WhereContext } from './where.js';
 
 export const FOOTBALL_MOMENT_FACTS = [
   'football.goal',
@@ -40,6 +41,7 @@ export interface MomentRule {
   fact: string;
   params?: Record<string, unknown>;
   presence?: MomentPresence;
+  where?: Record<string, unknown>;
 }
 
 export interface MatchIncident {
@@ -96,7 +98,7 @@ interface Occurrence {
   extra: number | null;
 }
 
-const RULE_KEYS = new Set(['input', 'fact', 'params', 'presence']);
+const RULE_KEYS = new Set(['input', 'fact', 'params', 'presence', 'where']);
 const PARAMS: Readonly<Record<FootballMomentFact, ReadonlySet<string>>> = {
   'football.goal': new Set([
     'team',
@@ -160,6 +162,7 @@ const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
 export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input !== 'moment' || typeof rule.fact !== 'string') return false;
   if (!Object.keys(rule).every((k) => RULE_KEYS.has(k))) return false;
+  if (rule.where !== undefined && !whereSupported(rule.where)) return false;
   const known = PARAMS[rule.fact as FootballMomentFact];
   if (!known) return false;
   if (rule.presence !== undefined && rule.presence !== 'at_moment' && rule.presence !== 'game') return false;
@@ -486,9 +489,15 @@ function presentAt(fan: MomentFan, instant: Date): boolean {
  * A regra de momento conta para este torcedor neste jogo? Uma vez por jogo, por mais que o fato se repita (a
  * idempotência por Perfil, Conquista e jogo fica no banco).
  */
-export function momentMatches(rule: MomentRule, match: FootballMatch, fan: MomentFan): boolean {
+export function momentMatches(
+  rule: MomentRule,
+  match: FootballMatch,
+  fan: MomentFan,
+  context?: WhereContext,
+): boolean {
   if (!momentRuleSupported(rule as unknown as Record<string, unknown>)) return false;
   if (match.status !== 'finished' || match.sport !== 'football') return false;
+  if (!whereMatches(rule.where, context)) return false;
   const team = (rule.params?.team ?? 'any') as MomentTeam;
   const ids = match.participants.map((p) => p.participantId);
   let allowed: Set<string>;

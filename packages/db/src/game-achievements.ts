@@ -8,7 +8,7 @@
  * uma vez só, a participação que entra uma vez por partida). Reprocessar o mesmo fato não chega aqui de novo, e o
  * Degrau e a Carta têm chave única de qualquer forma.
  */
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { creditPoints } from './fan-wallet.js';
 import { awardTriggerPrizes } from './game-campaigns.js';
@@ -16,6 +16,7 @@ import { isProfileFrozen } from './game-fraud.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
 import {
   gameAchievementProgress,
+  gameAchievementProgressKey,
   gameCardGrant,
   gameCatalogAchievement,
   gameCatalogStep,
@@ -102,8 +103,127 @@ export interface GameStepReached {
 }
 
 /**
- * Soma 1 no progresso das Conquistas `matched` e concede os Degraus novos. `season` = a temporada do jogo (`2026`),
- * usada nas Conquistas sazonais além da vitalícia (`all`).
+ * Como o progresso de uma Conquista anda nesta entrada (#1280). Sem ele, soma 1 (`each`).
+ * - `distinct`: soma 1 por chave nova (para o Perfil, a Conquista e a temporada); chave já vista não soma.
+ * - `streak`: `advance` recebe a sequência guardada e devolve a nova (null = não muda); o `count` vira o tamanho da
+ *   sequência. Degrau já concedido fica.
+ */
+export type GameProgressStep =
+  | { mode: 'each' }
+  | { mode: 'distinct'; keys: readonly string[] }
+  | {
+      mode: 'streak';
+      advance: (prev: {
+        len: number;
+        last: string | null;
+      }) => Promise<{ len: number; last: string } | null> | { len: number; last: string } | null;
+    };
+
+export type GameMatchedAchievement = GameActiveAchievement & { progress?: GameProgressStep };
+
+type ProgressKey = GameProgramKey & { profileId: string; achievementId: string; season: string };
+
+const progressWhere = (k: ProgressKey) =>
+  and(
+    eq(gameAchievementProgress.tenantId, k.tenantId),
+    eq(gameAchievementProgress.programCountry, k.programCountry),
+    eq(gameAchievementProgress.profileId, k.profileId),
+    eq(gameAchievementProgress.achievementId, k.achievementId),
+    eq(gameAchievementProgress.season, k.season),
+  );
+
+/** Novo `count` da Conquista nesta temporada, ou null quando a entrada não muda o progresso. */
+async function advanceProgress(tx: Tx, k: ProgressKey, step: GameProgressStep): Promise<number | null> {
+  const base = {
+    tenantId: k.tenantId,
+    programCountry: k.programCountry,
+    profileId: k.profileId,
+    achievementId: k.achievementId,
+    season: k.season,
+  };
+  const target = [
+    gameAchievementProgress.tenantId,
+    gameAchievementProgress.programCountry,
+    gameAchievementProgress.profileId,
+    gameAchievementProgress.achievementId,
+    gameAchievementProgress.season,
+  ];
+  let add = 1;
+  if (step.mode === 'distinct') {
+    if (!step.keys.length) return null;
+    const fresh = await tx
+      .insert(gameAchievementProgressKey)
+      .values([...new Set(step.keys)].map((key) => ({ ...base, key })))
+      .onConflictDoNothing()
+      .returning({ key: gameAchievementProgressKey.key });
+    if (!fresh.length) return null;
+    add = fresh.length;
+  }
+  if (step.mode === 'streak') {
+    await tx
+      .insert(gameAchievementProgress)
+      .values({ ...base, count: 0 })
+      .onConflictDoNothing();
+    const [cur] = await tx
+      .select({ len: gameAchievementProgress.streakLen, last: gameAchievementProgress.streakLast })
+      .from(gameAchievementProgress)
+      .where(progressWhere(k))
+      .for('update');
+    const next = await step.advance({ len: cur?.len ?? 0, last: cur?.last ?? null });
+    if (!next) return null;
+    await tx
+      .update(gameAchievementProgress)
+      .set({ count: next.len, streakLen: next.len, streakLast: next.last, updatedAt: sql`now()` as never })
+      .where(progressWhere(k));
+    return next.len;
+  }
+  const [row] = await tx
+    .insert(gameAchievementProgress)
+    .values({ ...base, count: add })
+    .onConflictDoUpdate({
+      target,
+      set: { count: sql`${gameAchievementProgress.count} + ${add}`, updatedAt: sql`now()` as never },
+    })
+    .returning({ count: gameAchievementProgress.count });
+  return row!.count;
+}
+
+/**
+ * Falhou a unidade da sequência (#1280): Palpite errado no alcance da Conquista. A sequência e o `count` voltam a 0
+ * na vitalícia e na temporada do Palpite (as temporadas anteriores ficam como terminaram); Degraus, Cartas e bônus já
+ * concedidos ficam.
+ */
+export async function breakAchievementStreak(
+  tx: Tx,
+  input: GameProgramKey & {
+    profileId: string;
+    achievementIds: readonly string[];
+    mark: string;
+    /** Temporada do Palpite: zera a vitalícia e essa temporada; as anteriores ficam como terminaram. */
+    season: string;
+  },
+): Promise<number> {
+  if (!input.achievementIds.length) return 0;
+  const rows = await tx
+    .update(gameAchievementProgress)
+    .set({ count: 0, streakLen: 0, streakLast: input.mark, updatedAt: sql`now()` as never })
+    .where(
+      and(
+        eq(gameAchievementProgress.tenantId, input.tenantId),
+        eq(gameAchievementProgress.programCountry, input.programCountry),
+        eq(gameAchievementProgress.profileId, input.profileId),
+        inArray(gameAchievementProgress.achievementId, [...input.achievementIds]),
+        inArray(gameAchievementProgress.season, ['all', input.season]),
+        sql`${gameAchievementProgress.streakLen} > 0`,
+      ),
+    )
+    .returning({ id: gameAchievementProgress.achievementId });
+  return rows.length;
+}
+
+/**
+ * Anda o progresso das Conquistas `matched` (1 por padrão; `progress` para distinct e streak) e concede os Degraus
+ * novos. `season` = a temporada do jogo (`2026`), usada nas Conquistas sazonais além da vitalícia (`all`).
  */
 export async function applyAchievementProgress(
   tx: Tx,
@@ -114,7 +234,7 @@ export async function applyAchievementProgress(
     /** Períodos do Ranking (mês e ano) em que o bônus entra. */
     periods: readonly string[];
     sourceEvent: string;
-    matched: readonly GameActiveAchievement[];
+    matched: readonly GameMatchedAchievement[];
   },
 ): Promise<GameStepReached[]> {
   const reached: GameStepReached[] = [];
@@ -122,28 +242,12 @@ export async function applyAchievementProgress(
   if (await isProfileFrozen(tx, input)) return reached;
   for (const a of input.matched) {
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
-      const [row] = await tx
-        .insert(gameAchievementProgress)
-        .values({
-          tenantId: input.tenantId,
-          programCountry: input.programCountry,
-          profileId: input.profileId,
-          achievementId: a.id,
-          season,
-          count: 1,
-        })
-        .onConflictDoUpdate({
-          target: [
-            gameAchievementProgress.tenantId,
-            gameAchievementProgress.programCountry,
-            gameAchievementProgress.profileId,
-            gameAchievementProgress.achievementId,
-            gameAchievementProgress.season,
-          ],
-          set: { count: sql`${gameAchievementProgress.count} + 1`, updatedAt: sql`now()` as never },
-        })
-        .returning({ count: gameAchievementProgress.count });
-      const count = row!.count;
+      const count = await advanceProgress(
+        tx,
+        { ...input, achievementId: a.id, season },
+        a.progress ?? { mode: 'each' },
+      );
+      if (count === null) continue;
       for (let i = 0; i < a.thresholds.length; i++) {
         if (count < a.thresholds[i]!) break;
         const step = i + 1;
@@ -485,7 +589,19 @@ export interface GameWatchedCandidate {
   startsAt: Date;
   presentMs: number;
   eventMs: number;
+  /** Time do coração para este jogo: null se não há, ou se foi escolhido depois do início dele (#1277). */
+  favoriteTeamId: string | null;
 }
+
+/**
+ * Time do coração que vale para um jogo que começou em `startsAt`: o escolhido depois do início não vale; quem trocou
+ * depois do início (a varredura roda depois do jogo) conta pelo time anterior, se ele já valia no início.
+ */
+const FAVORITE_FOR_EVENT = (startsAt: SQL) =>
+  sql`case when p.favorite_team_since is null or p.favorite_team_since <= ${startsAt}
+           then p.favorite_team_id
+           when p.favorite_team_prev_since is null or p.favorite_team_prev_since <= ${startsAt}
+           then p.favorite_team_prev_id end`;
 
 /**
  * Perfis que assistiram a jogos encerrados entre `since` e `until` (a janela de correção), nos clientes com a
@@ -512,6 +628,7 @@ export async function watchedCandidates(
     starts_at: string | Date;
     present_ms: string;
     event_ms: string;
+    favorite_team_id: string | null;
   }>(sql`
     with recent as (
       select distinct w.event_id from fan.presence_window w
@@ -531,6 +648,7 @@ export async function watchedCandidates(
          and real_end > real_start
     )
     select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
+           ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -542,9 +660,13 @@ export async function watchedCandidates(
          select 1 from game.participation_daily pd
           where pd.tenant_id = w.tenant_id and pd.profile_id = w.profile_id
             and pd.action = 'watched' and pd.ref = 'event:' || d.id::text)
-     group by w.tenant_id, w.profile_id, p.country, d.id, d.sport, d.starts_at, d.real_start, d.real_end
+     group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
+              p.favorite_team_prev_since, d.id, d.sport,
+              d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
-           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))`);
+           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))
+     -- em ordem de jogo: a sequência (#1280) ignora marca mais antiga que a anterior, então o jogo velho vem antes
+     order by d.starts_at, d.id, w.tenant_id, w.profile_id`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
     profileId: r.profile_id,
@@ -554,6 +676,7 @@ export async function watchedCandidates(
     startsAt: new Date(r.starts_at),
     presentMs: Number(r.present_ms),
     eventMs: Number(r.event_ms),
+    favoriteTeamId: r.favorite_team_id,
   }));
 }
 
@@ -685,9 +808,7 @@ export async function readProgramCatalog(
   return [...out.values()];
 }
 
-export interface GameMomentCandidate extends GameWatchedCandidate {
-  favoriteTeamId: string | null;
-}
+export type GameMomentCandidate = GameWatchedCandidate;
 
 /**
  * Perfis com presença em jogos de futebol encerrados entre `since` e `until` (a janela de correção), nos clientes com
@@ -736,10 +857,7 @@ export async function momentCandidates(
     select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
            -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance);
            -- quem trocou depois do início conta pelo time anterior, se ele já valia no início
-           case when p.favorite_team_since is null or p.favorite_team_since <= d.starts_at
-                then p.favorite_team_id
-                when p.favorite_team_prev_since is null or p.favorite_team_prev_since <= d.starts_at
-                then p.favorite_team_prev_id end as favorite_team_id,
+           ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -899,4 +1017,87 @@ export async function markMomentCounted(
     on conflict do nothing
     returning 1 as ok`);
   return rows.length > 0;
+}
+
+/** O jogo como o filtro `where` das Conquistas lê (#1279). O fuso e o time do coração vêm do programa e do Perfil. */
+export interface GameWhereEvent {
+  sport: string;
+  competitionId: string | null;
+  competitionCountry: string | null;
+  seasonId: string | null;
+  stageOrder: number | null;
+  competitionType: string | null;
+  stageKind: string | null;
+  derby: boolean;
+  participants: string[];
+  startsAt: Date;
+}
+
+export async function whereEvent(
+  db: Pick<Database, 'execute'>,
+  eventId: string,
+): Promise<GameWhereEvent | null> {
+  const [ev] = await db.execute<{
+    sport: string;
+    competition_id: string | null;
+    competition_country: string | null;
+    season_id: string | null;
+    stage_order: number | null;
+    competition_type: string | null;
+    stage_kind: string | null;
+    derby: boolean;
+    starts_at: string | Date;
+    participants: string[] | null;
+  }>(sql`
+    select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
+           c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+           e.starts_at,
+           (select array_agg(ep.participant_id::text order by ep.participant_id)
+              from core.event_participant ep where ep.event_id = e.id) as participants
+      from core.event e
+      left join core.competition c on c.id = e.competition_id
+      left join core.stage s on s.id = e.stage_id
+     where e.id = ${eventId}`);
+  if (!ev) return null;
+  return {
+    sport: ev.sport,
+    competitionId: ev.competition_id,
+    competitionCountry: ev.competition_country,
+    seasonId: ev.season_id,
+    stageOrder: ev.stage_order,
+    competitionType: ev.competition_type,
+    stageKind: ev.stage_kind,
+    derby: ev.derby,
+    participants: ev.participants ?? [],
+    startsAt: new Date(ev.starts_at),
+  };
+}
+
+/** Time do coração do Perfil (null sem time ou sem Perfil). */
+export async function profileFavoriteTeam(
+  db: Pick<Database, 'execute'>,
+  key: { tenantId: string; profileId: string; startsAt: Date },
+): Promise<string | null> {
+  const [row] = await db.execute<{ favorite_team_id: string | null }>(
+    sql`select ${FAVORITE_FOR_EVENT(sql`${key.startsAt.toISOString()}::timestamptz`)} as favorite_team_id
+          from fan.profile p where p.tenant_id = ${key.tenantId} and p.id = ${key.profileId}`,
+  );
+  return row?.favorite_team_id ?? null;
+}
+
+/**
+ * Jogos encerrados do time entre dois instantes (exclusivos), para a sequência `game` (#1280): algum deles ficou sem
+ * contar, então a sequência recomeça. Jogo cancelado ou adiado não entra: não era jogo para assistir.
+ */
+export async function teamGamesBetween(
+  db: Pick<Database, 'execute'>,
+  input: { teamId: string; sport: string; after: Date; before: Date },
+): Promise<number> {
+  const [row] = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from core.event e
+     where e.sport = ${input.sport} and e.status = 'finished'
+       and e.starts_at > ${input.after.toISOString()}::timestamptz
+       and e.starts_at < ${input.before.toISOString()}::timestamptz
+       and exists (select 1 from core.event_participant ep where ep.event_id = e.id and ep.participant_id = ${input.teamId})`);
+  return row?.n ?? 0;
 }
