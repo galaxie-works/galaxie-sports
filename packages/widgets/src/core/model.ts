@@ -5596,7 +5596,8 @@ export interface ChatFeedCursor {
   id: number;
 }
 
-function feedCursor(id: string): ChatFeedCursor | null {
+/** Cursor `época-id` (o mesmo do `Last-Event-ID` do stream), ou null. */
+export function feedCursor(id: string): ChatFeedCursor | null {
   const m = /^(\d{1,16})-(\d{1,12})$/.exec(id);
   return m ? { epoch: m[1]!, id: Number(m[2]) } : null;
 }

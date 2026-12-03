@@ -6,6 +6,7 @@ import {
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
   chatFeedStep,
+  feedCursor,
   chatRetryMs,
   fillText,
   maxReactionTotals,
@@ -176,8 +177,21 @@ function LiveChatRoom({
     const controller = new AbortController();
     const doFetch = fetchImpl ?? globalThis.fetch;
     let failures = 0;
+    let retryAfter: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
+    // veio do stream (a sessão caiu): emenda de onde o stream parou
+    if (!feedCursorRef.current && lastIdRef.current) feedCursorRef.current = feedCursor(lastIdRef.current);
+    // aba em segundo plano não relê: o navegador espaça os timers, cada leitura cairia num buraco e releria a sala
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', onVisible);
+      void poll();
+    };
+    const poll = async (): Promise<void> => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        document.addEventListener('visibilitychange', onVisible);
+        return;
+      }
       try {
         const headers: Record<string, string> = { accept: 'application/json' };
         if (publishableKey) headers[PUBLISHABLE_KEY_HEADER] = publishableKey;
@@ -187,10 +201,18 @@ function LiveChatRoom({
           credentials: 'omit',
         });
         if (res.status === 401 || res.status === 403) return setUnavailable(true);
-        if (!res.ok) throw new Error(String(res.status));
+        // sala que não existe mais: para, como o stream (a leitura da sala mostra o estado)
+        if (res.status === 404) return;
+        if (!res.ok) {
+          retryAfter = res.headers.get('retry-after');
+          throw new Error(String(res.status));
+        }
+        retryAfter = null;
         const feed = ((await res.json()) as { data: GsChatFeed }).data;
         const step = chatFeedStep(feedCursorRef.current, feed.batches);
         feedCursorRef.current = step.last;
+        // se o torcedor entrar, o stream emenda daqui (Last-Event-ID) em vez de pular o que veio no meio
+        if (step.last) lastIdRef.current = `${step.last.epoch}-${step.last.id}`;
         if (step.reread) retryRoom();
         if (step.apply.length) {
           const batch = step.apply.flatMap((b) => b.messages);
@@ -214,12 +236,13 @@ function LiveChatRoom({
         if (failures > 1) setReconnecting(true);
       }
       if (!controller.signal.aborted)
-        timer = setTimeout(() => void poll(), failures ? chatRetryMs(failures, null) : FEED_POLL_MS);
+        timer = setTimeout(() => void poll(), failures ? chatRetryMs(failures, retryAfter) : FEED_POLL_MS);
     };
     void poll();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
     };
   }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
 

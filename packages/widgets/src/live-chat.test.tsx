@@ -440,6 +440,37 @@ describe('chat ao vivo: feed cacheável (#978)', () => {
     expect(calls.some((c) => c.url.includes('/feed?'))).toBe(false);
   });
 
+  it('o torcedor que entra passa para o stream emendando do último lote do feed', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({
+        fixture_id: FIXTURE,
+        state: 'open',
+        batches: [b('5-1', m2)],
+        reactions: {},
+        game_messages: [],
+      }),
+    });
+    const tree = (token: string | null) => (
+      <GalaxieWidgetProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gs_pk_test_site"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={fetchImpl as unknown as typeof fetch}
+        fanToken={token}
+      >
+        <LiveChat eventId={FIXTURE} />
+      </GalaxieWidgetProvider>
+    );
+    const { rerender } = render(tree(null));
+    await screen.findByText('pelo cache');
+    rerender(tree(TOKEN));
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/stream'))).toBe(true));
+    const stream = calls.find((c) => c.url.includes('/stream'))!;
+    expect((stream.init?.headers as Record<string, string>)['last-event-id']).toBe('5-1');
+  });
+
   it('TV em só leitura usa o feed mesmo com sessão', async () => {
     const { fetchImpl, calls } = api({
       room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
