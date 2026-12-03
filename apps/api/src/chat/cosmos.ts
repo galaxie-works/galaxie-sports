@@ -23,6 +23,7 @@ import type { Database } from '@galaxie/db';
 import type { ModerationClocks } from '@galaxie/db/moderation-queue';
 import type { ScreenResult } from '@galaxie/engage';
 import { sql } from 'drizzle-orm';
+import { formatRoomContext, loadRoomFacts, type RoomFacts } from './cosmos-context.js';
 
 /** Quanto tempo a configuração do cliente fica guardada (a mudança no painel vale em até 1 min). */
 const CONFIG_TTL_MS = 60_000;
@@ -57,6 +58,8 @@ const SENT_TTL_MS = 6 * 3_600_000;
 const SENT_MAX = 50_000;
 /** Erro na leitura da configuração: fica desligado por um instante, sem martelar o banco a cada mensagem. */
 const CONFIG_ERROR_TTL_MS = 5_000;
+/** Contexto do jogo (placar e minuto mudam): curto o bastante para o placar não envelhecer muito. */
+const CONTEXT_TTL_MS = 30_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ChatCosmosOptions {
@@ -66,6 +69,10 @@ export interface ChatCosmosOptions {
   clocksFor?: (tenantId: string, country: string, at: Date) => Promise<ModerationClocks>;
   /** Mensagem tirada do ar: avisa quem está na sala (o stream manda `chat.removed`). */
   onRemoved?: (tenantId: string, fixtureId: string, messageId: string) => Promise<void>;
+  /** Fatos da sala (jogo, apelidos, clássico, placar); padrão: lidos da base semântica e do evento. */
+  roomFacts?: (tenantId: string, roomId: string) => Promise<RoomFacts | null>;
+  /** Gírias de torcida do idioma (glossário da base semântica); sem ele, o contexto vai sem gírias. */
+  slang?: (locale: string) => Promise<readonly string[]>;
 }
 
 export class ChatCosmos {
@@ -75,6 +82,9 @@ export class ChatCosmos {
   private readonly now: () => number;
   private readonly clocksFor: ChatCosmosOptions['clocksFor'];
   private readonly onRemoved: ChatCosmosOptions['onRemoved'];
+  private readonly roomFacts: NonNullable<ChatCosmosOptions['roomFacts']>;
+  private readonly slang: ChatCosmosOptions['slang'];
+  private readonly contexts = new Map<string, { at: number; value: Promise<string> }>();
 
   constructor(
     private readonly db: Database,
@@ -83,6 +93,8 @@ export class ChatCosmos {
     this.now = options.now ?? Date.now;
     this.clocksFor = options.clocksFor;
     this.onRemoved = options.onRemoved;
+    this.roomFacts = options.roomFacts ?? ((t, r) => loadRoomFacts(db, t, r));
+    this.slang = options.slang;
     this.batcher =
       options.batcher ??
       createModerationBatcher(db, {
@@ -118,6 +130,36 @@ export class ChatCosmos {
     return entry.value;
   }
 
+  /**
+   * Contexto do lote da sala (#981, parte 2): jogo, apelidos, clássico, placar e gírias do idioma. Cache curto por
+   * sala e idioma; erro na leitura manda o lote sem contexto (a moderação não depende dele).
+   */
+  roomContext(tenantId: string, roomId: string, locale: string): Promise<string> {
+    const key = `${tenantId}:${roomId}:${locale}`;
+    const hit = this.contexts.get(key);
+    if (hit && this.now() - hit.at < CONTEXT_TTL_MS) return hit.value;
+    // uma parte que falha não derruba a outra: sem o jogo, vão as gírias; sem as gírias, vai o jogo
+    const value = Promise.allSettled([
+      this.roomFacts(tenantId, roomId),
+      this.slang ? this.slang(locale) : Promise.resolve([] as readonly string[]),
+    ]).then(([facts, slang]) => {
+      for (const r of [facts, slang])
+        if (r.status === 'rejected')
+          console.error('[chat] contexto da sala para a Cosmos incompleto', {
+            tenantId,
+            roomId,
+            err: r.reason,
+          });
+      return formatRoomContext(
+        facts.status === 'fulfilled' ? facts.value : null,
+        slang.status === 'fulfilled' ? slang.value : [],
+      );
+    });
+    if (this.contexts.size > CONFIG_CACHE_MAX) this.contexts.clear();
+    this.contexts.set(key, { at: this.now(), value });
+    return value;
+  }
+
   /** Já foi ao motor? Marca, se não foi. */
   private firstTime(tenantId: string, messageId: string): boolean {
     const key = `${tenantId}:${messageId}`;
@@ -143,7 +185,10 @@ export class ChatCosmos {
     const send =
       marked || (cfg.fullRead && m.rules.action === 'allow' && classify(m.text, m.rules).outcome !== 'clean');
     if (!send || !this.firstTime(m.tenantId, m.messageId)) return false;
-    const clocks = await m.clocks();
+    const [clocks, context] = await Promise.all([
+      m.clocks(),
+      this.roomContext(m.tenantId, m.roomId, m.locale),
+    ]);
     this.batcher.submit({
       tenantId: m.tenantId,
       kind: 'chat_message',
@@ -155,6 +200,7 @@ export class ChatCosmos {
       room: m.roomId,
       community: null,
       locale: m.locale,
+      context: context || null,
       source: m.source,
       rules: m.rules,
       clocks,
