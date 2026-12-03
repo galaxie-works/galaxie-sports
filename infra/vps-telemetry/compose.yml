@@ -120,6 +120,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       ADMIN_KEY_HASHES: ${ADMIN_KEY_HASHES:-}
       ADMIN_IP_ALLOWLIST: ${ADMIN_IP_ALLOWLIST:-}
+      COMMUNITY_APP_DOMAIN: ${COMMUNITY_APP_DOMAIN:-}
+      COMMUNITY_APP_KEY_HASHES: ${COMMUNITY_APP_KEY_HASHES:-}
+      COMMUNITY_APP_IP_ALLOWLIST: ${COMMUNITY_APP_IP_ALLOWLIST:-}
       TRUST_PROXY: ${TRUST_PROXY:?defina TRUST_PROXY (gateway da rede da stack)}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
       # purge por tag na Cloudflare (#1257): sem as duas, o change feed não purga a CDN (a borda vence em 15 min)

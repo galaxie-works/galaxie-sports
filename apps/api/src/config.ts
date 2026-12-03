@@ -22,7 +22,9 @@ const positiveInt = (name: string, value: string | undefined): number | undefine
  * - `TRUST_PROXY` — `true`, `false` ou lista de IPs/CIDRs dos proxies confiáveis;
  * - `API_BODY_LIMIT` (bytes), `HSTS_MAX_AGE` (s), `USAGE_FLUSH_MS`, `USAGE_PERSIST_MS`;
  * - `PUBLISHABLE_RATE_LIMIT_PER_MINUTE` — limite da chave publicável por chave × IP (padrão 60);
- * - `AUTH_ATTEMPTS_PER_MINUTE` — tentativas de autenticação fora do cache por IP e por prefixo (padrão 60).
+ * - `AUTH_ATTEMPTS_PER_MINUTE` — tentativas de autenticação fora do cache por IP e por prefixo (padrão 60);
+ * - `COMMUNITY_APP_DOMAIN` — domínio base dos subdomínios do App da Comunidade (#1029), como `comunidade.galaxiesports.com`;
+ * - `COMMUNITY_APP_KEY_HASHES` e `COMMUNITY_APP_IP_ALLOWLIST` — chave do servidor do app em `/internal/community-app`.
  */
 export function hardeningFromEnv(env: NodeJS.ProcessEnv = process.env): Partial<ServerOptions> {
   const out: Partial<ServerOptions> = {};
@@ -31,6 +33,15 @@ export function hardeningFromEnv(env: NodeJS.ProcessEnv = process.env): Partial<
 
   const keyHashes = csv(env.ADMIN_KEY_HASHES);
   if (keyHashes.length) out.admin = { keyHashes, ipAllowlist: csv(env.ADMIN_IP_ALLOWLIST) };
+
+  const appDomain = env.COMMUNITY_APP_DOMAIN?.trim().toLowerCase();
+  const appKeys = csv(env.COMMUNITY_APP_KEY_HASHES);
+  if (appDomain || appKeys.length)
+    out.communityApp = {
+      ...(appDomain ? { baseDomain: appDomain } : {}),
+      keyHashes: appKeys,
+      ipAllowlist: csv(env.COMMUNITY_APP_IP_ALLOWLIST),
+    };
 
   const tp = env.TRUST_PROXY?.trim();
   if (tp === 'true') out.trustProxy = true;

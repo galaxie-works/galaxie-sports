@@ -16,6 +16,12 @@ import { startModerationPurge } from './engage/moderation-purge.js';
 import { FanAgeGate } from './engage/age-gate.js';
 import { fanRoutes, type FanRoutesDeps } from './engage/fan-routes.js';
 import {
+  COMMUNITY_APP_KEY_HEADER,
+  COMMUNITY_APP_KEY_RE,
+  communityAppInternalRoutes,
+  communityAppRoutes,
+} from './engage/community-app-routes.js';
+import {
   MemoryPresenceCounter,
   PresenceMaxGames,
   presenceRoutes,
@@ -213,6 +219,11 @@ export interface ServerOptions {
   cors?: CorsOptions;
   /** Rotas /internal/admin/* (só registradas com ao menos um hash de chave administrativa e banco). */
   admin?: AdminGuardOptions & { plans?: PlanCatalog };
+  /**
+   * App da Comunidade (#1029): domínio base dos subdomínios e hashes da chave do servidor do app
+   * (`/internal/community-app`). Sem domínio, as rotas respondem 503; sem chave, as internas ficam desligadas.
+   */
+  communityApp?: { baseDomain?: string; keyHashes: string[]; ipAllowlist?: string[] };
   /** Contadores de uso por tenant × dia × rota. Padrão: Valkey (ou memória sem Valkey); false desliga. */
   usage?: UsageBackend | false;
   /** Envio do buffer de uso ao backend (ms; padrão 1000) e consolidação no Postgres (ms; padrão 60000). */
@@ -707,6 +718,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.fanAvatarCheck ? { avatarCheck: options.fanAvatarCheck } : {}),
       gate: fanAgeGate,
     });
+    await communityAppRoutes(instance, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      baseDomain: options.communityApp?.baseDomain,
+      ...(options.now ? { now: options.now } : {}),
+    });
     await ageVerificationFanRoutes(instance, {
       db: options.db,
       config: ageVerificationConfig,
@@ -808,6 +826,25 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       plans,
       usage: usageBackend,
       ...(resolveEntitlements ? { onTenantChanged: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    });
+  }
+
+  if (options.communityApp?.keyHashes.length) {
+    const appOptions = options.communityApp;
+    app.register(communityAppInternalRoutes, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      ttl: new FanTokenTtl(options.db),
+      baseDomain: appOptions.baseDomain,
+      guard: new AdminGuard({
+        keyHashes: appOptions.keyHashes,
+        ...(appOptions.ipAllowlist ? { ipAllowlist: appOptions.ipAllowlist } : {}),
+        header: COMMUNITY_APP_KEY_HEADER,
+        keyPattern: COMMUNITY_APP_KEY_RE,
+      }),
+      ...(adminGuard ? { adminGuard } : {}),
+      ...(options.now ? { now: options.now } : {}),
     });
   }
 
