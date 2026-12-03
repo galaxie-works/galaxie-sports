@@ -24,6 +24,7 @@ export {
   cancelCampaign,
   CAMPAIGN_CHECKS,
   campaignChecklist,
+  campaignRegulation,
   checkPrize,
   classifyCampaign,
   createCampaign,

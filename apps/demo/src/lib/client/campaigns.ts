@@ -5,6 +5,7 @@
  */
 import {
   campaignChecklist,
+  campaignRegulation,
   listCampaignAwards,
   listGameCatalog,
   listGamePrograms,
@@ -206,16 +207,25 @@ export async function campaignsOverview(
   const current = campaigns.find((c) => c.id === campaignId) ?? null;
   let open: CampaignsOverview['open'] = null;
   if (current) {
-    const awards = await listCampaignAwards(db, { tenantId: tenant.id, campaignId: current.id });
+    const [awards, stored] = await Promise.all([
+      listCampaignAwards(db, { tenantId: tenant.id, campaignId: current.id }),
+      current.status === 'draft'
+        ? null
+        : campaignRegulation(db, { tenantId: tenant.id, campaignId: current.id }),
+    ]);
+    // rascunho: prévia do modelo com a ficha de hoje; publicada: o texto gravado na publicação, que não muda
+    const preview = regulationTexts({
+      campaign: current,
+      organizer,
+      sponsor: sponsors.find((s) => s.id === current.sponsorId)?.name ?? null,
+      excludedRegions: policy.excludedRegions,
+      achievementNames: Object.fromEntries(achievements.map((a) => [a.id, a.name])),
+    });
     open = {
       id: current.id,
-      regulation: regulationTexts({
-        campaign: current,
-        organizer,
-        sponsor: sponsors.find((s) => s.id === current.sponsorId)?.name ?? null,
-        excludedRegions: policy.excludedRegions,
-        achievementNames: Object.fromEntries(achievements.map((a) => [a.id, a.name])),
-      }),
+      regulation: stored
+        ? { pt: stored.pt ?? preview.pt, es: stored.es ?? preview.es, en: stored.en ?? preview.en }
+        : preview,
       checklist: campaignChecklist(policy, current),
       awards: awards.map((w) => ({
         awardId: w.awardId,

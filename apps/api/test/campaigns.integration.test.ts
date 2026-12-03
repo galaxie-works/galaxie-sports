@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addPrizeCodes,
   cancelCampaign,
+  campaignRegulation,
   classifyCampaign,
   closeDb,
   closeDueCampaigns,
@@ -662,5 +663,7 @@ describe('Período encerrado e passo jurídico opcional (#1664)', () => {
     expect(seen).toEqual(['Camisa']);
     const [row] = await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR', campaignId });
     expect(row).toMatchObject({ id: campaignId, legalClassification: null, organizerAccepted: true });
+    // publicada mostra o texto gravado, não um gerado de novo com a ficha de hoje
+    expect(await campaignRegulation(db, { tenantId: t.id, campaignId })).toEqual({ pt: 'R' });
   });
 });

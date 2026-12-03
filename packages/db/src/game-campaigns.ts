@@ -1064,6 +1064,33 @@ export async function readFanPrizes(
   });
 }
 
+/**
+ * Regulamento gravado na publicação (a versão mais alta, por idioma). Depois de publicada, a Campanha mostra este
+ * texto, nunca um gerado de novo: a ficha do país ou o nome do patrocinador podem ter mudado depois.
+ */
+export async function campaignRegulation(
+  db: Database,
+  input: { tenantId: string; campaignId: string },
+): Promise<Partial<Record<CampaignLocale, string>>> {
+  const rows = await db
+    .select({
+      version: gameRegulationVersion.version,
+      locale: gameRegulationVersion.locale,
+      body: gameRegulationVersion.body,
+    })
+    .from(gameRegulationVersion)
+    .where(
+      and(
+        eq(gameRegulationVersion.tenantId, input.tenantId),
+        eq(gameRegulationVersion.campaignId, input.campaignId),
+      ),
+    )
+    .orderBy(asc(gameRegulationVersion.version));
+  const out: Partial<Record<CampaignLocale, string>> = {};
+  for (const r of rows) out[r.locale as CampaignLocale] = r.body;
+  return out;
+}
+
 /** Vencedores da Campanha para o painel e a exportação (o id da Conta do cliente, nunca dado pessoal). */
 export async function listCampaignAwards(
   db: Database,
