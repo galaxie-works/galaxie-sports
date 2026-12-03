@@ -52,6 +52,7 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'community_feed',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -2005,6 +2006,14 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-report{margin-left:.4em;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75em;text-decoration:underline;opacity:.7;cursor:pointer}
 .gs-chat-report-form{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.3em 0 0;font-size:.8em}
 .gs-chat-guidelines p{margin:.3em 0}
+.gs-com-post{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid var(--gs-border)}
+.gs-com-post[data-gs-held]{opacity:.7}
+.gs-com-text{display:block;white-space:pre-wrap}
+.gs-com-photo{display:block;max-width:100%;max-height:320px;margin-top:6px;border-radius:calc(var(--gs-radius)/1.5);object-fit:contain}
+.gs-com-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:32px}
+.gs-com-actions .gs-chat-reaction[aria-pressed=true]{border-color:var(--gs-primary);color:var(--gs-primary)}
+.gs-com-comments{display:flex;flex-direction:column;gap:6px;padding-left:32px}
+.gs-com-terms{white-space:pre-wrap}
 .gs-chat-guidelines ul{margin:.3em 0;padding-left:1.2em}
 .gs-ach-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .gs-ach-family{margin:calc(var(--gs-gap)*.6) 0 6px;font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gs-muted-foreground)}
@@ -2685,6 +2694,57 @@ export interface WidgetTexts {
     noPosition: string;
     rankingEmpty: string;
     anonymous: string;
+  };
+  /** Feed da Comunidade (#939, #946 e #951). */
+  communityFeed: {
+    title: string;
+    notFound: string;
+    /** "{n} membros". */
+    members: string;
+    joinHint: string;
+    join: string;
+    request: string;
+    requested: string;
+    inviteOnly: string;
+    removed: string;
+    termsTitle: string;
+    acceptAndJoin: string;
+    accept: string;
+    readTerms: string;
+    termsRequired: string;
+    sanctioned: string;
+    slowDown: string;
+    placeholder: string;
+    publish: string;
+    feed: string;
+    empty: string;
+    more: string;
+    pinned: string;
+    onlyYou: string;
+    team: string;
+    unknownAuthor: string;
+    /** "Curtir, {n} curtidas". */
+    likeLabel: string;
+    /** "{n} comentários". */
+    comments: string;
+    commentPlaceholder: string;
+    comment: string;
+    report: string;
+    /** "Denunciar {name}". */
+    reportLabel: string;
+    reportReason: string;
+    reportSend: string;
+    reportSent: string;
+    reportError: string;
+    hide: string;
+    hidden: string;
+    mute: string;
+    muteFor: string;
+    /** "{n} min". */
+    minutes: string;
+    /** "Silenciado por {n} min nesta Comunidade." */
+    muted: string;
+    error: string;
   };
   /** Chat ao vivo da sala do jogo (#976). */
   liveChat: {
@@ -3405,6 +3465,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       noPosition: 'Você ainda não pontuou neste período.',
       rankingEmpty: 'Ninguém pontuou neste período ainda.',
       anonymous: 'Torcedor',
+    },
+    communityFeed: {
+      title: 'Comunidade',
+      notFound: 'Esta página ainda não tem Comunidade.',
+      members: '{n} membros',
+      joinHint: 'Entre na Comunidade para ver o Feed e participar.',
+      join: 'Entrar',
+      request: 'Pedir para entrar',
+      requested: 'Pedido enviado. A equipe da Comunidade vai responder.',
+      inviteOnly: 'Esta Comunidade é só com convite.',
+      removed: 'Você foi tirado desta Comunidade. Para voltar, só com convite.',
+      termsTitle: 'Termos da Comunidade',
+      acceptAndJoin: 'Li e aceito. Entrar',
+      accept: 'Li e aceito',
+      readTerms: 'Ler os termos',
+      termsRequired: 'Os termos mudaram. Aceite a versão nova para escrever.',
+      sanctioned: 'Você não pode escrever agora. Veja suas punições no seu Perfil.',
+      slowDown: 'Espere um pouco antes de enviar de novo.',
+      placeholder: 'Escreva para a Comunidade',
+      publish: 'Publicar',
+      feed: 'Feed da Comunidade',
+      empty: 'Nada no Feed ainda. Comece a conversa!',
+      more: 'Ver mais',
+      pinned: 'Fixado',
+      onlyYou: 'Só você vê',
+      team: 'Equipe',
+      unknownAuthor: 'Torcedor',
+      likeLabel: 'Curtir, {n} curtidas',
+      comments: '{n} comentários',
+      commentPlaceholder: 'Escreva um comentário',
+      comment: 'Comentar',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denúncia',
+      reportSent: 'Denúncia enviada. A moderação vai olhar.',
+      reportError: 'Não deu para enviar a denúncia. Tente de novo.',
+      hide: 'Esconder',
+      hidden: 'Escondido. A moderação vê o que foi feito.',
+      mute: 'Silenciar',
+      muteFor: 'Silenciar por',
+      minutes: '{n} min',
+      muted: 'Silenciado por {n} min nesta Comunidade.',
+      error: 'Não deu certo agora. Tente de novo.',
     },
     liveChat: {
       title: 'Chat do jogo',
@@ -4139,6 +4243,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       rankingEmpty: 'Nadie sumó puntos en este período todavía.',
       anonymous: 'Hincha',
     },
+    communityFeed: {
+      title: 'Comunidad',
+      notFound: 'Esta página todavía no tiene Comunidad.',
+      members: '{n} miembros',
+      joinHint: 'Únete a la Comunidad para ver el feed y participar.',
+      join: 'Unirme',
+      request: 'Pedir unirme',
+      requested: 'Solicitud enviada. El equipo de la Comunidad responderá.',
+      inviteOnly: 'Esta Comunidad es solo con invitación.',
+      removed: 'Te sacaron de esta Comunidad. Para volver, solo con invitación.',
+      termsTitle: 'Términos de la Comunidad',
+      acceptAndJoin: 'Leí y acepto. Unirme',
+      accept: 'Leí y acepto',
+      readTerms: 'Leer los términos',
+      termsRequired: 'Los términos cambiaron. Acepta la nueva versión para escribir.',
+      sanctioned: 'No puedes escribir ahora. Mira tus sanciones en tu perfil.',
+      slowDown: 'Espera un poco antes de enviar de nuevo.',
+      placeholder: 'Escribe para la Comunidad',
+      publish: 'Publicar',
+      feed: 'Feed de la Comunidad',
+      empty: 'Todavía no hay nada en el feed. ¡Empieza la conversación!',
+      more: 'Ver más',
+      pinned: 'Fijado',
+      onlyYou: 'Solo tú lo ves',
+      team: 'Equipo',
+      unknownAuthor: 'Hincha',
+      likeLabel: 'Me gusta, {n} me gusta',
+      comments: '{n} comentarios',
+      commentPlaceholder: 'Escribe un comentario',
+      comment: 'Comentar',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar a {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denuncia',
+      reportSent: 'Denuncia enviada. La moderación la revisará.',
+      reportError: 'No se pudo enviar la denuncia. Inténtalo de nuevo.',
+      hide: 'Ocultar',
+      hidden: 'Oculto. La moderación ve lo que se hizo.',
+      mute: 'Silenciar',
+      muteFor: 'Silenciar por',
+      minutes: '{n} min',
+      muted: 'Silenciado por {n} min en esta Comunidad.',
+      error: 'No funcionó ahora. Inténtalo de nuevo.',
+    },
     liveChat: {
       title: 'Chat del partido',
       log: 'Mensajes del chat',
@@ -4864,6 +5012,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       noPosition: 'You have no points in this period yet.',
       rankingEmpty: 'Nobody has scored in this period yet.',
       anonymous: 'Fan',
+    },
+    communityFeed: {
+      title: 'Community',
+      notFound: 'This page has no Community yet.',
+      members: '{n} members',
+      joinHint: 'Join the Community to see the feed and take part.',
+      join: 'Join',
+      request: 'Ask to join',
+      requested: 'Request sent. The Community team will reply.',
+      inviteOnly: 'This Community is invite-only.',
+      removed: 'You were removed from this Community. You can only come back with an invite.',
+      termsTitle: 'Community terms',
+      acceptAndJoin: 'I have read and accept. Join',
+      accept: 'I have read and accept',
+      readTerms: 'Read the terms',
+      termsRequired: 'The terms changed. Accept the new version to write.',
+      sanctioned: 'You cannot write right now. See your sanctions in your profile.',
+      slowDown: 'Wait a moment before sending again.',
+      placeholder: 'Write to the Community',
+      publish: 'Post',
+      feed: 'Community feed',
+      empty: 'Nothing in the feed yet. Start the conversation!',
+      more: 'Show more',
+      pinned: 'Pinned',
+      onlyYou: 'Only you can see this',
+      team: 'Team',
+      unknownAuthor: 'Fan',
+      likeLabel: 'Like, {n} likes',
+      comments: '{n} comments',
+      commentPlaceholder: 'Write a comment',
+      comment: 'Comment',
+      report: 'Report',
+      reportLabel: 'Report {name}',
+      reportReason: 'Reason',
+      reportSend: 'Send report',
+      reportSent: 'Report sent. Moderation will take a look.',
+      reportError: 'Could not send the report. Try again.',
+      hide: 'Hide',
+      hidden: 'Hidden. Moderation can see what was done.',
+      mute: 'Mute',
+      muteFor: 'Mute for',
+      minutes: '{n} min',
+      muted: 'Muted for {n} min in this Community.',
+      error: 'That did not work. Try again.',
     },
     liveChat: {
       title: 'Match chat',

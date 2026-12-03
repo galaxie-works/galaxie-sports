@@ -87,6 +87,8 @@ export const WIDGET_KIND_MODULES: Record<WidgetKind, readonly ApiModule[]> = {
   fan_achievements: ['core_data', 'gamification'],
   // álbum de Cartas do torcedor (#926)
   fan_cards: ['core_data', 'gamification'],
+  // Feed da Comunidade (#939)
+  community_feed: ['core_data', 'communities'],
 };
 
 export function isWidgetKind(value: unknown): value is WidgetKind {

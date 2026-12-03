@@ -53,6 +53,7 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'community_feed',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
