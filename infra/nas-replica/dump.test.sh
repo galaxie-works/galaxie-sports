@@ -143,7 +143,7 @@ confere "rótulo inválido é recusado" '! sh "$here/dump.sh" pre-migrate "x y" 
 
 : >"$CALLS"
 dump --se-velho && r=0 || r=$?
-confere "--se-velho com dump recente não faz nada" '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS"'
+confere "--se-velho com dump recente não faz nada (e só decide depois de pegar a trava)" '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS" && grep -q "^flock -n 9" "$CALLS"'
 
 # o pedido do deploy (nas-dump-check.sh com DUMP_MODE=nas): --pedido a cada minuto
 : >"$CALLS"
@@ -166,12 +166,12 @@ dump --pedido
 confere "--pedido sem pedido pendente não toca na trava" '! grep -q "^flock" "$CALLS"'
 : >"$CALLS"
 dump
-confere "dump diário espera a trava (flock -w), não desiste na hora" 'grep -q "^flock -w 1800 9" "$CALLS"'
+confere "dump diário usa o flock -n do BusyBox (sem -w)" 'grep -q "^flock -n 9" "$CALLS" && ! grep -q "^flock -w" "$CALLS"'
 limpa
 export FLOCK_BUSY=1 DUMP_LOCK_WAIT=5
 dump && r=0 || r=$?
 confere "trava ocupada além de DUMP_LOCK_WAIT: sai sem dump, com aviso e last_dump.txt" \
-  '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS" && grep -q "^flock -w 5 9" "$CALLS" && grep -q "mais de 5 s" "$work/out.log" && grep -q "sem dump: trava ocupada" "$nas/last_dump.txt"'
+  '[ "$r" = 0 ] && ! grep -q "pg_dump " "$CALLS" && [ "$(grep -c "^flock -n 9" "$CALLS")" = 2 ] && grep -q "mais de 5 s" "$work/out.log" && grep -q "sem dump: trava ocupada" "$nas/last_dump.txt"'
 printf '2026-11-17T04:00:00Z gha-9-aaa-bbb\n' >"$vps/.nas_dump_request"
 : >"$CALLS"
 dump --pedido && r=0 || r=$?

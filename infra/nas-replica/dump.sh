@@ -103,14 +103,6 @@ receipt_ssh="ssh -T -p $VPS_PORT -o BatchMode=yes -o IdentitiesOnly=yes -o Stric
 
 mkdir -p "$NAS_DIR/daily" "$NAS_DIR/weekly" "$NAS_DIR/monthly" "$NAS_DIR/incoming" "$NAS_DIR/pre-migrate"
 
-if [ -n "$only_if_old" ]; then
-  last=$(dumps_in "$NAS_DIR/daily" | tail -n 1)
-  if [ -n "$last" ] && [ -n "$(find "$last" -mmin -1200 2>/dev/null)" ]; then
-    log info "dump de partida dispensado: $(basename "$last") tem menos de 20 h"
-    exit 0
-  fi
-fi
-
 # --pedido: o deploy com DUMP_MODE=nas deixou um pedido na VPS? (nas-dump-check.sh grava "<quando> <rótulo>"; a VPS só
 # repassa os dois campos validados). Sem pedido, nada a fazer; com pedido, é um dump pre-migrate com esse rótulo.
 if [ -n "$pedido" ]; then
@@ -127,14 +119,31 @@ fi
 # (até ConnectTimeout), fazia os dois desistirem (dump diário parado de 30/11 a 03/12/2026). Agora:
 #   --pedido com pedido: tenta sem esperar; dump rodando = sai calado, o próximo minuto tenta de novo (o deploy espera)
 #   dump diário, gatilho, --se-velho e pre-migrate à mão: esperam a trava até DUMP_LOCK_WAIT segundos
+# O flock do contêiner é o do BusyBox (postgres:*-alpine), que não tem -w: a espera é um laço de flock -n.
 exec 9>"$NAS_DIR/.lock"
 if [ -n "$pedido" ]; then
   flock -n 9 || exit 0
   log info "pedido de dump do deploy na VPS (de ${linha%% *}, rótulo $label): dump pre-migrate começando"
-elif ! flock -w "${DUMP_LOCK_WAIT:-1800}" 9; then
-  log warn "outro dump ou a cópia do NAS ocupou a trava por mais de ${DUMP_LOCK_WAIT:-1800} s; saindo sem dump"
-  state "sem dump: trava ocupada por mais de ${DUMP_LOCK_WAIT:-1800} s"
-  exit 0
+else
+  esperou=0
+  until flock -n 9; do
+    if [ "$esperou" -ge "${DUMP_LOCK_WAIT:-1800}" ]; then
+      log warn "outro dump ou a cópia do NAS ocupou a trava por mais de ${DUMP_LOCK_WAIT:-1800} s; saindo sem dump"
+      state "sem dump: trava ocupada por mais de ${DUMP_LOCK_WAIT:-1800} s"
+      exit 0
+    fi
+    sleep 5
+    esperou=$((esperou + 5))
+  done
+fi
+
+# --se-velho (partida do contêiner): decide DEPOIS da trava, senão um dump que terminou enquanto esperávamos não conta
+if [ -n "$only_if_old" ]; then
+  last=$(dumps_in "$NAS_DIR/daily" | tail -n 1)
+  if [ -n "$last" ] && [ -n "$(find "$last" -mmin -1200 2>/dev/null)" ]; then
+    log info "dump de partida dispensado: $(basename "$last") tem menos de 20 h"
+    exit 0
+  fi
 fi
 
 # 1. É a réplica, em recuperação? Replay pausado à mão: retoma (ou avisa).
