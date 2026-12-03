@@ -530,7 +530,7 @@ services:
       # própria no .env (como a dos agents): um SCHEDULER_MAX_JOBS=2 antigo no .env não passa do mem_limit acima
       SCHEDULER_MAX_JOBS: ${INGESTOR_MAX_JOBS:-1}
       SCHEDULER_JOB_HEAP_MB: ${SCHEDULER_JOB_HEAP_MB:-160}
-      # enqueue: o job com tarefa equivalente (assets-mirror → assets.espelhar) só enfileira, e o worker executa
+      # enqueue: o job com tarefa equivalente (assets-mirror → assets.mirror) só enfileira, e o worker executa
       # (docs/runbooks/tarefas.md › O scheduler e a fila). `run` volta a rodar no ingestor, sem worker
       QUEUE_MODE: ${QUEUE_MODE:-enqueue}
       # Qualidade dos dados (job data-quality): as regras da F1 leem a API do próprio stack; sem a chave, saem "puladas"
@@ -593,7 +593,7 @@ services:
       WORKER_MAX_TASKS: ${WORKER_TASK_SLOTS:-1}
       WORKER_TASK_HEAP_MB: ${WORKER_TASK_HEAP_MB:-160}
       WORKER_DRAIN_S: ${WORKER_DRAIN_S:-60}
-      WORKER_CONCURRENCY_ASSETS_ESPELHAR: ${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}
+      WORKER_CONCURRENCY_ASSETS_MIRROR: ${WORKER_CONCURRENCY_ASSETS_MIRROR:-${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}}
       # E-mails do ciclo de vida do tenant (tenant.lifecycle, plataforma F3): o mesmo SMTP do console; sem SMTP, o
       # registro fica sem entrega e o log avisa. Os links: o console e Planos e módulos (a loja, como na API)
       SMTP_HOST: ${SMTP_HOST:-}
@@ -603,11 +603,11 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       CONSOLE_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client
       UPGRADE_URL_BASE: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client/plans
-      WORKER_CONCURRENCY_CARGA_HISTORICA: ${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}
-      WORKER_CONCURRENCY_ACERVO_IMPORTAR: ${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_NORMALIZAR: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_TABELAS: ${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}
-      WORKER_CONCURRENCY_EXEMPLO_ECO: ${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}
+      WORKER_CONCURRENCY_LOAD_HISTORICAL: ${WORKER_CONCURRENCY_LOAD_HISTORICAL:-${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}}
+      WORKER_CONCURRENCY_ASSETS_IMPORT: ${WORKER_CONCURRENCY_ASSETS_IMPORT:-${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_NORMALIZE: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZE:-${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_STANDINGS: ${WORKER_CONCURRENCY_BACKFILL_STANDINGS:-${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}}
+      WORKER_CONCURRENCY_EXAMPLE_ECHO: ${WORKER_CONCURRENCY_EXAMPLE_ECHO:-${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}}
     healthcheck:
       test:
         [

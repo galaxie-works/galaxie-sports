@@ -46,7 +46,7 @@ export function defineTaskType<S extends z.ZodRawShape>(def: TaskTypeDef<S>): Ta
  * lote. Não toca em dado nenhum; a prévia só conta os lotes.
  */
 export const EXEMPLO_ECO = defineTaskType({
-  type: 'exemplo.eco',
+  type: 'example.echo',
   descricao: 'Exemplo: devolve a mensagem em lotes e grava o checkpoint a cada um. Não muda dado nenhum.',
   params: z.object({
     mensagem: z.string().trim().min(1).max(200).describe('Texto que a tarefa devolve'),
@@ -84,7 +84,7 @@ const s3Uri = (ext: RegExp, what: string) =>
  * `tasks/<id da prévia>/cobertura.md` do bucket das tarefas e em `checkpoint.previa`; a execução só sai da aprovação.
  */
 export const ACERVO_IMPORTAR = defineTaskType({
-  type: 'acervo.importar',
+  type: 'assets.import',
   descricao:
     'Importa o acervo de escudos de um pacote no S3: liga os escudos do manifesto aos times e competições e desliga os que saíram. Em lotes por país.',
   params: z.object({
@@ -111,7 +111,7 @@ export const ACERVO_IMPORTAR = defineTaskType({
  * enfileira esta tarefa).
  */
 export const ASSETS_ESPELHAR = defineTaskType({
-  type: 'assets.espelhar',
+  type: 'assets.mirror',
   descricao:
     'Espelha no S3 os logos, bandeiras e fotos que faltam (CDN de mídia; não gasta cota da API), retomando do cursor por tipo de asset.',
   params: z.object({
@@ -146,7 +146,7 @@ export type CargaEtapa = (typeof CARGA_ETAPAS)[number];
  * lote. Quando a cota do dia acaba, a tarefa volta à fila para o próximo dia de cota (não falha).
  */
 export const CARGA_HISTORICA = defineTaskType({
-  type: 'carga.historica',
+  type: 'load.historical',
   descricao:
     'Carga histórica do futebol: temporadas, detalhes, pessoas e perfis, em lotes por liga. Gasta cota; quando a cota do dia acaba, volta à fila para o dia seguinte.',
   params: z.object({
@@ -175,7 +175,7 @@ export const CARGA_HISTORICA = defineTaskType({
  * chamada ao fornecedor; reprocessar o mesmo endpoint dá o mesmo resultado.
  */
 export const BACKFILL_NORMALIZAR = defineTaskType({
-  type: 'backfill.normalizar',
+  type: 'backfill.normalize',
   descricao:
     'Reprocessa o raw do futebol para o core (normalização completa), um endpoint por lote. Não chama o fornecedor.',
   params: z.object({
@@ -193,7 +193,7 @@ export const BACKFILL_NORMALIZAR = defineTaskType({
  * Recálculo local das tabelas (o `standings:recompute`), em lotes de temporadas. Sem chamada ao fornecedor.
  */
 export const BACKFILL_TABELAS = defineTaskType({
-  type: 'backfill.tabelas',
+  type: 'backfill.standings',
   descricao:
     'Recalcula as tabelas a partir dos resultados do core, em lotes de temporadas. Não chama o fornecedor.',
   params: z.object({
@@ -267,8 +267,35 @@ export const TASK_TYPES: TaskRegistry = [
   TENANT_LIFECYCLE,
 ] as unknown as TaskRegistry;
 
+/**
+ * Nomes antigos, em português (#633), aceitos por um ciclo de deploy: a CLI, o agendador e o painel enfileiram já com
+ * o nome novo, e o worker ainda toma e roda a tarefa que entrou na fila com o nome antigo (a prévia, a aprovação e o
+ * reprocessamento de uma tarefa antiga continuam com o nome dela). Sai num PR `contrair`, que renomeia as linhas.
+ */
+export const LEGACY_TASK_TYPES: Readonly<Record<string, string>> = {
+  'exemplo.eco': 'example.echo',
+  'acervo.importar': 'assets.import',
+  'assets.espelhar': 'assets.mirror',
+  'carga.historica': 'load.historical',
+  'backfill.normalizar': 'backfill.normalize',
+  'backfill.tabelas': 'backfill.standings',
+};
+
+/** O nome atual do tipo (o antigo vira o novo; o resto passa igual). */
+export function canonicalTaskType(type: string): string {
+  return Object.hasOwn(LEGACY_TASK_TYPES, type) ? LEGACY_TASK_TYPES[type]! : type;
+}
+
+/** Os nomes com que o tipo pode estar na fila: o atual e os antigos. */
+export function taskTypeNames(type: string): string[] {
+  const current = canonicalTaskType(type);
+  return [current, ...Object.keys(LEGACY_TASK_TYPES).filter((old) => LEGACY_TASK_TYPES[old] === current)];
+}
+
+/** A definição do tipo, pelo nome atual ou pelo antigo. */
 export function taskType(type: string, registry: TaskRegistry = TASK_TYPES): TaskTypeDef | undefined {
-  return registry.find((d) => d.type === type);
+  const current = canonicalTaskType(type);
+  return registry.find((d) => d.type === current);
 }
 
 // ── prévia e progresso no checkpoint ────────────────────────────────────────────────────────────
