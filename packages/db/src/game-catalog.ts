@@ -93,6 +93,18 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.incidents.sequence': 'core.event_incident.sequence',
   'event.incidents.participant_id': 'core.event_incident.participant_id',
   'event.incidents.person_id': 'core.event_incident.person_id',
+  'football.detail.statistics':
+    'core.football_fixture.detail -> statistics[] (por time, summary.teams para o lado)',
+  'football.detail.statistics.Goalkeeper Saves':
+    "core.football_fixture.detail -> statistics[].statistics[type = 'Goalkeeper Saves']",
+  'football.detail.statistics.Ball Possession':
+    "core.football_fixture.detail -> statistics[].statistics[type = 'Ball Possession']",
+  'football.detail.players.games.rating':
+    'core.football_fixture.detail -> players[].players[].statistics[0].games.rating',
+  'football.detail.players.games.minutes':
+    'core.football_fixture.detail -> players[].players[].statistics[0].games.minutes',
+  'football.detail.players.goals.saves':
+    'core.football_fixture.detail -> players[].players[].statistics[0].goals.saves',
   'race.detail.results.position': "core.sport_event_detail.detail -> results[].position (kind = 'race')",
   'race.detail.results.grid': "core.sport_event_detail.detail -> results[].grid (kind = 'race')",
   'race.detail.results.pits': "core.sport_event_detail.detail -> results[].pits (kind = 'race')",
@@ -109,7 +121,7 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
 
 /** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
 const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'predicted', 'where', 'count']),
   participation: new Set(['input', 'action', 'where', 'count']),
 };
 
@@ -124,7 +136,7 @@ const COUNT_DISTINCT = new Set([
   'month',
   'weekday',
 ]);
-const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction']);
+const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction', 'event']);
 
 const countGap = (count: unknown): string[] => {
   if (count === undefined) return [];
@@ -178,6 +190,9 @@ const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
   'baseball.no_hitter',
   'race.result',
   'fight.result',
+  // #1284: estatística do futebol (football_fixture.detail)
+  'football.team_stat',
+  'football.player_stat',
 ]);
 const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 

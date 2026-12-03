@@ -90,6 +90,15 @@ describe('contagem distinct e streak (#1280)', () => {
     expect(streakAdvance('game', b, '2026-11-01T19:00:00.000Z')).toBeNull(); // fora de ordem
   });
 
+  it('eventos seguidos (#1284): marca pelo início; evento do alcance que ficou no meio zera', () => {
+    expect(parseCount({ mode: 'streak', unit: 'event' })).toEqual({ mode: 'streak', unit: 'event' });
+    const a = streakAdvance('event', { len: 0, last: null }, '2026-11-01T17:00:00.000Z')!;
+    const b = streakAdvance('event', a, '2026-11-15T17:00:00.000Z')!;
+    expect(b.len).toBe(2);
+    expect(streakAdvance('event', b, '2026-11-29T17:00:00.000Z', true)?.len).toBe(1);
+    expect(streakAdvance('event', b, '2026-11-15T17:00:00.000Z')).toBeNull();
+  });
+
   it('Palpite errado do mesmo esporte zera; o de outro esporte não está no alcance', () => {
     const rule = {
       input: 'prediction',

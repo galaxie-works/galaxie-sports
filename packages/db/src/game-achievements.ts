@@ -889,6 +889,15 @@ export interface GameMomentMatch {
   startsAt: Date | null;
   /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
   fight: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /**
+   * Futebol (#1284): blocos `statistics` e `players` do espelho (`core.football_fixture.detail`) e os ids dos times
+   * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho.
+   */
+  footballDetail?: {
+    detail: { statistics: unknown; players: unknown };
+    home: number | null;
+    away: number | null;
+  } | null;
 }
 
 /**
@@ -922,6 +931,14 @@ export async function momentMatch(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
                      detail->'result'->>'minute' as minute
                 from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
+  const [fixture] =
+    ev.sport === 'football'
+      ? await db.execute<{ statistics: unknown; players: unknown; home: number | null; away: number | null }>(
+          sql`select detail->'statistics' as statistics, detail->'players' as players,
+                     (summary->'teams'->'home'->>'id')::int as home, (summary->'teams'->'away'->>'id')::int as away
+                from core.football_fixture where event_id = ${eventId}`,
         )
       : [];
   const incidents = await db.execute<{
@@ -980,6 +997,13 @@ export async function momentMatch(
           wonType: fight.won_type,
           round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
           minute: fight.minute,
+        }
+      : null,
+    footballDetail: fixture
+      ? {
+          detail: { statistics: fixture.statistics, players: fixture.players },
+          home: fixture.home,
+          away: fixture.away,
         }
       : null,
   };
@@ -1077,6 +1101,64 @@ export async function whereEvent(
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
   };
+}
+
+/** Teto de eventos lidos por `finishedEventsBetween`; acima disso a sequência de eventos zera (intervalo longo demais). */
+export const EVENTS_BETWEEN_CAP = 2000;
+
+/**
+ * Eventos encerrados do esporte entre dois instantes (exclusivo), com o contexto do `where`, para a sequência
+ * `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a sequência.
+ * `competitionIds` corta antes no banco quando a regra filtra a competição. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
+ */
+export async function finishedEventsBetween(
+  db: Pick<Database, 'execute'>,
+  input: { sport: string; after: Date; before: Date; competitionIds?: readonly string[] },
+): Promise<GameWhereEvent[]> {
+  const byCompetition = input.competitionIds?.length
+    ? sql`and e.competition_id in (${sql.join(
+        input.competitionIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`
+    : sql``;
+  const rows = await db.execute<{
+    sport: string;
+    competition_id: string | null;
+    competition_country: string | null;
+    season_id: string | null;
+    stage_order: number | null;
+    competition_type: string | null;
+    stage_kind: string | null;
+    derby: boolean;
+    starts_at: string | Date;
+    participants: string[] | null;
+  }>(sql`
+    select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
+           c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+           e.starts_at,
+           (select array_agg(ep.participant_id::text order by ep.participant_id)
+              from core.event_participant ep where ep.event_id = e.id) as participants
+      from core.event e
+      left join core.competition c on c.id = e.competition_id
+      left join core.stage s on s.id = e.stage_id
+     where e.sport = ${input.sport} and e.status = 'finished'
+       and e.starts_at > ${input.after.toISOString()}::timestamptz
+       and e.starts_at < ${input.before.toISOString()}::timestamptz
+       ${byCompetition}
+     order by e.starts_at
+     limit ${EVENTS_BETWEEN_CAP + 1}`);
+  return rows.map((ev) => ({
+    sport: ev.sport,
+    competitionId: ev.competition_id,
+    competitionCountry: ev.competition_country,
+    seasonId: ev.season_id,
+    stageOrder: ev.stage_order,
+    competitionType: ev.competition_type,
+    stageKind: ev.stage_kind,
+    derby: ev.derby,
+    participants: ev.participants ?? [],
+    startsAt: new Date(ev.starts_at),
+  }));
 }
 
 /** Time do coração do Perfil (null sem time ou sem Perfil). */

@@ -7,6 +7,7 @@ import {
   competition,
   createDb,
   event,
+  footballFixture,
   participant,
   runMigrations,
   sport,
@@ -849,6 +850,193 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
                               ids.map((i) => sql`${i}`),
                               sql`, `,
                             )})`);
+    }
+  });
+});
+
+describe('Linguagem de regras, rodada 2 (#1284)', () => {
+  it('estatística do futebol pelo espelho do fornecedor: muralha (5+ defesas e gol zerado) e nota 9+', async () => {
+    const ids = ['football.moments.keeper_wall', 'football.moments.player_rating'];
+    const old = await db.execute<{
+      id: string;
+      rule: unknown;
+      active: boolean;
+      inactive_reason: string | null;
+    }>(
+      sql`select id, rule, active, inactive_reason from game.catalog_achievement where id in (${sql.join(
+        ids.map((i) => sql`${i}`),
+        sql`, `,
+      )})`,
+    );
+    expect(old.length).toBe(2);
+    // a regra nova entra junto com a conferência contra jogos reais (#1276); o teste liga as duas só aqui
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null,
+      rule = ${JSON.stringify({
+        input: 'moment',
+        fact: 'football.team_stat',
+        params: { team: 'favorite', stat: 'saves', min: 5, clean_sheet: true },
+        presence: 'game',
+      })}::jsonb where id = 'football.moments.keeper_wall'`);
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null,
+      rule = ${JSON.stringify({
+        input: 'moment',
+        fact: 'football.player_stat',
+        params: { team: 'favorite', stat: 'rating', min: 9, min_minutes: 45 },
+        presence: 'game',
+      })}::jsonb where id = 'football.moments.player_rating'`);
+    try {
+      const t = await tenantKey('game-stats', ['core_data', 'gamification']);
+      const [homeFan, awayFan] = [await fan(t.key), await fan(t.key)];
+      const [home, away] = await db
+        .insert(participant)
+        .values([
+          { sport: 'football', kind: 'club', name: 'Muralha FC' },
+          { sport: 'football', kind: 'club', name: 'Ataque FC' },
+        ])
+        .returning({ id: participant.id });
+      const kickoff = new Date(Date.now() - 3 * 3_600_000);
+      const [row] = await db
+        .insert(event)
+        .values({
+          sport: 'football',
+          startsAt: kickoff,
+          endsAtExpected: new Date(kickoff.getTime() + 112 * 60_000),
+          status: 'finished',
+          statusDetail: 'FT',
+          score: { home: 0, away: 0 },
+        })
+        .returning({ id: event.id });
+      const ev = row!.id;
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                            values (${ev}, ${home!.id}, 'home'), (${ev}, ${away!.id}, 'away')`);
+      await db.insert(footballFixture).values({
+        eventId: ev,
+        providerFixtureId: 9_128_401,
+        summary: { teams: { home: { id: 501 }, away: { id: 502 } } },
+        detail: {
+          statistics: [
+            { team: { id: 501 }, statistics: [{ type: 'Goalkeeper Saves', value: 7 }] },
+            { team: { id: 502 }, statistics: [{ type: 'Goalkeeper Saves', value: 2 }] },
+          ],
+          players: [
+            {
+              team: { id: 501 },
+              players: [{ player: { id: 1 }, statistics: [{ games: { minutes: 90, rating: '9.3' } }] }],
+            },
+            {
+              team: { id: 502 },
+              players: [{ player: { id: 2 }, statistics: [{ games: { minutes: 30, rating: '9.9' } }] }],
+            },
+          ],
+        },
+      });
+      const favorite = async (externalProfileId: string, team: string) =>
+        db.execute(
+          sql`update fan.profile set favorite_team_id = ${team} where tenant_id = ${t.id} and external_profile_id = ${externalProfileId}`,
+        );
+      await favorite(homeFan.profile, home!.id);
+      await favorite(awayFan.profile, away!.id);
+      for (const f of [homeFan, awayFan])
+        await db.execute(sql`
+          insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+          select p.tenant_id, p.id, ${ev}::uuid, ${kickoff.toISOString()}::timestamptz,
+                 ${new Date(kickoff.getTime() + 112 * 60_000).toISOString()}::timestamptz, ${kickoff.toISOString()}::timestamptz
+            from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}`);
+      clock = Date.now() + 120_000;
+      await scorer.sweep();
+      const got = await db.execute<{ ext: string; achievement_id: string }>(sql`
+        select p.external_profile_id as ext, ap.achievement_id
+          from game.achievement_progress ap join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+         where ap.tenant_id = ${t.id} and ap.season = 'all'
+           and ap.achievement_id in (${sql.join(
+             ids.map((i) => sql`${i}`),
+             sql`, `,
+           )})`);
+      // o visitante defendeu 2 e o 9.9 dele jogou 30 min: nada para quem torce por ele
+      expect([...got].map((g) => `${g.ext}:${g.achievement_id}`).sort()).toEqual(
+        ids.map((i) => `${homeFan.profile}:${i}`).sort(),
+      );
+    } finally {
+      for (const o of old)
+        await db.execute(sql`update game.catalog_achievement set active = ${o.active},
+          inactive_reason = ${o.inactive_reason}, rule = ${JSON.stringify(o.rule)}::jsonb where id = ${o.id}`);
+    }
+  });
+
+  it('eventos seguidos (unit: event): evento do alcance que ficou sem ver zera; fora do alcance não', async () => {
+    const id = 'football.loyalty.favorite_streak';
+    const [old] = await db.execute<{ rule: unknown }>(
+      sql`select rule from game.catalog_achievement where id = ${id}`,
+    );
+    const t = await tenantKey('game-event-streak', ['core_data', 'gamification']);
+    const f = await fan(t.key);
+    const [a, b] = await db
+      .insert(participant)
+      .values([
+        { sport: 'football', kind: 'club', name: 'Seq A' },
+        { sport: 'football', kind: 'club', name: 'Seq B' },
+      ])
+      .returning({ id: participant.id });
+    const [cup, other] = await db
+      .insert(competition)
+      .values([
+        { sport: 'football', slug: 'copa-1284', name: 'Copa 1284', type: 'cup' },
+        { sport: 'football', slug: 'liga-1284', name: 'Liga 1284', type: 'league' },
+      ])
+      .returning({ id: competition.id });
+    await db.execute(
+      sql`update game.catalog_achievement set rule = ${JSON.stringify({
+        input: 'participation',
+        action: 'watched',
+        where: { competition: [cup!.id] },
+        count: { mode: 'streak', unit: 'event' },
+      })}::jsonb where id = ${id}`,
+    );
+    try {
+      const play = async (competitionId: string, hoursAgo: number, watched: boolean) => {
+        const start = new Date(Date.now() - hoursAgo * 3_600_000);
+        const [row] = await db
+          .insert(event)
+          .values({
+            sport: 'football',
+            competitionId,
+            startsAt: start,
+            endsAtExpected: new Date(start.getTime() + 90 * 60_000),
+            status: 'finished',
+            score: { home: 1, away: 0 },
+          })
+          .returning({ id: event.id });
+        const ev = row!.id;
+        await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+                              values (${ev}, ${a!.id}, 'home'), (${ev}, ${b!.id}, 'away')`);
+        if (watched)
+          await db.execute(sql`
+            insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+            select p.tenant_id, p.id, ${ev}::uuid, ${start.toISOString()}::timestamptz,
+                   ${new Date(start.getTime() + 90 * 60_000).toISOString()}::timestamptz, ${start.toISOString()}::timestamptz
+              from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}`);
+        clock = Date.now() + 120_000;
+        await scorer.sweep();
+      };
+      const streak = async () => {
+        const [row] = await db.execute<{ streak_len: number }>(sql`
+          select ap.streak_len from game.achievement_progress ap
+            join fan.profile p on p.tenant_id = ap.tenant_id and p.id = ap.profile_id
+           where ap.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}
+             and ap.achievement_id = ${id} and ap.season = 'all'`);
+        return row?.streak_len ?? 0;
+      };
+      await play(cup!.id, 46, true);
+      await play(other!.id, 40, false); // outra competição: fora do alcance
+      await play(cup!.id, 34, true);
+      expect(await streak()).toBe(2);
+      await play(cup!.id, 22, false); // da Copa, sem ver
+      await play(cup!.id, 10, true);
+      expect(await streak()).toBe(1);
+    } finally {
+      await db.execute(
+        sql`update game.catalog_achievement set rule = ${JSON.stringify(old!.rule)}::jsonb where id = ${id}`,
+      );
     }
   });
 });

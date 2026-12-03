@@ -40,10 +40,13 @@ import {
   type GameActiveAchievement,
   type GamePendingPrediction,
   type GameWhereEvent,
+  type GameMomentMatch,
   type GameMatchedAchievement,
   type GameProgressStep,
   breakAchievementStreak,
   teamGamesBetween,
+  finishedEventsBetween,
+  EVENTS_BETWEEN_CAP,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -69,6 +72,8 @@ import {
   streakAdvance,
   streakMark,
   streakScopeMatches,
+  whereMatches,
+  footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -134,8 +139,50 @@ function progressStep(
               before: ctx.startsAt,
             })) > 0
           : false;
-      return streakAdvance(count.unit, prev, mark, missed);
+      return streakAdvance(count.unit, prev, mark, missed || (await eventMissed(db, a, ctx, prev)));
     },
+  };
+}
+
+/**
+ * Sequência de eventos (`unit: event`, #1284): algum evento encerrado do mesmo esporte entre a marca anterior e este,
+ * no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
+ */
+async function eventMissed(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext,
+  prev: { len: number; last: string | null },
+): Promise<boolean> {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (count?.mode !== 'streak' || count.unit !== 'event' || prev.len === 0 || prev.last === null)
+    return false;
+  const where = (a.rule as { where?: Record<string, unknown> }).where;
+  const competitionIds = Array.isArray(where?.competition) ? (where.competition as string[]) : undefined;
+  const between = await finishedEventsBetween(db, {
+    sport: ctx.sport,
+    after: new Date(prev.last),
+    before: ctx.startsAt,
+    ...(competitionIds ? { competitionIds } : {}),
+  });
+  if (between.length > EVENTS_BETWEEN_CAP) return true;
+  return between.some((ev) =>
+    whereMatches(where, { ...ev, favoriteTeamId: ctx.favoriteTeamId, timeZone: ctx.timeZone }),
+  );
+}
+
+/** O jogo do banco com a estatística do futebol já em números por lado (#1284). */
+function withFootballStats(m: GameMomentMatch | null): FootballMatch | null {
+  if (!m) return null;
+  const { footballDetail, ...rest } = m;
+  return {
+    ...rest,
+    footballStats: footballDetail
+      ? footballStatsFromDetail(footballDetail.detail, {
+          home: footballDetail.home,
+          away: footballDetail.away,
+        })
+      : null,
   };
 }
 
@@ -457,7 +504,8 @@ export class GameScorer {
     let counted = 0;
     for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
       try {
-        if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
+        if (!matches.has(c.eventId))
+          matches.set(c.eventId, withFootballStats(await momentMatch(this.db, c.eventId)));
         const match = matches.get(c.eventId);
         if (!match) continue;
         const program = await resolveProgram(this.db, c.tenantId, c.profileCountry);
@@ -685,6 +733,7 @@ export class GameScorer {
             correct: result.correct,
             fullHit: result.fullHit,
             sport: ev.sport,
+            value: predictionValue(r.value),
             ...(context ? { context } : {}),
           };
           const closedAt = new Date(this.now());

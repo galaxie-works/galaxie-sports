@@ -17,10 +17,19 @@
         "properties": {
           "kind": { "enum": ["exact_score", "winner", "quantity"] },
           "correct": { "type": "boolean" },
-          "fullHit": { "type": "boolean" }
+          "fullHit": { "type": "boolean" },
+          "predicted": {
+            "type": "object",
+            "required": ["home", "away"],
+            "additionalProperties": false,
+            "properties": {
+              "home": { "type": "integer", "minimum": 0, "maximum": 99 },
+              "away": { "type": "integer", "minimum": 0, "maximum": 99 }
+            }
+          }
         },
         "additionalProperties": false,
-        "propertyNames": { "enum": ["input", "kind", "correct", "fullHit", "where", "count"] }
+        "propertyNames": { "enum": ["input", "kind", "correct", "fullHit", "predicted", "where", "count"] }
       }
     },
     {
@@ -45,6 +54,8 @@
               "football.var_goal_disallowed",
               "football.comeback",
               "football.result",
+              "football.team_stat",
+              "football.player_stat",
               "game.result",
               "game.comeback",
               "score.result",
@@ -101,9 +112,18 @@
         "total_max": { "type": "integer", "minimum": 0 },
         "overtimes_min": { "type": "integer", "minimum": 1 },
         "walk_off": { "type": "boolean" },
-        "stat": { "enum": ["hits", "errors", "goals", "behinds"] },
-        "min": { "type": "integer", "minimum": 0 },
-        "max": { "type": "integer", "minimum": 0 },
+        "stat": {
+          "enum": [
+            "hits", "errors", "goals", "behinds",
+            "possession_pct", "shots_total", "shots_on_goal", "shots_off_goal", "shots_blocked", "shots_inside_box",
+            "shots_outside_box", "xg", "passes_total", "passes_accurate", "pass_accuracy_pct", "corners", "fouls",
+            "offsides", "yellow_cards", "red_cards", "saves",
+            "rating", "minutes", "assists", "shots_on", "passes_key", "tackles", "penalty_saved"
+          ]
+        },
+        "min": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "minimum": 0 },
+        "min_minutes": { "type": "integer", "minimum": 0 },
         "of": { "enum": ["team", "opponent"] },
         "round_min": { "type": "integer", "minimum": 1 },
         "points_min": { "type": "integer", "minimum": 1 },
@@ -147,7 +167,7 @@
       "properties": {
         "mode": { "enum": ["each", "distinct", "streak"] },
         "key": { "enum": ["competition", "country", "sport", "team", "stage", "season", "month", "weekday"] },
-        "unit": { "enum": ["round", "game", "day", "prediction"] }
+        "unit": { "enum": ["round", "game", "day", "prediction", "event"] }
       },
       "allOf": [
         { "if": { "properties": { "mode": { "const": "distinct" } } }, "then": { "required": ["key"] } },

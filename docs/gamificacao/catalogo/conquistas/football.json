@@ -753,17 +753,17 @@
     "collection": "football.fortress",
     "rule": {
       "input": "moment",
-      "fact": "football.result",
+      "fact": "football.team_stat",
       "params": {
         "team": "favorite",
+        "stat": "saves",
+        "min": 5,
         "clean_sheet": true
       },
       "presence": "game"
     },
     "requires_data": [
       "football.detail.statistics.Goalkeeper Saves",
-      "football.detail.players.goals.saves",
-      "proposed.rule.fact.football.team_stat",
       "event.status=finished",
       "event.score",
       "fan.presence",
@@ -772,7 +772,7 @@
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "sem fato na linguagem para football.detail: o dado Goalkeeper Saves existe, mas nenhum fato lê estatística de time ou de jogador. Precisa de um fato football.team_stat (ou player_stat) com stat e min. A regra acima é só a aproximação (jogo sem sofrer gol) e não pode ser ligada assim.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "estimativa própria: goleiro com 5 ou mais defesas e gol zerado em cerca de 3 a 5% dos jogos de um time (sem fonte estatística pública consolidada)",
     "name": {
       "pt": "Muralha no gol",
@@ -899,17 +899,17 @@
     "collection": "football.artistry",
     "rule": {
       "input": "moment",
-      "fact": "football.hat_trick",
+      "fact": "football.player_stat",
       "params": {
         "team": "favorite",
-        "min_goals": 3
+        "stat": "rating",
+        "min": 9
       },
       "presence": "game"
     },
     "requires_data": [
       "football.detail.players.games.rating",
       "football.detail.players.games.minutes",
-      "proposed.rule.fact.football.player_stat",
       "event.status=finished",
       "fan.presence",
       "fan.favorite_team_id"
@@ -917,7 +917,7 @@
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "sem fato na linguagem para football.detail: a nota do jogador (games.rating) existe no espelho, mas nenhum fato a lê. Precisa de um fato football.player_stat com stat rating e min 9. A regra acima é só a aproximação (hat-trick) e não pode ser ligada assim.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "estimativa própria: nota 9 ou mais do fornecedor em cerca de 2% dos jogos de um time (sem fonte estatística pública consolidada)",
     "name": {
       "pt": "Atuação de gala",
@@ -1402,6 +1402,10 @@
       "input": "prediction",
       "kind": "exact_score",
       "correct": true,
+      "predicted": {
+        "home": 0,
+        "away": 0
+      },
       "where": {
         "sport": [
           "football"
@@ -1410,13 +1414,12 @@
     },
     "requires_data": [
       "fan.prediction",
-      "event.sport",
-      "proposed.fan.prediction.predicted_score"
+      "event.sport"
     ],
     "stepped": true,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "a linguagem não filtra o Palpite pelo placar previsto: precisa do caminho proposed.fan.prediction.predicted_score e de um filtro de placar na entrada prediction (ex.: predicted_score: \"0-0\"). A regra acima é só a aproximação (qualquer placar exato de futebol) e não pode ser ligada assim.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "3 a 9% dos jogos terminam 0 x 0: 2,9% em 2023-24 e 7,7% em 2025-26 na liga inglesa, média histórica de 8 a 9% (fonte: theanalyst.com/articles/goalless-draws-premier-league-2025-26-stats; theanalyst.com/articles/premier-league-changes-killing-off-0-0-draws)",
     "name": {
       "pt": "Zero a zero na mosca",

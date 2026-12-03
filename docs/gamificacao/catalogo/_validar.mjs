@@ -79,6 +79,8 @@ const FACTS = {
   'football.var_goal_disallowed': ['team'],
   'football.comeback': ['team', 'from_behind_by'],
   'football.result': ['team', 'side', 'outcome', 'extra_time', 'penalties', 'clean_sheet', 'margin_min', 'total_min', 'scoreless'],
+  'football.team_stat': ['team', 'stat', 'min', 'max', 'outcome', 'clean_sheet'],
+  'football.player_stat': ['team', 'stat', 'min', 'max', 'min_minutes'],
   'game.result': ['team', 'side', 'outcome', 'overtime', 'margin_min', 'margin_max', 'shutout', 'total_min'],
   'game.comeback': ['team', 'trailing_by_min'],
   'score.result': ['team', 'side', 'outcome', 'overtime', 'shootout', 'margin_min', 'margin_max', 'total_min', 'shutout', 'sets', 'period_sweep', 'team_points_min', 'opponent_points_max', 'total_max', 'overtimes_min', 'walk_off'],
@@ -100,7 +102,13 @@ const FACT_SPORTS = {
 };
 const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday', 'competition'];
 const COUNT_KEYS = ['competition', 'country', 'sport', 'team', 'stage', 'season', 'month', 'weekday'];
-const COUNT_UNITS = ['round', 'game', 'day', 'prediction'];
+const COUNT_UNITS = ['round', 'game', 'day', 'prediction', 'event'];
+// `stat` por fato (#1284): parcial do placar ou estatística do futebol (football.detail)
+const STATS = {
+  'score.breakdown': ['hits', 'errors', 'goals', 'behinds'],
+  'football.team_stat': ['possession_pct', 'shots_total', 'shots_on_goal', 'shots_off_goal', 'shots_blocked', 'shots_inside_box', 'shots_outside_box', 'xg', 'passes_total', 'passes_accurate', 'pass_accuracy_pct', 'corners', 'fouls', 'offsides', 'yellow_cards', 'red_cards', 'saves'],
+  'football.player_stat': ['rating', 'minutes', 'goals', 'assists', 'saves', 'shots_total', 'shots_on', 'passes_key', 'tackles', 'penalty_saved'],
+};
 
 // termos proibidos (aposta, sorte, compra) e alerta de entidade real; comparação sem acento e sem caixa
 const BET_WORDS = [
@@ -167,7 +175,7 @@ function checkRule(file, id, rule, sport) {
   const { input } = rule;
   if (!['prediction', 'participation', 'moment'].includes(input)) return err(file, `${id}: rule.input inválido "${input}"`);
   const allowedTop = {
-    prediction: ['input', 'kind', 'correct', 'fullHit', 'where', 'count'],
+    prediction: ['input', 'kind', 'correct', 'fullHit', 'predicted', 'where', 'count'],
     participation: ['input', 'action', 'where', 'count'],
     moment: ['input', 'fact', 'params', 'presence', 'where', 'count'],
   }[input];
@@ -176,6 +184,13 @@ function checkRule(file, id, rule, sport) {
     if (rule.kind !== undefined && !['exact_score', 'winner', 'quantity'].includes(rule.kind)) err(file, `${id}: rule.kind inválido`);
     if (rule.correct !== undefined && typeof rule.correct !== 'boolean') err(file, `${id}: rule.correct precisa ser bool`);
     if (rule.fullHit !== undefined && typeof rule.fullHit !== 'boolean') err(file, `${id}: rule.fullHit precisa ser bool`);
+    if (rule.predicted !== undefined) {
+      const p = rule.predicted;
+      const goals = (v) => Number.isInteger(v) && v >= 0 && v <= 99;
+      if (!p || typeof p !== 'object' || Object.keys(p).sort().join() !== 'away,home' || !goals(p.home) || !goals(p.away))
+        err(file, `${id}: rule.predicted precisa de home e away inteiros`);
+      if (rule.kind !== undefined && rule.kind !== 'exact_score') err(file, `${id}: rule.predicted só vale com kind exact_score`);
+    }
   }
   if (input === 'participation' && !['watched', 'poll', 'trivia', 'consumption'].includes(rule.action))
     err(file, `${id}: rule.action inválido "${rule.action}"`);
@@ -184,6 +199,11 @@ function checkRule(file, id, rule, sport) {
     if (!params) err(file, `${id}: rule.fact desconhecido "${rule.fact}"`);
     else {
       for (const k of Object.keys(rule.params ?? {})) if (!params.includes(k)) err(file, `${id}: rule.params.${k} não existe no fato ${rule.fact}`);
+      if (STATS[rule.fact]) {
+        const p = rule.params ?? {};
+        if (!STATS[rule.fact].includes(p.stat)) err(file, `${id}: rule.params.stat inválido para ${rule.fact}`);
+        if (p.min === undefined && p.max === undefined) err(file, `${id}: ${rule.fact} precisa de min ou max`);
+      }
       const prefix = Object.keys(FACT_SPORTS).find((p) => rule.fact.startsWith(p));
       if (prefix && sport && !FACT_SPORTS[prefix].includes(sport)) err(file, `${id}: o fato ${rule.fact} não vale para ${sport}`);
       if (sport === null && !(rule.where && Array.isArray(rule.where.sport))) warn(file, `${id}: momento comum sem where.sport (o fato limita os esportes)`);

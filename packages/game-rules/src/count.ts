@@ -20,7 +20,7 @@ export const DISTINCT_KEYS = Object.freeze([
 ] as const);
 export type DistinctKey = (typeof DISTINCT_KEYS)[number];
 
-export const STREAK_UNITS = Object.freeze(['round', 'game', 'day', 'prediction'] as const);
+export const STREAK_UNITS = Object.freeze(['round', 'game', 'day', 'prediction', 'event'] as const);
 export type StreakUnit = (typeof STREAK_UNITS)[number];
 
 export type CountRule =
@@ -103,6 +103,7 @@ export function distinctKeys(key: DistinctKey, ctx: CountContext): string[] {
  * - `round`: temporada e ordem da rodada (`season:order`); só a fase regular numerada.
  * - `game`: o início do jogo (ISO), para achar os jogos do time do coração que ficaram no meio.
  * - `prediction`: o instante do fechamento (ISO); a ordem é a do fechamento.
+ * - `event`: o início do jogo (ISO), para achar os eventos do alcance da regra (`where`) que ficaram no meio (#1284).
  */
 export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date): string | null {
   switch (unit) {
@@ -113,6 +114,7 @@ export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date)
         ? `${ctx.seasonId}:${ctx.stageOrder}`
         : null;
     case 'game':
+    case 'event':
       return ctx.startsAt.toISOString();
     case 'prediction':
       return (closedAt ?? ctx.startsAt).toISOString();
@@ -122,8 +124,9 @@ export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date)
 const dayNumber = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
 
 /**
- * Próximo passo da sequência quando a unidade foi cumprida. `missedBetween` vale para `game`: houve jogo do time do
- * coração encerrado entre a marca anterior e esta que o torcedor não assistiu (o banco confere).
+ * Próximo passo da sequência quando a unidade foi cumprida. `missedBetween` vale para `game` e `event`: houve jogo
+ * do time do coração (`game`) ou evento do alcance da regra (`event`) encerrado entre a marca anterior e esta que não
+ * contou (o banco confere).
  * Repetir a mesma unidade (outro jogo no mesmo dia, outro Palpite na mesma rodada) não muda nada; unidade fora de
  * ordem (mais antiga que a anterior) também não.
  */
@@ -151,6 +154,7 @@ export function streakAdvance(
       return { len: 1, last: mark };
     }
     case 'game':
+    case 'event':
     case 'prediction': {
       if (mark <= prev.last) return null;
       return missedBetween ? { len: 1, last: mark } : { len: prev.len + 1, last: mark };
