@@ -220,7 +220,10 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
       momentMatches(rule('game.result', { team: 'favorite', outcome: 'win', margin_max: 2 }), hockey, fan),
     ).toBe(true);
     // handebol nos pênaltis: o fornecedor só manda os dois tempos; o status final `AP` diz que passou do tempo normal
-    const ap: FootballMatch = { ...game('handball', 30, 29, { p1: [15, 14], p2: [14, 15] }), statusDetail: 'AP' };
+    const ap: FootballMatch = {
+      ...game('handball', 30, 29, { p1: [15, 14], p2: [14, 15] }),
+      statusDetail: 'AP',
+    };
     expect(momentMatches(rule('game.result', { team: 'favorite', overtime: true }), ap, fan)).toBe(true);
     expect(momentMatches(rule('game.result', { team: 'favorite', overtime: false }), ap, fan)).toBe(false);
   });
@@ -249,7 +252,12 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
       ...f1,
       participants: [
         { participantId: 'd1', side: 'grid', position: 1, result: { grid: 1, pits: 1, position_text: '1' } },
-        { participantId: 'd2', side: 'grid', position: 2, result: { grid: 20, pits: 0, position_text: 'DNF' } },
+        {
+          participantId: 'd2',
+          side: 'grid',
+          position: 2,
+          result: { grid: 20, pits: 0, position_text: 'DNF' },
+        },
       ],
     } as FootballMatch;
     expect(momentMatches(rule('race.result', { finishers_min: 2 }), dnf, fan)).toBe(false);
