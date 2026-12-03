@@ -141,7 +141,7 @@
       "id": 4,
       "type": "stat",
       "title": "Mensagens por segundo",
-      "description": "Envios publicados e retidos (média de 1 min).",
+      "description": "Envios publicados e retidos (média de 2 min).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -184,7 +184,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(galaxie_chat_messages_total{outcome=~\"published|held\"}[1m]))",
+          "expr": "sum(rate(galaxie_chat_messages_total{outcome=~\"published|held\"}[2m]))",
           "instant": true
         }
       ]
@@ -422,7 +422,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (outcome) (rate(galaxie_chat_messages_total[1m]))",
+          "expr": "sum by (outcome) (rate(galaxie_chat_messages_total[2m]))",
           "legendFormat": "{{outcome}}"
         }
       ]
@@ -474,7 +474,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (mode) (rate(galaxie_chat_batches_total[1m]))",
+          "expr": "sum by (mode) (rate(galaxie_chat_batches_total[2m]))",
           "legendFormat": "{{mode}}"
         }
       ]
@@ -535,7 +535,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Erro do servidor no envio",
-      "description": "5xx do POST de mensagem sobre o total (5 min). Alerta ChatSendErrors acima de 2%.",
+      "description": "5xx do POST de mensagem sobre os envios não recusados pelas regras (5 min). Alerta ChatSendErrors acima de 2%.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -590,7 +590,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(galaxie_http_request_duration_seconds_count{route=\"/v1/chat/rooms/:fixtureId/messages\",status_code=~\"5..\"}[5m])) / sum(rate(galaxie_http_request_duration_seconds_count{route=\"/v1/chat/rooms/:fixtureId/messages\"}[5m]))",
+          "expr": "sum(rate(galaxie_http_request_duration_seconds_count{route=\"/v1/chat/rooms/:fixtureId/messages\",status_code=~\"5..\"}[5m])) / sum(rate(galaxie_http_request_duration_seconds_count{route=\"/v1/chat/rooms/:fixtureId/messages\",status_code!~\"4..\"}[5m]))",
           "legendFormat": "5xx"
         }
       ]

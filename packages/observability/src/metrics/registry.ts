@@ -111,6 +111,8 @@ export const CHAT_SEND_OUTCOMES = [
   'sanctioned',
   'guidelines',
   'too_long',
+  'age_band',
+  'profile_gone',
   'slow_mode',
   'filtered',
   'flood',

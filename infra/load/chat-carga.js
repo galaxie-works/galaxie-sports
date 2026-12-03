@@ -5,10 +5,11 @@
 // token de torcedor. Só com tenant de teste e fora do horário de jogos.
 //
 // O k6 puro não lê SSE: o binário precisa da extensão xk6-sse (xk6 build --with github.com/phymbert/xk6-sse).
-/* global __ENV, __VU, __ITER */
+/* global __ENV */
 import http from 'k6/http';
 import sse from 'k6/x/sse';
 import { check, sleep } from 'k6';
+import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
 const BASE = __ENV.API_URL || 'http://localhost:8080';
@@ -61,40 +62,49 @@ export const options = {
     'http_req_failed{scenario:writers}': ['rate<0.02'],
     checks: ['rate>0.98'],
   },
-  setupTimeout: '30m',
 };
 
-/** Modo lento de 10 s na sala de teste e um token de torcedor adulto por escritor, com as Diretrizes aceitas. */
+/** Modo lento de 10 s na sala de teste; o prefixo dos Perfis desta rodada. */
 export function setup() {
   const cfg = http.put(`${BASE}/v1/chat/config`, JSON.stringify({ slowModeSeconds: SLOW_MODE_S }), {
     headers: keyHeaders,
   });
   check(cfg, { 'modo lento configurado': (r) => r.status === 200 });
-  const run = Date.now().toString(36);
-  const tokens = [];
-  for (let i = 0; i < WRITERS; i++) {
-    const res = http.post(
-      `${BASE}/v1/fans/tokens`,
-      JSON.stringify({
-        externalAccountId: `carga_${run}_${i}`,
-        externalProfileId: `carga_${run}_${i}`,
-        nickname: `Carga${i}`,
-        ageBand: '18plus',
-        country: 'br',
-        ageAssurance: { method: 'estimated', at: new Date().toISOString().slice(0, 10) },
-        locale: 'pt-BR',
-      }),
-      { headers: keyHeaders },
-    );
-    if (res.status !== 201) continue;
-    const token = res.json('data.token');
+  return { run: Date.now().toString(36) };
+}
+
+// token do escritor (estado do VU, vale entre as iterações): o token do torcedor dura 15 min e a rodada é mais longa
+let fanToken = null;
+let fanTokenUntil = 0;
+
+/** Um Perfil adulto por escritor (o id do VU é único na rodada), com as Diretrizes aceitas; renova antes de vencer. */
+function writerToken(run) {
+  if (fanToken && Date.now() < fanTokenUntil) return fanToken;
+  const id = `carga_${run}_${exec.vu.idInTest}`;
+  const res = http.post(
+    `${BASE}/v1/fans/tokens`,
+    JSON.stringify({
+      externalAccountId: id,
+      externalProfileId: id,
+      nickname: `Carga${exec.vu.idInTest}`,
+      ageBand: '18plus',
+      country: 'br',
+      ageAssurance: { method: 'estimated', at: new Date().toISOString().slice(0, 10) },
+      locale: 'pt-BR',
+    }),
+    { headers: keyHeaders, tags: { name: 'token' } },
+  );
+  if (!check(res, { 'token do escritor': (r) => r.status === 201 })) return null;
+  const first = fanToken === null;
+  fanToken = res.json('data.token');
+  // renova 2 min antes do fim
+  fanTokenUntil = Date.now() + (Number(res.json('data.expires_in')) || 900) * 1000 - 120_000;
+  if (first)
     http.post(`${BASE}/v1/chat/guidelines/accept`, JSON.stringify({ version: GUIDELINES_VERSION }), {
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${fanToken}`, 'content-type': 'application/json' },
+      tags: { name: 'guidelines' },
     });
-    tokens.push(token);
-  }
-  if (tokens.length < WRITERS * 0.9) throw new Error(`só ${tokens.length} de ${WRITERS} tokens de escritor`);
-  return { tokens };
+  return fanToken;
 }
 
 /** Leitor: lê a sala e fica no SSE por STREAM_MINUTES; ao cair, a iteração seguinte reconecta (como o widget). */
@@ -126,11 +136,12 @@ export function reader() {
 
 /** Escritor: uma mensagem por modo lento, com folga e sem sincronizar com os outros. */
 export function writer(data) {
-  const token = data.tokens[(__VU - 1) % data.tokens.length];
+  const token = writerToken(data.run);
+  if (!token) return void sleep(SLOW_MODE_S);
   sleep(Math.random() * SLOW_MODE_S);
   const res = http.post(
     `${BASE}/v1/chat/rooms/${FIXTURE}/messages`,
-    JSON.stringify({ body: `carga ${__VU}-${__ITER} ${Date.now()}` }),
+    JSON.stringify({ body: `carga ${exec.vu.idInTest}-${exec.vu.iterationInScenario} ${Date.now()}` }),
     {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       tags: { name: 'send' },

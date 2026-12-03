@@ -12,7 +12,7 @@ Cada cópia da API expõe no `/metrics` o chat das próprias conexões:
 | `galaxie_chat_viewers{tenant}` | Conexões do chat abertas, por tenant (cada conexão ouve uma sala) |
 | `galaxie_chat_rooms_active` | Salas com pelo menos uma conexão |
 | `galaxie_chat_room_viewers_max` | Conexões da sala mais cheia |
-| `galaxie_chat_messages_total{outcome}` | Envios por resultado: `published`, `held` (só o autor vê) ou o motivo da recusa (`slow_mode`, `filtered`, `flood`, `bot`, `sanctioned`, `room_closed`, `peak`, `guidelines`, `too_long`) |
+| `galaxie_chat_messages_total{outcome}` | Envios por resultado: `published`, `held` (só o autor vê) ou o motivo da recusa (`slow_mode`, `filtered`, `flood`, `bot`, `sanctioned`, `room_closed`, `peak`, `guidelines`, `too_long`, `age_band`, `profile_gone`) |
 | `galaxie_chat_batches_total{mode}` | Lotes entregues às conexões, `normal` ou `crowd` (modo multidão, #979) |
 | `galaxie_chat_delivery_seconds` | Da gravação da mensagem até o lote chegar às conexões da cópia |
 
@@ -26,7 +26,7 @@ uma vez em pessoas. A entrega medida na API para no servidor; a entrega até o n
 - `ChatDeliverySlow`: p95 da entrega acima de 3 s por 5 min, com tráfego. Olhe os lotes por segundo (o hub fecha um lote
   por sala a cada segundo), se a sala entrou no modo multidão e a latência do Valkey. Cópia da API sem CPU também
   atrasa: veja a CPU do contêiner.
-- `ChatSendErrors`: mais de 2% dos envios com 5xx por 5 min. Recusa pelas regras (429, 409, 422) não conta. Veja os
+- `ChatSendErrors`: mais de 2% dos envios com 5xx por 5 min. Recusa pelas regras (429, 409, 422) fica fora da conta, no numerador e no total. Veja os
   logs da API com a rota do envio e o Postgres (o envio grava antes de pôr na fila).
 
 Os dois são `warning`: saem no resumo diário e viram issue com o rótulo `alerta`

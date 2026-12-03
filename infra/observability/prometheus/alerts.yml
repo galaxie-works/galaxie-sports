@@ -497,14 +497,14 @@ groups:
           summary: 'Entrega do chat ao vivo com p95 acima de 3 s'
           description: 'As mensagens levam mais de 3 s (p95) da gravação até as conexões há 5 minutos. Veja no painel galaxie-chat os lotes por segundo, o modo multidão e a latência do Valkey.'
 
-      # Erro do servidor no envio (5xx; a recusa pelas regras é 4xx e fica no painel por motivo): mais de 2% dos envios
-      # em 5 min, com pelo menos 6 envios por minuto.
+      # Erro do servidor no envio: 5xx sobre os envios que não foram recusados pelas regras (4xx fica fora das duas
+      # contas, senão uma sala com muito modo lento diluiria o erro). Mais de 2% em 5 min, com 6 envios por minuto.
       - alert: ChatSendErrors
         expr: >-
           sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code=~"5.."}[5m]))
-          / sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages"}[5m])) > 0.02
+          / sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code!~"4.."}[5m])) > 0.02
           and on ()
-          sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages"}[5m])) > 0.1
+          sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code!~"4.."}[5m])) > 0.1
         for: 5m
         labels:
           severity: warning

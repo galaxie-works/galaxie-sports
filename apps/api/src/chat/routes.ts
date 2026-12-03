@@ -483,7 +483,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw problems.fanAgeRestricted('Perfis com menos de 13 anos não usam os recursos sociais.');
       // o portão (config.age 'write') já conferiu a ficha do país; a faixa larga fica como segunda trava
       if (fan.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
       const loaded = await loadRoom(fan.tenantId, fixtureId);
       const room = loaded.room!;
       const { eff, window } = loaded;
@@ -537,10 +537,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         moderation!.forTenant(fan.tenantId),
         acceptedGuidelines(database, fan.tenantId, fan.profileId),
       ]);
-      if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+      if (!profile) throw counted('profile_gone', problems.invalidFanToken('Perfil excluído.'));
       // a faixa do banco vale sobre a do token (mudou depois de o token sair)
       if (profile.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
 
       // Suspensão e Banimento valem em todas as salas do cliente; Silenciar, só onde aconteceu (a sala é o id da
       // sala ou o do jogo, que o painel do cliente usa, #973). O Silêncio oculto não
