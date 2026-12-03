@@ -1,6 +1,6 @@
 {
-  "id": "e171b2ba-df78-4183-b0b0-16ae562fc455",
-  "prevId": "be2aa80f-0ef9-4f73-978b-63e58a8ee39d",
+  "id": "6919c0d4-aff9-401d-b359-3148cc547478",
+  "prevId": "966df1e2-f6e5-48f0-8150-d166f421cd08",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25055,6 +25055,311 @@
         "room_slow_mode": {
           "name": "room_slow_mode",
           "value": "\"chat\".\"room\".\"slow_mode_seconds\" is null or \"chat\".\"room\".\"slow_mode_seconds\" between 0 and 600"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.room_stats": {
+      "name": "room_stats",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "peak_connections": {
+          "name": "peak_connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "peak_at": {
+          "name": "peak_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overflow_connections": {
+          "name": "overflow_connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "first_overflow_at": {
+          "name": "first_overflow_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "room_stats_overflow_idx": {
+          "name": "room_stats_overflow_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "first_overflow_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "room_stats_tenant_id_tenant_id_fk": {
+          "name": "room_stats_tenant_id_tenant_id_fk",
+          "tableFrom": "room_stats",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "room_stats_pkey": {
+          "name": "room_stats_pkey",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "room_stats_counts": {
+          "name": "room_stats_counts",
+          "value": "\"chat\".\"room_stats\".\"peak_connections\" >= 0 and \"chat\".\"room_stats\".\"overflow_connections\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.sponsorship": {
+      "name": "sponsorship",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "sponsor_id": {
+          "name": "sponsor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competition_id": {
+          "name": "competition_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pinned_text": {
+          "name": "pinned_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "brand_color": {
+          "name": "brand_color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sponsorship_event_idx": {
+          "name": "sponsorship_event_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sponsorship_competition_idx": {
+          "name": "sponsorship_competition_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "competition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sponsorship_tenant_id_tenant_id_fk": {
+          "name": "sponsorship_tenant_id_tenant_id_fk",
+          "tableFrom": "sponsorship",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sponsorship_sponsor_fk": {
+          "name": "sponsorship_sponsor_fk",
+          "tableFrom": "sponsorship",
+          "tableTo": "sponsor",
+          "schemaTo": "engage",
+          "columnsFrom": [
+            "tenant_id",
+            "sponsor_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sponsorship_pkey": {
+          "name": "sponsorship_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sponsorship_scope": {
+          "name": "sponsorship_scope",
+          "value": "scope in ('tenant', 'competition', 'room')"
+        },
+        "sponsorship_target": {
+          "name": "sponsorship_target",
+          "value": "(\"chat\".\"sponsorship\".\"scope\" = 'room' and \"chat\".\"sponsorship\".\"event_id\" is not null and \"chat\".\"sponsorship\".\"competition_id\" is null)\n        or (\"chat\".\"sponsorship\".\"scope\" = 'competition' and \"chat\".\"sponsorship\".\"competition_id\" is not null and \"chat\".\"sponsorship\".\"event_id\" is null)\n        or (\"chat\".\"sponsorship\".\"scope\" = 'tenant' and \"chat\".\"sponsorship\".\"event_id\" is null and \"chat\".\"sponsorship\".\"competition_id\" is null)"
+        },
+        "sponsorship_pinned_len": {
+          "name": "sponsorship_pinned_len",
+          "value": "\"chat\".\"sponsorship\".\"pinned_text\" is null or length(\"chat\".\"sponsorship\".\"pinned_text\") between 1 and 200"
+        },
+        "sponsorship_color": {
+          "name": "sponsorship_color",
+          "value": "\"chat\".\"sponsorship\".\"brand_color\" is null or \"chat\".\"sponsorship\".\"brand_color\" ~ '^#[0-9a-fA-F]{6}$'"
+        },
+        "sponsorship_dates": {
+          "name": "sponsorship_dates",
+          "value": "\"chat\".\"sponsorship\".\"ends_at\" is null or \"chat\".\"sponsorship\".\"starts_at\" is null or \"chat\".\"sponsorship\".\"ends_at\" > \"chat\".\"sponsorship\".\"starts_at\""
         }
       },
       "isRLSEnabled": false
