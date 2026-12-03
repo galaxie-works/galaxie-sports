@@ -269,10 +269,13 @@ export async function latestGuardianRequest(
 }
 
 export interface GuardianPageData {
+  tenantId: string;
   client: string;
   country: string;
   locale: string;
   method: GuardianMethod;
+  /** Idade do responsável já confirmada pela estimativa (só conta onde `method` é `estimated`). */
+  verified: boolean;
   textVersion: string;
   expiresAt: Date;
 }
@@ -298,6 +301,7 @@ async function pendingByToken(
       minorVoice: fanGuardianRequest.minorVoice,
       status: fanGuardianRequest.status,
       expiresAt: fanGuardianRequest.expiresAt,
+      verifiedAt: fanGuardianRequest.verifiedAt,
       client: tenantTable.name,
     })
     .from(fanGuardianRequest)
@@ -314,13 +318,40 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
   return {
     ok: true,
     page: {
+      tenantId: row.tenantId,
       client: row.client,
       country: row.country,
       locale: row.locale,
       method: row.method,
+      verified: row.verifiedAt !== null,
       textVersion: GUARDIAN_TEXT_VERSION,
       expiresAt: row.expiresAt,
     },
+  };
+}
+
+/**
+ * Pedido que pode abrir a estimativa de idade do responsável: aberto, no prazo, onde a ficha pede `estimated` e ainda
+ * sem idade confirmada. Senão `null` (a rota responde como link inválido ou conflito).
+ */
+export async function guardianVerificationTarget(
+  db: Database,
+  token: string,
+  now: Date,
+): Promise<
+  | { ok: true; tenantId: string; requestId: string; profileId: string; locale: string }
+  | { ok: false; reason: 'invalid_link' | 'not_needed' }
+> {
+  if (!isGuardianToken(token)) return { ok: false, reason: 'invalid_link' };
+  const [row] = await pendingByToken(db, token);
+  if (!row || row.status !== 'pending' || row.expiresAt <= now) return { ok: false, reason: 'invalid_link' };
+  if (row.method !== 'estimated' || row.verifiedAt !== null) return { ok: false, reason: 'not_needed' };
+  return {
+    ok: true,
+    tenantId: row.tenantId,
+    requestId: row.id,
+    profileId: row.profileId,
+    locale: row.locale,
   };
 }
 
@@ -344,7 +375,7 @@ export type DecideOutcome =
         | 'declaration_required'
         /** Sem `read`, nada vale. */
         | 'features_required'
-        /** A ficha pede a estimativa de idade do responsável (Brasil); entra com a página (#1108, PR 2). */
+        /** A ficha pede a estimativa de idade do responsável (Brasil) e ela ainda não foi aprovada. */
         | 'verification_required';
     };
 
@@ -416,7 +447,8 @@ export async function decideGuardianRequest(
       return { ok: false, reason: 'declaration_required' } as const;
     const features = grantedFeatures(input.features);
     if (!features) return { ok: false, reason: 'features_required' } as const;
-    if (row.method !== 'self_declared') return { ok: false, reason: 'verification_required' } as const;
+    if (row.method === 'estimated' && row.verifiedAt === null)
+      return { ok: false, reason: 'verification_required' } as const;
 
     // sem Perfil, ou o país mudou depois do pedido (a ficha e o método do link eram os do país antigo)
     if (!profile || profile.country !== row.country) {
@@ -437,8 +469,9 @@ export async function decideGuardianRequest(
         locale: row.locale,
         textVersion: GUARDIAN_TEXT_VERSION,
         features,
-        method: 'self_declared',
-        methodProvider: null,
+        method: row.method,
+        // a estimativa é da Galaxie (`fan.age_verification` com o pedido); a sessão no provedor já foi apagada
+        methodProvider: row.method === 'estimated' ? 'galaxie:didit' : null,
         contactHash: row.contactHash,
         minorVoice: row.minorVoice,
         grantedAt: input.now,
@@ -460,7 +493,8 @@ export async function decideGuardianRequest(
     await audit('guardian.granted', {
       consentId: consent!.id,
       features,
-      method: 'self_declared',
+      method: row.method,
+      ...(row.method === 'estimated' ? { provider: 'galaxie:didit' } : {}),
       textVersion: GUARDIAN_TEXT_VERSION,
     });
     return {

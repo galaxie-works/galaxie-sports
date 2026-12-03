@@ -13,14 +13,23 @@ import type { FastifyInstance } from 'fastify';
 import {
   GuardianConsentDecideBody,
   GuardianConsentRequestBody,
+  GuardianConsentVerifyBody,
   GuardianConsentViewBody,
   type GuardianConsentDecision,
+  type GuardianConsentVerifyStart,
   type GuardianConsentLatest,
   type GuardianConsentRequestResponse,
   type GuardianConsentView,
 } from '@galaxie/contracts';
 import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from '@galaxie/engage';
 import type { Database } from '@galaxie/db';
+import {
+  diditClientOf,
+  tenantHasAgeVerification,
+  type AgeVerificationConfig,
+} from '../age-verification/routes.js';
+import { DiditError } from '../age-verification/didit.js';
+import { startGuardianVerification } from '../age-verification/service.js';
 import { problems } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { parseInput } from '../util.js';
@@ -30,6 +39,7 @@ import {
   abandonGuardianRequest,
   decideGuardianRequest,
   expireGuardianRequests,
+  guardianVerificationTarget,
   latestGuardianRequest,
   openGuardianRequest,
   viewGuardianRequest,
@@ -67,6 +77,8 @@ export interface GuardianDeps {
   limiter: RateLimiter;
   /** Esquece o cache do portão de idade do Perfil (a autorização vale na hora). */
   invalidate?: ((tenantId: string, profileId: string) => void) | undefined;
+  /** Provedor da estimativa de idade (o mesmo do módulo `age_verification`, #1109). */
+  ageVerification?: AgeVerificationConfig | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -94,6 +106,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     }
   }
   const pageUrl = deps.config.pageUrl?.replace(/\/+$/, '');
+  const didit = deps.ageVerification ? diditClientOf(deps.ageVerification) : null;
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
@@ -203,8 +216,17 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     async (request, reply) => {
       await limitIp(request.ip);
       const body = parseInput(GuardianConsentViewBody, request.body);
-      const out = await viewGuardianRequest(db(), body.token, now());
+      const database = db();
+      const out = await viewGuardianRequest(database, body.token, now());
       if (!out.ok) throw problems.notFound('Link');
+      const verification =
+        out.page.method !== 'estimated'
+          ? ('not_needed' as const)
+          : out.page.verified
+            ? ('done' as const)
+            : didit && pageUrl && (await tenantHasAgeVerification(database, out.page.tenantId))
+              ? ('required' as const)
+              : ('unavailable' as const);
       reply.header('cache-control', 'no-store');
       const res: GuardianConsentView = {
         data: {
@@ -212,6 +234,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           country: out.page.country,
           locale: out.page.locale,
           method: out.page.method,
+          verification,
           features: [...GUARDIAN_FEATURES],
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
@@ -220,6 +243,52 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       return res;
     },
   );
+
+  app.post('/v1/guardian-consent/verify', { config: { public: true } }, async (request, reply) => {
+    await limitIp(request.ip);
+    const body = parseInput(GuardianConsentVerifyBody, request.body);
+    const database = db();
+    const at = now();
+    const target = await guardianVerificationTarget(database, body.token, at);
+    if (!target.ok) {
+      if (target.reason === 'invalid_link') throw problems.notFound('Link');
+      throw problems.conflict('This request does not need the age estimate, or it was already approved.');
+    }
+    // cobrada do cliente como as outras verificações (decisão do Wagner, 02/12)
+    if (!(await tenantHasAgeVerification(database, target.tenantId)))
+      throw problems.moduleNotInPlan('age_verification');
+    if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    let started;
+    try {
+      started = await startGuardianVerification(database, didit, {
+        tenantId: target.tenantId,
+        requestId: target.requestId,
+        profileId: target.profileId,
+        language: target.locale.slice(0, 2).toLowerCase(),
+        // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
+        returnUrl: pageUrl,
+        consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+        now: at,
+      });
+    } catch (err) {
+      if (err instanceof DiditError) {
+        request.log.warn(
+          { err: err.message, status: err.status },
+          'responsável: provedor recusou a estimativa',
+        );
+        throw problems.degraded('Age estimate provider unavailable. Try again shortly.');
+      }
+      throw err;
+    }
+    if (started === 'closed')
+      throw problems.conflict('This request does not need the age estimate, or it was already approved.');
+    if (started === 'limit') throw problems.rateLimited(86_400);
+    reply.header('cache-control', 'no-store');
+    const res: GuardianConsentVerifyStart = {
+      data: { url: started.url, expires_at: started.expiresAt.toISOString() },
+    };
+    return reply.code(201).send(res);
+  });
 
   app.post('/v1/guardian-consent/decide', { config: { public: true } }, async (request, reply) => {
     await limitIp(request.ip);

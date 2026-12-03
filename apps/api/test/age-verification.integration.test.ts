@@ -3,12 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { canonicalJson } from '@galaxie/engage';
+import { GUARDIAN_TEXT_VERSION, canonicalJson } from '@galaxie/engage';
 import { closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { MemoryModuleUsageMeter } from '../src/engage/module-usage.js';
+import type { GuardianMail } from '../src/guardian/mailer.js';
 import { buildServer } from '../src/server.js';
 import { DiditClient } from '../src/age-verification/didit.js';
 import { meterPending, sweepAgeVerifications } from '../src/age-verification/service.js';
@@ -28,6 +29,8 @@ const ADMIN_KEY = generateAdminKey();
 // segredo fictício montado na hora (o gitleaks lê literal com cara de chave como segredo)
 const SECRET = ['segredo', 'webhook', 'teste'].join('-');
 const WORKFLOW = 'wf-idade';
+const GUARDIAN_PAGE = 'https://plataforma.test/guardian';
+const outbox: GuardianMail[] = [];
 
 let pg: postgres.Sql;
 let sql: postgres.Sql;
@@ -91,6 +94,11 @@ beforeAll(async () => {
       webhookSecrets: [SECRET],
       baseUrl: 'https://didit.test',
       fetch: fakeFetch,
+    },
+    guardian: {
+      contactKey: ['chave', 'contato', 'responsavel', 'teste', 'longa'].join('-'),
+      mailer: { send: async (mail: GuardianMail) => void outbox.push(mail) },
+      pageUrl: GUARDIAN_PAGE,
     },
   });
   await app.ready();
@@ -414,5 +422,143 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       },
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('estimativa de idade do responsável no Brasil (#1108)', () => {
+  const ask = (token: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/fans/me/guardian-consent',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { guardianEmail: 'mae@exemplo.com.br' },
+    });
+  const pagePost = (action: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/v1/guardian-consent/${action}`, payload });
+  const secretOf = (mail: GuardianMail | undefined) => /#([A-Za-z0-9_-]{43})/.exec(mail?.text ?? '')![1]!;
+  const grant = (token: string) =>
+    pagePost('decide', {
+      token,
+      decision: 'grant',
+      features: ['read'],
+      declaration: { legalGuardian: true, adult: true },
+      textVersion: GUARDIAN_TEXT_VERSION,
+    });
+  const verify = (token: string) =>
+    pagePost('verify', { token, consent: { givenAt: new Date().toISOString(), textVersion: 'v1' } });
+  const teen = async (key: string) => {
+    const fan = await fanToken(key, { ageBand: '14_15' });
+    expect((await ask(fan.token)).statusCode).toBe(201);
+    return { ...fan, secret: secretOf(outbox.at(-1)) };
+  };
+
+  it('aprovada: o mesmo link autoriza, a prova diz a estimativa, cobra o cliente e o Perfil não muda', async () => {
+    const t = await tenantKey('guardiao-br', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      method: 'estimated',
+      verification: 'required',
+    });
+    expect((await grant(fan.secret)).statusCode).toBe(409);
+
+    const res = await verify(fan.secret);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data.url).toMatch(/^https:\/\//);
+    const [row] = await sql`select id, provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}`;
+    const session = didit.sessions.get(row!.provider_session_id)!;
+    // o provedor recebe só a página, nunca o segredo do link
+    expect(session.callback).toBe(GUARDIAN_PAGE);
+    expect(session.vendorData).toBe(row!.id);
+
+    session.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 41 }],
+      face_matches: null,
+    };
+    const before = await profileRow(fan.profileId);
+    expect((await webhook(row!.provider_session_id)).json()).toMatchObject({ outcome: 'applied' });
+    expect(await profileRow(fan.profileId)).toEqual(before);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('done');
+    // já aprovada: não abre outra (nem cobra de novo)
+    expect((await verify(fan.secret)).statusCode).toBe(409);
+
+    expect((await grant(fan.secret)).json().data.decision).toBe('granted');
+    const [consent] = await sql`select method, method_provider from fan.guardian_consent
+      where profile_id = ${fan.profileId}`;
+    expect(consent).toEqual({ method: 'estimated', method_provider: 'galaxie:didit' });
+    // a auditoria diz o mesmo que a prova
+    const [granted] = await sql`select rules from engage.moderation_audit
+      where subject_profile_id = ${fan.profileId} and action = 'guardian.granted'`;
+    expect(granted!.rules).toMatchObject({ method: 'estimated', provider: 'galaxie:didit' });
+    const usage = await meter.read(new Date().toISOString().slice(0, 7));
+    expect(usage.find((u) => u.tenantId === t.id && u.metric === 'age_checks_estimate')?.value).toBe(1);
+    // a estimativa do responsável não aparece como verificação do torcedor
+    expect((await latest(fan.token)).json().data).toBeNull();
+    await waitPurge(row!.provider_session_id);
+    expect(didit.deleted).toContain(row!.provider_session_id);
+  });
+
+  it('recusada não libera; até 3 estimativas por pedido', async () => {
+    const t = await tenantKey('guardiao-br-recusa', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const [row] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}`;
+    didit.sessions.get(row!.provider_session_id)!.decision = {
+      status: 'Declined',
+      liveness_checks: [{ status: 'Approved', age_estimation: 15 }],
+      face_matches: null,
+    };
+    await webhook(row!.provider_session_id);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+    expect((await grant(fan.secret)).statusCode).toBe(409);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    expect((await verify(fan.secret)).statusCode).toBe(429);
+  });
+
+  it('aprovada depois da recusa do responsável, ou com menos de 18 estimados, não marca o pedido', async () => {
+    const t = await tenantKey('guardiao-br-tarde', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const [row] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}`;
+    // menos de 18 estimados não confirma a idade, mesmo aprovada
+    const session = didit.sessions.get(row!.provider_session_id)!;
+    session.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 16 }],
+      face_matches: null,
+    };
+    await webhook(row!.provider_session_id);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+
+    // o responsável nega; a aprovação que chega depois não reabre nada
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const [second] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId} and status = 'pending'`;
+    expect(
+      (await pagePost('decide', { token: fan.secret, decision: 'deny', textVersion: GUARDIAN_TEXT_VERSION }))
+        .statusCode,
+    ).toBe(200);
+    didit.sessions.get(second!.provider_session_id)!.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 44 }],
+      face_matches: null,
+    };
+    await webhook(second!.provider_session_id);
+    const [req] =
+      await sql`select status, verified_at from fan.guardian_request where profile_id = ${fan.profileId}`;
+    expect(req).toEqual({ status: 'denied', verified_at: null });
+    expect((await verify(fan.secret)).statusCode).not.toBe(201);
+  });
+
+  it('cliente sem o módulo: só negar', async () => {
+    const t = await tenantKey('guardiao-br-sem', ['core_data', 'live_chat']);
+    const fan = await teen(t.key);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('unavailable');
+    expect((await verify(fan.secret)).statusCode).toBe(403);
+    expect((await grant(fan.secret)).statusCode).toBe(409);
   });
 });
