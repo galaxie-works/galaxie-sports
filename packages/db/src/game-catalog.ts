@@ -166,10 +166,12 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
 const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
 const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const whereStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const WHERE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O valor da chave tem o formato que `whereSupported` aceita? Mesmo critério do motor, chave a chave. */
 const whereValueOk = (k: string, v: unknown): boolean => {
   if (k === 'sport' || k === 'competition_type' || k === 'stage') return whereStrings(v);
+  if (k === 'competition') return whereStrings(v) && v.length > 0 && v.every((id) => WHERE_UUID.test(id));
   if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
   if (k === 'derby' || k === 'favorite_playing') return v === true;
   if (k === 'local_hour') {
