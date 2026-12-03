@@ -267,7 +267,7 @@ docker compose -f compose.dados.yml run --rm --no-deps -v /root/logs:/out --entr
   ([ambiente de dev › Arquivos gerados a partir de dados](ambiente-de-dev.md#arquivos-gerados-a-partir-de-dados-só-contra-a-produção)).
 - Para tirar o acervo de exemplo:
   `docker compose run --rm --no-deps ingestor node dist/cli/assets-acervo.js --acervo exemplo --desvincular`.
-- Quando a fila (#543) e o worker (#542) estiverem no ar, a importação vira a tarefa `acervo.importar`, com prévia e
+- Quando a fila (#543) e o worker (#542) estiverem no ar, a importação vira a tarefa `assets.import`, com prévia e
   aprovação no painel e o mesmo pacote em `tasks/<id>/` do bucket privado ([tarefas](tarefas.md)).
 - Conferir que o pacote não sai sem chave (critério da #587): `curl -s -o /dev/null -w '%{http_code}\n'
   http://<ip do contêiner s3>:9000/galaxie-sports-tasks/tasks/$ID/acervo-galaxie-proprio.tgz` dá `403`. Pelo domínio dos

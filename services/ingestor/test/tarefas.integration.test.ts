@@ -10,6 +10,7 @@ import { enqueue, takeNext } from '@galaxie/db/queue';
 import {
   approvePreview,
   awaitingApproval,
+  checkApproval,
   cancelTask,
   getTask,
   listTasks,
@@ -24,6 +25,7 @@ import {
   readLog,
   readPreview,
   readProgress,
+  taskTypeNames,
   type TaskTypeDef,
 } from '@galaxie/db/queue-types';
 import { exemploEco, runTask, type TaskHandler } from '../src/tasks/run.js';
@@ -32,7 +34,7 @@ import { disposableDb } from './db.js';
 const disposable = disposableDb();
 let db: Database;
 
-const ECO = 'exemplo.eco';
+const ECO = 'example.echo';
 const APAGA = defineTaskType({
   type: 'teste.apaga',
   descricao: 'Apaga (teste)',
@@ -266,6 +268,45 @@ describe('cancelar e reprocessar', () => {
       status: 'pending',
     });
     expect((await getTask(db, id)).reprocesses).toEqual([expect.objectContaining({ id: again })]);
+  });
+
+  it('a tarefa que entrou na fila com o nome antigo do tipo roda, aparece no filtro e se aprova (#633)', async () => {
+    const legacy = await enqueue(db, {
+      type: 'exemplo.eco',
+      params: { mensagem: 'antiga', repeticoes: 1, pausaMs: 0, previa: true },
+      requestedBy: 'cli:antes-do-633',
+    });
+    const first = await work(taskTypeNames(ECO));
+    expect(first.task.id).toBe(legacy.id);
+    expect(first.result).toBe('done');
+    // aprovar a prévia antiga cria a real com o mesmo nome (a prévia, a aprovação e o reprocesso andam juntos)
+    const { id: realId } = await approvePreview(db, legacy.id, 'bia@galaxie.test', registry);
+    const second = await work(taskTypeNames(ECO));
+    expect(second.task).toMatchObject({ id: realId, type: 'exemplo.eco' });
+    expect(second.result).toBe('done');
+    expect((await listTasks(db, { type: ECO })).map((t) => t.id).sort()).toEqual([legacy.id, realId].sort());
+    expect((await getTask(db, legacy.id)).approvals).toEqual([expect.objectContaining({ id: realId })]);
+
+    // destrutiva: a aprovação vale entre o nome antigo da prévia e o novo da execução
+    const preview = await enqueue(db, {
+      type: 'acervo.importar',
+      params: { pacote: 's3://galaxie-sports-tasks/tasks/x/acervo.tgz', acervo: 'teste', previa: true },
+    });
+    await db
+      .update(jobRequest)
+      .set({ status: 'done', checkpoint: { previa: { contagens: { liga: 1 }, amostra: [] } } })
+      .where(eq(jobRequest.id, preview.id));
+    const run = await enqueue(db, {
+      type: 'assets.import',
+      params: {
+        pacote: 's3://galaxie-sports-tasks/tasks/x/acervo.tgz',
+        acervo: 'teste',
+        previaId: preview.id,
+      },
+    });
+    expect(
+      await checkApproval(db, { id: run.id, type: 'assets.import', params: { previaId: preview.id } }),
+    ).toBeNull();
   });
 
   it('a retomada continua do último lote gravado', async () => {

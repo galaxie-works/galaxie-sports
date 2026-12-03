@@ -131,6 +131,11 @@ export const fanProfile = fan.table(
     guardianStatus: text('guardian_status').$type<FanGuardianStatus>().notNull().default('none'),
     /** Id da autorização guardada no Galaxie (#1108); sem ele, a prova é do cliente (contrato B11). */
     guardianConsentId: text('guardian_consent_id'),
+    /**
+     * Recursos que o responsável autorizou no fluxo da Galaxie (#1108): `read`, `predict`, `earnPoints`, `ranking`.
+     * null = autorização sem lista (declarada pelo cliente, que cobre o que a faixa permite) ou sem autorização.
+     */
+    guardianFeatures: text('guardian_features').array(),
     /** A conta do menor está vinculada à do responsável no sistema do cliente. */
     guardianLinked: boolean('guardian_linked').notNull().default(false),
     /**
@@ -143,6 +148,18 @@ export const fanProfile = fan.table(
     locale: text('locale').notNull(),
     /** Time do coração (`core.participant.id`), sem chave estrangeira: o espelho reorganiza o que é dele. */
     favoriteTeamId: uuid('favorite_team_id'),
+    /**
+     * Quando o time do coração atual foi escolhido (null = antes de existir a coluna). A Gamificação ignora o time
+     * escolhido depois do início do jogo, para ninguém trocar de time e ganhar o lance que já aconteceu (#1277).
+     */
+    favoriteTeamSince: timestamp('favorite_team_since', { withTimezone: true }),
+    /**
+     * O time do coração anterior e quando ele foi escolhido, guardados na troca. A varredura de momentos roda depois
+     * do jogo: quem trocou de time entre o início do jogo e a varredura ainda conta os lances pelo time que valia no
+     * início (#1277).
+     */
+    favoriteTeamPrevId: uuid('favorite_team_prev_id'),
+    favoriteTeamPrevSince: timestamp('favorite_team_prev_since', { withTimezone: true }),
     visibility: jsonb('visibility').$type<FanVisibility>().notNull().default({}),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -178,6 +195,11 @@ export const fanProfile = fan.table(
     check(
       'profile_guardian_consent',
       sql`${t.guardianConsentId} is null or length(${t.guardianConsentId}) between 1 and 128`,
+    ),
+    // a lista só existe com a autorização concedida, e sempre com `read` (#1108)
+    check(
+      'profile_guardian_features',
+      sql`${t.guardianFeatures} is null or (guardian_status = 'granted' and 'read' = any(guardian_features) and guardian_features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[])`,
     ),
     // excluído não guarda nada que identifique; ativo sempre tem o id do cliente
     check(
@@ -453,6 +475,134 @@ export const fanAgeVerification = fan.table(
     check(
       'age_verification_approved_band',
       sql`status <> 'approved' or (result_band is not null and result_band = '18plus')`,
+    ),
+  ],
+);
+
+/**
+ * Autorização do responsável legal pelo fluxo hospedado da Galaxie (#1108, épico #1103).
+ *
+ * - **Pedido** (`guardian_request`): o adolescente informa o e-mail do responsável; o Galaxie manda o link de uso
+ *   único e guarda só o hash do link e um HMAC do e-mail (para os limites contra abuso e para a prova). O e-mail em
+ *   claro nunca é gravado. O pedido expira em 7 dias.
+ * - **Prova** (`guardian_consent`): só inserção (um gatilho recusa UPDATE). Guarda a versão do texto mostrado, os
+ *   recursos autorizados, o método de confirmação do responsável, o HMAC do contato, a manifestação do menor quando a
+ *   ficha pede para ouvi-lo, e a data. Revogação, exportação e prazo de guarda: #1112.
+ */
+export const GUARDIAN_REQUEST_STATUSES = ['pending', 'granted', 'denied', 'expired'] as const;
+export type GuardianRequestStatus = (typeof GUARDIAN_REQUEST_STATUSES)[number];
+export const GUARDIAN_CONSENT_METHODS = ['self_declared', 'estimated'] as const;
+export type GuardianConsentMethod = (typeof GUARDIAN_CONSENT_METHODS)[number];
+/** Manifestação do menor (Colômbia e LATAM, `hearMinor`). */
+export interface GuardianMinorVoice {
+  wants: 'yes' | 'unsure';
+  note: string | null;
+}
+
+export const fanGuardianRequest = fan.table(
+  'guardian_request',
+  {
+    tenantId: tenantRef(),
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    /** País do Perfil no pedido (a ficha que valeu). */
+    country: text('country').notNull(),
+    /** Idioma da página e do e-mail ao responsável. */
+    locale: text('locale').notNull(),
+    /** sha256 do segredo do link (o segredo só existe no e-mail). */
+    tokenHash: text('token_hash').notNull(),
+    /** HMAC-SHA256 do e-mail normalizado do responsável. */
+    contactHash: text('contact_hash').notNull(),
+    method: text('method').$type<GuardianConsentMethod>().notNull(),
+    minorVoice: jsonb('minor_voice').$type<GuardianMinorVoice>(),
+    status: text('status').$type<GuardianRequestStatus>().notNull().default('pending'),
+    /** A prova, quando o responsável autorizou. */
+    consentId: uuid('consent_id'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_request_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_request_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    uniqueIndex('guardian_request_token_uq').on(t.tokenHash),
+    index('guardian_request_profile_idx').on(t.tenantId, t.profileId, t.createdAt),
+    index('guardian_request_contact_idx').on(t.tenantId, t.contactHash, t.createdAt),
+    index('guardian_request_created_idx').on(t.tenantId, t.createdAt),
+    // varredura da expiração
+    index('guardian_request_pending_idx')
+      .on(t.expiresAt)
+      .where(sql`${t.status} = 'pending'`),
+    check('guardian_request_status', inList('status', GUARDIAN_REQUEST_STATUSES)),
+    check('guardian_request_method', inList('method', GUARDIAN_CONSENT_METHODS)),
+    check('guardian_request_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
+    check('guardian_request_locale', sql`length(${t.locale}) between 2 and 16`),
+    check('guardian_request_token_hash', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check('guardian_request_contact_hash', sql`${t.contactHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'guardian_request_decided',
+      sql`(status = 'pending' and decided_at is null) or (status <> 'pending' and decided_at is not null)`,
+    ),
+    check(
+      'guardian_request_consent',
+      sql`(status = 'granted' and consent_id is not null) or (status <> 'granted' and consent_id is null)`,
+    ),
+  ],
+);
+
+export const fanGuardianConsent = fan.table(
+  'guardian_consent',
+  {
+    tenantId: tenantRef(),
+    /** O `consentId` (no Perfil, com o prefixo `galaxie:`). */
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    requestId: uuid('request_id').notNull(),
+    country: text('country').notNull(),
+    locale: text('locale').notNull(),
+    /** Versão do texto mostrado ao responsável. */
+    textVersion: text('text_version').notNull(),
+    features: text('features').array().notNull(),
+    method: text('method').$type<GuardianConsentMethod>().notNull(),
+    /** Quem estimou a idade do responsável (`galaxie:didit`); null na autodeclaração. */
+    methodProvider: text('method_provider'),
+    contactHash: text('contact_hash').notNull(),
+    minorVoice: jsonb('minor_voice').$type<GuardianMinorVoice>(),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_consent_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_consent_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'guardian_consent_request_fk',
+      columns: [t.tenantId, t.requestId],
+      foreignColumns: [fanGuardianRequest.tenantId, fanGuardianRequest.id],
+      // sem cascata: apagar o pedido direto não leva a prova junto. `no action` confere no fim do comando, então a
+      // exclusão do Perfil ou do cliente (que apaga os dois em cascata) continua passando
+    }),
+    uniqueIndex('guardian_consent_request_uq').on(t.tenantId, t.requestId),
+    index('guardian_consent_profile_idx').on(t.tenantId, t.profileId, t.grantedAt),
+    check('guardian_consent_method', inList('method', GUARDIAN_CONSENT_METHODS)),
+    check('guardian_consent_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
+    check('guardian_consent_text_version', sql`length(${t.textVersion}) between 1 and 64`),
+    check('guardian_consent_contact_hash', sql`${t.contactHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'guardian_consent_features',
+      sql`'read' = any(features) and features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[]`,
+    ),
+    check(
+      'guardian_consent_provider',
+      sql`(method = 'self_declared' and method_provider is null) or (method <> 'self_declared' and method_provider is not null and length(method_provider) between 1 and 64)`,
     ),
   ],
 );

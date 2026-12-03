@@ -87,7 +87,7 @@ export class CommunityGate {
   constructor(private readonly database: Database | undefined) {}
 
   db(): Database {
-    if (!this.database) throw problems.degraded('Banco de dados não configurado.');
+    if (!this.database) throw problems.degraded('Database not configured.');
     return this.database;
   }
 
@@ -114,7 +114,7 @@ export class CommunityGate {
   /** A Comunidade ativa do cliente, senão 404 (arquivada e suspensa não aparecem). */
   async activeCommunity(tenantId: string, id: string, locale: string): Promise<CommunityRow> {
     const c = await readCommunity(this.db(), tenantId, id, locale);
-    if (!c || c.state !== 'active') throw problems.notFound('Comunidade');
+    if (!c || c.state !== 'active') throw problems.notFound('Community');
     return c;
   }
 }
@@ -122,7 +122,7 @@ export class CommunityGate {
 export async function communityRoutes(app: FastifyInstance, deps: CommunityRoutesDeps): Promise<void> {
   const now = () => deps.now?.() ?? new Date();
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
 
@@ -176,7 +176,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       await requireCommunities(fan.tenantId);
       await activeCommunity(fan.tenantId, communityId, fan.locale);
       const terms = await readTerms(db(), fan.tenantId, communityId, version);
-      if (!terms) throw problems.notFound('Versão dos termos');
+      if (!terms) throw problems.notFound('Terms version');
       noIndex(reply);
       return {
         data: {
@@ -199,7 +199,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       const c = await activeCommunity(fan.tenantId, communityId, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
       if (!standing.member)
-        throw new ProblemError(409, 'CONFLICT', 'Só para membros', 'Entre na Comunidade para ver os jogos.', {
+        throw new ProblemError(409, 'CONFLICT', 'Members only', 'Join the Community to see the games.', {
           errors: [{ path: 'refusal', message: 'not_member' }],
         });
       const at = now();
@@ -285,15 +285,9 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
         inviteUsable,
       );
       if (!decision.ok)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Entrada recusada',
-          `Entrada recusada: ${decision.refusal}.`,
-          {
-            errors: [{ path: 'refusal', message: decision.refusal }],
-          },
-        );
+        throw new ProblemError(409, 'CONFLICT', 'Join refused', `Join refused: ${decision.refusal}.`, {
+          errors: [{ path: 'refusal', message: decision.refusal }],
+        });
       return { data: { result: decision.result } };
     },
   );
@@ -304,7 +298,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
     await requireCommunities(fan.tenantId);
     // sair vale até de Comunidade arquivada (o vínculo continua lá)
     const c = await readCommunity(db(), fan.tenantId, communityId);
-    if (!c) throw problems.notFound('Comunidade');
+    if (!c) throw problems.notFound('Community');
     await leaveCommunity(db(), { tenantId: fan.tenantId, communityId, profileId: fan.profileId, now: now() });
     return reply.status(204).send();
   });
@@ -316,7 +310,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
     await requireCommunities(fan.tenantId);
     const c = await activeCommunity(fan.tenantId, communityId, fan.locale);
     // só a versão em vigor: aceitar uma antiga não libera a escrita
-    if (c.termsVersion !== version) throw problems.notFound('Versão dos termos');
+    if (c.termsVersion !== version) throw problems.notFound('Terms version');
     const ok = await acceptTerms(db(), {
       tenantId: fan.tenantId,
       communityId,
@@ -324,7 +318,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       version,
       now: now(),
     });
-    if (!ok) throw problems.notFound('Versão dos termos');
+    if (!ok) throw problems.notFound('Terms version');
     return reply.status(204).send();
   });
 }

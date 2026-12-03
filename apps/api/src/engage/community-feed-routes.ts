@@ -57,6 +57,7 @@ import {
   type Database,
 } from '@galaxie/db';
 import {
+  AGE_ADULT,
   MUTE_LIMIT_SEC,
   autoKindOf,
   check,
@@ -97,7 +98,7 @@ const WRITE_INTERVAL_S = 10;
 const DEFAULT_HISTORY_DAYS = 730;
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Envio recusado', detail, {
+  new ProblemError(409, 'CONFLICT', 'Post refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -169,7 +170,7 @@ export async function communityFeedRoutes(
     await gate.requireModule(fan.tenantId);
     const c = await gate.activeCommunity(fan.tenantId, communityId, fan.locale);
     const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
-    if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para ver e participar do Feed.');
+    if (!standing.member) throw refuse('not_member', 'Join the Community to see and take part in the Feed.');
     return { c, acceptedTermsVersion: standing.acceptedTermsVersion };
   }
 
@@ -204,7 +205,7 @@ export async function communityFeedRoutes(
   ) {
     const database = db();
     if (needsNewAcceptance(c.termsVersion, acceptedTermsVersion))
-      throw refuse('terms_required', 'Aceite a versão nova dos termos da Comunidade antes de escrever.');
+      throw refuse('terms_required', 'Accept the new version of the Community terms before writing.');
     const at = now();
     const [profile, sanctions, last, lists] = await Promise.all([
       readFan(database, fan.tenantId, fan.profileId),
@@ -217,10 +218,10 @@ export async function communityFeedRoutes(
       lastWriteAt(database, fan.tenantId, c.id, fan.profileId),
       moderation!.forTenant(fan.tenantId),
     ]);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     // a faixa do banco vale sobre a do token (mudou depois de o token sair)
     if (profile.ageBand !== '18plus')
-      throw refuse('age_band', 'Só maiores de 18 anos escrevem nas Comunidades.');
+      throw refuse('age_band', `Only people aged ${AGE_ADULT} or over write in Communities.`);
     // vale aqui a punição do cliente inteiro e a desta Comunidade (a fila grava o lugar do caso como `place`, a
     // Expulsão como `community`; as duas com o id da Comunidade, #951)
     const here = (s: { scope: string; scopeId: string | null }) =>
@@ -234,7 +235,7 @@ export async function communityFeedRoutes(
           (s.level === 'mute' && !s.hidden)),
     );
     if (blocking)
-      throw refuse('sanctioned', 'Você não pode escrever agora. Veja suas punições no seu Perfil.');
+      throw refuse('sanctioned', 'You cannot write right now. See your sanctions in your Profile.');
     const shadowMuted = sanctions.some((s) => here(s) && s.level === 'mute' && s.hidden);
     const text = raw.trim();
     const screened = screen(
@@ -250,7 +251,7 @@ export async function communityFeedRoutes(
       throw new ProblemError(
         429,
         'RATE_LIMITED',
-        'Devagar',
+        'Slow down',
         screenNotice(screened, fan.locale) ?? undefined,
         {
           headers: { 'retry-after': String(screened.retryAfterS ?? WRITE_INTERVAL_S) },
@@ -258,8 +259,8 @@ export async function communityFeedRoutes(
       );
     if (screened.action === 'block')
       throw problems.invalidParams(
-        [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Texto não permitido.' }],
-        'Texto recusado pelas regras da Comunidade.',
+        [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Text not allowed.' }],
+        'Text refused by the Community rules.',
       );
     const visibility: 'public' | 'shadow' = screened.action === 'shadow' || shadowMuted ? 'shadow' : 'public';
     const flags = [
@@ -302,10 +303,11 @@ export async function communityFeedRoutes(
     const { communityId } = parseInput(CommunityParams, request.params);
     const body = parseInput(CommunityPostBody, request.body);
     const { c, acceptedTermsVersion } = await asMember(fan, communityId);
-    if (!c.memberPosts) throw refuse('member_posts_off', 'Nesta Comunidade, só a equipe publica no Feed.');
+    if (!c.memberPosts)
+      throw refuse('member_posts_off', 'In this Community, only the staff posts in the Feed.');
     if (body.photo_url && !c.memberPhotos)
       throw problems.invalidParams([
-        { path: 'photo_url', message: 'foto de membro desligada nesta Comunidade (features.member_photos)' },
+        { path: 'photo_url', message: 'member photos are off in this Community (features.member_photos)' },
       ]);
     const w = await screenWrite(fan, c, acceptedTermsVersion, body.body);
     const saved = await insertPost(db(), {
@@ -415,7 +417,7 @@ export async function communityFeedRoutes(
           now: now(),
         });
         if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-          throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+          throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
         const likes = await setReaction(db(), {
           tenantId: fan.tenantId,
           postId,
@@ -439,7 +441,7 @@ export async function communityFeedRoutes(
     return { kind: 'member', tenantId, role: row.role, scope: row.scope, overrides: normalizeOverrides(raw) };
   }
 
-  const notModerator = () => refuse('not_moderator', 'Você não modera esta Comunidade.');
+  const notModerator = () => refuse('not_moderator', 'You do not moderate this Community.');
 
   /** Confere o cargo para `action` na Comunidade; devolve o `Actor` (o membro da Comunidade já foi conferido). */
   async function requireModerator(
@@ -457,7 +459,7 @@ export async function communityFeedRoutes(
     });
     if (!r.ok)
       throw r.reason === 'duration'
-        ? refuse('over_limit', 'Esse prazo passa do limite do seu cargo.')
+        ? refuse('over_limit', 'This duration is over the limit of your role.')
         : notModerator();
     return actor;
   }
@@ -499,7 +501,7 @@ export async function communityFeedRoutes(
     const author =
       (await readFan(database, fan.tenantId, input.authorProfileId)) ??
       (await readFan(database, fan.tenantId, fan.profileId));
-    if (!author) throw problems.invalidFanToken('Perfil excluído.');
+    if (!author) throw problems.invalidFanToken('Profile deleted.');
     const at = now();
     const clocks = await clocksFor(database, fan.tenantId, author.country, at);
     const ok = await setContentVisibility(database, {
@@ -530,7 +532,7 @@ export async function communityFeedRoutes(
       const { c, post } = await memberPost(fan, postId);
       await requireModerator(fan, c.id, 'moderation.hide');
       // o post da equipe e o automático ficam com o console
-      if (post.author !== 'member' || !post.profileId) throw refuse('staff_target', 'Este post é da equipe.');
+      if (post.author !== 'member' || !post.profileId) throw refuse('staff_target', 'This post is from the staff.');
       await hideContent(fan, {
         kind: 'post',
         id: postId,
@@ -573,13 +575,13 @@ export async function communityFeedRoutes(
       const { c } = await asMember(fan, communityId);
       const durationSec = body.minutes * 60;
       const actor = await requireModerator(fan, c.id, 'moderation.mute', durationSec);
-      if (profileId === fan.profileId) throw refuse('staff_target', 'Você não pode silenciar a si mesmo.');
+      if (profileId === fan.profileId) throw refuse('staff_target', 'You cannot mute yourself.');
       const database = db();
       const standing = await memberStanding(database, fan.tenantId, c.id, profileId);
       if (!standing.member) throw problems.notFound('Member');
       // quem tem cargo no cliente não é silenciado pelo widget
       if (await fanStaffRole(database, { tenantId: fan.tenantId, profileId }))
-        throw refuse('staff_target', 'Este membro faz parte da equipe.');
+        throw refuse('staff_target', 'This member is part of the staff.');
       const target = await readFan(database, fan.tenantId, profileId);
       if (!target) throw problems.notFound('Member');
       const at = now();

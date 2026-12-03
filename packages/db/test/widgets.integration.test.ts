@@ -27,6 +27,7 @@ import {
   revokePublishableKey,
   runMigrations,
   saveWidget,
+  setPublishableKeyLocale,
   tenant,
   touchPublishableKey,
   verifyPublishableKey,
@@ -330,6 +331,25 @@ describe('chaves publicáveis', () => {
         max: 21,
       }),
     ).resolves.toBeDefined();
+  });
+
+  it('troca o idioma de uma chave ativa do próprio tenant; revogada ou de outro tenant não muda (#1445)', async () => {
+    const k = await createPublishableKey(db, {
+      tenantId: tenantA,
+      name: 'idioma',
+      allowedOrigins: ['https://idioma.test'],
+    });
+    expect(await setPublishableKeyLocale(db, tenantA, k.id, 'es-AR')).toBe(true);
+    const localeOf = async () =>
+      (await listPublishableKeys(db, tenantA)).find((r) => r.id === k.id)?.defaultLocale;
+    expect(await localeOf()).toBe('es-AR');
+    expect(await setPublishableKeyLocale(db, tenantB, k.id, 'en')).toBe(false);
+    expect(await localeOf()).toBe('es-AR');
+    expect(await setPublishableKeyLocale(db, tenantA, k.id, null)).toBe(true);
+    expect(await localeOf()).toBeNull();
+    expect(await revokePublishableKey(db, tenantA, k.id)).toBe(true);
+    expect(await setPublishableKeyLocale(db, tenantA, k.id, 'en')).toBe(false);
+    expect(await setPublishableKeyLocale(db, tenantA, 'não-é-uuid', 'en')).toBe(false);
   });
 
   it('criação e revogação da publicável ficam na auditoria, com quem fez', async () => {

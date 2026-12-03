@@ -17,7 +17,9 @@ import {
   paramsMeta,
   parseParams,
   readPreview,
+  canonicalTaskType,
   taskType,
+  taskTypeNames,
   type TaskRegistry,
 } from './queue-types.js';
 import { jobRequest, jobRun } from './schema/ops.js';
@@ -238,7 +240,7 @@ export async function listTasks(db: Database, options: ListTasksOptions = {}): P
       and(
         isNotNull(jobRequest.type),
         options.status?.length ? inArray(jobRequest.status, [...options.status]) : undefined,
-        options.type ? eq(jobRequest.type, options.type) : undefined,
+        options.type ? inArray(jobRequest.type, taskTypeNames(options.type)) : undefined,
       ),
     )
     .orderBy(desc(jobRequest.requestedAt), desc(jobRequest.id))
@@ -273,7 +275,9 @@ export async function getTask(db: Database, id: string): Promise<TaskDetail> {
     db
       .select(linkColumns)
       .from(jobRequest)
-      .where(and(eq(jobRequest.type, task.type), sql`${jobRequest.params} ->> ${key} = ${id}`))
+      .where(
+        and(inArray(jobRequest.type, taskTypeNames(task.type)), sql`${jobRequest.params} ->> ${key} = ${id}`),
+      )
       .orderBy(asc(jobRequest.requestedAt));
   const [runs, approvals, reprocesses] = await Promise.all([
     db
@@ -381,7 +385,12 @@ export async function approvePreview(
     const [existing] = await tx
       .select({ id: jobRequest.id })
       .from(jobRequest)
-      .where(and(eq(jobRequest.type, preview.type), sql`${jobRequest.params} ->> 'previaId' = ${previewId}`))
+      .where(
+        and(
+          inArray(jobRequest.type, taskTypeNames(preview.type)),
+          sql`${jobRequest.params} ->> 'previaId' = ${previewId}`,
+        ),
+      )
       .limit(1);
     if (existing)
       throw new TaskError('ja_aprovada', `A prévia ${previewId} já foi aprovada (${existing.id}).`, [
@@ -423,7 +432,7 @@ export async function checkApproval(
     .where(eq(jobRequest.id, meta.previaId));
   if (
     !preview ||
-    preview.type !== task.type ||
+    canonicalTaskType(preview.type ?? '') !== canonicalTaskType(task.type) ||
     preview.status !== 'done' ||
     !paramsMeta(preview.params).previa
   )
@@ -431,7 +440,12 @@ export async function checkApproval(
   const [first] = await db
     .select({ id: jobRequest.id })
     .from(jobRequest)
-    .where(and(eq(jobRequest.type, task.type), sql`${jobRequest.params} ->> 'previaId' = ${meta.previaId}`))
+    .where(
+      and(
+        inArray(jobRequest.type, taskTypeNames(task.type)),
+        sql`${jobRequest.params} ->> 'previaId' = ${meta.previaId}`,
+      ),
+    )
     .orderBy(asc(jobRequest.requestedAt), asc(jobRequest.id))
     .limit(1);
   return first?.id === task.id ? null : refused;

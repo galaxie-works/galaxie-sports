@@ -17,6 +17,7 @@ import {
   ResearchedRightsIndex,
 } from '@galaxie/where-to-watch';
 import { createAgentLlm, runtimeEnv } from './common.js';
+import { envForFunction } from '../llm/config.js';
 import { moduleTiers } from '../common/tiers.js';
 import type { LlmClient } from '../llm/types.js';
 import { HttpPageFetcher } from '../wtw/fetcher.js';
@@ -207,7 +208,7 @@ async function main(): Promise<void> {
     const queued = await enqueueRuns(db, due, now);
     let llm: LlmClient | undefined;
     try {
-      llm = (await createAgentLlm(db, 'wtw')).client;
+      llm = (await createAgentLlm(db, 'wtw', envForFunction('wtw'))).client;
     } catch (err) {
       console.log(
         `Sem LLM (${err instanceof Error ? err.message : String(err)}): só a resposta dos direitos; alocações ficam para depois.`,
