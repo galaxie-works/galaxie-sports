@@ -102,7 +102,7 @@ function pgCode(err: unknown): string | undefined {
 export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorRoutesDeps): Promise<void> {
   const now = deps.now ?? (() => new Date());
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   const impressions = deps.db ? new ChatSponsorImpressions(deps.db, now) : null;
@@ -185,7 +185,7 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
     viewerKey: string,
   ): Promise<ChatSponsor> {
     if (!(await liveChat(tenantId))) throw problems.moduleNotInPlan('live_chat');
-    if (!(await eventExists(fixtureId))) throw problems.notFound('Jogo');
+    if (!(await eventExists(fixtureId))) throw problems.notFound('Game');
     const list = await candidates(`${tenantId}:${fixtureId}`);
     if (!list.length || !viewer) return { data: null };
     const p: CountryPolicy | null = await policy(`${tenantId}:${viewer.country}`);
