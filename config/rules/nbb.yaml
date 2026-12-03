@@ -28,6 +28,17 @@ league:
 
 knockout: null
 
+# NBB 2025/26 (NBB 18, season 2025 na api-sports): 20 clubes, 38 jogos, os mesmos 16 nos playoffs
+# (docs/gamificacao/catalogo/calendario.md). O rebaixamento daquela temporada não está nas fontes abertas,
+# então a zona de queda fica de fora. A CONFERIR com o regulamento da LNB de 2025/26.
+overrides:
+  - seasons: { to: 2025 }
+    league:
+      teams: 20
+      matches_per_team: 38
+      zones:
+        - { id: round_of_16, kind: playoff, from: 1, to: 16 }
+
 sources:
   - https://lnb.com.br
   - https://www.jb.com.br/esportes/nas-quadras/2026/10/1061263-sobe-a-bola-para-o-nbb-19.html

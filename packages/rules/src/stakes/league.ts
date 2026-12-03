@@ -410,7 +410,10 @@ function sideStakes(
       out.push(makeStake(side, rel ? 'at_risk_of_relegation' : 'at_risk_of_elimination'));
     }
     if (rel) {
-      const safeTop = zone.from - 1;
+      // Permanência é ficar acima da repescagem de rebaixamento também, quando o regulamento tem uma
+      // (Top 14: o 13º joga o barrage; Bundesliga: o 16º joga contra o 3º da 2. Bundesliga).
+      const barrage = league.zones.filter((z) => z.kind === 'relegation_playoff' && z.from < zone.from);
+      const safeTop = Math.min(zone.from, ...barrage.map((z) => z.from)) - 1;
       if (draws && topK(model, x, 'D', safeTop, 'forall'))
         out.push(makeStake(side, 'secures_safety_with_draw'));
       else if (topK(model, x, 'W', safeTop, 'forall')) out.push(makeStake(side, 'secures_safety_with_win'));

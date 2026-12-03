@@ -64,7 +64,7 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     ]);
   });
 
-  it('Top 14 na última rodada: o 13º escapa da queda direta com o empate e o líder já está na semifinal', async () => {
+  it('Top 14 na última rodada: o 13º não ganha "permanência" por fugir só da queda direta (o barrage conta) e o líder já está na semifinal', async () => {
     const r = await loadCompetitionRules('top-14');
     const stakes = leagueMatchStakes({
       table: table(14, 25, 90, 5),
@@ -76,7 +76,6 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     }).map((s) => [s.team, s.code]);
     expect(stakes).toEqual([
       ['home', 'at_risk_of_relegation'],
-      ['home', 'secures_safety_with_draw'],
       ['away', 'qualifies_for_semi_finals'],
     ]);
   });
@@ -97,10 +96,18 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     expect(codes.some((c) => c.includes('draw'))).toBe(false);
   });
 
+  it('NBB 2025/26 (season 2025) ainda tinha 20 clubes e 38 jogos, sem zona de queda conferida', async () => {
+    const old = await loadCompetitionRules('nbb', { season: 2025 });
+    expect(old.league).toMatchObject({ teams: 20, matchesPerTeam: 38 });
+    expect(old.league!.zones.map((z) => z.id)).toEqual(['round_of_16']);
+    const now = await loadCompetitionRules('nbb', { season: 2026 });
+    expect(now.league).toMatchObject({ teams: 18, matchesPerTeam: 34 });
+  });
+
   it('Handball-Bundesliga: campeão pela tabela, com empate de 1 ponto', async () => {
-    const rows = table(18, 33, 66, 1);
+    // Líder com 2 de folga para o 2º (64) a uma rodada do fim: o empate (1 ponto) fecha a conta.
+    const rows = table(18, 33, 65, 1);
     rows[0]!.points = 66;
-    rows[1]!.points = 63;
     const codes = await homeCodes('handball-bundesliga', rows, 'T01', 'T10');
     expect(codes).toContain('clinches_title_with_draw');
   });
