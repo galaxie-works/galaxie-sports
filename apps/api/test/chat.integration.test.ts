@@ -403,12 +403,19 @@ describe('Chat ao vivo: salas (#959)', () => {
         remoteAddress: '203.0.113.7',
         payload: { reaction: 'fire' },
       });
-    const reactions = await db.execute<{ n: number }>(
-      sql`select count(*)::int as n from chat.access_log where tenant_id = ${t.id} and kind = 'reaction'`,
-    );
-    expect(reactions[0]!.n).toBe(1);
+    // a linha da reação sai fora do caminho da resposta
+    const reactionRows = async () =>
+      (
+        await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from chat.access_log where tenant_id = ${t.id} and kind = 'reaction'`,
+        )
+      )[0]!.n;
+    for (let i = 0; i < 40 && (await reactionRows()) === 0; i++) await new Promise((r) => setTimeout(r, 25));
+    expect(await reactionRows()).toBe(1);
     // vencido sai; vencido com ordem judicial fica
-    await db.execute(sql`update chat.access_log set purge_at = now() - interval '1 minute' where tenant_id = ${t.id}`);
+    await db.execute(
+      sql`update chat.access_log set purge_at = now() - interval '1 minute' where tenant_id = ${t.id}`,
+    );
     await db.execute(sql`update chat.access_log set legal_hold_until = now() + interval '30 days'
                           where tenant_id = ${t.id} and message_id = ${id}`);
     expect(await purgeChatAccessLog(db, new Date())).toBeGreaterThanOrEqual(2);

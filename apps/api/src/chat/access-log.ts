@@ -25,7 +25,9 @@ export interface ChatAccessEntry {
 /** O IP como o Postgres aceita em `inet`; o que não for IP (proxy mal configurado) fica de fora. */
 export function accessIp(raw: string | undefined): string | null {
   if (!raw) return null;
-  const ip = raw.startsWith('::ffff:') && isIP(raw.slice(7)) === 4 ? raw.slice(7) : raw;
+  // zona do IPv6 (`fe80::1%eth0`): o inet do Postgres não aceita
+  const bare = raw.split('%')[0]!;
+  const ip = bare.startsWith('::ffff:') && isIP(bare.slice(7)) === 4 ? bare.slice(7) : bare;
   return isIP(ip) ? ip : null;
 }
 
@@ -44,7 +46,11 @@ export async function recordChatAccess(db: Database, entry: ChatAccessEntry): Pr
   });
 }
 
-/** Lembra a última linha de reação por Perfil, jogo e IP; diz se a reação de agora precisa de linha nova. */
+/**
+ * Lembra a última linha de reação por Perfil, jogo e IP; diz se a reação de agora precisa de linha nova. O mapa fica
+ * em ordem de gravação: cheio, sai a mais antiga (custo constante no caminho quente). Gravação que falhou devolve a
+ * vaga (`forget`), para a próxima reação tentar de novo.
+ */
 export class ReactionAccessDedup {
   private readonly seen = new Map<string, number>();
   constructor(
@@ -55,12 +61,18 @@ export class ReactionAccessDedup {
   shouldRecord(key: string, now: number): boolean {
     const last = this.seen.get(key);
     if (last !== undefined && now - last < this.windowMs) return false;
-    if (this.seen.size >= this.maxKeys) {
-      for (const [k, at] of this.seen) if (now - at >= this.windowMs) this.seen.delete(k);
-      if (this.seen.size >= this.maxKeys) this.seen.clear();
+    this.seen.delete(key);
+    while (this.seen.size >= this.maxKeys) {
+      const oldest = this.seen.keys().next().value;
+      if (oldest === undefined) break;
+      this.seen.delete(oldest);
     }
     this.seen.set(key, now);
     return true;
+  }
+
+  forget(key: string): void {
+    this.seen.delete(key);
   }
 }
 

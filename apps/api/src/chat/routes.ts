@@ -231,11 +231,12 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     entry: { tenantId: string; profileId: string; eventId: string; country: string; at: Date } & (
       { kind: 'message'; messageId: string } | { kind: 'reaction' }
     ),
-  ): Promise<void> {
+  ): Promise<boolean> {
     const ip = accessIp(request.ip);
     if (!ip) {
-      request.log.warn({ ip: request.ip }, 'chat: registro de acesso sem IP válido');
-      return;
+      // o IP fica fora do log da aplicação (outro prazo de guarda): só o aviso
+      request.log.warn('chat: registro de acesso sem IP válido');
+      return false;
     }
     try {
       const offsets = await offsetsFor(entry.tenantId, entry.country, entry.at);
@@ -250,8 +251,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         at: entry.at,
         purgeAt: new Date(entry.at.getTime() + offsets.access),
       });
+      return true;
     } catch (err) {
       request.log.warn({ err }, 'chat: registro de acesso falhou');
+      return false;
     }
   }
 
@@ -454,27 +457,29 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           'Você não pode reagir agora. Veja suas punições no seu Perfil.',
           { errors: [{ path: 'refusal', message: 'sanctioned' }] },
         );
+      // registro de acesso (#975) fora do caminho da resposta: num gol, milhares de "primeira reação" chegam juntas
       const reactedAt = now();
-      const ip = accessIp(request.ip) ?? request.ip;
-      if (
-        reactionAccess.shouldRecord(
-          `${fan.tenantId}:${fan.profileId}:${fixtureId}:${ip}`,
-          reactedAt.getTime(),
-        )
-      ) {
-        const country = await readFan(db(), fan.tenantId, fan.profileId)
-          .then((p) => p?.country ?? null)
-          .catch(() => null);
-        if (country)
-          await logAccess(request, {
-            tenantId: fan.tenantId,
-            profileId: fan.profileId,
-            eventId: fixtureId,
-            country,
-            at: reactedAt,
-            kind: 'reaction',
-          });
-      }
+      const accessKey = `${fan.tenantId}:${fan.profileId}:${fixtureId}:${accessIp(request.ip) ?? ''}`;
+      if (reactionAccess.shouldRecord(accessKey, reactedAt.getTime()))
+        void (async () => {
+          const country = await readFan(db(), fan.tenantId, fan.profileId)
+            .then((p) => p?.country ?? null)
+            .catch(() => null);
+          const ok =
+            country !== null &&
+            (await logAccess(request, {
+              tenantId: fan.tenantId,
+              profileId: fan.profileId,
+              eventId: fixtureId,
+              country,
+              at: reactedAt,
+              kind: 'reaction',
+            }));
+          if (!ok) {
+            if (country === null) request.log.warn('chat: registro de acesso da reação sem país do Perfil');
+            reactionAccess.forget(accessKey);
+          }
+        })();
       const accepted = await reactions
         .add(`${fan.tenantId}:${fixtureId}`, fan.profileId, body.reaction)
         .catch((err: unknown) => {
