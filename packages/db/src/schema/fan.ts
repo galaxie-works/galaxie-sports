@@ -160,6 +160,17 @@ export const fanProfile = fan.table(
      */
     favoriteTeamPrevId: uuid('favorite_team_prev_id'),
     favoriteTeamPrevSince: timestamp('favorite_team_prev_since', { withTimezone: true }),
+    /**
+     * Piloto ou lutador do coração (#1286), `core.participant.id` de `kind` `driver` ou `fighter`, sem chave
+     * estrangeira como o time. Escolhido depois do início da corrida ou da luta, não vale para ela.
+     */
+    favoritePersonId: uuid('favorite_person_id'),
+    favoritePersonSince: timestamp('favorite_person_since', { withTimezone: true }),
+    /**
+     * Fuso do torcedor (IANA, #1286), vindo do token do cliente ou do app. Quando presente, `where.local_hour` e
+     * `weekday` usam ele no lugar do fuso do programa.
+     */
+    timeZone: text('time_zone'),
     visibility: jsonb('visibility').$type<FanVisibility>().notNull().default({}),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -178,6 +189,10 @@ export const fanProfile = fan.table(
     index('profile_account_idx').on(t.tenantId, t.accountId),
     check('profile_age_band', sql`${t.ageBand} in ('under13', '13_17', '18plus')`),
     check('profile_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
+    check(
+      'profile_time_zone',
+      sql`${t.timeZone} is null or (${t.timeZone} ~ '^[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}$' and length(${t.timeZone}) <= 64)`,
+    ),
     check(
       'profile_avatar_status',
       sql`${t.avatarStatus} is null or ${t.avatarStatus} in ('pending', 'visible', 'held', 'removed')`,

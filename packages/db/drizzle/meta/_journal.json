@@ -1051,6 +1051,13 @@
       "when": 1796325031101,
       "tag": "0212_chat_patrocinio",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796330615115,
+      "tag": "0216_fan_pessoa_fuso",
+      "breakpoints": true
     }
   ]
 }

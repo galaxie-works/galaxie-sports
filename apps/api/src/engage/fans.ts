@@ -39,6 +39,10 @@ export interface FanUpsert {
   locale: string;
   holderAdult: FanHolderAdult;
   favoriteTeamId?: string | undefined;
+  /** Piloto ou lutador do coração (#1286). */
+  favoritePersonId?: string | undefined;
+  /** Fuso IANA do torcedor (#1286); sem ele, vale o do programa. */
+  timeZone?: string | undefined;
 }
 
 export interface FanUpsertResult {
@@ -97,6 +101,8 @@ export interface FanProfileView {
   country: string;
   locale: string;
   favoriteTeamId: string | null;
+  favoritePersonId: string | null;
+  timeZone: string | null;
   visibility: FanVisibility;
   holderAdult: FanHolderAdult;
 }
@@ -263,6 +269,9 @@ export async function upsertFan(
         locale: input.locale,
         favoriteTeamId: input.favoriteTeamId ?? null,
         favoriteTeamSince: input.favoriteTeamId ? (sql`now()` as never) : null,
+        favoritePersonId: input.favoritePersonId ?? null,
+        favoritePersonSince: input.favoritePersonId ? (sql`now()` as never) : null,
+        timeZone: input.timeZone ?? null,
       })
       .onConflictDoUpdate({
         target: [fanProfile.tenantId, fanProfile.accountId, fanProfile.externalProfileId],
@@ -277,6 +286,8 @@ export async function upsertFan(
           country: input.country,
           locale: input.locale,
           ...(input.favoriteTeamId ? favoriteChange(input.favoriteTeamId) : {}),
+          ...(input.favoritePersonId ? favoritePersonChange(input.favoritePersonId) : {}),
+          ...(input.timeZone ? { timeZone: input.timeZone } : {}),
           updatedAt: sql`now()`,
         },
       })
@@ -351,6 +362,8 @@ export async function readFan(
       country: fanProfile.country,
       locale: fanProfile.locale,
       favoriteTeamId: fanProfile.favoriteTeamId,
+      favoritePersonId: fanProfile.favoritePersonId,
+      timeZone: fanProfile.timeZone,
       visibility: fanProfile.visibility,
       holderAdult: fanAccount.holderAdult,
     })
@@ -406,13 +419,28 @@ const favoriteChange = (teamId: string | null) => {
   };
 };
 
-/** O torcedor muda a visibilidade campo a campo e o time do coração. */
+/**
+ * Troca do piloto ou lutador do coração (#1286): a data muda só quando a pessoa muda, e quem escolhe depois do início
+ * da corrida ou da luta não conta por ela naquele evento. Sem a pessoa anterior: a varredura não volta atrás nela.
+ */
+const favoritePersonChange = (personId: string | null) => {
+  const changed = sql`${fanProfile.favoritePersonId} is distinct from ${personId}::uuid`;
+  return {
+    favoritePersonId: personId,
+    favoritePersonSince:
+      sql`case when ${changed} then now() else ${fanProfile.favoritePersonSince} end` as never,
+  };
+};
+
+/** O torcedor muda a visibilidade campo a campo, o time e o piloto ou lutador do coração e o fuso. */
 export async function patchFan(
   db: Database,
   tenantId: string,
   profileId: string,
   patch: {
     favoriteTeamId?: string | null | undefined;
+    favoritePersonId?: string | null | undefined;
+    timeZone?: string | null | undefined;
     visibility?: { [K in keyof FanVisibility]?: FanVisibility[K] | undefined } | undefined;
   },
   /** Só grava se o Perfil ainda for adulto e não congelado (abrir a visibilidade, #1107), na mesma instrução. */
@@ -422,6 +450,8 @@ export async function patchFan(
   if (patch.favoriteTeamId !== undefined) {
     Object.assign(set, favoriteChange(patch.favoriteTeamId));
   }
+  if (patch.favoritePersonId !== undefined) Object.assign(set, favoritePersonChange(patch.favoritePersonId));
+  if (patch.timeZone !== undefined) set.timeZone = patch.timeZone;
   const visibility = Object.fromEntries(
     Object.entries(patch.visibility ?? {}).filter(([, v]) => v !== undefined),
   );
@@ -491,6 +521,9 @@ export async function eraseFan(
         favoriteTeamSince: null,
         favoriteTeamPrevId: null,
         favoriteTeamPrevSince: null,
+        favoritePersonId: null,
+        favoritePersonSince: null,
+        timeZone: null,
         visibility: {},
         ageAssuranceProvider: null,
         guardianConsentId: null,
