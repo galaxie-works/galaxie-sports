@@ -1,5 +1,7 @@
 # Acervo de fotos da F1 (Wikimedia Commons, licenças livres)
 
+> `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`).
+
 Fotos de pilotos e de carros (construtor numa temporada) vindas da [Wikimedia Commons](https://commons.wikimedia.org), só com licença que permite uso comercial. O esquema é o do [acervo de logos](acervo-de-logos.md):
 
 - manifesto versionado com curadoria;
@@ -158,7 +160,7 @@ Na importação, a primeira foto do primeiro candidato que não foi rejeitada **
 Depois do deploy (migration `0027_fotos_commons`) e com o F1DB já carregado. Os passos com IA usam o serviço `agents`, que é a mesma imagem do ingestor com as chaves de IA. O volume `galaxie-commons` guarda o manifesto ordenado e as biografias entre uma execução e outra.
 
 ```bash
-ssh root@145.223.94.149
+ssh "$VPS"
 cd /docker/galaxie-sports
 # 0. volume de trabalho do usuário do container (só na primeira vez)
 docker compose run --rm --no-deps --user root -v galaxie-commons:/data/commons --entrypoint chown agents \

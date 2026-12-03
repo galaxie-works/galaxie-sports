@@ -135,6 +135,13 @@ export function ChatRoomPanel({
             {can.room ? (
               <>
                 <Select
+                  items={[
+                    { value: 'default', label: T.slowDefault },
+                    ...SLOW_MODE_OPTIONS.map((s) => ({
+                      value: String(s),
+                      label: s === 0 ? T.slowOff : fill(T.slowSeconds, { count: s }),
+                    })),
+                  ]}
                   value={slow}
                   onValueChange={(picked) => {
                     const v = picked ?? 'default';

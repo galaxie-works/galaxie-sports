@@ -1,5 +1,7 @@
 # Auditoria dos perfis de piloto da F1 (24/10/2026)
 
+> `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`).
+
 O dono do produto achou erros grosseiros no perfil do Hamilton e, depois, no herói do Fangio e do Farina com uma
 temporada antiga escolhida. Esta auditoria confere **todos os 792 pilotos com ao menos um GP largado** contra o F1DB
 (CC BY 4.0, a fonte da carreira). A prioridade é dos **64 pilotos** do grid de 2026, dos campeões e dos 20 primeiros
@@ -173,7 +175,7 @@ Depois do merge e do deploy normal da `main` (API, ingestor e demo; a migration 
 deploy, como as outras), na VPS:
 
 ```bash
-ssh root@145.223.94.149
+ssh "$VPS"
 cd /docker/galaxie-sports
 # 1. backup
 docker compose exec -T backup backup.sh

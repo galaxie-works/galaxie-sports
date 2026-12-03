@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { settingDef } from '@galaxie/runtime-config';
+import { SPORTS } from '@galaxie/contracts/sports';
+import { planKey, settingDef } from '@galaxie/runtime-config';
 import { envKey, scheduleFromEnv } from '@galaxie/scheduler';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -252,5 +253,23 @@ describe('stack de dev do NAS (infra/nas-dev/compose.yml)', () => {
     expect(get('COMPOSE_PROFILES')).toBe('');
     expect(get('ESPELHO_ON_START')).toBe('false');
     expect(get('ESPELHO_S3_PREFIXES')).toBe('');
+  });
+});
+
+describe('plano por API da api-sports nos compose (#1451)', () => {
+  const planKeys = (services: Record<string, Service>) =>
+    [
+      ...new Set(
+        Object.values(services).flatMap((svc) =>
+          Object.keys(svc.environment ?? {}).filter((k) => /^APISPORTS_PLAN_/.test(k)),
+        ),
+      ),
+    ].sort();
+
+  it.each([
+    ['nas-dev', compose],
+    ['vps-telemetry', vps],
+  ])('%s: um APISPORTS_PLAN_<ESPORTE> por esporte da lista única, e nenhum a mais', (_name, file) => {
+    expect(planKeys(file.services)).toEqual(SPORTS.map(planKey).sort());
   });
 });

@@ -9,7 +9,8 @@ import {
   type Database,
   type TitleRecord,
 } from '@galaxie/db';
-import { loadCompetitionRules } from '../config/loader.js';
+import { sportHas } from '@galaxie/contracts';
+import { hasCompetitionRules, loadCompetitionRules } from '../config/loader.js';
 import { knockoutStageRules, rulesStageKey } from '../config/parse.js';
 import type { CompetitionRules, StandingsTableRule } from '../config/types.js';
 import type { Stake } from '../stakes/codes.js';
@@ -166,9 +167,12 @@ function memo<T>(map: Map<string, Promise<T>> | undefined, key: string, load: ()
 async function rulesFor(core: StakesEventRef, options: StakesOptions): Promise<CompetitionRules | null> {
   if (!core.competition) return null;
   const slug = core.competition.slug;
+  // o regulamento padrão (`default.yaml`) é do futebol: nos outros esportes vale só o da própria competição (#1490)
+  const fallbackToDefault = sportHas(core.sport, 'rules');
+  if (!fallbackToDefault && !hasCompetitionRules(slug, options.rulesDir)) return null;
   return memo(options.cache?.rules, `${slug}|${core.season?.year ?? ''}`, () =>
     loadCompetitionRules(slug, {
-      fallbackToDefault: true,
+      fallbackToDefault,
       ...(core.season ? { season: core.season.year } : {}),
       ...(options.rulesDir ? { dir: options.rulesDir } : {}),
     }),
@@ -416,7 +420,17 @@ async function leagueContext(
   const awayRow = table.find((r) => r.participantId === core.away.id)!;
   if (league.teams !== null && table.length !== league.teams)
     return { stakes: [], rules, reason: `tabela incompleta (${table.length} de ${league.teams} times)` };
-  if (isFinishedWithScore(core)) return finishedLeagueContext(db, core, rules, table, options, phase, all);
+  if (isFinishedWithScore(core)) {
+    // prorrogação e bônus mudam os pontos de um jogo sem aparecer no placar: a tabela de antes não sai dele
+    const pr = rules.standings.points;
+    if (pr.overtime || pr.bonus || pr.shootout)
+      return {
+        stakes: [],
+        rules,
+        reason: 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)',
+      };
+    return finishedLeagueContext(db, core, rules, table, options, phase, all);
+  }
   const input: LeagueTeamInput[] = table.map((r) => ({
     teamId: r.participantId,
     points: r.points,
@@ -577,7 +591,10 @@ export async function computeEventStakes(
   options: StakesOptions = {},
 ): Promise<EventStakes> {
   const result = await baseEventStakes(db, core, options);
-  return options.titles && !result.reason ? withTitles(db, core, result) : result;
+  // títulos anteriores só onde o esporte tem esse dado (capacidade `titles`; hoje só o futebol)
+  return options.titles && !result.reason && sportHas(core.sport, 'titles')
+    ? withTitles(db, core, result)
+    : result;
 }
 
 async function baseEventStakes(
@@ -585,9 +602,13 @@ async function baseEventStakes(
   core: StakesEventRef,
   options: StakesOptions,
 ): Promise<EventStakes> {
-  if (core.sport !== 'football') return { stakes: [], rules: null, reason: 'stakes só existem para futebol' };
   const rules = await rulesFor(core, options);
-  if (!rules) return { stakes: [], rules: null, reason: 'evento sem competição' };
+  if (!rules)
+    return {
+      stakes: [],
+      rules: null,
+      reason: core.competition ? 'competição sem regulamento para este esporte' : 'evento sem competição',
+    };
   const kind = core.stage?.kind ?? null;
   try {
     if (kind && KNOCKOUT_STAGE_KINDS.has(kind)) return await knockoutContext(db, core, rules);

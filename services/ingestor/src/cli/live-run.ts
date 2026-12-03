@@ -8,7 +8,7 @@
  *         · --proteger-daily N · --ocioso-min 15 · --prioridade-min high|medium|low · --sem-confirmar-final
  *         · --sem-publicar · --sem-tabelas
  * Variáveis: LIVE_FEATURED, LIVE_MAX_INTERVAL_MINUTES, LIVE_IDLE_EXIT_MINUTES, LIVE_PROTECT_DAILY, LIVE_MIN_PRIORITY e
- * MODULES_FOOTBALL (tiers do módulo `live`, Ajustes → Dados → Módulos por esporte).
+ * MODULES_<ESPORTE> (tiers do módulo `live` do esporte, Ajustes → Dados → Módulos por esporte).
  * O painel de Operação sobrescreve essas variáveis pelo banco; o processo relê a cada minuto, sem reiniciar.
  * SIGTERM/SIGINT encerram com elegância (termina o tick em andamento, registra ops.job_run, fecha o banco).
  * LIVE_LEADER=on (padrão off) liga líder e reserva (live/leader.ts): fica no ar como --continuo, só a cópia com a
@@ -17,7 +17,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeDb, jobLockContender, readRuntimeOverrides } from '@galaxie/db';
-import { applyOverrides, moduleConfig, runtimeBaseEnv } from '@galaxie/runtime-config';
+import { applyOverrides, runtimeBaseEnv } from '@galaxie/runtime-config';
 import { settingsSecretBox } from '@galaxie/runtime-config/sealed';
 import { ApiSportsProvider } from '@galaxie/providers';
 import { contextFromEnv } from '../context.js';
@@ -31,6 +31,7 @@ import {
   liveLeaderSettings,
   runLiveLeadership,
 } from '../live/leader.js';
+import { liveTiers } from '../live/module-tiers.js';
 import { LiveRunner, type LiveRunSummary } from '../live/runner.js';
 import {
   decideTick,
@@ -151,10 +152,8 @@ await runCli(async () => {
       LiveSchedulerOptions['minPriority'] | undefined;
     if (minPriority && !['high', 'medium', 'low'].includes(minPriority))
       throw new Error('--prioridade-min deve ser high, medium ou low.');
-    // tiers do módulo `live` do painel (MODULES_FOOTBALL); valor inválido vale o padrão (todos), não derruba o ao vivo
-    const tiers = moduleConfig((key) => env[key])
-      .api('football')
-      .tiersOn('live');
+    // tiers do módulo `live` do esporte no painel (MODULES_<ESPORTE>); valor inválido vale o padrão, não derruba o ao vivo
+    const tiers = liveTiers((key) => env[key], values.esporte);
     return {
       tiers,
       featured: featured as LiveSchedulerOptions['featured'],
