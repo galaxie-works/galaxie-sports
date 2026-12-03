@@ -219,7 +219,7 @@ export default defineMessages(
         empty: 'Nenhuma denúncia no mês.',
       },
       appeals: {
-        title: 'Apelações',
+        title: 'Apelações julgadas pela equipe',
         filed: 'Recebidas: {count}',
         upheld: 'Punição mantida: {count}',
         overturned: 'Punição revertida: {count}',
@@ -481,7 +481,7 @@ export default defineMessages(
         },
         reports: { title: 'Fan reports', total: '{count} reports', empty: 'No reports this month.' },
         appeals: {
-          title: 'Appeals',
+          title: 'Appeals decided by the team',
           filed: 'Received: {count}',
           upheld: 'Sanction upheld: {count}',
           overturned: 'Sanction overturned: {count}',
@@ -754,7 +754,7 @@ export default defineMessages(
           empty: 'Ninguna denuncia en el mes.',
         },
         appeals: {
-          title: 'Apelaciones',
+          title: 'Apelaciones que decide el equipo',
           filed: 'Recibidas: {count}',
           upheld: 'Sanción mantenida: {count}',
           overturned: 'Sanción revertida: {count}',

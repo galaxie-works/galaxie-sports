@@ -1,6 +1,5 @@
 import Link from 'next/link';
 
-import { EmptyState } from '@/components/app-shell/empty-state';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
@@ -104,9 +103,15 @@ export function TransparencyReportView({
                 <table className="w-full text-sm">
                   <thead className="text-muted-foreground text-left text-xs">
                     <tr>
-                      <th className="font-normal">{T.cases.module}</th>
-                      <th className="font-normal">{T.cases.source}</th>
-                      <th className="text-right font-normal">{T.cases.count}</th>
+                      <th scope="col" className="font-normal">
+                        {T.cases.module}
+                      </th>
+                      <th scope="col" className="font-normal">
+                        {T.cases.source}
+                      </th>
+                      <th scope="col" className="text-right font-normal">
+                        {T.cases.count}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -121,7 +126,7 @@ export function TransparencyReportView({
                 </table>
               </>
             ) : (
-              <EmptyState title={T.cases.title} description={T.cases.empty} />
+              <p className="text-muted-foreground text-sm">{T.cases.empty}</p>
             )}
           </section>
 

@@ -11,7 +11,7 @@ import { ReviewQueue } from '@/components/moderation/review-queue';
 import { SafetyNote } from '@/components/settings';
 import { Skeleton } from '@/components/ui/skeleton';
 import { allowed, canSomewhere, placeOf } from '@/lib/client/permissions';
-import { getRequestLocale, getT, getTimeZone } from '@/lib/i18n/server';
+import { getLocale, getT, getTimeZone } from '@/lib/i18n/server';
 import { loadDecisions, loadModerationQueue } from '@/lib/moderation/queue-data';
 import { loadTransparencyReport } from '@/lib/moderation/transparency';
 import { pickMonth, reportMonths } from '@/lib/moderation/transparency-utils';
@@ -41,7 +41,7 @@ async function Moderation({
   const [t, params, locale, timeZone] = await Promise.all([
     getT(),
     searchParams as Promise<Params>,
-    getRequestLocale(),
+    getLocale(),
     getTimeZone(),
   ]);
   const now = new Date();

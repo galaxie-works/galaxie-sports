@@ -3,6 +3,9 @@
  * prazos, punições, denúncias e apelações. Só números: nenhum texto, Perfil ou IP sai daqui. Só servidor; o tenant
  * vem sempre da sessão.
  *
+ * As apelações viram caso na fila (`source = appeal`): contam só na parte de apelações, não nos casos. E só as que a
+ * equipe do cliente julga (`route = team`): a segunda etapa é da Galaxie, com prazo dela.
+ *
  * O mês é o do fuso da tela. O que o relógio de decisões da ficha já apagou não entra (por isso a tela oferece só os
  * últimos 12 meses).
  */
@@ -39,6 +42,21 @@ export async function loadTransparencyReport(
   month: ReportMonth,
   timeZone: string,
 ): Promise<TransparencyReport> {
+  // fuso que o navegador aceita e o Postgres não conhece: conta em UTC em vez de derrubar a tela
+  const known = await pool
+    .query<{ ok: boolean }>(`select exists (select 1 from pg_timezone_names where name = $1) as ok`, [
+      timeZone,
+    ])
+    .then((r) => r.rows[0]?.ok === true)
+    .catch(() => false);
+  return loadReport(tenantId, month, known ? timeZone : 'UTC');
+}
+
+async function loadReport(
+  tenantId: string,
+  month: ReportMonth,
+  timeZone: string,
+): Promise<TransparencyReport> {
   // limites do mês no fuso da tela, calculados pelo banco
   const range = `(($2::text || '-01')::timestamp at time zone $3::text)`;
   const end = `((($2::text || '-01')::date + interval '1 month')::timestamp at time zone $3::text)`;
@@ -47,27 +65,27 @@ export async function loadTransparencyReport(
     await Promise.all([
       pool.query<{ module: string; source: string; count: string }>(
         `select module, source, count(*) as count from engage.moderation_case
-          where tenant_id = $1 and created_at >= ${range} and created_at < ${end}
+          where tenant_id = $1 and source <> 'appeal' and created_at >= ${range} and created_at < ${end}
           group by module, source order by module, source`,
         args,
       ),
       pool.query<{ reason: string; count: string }>(
         `select r as reason, count(*) as count
            from engage.moderation_case c, unnest(c.reasons) r
-          where c.tenant_id = $1 and c.created_at >= ${range} and c.created_at < ${end}
+          where c.tenant_id = $1 and c.source <> 'appeal' and c.created_at >= ${range} and c.created_at < ${end}
           group by r order by count(*) desc, r`,
         args,
       ),
       pool.query<{ status: 'resolved' | 'dismissed'; secs: number }>(
         `select status, extract(epoch from resolved_at - created_at)::float8 as secs
            from engage.moderation_case
-          where tenant_id = $1 and status in ('resolved', 'dismissed')
+          where tenant_id = $1 and source <> 'appeal' and status in ('resolved', 'dismissed')
             and resolved_at >= ${range} and resolved_at < ${end}`,
         args,
       ),
       pool.query<{ count: string }>(
         `select count(*) as count from engage.moderation_case
-          where tenant_id = $1 and created_at < least(${end}, now())
+          where tenant_id = $1 and source <> 'appeal' and created_at < least(${end}, now())
             and (resolved_at is null or resolved_at >= least(${end}, now()))`,
         args,
       ),
@@ -85,19 +103,19 @@ export async function loadTransparencyReport(
       ),
       pool.query<{ count: string }>(
         `select count(*) as count from engage.moderation_appeal
-          where tenant_id = $1 and created_at >= ${range} and created_at < ${end}`,
+          where tenant_id = $1 and route = 'team' and created_at >= ${range} and created_at < ${end}`,
         args,
       ),
       pool.query<{ status: 'upheld' | 'overturned'; secs: number; on_time: boolean }>(
         `select status, extract(epoch from decided_at - created_at)::float8 as secs, decided_at <= due_at as on_time
            from engage.moderation_appeal
-          where tenant_id = $1 and status in ('upheld', 'overturned')
+          where tenant_id = $1 and route = 'team' and status in ('upheld', 'overturned')
             and decided_at >= ${range} and decided_at < ${end}`,
         args,
       ),
       pool.query<{ count: string }>(
         `select count(*) as count from engage.moderation_appeal
-          where tenant_id = $1 and status = 'pending' and due_at < now()`,
+          where tenant_id = $1 and route = 'team' and status = 'pending' and due_at < now()`,
         [tenantId],
       ),
     ]);
