@@ -205,6 +205,9 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'community.comment',
       // correção manual de evento (#1690): aplica o status ou o placar corrigido na hora; nunca cria nem apaga jogo
       'core.event',
+      // curadoria do Catálogo em Ajustes (#910): texto, ligar ou desligar e o limite do Degrau; nada é criado aqui
+      'game.catalog_achievement',
+      'game.catalog_step',
     ],
     // o que foi escrito não muda: extrato, alertas de saldo, ações da equipe e o histórico da moderação
     append: [
@@ -231,6 +234,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.regulation_version',
       // correção manual de evento (#1690): a transição registrada como `correction`
       'core.event_state_log',
+      // histórico da curadoria do Catálogo em Ajustes (#910)
+      'game.catalog_revision',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é

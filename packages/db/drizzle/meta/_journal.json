@@ -1100,6 +1100,13 @@
       "when": 1796338673445,
       "tag": "0219_guardiao_revogacao",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796338733445,
+      "tag": "0220_game_curadoria_catalogo",
+      "breakpoints": true
     }
   ]
 }
