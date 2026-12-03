@@ -671,6 +671,8 @@ export const communityAppSite = community.table(
      * cliente, ativa, de produção, sem widget e com a origem do app na lista.
      */
     publishableKey: text('publishable_key'),
+    /** Widget "Shopping" (`shop_the_game`) do cliente para a aba Shopping do app; null = sem a aba. */
+    shopWidgetId: uuid('shop_widget_id'),
     defaultLocale: text('default_locale').notNull(),
     enabled: boolean('enabled').notNull().default(true),
     createdAt: createdAt(),

@@ -28,6 +28,7 @@ import {
   createCommunityAppHandoff,
   getCommunityAppSession,
   getCommunityAppSite,
+  getWidget,
   isOriginAllowed,
   redeemCommunityAppHandoff,
   resolveCommunityAppHost,
@@ -73,6 +74,7 @@ function siteBody(site: CommunityAppSiteView, baseDomain: string): CommunityAppS
     accent_color: site.accentColor,
     login_url: site.loginUrl,
     publishable_key: site.publishableKey,
+    shop_widget_id: site.shopWidgetId,
     default_locale: site.defaultLocale as CommunityAppSite['default_locale'],
     enabled: site.enabled,
     updated_at: site.updatedAt.toISOString(),
@@ -130,6 +132,14 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
                 : null;
       if (problem) throw problems.invalidParams([{ path: 'publishable_key', message: problem }], problem);
     }
+    if (body.shop_widget_id !== null) {
+      const w = await getWidget(db(), body.shop_widget_id);
+      if (!w || w.tenantId !== tenant.tenantId || w.archivedAt || w.kind !== 'shop_the_game')
+        throw problems.invalidParams(
+          [{ path: 'shop_widget_id', message: 'Use an active "shop_the_game" widget of this client.' }],
+          'Unknown Shopping widget.',
+        );
+    }
     try {
       const site = await saveCommunityAppSite(db(), tenant.tenantId, {
         slug: body.slug,
@@ -139,6 +149,7 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
         accentColor: body.accent_color?.toUpperCase() ?? null,
         loginUrl: body.login_url,
         publishableKey: body.publishable_key,
+        shopWidgetId: body.shop_widget_id,
         defaultLocale: body.default_locale,
         enabled: body.enabled,
       });
@@ -231,6 +242,7 @@ function resolvedBody(site: CommunityAppResolved) {
     accent_color: site.accentColor,
     login_url: site.loginUrl,
     publishable_key: site.publishableKey,
+    shop_widget_id: site.shopping ? site.shopWidgetId : null,
     default_locale: site.defaultLocale,
     modules: {
       gamification: site.gamification,

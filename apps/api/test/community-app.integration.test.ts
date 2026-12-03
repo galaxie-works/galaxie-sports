@@ -256,6 +256,20 @@ describe('App da Comunidade', () => {
       expect(res.statusCode).toBe(400);
       expect(res.json().errors[0].path).toBe('publishable_key');
     }
+    const noShop = await app.inject({
+      method: 'PUT',
+      url: '/v1/community-app/site',
+      headers: { 'x-galaxie-key': k.key },
+      payload: {
+        slug: 'clube-k',
+        brand_name: 'K',
+        primary_color: '#112233',
+        login_url: 'https://k.example.org/login',
+        shop_widget_id: '00000000-0000-4000-8000-000000000000',
+      },
+    });
+    expect(noShop.statusCode).toBe(400);
+    expect(noShop.json().errors[0].path).toBe('shop_widget_id');
     const ok = await put(good.key);
     expect(ok.statusCode).toBe(200);
     expect(ok.json().data.publishable_key).toBe(good.key);

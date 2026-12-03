@@ -30,6 +30,7 @@ CREATE TABLE "community"."app_site" (
 	"accent_color" text,
 	"login_url" text NOT NULL,
 	"publishable_key" text,
+	"shop_widget_id" uuid,
 	"default_locale" text NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

@@ -49,6 +49,8 @@ export interface CommunityAppSiteInput {
   loginUrl: string;
   /** Chave publicável (pública) que o navegador usa no app; null até o cliente informar. */
   publishableKey: string | null;
+  /** Widget `shop_the_game` da aba Shopping; null = sem a aba. */
+  shopWidgetId: string | null;
   defaultLocale: string;
   enabled: boolean;
 }
@@ -80,6 +82,7 @@ const siteColumns = {
   accentColor: communityAppSite.accentColor,
   loginUrl: communityAppSite.loginUrl,
   publishableKey: communityAppSite.publishableKey,
+  shopWidgetId: communityAppSite.shopWidgetId,
   defaultLocale: communityAppSite.defaultLocale,
   enabled: communityAppSite.enabled,
   updatedAt: communityAppSite.updatedAt,

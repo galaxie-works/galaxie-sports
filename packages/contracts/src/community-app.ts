@@ -47,6 +47,10 @@ export const CommunityAppSiteBody = z
           'Chave publicável de produção do cliente, sem widget, com a origem do app (`url`) na lista de origens. O ' +
           'navegador do torcedor usa esta chave para ler a API. Sem ela, o app só mostra a entrada.',
       }),
+    shop_widget_id: z.uuid().nullable().default(null).meta({
+      description:
+        'Widget "Shopping" (`shop_the_game`) salvo no Builder, para a aba Shopping do app (módulo `shopping`).',
+    }),
     default_locale: z.enum(COMMUNITY_APP_LOCALES).default('pt-BR'),
     enabled: z.boolean().default(true),
   })
@@ -68,6 +72,7 @@ export const CommunityAppSite = z
     accent_color: z.string().nullable(),
     login_url: z.string(),
     publishable_key: z.string().nullable(),
+    shop_widget_id: z.string().nullable(),
     default_locale: z.enum(COMMUNITY_APP_LOCALES),
     enabled: z.boolean(),
     updated_at: z.string(),
