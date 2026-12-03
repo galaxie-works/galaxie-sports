@@ -109,6 +109,8 @@ function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
       country: p.country,
       locale: p.locale,
       favorite_team_id: p.favoriteTeamId,
+      favorite_person_id: p.favoritePersonId,
+      time_zone: p.timeZone,
       // o que vale para os outros torcedores: menor fica privado (#1107)
       visibility: effectiveVisibility(facts, p.visibility),
       minor_protections: minorDefaultsApply(facts)
@@ -191,6 +193,8 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
         locale: body.locale,
         holderAdult: body.holderAdult,
         favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
       },
       // caso na fila e auditoria na mesma transação: falhou, nada fica gravado e a nova tentativa refaz tudo
       async (tx, done) => {
@@ -319,7 +323,12 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       db(),
       fan.tenantId,
       fan.profileId,
-      { favoriteTeamId: body.favoriteTeamId, visibility: body.visibility },
+      {
+        favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
+        visibility: body.visibility,
+      },
       { adultOnly: opens },
     );
     if (!changed && opens && (await readFan(db(), fan.tenantId, fan.profileId)))

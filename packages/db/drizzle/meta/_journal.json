@@ -1072,6 +1072,13 @@
       "when": 1796332881032,
       "tag": "0215_correcao_manual_evento",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796334320351,
+      "tag": "0216_fan_pessoa_fuso",
+      "breakpoints": true
     }
   ]
 }
