@@ -136,6 +136,12 @@ import {
 
 export interface ServerOptions {
   db?: Database;
+  /**
+   * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
+   * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
+   * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
+   */
+  backgroundSweeps?: boolean;
   /** Valkey/Redis: cache de respostas e rate limit compartilhados. Sem ele, usa memória. */
   redis?: Redis;
   /** Prefixo das chaves no Valkey (permite isolar ambientes/testes). Padrão `gs:`. */
@@ -882,11 +888,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (options.db) {
     const scorer = new GameScorer(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
-    const stopSweep = startGameSweep(scorer, app.log);
+    const sweeps = options.backgroundSweeps ?? process.env.BACKGROUND_SWEEPS !== 'off';
+    if (!sweeps) app.log.warn('gamificação: varreduras em segundo plano desligadas (BACKGROUND_SWEEPS=off)');
+    const off = () => {};
+    const stopSweep = sweeps ? startGameSweep(scorer, app.log) : off;
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
-    const stopFraud = startFraudSweep(options.db, app.log);
+    const stopFraud = sweeps ? startFraudSweep(options.db, app.log) : off;
     // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min
-    const stopCampaigns = startCampaignSweep(options.db, app.log);
+    const stopCampaigns = sweeps ? startCampaignSweep(options.db, app.log) : off;
     app.addHook('onClose', async () => {
       stopSweep();
       stopFraud();
