@@ -16,6 +16,7 @@ import {
   gameRuleVersion,
   gameStepGrant,
   type GameAuditKind,
+  gameCollectionCompleted,
   gameMomentCounted,
   gameAchievementProgressKey,
 } from './schema/game.js';
@@ -139,6 +140,7 @@ export async function eraseGame(tx: Executor, tenantId: string, profileId: strin
     gameCardGrant,
     gameParticipationDaily,
     gameMomentCounted,
+    gameCollectionCompleted,
   ] as const) {
     await tx.delete(table).where(and(eq(table.tenantId, tenantId), eq(table.profileId, profileId)));
   }

@@ -14,6 +14,7 @@ import {
   eraseGame,
   readFanCards,
   readFanCollections,
+  reconcileCollections,
   runMigrations,
   type Database,
 } from '../src/index.js';
@@ -269,12 +270,17 @@ describe('schema game', () => {
       subject: 'x',
       ruleVersion: 1,
     });
+    // Coleção completa (#1281) também sai
+    const [anyCol] = await pg<{ id: string }[]>`select id from game.catalog_collection order by id limit 1`;
+    await pg`insert into game.collection_completed (tenant_id, program_country, profile_id, collection_id, unlock_kind,
+      unlock_id, rule_version) values (${tenantA}, 'BR', ${p}, ${anyCol!.id}, 'title', 'title.x', 1)`;
     await db.transaction((tx) => eraseGame(tx, tenantA, p));
     const [left] = await pg`select
       (select count(*) from game.prediction where profile_id = ${p})::int as preds,
       (select count(*) from game.period_points where profile_id = ${p})::int as pts,
+      (select count(*) from game.collection_completed where profile_id = ${p})::int as cols,
       (select count(*) from game.audit_log where profile_id = ${p})::int as audit`;
-    expect(left).toEqual({ preds: 0, pts: 0, audit: 1 });
+    expect(left).toEqual({ preds: 0, pts: 0, cols: 0, audit: 1 });
   });
 });
 
@@ -521,6 +527,17 @@ describe('Coleções (#1281)', () => {
           silhouette: ['test.colecao.d.1'],
         },
       ]);
+      // o cliente religou a D: a varredura fecha a Coleção que já estava completa, uma vez só
+      await setGameAchievementEnabled(db, {
+        ...key,
+        achievementId: 'test.colecao.d',
+        enabled: true,
+        changedBy: 'test',
+      });
+      expect(await reconcileCollections(db)).toBeGreaterThanOrEqual(1);
+      expect(await completed()).toEqual(['test.dupla:title.test_dupla', 'test.travada:frame.test_travada']);
+      await reconcileCollections(db);
+      expect(await completed()).toHaveLength(2);
       const cards = await readFanCards(db, { ...key, profileId: p });
       expect(cards.find((c) => c.cardKey === 'test.colecao.d.1')).toMatchObject({
         rarity: 'legendary',

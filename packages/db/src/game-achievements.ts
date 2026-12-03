@@ -490,6 +490,68 @@ export async function completeCollection(
   return { collectionId: col.id, unlockKind: col.unlock_kind, unlockId: col.unlock_id };
 }
 
+/**
+ * Fecha as Coleções que já podiam ter fechado e não fecharam (#1281): o Perfil tem todas as Cartas, mas uma Conquista
+ * estava desligada quando a última chegou (o cliente ou a curadoria religou depois), ou as Cartas vieram antes da 0236.
+ * Cada uma fecha na sua transação, pela versão de regra vigente do programa. Devolve quantas fecharam.
+ */
+export async function reconcileCollections(db: Database, opts: { limit?: number } = {}): Promise<number> {
+  const rows = await db.execute<{
+    tenant_id: string;
+    program_country: string;
+    profile_id: string;
+    collection_id: string;
+    card_key: string;
+    rule_version: number;
+  }>(sql`
+    with owned as (
+      select g.tenant_id, g.program_country, g.profile_id, k.collection_id,
+             count(distinct g.card_key)::int as n, min(g.card_key) as card_key
+        from game.card_grant g
+        join game.catalog_collection_card k on k.card_key = g.card_key
+       group by 1, 2, 3, 4
+    ), sizes as (
+      select collection_id, count(*)::int as n from game.catalog_collection_card group by 1
+    )
+    select o.tenant_id, o.program_country, o.profile_id, o.collection_id, o.card_key, p.rule_version
+      from owned o
+      join sizes z on z.collection_id = o.collection_id and z.n = o.n
+      join game.program p on p.tenant_id = o.tenant_id and p.program_country = o.program_country
+     where not exists (select 1 from game.collection_completed c
+                        where c.tenant_id = o.tenant_id and c.program_country = o.program_country
+                          and c.profile_id = o.profile_id and c.collection_id = o.collection_id)
+       -- Coleção com Conquista desligada no programa ainda não fecha
+       and not exists (
+         select 1 from game.catalog_collection_card k
+         left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
+         left join game.catalog_achievement a on a.id = s.achievement_id
+         left join game.program_achievement pa
+           on pa.tenant_id = o.tenant_id and pa.program_country = o.program_country and pa.achievement_id = s.achievement_id
+          where k.collection_id = o.collection_id
+            and not (coalesce(a.active, false) and coalesce(pa.enabled, true)))
+     order by o.tenant_id, o.program_country, o.profile_id, o.collection_id
+     limit ${opts.limit ?? 500}`);
+  let closed = 0;
+  for (const r of rows) {
+    const done = await db.transaction(async (tx) => {
+      const [alive] = await tx.execute<{ ok: number }>(
+        sql`select 1 as ok from fan.profile where tenant_id = ${r.tenant_id} and id = ${r.profile_id} and deleted_at is null for share`,
+      );
+      if (!alive) return null;
+      return completeCollection(tx, {
+        tenantId: r.tenant_id,
+        programCountry: r.program_country,
+        profileId: r.profile_id,
+        cardKey: r.card_key,
+        ruleVersion: r.rule_version,
+        sourceEvent: `collection:${r.collection_id}`,
+      });
+    });
+    if (done) closed++;
+  }
+  return closed;
+}
+
 export interface GameAchievementView {
   achievementId: string;
   season: string;
