@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_THEMES,
   chatRetryMs,
+  chatSponsorColor,
   currentChatPoll,
   fillText,
   isStaleChatPoll,
@@ -17,6 +18,7 @@ import {
   type GsChatGameMessage,
   type GsChatPoll,
   type GsChatRoom,
+  type GsChatSponsor,
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { LiveChat } from './widgets/live-chat.js';
@@ -91,6 +93,8 @@ function api(
     stream?: string;
     room?: GsChatRoom;
     guidelines?: boolean;
+    /** Patrocínio para quem não entrou e para o torcedor (#985). */
+    sponsor?: { anon: GsChatSponsor | null; fan: GsChatSponsor | null };
     /** Recusa do voto (409 com o código em errors[path=refusal]). */
     refusal?: string;
     /** Voto que o GET da enquete devolve (quem já votou). */
@@ -163,6 +167,10 @@ function api(
       return new Response(JSON.stringify({ data: { case_id: 'c1', hidden: false, duplicate: false } }), {
         status: 201,
       });
+    if (/\/sponsor\/me(\?|$)/.test(u))
+      return new Response(JSON.stringify({ data: opts.sponsor?.fan ?? null }), { status: 200 });
+    if (/\/sponsor(\?|$)/.test(u))
+      return new Response(JSON.stringify({ data: opts.sponsor?.anon ?? null }), { status: 200 });
     if (u.endsWith('/reactions'))
       return new Response(JSON.stringify({ data: { accepted: true } }), { status: 202 });
     if (u.endsWith('/votes') && init?.method === 'POST' && opts.refusal)
@@ -193,7 +201,7 @@ function api(
 
 function setup(
   fetchImpl: typeof fetch,
-  props: { readOnly?: boolean; token?: string | null; showPolls?: boolean } = {},
+  props: { readOnly?: boolean; token?: string | null; showSponsor?: boolean; showPolls?: boolean } = {},
 ) {
   render(
     <GalaxieWidgetProvider
@@ -204,7 +212,12 @@ function setup(
       fetch={fetchImpl}
       fanToken={props.token === undefined ? TOKEN : props.token}
     >
-      <LiveChat eventId={FIXTURE} readOnly={props.readOnly} showPolls={props.showPolls} />
+      <LiveChat
+        eventId={FIXTURE}
+        readOnly={props.readOnly}
+        showSponsor={props.showSponsor}
+        showPolls={props.showPolls}
+      />
     </GalaxieWidgetProvider>,
   );
 }
@@ -230,6 +243,72 @@ describe('chat ao vivo: utilitários', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]!.cancelled).toBe(true);
     expect(maxReactionTotals({ fire: 5, clap: 2 }, { fire: 4, clap: 3 })).toEqual({ fire: 5, clap: 3 });
+  });
+});
+
+const sponsorOf = (name: string, patch: Partial<GsChatSponsor> = {}): GsChatSponsor => ({
+  scope: 'room',
+  sponsor: {
+    id: '0190f000-0000-7000-8000-0000000000e1',
+    name,
+    link_url: 'https://marca.exemplo.test',
+    logo_light_url: null,
+    logo_dark_url: null,
+  },
+  pinned_text: null,
+  brand_color: null,
+  ...patch,
+});
+
+describe('chat ao vivo: patrocínio da sala (#985)', () => {
+  it('sem login: pede o patrocínio da sala e mostra a faixa com link patrocinado', async () => {
+    const { fetchImpl, calls } = api({ sponsor: { anon: sponsorOf('Loja'), fan: null } });
+    setup(fetchImpl, { token: null });
+    const link = await screen.findByRole('link', { name: 'Loja' });
+    expect(link.getAttribute('rel')).toContain('sponsored');
+    expect(link.getAttribute('href')).toBe('https://marca.exemplo.test/');
+    expect(screen.getByText(T.sponsoredBy)).toBeTruthy();
+    expect(calls.some((c) => c.url.includes('/sponsor/me'))).toBe(false);
+  });
+
+  it('com login: usa o patrocínio do torcedor, com mensagem fixada e cor da marca', async () => {
+    const { fetchImpl, calls } = api({
+      sponsor: {
+        anon: null,
+        fan: sponsorOf('Cerveja', { pinned_text: 'Brinde com moderação', brand_color: '#aa0011' }),
+      },
+    });
+    setup(fetchImpl);
+    expect(await screen.findByRole('link', { name: 'Cerveja' })).toBeTruthy();
+    const msg = screen.getByText('Brinde com moderação');
+    expect(screen.getByText(T.sponsorMessage)).toBeTruthy();
+    const box = msg.closest('.gs-chat-sponsor-msg') as HTMLElement;
+    expect(box.style.getPropertyValue('--gs-chat-brand')).toBe('#aa0011');
+    const me = calls.find((c) => c.url.includes('/sponsor/me'));
+    expect(new Headers(me?.init?.headers).get('authorization')).toBe(`Bearer ${TOKEN}`);
+    expect(calls.some((c) => /\/sponsor(\?|$)/.test(c.url))).toBe(false);
+  });
+
+  it('cor fora do formato e link que não é http não passam; showSponsor={false} não pede nada', async () => {
+    expect(chatSponsorColor('red; background:url(x)')).toBeNull();
+    expect(chatSponsorColor('#A1b2C3')).toBe('#A1b2C3');
+    const { fetchImpl } = api({
+      sponsor: {
+        anon: sponsorOf('Marca', {
+          sponsor: { ...sponsorOf('Marca').sponsor, link_url: 'javascript:alert(1)' },
+        }),
+        fan: null,
+      },
+    });
+    setup(fetchImpl, { token: null });
+    expect(await screen.findByText('Marca')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Marca' })).toBeNull();
+    cleanup();
+    const second = api({ sponsor: { anon: sponsorOf('Outra'), fan: null } });
+    setup(second.fetchImpl, { token: null, showSponsor: false });
+    await screen.findByRole('log');
+    expect(second.calls.some((c) => c.url.includes('/sponsor'))).toBe(false);
+    expect(screen.queryByText('Outra')).toBeNull();
   });
 });
 

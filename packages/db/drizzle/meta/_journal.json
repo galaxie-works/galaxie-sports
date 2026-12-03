@@ -1044,6 +1044,13 @@
       "when": 1796322930624,
       "tag": "0211_game_contagem",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796325031101,
+      "tag": "0212_chat_patrocinio",
+      "breakpoints": true
     }
   ]
 }
