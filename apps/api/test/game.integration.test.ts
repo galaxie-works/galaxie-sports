@@ -231,8 +231,9 @@ describe('Palpite e Ranking (#942)', () => {
            where p.external_profile_id = ${a.profile}`,
     );
     // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro", "Na mosca" e, com os dois
-    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275)
-    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20);
+    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275). Os três fecham na mesma varredura e
+    // contam na sequência de acertos (#1280): Bronze da do futebol e da geral (20 + 20)
+    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20 + 20 + 20);
 
     // Conquistas e Cartas: o primeiro Degrau de "Palpiteiro" (3 acertos) e de "Na mosca" (1 placar exato)
     const shelf = await app.inject({
@@ -258,6 +259,8 @@ describe('Palpite e Ranking (#942)', () => {
       .sort();
     expect(keys).toEqual([
       'common.predictions.full_hit.1',
+      'common.predictions.streak.1',
+      'football.predictions.hit_streak.1',
       'predictions.correct.1',
       'predictions.exact_score.1',
     ]);
@@ -293,9 +296,10 @@ describe('Palpite e Ranking (#942)', () => {
     const [steps] = await db.execute<{ n: number }>(
       sql`select count(*)::int as n from ops.change_feed where topic = 'game.achievement.step_reached'`,
     );
-    expect(steps!.n).toBe(6); // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275)
+    // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275, e as duas sequências, #1280)
+    expect(steps!.n).toBe(10);
 
-    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (340 = Nível 3), com a regra e o fato
+    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (380 = Nível 3), com a regra e o fato
     const feed = async (topic: string) =>
       (
         await db.execute<{ data: Record<string, unknown> }>(
@@ -316,7 +320,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(levels.every((d) => !('email' in d) && !('nickname' in d))).toBe(true);
     const walletRes = await app.inject({ method: 'GET', url: '/v1/fans/me/wallet', headers: auth(a.token) });
     expect(walletRes.json().data[0]).toMatchObject({
-      points: 340,
+      points: 380,
       level: { level: 3, min_points: 300, next_min_points: 700 },
     });
 
@@ -327,7 +331,7 @@ describe('Palpite e Ranking (#942)', () => {
       headers: { 'x-galaxie-key': t.key },
     });
     expect(summary.statusCode).toBe(200);
-    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 340, level: { level: 3 } });
+    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 380, level: { level: 3 } });
     expect((summary.json().data.cards as unknown[]).length).toBeGreaterThanOrEqual(2);
     // o token do torcedor não serve nessa rota
     const asFan = await app.inject({
@@ -376,7 +380,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(ranking.statusCode).toBe(200);
     const entries = ranking.json().data.entries as { position: number; nickname: string; points: number }[];
-    expect(entries.map((e) => e.points)).toEqual([340, 40]);
+    expect(entries.map((e) => e.points)).toEqual([380, 40]);
     expect(ranking.json().data.program_country).toBe('BR');
     const me = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(b.token) });
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
@@ -430,7 +434,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(serverRanking.statusCode).toBe(200);
     expect((serverRanking.json().data.entries as { points: number }[]).map((e) => e.points)).toEqual([
-      340, 40,
+      380, 40,
     ]);
     const noCountry = await app.inject({
       method: 'GET',

@@ -723,6 +723,7 @@ export class GameScorer {
               profileId: r.profileId,
               achievementIds: broken.map((a) => a.id),
               mark: closedAt.toISOString(),
+              season: keys.year,
             });
           if (matched.length)
             await applyAchievementProgress(tx, {

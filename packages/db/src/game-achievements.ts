@@ -190,11 +190,18 @@ async function advanceProgress(tx: Tx, k: ProgressKey, step: GameProgressStep): 
 
 /**
  * Falhou a unidade da sequência (#1280): Palpite errado no alcance da Conquista. A sequência e o `count` voltam a 0
- * (vitalícia e temporada); Degraus, Cartas e bônus já concedidos ficam.
+ * na vitalícia e na temporada do Palpite (as temporadas anteriores ficam como terminaram); Degraus, Cartas e bônus já
+ * concedidos ficam.
  */
 export async function breakAchievementStreak(
   tx: Tx,
-  input: GameProgramKey & { profileId: string; achievementIds: readonly string[]; mark: string },
+  input: GameProgramKey & {
+    profileId: string;
+    achievementIds: readonly string[];
+    mark: string;
+    /** Temporada do Palpite: zera a vitalícia e essa temporada; as anteriores ficam como terminaram. */
+    season: string;
+  },
 ): Promise<number> {
   if (!input.achievementIds.length) return 0;
   const rows = await tx
@@ -206,6 +213,7 @@ export async function breakAchievementStreak(
         eq(gameAchievementProgress.programCountry, input.programCountry),
         eq(gameAchievementProgress.profileId, input.profileId),
         inArray(gameAchievementProgress.achievementId, [...input.achievementIds]),
+        inArray(gameAchievementProgress.season, ['all', input.season]),
         sql`${gameAchievementProgress.streakLen} > 0`,
       ),
     )
@@ -656,7 +664,9 @@ export async function watchedCandidates(
               p.favorite_team_prev_since, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
-           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))`);
+           >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))
+     -- em ordem de jogo: a sequência (#1280) ignora marca mais antiga que a anterior, então o jogo velho vem antes
+     order by d.starts_at, d.id, w.tenant_id, w.profile_id`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
     profileId: r.profile_id,
