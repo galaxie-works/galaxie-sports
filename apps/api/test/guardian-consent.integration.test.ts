@@ -375,8 +375,11 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     const mail = outbox.at(-1)!;
     expect(mail.subject).toContain('Pedido de autorização');
     const secret = linkSecret(mail);
-    expect((await view(secret)).json().data.method).toBe('estimated');
-    // a estimativa do responsável entra com a página (PR 2): até lá, não autoriza só com a declaração
+    expect((await view(secret)).json().data).toMatchObject({
+      method: 'estimated',
+      verification: 'unavailable',
+    });
+    // sem a estimativa do responsável (aqui sem provedor nem módulo), não autoriza só com a declaração
     expect((await grant(secret)).statusCode).toBe(409);
   });
 });

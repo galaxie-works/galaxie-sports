@@ -42,7 +42,20 @@ export default defineMessages(
     legalGuardian: 'Declaro que sou o responsável legal por este adolescente.',
     adult: 'Declaro que tenho 18 anos ou mais.',
     estimated:
-      'Neste país, a lei pede que o responsável confirme a idade por uma estimativa facial antes de autorizar. Esse passo ainda não está disponível neste link. Você pode negar agora ou voltar mais tarde, enquanto o link valer.',
+      'Neste país, a lei pede que o responsável confirme a idade por uma estimativa facial antes de autorizar, e esse passo não está disponível para este pedido. Você pode não autorizar agora; o adolescente pode pedir a {client} outro caminho.',
+    verify: {
+      title: 'Confirme a sua idade',
+      notice:
+        'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar. A confirmação é uma estimativa de idade pelo rosto, com prova de vida, feita pelo nosso fornecedor (Didit). Se a estimativa ficar em dúvida, ele pode pedir um documento. Nenhuma imagem, documento ou data de nascimento fica guardada: guardamos só que a idade foi confirmada.',
+      consent: 'Concordo com o uso do meu rosto só para estimar a minha idade.',
+      consentRequired: 'Marque a concordância para continuar.',
+      button: 'Confirmar minha idade',
+      opening: 'Abrindo…',
+      waiting: 'Recebendo a confirmação da sua idade…',
+      failed:
+        'Não deu para confirmar a sua idade. Você pode tentar de novo (até 3 vezes por pedido) ou não autorizar.',
+      done: 'Idade confirmada. Agora escolha o que autorizar.',
+    },
     grant: 'Autorizar o que marquei',
     deny: 'Não autorizar',
     sending: 'Enviando…',
@@ -102,7 +115,19 @@ export default defineMessages(
       legalGuardian: 'I declare that I am the parent or legal guardian of this teenager.',
       adult: 'I declare that I am 18 or older.',
       estimated:
-        'In this country the law requires the parent or guardian to confirm their age with a facial age estimate before giving permission. That step is not available on this link yet. You can refuse now or come back later while the link is valid.',
+        'In this country the law requires the parent or guardian to confirm their age with a facial age estimate before giving permission, and that step is not available for this request. You can refuse now; the teen can ask {client} for another way.',
+      verify: {
+        title: 'Confirm your age',
+        notice:
+          'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission. This is done with a facial age estimate, with a liveness check, run by our provider (Didit). If the estimate is unclear, it may ask for an ID document. No image, document or date of birth is kept: we only keep that your age was confirmed.',
+        consent: 'I agree to the use of my face only to estimate my age.',
+        consentRequired: 'Tick the agreement to continue.',
+        button: 'Confirm my age',
+        opening: 'Opening…',
+        waiting: 'Receiving your age confirmation…',
+        failed: 'We could not confirm your age. You can try again (up to 3 times per request) or refuse.',
+        done: 'Age confirmed. Now choose what to allow.',
+      },
       grant: 'Allow what I ticked',
       deny: 'Do not allow',
       sending: 'Sending…',
@@ -120,7 +145,7 @@ export default defineMessages(
         declaration: 'Tick both declarations to give permission.',
         features: 'Tick at least "Read and react".',
         textChanged: 'The text on this page changed. Reload to read the new version.',
-        verification: 'In this country, giving permission requires the guardian age estimate.',
+        verification: 'In this country, giving permission requires confirming the guardian age first.',
         rateLimited: 'Too many attempts. Wait a minute and try again.',
         generic: 'Could not record it right now. Try again in a moment.',
       },
@@ -161,7 +186,20 @@ export default defineMessages(
       legalGuardian: 'Declaro que soy el representante legal de este adolescente.',
       adult: 'Declaro que tengo 18 años o más.',
       estimated:
-        'En este país la ley pide que el representante confirme su edad con una estimación facial antes de autorizar. Ese paso todavía no está disponible en este enlace. Puede negar ahora o volver más tarde mientras el enlace esté vigente.',
+        'En este país la ley pide que el representante confirme su edad con una estimación facial antes de autorizar, y ese paso no está disponible para esta solicitud. Puede no autorizar ahora; el adolescente puede pedirle a {client} otro camino.',
+      verify: {
+        title: 'Confirme su edad',
+        notice:
+          'En este país la ley pide que el representante confirme tener 18 años o más antes de autorizar. La confirmación es una estimación de edad por el rostro, con prueba de vida, hecha por nuestro proveedor (Didit). Si la estimación queda en duda, puede pedir un documento. No se guarda ninguna imagen, documento ni fecha de nacimiento: solo guardamos que la edad fue confirmada.',
+        consent: 'Acepto el uso de mi rostro solo para estimar mi edad.',
+        consentRequired: 'Marque la aceptación para continuar.',
+        button: 'Confirmar mi edad',
+        opening: 'Abriendo…',
+        waiting: 'Recibiendo la confirmación de su edad…',
+        failed:
+          'No pudimos confirmar su edad. Puede intentar de nuevo (hasta 3 veces por solicitud) o no autorizar.',
+        done: 'Edad confirmada. Ahora elija qué autorizar.',
+      },
       grant: 'Autorizar lo que marqué',
       deny: 'No autorizar',
       sending: 'Enviando…',

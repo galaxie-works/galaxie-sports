@@ -170,6 +170,7 @@ describe('auditoria de rotas', () => {
     // página do responsável (#1108): o segredo do link de uso único é a autorização; limite por IP
     'POST /v1/guardian-consent/view',
     'POST /v1/guardian-consent/decide',
+    'POST /v1/guardian-consent/verify',
   ]);
 
   it('toda rota é pública por decisão explícita ou exige chave (tenant ou admin)', async () => {

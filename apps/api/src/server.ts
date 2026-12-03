@@ -708,6 +708,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: options.guardian ?? guardianConfigFromEnv(),
       limiter,
       invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      ageVerification: ageVerificationConfig,
       now: options.now,
     });
     await presenceRoutes(instance, {

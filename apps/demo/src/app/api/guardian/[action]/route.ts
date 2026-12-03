@@ -1,5 +1,5 @@
 /**
- * Proxy da página do responsável legal (#1108) para a API: `POST /api/guardian/view` e `/api/guardian/decide`. Sem
+ * Proxy da página do responsável legal (#1108) para a API: `POST /api/guardian/view`, `/verify` e `/decide`. Sem
  * sessão e sem chave: o segredo do link vai no corpo, e a API confere. Aqui só o limite por pessoa (IP do Traefik),
  * porque a API vê um IP só para todos os responsáveis. Nada do corpo vai para o log.
  */
@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { BodyTooLargeError, clientAddress, readBodyWithLimit } from '@/lib/cache/request-guard';
 import { API_URL } from '@/lib/galaxie/server';
 
-const ACTIONS = new Set(['view', 'decide']);
+const ACTIONS = new Set(['view', 'verify', 'decide']);
 const PER_MINUTE = 20;
 const MAX_BODY = 4 * 1024;
 const hits = new Map<string, { count: number; resetAt: number }>();

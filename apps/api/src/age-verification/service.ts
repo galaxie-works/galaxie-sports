@@ -15,6 +15,7 @@ import { AGE_CHECK_MIN_AGE, diditOutcome, type AgeCheckOutcome, type AgeCheckPat
 import {
   auditFanEvent,
   fanAgeVerification,
+  fanGuardianRequest,
   fanProfile,
   type Database,
   type FanAgeAssurance,
@@ -69,6 +70,7 @@ export async function startAgeVerification(
         and(
           eq(fanAgeVerification.tenantId, input.tenantId),
           eq(fanAgeVerification.profileId, input.profileId),
+          isNull(fanAgeVerification.guardianRequestId),
           gte(fanAgeVerification.createdAt, new Date(input.now.getTime() - 86_400_000)),
         ),
       );
@@ -94,6 +96,59 @@ export async function startAgeVerification(
   });
 }
 
+/** Estimativas abertas por pedido do responsável (cada uma é cobrada do cliente). */
+export const GUARDIAN_VERIFICATION_LIMIT = 3;
+
+/**
+ * Abre a estimativa de idade do responsável legal (#1108) para um pedido ainda aberto e sem idade confirmada. A sessão
+ * fica no Perfil do adolescente, marcada com o pedido; a referência ao provedor é o id da linha. Passou do limite do
+ * pedido: `null`.
+ */
+export async function startGuardianVerification(
+  db: Database,
+  client: DiditClient,
+  input: {
+    tenantId: string;
+    requestId: string;
+    profileId: string;
+    language: string;
+    returnUrl: string;
+    consent: { givenAt: Date; textVersion: string };
+    now: Date;
+  },
+): Promise<{ id: string; url: string; expiresAt: Date } | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`fan.age_verification:guardian:${input.tenantId}:${input.requestId}`}, 0))`,
+    );
+    const [opened] = await tx
+      .select({ n: count() })
+      .from(fanAgeVerification)
+      .where(
+        and(
+          eq(fanAgeVerification.tenantId, input.tenantId),
+          eq(fanAgeVerification.guardianRequestId, input.requestId),
+        ),
+      );
+    if ((opened?.n ?? 0) >= GUARDIAN_VERIFICATION_LIMIT) return null;
+    const id = randomUUID();
+    const session = await client.createSession(
+      { ref: id, language: input.language, returnUrl: input.returnUrl, consent: input.consent },
+      input.now,
+    );
+    await tx.insert(fanAgeVerification).values({
+      tenantId: input.tenantId,
+      id,
+      profileId: input.profileId,
+      guardianRequestId: input.requestId,
+      provider: 'didit',
+      providerSessionId: session.sessionId,
+      expiresAt: session.expiresAt,
+    });
+    return { id, url: session.url, expiresAt: session.expiresAt };
+  });
+}
+
 /** Última verificação do Perfil (null sem nenhuma). */
 export async function latestAgeVerification(
   db: Database,
@@ -110,7 +165,14 @@ export async function latestAgeVerification(
       createdAt: fanAgeVerification.createdAt,
     })
     .from(fanAgeVerification)
-    .where(and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.profileId, profileId)))
+    .where(
+      and(
+        eq(fanAgeVerification.tenantId, tenantId),
+        eq(fanAgeVerification.profileId, profileId),
+        // a estimativa do responsável (#1108) não é a do torcedor
+        isNull(fanAgeVerification.guardianRequestId),
+      ),
+    )
     .orderBy(desc(fanAgeVerification.createdAt))
     .limit(1);
   if (!row) return null;
@@ -124,6 +186,8 @@ export type ApplyResult =
       outcome: 'applied';
       status: AgeCheckOutcome['status'];
       profileUpdated: boolean;
+      /** Estimativa do responsável aprovada e marcada no pedido (#1108). */
+      guardianVerified: boolean;
       purge: boolean;
       meterFailed: boolean;
     };
@@ -170,6 +234,7 @@ export async function applyDiditEvent(
         lastEventId: fanAgeVerification.lastEventId,
         meteredAt: fanAgeVerification.meteredAt,
         profileId: fanAgeVerification.profileId,
+        guardianRequestId: fanAgeVerification.guardianRequestId,
       })
       .from(fanAgeVerification)
       .where(and(eq(fanAgeVerification.tenantId, found.tenantId), eq(fanAgeVerification.id, found.id)))
@@ -195,7 +260,42 @@ export async function applyDiditEvent(
       .where(and(eq(fanAgeVerification.tenantId, found.tenantId), eq(fanAgeVerification.id, found.id)));
 
     let profileUpdated = false;
-    if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
+    let guardianVerified = false;
+    if (row.guardianRequestId !== null) {
+      // estimativa do responsável (#1108): aprovada confirma a idade dele no pedido ainda aberto; o Perfil do
+      // adolescente não muda
+      if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
+        const marked = await tx
+          .update(fanGuardianRequest)
+          .set({ verifiedAt: opts.now, verifiedMethod: outcome.method, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(fanGuardianRequest.tenantId, found.tenantId),
+              eq(fanGuardianRequest.id, row.guardianRequestId),
+              eq(fanGuardianRequest.status, 'pending'),
+              isNull(fanGuardianRequest.verifiedAt),
+            ),
+          )
+          .returning({ country: fanGuardianRequest.country });
+        guardianVerified = marked.length > 0;
+        const policy = marked[0] ? await policyForFan(db, found.tenantId, marked[0].country) : null;
+        if (policy)
+          await auditFanEvent(tx, {
+            tenantId: found.tenantId,
+            actor: { id: 'galaxie:guardian-consent', kind: 'system' },
+            action: 'guardian.verified',
+            clocks: clocksFrom(policy, opts.now),
+            subjectProfileId: row.profileId,
+            reason: 'idade do responsável confirmada (fluxo da Galaxie)',
+            rules: {
+              requestId: row.guardianRequestId,
+              method: outcome.method,
+              provider: GALAXIE_DIDIT_PROVIDER,
+              minAge: AGE_CHECK_MIN_AGE,
+            },
+          });
+      }
+    } else if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
       const [profile] = await tx
         .select({
           ageBand: fanProfile.ageBand,
@@ -242,7 +342,7 @@ export async function applyDiditEvent(
           });
       }
     }
-    return { meter, profileUpdated };
+    return { meter, profileUpdated, guardianVerified };
   });
   if (!done) return { outcome: 'duplicate' };
 
@@ -257,6 +357,7 @@ export async function applyDiditEvent(
     outcome: 'applied',
     status: outcome.status,
     profileUpdated: done.profileUpdated,
+    guardianVerified: done.guardianVerified,
     purge,
     meterFailed,
   };

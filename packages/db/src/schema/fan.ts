@@ -411,6 +411,11 @@ export const fanAgeVerification = fan.table(
     tenantId: tenantRef(),
     id: fanId(),
     profileId: uuid('profile_id').notNull(),
+    /**
+     * Estimativa da idade do responsável legal (#1108), não do torcedor: o Perfil é o do adolescente (de quem é o
+     * pedido) e a decisão aprovada marca o pedido, nunca o Perfil. Cobrada do cliente como as outras (`age_verification`).
+     */
+    guardianRequestId: uuid('guardian_request_id'),
     provider: text('provider').$type<AgeVerificationProvider>().notNull(),
     /** Id da sessão no provedor. */
     providerSessionId: text('provider_session_id').notNull(),
@@ -436,7 +441,15 @@ export const fanAgeVerification = fan.table(
       columns: [t.tenantId, t.profileId],
       foreignColumns: [fanProfile.tenantId, fanProfile.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'age_verification_guardian_request_fk',
+      columns: [t.tenantId, t.guardianRequestId],
+      foreignColumns: [fanGuardianRequest.tenantId, fanGuardianRequest.id],
+    }).onDelete('cascade'),
     uniqueIndex('age_verification_provider_session_uq').on(t.provider, t.providerSessionId),
+    index('age_verification_guardian_request_idx')
+      .on(t.tenantId, t.guardianRequestId, t.createdAt)
+      .where(sql`${t.guardianRequestId} is not null`),
     index('age_verification_profile_idx').on(t.tenantId, t.profileId, t.createdAt),
     // fila do apagamento no provedor: decididas e ainda não apagadas
     index('age_verification_purge_idx')
@@ -507,6 +520,12 @@ export const fanGuardianRequest = fan.table(
     /** A prova, quando o responsável autorizou. */
     consentId: uuid('consent_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /**
+     * Idade do responsável confirmada pela estimativa da Galaxie (`galaxie:didit`) onde a ficha pede `estimated`. Só
+     * depois disso o link autoriza; o método confirmado vai para a prova.
+     */
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    verifiedMethod: text('verified_method').$type<'estimated' | 'verified'>(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -527,6 +546,10 @@ export const fanGuardianRequest = fan.table(
       .on(t.expiresAt)
       .where(sql`${t.status} = 'pending'`),
     check('guardian_request_status', inList('status', GUARDIAN_REQUEST_STATUSES)),
+    check(
+      'guardian_request_verified',
+      sql`(verified_at is null and verified_method is null) or (verified_at is not null and verified_method in ('estimated', 'verified'))`,
+    ),
     check('guardian_request_method', inList('method', GUARDIAN_CONSENT_METHODS)),
     check('guardian_request_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
     check('guardian_request_locale', sql`length(${t.locale}) between 2 and 16`),

@@ -451,6 +451,12 @@ export const GuardianConsentView = z
         description:
           'Como o responsável confirma a maioridade: declaração, ou estimativa facial onde a ficha do país pede.',
       }),
+      verification: z.enum(['not_needed', 'required', 'done', 'unavailable']).meta({
+        description:
+          'Estimativa de idade do responsável onde `method` é `estimated`: `required` (falta fazer), `done` ' +
+          '(aprovada, já pode autorizar), `unavailable` (o cliente não tem o módulo `age_verification` ou o ' +
+          'provedor não está configurado: só dá para negar). `not_needed` onde basta a declaração.',
+      }),
       features: z.array(z.enum(GUARDIAN_FEATURES)),
       text_version: z.string(),
       expires_at: z.iso.datetime(),
@@ -458,6 +464,28 @@ export const GuardianConsentView = z
   })
   .meta({ id: 'GuardianConsentView' });
 export type GuardianConsentView = z.infer<typeof GuardianConsentView>;
+
+/** `POST /v1/guardian-consent/verify` (#1108): abre a estimativa de idade do responsável. */
+export const GuardianConsentVerifyBody = z
+  .strictObject({
+    token: GuardianToken,
+    consent: AgeVerificationStartBody.shape.consent.meta({
+      description:
+        'Consentimento biométrico do responsável, colhido pela página antes de abrir a estimativa.',
+    }),
+  })
+  .meta({ id: 'GuardianConsentVerifyBody' });
+export type GuardianConsentVerifyBody = z.infer<typeof GuardianConsentVerifyBody>;
+
+export const GuardianConsentVerifyStart = z
+  .object({
+    data: z.object({
+      url: z.url().meta({ description: 'Tela do provedor; ao terminar, o responsável volta à página.' }),
+      expires_at: z.iso.datetime(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentVerifyStart' });
+export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
 
 /** `POST /v1/guardian-consent/decide` (#1108): o responsável autoriza ou nega. */
 export const GuardianConsentDecideBody = z
@@ -529,6 +557,26 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '400': problem('Campo inválido (INVALID_PARAMS)'),
         '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
         '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/verify': {
+    post: {
+      summary: 'Página do responsável: abre a estimativa de idade',
+      description:
+        'Onde a ficha do país pede estimativa de idade do responsável (Brasil). Cobrada do cliente no módulo ' +
+        '`age_verification`, como as outras verificações; até 3 por pedido. A decisão chega pelo webhook do ' +
+        'provedor e libera a autorização no mesmo link. Nada de imagem ou documento fica guardado.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentVerifyBody) },
+      responses: {
+        '201': { description: 'Estimativa aberta', content: json(GuardianConsentVerifyStart) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '403': problem('Cliente sem o módulo `age_verification` (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '409': problem('Este pedido não precisa de estimativa, ou ela já foi aprovada (CONFLICT)'),
+        '429': problem('Limite por IP ou de estimativas do pedido (RATE_LIMITED)'),
+        '503': problem('Provedor não configurado ou fora do ar (DEGRADED)'),
       },
     },
   },
