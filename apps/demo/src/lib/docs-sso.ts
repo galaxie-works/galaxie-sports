@@ -55,7 +55,8 @@ export function verifyDocsPass(token: string, secret: string, now = Date.now()):
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
   try {
     const pass = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as DocsPass;
-    if (pass.aud !== DOCS_PASS_AUDIENCE || typeof pass.sub !== 'string' || typeof pass.exp !== 'number') return null;
+    if (pass.aud !== DOCS_PASS_AUDIENCE || typeof pass.sub !== 'string' || typeof pass.exp !== 'number')
+      return null;
     if (pass.exp * 1000 < now) return null;
     return pass;
   } catch {

@@ -47,7 +47,9 @@ describe('passe do login das docs', () => {
   });
 
   it('recusa passe sem exp numérico', () => {
-    const body = Buffer.from(JSON.stringify({ sub: 'u', role: 'user', aud: 'galaxie-docs' })).toString('base64url');
+    const body = Buffer.from(JSON.stringify({ sub: 'u', role: 'user', aud: 'galaxie-docs' })).toString(
+      'base64url',
+    );
     const sig = createHmac('sha256', 's').update(body).digest('base64url');
     expect(verifyDocsPass(`${body}.${sig}`, 's')).toBeNull();
   });
