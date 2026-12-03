@@ -1937,7 +1937,7 @@ export default defineMessages(
       TRIAL_DAYS: {
         label: 'Dias de trial',
         description:
-          'Prazo do trial do Fan Experience para quem se cadastra ou é criado pela equipe. Vale para as organizações novas; as existentes mantêm o prazo gravado.',
+          'Prazo de todo teste grátis: o do Fan Experience para quem se cadastra ou é criado pela equipe e o do plano trial antigo da API. Vale para as contas novas; as existentes mantêm o prazo gravado.',
       },
       TENANT_TRIAL_EXPIRED_DAYS: {
         label: 'Dias em trial vencido até cancelar',
@@ -4033,7 +4033,7 @@ export default defineMessages(
         TRIAL_DAYS: {
           label: 'Trial days',
           description:
-            'Length of the Fan Experience trial for self-service sign-ups and team-created customers. Applies to new organizations; existing ones keep the stored date.',
+            'Length of every free trial: the Fan Experience trial for self-service sign-ups and team-created customers, and the legacy API trial plan. Applies to new accounts; existing ones keep the stored date.',
         },
         TENANT_TRIAL_EXPIRED_DAYS: {
           label: 'Days in expired trial before cancelling',
@@ -6153,7 +6153,7 @@ export default defineMessages(
         TRIAL_DAYS: {
           label: 'Días de prueba',
           description:
-            'Plazo de la prueba de Fan Experience para quien se registra o es creado por el equipo. Vale para las organizaciones nuevas; las existentes mantienen la fecha guardada.',
+            'Plazo de toda prueba gratis: la de Fan Experience para quien se registra o es creado por el equipo y la del plan trial antiguo de la API. Vale para las cuentas nuevas; las existentes mantienen la fecha guardada.',
         },
         TENANT_TRIAL_EXPIRED_DAYS: {
           label: 'Días en prueba vencida hasta cancelar',

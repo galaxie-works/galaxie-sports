@@ -1229,14 +1229,15 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: '5',
   },
-  // Prazo do trial do Fan Experience no cadastro (PL3, PL15): api.tenant.trial_ends_at = agora + dias
+  // Prazo do teste grátis (PL3, PL15): api.tenant.trial_ends_at = agora + dias, no cadastro e no plano trial legado da
+  // API (decisão do Wagner de 03/12: o painel manda nos dias, não o catálogo)
   {
     key: 'TRIAL_DAYS',
     section: 'signup',
     type: 'int',
     min: 1,
     max: 365,
-    services: ['demo'],
+    services: ['demo', 'api'],
     apply: 'refresh',
     default: '30',
   },

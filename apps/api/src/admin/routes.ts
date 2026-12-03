@@ -38,7 +38,7 @@ import {
   revokeTenantKey,
   rotateKey,
   TenantConflictError,
-  trialEndsFor,
+  planHasTrial,
   updateTenant,
   type TenantView,
 } from './tenants.js';
@@ -185,7 +185,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
     if (
       patch.plan !== undefined &&
       patch.plan !== current.plan &&
-      !trialEndsFor(plans, patch.plan) &&
+      !planHasTrial(plans, patch.plan) &&
       (current.state === 'trial' || current.state === 'trial_expired')
     )
       return apply('active', `PATCH /internal/admin/tenants (plan: ${patch.plan})`);
@@ -263,7 +263,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
     if (
       body.plan !== undefined &&
       body.plan !== current.plan &&
-      trialEndsFor(plans, body.plan) &&
+      planHasTrial(plans, body.plan) &&
       current.state !== 'trial' &&
       current.state !== 'draft'
     )

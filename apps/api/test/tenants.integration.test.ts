@@ -788,7 +788,7 @@ describe('tenant:create no teto de chaves (upsertTenantWithKey)', () => {
       slug: 'cli-trial',
       name: 'Avaliação pela CLI',
       ...resolveTenantValues(plans, { plan: 'trial' }),
-      trialEndsAt: trialEndsFor(plans, 'trial'),
+      trialEndsAt: trialEndsFor(plans, 'trial', 30),
     });
     const first = await upsertTenantWithKey(db, input(), { env: 'live' }, new Date(), 'cli:tenant-create');
     expect(first.tenant.created).toBe(true);
