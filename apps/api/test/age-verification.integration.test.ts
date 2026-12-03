@@ -487,6 +487,10 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
     const [consent] = await sql`select method, method_provider from fan.guardian_consent
       where profile_id = ${fan.profileId}`;
     expect(consent).toEqual({ method: 'estimated', method_provider: 'galaxie:didit' });
+    // a auditoria diz o mesmo que a prova
+    const [granted] = await sql`select rules from engage.moderation_audit
+      where subject_profile_id = ${fan.profileId} and action = 'guardian.granted'`;
+    expect(granted!.rules).toMatchObject({ method: 'estimated', provider: 'galaxie:didit' });
     const usage = await meter.read(new Date().toISOString().slice(0, 7));
     expect(usage.find((u) => u.tenantId === t.id && u.metric === 'age_checks_estimate')?.value).toBe(1);
     // a estimativa do responsável não aparece como verificação do torcedor
@@ -512,6 +516,41 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
     expect((await verify(fan.secret)).statusCode).toBe(201);
     expect((await verify(fan.secret)).statusCode).toBe(201);
     expect((await verify(fan.secret)).statusCode).toBe(429);
+  });
+
+  it('aprovada depois da recusa do responsável, ou com menos de 18 estimados, não marca o pedido', async () => {
+    const t = await tenantKey('guardiao-br-tarde', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const [row] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}`;
+    // menos de 18 estimados não confirma a idade, mesmo aprovada
+    const session = didit.sessions.get(row!.provider_session_id)!;
+    session.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 16 }],
+      face_matches: null,
+    };
+    await webhook(row!.provider_session_id);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+
+    // o responsável nega; a aprovação que chega depois não reabre nada
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const [second] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId} and status = 'pending'`;
+    expect(
+      (await pagePost('decide', { token: fan.secret, decision: 'deny', textVersion: GUARDIAN_TEXT_VERSION }))
+        .statusCode,
+    ).toBe(200);
+    didit.sessions.get(second!.provider_session_id)!.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 44 }],
+      face_matches: null,
+    };
+    await webhook(second!.provider_session_id);
+    const [req] = await sql`select status, verified_at from fan.guardian_request where profile_id = ${fan.profileId}`;
+    expect(req).toEqual({ status: 'denied', verified_at: null });
+    expect((await verify(fan.secret)).statusCode).not.toBe(201);
   });
 
   it('cliente sem o módulo: só negar', async () => {

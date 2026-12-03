@@ -280,7 +280,9 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       }
       throw err;
     }
-    if (!started) throw problems.rateLimited(86_400);
+    if (started === 'closed')
+      throw problems.conflict('This request does not need the age estimate, or it was already approved.');
+    if (started === 'limit') throw problems.rateLimited(86_400);
     reply.header('cache-control', 'no-store');
     const res: GuardianConsentVerifyStart = {
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },

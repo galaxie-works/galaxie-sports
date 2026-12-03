@@ -493,7 +493,8 @@ export async function decideGuardianRequest(
     await audit('guardian.granted', {
       consentId: consent!.id,
       features,
-      method: 'self_declared',
+      method: row.method,
+      ...(row.method === 'estimated' ? { provider: 'galaxie:didit' } : {}),
       textVersion: GUARDIAN_TEXT_VERSION,
     });
     return {

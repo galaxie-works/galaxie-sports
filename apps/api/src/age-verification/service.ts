@@ -102,7 +102,7 @@ export const GUARDIAN_VERIFICATION_LIMIT = 3;
 /**
  * Abre a estimativa de idade do responsável legal (#1108) para um pedido ainda aberto e sem idade confirmada. A sessão
  * fica no Perfil do adolescente, marcada com o pedido; a referência ao provedor é o id da linha. Passou do limite do
- * pedido: `null`.
+ * pedido: `'limit'`. O pedido deixou de estar aberto ou já tem a idade confirmada (conferido dentro da trava): `'closed'`.
  */
 export async function startGuardianVerification(
   db: Database,
@@ -116,11 +116,25 @@ export async function startGuardianVerification(
     consent: { givenAt: Date; textVersion: string };
     now: Date;
   },
-): Promise<{ id: string; url: string; expiresAt: Date } | null> {
+): Promise<{ id: string; url: string; expiresAt: Date } | 'limit' | 'closed'> {
   return db.transaction(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`fan.age_verification:guardian:${input.tenantId}:${input.requestId}`}, 0))`,
     );
+    // o webhook ou a decisão podem ter chegado entre a leitura do link e a trava: não abre sessão paga à toa
+    const [open] = await tx
+      .select({ id: fanGuardianRequest.id })
+      .from(fanGuardianRequest)
+      .where(
+        and(
+          eq(fanGuardianRequest.tenantId, input.tenantId),
+          eq(fanGuardianRequest.id, input.requestId),
+          eq(fanGuardianRequest.status, 'pending'),
+          isNull(fanGuardianRequest.verifiedAt),
+        ),
+      )
+      .for('share');
+    if (!open) return 'closed';
     const [opened] = await tx
       .select({ n: count() })
       .from(fanAgeVerification)
@@ -130,7 +144,7 @@ export async function startGuardianVerification(
           eq(fanAgeVerification.guardianRequestId, input.requestId),
         ),
       );
-    if ((opened?.n ?? 0) >= GUARDIAN_VERIFICATION_LIMIT) return null;
+    if ((opened?.n ?? 0) >= GUARDIAN_VERIFICATION_LIMIT) return 'limit';
     const id = randomUUID();
     const session = await client.createSession(
       { ref: id, language: input.language, returnUrl: input.returnUrl, consent: input.consent },
