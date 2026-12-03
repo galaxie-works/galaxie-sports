@@ -894,7 +894,12 @@ export interface GameMomentMatch {
     away: number | null;
     penalty?: { home: number | null; away: number | null } | null;
   } | null;
-  participants: { participantId: string; side: string }[];
+  participants: {
+    participantId: string;
+    side: string;
+    position: number | null;
+    result: Record<string, unknown> | null;
+  }[];
   incidents: {
     sequence: number;
     minute: number | null;
@@ -913,8 +918,15 @@ export interface GameMomentMatch {
     occurredAt: Date;
   }[];
   startsAt: Date | null;
+  /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
+  fight: { wonType: string | null; round: number | null; minute: string | null } | null;
 }
 
+/**
+ * O jogo encerrado como o motor de momento lê (#1277, #1278): placar com parciais e `breakdown`, participantes com a
+ * classificação e o resultado da F1 (`position`, `result.grid`, `result.pits`), lances, log de estados e, no MMA, o
+ * desfecho da luta.
+ */
 export async function momentMatch(
   db: Pick<Database, 'execute'>,
   eventId: string,
@@ -927,9 +939,22 @@ export async function momentMatch(
     starts_at: string | Date | null;
   }>(sql`select sport, status, status_detail, score, starts_at from core.event where id = ${eventId}`);
   if (!ev) return null;
-  const participants = await db.execute<{ participant_id: string; side: string }>(
-    sql`select participant_id, side from core.event_participant where event_id = ${eventId}`,
+  const participants = await db.execute<{
+    participant_id: string;
+    side: string;
+    position: number | null;
+    result: Record<string, unknown> | null;
+  }>(
+    sql`select participant_id, side, position, result from core.event_participant where event_id = ${eventId}`,
   );
+  const [fight] =
+    ev.sport === 'mma'
+      ? await db.execute<{ won_type: string | null; round: string | null; minute: string | null }>(
+          sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
+                     detail->'result'->>'minute' as minute
+                from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
   const incidents = await db.execute<{
     sequence: number;
     minute: number | null;
@@ -957,7 +982,12 @@ export async function momentMatch(
     status: ev.status,
     statusDetail: ev.status_detail,
     score: ev.score,
-    participants: participants.map((p) => ({ participantId: p.participant_id, side: p.side })),
+    participants: participants.map((p) => ({
+      participantId: p.participant_id,
+      side: p.side,
+      position: p.position,
+      result: p.result,
+    })),
     incidents: incidents.map((i) => ({
       sequence: i.sequence,
       minute: i.minute,
@@ -976,6 +1006,13 @@ export async function momentMatch(
       occurredAt: new Date(l.occurred_at),
     })),
     startsAt: ev.starts_at ? new Date(ev.starts_at) : null,
+    fight: fight
+      ? {
+          wonType: fight.won_type,
+          round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
+          minute: fight.minute,
+        }
+      : null,
   };
 }
 
