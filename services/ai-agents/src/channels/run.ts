@@ -28,6 +28,7 @@ import {
 } from '@galaxie/where-to-watch';
 import type { LlmClient } from '../llm/types.js';
 import { pendingChannelLists } from './pending.js';
+import { callOptions } from '../llm/call-options.js';
 
 export { hasPendingChannelLists, pendingChannelLists } from './pending.js';
 
@@ -96,8 +97,7 @@ export function channelMatcher(
       messages: [{ role: 'user', content: channelMatchInput(batch) }],
       schema: channelMatchSchema(batch),
       schemaName: CHANNEL_MATCH_SCHEMA_NAME,
-      maxOutputTokens: 4_000,
-      temperature: 0,
+      ...callOptions('channels.match'),
       purpose: `${CHANNEL_MATCH_PROMPT_VERSION}:${tenantId}:${batch.country}:${n}`,
     });
     onCall(result.usage.costUsd);

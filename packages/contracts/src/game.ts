@@ -211,7 +211,11 @@ export const FanGameSummary = z
       profile_id: z.uuid().meta({ description: 'Id opaco do Perfil na Galaxie (o mesmo dos webhooks).' }),
       program_country: z.string(),
       points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-      balance: z.number().int().meta({ description: 'Saldo que se pode gastar no resgate (só 18+).' }),
+      balance: z.number().int().meta({
+        deprecated: true,
+        description:
+          '**Obsoleto** (#1632): o resgate saiu do produto e o Saldo só repete os Pontos. Use `points`; o campo sai numa versão futura.',
+      }),
       level: FanLevelView,
       achievements: z.array(FanAchievementView),
       cards: z.array(FanCardView),

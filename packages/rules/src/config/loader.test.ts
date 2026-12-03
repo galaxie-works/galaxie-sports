@@ -1,12 +1,13 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { knockoutStageRules } from './parse.js';
 import {
   defaultRulesDir,
+  hasCompetitionRules,
   loadAllCompetitionRules,
   loadCompetitionRules,
   RulesConfigError,
@@ -28,6 +29,14 @@ const REQUIRED = [
   'copa-do-brasil',
 ];
 
+describe('regulamento próprio da competição (#1490)', () => {
+  it('o padrão do futebol não conta como regulamento próprio', () => {
+    expect(hasCompetitionRules('brasileirao-serie-a')).toBe(true);
+    expect(hasCompetitionRules('default')).toBe(false);
+    expect(hasCompetitionRules('competicao-sem-regulamento')).toBe(false);
+  });
+});
+
 describe('config/rules — todos os YAML do repositório', () => {
   it('carregam, validam e têm slug igual ao nome do arquivo', async () => {
     const all = await loadAllCompetitionRules();
@@ -35,14 +44,23 @@ describe('config/rules — todos os YAML do repositório', () => {
   });
 
   it('usam slugs do catálogo de competições ou do catálogo automático (exceto default)', async () => {
-    const catalog = parse(
-      readFileSync(new URL('../../../../config/competitions/football.yaml', import.meta.url), 'utf8'),
-    ) as { competitions: { slug: string }[] };
-    const slugs = new Set(catalog.competitions.map((c) => c.slug));
+    // catálogo de todos os esportes: regulamento fora do futebol vale para a competição do próprio esporte (#1490)
+    const dir = new URL('../../../../config/competitions/', import.meta.url);
+    const slugs = new Set(
+      readdirSync(dir)
+        .filter((f) => f.endsWith('.yaml'))
+        .flatMap(
+          (f) =>
+            (parse(readFileSync(new URL(f, dir), 'utf8')) as { competitions?: { slug: string }[] })
+              .competitions ?? [],
+        )
+        .map((c) => c.slug),
+    );
     // fora do catálogo curado, só competição do catálogo automático da api-sports, com o id da liga no fim
     // do slug (`finland-kakkonen-lohko-a-247`, #1187)
     for (const slug of (await loadAllCompetitionRules()).keys()) {
-      if (slug !== 'default') expect(slugs.has(slug) || /^[a-z0-9]+(-[a-z0-9]+)+-\d+$/.test(slug), slug).toBe(true);
+      if (slug !== 'default')
+        expect(slugs.has(slug) || /^[a-z0-9]+(-[a-z0-9]+)+-\d+$/.test(slug), slug).toBe(true);
     }
   });
 

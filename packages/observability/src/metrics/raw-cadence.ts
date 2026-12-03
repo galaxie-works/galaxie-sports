@@ -1,3 +1,4 @@
+import type { OtherSportSlug } from '@galaxie/contracts';
 import { DEFAULT_MIRROR_CONFIG, MIRROR_CATALOG, type MirrorConfig } from '@galaxie/runtime-config';
 
 /**
@@ -50,7 +51,7 @@ const mirror = (endpoint: string, alertFloorDays?: number, sport = 'football'): 
 });
 
 /** Agenda diária das outras 11 APIs (sync:daily com `--outros-esportes`). */
-const OTHER_SPORTS_AGENDA: Record<string, string> = {
+const OTHER_SPORTS_AGENDA: Record<OtherSportSlug, string> = {
   afl: '/games',
   'american-football': '/games',
   baseball: '/games',
