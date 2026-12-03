@@ -24,6 +24,7 @@
     "review:export": "node --env-file-if-exists=../../.env dist/cli/export-overrides.js"
   },
   "dependencies": {
+    "@galaxie/contracts": "workspace:*",
     "@galaxie/db": "workspace:*",
     "ajv": "^8.20.0",
     "drizzle-orm": "^0.45.4",

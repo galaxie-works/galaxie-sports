@@ -78,6 +78,7 @@ import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
+import { pollRoomKey, type RoomPollFeed } from '../engage/room-poll-feed.js';
 
 export interface ChatRoutesDeps {
   db: Database | undefined;
@@ -98,6 +99,8 @@ export interface ChatRoutesDeps {
   cosmos?: ChatCosmos | undefined;
   /** Detecção de robô (#1290); sem ela, em memória. */
   bot?: BotGuard | undefined;
+  /** Enquetes ao vivo da sala (#984); sem ele, o stream não manda enquete. */
+  polls?: RoomPollFeed | undefined;
 }
 
 const MODULE = { module: 'live_chat' as const };
@@ -758,6 +761,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     };
   };
   const cachedGame = shortCache(1_000, (fixtureId) => gameMessages(db(), fixtureId));
+  // enquetes na abertura (#984): a reconexão em massa depois de um deploy não vira uma consulta por conexão
+  const cachedPolls = shortCache(1_000, (room) => {
+    const [tenantId, fixtureId] = room.split(':') as [string, string];
+    return deps.polls ? deps.polls.snapshot(tenantId, fixtureId) : Promise.resolve([]);
+  });
   const cachedKinds = shortCache(
     30_000,
     async (tenantId) => (await readTenantConfig(db(), tenantId)).eventKinds,
@@ -773,6 +781,14 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     gameKinds: (tenantId) => cachedKinds(tenantId),
     gameSnapshot: (fixtureId) => cachedGame(fixtureId),
     reactionTotals: (tenantId, fixtureId) => reactions.totals(`${tenantId}:${fixtureId}`),
+    ...(deps.polls
+      ? {
+          polls: {
+            roomKey: pollRoomKey,
+            snapshot: (tenantId: string, fixtureId: string) => cachedPolls(`${tenantId}:${fixtureId}`),
+          },
+        }
+      : {}),
   });
 
   async function configBody(tenantId: string): Promise<ChatConfig> {

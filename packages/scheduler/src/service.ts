@@ -354,12 +354,15 @@ export class SchedulerService {
     // sob demanda, alguns jobs mudam de modo (ex.: a reconciliação do ao vivo confere tudo)
     const onDemand = (trigger === 'panel' || trigger === 'manual') && job.onDemandArgs;
     const target = onDemand ? { ...job, args: job.onDemandArgs! } : job;
+    // volume do painel (#1443): os args saem do env do momento em que a vaga abrir, logo abaixo
     // marcado como em andamento já na fila: o cron seguinte do mesmo job pula em vez de enfileirar de novo
     const run = this.admit(job).then(async (release) => {
       if (!release) return queueClosed(job.name);
       try {
         // o env do momento em que a vaga abriu (o painel pode ter mudado algo enquanto esperava)
-        return await this.options.run(target, { trigger, env: this.env, signal: opts.signal });
+        const env = this.env;
+        const ready = !onDemand && target.argsFor ? { ...target, args: target.argsFor(env) } : target;
+        return await this.options.run(ready, { trigger, env, signal: opts.signal });
       } finally {
         release();
       }
