@@ -574,3 +574,28 @@ export async function communityOfPost(
     .limit(1);
   return row?.id ?? null;
 }
+
+/** O comentário, com o post, a Comunidade e o autor dele (para moderar pelo widget, #951). */
+export async function commentTarget(
+  db: Database,
+  tenantId: string,
+  commentId: string,
+): Promise<{ postId: string; communityId: string; profileId: string } | null> {
+  const [row] = await db
+    .select({
+      postId: communityComment.postId,
+      communityId: communityPost.communityId,
+      profileId: communityComment.profileId,
+    })
+    .from(communityComment)
+    .innerJoin(
+      communityPost,
+      and(
+        eq(communityPost.tenantId, communityComment.tenantId),
+        eq(communityPost.id, communityComment.postId),
+      ),
+    )
+    .where(and(eq(communityComment.tenantId, tenantId), eq(communityComment.id, commentId)))
+    .limit(1);
+  return row ?? null;
+}

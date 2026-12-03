@@ -127,6 +127,56 @@ export const CommunityReactionResponse = z
   .meta({ id: 'CommunityReactionResponse' });
 export type CommunityReactionResponse = z.infer<typeof CommunityReactionResponse>;
 
+export const CommentParams = z.object({ commentId: z.uuid().meta({ description: 'ID do comentário.' }) });
+export type CommentParams = z.infer<typeof CommentParams>;
+
+export const CommunityMemberParams = z.object({
+  communityId: z.uuid().meta({ description: 'ID da Comunidade.' }),
+  profileId: z.uuid().meta({ description: 'Perfil do membro.' }),
+});
+export type CommunityMemberParams = z.infer<typeof CommunityMemberParams>;
+
+/** Silêncio pelo widget, em minutos (o Voluntário vai até 60). */
+export const COMMUNITY_WIDGET_MUTE_MINUTES = [5, 15, 30, 60] as const;
+
+export const CommunityMuteBody = z
+  .object({
+    minutes: z
+      .union(
+        COMMUNITY_WIDGET_MUTE_MINUTES.map((m) => z.literal(m)) as [
+          z.ZodLiteral<5>,
+          ...z.ZodLiteral<number>[],
+        ],
+      )
+      .meta({ description: 'Duração do silêncio na Comunidade, em minutos.' }),
+  })
+  .meta({ id: 'CommunityMuteBody' });
+export type CommunityMuteBody = z.infer<typeof CommunityMuteBody>;
+
+/** O que o torcedor pode moderar nesta Comunidade (Voluntário com ela no escopo, #951). */
+export const CommunityModerationMe = z
+  .object({
+    data: z.object({
+      role: z
+        .string()
+        .nullable()
+        .meta({ description: 'Cargo no cliente (`volunteer`, ...); `null` sem cargo.' }),
+      hide: z.boolean().meta({ description: 'Pode esconder posts e comentários de membros.' }),
+      mute_max_minutes: z
+        .number()
+        .int()
+        .nullable()
+        .meta({ description: 'Maior silêncio permitido, em minutos; `null` se não pode silenciar.' }),
+    }),
+  })
+  .meta({ id: 'CommunityModerationMe' });
+export type CommunityModerationMe = z.infer<typeof CommunityModerationMe>;
+
+export const CommunityModerationResult = z
+  .object({ data: z.object({ ok: z.literal(true) }) })
+  .meta({ id: 'CommunityModerationResult' });
+export type CommunityModerationResult = z.infer<typeof CommunityModerationResult>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
@@ -221,6 +271,69 @@ export const communityFeedPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(CommunityReactionResponse) },
         '404': problem('Post não encontrado (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/moderation/me': {
+    get: {
+      summary: 'O que posso moderar aqui',
+      description: 'Para o widget mostrar as ações do Voluntário só a quem tem a Comunidade no escopo.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityParams },
+      responses: {
+        '200': { description: 'OK', content: json(CommunityModerationMe) },
+        '404': problem('Comunidade não encontrada (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/posts/{postId}/hide': {
+    post: {
+      summary: 'Esconder post (Voluntário)',
+      description:
+        'Tira do ar o post de um membro. Só cargo com `moderation.hide` e a Comunidade no escopo; post da equipe não.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PostParams },
+      responses: {
+        '200': { description: 'Escondido', content: json(CommunityModerationResult) },
+        '409': problem('Sem cargo que modere esta Comunidade: `not_moderator` (CONFLICT)'),
+        '404': problem('Post não encontrado (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/comments/{commentId}/hide': {
+    post: {
+      summary: 'Esconder comentário (Voluntário)',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommentParams },
+      responses: {
+        '200': { description: 'Escondido', content: json(CommunityModerationResult) },
+        '409': problem('Sem cargo que modere esta Comunidade: `not_moderator` (CONFLICT)'),
+        '404': problem('Comentário não encontrado (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/members/{profileId}/mute': {
+    post: {
+      summary: 'Silenciar membro (Voluntário)',
+      description:
+        'Silêncio só nesta Comunidade, com prazo; o Voluntário vai até 60 minutos. O resto vai para a Fila.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityMemberParams },
+      requestBody: { content: json(CommunityMuteBody) },
+      responses: {
+        '201': { description: 'Silenciado', content: json(CommunityModerationResult) },
+        '409': problem(
+          'Sem cargo (`not_moderator`), acima do teto do cargo (`over_limit`) ou alvo da equipe (`staff_target`) (CONFLICT)',
+        ),
+        '404': problem('Membro não encontrado (NOT_FOUND)'),
         ...fanErrors,
       },
     },

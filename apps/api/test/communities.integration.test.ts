@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
@@ -763,6 +763,98 @@ describe('Feed da Comunidade (#946)', () => {
       sql`select action from api.tenant_member_event where tenant_id = ${t.id} order by id`,
     );
     expect(events.map((e) => e.action)).toEqual(['invited', 'removed']);
+  });
+
+  it('Voluntário no widget: esconde post e comentário, silencia até 1 h, só na Comunidade do escopo (#951)', async () => {
+    const { t, c, adult: a } = await member('feed-vol-widget');
+    const v = await fan(t.key);
+    const b = await fan(t.key);
+    await post(v.token, `/v1/communities/${c.id}/join`);
+    await post(b.token, `/v1/communities/${c.id}/join`);
+    // sem cargo: nada a moderar
+    const before = await get(v.token, `/v1/communities/${c.id}/moderation/me`);
+    expect(before.json().data).toEqual({ role: null, hide: false, mute_max_minutes: null });
+    const pb = (await post(b.token, `/v1/communities/${c.id}/posts`, { body: 'Post de B' })).json().data;
+    const denied = await post(v.token, `/v1/posts/${pb.id}/hide`);
+    expect(denied.statusCode).toBe(409);
+    expect(denied.json().errors[0].path).toBe('refusal');
+    expect(denied.json().errors[0].message).toBe('not_moderator');
+    await promoteVolunteer(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      profileId: v.profileId,
+      actor: 'panel:1',
+    });
+    expect((await get(v.token, `/v1/communities/${c.id}/moderation/me`)).json().data).toEqual({
+      role: 'volunteer',
+      hide: true,
+      mute_max_minutes: 60,
+    });
+    // esconder o post de B: some do Feed de A e fica na auditoria
+    expect((await post(v.token, `/v1/posts/${pb.id}/hide`)).statusCode).toBe(200);
+    const feedA = (await get(a.token, `/v1/communities/${c.id}/posts`)).json().data.posts;
+    expect(feedA.map((x: { id: string }) => x.id)).not.toContain(pb.id);
+    // comentário de A num post de V
+    const pv = (await post(v.token, `/v1/communities/${c.id}/posts`, { body: 'Post do Voluntário' })).json()
+      .data;
+    const ca = (await post(a.token, `/v1/posts/${pv.id}/comments`, { body: 'Comentário de A' })).json().data;
+    expect((await post(v.token, `/v1/comments/${ca.id}/hide`)).statusCode).toBe(200);
+    const comments = (await get(b.token, `/v1/posts/${pv.id}/comments`)).json().data;
+    expect(comments.map((x: { id: string }) => x.id)).not.toContain(ca.id);
+    const audits = await db.execute<{ action: string; actor: string; subject_profile_id: string }>(
+      sql`select action, actor, subject_profile_id from engage.moderation_audit where tenant_id = ${t.id} and action = 'hide'`,
+    );
+    expect(audits.map((x) => x.subject_profile_id).sort()).toEqual([a.profileId, b.profileId].sort());
+    expect(audits.every((x) => x.actor === `fan:${v.profileId}`)).toBe(true);
+    // post da equipe fica com o console
+    const staff = await insertPost(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      author: 'staff',
+      profileId: null,
+      staffBy: 'panel:1',
+      body: 'Aviso da equipe',
+      attachment: null,
+      visibility: 'public',
+      flags: [],
+      purgeAt: new Date(Date.now() + 86_400_000),
+    });
+    expect((await post(v.token, `/v1/posts/${staff.id}/hide`)).json().errors[0].message).toBe('staff_target');
+    // silêncio: 2 h passa do teto; 60 min vale e barra o texto de B nesta Comunidade
+    expect(
+      (await post(v.token, `/v1/communities/${c.id}/members/${b.profileId}/mute`, { minutes: 120 }))
+        .statusCode,
+    ).toBe(400);
+    const muted = await post(v.token, `/v1/communities/${c.id}/members/${b.profileId}/mute`, { minutes: 60 });
+    expect(muted.statusCode).toBe(201);
+    await new Promise((r) => setTimeout(r, 10_100)); // intervalo entre envios do mesmo torcedor
+    const blocked = await post(b.token, `/v1/communities/${c.id}/posts`, { body: 'B tenta de novo' });
+    expect(blocked.json().errors[0].message).toBe('sanctioned');
+    const [s] = await db.execute<{ scope: string; scope_id: string; decided_by: string; minutes: number }>(
+      sql`select scope, scope_id, decided_by, extract(epoch from ends_at - starts_at)::int / 60 as minutes
+          from engage.moderation_sanction where tenant_id = ${t.id} and profile_id = ${b.profileId}`,
+    );
+    expect(s).toMatchObject({
+      scope: 'place',
+      scope_id: c.id,
+      decided_by: `fan:${v.profileId}`,
+      minutes: 60,
+    });
+    // não silencia a si mesmo nem quem tem cargo
+    expect(
+      (await post(v.token, `/v1/communities/${c.id}/members/${v.profileId}/mute`, { minutes: 5 })).json()
+        .errors[0].message,
+    ).toBe('staff_target');
+    // outra Comunidade, fora do escopo: nada
+    await db.execute(
+      sql`update api.tenant_member set scope = ${JSON.stringify({ communities: [randomUUID()] })}::jsonb
+          where tenant_id = ${t.id} and profile_id = ${v.profileId}`,
+    );
+    expect((await get(v.token, `/v1/communities/${c.id}/moderation/me`)).json().data).toMatchObject({
+      hide: false,
+      mute_max_minutes: null,
+    });
+    expect((await post(v.token, `/v1/posts/${pv.id}/hide`)).json().errors[0].message).toBe('not_moderator');
   });
 
   it('bloqueio vale nos dois sentidos: Feed, comentários, contadores e acesso pelo id', async () => {
