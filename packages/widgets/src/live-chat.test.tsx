@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_THEMES,
+  chatFeedStep,
   chatRetryMs,
   maxReactionTotals,
   mergeChatMessages,
@@ -10,6 +11,7 @@ import {
   parseSse,
   safeImageUrl,
   textsFor,
+  type GsChatFeed,
   type GsChatGameMessage,
   type GsChatRoom,
 } from './core/model.js';
@@ -64,7 +66,13 @@ const sse = (text: string) =>
   );
 
 function api(
-  opts: { band?: '18plus' | '13_17'; stream?: string; room?: GsChatRoom; guidelines?: boolean } = {},
+  opts: {
+    band?: '18plus' | '13_17';
+    stream?: string;
+    room?: GsChatRoom;
+    guidelines?: boolean;
+    feed?: () => GsChatFeed;
+  } = {},
 ) {
   const calls: { url: string; init?: RequestInit | undefined }[] = [];
   // sem o aceite das Diretrizes (#957), a primeira mensagem volta 409 até o aceite
@@ -89,6 +97,8 @@ function api(
         { status: 200 },
       );
     if (u.includes('/stream')) return sse(opts.stream ?? '');
+    if (u.includes('/feed?') && opts.feed)
+      return new Response(JSON.stringify({ data: opts.feed() }), { status: 200 });
     if (u.endsWith('/v1/chat/guidelines'))
       return new Response(
         JSON.stringify({
@@ -368,5 +378,81 @@ describe('chat ao vivo: widget', () => {
     cleanup();
     setup(api().fetchImpl);
     expect(await screen.findByText(T.hidden)).toBeTruthy();
+  });
+});
+
+describe('chat ao vivo: feed cacheável (#978)', () => {
+  const b = (id: string, ...messages: ReturnType<typeof msg>[]) => ({ id, messages });
+  const m2 = msg('00000000-0000-7000-8000-000000000002', 'pelo cache', '2026-11-18T19:01:00Z');
+
+  it('chatFeedStep: aplica só o que é novo, pede releitura com buraco ou época nova', () => {
+    const first = chatFeedStep(null, [b('9-3'), b('9-2')]);
+    expect(first.apply.map((x) => x.id)).toEqual(['9-2', '9-3']);
+    expect(first.last).toEqual({ epoch: '9', id: 3 });
+    expect(chatFeedStep(first.last, [b('9-2'), b('9-3')])).toMatchObject({ apply: [], reread: false });
+    expect(chatFeedStep(first.last, [b('9-3'), b('9-4')])).toMatchObject({
+      apply: [{ id: '9-4' }],
+      reread: false,
+      last: { epoch: '9', id: 4 },
+    });
+    // ficou para trás mais que a janela do feed
+    expect(chatFeedStep(first.last, [b('9-6'), b('9-7')])).toMatchObject({ reread: true, last: { id: 7 } });
+    // numeração recomeçou
+    expect(chatFeedStep(first.last, [b('12-1')])).toMatchObject({
+      reread: true,
+      last: { epoch: '12', id: 1 },
+    });
+    // cópia mais velha do cache (outra região): não volta o cursor
+    expect(chatFeedStep(first.last, [b('9-2')])).toMatchObject({ apply: [], last: { epoch: '9', id: 3 } });
+    expect(chatFeedStep(first.last, [])).toMatchObject({ apply: [], last: first.last });
+  });
+
+  it('sem login, lê pelo feed (com a chave publicável) e não abre o stream', async () => {
+    const feed = (): GsChatFeed => ({
+      fixture_id: FIXTURE,
+      state: 'open',
+      batches: [b('5-1', m2)],
+      reactions: { fire: 7 },
+      game_messages: [],
+    });
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed,
+    });
+    setup(fetchImpl as unknown as typeof fetch, { token: null });
+    await screen.findByText('pelo cache');
+    const feedCall = calls.find((c) => c.url.includes('/feed?tenant=t1'))!;
+    expect(feedCall.url).toBe(`https://api.exemplo.test/v1/chat/rooms/${FIXTURE}/feed?tenant=t1`);
+    expect((feedCall.init?.headers as Record<string, string>)['x-galaxie-publishable-key']).toBe(
+      'gs_pk_test_site',
+    );
+    expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+  });
+
+  it('com a sessão do torcedor, fica no stream mesmo com o feed na sala', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({ fixture_id: FIXTURE, state: 'open', batches: [], reactions: {}, game_messages: [] }),
+      stream: 'event: chat.batch\nid: 5-1\ndata: {"batch_id":1,"messages":[]}\n\n',
+    });
+    setup(fetchImpl as unknown as typeof fetch);
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/stream'))).toBe(true));
+    expect(calls.some((c) => c.url.includes('/feed?'))).toBe(false);
+  });
+
+  it('TV em só leitura usa o feed mesmo com sessão', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({
+        fixture_id: FIXTURE,
+        state: 'open',
+        batches: [b('5-1', m2)],
+        reactions: {},
+        game_messages: [],
+      }),
+    });
+    setup(fetchImpl as unknown as typeof fetch, { readOnly: true });
+    await screen.findByText('pelo cache');
+    expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
   });
 });

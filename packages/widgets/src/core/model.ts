@@ -5570,6 +5570,60 @@ export interface GsChatRoom {
   pinned?: GsChatMessage | null;
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
+  /** Feed cacheável da sala (#978): leitor sem login e TV releem por ele em vez do stream. */
+  feed_url?: string;
+}
+
+/** Um lote do feed cacheável (#978): `id` = `<época>-<lote>`, o mesmo do evento `chat.batch`. */
+export interface GsChatFeedBatch {
+  id: string;
+  crowd?: boolean;
+  omitted?: number;
+  messages: GsChatMessage[];
+}
+
+export interface GsChatFeed {
+  fixture_id: string;
+  state: GsChatRoomState;
+  batches: GsChatFeedBatch[];
+  reactions: Partial<Record<GsChatReaction, number>>;
+  game_messages: GsChatGameMessage[];
+}
+
+/** Onde o leitor do feed está: época e último lote aplicado. */
+export interface ChatFeedCursor {
+  epoch: string;
+  id: number;
+}
+
+function feedCursor(id: string): ChatFeedCursor | null {
+  const m = /^(\d{1,16})-(\d{1,12})$/.exec(id);
+  return m ? { epoch: m[1]!, id: Number(m[2]) } : null;
+}
+
+/**
+ * Os lotes do feed que o leitor ainda não viu, em ordem. `reread` quando não dá para emendar: a época mudou (a
+ * numeração recomeçou) ou falta lote entre o último visto e o primeiro do feed (o leitor ficou para trás mais que a
+ * janela do feed); aí o widget relê a sala e aplica tudo o que veio (a junção descarta repetidas).
+ */
+export function chatFeedStep(
+  last: ChatFeedCursor | null,
+  batches: readonly GsChatFeedBatch[],
+): { apply: GsChatFeedBatch[]; reread: boolean; last: ChatFeedCursor | null } {
+  const parsed = batches
+    .map((b) => ({ b, c: feedCursor(b.id) }))
+    .filter((x): x is { b: GsChatFeedBatch; c: ChatFeedCursor } => x.c !== null)
+    .sort((x, y) => x.c.id - y.c.id);
+  const newest = parsed.at(-1)?.c ?? null;
+  if (!newest) return { apply: [], reread: false, last };
+  if (!last) return { apply: parsed.map((x) => x.b), reread: false, last: newest };
+  const sameEpoch = parsed.filter((x) => x.c.epoch === last.epoch);
+  if (newest.epoch !== last.epoch || sameEpoch.length !== parsed.length)
+    return { apply: parsed.map((x) => x.b), reread: true, last: newest };
+  const fresh = parsed.filter((x) => x.c.id > last.id);
+  if (!fresh.length) return { apply: [], reread: false, last: newest.id >= last.id ? newest : last };
+  const reread = fresh[0]!.c.id > last.id + 1;
+  return { apply: fresh.map((x) => x.b), reread, last: newest };
 }
 
 /** Um evento do SSE (`event:`, `data:` e `id:`). */

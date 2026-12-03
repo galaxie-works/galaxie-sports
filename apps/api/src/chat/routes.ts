@@ -13,6 +13,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   ChatConfigBody,
+  ChatFeedQuery,
   ChatGuidelinesAcceptBody,
   type ChatGuidelines,
   ChatMessageBody,
@@ -20,6 +21,7 @@ import {
   ChatRoomParams,
   ChatRoomPatchBody,
   type ChatConfig,
+  type ChatFeed,
   type ChatMessageResponse,
   type ChatReactionResponse,
   type ChatRoom,
@@ -47,6 +49,7 @@ import {
 import type { TenantContext } from '../auth/authenticator.js';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
+import { EDGE_TTL_HEADER } from '../cache/edge.js';
 import { publicAvatars } from '../engage/fan-avatar.js';
 import { readFan } from '../engage/fans.js';
 import { clocksFor } from '../engage/moderation-routes.js';
@@ -70,7 +73,7 @@ import {
   type ChatTenantConfigRow,
 } from './rooms.js';
 import { ChatSettings, type ChatSettingsValues } from './settings.js';
-import { ChatHub, reactionRoomKey } from './hub.js';
+import { ChatHub, formatCursor, reactionRoomKey } from './hub.js';
 import { MemoryFloodGuard, type FloodGuard } from './flood.js';
 import { BOT_BLOCK_MS, botLinks, MemoryBotGuard, SIGNAL_WINDOW_MS, type BotGuard } from './bot.js';
 import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
@@ -98,6 +101,13 @@ export interface ChatRoutesDeps {
 }
 
 const MODULE = { module: 'live_chat' as const };
+
+/** Lotes no feed cacheável (#978): com um lote por segundo, ~8 s de folga para o leitor que relê a cada 2 s. */
+const FEED_BATCHES = 8;
+/** Quanto a borda (Worker da Cloudflare) e o navegador guardam o feed. */
+const FEED_MAX_AGE_S = 2;
+const feedPath = (tenantId: string, fixtureId: string) =>
+  `/v1/chat/rooms/${fixtureId}/feed?tenant=${tenantId}`;
 
 /** Valores efetivos da sala: a sala, senão o cliente, senão a Galaxie. */
 function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSettingsValues) {
@@ -304,6 +314,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         pinned: pinned ? messageView(pinned) : null,
         game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         reactions: await reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+        feed_url: feedPath(tenantId, fixtureId),
       },
     };
   }
@@ -316,6 +327,75 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow');
     return roomBody(tenantId, fixtureId, loaded);
   });
+
+  // Feed cacheável (#978): leitor sem login e TV releem a cada 2 s; só quem escreve fica no stream. A resposta é a
+  // mesma para qualquer leitor do site (só o que a sala já mostra a todos, nada de quem lê), então o Worker de borda
+  // (#1257, infra/cloudflare/api-edge-cache) guarda uma cópia por chave publicável e origem da página por 2 s: a
+  // lista de origens da chave continua valendo, e cada site busca a sala uma vez a cada 2 s por data center.
+  app.get(
+    '/v1/chat/rooms/:fixtureId/feed',
+    {
+      config: MODULE,
+      onSend: async (_request, reply, payload) => {
+        // erro (chave, módulo, jogo) nunca fica no cache
+        if (reply.statusCode !== 200) reply.header('cache-control', 'no-store').removeHeader(EDGE_TTL_HEADER);
+        return payload;
+      },
+    },
+    async (request, reply) => {
+      const { fixtureId } = parseInput(ChatRoomParams, request.params);
+      const { tenant } = parseInput(ChatFeedQuery, request.query);
+      const tenantId = request.tenant!.tenantId;
+      if (tenant !== tenantId)
+        throw problems.invalidParams([{ path: 'tenant', message: 'deve ser o tenant da chave' }]);
+      const loaded = await loadRoom(tenantId, fixtureId, false);
+      const { room, eff, window } = loaded;
+      const visible: ChatRoomState[] = ['open', 'frozen', 'read_only_peak', 'closed'];
+      const show = room !== null && visible.includes(window.state);
+      const key = ChatHub.roomKey(tenantId, fixtureId);
+      const batches = show
+        ? await hub
+            .latest(key)
+            .then((latest) =>
+              latest.id === 0
+                ? []
+                : hub
+                    .since(key, { epoch: latest.epoch, id: Math.max(0, latest.id - FEED_BATCHES) })
+                    .then((r) => r.batches),
+            )
+            .catch((err: unknown) => {
+              // Valkey fora: o feed sai sem lotes; o leitor fica com a leitura da sala
+              request.log.warn({ err }, 'chat: lotes do feed indisponíveis');
+              return [];
+            })
+        : [];
+      const [game, totals] = await Promise.all([
+        gameMessages(db(), fixtureId),
+        reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+      ]);
+      reply
+        .header('cache-control', `public, max-age=${FEED_MAX_AGE_S}, s-maxage=${FEED_MAX_AGE_S}`)
+        .header('x-robots-tag', 'noindex, nofollow')
+        // o Worker só guarda com a marca e com tag (purge não é preciso: a cópia vence em 2 s)
+        .header(EDGE_TTL_HEADER, String(FEED_MAX_AGE_S))
+        .header('surrogate-key', 'chat-feed')
+        .header('cache-tag', 'chat-feed');
+      const body: ChatFeed = {
+        data: {
+          fixture_id: fixtureId,
+          state: window.state,
+          batches: batches.map((b) => ({
+            id: formatCursor(b),
+            ...(b.crowd ? { crowd: true, omitted: b.omitted ?? 0 } : {}),
+            messages: b.messages as ChatFeed['data']['batches'][number]['messages'],
+          })),
+          reactions: totals,
+          game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
+        },
+      };
+      return body;
+    },
+  );
 
   app.patch('/v1/chat/rooms/:fixtureId', { config: MODULE }, async (request, reply) => {
     const tenant = secretTenant(request);

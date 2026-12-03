@@ -5,6 +5,7 @@ import {
   GS_CHAT_REACTIONS,
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
+  chatFeedStep,
   chatRetryMs,
   fillText,
   maxReactionTotals,
@@ -12,6 +13,8 @@ import {
   mergeGameMessages,
   parseSse,
   safeImageUrl,
+  type ChatFeedCursor,
+  type GsChatFeed,
   type GsChatGameMessage,
   type GsChatGuidelines,
   type GsChatMessage,
@@ -53,6 +56,8 @@ const HIDDEN_KEY = 'gs-live-chat-hidden';
 const ROOM_REFRESH_MS = 60_000;
 // o modo multidão dura 60 s depois do último ciclo cheio no servidor
 const CROWD_NOTICE_MS = 60_000;
+/** Leitor sem login e TV releem o feed cacheável (#978) neste ritmo (o cache guarda 2 s). */
+const FEED_POLL_MS = 2_000;
 
 type Item =
   | { type: 'message'; at: string; message: GsChatMessage; held: boolean }
@@ -151,12 +156,75 @@ function LiveChatRoom({
     setPinned(room.pinned ?? null);
   }, [room]);
 
+  // Quem não escreve (sem login, chave de site, TV em só leitura) lê pelo feed cacheável (#978); quem tem a sessão
+  // do torcedor fica no stream. Enquanto a sessão é conferida, nenhum dos dois abre (não abre um para trocar já)
+  const feedUrl = room?.feed_url ?? null;
+  const roomLoaded = room !== null;
+  const viaFeed =
+    feedUrl !== null &&
+    (readOnly || fan.status === 'none' || fan.status === 'unavailable' || fan.status === 'expired');
+  const sessionKnown = fan.status !== 'checking';
+
   // cursor do stream fora do efeito: esconder e mostrar, ou reconectar, emenda de onde parou
   const lastIdRef = useRef<string | null>(null);
   const connectedOnce = useRef(false);
   const retryRoom = query.retry;
+
+  const feedCursorRef = useRef<ChatFeedCursor | null>(null);
   useEffect(() => {
-    if (!mounted || !path || hidden) return;
+    if (!mounted || hidden || !viaFeed || !feedUrl) return;
+    const controller = new AbortController();
+    const doFetch = fetchImpl ?? globalThis.fetch;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const headers: Record<string, string> = { accept: 'application/json' };
+        if (publishableKey) headers[PUBLISHABLE_KEY_HEADER] = publishableKey;
+        const res = await doFetch(`${baseUrl}${feedUrl}`, {
+          headers,
+          signal: controller.signal,
+          credentials: 'omit',
+        });
+        if (res.status === 401 || res.status === 403) return setUnavailable(true);
+        if (!res.ok) throw new Error(String(res.status));
+        const feed = ((await res.json()) as { data: GsChatFeed }).data;
+        const step = chatFeedStep(feedCursorRef.current, feed.batches);
+        feedCursorRef.current = step.last;
+        if (step.reread) retryRoom();
+        if (step.apply.length) {
+          const batch = step.apply.flatMap((b) => b.messages);
+          setHeld((cur) =>
+            batch.some((m) => cur.has(m.id))
+              ? new Set([...cur].filter((x) => !batch.some((m) => m.id === x)))
+              : cur,
+          );
+          setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
+          markCrowd(step.apply.at(-1)!.crowd === true);
+        }
+        setState(feed.state);
+        setReactions((cur) => maxReactionTotals(cur, feed.reactions));
+        setGame(mergeGameMessages([], feed.game_messages));
+        setUnavailable(false);
+        setReconnecting(false);
+        failures = 0;
+      } catch {
+        if (controller.signal.aborted) return;
+        failures += 1;
+        if (failures > 1) setReconnecting(true);
+      }
+      if (!controller.signal.aborted)
+        timer = setTimeout(() => void poll(), failures ? chatRetryMs(failures, null) : FEED_POLL_MS);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+
+  useEffect(() => {
+    if (!mounted || !path || hidden || !roomLoaded || !sessionKnown || viaFeed) return;
     const controller = new AbortController();
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -257,7 +325,19 @@ function LiveChatRoom({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [mounted, path, hidden, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+  }, [
+    mounted,
+    path,
+    hidden,
+    roomLoaded,
+    sessionKnown,
+    viaFeed,
+    baseUrl,
+    publishableKey,
+    fetchImpl,
+    retryRoom,
+    markCrowd,
+  ]);
 
   // rolagem: segue o fim da conversa enquanto a pessoa está lá embaixo
   const logRef = useRef<HTMLDivElement | null>(null);

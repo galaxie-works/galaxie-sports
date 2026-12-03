@@ -141,10 +141,54 @@ export const ChatRoom = z
         description:
           'O jogo dentro do chat, só com os tipos que o cliente ligou, da mais antiga para a mais nova.',
       }),
+      feed_url: z
+        .string()
+        .optional()
+        .meta({
+          description:
+            'Caminho do feed cacheável da sala (#978), com o tenant na URL: leitor sem login e TV leem por ele a ' +
+            'cada 2 s em vez do stream.',
+        }),
     }),
   })
   .meta({ id: 'ChatRoom' });
 export type ChatRoom = z.infer<typeof ChatRoom>;
+
+export const ChatFeedQuery = z
+  .strictObject({
+    tenant: z.uuid().meta({ description: 'Tenant da sala: o mesmo da chave (o feed_url da sala já traz).' }),
+  })
+  .meta({ id: 'ChatFeedQuery' });
+export type ChatFeedQuery = z.infer<typeof ChatFeedQuery>;
+
+export const ChatFeedBatch = z
+  .object({
+    id: z.string().meta({ description: '`<época>-<lote>`, o mesmo `id:` do evento `chat.batch` do stream.' }),
+    crowd: z.boolean().optional().meta({ description: 'Modo multidão (#979): o lote é uma seleção.' }),
+    omitted: z.number().int().optional().meta({ description: 'No modo multidão: quantas ficaram de fora.' }),
+    messages: z.array(ChatMessage),
+  })
+  .meta({ id: 'ChatFeedBatch' });
+export type ChatFeedBatch = z.infer<typeof ChatFeedBatch>;
+
+export const ChatFeed = z
+  .object({
+    data: z.object({
+      fixture_id: z.uuid(),
+      state: z.enum(CHAT_ROOM_STATES),
+      batches: z.array(ChatFeedBatch).meta({
+        description:
+          'Os últimos lotes da sala (até 8 s), do mais antigo para o mais novo. O cliente aplica os de número maior ' +
+          'que o último que viu; época diferente ou buraco antes do primeiro: relê a sala pelo GET.',
+      }),
+      reactions: ChatReactionCounts,
+      game_messages: z
+        .array(ChatGameMessage)
+        .meta({ description: 'A lista inteira do jogo no chat (troca).' }),
+    }),
+  })
+  .meta({ id: 'ChatFeed' });
+export type ChatFeed = z.infer<typeof ChatFeed>;
 
 export const ChatGuidelines = z
   .object({
@@ -385,6 +429,23 @@ export const chatPaths: ZodOpenApiPathsObject = {
         ),
         '429': problem('Modo lento, anti-flood ou limite do torcedor (RATE_LIMITED)'),
         '503': problem('Ficha do país não configurada para o cliente (DEGRADED)'),
+      },
+    },
+  },
+  '/v1/chat/rooms/{fixtureId}/feed': {
+    get: {
+      summary: 'Feed cacheável da sala (leitor sem login e TV)',
+      description:
+        'Os últimos lotes da sala, o estado, as reações e o jogo no chat, numa resposta pública guardada pelo cache ' +
+        'por 2 s (`cache-control: public, max-age=2`) e liberada para qualquer origem (só o que a sala já mostra a ' +
+        'todos; nada do torcedor que lê). O tenant vai na URL para a chave de cache ser por cliente; o `feed_url` ' +
+        'da sala já vem montado. Quem escreve fica no stream. Exige o módulo `live_chat`.',
+      tags: [TAG],
+      requestParams: { path: ChatRoomParams, query: ChatFeedQuery },
+      responses: {
+        '200': { description: 'OK', content: json(ChatFeed) },
+        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        ...keyErrors,
       },
     },
   },
