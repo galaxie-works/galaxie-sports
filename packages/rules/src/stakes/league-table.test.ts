@@ -95,6 +95,27 @@ describe('pickLeagueTable: a tabela da fase do jogo, não a de mais jogos', () =
     const c = pickLeagueTable(pl, regular('Regular Season - 11'), all, 'A', 'B');
     expect([c.phase, c.table?.[0]?.group]).toEqual([null, 'Premier League']);
   });
+
+  it('NBA: a conferência dos dois times, sem divisão nem liga inteira; entre conferências, sem tabela', async () => {
+    const nba = await loadCompetitionRules('nba', { season: 2026 });
+    const east = Array.from({ length: 15 }, (_, i) => `E${i + 1}`);
+    const west = Array.from({ length: 15 }, (_, i) => `W${i + 1}`);
+    const all = [
+      ...rows('Eastern Conference', east, 40),
+      ...rows('Western Conference', west, 40),
+      // grupos de fora das tabelas (divisão, liga inteira) somam mais jogos e não podem ganhar
+      ...rows('Atlantic Division', ['E1', 'E2', 'E3', 'E4', 'E5'], 40),
+      ...rows('NBA', [...east, ...west], 40),
+    ];
+    const c = pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'E5');
+    expect([c.phase?.key, c.table?.length, c.rules.league?.teams]).toEqual(['east', 15, 15]);
+    expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'W5').reason).toBe(
+      'times em grupos diferentes',
+    );
+    expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'X9').reason).toBe(
+      'times fora da tabela da temporada',
+    );
+  });
 });
 
 describe('roundWithin', () => {

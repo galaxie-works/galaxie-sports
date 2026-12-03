@@ -49,6 +49,8 @@ export function pickLeagueTable<R extends LeagueTableRow>(
   awayId: string,
 ): LeagueTableChoice<R> {
   const phases = competitionRules.tables.filter((t) => t.kind === 'phase' && t.rounds);
+  const parallel = competitionRules.tables.filter((t) => t.kind === 'phase' && !t.rounds);
+  if (!phases.length && parallel.length) return parallelTable(competitionRules, rows, homeId, awayId);
   const found: StandingsTableRule | null | undefined = !phases.length
     ? null
     : stage
@@ -71,6 +73,33 @@ export function pickLeagueTable<R extends LeagueTableRow>(
   const picked = pickGroupTable(groups.values(), homeId, awayId);
   if (!picked) return { rules, reason: 'times em grupos diferentes' };
   return { phase: phase ?? null, rules, table: [...picked].sort((x, y) => x.rank - y.rank) };
+}
+
+/**
+ * Tabelas paralelas da mesma temporada, sem rodadas próprias (conferências da NBA): o jogo é da tabela do grupo
+ * com os dois times, com a matemática dela. Os grupos de fora das tabelas (divisões, a liga inteira) não
+ * entram. Jogo entre conferências fica sem tabela: cada lado está numa.
+ */
+function parallelTable<R extends LeagueTableRow>(
+  competitionRules: CompetitionRules,
+  rows: readonly R[],
+  homeId: string,
+  awayId: string,
+): LeagueTableChoice<R> {
+  const groups = new Map<string, R[]>();
+  for (const r of rows) {
+    const t = standingsTableOf(competitionRules, r.group);
+    if (t?.kind !== 'phase' || t.rounds) continue;
+    groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
+  }
+  const has = (id: string) => [...groups.values()].some((g) => g.some((r) => r.participantId === id));
+  if (!has(homeId) || !has(awayId))
+    return { rules: competitionRules, reason: 'times fora da tabela da temporada' };
+  const picked = pickGroupTable(groups.values(), homeId, awayId);
+  if (!picked) return { rules: competitionRules, reason: 'times em grupos diferentes' };
+  const phase = standingsTableOf(competitionRules, picked[0]!.group)!;
+  const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
+  return { phase, rules, table: [...picked].sort((x, y) => x.rank - y.rank) };
 }
 
 /** Resultado com o rótulo da rodada e o tipo do estágio (`loadLeagueResults`). */

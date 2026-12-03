@@ -104,6 +104,21 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     expect(now.league).toMatchObject({ teams: 18, matchesPerTeam: 34 });
   });
 
+  it('NBA: conferência de 15, 82 jogos; com 6 de folga a 4 do fim, o 6º garante os playoffs diretos', async () => {
+    for (const slug of ['nba', 'nba-basketball']) {
+      const r = await loadCompetitionRules(slug, { season: 2026 });
+      expect(r.tables.map((t) => [t.key, t.crossGroupMatches])).toEqual([
+        ['east', true],
+        ['west', true],
+      ]);
+      expect(r.league).toMatchObject({ teams: 15, matchesPerTeam: 82, title: false });
+    }
+    const rows = table(15, 78, 60, 1);
+    rows[6]!.points = 49; // 7º a 6 vitórias do 6º (55), com 4 jogos para cada um
+    for (let i = 7; i < 15; i++) rows[i]!.points = 48 - i;
+    expect(await homeCodes('nba', rows, 'T06', 'T07')).toContain('qualifies_for_playoffs');
+  });
+
   it('Handball-Bundesliga: campeão pela tabela, com empate de 1 ponto', async () => {
     // Líder com 2 de folga para o 2º (64) a uma rodada do fim: o empate (1 ponto) fecha a conta.
     const rows = table(18, 33, 65, 1);
