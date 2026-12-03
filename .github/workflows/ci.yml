@@ -283,7 +283,7 @@ jobs:
       # SMTP falso (opção A do brief): a demo manda o código de acesso por ele; o teste lê pela API HTTP (porta 8025).
       # Aceita qualquer usuário e senha, sem TLS: a demo só envia com SMTP_USER e SMTP_PASSWORD preenchidos.
       mailpit:
-        image: axllent/mailpit:v1.33.1
+        image: axllent/mailpit:v1.34.0
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1
