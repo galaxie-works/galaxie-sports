@@ -28,6 +28,7 @@ import {
   mirrorPeriodsError,
   mirrorPeriodsKey,
 } from './mirror.js';
+import { AI_JOB_VOLUMES } from './ai-jobs.js';
 import { DAILY_CAP_KEYS, DAILY_CAP_MAX, MODULE_APIS, modulesError, modulesKey } from './modules.js';
 import type { ValidationError } from './resolve.js';
 
@@ -233,7 +234,7 @@ export const AI_STATUSES = ['on', 'off'] as const;
 
 /**
  * AI_MODEL_PRICES: `modelo=entrada/cache/saída[/gravação]` (US$ por 1 milhão de tokens) separados por
- * vírgula. Espelho de MODEL_PRICES_PATTERN em packages/ai-ledger/src/pricing.ts.
+ * vírgula. Único padrão do formato: o ledger (packages/ai-ledger/src/pricing.ts) importa daqui.
  */
 const PRICE_NUM = '\\d+(?:\\.\\d+)?';
 const PRICE_ENTRY = `[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,80}=${PRICE_NUM}/(?:${PRICE_NUM})?/${PRICE_NUM}(?:/(?:${PRICE_NUM})?)?`;
@@ -402,6 +403,18 @@ export const SETTINGS: readonly SettingDef[] = [
     default: j.cron,
     job: j.name,
     critical: j.name === 'live-run' || j.name === 'sync-daily',
+  })),
+  // volume de cada job de IA (#1443): chamadas, itens e páginas por execução; o scheduler dos agentes monta os
+  // argumentos com o valor efetivo a cada rodada (ai-jobs.ts)
+  ...AI_JOB_VOLUMES.map((v): SettingDef => ({
+    key: v.key,
+    section: 'schedule',
+    type: 'int',
+    services: ['agents'],
+    apply: 'next-run',
+    min: v.min,
+    max: v.max,
+    default: String(v.default),
   })),
   {
     key: 'CHANGE_FEED_RETENTION_DAYS',

@@ -55,29 +55,23 @@ export const DATA_MODULES = API_MODULES.filter((m) => !isEngageModule(m)) as Exc
   EngageModule
 >[];
 
-export const API_PLANS = ['trial', 'core_data', 'fan_experience', 'live_intelligence', 'enterprise'] as const;
-export type ApiPlan = (typeof API_PLANS)[number];
+/**
+ * Plano de dados do tenant: uma chave de `config/catalog/plans.yaml` (#1447). Não é enum: plano novo no yaml vale sem
+ * deploy. Quem recebe um plano de fora (admin, CLI) confere contra o catálogo carregado (`@galaxie/billing`).
+ */
+export type ApiPlan = string;
+
+/** Formato da chave de um plano no catálogo (snake_case). */
+export const PLAN_ID_RE = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * O plano `trial`: além de plano dos tenants legados, é a tabela de limites de toda conta no estado `trial`
+ * (cabeçalho do `plans.yaml`). O catálogo exige que ele exista.
+ */
+export const TRIAL_PLAN = 'trial';
 
 /** Planos sem tempo real: nem SSE (`/v1/stream`) nem webhooks (docs/politica-de-chaves.md §3). */
-export const PLANS_WITHOUT_REALTIME: readonly ApiPlan[] = ['trial'];
-
-/** Módulos incluídos por padrão em cada plano (o tenant pode ter uma lista personalizada). */
-export const PLAN_MODULES: Record<ApiPlan, readonly ApiModule[]> = {
-  trial: ['core_data'],
-  core_data: ['core_data'],
-  fan_experience: ['core_data', 'where_to_watch', 'semantic'],
-  live_intelligence: ['core_data', 'where_to_watch', 'semantic', 'live_intelligence', 'multisport'],
-  // lista explícita: um módulo novo em API_MODULES não entra de graça no Enterprise (engajamento é por contrato)
-  enterprise: [
-    'core_data',
-    'where_to_watch',
-    'semantic',
-    'live_intelligence',
-    'multisport',
-    'related_content',
-    'odds',
-  ],
-};
+export const PLANS_WITHOUT_REALTIME: readonly ApiPlan[] = [TRIAL_PLAN];
 
 export const tenantStatus = api.enum('tenant_status', ['active', 'suspended']);
 
@@ -139,6 +133,11 @@ export const tenant = api.table(
      * Aviso a partir de 80% e 429 QUOTA_EXCEEDED a partir de 110%, até a virada do dia UTC.
      */
     dailyRequestQuota: integer('daily_request_quota'),
+    /**
+     * Idioma padrão das respostas das chaves deste tenant quando o pedido não traz `?locale` nem `Accept-Language`
+     * compatível (#1445). null = o padrão da API (`pt-BR`).
+     */
+    defaultLocale: text('default_locale'),
     /** Fim do trial (plano `trial`): depois dele nenhuma chave do tenant autentica. null = sem prazo. */
     trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
     status: tenantStatus('status').notNull().default('active'),

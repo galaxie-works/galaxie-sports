@@ -702,18 +702,20 @@ services:
       # texto das páginas de planos no prompt da extração da grade (o painel sobrescreve; vazio = padrão)
       LINEUP_PROMPT_MAX_CHARS: ${LINEUP_PROMPT_MAX_CHARS:-}
       LINEUP_PAGE_MAX_CHARS: ${LINEUP_PAGE_MAX_CHARS:-}
-      SCHEDULE_RECAP_RUN: ${SCHEDULE_RECAP_RUN:-*/5 * * * *}
-      SCHEDULE_CONTEXT_RUN: ${SCHEDULE_CONTEXT_RUN:-10 * * * *}
-      SCHEDULE_WTW_RUN: ${SCHEDULE_WTW_RUN:-*/5 * * * *}
+      # agenda dos agentes: vazio = a do registro (SCHEDULED_JOBS, editável em Ajustes → Agenda), sem repetir o cron
+      # aqui (#1443); o volume de cada execução também fica no painel (AI_JOB_*)
+      SCHEDULE_RECAP_RUN: ${SCHEDULE_RECAP_RUN:-}
+      SCHEDULE_CONTEXT_RUN: ${SCHEDULE_CONTEXT_RUN:-}
+      SCHEDULE_WTW_RUN: ${SCHEDULE_WTW_RUN:-}
       # Conteúdo relacionado: sem chave, o job falha rápido e nada é gravado
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
-      SCHEDULE_RELATED_RUN: ${SCHEDULE_RELATED_RUN:-*/10 * * * *}
-      SCHEDULE_WTW_RIGHTS: ${SCHEDULE_WTW_RIGHTS:-40 5,17 * * *}
+      SCHEDULE_RELATED_RUN: ${SCHEDULE_RELATED_RUN:-}
+      SCHEDULE_WTW_RIGHTS: ${SCHEDULE_WTW_RIGHTS:-}
       # revisita semanal da grade de canais e ofertas pela página oficial (até 4 chamadas ao modelo por execução,
       # extração sem busca só se a página mudou; AI_RIGHTS_PROVIDER vale aqui)
-      SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-50 4 * * 1}
+      SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-}
       # página oficial do plano lida do nosso lado (sem LLM; cache de 25 dias por URL)
-      SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-20 5 * * *}
+      SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-}
       # navegador headless para página que só mostra a grade com JavaScript (vazio = só HTML estático);
       # ex.: ws://lineup-render:3000/ com o serviço do perfil "render" no ar
       LINEUP_RENDER_WS: ${LINEUP_RENDER_WS:-}

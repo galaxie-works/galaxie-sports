@@ -227,8 +227,9 @@ describe('Palpite e Ranking (#942)', () => {
       sql`select w.points from fan.wallet w join fan.profile p on p.tenant_id = w.tenant_id and p.id = w.profile_id
            where p.external_profile_id = ${a.profile}`,
     );
-    // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro" e de "Na mosca" (20 + 20)
-    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20);
+    // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro", "Na mosca" e, com os dois
+    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275)
+    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20);
 
     // Conquistas e Cartas: o primeiro Degrau de "Palpiteiro" (3 acertos) e de "Na mosca" (1 placar exato)
     const shelf = await app.inject({
@@ -252,7 +253,11 @@ describe('Palpite e Ranking (#942)', () => {
       .filter((c) => c.season === 'all')
       .map((c) => c.card_key)
       .sort();
-    expect(keys).toEqual(['predictions.correct.1', 'predictions.exact_score.1']);
+    expect(keys).toEqual([
+      'common.predictions.full_hit.1',
+      'predictions.correct.1',
+      'predictions.exact_score.1',
+    ]);
 
     // Catálogo ativo do programa (#919): a estante mostra também as bloqueadas, com nome e Degraus
     const catalog = await app.inject({ method: 'GET', url: '/v1/achievements', headers: auth(a.token) });
@@ -285,9 +290,9 @@ describe('Palpite e Ranking (#942)', () => {
     const [steps] = await db.execute<{ n: number }>(
       sql`select count(*)::int as n from ops.change_feed where topic = 'game.achievement.step_reached'`,
     );
-    expect(steps!.n).toBe(4); // vitalícia e temporada de cada um
+    expect(steps!.n).toBe(6); // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275)
 
-    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (320 = Nível 3), com a regra e o fato
+    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (340 = Nível 3), com a regra e o fato
     const feed = async (topic: string) =>
       (
         await db.execute<{ data: Record<string, unknown> }>(
@@ -308,7 +313,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(levels.every((d) => !('email' in d) && !('nickname' in d))).toBe(true);
     const walletRes = await app.inject({ method: 'GET', url: '/v1/fans/me/wallet', headers: auth(a.token) });
     expect(walletRes.json().data[0]).toMatchObject({
-      points: 320,
+      points: 340,
       level: { level: 3, min_points: 300, next_min_points: 700 },
     });
 
@@ -319,7 +324,7 @@ describe('Palpite e Ranking (#942)', () => {
       headers: { 'x-galaxie-key': t.key },
     });
     expect(summary.statusCode).toBe(200);
-    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 320, level: { level: 3 } });
+    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 340, level: { level: 3 } });
     expect((summary.json().data.cards as unknown[]).length).toBeGreaterThanOrEqual(2);
     // o token do torcedor não serve nessa rota
     const asFan = await app.inject({
@@ -368,7 +373,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(ranking.statusCode).toBe(200);
     const entries = ranking.json().data.entries as { position: number; nickname: string; points: number }[];
-    expect(entries.map((e) => e.points)).toEqual([320, 40]);
+    expect(entries.map((e) => e.points)).toEqual([340, 40]);
     expect(ranking.json().data.program_country).toBe('BR');
     const me = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(b.token) });
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
@@ -422,7 +427,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(serverRanking.statusCode).toBe(200);
     expect((serverRanking.json().data.entries as { points: number }[]).map((e) => e.points)).toEqual([
-      320, 40,
+      340, 40,
     ]);
     const noCountry = await app.inject({
       method: 'GET',
@@ -450,10 +455,13 @@ describe('Palpite e Ranking (#942)', () => {
     const rows = await db.execute<{ id: string; active: boolean; steps: number }>(sql`
       select a.id, a.active, (select count(*)::int from game.catalog_step s where s.achievement_id = a.id) as steps
         from game.catalog_achievement a order by a.id`);
+    // as 9 do seed da 0179 continuam iguais às do pacote; o resto do Catálogo veio da importação (#1275, 0202)
     const want = [...INITIAL_CATALOG]
       .map((e) => ({ id: e.id, active: e.active, steps: e.steps.length }))
       .sort((x, y) => x.id.localeCompare(y.id));
-    expect([...rows]).toEqual(want);
+    const ids = new Set(want.map((w) => w.id));
+    expect([...rows].filter((r) => ids.has(r.id))).toEqual(want);
+    expect(rows.length).toBe(360);
     const [levels] = await db.execute<{ n: number }>(sql`select count(*)::int as n from game.level_def`);
     expect(levels!.n).toBe(LEVELS.length);
   });

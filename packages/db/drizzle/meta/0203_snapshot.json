@@ -1,6 +1,6 @@
 {
-  "id": "5ed61cf7-18c9-423c-a78a-d68274eae1e3",
-  "prevId": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
+  "id": "74c9b15e-510e-4155-b23b-893d34bdd5f0",
+  "prevId": "99405e99-66fc-4827-a62b-dd57fecde9ce",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15875,6 +15875,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_locale": {
+          "name": "default_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "trial_ends_at": {
           "name": "trial_ends_at",
           "type": "timestamp with time zone",
@@ -16945,6 +16951,12 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
+        },
+        "default_locale": {
+          "name": "default_locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "widget_id": {
           "name": "widget_id",
@@ -27951,11 +27963,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "collection": {
+          "name": "collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "rule": {
           "name": "rule",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "requires_data": {
+          "name": "requires_data",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         "stepped": {
           "name": "stepped",
