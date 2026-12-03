@@ -36,6 +36,7 @@ import {
 } from '@/lib/builder/store';
 import type { BrandThemeItem, Widget, WidgetKind } from '@/lib/builder/types';
 import { isStaffRole } from '@/lib/auth/roles';
+import { tenantLimitOf } from '@/lib/client/entitlements';
 import { can } from '@/lib/client/permissions';
 import { readClientContext, TENANT_COOKIE } from '@/lib/client/session';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -157,6 +158,8 @@ export const createKey = withStaffAudit(
         return { ok: false, error: t.errors.widgetNotFound };
       widgetId = w.id;
     }
+    // teto de chaves ativas dos direitos do tenant (faixa core_data.publishable_keys, #1449)
+    const maxKeys = await tenantLimitOf(r.tenant.id, 'publishableKeys');
     try {
       const created = await createPublishableKey(builderDb(), {
         tenantId: r.tenant.id,
@@ -165,11 +168,13 @@ export const createKey = withStaffAudit(
         widgetId,
         env,
         actor: `panel:${r.ctx.userId}`,
+        max: maxKeys,
       });
       revalidateClient();
       return { ok: true, key: created.key };
     } catch (err) {
-      if (err instanceof PublishableKeyLimitError) return { ok: false, error: t.errors.keyLimit };
+      if (err instanceof PublishableKeyLimitError)
+        return { ok: false, error: fill(t.errors.keyLimit, { max: err.max }) };
       console.error('[cliente] falha ao criar chave publicável', err);
       return { ok: false, error: t.errors.generic };
     }
@@ -269,6 +274,8 @@ export const saveBrandThemeAction = withStaffAudit(
         name,
         theme,
         createdBy: r.ctx.userId,
+        // teto de temas dos direitos do tenant (faixa core_data.widget_themes, #1449); só conta ao criar
+        ...(input.id ? {} : { max: await tenantLimitOf(r.tenant.id, 'widgetThemes') }),
       });
       revalidateClient();
       return {
@@ -280,7 +287,8 @@ export const saveBrandThemeAction = withStaffAudit(
       if (err instanceof BrandThemeNameTakenError)
         return { ok: false, error: fill(t.errors.brandThemes.nameTaken, { name }) };
       if (err instanceof BrandThemeNotFoundError) return { ok: false, error: t.errors.brandThemes.notFound };
-      if (err instanceof BrandThemeLimitError) return { ok: false, error: t.errors.brandThemes.limit };
+      if (err instanceof BrandThemeLimitError)
+        return { ok: false, error: fill(t.errors.brandThemes.limit, { max: err.max }) };
       console.error('[cliente] falha ao salvar tema da marca', err);
       return { ok: false, error: t.errors.generic };
     }
