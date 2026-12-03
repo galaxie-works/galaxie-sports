@@ -24,6 +24,7 @@ export {
   PublishableKeyLimitError,
   revokePublishableKey,
   saveWidget,
+  setPublishableKeyLocale,
   setTenantDefaultLocale,
   type PublishableKeyEnv,
 } from '@galaxie/db/widgets';

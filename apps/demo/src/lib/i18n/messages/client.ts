@@ -305,6 +305,8 @@ export default defineMessages(
         'Idioma das respostas de todas as chaves deste tenant quando o pedido não diz o idioma (?locale ou Accept-Language). A chave pode ter o próprio idioma, que vale antes deste.',
       tenantLanguageApi: 'Padrão da API (português)',
       tenantLanguageSaved: 'Idioma padrão salvo. Vale para as respostas novas em até 1 minuto.',
+      keyLanguageLabel: 'Idioma da chave {name}',
+      keyLanguageSaved: 'Idioma da chave salvo. Vale para as respostas novas em até 1 minuto.',
     },
     themes: {
       title: 'Temas da marca',
@@ -1414,6 +1416,8 @@ export default defineMessages(
           "Response language for all of this tenant's keys when the request does not state one (?locale or Accept-Language). A key can have its own language, which takes precedence.",
         tenantLanguageApi: 'API default (Portuguese)',
         tenantLanguageSaved: 'Default language saved. It applies to new responses within 1 minute.',
+        keyLanguageLabel: 'Language of key {name}',
+        keyLanguageSaved: 'Key language saved. It applies to new responses within 1 minute.',
       },
       themes: {
         title: 'Brand themes',
@@ -2527,6 +2531,8 @@ export default defineMessages(
         tenantLanguageApi: 'Predeterminado de la API (portugués)',
         tenantLanguageSaved:
           'Idioma predeterminado guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
+        keyLanguageLabel: 'Idioma de la clave {name}',
+        keyLanguageSaved: 'Idioma de la clave guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
       },
       themes: {
         title: 'Temas de marca',
