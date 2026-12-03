@@ -1079,6 +1079,47 @@ export default defineMessages(
     },
     schedulePrefix: 'Agenda: {job}',
     tasks: {
+      types: {
+        'example.echo': {
+          label: 'Exemplo da fila',
+          description: 'Devolve a mensagem em lotes e grava o checkpoint a cada um. Não muda dado nenhum.',
+        },
+        'assets.import': {
+          label: 'Importar acervo de escudos',
+          description:
+            'Importa o acervo de escudos de um pacote no S3: liga os escudos do manifesto aos times e competições e desliga os que saíram. Em lotes por país.',
+        },
+        'assets.mirror': {
+          label: 'Espelhar mídia',
+          description:
+            'Espelha no S3 os logos, bandeiras e fotos que faltam (CDN de mídia; não gasta cota da API), retomando do cursor por tipo de asset.',
+        },
+        'load.historical': {
+          label: 'Carga histórica',
+          description:
+            'Carga histórica do futebol: temporadas, detalhes, pessoas e perfis, em lotes por liga. Gasta cota; quando a cota do dia acaba, volta à fila para o dia seguinte.',
+        },
+        'backfill.normalize': {
+          label: 'Reprocessar o raw',
+          description:
+            'Reprocessa o raw do futebol para o core (normalização completa), um endpoint por lote. Não chama o fornecedor.',
+        },
+        'backfill.standings': {
+          label: 'Recalcular tabelas',
+          description:
+            'Recalcula as tabelas a partir dos resultados do core, em lotes de temporadas. Não chama o fornecedor.',
+        },
+        'tenant.verify_domain': {
+          label: 'Comprovar domínio',
+          description:
+            'Confere o registro TXT _galaxie-verify.<host> de um domínio da marca e marca o domínio como comprovado quando o valor bate.',
+        },
+        'tenant.lifecycle': {
+          label: 'Ciclo de vida dos clientes',
+          description:
+            'Trial vencido, inadimplência e suspensão dos clientes, e a reconferência diária dos domínios comprovados. Não apaga nada.',
+        },
+      },
       title: 'Tarefas',
       description:
         'Trabalho avulso e longo na fila (carga, backfill, acervo, espelho), retomado do checkpoint se o contêiner cair. O que apaga, troca ou religa dados roda primeiro em prévia; a execução de verdade sai da aprovação de um admin.',
@@ -3236,6 +3277,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Schedule: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Queue example',
+            description:
+              'Returns the message in batches and saves the checkpoint after each one. Changes no data.',
+          },
+          'assets.import': {
+            label: 'Import crest collection',
+            description:
+              'Imports the crest collection from a package in S3: links the manifest crests to teams and competitions and unlinks the ones that left. In batches per country.',
+          },
+          'assets.mirror': {
+            label: 'Mirror media',
+            description:
+              'Mirrors the missing logos, flags and photos to S3 (media CDN; uses no API quota), resuming from the cursor per asset type.',
+          },
+          'load.historical': {
+            label: 'Historical load',
+            description:
+              'Historical football load: seasons, details, people and profiles, in batches per league. Uses quota; when the daily quota runs out, it goes back to the queue for the next day.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocess raw data',
+            description:
+              'Reprocesses the football raw data into the core (full normalization), one endpoint per batch. Does not call the provider.',
+          },
+          'backfill.standings': {
+            label: 'Recompute standings',
+            description:
+              'Recomputes the standings from the core results, in batches of seasons. Does not call the provider.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verify domain',
+            description:
+              'Checks the _galaxie-verify.<host> TXT record of a brand domain and marks the domain as verified when the value matches.',
+          },
+          'tenant.lifecycle': {
+            label: 'Client lifecycle',
+            description:
+              'Expired trials, overdue payments and suspension of clients, plus the daily recheck of verified domains. Deletes nothing.',
+          },
+        },
         title: 'Tasks',
         description:
           'One-off, long-running work in the queue (loads, backfills, logo library, mirror), resumed from the checkpoint if the container dies. Anything that deletes, replaces or relinks data runs as a preview first; the real run only starts when an admin approves it.',
@@ -5419,6 +5502,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Agenda: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Ejemplo de la cola',
+            description:
+              'Devuelve el mensaje en lotes y guarda el checkpoint en cada uno. No cambia ningún dato.',
+          },
+          'assets.import': {
+            label: 'Importar acervo de escudos',
+            description:
+              'Importa el acervo de escudos de un paquete en S3: vincula los escudos del manifiesto a los equipos y competencias y desvincula los que salieron. En lotes por país.',
+          },
+          'assets.mirror': {
+            label: 'Espejar medios',
+            description:
+              'Espeja en S3 los logos, banderas y fotos que faltan (CDN de medios; no gasta cuota de la API), retomando desde el cursor por tipo de asset.',
+          },
+          'load.historical': {
+            label: 'Carga histórica',
+            description:
+              'Carga histórica del fútbol: temporadas, detalles, personas y perfiles, en lotes por liga. Gasta cuota; cuando se agota la cuota del día, vuelve a la cola para el día siguiente.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocesar el raw',
+            description:
+              'Reprocesa el raw del fútbol hacia el core (normalización completa), un endpoint por lote. No llama al proveedor.',
+          },
+          'backfill.standings': {
+            label: 'Recalcular tablas',
+            description:
+              'Recalcula las tablas a partir de los resultados del core, en lotes de temporadas. No llama al proveedor.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verificar dominio',
+            description:
+              'Revisa el registro TXT _galaxie-verify.<host> de un dominio de la marca y lo marca como verificado cuando el valor coincide.',
+          },
+          'tenant.lifecycle': {
+            label: 'Ciclo de vida de los clientes',
+            description:
+              'Trials vencidos, morosidad y suspensión de los clientes, y la reverificación diaria de los dominios verificados. No borra nada.',
+          },
+        },
         title: 'Tareas',
         description:
           'Trabajo puntual y largo en la cola (cargas, backfill, acervo, espejo), retomado desde el checkpoint si el contenedor cae. Lo que borra, reemplaza o revincula datos corre primero como vista previa; la ejecución real sale de la aprobación de un admin.',
