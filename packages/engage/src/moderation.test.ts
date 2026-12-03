@@ -620,3 +620,77 @@ describe('screen: contato fora da sala (#1373)', () => {
     expect(at('segue o @outro').reasons).toContain('contact');
   });
 });
+
+describe('listas por país (#986)', () => {
+  const at = (text: string, locale: string) => chat(text, locale);
+  // no chat, palavrão publica e vai para a fila (`suspect`); aqui o que conta é a categoria que casou
+  const swear = (text: string, locale: string) => at(text, locale).categories.includes('profanity');
+
+  it.each([
+    ['es-AR', 'sos un forro'],
+    ['es-MX', 'que pinche partido'],
+    ['es-CO', 'que gonorrea de arbitro'],
+    ['es-CL', 'ctm que penal'],
+    ['es-PE', 'conchatumadre el arquero'],
+    ['es-UY', 'ese pichi'],
+    ['es-EC', 'hijueputa el juez'],
+  ])('%s: palavrão do país bloqueia o torcedor de lá e não o de outro país', (locale, text) => {
+    expect(swear(text, locale)).toBe(true);
+    expect(screen(text, { kind: 'nickname', locale }, lists).action).toBe('block');
+    // o palavrão de um país não vale para quem escreve em outro (nem em português)
+    const other = locale === 'es-MX' ? 'es-AR' : 'es-MX';
+    expect(swear(text, other)).toBe(false);
+    expect(swear(text, 'pt-BR')).toBe(false);
+  });
+
+  it('o palavrão do espanhol base continua valendo no país', () => {
+    expect(swear('hijo de puta', 'es-CO')).toBe(true);
+    expect(swear('pelotudo', 'es-ar')).toBe(true);
+  });
+
+  it('exceção do país: pendejo é "garoto" na Argentina e no Uruguai, palavrão no México', () => {
+    expect(at('ese pendejo juega bien', 'es-AR')).toMatchObject({ action: 'allow', suspect: false });
+    expect(swear('ese pendejo juega bien', 'es-UY')).toBe(false);
+    expect(swear('ese pendejo juega bien', 'es-MX')).toBe(true);
+    expect(swear('ese pendejo juega bien', 'es')).toBe(true);
+    // a exceção não leva o resto da frase junto
+    expect(swear('pendejo de mierda', 'es-AR')).toBe(true);
+  });
+
+  it.each([
+    ['veneco de mierda', 'es-AR'],
+    ['los venecos', 'pt-BR'],
+    ['joto', 'en'],
+    ['cholo de mierda', 'es-CO'],
+  ])('ódio de um país vale em qualquer idioma: %s (%s)', (text, locale) => {
+    expect(at(text, locale)).toMatchObject({ action: 'shadow' });
+    expect(at(text, locale).categories).toContain('hate');
+  });
+
+  it.each([
+    ['te voy a partir la madre', 'es-AR'],
+    ['te voy a sacar la chucha', 'pt-BR'],
+    ['te vamos a cagar a palos', 'es-MX'],
+  ])('ameaça regional vale em qualquer idioma: %s', (text, locale) => {
+    expect(at(text, locale).categories).toContain('threat');
+  });
+
+  it('o grito ao goleiro fica no México; em português é outra coisa', () => {
+    expect(swear('eeeh puto', 'es-MX')).toBe(true);
+    expect(at('eh puto da vida com esse juiz', 'pt-BR')).toMatchObject({ action: 'allow', categories: [] });
+  });
+
+  it('afinação nenhuma tira termo da base: lista do cliente continua só endurecendo', () => {
+    const tenant = compileLists(DEFAULT_MODERATION_LISTS, {
+      terms: { profanity: { 'es-AR': ['boludazo'] } },
+      // o cliente não põe exceção, nem por país
+      regionalExceptions: { 'es-MX': ['pinche'] },
+    });
+    expect(screen('boludazo', { kind: 'chat_message', locale: 'es-AR' }, tenant).categories).toEqual([
+      'profanity',
+    ]);
+    expect(screen('pinche', { kind: 'chat_message', locale: 'es-MX' }, tenant).categories).toEqual([
+      'profanity',
+    ]);
+  });
+});

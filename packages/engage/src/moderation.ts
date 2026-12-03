@@ -29,9 +29,22 @@ export type ScreenKind = (typeof SCREEN_KINDS)[number];
 export const TERM_CATEGORIES = ['hate', 'threat', 'harassment', 'sexual', 'profanity', 'betting'] as const;
 export type TermCategory = (typeof TERM_CATEGORIES)[number];
 
+/**
+ * Espanhol por país (#986): os locales regionais da API. A lista do país soma à do idioma (`es`); o palavrão só conta
+ * para o torcedor daquele país, e a exceção do país (palavra que lá não ofende) só vale para ele.
+ */
+export const REGIONAL_LOCALES = ['es-AR', 'es-MX', 'es-CO', 'es-CL', 'es-PE', 'es-UY', 'es-EC'] as const;
+export type RegionalLocale = (typeof REGIONAL_LOCALES)[number];
+
 /** Idioma de uma lista de termos. `all` vale em qualquer idioma. */
-export const LIST_LOCALES = ['all', 'pt', 'es', 'en'] as const;
+export const LIST_LOCALES = ['all', 'pt', 'es', 'en', ...REGIONAL_LOCALES] as const;
 export type ListLocale = (typeof LIST_LOCALES)[number];
+
+/** Locale regional exato do torcedor (`es-ar` → `es-AR`), ou null. */
+export function regionalLocale(locale: string | undefined): RegionalLocale | null {
+  const l = (locale ?? '').toLowerCase();
+  return REGIONAL_LOCALES.find((r) => r.toLowerCase() === l) ?? null;
+}
 
 /** Listas que não são de termos. */
 export const DOMAIN_LISTS = ['allowed_domains', 'bet_domains'] as const;
@@ -76,6 +89,8 @@ export interface ModerationListSet {
   allowedHandles?: string[];
   betDomains?: string[];
   exceptions?: string[];
+  /** Exceções que só valem para o torcedor de um país (`pendejo` na Argentina é "garoto"). Só a Galaxie tem. */
+  regionalExceptions?: Partial<Record<RegionalLocale, string[]>>;
 }
 
 export interface ScreenContext {
@@ -298,6 +313,7 @@ export interface CompiledLists {
   allowedHandles: Set<string>;
   betDomains: string[];
   exceptions: Set<string>;
+  regionalExceptions: Map<RegionalLocale, Set<string>>;
 }
 
 function compileTerms(terms: string[]): CompiledTerms {
@@ -356,6 +372,12 @@ export function compileLists(base: ModerationListSet, tenant?: ModerationListSet
     ),
     betDomains: domains([...(base.betDomains ?? []), ...(tenant?.betDomains ?? [])]),
     exceptions: new Set((base.exceptions ?? []).map(normalizeTerm).filter(Boolean)),
+    regionalExceptions: new Map(
+      REGIONAL_LOCALES.map((loc) => [
+        loc,
+        new Set((base.regionalExceptions?.[loc] ?? []).map(normalizeTerm).filter(Boolean)),
+      ]),
+    ),
   };
 }
 
@@ -666,7 +688,10 @@ export function screen(text: string, ctx: ScreenContext, lists: CompiledLists): 
   }
 
   const folded = fold(trimmed);
-  const notException = (w: string) => !lists.exceptions.has(w) && !lists.exceptions.has(squeeze(w));
+  const region = regionalLocale(ctx.locale);
+  const regional = region ? lists.regionalExceptions.get(region) : undefined;
+  const isException = (w: string) => lists.exceptions.has(w) || (regional?.has(w) ?? false);
+  const notException = (w: string) => !isException(w) && !isException(squeeze(w));
   const plainWords = words(folded, false).filter(notException);
   const ambiguous = plainWords.filter((w) => AMBIGUOUS_WORDS.has(squeeze(w)));
   const written = new Set(ambiguous);
@@ -691,7 +716,14 @@ export function screen(text: string, ctx: ScreenContext, lists: CompiledLists): 
   for (const [cat, c] of lists.byCategory) {
     // palavrão só conta no idioma do torcedor (e nas listas `all`); os outros valem em qualquer idioma
     const terms =
-      cat === 'profanity' ? mergeTerms(c.byLocale.get('all')!, loc ? c.byLocale.get(loc)! : c.any) : c.any;
+      cat === 'profanity'
+        ? loc
+          ? [c.byLocale.get(loc)!, ...(region ? [c.byLocale.get(region)!] : [])].reduce(
+              mergeTerms,
+              c.byLocale.get('all')!,
+            )
+          : mergeTerms(c.byLocale.get('all')!, c.any)
+        : c.any;
     if (matches(terms, plain)) categories.add(cat);
     else if (matches(terms, leet)) {
       categories.add(cat);
