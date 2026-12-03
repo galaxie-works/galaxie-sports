@@ -1,6 +1,6 @@
 {
-  "id": "99d3d80f-eb46-4b50-a645-0aaafe385854",
-  "prevId": "128129f1-fc3a-4268-a6dc-c9968a970c11",
+  "id": "76c9cc6b-2c8f-4f95-be0a-8094d23396a4",
+  "prevId": "17bda2da-a2ab-4f7a-a0ef-efe6b710c55c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1602,6 +1602,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "event_incident_var_detail_idx": {
+          "name": "event_incident_var_detail_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "detail",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core\".\"event_incident\".\"type\" = 'var'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1666,6 +1688,143 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "core.event_override": {
+      "name": "event_override",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revokes": {
+          "name": "revokes",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "provider_value": {
+          "name": "provider_value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "diverged_at": {
+          "name": "diverged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "event_override_event_idx": {
+          "name": "event_override_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_override_revokes_uq": {
+          "name": "event_override_revokes_uq",
+          "columns": [
+            {
+              "expression": "revokes",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"core\".\"event_override\".\"revokes\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_override_event_id_event_id_fk": {
+          "name": "event_override_event_id_event_id_fk",
+          "tableFrom": "event_override",
+          "tableTo": "event",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_override_field_ck": {
+          "name": "event_override_field_ck",
+          "value": "\"core\".\"event_override\".\"field\" in ('status', 'score')"
+        },
+        "event_override_value_ck": {
+          "name": "event_override_value_ck",
+          "value": "(\"core\".\"event_override\".\"revokes\" is null) = (\"core\".\"event_override\".\"value\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "core.event_participant": {
