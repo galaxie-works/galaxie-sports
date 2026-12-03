@@ -299,13 +299,14 @@ export async function setCatalogStepThreshold(
     const next = steps.find((s) => s.step > input.step);
     if ((prev && input.threshold <= prev.threshold) || (next && input.threshold >= next.threshold))
       throw new CatalogCurationFailure('invalid_threshold');
+    // trava em comum com o motor (#1719): ele pega a versão compartilhada antes de conceder Degrau desta Conquista,
+    // então a conferência abaixo e o novo limite não se cruzam com uma concessão em andamento
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('game.achievement'), hashtext(${row.id}))`);
     const [grant] = await tx
       .select({ one: sql<number>`1` })
       .from(gameStepGrant)
       .where(and(eq(gameStepGrant.achievementId, row.id), eq(gameStepGrant.step, input.step)))
       .limit(1);
-    // janela conhecida: o motor lê os limites sem trava e pode conceder pelo limite antigo no mesmo instante; o
-    // step_grant guarda o limite da época, e a trava conjunta com o motor está na issue de acompanhamento
     if (grant) throw new CatalogCurationFailure('step_granted');
     await tx
       .update(gameCatalogStep)
