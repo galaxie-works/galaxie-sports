@@ -15,6 +15,7 @@ import {
   type Sport,
   type Standings,
   type Venue,
+  sportHas,
 } from '@galaxie/contracts';
 import {
   asset,
@@ -69,6 +70,7 @@ import {
   competitionProfileServedSql,
   semanticFloor,
 } from '../../competitions/profile.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 const MIRRORED = new Set<string>(MIRROR_SPORTS);
@@ -343,7 +345,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
         );
         // tabelas da temporada pelo regulamento (Apertura/Clausura, anual, promedios): nome, papel e fase atual
         // os regulamentos (config/rules) são do futebol
-        const rules = row.c.sport === 'football' ? await ctx.rules.get(row.c.slug, s.year) : null;
+        const rules = sportHas(row.c.sport, 'rules') ? await ctx.rules.get(row.c.slug, s.year) : null;
         const tables = rules?.tables.length ? rules : null;
         const activity = new Map<string, number>();
         for (const r of rows) activity.set(r.st.group, Math.max(activity.get(r.st.group) ?? 0, r.st.played));
@@ -501,7 +503,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
     const where = UUID_RE.test(idOrSlug) ? eq(competition.id, idOrSlug) : eq(competition.slug, idOrSlug);
     const [row] = await selectCompetitions(db)
       .where(where)
-      .orderBy(sql`(${competition.sport} = 'football') desc`)
+      .orderBy(sportPreferenceOrder(competition.sport))
       .limit(1);
     if (!row) throw problems.notFound('Competition');
     return row;
