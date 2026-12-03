@@ -229,14 +229,16 @@ export function canJudgeAppeal(input: {
 // ---------------------------------------------------------------------------------------------------------------
 // Guarda legal (D5)
 
-/** Quando o conteúdo removido e a decisão saem do banco, pelos relógios da ficha do país. */
+/** Quando o conteúdo removido, a decisão e o registro de acesso saem do banco, pelos relógios da ficha do país. */
 export function retentionDeadlines(
   policy: Pick<CountryPolicy, 'retention'>,
   at: number,
-): { contentPurgeAt: number; decisionPurgeAt: number } {
+): { contentPurgeAt: number; decisionPurgeAt: number; accessPurgeAt: number } {
   const day = 24 * 3600_000;
   return {
     contentPurgeAt: at + policy.retention.removedContentDays * day,
     decisionPurgeAt: at + policy.retention.moderationDecisionsDays * day,
+    // registro de acesso (#975): relógio próprio, nunca o do conteúdo
+    accessPurgeAt: at + policy.retention.accessLogDays * day,
   };
 }

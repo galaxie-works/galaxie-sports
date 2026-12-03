@@ -1,7 +1,7 @@
 /**
  * Apagamento automático da moderação e do Chat ao vivo (dados pessoais). De hora em hora, no processo da API, que já
- * escreve em `engage` e `chat`: casos, punições, auditoria e notas internas pelo `purgeModeration`, e as mensagens do
- * chat cujo relógio de conteúdo venceu. Cada linha carrega o prazo da ficha do país em que foi decidida
+ * escreve em `engage` e `chat`: casos, punições, auditoria e notas internas pelo `purgeModeration`, as mensagens do
+ * chat cujo relógio de conteúdo venceu e o registro de acesso do chat pelo relógio de acesso. Cada linha carrega o prazo da ficha do país em que foi decidida
  * (`purge_at`); a ficha se escolhe em Ajustes → Fichas por país.
  *
  * Só roda com `MODERATION_PURGE=on` (Ajustes → Engajamento): desligado, nada é apagado.
@@ -9,6 +9,7 @@
 import { purgeModeration, readRuntimeOverrides, type Database } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { resolveSetting, settingDef } from '@galaxie/runtime-config';
+import { purgeChatAccessLog } from '../chat/access-log.js';
 
 /** A chave do painel está ligada? Banco fora ou valor inválido: desligado (apagar só com certeza). */
 export async function moderationPurgeOn(
@@ -68,8 +69,11 @@ export function startModerationPurge(
       if (!(await moderationPurgeOn(db))) return;
       const moderation = await purgeModeration(db);
       const chatMessages = await purgeChatMessages(db, new Date());
-      const total = Object.values(moderation).reduce((a, b) => a + b, 0) + chatMessages;
-      if (total) log.info({ ...moderation, chatMessages }, 'apagamento automático da moderação');
+      // registro de acesso do chat (#975): relógio próprio da ficha
+      const chatAccessLog = await purgeChatAccessLog(db, new Date());
+      const total = Object.values(moderation).reduce((a, b) => a + b, 0) + chatMessages + chatAccessLog;
+      if (total)
+        log.info({ ...moderation, chatMessages, chatAccessLog }, 'apagamento automático da moderação');
     } catch (err) {
       log.warn({ err }, 'apagamento automático da moderação falhou');
     } finally {

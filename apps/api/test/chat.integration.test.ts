@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applySanction, closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { moderationPurgeOn, purgeChatMessages } from '../src/engage/moderation-purge.js';
+import { purgeChatAccessLog } from '../src/chat/access-log.js';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
@@ -356,6 +357,70 @@ describe('Chat ao vivo: salas (#959)', () => {
       sql`select pinned_message_id as pinned from chat.room where tenant_id = ${t.id} and event_id = ${fixture}`,
     );
     expect(roomRow?.pinned).toBeNull();
+  });
+
+  it('registro de acesso (#975): cada envio deixa IP, navegador e hora; sai pelo relógio de acesso, não o de conteúdo', async () => {
+    clock = Date.now();
+    const t = await tenantKey('chat-acesso', ['core_data', 'live_chat']);
+    const fixture = await game(5);
+    await app.inject({
+      method: 'PUT',
+      url: '/v1/chat/config',
+      headers: { 'x-galaxie-key': t.key },
+      payload: { slowModeSeconds: 0 },
+    });
+    const f = await fan(t.key, 1);
+    const sent = await app.inject({
+      method: 'POST',
+      url: `/v1/chat/rooms/${fixture}/messages`,
+      headers: { authorization: `Bearer ${f.token}`, 'user-agent': 'Navegador de teste/1.0' },
+      remoteAddress: '203.0.113.7',
+      payload: { body: 'com registro' },
+    });
+    expect(sent.statusCode).toBe(201);
+    const id = sent.json().data.id as string;
+    expect((await send(f.token, fixture, 'outra')).statusCode).toBe(201);
+    const rows = await db.execute<{
+      kind: string;
+      message_id: string | null;
+      ip: string;
+      user_agent: string | null;
+      days: number;
+    }>(sql`select kind, message_id, host(ip) as ip, user_agent,
+                  round(extract(epoch from purge_at - at) / 86400)::int as days
+             from chat.access_log where tenant_id = ${t.id} order by at, id`);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ kind: 'message', message_id: id, ip: '203.0.113.7' });
+    expect(rows[0]!.user_agent).toBe('Navegador de teste/1.0');
+    // ficha do Brasil: 6 meses de acesso, 90 dias de conteúdo
+    expect(rows[0]!.days).toBe(183);
+    // reação: só a primeira da visita vira linha
+    for (let i = 0; i < 3; i++)
+      await app.inject({
+        method: 'POST',
+        url: `/v1/chat/rooms/${fixture}/reactions`,
+        headers: { authorization: `Bearer ${f.token}` },
+        remoteAddress: '203.0.113.7',
+        payload: { reaction: 'fire' },
+      });
+    const reactions = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from chat.access_log where tenant_id = ${t.id} and kind = 'reaction'`,
+    );
+    expect(reactions[0]!.n).toBe(1);
+    // vencido sai; vencido com ordem judicial fica
+    await db.execute(sql`update chat.access_log set purge_at = now() - interval '1 minute' where tenant_id = ${t.id}`);
+    await db.execute(sql`update chat.access_log set legal_hold_until = now() + interval '30 days'
+                          where tenant_id = ${t.id} and message_id = ${id}`);
+    expect(await purgeChatAccessLog(db, new Date())).toBeGreaterThanOrEqual(2);
+    const left = await db.execute<{ message_id: string | null }>(
+      sql`select message_id from chat.access_log where tenant_id = ${t.id}`,
+    );
+    expect(left.map((r) => r.message_id)).toEqual([id]);
+    // a mensagem continua: o relógio de conteúdo é outro
+    const msgs = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from chat.message where tenant_id = ${t.id}`,
+    );
+    expect(msgs[0]!.n).toBe(2);
   });
 
   it('anti-flood: passou do limite do cliente em 60 s, fica sem enviar (429 com retry-after)', async () => {

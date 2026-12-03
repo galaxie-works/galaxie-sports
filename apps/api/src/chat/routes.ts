@@ -37,6 +37,7 @@ import {
   chatGuidelines,
   gameKindEnabled,
   linkHosts,
+  retentionDeadlines,
   roomWindow,
   screen,
   screenNotice,
@@ -49,7 +50,8 @@ import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { publicAvatars } from '../engage/fan-avatar.js';
 import { readFan } from '../engage/fans.js';
-import { clocksFor } from '../engage/moderation-routes.js';
+import { clocksFor, policyForFan } from '../engage/moderation-routes.js';
+import { accessIp, ReactionAccessDedup, recordChatAccess } from './access-log.js';
 import { ModerationLists } from '../engage/moderation.js';
 import {
   acceptedGuidelines,
@@ -200,16 +202,57 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     return deps.db;
   };
 
-  // relógio de conteúdo da ficha por cliente e país, guardado por 60 s (a ficha muda pouco; o envio é o caminho quente)
-  const purgeOffsets = new Map<string, { at: number; ms: number }>();
-  async function purgeAtFor(tenantId: string, country: string, at: Date): Promise<Date> {
+  // relógios de conteúdo e de acesso da ficha por cliente e país, guardados por 60 s (a ficha muda pouco; o envio é
+  // o caminho quente)
+  const purgeOffsets = new Map<string, { at: number; content: number; access: number }>();
+  async function offsetsFor(tenantId: string, country: string, at: Date) {
     const key = `${tenantId}:${country}`;
     const hit = purgeOffsets.get(key);
-    if (hit && at.getTime() - hit.at < 60_000) return new Date(at.getTime() + hit.ms);
-    const clocks = await clocksFor(db(), tenantId, country, new Date(0));
+    if (hit && at.getTime() - hit.at < 60_000) return hit;
+    const policy = await policyForFan(db(), tenantId, country);
+    if (!policy) throw problems.degraded('Ficha do país não configurada para este cliente.');
+    const d = retentionDeadlines(policy, 0);
     if (purgeOffsets.size > 10_000) purgeOffsets.clear();
-    purgeOffsets.set(key, { at: at.getTime(), ms: clocks.contentPurgeAt.getTime() });
-    return new Date(at.getTime() + clocks.contentPurgeAt.getTime());
+    const offsets = { at: at.getTime(), content: d.contentPurgeAt, access: d.accessPurgeAt };
+    purgeOffsets.set(key, offsets);
+    return offsets;
+  }
+  async function purgeAtFor(tenantId: string, country: string, at: Date): Promise<Date> {
+    return new Date(at.getTime() + (await offsetsFor(tenantId, country, at)).content);
+  }
+
+  /**
+   * Registro de acesso (#975). Falhar aqui não derruba o envio (a mensagem já está gravada), mas fica no log: é
+   * obrigação legal, então o aviso sai sempre.
+   */
+  const reactionAccess = new ReactionAccessDedup();
+  async function logAccess(
+    request: FastifyRequest,
+    entry: { tenantId: string; profileId: string; eventId: string; country: string; at: Date } & (
+      { kind: 'message'; messageId: string } | { kind: 'reaction' }
+    ),
+  ): Promise<void> {
+    const ip = accessIp(request.ip);
+    if (!ip) {
+      request.log.warn({ ip: request.ip }, 'chat: registro de acesso sem IP válido');
+      return;
+    }
+    try {
+      const offsets = await offsetsFor(entry.tenantId, entry.country, entry.at);
+      await recordChatAccess(db(), {
+        tenantId: entry.tenantId,
+        profileId: entry.profileId,
+        eventId: entry.eventId,
+        kind: entry.kind,
+        messageId: entry.kind === 'message' ? entry.messageId : null,
+        ip,
+        userAgent: request.headers['user-agent'],
+        at: entry.at,
+        purgeAt: new Date(entry.at.getTime() + offsets.access),
+      });
+    } catch (err) {
+      request.log.warn({ err }, 'chat: registro de acesso falhou');
+    }
   }
 
   /**
@@ -411,6 +454,27 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           'Você não pode reagir agora. Veja suas punições no seu Perfil.',
           { errors: [{ path: 'refusal', message: 'sanctioned' }] },
         );
+      const reactedAt = now();
+      const ip = accessIp(request.ip) ?? request.ip;
+      if (
+        reactionAccess.shouldRecord(
+          `${fan.tenantId}:${fan.profileId}:${fixtureId}:${ip}`,
+          reactedAt.getTime(),
+        )
+      ) {
+        const country = await readFan(db(), fan.tenantId, fan.profileId)
+          .then((p) => p?.country ?? null)
+          .catch(() => null);
+        if (country)
+          await logAccess(request, {
+            tenantId: fan.tenantId,
+            profileId: fan.profileId,
+            eventId: fixtureId,
+            country,
+            at: reactedAt,
+            kind: 'reaction',
+          });
+      }
       const accepted = await reactions
         .add(`${fan.tenantId}:${fixtureId}`, fan.profileId, body.reaction)
         .catch((err: unknown) => {
@@ -699,6 +763,15 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           `Espere ${saved.retryAfterS} s para mandar outra mensagem.`,
           { headers: { 'retry-after': String(saved.retryAfterS) } },
         );
+      await logAccess(request, {
+        tenantId: fan.tenantId,
+        profileId: fan.profileId,
+        eventId: fixtureId,
+        country: profile.country,
+        at,
+        kind: 'message',
+        messageId: saved.id,
+      });
       const view = messageView({
         id: saved.id,
         body: text,
