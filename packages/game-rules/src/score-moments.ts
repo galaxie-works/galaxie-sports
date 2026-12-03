@@ -385,10 +385,13 @@ function raceResult(p: Record<string, unknown>, match: FootballMatch): Occurrenc
   return [{ team: null, minute: null, extra: null }];
 }
 
-/** `won_type` do fornecedor (`KO`, `TKO`, `KO/TKO`, `SUB`, `Points`, `S Dec`...) na regra. */
+/**
+ * `won_type` do fornecedor na regra. Valores reais da base (03/12, #1276): `KO`, `TKO - Dr` (interrupção médica),
+ * `SUB`, `S Dec`, `M Dec`, `Points`.
+ */
 export function fightWonType(raw: string | null): 'ko_tko' | 'submission' | 'decision' | null {
   const t = (raw ?? '').trim().toLowerCase();
-  if (['ko', 'tko', 'ko/tko'].includes(t)) return 'ko_tko';
+  if (['ko', 'tko', 'ko/tko'].includes(t) || /^t?ko\b/.test(t)) return 'ko_tko';
   if (['sub', 'submission'].includes(t)) return 'submission';
   if (['points', 'dec', 'u dec', 's dec', 'm dec', 'decision'].includes(t) || t.includes('decision'))
     return 'decision';

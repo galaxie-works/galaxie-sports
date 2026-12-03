@@ -304,6 +304,39 @@ export const GOAL_CANCELLING_VAR_DETAIL = /^goal (cancel+ed|disallowed)\b/i;
 const isDisallow = (i: MatchIncident) =>
   i.type === 'var' && GOAL_CANCELLING_VAR_DETAIL.test((i.detail ?? '').trim());
 
+/** VAR que tira um vermelho (`Red card cancelled`, 189 casos na base em 03/12, #1276). */
+const isRedCancel = (i: MatchIncident) =>
+  i.type === 'var' && /^red card cancel+ed\b/i.test((i.detail ?? '').trim());
+
+/**
+ * Expulsões que ficaram: sem as que o VAR cancelou. Cada VAR de vermelho cancelado tira um cartão vermelho do mesmo
+ * time, de até 5 min antes ao minuto seguinte, preferindo o do mesmo jogador e, depois, o mais perto antes do VAR.
+ */
+export function validRedCards(incidents: readonly MatchIncident[]): MatchIncident[] {
+  const reds = incidents
+    .filter((i) => i.type === 'card' && RED.has(i.detail ?? '') && i.participantId)
+    .sort((a, b) => a.sequence - b.sequence);
+  const cancelled = new Set<MatchIncident>();
+  for (const v of incidents.filter(isRedCancel).sort((a, b) => a.sequence - b.sequence)) {
+    if (v.minute == null || !v.participantId) continue;
+    const rank = (c: MatchIncident) =>
+      (v.personId && c.personId === v.personId ? 0 : 1000) +
+      (c.minute! <= v.minute! ? v.minute! - c.minute! : 100 + c.minute! - v.minute!);
+    const target = reds
+      .filter(
+        (c) =>
+          !cancelled.has(c) &&
+          c.participantId === v.participantId &&
+          c.minute != null &&
+          c.minute <= v.minute! + 1 &&
+          c.minute >= v.minute! - 5,
+      )
+      .sort((a, b) => rank(a) - rank(b) || b.sequence - a.sequence)[0];
+    if (target) cancelled.add(target);
+  }
+  return reds.filter((c) => !cancelled.has(c));
+}
+
 /** Período do lance pelo minuto: 1º tempo até 45 (+acréscimo), 2º até 90, prorrogação depois. */
 export function periodOf(minute: number): '1H' | '2H' | 'ET' {
   return minute <= 45 ? '1H' : minute <= 90 ? '2H' : 'ET';
@@ -494,7 +527,7 @@ function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
     case 'football.penalty_missed':
       return inc.filter((i) => i.type === 'penalty_missed' && i.participantId && !i.shootout).map(at);
     case 'football.red_card':
-      return inc.filter((i) => i.type === 'card' && RED.has(i.detail ?? '') && i.participantId).map(at);
+      return validRedCards(inc).map(at);
     case 'football.var_goal_disallowed':
       return inc.filter((i) => isDisallow(i) && i.participantId).map(at);
     case 'football.comeback': {

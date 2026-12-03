@@ -251,6 +251,8 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
       'decision',
       null,
     ]);
+    // valores reais da produção (03/12, #1276)
+    expect(['TKO - Dr', 'M Dec', 'KOMBAT'].map(fightWonType)).toEqual(['ko_tko', 'decision', null]);
     const fight = {
       ...game('mma', 0, 0, {}),
       score: null,

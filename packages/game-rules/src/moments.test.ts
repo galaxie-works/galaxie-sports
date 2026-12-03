@@ -8,6 +8,7 @@ import {
   ruleMatches,
   ruleSupported,
   validGoals,
+  validRedCards,
   type FootballMatch,
   type FootballStats,
   type MatchIncident,
@@ -139,6 +140,27 @@ describe('entrada moment, futebol (#1277)', () => {
     for (const detail of [' goal canceled ', 'GOAL CANCELLED', 'Goal disallowed - foul'])
       expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, detail)]), detail).toHaveLength(0);
     expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, 'Goal confirmed')])).toHaveLength(1);
+  });
+
+  it('vermelho cancelado pelo VAR não conta como expulsão (#1276)', () => {
+    const r = rule('football.red_card', { team: 'opponent' });
+    const cancelled = match(
+      [inc('card', AWAY, 70, null, 'Red Card'), inc('var', AWAY, 72, null, 'Red card cancelled')],
+      0,
+      0,
+    );
+    expect(momentMatches(r, cancelled, watchedAll)).toBe(false);
+    const other = match(
+      [
+        inc('card', AWAY, 20, null, 'Red Card'),
+        inc('card', AWAY, 70, null, 'Red Card'),
+        inc('var', AWAY, 72, null, 'Red card cancelled'),
+      ],
+      0,
+      0,
+    );
+    expect(validRedCards(other.incidents).map((c) => c.minute)).toEqual([20]);
+    expect(momentMatches(r, other, watchedAll)).toBe(true);
   });
 
   it('presença game: só com pelo menos 2/3 do jogo', () => {
