@@ -18,6 +18,7 @@ import {
   addPeriodPoints,
   recordParticipation,
   pollVoteCandidates,
+  triviaAnswerCandidates,
   watchedCandidates,
   applyAchievementProgress,
   creditPoints,
@@ -224,7 +225,13 @@ export class GameScorer {
   }
 
   /** Varredura: prazos vencidos, provisório dos jogos em andamento e definitivo dos encerrados. */
-  async sweep(): Promise<{ finalized: number; voided: number; watched: number; polls: number }> {
+  async sweep(): Promise<{
+    finalized: number;
+    voided: number;
+    watched: number;
+    polls: number;
+    trivia: number;
+  }> {
     await lockPredictions(this.db);
     let finalized = 0;
     let voided = 0;
@@ -243,7 +250,8 @@ export class GameScorer {
     }
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
-    return { finalized, voided, watched, polls };
+    const trivia = await this.sweepTrivia();
+    return { finalized, voided, watched, polls, trivia };
   }
 
   /**
@@ -334,22 +342,55 @@ export class GameScorer {
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await pollVoteCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'poll',
+      rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
+    );
+  }
+
+  /**
+   * Acerto na trivia (#960): conta uma vez por Perfil e pergunta, com os Pontos de participação (teto diário), o
+   * Ranking do período e a Conquista "Conhecedor". Olha os acertos das últimas 48 h; a trivia não depende da
+   * Gamificação, então nada aqui bloqueia a resposta.
+   */
+  async sweepTrivia(): Promise<number> {
+    const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await triviaAnswerCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'trivia',
+      rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
+    );
+  }
+
+  /** Sinal de participação das Comunidades (enquete, trivia): Pontos com o teto diário, Ranking e Conquista. */
+  private async sweepParticipation(
+    action: 'poll' | 'trivia',
+    candidates: {
+      tenantId: string;
+      profileId: string;
+      profileCountry: string;
+      at: Date;
+      ref: string;
+      note: string;
+    }[],
+  ): Promise<number> {
     let counted = 0;
-    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de votos)
+    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de sinais)
     const programs = new Map<string, ReturnType<typeof resolveProgram>>();
     const scales = new Map<string, Promise<PointsScale>>();
-    for (const c of await pollVoteCandidates(this.db, { since })) {
+    for (const c of candidates) {
       try {
         const pk = `${c.tenantId}:${c.profileCountry}`;
         if (!programs.has(pk)) programs.set(pk, resolveProgram(this.db, c.tenantId, c.profileCountry));
         const program = await programs.get(pk)!;
-        const keys = periodKeys(c.votedAt, program.timeZone);
+        const keys = periodKeys(c.at, program.timeZone);
         const day = new Intl.DateTimeFormat('en-CA', {
           timeZone: program.timeZone,
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',
-        }).format(c.votedAt);
+        }).format(c.at);
         const sk = `${c.tenantId}:${program.programCountry}:${program.ruleVersion}`;
         if (!scales.has(sk))
           scales.set(sk, this.programScale(c.tenantId, program.programCountry, program.ruleVersion));
@@ -364,9 +405,9 @@ export class GameScorer {
             ...key,
             profileId: c.profileId,
             day,
-            action: 'poll',
-            ref: `poll:${c.pollId}`,
-            points: cappedParticipationPoints('poll', 0, scale),
+            action,
+            ref: c.ref,
+            points: cappedParticipationPoints(action, 0, scale),
             dailyCap: scale.dailyParticipationCap,
           });
           if (!rec) return false;
@@ -375,10 +416,10 @@ export class GameScorer {
               ...key,
               profileId: c.profileId,
               amount: rec.points,
-              reason: 'poll',
+              reason: action,
               source: 'communities',
-              sourceEvent: `poll:${c.pollId}`,
-              note: 'Voto em enquete',
+              sourceEvent: c.ref,
+              note: c.note,
             });
             if (credit.ok)
               await addPeriodPoints(tx, {
@@ -388,7 +429,7 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'poll' as const, sport: null };
+          const input = { type: 'participation' as const, action, sport: null };
           const matched = (await activeAchievements(tx, key)).filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
@@ -399,14 +440,14 @@ export class GameScorer {
               ruleVersion: program.ruleVersion,
               season: keys.year,
               periods: [keys.month, keys.year],
-              sourceEvent: `poll:${c.pollId}`,
+              sourceEvent: c.ref,
               matched,
             });
           return true;
         });
         if (done) counted++;
       } catch (err) {
-        this.options.logger?.warn({ err, poll: c.pollId }, 'gamificação: voto em enquete falhou');
+        this.options.logger?.warn({ err, ref: c.ref }, `gamificação: ${action} falhou`);
       }
     }
     return counted;

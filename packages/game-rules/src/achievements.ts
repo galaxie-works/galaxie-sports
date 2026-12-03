@@ -222,8 +222,7 @@ export const INITIAL_CATALOG: readonly CatalogEntry[] = Object.freeze([
     rule: { input: 'participation', action: 'trivia' },
     stepped: true,
     seasonal: false,
-    active: false,
-    inactiveReason: 'A trivia (#960) ainda não emite o sinal de resposta certa.',
+    active: true,
     name: { pt: 'Conhecedor', es: 'Conocedor', en: 'Expert' },
     description: {
       pt: 'Acerte perguntas da trivia.',

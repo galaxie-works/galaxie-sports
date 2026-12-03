@@ -1009,6 +1009,13 @@
       "when": 1796311483461,
       "tag": "0230_comunidades_foto_de_membro",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796312842773,
+      "tag": "0234_comunidades_trivia",
+      "breakpoints": true
     }
   ]
 }
