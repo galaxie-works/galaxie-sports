@@ -6,6 +6,7 @@
  * servidor, e o regulamento publicado é gerado aqui pelo modelo, nunca recebido do navegador.
  */
 import {
+  CAMPAIGN_CHECKS,
   addPrizeCodes,
   cancelCampaign,
   classifyCampaign,
@@ -333,10 +334,13 @@ export const classifyCampaignAction = withStaffAudit(
 /** Publica: o regulamento é gerado aqui pelo modelo, a partir da Campanha gravada, nos três idiomas. */
 export const publishCampaignAction = withStaffAudit(
   'gamification.campaign.publish',
-  async (input: { campaignId: string }): Promise<CampaignActionResult> => {
+  async (input: { campaignId: string; confirmed?: string[] }): Promise<CampaignActionResult> => {
     const c = await context();
     if ('error' in c) return { ok: false, error: c.error };
     if (!UUID.test(String(input.campaignId ?? ''))) return failure(c, 'campaign_not_found');
+    const confirmed = Array.isArray(input.confirmed)
+      ? input.confirmed.filter((k): k is string => (CAMPAIGN_CHECKS as readonly unknown[]).includes(k))
+      : [];
     try {
       const db = gameDb();
       const country = await campaignCountry(c.tenantId, input.campaignId);
@@ -355,11 +359,13 @@ export const publishCampaignAction = withStaffAudit(
         campaignId: input.campaignId,
         actor: c.actor,
         policy,
+        confirmed,
         regulation: (campaign) =>
           regulationTexts({
             campaign,
             organizer: c.tenant.organizationName ?? c.tenant.name,
             sponsor: sponsors.find((s) => s.id === campaign.sponsorId)?.name ?? null,
+            excludedRegions: policy.excludedRegions,
             achievementNames,
           }),
       });

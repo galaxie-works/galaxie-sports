@@ -66,7 +66,8 @@ export type CampaignError =
   | 'codes_not_allowed'
   | 'campaign_closed'
   | 'period_ended'
-  | 'invalid_sponsor';
+  | 'invalid_sponsor'
+  | 'checklist_pending';
 
 export type CampaignResult<T = object> = ({ ok: true } & T) | { ok: false; error: CampaignError };
 
@@ -74,6 +75,72 @@ export type CampaignResult<T = object> = ({ ok: true } & T) | { ok: false; error
 export interface CampaignPolicy {
   maxValue: number | null;
   legalClassificationRequired: boolean;
+  /** Estados ou regiões em que a Campanha com prêmio não vale (o organizador confirma antes de publicar). */
+  excludedRegions: readonly string[];
+}
+
+/**
+ * Lista de checagem antes de publicar uma Campanha com prêmio (#1730, vinda da #955), gerada da ficha do país.
+ * `pending` barra a publicação; `confirm` marca o que só o organizador pode afirmar (a confirmação vem com o pedido).
+ */
+export const CAMPAIGN_CHECKS = [
+  'legal_classification',
+  'organizer',
+  'prize_cap',
+  'raffle',
+  'excluded_regions',
+  'minimum_age',
+] as const;
+export type CampaignCheckKey = (typeof CAMPAIGN_CHECKS)[number];
+
+export interface CampaignCheckItem {
+  key: CampaignCheckKey;
+  state: 'done' | 'pending' | 'not_applicable';
+  /** Item que o organizador confirma com a publicação (não sai de outro campo da Campanha). */
+  confirm: boolean;
+}
+
+export function campaignChecklist(
+  policy: CampaignPolicy,
+  c: {
+    legalClassification: string | null;
+    organizerAccepted: boolean;
+    prizes: readonly { kind: string; unitValue: number | null }[];
+  },
+  confirmed: readonly string[] = [],
+): CampaignCheckItem[] {
+  // Prêmio só de reconhecimento (sem valor) não é campanha com prêmio: a lista não se aplica
+  const real = c.prizes.some((p) => p.kind !== 'badge');
+  const item = (
+    key: CampaignCheckKey,
+    applies: boolean,
+    done: boolean,
+    confirm = false,
+  ): CampaignCheckItem => ({
+    key,
+    state: !applies ? 'not_applicable' : done ? 'done' : 'pending',
+    confirm,
+  });
+  const cap = policy.maxValue;
+  return [
+    item('legal_classification', real && policy.legalClassificationRequired, !!c.legalClassification?.trim()),
+    item('organizer', real, c.organizerAccepted),
+    item(
+      'prize_cap',
+      real && cap !== null,
+      c.prizes.every((p) => p.kind === 'badge' || p.unitValue === null || cap === null || p.unitValue <= cap),
+    ),
+    // os Prêmios nunca usam sorteio (ranking por mérito ou meta alcançada), então não há autorização de sorteio
+    item('raffle', false, true),
+    item(
+      'excluded_regions',
+      real && policy.excludedRegions.length > 0,
+      confirmed.includes('excluded_regions'),
+      true,
+    ),
+    // a entrega só vai ao Titular maior de idade, conferida pela plataforma (seção 6 do regulamento)
+    item('minimum_age', real, true),
+  ];
 }
 
 function validI18n(v: GameI18n | undefined, max: number): boolean {
@@ -406,6 +473,8 @@ export async function publishCampaign(
     campaignId: string;
     actor: string;
     policy: CampaignPolicy;
+    /** Itens da lista de checagem que o organizador confirmou ao publicar (`campaignChecklist`). */
+    confirmed?: readonly string[];
     /** Gera o regulamento a partir da Campanha e dos Prêmios já travados nesta transação. */
     regulation: (campaign: TenantCampaignView) => Partial<Record<CampaignLocale, string>>;
   },
@@ -434,6 +503,19 @@ export async function publishCampaign(
     if (real && input.policy.legalClassificationRequired && !c.legalClassification)
       return { ok: false, error: 'legal_classification_required' };
     if (real && !c.organizerAccepted) return { ok: false, error: 'organizer_required' };
+    const checklist = campaignChecklist(
+      input.policy,
+      {
+        legalClassification: c.legalClassification,
+        organizerAccepted: c.organizerAccepted,
+        prizes: prizes.map((p) => ({
+          kind: p.kind,
+          unitValue: p.unitValue === null ? null : Number(p.unitValue),
+        })),
+      },
+      input.confirmed,
+    );
+    if (checklist.some((i) => i.state === 'pending')) return { ok: false, error: 'checklist_pending' };
     const [program] = await tx
       .select({ ruleVersion: gameProgram.ruleVersion, timeZone: gameProgram.timeZone })
       .from(gameProgram)
@@ -980,6 +1062,33 @@ export async function readFanPrizes(
       code,
     };
   });
+}
+
+/**
+ * Regulamento gravado na publicação (a versão mais alta, por idioma). Depois de publicada, a Campanha mostra este
+ * texto, nunca um gerado de novo: a ficha do país ou o nome do patrocinador podem ter mudado depois.
+ */
+export async function campaignRegulation(
+  db: Database,
+  input: { tenantId: string; campaignId: string },
+): Promise<Partial<Record<CampaignLocale, string>>> {
+  const rows = await db
+    .select({
+      version: gameRegulationVersion.version,
+      locale: gameRegulationVersion.locale,
+      body: gameRegulationVersion.body,
+    })
+    .from(gameRegulationVersion)
+    .where(
+      and(
+        eq(gameRegulationVersion.tenantId, input.tenantId),
+        eq(gameRegulationVersion.campaignId, input.campaignId),
+      ),
+    )
+    .orderBy(asc(gameRegulationVersion.version));
+  const out: Partial<Record<CampaignLocale, string>> = {};
+  for (const r of rows) out[r.locale as CampaignLocale] = r.body;
+  return out;
 }
 
 /** Vencedores da Campanha para o painel e a exportação (o id da Conta do cliente, nunca dado pessoal). */

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addPrizeCodes,
   cancelCampaign,
+  campaignRegulation,
   classifyCampaign,
   closeDb,
   closeDueCampaigns,
@@ -120,7 +121,7 @@ async function fan(
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 const get = (token: string, url: string) => app.inject({ method: 'GET', url, headers: auth(token) });
 
-const POLICY = { maxValue: 5_000, legalClassificationRequired: true };
+const POLICY = { maxValue: 5_000, legalClassificationRequired: true, excludedRegions: [] };
 /** Antes dos períodos usados aqui (set/out 2026): criar e publicar Campanha de período já encerrado é recusado. */
 const BEFORE = new Date('2026-09-01T12:00:00Z');
 
@@ -633,13 +634,15 @@ describe('Período encerrado e passo jurídico opcional (#1664)', () => {
         actor: 'panel:u1',
       }),
     ).toEqual({ ok: true });
-    const policy = { maxValue: 5_000, legalClassificationRequired: false };
-    const publish = (now: Date) =>
+    const policy = { maxValue: 5_000, legalClassificationRequired: false, excludedRegions: ['Quebec'] };
+    const publish = (now: Date, confirmed: string[] = ['excluded_regions']) =>
       publishCampaign(
         db,
-        { tenantId: t.id, campaignId, actor: 'panel:u1', policy, regulation: () => ({ pt: 'R' }) },
+        { tenantId: t.id, campaignId, actor: 'panel:u1', policy, confirmed, regulation: () => ({ pt: 'R' }) },
         now,
       );
+    // lista de checagem do país (#1730): região excluída pela ficha só passa com a confirmação do organizador
+    expect(await publish(BEFORE, [])).toEqual({ ok: false, error: 'checklist_pending' });
     expect(await publish(new Date('2026-11-01T16:00:00Z'))).toEqual({ ok: false, error: 'period_ended' });
     // o regulamento é gerado com os Prêmios lidos na transação
     let seen: string[] = [];
@@ -651,6 +654,7 @@ describe('Período encerrado e passo jurídico opcional (#1664)', () => {
           campaignId,
           actor: 'panel:u1',
           policy,
+          confirmed: ['excluded_regions'],
           regulation: (c) => {
             seen = c.prizes.map((p) => p.name.pt ?? '');
             return { pt: 'R' };
@@ -662,5 +666,7 @@ describe('Período encerrado e passo jurídico opcional (#1664)', () => {
     expect(seen).toEqual(['Camisa']);
     const [row] = await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR', campaignId });
     expect(row).toMatchObject({ id: campaignId, legalClassification: null, organizerAccepted: true });
+    // publicada mostra o texto gravado, não um gerado de novo com a ficha de hoje
+    expect(await campaignRegulation(db, { tenantId: t.id, campaignId })).toEqual({ pt: 'R' });
   });
 });
