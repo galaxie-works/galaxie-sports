@@ -23,23 +23,33 @@ describe('cópia gravada do exemplo público', () => {
   });
 
   it('toda leitura das páginas existe no idioma do conteúdo de cada versão (#1701)', () => {
+    // o que cada página lê da fonte, pelo id da sua entidade
+    const READS: Record<'match' | 'team' | 'competition' | 'player', FetcherName[]> = {
+      match: ['getEvent', 'getEventContext', 'getH2h', 'getLineups', 'getTimeline', 'getStats'],
+      team: ['getTeamOverview', 'getTeamSemantic', 'getSquad'],
+      competition: ['getCompetition', 'getSeasonsWithData', 'getStandings', 'getCompetitionEvents'],
+      player: ['getPersonOverview'],
+    };
     // a versão em espanhol mostra a Argentina e as outras, o Brasil; a gravação base é a do idioma da amostra
     for (const locale of ['pt-BR', 'es-AR', 'en'] as const) {
+      const ids = exampleIds(locale);
       const base = locale === 'es-AR' ? 'es-AR' : 'pt-BR';
       const content = contentLocale(locale, locale === 'es-AR' ? 'AR' : 'BR');
-      const missing = keys
-        .filter((k) => k.includes(`"${base}"`))
-        .filter((k) => {
-          const name = k.slice(0, k.indexOf('(')) as FetcherName;
-          const args = JSON.parse(`[${k.slice(k.indexOf('(') + 1, -1)}]`) as unknown[];
-          return (
-            snapshotValue(
+      for (const [page, names] of Object.entries(READS)) {
+        const id = ids[page as keyof typeof READS];
+        for (const name of names) {
+          const recorded = keys.filter((k) => k.startsWith(`${name}("${id}",`) && k.includes(`"${base}"`));
+          expect(recorded, `${locale}: ${name} de ${page}`).not.toEqual([]);
+          for (const k of recorded) {
+            const args = JSON.parse(`[${k.slice(k.indexOf('(') + 1, -1)}]`) as unknown[];
+            const value = snapshotValue(
               name,
               args.map((a) => (a === base ? content : a)),
-            ) === undefined
-          );
-        });
-      expect(missing, locale).toEqual([]);
+            );
+            expect(value, `${locale}: ${k}`).toBeDefined();
+          }
+        }
+      }
     }
   });
 
