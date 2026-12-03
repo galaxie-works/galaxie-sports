@@ -1375,11 +1375,16 @@ export default defineMessages(
         modelsDescription: 'Provedor e modelo de cada agente. Vazio usa o padrão do provedor.',
         inUse: 'Em uso: {model}',
         agents: {
-          general: 'Contexto, resumo e demais agentes',
+          general: 'Geral: nível leve, padrão e pesquisa',
           review: 'Revisão de grades',
           channels: 'Onde Assistir: canais',
           matchChannel: 'Onde Assistir: canal do jogo',
           rights: 'Onde Assistir: direitos',
+          context: 'Contexto e resumo dos jogos',
+          curator: 'Curadoria',
+          f1: 'Fórmula 1: biografias e perfis',
+          wtw: 'Onde Assistir: alocação por rodada',
+          lineups: 'Grades e ofertas das operadoras',
         },
       },
     },
@@ -1755,6 +1760,53 @@ export default defineMessages(
       AI_CHANNELS_MODEL: {
         label: 'Modelo da lista de canais',
         description: 'Modelo da IA da lista de canais. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_CONTEXT_PROVIDER: {
+        label: 'IA do contexto e resumo',
+        description: 'IA que escreve o cenário pré-jogo e o resumo. Vazio segue a IA geral (AI_PROVIDER).',
+      },
+      AI_CONTEXT_MODEL: {
+        label: 'Modelo do contexto e resumo',
+        description:
+          'Modelo do nível padrão para o contexto e o resumo. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_CURATOR_PROVIDER: {
+        label: 'IA da curadoria',
+        description:
+          'IA que pesquisa com fontes na curadoria. Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_CURATOR_MODEL: {
+        label: 'Modelo da curadoria',
+        description: 'Modelo do nível de pesquisa da curadoria. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_F1_PROVIDER: {
+        label: 'IA da Fórmula 1',
+        description:
+          'IA das biografias e perfis dos pilotos (pesquisa com fontes). Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_F1_MODEL: {
+        label: 'Modelo da Fórmula 1',
+        description:
+          'Modelo do nível de pesquisa das biografias e perfis. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_WTW_PROVIDER: {
+        label: 'IA da alocação por rodada',
+        description:
+          'IA da alocação por rodada do Onde Assistir. Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_WTW_MODEL: {
+        label: 'Modelo da alocação por rodada',
+        description: 'Modelo do nível de pesquisa da alocação. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_LINEUPS_PROVIDER: {
+        label: 'IA das grades e ofertas',
+        description:
+          'IA que pesquisa as grades e os planos das operadoras. Só provedores com busca na web. Vazio segue a IA dos direitos por temporada.',
+      },
+      AI_LINEUPS_MODEL: {
+        label: 'Modelo das grades e ofertas',
+        description:
+          'Modelo do nível de pesquisa das grades. Vazio segue o modelo dos direitos ou o padrão do provedor.',
       },
       WTW_MARKETS: {
         label: 'Mercados ativos',
@@ -3530,11 +3582,16 @@ export default defineMessages(
           modelsDescription: 'Provider and model of each agent. Empty uses the provider default.',
           inUse: 'In use: {model}',
           agents: {
-            general: 'Context, summary and other agents',
+            general: 'General: light, standard and research tiers',
             review: 'Lineup review',
             channels: 'Where to Watch: channels',
             matchChannel: 'Where to Watch: match channel',
             rights: 'Where to Watch: rights',
+            context: 'Match context and recap',
+            curator: 'Curation',
+            f1: 'Formula 1: bios and profiles',
+            wtw: 'Where to Watch: round allocation',
+            lineups: 'Operator lineups and offers',
           },
         },
       },
@@ -3912,6 +3969,52 @@ export default defineMessages(
         AI_CHANNELS_MODEL: {
           label: 'Channel list model',
           description: "Model of the channel list AI. Empty uses the chosen provider's default.",
+        },
+        AI_CONTEXT_PROVIDER: {
+          label: 'Context and recap AI',
+          description:
+            'AI that writes the pre-match scenario and the recap. Empty follows the general AI (AI_PROVIDER).',
+        },
+        AI_CONTEXT_MODEL: {
+          label: 'Context and recap model',
+          description: 'Standard-tier model for context and recap. Empty uses the chosen provider’s default.',
+        },
+        AI_CURATOR_PROVIDER: {
+          label: 'Curation AI',
+          description:
+            'AI that researches with sources for curation. Only providers with web search. Empty follows the general AI.',
+        },
+        AI_CURATOR_MODEL: {
+          label: 'Curation model',
+          description: 'Research-tier model for curation. Empty uses the chosen provider’s default.',
+        },
+        AI_F1_PROVIDER: {
+          label: 'Formula 1 AI',
+          description:
+            'AI for driver bios and profiles (research with sources). Only providers with web search. Empty follows the general AI.',
+        },
+        AI_F1_MODEL: {
+          label: 'Formula 1 model',
+          description: 'Research-tier model for bios and profiles. Empty uses the chosen provider’s default.',
+        },
+        AI_WTW_PROVIDER: {
+          label: 'Round allocation AI',
+          description:
+            'AI for Where to Watch round allocation. Only providers with web search. Empty follows the general AI.',
+        },
+        AI_WTW_MODEL: {
+          label: 'Round allocation model',
+          description: 'Research-tier model for allocation. Empty uses the chosen provider’s default.',
+        },
+        AI_LINEUPS_PROVIDER: {
+          label: 'Lineups and offers AI',
+          description:
+            'AI that researches operator lineups and plans. Only providers with web search. Empty follows the season rights AI.',
+        },
+        AI_LINEUPS_MODEL: {
+          label: 'Lineups and offers model',
+          description:
+            'Research-tier model for lineups. Empty follows the rights model or the provider’s default.',
         },
         WTW_MARKETS: {
           label: 'Active markets',
@@ -5708,11 +5811,16 @@ export default defineMessages(
             'Proveedor y modelo de cada agente. Vacío usa el valor por defecto del proveedor.',
           inUse: 'En uso: {model}',
           agents: {
-            general: 'Contexto, resumen y demás agentes',
+            general: 'General: niveles ligero, estándar e investigación',
             review: 'Revisión de grillas',
             channels: 'Dónde ver: canales',
             matchChannel: 'Dónde ver: canal del partido',
             rights: 'Dónde ver: derechos',
+            context: 'Contexto y resumen de los partidos',
+            curator: 'Curaduría',
+            f1: 'Fórmula 1: biografías y perfiles',
+            wtw: 'Dónde ver: asignación por jornada',
+            lineups: 'Grillas y ofertas de las operadoras',
           },
         },
       },
@@ -6092,6 +6200,56 @@ export default defineMessages(
           label: 'Modelo de la lista de canales',
           description:
             'Modelo de la IA de la lista de canales. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_CONTEXT_PROVIDER: {
+          label: 'IA del contexto y resumen',
+          description:
+            'IA que escribe el escenario previo y el resumen. Vacío sigue la IA general (AI_PROVIDER).',
+        },
+        AI_CONTEXT_MODEL: {
+          label: 'Modelo del contexto y resumen',
+          description:
+            'Modelo del nivel estándar para contexto y resumen. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_CURATOR_PROVIDER: {
+          label: 'IA de la curaduría',
+          description:
+            'IA que investiga con fuentes en la curaduría. Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_CURATOR_MODEL: {
+          label: 'Modelo de la curaduría',
+          description:
+            'Modelo del nivel de investigación de la curaduría. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_F1_PROVIDER: {
+          label: 'IA de Fórmula 1',
+          description:
+            'IA de biografías y perfiles de pilotos (investigación con fuentes). Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_F1_MODEL: {
+          label: 'Modelo de Fórmula 1',
+          description:
+            'Modelo del nivel de investigación de biografías y perfiles. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_WTW_PROVIDER: {
+          label: 'IA de la asignación por jornada',
+          description:
+            'IA de la asignación por jornada de Dónde ver. Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_WTW_MODEL: {
+          label: 'Modelo de la asignación por jornada',
+          description:
+            'Modelo del nivel de investigación de la asignación. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_LINEUPS_PROVIDER: {
+          label: 'IA de grillas y ofertas',
+          description:
+            'IA que investiga las grillas y planes de las operadoras. Solo proveedores con búsqueda web. Vacío sigue la IA de derechos por temporada.',
+        },
+        AI_LINEUPS_MODEL: {
+          label: 'Modelo de grillas y ofertas',
+          description:
+            'Modelo del nivel de investigación de las grillas. Vacío sigue el modelo de derechos o el predeterminado del proveedor.',
         },
         WTW_MARKETS: {
           label: 'Mercados activos',

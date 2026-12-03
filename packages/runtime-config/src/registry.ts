@@ -14,7 +14,14 @@ import {
   checkBandShares,
   isTimeZone,
 } from './ai-policy.js';
-import { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_TIERS } from './ai-catalog.js';
+import {
+  AI_DEFAULT_MODELS,
+  AI_FUNCTIONS,
+  AI_PROVIDERS,
+  AI_TIERS,
+  providersFor,
+  type AiFunctionId,
+} from './ai-catalog.js';
 import {
   FOOTBALL_MIRROR_GROUPS,
   MIRROR_APIS,
@@ -302,6 +309,25 @@ const agents = (
   section: SettingSection,
   def: Omit<SettingDef, 'section' | 'services' | 'apply'>,
 ): SettingDef => ({ section, services: ['agents'], apply: 'next-run', ...def });
+/**
+ * Par provedor/modelo de cada função de IA (#1439). Provedor vazio = o padrão da função (ou o AI_PROVIDER global);
+ * função que pesquisa com fontes não oferece provedor sem busca na web. Modelo vazio = o padrão do provedor.
+ */
+function functionKeys(section: SettingSection, ids: readonly AiFunctionId[]): SettingDef[] {
+  return ids.flatMap((id) => {
+    const fn = AI_FUNCTIONS.find((f) => f.id === id)!;
+    return [
+      agents(section, {
+        key: fn.providerKey,
+        type: 'enum',
+        options: providersFor(fn),
+        allowEmpty: true,
+        default: 'defaultProvider' in fn ? fn.defaultProvider : null,
+      }),
+      agents(section, { key: fn.modelKey, type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
+    ];
+  });
+}
 /** Segredo só do .env: o painel mostra se está configurado, com o selo "só no servidor". */
 const secret = (key: string, section: SettingSection, services: readonly RuntimeService[]): SettingDef => ({
   key,
@@ -577,18 +603,8 @@ export const SETTINGS: readonly SettingDef[] = [
     critical: true,
   },
   agents('ai', { key: 'AI_TIMEOUT_MS', type: 'int', min: 10_000, max: 600_000, default: '180000' }),
-  // revisão das sugestões de edição da base semântica (job review-suggestions): Gemini por padrão
-  agents('ai', { key: 'AI_REVIEW_PROVIDER', type: 'enum', options: AI_PROVIDERS, default: 'gemini' }),
-  agents('ai', { key: 'AI_REVIEW_MODEL', type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
-  // casamento da lista de canais do cliente (job channel-lists): Gemini por padrão, só nas sobras
-  agents('ai', { key: 'AI_CHANNELS_PROVIDER', type: 'enum', options: AI_PROVIDERS, default: 'gemini' }),
-  agents('ai', {
-    key: 'AI_CHANNELS_MODEL',
-    type: 'text',
-    pattern: MODEL_ID,
-    allowEmpty: true,
-    default: null,
-  }),
+  // provedor e modelo de cada função dos agentes (#1439): o par de chaves sai do catálogo (ai-catalog.ts)
+  ...functionKeys('ai', ['context', 'curator', 'f1', 'review', 'channels', 'wtw', 'lineups']),
 
   // ── Onde Assistir ───────────────────────────────────────────────────────────────────────────
   agents('wtw', {
@@ -601,30 +617,8 @@ export const SETTINGS: readonly SettingDef[] = [
   agents('wtw', { key: 'WTW_MIN_RELEVANCE', type: 'number', min: 0, max: 100, default: '60' }),
   // alocação por rodada do wtw-run (desenho anterior); o canal do jogo é do job wtw-channel
   agents('wtw', { key: 'WTW_ROUND_ALLOCATION', type: 'enum', options: ['off', 'on'], default: 'off' }),
-  // canal do jogo (wtw-channel): Gemini por padrão — o grounding garante as URLs das fontes
-  agents('wtw', {
-    key: 'AI_MATCH_CHANNEL_PROVIDER',
-    type: 'enum',
-    options: AI_PROVIDERS,
-    allowEmpty: true,
-    default: null,
-  }),
-  agents('wtw', {
-    key: 'AI_MATCH_CHANNEL_MODEL',
-    type: 'text',
-    pattern: MODEL_ID,
-    allowEmpty: true,
-    default: null,
-  }),
-  // pesquisa de direitos por temporada com outro provedor (vazio = o AI_PROVIDER dos demais agentes)
-  agents('wtw', {
-    key: 'AI_RIGHTS_PROVIDER',
-    type: 'enum',
-    options: AI_PROVIDERS,
-    allowEmpty: true,
-    default: null,
-  }),
-  agents('wtw', { key: 'AI_RIGHTS_MODEL', type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
+  // canal do jogo (Gemini por padrão: o grounding garante as URLs das fontes) e direitos por temporada (#1439)
+  ...functionKeys('wtw', ['matchChannel', 'rights']),
   // momentos do canal do jogo (wtw-channel roda a cada 10 min; estes decidem quando há pesquisa):
   // consulta semanal das rodadas de 3 a 10 dias à frente, retentativas só para quem segue sem canal
   // confirmado e pós-jogo dos encerrados sem canal (services/ai-agents/src/wtw/channel/windows.ts)

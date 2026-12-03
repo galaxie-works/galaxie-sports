@@ -28,13 +28,17 @@ import { communityFeedRoutes, startCommunityPurge } from './engage/community-fee
 import { communityPollRoutes } from './engage/community-poll-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
-import { ChatHub } from './chat/hub.js';
+import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
+import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { glossarySlang } from './chat/cosmos-context.js';
+import { loadGlossary } from '@galaxie/knowledge';
+import { clocksFor } from './engage/moderation-routes.js';
 import { RedisBotGuard } from './chat/bot.js';
 import { MemoryReactionCounter, RedisReactionCounter } from './chat/reactions.js';
 import type { ChatStreamOptions } from './chat/stream.js';
@@ -708,10 +712,34 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       const stopModerationPurge = startModerationPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopModerationPurge());
     }
-    await moderationRoutes(instance, { db: options.db, now: options.now, gate: fanAgeGate });
+    // Cosmos da sala do chat (#981): só age no cliente com a função de moderação ligada para o chat
+    const chatDb = options.db;
+    const chatCosmos = chatDb
+      ? new ChatCosmos(chatDb, {
+          clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at),
+          onRemoved: (t, fixtureId, id) => chatHub.broadcast(removedRoomKey(t, fixtureId), { id }),
+          // gírias de torcida do idioma (glossário da base semântica) no contexto da sala (#981, parte 2)
+          slang: glossarySlang(() =>
+            loadGlossary(...(options.semantic?.knowledgeDir ? [options.semantic.knowledgeDir] : [])).then(
+              (terms) =>
+                terms.map((t) => ({ term: t.entry.term, locale: t.locale, category: t.entry.category })),
+            ),
+          ),
+        })
+      : undefined;
+    if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    await moderationRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      gate: fanAgeGate,
+      ...(chatCosmos
+        ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+    });
     await chatRoutes(instance, {
       db: options.db,
       now: options.now,
+      cosmos: chatCosmos,
       hub: chatHub,
       peak: chatPeak,
       reactions: chatReactions,

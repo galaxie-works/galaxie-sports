@@ -177,6 +177,11 @@ const EVENT_SPORTS = [...TEAM_SPORTS, 'formula-1', 'mma'] as const;
 
 /** Tipos ainda só do futebol (IA, "o que está em jogo" e vídeos dependem de dados que só o futebol tem). */
 const FOOTBALL_ONLY = ['football'] as const;
+/**
+ * Contexto de IA: os esportes com gerador de cenário e resumo (futebol; F1 e MMA pela #1492). Os de liga
+ * entram com a #1491 (#1493, épico #731).
+ */
+const AI_CONTEXT_SPORTS = ['football', 'formula-1', 'mma'] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
   match_card: {
@@ -350,15 +355,15 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     name: { 'pt-BR': 'Contexto de IA', es: 'Contexto con IA', en: 'AI match context' },
     description: {
       'pt-BR':
-        'O cenário antes do jogo e o resumo depois do apito, escritos com IA a partir dos dados da partida.',
-      es: 'El panorama antes del partido y el resumen después del pitazo, escritos con IA a partir de los datos.',
-      en: 'The pre-match outlook and the post-match recap, written with AI from the match data.',
+        'O cenário antes do jogo, da corrida ou da luta e o resumo depois, escritos com IA a partir dos dados do evento.',
+      es: 'El panorama antes del partido, la carrera o la pelea y el resumen después, escritos con IA a partir de los datos.',
+      en: 'The outlook before the match, race or fight and the recap afterwards, written with AI from the event data.',
     },
     requiredProps: ['eventId'],
     optionalProps: ['show', 'showHeader', 'showGeneratedAt'],
     exampleProps: { eventId: PREVIEW_IDS.scheduledEvent },
     polling: false,
-    sports: FOOTBALL_ONLY,
+    sports: AI_CONTEXT_SPORTS,
   },
   match_stakes: {
     kind: 'match_stakes',

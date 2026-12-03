@@ -25,7 +25,7 @@ import { isStalePoll } from '../engage/room-poll-feed.js';
 import { formatSse, processLimitRetryAfter, SseConnection } from '../realtime/sse.js';
 import { parseInput } from '../util.js';
 import { gameRoomKey } from './game.js';
-import { reactionRoomKey } from './hub.js';
+import { reactionRoomKey, removedRoomKey } from './hub.js';
 import { ChatHub, formatCursor, parseCursor, type ChatBatch, type ChatCursor } from './hub.js';
 import { PEAK_FLAG_MS, type ChatPeak } from './peak.js';
 
@@ -267,6 +267,13 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (!reactionsReady) return void reactionBacklog.push(...b.messages);
         if (!conn.closed) for (const tally of b.messages) conn.write(formatSse('chat.reactions', tally));
       });
+      // mensagem tirada do ar depois de entregue (Cosmos, #981): o widget tira da tela
+      const unsubscribeRemoved = deps.hub.subscribe(removedRoomKey(tenant.tenantId, fixtureId), (b) => {
+        const ids = (b.messages as { id?: unknown }[]).flatMap((m) =>
+          typeof m.id === 'string' ? [m.id] : [],
+        );
+        if (ids.length && !conn.closed) conn.write(formatSse('chat.removed', { ids }));
+      });
       // enquetes (#984): a enquete inteira a cada mudança; a que chega antes da lista inicial espera e sai depois dela
       // (a lista podia ter sido lida antes do voto e voltaria o resultado para trás)
       let pollsReady = false;
@@ -342,6 +349,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         unsubscribe();
         unsubscribeGame();
         unsubscribeReactions();
+        unsubscribeRemoved();
         unsubscribePolls();
         open.delete(conn);
         releaseSlot();
