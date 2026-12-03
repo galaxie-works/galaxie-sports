@@ -1,6 +1,6 @@
 {
-  "id": "70a55721-8cb0-403a-8786-55a1e957c09a",
-  "prevId": "a5fadd18-0c49-40cf-8bb8-b502c4fe215d",
+  "id": "9e53b6f1-a360-4ac5-ac6e-88b6afdfd850",
+  "prevId": "bb41f02d-40ab-4b6c-aeea-dae929350b9e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21546,6 +21546,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "points_ledger_game_recent_idx": {
+          "name": "points_ledger_game_recent_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"fan\".\"points_ledger\".\"source\" = 'gamification' and \"fan\".\"points_ledger\".\"points_delta\" > 0",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -27669,6 +27685,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -27678,6 +27700,27 @@
         }
       },
       "indexes": {
+        "fraud_signal_dedupe_uq": {
+          "name": "fraud_signal_dedupe_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "fraud_signal_open_idx": {
           "name": "fraud_signal_open_idx",
           "columns": [
@@ -28418,6 +28461,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "prediction_created_idx": {
+          "name": "prediction_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -28517,6 +28575,123 @@
         "prediction_final_shape": {
           "name": "prediction_final_shape",
           "value": "(\"game\".\"prediction\".\"state\" = 'final') = (\"game\".\"prediction\".\"final_points\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.profile_freeze": {
+      "name": "profile_freeze",
+      "schema": "game",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_country": {
+          "name": "program_country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signal_id": {
+          "name": "signal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frozen_by": {
+          "name": "frozen_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frozen_at": {
+          "name": "frozen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_freeze_tenant_id_tenant_id_fk": {
+          "name": "profile_freeze_tenant_id_tenant_id_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_freeze_profile_fk": {
+          "name": "profile_freeze_profile_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "profile_freeze_program_fk": {
+          "name": "profile_freeze_program_fk",
+          "tableFrom": "profile_freeze",
+          "tableTo": "program",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "tenant_id",
+            "program_country"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "program_country"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_freeze_pkey": {
+          "name": "profile_freeze_pkey",
+          "columns": [
+            "tenant_id",
+            "program_country",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "profile_freeze_reason_len": {
+          "name": "profile_freeze_reason_len",
+          "value": "\"game\".\"profile_freeze\".\"reason\" is null or length(\"game\".\"profile_freeze\".\"reason\") <= 500"
         }
       },
       "isRLSEnabled": false

@@ -4,7 +4,8 @@
  * referência e chamada de temporada inteira) e a normalização pura para o formato comum (persist.ts).
  * Endpoints e formatos: docs/research/api-sports-outros-esportes.md.
  */
-import { flagUrl, isProviderMediaUrl, type ApiSport, type Params } from '@galaxie/apisports-client';
+import { flagUrl, isProviderMediaUrl, type Params } from '@galaxie/apisports-client';
+import { isOtherSport, OTHER_SPORTS, type OtherSportSlug } from '@galaxie/contracts/sports';
 import { competitionSlugBase, slugify } from '@galaxie/core-writer';
 import type { I18nText } from '@galaxie/db';
 import { F1_COMPETITION_ID, MMA_COMPETITION_ID } from '@galaxie/providers';
@@ -18,24 +19,9 @@ import {
 } from './football-catalog.js';
 import type { CatalogRows, CompetitionRow, CountryRow, ParticipantRow, VenueRow } from './persist.js';
 
-export const OTHER_SPORTS = [
-  'afl',
-  'baseball',
-  'basketball',
-  'formula-1',
-  'handball',
-  'hockey',
-  'mma',
-  'nba',
-  'american-football',
-  'rugby',
-  'volleyball',
-] as const satisfies readonly ApiSport[];
-export type OtherSport = (typeof OTHER_SPORTS)[number];
-
-export function isOtherSport(value: string): value is OtherSport {
-  return (OTHER_SPORTS as readonly string[]).includes(value);
-}
+/** As 11 APIs além do futebol: a lista única dos esportes (@galaxie/contracts/sports). */
+export { isOtherSport, OTHER_SPORTS };
+export type OtherSport = OtherSportSlug;
 
 /** Respostas (`response`) já obtidas, por endpoint de referência. */
 export type ReferenceResponses = Map<string, unknown>;
