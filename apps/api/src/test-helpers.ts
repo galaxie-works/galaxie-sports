@@ -1,6 +1,10 @@
-import { PLAN_MODULES, type ApiModule, type ApiPlan } from '@galaxie/db';
+import type { ApiModule, ApiPlan } from '@galaxie/db';
+import { loadPlans } from '@galaxie/billing';
 import { formatApiKey, generateApiKey, hashSecret, parseApiKey, type KeyEnv } from './auth/keys.js';
 import { InMemoryTenantStore, type TenantRecord } from './auth/tenant-store.js';
+
+let plans: ReturnType<typeof loadPlans> | undefined;
+const testPlans = () => (plans ??= loadPlans());
 
 /** Cria um tenant em memória com uma chave válida (apenas testes). */
 export async function memoryTenant(
@@ -21,7 +25,7 @@ export async function memoryTenant(
       id: overrides.id ?? `tenant-${generated.prefix}`,
       slug: overrides.slug ?? 'teste',
       plan,
-      modules: overrides.modules ?? [...PLAN_MODULES[plan]],
+      modules: overrides.modules ?? [...(testPlans()[plan]?.modules ?? ['core_data'])],
       markets: overrides.markets ?? [],
       sports: overrides.sports ?? [],
       rateLimitPerMinute: overrides.rateLimitPerMinute ?? 100,

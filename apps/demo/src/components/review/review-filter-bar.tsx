@@ -152,7 +152,7 @@ export function ReviewFiltersBar({ filters, counts, options }: Props) {
       placeholder: tf.searchIn.market,
       options: toOptions(
         withSelected(options.markets, filters.market),
-        (m) => marketLabel(t, m),
+        (m) => marketLabel(t, locale, m),
         () => <Flag className="size-3.5" aria-hidden />,
       ),
     },
