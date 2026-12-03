@@ -149,10 +149,19 @@ describe('OpenAPI — textos em inglês, sem bastidores', () => {
   const DATA_KEYS = new Set(['example', 'examples', 'default', 'enum', 'const']);
   const TEXT_KEYS = new Set(['summary', 'description', 'title']);
   // Bastidores que não vão para o cliente: documentos internos e o fornecedor de origem.
-  const INTERNAL = ['docs/0', 'docs/1', 'api-sports'];
+  const INTERNAL = [
+    /docs\//,
+    /config\//,
+    /api-sports/,
+    /#\d{2,}(?!\d)(?! \d+%)/, // número de issue (cor CSS como `#000 0%` não conta)
+    /\bcore\.[a-z_]+/,
+    /\b[\w-]+\.(ts|tsx|mjs|sql|yaml|yml)\b/,
+    // Variáveis de ambiente (os códigos de erro em maiúsculas são públicos e ficam).
+    /\b[A-Z]+_MIN_REVIEW_STATUS\b|_API_KEY\b|_SECRET\b|_KEK\b/,
+  ];
   // Marcas do português. " do " fica de fora porque também é inglês ("do not").
   const PORTUGUESE =
-    /[ãõç]|\b(não|com|para|uma|quando|pelo|pela|também|você|está|até|só|já|dos|das|da|nos|nas|ao)\b/i;
+    /[ãõçêô]|(?<![\p{L}])(é|não|com|para|uma|quando|pelo|pela|pelos|pelas|também|você|está|até|só|já|dos|das|da|nos|nas|ao|que|sem|em|ou|jogo|jogos|lances|torcedor)(?![\p{L}])/iu;
   // Nomes próprios e trechos citados podem ficar no original: URL, código, aspas e as divisões do Brasil.
   const quoted = (text: string) =>
     text
@@ -194,17 +203,31 @@ describe('OpenAPI — textos em inglês, sem bastidores', () => {
   });
 
   it('nenhum texto cita documento interno ou o fornecedor de origem', () => {
-    expect(all.filter(([, text]) => INTERNAL.some((s) => text.includes(s)))).toEqual([]);
+    expect(all.filter(([, text]) => INTERNAL.some((re) => re.test(text)))).toEqual([]);
   });
 
   it('a heurística pega português e deixa passar inglês e nomes próprios', () => {
     expect(PORTUGUESE.test(quoted('Não modificado (If-None-Match)'))).toBe(true);
     expect(PORTUGUESE.test(quoted('Jogos do time com o escudo'))).toBe(true);
     expect(PORTUGUESE.test(quoted('Time do coração para a busca'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Sala só leitura'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Válido até o fim'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Lances novos na timeline do evento'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('O escudo é usado na lista'))).toBe(true);
     expect(PORTUGUESE.test(quoted('Do not store it: request a new one when it expires.'))).toBe(false);
     expect(PORTUGUESE.test(quoted('Level: `national` (Série A to D, Copa do Brasil).'))).toBe(false);
     expect(PORTUGUESE.test(quoted('Finds Palmeiras through the nickname "Verdão".'))).toBe(false);
     expect(PORTUGUESE.test(quoted('See https://github.com/f1db/f1db.'))).toBe(false);
+  });
+
+  it('a lista de bastidores pega issue, arquivo, tabela e documento interno', () => {
+    const hit = (text: string) => INTERNAL.some((re) => re.test(text));
+    expect(hit('Reactions (#967) once per second')).toBe(true);
+    expect(hit('See docs/runbooks/chaves.md')).toBe(true);
+    expect(hit('Defined in where-to-watch.ts')).toBe(true);
+    expect(hit('Read from core.provider_map')).toBe(true);
+    expect(hit('Ready-to-use CSS: `linear-gradient(9deg, #000 0%, <primary> 100%)`.')).toBe(false);
+    expect(hit('Missing or invalid key (INVALID_KEY)')).toBe(false);
   });
 });
 

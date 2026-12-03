@@ -271,7 +271,7 @@ export const EventStake = z
     }),
     salient: z.boolean().meta({
       description:
-        "Is among the team's 3 most relevant codes in this phase (salience). Always `true` without " +
+        "Is among the team's up to 3 most relevant codes in this phase (salience). Always `true` without " +
         '`?stakes=all`.',
       example: true,
     }),

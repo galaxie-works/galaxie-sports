@@ -485,6 +485,31 @@ export default defineMessages(
         realtime: { name: 'Tempo real', description: 'SSE e webhooks assinados.' },
         mirror: { name: 'Espelho', description: 'Espelho compatível com o formato do fornecedor de origem.' },
         account: { name: 'Conta', description: 'Autoatendimento do contrato: plano, chaves e uso.' },
+        fan: {
+          name: 'Torcedor',
+          description:
+            'Identidade do torcedor nos módulos de engajamento: token curto emitido pelo seu servidor, Perfil e exclusão.',
+        },
+        liveChat: {
+          name: 'Chat ao vivo',
+          description:
+            'Sala da partida: uma sala por partida e por cliente. Ler não exige login; só torcedor 18+ escreve, com o token do torcedor.',
+        },
+        communities: {
+          name: 'Comunidades',
+          description:
+            'Sua rede social privada de torcedores: uma Comunidade por esporte, competição, time ou atleta. Tudo com o token do torcedor; quem não é membro vê só a vitrine.',
+        },
+        gamification: {
+          name: 'Gamificação',
+          description:
+            'Palpites individuais e um Ranking por cliente e país, com o token do torcedor. Palpitar é sempre grátis e nunca depende de compra.',
+        },
+        equestrian: {
+          name: 'Hipismo',
+          description:
+            'Atletas, cavalos, competições, resultados, percursos e rankings. Ainda não está à venda: o licenciamento com a FEI e as federações está em andamento.',
+        },
         other: { name: 'Outros', description: 'Outras operações.' },
       },
     },
@@ -964,6 +989,31 @@ export default defineMessages(
           realtime: { name: 'Real time', description: 'SSE and signed webhooks.' },
           mirror: { name: 'Mirror', description: 'Mirror compatible with the upstream provider format.' },
           account: { name: 'Account', description: 'Contract self-service: plan, keys and usage.' },
+          fan: {
+            name: 'Fan',
+            description:
+              'Fan identity in the engagement modules: short-lived token issued by your server, Profile and deletion.',
+          },
+          liveChat: {
+            name: 'Live chat',
+            description:
+              'Match room: one room per match and per client. Reading does not require login; only fans aged 18+ can write, with the fan token.',
+          },
+          communities: {
+            name: 'Communities',
+            description:
+              'Your private social network for fans: one Community per sport, competition, team or athlete. Everything uses the fan token; non-members only see the showcase.',
+          },
+          gamification: {
+            name: 'Gamification',
+            description:
+              'Individual Predictions and a single Ranking per client and country, with the fan token. Predicting is always free and never depends on a purchase.',
+          },
+          equestrian: {
+            name: 'Equestrian',
+            description:
+              'Athletes, horses, competitions, results, rounds and rankings. Not yet commercially available: licensing with the FEI and the national federations is in progress.',
+          },
           other: { name: 'Other', description: 'Other operations.' },
         },
       },
@@ -1456,6 +1506,31 @@ export default defineMessages(
             description: 'Espejo compatible con el formato del proveedor de origen.',
           },
           account: { name: 'Cuenta', description: 'Autogestión del contrato: plan, claves y uso.' },
+          fan: {
+            name: 'Hincha',
+            description:
+              'Identidad del hincha en los módulos de engagement: token corto emitido por tu servidor, Perfil y eliminación.',
+          },
+          liveChat: {
+            name: 'Chat en vivo',
+            description:
+              'Sala del partido: una sala por partido y por cliente. Leer no requiere login; solo hinchas mayores de 18 escriben, con el token del hincha.',
+          },
+          communities: {
+            name: 'Comunidades',
+            description:
+              'Tu red social privada de hinchas: una Comunidad por deporte, competición, equipo o atleta. Todo con el token del hincha; quien no es miembro solo ve la vitrina.',
+          },
+          gamification: {
+            name: 'Gamificación',
+            description:
+              'Pronósticos individuales y un único Ranking por cliente y país, con el token del hincha. Pronosticar es siempre gratis y nunca depende de una compra.',
+          },
+          equestrian: {
+            name: 'Hípica',
+            description:
+              'Atletas, caballos, competiciones, resultados, recorridos y rankings. Todavía no está a la venta: la licencia con la FEI y las federaciones nacionales está en curso.',
+          },
           other: { name: 'Otros', description: 'Otras operaciones.' },
         },
       },

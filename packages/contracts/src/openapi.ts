@@ -211,7 +211,7 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
         name: 'Search',
         description: 'Global search across teams, competitions, matches, people, stadiums and countries.',
       },
-      { name: 'Mirror', description: 'Compatibility mirror of a widely used football data API format.' },
+      { name: 'Mirror', description: 'Compatibility mirror of a widely used sports data API format.' },
       { name: 'Where to watch', description: 'Broadcast options per event × country.' },
       {
         name: 'Related content',
@@ -761,7 +761,7 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
         get: {
           summary: 'Compatibility mirror',
           description:
-            'Same relative URL, parameters and envelope as the mirrored football data API format (the ' +
+            'Same relative URL, parameters and envelope as the mirrored sports data API format (the ' +
             'endpoint may contain slashes, e.g. `fixtures/headtohead`). Served from our database: when ' +
             'data is missing, it returns `results: 0` with `x-galaxie-source: miss` and schedules a ' +
             'backfill.',

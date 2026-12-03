@@ -69,6 +69,11 @@ export const REFERENCE_TAGS = {
   'Real time': 'realtime',
   Mirror: 'mirror',
   Account: 'account',
+  Fan: 'fan',
+  'Live chat': 'liveChat',
+  Communities: 'communities',
+  Gamification: 'gamification',
+  Equestrian: 'equestrian',
   Outros: 'other',
 } as const satisfies Record<string, keyof Dictionary['docs']['reference']['tags']>;
 
