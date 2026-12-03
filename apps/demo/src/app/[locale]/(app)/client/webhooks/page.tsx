@@ -1,4 +1,4 @@
-import { listTenantWebhooks, MAX_WEBHOOKS_PER_TENANT, PLANS_WITHOUT_REALTIME } from '@galaxie/db/webhooks';
+import { listTenantWebhooks, PLANS_WITHOUT_REALTIME } from '@galaxie/db/webhooks';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
@@ -10,6 +10,7 @@ import { WebhooksPanel } from '@/components/client/webhooks-panel';
 import { CosmosHelpSlot } from '@/components/cosmos/integration-help-slot';
 import { WebhookReceiver } from '@/components/cosmos/integration-help';
 import { builderDb } from '@/lib/builder/store';
+import { tenantLimitOf } from '@/lib/client/entitlements';
 import { webhookSecrets, webhookTopicChoices } from '@/lib/client/webhooks';
 import { getLocale, getT, getTimeZone } from '@/lib/i18n/server';
 
@@ -28,6 +29,8 @@ async function Webhooks() {
         const { tenant } = ctx;
         // O tenant vem da sessão (ClientArea): o cliente só vê e muda os webhooks dele.
         const rows = await listTenantWebhooks(builderDb(), tenant.id);
+        // teto de endpoints dos direitos do tenant (faixa core_data.webhooks, #1449)
+        const max = await tenantLimitOf(tenant.id, 'webhooks');
         // só os tópicos emitidos dos módulos ligados no tenant (registro de tópicos, #1023)
         const { options, labels } = webhookTopicChoices(tenant.modules, locale);
         return (
@@ -54,7 +57,7 @@ async function Webhooks() {
               topicLabels={labels}
               planAllows={!(PLANS_WITHOUT_REALTIME as readonly string[]).includes(tenant.plan)}
               available={webhookSecrets() !== null}
-              max={MAX_WEBHOOKS_PER_TENANT}
+              max={max}
               timeZone={timeZone}
             />
             {/* Cosmos (#1007): por que as entregas falham, e o receptor com a verificação da assinatura */}
