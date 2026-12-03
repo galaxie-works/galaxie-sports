@@ -59,6 +59,14 @@ const PERSONAL_SCHEMAS: readonly string[] = ['fan', 'chat', 'game', 'community']
  */
 export const PRIVATE_TABLES: readonly string[] = ['chat.access_log'];
 
+/**
+ * Colunas que o UPDATE alcança numa tabela privada (o resto fica intocável para todo papel): na do registro de acesso,
+ * só a guarda da exportação judicial; IP, navegador, hora e prazo de expurgo nunca mudam depois de gravados.
+ */
+export const PRIVATE_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'chat.access_log': ['legal_hold_until'],
+};
+
 /** Tabelas do schema `game` que a API escreve; `game.audit_log` fica fora (só acréscimo). */
 const GAME_API_WRITE = [
   'game.program',
@@ -565,7 +573,11 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
           if (!exists[0]!.ok) continue;
           await tx`revoke all on ${tx(schema)}.${tx(table!)} from ${r}`;
           const privileges = privateTablePrivileges(ROLE_GRANTS[service], scope);
-          if (privileges.length) await grantTable(schema, table!, privileges.join(', '));
+          const columns = PRIVATE_UPDATE_COLUMNS[scope];
+          const tableWide = columns ? privileges.filter((p) => p !== 'update') : privileges;
+          if (tableWide.length) await grantTable(schema, table!, tableWide.join(', '));
+          if (columns && privileges.includes('update'))
+            await tx`grant update (${tx(columns as string[])}) on ${tx(schema)}.${tx(table!)} to ${r}`;
         }
       }
       // tabela que a demo criar depois no demo_auth: o cursor do change feed já foi criado acima

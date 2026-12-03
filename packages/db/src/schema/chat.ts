@@ -326,6 +326,9 @@ export const chatLegalExport = chat.table(
     decisionNote: text('decision_note'),
     /** Linhas no arquivo da última geração (a geração em si fica na trilha da equipe). */
     exportedRows: integer('exported_rows'),
+    /** Quem tirou o arquivo pela última vez (`galaxie:<id>`) e quando. */
+    generatedBy: text('generated_by'),
+    generatedAt: timestamp('generated_at', { withTimezone: true }),
     purgeAt: timestamp('purge_at', { withTimezone: true }).notNull(),
   },
   (t) => [

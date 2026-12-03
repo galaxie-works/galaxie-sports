@@ -5,6 +5,8 @@
 export const LEGAL_EXPORT_LIMITS = { caseRef: 120, authority: 200, note: 1_000 } as const;
 /** Quanto o pedido preserva o registro de acesso e as mensagens do período (prorrogável por pedido novo). */
 export const LEGAL_EXPORT_HOLD_DAYS = 365;
+/** Teto de linhas por fonte (acesso, mensagens) num arquivo; acima disso o pedido precisa de períodos menores. */
+export const LEGAL_EXPORT_MAX_ROWS = 100_000;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -74,7 +76,9 @@ const CSV_HEADER = [
 /** Campo CSV: aspas quando precisa; fórmula de planilha neutralizada (texto do torcedor nunca vira fórmula). */
 export function csvField(value: string | null): string {
   if (value === null) return '';
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // também com espaço antes e nas formas largas (＝＋－＠), que algumas planilhas ainda avaliam
+  const safe =
+    /^[\s\u3000]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(value) || /^[\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

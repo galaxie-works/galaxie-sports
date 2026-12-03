@@ -69,6 +69,10 @@ describe('csvField', () => {
     ['+1', "'+1"],
     ['-1', "'-1"],
     ['@soma', "'@soma"],
+    [' =1+1', "' =1+1"],
+    ['＝SOMA(A1)', "'＝SOMA(A1)"],
+    ['\tx', "'\tx"],
+    ['olá -1', 'olá -1'],
   ])('%j vira %j', (v, out) => {
     expect(csvField(v)).toBe(out);
   });

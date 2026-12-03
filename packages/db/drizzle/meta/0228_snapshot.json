@@ -1,5 +1,5 @@
 {
-  "id": "9496e36b-ba33-4fdb-b2ec-4fb6c21403b2",
+  "id": "24c8552c-8664-460a-a9f3-898a40d36b33",
   "prevId": "59da97c1-ae23-4772-85ab-51c389184ee2",
   "version": "7",
   "dialect": "postgresql",
@@ -24384,6 +24384,18 @@
         "exported_rows": {
           "name": "exported_rows",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_by": {
+          "name": "generated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

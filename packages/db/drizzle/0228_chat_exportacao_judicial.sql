@@ -15,6 +15,8 @@ CREATE TABLE "chat"."legal_export" (
 	"decided_at" timestamp with time zone,
 	"decision_note" text,
 	"exported_rows" integer,
+	"generated_by" text,
+	"generated_at" timestamp with time zone,
 	"purge_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "legal_export_pkey" PRIMARY KEY("tenant_id","id"),
 	CONSTRAINT "legal_export_status" CHECK (status in ('pending', 'delivered', 'rejected')),

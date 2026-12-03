@@ -4,7 +4,7 @@
  */
 import { pool } from '@/lib/auth/db';
 
-import { mergeLegalExportRows, type LegalExportRow } from './legal-export-utils';
+import { LEGAL_EXPORT_MAX_ROWS, mergeLegalExportRows, type LegalExportRow } from './legal-export-utils';
 
 export interface LegalExportRequest {
   id: string;
@@ -92,9 +92,12 @@ export async function readLegalExport(tenantId: string, id: string): Promise<Leg
   return rows[0] ? view(rows[0]) : null;
 }
 
-/** Registro de acesso e mensagens do torcedor no período do pedido, numa lista só, por hora. */
-export async function legalExportRows(req: LegalExportRequest): Promise<LegalExportRow[]> {
-  const args = [req.tenantId, req.profileId, req.periodFrom, req.periodTo];
+/**
+ * Registro de acesso e mensagens do torcedor no período do pedido, numa lista só, por hora. `null` quando passa do teto
+ * de um arquivo: o arquivo nunca sai cortado calado (a equipe pede ao Dono períodos menores).
+ */
+export async function legalExportRows(req: LegalExportRequest): Promise<LegalExportRow[] | null> {
+  const args = [req.tenantId, req.profileId, req.periodFrom, req.periodTo, LEGAL_EXPORT_MAX_ROWS + 1];
   const [access, messages] = await Promise.all([
     pool.query<{
       kind: 'message' | 'reaction';
@@ -106,7 +109,7 @@ export async function legalExportRows(req: LegalExportRequest): Promise<LegalExp
     }>(
       `select kind, at, host(ip) as ip, user_agent, event_id, message_id from chat.access_log
         where tenant_id = $1 and profile_id = $2 and at >= $3 and at < $4
-        order by at limit 100000`,
+        order by at limit $5`,
       args,
     ),
     pool.query<{ id: string; at: Date; body: string; visibility: string; event_id: string | null }>(
@@ -114,10 +117,11 @@ export async function legalExportRows(req: LegalExportRequest): Promise<LegalExp
          from chat.message m
          left join chat.room r on r.tenant_id = m.tenant_id and r.id = m.room_id
         where m.tenant_id = $1 and m.profile_id = $2 and m.created_at >= $3 and m.created_at < $4
-        order by m.created_at limit 100000`,
+        order by m.created_at limit $5`,
       args,
     ),
   ]);
+  if (access.rows.length > LEGAL_EXPORT_MAX_ROWS || messages.rows.length > LEGAL_EXPORT_MAX_ROWS) return null;
   return mergeLegalExportRows(
     access.rows.map((a) => ({
       kind: a.kind,

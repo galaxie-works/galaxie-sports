@@ -5,6 +5,7 @@ import {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
   PRIVATE_TABLES,
+  PRIVATE_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -123,7 +124,8 @@ describe('papéis por serviço', () => {
                  has_table_privilege(${role}, ${`${t.schema}.${t.name}`}, 'truncate') as trunc`;
         const name = `${t.schema}.${t.name}`;
         const w = covers(write, t);
-        const u = w || modify.includes(name) || update.includes(name);
+        // UPDATE só de coluna (PRIVATE_UPDATE_COLUMNS) não aparece como UPDATE da tabela: conferido no teste dela
+        const u = (w || modify.includes(name) || update.includes(name)) && !PRIVATE_UPDATE_COLUMNS[name];
         const i = w || modify.includes(name) || append.includes(name);
         const d = w || prune.includes(name);
         const r = i || d || covers(read, t);
@@ -145,7 +147,15 @@ describe('papéis por serviço', () => {
     expect(await priv('api', 'update')).toBe(false);
     // a demo lê e põe a guarda da exportação judicial, sem criar nem apagar linha
     expect(await priv('demo', 'select')).toBe(true);
-    expect(await priv('demo', 'update')).toBe(true);
+    // UPDATE só na coluna da guarda: IP, navegador, hora e prazo de expurgo ficam como gravados
+    expect(await priv('demo', 'update')).toBe(false);
+    const col = async (column: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_column_privilege(${roleName('demo', prefix)}, 'chat.access_log', ${column}, 'update') as ok`;
+      return row!.ok;
+    };
+    expect(await col('legal_hold_until')).toBe(true);
+    for (const column of ['ip', 'user_agent', 'at', 'purge_at']) expect(await col(column)).toBe(false);
     expect(await priv('demo', 'insert')).toBe(false);
     expect(await priv('demo', 'delete')).toBe(false);
     for (const service of ['agents', 'ingestor', 'live'] as const)

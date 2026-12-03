@@ -121,11 +121,13 @@ export const generateLegalExportAction = withStaffAudit(
     if (!req) return { ok: false, error: D.errors.notFound };
     if (req.status === 'rejected') return { ok: false, error: D.legalExport.rejectedAlready };
     const rows = await legalExportRows(req);
-    await pool.query(`update chat.legal_export set exported_rows = $3 where tenant_id = $1 and id = $2`, [
-      req.tenantId,
-      req.id,
-      rows.length,
-    ]);
+    if (!rows) return { ok: false, error: D.legalExport.tooMany };
+    // quem tirou o arquivo e quando ficam no pedido (vale também no tenant da Galaxie, onde não há registro de equipe)
+    await pool.query(
+      `update chat.legal_export set exported_rows = $3, generated_by = $4, generated_at = now()
+        where tenant_id = $1 and id = $2`,
+      [req.tenantId, req.id, rows.length, `galaxie:${ctx!.userId}`],
+    );
     return {
       ok: true,
       filename: legalExportFilename(req.caseRef, req.requestedAt),
@@ -168,17 +170,27 @@ export const decideLegalExportAction = withStaffAudit(
       const row = rows[0];
       if (!row) return false;
       if (input.status === 'rejected') {
-        // solta só a guarda que este pedido pôs (outra guarda, de outro pedido ou de abuso infantil, tem outra data)
+        // devolve a cada linha a maior guarda que ainda vale sem este pedido: a de outro pedido que cobre a mesma hora
+        // e, na mensagem, a do caso de moderação (abuso infantil, #1289). Só mexe onde a guarda é a deste pedido
         await tx.execute(sql`
-          update chat.access_log set legal_hold_until = null
-           where tenant_id = ${tenantId} and profile_id = ${row.profile_id}
-             and at >= ${row.from}::timestamptz and at < ${row.to}::timestamptz
-             and legal_hold_until = ${row.hold}::timestamptz`);
+          update chat.access_log a set legal_hold_until = (
+                   select max(e.hold_until) from chat.legal_export e
+                    where e.tenant_id = a.tenant_id and e.profile_id = a.profile_id and e.id <> ${id}
+                      and e.status <> 'rejected' and a.at >= e.period_from and a.at < e.period_to)
+           where a.tenant_id = ${tenantId} and a.profile_id = ${row.profile_id}
+             and a.at >= ${row.from}::timestamptz and a.at < ${row.to}::timestamptz
+             and a.legal_hold_until = ${row.hold}::timestamptz`);
         await tx.execute(sql`
-          update chat.message set legal_hold_until = null
-           where tenant_id = ${tenantId} and profile_id = ${row.profile_id}
-             and created_at >= ${row.from}::timestamptz and created_at < ${row.to}::timestamptz
-             and legal_hold_until = ${row.hold}::timestamptz`);
+          update chat.message m set legal_hold_until = greatest(
+                   (select max(e.hold_until) from chat.legal_export e
+                     where e.tenant_id = m.tenant_id and e.profile_id = m.profile_id and e.id <> ${id}
+                       and e.status <> 'rejected' and m.created_at >= e.period_from and m.created_at < e.period_to),
+                   (select max(c.legal_hold_until) from engage.moderation_case c
+                     where c.tenant_id = m.tenant_id and c.module = 'chat' and c.target_type = 'message'
+                       and c.target_id = m.id::text))
+           where m.tenant_id = ${tenantId} and m.profile_id = ${row.profile_id}
+             and m.created_at >= ${row.from}::timestamptz and m.created_at < ${row.to}::timestamptz
+             and m.legal_hold_until = ${row.hold}::timestamptz`);
         await tx.execute(sql`
           update chat.legal_export set hold_until = now() where tenant_id = ${tenantId} and id = ${id}`);
       }
