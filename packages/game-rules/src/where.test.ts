@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import {
+  KNOCKOUT_STAGES,
+  inLocalWindow,
+  localClock,
+  momentMatches,
+  ruleMatches,
+  whereMatches,
+  whereSupported,
+  type FootballMatch,
+  type WhereContext,
+} from './index.js';
+
+const FAV = 'f0000000-0000-0000-0000-000000000000';
+const OPP = 'o0000000-0000-0000-0000-000000000000';
+const ctx = (over: Partial<WhereContext> = {}): WhereContext => ({
+  sport: 'football',
+  competitionType: 'cup',
+  stageKind: 'semi_final',
+  derby: false,
+  participants: [FAV, OPP],
+  favoriteTeamId: FAV,
+  // 23:30 em São Paulo (UTC-3) de sábado, 02:30 UTC de domingo
+  startsAt: new Date('2026-11-01T02:30:00Z'),
+  timeZone: 'America/Sao_Paulo',
+  ...over,
+});
+
+describe('filtros where (#1279)', () => {
+  it('valida chaves e formatos', () => {
+    expect(whereSupported({ sport: ['football'], stage: ['knockout'], derby: true })).toBe(true);
+    expect(whereSupported({ local_hour: { from: '22:00', to: '02:00' }, weekday: ['sat', 'sun'] })).toBe(
+      true,
+    );
+    expect(whereSupported({ local_hour: { from: '25:00', to: '02:00' } })).toBe(false);
+    expect(whereSupported({ weekday: ['sabado'] })).toBe(false);
+    expect(whereSupported({ derby: false })).toBe(false);
+    expect(whereSupported({ altitude: 3000 })).toBe(false);
+    expect(whereSupported(['sport'])).toBe(false);
+  });
+
+  it('hora e dia locais no fuso do programa, não em UTC', () => {
+    expect(localClock(ctx().startsAt, 'America/Sao_Paulo')).toEqual({
+      minutes: 23 * 60 + 30,
+      weekday: 'sat',
+    });
+    expect(localClock(ctx().startsAt, 'UTC')).toEqual({ minutes: 2 * 60 + 30, weekday: 'sun' });
+    expect(whereMatches({ weekday: ['sat'] }, ctx())).toBe(true);
+    expect(whereMatches({ weekday: ['sat'] }, ctx({ timeZone: 'UTC' }))).toBe(false);
+    expect(whereMatches({ local_hour: { from: '23:00', to: '23:59' } }, ctx())).toBe(true);
+    expect(
+      whereMatches({ local_hour: { from: '23:00', to: '23:59' } }, ctx({ timeZone: 'Asia/Tokyo' })),
+    ).toBe(false);
+  });
+
+  it('janela que cruza a meia-noite', () => {
+    expect(inLocalWindow(23 * 60 + 30, '22:00', '02:00')).toBe(true);
+    expect(inLocalWindow(60, '22:00', '02:00')).toBe(true);
+    // meio aberta: 02:00 já está fora, e o jogo às 06:00 conta só na janela que começa às 06:00
+    expect(inLocalWindow(2 * 60, '22:00', '02:00')).toBe(false);
+    expect(inLocalWindow(6 * 60, '00:00', '06:00')).toBe(false);
+    expect(inLocalWindow(6 * 60, '06:00', '12:00')).toBe(true);
+    expect(inLocalWindow(12 * 60, '22:00', '02:00')).toBe(false);
+    const late = { local_hour: { from: '22:00', to: '02:00' } };
+    expect(whereMatches(late, ctx())).toBe(true);
+    // 02:30 em UTC: meia hora depois do fim da janela
+    expect(whereMatches(late, ctx({ timeZone: 'UTC' }))).toBe(false);
+    // 01:30 em Bogotá (UTC-5) no jogo das 06:30 UTC
+    expect(
+      whereMatches(late, ctx({ timeZone: 'America/Bogota', startsAt: new Date('2026-11-01T06:30:00Z') })),
+    ).toBe(true);
+    expect(whereMatches(late, ctx({ timeZone: 'Asia/Tokyo' }))).toBe(false);
+  });
+
+  it('knockout cobre todas as fases eliminatórias do normalizador', () => {
+    for (const stageKind of KNOCKOUT_STAGES)
+      expect(whereMatches({ stage: ['knockout'] }, ctx({ stageKind }))).toBe(true);
+    expect(whereMatches({ stage: ['knockout'] }, ctx({ stageKind: 'group' }))).toBe(false);
+    expect(whereMatches({ stage: ['knockout'] }, ctx({ stageKind: null }))).toBe(false);
+    expect(whereMatches({ stage: ['final'] }, ctx({ stageKind: 'final' }))).toBe(true);
+    expect(whereMatches({ stage: ['final'] }, ctx())).toBe(false);
+  });
+
+  it('esporte, competição, clássico e time do coração em campo', () => {
+    expect(whereMatches({ sport: ['football'], competition_type: ['cup'] }, ctx())).toBe(true);
+    expect(whereMatches({ sport: ['basketball'] }, ctx())).toBe(false);
+    expect(whereMatches({ competition_type: ['league'] }, ctx())).toBe(false);
+    expect(whereMatches({ competition_type: ['cup'] }, ctx({ competitionType: null }))).toBe(false);
+    expect(whereMatches({ derby: true }, ctx())).toBe(false);
+    expect(whereMatches({ derby: true }, ctx({ derby: true }))).toBe(true);
+    expect(whereMatches({ favorite_playing: true }, ctx())).toBe(true);
+    expect(whereMatches({ favorite_playing: true }, ctx({ favoriteTeamId: 'outro' }))).toBe(false);
+    expect(whereMatches({ favorite_playing: true }, ctx({ favoriteTeamId: null }))).toBe(false);
+  });
+
+  it('sem where conta como antes; com where, só com contexto', () => {
+    expect(whereMatches(undefined, undefined)).toBe(true);
+    expect(whereMatches({}, undefined)).toBe(true);
+    expect(whereMatches({ derby: true }, undefined)).toBe(false);
+    const rule = { input: 'participation', action: 'watched', where: { favorite_playing: true } } as const;
+    const watched = { type: 'participation', action: 'watched', sport: 'football' } as const;
+    expect(ruleMatches(rule, watched)).toBe(false);
+    expect(ruleMatches(rule, { ...watched, context: ctx() })).toBe(true);
+    expect(ruleMatches(rule, { ...watched, context: ctx({ favoriteTeamId: 'outro' }) })).toBe(false);
+  });
+
+  it('momento respeita o where', () => {
+    const match: FootballMatch = {
+      sport: 'football',
+      status: 'finished',
+      statusDetail: 'FT',
+      score: { home: 1, away: 0 },
+      participants: [
+        { participantId: FAV, side: 'home' },
+        { participantId: OPP, side: 'away' },
+      ],
+      incidents: [
+        {
+          sequence: 1,
+          minute: 10,
+          extra: null,
+          type: 'goal',
+          detail: null,
+          participantId: FAV,
+          personId: null,
+        },
+      ],
+      stateLog: [],
+    };
+    const fan = { favoriteTeamId: FAV, presence: [], presentMs: 100, eventMs: 100 };
+    const r = {
+      input: 'moment',
+      fact: 'football.result',
+      params: { team: 'favorite', outcome: 'win' },
+    } as const;
+    expect(momentMatches(r, match, fan)).toBe(true);
+    expect(momentMatches({ ...r, where: { derby: true } }, match, fan)).toBe(false);
+    expect(momentMatches({ ...r, where: { derby: true } }, match, fan, ctx({ derby: true }))).toBe(true);
+  });
+});

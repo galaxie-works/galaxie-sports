@@ -28,6 +28,7 @@ import {
   type FanPointsReason,
   type FanPointsSource,
 } from './schema/fan.js';
+import { awardTriggerPrizes } from './game-campaigns.js';
 import { isProfileFrozen } from './game-fraud.js';
 import { publishWebhookEvent } from './webhooks.js';
 
@@ -304,6 +305,16 @@ async function announceLevel(
              where min_points > ${before} and min_points <= ${after}
              order by min_points desc limit 1) n`);
   if (!row || row.level === null) return;
+  // Prêmios presos a Nível (#945): todos os Níveis cruzados neste crédito, não só o mais alto
+  const crossed = await tx.execute<{ level: number }>(sql`
+    select level from game.level_def where min_points > ${before} and min_points <= ${after}`);
+  await awardTriggerPrizes(tx, {
+    tenantId: key.tenantId,
+    programCountry: key.programCountry,
+    profileId: key.profileId,
+    trigger: 'level',
+    levels: crossed.map((r) => Number(r.level)),
+  });
   await publishWebhookEvent(tx, {
     tenantId: key.tenantId,
     topic: 'game.level.reached',

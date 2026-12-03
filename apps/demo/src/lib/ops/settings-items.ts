@@ -83,6 +83,8 @@ export const SETTINGS_ITEMS = [
   { id: 'terms', href: '/settings/terms', group: 'conformidade', soon: { href: issue(1022) } },
   // Dados
   { id: 'crests', href: '/settings/crests', group: 'dados' },
+  // Correções de jogos (#1690): status e placar corrigidos à mão, que a reingestão não desfaz
+  { id: 'corrections', href: '/settings/corrections', group: 'dados' },
   { id: 'mirror', href: '/settings/mirror', group: 'dados' },
   // Módulos por esporte e tier (docs/03 §11.6): o liga/desliga de cada dado por esporte e tier, com o custo de cota
   { id: 'modules', href: '/settings/modules', group: 'dados' },
@@ -121,7 +123,7 @@ export const SETTINGS_ITEMS = [
 
 export type SettingsItem = (typeof SETTINGS_ITEMS)[number];
 export type SettingsItemId = SettingsItem['id'];
-/** Item ativo no menu: um dos 45 ou o Início. */
+/** Item ativo no menu: um dos 47 ou o Início. */
 export type SettingsNavId = SettingsItemId | typeof SETTINGS_HOME.id;
 
 type SoonItem = Extract<SettingsItem, { soon: SoonInfo }>;

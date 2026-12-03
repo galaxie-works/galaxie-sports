@@ -12,6 +12,7 @@ import {
   CalendarClock,
   Clapperboard,
   DatabaseBackup,
+  FilePen,
   FileText,
   Flag,
   Gauge,
@@ -87,7 +88,7 @@ import {
 } from '@/lib/ops/settings-items';
 
 export { SETTINGS_ITEMS as SETTINGS_NAV, SETTINGS_NAV_GROUPS, type SettingsNavGroupId };
-/** Área ativa de uma página de Ajustes (um dos 46 itens ou o Início). */
+/** Área ativa de uma página de Ajustes (um dos 47 itens ou o Início). */
 export type SettingsSectionId = SettingsNavId;
 
 /** Ícone de cada item do menu de Ajustes. */
@@ -112,6 +113,7 @@ export const SETTINGS_ICONS: Record<SettingsNavId, NavIcon> = {
   secondAppeal: Scale,
   terms: FileText,
   crests: Shield,
+  corrections: FilePen,
   mirror: DatabaseBackup,
   modules: ToggleRight,
   provider: Server,

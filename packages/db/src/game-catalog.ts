@@ -81,6 +81,8 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.score.breakdown.hits': 'core.event.score -> breakdown -> <lado> -> hits',
   'event.derby_id': 'core.event.derby_id',
   'event.participants': 'core.event_participant (participant_id, side, position)',
+  'event.participants.result.winner':
+    'core.event_participant.result -> winner (vencedor marcado pelo fornecedor)',
   'event.state_log': 'core.event_state_log (to_status, occurred_at)',
   'event.incidents.type=goal': "core.event_incident.type = 'goal'",
   'event.incidents.type=own_goal': "core.event_incident.type = 'own_goal'",
@@ -103,34 +105,139 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'fan.presence': 'fan.presence_window (started_at..last_seen_at por jogo)',
   'fan.prediction': 'game.prediction (kind, final_points, full_hit no fechamento)',
   'fan.favorite_team_id': 'fan.profile.favorite_team_id',
+  'fan.favorite_person_id': 'fan.profile.favorite_person_id (piloto ou lutador do coração, #1286)',
+  'fan.time_zone': 'fan.profile.time_zone (fuso IANA do torcedor, #1286)',
   'fan.participation': 'game.participation_daily (action)',
   'program.time_zone': 'game.program.time_zone',
 });
 
 /** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
 const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit']),
-  participation: new Set(['input', 'action']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  participation: new Set(['input', 'action', 'where', 'count']),
 };
+
+/** `count` que o motor lê (`parseCount` do `@galaxie/game-rules`, #1280). */
+const COUNT_DISTINCT = new Set([
+  'competition',
+  'country',
+  'sport',
+  'team',
+  'stage',
+  'season',
+  'month',
+  'weekday',
+]);
+const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction']);
+
+const countGap = (count: unknown): string[] => {
+  if (count === undefined) return [];
+  const c = (count && typeof count === 'object' && !Array.isArray(count) ? count : {}) as Record<
+    string,
+    unknown
+  >;
+  const n = Object.keys(c).length;
+  if (c.mode === 'each' && n === 1) return [];
+  if (c.mode === 'distinct' && n === 2 && COUNT_DISTINCT.has(String(c.key))) return [];
+  if (c.mode === 'streak' && n === 2 && COUNT_STREAK.has(String(c.unit))) return [];
+  return [`count ${JSON.stringify(count)}`];
+};
+
+/** Chaves do `where` que o motor lê (`whereSupported` do `@galaxie/game-rules`, #1279). */
+const WHERE_KEYS: ReadonlySet<string> = new Set([
+  'sport',
+  'competition_type',
+  'stage',
+  'derby',
+  'favorite_playing',
+  'local_hour',
+  'weekday',
+]);
+
+const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const whereStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** O valor da chave tem o formato que `whereSupported` aceita? Mesmo critério do motor, chave a chave. */
+const whereValueOk = (k: string, v: unknown): boolean => {
+  if (k === 'sport' || k === 'competition_type' || k === 'stage') return whereStrings(v);
+  if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
+  if (k === 'derby' || k === 'favorite_playing') return v === true;
+  if (k === 'local_hour') {
+    const h = v as { from?: unknown; to?: unknown } | null;
+    return (
+      !!h &&
+      typeof h === 'object' &&
+      typeof h.from === 'string' &&
+      typeof h.to === 'string' &&
+      WHERE_HHMM.test(h.from) &&
+      WHERE_HHMM.test(h.to)
+    );
+  }
+  return false;
+};
+
+/**
+ * Partes do `where` que o motor não leria: chave desconhecida ou valor fora do formato. Sem isso a regra entraria ativa
+ * e o `whereSupported` a recusaria em toda varredura, sem motivo de inativa.
+ */
+const whereGap = (where: unknown): string[] =>
+  where && typeof where === 'object' && !Array.isArray(where)
+    ? Object.entries(where).flatMap(([k, v]) =>
+        !WHERE_KEYS.has(k) ? [`where.${k}`] : whereValueOk(k, v) ? [] : [`where.${k} malformado`],
+      )
+    : where === undefined
+      ? []
+      : ['where malformado'];
+
+/** Fatos de momento que o motor avalia (`SUPPORTED_MOMENT_FACTS` do `@galaxie/game-rules`, #1277). */
+const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
+  'football.goal',
+  'football.hat_trick',
+  'football.penalty_missed',
+  'football.red_card',
+  'football.var_goal_disallowed',
+  'football.comeback',
+  'football.result',
+  // #1278: placar por período, resultado comum, beisebol, F1 e MMA
+  'score.result',
+  'score.comeback',
+  'score.period',
+  'game.result',
+  'game.comeback',
+  'baseball.no_hitter',
+  'race.result',
+  'fight.result',
+]);
+const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 
 /** Issue que ensina o motor a ler cada parte da regra. */
 const ENGINE_ISSUE: Readonly<Record<string, string>> = {
   moment: 'entrada moment (#1277, #1278)',
-  where: 'filtro where (#1279)',
-  count: 'contagem distinct/streak (#1280)',
 };
 
 /**
  * O que falta no motor para contar esta regra, ou null se ele já conta. O motor ignora chave que não conhece, então
- * ligar uma regra com `where` ou `count` contaria a mais: por isso ela entra inativa até a issue da peça.
+ * ligar uma regra com `count` (ou `where` com chave desconhecida) contaria a mais: por isso ela entra inativa até a
+ * issue da peça.
  */
 export function engineGap(rule: Record<string, unknown>): string | null {
   const input = String(rule.input);
+  if (input === 'moment') {
+    const missing = Object.keys(rule)
+      .filter((k) => !MOMENT_KEYS.has(k))
+      .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+    missing.push(...whereGap(rule.where));
+    if (!MOMENT_FACTS_IN_ENGINE.has(String(rule.fact)))
+      missing.unshift(`o fato ${String(rule.fact)} (#1278)`);
+    return missing.length ? missing.join(', ') : null;
+  }
   const known = ENGINE_KEYS[input];
   if (!known) return ENGINE_ISSUE[input] ?? `entrada ${input}`;
   const missing = Object.keys(rule)
     .filter((k) => !known.has(k))
     .map((k) => ENGINE_ISSUE[k] ?? `chave ${k}`);
+  missing.push(...whereGap(rule.where), ...countGap(rule.count));
   return missing.length ? missing.join(', ') : null;
 }
 

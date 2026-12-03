@@ -97,8 +97,10 @@ carteira.
 `askAssistant` (`assistant-run.ts`) faz a pergunta do começo ao fim, e a rota da demo
 (`api/cliente/cosmos/assistente`) só cuida da sessão e do fluxo em NDJSON:
 
-- **Limites antes de reservar** (`ASSISTANT_LIMITS`): uma pergunta em andamento e 10 por minuto por pessoa, 60 por
-  minuto por tenant, e no máximo 25% do teto diário de segurança da Cosmos gasto por um tenant no assistente.
+- **Limites antes de reservar**: uma pergunta em andamento por pessoa (`ASSISTANT_LIMITS`, no código) e, em Ajustes →
+  Cosmos (#1442, `settings.limits`, padrões em `@galaxie/runtime-config` `COSMOS_LIMIT_DEFAULTS`), 10 por minuto por
+  pessoa, 60 por minuto por tenant e no máximo 25% do teto diário de segurança da Cosmos gasto por um tenant no
+  assistente. Brandbook, tarefas de uma chamada, estimativas e testes da moderação seguem o mesmo caminho.
 - **Reserva** da estimativa, que cresce com o tamanho da pergunta e do contexto (`expectedOutputTokens`), com prazo
   maior que a duração máxima da rota.
 - **Nada entregue** (falha ou desistência antes do primeiro pedaço): a reserva volta inteira.

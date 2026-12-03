@@ -58,6 +58,21 @@ const HttpsUrl = z
   .refine((s) => s.startsWith('https://'), 'só https')
   .meta({ description: 'Avatar em https.' });
 
+/** Fuso IANA que o runtime conhece (o banco confere o formato; `UTC` vale). */
+const FanTimeZone = z
+  .string()
+  .max(64)
+  .regex(/^[A-Za-z]+(\/[A-Za-z0-9_+-]+){0,2}$/)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'fuso IANA desconhecido')
+  .meta({ example: 'America/Sao_Paulo' });
+
 /** Corpo de `POST /v1/fans/tokens`. Estrito: campo desconhecido é 400. */
 export const FanTokenBody = z
   .strictObject({
@@ -124,6 +139,15 @@ export const FanTokenBody = z
       description: '`store_app` = app de loja (Apple ou Google), onde bloquear torcedor é obrigatório.',
     }),
     favoriteTeamId: z.uuid().optional().meta({ description: 'Time do coração (id do Galaxie).' }),
+    favoritePersonId: z
+      .uuid()
+      .optional()
+      .meta({ description: 'Piloto ou lutador do coração (id do Galaxie do participante).' }),
+    timeZone: FanTimeZone.optional().meta({
+      description:
+        'Fuso IANA do torcedor (ex.: `America/Mexico_City`). Sem ele, a hora local e o dia da semana das Conquistas ' +
+        'usam o fuso do programa do país; com ele, o do torcedor (aproximação: o fuso de agora vale para jogos antigos).',
+    }),
   })
   .meta({ id: 'FanTokenBody' });
 export type FanTokenBody = z.infer<typeof FanTokenBody>;
@@ -187,6 +211,11 @@ export const FanMe = z
       country: z.string(),
       locale: z.string(),
       favorite_team_id: z.uuid().nullable(),
+      favorite_person_id: z.uuid().nullable().meta({ description: 'Piloto ou lutador do coração (#1286).' }),
+      time_zone: z
+        .string()
+        .nullable()
+        .meta({ description: 'Fuso IANA do torcedor; null usa o do programa.' }),
       visibility: FanVisibilityBody,
       minor_protections: z
         .array(
@@ -212,13 +241,22 @@ export const FanMe = z
   .meta({ id: 'FanMe' });
 export type FanMe = z.infer<typeof FanMe>;
 
-/** Corpo de `PATCH /v1/fans/me`: o torcedor muda só a visibilidade e o time do coração. */
+/** Corpo de `PATCH /v1/fans/me`: o torcedor muda a visibilidade, o time e o piloto ou lutador do coração e o fuso. */
 export const FanMePatchBody = z
   .strictObject({
     favoriteTeamId: z.uuid().nullable().optional(),
+    favoritePersonId: z.uuid().nullable().optional(),
+    timeZone: FanTimeZone.nullable().optional(),
     visibility: FanVisibilityBody.optional(),
   })
-  .refine((b) => b.favoriteTeamId !== undefined || b.visibility !== undefined, 'nada para mudar')
+  .refine(
+    (b) =>
+      b.favoriteTeamId !== undefined ||
+      b.favoritePersonId !== undefined ||
+      b.timeZone !== undefined ||
+      b.visibility !== undefined,
+    'nada para mudar',
+  )
   .meta({ id: 'FanMePatchBody' });
 export type FanMePatchBody = z.infer<typeof FanMePatchBody>;
 
