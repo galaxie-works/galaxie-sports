@@ -5,6 +5,7 @@ import {
   newSteps,
   parseAchievementInput,
   ruleMatches,
+  ruleSupported,
   seasonSteps,
   validateSteps,
 } from './index.js';
@@ -40,6 +41,31 @@ describe('motor de Conquistas', () => {
     expect(ruleMatches(byId('predictions.winner'), hit)).toBe(false);
     expect(ruleMatches(byId('predictions.placed'), miss)).toBe(true);
     expect(ruleMatches(byId('loyalty.watched'), hit)).toBe(false);
+  });
+
+  it('regra com parte que o motor ainda não lê nunca conta (where, count, moment)', () => {
+    const hit = {
+      type: 'prediction',
+      kind: 'winner',
+      correct: true,
+      fullHit: false,
+      sport: 'football',
+    } as const;
+    const watched = { type: 'participation', action: 'watched', sport: 'football' } as const;
+    const withWhere = { input: 'prediction', kind: 'winner', correct: true, where: { derby: true } };
+    const withCount = {
+      input: 'participation',
+      action: 'watched',
+      count: { distinct: 'event.competition.id' },
+    };
+    const moment = { input: 'moment', fact: 'goal.stoppage_time', params: {}, presence: 'at_moment' };
+    expect(ruleSupported(withWhere)).toBe(false);
+    expect(ruleSupported(withCount)).toBe(false);
+    expect(ruleSupported(moment)).toBe(false);
+    expect(ruleMatches(withWhere as never, hit)).toBe(false);
+    expect(ruleMatches(withCount as never, watched)).toBe(false);
+    expect(ruleSupported({ input: 'prediction', correct: true, fullHit: true })).toBe(true);
+    expect(ruleMatches({ input: 'participation', action: 'watched' }, watched)).toBe(true);
   });
 
   it('Catálogo: ids únicos, Degraus válidos, Carta por Degrau, textos nos três idiomas', () => {
