@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { KnowledgeBase, LocatedEditorial, LocatedGlossaryTerm } from './load.js';
+import {
+  sportOfKnowledgeFile,
+  type KnowledgeBase,
+  type LocatedEditorial,
+  type LocatedGlossaryTerm,
+} from './load.js';
 import type { ReviewStatus } from './types.js';
 
 /**
@@ -187,7 +192,8 @@ export function buildReviewItems(kb: KnowledgeBase): ReviewItem[] {
       kind: 'competition',
       key: c.entry.slug,
       locale: null,
-      sport: 'football',
+      // todo arquivo de competições começa pelo esporte (teste em load.test.ts); o futebol é só a rede de segurança
+      sport: sportOfKnowledgeFile(c.file) ?? 'football',
       market: null,
       title: c.entry.labels?.['pt-BR'] ?? c.entry.labels?.['es'] ?? c.entry.slug,
       sourceFile: `data/knowledge/${c.file}`,
@@ -259,6 +265,7 @@ export function buildReviewItems(kb: KnowledgeBase): ReviewItem[] {
       kind: 'translation',
       key,
       locale: x.locale,
+      // as traduções ficam em i18n/<idioma>.yaml, sem esporte no caminho: valem o do time ou clássico traduzido
       sport: parent?.sport ?? 'football',
       market: marketOfLocale(x.locale),
       title: parentTitle,

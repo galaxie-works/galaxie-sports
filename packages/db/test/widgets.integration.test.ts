@@ -4,6 +4,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   archiveWidget,
+  BrandThemeLimitError,
   BrandThemeNameTakenError,
   BrandThemeNotFoundError,
   closeDb,
@@ -279,6 +280,18 @@ describe('chaves publicáveis', () => {
     expect(await verifyPublishableKey(db, dev.key)).toBeNull();
   });
 
+  it('teto de temas da marca vindo dos direitos (#1449): o erro cita o limite efetivo', async () => {
+    const [t] = await db
+      .insert(tenant)
+      .values({ slug: 'teto-tema', name: 'Teto', plan: 'fan_experience', modules: ['core_data'] })
+      .returning();
+    const base = { tenantId: t!.id, theme: config.theme, createdBy: 'teste', max: 1 };
+    await saveWidgetTheme(db, { ...base, name: 'um' });
+    const err = await saveWidgetTheme(db, { ...base, name: 'dois' }).catch((e) => e);
+    expect(err).toBeInstanceOf(BrandThemeLimitError);
+    expect(err).toMatchObject({ max: 1, message: 'Limite de 1 temas da marca por tenant.' });
+  });
+
   it('teto de chaves publicáveis ativas por tenant; revogar libera vaga', async () => {
     const [t] = await db
       .insert(tenant)
@@ -298,9 +311,24 @@ describe('chaves publicáveis', () => {
     await expect(
       createPublishableKey(db, { tenantId: t!.id, name: 'extra', allowedOrigins: ['https://t.test'] }),
     ).rejects.toBeInstanceOf(PublishableKeyLimitError);
+    // teto vindo dos direitos (#1449): com 21, mais uma vaga; o erro leva o limite efetivo
+    await createPublishableKey(db, {
+      tenantId: t!.id,
+      name: 'k20',
+      allowedOrigins: ['https://t.test'],
+      max: 21,
+    });
+    await expect(
+      createPublishableKey(db, { tenantId: t!.id, name: 'k21', allowedOrigins: ['https://t.test'], max: 21 }),
+    ).rejects.toMatchObject({ max: 21 });
     expect(await revokePublishableKey(db, t!.id, ids[0]!)).toBe(true);
     await expect(
-      createPublishableKey(db, { tenantId: t!.id, name: 'extra', allowedOrigins: ['https://t.test'] }),
+      createPublishableKey(db, {
+        tenantId: t!.id,
+        name: 'extra',
+        allowedOrigins: ['https://t.test'],
+        max: 21,
+      }),
     ).resolves.toBeDefined();
   });
 
