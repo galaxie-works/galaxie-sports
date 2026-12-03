@@ -453,7 +453,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     keyPrefix: prefix,
     logger: app.log,
     ...(options.chat?.intervalMs ? { intervalMs: options.chat.intervalMs } : {}),
+    // métricas do chat (#980): lotes por modo e o tempo da gravação até a entrega, mensagem a mensagem
+    onDelivered: (batch, _listeners, at) => {
+      metrics.chat.batches.inc({ mode: batch.crowd ? 'crowd' : 'normal' });
+      for (const m of batch.messages) {
+        const created = Date.parse((m as { created_at?: string }).created_at ?? '');
+        if (Number.isFinite(created)) metrics.chat.delivery.observe(Math.max(0, at - created) / 1000);
+      }
+    },
   });
+  metrics.chat.viewers.source = () => chatHub.rooms();
   const chatPeak = options.redis ? new RedisChatPeak(options.redis, prefix) : new MemoryChatPeak();
   // reações (#967): contador no Valkey, comum a todas as instâncias
   const chatReactions = options.redis

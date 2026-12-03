@@ -26,6 +26,31 @@ describe('ChatHub em memória', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('métricas (#980): salas com gente por tenant e a entrega de cada lote de sala do torcedor', async () => {
+    const seen: Array<{ room: string; listeners: number; at: number }> = [];
+    const hub = new ChatHub({
+      now: () => 5_000,
+      onDelivered: (b, listeners, at) => seen.push({ room: b.room, listeners, at }),
+    });
+    const offA = hub.subscribe('t1:j1', () => {});
+    hub.subscribe('t1:j1', () => {});
+    hub.subscribe('t2:j9', () => {});
+    hub.subscribe('react:t1:j1', () => {});
+    hub.subscribe('game:j1', () => {});
+    expect([...hub.rooms()]).toEqual([
+      { tenant: 't1', listeners: 2 },
+      { tenant: 't2', listeners: 1 },
+    ]);
+    await hub.enqueue('t1:j1', msg('a'));
+    await hub.enqueue('game:j1', msg('g'));
+    await hub.enqueue('t3:j1', msg('ninguém ouve'));
+    await hub.broadcast('react:t1:j1', { fire: 1 });
+    await hub.tick();
+    expect(seen).toEqual([{ room: 't1:j1', listeners: 2, at: 5_000 }]);
+    offA();
+    expect([...hub.rooms()][0]).toEqual({ tenant: 't1', listeners: 1 });
+  });
+
   it('since devolve o que faltou e avisa quando saiu do histórico', async () => {
     const hub = new ChatHub({ historySize: 2 });
     for (const id of ['a', 'b', 'c']) {

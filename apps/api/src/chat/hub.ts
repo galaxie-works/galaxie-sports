@@ -87,7 +87,15 @@ export interface ChatHubOptions {
   crowdBytes?: number;
   now?: () => number;
   logger?: { warn(obj: object, msg?: string): void };
+  /**
+   * Métricas (#980): chamado quando um lote de sala do torcedor chega a este processo e alguém ouve. `at` é a hora da
+   * entrega (ms). Lotes de reação (`react:`) e do jogo (`game:`) não passam aqui.
+   */
+  onDelivered?: (batch: ChatBatch, listeners: number, at: number) => void;
 }
+
+/** Sala de mensagens dos torcedores (`<tenant>:<jogo>`), não a das reações nem a do jogo. */
+const isFanRoom = (room: string) => !room.startsWith('react:') && !room.startsWith('game:');
 
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
@@ -249,6 +257,13 @@ export class ChatHub {
     };
   }
 
+  /** Salas dos torcedores com alguém ouvindo neste processo (métricas, #980). */
+  *rooms(): Iterable<{ tenant: string; listeners: number }> {
+    for (const [room, set] of this.listeners)
+      if (set.size && isFanRoom(room))
+        yield { tenant: room.slice(0, room.indexOf(':')), listeners: set.size };
+  }
+
   /** Ouvintes locais (conexões nesta instância) da sala. */
   localListeners(room: string): number {
     return this.listeners.get(room)?.size ?? 0;
@@ -379,7 +394,8 @@ export class ChatHub {
           continue;
         }
         const t = this.now();
-        for (const [r, until] of this.memCrowdUntil) if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
+        for (const [r, until] of this.memCrowdUntil)
+          if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
         if (queue.length >= this.crowdThresholdFor(room)) this.memCrowdUntil.set(room, t + this.crowdHoldMs);
         const crowd = (this.memCrowdUntil.get(room) ?? 0) > t;
         if (!crowd) this.memCrowdUntil.delete(room);
@@ -432,7 +448,13 @@ export class ChatHub {
 
   private dispatch(batch: ChatBatch): void {
     const set = this.listeners.get(batch.room);
-    if (!set) return;
+    if (!set?.size) return;
+    if (this.options.onDelivered && isFanRoom(batch.room))
+      try {
+        this.options.onDelivered(batch, set.size, this.now());
+      } catch (err) {
+        this.options.logger?.warn({ err }, 'chat: métricas do lote falharam');
+      }
     for (const listener of set) {
       try {
         listener(batch);
