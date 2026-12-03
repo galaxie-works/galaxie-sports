@@ -7,7 +7,7 @@
  * Toda escrita grava a linha da auditoria na mesma transação. A auditoria só cresce (gatilho no banco); o expurgo
  * (`purgeModeration`) e a exclusão do torcedor (`eraseModerationContent`) são as únicas exceções.
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { settleAvatarsBeforePurge } from './fan-avatar-public.js';
 import { fanProfile } from './schema/fan.js';
@@ -802,12 +802,14 @@ const AGE_PROOF_MS = AGE_PROOF_DAYS * 86_400_000;
 
 /**
  * Congela a faixa de um Perfil adulto por decisão da equipe (#1376): passa a valer como 13–17 (só lê, reage e palpita)
- * até uma comprovação de idade feita depois do congelamento, como na descida de faixa (#1110). Devolve false se o
- * Perfil não existe ou já não é adulto.
+ * até uma comprovação de idade feita depois do congelamento, como na descida de faixa (#1110). Menor não tem foto
+ * própria (#1107), então a foto sai junto. Com `requestedBefore` (a varredura do prazo), só congela se o pedido ainda
+ * está aberto e venceu: a comprovação que chega fecha o pedido na mesma linha, e a trava da linha ordena as duas.
+ * Devolve false se o Perfil não existe, já não é adulto ou já comprovou.
  */
 export async function freezeAgeByDecision(
   db: Executor,
-  input: { tenantId: string; profileId: string; now: Date },
+  input: { tenantId: string; profileId: string; now: Date; requestedBefore?: Date },
 ): Promise<boolean> {
   const done = await db
     .update(fanProfile)
@@ -817,6 +819,11 @@ export async function freezeAgeByDecision(
       ageProofRequestedAt: null,
       // menor volta ao padrão protetivo (#1107)
       visibility: {},
+      avatarUrl: null,
+      avatarStatus: null,
+      avatarRef: null,
+      avatarHash: null,
+      avatarCheckedAt: null,
       updatedAt: input.now,
     })
     .where(
@@ -825,6 +832,7 @@ export async function freezeAgeByDecision(
         eq(fanProfile.id, input.profileId),
         eq(fanProfile.ageBand, '18plus'),
         isNull(fanProfile.deletedAt),
+        ...(input.requestedBefore ? [lte(fanProfile.ageProofRequestedAt, input.requestedBefore)] : []),
       ),
     )
     .returning({ id: fanProfile.id });
@@ -858,57 +866,46 @@ export async function requestAgeProof(
   return done.length > 0;
 }
 
+/** Corte do prazo: pedido feito até aqui venceu (#1376). */
+export function ageProofCutoff(now: Date): Date {
+  return new Date(now.getTime() - AGE_PROOF_MS);
+}
+
 /**
- * Fecha os pedidos de comprovação vencidos (#1376): quem comprovou depois do pedido (`estimated` ou `verified`) sai do
- * pedido; quem não comprovou congela. Devolve os Perfis de cada lado, para a auditoria e o portão.
+ * Pedidos de comprovação vencidos (#1376), os mais antigos primeiro. A comprovação que chega fecha o pedido na hora
+ * (token do cliente ou fluxo da Galaxie), então pedido aberto e vencido = ninguém comprovou.
  */
-export async function settleAgeProofs(
-  db: Database,
+export async function dueAgeProofs(
+  db: Executor,
   now: Date,
   limit = 200,
-): Promise<{ frozen: { tenantId: string; profileId: string; country: string }[]; proven: number }> {
-  const due = await db
-    .select({
-      tenantId: fanProfile.tenantId,
-      profileId: fanProfile.id,
-      country: fanProfile.country,
-      requestedAt: fanProfile.ageProofRequestedAt,
-      assurance: fanProfile.ageAssurance,
-      assuranceAt: fanProfile.ageAssuranceAt,
-    })
+): Promise<{ tenantId: string; profileId: string; country: string }[]> {
+  return db
+    .select({ tenantId: fanProfile.tenantId, profileId: fanProfile.id, country: fanProfile.country })
     .from(fanProfile)
+    .where(and(lte(fanProfile.ageProofRequestedAt, ageProofCutoff(now)), isNull(fanProfile.deletedAt)))
+    .orderBy(fanProfile.ageProofRequestedAt)
+    .limit(limit);
+}
+
+/** Fecha o pedido vencido de quem já não é adulto (o cliente desceu a faixa): o pedido perde o sentido. */
+export async function dropAgeProofOfMinor(
+  db: Executor,
+  input: { tenantId: string; profileId: string; now: Date },
+): Promise<boolean> {
+  const done = await db
+    .update(fanProfile)
+    .set({ ageProofRequestedAt: null, updatedAt: input.now })
     .where(
       and(
-        lte(fanProfile.ageProofRequestedAt, new Date(now.getTime() - AGE_PROOF_MS)),
-        isNull(fanProfile.deletedAt),
+        eq(fanProfile.tenantId, input.tenantId),
+        eq(fanProfile.id, input.profileId),
+        ne(fanProfile.ageBand, '18plus'),
+        lte(fanProfile.ageProofRequestedAt, ageProofCutoff(input.now)),
       ),
     )
-    .limit(limit);
-  const frozen: { tenantId: string; profileId: string; country: string }[] = [];
-  let proven = 0;
-  for (const p of due) {
-    const ok =
-      (p.assurance === 'estimated' || p.assurance === 'verified') &&
-      p.assuranceAt !== null &&
-      p.requestedAt !== null &&
-      p.assuranceAt.getTime() > p.requestedAt.getTime();
-    if (ok) {
-      await db
-        .update(fanProfile)
-        .set({ ageProofRequestedAt: null, updatedAt: now })
-        .where(and(eq(fanProfile.tenantId, p.tenantId), eq(fanProfile.id, p.profileId)));
-      proven++;
-    } else if (await freezeAgeByDecision(db, { tenantId: p.tenantId, profileId: p.profileId, now })) {
-      frozen.push({ tenantId: p.tenantId, profileId: p.profileId, country: p.country });
-    } else {
-      // já não é adulto (o cliente desceu a faixa): o pedido perde o sentido
-      await db
-        .update(fanProfile)
-        .set({ ageProofRequestedAt: null, updatedAt: now })
-        .where(and(eq(fanProfile.tenantId, p.tenantId), eq(fanProfile.id, p.profileId)));
-    }
-  }
-  return { frozen, proven };
+    .returning({ id: fanProfile.id });
+  return done.length > 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

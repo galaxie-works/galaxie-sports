@@ -14,6 +14,7 @@
 import { AGE_CHECK_MIN_AGE, diditOutcome, type AgeCheckOutcome, type AgeCheckPath } from '@galaxie/engage';
 import {
   auditFanEvent,
+  closeAgeDowngradeCases,
   fanAgeVerification,
   fanGuardianRequest,
   fanProfile,
@@ -313,8 +314,10 @@ export async function applyDiditEvent(
       const [profile] = await tx
         .select({
           ageBand: fanProfile.ageBand,
+          ageBandDetail: fanProfile.ageBandDetail,
           ageFrozenAt: fanProfile.ageFrozenAt,
           ageAssurance: fanProfile.ageAssurance,
+          ageProofRequestedAt: fanProfile.ageProofRequestedAt,
           country: fanProfile.country,
         })
         .from(fanProfile)
@@ -326,34 +329,51 @@ export async function applyDiditEvent(
           ),
         )
         .for('update');
-      // só confirma adulto declarado e solto; nunca rebaixa a comprovação que o Perfil já tem
-      if (
-        profile &&
+      // o cliente declara adulto e a faixa está presa (decisão da equipe no #1376, ou adulto declarado de novo depois
+      // da descida do #1110): a verificação feita agora é a comprovação que solta
+      const unfreeze = profile?.ageFrozenAt != null && profile.ageBandDetail === '18plus';
+      // adulto solto: nunca rebaixa a comprovação que o Perfil já tem; com o pedido da equipe aberto (#1376), a
+      // verificação do mesmo nível também vale, porque é ela que responde ao pedido
+      const assure =
+        profile?.ageFrozenAt === null &&
         profile.ageBand === '18plus' &&
-        profile.ageFrozenAt === null &&
-        RANK[outcome.method] > RANK[profile.ageAssurance]
-      ) {
+        (RANK[outcome.method] > RANK[profile.ageAssurance] ||
+          (profile.ageProofRequestedAt !== null && RANK[outcome.method] >= RANK[profile.ageAssurance]));
+      if (profile && (unfreeze || assure)) {
         await tx
           .update(fanProfile)
           .set({
+            ...(unfreeze ? { ageBand: '18plus' as const, ageFrozenAt: null } : {}),
             ageAssurance: outcome.method,
             ageAssuranceAt: opts.now,
             ageAssuranceProvider: GALAXIE_DIDIT_PROVIDER,
+            ageProofRequestedAt: null,
             updatedAt: sql`now()`,
           })
           .where(and(eq(fanProfile.tenantId, found.tenantId), eq(fanProfile.id, row.profileId)));
         profileUpdated = true;
         const policy = await policyForFan(db, found.tenantId, profile.country);
-        if (policy)
+        if (policy) {
+          const actor = { id: 'galaxie:age-verification', kind: 'system' } as const;
+          const clocks = clocksFrom(policy, opts.now);
           await auditFanEvent(tx, {
             tenantId: found.tenantId,
-            actor: { id: 'galaxie:age-verification', kind: 'system' },
-            action: 'age.assured',
-            clocks: clocksFrom(policy, opts.now),
+            actor,
+            action: unfreeze ? 'age.unfrozen' : 'age.assured',
+            clocks,
             subjectProfileId: row.profileId,
-            reason: 'verificação de idade da Galaxie',
+            reason: unfreeze ? 'age.reassured' : 'verificação de idade da Galaxie',
             rules: { method: outcome.method, provider: GALAXIE_DIDIT_PROVIDER, minAge: AGE_CHECK_MIN_AGE },
           });
+          if (unfreeze)
+            await closeAgeDowngradeCases(tx, {
+              tenantId: found.tenantId,
+              profileId: row.profileId,
+              actor,
+              clocks,
+              now: opts.now,
+            });
+        }
       }
     }
     return { meter, profileUpdated, guardianVerified };

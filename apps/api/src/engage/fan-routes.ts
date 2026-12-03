@@ -185,6 +185,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
           method: body.ageAssurance?.method ?? 'self',
           at: body.ageAssurance ? new Date(body.ageAssurance.at) : null,
           provider: body.ageAssurance?.provider ?? null,
+          dateOnly: body.ageAssurance ? !body.ageAssurance.at.includes('T') : false,
         },
         guardian: {
           status: body.guardian?.status ?? 'none',
@@ -448,16 +449,9 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
 
 /**
  * Prazo da comprovação de idade pedida pela equipe (#1376), enquanto ela não chega: a conta segue igual até lá, e o
- * cliente mostra o aviso com o caminho de comprovar. Comprovação feita depois do pedido encerra o aviso na hora.
+ * cliente mostra o aviso com o caminho de comprovar. A comprovação que chega fecha o pedido na hora.
  */
-function ageProofDue(
-  p: Pick<FanProfileView, 'ageProofRequestedAt' | 'ageAssurance' | 'ageAssuranceAt'>,
-): Date | null {
+function ageProofDue(p: Pick<FanProfileView, 'ageProofRequestedAt'>): Date | null {
   const at = p.ageProofRequestedAt;
-  if (!at) return null;
-  const proven =
-    (p.ageAssurance === 'estimated' || p.ageAssurance === 'verified') &&
-    p.ageAssuranceAt !== null &&
-    p.ageAssuranceAt.getTime() > at.getTime();
-  return proven ? null : new Date(at.getTime() + AGE_PROOF_DAYS * 86_400_000);
+  return at ? new Date(at.getTime() + AGE_PROOF_DAYS * 86_400_000) : null;
 }

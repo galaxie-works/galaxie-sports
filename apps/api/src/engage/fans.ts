@@ -34,7 +34,8 @@ export interface FanUpsert {
   avatarUrl?: string | undefined;
   /** Faixa fina (#1105); a larga sai dela. */
   ageBand: FanAgeBandDetail;
-  ageAssurance: { method: FanAgeAssurance; at: Date | null; provider: string | null };
+  /** `dateOnly`: o cliente mandou só a data (`2026-12-03`), sem a hora; `at` é a meia-noite UTC desse dia. */
+  ageAssurance: { method: FanAgeAssurance; at: Date | null; provider: string | null; dateOnly?: boolean };
   guardian: { status: FanGuardianStatus; consentId: string | null; linked: boolean };
   country: string;
   locale: string;
@@ -81,6 +82,23 @@ export function unfreezesWith(
     // uma data no futuro não é comprovação feita depois do congelamento (folga de relógio de 5 minutos)
     assurance.at.getTime() <= now.getTime() + 5 * 60_000
   );
+}
+
+/**
+ * Comprovação que fecha o pedido da equipe (#1376): estimativa ou verificação feita depois do pedido, e não no futuro
+ * (folga de 5 minutos). Com só a data, vale a do mesmo dia do pedido: o cliente não disse a hora.
+ */
+export function provesAgeSince(
+  requestedAt: Date,
+  assurance: FanUpsert['ageAssurance'],
+  now: Date = new Date(),
+): boolean {
+  if (!UNFREEZE_METHODS.includes(assurance.method) || assurance.at === null) return false;
+  if (assurance.at.getTime() > now.getTime() + 5 * 60_000) return false;
+  const since = assurance.dateOnly
+    ? Date.UTC(requestedAt.getUTCFullYear(), requestedAt.getUTCMonth(), requestedAt.getUTCDate())
+    : requestedAt.getTime() + 1;
+  return assurance.at.getTime() >= since;
 }
 
 export interface FanProfileView {
@@ -184,6 +202,7 @@ export async function upsertFan(
         ageAssurance: fanProfile.ageAssurance,
         ageAssuranceAt: fanProfile.ageAssuranceAt,
         ageAssuranceProvider: fanProfile.ageAssuranceProvider,
+        ageProofRequestedAt: fanProfile.ageProofRequestedAt,
       })
       .from(fanProfile)
       .where(
@@ -255,6 +274,11 @@ export async function upsertFan(
       ...guardian,
       guardianLinked: input.guardian.linked,
       ...(downgradedFrom ? { ageFrozenAt: sql`now()` as never } : unfrozen ? { ageFrozenAt: null } : {}),
+      // a comprovação pedida pela equipe chegou (#1376): o pedido fecha agora, mesmo que o token seguinte venha sem ela
+      // ou que a verificação da Galaxie continue valendo no lugar dela
+      ...(before?.ageProofRequestedAt && provesAgeSince(before.ageProofRequestedAt, input.ageAssurance)
+        ? { ageProofRequestedAt: null }
+        : {}),
     };
     // foto nova (ou de antes do #1025) fica pendente até a moderação de imagem decidir
     const avatar = planAvatar(before, avatarUrl, new Date());

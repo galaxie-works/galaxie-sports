@@ -115,8 +115,10 @@ export async function ageVerificationFanRoutes(
       if (!client) throw problems.degraded('Age verification not configured.');
       const profile = await readFan(database, fan.tenantId, fan.profileId);
       if (!profile) throw problems.invalidFanToken('Profile deleted.');
-      // a faixa gravada vale mais que a do token (o cliente pode ter descido o Perfil depois de emitir)
-      if (profile.ageBand !== '18plus')
+      // a faixa gravada vale mais que a do token (o cliente pode ter descido o Perfil depois de emitir). A faixa presa
+      // de quem o cliente declara adulto (decisão da equipe, #1376) é a exceção: verificar é o caminho de soltar
+      const frozenAdult = profile.ageFrozenAt !== null && profile.ageBandDetail === '18plus';
+      if (profile.ageBand !== '18plus' && !frozenAdult)
         throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       // só origem e caminho vão ao provedor: query e fragmento podem levar dado do torcedor
       const back = new URL(body.returnUrl);

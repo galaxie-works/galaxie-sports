@@ -22,7 +22,9 @@ import {
 } from '@galaxie/contracts';
 import {
   auditFanEvent,
-  settleAgeProofs,
+  ageProofCutoff,
+  dropAgeProofOfMinor,
+  dueAgeProofs,
   appealJudges,
   appealsForSanctions,
   blockFan,
@@ -30,6 +32,7 @@ import {
   fanProfile,
   fileAppeal,
   fileReport,
+  freezeAgeByDecision,
   listBlocks,
   moderationSanction,
   readAppeal,
@@ -169,29 +172,53 @@ async function teamCanJudgeSecond(
 }
 
 /**
- * Congela quem não comprovou a idade no prazo depois do pedido da equipe (#1376) e deixa na auditoria. Exportada para
- * os testes chamarem sem esperar o relógio.
+ * Congela quem não comprovou a idade no prazo depois do pedido da equipe (#1376) e deixa na auditoria, na mesma
+ * transação por Perfil. Sem a ficha do país não há como auditar: o pedido fica aberto e volta na próxima varredura,
+ * como o moderador, que também não decide sem ela. Exportada para os testes chamarem sem esperar o relógio.
  */
 export async function settleAgeProofTimeouts(
   db: Database,
   at: Date,
   gate: FanAgeGate | null,
-): Promise<{ frozen: number; proven: number }> {
-  const r = await settleAgeProofs(db, at);
-  for (const f of r.frozen) {
-    gate?.invalidate(f.tenantId, f.profileId);
+  log?: { warn: (obj: object, msg: string) => void },
+): Promise<{ frozen: number; dropped: number; skipped: number }> {
+  let frozen = 0;
+  let dropped = 0;
+  let skipped = 0;
+  for (const f of await dueAgeProofs(db, at)) {
     const policy = await policyForFan(db, f.tenantId, f.country);
-    if (!policy) continue;
-    await auditFanEvent(db, {
-      tenantId: f.tenantId,
-      actor: { id: 'galaxie:age-proof', kind: 'system' },
-      action: 'age.frozen',
-      clocks: clocksFrom(policy, at),
-      subjectProfileId: f.profileId,
-      reason: 'age.proof_missing',
+    if (!policy) {
+      skipped++;
+      log?.warn(
+        { tenantId: f.tenantId, country: f.country },
+        'denúncia de idade: país sem ficha, prazo não fecha',
+      );
+      continue;
+    }
+    const outcome = await db.transaction(async (tx) => {
+      const ok = await freezeAgeByDecision(tx, {
+        tenantId: f.tenantId,
+        profileId: f.profileId,
+        now: at,
+        requestedBefore: ageProofCutoff(at),
+      });
+      if (!ok) return (await dropAgeProofOfMinor(tx, { ...f, now: at })) ? 'dropped' : 'none';
+      await auditFanEvent(tx, {
+        tenantId: f.tenantId,
+        actor: { id: 'galaxie:age-proof', kind: 'system' },
+        action: 'age.frozen',
+        clocks: clocksFrom(policy, at),
+        subjectProfileId: f.profileId,
+        reason: 'age.proof_missing',
+      });
+      return 'frozen';
     });
+    if (outcome === 'frozen') {
+      frozen++;
+      gate?.invalidate(f.tenantId, f.profileId);
+    } else if (outcome === 'dropped') dropped++;
   }
-  return { frozen: r.frozen.length, proven: r.proven };
+  return { frozen, dropped, skipped };
 }
 
 export async function moderationRoutes(app: FastifyInstance, deps: ModerationRoutesDeps): Promise<void> {
@@ -205,7 +232,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
-      settleAgeProofTimeouts(database, new Date(), deps.gate ?? null).catch((err: unknown) =>
+      settleAgeProofTimeouts(database, new Date(), deps.gate ?? null, app.log).catch((err: unknown) =>
         app.log.warn({ err }, 'denúncia de idade: varredura dos prazos falhou'),
       );
     }, 3_600_000);

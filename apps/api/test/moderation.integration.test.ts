@@ -344,33 +344,60 @@ describe('denúncia de adulto que parece menor (#1376)', () => {
     expect(await me(target.token)).toMatchObject({ age_band: '18plus', age_proof_due_at: null });
   });
 
-  it('pedir comprovação: 7 dias de prazo; sem comprovação congela, com comprovação nova o pedido some', async () => {
+  it('pedir comprovação: 7 dias de prazo; sem comprovação congela, a comprovação nova fecha o pedido na hora', async () => {
     const t = await tenantKey('idade-prazo', ['core_data', 'live_chat']);
     const late = await fan(t.key, 1);
     const proven = await fan(t.key, 2);
+    const sameDay = await fan(t.key, 3);
     const asked = new Date(Date.now() - 8 * day);
-    expect(await requestAgeProof(db, { tenantId: t.id, profileId: late.profileId, now: asked })).toBe(true);
-    expect(await requestAgeProof(db, { tenantId: t.id, profileId: proven.profileId, now: asked })).toBe(true);
+    for (const p of [late, proven, sameDay])
+      expect(await requestAgeProof(db, { tenantId: t.id, profileId: p.profileId, now: asked })).toBe(true);
     expect((await me(late.token)).age_proof_due_at).toBe(new Date(asked.getTime() + 7 * day).toISOString());
-    // o segundo comprova pelo cliente (estimativa feita agora, depois do pedido)
-    const again = await issue(t.key, {
-      externalAccountId: 'acc_2',
-      externalProfileId: 'prof_2',
-      nickname: 'Torcedor2',
-      ageBand: '18plus',
-      country: 'br',
-      locale: 'pt-BR',
-      ageAssurance: { method: 'estimated', at: new Date().toISOString() },
-    });
-    expect(again.statusCode).toBe(201);
+    const token = (n: number, ageAssurance?: object) =>
+      issue(t.key, {
+        externalAccountId: `acc_${n}`,
+        externalProfileId: `prof_${n}`,
+        nickname: `Torcedor${n}`,
+        ageBand: '18plus',
+        country: 'br',
+        locale: 'pt-BR',
+        ...(ageAssurance ? { ageAssurance } : {}),
+      });
+    // o segundo comprova pelo cliente (estimativa feita agora, depois do pedido) e o pedido fecha
+    expect((await token(2, { method: 'estimated', at: new Date().toISOString() })).statusCode).toBe(201);
     expect((await me(proven.token)).age_proof_due_at).toBeNull();
+    // o token seguinte sem o bloco não reabre o pedido
+    expect((await token(2)).statusCode).toBe(201);
+    expect((await me(proven.token)).age_proof_due_at).toBeNull();
+    // o terceiro manda só a data, do mesmo dia do pedido: vale
+    expect((await token(3, { method: 'estimated', at: asked.toISOString().slice(0, 10) })).statusCode).toBe(
+      201,
+    );
+    expect((await me(sameDay.token)).age_proof_due_at).toBeNull();
+    // a comprovação de antes do pedido não fecha
+    expect((await token(1, { method: 'estimated', at: '2026-11-01' })).statusCode).toBe(201);
+    expect((await me(late.token)).age_proof_due_at).not.toBeNull();
 
-    expect(await settleAgeProofTimeouts(db, new Date(), null)).toMatchObject({ frozen: 1, proven: 1 });
+    expect(await settleAgeProofTimeouts(db, new Date(), null)).toEqual({ frozen: 1, dropped: 0, skipped: 0 });
     expect(await me(late.token)).toMatchObject({ age_band: '13_17', age_proof_due_at: null });
     expect(await me(proven.token)).toMatchObject({ age_band: '18plus', age_proof_due_at: null });
+    expect(await me(sameDay.token)).toMatchObject({ age_band: '18plus', age_proof_due_at: null });
     const audit = await readAudit(db, t.id, { subjectProfileId: late.profileId });
     expect(audit.map((a) => a.action)).toContain('age.frozen');
     // o token seguinte com `18plus` e sem comprovação nova não descongela
+    await token(1, { method: 'estimated', at: '2026-11-01' });
+    expect((await me(late.token)).age_band).toBe('13_17');
+    // a varredura seguinte não tem o que fazer
+    expect(await settleAgeProofTimeouts(db, new Date(), null)).toEqual({ frozen: 0, dropped: 0, skipped: 0 });
+  });
+
+  it('a varredura não congela quem comprovou depois de ser listado (pedido fechado na mesma linha)', async () => {
+    const t = await tenantKey('idade-corrida', ['core_data', 'live_chat']);
+    const a = await fan(t.key, 1);
+    const asked = new Date(Date.now() - 8 * day);
+    expect(await requestAgeProof(db, { tenantId: t.id, profileId: a.profileId, now: asked })).toBe(true);
+    const cutoff = new Date(Date.now() - 7 * day);
+    // a comprovação chega entre a lista e o congelamento
     await issue(t.key, {
       externalAccountId: 'acc_1',
       externalProfileId: 'prof_1',
@@ -378,18 +405,33 @@ describe('denúncia de adulto que parece menor (#1376)', () => {
       ageBand: '18plus',
       country: 'br',
       locale: 'pt-BR',
-      ageAssurance: { method: 'estimated', at: '2026-11-01' },
+      ageAssurance: { method: 'estimated', at: new Date().toISOString() },
     });
-    expect((await me(late.token)).age_band).toBe('13_17');
+    expect(
+      await freezeAgeByDecision(db, {
+        tenantId: t.id,
+        profileId: a.profileId,
+        now: new Date(),
+        requestedBefore: cutoff,
+      }),
+    ).toBe(false);
+    expect((await me(a.token)).age_band).toBe('18plus');
   });
 
-  it('congelar na hora vale só para adulto', async () => {
+  it('congelar na hora vale só para adulto e tira a foto própria', async () => {
     const t = await tenantKey('idade-congela', ['core_data', 'live_chat']);
     const a = await fan(t.key, 1);
+    await db.execute(
+      sql`update fan.profile set avatar_url = 'https://cdn.example.com/a.png', avatar_status = 'visible' where id = ${a.profileId}`,
+    );
     expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: a.profileId, now: new Date() })).toBe(
       true,
     );
     expect((await me(a.token)).age_band).toBe('13_17');
+    const [row] = await db.execute<{ avatar_url: string | null; avatar_status: string | null }>(
+      sql`select avatar_url, avatar_status from fan.profile where id = ${a.profileId}`,
+    );
+    expect(row).toEqual({ avatar_url: null, avatar_status: null });
     expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: a.profileId, now: new Date() })).toBe(
       false,
     );
