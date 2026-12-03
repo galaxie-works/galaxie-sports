@@ -629,7 +629,7 @@ export class GameScorer {
               });
           }
           const input = { type: 'participation' as const, action, sport: null };
-          const matched = (await activeAchievements(tx, key)).filter(
+          const matched = ofInput(await activeAchievements(tx, key), 'participation').filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
           if (matched.length)
