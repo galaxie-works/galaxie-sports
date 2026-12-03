@@ -104,7 +104,7 @@ export class CommunityGate {
   /** A Comunidade ativa do cliente, senão 404 (arquivada e suspensa não aparecem). */
   async activeCommunity(tenantId: string, id: string, locale: string): Promise<CommunityRow> {
     const c = await readCommunity(this.db(), tenantId, id, locale);
-    if (!c || c.state !== 'active') throw problems.notFound('Comunidade');
+    if (!c || c.state !== 'active') throw problems.notFound('Community');
     return c;
   }
 }
@@ -203,8 +203,8 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
         throw new ProblemError(
           409,
           'CONFLICT',
-          'Entrada recusada',
-          `Entrada recusada: ${decision.refusal}.`,
+          'Join refused',
+          `Join refused: ${decision.refusal}.`,
           {
             errors: [{ path: 'refusal', message: decision.refusal }],
           },
@@ -219,7 +219,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
     await requireCommunities(fan.tenantId);
     // sair vale até de Comunidade arquivada (o vínculo continua lá)
     const c = await readCommunity(db(), fan.tenantId, communityId);
-    if (!c) throw problems.notFound('Comunidade');
+    if (!c) throw problems.notFound('Community');
     await leaveCommunity(db(), { tenantId: fan.tenantId, communityId, profileId: fan.profileId, now: now() });
     return reply.status(204).send();
   });

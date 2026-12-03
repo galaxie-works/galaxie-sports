@@ -258,7 +258,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   async function loadRoom(tenantId: string, fixtureId: string, create = true) {
     const database = db();
     const ev = await readChatEvent(database, fixtureId);
-    if (!ev) throw problems.notFound('Jogo');
+    if (!ev) throw problems.notFound('Game');
     const [room, cfg, g] = await Promise.all([
       create ? ensureRoom(database, tenantId, fixtureId) : readRoom(database, tenantId, fixtureId),
       readTenantConfig(database, tenantId),
@@ -461,7 +461,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       throw new ProblemError(
         409,
         'CONFLICT',
-        'Diretrizes mudaram',
+        'Guidelines changed',
         sendRefusalNotice('guidelines', fan.locale),
         {
           errors: [{ path: 'version', message: String(CHAT_GUIDELINES_VERSION) }],
@@ -563,7 +563,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw new ProblemError(
           409,
           'CONFLICT',
-          'Aceite as Diretrizes',
+          'Accept the Guidelines',
           sendRefusalNotice('guidelines', fan.locale),
           {
             errors: [{ path: 'refusal', message: 'guidelines' }],
@@ -626,7 +626,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Muitas mensagens',
+          'Too many messages',
           sendRefusalNotice('flood', fan.locale),
           {
             headers: { 'retry-after': String(Math.ceil(floodLeft / 1000)) },
@@ -702,7 +702,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Modo lento',
+          'Slow mode',
           `Wait ${saved.retryAfterS} s to send another message.`,
           { headers: { 'retry-after': String(saved.retryAfterS) } },
         );

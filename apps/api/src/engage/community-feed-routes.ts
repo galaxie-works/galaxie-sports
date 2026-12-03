@@ -212,7 +212,7 @@ export async function communityFeedRoutes(
       throw new ProblemError(
         429,
         'RATE_LIMITED',
-        'Devagar',
+        'Slow down',
         screenNotice(screened, fan.locale) ?? undefined,
         {
           headers: { 'retry-after': String(screened.retryAfterS ?? WRITE_INTERVAL_S) },

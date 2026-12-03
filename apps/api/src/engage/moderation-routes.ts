@@ -219,7 +219,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     if (body.targetType === 'profile' && !UUID.test(body.targetId))
       throw problems.invalidParams([{ path: 'targetId', message: 'Profile: use the profile_id' }]);
     if (targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
-      throw problems.notFound('Perfil');
+      throw problems.notFound('Profile');
     const at = now();
     const clocks = await clocksFor(db(), fan.tenantId, profile.country, at);
     const res = await fileReport(db(), {
@@ -277,7 +277,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
       const { fan } = await activeFan(request);
       const { profileId } = parseInput(FanBlockParams, request.params);
       if (profileId === fan.profileId) throw problems.conflict('You cannot block your own Profile.');
-      if (!(await profileExists(fan.tenantId, profileId))) throw problems.notFound('Perfil');
+      if (!(await profileExists(fan.tenantId, profileId))) throw problems.notFound('Profile');
       await blockFan(db(), {
         tenantId: fan.tenantId,
         blockerProfileId: fan.profileId,

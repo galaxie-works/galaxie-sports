@@ -82,7 +82,7 @@ function engageTenant(request: FastifyRequest): TenantContext {
   const tenant = request.tenant;
   if (!tenant || tenant.keyKind !== 'secret' || !tenant.keyPrefix)
     throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
-  if (!tenant.modules.some(isEngageModule)) throw problems.moduleNotInPlan('de engajamento');
+  if (!tenant.modules.some(isEngageModule)) throw problems.moduleNotInPlan('engagement');
   return tenant;
 }
 

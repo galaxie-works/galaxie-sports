@@ -320,7 +320,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const tenantId = secretTenantId(request);
       const params = parseInput(GameFanParams, request.params);
       const fan = await findFanByExternal(db(), { tenantId, ...params });
-      if (!fan) throw problems.notFound('Perfil');
+      if (!fan) throw problems.notFound('Profile');
       // menor de 13 fica fora da Gamificação, também na leitura pelo servidor
       if (fan.ageBand === 'under13') throw problems.fanAgeRestricted(`Profile under ${AGE_MIN_PARTICIPATE}.`);
       const program = await resolveProgram(db(), tenantId, fan.country);

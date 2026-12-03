@@ -6,7 +6,7 @@ import { problems, type ProblemError } from './errors.js';
 
 /** Palavras e letras do português que não podem aparecer num erro da API (#1421, épico #634). */
 const PORTUGUESE =
-  /[áéíóúãõçâêôà]|\b(não|inválid[oa]|chave|plano|cota|requisição|encontrad[oa]|ausente|defina|sem|envie|deve|revogue|rotas)\b/i;
+  /[áéíóúãõçâêôà]|\b(não|inválid[oa]|chave|plano|cota|requisição|encontrad[oa]|ausente|defina|sem|envie|deve|revogue|rotas|aceite|diretrizes|mudaram|muitas|mensagens?|modo|lento|devagar|entrada|recusad[oa]|comunidades?|enquetes?|jogos?|perfil|precisa|futuro|engajamento|sala|torcedor|palpites?|apelido|partida|convite|membro|para|uma|espere)\b/i;
 
 /** Exemplos de cada erro do catálogo: o tipo obriga uma entrada por chave de `problems`. */
 const SAMPLES: Record<keyof typeof problems, ProblemError[]> = {

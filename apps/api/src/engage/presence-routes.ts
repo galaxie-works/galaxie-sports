@@ -158,7 +158,7 @@ export async function presenceRoutes(app: FastifyInstance, deps: PresenceRoutesD
   /** O jogo existe e está ao vivo? */
   async function liveEvent(eventId: string): Promise<void> {
     const [row] = await db().select({ status: event.status }).from(event).where(eq(event.id, eventId));
-    if (!row) throw problems.notFound('Jogo');
+    if (!row) throw problems.notFound('Game');
     if (!LIVE_STATUSES.has(row.status))
       throw problems.conflict(
         'Presence only counts while the game is live (starting, in play or at half-time).',
