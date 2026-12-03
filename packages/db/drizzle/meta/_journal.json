@@ -1051,6 +1051,13 @@
       "when": 1796326210302,
       "tag": "0236_game_colecoes",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796329785617,
+      "tag": "0237_game_cosmeticos",
+      "breakpoints": true
     }
   ]
 }

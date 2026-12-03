@@ -270,6 +270,7 @@ export * from './presence.js';
 export * from './game.js';
 export * from './game-predictions.js';
 export * from './game-achievements.js';
+export * from './game-cosmetics.js';
 export * from './game-fraud.js';
 export * from './game-campaigns.js';
 export * from './sponsors.js';

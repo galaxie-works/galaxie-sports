@@ -432,3 +432,65 @@ export function collectionImportSql(
     ].join('\n--> statement-breakpoint\n') + '\n'
   );
 }
+
+/** Um cosmético dos arquivos `cosmeticos/molduras.json`, `fundos.json` e `titulos.json` (#1282). */
+export interface CatalogFileCosmetic {
+  id: string;
+  name: I18n;
+  unlock: { level?: number; collection?: string; achievement?: string; step?: number };
+  animated: boolean;
+}
+
+/**
+ * SQL dos cosméticos (#1282) para `game.catalog_cosmetic`. Recusa destrave fora de Nível, Coleção ou Conquista com
+ * Degrau, Coleção que não existe e Coleção que aponta para um cosmético que não está nos arquivos.
+ */
+export function cosmeticImportSql(
+  cosmetics: readonly CatalogFileCosmetic[],
+  collections: readonly CatalogFileCollection[],
+): string {
+  const errors: string[] = [];
+  const ids = new Set(cosmetics.map((c) => c.id));
+  if (ids.size !== cosmetics.length) errors.push('Cosmético repetido nos arquivos.');
+  const colIds = new Set(collections.map((c) => c.id));
+  const rows: string[] = [];
+  for (const c of [...cosmetics].sort((a, b) => a.id.localeCompare(b.id))) {
+    const kind = c.id.split('.')[0]!;
+    if (!COSMETIC_KINDS.has(kind)) errors.push(`${c.id}: tipo ${kind} desconhecido.`);
+    const keys = Object.keys(c.unlock ?? {})
+      .sort()
+      .join('+');
+    let unlock: [string, string, number | null] | null = null;
+    if (keys === 'level' && Number.isInteger(c.unlock.level) && c.unlock.level! >= 1 && c.unlock.level! <= 10)
+      unlock = ['level', String(c.unlock.level), null];
+    else if (keys === 'collection' && c.unlock.collection) {
+      if (!colIds.has(c.unlock.collection))
+        errors.push(`${c.id}: Coleção ${c.unlock.collection} não existe.`);
+      unlock = ['collection', c.unlock.collection, null];
+    } else if (
+      keys === 'achievement+step' &&
+      c.unlock.achievement &&
+      Number.isInteger(c.unlock.step) &&
+      c.unlock.step! >= 1 &&
+      c.unlock.step! <= 5
+    )
+      unlock = ['achievement', c.unlock.achievement, c.unlock.step!];
+    if (!unlock) {
+      errors.push(`${c.id}: destrave precisa ser level, collection ou achievement + step.`);
+      continue;
+    }
+    rows.push(
+      `  (${q(c.id)}, ${q(kind)}, ${json(c.name)}, ${q(unlock[0])}, ${q(unlock[1])}, ${unlock[2] ?? 'NULL'}, ${c.animated ? 'true' : 'false'})`,
+    );
+  }
+  for (const col of collections) {
+    const [, target] = Object.entries(col.unlock)[0] ?? [];
+    if (target && !ids.has(target))
+      errors.push(`${col.id}: destrava ${target}, que não está nos cosméticos.`);
+  }
+  if (errors.length) throw new CatalogImportError(errors.join('\n'));
+  return (
+    `INSERT INTO "game"."catalog_cosmetic" ("id", "kind", "name", "unlock_kind", "unlock_ref", "unlock_step", "animated")\nVALUES\n` +
+    `${rows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;\n`
+  );
+}

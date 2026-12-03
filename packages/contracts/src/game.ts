@@ -239,6 +239,79 @@ export const FanCollections = z
   .meta({ id: 'FanCollections' });
 export type FanCollections = z.infer<typeof FanCollections>;
 
+const COSMETIC_KINDS = ['frame', 'background', 'title'] as const;
+const CosmeticId = z.string().min(3).max(80);
+
+const FanCosmeticView = z.object({
+  id: z.string().meta({ description: 'Id estável do cosmético (`frame.cageside`, `title.a_game_a_day`).' }),
+  kind: z.enum(COSMETIC_KINDS).meta({ description: 'Moldura do avatar, fundo do Perfil ou título.' }),
+  name: I18nText,
+  animated: z.boolean().meta({
+    description:
+      'Moldura animada no Perfil. Chat, Ranking e `prefers-reduced-motion` mostram a versão estática.',
+  }),
+  unlock: z
+    .object({
+      kind: z.enum(['level', 'collection', 'achievement']),
+      ref: z.string().meta({ description: 'O Nível (em texto), o id da Coleção ou o id da Conquista.' }),
+      step: z
+        .number()
+        .int()
+        .min(1)
+        .max(5)
+        .nullable()
+        .meta({ description: 'Degrau da Conquista; null nos outros.' }),
+    })
+    .meta({ description: 'O que destrava. Nada se compra.' }),
+  owned: z.boolean(),
+  equipped: z.boolean(),
+});
+
+const FanEquippedView = z
+  .object({
+    frame: z.string().nullable(),
+    background: z.string().nullable(),
+    title: z.string().nullable(),
+  })
+  .meta({ id: 'FanEquippedCosmetics' });
+
+export const FanCosmeticsQuery = z.object({
+  kind: z.enum(COSMETIC_KINDS).optional().meta({ description: 'Só um tipo de cosmético.' }),
+});
+export type FanCosmeticsQuery = z.infer<typeof FanCosmeticsQuery>;
+
+export const FanCosmetics = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      equipped: FanEquippedView,
+      cosmetics: z.array(FanCosmeticView),
+    }),
+  })
+  .meta({ id: 'FanCosmetics' });
+export type FanCosmetics = z.infer<typeof FanCosmetics>;
+
+export const FanEquipCosmeticsBody = z
+  .object({
+    frame: CosmeticId.nullable().optional(),
+    background: CosmeticId.nullable().optional(),
+    title: CosmeticId.nullable().optional(),
+  })
+  .refine(
+    (b) => b.frame !== undefined || b.background !== undefined || b.title !== undefined,
+    'nada para mudar',
+  )
+  .meta({
+    id: 'FanEquipCosmeticsBody',
+    description: 'Id para equipar, null para tirar; campo ausente fica como está.',
+  });
+export type FanEquipCosmeticsBody = z.infer<typeof FanEquipCosmeticsBody>;
+
+export const FanEquippedCosmetics = z
+  .object({ data: z.object({ program_country: z.string(), equipped: FanEquippedView }) })
+  .meta({ id: 'FanEquippedCosmeticsResponse' });
+export type FanEquippedCosmetics = z.infer<typeof FanEquippedCosmetics>;
+
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
   .object({
@@ -623,6 +696,35 @@ export const gamePaths: ZodOpenApiPathsObject = {
       security: fanAuth,
       requestParams: { query: FanCollectionsQuery },
       responses: { '200': { description: 'OK', content: json(FanCollections) }, ...common },
+    },
+  },
+  '/v1/fans/me/cosmetics': {
+    get: {
+      summary: 'Meus cosméticos',
+      description:
+        'O armário do torcedor: molduras, fundos e títulos do Catálogo, com o que está destravado, o que destrava ' +
+        'cada um (Nível, Coleção completa ou Degrau de Conquista) e o que está equipado. Tudo se ganha; nada se compra.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCosmeticsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCosmetics) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/cosmetics': {
+    put: {
+      summary: 'Equipar cosméticos',
+      description:
+        'Equipa uma moldura, um fundo e um título (um de cada), ou tira com null. Só aceita cosmético destravado ' +
+        'e do tipo do campo. Trocar é livre e sem custo.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanEquipCosmeticsBody) },
+      responses: {
+        '200': { description: 'Cosméticos equipados', content: json(FanEquippedCosmetics) },
+        '400': problem('Corpo inválido (INVALID_PARAMS)'),
+        '409': problem('Cosmético desconhecido, de outro tipo ou ainda não destravado (CONFLICT)'),
+        ...common,
+      },
     },
   },
   '/v1/rankings/{period}/me': {
