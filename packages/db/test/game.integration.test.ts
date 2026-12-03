@@ -379,7 +379,13 @@ describe('sequência de acertos (#1280)', () => {
       const mark = new Date(at).toISOString();
       await db.transaction(async (tx) => {
         if (!hit) {
-          await breakAchievementStreak(tx, { ...key, profileId: p, achievementIds: [streak!.id], mark });
+          await breakAchievementStreak(tx, {
+            ...key,
+            profileId: p,
+            achievementIds: [streak!.id],
+            mark,
+            season: '2026',
+          });
           return;
         }
         await applyAchievementProgress(tx, {
@@ -414,6 +420,21 @@ describe('sequência de acertos (#1280)', () => {
       where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} order by 1, 2`;
     // Bronze aos 2, vitalício e da temporada; voltar a 2 depois do erro não concede de novo
     expect(steps.map((s) => `${s.season}:${s.step}`)).toEqual(['2026:1', 'all:1']);
+    // erro na temporada seguinte zera a vitalícia e a 2027, mas a 2026 fica como terminou
+    await db.transaction((tx) =>
+      breakAchievementStreak(tx, {
+        ...key,
+        profileId: p,
+        achievementIds: [streak!.id],
+        mark: '2027-01-02T00:00:00.000Z',
+        season: '2027',
+      }),
+    );
+    const seasons = await pg<
+      { season: string; count: number }[]
+    >`select season, count from game.achievement_progress
+      where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} order by 1`;
+    expect(seasons.map((r) => `${r.season}:${r.count}`)).toEqual(['2026:2', 'all:0']);
   });
 });
 

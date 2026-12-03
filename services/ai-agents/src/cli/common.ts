@@ -7,10 +7,11 @@ import {
   applyOverrides,
   type BudgetDay,
 } from '@galaxie/runtime-config';
+import type { AiFunctionId } from '@galaxie/runtime-config';
 import { settingsSecretBox } from '@galaxie/runtime-config/sealed';
 import type { AgentRunReport } from '../context/run.js';
 import { isAgentLocale, type AgentLocale } from '../guardrails/index.js';
-import { agentStatusFromEnv, aiStatusFromEnv } from '../llm/config.js';
+import { agentStatusFromEnv, aiStatusFromEnv, functionLlmEnv } from '../llm/config.js';
 import { LlmError } from '../llm/errors.js';
 import { createLlmClient, createLlmClientFromEnv, type LlmRuntime } from '../llm/factory.js';
 import { priorityResolver, type PriorityResolver } from '../llm/priority.js';
@@ -112,12 +113,24 @@ export async function llmOrNull(
   disabled: boolean | undefined,
   db: Database,
   agent?: string,
+  fn?: AiFunctionId,
 ): Promise<LlmClient | null> {
   if (disabled) {
     console.log('LLM desligado (--sem-llm): usando apenas texto determinístico.');
     return null;
   }
-  const { client, reason } = loadLlmClient(db, await runtimeEnv(db), agent);
+  const env = await runtimeEnv(db);
+  let fnEnv: Env;
+  try {
+    // provedor e modelo da função em Ajustes → IA (#1439)
+    fnEnv = fn ? functionLlmEnv(fn, env) : env;
+  } catch (err) {
+    console.log(
+      `LLM indisponível (${err instanceof Error ? err.message : String(err)}): usando apenas texto determinístico.`,
+    );
+    return null;
+  }
+  const { client, reason } = loadLlmClient(db, fnEnv, agent);
   if (!client) console.log(`LLM indisponível (${reason}): usando apenas texto determinístico.`);
   return client;
 }

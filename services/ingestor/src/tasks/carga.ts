@@ -1,5 +1,5 @@
 /**
- * `carga.historica` (#417): os bootstraps do futebol como tarefa da fila. Lotes na ordem das etapas: temporadas e
+ * `load.historical` (#417): os bootstraps do futebol como tarefa da fila. Lotes na ordem das etapas: temporadas e
  * detalhes uma liga por lote, pessoas e perfis num lote cada. Cada lote é um `runJob` de verdade (cursores em
  * ops.sync_cursor, raw como cache), então repetir um lote não gasta cota de novo no que já foi feito.
  *

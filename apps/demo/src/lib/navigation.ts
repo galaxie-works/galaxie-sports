@@ -38,24 +38,29 @@ export interface SportNav extends NavItem {
  * único de esporte → ícone do app (menu, filtros do Ao vivo, explorar, agenda, busca): a bola ou o objeto
  * de cada esporte, no traço do lucide; os que o lucide não tem ficam em components/icons. NBA usa o do
  * basquete e AFL o do rúgbi (bola oval, como a animação). O link leva à página da família
- * (`nba` → `/sports/basketball#nba`).
+ * (`nba` → `/sports/basketball#nba`). A lista dos esportes é a única (@galaxie/contracts/sports): o tipo reprova
+ * esporte sem ícone, e a ordem das chaves é a do menu.
  */
-export const SPORTS: SportNav[] = (
-  [
-    ['football', SoccerBall],
-    ['basketball', Basketball],
-    ['nba', Basketball],
-    ['volleyball', Volleyball],
-    ['formula-1', CarFront],
-    ['mma', HandFist],
-    ['american-football', AmericanFootballBall],
-    ['baseball', Baseball],
-    ['hockey', HockeyStick],
-    ['handball', Hand],
-    ['rugby', RugbyBall],
-    ['afl', RugbyBall],
-  ] as const
-).map(([slug, icon]) => ({ slug, icon, href: sportHref(slug)! }));
+const SPORT_ICONS = {
+  football: SoccerBall,
+  basketball: Basketball,
+  nba: Basketball,
+  volleyball: Volleyball,
+  'formula-1': CarFront,
+  mma: HandFist,
+  'american-football': AmericanFootballBall,
+  baseball: Baseball,
+  hockey: HockeyStick,
+  handball: Hand,
+  rugby: RugbyBall,
+  afl: RugbyBall,
+} as const satisfies Record<MirrorSport, LucideIcon>;
+
+export const SPORTS: SportNav[] = (Object.keys(SPORT_ICONS) as SportSlug[]).map((slug) => ({
+  slug,
+  icon: SPORT_ICONS[slug],
+  href: sportHref(slug)!,
+}));
 
 export interface FamilyNav extends NavItem {
   id: FamilyId;
@@ -161,13 +166,23 @@ export function countryName(
   const known = (t.nav.countries as Record<string, string | undefined>)[code];
   if (known) return known;
   if (apiName) return apiName;
+  // extensões da api-sports (GB-SCT) não são regiões ISO: o nome sai da lista de exceções
+  const nation = UK_NATIONS[code];
+  if (nation) return nation[locale.startsWith('pt') ? 'pt' : locale.startsWith('es') ? 'es' : 'en'];
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
-    // extensões da api-sports (GB-SCT) não são regiões ISO
     return code;
   }
 }
+
+/** As nações do Reino Unido no futebol (códigos da api-sports), que o `Intl.DisplayNames` não conhece. */
+const UK_NATIONS: Record<string, { pt: string; es: string; en: string }> = {
+  'GB-ENG': { pt: 'Inglaterra', es: 'Inglaterra', en: 'England' },
+  'GB-SCT': { pt: 'Escócia', es: 'Escocia', en: 'Scotland' },
+  'GB-WLS': { pt: 'País de Gales', es: 'Gales', en: 'Wales' },
+  'GB-NIR': { pt: 'Irlanda do Norte', es: 'Irlanda del Norte', en: 'Northern Ireland' },
+};
 
 /** Subtítulo da confederação ("América do Sul"); o código sozinho quando o dicionário não tem. */
 export function confederationLabel(

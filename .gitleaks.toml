@@ -41,3 +41,9 @@ description = "card_key do Catálogo de Conquistas (docs/gamificacao/catalogo): 
 # Só a linha inteira `"card_key": "<id>.<degrau>"` dos JSON do Catálogo.
 regexTarget = "line"
 regexes = ['''^\s*"card_key":\s*"[a-z0-9_]+(\.[a-z0-9_]+)+",?\s*$''']
+
+[[allowlists]]
+description = "Chave fictícia gs_test_abc no teste do curl da tela \"Tudo pronto\" (apps/demo/src/lib/signup/organization.test.ts)"
+# Só a chave de exemplo exata, que não tem o formato de chave real (galaxie-api-key exige checksum).
+regexTarget = "line"
+regexes = ['''x-galaxie-key: gs_test_abc"''']

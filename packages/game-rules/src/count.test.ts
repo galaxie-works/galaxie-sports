@@ -66,11 +66,32 @@ describe('contagem distinct e streak (#1280)', () => {
     expect(play(2006)).toBe(2);
     // fase sem rodada numerada não conta nem zera
     expect(streakMark('round', ctx({ stageKind: 'final' }))).toBeNull();
-    // outra temporada recomeça
+    // outra liga começa a sua sequência sem zerar a da primeira (formato antigo `temporada:rodada` ainda é lido)
     expect(streakAdvance('round', { len: 4, last: 'season-1:2010' }, 'season-2:2011')).toEqual({
-      len: 1,
-      last: 'season-2:2011',
+      len: 4,
+      last: 'season-1:2010:4|season-2:2011:1',
     });
+  });
+
+  it('rodadas seguidas por liga: Palpites alternados em duas ligas não zeram nenhuma', () => {
+    let s: { len: number; last: string | null } = { len: 0, last: null };
+    const play = (season: string, order: number) => {
+      const next = streakAdvance('round', s, `${season}:${order}`);
+      if (next) s = next;
+      return s.len;
+    };
+    // A1, B1, A2, B2, A3: a liga A chega a 3
+    expect([play('A', 1), play('B', 1), play('A', 2), play('B', 2), play('A', 3)]).toEqual([1, 1, 2, 2, 3]);
+    // B pula a rodada 3: B volta a 1, o progresso segue a maior em curso (A)
+    expect(play('B', 4)).toBe(3);
+    expect(s.last).toBe('A:3:3|B:4:1');
+  });
+
+  it('Palpites certos fechados na mesma varredura somam os dois; marca mais antiga não soma', () => {
+    let s = streakAdvance('prediction', { len: 0, last: null }, '2026-11-01T12:00:00.000Z')!;
+    s = streakAdvance('prediction', s, '2026-11-01T12:00:00.000Z')!;
+    expect(s.len).toBe(2);
+    expect(streakAdvance('prediction', s, '2026-11-01T11:00:00.000Z')).toBeNull();
   });
 
   it('dias seguidos pelo dia local; mesmo dia não soma', () => {

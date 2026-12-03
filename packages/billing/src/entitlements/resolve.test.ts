@@ -58,7 +58,13 @@ describe('resolveEntitlements', () => {
     expect(e.modules).toEqual(['core_data', 'semantic', 'where_to_watch']);
     expect(e.features).toContain('realtime.sse');
     expect(e.features).toContain('where_to_watch.rest');
-    expect(e.tiers).toEqual({ 'core_data.sse_connections': 100, 'where_to_watch.markets': 3 });
+    expect(e.tiers).toEqual({
+      'core_data.sse_connections': 100,
+      'core_data.webhooks': 5,
+      'core_data.widget_themes': 50,
+      'core_data.publishable_keys': 20,
+      'where_to_watch.markets': 3,
+    });
     expect(e.limits).toEqual({ rateLimitPerMinute: 300, dailyRequestQuota: 500_000 });
     expect(e.moduleTrials).toEqual({});
     expect(e.capacity.tier).toBe('C1');

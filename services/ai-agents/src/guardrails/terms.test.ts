@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STAKE_FAMILIES, STAKE_LOCALES, stakeText, type StakeFamily } from '@galaxie/rules';
 import { checkGeneratedText, rivalryAllowed } from './check.js';
 import { FactSheetBuilder } from './facts.js';
-import { checkLength, MAX_LENGTH } from './length.js';
+import { checkLength, maxLength } from './length.js';
 import { findForbiddenTerms } from './terms.js';
 import { AGENT_LOCALES, detectLanguage } from './text.js';
 
@@ -70,7 +70,7 @@ describe('termos proibidos por locale', () => {
 describe('tamanho e idioma', () => {
   it('limites por superfície', () => {
     expect(checkLength('Curto.', 'tv')).toEqual([]);
-    const long = `${'a'.repeat(MAX_LENGTH.tv.sentence + 1)}.`;
+    const long = `${'a'.repeat(maxLength('tv').sentence + 1)}.`;
     expect(checkLength(long, 'tv').map((v) => v.kind)).toContain('sentence_too_long');
     expect(checkLength('Uma. Duas. Três. Quatro.', 'tv').map((v) => v.kind)).toContain('too_many_sentences');
     expect(checkLength('   ', 'web').map((v) => v.kind)).toEqual(['empty']);

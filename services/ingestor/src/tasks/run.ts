@@ -12,6 +12,7 @@ import {
   paramsMeta,
   readProgress,
   TASK_TYPES,
+  canonicalTaskType,
   type TaskRegistry,
 } from '@galaxie/db/queue-types';
 import type { Database } from '@galaxie/db';
@@ -66,7 +67,7 @@ export interface TaskOutcome {
 export type TaskHandler = (ctx: TaskContext) => Promise<TaskOutcome>;
 
 /**
- * Exemplo (`exemplo.eco`): um lote por repetição, checkpoint a cada lote; retoma do último lote gravado. `pausaMs` faz
+ * Exemplo (`example.echo`): um lote por repetição, checkpoint a cada lote; retoma do último lote gravado. `pausaMs` faz
  * cada lote demorar, para exercitar a drenagem do worker (o lote em andamento fecha; o encerramento é conferido entre
  * dois lotes).
  */
@@ -100,17 +101,17 @@ export const exemploEco: TaskHandler = async ({ params, previa, checkpoint: from
 };
 
 export const TASK_HANDLERS: Readonly<Record<string, TaskHandler>> = {
-  'exemplo.eco': exemploEco,
-  'acervo.importar': acervoImportar(),
-  'assets.espelhar': assetsEspelhar(),
-  'carga.historica': cargaHistorica(),
-  'backfill.normalizar': backfillNormalizar(),
-  'backfill.tabelas': backfillTabelas(),
+  'example.echo': exemploEco,
+  'assets.import': acervoImportar(),
+  'assets.mirror': assetsEspelhar(),
+  'load.historical': cargaHistorica(),
+  'backfill.normalize': backfillNormalizar(),
+  'backfill.standings': backfillTabelas(),
   'tenant.verify_domain': tenantVerifyDomain(),
   'tenant.lifecycle': tenantLifecycle(),
 };
 
-/** Os tipos que este worker sabe rodar (o `types` do `takeNext`). */
+/** Os tipos que este worker sabe rodar, pelo nome atual (as vagas do worker; o `takeNext` soma os antigos). */
 export const handledTypes = (handlers: Readonly<Record<string, TaskHandler>> = TASK_HANDLERS) =>
   Object.keys(handlers);
 
@@ -137,7 +138,8 @@ export async function runTask(
   } = {},
 ): Promise<'done' | 'retry' | 'error' | 'deferred' | 'released' | null> {
   const handlers = options.handlers ?? TASK_HANDLERS;
-  const handler = handlers[task.type];
+  // a tarefa que entrou na fila com o nome antigo (#633) roda pelo executor do nome novo
+  const handler = handlers[task.type] ?? handlers[canonicalTaskType(task.type)];
   const registry = options.registry ?? TASK_TYPES;
   const refused =
     checkRunnable(task, registry) ??

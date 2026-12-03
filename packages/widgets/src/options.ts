@@ -1353,6 +1353,7 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       true,
     ),
     bool('showReactions', l('Reações', 'Reacciones', 'Reactions'), true),
+    bool('showPolls', l('Enquetes', 'Encuestas', 'Polls'), true),
     {
       key: 'inputPosition',
       type: 'enum',
@@ -1408,6 +1409,24 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
         { value: 'owned', label: l('Só as que tem', 'Solo las que tiene', 'Owned only') },
         { value: 'missing', label: l('Só as que faltam', 'Solo las que faltan', 'Missing only') },
       ],
+    },
+  ],
+  fan_campaigns: [
+    {
+      key: 'view',
+      type: 'enum',
+      default: 'campaigns',
+      label: l('Abrir em', 'Abrir en', 'Open on'),
+      values: [
+        { value: 'campaigns', label: l('Campanhas', 'Campañas', 'Campaigns') },
+        { value: 'prizes', label: l('Meus Prêmios', 'Mis premios', 'My prizes') },
+      ],
+    },
+    {
+      key: 'showClosed',
+      type: 'boolean',
+      default: true,
+      label: l('Mostrar as encerradas', 'Mostrar las cerradas', 'Show closed ones'),
     },
   ],
 };

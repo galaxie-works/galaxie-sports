@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { API_PLANS, closeDb, createDb, type ApiModule, type ApiPlan } from '@galaxie/db';
+import { closeDb, createDb, type ApiModule } from '@galaxie/db';
+import { isPlan } from '@galaxie/billing';
 import { loadPlans } from '../admin/plans.js';
 import { KeyPolicyError, resolveTenantValues, trialEndsFor, upsertTenantWithKey } from '../admin/tenants.js';
 import { isModule } from '../auth/admin.js';
@@ -12,7 +13,7 @@ sobrescreve) e gera uma chave de API nova. As opções abaixo ajustam o modelo.
 
   --slug          identificador do tenant (obrigatório)
   --name          nome exibido (padrão: o slug)
-  --plan          ${API_PLANS.join(' | ')} (padrão: enterprise)
+  --plan          um plano de config/catalog/plans.yaml (padrão: enterprise)
   --modules       lista separada por vírgula (padrão: módulos do plano)
   --markets       países ISO2 separados por vírgula (padrão: os do plano; vazio = todos)
   --sports        esportes separados por vírgula (padrão: os do plano; vazio = todos)
@@ -63,8 +64,10 @@ if (values.help || !values.slug) {
   console.log(USAGE);
   process.exit(values.help ? 0 : 1);
 }
-if (!(API_PLANS as readonly string[]).includes(values.plan!)) {
-  console.error(`--plan inválido: ${values.plan}. Use ${API_PLANS.join(', ')}.`);
+// plano válido = plano do catálogo carregado (#1447)
+const plans = loadPlans();
+if (!isPlan(plans, values.plan!)) {
+  console.error(`--plan inválido: ${values.plan}. Use ${Object.keys(plans).join(', ')}.`);
   process.exit(1);
 }
 if (values.env !== 'live' && values.env !== 'test') {
@@ -95,9 +98,8 @@ const rateLimit = positiveIntOrExit(values['rate-limit'], '--rate-limit');
 const dailyQuota =
   values['daily-quota'] === 'none' ? null : positiveIntOrExit(values['daily-quota'], '--daily-quota');
 // modelo do plano (config/catalog/plans.yaml) + ajustes das flags — o mesmo cálculo do onboarding administrativo
-const plans = loadPlans();
 const resolved = resolveTenantValues(plans, {
-  plan: values.plan as ApiPlan,
+  plan: values.plan!,
   ...(modules ? { modules } : {}),
   ...(markets ? { markets } : {}),
   ...(sports ? { sports } : {}),

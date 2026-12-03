@@ -6,9 +6,16 @@ import {
   closeDb,
   competition,
   createDb,
+  creditPoints,
+  detectFraudSignals,
   event,
+  fanProfile,
   footballFixture,
+  isProfileFrozen,
+  listFraudSignals,
   participant,
+  releaseProfileFreeze,
+  reviewFraudSignal,
   runMigrations,
   sport,
   type Database,
@@ -225,8 +232,9 @@ describe('Palpite e Ranking (#942)', () => {
            where p.external_profile_id = ${a.profile}`,
     );
     // três Palpites certos (120 + 40 + 120) e os bônus do primeiro Degrau de "Palpiteiro", "Na mosca" e, com os dois
-    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275)
-    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20);
+    // placares exatos, "Acerto em cheio" (20 + 20 + 20; Catálogo importado, #1275). Os três fecham na mesma varredura e
+    // contam na sequência de acertos (#1280): Bronze da do futebol e da geral (20 + 20)
+    expect(Number(wallet!.points)).toBe(120 + 40 + 120 + 20 + 20 + 20 + 20 + 20);
 
     // Conquistas e Cartas: o primeiro Degrau de "Palpiteiro" (3 acertos) e de "Na mosca" (1 placar exato)
     const shelf = await app.inject({
@@ -252,6 +260,8 @@ describe('Palpite e Ranking (#942)', () => {
       .sort();
     expect(keys).toEqual([
       'common.predictions.full_hit.1',
+      'common.predictions.streak.1',
+      'football.predictions.hit_streak.1',
       'predictions.correct.1',
       'predictions.exact_score.1',
     ]);
@@ -287,9 +297,10 @@ describe('Palpite e Ranking (#942)', () => {
     const [steps] = await db.execute<{ n: number }>(
       sql`select count(*)::int as n from ops.change_feed where topic = 'game.achievement.step_reached'`,
     );
-    expect(steps!.n).toBe(6); // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275)
+    // vitalícia e temporada de cada um (Palpiteiro, Na mosca e Acerto em cheio, #1275, e as duas sequências, #1280)
+    expect(steps!.n).toBe(10);
 
-    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (340 = Nível 3), com a regra e o fato
+    // webhooks do #913: a Carta de cada Degrau e o Nível pelos Pontos (380 = Nível 3), com a regra e o fato
     const feed = async (topic: string) =>
       (
         await db.execute<{ data: Record<string, unknown> }>(
@@ -310,7 +321,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(levels.every((d) => !('email' in d) && !('nickname' in d))).toBe(true);
     const walletRes = await app.inject({ method: 'GET', url: '/v1/fans/me/wallet', headers: auth(a.token) });
     expect(walletRes.json().data[0]).toMatchObject({
-      points: 340,
+      points: 380,
       level: { level: 3, min_points: 300, next_min_points: 700 },
     });
 
@@ -321,7 +332,7 @@ describe('Palpite e Ranking (#942)', () => {
       headers: { 'x-galaxie-key': t.key },
     });
     expect(summary.statusCode).toBe(200);
-    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 340, level: { level: 3 } });
+    expect(summary.json().data).toMatchObject({ program_country: 'BR', points: 380, level: { level: 3 } });
     expect((summary.json().data.cards as unknown[]).length).toBeGreaterThanOrEqual(2);
     // o token do torcedor não serve nessa rota
     const asFan = await app.inject({
@@ -370,12 +381,34 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(ranking.statusCode).toBe(200);
     const entries = ranking.json().data.entries as { position: number; nickname: string; points: number }[];
-    expect(entries.map((e) => e.points)).toEqual([340, 40]);
+    expect(entries.map((e) => e.points)).toEqual([380, 40]);
     expect(ranking.json().data.program_country).toBe('BR');
     const me = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(b.token) });
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
     const meC = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(c.token) });
     expect(meC.json().data).toMatchObject({ position: null, points: 0 });
+
+    // responsável autorizou pela Galaxie sem `ranking` (#1108): segue na contagem, sem o apelido para os outros
+    const bId = (ranking.json().data.entries as { profile_id: string }[])[1]!.profile_id;
+    await db
+      .update(fanProfile)
+      .set({ guardianStatus: 'granted', guardianConsentId: 'galaxie:teste', guardianFeatures: ['read'] })
+      .where(eq(fanProfile.id, bId));
+    const hidden = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(hidden.json().data.entries[1]).toMatchObject({
+      position: 2,
+      profile_id: bId,
+      nickname: null,
+      points: 40,
+    });
+    const own = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(b.token) });
+    expect(own.json().data.entries[1]).toMatchObject({ nickname: expect.any(String), is_me: true });
+    await db
+      .update(fanProfile)
+      .set({ guardianFeatures: ['read', 'ranking'] })
+      .where(eq(fanProfile.id, bId));
+    const shown = await app.inject({ method: 'GET', url: `/v1/rankings/${period}`, headers: auth(c.token) });
+    expect(shown.json().data.entries[1].nickname).toEqual(expect.any(String));
 
     // outro cliente não vê este Ranking
     const other = await tenantKey('game-b', ['core_data', 'gamification']);
@@ -402,7 +435,7 @@ describe('Palpite e Ranking (#942)', () => {
     });
     expect(serverRanking.statusCode).toBe(200);
     expect((serverRanking.json().data.entries as { points: number }[]).map((e) => e.points)).toEqual([
-      340, 40,
+      380, 40,
     ]);
     const noCountry = await app.inject({
       method: 'GET',
@@ -1068,5 +1101,143 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
         sql`update game.catalog_achievement set rule = ${JSON.stringify(old!.rule)}::jsonb where id = ${id}`,
       );
     }
+  });
+});
+
+describe('Antifraude (#934)', () => {
+  it('Palpites iguais em bloco na mesma Conta viram alerta; confirmar congela e liberar solta', async () => {
+    const t = await tenantKey('game-fraude', ['core_data', 'gamification']);
+    // três Perfis da mesma Conta (a família toda num aparelho, ou uma fazenda de contas)
+    const tokens: string[] = [];
+    for (const p of ['p1', 'p2', 'p3']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/fans/tokens',
+        headers: { 'x-galaxie-key': t.key },
+        payload: {
+          externalAccountId: 'acc_fraude',
+          externalProfileId: `prof_fraude_${p}`,
+          nickname: `Fraude${p}`,
+          ageBand: '18plus',
+          country: 'br',
+          locale: 'pt-BR',
+          ageAssurance: { method: 'estimated', at: '2026-11-01' },
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      tokens.push(res.json().data.token as string);
+    }
+    const ev = await game();
+    for (const token of tokens)
+      expect((await put(token, ev, [{ kind: 'exact_score', home: 4, away: 0 }])).statusCode).toBe(200);
+
+    const first = await detectFraudSignals(db);
+    expect(first.predictionBurst).toBe(1);
+    // outra réplica (ou a próxima passada) não repete o alerta do dia
+    expect((await detectFraudSignals(db)).predictionBurst).toBe(0);
+
+    const open = await listFraudSignals(db, { tenantId: t.id, status: 'open' });
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ kind: 'prediction_burst', programCountry: 'BR' });
+    expect(open[0]!.profileIds).toHaveLength(3);
+    // outro cliente não vê o alerta
+    const other = await tenantKey('game-fraude-b', ['core_data', 'gamification']);
+    expect(await listFraudSignals(db, { tenantId: other.id })).toEqual([]);
+
+    // crédito feito antes do congelamento: a repetição depois continua devolvendo o lançamento (idempotente)
+    const before = {
+      tenantId: t.id,
+      profileId: open[0]!.profileIds[0]!,
+      programCountry: 'BR',
+      amount: 5,
+      reason: 'prediction' as const,
+      source: 'gamification' as const,
+      sourceEvent: 'teste:fraude:0',
+    };
+    expect((await creditPoints(db, before)).ok).toBe(true);
+
+    const reviewed = await reviewFraudSignal(db, {
+      tenantId: t.id,
+      signalId: open[0]!.id,
+      decision: 'confirmed',
+      actor: 'panel:teste',
+    });
+    expect(reviewed?.frozen).toHaveLength(3);
+    // revisar de novo: já foi revisado
+    expect(
+      await reviewFraudSignal(db, {
+        tenantId: t.id,
+        signalId: open[0]!.id,
+        decision: 'dismissed',
+        actor: 'x',
+      }),
+    ).toBeNull();
+
+    // congelado não ganha Pontos da Gamificação (os de outro módulo seguem)
+    const target = open[0]!.profileIds[0]!;
+    const key = { tenantId: t.id, profileId: target, programCountry: 'BR' };
+    expect(await isProfileFrozen(db, key)).toBe(true);
+    const credit = await creditPoints(db, {
+      ...key,
+      amount: 10,
+      reason: 'prediction',
+      source: 'gamification',
+      sourceEvent: 'teste:fraude:1',
+    });
+    expect(credit).toMatchObject({ ok: false, error: 'frozen' });
+    expect(await creditPoints(db, before)).toMatchObject({ ok: true, duplicate: true });
+
+    const audit = await db.execute<{ subject: string }>(
+      sql`select subject from game.audit_log where tenant_id = ${t.id} and kind = 'fraud.flagged' order by id`,
+    );
+    expect(audit.map((r) => r.subject)).toEqual([`fraud:confirmed:${open[0]!.id}`]);
+
+    expect(await releaseProfileFreeze(db, { ...key, actor: 'galaxie:teste' })).toBe(true);
+    expect(await isProfileFrozen(db, key)).toBe(false);
+    expect(await releaseProfileFreeze(db, { ...key, actor: 'galaxie:teste' })).toBe(false);
+    const again = await creditPoints(db, {
+      ...key,
+      amount: 10,
+      reason: 'prediction',
+      source: 'gamification',
+      sourceEvent: 'teste:fraude:2',
+    });
+    expect(again.ok).toBe(true);
+  });
+
+  it('um palpite igual mais antigo não esconde a rajada (janela deslizante)', async () => {
+    const t = await tenantKey('game-fraude-janela', ['core_data', 'gamification']);
+    const tokens: string[] = [];
+    for (const p of ['j1', 'j2', 'j3', 'j4']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/fans/tokens',
+        headers: { 'x-galaxie-key': t.key },
+        payload: {
+          externalAccountId: 'acc_janela',
+          externalProfileId: `prof_janela_${p}`,
+          nickname: `Janela${p}`,
+          ageBand: '18plus',
+          country: 'br',
+          locale: 'pt-BR',
+          ageAssurance: { method: 'estimated', at: '2026-11-01' },
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      tokens.push(res.json().data.token as string);
+    }
+    const ev = await game();
+    for (const token of tokens)
+      expect((await put(token, ev, [{ kind: 'exact_score', home: 5, away: 1 }])).statusCode).toBe(200);
+    // o primeiro palpite foi 20 minutos antes; os outros três, agora
+    await db.execute(sql`
+      update game.prediction p set created_at = now() - interval '20 minutes'
+        from fan.profile f
+       where f.tenant_id = p.tenant_id and f.id = p.profile_id
+         and f.tenant_id = ${t.id} and f.external_profile_id = 'prof_janela_j1'`);
+    await detectFraudSignals(db);
+    const open = await listFraudSignals(db, { tenantId: t.id, status: 'open' });
+    expect(open).toHaveLength(1);
+    expect(open[0]!.profileIds).toHaveLength(3);
   });
 });

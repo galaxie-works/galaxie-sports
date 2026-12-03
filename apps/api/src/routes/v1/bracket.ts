@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { BracketParams, LocaleQuery, type Bracket, type Event } from '@galaxie/contracts';
+import { BracketParams, LocaleQuery, type Bracket, type Event, sportHas } from '@galaxie/contracts';
 import {
   asset,
   competition,
@@ -22,6 +22,7 @@ import { eventsTtl } from '../../events/builder.js';
 import { BRACKET_KINDS, buildBracket, type BracketMatch, tieRulesOf } from '../../competitions/bracket.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
 import { localeOf, sportCheck } from './events.js';
+import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
 
@@ -49,7 +50,7 @@ export async function bracketRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .select({ id: competition.id, slug: competition.slug, sport: competition.sport })
           .from(competition)
           .where(UUID_RE.test(params.id) ? eq(competition.id, params.id) : eq(competition.slug, params.id))
-          .orderBy(sql`(${competition.sport} = 'football') desc`)
+          .orderBy(sportPreferenceOrder(competition.sport))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db
@@ -152,7 +153,7 @@ export async function bracketRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
         // regulamento da fase (futebol): partidas por confronto (Copa do Brasil: jogo único nas primeiras fases)
         // e os desempates sem pênaltis (vantagem do empate, gol fora, melhor campanha)
-        const rules = c.sport === 'football' ? await ctx.rules.get(c.slug, s.year) : null;
+        const rules = sportHas(c.sport, 'rules') ? await ctx.rules.get(c.slug, s.year) : null;
         // melhor campanha (Liguilla): a posição dos dois na tabela de referência da temporada
         const needsSeed = stages.some((st) => tieRulesOf(rules, st)?.levelAdvantage === 'better_seed');
         const seedRows = needsSeed

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { apiKey, recordKeyEvent, tenant, type ApiModule, type ApiPlan, type Database } from '@galaxie/db';
-import { recordTenantCreated, transitionTenantState } from '@galaxie/billing';
+import { planTemplate, recordTenantCreated, transitionTenantState } from '@galaxie/billing';
 import { createApiKey, upsertTenant, type CreatedKey, type TenantInput } from '../auth/admin.js';
 import type { KeyEnv } from '../auth/keys.js';
 import type { PlanCatalog } from './plans.js';
@@ -35,7 +35,7 @@ export type KeyActor = string;
 
 /** Fim do trial para um plano com `trialDays` (null = plano sem prazo). */
 export function trialEndsFor(plans: PlanCatalog, plan: ApiPlan, now = new Date()): Date | null {
-  const days = plans[plan].trialDays;
+  const days = planTemplate(plans, plan).trialDays;
   return days ? new Date(now.getTime() + days * 86_400_000) : null;
 }
 
@@ -95,7 +95,7 @@ export function resolveTenantValues(
   plans: PlanCatalog,
   input: Omit<OnboardingInput, 'key' | 'slug' | 'name'>,
 ) {
-  const t = plans[input.plan];
+  const t = planTemplate(plans, input.plan);
   return {
     plan: input.plan,
     modules: [...new Set(input.modules ?? t.modules)] as ApiModule[],
@@ -147,7 +147,7 @@ export async function createTenantFromPlan(
     let key: CreatedKey | null = null;
     if (input.key !== false) {
       const k = input.key ?? {};
-      const env = k.env ?? plans[input.plan].defaultKeyEnv;
+      const env = k.env ?? planTemplate(plans, input.plan).defaultKeyEnv;
       key = await createApiKey(tx, row.id, {
         env,
         label: k.label ?? 'principal',
@@ -204,6 +204,7 @@ export interface TenantPatch {
   sports?: string[] | undefined;
   rateLimitPerMinute?: number | undefined;
   dailyRequestQuota?: number | null | undefined;
+  defaultLocale?: string | null | undefined;
   status?: 'active' | 'suspended' | undefined;
 }
 
@@ -230,6 +231,7 @@ export async function updateTenant(
     ...(patch.sports !== undefined ? { sports: patch.sports } : {}),
     ...(patch.rateLimitPerMinute !== undefined ? { rateLimitPerMinute: patch.rateLimitPerMinute } : {}),
     ...(patch.dailyRequestQuota !== undefined ? { dailyRequestQuota: patch.dailyRequestQuota } : {}),
+    ...(patch.defaultLocale !== undefined ? { defaultLocale: patch.defaultLocale } : {}),
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     updatedAt: sql`now()`,
   };

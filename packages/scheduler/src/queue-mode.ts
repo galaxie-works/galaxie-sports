@@ -75,7 +75,8 @@ export async function enqueueJob(
   }
   const dedupeKey = queueDedupeKey(job, now);
   const r = await enqueue(db, {
-    type: task.type,
+    // pelo nome atual do tipo, mesmo se o job ainda usa o antigo (#633)
+    type: def!.type,
     params: parsed.value,
     dedupeKey,
     ...(def!.maxAttempts ? { maxAttempts: def!.maxAttempts } : {}),
