@@ -1,6 +1,6 @@
 {
-  "id": "cead8f24-ec16-4b5b-a37a-37d2f9918c47",
-  "prevId": "bed86f16-6d87-4776-afd0-ae0081c53b3c",
+  "id": "99d3d80f-eb46-4b50-a645-0aaafe385854",
+  "prevId": "128129f1-fc3a-4268-a6dc-c9968a970c11",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25077,6 +25077,114 @@
         "room_slow_mode": {
           "name": "room_slow_mode",
           "value": "\"chat\".\"room\".\"slow_mode_seconds\" is null or \"chat\".\"room\".\"slow_mode_seconds\" between 0 and 600"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.room_stats": {
+      "name": "room_stats",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "peak_connections": {
+          "name": "peak_connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "peak_at": {
+          "name": "peak_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overflow_connections": {
+          "name": "overflow_connections",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "first_overflow_at": {
+          "name": "first_overflow_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "room_stats_overflow_idx": {
+          "name": "room_stats_overflow_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "first_overflow_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "room_stats_tenant_id_tenant_id_fk": {
+          "name": "room_stats_tenant_id_tenant_id_fk",
+          "tableFrom": "room_stats",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "room_stats_pkey": {
+          "name": "room_stats_pkey",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "room_stats_counts": {
+          "name": "room_stats_counts",
+          "value": "\"chat\".\"room_stats\".\"peak_connections\" >= 0 and \"chat\".\"room_stats\".\"overflow_connections\" >= 0"
         }
       },
       "isRLSEnabled": false
