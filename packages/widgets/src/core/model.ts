@@ -2714,6 +2714,8 @@ export interface WidgetTexts {
     >;
     unknownAuthor: string;
     reconnecting: string;
+    /** Modo multidão (#979): o lote traz só uma seleção. */
+    crowd: string;
     cancelled: string;
     states: Record<GsChatRoomState, string>;
     /** Erro genérico ao enviar. */
@@ -3436,6 +3438,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
+      crowd: 'Muita gente falando: mostrando uma seleção das mensagens.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'A sala abre perto do início do jogo.',
@@ -4169,6 +4172,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
+      crowd: 'Mucha gente hablando: mostramos una selección de los mensajes.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'La sala abre cerca del inicio del partido.',
@@ -4895,6 +4899,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
+      crowd: 'Lots of people talking: showing a selection of messages.',
       cancelled: 'Disallowed',
       states: {
         scheduled: 'The room opens close to kickoff.',

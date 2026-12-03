@@ -216,7 +216,13 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       const reset = (why: string) => conn.write(formatSse('chat.reset', { message: why }));
       const write = (b: ChatBatch) => {
         cursor = { epoch: b.epoch, id: b.id };
-        conn.write(formatSse('chat.batch', { batch_id: b.id, messages: b.messages }, formatCursor(cursor)));
+        conn.write(
+          formatSse(
+            'chat.batch',
+            { batch_id: b.id, ...(b.crowd ? { crowd: true } : {}), messages: b.messages },
+            formatCursor(cursor),
+          ),
+        );
       };
       // Entrega em ordem, um lote por vez. Buraco (o pub/sub perdeu lotes enquanto a assinatura estava fora) é
       // emendado pelo histórico; época nova (a sequência recomeçou no Valkey) ou buraco fora do histórico: chat.reset

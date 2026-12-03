@@ -127,6 +127,8 @@ function LiveChatRoom({
   const [state, setState] = useState<GsChatRoomState | null>(null);
   const [pinned, setPinned] = useState<GsChatMessage | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
+  // modo multidão (#979): o último lote da sala veio com só uma seleção
+  const [crowd, setCrowd] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
 
   // a leitura da sala (e a releitura depois de um `chat.reset`) é a base; o stream soma por cima
@@ -168,6 +170,7 @@ function LiveChatRoom({
             : cur,
         );
         setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
+        setCrowd(p.crowd === true);
       } else if (event === 'chat.state' && p && typeof p.state === 'string') {
         setState(p.state as GsChatRoomState);
       } else if (event === 'chat.game' && p && Array.isArray(p.messages)) {
@@ -560,6 +563,11 @@ function LiveChatRoom({
               {pinned.body}
             </span>
           </div>
+        ) : null}
+        {crowd ? (
+          <p className="gs-small gs-muted" role="status">
+            {T.crowd}
+          </p>
         ) : null}
         <div
           ref={logRef}

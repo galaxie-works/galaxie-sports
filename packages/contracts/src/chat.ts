@@ -393,7 +393,9 @@ export const chatPaths: ZodOpenApiPathsObject = {
       summary: 'Mensagens da sala em lotes (SSE)',
       description:
         'Server-Sent Events. Um evento `chat.batch` por lote, com `id:` = `<época>-<lote>` e ' +
-        '`data: {"batch_id", "messages": [ChatMessage]}`; nunca uma mensagem por vez. Ao abrir vem `chat.state` ' +
+        '`data: {"batch_id", "messages": [ChatMessage]}`; nunca uma mensagem por vez. Modo multidão (#979): com a ' +
+        'sala muito cheia, o lote traz `crowd: true` e só uma seleção (até ~15 mensagens, ~1 KB, variedade de ' +
+        'autores); o resto fica no GET, e a tela deve avisar que mostra uma seleção. Ao abrir vem `chat.state` ' +
         '(`{state, reason?}`; `read_only_peak` com `reason: peak` quando a faixa de conexões do cliente estourou) e ' +
         '`ready` com `last_event_id`. Reconexão: header `Last-Event-ID` (ou `?last_event_id=`) reenvia os lotes ' +
         'perdidos do histórico curto; se não dá para emendar (buraco fora do histórico, numeração recomeçada), vem ' +

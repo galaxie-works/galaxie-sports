@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChatHub, type ChatBatch } from './hub.js';
+import { selectCrowd, ChatHub, type ChatBatch } from './hub.js';
 
 const msg = (id: string) => ({
   id,
@@ -64,5 +64,54 @@ describe('ChatHub em memória', () => {
     await hub.tick();
     await hub.tick();
     expect(got.map((b) => b.messages.length)).toEqual([2, 1]);
+  });
+
+  it('modo multidão (#979): fila cheia vira seleção de ~1 KB, um por autor primeiro; desliga depois do tempo', async () => {
+    let now = 0;
+    const hub = new ChatHub({ crowdThreshold: 10, crowdHoldMs: 5_000, crowdMax: 4, now: () => now });
+    const got: ChatBatch[] = [];
+    hub.subscribe('r', (b) => got.push(b));
+    // "a" fala muito; "b" uma vez; "c" duas
+    const m = (id: string, author: string) => ({ id, body: 'x'.repeat(20), author: { profile_id: author } });
+    for (let i = 0; i < 12; i++) await hub.enqueue('r', m(`m${i}`, i < 9 ? 'a' : i === 9 ? 'b' : 'c'));
+    await hub.tick();
+    const first = got[0]!;
+    expect(first.crowd).toBe(true);
+    const ids = (first.messages as { id: string }[]).map((x) => x.id);
+    // a mais nova de cada autor primeiro (c, b, a), depois a mais nova que sobrou; na ordem em que chegaram
+    expect(ids).toEqual(['m8', 'm9', 'm10', 'm11']);
+    // a fila inteira saiu: nada fica para o próximo lote
+    await hub.tick();
+    expect(got).toHaveLength(1);
+    // ainda no modo (prazo), mesmo com pouca mensagem; depois do prazo volta ao lote inteiro
+    await hub.enqueue('r', m('n1', 'a'));
+    await hub.tick();
+    expect(got[1]!.crowd).toBe(true);
+    now = 6_000;
+    await hub.enqueue('r', m('n2', 'a'));
+    await hub.enqueue('r', m('n3', 'a'));
+    await hub.tick();
+    expect(got[2]!.crowd).toBeUndefined();
+    expect(got[2]!.messages).toHaveLength(2);
+  });
+
+  it('modo multidão respeita os bytes e nunca vale para a sala do jogo', async () => {
+    const big = (id: string, author: string) => ({
+      id,
+      body: 'x'.repeat(400),
+      author: { profile_id: author },
+    });
+    expect(
+      selectCrowd([big('1', 'a'), big('2', 'b'), big('3', 'c'), big('4', 'd')], 15, 1_024).map((x) => x.id),
+    ).toEqual(['3', '4']);
+    // uma só maior que o orçamento ainda sai
+    expect(selectCrowd([{ id: 'g', body: 'x'.repeat(2_000) }], 15, 1_024)).toHaveLength(1);
+    const hub = new ChatHub({ crowdThreshold: 2 });
+    const got: ChatBatch[] = [];
+    hub.subscribe('game:j1', (b) => got.push(b));
+    for (const id of ['g1', 'g2', 'g3']) await hub.enqueue('game:j1', msg(id));
+    await hub.tick();
+    expect(got[0]!.crowd).toBeUndefined();
+    expect(got[0]!.messages).toHaveLength(3);
   });
 });
