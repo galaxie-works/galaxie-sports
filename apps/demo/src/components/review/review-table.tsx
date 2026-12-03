@@ -287,7 +287,7 @@ export function ReviewTable({ items, total, filters, timeZone }: Props) {
                 </TableCell>
                 <TableCell>{T.kinds[item.kind]}</TableCell>
                 <TableCell>{sportLabel(t, item.sport)}</TableCell>
-                <TableCell>{item.market ? marketLabel(t, item.market) : '—'}</TableCell>
+                <TableCell>{item.market ? marketLabel(t, locale, item.market) : '—'}</TableCell>
                 <TableCell className="font-mono text-xs">{item.locale ?? '—'}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1">

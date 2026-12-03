@@ -18,6 +18,7 @@
     "test": "vitest run --dir src --passWithNoTests"
   },
   "dependencies": {
-    "@galaxie/apisports-client": "workspace:*"
+    "@galaxie/apisports-client": "workspace:*",
+    "@galaxie/contracts": "workspace:*"
   }
 }

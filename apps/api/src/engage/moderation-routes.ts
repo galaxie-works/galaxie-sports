@@ -40,6 +40,7 @@ import {
   type ModerationClocks,
 } from '@galaxie/db';
 import {
+  AGE_ADULT,
   APPEAL_DUE_DEFAULT_H,
   REASON_SEVERITY,
   REPORTS_PER_HOUR,
@@ -71,6 +72,8 @@ export interface ModerationRoutesDeps {
   now?: (() => Date) | undefined;
   /** Portão de idade: o texto livre da denúncia e da apelação é escrita, só para quem escreve (#1106). */
   gate?: FanAgeGate | null;
+  /** Denúncia de mensagem do chat vai também à Cosmos da sala (#981), quando o cliente a ligou. */
+  onChatReport?: ((input: { tenantId: string; messageId: string }) => Promise<void>) | undefined;
 }
 
 /** Ficha que vale para o torcedor do cliente (com o que o cliente endureceu); null se não há ficha que sirva. */
@@ -115,7 +118,7 @@ export async function clocksFor(
   at: Date,
 ): Promise<ModerationClocks> {
   const policy = await policyForFan(db, tenantId, fanCountry);
-  if (!policy) throw problems.degraded('Ficha do país não configurada para este cliente.');
+  if (!policy) throw problems.degraded('Country rules sheet not configured for this client.');
   return clocksFrom(policy, at);
 }
 
@@ -165,7 +168,7 @@ async function teamCanJudgeSecond(
 
 export async function moderationRoutes(app: FastifyInstance, deps: ModerationRoutesDeps): Promise<void> {
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   const now = () => deps.now?.() ?? new Date();
@@ -174,7 +177,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
   async function activeFan(request: FastifyRequest) {
     const fan = request.fan!;
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     return { fan, profile };
   }
 
@@ -184,11 +187,11 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
    */
   async function freeText(request: FastifyRequest, field: string, text: string | undefined) {
     if (!text) return;
-    if (!deps.gate) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.gate) throw problems.degraded('Database not configured.');
     const r = await deps.gate.check(request.fan!, 'write');
     if (!r.allowed && r.reason !== 'ok')
       throw problems.fanAgeRestricted(
-        `Texto livre só para quem escreve (18+). Envie sem \`${field}\`.`,
+        `Free text is only for those who can write (${AGE_ADULT}+). Send it without \`${field}\`.`,
         r.next ? { reason: r.reason, next: r.next } : { reason: r.reason },
       );
   }
@@ -214,10 +217,11 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     const targetProfileId =
       body.targetType === 'profile' ? targetId : (body.targetProfileId?.toLowerCase() ?? null);
     if (body.targetType === 'profile' && !UUID.test(body.targetId))
-      throw problems.invalidParams([{ path: 'targetId', message: 'Perfil: use o profile_id' }]);
+      throw problems.invalidParams([{ path: 'targetId', message: 'Profile: use the profile_id' }]);
     if (targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
-      throw problems.notFound('Perfil');
+      throw problems.notFound('Profile');
     const at = now();
+    const clocks = await clocksFor(db(), fan.tenantId, profile.country, at);
     const res = await fileReport(db(), {
       tenantId: fan.tenantId,
       targetType: body.targetType,
@@ -231,7 +235,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
       note: body.note ?? null,
       // o texto denunciado vem do módulo (chat, mural), nunca do torcedor que denuncia
       content: null,
-      clocks: await clocksFor(db(), fan.tenantId, profile.country, at),
+      clocks,
       rules: {
         perHour: REPORTS_PER_HOUR,
         hideAt: hideThreshold(null),
@@ -242,8 +246,13 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     });
     if (!res.ok) {
       if (res.reason === 'rate_limited') throw problems.rateLimited(3600);
-      throw problems.conflict('Não dá para denunciar o próprio conteúdo.');
+      throw problems.conflict('You cannot report your own content.');
     }
+    // mensagem do chat denunciada: a Cosmos da sala olha também (a fila já tem o caso); nunca atrasa a resposta
+    if (deps.onChatReport && body.module === 'chat' && body.targetType === 'message' && !res.duplicate)
+      void deps
+        .onChatReport({ tenantId: fan.tenantId, messageId: targetId })
+        .catch((err: unknown) => request.log.warn({ err }, 'chat: denúncia não foi à Cosmos'));
     reply.header('cache-control', 'no-store');
     const out: ModerationReportResponse = {
       data: { case_id: res.caseId, hidden: res.hidden, duplicate: res.duplicate },
@@ -267,8 +276,8 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     async (request, reply) => {
       const { fan } = await activeFan(request);
       const { profileId } = parseInput(FanBlockParams, request.params);
-      if (profileId === fan.profileId) throw problems.conflict('Não dá para bloquear o próprio Perfil.');
-      if (!(await profileExists(fan.tenantId, profileId))) throw problems.notFound('Perfil');
+      if (profileId === fan.profileId) throw problems.conflict('You cannot block your own Profile.');
+      if (!(await profileExists(fan.tenantId, profileId))) throw problems.notFound('Profile');
       await blockFan(db(), {
         tenantId: fan.tenantId,
         blockerProfileId: fan.profileId,
@@ -357,14 +366,14 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
             eq(moderationSanction.hidden, false),
           ),
         );
-      if (!owned) throw problems.notFound('Punição');
+      if (!owned) throw problems.notFound('Sanction');
       const judges = await appealJudges(db(), fan.tenantId, sanctionId);
       const last = judges.at(-1);
       if (last?.status === 'pending')
-        throw problems.conflict('Já existe uma apelação pendente desta punição.');
+        throw problems.conflict('An appeal for this sanction is already pending.');
       const stage = last ? 2 : 1;
       if (stage === 2 && (last!.stage !== 1 || last!.status !== 'upheld'))
-        throw problems.conflict('Esta punição não aceita outra apelação.');
+        throw problems.conflict('This sanction does not accept another appeal.');
       const route = appealRoute(stage, {
         firstDecidedBy: last?.decidedByKind === 'cosmos' ? 'cosmos' : 'person',
         teamCanJudge:
@@ -373,7 +382,7 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
             : true,
       });
       if (!route)
-        throw problems.conflict('A segunda apelação só existe quando a primeira resposta veio da Cosmos.');
+        throw problems.conflict('A second appeal only exists when the first answer came from Cosmos.');
       const at = now();
       const dueAt = new Date(at.getTime() + APPEAL_DUE_DEFAULT_H * 3600_000);
       const res = await fileAppeal(db(), {
@@ -390,9 +399,9 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
         now: at,
       });
       if (!res.ok) {
-        if (res.reason === 'already') throw problems.conflict('Esta etapa da apelação já foi pedida.');
-        if (res.reason === 'closed') throw problems.conflict('A punição já foi revogada.');
-        throw problems.notFound('Punição');
+        if (res.reason === 'already') throw problems.conflict('This appeal step was already requested.');
+        if (res.reason === 'closed') throw problems.conflict('The sanction was already revoked.');
+        throw problems.notFound('Sanction');
       }
       const appeal = await readAppeal(db(), fan.tenantId, res.appealId);
       reply.header('cache-control', 'no-store');

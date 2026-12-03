@@ -23,6 +23,7 @@
     "test:integration": "vitest run --dir test"
   },
   "dependencies": {
+    "@galaxie/contracts": "workspace:*",
     "@galaxie/db": "workspace:*",
     "drizzle-orm": "^0.45.4"
   },

@@ -985,7 +985,91 @@
     {
       "idx": 140,
       "version": "7",
-      "when": 1796253763677,
+      "when": 1795079236988,
+      "tag": "0198_game_antifraude",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795079405936,
+      "tag": "0199_game_antifraude_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796260117329,
+      "tag": "0200_locale_padrao_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796312871412,
+      "tag": "0202_game_catalogo_importado",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796314385435,
+      "tag": "0203_guardiao_autorizacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796319409943,
+      "tag": "0204_game_campanha_premios",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796321167751,
+      "tag": "0208_game_momento_futebol",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796322761478,
+      "tag": "0210_game_where_ativas",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796322930624,
+      "tag": "0211_game_contagem",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796325031101,
+      "tag": "0212_chat_patrocinio",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796330085020,
+      "tag": "0213_chat_pico",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796331477367,
+      "tag": "0214_indice_var_detail",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796332881032,
       "tag": "0215_correcao_manual_evento",
       "breakpoints": true
     }

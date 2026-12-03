@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { EventSidelined, SidelinedPlayer, TeamSidelined } from '@galaxie/contracts';
+import { sportHas } from '@galaxie/contracts';
 import {
   asset,
   event,
@@ -343,7 +344,7 @@ export async function loadEventSidelined(
     logo: refs.get(s.id)?.logo ?? null,
     side: s.side === 'home' || s.side === 'away' ? s.side : null,
   });
-  if (head.sport !== 'football')
+  if (!sportHas(head.sport, 'sidelined'))
     return {
       event_id: head.id,
       available: false,
@@ -404,7 +405,8 @@ export async function loadTeamSidelined(
     as_of: today,
     sport: team.sport,
   };
-  if (team.sport !== 'football') return { ...base, available: false, next_event_id: null, players: [] };
+  if (!sportHas(team.sport, 'sidelined'))
+    return { ...base, available: false, next_event_id: null, players: [] };
 
   const until = new Date(c.now.getTime() + NEXT_EVENT_DAYS * 86_400_000);
   const [next] = await c.db
