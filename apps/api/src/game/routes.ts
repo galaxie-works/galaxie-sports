@@ -11,6 +11,7 @@
  * Esportes do MVP: futebol, basquete (e NBA) e futebol americano. Menor de 13 fica fora (portão de idade da rota,
  * capacidade `predict`); 13 a 17 palpita e pontua.
  */
+import { AGE_MIN_PARTICIPATE } from '@galaxie/engage';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   PredictionEventParams,
@@ -96,7 +97,7 @@ function view(row: GamePredictionRow): PredictionView {
 function secretTenantId(request: FastifyRequest): string {
   const t = request.tenant;
   if (!t || t.keyKind !== 'secret' || !t.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
   if (!t.modules.includes('gamification')) throw problems.moduleNotInPlan('gamification');
   return t.tenantId;
 }
@@ -145,7 +146,7 @@ export function resolveRankingPeriod(period: string, timeZone: string, now: Date
 
 export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Promise<void> {
   const db = () => {
-    if (!deps.db) throw problems.degraded('Banco de dados não configurado.');
+    if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   const now = () => deps.now?.() ?? new Date();
@@ -154,7 +155,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   async function fanProgram(tenantId: string, profileId: string) {
     if (!(await tenantHasGamification(db(), tenantId))) throw problems.moduleNotInPlan('gamification');
     const profile = await readFan(db(), tenantId, profileId);
-    if (!profile) throw problems.invalidFanToken('Perfil excluído.');
+    if (!profile) throw problems.invalidFanToken('Profile deleted.');
     return resolveProgram(db(), tenantId, profile.country);
   }
 
@@ -163,7 +164,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       .select({ sport: event.sport, startsAt: event.startsAt, status: event.status })
       .from(event)
       .where(eq(event.id, eventId));
-    if (!row || !PREDICTION_SPORTS.includes(row.sport)) throw problems.notFound('Jogo com Palpite');
+    if (!row || !PREDICTION_SPORTS.includes(row.sport)) throw problems.notFound('Game with Prediction');
     return row;
   }
 
@@ -198,7 +199,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const ev = await predictableEvent(eventId);
     if (!PREDICTABLE_STATUSES.has(ev.status))
-      throw problems.conflict('O prazo do Palpite acabou: o jogo já começou.');
+      throw problems.conflict('The Prediction deadline is over: the game has started.');
 
     const floors = quantityFloors(ev.sport);
     const seen = new Set<string>();
@@ -207,22 +208,22 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const value = toRules(p);
       const key = `${p.kind}:${predictionSubject(value)}`;
       if (seen.has(key))
-        errors.push({ path: `predictions.${i}`, message: 'Palpite repetido no mesmo pedido.' });
+        errors.push({ path: `predictions.${i}`, message: 'Duplicate prediction in the same request.' });
       seen.add(key);
       const rejection = validatePrediction(value, { now: now(), lockAt: ev.startsAt, floors });
       if (rejection === 'locked') return;
       if (rejection === 'below_floor')
         errors.push({
           path: `predictions.${i}.atLeast`,
-          message: `Abaixo do Piso (${floors[predictionSubject(value)]}).`,
+          message: `Below the floor (${floors[predictionSubject(value)]}).`,
         });
       else if (rejection === 'unknown_subject')
         errors.push({
           path: `predictions.${i}.subject`,
-          message: 'Assunto sem Palpite de quantidade neste esporte.',
+          message: 'This sport has no quantity prediction for this subject.',
         });
       else if (rejection === 'invalid_value')
-        errors.push({ path: `predictions.${i}`, message: 'Palpite inválido.' });
+        errors.push({ path: `predictions.${i}`, message: 'Invalid prediction.' });
     });
     if (errors.length) throw problems.invalidParams(errors);
 
@@ -237,7 +238,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         value: p as Record<string, unknown>,
       })),
     });
-    if (!saved.ok) throw problems.conflict('O prazo do Palpite acabou: o jogo já começou.');
+    if (!saved.ok) throw problems.conflict('The Prediction deadline is over: the game has started.');
     reply.header('cache-control', 'no-store');
     const out: SavedPredictions = { data: { event_id: eventId, predictions: saved.rows.map(view) } };
     return out;
@@ -319,9 +320,9 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const tenantId = secretTenantId(request);
       const params = parseInput(GameFanParams, request.params);
       const fan = await findFanByExternal(db(), { tenantId, ...params });
-      if (!fan) throw problems.notFound('Perfil');
+      if (!fan) throw problems.notFound('Profile');
       // menor de 13 fica fora da Gamificação, também na leitura pelo servidor
-      if (fan.ageBand === 'under13') throw problems.fanAgeRestricted('Perfil abaixo de 13 anos.');
+      if (fan.ageBand === 'under13') throw problems.fanAgeRestricted(`Profile under ${AGE_MIN_PARTICIPATE}.`);
       const program = await resolveProgram(db(), tenantId, fan.country);
       const key = { ...program, profileId: fan.profileId };
       const [rows, active, cards, wallets] = await Promise.all([
@@ -358,7 +359,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const period = resolveRankingPeriod(params.period, countryTimeZone(country), now());
     // só os países em que o cliente opera (o programa de outro país não existe para ele)
     if ((await programCountryFor(db(), tenantId, country)) !== country)
-      throw problems.notFound('Programa no país');
+      throw problems.notFound('Program in the country');
     const rows = await readRanking(db(), { tenantId, programCountry: country, period, limit });
     reply.header('cache-control', 'private, max-age=30');
     const out: Ranking = {
