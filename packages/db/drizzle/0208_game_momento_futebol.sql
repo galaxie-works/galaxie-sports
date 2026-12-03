@@ -17,3 +17,8 @@ ALTER TABLE "game"."moment_counted" ADD CONSTRAINT "moment_counted_program_fk" F
 CREATE INDEX "moment_counted_event_idx" ON "game"."moment_counted" USING btree ("tenant_id","profile_id","event_id");--> statement-breakpoint
 -- Quando o time do coração atual foi escolhido: o time escolhido depois do início do jogo não vale para os lances dele.
 ALTER TABLE "fan"."profile" ADD COLUMN "favorite_team_since" timestamp with time zone;
+--> statement-breakpoint
+-- O time anterior e quando foi escolhido: quem troca de time entre o início do jogo e a varredura ainda conta pelo
+-- time que valia no início.
+ALTER TABLE "fan"."profile" ADD COLUMN "favorite_team_prev_id" uuid;--> statement-breakpoint
+ALTER TABLE "fan"."profile" ADD COLUMN "favorite_team_prev_since" timestamp with time zone;

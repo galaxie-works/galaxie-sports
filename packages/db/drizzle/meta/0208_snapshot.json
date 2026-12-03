@@ -21903,6 +21903,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "favorite_team_prev_id": {
+          "name": "favorite_team_prev_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "favorite_team_prev_since": {
+          "name": "favorite_team_prev_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "visibility": {
           "name": "visibility",
           "type": "jsonb",
@@ -24087,16 +24099,16 @@
         "guidelines_acceptance_tenant_id_tenant_id_fk": {
           "name": "guidelines_acceptance_tenant_id_tenant_id_fk",
           "tableFrom": "guidelines_acceptance",
+          "tableTo": "tenant",
+          "schemaTo": "api",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
-          "schemaTo": "api",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {

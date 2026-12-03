@@ -148,6 +148,13 @@ export const fanProfile = fan.table(
      * escolhido depois do início do jogo, para ninguém trocar de time e ganhar o lance que já aconteceu (#1277).
      */
     favoriteTeamSince: timestamp('favorite_team_since', { withTimezone: true }),
+    /**
+     * O time do coração anterior e quando ele foi escolhido, guardados na troca. A varredura de momentos roda depois
+     * do jogo: quem trocou de time entre o início do jogo e a varredura ainda conta os lances pelo time que valia no
+     * início (#1277).
+     */
+    favoriteTeamPrevId: uuid('favorite_team_prev_id'),
+    favoriteTeamPrevSince: timestamp('favorite_team_prev_since', { withTimezone: true }),
     visibility: jsonb('visibility').$type<FanVisibility>().notNull().default({}),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),

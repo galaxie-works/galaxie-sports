@@ -171,8 +171,14 @@ export function momentRuleSupported(rule: Record<string, unknown>): boolean {
 }
 
 const RED = new Set(['Red Card', 'Second Yellow card']);
+/**
+ * Cópia de `GOAL_CANCELLING_VAR_DETAIL` do `@galaxie/contracts` (o `@galaxie/game-rules` não depende dele): o mesmo
+ * critério da linha do tempo e do core-writer, sem caixa, sem espaço nas pontas e com `canceled`/`cancelled`. O teste
+ * de integração do jogo confere que as duas seguem iguais.
+ */
+export const GOAL_CANCELLING_VAR_DETAIL = /^goal (cancel+ed|disallowed)\b/i;
 const isDisallow = (i: MatchIncident) =>
-  i.type === 'var' && !!i.detail && (i.detail === 'Goal cancelled' || i.detail.startsWith('Goal Disallowed'));
+  i.type === 'var' && GOAL_CANCELLING_VAR_DETAIL.test((i.detail ?? '').trim());
 
 /** Período do lance pelo minuto: 1º tempo até 45 (+acréscimo), 2º até 90, prorrogação depois. */
 export function periodOf(minute: number): '1H' | '2H' | 'ET' {
