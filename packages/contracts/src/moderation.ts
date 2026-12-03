@@ -39,11 +39,14 @@ const Ref = z
 export const ModerationReportBody = z
   .strictObject({
     targetType: z.enum(MODERATION_REPORT_TARGETS),
-    targetId: Ref.meta({ description: 'Id do conteúdo no módulo (mensagem, post) ou do Perfil.' }),
-    targetProfileId: z.uuid().optional().meta({ description: 'Perfil autor do conteúdo, quando se sabe.' }),
+    targetId: Ref.meta({ description: 'ID of the content in the module (message, post) or of the Profile.' }),
+    targetProfileId: z
+      .uuid()
+      .optional()
+      .meta({ description: 'Profile that authored the content, when known.' }),
     module: z.enum(MODERATION_MODULES),
-    room: Ref.optional().meta({ description: 'Sala do Jogo, quando houver.' }),
-    community: Ref.optional().meta({ description: 'Comunidade, quando houver.' }),
+    room: Ref.optional().meta({ description: 'Match room, if any.' }),
+    community: Ref.optional().meta({ description: 'Community, if any.' }),
     reason: z.enum(MODERATION_REPORT_REASONS),
     note: z.string().trim().max(500).optional(),
   })
@@ -54,8 +57,8 @@ export const ModerationReportResponse = z
   .object({
     data: z.object({
       case_id: z.uuid(),
-      hidden: z.boolean().meta({ description: 'O conteúdo ficou oculto até a revisão.' }),
-      duplicate: z.boolean().meta({ description: 'Este torcedor já tinha denunciado o mesmo conteúdo.' }),
+      hidden: z.boolean().meta({ description: 'The content was hidden pending review.' }),
+      duplicate: z.boolean().meta({ description: 'This fan had already reported the same content.' }),
     }),
   })
   .meta({ id: 'ModerationReportResponse' });
@@ -112,7 +115,7 @@ export const FanAppealResponse = z
       appeal_id: z.uuid(),
       stage: z.number().int(),
       route: z.enum(['team', 'galaxie']).meta({
-        description: '`team`: equipe do cliente; `galaxie`: segunda apelação, na fila da Galaxie.',
+        description: '`team`: your moderation team; `galaxie`: second appeal, in the Galaxie queue.',
       }),
       due_at: z.string(),
     }),
@@ -125,39 +128,39 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Torcedor';
+const TAG = 'Fan';
 const fanAuth = [{ galaxieFanToken: [] }];
 const common = {
-  '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-  '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+  '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 /** Paths da moderação do torcedor para o documento OpenAPI. */
 export const moderationPaths: ZodOpenApiPathsObject = {
   '/v1/moderation/reports': {
     post: {
-      summary: 'Denuncia um conteúdo ou Perfil',
+      summary: 'Report content or a Profile',
       description:
-        'O torcedor denuncia mensagem, comentário, post, Perfil, nome de Comunidade ou Liga, ou comportamento. ' +
-        'Denunciar de novo o mesmo conteúdo não conta duas vezes (`duplicate`). Com denúncias de torcedores ' +
-        'diferentes o conteúdo fica oculto até a revisão. Mais de 20 denúncias por hora: 429.',
+        'The fan reports a message, comment, post, Profile, Community or League name, or behavior. ' +
+        'Reporting the same content again does not count twice (`duplicate`). With reports from ' +
+        'different fans, the content is hidden pending review. More than 20 reports per hour: 429.',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(ModerationReportBody) },
       responses: {
-        '201': { description: 'Denúncia na fila', content: json(ModerationReportResponse) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '404': problem('Perfil denunciado não encontrado (NOT_FOUND)'),
-        '409': problem('Denúncia do próprio conteúdo (CONFLICT)'),
-        '503': problem('Ficha do país não configurada para o cliente (DEGRADED)'),
+        '201': { description: 'Report queued', content: json(ModerationReportResponse) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Reported Profile not found (NOT_FOUND)'),
+        '409': problem("Report of the fan's own content (CONFLICT)"),
+        '503': problem('Country policy not configured for your account (DEGRADED)'),
         ...common,
       },
     },
   },
   '/v1/fans/me/blocks': {
     get: {
-      summary: 'Perfis que o torcedor bloqueou',
+      summary: 'Profiles the fan has blocked',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanBlocks) }, ...common },
@@ -165,31 +168,30 @@ export const moderationPaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/blocks/{profileId}': {
     put: {
-      summary: 'Bloqueia um Perfil',
-      description:
-        'O bloqueio vale nos dois sentidos: nenhum dos dois vê o outro. Repetir responde 204 de novo.',
+      summary: 'Block a Profile',
+      description: 'Blocking works both ways: neither sees the other. Repeating returns 204 again.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: FanBlockParams },
       responses: {
-        '204': { description: 'Bloqueado' },
-        '404': problem('Perfil não encontrado (NOT_FOUND)'),
-        '409': problem('Bloquear o próprio Perfil (CONFLICT)'),
+        '204': { description: 'Blocked' },
+        '404': problem('Profile not found (NOT_FOUND)'),
+        '409': problem('Blocking your own Profile (CONFLICT)'),
         ...common,
       },
     },
     delete: {
-      summary: 'Desbloqueia um Perfil',
+      summary: 'Unblock a Profile',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: FanBlockParams },
-      responses: { '204': { description: 'Desbloqueado (ou não estava bloqueado)' }, ...common },
+      responses: { '204': { description: 'Unblocked (or was not blocked)' }, ...common },
     },
   },
   '/v1/fans/me/sanctions': {
     get: {
-      summary: 'Punições do torcedor',
-      description: 'Advertências, silêncios, suspensões, expulsões e banimentos do Perfil, com as apelações.',
+      summary: 'Fan sanctions',
+      description: 'Warnings, mutes, suspensions, removals and bans on the Profile, with their appeals.',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanSanctions) }, ...common },
@@ -197,20 +199,23 @@ export const moderationPaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/sanctions/{sanctionId}/appeals': {
     post: {
-      summary: 'Apela de uma punição',
+      summary: 'Appeal a sanction',
       description:
-        'Uma apelação por punição, julgada por quem não aplicou. Se a resposta veio da Cosmos, cabe uma segunda ' +
-        'apelação, julgada por uma pessoa (ou pela Galaxie, se o cliente não tiver quem julgue).',
+        'One appeal per sanction, judged by someone other than who applied it. If the decision came from ' +
+        'Cosmos, a second appeal is allowed, judged by a person (or by Galaxie, if you have no one to ' +
+        'judge it).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: FanSanctionParams },
       requestBody: { content: json(FanAppealBody) },
       responses: {
-        '201': { description: 'Apelação na fila', content: json(FanAppealResponse) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '404': problem('Punição não encontrada (NOT_FOUND)'),
-        '409': problem('Já apelou, apelação pendente, punição revogada ou sem segunda apelação (CONFLICT)'),
-        '503': problem('Ficha do país não configurada para o cliente (DEGRADED)'),
+        '201': { description: 'Appeal queued', content: json(FanAppealResponse) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Sanction not found (NOT_FOUND)'),
+        '409': problem(
+          'Already appealed, appeal pending, sanction revoked, or no second appeal available (CONFLICT)',
+        ),
+        '503': problem('Country policy not configured for your account (DEGRADED)'),
         ...common,
       },
     },

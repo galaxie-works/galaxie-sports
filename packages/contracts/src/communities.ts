@@ -21,12 +21,12 @@ export const COMMUNITY_JOIN_REFUSALS = [
 ] as const;
 
 export const CommunityParams = z.object({
-  communityId: z.uuid().meta({ description: 'ID da Comunidade.' }),
+  communityId: z.uuid().meta({ description: 'Community ID.' }),
 });
 export type CommunityParams = z.infer<typeof CommunityParams>;
 
 export const CommunityTermsParams = CommunityParams.extend({
-  version: z.coerce.number().int().min(1).meta({ description: 'Versão dos termos.' }),
+  version: z.coerce.number().int().min(1).meta({ description: 'Terms version.' }),
 });
 export type CommunityTermsParams = z.infer<typeof CommunityTermsParams>;
 
@@ -36,10 +36,10 @@ export const CommunitySummary = z
     name: z
       .string()
       .nullable()
-      .meta({ description: 'Nome da Âncora (nome de competição e de time não se traduz).' }),
+      .meta({ description: 'Anchor name (competition and team names are not translated).' }),
     anchor: z.object({
       type: z.enum(COMMUNITY_ANCHOR_TYPE_VALUES),
-      id: z.string().meta({ description: 'Slug do esporte ou ID da entidade (o mesmo das rotas de dados).' }),
+      id: z.string().meta({ description: 'Sport slug or entity ID (the same as in the data routes).' }),
       sport: z.string().nullable(),
     }),
     join_mode: z.enum(COMMUNITY_JOIN_MODE_VALUES),
@@ -48,13 +48,14 @@ export const CommunitySummary = z
       .number()
       .int()
       .nullable()
-      .meta({ description: 'Versão dos termos em vigor; null = só a regra de conduta da base.' }),
+      .meta({ description: 'Version of the terms in force; null = only the base code of conduct.' }),
     me: z.object({
       membership: z.enum(COMMUNITY_MEMBERSHIP_VALUES).nullable(),
       pending_request: z.boolean(),
       accepted_terms_version: z.number().int().nullable(),
       needs_acceptance: z.boolean().meta({
-        description: 'Membro com termos mais novos que o último Aceite: lê, mas aceita antes de escrever.',
+        description:
+          'Member with terms newer than their last acceptance: can read, but must accept before writing.',
       }),
     }),
   })
@@ -69,7 +70,7 @@ export const CommunityDetail = z
     data: CommunitySummary.extend({
       features: z.object({
         member_posts: z.boolean(),
-        chat: z.boolean().meta({ description: 'Chat da Comunidade ligado pelo cliente.' }),
+        chat: z.boolean().meta({ description: 'Community chat enabled by you.' }),
       }),
     }),
   })
@@ -79,7 +80,7 @@ export type CommunityDetail = z.infer<typeof CommunityDetail>;
 export const CommunityJoinBody = z
   .strictObject({
     accepted_terms_version: z.number().int().min(1).nullish().meta({
-      description: 'Versão dos termos que o torcedor leu e aceitou (obrigatória quando há termos).',
+      description: 'Version of the terms the fan read and accepted (required when there are terms).',
     }),
     invite_code: z
       .string()
@@ -87,7 +88,7 @@ export const CommunityJoinBody = z
       .max(64)
       .regex(/^[A-Za-z0-9_-]+$/)
       .nullish()
-      .meta({ description: 'Código do convite (entrada fechada, ou para pular a aprovação).' }),
+      .meta({ description: 'Invite code (closed entry, or to skip approval).' }),
   })
   .meta({ id: 'CommunityJoinBody' });
 export type CommunityJoinBody = z.infer<typeof CommunityJoinBody>;
@@ -106,7 +107,7 @@ export const CommunityTerms = z
   .object({
     data: z.object({
       version: z.number().int(),
-      text: z.string().meta({ description: 'Texto no idioma do torcedor (pt, es ou en).' }),
+      text: z.string().meta({ description: "Text in the fan's language (pt, es or en)." }),
       published_at: z.string(),
     }),
   })
@@ -118,22 +119,22 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Comunidades';
+const TAG = 'Communities';
 const fanAuth = [{ galaxieFanToken: [] }];
 const fanErrors = {
-  '401': problem('Token do torcedor ausente, vencido ou inválido'),
-  '403': problem('Módulo communities fora do plano (MODULE_NOT_IN_PLAN) ou faixa etária sem acesso'),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '401': problem('Fan token missing, expired or invalid'),
+  '403': problem('`communities` module not in your plan (MODULE_NOT_IN_PLAN) or age band without access'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 /** Paths das Comunidades para o documento OpenAPI. */
 export const communityPaths: ZodOpenApiPathsObject = {
   '/v1/communities': {
     get: {
-      summary: 'Comunidades do cliente',
+      summary: 'Your Communities',
       description:
-        'As Comunidades ativas do cliente, em ordem alfabética do idioma do torcedor, com o que ele tem em cada uma. ' +
-        'Exige o token do torcedor e o módulo `communities`.',
+        "Your active Communities, in alphabetical order in the fan's language, with the fan's status in " +
+        'each one. Requires the fan token and the `communities` module.',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(CommunityList) }, ...fanErrors },
@@ -141,38 +142,39 @@ export const communityPaths: ZodOpenApiPathsObject = {
   },
   '/v1/communities/{communityId}': {
     get: {
-      summary: 'Vitrine da Comunidade',
+      summary: 'Community showcase',
       description:
-        'Nome, Âncora, membros, Modo de entrada e termos em vigor. Feed, Chat e Lista são só para membros.',
+        'Name, Anchor, members, entry mode and terms in force. Feed, Chat and List are for members ' +
+        'only.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityParams },
       responses: {
         '200': { description: 'OK', content: json(CommunityDetail) },
-        '404': problem('Comunidade não encontrada ou fora do ar (NOT_FOUND)'),
+        '404': problem('Community not found or offline (NOT_FOUND)'),
         ...fanErrors,
       },
     },
   },
   '/v1/communities/{communityId}/terms/{version}': {
     get: {
-      summary: 'Termos da Comunidade',
+      summary: 'Community terms',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityTermsParams },
       responses: {
         '200': { description: 'OK', content: json(CommunityTerms) },
-        '404': problem('Versão não encontrada (NOT_FOUND)'),
+        '404': problem('Version not found (NOT_FOUND)'),
         ...fanErrors,
       },
     },
   },
   '/v1/communities/{communityId}/join': {
     post: {
-      summary: 'Entrar na Comunidade',
+      summary: 'Join the Community',
       description:
-        'Aberta: entra direto. Com aprovação: abre um pedido na fila do cliente. Fechada: só com convite. Com termos ' +
-        'em vigor, mande a versão aceita. Recusa em `409` com o motivo em `errors[].message` (`' +
+        'Open: joins directly. With approval: opens a request in your queue. Closed: invite only. With terms ' +
+        'in force, send the accepted version. Refused with `409` and the reason in `errors[].message` (`' +
         COMMUNITY_JOIN_REFUSALS.join('`, `') +
         '`).',
       tags: [TAG],
@@ -181,36 +183,36 @@ export const communityPaths: ZodOpenApiPathsObject = {
       requestBody: { content: json(CommunityJoinBody) },
       responses: {
         '200': { description: 'OK', content: json(CommunityJoinResponse) },
-        '404': problem('Comunidade não encontrada (NOT_FOUND)'),
-        '409': problem('Entrada recusada (CONFLICT)'),
+        '404': problem('Community not found (NOT_FOUND)'),
+        '409': problem('Entry refused (CONFLICT)'),
         ...fanErrors,
       },
     },
   },
   '/v1/communities/{communityId}/leave': {
     post: {
-      summary: 'Sair da Comunidade',
-      description: 'Sai (ou retira o pedido aberto). Repetir não dá erro.',
+      summary: 'Leave the Community',
+      description: 'Leaves (or withdraws the open request). Repeating does not return an error.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityParams },
       responses: {
-        '204': { description: 'Saiu' },
-        '404': problem('Comunidade não encontrada (NOT_FOUND)'),
+        '204': { description: 'Left' },
+        '404': problem('Community not found (NOT_FOUND)'),
         ...fanErrors,
       },
     },
   },
   '/v1/communities/{communityId}/accept': {
     post: {
-      summary: 'Aceitar a versão nova dos termos',
+      summary: 'Accept the new version of the terms',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityParams },
       requestBody: { content: json(CommunityAcceptBody) },
       responses: {
-        '204': { description: 'Aceite registrado' },
-        '404': problem('Comunidade ou versão não encontrada (NOT_FOUND)'),
+        '204': { description: 'Acceptance recorded' },
+        '404': problem('Community or version not found (NOT_FOUND)'),
         ...fanErrors,
       },
     },

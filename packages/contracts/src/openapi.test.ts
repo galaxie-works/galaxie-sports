@@ -144,6 +144,70 @@ describe('OpenAPI', () => {
   });
 });
 
+describe('OpenAPI — textos em inglês, sem bastidores', () => {
+  // Valores de exemplo e de enum são dados (podem estar em português); só os textos para o leitor contam.
+  const DATA_KEYS = new Set(['example', 'examples', 'default', 'enum', 'const']);
+  const TEXT_KEYS = new Set(['summary', 'description', 'title']);
+  // Bastidores que não vão para o cliente: documentos internos e o fornecedor de origem.
+  const INTERNAL = ['docs/0', 'docs/1', 'api-sports'];
+  // Marcas do português. " do " fica de fora porque também é inglês ("do not").
+  const PORTUGUESE =
+    /[ãõç]|\b(não|com|para|uma|quando|pelo|pela|também|você|está|até|só|já|dos|das|da|nos|nas|ao)\b/i;
+  // Nomes próprios e trechos citados podem ficar no original: URL, código, aspas e as divisões do Brasil.
+  const quoted = (text: string) =>
+    text
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/`[^`]*`/g, '')
+      .replace(/"[^"]*"/g, '')
+      .replace(/\bS[ée]rie [A-D]\b|\bCopa do (Brasil|Nordeste)\b/g, '');
+
+  function texts(node: unknown, path: string, out: [string, string][]): [string, string][] {
+    if (Array.isArray(node)) node.forEach((item, i) => texts(item, `${path}[${i}]`, out));
+    else if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        if (DATA_KEYS.has(key)) continue;
+        const at = `${path}.${key}`;
+        if (typeof value === 'string' && TEXT_KEYS.has(key)) out.push([at, value]);
+        else if (key === 'tags' && Array.isArray(value)) {
+          value.forEach((tag: unknown, i) => {
+            if (typeof tag === 'string') out.push([`${at}[${i}]`, tag]);
+            else if (tag && typeof tag === 'object') {
+              const { name, description } = tag as { name?: string; description?: string };
+              if (name) out.push([`${at}[${i}].name`, name]);
+              if (description) out.push([`${at}[${i}].description`, description]);
+            }
+          });
+        } else texts(value, at, out);
+      }
+    }
+    return out;
+  }
+
+  const all = texts(buildOpenApiDocument(), '$', []);
+
+  it('encontra os textos do documento', () => {
+    expect(all.length).toBeGreaterThan(1000);
+  });
+
+  it('nenhum summary, description, title ou tag em português', () => {
+    expect(all.filter(([, text]) => PORTUGUESE.test(quoted(text)))).toEqual([]);
+  });
+
+  it('nenhum texto cita documento interno ou o fornecedor de origem', () => {
+    expect(all.filter(([, text]) => INTERNAL.some((s) => text.includes(s)))).toEqual([]);
+  });
+
+  it('a heurística pega português e deixa passar inglês e nomes próprios', () => {
+    expect(PORTUGUESE.test(quoted('Não modificado (If-None-Match)'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Jogos do time com o escudo'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Time do coração para a busca'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Do not store it: request a new one when it expires.'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('Level: `national` (Série A to D, Copa do Brasil).'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('Finds Palmeiras through the nickname "Verdão".'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('See https://github.com/f1db/f1db.'))).toBe(false);
+  });
+});
+
 describe('OpenAPI — chave publicável', () => {
   it('é alternativa à secreta nas leituras de /v1; conta, SSE, escrita e espelho só com a secreta', () => {
     const doc = buildOpenApiDocument();

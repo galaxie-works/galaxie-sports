@@ -34,12 +34,12 @@ const Country = z
   .string()
   .regex(/^[A-Za-z]{2}$/)
   .transform((s) => s.toUpperCase())
-  .meta({ description: 'País do torcedor, ISO 3166-1 alfa-2.', example: 'BR' });
+  .meta({ description: "Fan's country, ISO 3166-1 alpha-2.", example: 'BR' });
 
 const Locale = z
   .string()
   .regex(/^[a-z]{2}(-[A-Z]{2})?$/)
-  .meta({ description: 'Idioma (BCP 47 curto).', example: 'pt-BR' });
+  .meta({ description: 'Language (short BCP 47).', example: 'pt-BR' });
 
 const Nickname = z
   .string()
@@ -50,43 +50,44 @@ const Nickname = z
     (s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127),
     'sem caracteres de controle',
   )
-  .meta({ description: 'Apelido mostrado aos outros torcedores.', example: 'Tricolor_77' });
+  .meta({ description: 'Nickname shown to other fans.', example: 'Tricolor_77' });
 
 const HttpsUrl = z
   .url()
   .max(500)
   .refine((s) => s.startsWith('https://'), 'só https')
-  .meta({ description: 'Avatar em https.' });
+  .meta({ description: 'Avatar over https.' });
 
 /** Corpo de `POST /v1/fans/tokens`. Estrito: campo desconhecido é 400. */
 export const FanTokenBody = z
   .strictObject({
     externalAccountId: ExternalId.meta({
-      description: 'Id da Conta no seu sistema (o Titular). Nunca e-mail ou documento.',
+      description: 'Account ID in your system (the account holder). Never an email or ID document.',
       example: 'acc_8f2c1d',
     }),
     externalProfileId: ExternalId.meta({
-      description: 'Id do Perfil no seu sistema. Uma Conta pode ter vários Perfis.',
+      description: 'Profile ID in your system. An account can have several Profiles.',
       example: 'prof_3a9b',
     }),
     nickname: Nickname,
     avatarUrl: HttpsUrl.optional(),
     ageBand: z.enum(FAN_TOKEN_AGE_BANDS).meta({
       description:
-        'Faixa etária do Perfil, informada pela sua plataforma (nunca a data de nascimento). `under13` recebe ' +
-        'token, mas toda rota social responde 403; de `13` a `16_17` lê e palpita, não escreve nem resgata; ' +
-        '`18plus` tudo, conforme a ficha do país. `13_17` (faixa antiga) ainda é aceito e vale como `13`.',
+        'Age band of the Profile, reported by your platform (never the date of birth). `under13` gets a ' +
+        'token, but every social route returns 403; `13` to `16_17` can read and make predictions, but ' +
+        'cannot write or redeem; `18plus` can do everything, subject to the country policy. `13_17` ' +
+        '(legacy band) is still accepted and counts as `13`.',
     }),
     ageAssurance: z
       .strictObject({
         method: z.enum(FAN_AGE_ASSURANCE_METHODS).meta({
-          description: '`self` = declarada; `estimated` = estimativa de idade; `verified` = verificação.',
+          description: '`self` = self-declared; `estimated` = age estimation; `verified` = verification.',
         }),
         at: z
           .union([z.iso.date(), z.iso.datetime({ offset: true })])
           // comprovação no futuro não existe (um dia de folga para fuso e relógio)
           .refine((v) => Date.parse(v) <= Date.now() + 86_400_000, 'data no futuro')
-          .meta({ description: 'Quando a idade foi comprovada (ISO 8601).', example: '2026-11-01' }),
+          .meta({ description: 'When the age was proven (ISO 8601).', example: '2026-11-01' }),
         provider: z
           .string()
           .trim()
@@ -96,34 +97,39 @@ export const FanTokenBody = z
           // `galaxie:` é o prefixo da verificação feita pela Galaxie (#1109): o cliente não se passa por ela
           .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'prefixo reservado: galaxie:')
           .optional()
-          .meta({ description: 'Quem estimou ou verificou. Nunca o documento nem a foto.' }),
+          .meta({ description: 'Who estimated or verified it. Never the ID document or the photo.' }),
       })
       .optional()
-      .meta({ description: 'Como a idade foi comprovada. Sem o bloco, vale `self`.' }),
+      .meta({ description: 'How the age was proven. Without this block, `self` applies.' }),
     guardian: z
       .strictObject({
         status: z.enum(FAN_GUARDIAN_STATUSES),
         consentId: ExternalId.optional().meta({
           description:
-            'Id da autorização guardada no Galaxie. Sem ele, a prova da autorização fica com você (contrato).',
+            'ID of the consent record stored with Galaxie. Without it, you keep the proof of consent ' +
+            '(per your contract).',
         }),
         linkedAccount: z
           .boolean()
           .optional()
-          .meta({ description: 'A conta do menor está vinculada à do responsável no seu sistema.' }),
+          .meta({ description: "The minor's account is linked to the guardian's account in your system." }),
       })
       .optional()
-      .meta({ description: 'Autorização do responsável legal. Sem o bloco, `none`.' }),
+      .meta({ description: 'Consent from the legal guardian. Without this block, `none`.' }),
     country: Country,
     locale: Locale,
-    holderAdult: z.enum(['yes', 'no', 'unknown']).default('unknown').meta({
-      description:
-        'O Titular da Conta é adulto? Sem `yes`, o Prêmio de um Perfil desta Conta fica pendente com você.',
-    }),
+    holderAdult: z
+      .enum(['yes', 'no', 'unknown'])
+      .default('unknown')
+      .meta({
+        description:
+          'Is the account holder an adult? Without `yes`, a Prize for a Profile on this account stays ' +
+          'pending with you.',
+      }),
     surface: z.enum(['web', 'store_app']).default('web').meta({
-      description: '`store_app` = app de loja (Apple ou Google), onde bloquear torcedor é obrigatório.',
+      description: '`store_app` = app-store app (Apple or Google), where blocking fans is mandatory.',
     }),
-    favoriteTeamId: z.uuid().optional().meta({ description: 'Time do coração (id do Galaxie).' }),
+    favoriteTeamId: z.uuid().optional().meta({ description: 'Favorite team (Galaxie ID).' }),
   })
   .meta({ id: 'FanTokenBody' });
 export type FanTokenBody = z.infer<typeof FanTokenBody>;
@@ -133,12 +139,13 @@ export const FanTokenResponse = z
     data: z.object({
       token: z.string().meta({
         description:
-          'Vai em `Authorization: Bearer` nas rotas do torcedor. Não guarde: peça outro ao vencer.',
+          'Goes in `Authorization: Bearer` on the fan routes. Do not store it: request a new one when ' +
+          'it expires.',
         example: 'gft_eyJ2IjoxLCJraWQiOi….Zm9v',
       }),
       expires_at: z.iso.datetime(),
       expires_in: z.number().int().meta({ example: 900 }),
-      profile_id: z.uuid().meta({ description: 'Id do Perfil no Galaxie.' }),
+      profile_id: z.uuid().meta({ description: 'Profile ID in Galaxie.' }),
     }),
   })
   .meta({ id: 'FanToken' });
@@ -163,14 +170,15 @@ export const FanMe = z
         .nullable()
         .meta({
           description:
-            'Foto na moderação de imagem: `pending` (em análise), `visible` (liberada) ou `held` (fora do ar até a ' +
-            'equipe decidir). Só o próprio torcedor vê a foto que não está `visible`. null = sem foto.',
+            'Photo in image moderation: `pending` (under review), `visible` (approved) or `held` (hidden ' +
+            'until our team decides). Only the fan sees their own photo when it is not `visible`. null = ' +
+            'no photo.',
         }),
       age_band: z.enum(FAN_AGE_BANDS_COARSE),
-      age_band_detail: z
-        .enum(FAN_AGE_BANDS_DETAIL)
-        .nullable()
-        .meta({ description: 'Faixa fina; null em Perfil gravado antes dela, só com a faixa larga.' }),
+      age_band_detail: z.enum(FAN_AGE_BANDS_DETAIL).nullable().meta({
+        description:
+          'Fine-grained band; null for Profiles saved before it existed, with only the broad band.',
+      }),
       age_assurance: z.object({
         method: z.enum(FAN_AGE_ASSURANCE_METHODS),
         at: z.string().nullable().meta({ description: 'ISO 8601.' }),
@@ -181,8 +189,8 @@ export const FanMe = z
       }),
       age_status: z.enum(FAN_AGE_STATUSES).meta({
         description:
-          'O que falta para o Perfil usar os recursos sociais no país dele: `blocked`, `needs_guardian`, ' +
-          '`needs_verification`, `read_only` ou `can_write`.',
+          'What the Profile still needs to use social features in its country: `blocked`, ' +
+          '`needs_guardian`, `needs_verification`, `read_only` or `can_write`.',
       }),
       country: z.string(),
       locale: z.string(),
@@ -199,10 +207,10 @@ export const FanMe = z
         )
         .meta({
           description:
-            'Proteções do padrão para menores de 18 (#1107), com o texto no idioma do torcedor; vazio para adulto.',
+            "Default protections for under-18s, with text in the fan's language; empty for adults.",
         }),
       capabilities: z.array(z.enum(['read', 'predict', 'write', 'redeem'])).meta({
-        description: 'O que a faixa permite, para o widget esconder o que o Perfil não pode usar.',
+        description: 'What the band allows, so the widget can hide what the Profile cannot use.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
     }),
@@ -227,9 +235,15 @@ export const FanWallet = z
       z.object({
         program_country: z
           .string()
-          .meta({ description: 'País do programa (Pontos e Ranking são por cliente e país).' }),
-        points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-        balance: z.number().int().meta({ description: 'Saldo: o que se pode gastar no resgate (só 18+).' }),
+          .meta({ description: 'Program country (Points and Ranking are per client and country).' }),
+        points: z
+          .number()
+          .int()
+          .meta({ description: 'Points: only go up; they determine Level and Ranking.' }),
+        balance: z
+          .number()
+          .int()
+          .meta({ description: 'Balance: what can be spent on redemption (18+ only).' }),
         level: z
           .object({
             level: z.number().int().positive(),
@@ -238,8 +252,8 @@ export const FanWallet = z
           })
           .meta({
             description:
-              'Nível pelo maior total de Pontos já alcançado (o estorno não tira Nível) e o mínimo do próximo ' +
-              '(null no último).',
+              'Level from the highest Points total ever reached (a reversal does not remove a Level) and ' +
+              'the minimum for the next one (null at the top level).',
           }),
       }),
     ),
@@ -261,11 +275,11 @@ export const FAN_LEDGER_REASONS = [
 /** Query de `GET /v1/fans/me/wallet/ledger`. */
 export const FanLedgerQuery = z.object({
   country: Country.optional().meta({
-    description: 'País do programa. Padrão: o país do Perfil.',
+    description: "Program country. Default: the Profile's country.",
     example: 'BR',
   }),
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.uuid().optional().meta({ description: 'Cursor: `next_before` da página anterior.' }),
+  before: z.uuid().optional().meta({ description: 'Cursor: `next_before` from the previous page.' }),
 });
 export type FanLedgerQuery = z.infer<typeof FanLedgerQuery>;
 
@@ -285,7 +299,7 @@ export const FanLedger = z
       }),
     ),
     program_country: z.string(),
-    next_before: z.uuid().nullable().meta({ description: 'Cursor da próxima página; null na última.' }),
+    next_before: z.uuid().nullable().meta({ description: 'Cursor for the next page; null on the last one.' }),
   })
   .meta({ id: 'FanLedger' });
 export type FanLedger = z.infer<typeof FanLedger>;
@@ -300,7 +314,7 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Torcedor';
+const TAG = 'Fan';
 const fanAuth = [{ galaxieFanToken: [] }];
 
 /** `POST /v1/fans/me/age-verification` (#1109): abre a verificação de idade feita pela Galaxie. */
@@ -309,22 +323,22 @@ export const AgeVerificationStartBody = z
     returnUrl: z
       .url({ protocol: /^https$/ })
       .max(2048)
-      .meta({ description: 'Para onde o torcedor volta ao terminar (https).' }),
+      .meta({ description: 'Where the fan returns when finished (https).' }),
     consent: z
       .strictObject({
         givenAt: z.iso
           .datetime({ offset: true })
           .refine((v) => Date.parse(v) <= Date.now() + 300_000, 'data no futuro')
-          .meta({ description: 'Quando o torcedor aceitou o uso do rosto para estimar a idade.' }),
+          .meta({ description: 'When the fan consented to the use of their face to estimate their age.' }),
         textVersion: z
           .string()
           .trim()
           .min(1)
           .max(32)
           .regex(/^[\w.-]+$/)
-          .meta({ description: 'Versão do texto de consentimento mostrado.', example: 'v1' }),
+          .meta({ description: 'Version of the consent text shown.', example: 'v1' }),
       })
-      .meta({ description: 'Consentimento biométrico colhido pelo widget antes de abrir a verificação.' }),
+      .meta({ description: 'Biometric consent collected by the widget before opening the verification.' }),
   })
   .meta({ id: 'AgeVerificationStartBody' });
 export type AgeVerificationStartBody = z.infer<typeof AgeVerificationStartBody>;
@@ -342,13 +356,13 @@ const AgeVerificationItem = z.object({
   verification_id: z.uuid(),
   status: z.enum(AGE_VERIFICATION_STATUSES).meta({
     description:
-      '`pending` até o fim; `approved` = adulto comprovado; `review` = em revisão manual do provedor; ' +
-      '`declined`, `abandoned` e `expired` não comprovam nada.',
+      '`pending` until the end; `approved` = proven adult; `review` = under manual review by the ' +
+      'verification provider; `declined`, `abandoned` and `expired` prove nothing.',
   }),
   method: z
     .enum(['estimated', 'verified'])
     .nullable()
-    .meta({ description: '`estimated` pelo rosto; `verified` com documento. Só quando aprovada.' }),
+    .meta({ description: '`estimated` from the face; `verified` with an ID document. Only when approved.' }),
   decided_at: z.string().nullable(),
   created_at: z.string(),
 });
@@ -356,7 +370,9 @@ const AgeVerificationItem = z.object({
 export const AgeVerificationStart = z
   .object({
     data: AgeVerificationItem.extend({
-      url: z.url().meta({ description: 'Tela do provedor: abra num iframe ou redirecione o torcedor.' }),
+      url: z
+        .url()
+        .meta({ description: 'Verification provider screen: open it in an iframe or redirect the fan.' }),
       expires_at: z.string(),
     }),
   })
@@ -372,131 +388,137 @@ export type AgeVerificationLatest = z.infer<typeof AgeVerificationLatest>;
 export const fanPaths: ZodOpenApiPathsObject = {
   '/v1/fans/me/age-verification': {
     post: {
-      summary: 'Abre a verificação de idade',
+      summary: 'Start an age verification',
       description:
-        'Módulo `age_verification` (#1109), cobrado por verificação. A Galaxie estima a idade pelo rosto, com ' +
-        'prova de vida, e pede o documento só na zona de dúvida. Devolve a URL da tela do provedor; a decisão ' +
-        'chega depois e vira a comprovação do Perfil (`age_assurance`). Nada de imagem, documento ou data de ' +
-        'nascimento fica guardado. `under13` recebe 403.',
+        '`age_verification` module, billed per verification. Galaxie estimates age from the face, with a ' +
+        'liveness check, and asks for an ID document only when the result is uncertain. Returns the URL ' +
+        "of the verification screen; the decision arrives later and becomes the Profile's proof of age " +
+        '(`age_assurance`). No image, document or date of birth is stored. `under13` gets 403.',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(AgeVerificationStartBody) },
       responses: {
-        '201': { description: 'Verificação aberta', content: json(AgeVerificationStart) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+        '201': { description: 'Verification started', content: json(AgeVerificationStart) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token (INVALID_KEY)'),
         '403': problem(
-          'Módulo fora do plano (MODULE_NOT_IN_PLAN) ou faixa sem permissão (FAN_AGE_RESTRICTED)',
+          'Module not in your plan (MODULE_NOT_IN_PLAN) or age band not allowed (FAN_AGE_RESTRICTED)',
         ),
-        '429': problem('Limite de verificações do dia (RATE_LIMITED)'),
-        '503': problem('Provedor não configurado ou fora do ar (DEGRADED)'),
+        '429': problem('Daily verification limit (RATE_LIMITED)'),
+        '503': problem('Verification provider not configured or unavailable (DEGRADED)'),
       },
     },
     get: {
-      summary: 'Última verificação de idade do torcedor',
+      summary: "Fan's latest age verification",
       tags: [TAG],
       security: fanAuth,
       responses: {
-        '200': { description: 'OK (`data` null sem verificação)', content: json(AgeVerificationLatest) },
-        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
-        '403': problem('Módulo fora do plano (MODULE_NOT_IN_PLAN)'),
+        '200': {
+          description: 'OK (`data` null when there is no verification)',
+          content: json(AgeVerificationLatest),
+        },
+        '401': problem('Missing, invalid or expired token (INVALID_KEY)'),
+        '403': problem('Module not in your plan (MODULE_NOT_IN_PLAN)'),
       },
     },
   },
   '/v1/fans/tokens': {
     post: {
-      summary: 'Token do torcedor',
+      summary: 'Fan token',
       description:
-        'Chamado pelo seu servidor, com a chave secreta. Cria ou atualiza a Conta e o Perfil e devolve um token de ' +
-        '15 minutos para o widget ou app. Exige um módulo de engajamento no plano. A chave publicável nunca emite ' +
-        'token. Campos fora da lista são recusados (400).',
+        'Called by your server, with the secret key. Creates or updates the account and the Profile and ' +
+        'returns a 15-minute token for the widget or app. Requires an engagement module in your plan. ' +
+        'The publishable key never issues tokens. Fields outside the list are rejected (400).',
       tags: [TAG],
       requestBody: { content: json(FanTokenBody) },
       responses: {
-        '201': { description: 'Token emitido', content: json(FanTokenResponse) },
-        '400': problem('Campo inválido ou desconhecido (INVALID_PARAMS)'),
-        '401': problem('Chave ausente ou inválida (INVALID_KEY)'),
-        '403': problem('Nenhum módulo de engajamento no plano (MODULE_NOT_IN_PLAN) ou chave publicável'),
-        '429': problem('Limite do tenant atingido (RATE_LIMITED)'),
-        '503': problem('Tokens do torcedor não configurados (DEGRADED)'),
+        '201': { description: 'Token issued', content: json(FanTokenResponse) },
+        '400': problem('Invalid or unknown field (INVALID_PARAMS)'),
+        '401': problem('Missing or invalid key (INVALID_KEY)'),
+        '403': problem('No engagement module in your plan (MODULE_NOT_IN_PLAN) or publishable key'),
+        '429': problem('Account rate limit reached (RATE_LIMITED)'),
+        '503': problem('Fan tokens not configured (DEGRADED)'),
       },
     },
   },
   '/v1/fans/me': {
     get: {
-      summary: 'Perfil do torcedor do token',
+      summary: 'Fan Profile of the token',
       tags: [TAG],
       security: fanAuth,
       responses: {
         '200': { description: 'OK', content: json(FanMe) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
     patch: {
-      summary: 'Muda a visibilidade e o time do coração',
+      summary: 'Change visibility and favorite team',
       description:
-        'Apelido e avatar vêm do seu servidor, no pedido do token. `under13` recebe 403 (FAN_AGE_RESTRICTED); menor de 18 que tenta abrir a visibilidade também (`age_gate.reason = adult_only`), e o pedido inteiro é recusado.',
+        'Nickname and avatar come from your server, in the token request. `under13` gets 403 ' +
+        '(FAN_AGE_RESTRICTED); so does an under-18 trying to make their profile public ' +
+        '(`age_gate.reason = adult_only`), and the whole request is rejected.',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(FanMePatchBody) },
       responses: {
         '200': { description: 'OK', content: json(FanMe) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
-        '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token (INVALID_KEY)'),
+        '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
   },
   '/v1/fans/me/wallet': {
     get: {
-      summary: 'Carteira de pontos do torcedor',
+      summary: "Fan's points wallet",
       description:
-        'Pontos e Saldo do Perfil do token, um item por país de programa. Pontos vêm de palpites, conquistas, ' +
-        'presença, enquetes e trivia; compra nunca dá pontos. `under13` recebe 403 (FAN_AGE_RESTRICTED).',
+        "Points and Balance of the token's Profile, one item per program country. Points come from " +
+        'predictions, achievements, attendance, polls and trivia; purchases never award points. ' +
+        '`under13` gets 403 (FAN_AGE_RESTRICTED).',
       tags: [TAG],
       security: fanAuth,
       responses: {
         '200': { description: 'OK', content: json(FanWallet) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
   },
   '/v1/fans/me/wallet/ledger': {
     get: {
-      summary: 'Extrato de pontos do torcedor',
+      summary: "Fan's points statement",
       description:
-        'Lançamentos do programa, do mais novo para o mais antigo, com o valor depois de cada um. Estornos ' +
-        '(`revert`) apontam o lançamento estornado; o resgate (`redeem`) gasta só o Saldo.',
+        'Program entries, newest first, with the value after each one. Reversals (`revert`) point to the ' +
+        'reversed entry; redemption (`redeem`) only spends the Balance.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanLedgerQuery },
       responses: {
         '200': { description: 'OK', content: json(FanLedger) },
-        '400': problem('Parâmetro inválido (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '400': problem('Invalid parameter (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
   },
   '/v1/fans/{externalAccountId}/profiles/{externalProfileId}': {
     delete: {
-      summary: 'Exclui o Perfil do torcedor',
+      summary: "Delete the fan's Profile",
       description:
-        'Chamado pelo seu servidor, com a chave secreta, quando o torcedor pede a exclusão. Anonimiza o Perfil, ' +
-        'invalida os tokens dele na hora e grava a exclusão para repetir depois de um restore. Repetir a chamada ' +
-        'responde 204 de novo.',
+        'Called by your server, with the secret key, when the fan requests deletion. Anonymizes the ' +
+        'Profile, immediately invalidates its tokens and records the deletion so it is reapplied after a ' +
+        'restore. Repeating the call returns 204 again.',
       tags: [TAG],
       requestParams: { path: FanProfileParams },
       responses: {
-        '204': { description: 'Excluído (ou já não existia)' },
-        '401': problem('Chave ausente ou inválida (INVALID_KEY)'),
-        '403': problem('Nenhum módulo de engajamento no plano (MODULE_NOT_IN_PLAN) ou chave publicável'),
-        '429': problem('Limite do tenant atingido (RATE_LIMITED)'),
+        '204': { description: 'Deleted (or did not exist)' },
+        '401': problem('Missing or invalid key (INVALID_KEY)'),
+        '403': problem('No engagement module in your plan (MODULE_NOT_IN_PLAN) or publishable key'),
+        '429': problem('Account rate limit reached (RATE_LIMITED)'),
       },
     },
   },

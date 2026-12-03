@@ -24,7 +24,7 @@ const typeList = z
   )
   .pipe(z.array(z.enum(MS_GAMES_TYPES)).min(1))
   .meta({
-    description: 'Um ou mais tipos separados por vírgula (OG, PAN, YOG, PARAPAN, PAN_JR).',
+    description: 'One or more comma-separated types (OG, PAN, YOG, PARAPAN, PAN_JR).',
     example: 'OG,PAN',
   });
 
@@ -49,7 +49,7 @@ const nocList = z
       .min(1)
       .max(50),
   )
-  .meta({ description: 'Códigos COI separados por vírgula.', example: 'BRA,ARG' });
+  .meta({ description: 'Comma-separated IOC codes.', example: 'BRA,ARG' });
 
 const isoDate = z.iso.date().meta({ example: '2024-08-01' });
 
@@ -57,18 +57,18 @@ const isoDate = z.iso.date().meta({ example: '2024-08-01' });
 
 export const MedalDataQuality = z
   .object({
-    level: z.enum(MEDAL_DATA_QUALITIES).nullable().meta({ description: 'Selo de qualidade do quadro.' }),
+    level: z.enum(MEDAL_DATA_QUALITIES).nullable().meta({ description: 'Quality rating of the table.' }),
     coverage: z
       .number()
       .nullable()
-      .meta({ description: 'Medalhas carregadas ÷ medalhas distribuídas (0–1), quando há referência.' }),
+      .meta({ description: 'Medals loaded ÷ medals awarded (0–1), when there is a reference.' }),
     publishable: z.boolean().meta({
-      description: 'true só com complete ou partial (docs/08 §6.4). Sem isso, nada de quadro/ranking.',
+      description: 'true only with complete or partial. Otherwise, no table or ranking.',
     }),
     notice: z
       .string()
       .nullable()
-      .meta({ description: 'Aviso localizado (cobertura parcial ou dados insuficientes).' }),
+      .meta({ description: 'Localized notice (partial coverage or insufficient data).' }),
   })
   .meta({ id: 'MedalDataQuality' });
 export type MedalDataQuality = z.infer<typeof MedalDataQuality>;
@@ -85,7 +85,7 @@ export const GamesSummary = z
     host_noc: z.string().nullable(),
     start_date: isoDate,
     end_date: isoDate,
-    tz: z.string().meta({ description: 'Fuso IANA da sede.', example: 'Europe/Paris' }),
+    tz: z.string().meta({ description: 'IANA time zone of the host city.', example: 'Europe/Paris' }),
     status: z.enum(MS_GAMES_STATUSES),
     medal_data_quality: MedalDataQuality,
   })
@@ -107,8 +107,8 @@ export const GamesDetail = GamesSummary.extend({
     )
     .meta({
       description:
-        'Torneios coletivos da edição já presentes no core (ex.: futebol olímpico da api-sports); seus jogos ' +
-        'estão em /v1/events.',
+        'Team tournaments of the edition already in the database (e.g. Olympic football); their matches ' +
+        'are in /v1/events.',
     }),
 }).meta({ id: 'GamesDetail' });
 export type GamesDetail = z.infer<typeof GamesDetail>;
@@ -155,7 +155,10 @@ export const MedalCounts = z.object({
 });
 
 export const MedalTableRow = MedalCounts.extend({
-  rank: z.number().int().meta({ description: 'Posição no critério pedido (`sort`); empates dividem.' }),
+  rank: z
+    .number()
+    .int()
+    .meta({ description: 'Rank by the requested criterion (`sort`); ties share the rank.' }),
   noc: NocRef,
   rank_by_gold: z.number().int(),
   rank_by_total: z.number().int(),
@@ -166,7 +169,7 @@ export const MedalsQuery = LocaleQuery.extend({
   region: z
     .enum(['latam'])
     .optional()
-    .meta({ description: 'latam = só CONs da América Latina (posições continuam as globais).' }),
+    .meta({ description: 'latam = Latin American NOCs only (ranks remain global).' }),
   noc: nocList.optional(),
 });
 export type MedalsQuery = z.input<typeof MedalsQuery>;
@@ -177,7 +180,7 @@ export const MedalTable = z
     sort: z.enum(['gold', 'total']),
     data_quality: MedalDataQuality,
     sources: z.array(SourceAttribution),
-    data: z.array(MedalTableRow).meta({ description: 'Vazio quando `data_quality.publishable` é false.' }),
+    data: z.array(MedalTableRow).meta({ description: 'Empty when `data_quality.publishable` is false.' }),
   })
   .meta({ id: 'MedalTable' });
 export type MedalTable = z.infer<typeof MedalTable>;
@@ -206,12 +209,12 @@ export const ScheduleUnit = z
   .object({
     id: z.uuid(),
     name: z.string().nullable(),
-    starts_at: z.string().nullable().meta({ description: 'ISO 8601 no fuso pedido (`tz`).' }),
+    starts_at: z.string().nullable().meta({ description: 'ISO 8601 in the requested time zone (`tz`).' }),
     ends_at: z.string().nullable(),
     status: z.enum(['scheduled', 'live', 'finished', 'delayed', 'cancelled']),
     venue: z.string().nullable(),
     is_medal_unit: z.boolean(),
-    core_event_id: z.uuid().nullable().meta({ description: 'Evento canônico (/v1/events) quando existir.' }),
+    core_event_id: z.uuid().nullable().meta({ description: 'Canonical event (/v1/events) when available.' }),
     phase: z.object({ code: z.string(), name: z.string() }),
     event: MsEventRef,
   })
@@ -219,13 +222,15 @@ export const ScheduleUnit = z
 export type ScheduleUnit = z.infer<typeof ScheduleUnit>;
 
 export const ScheduleQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
-  date: isoDate.optional().meta({ description: 'Dia local (no `tz` pedido; sem `tz`, no fuso da sede).' }),
+  date: isoDate
+    .optional()
+    .meta({ description: "Local day (in the requested `tz`; without `tz`, in the host city's time zone)." }),
   sport: z
     .string()
     .max(10)
     .transform((v) => v.toUpperCase())
     .optional()
-    .meta({ description: 'Código do esporte ou da disciplina (ODF).', example: 'ATH' }),
+    .meta({ description: 'Sport or discipline code (ODF).', example: 'ATH' }),
   noc: nocCode.optional(),
   medal_only: z
     .enum(['true', 'false'])
@@ -260,7 +265,7 @@ export const MsMedal = z
       id: z.uuid(),
       kind: z.enum(['athlete', 'team']),
       name: z.string(),
-      members: z.array(z.string()).meta({ description: 'Integrantes (provas por equipe).' }),
+      members: z.array(z.string()).meta({ description: 'Members (team events).' }),
     }),
     awarded_at: isoDate.nullable(),
     revoked: z.boolean(),
@@ -277,7 +282,7 @@ export const MsEventDetail = MsEventRef.extend({
       units: z.array(ScheduleUnit.omit({ event: true, phase: true }).extend({ results: z.array(MsResult) })),
     }),
   ),
-  medals: z.array(MsMedal).meta({ description: 'Medalhas da prova, inclusive revogadas (`revoked`).' }),
+  medals: z.array(MsMedal).meta({ description: 'Medals of the event, including revoked ones (`revoked`).' }),
 }).meta({ id: 'MsEventDetail' });
 export type MsEventDetail = z.infer<typeof MsEventDetail>;
 
@@ -301,7 +306,7 @@ export const Delegation = z
     games: GamesSummary,
     noc: NocRef,
     basis: z.enum(['medals_and_results']).meta({
-      description: 'Delegação derivada de medalhas e resultados (lista de inscritos ainda não carregada).',
+      description: 'Delegation derived from medals and results (entry list not loaded yet).',
     }),
     data: z.array(DelegationAthlete),
   })
@@ -309,7 +314,9 @@ export const Delegation = z
 export type Delegation = z.infer<typeof Delegation>;
 
 export const TodayQuery = LocaleQuery.extend({
-  date: isoDate.optional().meta({ description: 'Dia local (padrão: hoje no `tz` ou no fuso da sede).' }),
+  date: isoDate
+    .optional()
+    .meta({ description: "Local day (default: today in `tz` or in the host city's time zone)." }),
 });
 
 export const NocToday = z
@@ -318,15 +325,13 @@ export const NocToday = z
     noc: NocRef,
     date: isoDate,
     tz: z.string(),
-    units: z.array(ScheduleUnit).meta({ description: 'Unidades do dia com participação do CON.' }),
+    units: z.array(ScheduleUnit).meta({ description: 'Units of the day with the NOC taking part.' }),
     medals: z
       .array(MsMedal.extend({ event: MsEventRef }))
-      .meta({ description: 'Medalhas conquistadas no dia (vazio quando o quadro não é publicável).' }),
+      .meta({ description: 'Medals won on the day (empty when the table is not publishable).' }),
     medal_data_quality: MedalDataQuality,
-    medal_chances: z.null().meta({ description: 'Reservado: projeções rotuladas (ainda não disponível).' }),
-    where_to_watch: z
-      .null()
-      .meta({ description: 'Reservado: onde assistir por unidade (via core_event_id).' }),
+    medal_chances: z.null().meta({ description: 'Reserved: labeled projections (not available yet).' }),
+    where_to_watch: z.null().meta({ description: 'Reserved: where to watch per unit (via core_event_id).' }),
   })
   .meta({ id: 'NocToday' });
 export type NocToday = z.infer<typeof NocToday>;
@@ -357,10 +362,10 @@ export const MedalHistoryRow = MedalCounts.extend({
 export const MedalHistory = z
   .object({
     nocs: z.array(NocRef),
-    data: z.array(MedalHistoryRow).meta({ description: 'Só edições com quadro publicável.' }),
+    data: z.array(MedalHistoryRow).meta({ description: 'Only editions with a publishable table.' }),
     totals: z
       .array(MedalCounts.extend({ noc: z.string() }))
-      .meta({ description: 'Soma das edições publicadas.' }),
+      .meta({ description: 'Sum of the published editions.' }),
     withheld: z
       .array(
         z.object({
@@ -371,13 +376,15 @@ export const MedalHistory = z
       )
       .meta({
         description:
-          'Edições já iniciadas do filtro (tipo, temporada) sem quadro publicável (`insufficient`, `unknown`), ' +
-          'com ou sem medalha do CON carregada: o cliente distingue "retida" de "sem participação" (edição ' +
-          'publicada sem o CON em `data`). Edições futuras não entram. Só as 10 mais recentes, em ordem ' +
-          'cronológica; o total está em `withheld_total`.',
+          'Editions already started within the filter (type, season) without a publishable table ' +
+          '(`insufficient`, `unknown`), with or without NOC medals loaded: lets you tell "withheld" ' +
+          'apart from "did not take part" (published edition without the NOC in `data`). Future editions ' +
+          'are not included. Only the 10 most recent, in chronological order; the total is in ' +
+          '`withheld_total`.',
       }),
     withheld_total: z.number().int().min(0).meta({
-      description: 'Quantas edições do filtro estão retidas (`withheld` traz só as 10 mais recentes).',
+      description:
+        'How many editions within the filter are withheld (`withheld` only carries the 10 most recent).',
     }),
     sources: z.array(SourceAttribution),
   })
