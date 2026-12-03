@@ -21,7 +21,10 @@ async function Content() {
   await requireAdmin();
   const timeZone = await getTimeZone();
   const db = gameDb();
-  const [items, log] = await Promise.all([listCatalogForCuration(db), listCatalogRevisions(db, { limit: 50 })]);
+  const [items, log] = await Promise.all([
+    listCatalogForCuration(db),
+    listCatalogRevisions(db, { limit: 50 }),
+  ]);
   return (
     <CatalogCurationPanel
       timeZone={timeZone}
