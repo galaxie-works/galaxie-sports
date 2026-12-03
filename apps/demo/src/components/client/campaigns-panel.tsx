@@ -146,7 +146,8 @@ export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
     `?country=${selected ?? ''}${campaign ? `&campaign=${encodeURIComponent(campaign)}` : ''}`;
   const periodLabel = (c: CampaignRow) =>
     c.basis === 'achievements'
-      ? `${c.startsAt ? f.date(c.startsAt) : ''} – ${c.endsAt ? f.date(c.endsAt) : ''}`
+      ? // o fim é exclusivo (meia-noite do dia seguinte): mostra o último dia da Campanha
+        `${c.startsAt ? f.date(c.startsAt) : ''} – ${c.endsAt ? f.date(new Date(new Date(c.endsAt).getTime() - 1).toISOString()) : ''}`
       : (c.period ?? '');
   const open = data.open ? (data.campaigns.find((c) => c.id === data.open!.id) ?? null) : null;
 
@@ -298,7 +299,6 @@ function CreateCampaign({
                   country: data.selected!,
                   basis,
                   period: basis === 'ranking_month' ? month : basis === 'ranking_year' ? year : undefined,
-                  // datas do calendário viram o começo e o fim do dia em UTC
                   // dia do calendário; o servidor põe no fuso do país do programa
                   startsAt: startsAt || undefined,
                   endsAt: endsAt || undefined,
@@ -580,7 +580,12 @@ function CampaignDetail({
               <div className="flex justify-end">
                 <Button
                   variant="outline"
-                  disabled={pending || !classification.trim()}
+                  // a declaração do organizador vale sozinha onde a ficha não exige classificação
+                  disabled={
+                    pending ||
+                    (data.policy?.legalClassificationRequired === true && !classification.trim()) ||
+                    (!classification.trim() && !organizer)
+                  }
                   onClick={() =>
                     run(
                       () =>
@@ -712,9 +717,15 @@ function CampaignDetail({
                             variant="ghost"
                             size="sm"
                             disabled={pending}
-                            onClick={() =>
-                              run(() => markPrizeDeliveredAction({ awardId: w.awardId }), T.winners.delivered)
-                            }
+                            onClick={() => {
+                              // pendente = idade do Titular desconhecida: Prêmio é só para maior de 18
+                              if (w.status === 'pending_client' && !window.confirm(T.winners.confirmAdult))
+                                return;
+                              run(
+                                () => markPrizeDeliveredAction({ awardId: w.awardId }),
+                                T.winners.delivered,
+                              );
+                            }}
                           >
                             {T.winners.deliver}
                           </Button>
@@ -749,7 +760,12 @@ function PrizeForm({
   const P = t.campaigns.prizes;
   const T = t.campaigns;
   const ranking = c.basis !== 'achievements';
-  const triggers = ranking ? (['rank'] as const) : (['level', 'achievement_step'] as const);
+  // sem Conquista ligada no Catálogo, o gatilho de Degrau não tem o que escolher
+  const triggers = ranking
+    ? (['rank'] as const)
+    : data.achievements.length
+      ? (['level', 'achievement_step'] as const)
+      : (['level'] as const);
   const [kind, setKind] = useState<(typeof KINDS)[number]>('physical');
   const [name, setName] = useState<Record<Lang, string>>({ pt: '', es: '', en: '' });
   const [unitValue, setUnitValue] = useState('');
@@ -872,7 +888,10 @@ function PrizeForm({
               id="prize-achievement"
               value={achievement}
               items={data.achievements.map((a) => ({ value: a.id, label: pick(a.name) || a.id }))}
-              onChange={setAchievement}
+              onChange={(v) => {
+                setAchievement(v);
+                setStep('1');
+              }}
             />
           </Field>
           <Field id="prize-step" label={P.step}>

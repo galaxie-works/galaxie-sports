@@ -12,7 +12,6 @@ import {
   createCampaign,
   listCampaignAwards,
   listGameCatalog,
-  listTenantCampaigns,
   markPrizeDelivered,
   publishCampaign,
   removePrize,
@@ -119,8 +118,11 @@ function zoneOffset(at: number, timeZone: string): number {
 function zonedDayStart(v: unknown, timeZone: string, plusDays: number): Date | null {
   const m = typeof v === 'string' ? YMD.exec(v) : null;
   if (!m) return null;
+  // dia que não existe (31/02) não vira 03/03 em silêncio
+  const day = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
+  if (day.getUTCFullYear() !== +m[1]! || day.getUTCMonth() !== +m[2]! - 1 || day.getUTCDate() !== +m[3]!)
+    return null;
   const guess = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]! + plusDays);
-  if (Number.isNaN(guess)) return null;
   // duas passadas acertam a virada de horário de verão
   let at = guess - zoneOffset(guess, timeZone);
   at = guess - zoneOffset(at, timeZone);
@@ -340,27 +342,26 @@ export const publishCampaignAction = withStaffAudit(
       const country = await campaignCountry(c.tenantId, input.campaignId);
       if (!country) return failure(c, 'campaign_not_found');
       const key = { tenantId: c.tenantId, programCountry: country };
-      const [policy, campaigns, sponsors, catalog] = await Promise.all([
+      const [policy, sponsors, catalog] = await Promise.all([
         campaignPolicy(c.tenantId, country),
-        listTenantCampaigns(db, key),
         sponsorsOf(c.tenantId),
         listGameCatalog(db, key),
       ]);
       if (policy.missing) return { ok: false, error: c.t.errors.noPolicy };
-      const campaign = campaigns.find((x) => x.id === input.campaignId);
-      if (!campaign) return failure(c, 'campaign_not_found');
-      const regulation = regulationTexts({
-        campaign,
-        organizer: c.tenant.organizationName ?? c.tenant.name,
-        sponsor: sponsors.find((s) => s.id === campaign.sponsorId)?.name ?? null,
-        achievementNames: Object.fromEntries(catalog.map((a) => [a.id, a.name])),
-      });
+      const achievementNames = Object.fromEntries(catalog.map((a) => [a.id, a.name]));
+      // o texto sai da Campanha e dos Prêmios travados na transação da publicação, não de uma leitura anterior
       const r = await publishCampaign(db, {
         tenantId: c.tenantId,
         campaignId: input.campaignId,
         actor: c.actor,
         policy,
-        regulation,
+        regulation: (campaign) =>
+          regulationTexts({
+            campaign,
+            organizer: c.tenant.organizationName ?? c.tenant.name,
+            sponsor: sponsors.find((s) => s.id === campaign.sponsorId)?.name ?? null,
+            achievementNames,
+          }),
       });
       if (!r.ok) return failure(c, r.error);
       revalidatePath(PATH);
