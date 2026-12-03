@@ -29,7 +29,6 @@ const TEXT: Record<
     possession: string;
     nextMatch: string;
     standings: string;
-    kickoff: string;
   }
 > = {
   'pt-BR': {
@@ -42,7 +41,6 @@ const TEXT: Record<
     possession: 'Posse de bola',
     nextMatch: 'Próximo jogo',
     standings: 'Classificação',
-    kickoff: 'quinta-feira',
   },
   en: {
     versus: 'vs',
@@ -54,7 +52,6 @@ const TEXT: Record<
     possession: 'Possession',
     nextMatch: 'Next match',
     standings: 'Standings',
-    kickoff: 'Thursday',
   },
   'es-AR': {
     versus: 'vs.',
@@ -66,7 +63,6 @@ const TEXT: Record<
     possession: 'Posesión',
     nextMatch: 'Próximo partido',
     standings: 'Tabla',
-    kickoff: 'jueves',
   },
 };
 
@@ -92,6 +88,15 @@ const sports = () => JSON.parse(seeded('E2E_SPORTS')) as SportsSeed;
  * verão desde 2019); o inglês usa 12 horas.
  */
 const KICKOFF_TIME: Record<Locale, string> = { 'pt-BR': '19:00', en: '7:00 PM', 'es-AR': '19:00' };
+
+/**
+ * Dia da semana do jogo agendado do seed (amanhã, 22:00 UTC) no fuso do contexto (UTC−3 nos três idiomas): calculado
+ * da data do seed, nunca fixo (um dia da semana escrito no teste só passa num dia em cada sete).
+ */
+const kickoffWeekday = (locale: Locale, startsAt: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'America/Sao_Paulo' }).format(
+    new Date(startsAt),
+  );
 
 /** Erros de console e exceções da página; conferidos no fim de cada teste. */
 function watchErrors(page: Page): string[] {
@@ -189,7 +194,7 @@ for (const locale of LOCALES) {
       await page.goto(`/events/${seed.eventId}`);
       const main = page.locator('main');
       await expect(main.getByText(t.scheduled).first()).toBeVisible();
-      const when = main.getByText(new RegExp(t.kickoff, 'i')).first();
+      const when = main.getByText(new RegExp(kickoffWeekday(locale, seed.eventStartsAt), 'i')).first();
       await expect(when).toBeVisible();
       await expect(when).toContainText(KICKOFF_TIME[locale]);
       expect(new Date(seed.eventStartsAt).getUTCHours()).toBe(22);

@@ -233,8 +233,12 @@ test.describe('marca em trial: suspender, reativar e cancelar', () => {
 
 test('estender o trial: o prazo muda no console sem mudar o estado', async ({ page, browser, request }) => {
   const { extend } = brands();
-  const until = new Date(Date.now() + 45 * 86_400_000);
-  const ymd = until.toISOString().slice(0, 10);
+  // o dia do prazo no fuso de São Paulo (o do console): pela data UTC, entre 21h e meia-noite de Brasília o teste
+  // pedia um dia e conferia o anterior
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(
+    new Date(Date.now() + 45 * 86_400_000),
+  );
+  const until = new Date(`${ymd}T12:00:00-03:00`);
   await openOrganization(page, extend.name);
   const why = reason('estender');
   await act(page, extend.name, 'Estender trial', why, async (dialog) => {
