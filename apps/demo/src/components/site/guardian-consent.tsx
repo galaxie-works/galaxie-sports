@@ -109,7 +109,8 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         const request = viewData(status, json);
         if (request) setState({ step: 'form', token, request, returning });
         else {
-          store.clear();
+          // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
+          if (status === 404) store.clear();
           setState({ step: 'invalid' });
         }
       })
@@ -130,6 +131,11 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         .then(({ status, json }) => {
           const request = viewData(status, json);
           if (!request) {
+            // erro passageiro (limite por IP do proxy, 503): conta como tentativa e relê depois
+            if (status !== 404) {
+              setPolls((n) => n + 1);
+              return;
+            }
             store.clear();
             setState({ step: 'invalid' });
             return;
