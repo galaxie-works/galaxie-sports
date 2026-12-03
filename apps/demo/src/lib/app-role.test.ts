@@ -132,7 +132,8 @@ describe('tabela completa', () => {
       return [`/${name}`];
     });
     const pages = [
-      ...dirs(join(APP, '[locale]')).filter((d) => d !== '(app)'),
+      // `[...rest]` pega o que nenhuma rota casou e mostra o "não encontrado": não é prefixo de rota.
+      ...dirs(join(APP, '[locale]')).filter((d) => d !== '(app)' && !d.startsWith('[')),
       ...dirs(join(APP, '[locale]', '(app)')),
     ].map((d) => `/${d}`);
     const api = dirs(join(APP, 'api')).map((d) => `/api/${d}`);

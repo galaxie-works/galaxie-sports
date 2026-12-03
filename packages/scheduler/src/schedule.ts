@@ -11,7 +11,12 @@ export interface ScheduledJob {
   /** Script relativo à raiz do pacote dono do scheduler (onde fica o dist/ com os CLIs). */
   script: string;
   args: string[];
-  /** Args quando roda sob demanda (painel "rodar agora", `scheduler --run`); padrão: `args`. */
+  /**
+   * Args montados com o env efetivo (o do contêiner com o painel aplicado) na hora de rodar: o volume que muda em
+   * Ajustes sem reiniciar (#1443). Sem ele, valem `args`; `args` fica com os padrões (listagem e testes).
+   */
+  argsFor?: (env: NodeJS.ProcessEnv) => string[];
+  /** Args quando roda sob demanda (painel "rodar agora", `scheduler --run`); padrão: `args` (ou `argsFor`). */
   onDemandArgs?: string[];
   timeoutMs: number;
   /** O tempo limite é do job e não segue SCHEDULER_TIMEOUT_MINUTES (o ao vivo fica no ar por horas). */

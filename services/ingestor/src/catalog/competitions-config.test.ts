@@ -3,11 +3,22 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadFootballCatalog, loadSportCatalog } from './catalog-config.js';
+import { SPORT_CAPABILITIES, SPORT_CAPABILITIES_BY_SPORT, SPORTS } from '@galaxie/contracts/sports';
 import { OTHER_SPORTS } from './sport-catalog.js';
 
 const configDir = resolve(import.meta.dirname, '../../../../config/competitions');
 
 describe('config/competitions/<esporte>.yaml', () => {
+  it.each(SPORTS)('%s: capabilities do yaml = SPORT_CAPABILITIES_BY_SPORT (#1452)', async (sport) => {
+    const doc = parse(await readFile(resolve(configDir, `${sport}.yaml`), 'utf8')) as {
+      capabilities?: unknown;
+    };
+    expect(Array.isArray(doc.capabilities), `${sport}.yaml sem capabilities`).toBe(true);
+    const caps = doc.capabilities as string[];
+    for (const c of caps) expect(SPORT_CAPABILITIES as readonly string[]).toContain(c);
+    expect([...caps].sort()).toEqual([...SPORT_CAPABILITIES_BY_SPORT[sport]].sort());
+  });
+
   it.each(OTHER_SPORTS)('%s segue o schema do football.yaml', async (sport) => {
     const doc = parse(await readFile(resolve(configDir, `${sport}.yaml`), 'utf8')) as {
       schema_version: number;

@@ -2,13 +2,15 @@
  * Composição da home "Explorar": que cards ganham destaque (grade bento), o matiz de cada esporte e as
  * unidades dos contadores. Módulo puro (servidor e testes); os dados vêm de `/v1/explore/summary`.
  */
-import type { CountryCode, SportNav } from './navigation';
+import { FEATURED_COUNTRIES as GEO_FEATURED_COUNTRIES } from '@galaxie/geo/markets';
+
+import type { SportNav } from './navigation';
 
 /** Esporte em destaque: card grande no início da grade. */
 export const FEATURED_SPORT: SportNav['slug'] = 'football';
 
-/** Países em destaque (card largo, com o jogo em destaque ampliado). */
-export const FEATURED_COUNTRIES: readonly CountryCode[] = ['BR', 'AR'];
+/** Países em destaque (card largo, com o jogo em destaque ampliado): config/geo, `featured_countries`. */
+export const FEATURED_COUNTRIES: readonly string[] = GEO_FEATURED_COUNTRIES;
 
 /**
  * Matiz (OKLCH) do fundo de cada esporte: variações em torno do índigo da marca (279), do azul ao

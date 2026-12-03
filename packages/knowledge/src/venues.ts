@@ -8,6 +8,7 @@ import {
 } from '@galaxie/db';
 import type { StadiumEntry } from './types.js';
 import type { Executor } from './derby.js';
+import { sourceFileSport } from './sport-sql.js';
 
 /**
  * Reconciliação dos estádios da base semântica com `core.venue` (nome curado vence o fornecedor).
@@ -32,6 +33,8 @@ export interface VenueLinkResult {
 
 type ProfileRow = {
   slug: string;
+  /** Esporte da pasta do arquivo do perfil (`data/knowledge/<esporte>/...`). */
+  sport: string;
   participant_id: string | null;
   stadium: StadiumEntry;
 };
@@ -96,9 +99,12 @@ export function curationOf(
 
 export async function linkVenues(tx: Executor | Database): Promise<VenueLinkResult> {
   const profiles = await tx.execute<ProfileRow>(sql`
-    select slug, participant_id, stadium
-      from semantic.team_profile
-     where stadium is not null and source_file like 'data/knowledge/football/%'
+    select * from (
+      select slug, participant_id, stadium, ${sourceFileSport(sql`source_file`)} as sport
+        from semantic.team_profile
+       where stadium is not null
+    ) p
+     where sport is not null
      order by slug`);
   const venueIds = [
     ...new Set(
@@ -108,13 +114,16 @@ export async function linkVenues(tx: Executor | Database): Promise<VenueLinkResu
         .map(String),
     ),
   ];
+  // o mesmo id de estádio existe em vários esportes da api-sports: a chave é esporte + id
+  const venueKey = (sport: string, providerId: string) => `${sport}:${providerId}`;
   const byProviderId = new Map(
     (
-      await tx.execute<{ provider_id: string; entity_id: string }>(sql`
-        select provider_id, entity_id from core.provider_map
-         where provider = 'api-sports' and sport = 'football' and entity_type = 'venue'
+      await tx.execute<{ sport: string; provider_id: string; entity_id: string }>(sql`
+        select sport, provider_id, entity_id from core.provider_map
+         where provider = 'api-sports' and entity_type = 'venue'
+           and sport in ${textList([...new Set(profiles.map((p) => p.sport))])}
            and provider_id in ${textList(venueIds)}`)
-    ).map((r) => [r.provider_id, r.entity_id]),
+    ).map((r) => [venueKey(r.sport, r.provider_id), r.entity_id]),
   );
   const participantIds = profiles.map((p) => p.participant_id).filter((id): id is string => !!id);
   // estádio-sede e estádios dos jogos como mandante
@@ -158,7 +167,7 @@ export async function linkVenues(tx: Executor | Database): Promise<VenueLinkResu
   };
   for (const p of profiles) {
     const id = p.stadium.api_sports_venue_id;
-    const viaId = typeof id === 'number' ? byProviderId.get(String(id)) : undefined;
+    const viaId = typeof id === 'number' ? byProviderId.get(venueKey(p.sport, String(id))) : undefined;
     if (viaId) claim(viaId, p, 'provider_id');
     for (const venueId of p.participant_id ? (candidates.get(p.participant_id) ?? []) : []) {
       if (venueId === viaId) continue;

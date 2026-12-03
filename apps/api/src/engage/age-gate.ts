@@ -112,6 +112,7 @@ export class FanAgeGate {
         ageBandDetail: fanProfile.ageBandDetail,
         ageAssurance: fanProfile.ageAssurance,
         guardianStatus: fanProfile.guardianStatus,
+        guardianFeatures: fanProfile.guardianFeatures,
         guardianLinked: fanProfile.guardianLinked,
         ageFrozenAt: fanProfile.ageFrozenAt,
       })

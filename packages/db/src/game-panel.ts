@@ -3,6 +3,14 @@
  * país-alvo), as Conquistas do Catálogo que ele liga ou desliga, e o relatório do programa. Tudo filtrado pelo tenant
  * da sessão; o Catálogo é da Galaxie e aqui só se lê.
  */
+export {
+  listFraudSignals,
+  listProfileFreezes,
+  releaseProfileFreeze,
+  reviewFraudSignal,
+  fanNicknames,
+  type FraudSignalView,
+} from './game-fraud.js';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
@@ -10,6 +18,30 @@ import { tenantCountry } from './schema/engage.js';
 import { gameProgram, gameProgramAchievement, type GameI18n } from './schema/game.js';
 
 export { ensureGameProgram } from './game.js';
+// Campanha e Prêmios no painel do cliente (#941, #945)
+export {
+  addPrizeCodes,
+  cancelCampaign,
+  CAMPAIGN_CHECKS,
+  campaignChecklist,
+  campaignRegulation,
+  checkPrize,
+  classifyCampaign,
+  createCampaign,
+  listCampaignAwards,
+  listTenantCampaigns,
+  markPrizeDelivered,
+  publishCampaign,
+  removePrize,
+  savePrize,
+  type CampaignCheckItem,
+  type CampaignCheckKey,
+  type CampaignError,
+  type CampaignLocale,
+  type CampaignPolicy,
+  type PrizeInput,
+  type TenantCampaignView,
+} from './game-campaigns.js';
 
 export interface GameProgramView {
   country: string;

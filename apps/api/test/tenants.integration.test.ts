@@ -162,8 +162,8 @@ describe('onboarding de tenant', () => {
       plan: 'fan_experience',
       modules: ['core_data', 'where_to_watch', 'semantic'],
       markets: ['BR', 'AR'],
-      rateLimitPerMinute: plans.fan_experience.rateLimitPerMinute,
-      dailyRequestQuota: plans.fan_experience.dailyRequestQuota,
+      rateLimitPerMinute: plans.fan_experience!.rateLimitPerMinute,
+      dailyRequestQuota: plans.fan_experience!.dailyRequestQuota,
       status: 'active',
     });
     expect(body.key.key).toMatch(/^gs_live_[0-9a-f]{12}_/);
@@ -198,7 +198,31 @@ describe('onboarding de tenant', () => {
     });
     expect(bad.statusCode).toBe(400);
     const paths = bad.json().errors.map((e: { path: string }) => e.path);
-    expect(paths).toEqual(expect.arrayContaining(['slug', 'name', 'plan']));
+    expect(paths).toEqual(expect.arrayContaining(['slug', 'name']));
+  });
+
+  it('plano fora do catálogo carregado → 400 em plan, com os planos aceitos (#1447)', async () => {
+    const create = await adminReq('POST', '/internal/admin/tenants', {
+      slug: 'portal-platina',
+      name: 'Platina',
+      plan: 'platinum',
+    });
+    expect(create.statusCode).toBe(400);
+    expect(create.json().errors).toEqual([
+      { path: 'plan', message: expect.stringContaining('plano desconhecido; use trial, core_data') },
+    ]);
+    const patch = await adminReq('PATCH', `/internal/admin/tenants/${tenantId}`, { plan: 'platinum' });
+    expect(patch.statusCode).toBe(400);
+    expect(patch.json().errors.map((e: { path: string }) => e.path)).toEqual(['plan']);
+    const list = await adminReq('GET', '/internal/admin/tenants?plan=platinum');
+    expect(list.statusCode).toBe(400);
+    expect(list.json().errors.map((e: { path: string }) => e.path)).toEqual(['plan']);
+    const bad = await adminReq('POST', '/internal/admin/tenants', {
+      slug: 'x-y',
+      name: 'X',
+      plan: 'Com Espaço',
+    });
+    expect(bad.json().errors.map((e: { path: string }) => e.path)).toEqual(['plan']);
   });
 
   it('emite chave com escopo dentro dos módulos; escopo fora → 400', async () => {
@@ -265,7 +289,7 @@ describe('onboarding de tenant', () => {
     });
     expect(res.json().tenant).toMatchObject({
       plan: 'live_intelligence',
-      modules: plans.live_intelligence.modules,
+      modules: plans.live_intelligence!.modules,
       markets: [],
       rateLimitPerMinute: 999,
     });
@@ -348,7 +372,7 @@ describe('autoatendimento /v1/account', () => {
     const sportsCount = today.routes.find((r: { route: string }) => r.route === 'GET /v1/sports').requests;
     expect(sportsCount).toBeGreaterThanOrEqual(3);
     expect(today.routes.find((r: { route: string }) => r.route === 'GET /v1/countries').requests).toBe(1);
-    expect(live.json().dailyRequestQuota).toBe(plans.core_data.dailyRequestQuota);
+    expect(live.json().dailyRequestQuota).toBe(plans.core_data!.dailyRequestQuota);
 
     const flushed = await adminReq('POST', '/internal/admin/usage/flush');
     expect(flushed.json().rows).toBeGreaterThan(0);
