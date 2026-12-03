@@ -39,11 +39,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <span>{site.brand_name}</span>
           </a>
           {session ? (
-            <form action="/sair" method="post">
-              <button className="button ghost" type="submit">
-                {t.signOut}
-              </button>
-            </form>
+            <nav className="nav">
+              <a href="/">{t.navCommunities}</a>
+              <a href="/eu">{t.navProfile}</a>
+              <form action="/sair" method="post">
+                <button className="button ghost" type="submit">
+                  {t.signOut}
+                </button>
+              </form>
+            </nav>
           ) : null}
         </header>
         <main>{children}</main>

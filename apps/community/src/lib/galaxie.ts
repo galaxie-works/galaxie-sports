@@ -13,6 +13,10 @@ export interface SiteInfo {
   accent_color: string | null;
   login_url: string;
   default_locale: string;
+  /** Chave publicável do cliente para o navegador; sem ela, o app só mostra a entrada. */
+  publishable_key: string | null;
+  /** Widget Shopping do Builder (só com o módulo `shopping`). */
+  shop_widget_id: string | null;
   modules: { gamification: boolean; shopping: boolean; live_chat: boolean };
 }
 
