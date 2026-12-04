@@ -291,7 +291,8 @@ function probableToShow<R extends Pick<BroadcastOptionRow, 'status' | 'flags'>>(
 
 /** Canal de um jogo no resumo da lista de eventos. */
 export interface BroadcastSummaryChannel {
-  broadcasterId: string | null;
+  /** Emissora na biblioteca; sem ela, o id da opção (como no detalhe). */
+  id: string;
   name: string;
   medium: BroadcastMedium;
   logo: PublicLogo | null;
@@ -304,9 +305,10 @@ export interface BroadcastSummary {
 }
 
 /**
- * Resumo nacional do onde assistir de vários jogos num país, em poucas consultas (sem uma por jogo): as
- * opções confirmadas com o canal do jogo (a mesma precedência do detalhe); sem nenhuma, as "a confirmar".
- * Opções regionais, fontes, plataformas e os detentores sem opção gravada ficam no detalhe
+ * Resumo do onde assistir de vários jogos num país, em poucas consultas (sem uma por jogo): as opções
+ * confirmadas com o canal do jogo (a mesma precedência do detalhe); sem nenhuma, as "a confirmar". O status
+ * olha todas as regiões, como o detalhe sem `region`; os canais são os nacionais, ou os regionais quando o
+ * jogo só tem esses. Fontes, plataformas e os detentores sem opção gravada ficam no detalhe
  * (`getPublicWhereToWatch`). Jogo sem nada gravado vem `unknown`.
  */
 export async function getBroadcastSummaries(
@@ -340,18 +342,22 @@ export async function getBroadcastSummaries(
         ),
       ),
   ]);
-  const national = (r: BroadcastOptionRow) => r.region === null;
+  // nacionais primeiro; os regionais só quando o jogo não tem nacional
+  const preferNational = (list: BroadcastOptionRow[]) => {
+    const national = list.filter((r) => r.region === null);
+    return national.length ? national : list;
+  };
   const rowsOf = groupByEvent(rows);
   const channelsOf = groupByEvent(channels);
+  const wtw = config?.has(country) ? config : null;
   const published = new Map<string, BroadcastOptionRow[]>();
-  const todo: MatchChannelRow[] = [];
   for (const id of ids) {
-    const r = confirmedWithMatchChannels(rowsOf.get(id) ?? [], channelsOf.get(id) ?? [], national);
-    published.set(id, r.published);
-    todo.push(...r.toPromote);
+    const own = rowsOf.get(id) ?? [];
+    const r = confirmedWithMatchChannels(own, channelsOf.get(id) ?? []);
+    // o canal do jogo promovido herda nome e meio das opções do próprio jogo, não de outro da página
+    const promoted = r.toPromote.length ? await promoteMatchChannels(db, own, r.toPromote, wtw) : [];
+    published.set(id, [...r.published, ...promoted]);
   }
-  for (const row of await promoteMatchChannels(db, rows, todo, config?.has(country) ? config : null))
-    published.get(row.eventId)?.push(row);
 
   const order = (a: BroadcastOptionRow, b: BroadcastOptionRow) =>
     MEDIUM_ORDER.indexOf(a.medium) - MEDIUM_ORDER.indexOf(b.medium) ||
@@ -360,10 +366,10 @@ export async function getBroadcastSummaries(
   const chosen = new Map<string, { status: BroadcastSummary['status']; rows: BroadcastOptionRow[] }>();
   for (const id of ids) {
     const confirmed = published.get(id) ?? [];
-    const probable = confirmed.length ? [] : probableToShow((rowsOf.get(id) ?? []).filter(national));
+    const probable = confirmed.length ? [] : probableToShow(rowsOf.get(id) ?? []);
     chosen.set(id, {
       status: confirmed.length ? 'confirmed' : probable.length ? 'to_confirm' : 'unknown',
-      rows: [...(confirmed.length ? confirmed : probable)].sort(order),
+      rows: preferNational(confirmed.length ? confirmed : probable).sort(order),
     });
   }
   const broadcasterIds = new Set<string>();
@@ -378,7 +384,7 @@ export async function getBroadcastSummaries(
       const key = `${r.broadcasterId ?? ''}|${name.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      list.push({ broadcasterId: r.broadcasterId, name, medium: r.medium, logo: logoFrom(library, r) });
+      list.push({ id: r.broadcasterId ?? r.id, name, medium: r.medium, logo: logoFrom(library, r) });
     }
     out.set(id, { status: c.status, channels: list });
   }

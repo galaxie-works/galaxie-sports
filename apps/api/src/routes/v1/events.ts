@@ -181,7 +181,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
             country: market,
             status: s?.status ?? 'unknown',
             channels: (s?.channels ?? []).map((c) => ({
-              id: c.broadcasterId,
+              id: c.id,
               name: c.name,
               medium: c.medium,
               logo: logo(c.logo),
@@ -193,7 +193,8 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
         }
         return {
           ...page,
-          tags: [...page.tags, ...ids.map(wtwTag)],
+          // `broadcaster`: um logo enviado no painel purga a lista, como o detalhe
+          tags: [...page.tags, ...ids.map(wtwTag), 'broadcaster'],
           ttl: Math.min(page.ttl, CACHE_TTL.whereToWatch),
         };
       },

@@ -122,21 +122,12 @@ export const EventBroadcasts = z
         '`confirmed`: channels confirmed for this match. `to_confirm`: rights holders without the match ' +
         'confirmed yet. `unknown`: nothing recorded for the match in this market.',
     }),
-    channels: z
-      .array(
-        AvailabilityLogo.extend({
-          id: z
-            .string()
-            .nullable()
-            .meta({ description: 'ID in the broadcaster library (`/v1/broadcasters`); null if unknown.' }),
-          medium: z.enum(BROADCAST_MEDIA),
-        }),
-      )
-      .meta({
-        description:
-          'National channels, one per broadcaster/channel. Regional options, sources and platforms are in ' +
-          '`GET /v1/events/{id}/where-to-watch`.',
-      }),
+    channels: z.array(AvailabilityLogo.extend({ medium: z.enum(BROADCAST_MEDIA) })).meta({
+      description:
+        'Channels, one per broadcaster/channel: the national ones, or the regional ones when the match ' +
+        'has only regional options. Regions, sources and platforms are in ' +
+        '`GET /v1/events/{id}/where-to-watch`.',
+    }),
   })
   .meta({ id: 'EventBroadcasts' });
 export type EventBroadcasts = z.infer<typeof EventBroadcasts>;
