@@ -23,6 +23,12 @@
 #   signup                o plano com que a conta nasce no cadastro em autoatendimento (exatamente um, com selfService)
 #   tiers                 faixas dos módulos que o plano fixa (chave `modulo.faixa`, ver modules.yaml), além das
 #                         que já são colunas do tenant (cota diária e limite por minuto)
+#   coverage              cobertura de dados incluída (#1763, pacotes em coverage.yaml): `all` (tudo), `countries`
+#                         (quantos países de futebol o cliente escolhe sem pagar a mais: ligas e copas nacionais + as
+#                         copas continentais do país) e `packages` (pacotes incluídos). Sem `coverage`, o plano cobre
+#                         tudo. Só vale para tenant com cobertura definida (api.tenant.coverage não nulo); o tenant
+#                         anterior aos pacotes continua vendo tudo. `markets` (acima) é outra coisa: país do torcedor
+#                         no onde assistir, não país da liga
 #
 # A cota diária vale para o uso de produção (a chave de teste fica fora): aviso a partir de 80% e
 # 429 QUOTA_EXCEEDED a partir de 110%, até a virada do dia UTC (docs/politica-de-chaves.md §4).
@@ -63,6 +69,9 @@ plans:
     dailyRequestQuota: 100000
     defaultKeyEnv: live
     selfService: true
+    # futebol de 1 país à escolha + as copas continentais desse país (decisão do Wagner, 03/12)
+    coverage:
+      countries: 1
 
   fan_experience:
     name: Fan Experience
@@ -77,6 +86,9 @@ plans:
     signup: true
     tiers:
       where_to_watch.markets: 3
+    # 3 países de futebol à escolha (decisão do Wagner, 03/12)
+    coverage:
+      countries: 3
 
   live_intelligence:
     name: Live Intelligence
@@ -90,6 +102,9 @@ plans:
     tiers:
       where_to_watch.markets: 8
       live_intelligence.enriched_games: 2000
+    # futebol do mundo e todos os esportes (decisão do Wagner, 03/12)
+    coverage:
+      all: true
 
   enterprise:
     name: Enterprise

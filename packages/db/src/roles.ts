@@ -175,6 +175,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'billing.organization',
       'billing.organization_member',
       'billing.domain',
+      // patrocínio do Chat ao vivo no painel (#985): criar, mudar e apagar o lugar do patrocinador (o cadastro fica)
+      'chat.sponsorship',
     ],
     // Cosmos AI (#1064): tabela por tabela e operação por operação, pelo que as funções de @galaxie/cosmos que a
     // demo chama gravam. Sem DELETE em nada da Cosmos (exceto apagar a exceção de moderação de uma sala e a cota de uma

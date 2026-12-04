@@ -1153,7 +1153,14 @@
     {
       "idx": 164,
       "version": "7",
-      "when": 1796351851328,
+      "when": 1796351217698,
+      "tag": "0239_cobertura_pacotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796358666169,
       "tag": "0241_chat_relatorio",
       "breakpoints": true
     }
