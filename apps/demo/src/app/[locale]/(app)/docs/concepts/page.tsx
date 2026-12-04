@@ -176,6 +176,7 @@ if (!res.ok) {
       return null; // ${c.notFound}
     case 'MODULE_NOT_IN_PLAN':
     case 'MARKET_NOT_IN_PLAN':
+    case 'COMPETITION_NOT_IN_PLAN':
       throw new Error(\`${c.outsidePlan}: \${problem.title}\`);
     case 'RATE_LIMITED':
       // ${c.retry}
@@ -195,7 +196,7 @@ if not resp.ok:
     problem = resp.json()  # application/problem+json
     if problem["code"] == "NOT_FOUND":
         return None  # ${c.notFound}
-    if problem["code"] in ("MODULE_NOT_IN_PLAN", "MARKET_NOT_IN_PLAN"):
+    if problem["code"] in ("MODULE_NOT_IN_PLAN", "MARKET_NOT_IN_PLAN", "COMPETITION_NOT_IN_PLAN"):
         raise PermissionError(f"${c.outsidePlan}: {problem['title']}")
     if problem["code"] == "INVALID_PARAMS":
         print(problem.get("errors"))  # [{"path": ..., "message": ...}]
@@ -234,6 +235,7 @@ const ERROR_ROWS = [
   ['401 TENANT_CANCELLED', 'tenantCancelled'],
   ['403 MODULE_NOT_IN_PLAN', 'moduleNotInPlan'],
   ['403 MARKET_NOT_IN_PLAN', 'marketNotInPlan'],
+  ['403 COMPETITION_NOT_IN_PLAN', 'competitionNotInPlan'],
   ['404 NOT_FOUND', 'notFound'],
   ['429 RATE_LIMITED', 'rateLimited'],
   ['429 QUOTA_EXCEEDED', 'quotaExceeded'],
