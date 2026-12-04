@@ -299,6 +299,7 @@ export * from './community-feed.js';
 export * from './community-games.js';
 export * from './tenant-notifications.js';
 export * from './community-bracket.js';
+export * from './community-app.js';
 export * from './community-polls.js';
 export * from './community-trivia.js';
 export * from './chat-visibility.js';

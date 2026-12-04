@@ -303,6 +303,43 @@ describe('Entrada do torcedor (#939)', () => {
     expect(after.json().data).toMatchObject({ members: 0, me: { membership: 'left' } });
   });
 
+  it('lista de membros (#1029): só para membros, só adultos, foto só pública e liberada, em páginas', async () => {
+    const { t, c } = await setup('com-members');
+    const adults = [await fan(t.key), await fan(t.key), await fan(t.key)];
+    const teen = await fan(t.key, '13_17');
+    const outsider = await fan(t.key);
+    for (const f of adults)
+      expect((await post(f.token, `/v1/communities/${c.id}/join`)).statusCode).toBe(200);
+    // o menor entra direto no banco: a ficha do país pode barrar a entrada pela rota, e a lista é o que importa aqui
+    await db.execute(
+      sql`insert into community.membership (tenant_id, community_id, profile_id) values (${t.id}, ${c.id}, ${teen.profileId})`,
+    );
+    await db.execute(
+      sql`update fan.profile set avatar_url = 'https://img.example.com/a.png', avatar_status = 'visible', visibility = '{"avatar":"public"}' where id = ${adults[0]!.profileId}`,
+    );
+    await db.execute(
+      sql`update fan.profile set avatar_url = 'https://img.example.com/b.png', avatar_status = 'visible' where id = ${adults[1]!.profileId}`,
+    );
+    const denied = await get(outsider.token, `/v1/communities/${c.id}/members`);
+    expect(denied.statusCode).toBe(409);
+    const first = await get(adults[0]!.token, `/v1/communities/${c.id}/members?limit=2`);
+    expect(first.statusCode).toBe(200);
+    const body = first.json();
+    expect(body.total).toBe(4);
+    expect(body.data).toHaveLength(2);
+    expect(body.next).not.toBeNull();
+    const second = await get(adults[0]!.token, `/v1/communities/${c.id}/members?limit=2&cursor=${body.next}`);
+    const all = [...body.data, ...second.json().data] as { profile_id: string; avatar_url: string | null }[];
+    expect(second.json().next).toBeNull();
+    expect(all.map((m) => m.profile_id).sort()).toEqual(adults.map((a) => a.profileId).sort());
+    expect(all.find((m) => m.profile_id === adults[0]!.profileId)!.avatar_url).toBe(
+      'https://img.example.com/a.png',
+    );
+    // foto liberada, mas não pública: não sai
+    expect(all.find((m) => m.profile_id === adults[1]!.profileId)!.avatar_url).toBeNull();
+    expect((await get(adults[0]!.token, `/v1/communities/${c.id}/members?cursor=xx`)).statusCode).toBe(400);
+  });
+
   it('13 a 17 entra (lê e reage, sem escrever)', async () => {
     const { t, c } = await setup('com-teen');
     const f = await fan(t.key, '13_17');

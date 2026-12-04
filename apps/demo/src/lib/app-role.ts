@@ -54,6 +54,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/api/auth', owner: 'comum' },
   // login das docs (galaxie-sports-docs, #1484): exige a sessão e devolve um passe curto ao site de docs
   { path: '/docs-handoff', owner: 'comum' },
+  // App da Comunidade (#1026): exige a sessão e manda o torcedor ao app com um código de uso único
+  { path: '/community-handoff', owner: 'comum' },
   // telas do login antigo: redirecionam para o login
   { path: '/definir-senha', owner: 'comum' },
   { path: '/esqueci-senha', owner: 'comum' },

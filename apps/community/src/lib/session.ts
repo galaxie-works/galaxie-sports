@@ -1,0 +1,79 @@
+/**
+ * Sessão do torcedor no app: o segredo da sessão (`gcs_…`) e o Perfil escolhido ficam em cookies httpOnly do próprio
+ * host. Cada cliente tem o seu host, então a sessão de um nunca chega ao outro.
+ */
+export const SESSION_COOKIE = 'gca_session';
+export const PROFILE_COOKIE = 'gca_profile';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isProfileId = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v);
+
+export function cookieOptions(expires?: Date) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    ...(expires ? { expires } : {}),
+  };
+}
+
+/** Caminho do próprio app para voltar depois da entrada; qualquer outra coisa (outro site, `//x`, `\x`) vira `/`. */
+export function safeReturnTo(value: string | null | undefined): string {
+  if (!value || value.length > 500) return '/';
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
+  try {
+    const u = new URL(value, 'https://app.invalid');
+    if (u.host !== 'app.invalid') return '/';
+    const path = `${u.pathname}${u.search}${u.hash}`;
+    // `/.//x` e `/a/..//x` viram `//x` depois de normalizados: confere de novo o resultado
+    return path.startsWith('//') || path.includes('\\') ? '/' : path;
+  } catch {
+    return '/';
+  }
+}
+
+/** A página de login do cliente, com o caminho para voltar. */
+export function loginUrl(clientLogin: string, returnTo: string): string {
+  const u = new URL(clientLogin);
+  u.searchParams.set('return_to', safeReturnTo(returnTo));
+  return u.toString();
+}
+
+/** Host do pedido, minúsculo e sem porta (atrás do Traefik, o `Host` chega como o navegador mandou). */
+export function requestHost(headers: { get(name: string): string | null }): string | null {
+  const raw = headers.get('x-forwarded-host') ?? headers.get('host');
+  if (!raw) return null;
+  const host = raw.split(',')[0]!.trim().toLowerCase().replace(/:\d+$/, '');
+  return /^[a-z0-9.-]{1,253}$/.test(host) ? host : null;
+}
+
+/** Pedido de outra página (CSRF): o navegador marca `Sec-Fetch-Site`; sem ele, confere o `Origin`. */
+export function isSameOrigin(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin';
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  try {
+    return new URL(origin).hostname === requestHost(request.headers);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * URL absoluta no host do pedido (atrás do proxy, `request.url` traz o host interno). Fora do `localhost`, sempre
+ * https, a não ser que o proxy diga o contrário.
+ */
+export function hereUrl(request: Request, path: string): URL {
+  // o host sem porta resolve o cliente; o redirecionamento mantém a porta (`<slug>.localhost:3100` no dev)
+  const raw = (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))?.split(',')[0]?.trim();
+  const port = raw?.match(/:(\d{1,5})$/)?.[1];
+  const name = requestHost(request.headers);
+  const host = name ? (port ? `${name}:${port}` : name) : new URL(request.url).host;
+  const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const local = /^(localhost|127\.0\.0\.1)$|\.localhost$/.test(host.replace(/:\d+$/, ''));
+  const proto = forwarded === 'http' || (!forwarded && local) ? 'http' : 'https';
+  return new URL(path, `${proto}://${host}`);
+}
