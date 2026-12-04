@@ -68,7 +68,11 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           ? await Promise.all([
               listChatSponsorships(ctx.tenant.id, locale, fixtureId),
               chatSponsorOptions(ctx.tenant.id),
-            ])
+            ]).catch((err: unknown) => {
+              // como o relatório e as enquetes, o patrocínio não derruba a sala
+              console.error('[chat] patrocínio da sala indisponível', err);
+              return null;
+            })
           : null;
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>

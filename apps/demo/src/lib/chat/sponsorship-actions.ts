@@ -48,6 +48,9 @@ function failure(err: unknown, T: Awaited<ReturnType<typeof session>>['T']): Cha
   if (err instanceof ChatSponsorshipError) {
     if (err.code === 'limit')
       return { ok: false, error: fill(T.errors.limit, { max: MAX_CHAT_SPONSORSHIPS }) };
+    // sponsor e target vêm da conferência no banco: devolve o campo para o formulário marcar
+    if (err.code === 'sponsor' || err.code === 'target')
+      return { ok: false, error: T.errors[err.code], issues: [err.code] };
     return { ok: false, error: T.errors[err.code] };
   }
   console.error('[chat] patrocínio da sala falhou', err);

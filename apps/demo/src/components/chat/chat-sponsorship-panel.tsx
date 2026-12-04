@@ -360,7 +360,7 @@ function SponsorshipForm({
           )}
         </Field>
       </FieldGroup>
-      <Field data-invalid={has('text') || has('textHidden') || undefined}>
+      <Field data-invalid={has('text') || has('textHidden') || has('textRefused') || undefined}>
         <FieldLabel htmlFor="chat-sponsor-text">{T.pinnedText}</FieldLabel>
         <Input
           id="chat-sponsor-text"

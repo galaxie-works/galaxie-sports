@@ -44,7 +44,11 @@ async function Rooms() {
               listChatSponsorships(ctx.tenant.id, locale),
               chatSponsorOptions(ctx.tenant.id),
               chatCompetitionOptions(ctx.tenant.id, locale),
-            ])
+            ]).catch((err: unknown) => {
+              // a lista de salas aparece mesmo sem o patrocínio
+              console.error('[chat] patrocínio das salas indisponível', err);
+              return null;
+            })
           : null;
         return (
           <>

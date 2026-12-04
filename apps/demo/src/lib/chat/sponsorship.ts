@@ -187,7 +187,13 @@ export async function saveChatSponsorship(input: {
     );
     if (!sponsor.rowCount) throw new ChatSponsorshipError('sponsor');
     if (v.scope === 'room') {
-      const ev = await client.query(`select 1 from core.event where id = $1`, [v.eventId]);
+      // o espelho pode reorganizar core.event: o jogo que já é deste patrocínio continua valendo para editar
+      const ev = await client.query(
+        `select 1 where exists (select 1 from core.event where id = $1)
+            or exists (select 1 from chat.sponsorship cs
+                        where cs.tenant_id = $2 and cs.id = $3::uuid and cs.event_id = $1)`,
+        [v.eventId, tenantId, input.id],
+      );
       if (!ev.rowCount) throw new ChatSponsorshipError('target');
     }
     if (v.scope === 'competition') {
