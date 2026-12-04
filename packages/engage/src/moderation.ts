@@ -35,6 +35,11 @@ export type TermCategory = (typeof TERM_CATEGORIES)[number];
  */
 export const REGIONAL_LOCALES = ['es-AR', 'es-MX', 'es-CO', 'es-CL', 'es-PE', 'es-UY', 'es-EC'] as const;
 export type RegionalLocale = (typeof REGIONAL_LOCALES)[number];
+/**
+ * Idiomas em que o texto da equipe (enquete, opção, regra da Comunidade) é conferido: o texto aparece para torcedores
+ * de qualquer país, então entram também as listas regionais (#986). O texto do torcedor usa só o locale dele.
+ */
+export const STAFF_SCREEN_LOCALES = ['pt-BR', 'es', 'en', ...REGIONAL_LOCALES] as const;
 
 /** Idioma de uma lista de termos. `all` vale em qualquer idioma. */
 export const LIST_LOCALES = ['all', 'pt', 'es', 'en', ...REGIONAL_LOCALES] as const;

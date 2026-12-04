@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_MODERATION_LISTS } from './moderation-defaults.js';
 import {
   SCREEN_KINDS,
+  STAFF_SCREEN_LOCALES,
   autoSlowMode,
   compileLists,
   normalizeTerm,
@@ -647,6 +648,21 @@ describe('listas por país (#986)', () => {
     const other = locale === 'es-MX' ? 'es-AR' : 'es-MX';
     expect(swear(text, other)).toBe(false);
     expect(swear(text, 'pt-BR')).toBe(false);
+  });
+
+  it('texto da equipe confere também as listas dos países: a opção de enquete com palavrão do Chile é recusada', () => {
+    const staff = (text: string) =>
+      STAFF_SCREEN_LOCALES.some(
+        (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
+      );
+    // só com pt-BR, es e en o texto passava
+    expect(
+      ['pt-BR', 'es', 'en'].some(
+        (l) => screen('ctm que penal', { kind: 'poll_option', locale: l }, lists).action !== 'allow',
+      ),
+    ).toBe(false);
+    expect(staff('ctm que penal')).toBe(true);
+    expect(staff('Quem marca primeiro?')).toBe(false);
   });
 
   it('o palavrão do espanhol base continua valendo no país', () => {
