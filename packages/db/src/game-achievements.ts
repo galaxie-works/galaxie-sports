@@ -46,7 +46,10 @@ export interface GameActiveAchievement {
 export async function activeAchievements(
   db: Pick<Database, 'select'>,
   key: GameProgramKey,
+  /** Só estas Conquistas (a releitura depois da trava, #1719). */
+  ids?: readonly string[],
 ): Promise<GameActiveAchievement[]> {
+  if (ids && ids.length === 0) return [];
   const rows = await db
     .select({
       id: gameCatalogAchievement.id,
@@ -70,7 +73,11 @@ export async function activeAchievements(
         eq(gameProgramAchievement.achievementId, gameCatalogAchievement.id),
       ),
     )
-    .where(eq(gameCatalogAchievement.active, true))
+    .where(
+      ids
+        ? and(eq(gameCatalogAchievement.active, true), inArray(gameCatalogAchievement.id, [...ids]))
+        : eq(gameCatalogAchievement.active, true),
+    )
     .orderBy(gameCatalogAchievement.id, gameCatalogStep.step);
   const out = new Map<string, GameActiveAchievement>();
   for (const r of rows) {
@@ -240,7 +247,18 @@ export async function applyAchievementProgress(
   const reached: GameStepReached[] = [];
   // Perfil congelado pelo antifraude (#934): nem progresso, nem Degrau, nem Carta até alguém liberar
   if (await isProfileFrozen(tx, input)) return reached;
-  for (const a of input.matched) {
+  // Trava com a curadoria (#1719): compartilhada aqui, exclusiva quando a curadoria muda um limite. Em ordem de id,
+  // para duas varreduras nunca se travarem. Depois dela os Degraus são relidos: o limite que vale é o de agora, não o
+  // da lista lida antes da transação.
+  const ids = [...new Set(input.matched.map((a) => a.id))].sort();
+  for (const id of ids)
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('game.achievement'), hashtext(${id}))`);
+  const current = new Map((await activeAchievements(tx, input, ids)).map((a) => [a.id, a]));
+  for (const m of input.matched) {
+    const now = current.get(m.id);
+    // desligada ou tirada do Catálogo enquanto esperava a trava: não conta
+    if (!now) continue;
+    const a = { ...m, thresholds: now.thresholds, bonus: now.bonus, cards: now.cards };
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
       const count = await advanceProgress(
         tx,
@@ -939,6 +957,16 @@ export interface GameMomentMatch {
   startsAt: Date | null;
   /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
   fight: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /**
+   * Futebol (#1284): blocos `statistics` e `players` do espelho (`core.football_fixture.detail`) e os ids dos times
+   * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho ou com
+   * espelho baixado antes do fim do jogo.
+   */
+  footballDetail?: {
+    detail: { statistics: unknown; players: unknown };
+    home: number | null;
+    away: number | null;
+  } | null;
 }
 
 /**
@@ -972,6 +1000,18 @@ export async function momentMatch(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
                      detail->'result'->>'minute' as minute
                 from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
+  const [fixture] =
+    ev.sport === 'football'
+      ? await db.execute<{ statistics: unknown; players: unknown; home: number | null; away: number | null }>(
+          sql`select detail->'statistics' as statistics, detail->'players' as players,
+                     (summary->'teams'->'home'->>'id')::int as home, (summary->'teams'->'away'->>'id')::int as away
+                from core.football_fixture f
+               where f.event_id = ${eventId}
+                 -- só o espelho baixado depois do apito final: o do meio do jogo ainda muda (nota, posse)
+                 and f.detail_fetched_at >= (select max(l.occurred_at) from core.event_state_log l
+                                              where l.event_id = f.event_id and l.to_status = 'finished')`,
         )
       : [];
   const incidents = await db.execute<{
@@ -1030,6 +1070,13 @@ export async function momentMatch(
           wonType: fight.won_type,
           round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
           minute: fight.minute,
+        }
+      : null,
+    footballDetail: fixture
+      ? {
+          detail: { statistics: fixture.statistics, players: fixture.players },
+          home: fixture.home,
+          away: fixture.away,
         }
       : null,
   };
@@ -1127,6 +1174,84 @@ export async function whereEvent(
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
   };
+}
+
+/** Teto de eventos lidos por `finishedEventsBetween`; acima disso a sequência de eventos zera (intervalo longo demais). */
+export const EVENTS_BETWEEN_CAP = 2000;
+
+/**
+ * Eventos já começados do esporte entre dois instantes, com o contexto do `where`,
+ * para a sequência `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a
+ * sequência. Entram também os que ainda não encerraram (atrasado, suspenso, ao vivo): quando eles fecharem, a marca
+ * deles já é mais antiga e não conta, então só zerar agora evita contar a mais. Dois eventos podem começar no mesmo
+ * horário: com `afterId`/`beforeId` o limite é o par (início, id), a mesma ordem da marca `ISO|id`, e o evento do
+ * mesmo horário que já entrou na sequência não volta como perdido. `competitionIds` corta antes no banco. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
+ */
+export async function finishedEventsBetween(
+  db: Pick<Database, 'execute'>,
+  input: {
+    sport: string;
+    after: Date;
+    before: Date;
+    /** Com o id, o limite é o par (início, id): no mesmo horário só entram os eventos depois (ou antes) dele. */
+    afterId?: string;
+    beforeId?: string;
+    competitionIds?: readonly string[];
+  },
+): Promise<GameWhereEvent[]> {
+  const after = input.after.toISOString();
+  const before = input.before.toISOString();
+  const lower = input.afterId
+    ? sql`(e.starts_at, e.id) > (${after}::timestamptz, ${input.afterId}::uuid)`
+    : sql`e.starts_at >= ${after}::timestamptz`;
+  const upper = input.beforeId
+    ? sql`(e.starts_at, e.id) < (${before}::timestamptz, ${input.beforeId}::uuid)`
+    : sql`e.starts_at <= ${before}::timestamptz`;
+  const byCompetition = input.competitionIds?.length
+    ? sql`and e.competition_id in (${sql.join(
+        input.competitionIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`
+    : sql``;
+  const rows = await db.execute<{
+    sport: string;
+    competition_id: string | null;
+    competition_country: string | null;
+    season_id: string | null;
+    stage_order: number | null;
+    competition_type: string | null;
+    stage_kind: string | null;
+    derby: boolean;
+    starts_at: string | Date;
+    participants: string[] | null;
+  }>(sql`
+    select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
+           c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+           e.starts_at,
+           (select array_agg(ep.participant_id::text order by ep.participant_id)
+              from core.event_participant ep where ep.event_id = e.id) as participants
+      from core.event e
+      left join core.competition c on c.id = e.competition_id
+      left join core.stage s on s.id = e.stage_id
+     where e.sport = ${input.sport}
+       and e.status not in ('scheduled', 'postponed', 'cancelled', 'abandoned')
+       and ${lower}
+       and ${upper}
+       ${byCompetition}
+     order by e.starts_at, e.id
+     limit ${EVENTS_BETWEEN_CAP + 1}`);
+  return rows.map((ev) => ({
+    sport: ev.sport,
+    competitionId: ev.competition_id,
+    competitionCountry: ev.competition_country,
+    seasonId: ev.season_id,
+    stageOrder: ev.stage_order,
+    competitionType: ev.competition_type,
+    stageKind: ev.stage_kind,
+    derby: ev.derby,
+    participants: ev.participants ?? [],
+    startsAt: new Date(ev.starts_at),
+  }));
 }
 
 /**

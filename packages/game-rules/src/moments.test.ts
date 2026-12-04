@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   creditedGoals,
+  footballStatsFromDetail,
   minuteToInstant,
   momentMatches,
   momentRuleSupported,
   ruleMatches,
   ruleSupported,
   validGoals,
+  validRedCards,
   type FootballMatch,
+  type FootballStats,
   type MatchIncident,
   type MomentFan,
   type MomentRule,
@@ -137,6 +140,27 @@ describe('entrada moment, futebol (#1277)', () => {
     for (const detail of [' goal canceled ', 'GOAL CANCELLED', 'Goal disallowed - foul'])
       expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, detail)]), detail).toHaveLength(0);
     expect(validGoals([inc('goal', HOME, 30), inc('var', HOME, 32, null, 'Goal confirmed')])).toHaveLength(1);
+  });
+
+  it('vermelho cancelado pelo VAR não conta como expulsão (#1276)', () => {
+    const r = rule('football.red_card', { team: 'opponent' });
+    const cancelled = match(
+      [inc('card', AWAY, 70, null, 'Red Card'), inc('var', AWAY, 72, null, 'Red card cancelled')],
+      0,
+      0,
+    );
+    expect(momentMatches(r, cancelled, watchedAll)).toBe(false);
+    const other = match(
+      [
+        inc('card', AWAY, 20, null, 'Red Card'),
+        inc('card', AWAY, 70, null, 'Red Card'),
+        inc('var', AWAY, 72, null, 'Red card cancelled'),
+      ],
+      0,
+      0,
+    );
+    expect(validRedCards(other.incidents).map((c) => c.minute)).toEqual([20]);
+    expect(momentMatches(r, other, watchedAll)).toBe(true);
   });
 
   it('presença game: só com pelo menos 2/3 do jogo', () => {
@@ -334,5 +358,132 @@ describe('entrada moment, futebol (#1277)', () => {
     expect(momentRuleSupported(rule('football.result', { outcome: 'win', margin_min: 2 }) as never)).toBe(
       true,
     );
+  });
+});
+
+describe('estatística do futebol (#1284)', () => {
+  const stats = (
+    home: Record<string, number>,
+    away: Record<string, number>,
+    players: FootballStats['players'] = [],
+  ) => ({
+    footballStats: {
+      teams: [
+        { side: 'home', stats: home },
+        { side: 'away', stats: away },
+      ],
+      players,
+    },
+  });
+
+  it('valida stat por fato e exige um limite', () => {
+    expect(momentRuleSupported({ ...rule('football.team_stat', { stat: 'saves', min: 5 }) })).toBe(true);
+    expect(momentRuleSupported({ ...rule('football.team_stat', { stat: 'saves' }) })).toBe(false);
+    expect(momentRuleSupported({ ...rule('football.team_stat', { stat: 'hits', min: 5 }) })).toBe(false);
+    expect(momentRuleSupported({ ...rule('football.player_stat', { stat: 'rating', min: 9 }) })).toBe(true);
+    expect(momentRuleSupported({ ...rule('football.player_stat', { stat: 'possession_pct', min: 9 }) })).toBe(
+      false,
+    );
+    expect(momentRuleSupported({ ...rule('score.breakdown', { stat: 'hits', min: 20 }) })).toBe(true);
+  });
+
+  it('muralha: 5+ defesas do time do coração e gol zerado', () => {
+    const r = rule('football.team_stat', { team: 'favorite', stat: 'saves', min: 5, clean_sheet: true });
+    expect(momentMatches(r, match([], 0, 0, stats({ saves: 6 }, { saves: 1 })), watchedAll)).toBe(true);
+    expect(momentMatches(r, match([], 0, 0, stats({ saves: 4 }, { saves: 1 })), watchedAll)).toBe(false);
+    // sofreu gol
+    expect(
+      momentMatches(r, match([inc('goal', AWAY, 10)], 0, 1, stats({ saves: 7 }, { saves: 1 })), watchedAll),
+    ).toBe(false);
+    // sem estatística, nada
+    expect(momentMatches(r, match([], 0, 0), watchedAll)).toBe(false);
+  });
+
+  it('posse de 70%+ com vitória; o adversário não serve', () => {
+    const r = rule('football.team_stat', {
+      team: 'favorite',
+      stat: 'possession_pct',
+      min: 70,
+      outcome: 'win',
+    });
+    const g = [inc('goal', HOME, 30)];
+    expect(
+      momentMatches(r, match(g, 1, 0, stats({ possession_pct: 72 }, { possession_pct: 28 })), watchedAll),
+    ).toBe(true);
+    expect(
+      momentMatches(r, match([], 0, 0, stats({ possession_pct: 72 }, { possession_pct: 28 })), watchedAll),
+    ).toBe(false);
+    expect(
+      momentMatches(r, match(g, 1, 0, stats({ possession_pct: 28 }, { possession_pct: 72 })), watchedAll),
+    ).toBe(false);
+  });
+
+  it('nota 9+ de um jogador do time do coração, com minutos mínimos', () => {
+    const r = rule('football.player_stat', { team: 'favorite', stat: 'rating', min: 9 });
+    const players = [
+      { side: 'home', stats: { rating: 9.2, minutes: 90 } },
+      { side: 'away', stats: { rating: 9.8, minutes: 90 } },
+    ];
+    expect(momentMatches(r, match([], 0, 0, stats({}, {}, players)), watchedAll)).toBe(true);
+    expect(
+      momentMatches(
+        r,
+        match([], 0, 0, stats({}, {}, [{ side: 'away', stats: { rating: 9.8 } }])),
+        watchedAll,
+      ),
+    ).toBe(false);
+    const long = rule('football.player_stat', { team: 'favorite', stat: 'rating', min: 9, min_minutes: 60 });
+    expect(
+      momentMatches(
+        long,
+        match([], 0, 0, stats({}, {}, [{ side: 'home', stats: { rating: 9.5, minutes: 20 } }])),
+        watchedAll,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('estatística do espelho do fornecedor (#1284)', () => {
+  it('lê time e jogador pelo id do fornecedor; lado desconhecido fica de fora', () => {
+    const detail = {
+      statistics: [
+        {
+          team: { id: 10 },
+          statistics: [
+            { type: 'Ball Possession', value: '71%' },
+            { type: 'Goalkeeper Saves', value: 6 },
+          ],
+        },
+        {
+          team: { id: 20 },
+          statistics: [
+            { type: 'Ball Possession', value: '29%' },
+            { type: 'Goalkeeper Saves', value: null },
+            { type: 'Red Cards', value: null },
+          ],
+        },
+        { team: { id: 99 }, statistics: [{ type: 'Fouls', value: 3 }] },
+      ],
+      players: [
+        {
+          team: { id: 10 },
+          players: [
+            {
+              player: { id: 1 },
+              statistics: [{ games: { minutes: 90, rating: '9.4' }, goals: { total: 2, saves: null } }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(footballStatsFromDetail(detail, { home: 10, away: 20 })).toEqual({
+      teams: [
+        { side: 'home', stats: { possession_pct: 71, saves: 6 } },
+        { side: 'away', stats: { possession_pct: 29, red_cards: 0 } },
+      ],
+      players: [{ side: 'home', stats: { rating: 9.4, minutes: 90, goals: 2 } }],
+    });
+    expect(footballStatsFromDetail({}, { home: 10, away: 20 })).toBeNull();
+    expect(footballStatsFromDetail(null, { home: 10, away: 20 })).toBeNull();
   });
 });

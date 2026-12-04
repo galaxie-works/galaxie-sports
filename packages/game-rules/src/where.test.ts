@@ -86,6 +86,16 @@ describe('filtros where (#1279)', () => {
     expect(whereMatches({ sport: ['basketball'] }, ctx())).toBe(false);
     expect(whereMatches({ competition_type: ['league'] }, ctx())).toBe(false);
     expect(whereMatches({ competition_type: ['cup'] }, ctx({ competitionType: null }))).toBe(false);
+    // #1284: competição por id
+    const C1 = '00000000-0000-4000-8000-0000000000c1';
+    const C2 = '00000000-0000-4000-8000-0000000000c2';
+    expect(whereMatches({ competition: [C1, C2] }, ctx({ competitionId: C2 }))).toBe(true);
+    expect(whereMatches({ competition: [C1] }, ctx({ competitionId: C2 }))).toBe(false);
+    expect(whereMatches({ competition: [C1] }, ctx())).toBe(false);
+    // o id vai ao banco: só uuid
+    expect(whereSupported({ competition: ['brasileirao'] })).toBe(false);
+    expect(whereSupported({ competition: [] })).toBe(false);
+    expect(whereSupported({ competition: 'c1' })).toBe(false);
     expect(whereMatches({ derby: true }, ctx())).toBe(false);
     expect(whereMatches({ derby: true }, ctx({ derby: true }))).toBe(true);
     expect(whereMatches({ favorite_playing: true }, ctx())).toBe(true);

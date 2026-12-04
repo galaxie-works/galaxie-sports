@@ -40,10 +40,13 @@ import {
   type GameActiveAchievement,
   type GamePendingPrediction,
   type GameWhereEvent,
+  type GameMomentMatch,
   type GameMatchedAchievement,
   type GameProgressStep,
   breakAchievementStreak,
   teamGamesBetween,
+  finishedEventsBetween,
+  EVENTS_BETWEEN_CAP,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -69,6 +72,8 @@ import {
   streakAdvance,
   streakMark,
   streakScopeMatches,
+  whereMatches,
+  footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -109,7 +114,7 @@ async function whereContext(
 ): Promise<CountContext | undefined> {
   if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
   const ev = cache.get(eventId);
-  return ev ? { ...ev, favoriteTeamId, timeZone } : undefined;
+  return ev ? { ...ev, eventId, favoriteTeamId, timeZone } : undefined;
 }
 
 /**
@@ -145,8 +150,75 @@ function progressStep(
               before: ctx.startsAt,
             })) > 0
           : false;
-      return streakAdvance(count.unit, prev, mark, missed);
+      return streakAdvance(count.unit, prev, mark, missed || (await eventMissed(db, a, ctx, prev)));
     },
+  };
+}
+
+/**
+ * Sequência de eventos (`unit: event`, #1284): algum evento já começado do mesmo esporte entre a marca anterior e
+ * este, no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
+ */
+async function eventMissed(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext,
+  prev: { len: number; last: string | null },
+): Promise<boolean> {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (count?.mode !== 'streak' || count.unit !== 'event' || prev.len === 0 || prev.last === null)
+    return false;
+  const where = (a.rule as { where?: Record<string, unknown> }).where;
+  const competitionIds = Array.isArray(where?.competition) ? (where.competition as string[]) : undefined;
+  // marca `ISO|id` (streakMark): só os eventos estritamente entre o contado por último e este, na ordem (início, id);
+  // os do mesmo horário que vêm antes do último já foram contados (ou ficaram para trás antes dele)
+  const [lastAt, lastId] = prev.last.split('|');
+  const between = await finishedEventsBetween(db, {
+    sport: ctx.sport,
+    after: new Date(lastAt!),
+    before: ctx.startsAt,
+    ...(lastId ? { afterId: lastId } : {}),
+    ...(ctx.eventId ? { beforeId: ctx.eventId } : {}),
+    ...(competitionIds ? { competitionIds } : {}),
+  });
+  if (between.length > EVENTS_BETWEEN_CAP) return true;
+  return between.some((ev) =>
+    whereMatches(where, { ...ev, favoriteTeamId: ctx.favoriteTeamId, timeZone: ctx.timeZone }),
+  );
+}
+
+/** Alguma Conquista de momento lê um complemento do fornecedor que o jogo ainda não tem? */
+export function waitsForComplement(
+  candidates: readonly GameActiveAchievement[],
+  match: FootballMatch,
+): boolean {
+  return candidates.some((a) => {
+    switch ((a.rule as { fact?: string }).fact) {
+      case 'fight.result':
+        return !match.fight?.wonType;
+      case 'race.result':
+        return !match.participants.some((x) => typeof x.position === 'number');
+      case 'football.team_stat':
+      case 'football.player_stat':
+        return !match.footballStats;
+      default:
+        return false;
+    }
+  });
+}
+
+/** O jogo do banco com a estatística do futebol já em números por lado (#1284). */
+function withFootballStats(m: GameMomentMatch | null): FootballMatch | null {
+  if (!m) return null;
+  const { footballDetail, ...rest } = m;
+  return {
+    ...rest,
+    footballStats: footballDetail
+      ? footballStatsFromDetail(footballDetail.detail, {
+          home: footballDetail.home,
+          away: footballDetail.away,
+        })
+      : null,
   };
 }
 
@@ -471,7 +543,8 @@ export class GameScorer {
     let counted = 0;
     for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
       try {
-        if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
+        if (!matches.has(c.eventId))
+          matches.set(c.eventId, withFootballStats(await momentMatch(this.db, c.eventId)));
         const match = matches.get(c.eventId);
         if (!match) continue;
         const program = await resolveProgram(this.db, c.tenantId, c.profileCountry);
@@ -479,6 +552,10 @@ export class GameScorer {
         const candidates = (await activeAchievements(this.db, key)).filter(
           (a) => (a.rule as { input?: string }).input === 'moment' && entryAppliesTo(a, c.sport),
         );
+        // o complemento do fornecedor chega depois (o resultado da luta e a classificação da F1 pelo espelho diário,
+        // a estatística do futebol pelo espelho baixado depois do apito): sem ele o jogo não é marcado e volta na
+        // varredura seguinte, dentro das 48 h
+        if (waitsForComplement(candidates, match)) continue;
         const presence = candidates.length
           ? await momentPresence(this.db, {
               tenantId: c.tenantId,
@@ -705,6 +782,7 @@ export class GameScorer {
             correct: result.correct,
             fullHit: result.fullHit,
             sport: ev.sport,
+            value: predictionValue(r.value),
             ...(context ? { context } : {}),
           };
           const closedAt = new Date(this.now());
