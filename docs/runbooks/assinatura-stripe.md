@@ -32,7 +32,9 @@ doc 04 da plataforma (§Telas) e a decisão do Wagner de 03/12/2026 (tabela em d
 5. **Troca de plano, faixa ou ciclo (#1737).** Em Planos e módulos, quem assina escolhe outro plano, outra faixa
    (só as de autoatendimento) ou outro ciclo, vê os valores e confirma. Decisão do Wagner de 04/12/2026: **subir vale
    na hora**, com a diferença proporcional cobrada no cartão (se o cartão recusar, nada muda); **descer vale no fim do
-   ciclo pago**, por uma agenda (subscription schedule) no Stripe. Mensal → anual conta como subir. A tela mostra a
+   ciclo pago**, por uma agenda (subscription schedule) no Stripe; em teste grátis não há ciclo pago e a descida vale
+   na hora, sem cobrança. Mensal → anual conta como subir. Cartão que pede autenticação (3DS) na cobrança da subida
+   recusa a troca: o cliente usa outro cartão no portal ou fala com a equipe. A tela mostra a
    troca agendada; escolher de novo o que está assinado desfaz a agenda. Faixa abaixo do uso: só o aviso de excedente
    (o widget nunca desliga). Os direitos mudam pelo webhook, como na assinatura.
 6. **Portal.** "Gerenciar cobrança" abre o portal do Stripe (cartão, notas, cancelamento).

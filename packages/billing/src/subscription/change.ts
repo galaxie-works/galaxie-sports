@@ -132,6 +132,10 @@ interface PlannedChange {
   nextItems: { price: string; quantity: number }[];
   /** Fim do ciclo pago (Unix), quando a descida passa a valer. */
   periodEnd: number | null;
+  /** Descida agendada pelo app que ainda não começou. */
+  pending: ScheduledChange | null;
+  /** Vale na hora: subida, ou descida em teste (sem ciclo pago, nada a esperar nem a cobrar). */
+  immediate: boolean;
 }
 
 async function currentItems(db: Database, sub: StripeSubscription): Promise<CurrentItem[]> {
@@ -206,8 +210,9 @@ async function planChange(
   const items = subscriptionChangeItems(current, next);
   let direction = changeDirection(current, quote);
   if ([...items.keys()].length === 0) direction = 'same';
+  const pending = sub.schedule ? await readScheduledChange(secretKey, sub.schedule, options.fetchImpl) : null;
   // voltar ao que já está assinado só faz sentido para desfazer uma descida agendada
-  if (direction === 'same' && !sub.schedule)
+  if (direction === 'same' && !pending)
     throw new SubscriptionChangeError('unchanged', 'A assinatura já está nesse plano, faixa e ciclo.');
   const nextItems = [
     ...next.map((n) => ({ price: n.stripePriceId, quantity: 1 })),
@@ -215,7 +220,30 @@ async function planChange(
   ];
   const ends = sub.items.data.map((i) => i.current_period_end).filter((n): n is number => Boolean(n));
   const periodEnd = ends.length ? Math.min(...ends) : null;
-  return { stripeSubscription: sub, current, quote, direction, items, nextItems, periodEnd };
+  const immediate = direction === 'up' || (direction === 'down' && sub.status === 'trialing');
+  return {
+    stripeSubscription: sub,
+    current,
+    quote,
+    direction,
+    items,
+    nextItems,
+    periodEnd,
+    pending,
+    immediate,
+  };
+}
+
+type Ref = string | { id: string };
+
+/** Fase da agenda, só com o que a descida reenvia. */
+export interface SchedulePhase {
+  start_date: number;
+  end_date?: number | null;
+  items: { price: Ref; quantity?: number; tax_rates?: Ref[] | null }[];
+  discounts?: { coupon?: Ref | null; discount?: Ref | null; promotion_code?: Ref | null }[] | null;
+  default_tax_rates?: Ref[] | null;
+  metadata?: Record<string, string> | null;
 }
 
 /**
@@ -224,19 +252,30 @@ async function planChange(
  * com os itens novos. O metadata da fase nova vai para a assinatura quando ela começa (o webhook lê a faixa dali).
  */
 export function downgradeScheduleForm(input: {
-  current: readonly CurrentItem[];
+  /** A fase atual como o Stripe a copiou da assinatura (`from_subscription`): reenviada como veio. */
+  phase: SchedulePhase;
   next: readonly { price: string; quantity: number }[];
-  startDate: number;
   periodEnd: number;
   metadata: Record<string, string>;
 }): URLSearchParams {
   const form = new URLSearchParams();
   form.set('end_behavior', 'release');
-  input.current.forEach((c, i) => {
-    form.set(`phases[0][items][${i}][price]`, c.stripePriceId);
+  const idOf = (v: string | { id: string }) => (typeof v === 'string' ? v : v.id);
+  input.phase.items.forEach((c, i) => {
+    form.set(`phases[0][items][${i}][price]`, idOf(c.price));
     form.set(`phases[0][items][${i}][quantity]`, String(c.quantity ?? 1));
+    (c.tax_rates ?? []).forEach((t, j) => form.set(`phases[0][items][${i}][tax_rates][${j}]`, idOf(t)));
   });
-  form.set('phases[0][start_date]', String(input.startDate));
+  (input.phase.discounts ?? []).forEach((d, i) => {
+    if (d.discount) form.set(`phases[0][discounts][${i}][discount]`, idOf(d.discount));
+    else if (d.coupon) form.set(`phases[0][discounts][${i}][coupon]`, idOf(d.coupon));
+    else if (d.promotion_code) form.set(`phases[0][discounts][${i}][promotion_code]`, idOf(d.promotion_code));
+  });
+  (input.phase.default_tax_rates ?? []).forEach((t, j) => {
+    form.set(`phases[0][default_tax_rates][${j}]`, idOf(t));
+    form.set(`phases[1][default_tax_rates][${j}]`, idOf(t));
+  });
+  form.set('phases[0][start_date]', String(input.phase.start_date));
   form.set('phases[0][end_date]', String(input.periodEnd));
   input.next.forEach((n, i) => {
     form.set(`phases[1][items][${i}][price]`, n.price);
@@ -276,7 +315,7 @@ export async function previewSubscriptionChange(
   const base = { quote: planned.quote, direction: planned.direction, currency: planned.quote.currency };
   if (planned.direction === 'same')
     return { ...base, dueNowMinor: 0, effectiveAt: null, cancelsScheduled: true };
-  if (planned.direction === 'down')
+  if (!planned.immediate)
     return { ...base, dueNowMinor: 0, effectiveAt: isoOf(planned.periodEnd), cancelsScheduled: false };
   const form = new URLSearchParams();
   form.set('customer', planned.stripeSubscription.customer);
@@ -315,7 +354,11 @@ export async function applySubscriptionChange(
   db: Database,
   secretKey: string,
   catalog: Pick<Catalog, 'plans' | 'capacity'>,
-  input: SubscriptionChangeInput & { requestedBy: string },
+  input: SubscriptionChangeInput & {
+    requestedBy: string;
+    /** Um id por pedido de troca (estável nas novas tentativas do mesmo pedido): a chave de idempotência no Stripe. */
+    requestId: string;
+  },
   options: ChangeOptions = {},
 ): Promise<SubscriptionChangeResult> {
   const planned = await planChange(db, secretKey, catalog, input, options);
@@ -326,6 +369,19 @@ export async function applySubscriptionChange(
       ...(idempotencyKey ? { idempotencyKey } : {}),
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     });
+  const pending = planned.pending;
+  // a mesma descida já agendada: nada a fazer (não solta para agendar de novo)
+  if (
+    !planned.immediate &&
+    planned.direction === 'down' &&
+    pending &&
+    pending.plan === input.plan &&
+    pending.capacityTier === input.capacityTier &&
+    pending.interval === input.interval
+  )
+    return { direction: 'down', quote: planned.quote, effectiveAt: pending.effectiveAt };
+  // o Stripe não troca itens de uma assinatura presa a uma agenda: a agenda sai antes. Se a subida falhar depois (cartão
+  // recusado), a descida que estava agendada não volta: o cliente pediu outra coisa e é avisado do erro.
   if (sub.schedule)
     await call(`/subscription_schedules/${encodeURIComponent(sub.schedule)}/release`, new URLSearchParams());
   if (planned.direction === 'same') return { direction: 'same', quote: planned.quote, effectiveAt: null };
@@ -336,24 +392,16 @@ export async function applySubscriptionChange(
     interval: input.interval,
     changed_by: input.requestedBy,
   };
-  // o mesmo pedido duas vezes (clique duplo) não troca duas vezes
+  // o mesmo pedido de novo (clique duplo, nova tentativa) não troca duas vezes; um pedido novo tem chave nova
   const key = createHash('sha256')
-    .update(
-      [
-        sub.id,
-        ...planned.current.map((c) => c.stripePriceId).sort(),
-        input.plan,
-        input.capacityTier,
-        input.interval,
-      ].join('|'),
-    )
+    .update([sub.id, input.requestId, input.plan, input.capacityTier, input.interval].join('|'))
     .digest('hex')
     .slice(0, 32);
 
-  if (planned.direction === 'down') {
+  if (!planned.immediate) {
     if (!planned.periodEnd)
       throw new SubscriptionChangeError('not_paying', 'Assinatura sem fim de ciclo conhecido.');
-    const schedule = await call<{ id: string; phases?: { start_date: number }[] }>(
+    const schedule = await call<{ id: string; phases?: SchedulePhase[] }>(
       '/subscription_schedules',
       new URLSearchParams({ from_subscription: sub.id }),
       `galaxie-sub-schedule-${key}`,
@@ -361,9 +409,13 @@ export async function applySubscriptionChange(
     await call(
       `/subscription_schedules/${encodeURIComponent(schedule.id)}`,
       downgradeScheduleForm({
-        current: planned.current,
+        phase: schedule.phases?.[0]?.items?.length
+          ? schedule.phases[0]
+          : {
+              start_date: schedule.phases?.[0]?.start_date ?? Math.floor(Date.now() / 1000),
+              items: planned.current.map((c) => ({ price: c.stripePriceId, quantity: c.quantity ?? 1 })),
+            },
         next: planned.nextItems,
-        startDate: schedule.phases?.[0]?.start_date ?? Math.floor(Date.now() / 1000),
         periodEnd: planned.periodEnd,
         metadata,
       }),
@@ -383,7 +435,7 @@ export async function applySubscriptionChange(
       throw new SubscriptionChangeError('payment_failed', err.message);
     throw err;
   }
-  return { direction: 'up', quote: planned.quote, effectiveAt: null };
+  return { direction: planned.direction, quote: planned.quote, effectiveAt: null };
 }
 
 export interface ScheduledChange {
@@ -401,17 +453,25 @@ export async function scheduledChangeOf(
   fetchImpl?: FetchLike,
 ): Promise<ScheduledChange | null> {
   const sub = await getSubscription(secretKey, stripeSubscriptionId, fetchImpl);
-  if (!sub.schedule) return null;
+  return sub.schedule ? readScheduledChange(secretKey, sub.schedule, fetchImpl) : null;
+}
+
+async function readScheduledChange(
+  secretKey: string,
+  scheduleId: string,
+  fetchImpl?: FetchLike,
+): Promise<ScheduledChange | null> {
   const schedule = await stripeCall<{
     status?: string;
     phases?: { start_date: number; metadata?: Record<string, string> | null }[];
-  }>(secretKey, 'GET', `/subscription_schedules/${encodeURIComponent(sub.schedule)}`, {
+  }>(secretKey, 'GET', `/subscription_schedules/${encodeURIComponent(scheduleId)}`, {
     ...(fetchImpl ? { fetchImpl } : {}),
   });
   if (schedule.status && !['not_started', 'active'].includes(schedule.status)) return null;
   const next = schedule.phases?.[1];
   const m = next?.metadata;
-  if (!next || !m?.plan || !m.capacity_tier) return null;
+  // a fase nova já começou: a descida valeu, não está mais agendada
+  if (!next || !m?.plan || !m.capacity_tier || next.start_date * 1000 <= Date.now()) return null;
   return {
     plan: m.plan,
     capacityTier: m.capacity_tier,

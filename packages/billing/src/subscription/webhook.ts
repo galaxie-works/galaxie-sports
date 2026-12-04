@@ -315,10 +315,21 @@ export async function applyBillingStripeEvent(
       : [];
 
     const paying = status === 'active' || status === 'trialing';
-    // sem item de faixa (a incluída no plano), a faixa vem do metadata da troca (#1737); faixa por contrato (fora do
-    // autoatendimento) não cai por aqui
+    // sem item de faixa (a incluída no plano), a faixa vem do metadata da troca (#1737), só quando os itens mudaram
+    // nesta entrega (a troca ou o começo da fase agendada; uma renovação não desfaz um ajuste da equipe) e só entre
+    // faixas de autoatendimento (faixa por contrato não cai por aqui)
     const metaTier = sub.metadata?.capacity_tier as CapacityTier | undefined;
-    if (paying && !capacityKey && metaTier && options.catalog.capacity.tiers[metaTier]?.selfService) {
+    const itemsChanged =
+      event.type === 'checkout.session.completed' ||
+      event.type === 'customer.subscription.created' ||
+      Boolean(event.data.previous_attributes?.items);
+    if (
+      paying &&
+      !capacityKey &&
+      itemsChanged &&
+      metaTier &&
+      options.catalog.capacity.tiers[metaTier]?.selfService
+    ) {
       const [org] = await tx
         .select({ tier: organization.capacityTier })
         .from(organization)

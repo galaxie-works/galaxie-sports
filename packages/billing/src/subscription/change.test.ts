@@ -113,14 +113,17 @@ describe('itens da troca no Stripe (#1737)', () => {
 });
 
 describe('agenda da descida (#1737)', () => {
-  it('fase de hoje até o fim do ciclo, depois os itens novos com o metadata; solta ao fim', () => {
+  it('fase de hoje (como o Stripe copiou, com imposto e cupom) até o fim do ciclo, depois os itens novos; solta ao fim', () => {
     const form = downgradeScheduleForm({
-      current: [
-        item({}),
-        item({ stripeItemId: 'si_c2', stripePriceId: 'price_c2', kind: 'capacity', key: 'C2' }),
-      ],
+      phase: {
+        start_date: 100,
+        items: [
+          { price: 'price_fan', quantity: 1, tax_rates: ['txr_1'] },
+          { price: { id: 'price_c2' }, quantity: 1 },
+        ],
+        discounts: [{ coupon: 'co_1' }],
+      },
       next: [{ price: 'price_core', quantity: 1 }],
-      startDate: 100,
       periodEnd: 200,
       metadata: { plan: 'core_data', capacity_tier: 'C1' },
     });
@@ -128,8 +131,10 @@ describe('agenda da descida (#1737)', () => {
       end_behavior: 'release',
       'phases[0][items][0][price]': 'price_fan',
       'phases[0][items][0][quantity]': '1',
+      'phases[0][items][0][tax_rates][0]': 'txr_1',
       'phases[0][items][1][price]': 'price_c2',
       'phases[0][items][1][quantity]': '1',
+      'phases[0][discounts][0][coupon]': 'co_1',
       'phases[0][start_date]': '100',
       'phases[0][end_date]': '200',
       'phases[1][items][0][price]': 'price_core',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -28,7 +28,9 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
   const [plan, setPlan] = useState(options.current.plan);
   const [tier, setTier] = useState(options.current.capacityTier);
   const [cycle, setCycle] = useState<string>(options.current.interval);
-  const [preview, setPreview] = useState<SubscriptionChangeActionResult | null>(null);
+  const [preview, setPreview] = useState<(SubscriptionChangeActionResult & { target: string }) | null>(null);
+  // depois de confirmar, os botões param até a página trazer a assinatura nova (o webhook leva alguns segundos)
+  const [applied, setApplied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'preview' | 'apply' | null>(null);
   const [pending, startTransition] = useTransition();
@@ -60,6 +62,12 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
     tier === options.current.capacityTier &&
     cycle === options.current.interval;
 
+  const targetKey = `${plan}|${tier}|${cycle}`;
+  const latest = useRef(targetKey);
+  latest.current = targetKey;
+
+  const fresh = preview?.ok && preview.target === targetKey ? preview : null;
+
   const reset = () => {
     setPreview(null);
     setError(null);
@@ -68,15 +76,19 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
     setError(null);
     setBusy(mode);
     startTransition(async () => {
+      const asked = targetKey;
       const input = { plan, capacityTier: tier, interval: cycle };
       const res =
         mode === 'preview'
           ? await previewSubscriptionChangeAction(input)
-          : await changeSubscriptionAction(input);
+          : await changeSubscriptionAction({ ...input, requestId: crypto.randomUUID() });
       setBusy(null);
+      // a escolha mudou enquanto a prévia vinha: a resposta é de outro alvo e fica de fora
+      if (mode === 'preview' && asked !== latest.current) return;
       if (!res.ok) return void setError(res.error ?? t.client.errors.generic);
-      if (mode === 'preview') return void setPreview(res);
+      if (mode === 'preview') return void setPreview({ ...res, target: asked });
       setPreview(null);
+      setApplied(true);
       toast.success(
         res.direction === 'same'
           ? C.doneCanceled
@@ -145,23 +157,23 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
           <AlertDescription>{C.capacityWarning}</AlertDescription>
         </Alert>
       ) : null}
-      {preview?.ok && preview.currency ? (
+      {fresh && fresh.currency ? (
         <div className="flex flex-col gap-1 text-sm" aria-live="polite">
           <span>
             {fill(C.newTotal, {
-              price: fill(preview.interval === 'year' ? s.perYear : s.perMonth, {
-                price: money(preview.totalMinor ?? 0, preview.currency),
+              price: fill(fresh.interval === 'year' ? s.perYear : s.perMonth, {
+                price: money(fresh.totalMinor ?? 0, fresh.currency),
               }),
             })}
           </span>
           <span className="text-muted-foreground">
-            {preview.cancelsScheduled
+            {fresh.cancelsScheduled
               ? C.undo
-              : preview.effectiveAt
-                ? fill(C.effectiveAt, { date: day(preview.effectiveAt) })
-                : (preview.dueNowMinor ?? 0) < 0
-                  ? fill(C.creditNow, { price: money(-(preview.dueNowMinor ?? 0), preview.currency) })
-                  : fill(C.dueNow, { price: money(preview.dueNowMinor ?? 0, preview.currency) })}
+              : fresh.effectiveAt
+                ? fill(C.effectiveAt, { date: day(fresh.effectiveAt) })
+                : (fresh.dueNowMinor ?? 0) < 0
+                  ? fill(C.creditNow, { price: money(-(fresh.dueNowMinor ?? 0), fresh.currency) })
+                  : fill(C.dueNow, { price: money(fresh.dueNowMinor ?? 0, fresh.currency) })}
           </span>
         </div>
       ) : null}
@@ -169,14 +181,14 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
         <Button
           size="sm"
           variant="outline"
-          disabled={pending || (unchanged && !sched)}
+          disabled={pending || applied || (unchanged && !sched)}
           onClick={() => run('preview')}
         >
           {busy === 'preview' ? <Spinner /> : null}
           {C.preview}
         </Button>
-        {preview?.ok ? (
-          <Button size="sm" disabled={pending} onClick={() => run('apply')}>
+        {fresh ? (
+          <Button size="sm" disabled={pending || applied} onClick={() => run('apply')}>
             {busy === 'apply' ? <Spinner /> : null}
             {C.confirm}
           </Button>

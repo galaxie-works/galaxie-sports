@@ -68,7 +68,31 @@ function fakeStripe(subscriptions: Map<string, StripeSubscription>) {
     if (path === '/checkout/sessions') return json({ id: 'cs_1', url: 'https://checkout.stripe.com/c/cs_1' });
     if (path === '/invoices/create_preview') return json({ total: 1_000_000, currency: 'brl' });
     if (path === '/subscription_schedules')
-      return json({ id: 'sub_sched_1', phases: [{ start_date: 1_796_000_000 }] });
+      return json({
+        id: 'sub_sched_1',
+        phases: [
+          {
+            start_date: 1_796_000_000,
+            items: [
+              { price: 'price_fe', quantity: 1, tax_rates: [] },
+              { price: 'price_c2', quantity: 1, tax_rates: [] },
+            ],
+            discounts: [],
+          },
+        ],
+      });
+    if (path.startsWith('/subscription_schedules/') && (init?.method ?? 'GET') === 'GET')
+      return json({
+        id: 'sub_sched_1',
+        status: 'active',
+        phases: [
+          { start_date: 1_796_000_000 },
+          {
+            start_date: 4_000_000_000,
+            metadata: { plan: 'fan_experience', capacity_tier: 'C1', interval: 'month' },
+          },
+        ],
+      });
     if (path.startsWith('/subscription_schedules/')) return json({ id: 'sub_sched_1' });
     const sub = path.startsWith('/subscriptions/') ? subscriptions.get(path.split('/')[2]!) : undefined;
     if (sub) return json(sub);
@@ -468,7 +492,7 @@ describe('troca de plano e faixa pelo app (#1737)', () => {
       db,
       'sk_test_x',
       catalog,
-      { ...base, plan: 'live_intelligence', capacityTier: 'C2', requestedBy: 'panel:u1' },
+      { ...base, plan: 'live_intelligence', capacityTier: 'C2', requestedBy: 'panel:u1', requestId: 'req-1' },
       { fetchImpl: stripe.fetchImpl },
     );
     expect(up).toMatchObject({ direction: 'up', effectiveAt: null });
@@ -502,7 +526,7 @@ describe('troca de plano e faixa pelo app (#1737)', () => {
       db,
       'sk_test_x',
       catalog,
-      { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1' },
+      { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1', requestId: 'req-1' },
       { fetchImpl: stripe.fetchImpl },
     );
     expect(down).toMatchObject({ direction: 'down', effectiveAt: new Date(1_799_000_000_000).toISOString() });
@@ -522,13 +546,25 @@ describe('troca de plano e faixa pelo app (#1737)', () => {
     });
     expect(phases.body!.get('phases[1][items][1][price]')).toBeNull();
 
-    // com a descida agendada, voltar ao que está assinado desfaz a agenda
+    // a mesma descida de novo, já agendada: nada muda (não solta nem agenda outra)
     subs.set('sub_t', { ...sub, schedule: 'sub_sched_1' });
+    const callsBefore = stripe.calls.length;
+    const again = await applySubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1', requestId: 'req-2' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(again.effectiveAt).toBe(new Date(4_000_000_000_000).toISOString());
+    expect(stripe.calls.slice(callsBefore).filter((c) => c.method === 'POST')).toHaveLength(0);
+
+    // com a descida agendada, voltar ao que está assinado desfaz a agenda
     const undo = await applySubscriptionChange(
       db,
       'sk_test_x',
       catalog,
-      { ...base, plan: 'fan_experience', capacityTier: 'C2', requestedBy: 'panel:u1' },
+      { ...base, plan: 'fan_experience', capacityTier: 'C2', requestedBy: 'panel:u1', requestId: 'req-1' },
       { fetchImpl: stripe.fetchImpl },
     );
     expect(undo.direction).toBe('same');
@@ -540,9 +576,20 @@ describe('troca de plano e faixa pelo app (#1737)', () => {
       metadata: { ...sub.metadata, capacity_tier: 'C1' },
       items: { data: [item('si_fe', 'price_fe')] },
     });
+    // renovação (itens iguais) não mexe na faixa
     await applyBillingStripeEvent(
       db,
-      event('evt_t2', 'customer.subscription.updated', { id: 'sub_t' }),
+      event('evt_t2a', 'customer.subscription.updated', { id: 'sub_t' }),
+      opts,
+    );
+    const [o0] = await db.select().from(organization).where(eq(organization.id, organizationId));
+    expect(o0!.capacityTier).toBe('C2');
+    await applyBillingStripeEvent(
+      db,
+      {
+        ...event('evt_t2', 'customer.subscription.updated', { id: 'sub_t' }),
+        data: { object: { id: 'sub_t' }, previous_attributes: { items: {} } },
+      },
       opts,
     );
     const [o] = await db.select().from(organization).where(eq(organization.id, organizationId));
@@ -554,7 +601,7 @@ describe('troca de plano e faixa pelo app (#1737)', () => {
         db,
         'sk_test_x',
         catalog,
-        { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1' },
+        { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1', requestId: 'req-1' },
         { fetchImpl: stripe.fetchImpl },
       ),
     ).rejects.toMatchObject({ code: 'unchanged' });

@@ -64,6 +64,8 @@ const toView = (q: Quote, plan: string, capacityTier: string): QuoteView => ({
 export async function readSubscriptionSummary(
   tenantId: string,
   organizationId: string,
+  /** Só quem gerencia a cobrança vê a troca (e só então o Stripe é consultado). */
+  withChange = true,
 ): Promise<SubscriptionSummary> {
   const db = builderDb();
   const live = await liveSubscriptionOf(db, organizationId);
@@ -88,7 +90,7 @@ export async function readSubscriptionSummary(
     }
   }
   let change: ChangeOptions | null = null;
-  if (live) {
+  if (live && withChange) {
     const c = catalog();
     const [row] = await db
       .select({ plan: tenant.plan, capacityTier: organization.capacityTier })

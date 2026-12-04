@@ -97,7 +97,11 @@ export function signStripeBody(rawBody: string, secret: string, now: Date = new 
 export interface StripeWebhookEvent {
   id: string;
   type: string;
-  data: { object: Record<string, unknown> & { id?: string; object?: string } };
+  data: {
+    object: Record<string, unknown> & { id?: string; object?: string };
+    /** Só em `*.updated`: os campos que mudaram, com o valor anterior. */
+    previous_attributes?: Record<string, unknown>;
+  };
 }
 
 /** Lê o corpo cru do webhook; formato inesperado → null (a rota responde 400). */

@@ -194,6 +194,8 @@ interface ChangeRequest {
   plan: string;
   capacityTier: string;
   interval: string;
+  /** Na confirmação: um id por clique (chave de idempotência no Stripe; o mesmo id não troca duas vezes). */
+  requestId?: string;
 }
 
 /**
@@ -214,6 +216,9 @@ async function runChange(
   if (!canManageBilling(ctx)) return fail(s.notAllowed);
   const tenant = ctx.tenant;
   if (!tenant.organizationId) return fail(dict.planStore.errors.noOrganization);
+  // em revisão, recusada, cancelada ou suspensa não troca (como no assinar; a suspensa por pagamento regulariza antes)
+  if (['draft', 'pending_review', 'rejected', 'cancelled', 'suspended'].includes(tenant.state))
+    return fail(s.unavailable);
   const c = catalog();
   const plan = String(input?.plan ?? '');
   const capacityTier = String(input?.capacityTier ?? '') as CapacityTier;
@@ -243,8 +248,11 @@ async function runChange(
         cancelsScheduled: p.cancelsScheduled,
       };
     }
+    const requestId = String(input?.requestId ?? '');
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(requestId)) return fail(dict.errors.generic);
     const done = await applySubscriptionChange(builderDb(), secret, c, {
       ...target,
+      requestId,
       requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
     });
     for (const path of PATHS) revalidatePath(path);
