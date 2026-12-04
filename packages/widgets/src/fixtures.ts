@@ -263,7 +263,10 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   const f = footballFixtures(now);
   if (sport === 'football') return f;
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
-  const events = f.events.map((e, i) => sportifyEvent(e, sport, i));
+  const events = f.events.map((e, i) => {
+    const sportified = sportifyEvent(e, sport, i);
+    return e.id === PREVIEW_IDS.scheduledEvent ? leagueStakes(sportified) : sportified;
+  });
   const live = events[0]!;
   return {
     ...f,
@@ -276,6 +279,79 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
       events: f.h2h.events.map((e, i) => sportifyEvent(e, sport, i)),
     },
     teamEvents: f.teamEvents.map((e, i) => (e.id === live.id ? live : sportifyEvent(e, sport, i))),
+    contexts: { ...f.contexts, ...leagueContexts(now) },
+  };
+}
+
+/**
+ * Fora do futebol (#1790): o jogo mais tarde fala em playoffs e mando de quadra, sem G-4, Z-4 nem
+ * rebaixamento, que não existem na NBA, na NHL e na maioria das ligas dos outros coletivos.
+ */
+function leagueStakes<E extends GsEvent>(event: E): E {
+  const [home, away] = event.participants;
+  return {
+    ...event,
+    participants: [
+      {
+        ...home!,
+        fan_tags: [
+          { code: 'in_title_race', priority: 15, text: { 'pt-BR': 'Na briga pela liderança' } },
+          { code: 'can_reach_playoffs', priority: 40, text: { 'pt-BR': 'De olho no mando nos playoffs' } },
+        ],
+      },
+      {
+        ...away!,
+        fan_tags: [{ code: 'playoff_race', priority: 20, text: { 'pt-BR': 'Na briga pelos playoffs' } }],
+      },
+    ],
+    stakes: [
+      stake('home', TEAMS.serra.id, 'win_takes_lead', 'Com vitória, assume a liderança'),
+      stake('home', TEAMS.serra.id, 'unbeaten_home', 'Invicto em casa há 8 jogos'),
+      stake(
+        'away',
+        TEAMS.litoral.id,
+        'needs_win_playoffs',
+        'Precisa vencer para entrar na zona dos playoffs',
+      ),
+      stake('both', null, 'derby_bragging', 'Vale a melhor campanha no clássico do ano'),
+    ],
+  };
+}
+
+/** Cenário e resumo dos três jogos de exemplo sem empate, pênaltis nem rebaixamento (#1790). */
+function leagueContexts(now: Date): Record<string, EventContext> {
+  const ctx = (event_id: string, data: EventContext['data']): EventContext => ({
+    event_id,
+    locale: 'pt-BR',
+    data,
+  });
+  return {
+    [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
+      contextText(
+        'scenario',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul para abrir vantagem na briga pelo mando nos playoffs. O Estrela venceu os últimos cinco jogos e chega embalado.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.scheduledEvent]: ctx(PREVIEW_IDS.scheduledEvent, [
+      contextText(
+        'scenario',
+        'O Atlético Serra assume a liderança se vencer o clássico e o Aurora perder. Do outro lado, o União Litoral precisa da vitória para entrar na zona dos playoffs: perdeu três dos últimos quatro jogos fora de casa.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.finishedEvent]: ctx(PREVIEW_IDS.finishedEvent, [
+      contextText(
+        'scenario',
+        'Real Planalto e Sporting Vale decidem a vaga na final em jogo único. Quem vencer avança.',
+        new Date(now.getTime() - 6 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'O Real Planalto está na final. Num jogo equilibrado, com o Vale perto da virada no fim, o Planalto segurou a vantagem e garantiu a vaga.',
+        now,
+      ),
+    ]),
   };
 }
 
