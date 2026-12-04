@@ -43,6 +43,7 @@ import type { AppContext } from '../context.js';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
+import { bracketOrderKnown } from './community-bracket-sweep.js';
 
 export interface CommunityBracketRoutesDeps {
   ctx: AppContext;
@@ -169,6 +170,18 @@ export async function communityBracketRoutes(
           { path: 'slots', message: 'must have the same ties as the first round' },
         ]);
       slots = body.slots.map((x) => [x.home_id, x.away_id]);
+    } else {
+      // sem `slots`, só vale a ordem do `/bracket` se ela já for a do chaveamento; por data, os pares 2i e 2i+1
+      // podem não se cruzar e o palpite de um caminho real seria recusado (#1803)
+      const chain = bracket.rounds.filter((r) => r.kind !== 'third_place');
+      const next = chain[chain.indexOf(first!) + 1];
+      if (!bracketOrderKnown(ties, next?.ties))
+        throw problems.invalidParams([
+          {
+            path: 'slots',
+            message: 'required: send the official bracket order (the draw)',
+          },
+        ]);
     }
     const starts = ties.flatMap((t) => t.legs.map((l) => Date.parse(l.starts_at))).filter(Number.isFinite);
     const locksAt = new Date(Math.min(...starts));

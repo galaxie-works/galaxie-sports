@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bracketHits, bracketRoundsFor, validateBracketPicks } from '@galaxie/db';
-import { decidedRounds, firstRoundStart } from './community-bracket-sweep.js';
+import { bracketOrderKnown, decidedRounds, firstRoundStart } from './community-bracket-sweep.js';
 
 const tie = (home: string, away: string, winner: string | null) => ({
   home: { id: home },
@@ -84,5 +84,28 @@ describe('Palpite de chaveamento (#961): regras', () => {
     ] as never);
     expect(firstRoundStart({ slots: two }, { rounds: [started] }, now)).toEqual(now);
     expect(firstRoundStart({ slots: [['x', 'y']] }, { rounds: [first] }, now)).toBeNull();
+  });
+});
+
+describe('bracketOrderKnown (#1803)', () => {
+  const tie = (home: string | null, away: string | null) =>
+    ({
+      home: home ? { id: home } : null,
+      away: away ? { id: away } : null,
+    }) as unknown as Parameters<typeof bracketOrderKnown>[0][number];
+  const first = [tie('a', 'b'), tie('c', 'd'), tie('e', 'f'), tie('g', 'h')];
+  it('sem a fase seguinte, a ordem é por data', () => {
+    expect(bracketOrderKnown(first, undefined)).toBe(false);
+    expect(bracketOrderKnown(first, [])).toBe(false);
+  });
+  it('com um time de cada par no confronto certo da fase seguinte, segue o chaveamento', () => {
+    expect(bracketOrderKnown(first, [tie('a', 'd'), tie('f', 'g')])).toBe(true);
+    // a e e no mesmo confronto: os confrontos 0 e 2 se cruzam, não 0 e 1 (ordem por data)
+    expect(bracketOrderKnown(first, [tie('a', 'e'), tie('c', 'g')])).toBe(false);
+    // só parte da fase seguinte conhecida
+    expect(bracketOrderKnown(first, [tie('a', null), tie(null, null)])).toBe(false);
+  });
+  it('com um confronto só, não há ordem a seguir', () => {
+    expect(bracketOrderKnown([tie('a', 'b')], undefined)).toBe(true);
   });
 });

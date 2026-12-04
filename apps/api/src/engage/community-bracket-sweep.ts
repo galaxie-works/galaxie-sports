@@ -85,6 +85,25 @@ export function firstRoundStart(
   return starts.length ? new Date(Math.min(...starts)) : null;
 }
 
+type BracketTieRef = Bracket['rounds'][number]['ties'][number];
+
+/**
+ * A ordem do `/bracket` só segue o chaveamento quando a fase seguinte já tem, no confronto `i`, um time de cada um
+ * dos confrontos `2i` e `2i+1`; antes disso ela é por data (#1803). Com um confronto só, não há ordem a seguir.
+ * Na rota, a fase aberta ainda não tem fase seguinte montada (senão os confrontos já contam como decididos), então na
+ * prática `slots` é obrigatório com mais de um confronto; a checagem fica como guarda.
+ */
+export function bracketOrderKnown(ties: BracketTieRef[], next: BracketTieRef[] | undefined): boolean {
+  if (ties.length <= 1) return true;
+  if (!next || next.length * 2 !== ties.length) return false;
+  return next.every((n, i) => {
+    const ids = new Set([n.home?.id, n.away?.id].filter((id): id is string => !!id));
+    return [ties[2 * i], ties[2 * i + 1]].every(
+      (t) => !!t && (ids.has(t.home?.id ?? '') || ids.has(t.away?.id ?? '')),
+    );
+  });
+}
+
 export class BracketScorer {
   constructor(
     private readonly ctx: AppContext & { db: Database },

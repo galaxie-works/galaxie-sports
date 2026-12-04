@@ -84,10 +84,17 @@ export const CommunityBracketCreateBody = z
       .regex(/^(\d{4}|current)$/, 'use the year (e.g. 2026) or "current"')
       .default('current')
       .meta({ description: 'Season year or `current`.' }),
-    slots: z.array(Slot).min(1).max(64).optional().meta({
-      description:
-        'Official bracket order (the draw), with the same first-round matchups. Without it, the `/bracket` order applies.',
-    }),
+    slots: z
+      .array(Slot)
+      .min(1)
+      .max(64)
+      .optional()
+      .meta({
+        description:
+          'Official bracket order (the draw), with the same first-round matchups: the winners of slots 1 and 2 meet ' +
+          'next, and so on. Required with more than one matchup, because the `/bracket` order of an open round is by ' +
+          'date; with a single matchup it can be left out.',
+      }),
   })
   .meta({ id: 'CommunityBracketCreateBody' });
 export type CommunityBracketCreateBody = z.infer<typeof CommunityBracketCreateBody>;
@@ -123,7 +130,8 @@ export const communityBracketPaths: ZodOpenApiPathsObject = {
       responses: {
         '201': { description: 'Opened', content: json(CommunityBracketContestResponse) },
         '400': problem(
-          'Knockout matchups not set yet, or `slots` differ from the first round (INVALID_PARAMS)',
+          'Knockout matchups not set yet, `slots` missing with more than one matchup, or `slots` differ ' +
+            'from the first round (INVALID_PARAMS)',
         ),
         '404': problem('Competition or season not found (NOT_FOUND)'),
         '409': problem(
