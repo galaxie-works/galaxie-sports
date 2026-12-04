@@ -348,7 +348,7 @@ function sideStakes(
   x: TeamState,
   outlook: TeamOutlook,
   model: RoundModel,
-  input: LeagueMatchInput,
+  input: Pick<LeagueMatchInput, 'league' | 'includePossibilities'>,
 ): Stake[] {
   const { league } = input;
   const teams = model.states.size;
@@ -441,4 +441,28 @@ export function leagueMatchStakes(input: LeagueMatchInput): Stake[] {
     out.push(...sideStakes(side, x, outlookOf(x, states, input.league), model, input));
   }
   return out;
+}
+
+export interface LeagueSideInput extends LeagueOutlookInput {
+  /** O lado do time na partida. */
+  side: StakeSide;
+  teamId: TeamId;
+  includePossibilities?: boolean;
+}
+
+/**
+ * Stakes de um lado só, quando o adversário é de outra tabela que conta o jogo (partida entre conferências da
+ * NBA, `cross_group_matches`): o resultado muda só os pontos deste time aqui. A rodada fica desconhecida (os
+ * outros jogos dela também podem ser entre tabelas), que é o limite seguro.
+ */
+export function leagueSideStakes(input: LeagueSideInput): Stake[] {
+  const states = buildStates(input);
+  const x = states.get(input.teamId);
+  if (!x) throw new LeagueInputError(`Time ${input.teamId} fora da tabela.`);
+  if (x.remaining < 1) throw new LeagueInputError(`Time ${input.teamId} não tem jogos restantes.`);
+  const pm = pointsModel(input.points ?? DEFAULT_POINTS);
+  const units: Unit[] = [...states.values()]
+    .filter((s) => s.remaining > 0)
+    .map((s) => ({ kind: 'single', teamId: s.teamId }));
+  return sideStakes(input.side, x, outlookOf(x, states, input.league), { states, units, pm }, input);
 }

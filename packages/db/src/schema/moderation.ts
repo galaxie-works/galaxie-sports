@@ -60,6 +60,7 @@ export const MODERATION_REASONS = [
   'betting',
   'personal_data',
   'other',
+  'underage',
 ] as const;
 export const MODERATION_SOURCES = ['report', 'filter', 'cosmos', 'appeal'] as const;
 export const MODERATION_CASE_STATUSES = ['open', 'resolved', 'dismissed'] as const;

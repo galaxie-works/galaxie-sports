@@ -4,7 +4,14 @@ import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GUARDIAN_TEXT_VERSION, canonicalJson } from '@galaxie/engage';
-import { closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
+import {
+  closeDb,
+  createDb,
+  freezeAgeByDecision,
+  requestAgeProof,
+  runMigrations,
+  type Database,
+} from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
@@ -272,6 +279,84 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       payload: { ...fan.body, ageBand: '16_17' },
     });
     expect(await profileRow(fan.profileId)).toMatchObject({ age_assurance: 'self' });
+  });
+
+  it('responde ao pedido da equipe (#1376): o mesmo nível fecha o pedido e a faixa presa solta', async () => {
+    const t = await tenantKey('idade-pedido', ['core_data', 'live_chat', 'age_verification']);
+    const approve = async (token: string) => {
+      const res = await start(token);
+      expect(res.statusCode).toBe(201);
+      const s = await sessionOf(res.json().data.verification_id);
+      didit.sessions.get(s)!.decision = {
+        status: 'Approved',
+        liveness_checks: [{ status: 'Approved', age_estimation: 29.5 }],
+        face_matches: null,
+      };
+      expect((await webhook(s)).statusCode).toBe(200);
+    };
+    const row = async (profileId: string) =>
+      (
+        (await sql`select age_band, age_frozen_at, age_proof_requested_at, age_assurance_provider
+          from fan.profile where id = ${profileId}`) as unknown as [Record<string, unknown>]
+      )[0];
+    // já tinha a estimativa do cliente, de antes do pedido: a da Galaxie, do mesmo nível, responde ao pedido
+    const a = await fanToken(t.key, { ageAssurance: { method: 'estimated', at: '2026-11-01' } });
+    expect(
+      await requestAgeProof(db, {
+        tenantId: t.id,
+        profileId: a.profileId,
+        now: new Date(Date.now() - 60_000),
+      }),
+    ).toBe(true);
+    await approve(a.token);
+    expect(await row(a.profileId)).toMatchObject({
+      age_band: '18plus',
+      age_proof_requested_at: null,
+      age_assurance_provider: 'galaxie:didit',
+    });
+    // a faixa presa por decisão da equipe: verificar é o caminho de soltar
+    // (o token emitido depois do congelamento diz 13–17, e mesmo assim pode iniciar)
+    const b = await fanToken(t.key);
+    expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: b.profileId, now: new Date() })).toBe(
+      true,
+    );
+    const refreshed = await app.inject({
+      method: 'POST',
+      url: '/v1/fans/tokens',
+      headers: { 'x-galaxie-key': t.key },
+      payload: b.body,
+    });
+    expect(refreshed.statusCode).toBe(201);
+    await approve(refreshed.json().data.token as string);
+    expect(await row(b.profileId)).toMatchObject({ age_band: '18plus', age_frozen_at: null });
+    // a sessão aberta antes do congelamento, com o webhook depois, não solta: é comprovação de antes
+    const d = await fanToken(t.key);
+    const early = await start(d.token);
+    expect(early.statusCode).toBe(201);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await freezeAgeByDecision(db, { tenantId: t.id, profileId: d.profileId, now: new Date() })).toBe(
+      true,
+    );
+    const sd = await sessionOf(early.json().data.verification_id);
+    didit.sessions.get(sd)!.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 29.5 }],
+      face_matches: null,
+    };
+    expect((await webhook(sd)).statusCode).toBe(200);
+    expect(await row(d.profileId)).toMatchObject({ age_band: '13_17' });
+    // já tinha documento: a estimativa nova responde ao pedido, e o documento fica
+    const c = await fanToken(t.key, { ageAssurance: { method: 'verified', at: '2026-11-01' } });
+    expect(
+      await requestAgeProof(db, {
+        tenantId: t.id,
+        profileId: c.profileId,
+        now: new Date(Date.now() - 60_000),
+      }),
+    ).toBe(true);
+    await approve(c.token);
+    expect(await row(c.profileId)).toMatchObject({ age_band: '18plus', age_proof_requested_at: null });
+    expect(await profileRow(c.profileId)).toMatchObject({ age_assurance: 'verified' });
   });
 
   it('documento aprovado mede como documento; aprovação manual de quem tem 15 estimados não comprova', async () => {

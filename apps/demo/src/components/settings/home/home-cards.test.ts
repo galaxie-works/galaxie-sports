@@ -103,6 +103,7 @@ describe('agregadores do Início', () => {
     const optional = [
       'STRIPE_SECRET_KEY',
       'STRIPE_WEBHOOK_SECRET',
+      'STRIPE_BILLING_WEBHOOK_SECRET',
       'FEEDBACK_GITHUB_TOKEN',
       'METRICS_TOKEN',
       'QUALITY_API_KEY',
