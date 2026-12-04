@@ -107,7 +107,8 @@ export async function CompetitionContent({
   const requested = Number(query.season) || dated;
   // as mais recentes e, se pedida, uma temporada antiga (ex.: F1 de 1988, a partir do card de campeonato)
   const windows = allWindows.filter((w, i) => i < MAX_SEASONS || w.year === requested);
-  const available = await source.getSeasonsWithData(competition.id, windows, content);
+  // sem resposta (cópia do exemplo sem a leitura), a página abre sem temporadas em vez de cair
+  const available = (await source.getSeasonsWithData(competition.id, windows, content)) ?? [];
   // Sem escolha explícita: a temporada mais recente com classificação (a mais completa para a demo).
   const selected =
     available.find((s) => s.year === requested) ??

@@ -245,6 +245,14 @@ export const chatGameMessage = chat.table(
   ],
 );
 
+/** Um minuto de pico de conversa no relatório de fim de jogo, colado ao lance mais perto (se houve). */
+export interface ChatRoomMoment {
+  /** Início do minuto (ISO). */
+  at: string;
+  messages: number;
+  play: { kind: ChatGameKind; minute: number | null; extra: number | null; team: string | null } | null;
+}
+
 /**
  * Pico da Sala do Jogo (#987): o maior número de pessoas ligadas ao mesmo tempo na sala e quantas conexões entraram
  * só leitura porque a faixa do cliente estourou (D6). Medido no Valkey a cada entrada e gravado de tempos em tempos
@@ -261,12 +269,30 @@ export const chatRoomStats = chat.table(
     /** Conexões que entraram só leitura pela faixa (cada reconexão conta de novo). */
     overflowConnections: integer('overflow_connections').notNull().default(0),
     firstOverflowAt: timestamp('first_overflow_at', { withTimezone: true }),
+    /**
+     * Relatório de fim de jogo (#987 parte 2), fechado uma vez quando a sala fecha: o retrato fica mesmo depois que
+     * as mensagens saem pelo relógio de conteúdo. Só contagem: nenhuma mensagem nem torcedor.
+     */
+    reportAt: timestamp('report_at', { withTimezone: true }),
+    /** Mensagens que apareceram na sala (públicas) e as que o filtro ou a moderação seguraram. */
+    messages: integer('messages'),
+    heldMessages: integer('held_messages'),
+    /** Pessoas diferentes que escreveram. */
+    writers: integer('writers'),
+    /** Total de reações do jogo por tipo (null: o contador já tinha expirado quando o relatório fechou). */
+    reactions: jsonb('reactions').$type<Partial<Record<string, number>>>(),
+    /** Minutos de mais conversa, cada um com o lance do jogo mais perto (até 3). */
+    moments: jsonb('moments').$type<ChatRoomMoment[]>(),
     updatedAt: updatedAt(),
   },
   (t) => [
     primaryKey({ name: 'room_stats_pkey', columns: [t.tenantId, t.eventId] }),
     index('room_stats_overflow_idx').on(t.tenantId, t.firstOverflowAt),
     check('room_stats_counts', sql`${t.peakConnections} >= 0 and ${t.overflowConnections} >= 0`),
+    check(
+      'room_stats_report_counts',
+      sql`coalesce(${t.messages}, 0) >= 0 and coalesce(${t.heldMessages}, 0) >= 0 and coalesce(${t.writers}, 0) >= 0`,
+    ),
   ],
 );
 
