@@ -1001,6 +1001,46 @@ describe('Feed da Comunidade (#946)', () => {
     expect(row?.visibility).toBe('hidden');
   });
 
+  it('denúncia de post e comentário: só o membro denuncia, e autor e Comunidade vêm do conteúdo (#1817)', async () => {
+    const { t, c, adult } = await member('feed-report-target');
+    const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Post' })).json().data;
+    const commenter = await fan(t.key);
+    await post(commenter.token, `/v1/communities/${c.id}/join`);
+    const cm = (await post(commenter.token, `/v1/posts/${p.id}/comments`, { body: 'Comentário' })).json()
+      .data;
+    const outsider = await fan(t.key);
+    const reporter = await fan(t.key);
+    await post(reporter.token, `/v1/communities/${c.id}/join`);
+    const report = (token: string, targetType: 'post' | 'comment', targetId: string) =>
+      post(token, '/v1/moderation/reports', {
+        targetType,
+        targetId,
+        // autor e Comunidade informados não valem
+        targetProfileId: outsider.profileId,
+        module: 'communities',
+        community: randomUUID(),
+        reason: 'spam',
+      });
+    // quem não é membro não vê o Feed: 404
+    expect((await report(outsider.token, 'post', p.id)).statusCode).toBe(404);
+    expect((await report(outsider.token, 'comment', cm.id)).statusCode).toBe(404);
+    // o autor não denuncia o próprio comentário
+    expect((await report(commenter.token, 'comment', cm.id)).statusCode).toBe(409);
+    const rp = await report(reporter.token, 'post', p.id);
+    const rc = await report(reporter.token, 'comment', cm.id);
+    expect([rp.statusCode, rc.statusCode]).toEqual([201, 201]);
+    const cases = await db.execute<{ target_type: string; target_profile_id: string; community: string }>(
+      sql`select target_type, target_profile_id, community from engage.moderation_case
+           where tenant_id = ${t.id} order by target_type`,
+    );
+    expect(cases.map((x) => ({ ...x }))).toEqual([
+      { target_type: 'comment', target_profile_id: commenter.profileId, community: c.id },
+      { target_type: 'post', target_profile_id: adult.profileId, community: c.id },
+    ]);
+    // post que não existe: 404
+    expect((await report(reporter.token, 'post', randomUUID())).statusCode).toBe(404);
+  });
+
   it('comentário sob guarda segura o post pai no expurgo (on delete cascade)', async () => {
     const { t, c, adult } = await member('feed-hold-comment');
     const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Post pai' })).json().data;

@@ -34,8 +34,10 @@ import {
   fileReport,
   freezeAgeByDecision,
   listBlocks,
+  memberStanding,
   moderationSanction,
   readAppeal,
+  resolveReportTarget,
   sanctionsForFan,
   tenantCountry,
   tenantMember,
@@ -303,18 +305,33 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
       throw problems.invalidParams([{ path: 'targetType', message: 'underage: report the Profile' }]);
     if (body.targetType === 'profile' && !UUID.test(body.targetId))
       throw problems.invalidParams([{ path: 'targetId', message: 'Profile: use the profile_id' }]);
-    if (targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
+    // mensagem, post ou comentário (#1817): o alvo vem do módulo, não do torcedor; autor, sala e Comunidade reais
+    const found = await resolveReportTarget(db(), {
+      tenantId: fan.tenantId,
+      module: body.module,
+      targetType: body.targetType,
+      targetId,
+    });
+    if (found === null) throw problems.notFound('Content');
+    // Comunidade: só o membro vê o Feed, então só ele denuncia
+    if (
+      found?.community &&
+      !(await memberStanding(db(), fan.tenantId, found.community, fan.profileId)).member
+    )
+      throw problems.notFound('Content');
+    if (!found && targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
       throw problems.notFound('Profile');
+    const author = found ? found.profileId : targetProfileId;
     const at = now();
     const clocks = await clocksFor(db(), fan.tenantId, profile.country, at);
     const res = await fileReport(db(), {
       tenantId: fan.tenantId,
       targetType: body.targetType,
       targetId,
-      targetProfileId,
+      targetProfileId: author,
       module: body.module,
-      room: body.room ?? null,
-      community: body.community ?? null,
+      room: found ? found.room : (body.room ?? null),
+      community: found ? found.community : (body.community ?? null),
       reporterProfileId: fan.profileId,
       reason: body.reason,
       note: body.note ?? null,

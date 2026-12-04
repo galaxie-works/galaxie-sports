@@ -111,6 +111,16 @@ const call = (token: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: str
     ...(payload ? { payload } : {}),
   });
 const day = 24 * 3600_000;
+/** Mensagem do chat numa sala nova (o alvo da denúncia tem de existir, #1817). */
+const chatMessage = async (tenantId: string, profileId: string, visibility = 'public') => {
+  const [room] = await db.execute<{ id: string }>(
+    sql`insert into chat.room (tenant_id, event_id) values (${tenantId}, gen_random_uuid()) returning id`,
+  );
+  const [msg] = await db.execute<{ id: string }>(sql`
+    insert into chat.message (tenant_id, room_id, profile_id, body, visibility, purge_at)
+    values (${tenantId}, ${room!.id}, ${profileId}, 'oi', ${visibility}, now() + interval '30 days') returning id`);
+  return { roomId: room!.id, id: msg!.id };
+};
 const clocks = () => ({
   contentPurgeAt: new Date(Date.now() + 30 * day),
   decisionPurgeAt: new Date(Date.now() + 365 * day),
@@ -121,11 +131,13 @@ describe('moderação do torcedor (#953)', () => {
     const t = await tenantKey('mod-a', ['core_data', 'live_chat']);
     const author = await fan(t.key, 1);
     const reporters = [await fan(t.key, 2), await fan(t.key, 3), await fan(t.key, 4)];
+    const msg = await chatMessage(t.id, author.profileId);
     const report = (token: string) =>
       call(token, 'POST', '/v1/moderation/reports', {
         targetType: 'message',
-        targetId: 'msg_1',
-        targetProfileId: author.profileId,
+        targetId: msg.id,
+        // autor e sala informados pelo torcedor não valem: vêm da mensagem (#1817)
+        targetProfileId: reporters[2]!.profileId,
         module: 'chat',
         room: 'jogo-1',
         reason: 'harassment',
@@ -143,9 +155,30 @@ describe('moderação do torcedor (#953)', () => {
       id: first.json().data.case_id,
       reportCount: 3,
       module: 'chat',
-      room: 'jogo-1',
+      room: msg.roomId,
+      targetProfileId: author.profileId,
     });
     expect(c!.content).toBeNull();
+    // o autor não denuncia a própria mensagem, mesmo dizendo que é de outro
+    const own = await call(author.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: msg.id,
+      targetProfileId: reporters[0]!.profileId,
+      module: 'chat',
+      reason: 'spam',
+    });
+    expect(own.statusCode).toBe(409);
+    // mensagem que não existe, ou em silêncio invisível (só o autor vê): 404
+    const shadow = await chatMessage(t.id, author.profileId, 'shadow');
+    for (const targetId of [shadow.id, '00000000-0000-4000-8000-000000000000', 'msg_1']) {
+      const res = await call(reporters[0]!.token, 'POST', '/v1/moderation/reports', {
+        targetType: 'message',
+        targetId,
+        module: 'chat',
+        reason: 'spam',
+      });
+      expect(res.statusCode).toBe(404);
+    }
 
     const self = await call(author.token, 'POST', '/v1/moderation/reports', {
       targetType: 'profile',
@@ -193,11 +226,12 @@ describe('moderação do torcedor (#953)', () => {
     const teen = await fan(t.key, 12, '14_15');
     const other = await fan(t.key, 13);
     expect((await call(teen.token, 'PUT', `/v1/fans/me/blocks/${other.profileId}`)).statusCode).toBe(204);
-    const report = { targetType: 'message', targetId: 'm-teen', module: 'chat', reason: 'spam' };
+    const msg = await chatMessage(t.id, other.profileId);
+    const report = { targetType: 'message', targetId: msg.id, module: 'chat', reason: 'spam' };
     expect((await call(teen.token, 'POST', '/v1/moderation/reports', report)).statusCode).toBe(201);
     const withNote = await call(teen.token, 'POST', '/v1/moderation/reports', {
       ...report,
-      targetId: 'm-teen-2',
+      targetId: (await chatMessage(t.id, other.profileId)).id,
       note: 'ele me xingou',
     });
     expect(withNote.statusCode).toBe(403);

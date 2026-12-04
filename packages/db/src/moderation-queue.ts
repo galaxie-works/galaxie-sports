@@ -1959,9 +1959,54 @@ export async function moderationNotesFor(
 
 const CONTENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Alvo da denúncia do torcedor, como está no módulo (#1817). */
+export interface ReportTarget {
+  /** Autor real; null no post do sistema ou da equipe. */
+  profileId: string | null;
+  /** Sala do chat (`chat.room.id`). */
+  room: string | null;
+  /** Comunidade do post ou do comentário. */
+  community: string | null;
+}
+
+/**
+ * Resolve a mensagem do chat ou o post/comentário de Comunidade denunciado (#1817): o conteúdo existe no cliente e
+ * outro torcedor o viu (público, ou tirado do ar depois de público). O silêncio invisível (`shadow`) e o que só o autor
+ * viu antes de sair do ar (`was_shadow`) não contam: quem denuncia não o enxergou. Fora desses módulos, devolve
+ * `undefined` (nada a resolver); conteúdo que não existe ou não é visível, `null`.
+ */
+export async function resolveReportTarget(
+  db: Executor,
+  t: { tenantId: string; module: string; targetType: string; targetId: string },
+): Promise<ReportTarget | null | undefined> {
+  if (!isContentTarget(t)) return undefined;
+  if (!CONTENT_UUID.test(t.targetId)) return null;
+  const seen = sql`(visibility = 'public' or (visibility = 'hidden' and not ('was_shadow' = any(flags))))`;
+  if (t.targetType === 'message') {
+    const [row] = await db.execute<{ profile_id: string; room_id: string }>(sql`
+      select profile_id, room_id from chat.message
+       where tenant_id = ${t.tenantId} and id = ${t.targetId}::uuid and ${seen}`);
+    return row ? { profileId: row.profile_id, room: row.room_id, community: null } : null;
+  }
+  const [row] =
+    t.targetType === 'post'
+      ? await db.execute<{ profile_id: string | null; community_id: string }>(sql`
+          select profile_id, community_id from community.post
+           where tenant_id = ${t.tenantId} and id = ${t.targetId}::uuid and ${seen}`)
+      : await db.execute<{ profile_id: string | null; community_id: string }>(sql`
+          select c.profile_id, p.community_id from community.comment c
+            join community.post p on p.tenant_id = c.tenant_id and p.id = c.post_id
+           where c.tenant_id = ${t.tenantId} and c.id = ${t.targetId}::uuid
+             and (c.visibility = 'public' or (c.visibility = 'hidden' and not ('was_shadow' = any(c.flags))))`);
+  return row ? { profileId: row.profile_id, room: null, community: row.community_id } : null;
+}
+
 /** Mensagem do chat ou post/comentário de Comunidade: o conteúdo que a fila tira do ar e devolve. */
 function isCaseContent(c: { module: string | null; targetType: string; targetId: string }): boolean {
-  if (!CONTENT_UUID.test(c.targetId)) return false;
+  return CONTENT_UUID.test(c.targetId) && isContentTarget(c);
+}
+
+function isContentTarget(c: { module: string | null; targetType: string }): boolean {
   if (c.module === 'chat') return c.targetType === 'message';
   return c.module === 'communities' && (c.targetType === 'post' || c.targetType === 'comment');
 }
