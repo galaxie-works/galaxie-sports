@@ -34,8 +34,11 @@ import {
   fileReport,
   freezeAgeByDecision,
   listBlocks,
+  memberStanding,
   moderationSanction,
   readAppeal,
+  CONTENT_MODULE,
+  resolveReportTarget,
   sanctionsForFan,
   tenantCountry,
   tenantMember,
@@ -295,7 +298,10 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     await freeText(request, 'note', body.note);
     // denúncia de Perfil: o alvo é o próprio Perfil, que tem de existir no mesmo cliente
     // o id do Perfil vai em minúsculas: o mesmo Perfil não vira dois casos
-    const targetId = body.targetType === 'profile' ? body.targetId.toLowerCase() : body.targetId;
+    const targetId =
+      body.targetType === 'profile' || CONTENT_MODULE[body.targetType]
+        ? body.targetId.toLowerCase()
+        : body.targetId;
     const targetProfileId =
       body.targetType === 'profile' ? targetId : (body.targetProfileId?.toLowerCase() ?? null);
     // idade (#1376): a denúncia é sobre o Perfil, nunca sobre uma mensagem; nada muda até o moderador decidir
@@ -303,18 +309,41 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
       throw problems.invalidParams([{ path: 'targetType', message: 'underage: report the Profile' }]);
     if (body.targetType === 'profile' && !UUID.test(body.targetId))
       throw problems.invalidParams([{ path: 'targetId', message: 'Profile: use the profile_id' }]);
-    if (targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
+    // mensagem, post ou comentário (#1817): o alvo vem do módulo dono, não do torcedor; autor, sala e Comunidade reais.
+    // O módulo é o do alvo: com outro, a denúncia cairia no mesmo caso sem passar por esta conferência
+    const contentModule = CONTENT_MODULE[body.targetType];
+    if (contentModule && body.module !== contentModule)
+      throw problems.invalidParams([{ path: 'module', message: `${body.targetType}: use ${contentModule}` }]);
+    const found = await resolveReportTarget(db(), {
+      tenantId: fan.tenantId,
+      targetType: body.targetType,
+      targetId,
+    });
+    if (found === null) throw problems.notFound('Content');
+    // o próprio autor recebe o 409 de sempre, visto ou não: o 404 não pode contar que ele está em silêncio invisível
+    const ownContent = found?.profileId != null && found.profileId === fan.profileId;
+    if (found && !ownContent) {
+      if (!found.seen) throw problems.notFound('Content');
+      // Comunidade: só o membro vê o Feed, então só ele denuncia
+      if (
+        found.community &&
+        !(await memberStanding(db(), fan.tenantId, found.community, fan.profileId)).member
+      )
+        throw problems.notFound('Content');
+    }
+    if (!found && targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))
       throw problems.notFound('Profile');
+    const author = found ? found.profileId : targetProfileId;
     const at = now();
     const clocks = await clocksFor(db(), fan.tenantId, profile.country, at);
     const res = await fileReport(db(), {
       tenantId: fan.tenantId,
       targetType: body.targetType,
       targetId,
-      targetProfileId,
+      targetProfileId: author,
       module: body.module,
-      room: body.room ?? null,
-      community: body.community ?? null,
+      room: found ? found.room : (body.room ?? null),
+      community: found ? found.community : (body.community ?? null),
       reporterProfileId: fan.profileId,
       reason: body.reason,
       note: body.note ?? null,
