@@ -234,11 +234,9 @@ const FanCollectionView = z.object({
       card_key: z.string(),
       rarity: CardRarity,
       owned: z.boolean(),
-      available: z
-        .boolean()
-        .meta({
-          description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
-        }),
+      available: z.boolean().meta({
+        description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+      }),
     }),
   ),
 });
