@@ -19,3 +19,4 @@ export * from './subscription/stripe.js';
 export * from './subscription/quote.js';
 export * from './subscription/checkout.js';
 export * from './subscription/webhook.js';
+export * from './subscription/change.js';

@@ -14,8 +14,10 @@
 import {
   CHAT_VISIBILITY_CHANNEL,
   parseChatVisibility,
+  readPublicBadges,
   type ChatVisibilityNotice,
   type Database,
+  type GamePublicBadge,
 } from '@galaxie/db';
 import { ChatHub, removedRoomKey } from './hub.js';
 import { pinnedMessage } from './rooms.js';
@@ -82,7 +84,13 @@ export class ChatVisibilityFeed {
     if (!(await this.options.hub.claim(`released:${n.messageId}:${n.at}`, CLAIM_TTL_MS))) return;
     const row = await pinnedMessage(this.options.db, n.tenantId, n.roomId, n.messageId);
     if (!row) return;
-    await this.options.hub.enqueueReleased(room, messageView(row), n.at);
+    // moldura e título do autor (#1747), como na mensagem enviada; sem a leitura, a mensagem sai sem eles
+    const badge = (
+      await readPublicBadges(this.options.db, n.tenantId, [row.profileId]).catch(
+        () => new Map<string, GamePublicBadge>(),
+      )
+    ).get(row.profileId);
+    await this.options.hub.enqueueReleased(room, messageView(row, badge), n.at);
   }
 
   private async listen(): Promise<void> {

@@ -609,6 +609,11 @@ describe('padrão protetivo para menores (#1107)', () => {
       favorite_team: 'private',
       level: 'private',
       badges: 'private',
+      // cosméticos do Perfil público (#1747) também ficam privados para os outros
+      frame: 'private',
+      background: 'private',
+      title: 'private',
+      showcase: 'private',
     });
     expect(read.minor_protections.map((p: { id: string }) => p.id)).toContain('no_marketing');
     expect(read.minor_protections[0].title).toMatch(/apodo/);

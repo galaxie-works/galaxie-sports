@@ -37,6 +37,8 @@ import {
   type ChatRoomReportCursor,
   type ChatStrictness,
   type Database,
+  readPublicBadges,
+  type GamePublicBadge,
 } from '@galaxie/db';
 import {
   AGE_MIN_PARTICIPATE,
@@ -151,12 +153,14 @@ function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSe
   };
 }
 
-/** A mensagem como vai na sala (lote, GET e fixada). */
+/** A mensagem como vai na sala (lote, GET e fixada), com a moldura (estática) e o título ao lado do Apelido (#1747);
+ * nunca o fundo nem a Vitrine. */
 export function messageView(
   m: Pick<
     ChatMessageRow,
     'id' | 'body' | 'profileId' | 'nickname' | 'avatarUrl' | 'avatarVisibility' | 'createdAt'
   >,
+  badge?: GamePublicBadge,
 ) {
   return {
     id: m.id,
@@ -165,6 +169,8 @@ export function messageView(
       profile_id: m.profileId,
       nickname: m.nickname,
       avatar_url: m.avatarVisibility === 'private' ? null : m.avatarUrl,
+      frame: badge?.frame ?? null,
+      title: badge?.title ?? null,
     },
     created_at: m.createdAt.toISOString(),
   };
@@ -381,6 +387,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         ? pinnedMessage(db(), tenantId, room.id, room.pinnedMessageId)
         : Promise.resolve(null),
     ]);
+    const authors = [...messages, ...(pinned ? [pinned] : [])].map((m) => m.profileId);
+    // cosmético não derruba a sala: sem a leitura, a mensagem sai sem moldura e sem título
+    const badges = await readPublicBadges(db(), tenantId, authors).catch(
+      () => new Map<string, GamePublicBadge>(),
+    );
     return {
       data: {
         room_id: room?.id ?? null,
@@ -393,8 +404,8 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           strictness: eff.strictness,
           max_chars: eff.maxChars,
         },
-        messages: messages.map(messageView),
-        pinned: pinned ? messageView(pinned) : null,
+        messages: messages.map((m) => messageView(m, badges.get(m.profileId))),
+        pinned: pinned ? messageView(pinned, badges.get(pinned.profileId)) : null,
         game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         reactions: await reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
         feed_url: feedPath(tenantId, fixtureId),
@@ -932,16 +943,24 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         kind: 'message',
         messageId: saved.id,
       });
-      const view = messageView({
-        id: saved.id,
-        body: text,
-        profileId: fan.profileId,
-        nickname: profile.nickname,
-        // a mensagem vai para a sala: só a foto liberada pela moderação (#1025)
-        avatarUrl: (await publicAvatars(database, fan.tenantId, [fan.profileId])).get(fan.profileId) ?? null,
-        avatarVisibility: profile.visibility.avatar,
-        createdAt: saved.createdAt,
-      });
+      const view = messageView(
+        {
+          id: saved.id,
+          body: text,
+          profileId: fan.profileId,
+          nickname: profile.nickname,
+          // a mensagem vai para a sala: só a foto liberada pela moderação (#1025)
+          avatarUrl:
+            (await publicAvatars(database, fan.tenantId, [fan.profileId])).get(fan.profileId) ?? null,
+          avatarVisibility: profile.visibility.avatar,
+          createdAt: saved.createdAt,
+        },
+        (
+          await readPublicBadges(database, fan.tenantId, [fan.profileId]).catch(
+            () => new Map<string, GamePublicBadge>(),
+          )
+        ).get(fan.profileId),
+      );
       // Cosmos da sala (#981): a mensagem marcada vai ao lote dela, sem atrasar a entrega (só no cliente que a ligou)
       if (deps.cosmos)
         void deps.cosmos
