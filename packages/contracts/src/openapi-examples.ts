@@ -1,4 +1,15 @@
 import * as z from 'zod';
+import {
+  AgeVerificationLatest,
+  AgeVerificationStart,
+  GuardianConsentDecision,
+  GuardianConsentLatest,
+  GuardianConsentProof,
+  GuardianConsentRequestResponse,
+  GuardianConsentRevoked,
+  GuardianConsentVerifyStart,
+  GuardianConsentView,
+} from './fans.js';
 import { CommunityPollList, CommunityPollResponse } from './community-polls.js';
 
 import { FanLedger, FanMe, FanTokenResponse, FanWallet } from './fans.js';
@@ -69,8 +80,23 @@ import {
   CommunityBracketResponse,
 } from './community-bracket.js';
 import { CommunityAppHandoffResponse, CommunityAppSiteResponse } from './community-app.js';
-import { CommunityMemberList } from './communities.js';
-import { CommunityModerationMe, CommunityModerationResult } from './community-feed.js';
+import {
+  CommunityDetail,
+  CommunityGameList,
+  CommunityJoinResponse,
+  CommunityList,
+  CommunityMemberList,
+  CommunityTerms,
+} from './communities.js';
+import {
+  CommunityCommentResponse,
+  CommunityComments,
+  CommunityFeed,
+  CommunityModerationMe,
+  CommunityModerationResult,
+  CommunityPostResponse,
+  CommunityReactionResponse,
+} from './community-feed.js';
 import {
   CommunityTrivia,
   CommunityTriviaAnswerResult,
@@ -1058,7 +1084,283 @@ const chatSponsor = {
   },
 };
 
+// ─── Comunidades, consentimento do responsável e verificação de idade (#1629, 5ª leva) ───
+const PAL_COMMUNITY_ID = '01a17800-0000-7000-8000-000000000001';
+const palmeirasCommunity = {
+  id: PAL_COMMUNITY_ID,
+  name: 'Palmeiras',
+  anchor: { type: 'participant' as const, id: ID.palmeiras, sport: 'football' },
+  join_mode: 'open' as const,
+  members: 48213,
+  terms_version: 2,
+  me: {
+    membership: 'active' as const,
+    pending_request: false,
+    accepted_terms_version: 2,
+    needs_acceptance: false,
+  },
+};
+const teamsPF = {
+  home: { id: ID.palmeiras, name: 'Palmeiras' },
+  away: { id: ID.flamengo, name: 'Flamengo' },
+};
+const goalPost = {
+  id: '01a17810-0000-7000-8000-000000000001',
+  author: { kind: 'system' as const, profile_id: null, nickname: null, avatar_url: null },
+  body: null,
+  auto: {
+    kind: 'goal',
+    data: {
+      ...teamsPF,
+      minute: 23,
+      extra: null,
+      team: teamsPF.home,
+      player: 'Raphael Veiga',
+      score: { home: 1, away: 0 },
+      cancelled: false,
+      text: {
+        'pt-BR': "23' ⚽ Gol: Palmeiras (Raphael Veiga). 1-0",
+        es: "23' ⚽ Gol: Palmeiras (Raphael Veiga). 1-0",
+        en: "23' ⚽ Goal: Palmeiras (Raphael Veiga). 1-0",
+      },
+    },
+  },
+  attachment: { type: 'event' as const, id: ID.event2 },
+  photo_url: null,
+  pinned: false,
+  status: 'published' as const,
+  likes: 1204,
+  comments: 87,
+  liked_by_me: true,
+  created_at: '2026-11-29T22:23:41.000Z',
+};
+const memberPost = {
+  id: '01a17810-0000-7000-8000-000000000002',
+  author: { kind: 'member' as const, ...fanAuthor },
+  body: 'Who is going to the stadium on Saturday? Meeting point at the usual spot, 2 hours before kickoff.',
+  auto: null,
+  attachment: { type: 'event' as const, id: ID.event2 },
+  photo_url: null,
+  pinned: false,
+  status: 'published' as const,
+  likes: 36,
+  comments: 2,
+  liked_by_me: false,
+  created_at: '2026-11-27T14:05:00.000Z',
+};
+const pinnedPost = {
+  id: '01a17810-0000-7000-8000-000000000003',
+  author: { kind: 'staff' as const, profile_id: null, nickname: null, avatar_url: null },
+  body: 'Welcome! Read the Community rules before posting. Match rooms open 1 hour before kickoff.',
+  auto: null,
+  attachment: null,
+  photo_url: null,
+  pinned: true,
+  status: 'published' as const,
+  likes: 412,
+  comments: 0,
+  liked_by_me: false,
+  created_at: '2026-11-01T12:00:00.000Z',
+};
+const postComment = {
+  id: '01a17820-0000-7000-8000-000000000001',
+  author: { profile_id: '01a17500-0000-7000-8000-000000000003', nickname: 'porco_sp', avatar_url: null },
+  body: "I'm in! See you there.",
+  status: 'published' as const,
+  created_at: '2026-11-27T14:31:12.000Z',
+};
+const guardianRequest = {
+  request_id: '01a17900-0000-7000-8000-000000000001',
+  status: 'pending' as const,
+  expires_at: '2026-12-08T13:00:00.000Z',
+  decided_at: null,
+  created_at: '2026-12-01T13:00:00.000Z',
+};
+const guardianRevoked = { data: { revoked: true as const, revoked_at: '2026-12-03T09:12:00.000Z' } };
+const GUARDIAN_TEXT = '2026-12-rascunho-1';
+const ageCheck = {
+  verification_id: '01a17910-0000-7000-8000-000000000001',
+  status: 'pending' as const,
+  method: null,
+  decided_at: null,
+  created_at: '2026-12-01T13:00:00.000Z',
+};
+const rankingNov = {
+  data: {
+    period: '2026-11',
+    program_country: 'BR',
+    entries: [
+      { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
+      {
+        position: 2,
+        profile_id: '01a17500-0000-7000-8000-000000000002',
+        nickname: 'mengao_10',
+        points: 1795,
+        full_hits: 8,
+      },
+    ],
+  },
+};
+
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
+  'GET /v1/communities': ex(CommunityList, {
+    data: [
+      palmeirasCommunity,
+      {
+        id: '01a17800-0000-7000-8000-000000000002',
+        name: 'Brasileirão Série A',
+        anchor: { type: 'competition', id: ID.serieA, sport: 'football' },
+        join_mode: 'approval',
+        members: 12890,
+        terms_version: null,
+        me: {
+          membership: null,
+          pending_request: true,
+          accepted_terms_version: null,
+          needs_acceptance: false,
+        },
+      },
+    ],
+  }),
+  'GET /v1/communities/{communityId}': ex(CommunityDetail, {
+    data: { ...palmeirasCommunity, features: { member_posts: true, chat: true, member_photos: false } },
+  }),
+  'GET /v1/communities/{communityId}/games': ex(CommunityGameList, {
+    data: [
+      {
+        fixture_id: ID.event2,
+        sport: 'football',
+        competition: { id: ID.serieA, name: 'Brasileirão Série A' },
+        starts_at: '2026-11-29T22:00:00.000Z',
+        status: 'scheduled',
+        participants: [
+          { id: ID.palmeiras, name: 'Palmeiras', side: 'home' },
+          { id: ID.flamengo, name: 'Flamengo', side: 'away' },
+        ],
+        room: {
+          state: 'scheduled',
+          opens_at: '2026-11-29T21:00:00.000Z',
+          closes_at: '2026-11-30T01:00:00.000Z',
+          href: `/v1/chat/rooms/${ID.event2}`,
+        },
+      },
+    ],
+  }),
+  'GET /v1/communities/{communityId}/polls': ex(CommunityPollList, {
+    data: [
+      {
+        ...roomPoll,
+        id: '01a17720-0000-7000-8000-000000000002',
+        scope: 'community',
+        community_id: PAL_COMMUNITY_ID,
+        fixture_id: null,
+        auto_kind: null,
+        question: 'Which kit should we wear in the derby?',
+        question_i18n: null,
+        closes_at: '2026-12-10T03:00:00.000Z',
+        total_votes: 3120,
+        my_option_id: '01a17730-0000-7000-8000-000000000011',
+        options: [
+          {
+            id: '01a17730-0000-7000-8000-000000000011',
+            label: 'Green home kit',
+            person: null,
+            team: null,
+            votes: 1966,
+            share: 0.63,
+          },
+          {
+            id: '01a17730-0000-7000-8000-000000000012',
+            label: 'White away kit',
+            person: null,
+            team: null,
+            votes: 1154,
+            share: 0.37,
+          },
+        ],
+        created_at: '2026-12-01T15:00:00.000Z',
+      },
+    ],
+    next: null,
+  }),
+  'GET /v1/communities/{communityId}/posts': ex(CommunityFeed, {
+    data: { pinned: [pinnedPost], posts: [goalPost, memberPost] },
+    next: memberPost.id,
+  }),
+  'POST /v1/communities/{communityId}/posts': ex(CommunityPostResponse, {
+    data: { ...memberPost, likes: 0, comments: 0, created_at: '2026-11-27T14:05:00.000Z' },
+  }),
+  'GET /v1/communities/{communityId}/terms/{version}': ex(CommunityTerms, {
+    data: {
+      version: 2,
+      text: 'Be respectful to other fans. No insults, discrimination, spam or links to other groups. Posts that break these rules are removed and may lead to removal from the Community.',
+      published_at: '2026-11-15T12:00:00.000Z',
+    },
+  }),
+  'POST /v1/communities/{communityId}/join': ex(CommunityJoinResponse, { data: { result: 'joined' } }),
+  'GET /v1/posts/{postId}/comments': ex(CommunityComments, { data: [postComment], next: null }),
+  'POST /v1/posts/{postId}/comments': ex(CommunityCommentResponse, { data: postComment }),
+  'PUT /v1/posts/{postId}/like': ex(CommunityReactionResponse, { data: { liked: true, likes: 37 } }),
+  'DELETE /v1/posts/{postId}/like': ex(CommunityReactionResponse, { data: { liked: false, likes: 36 } }),
+  'GET /v1/fans/me/guardian-consent': ex(GuardianConsentLatest, { data: guardianRequest }),
+  'POST /v1/fans/me/guardian-consent': ex(GuardianConsentRequestResponse, { data: guardianRequest }),
+  'DELETE /v1/fans/me/guardian-consent': ex(GuardianConsentRevoked, guardianRevoked),
+  'GET /v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent': ex(GuardianConsentProof, {
+    data: {
+      consents: [
+        {
+          consent_id: '01a17920-0000-7000-8000-000000000001',
+          request_id: guardianRequest.request_id,
+          country: 'BR',
+          locale: 'pt-BR',
+          text_version: GUARDIAN_TEXT,
+          features: ['read', 'predict', 'earnPoints'],
+          method: 'self_declared',
+          method_provider: null,
+          age_confirmed_at: null,
+          minor_voice: null,
+          requested_at: '2026-12-01T13:00:00.000Z',
+          granted_at: '2026-12-01T20:41:00.000Z',
+          revoked: null,
+          active: true,
+        },
+      ],
+      denials: [],
+    },
+  }),
+  'POST /v1/guardian-consent/view': ex(GuardianConsentView, {
+    data: {
+      client: 'Example Sports',
+      country: 'BR',
+      locale: 'pt-BR',
+      method: 'self_declared',
+      verification: 'not_needed',
+      features: ['read', 'predict', 'earnPoints', 'ranking'],
+      text_version: GUARDIAN_TEXT,
+      expires_at: guardianRequest.expires_at,
+      status: 'pending',
+      granted: null,
+    },
+  }),
+  'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
+  'POST /v1/guardian-consent/verify': ex(GuardianConsentVerifyStart, {
+    data: {
+      url: 'https://verify.didit.me/session/3b1f6c0e-8d2a-4f57-9c1e-2a7d5b9e4f10',
+      expires_at: '2026-12-01T21:00:00.000Z',
+    },
+  }),
+  'POST /v1/guardian-consent/revoke': ex(GuardianConsentRevoked, guardianRevoked),
+  'GET /v1/fans/me/age-verification': ex(AgeVerificationLatest, {
+    data: { ...ageCheck, status: 'approved', method: 'estimated', decided_at: '2026-12-01T13:04:10.000Z' },
+  }),
+  'POST /v1/fans/me/age-verification': ex(AgeVerificationStart, {
+    data: {
+      ...ageCheck,
+      url: 'https://verify.didit.me/session/9e2c4a71-5b0d-4c3e-8f6a-1d7b2e9c0a35',
+      expires_at: '2026-12-01T14:00:00.000Z',
+    },
+  }),
+  'GET /v1/game/rankings/{period}': ex(Ranking, rankingNov),
   'GET /v1/chat/config': ex(ChatConfig, chatConfig),
   'PUT /v1/chat/config': ex(ChatConfig, chatConfig),
   'GET /v1/chat/guidelines': ex(ChatGuidelines, {
@@ -1161,22 +1463,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       ],
     },
   }),
-  'GET /v1/rankings/{period}': ex(Ranking, {
-    data: {
-      period: '2026-11',
-      program_country: 'BR',
-      entries: [
-        { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
-        {
-          position: 2,
-          profile_id: '01a17500-0000-7000-8000-000000000002',
-          nickname: 'mengao_10',
-          points: 1795,
-          full_hits: 8,
-        },
-      ],
-    },
-  }),
+  'GET /v1/rankings/{period}': ex(Ranking, rankingNov),
   'GET /v1/rankings/{period}/me': ex(MyRanking, {
     data: { period: '2026-11', program_country: 'BR', position: 1, points: 1840, full_hits: 9 },
   }),

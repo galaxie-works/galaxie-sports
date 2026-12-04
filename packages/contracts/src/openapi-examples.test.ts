@@ -7,32 +7,7 @@ import { buildOpenApiDocument, openApiPaths } from './openapi.js';
  * Operações que ainda não têm exemplo de resposta (#1629). A lista só encolhe: operação nova entra com
  * exemplo, e quem escreve um exemplo tira a operação daqui.
  */
-const PENDING = new Set([
-  'DELETE /v1/fans/me/guardian-consent',
-  'DELETE /v1/posts/{postId}/like',
-  'GET /mirror/{sport}/{endpoint}',
-  'GET /v1/communities',
-  'GET /v1/communities/{communityId}',
-  'GET /v1/communities/{communityId}/games',
-  'GET /v1/communities/{communityId}/polls',
-  'GET /v1/communities/{communityId}/posts',
-  'GET /v1/communities/{communityId}/terms/{version}',
-  'GET /v1/fans/me/age-verification',
-  'GET /v1/fans/me/guardian-consent',
-  'GET /v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent',
-  'GET /v1/game/rankings/{period}',
-  'GET /v1/posts/{postId}/comments',
-  'POST /v1/communities/{communityId}/join',
-  'POST /v1/communities/{communityId}/posts',
-  'POST /v1/fans/me/age-verification',
-  'POST /v1/fans/me/guardian-consent',
-  'POST /v1/guardian-consent/decide',
-  'POST /v1/guardian-consent/revoke',
-  'POST /v1/guardian-consent/verify',
-  'POST /v1/guardian-consent/view',
-  'POST /v1/posts/{postId}/comments',
-  'PUT /v1/posts/{postId}/like',
-]);
+const PENDING = new Set(['GET /mirror/{sport}/{endpoint}']);
 
 const METHODS = ['get', 'put', 'post', 'patch', 'delete'] as const;
 
