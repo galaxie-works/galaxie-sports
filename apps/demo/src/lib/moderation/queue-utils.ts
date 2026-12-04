@@ -5,7 +5,17 @@
 import { sanctionAction, type TenantAction } from '@galaxie/engage';
 
 /** O que a equipe decide num item da fila. */
-export const QUEUE_DECISIONS = ['approve', 'remove', 'undo', 'mute', 'suspend', 'ban'] as const;
+export const QUEUE_DECISIONS = [
+  'approve',
+  'remove',
+  'undo',
+  'mute',
+  'suspend',
+  'ban',
+  // denúncia de idade (#1376): pedir comprovação em 7 dias, ou congelar a faixa; manter é `approve`
+  'age_proof',
+  'age_freeze',
+] as const;
 export type QueueDecision = (typeof QUEUE_DECISIONS)[number];
 
 export const isQueueDecision = (v: unknown): v is QueueDecision =>
@@ -24,6 +34,10 @@ export function decisionAction(decision: QueueDecision): TenantAction {
       return sanctionAction('suspension', false);
     case 'ban':
       return sanctionAction('ban', false);
+    case 'age_proof':
+    case 'age_freeze':
+      // restringe a conta inteira como uma suspensão: o mesmo cargo
+      return sanctionAction('suspension', false);
     default:
       // publicar, remover e desfazer mexem só no conteúdo
       return 'moderation.hide';
@@ -112,6 +126,7 @@ export function applicableDecisions(item: {
   hasAuthor: boolean;
   room: string | null;
   community: string | null;
+  reasons?: readonly string[];
 }): QueueDecision[] {
   if (item.source === 'appeal') return [];
   const out: QueueDecision[] = ['approve', 'remove'];
@@ -119,6 +134,7 @@ export function applicableDecisions(item: {
   if (item.hasAuthor) {
     if (item.room ?? item.community) out.push('mute');
     out.push('suspend', 'ban');
+    if (item.reasons?.includes('underage')) out.push('age_proof', 'age_freeze');
   }
   return out;
 }
@@ -142,6 +158,7 @@ export const HISTORY_FILTERS = {
     'personal_data',
     'betting',
     'minors',
+    'underage',
   ],
   action: [
     'cosmos.allow',

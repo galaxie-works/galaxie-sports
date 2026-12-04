@@ -1,6 +1,7 @@
 import { and, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { providerMap, type Database } from '@galaxie/db';
+import type { Database } from '@galaxie/db/client';
+import { providerMap } from '@galaxie/db/schema';
 import { uuidv7 } from './uuid.js';
 
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];

@@ -1,0 +1,48 @@
+# NBA, temporada regular (2026/27). Fonte dos dados: api-sports NBA (v2.nba.api-sports.io), conferência "east"/"west" gravada como "Eastern Conference"/"Western Conference".
+# 30 times em duas conferências de 15; 82 jogos por time, contando os contra a outra conferência.
+# A classificação é por conferência: 1º–6º vão direto aos playoffs, 7º–10º jogam o play-in (dois vão aos
+# playoffs), 11º–15º ficam de fora. Divisões não dão vaga desde 2015/16.
+# Pontos: a tabela da api-sports guarda vitórias (o basquete não tem pontos numéricos), e a ordem é por
+# aproveitamento; com todos no mesmo número de jogos, vitórias dão a mesma ordem. Sem empate.
+# Desempate: confronto direto, campeão de divisão, campanha na divisão e na conferência... (regra oficial da
+# NBA); o motor não tem esses critérios, então fica só o sorteio, que ele trata como empate sem resolver.
+# Jogo entre conferências: cada lado na sua tabela, com o adversário de fora (cross_group_matches, #1756).
+# A CONFERIR: regulamento oficial da NBA de 2026/27. Revise a cada temporada.
+slug: nba
+name: NBA
+format: league
+
+standings:
+  points: { win: 1, draw: 0, loss: 0, draws: false }
+  # o fornecedor ordena por aproveitamento (times com números diferentes de jogos): jogo encerrado fica sem
+  # tabela de antes/depois, que o motor só remonta somando pontos
+  order: win_percentage
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 15
+  matches_per_team: 82
+  meetings_per_pair: 4
+  title: false
+  zones:
+    - { id: playoffs, kind: playoff, from: 1, to: 6 }
+    - { id: play_in, kind: playoff, from: 7, to: 10 }
+
+tables:
+  - key: east
+    kind: phase
+    name: { pt-BR: Conferência Leste, es: Conferencia Este, en: Eastern Conference }
+    groups: '^eastern conference$'
+    cross_group_matches: true
+  - key: west
+    kind: phase
+    name: { pt-BR: Conferência Oeste, es: Conferencia Oeste, en: Western Conference }
+    groups: '^western conference$'
+    cross_group_matches: true
+
+knockout: null
+
+sources:
+  - https://www.nba.com/news/nba-playoff-picture-format
+  - https://en.wikipedia.org/wiki/NBA_playoffs

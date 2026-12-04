@@ -18,6 +18,10 @@
     "./country": {
       "types": "./dist/country.d.ts",
       "default": "./dist/country.js"
+    },
+    "./markets": {
+      "types": "./dist/markets.d.ts",
+      "default": "./dist/markets.js"
     }
   },
   "files": [

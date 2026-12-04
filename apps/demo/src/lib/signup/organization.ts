@@ -24,6 +24,15 @@ export function billingFor(country: SignupMarket): {
 
 /** O mesmo formato que a API exige do slug do tenant (`apps/api/src/admin/routes.ts`). */
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
+/**
+ * O mesmo formato no `pattern` do campo (#1662): o navegador compila o atributo com a flag `v`, em que um `-` solto no
+ * fim da classe é inválido e o atributo inteiro é ignorado; por isso o hífen vai escapado.
+ */
+export const SLUG_PATTERN = '[a-z0-9][a-z0-9\\-]{1,62}';
+
+/** O primeiro comando do cliente novo (tela "Tudo pronto", #1661): a API lê a chave secreta só em `x-galaxie-key`. */
+export const firstCallCurl = (key: string, apiUrl: string): string =>
+  `curl -H "x-galaxie-key: ${key}" ${apiUrl}/v1/account`;
 export const NAME_MAX = 120;
 export const PERSON_NAME_MAX = 200;
 

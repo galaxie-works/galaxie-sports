@@ -9,7 +9,8 @@
  *   #1017), recebe contato direto, recebe marketing (mesmo com opt-in, #1107) e vê conteúdo restrito;
  * - faixa congelada depois de descer de `18plus` (#1105) vale como menor até a correção.
  *
- * Regras da ficha do país: abaixo de `parentalConsentUnder`, só com a autorização do responsável; abaixo de
+ * Regras da ficha do país: abaixo de `parentalConsentUnder`, só com a autorização do responsável (e, quando ela veio
+ * pelo fluxo da Galaxie, só nos recursos que ele marcou, #1108); abaixo de
  * `guardianLinkRequiredUnder`, só com a conta vinculada à dele; comprovação abaixo de `ageAssuranceMin` pede outra.
  */
 import {
@@ -19,6 +20,7 @@ import {
   type CountryPolicy,
 } from './country-policy.js';
 import type { FanAgeFacts } from './fan-age.js';
+import { guardianCovers } from './guardian-consent.js';
 
 export const AGE_CAPABILITIES = [
   'read',
@@ -91,8 +93,12 @@ export interface AgeGateInput {
   capability: AgeCapability;
 }
 
-const ADULT = 18;
-const GALAXIE_MIN_PARTICIPATE = 13;
+/** Maioridade dos recursos só para adultos (escrever, prêmio): a regra que os textos de recusa citam. */
+export const AGE_ADULT = 18;
+/** Piso da Galaxie para participar (a ficha do país pode subir, nunca descer). */
+export const AGE_MIN_PARTICIPATE = 13;
+const ADULT = AGE_ADULT;
+const GALAXIE_MIN_PARTICIPATE = AGE_MIN_PARTICIPATE;
 
 const deny = (reason: Exclude<AgeGateReason, 'ok'>, next?: AgeGateNext): AgeGateResult =>
   next ? { allowed: false, reason, next } : { allowed: false, reason };
@@ -126,7 +132,10 @@ export function ageGate({ policy, fan, capability }: AgeGateInput): AgeGateResul
     if (floor < min) return deny('adult_only');
   }
 
-  if (floor < policy.parentalConsentUnder && fan.guardianStatus !== 'granted')
+  if (
+    floor < policy.parentalConsentUnder &&
+    (fan.guardianStatus !== 'granted' || !guardianCovers(fan.guardianFeatures ?? null, capability))
+  )
     return deny('guardian_consent', 'guardian_consent');
   if (
     policy.guardianLinkRequiredUnder !== null &&

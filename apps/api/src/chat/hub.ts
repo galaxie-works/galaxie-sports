@@ -61,6 +61,9 @@ export function parseCursor(raw: string | undefined): ChatCursor | null | undefi
 /** Sala das reações no hub: a contagem do segundo sai por `broadcast`, sem fila (#967). */
 export const reactionRoomKey = (tenantId: string, fixtureId: string) => `react:${tenantId}:${fixtureId}`;
 
+/** Sala das mensagens tiradas do ar (#981): sai por `broadcast` e o stream manda `chat.removed`. */
+export const removedRoomKey = (tenantId: string, fixtureId: string) => `removed:${tenantId}:${fixtureId}`;
+
 export type ChatBatchListener = (batch: ChatBatch) => void;
 
 export interface ChatHubOptions {
@@ -278,6 +281,14 @@ export class ChatHub {
     const { redis } = this.options;
     if (!redis) return this.dispatch(batch);
     await redis.publish(this.k('batches'), JSON.stringify(batch));
+  }
+
+  /**
+   * Entrega só aos ouvintes desta instância, sem Valkey: para o que toda instância já fica sabendo sozinha (o aviso do
+   * Postgres de enquete criada ou fechada, #984). Como o `broadcast`, sem número nem histórico.
+   */
+  deliverLocal(room: string, message: object): void {
+    this.dispatch({ room, epoch: 'live', id: 0, messages: [message] });
   }
 
   /** Põe a mensagem aprovada na fila da sala; sai no próximo lote. */

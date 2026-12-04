@@ -29,6 +29,7 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
   const [kinds, setKinds] = useState<string[]>(initial.eventKinds ?? [...KINDS]);
   const [floodMax, setFloodMax] = useState(initial.floodMaxPerMinute?.toString() ?? '');
   const [floodBlock, setFloodBlock] = useState(initial.floodBlockSeconds?.toString() ?? '');
+  const [autoPolls, setAutoPolls] = useState(initial.autoPolls !== false);
   const [handles, setHandles] = useState(initial.allowedHandles.map((h) => `@${h}`).join('\n'));
   const [pending, start] = useTransition();
 
@@ -43,6 +44,8 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
         eventKinds: kinds.length === KINDS.length ? null : kinds,
         floodMaxPerMinute: num(floodMax),
         floodBlockSeconds: num(floodBlock),
+        // ligadas = padrão (null)
+        autoPolls: autoPolls ? null : false,
         allowedHandles: handles.split('\n'),
       });
       if (!r.ok) return void toast.error(r.error ?? t.chatPanel.errors.generic);
@@ -136,6 +139,10 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
             ))}
           </div>
         </fieldset>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <Checkbox checked={autoPolls} onCheckedChange={(on) => setAutoPolls(on === true)} />
+          {T.autoPolls}
+        </label>
         <Field className="mt-4">
           <FieldLabel htmlFor="chat-handles">{T.allowedHandles}</FieldLabel>
           <Textarea
