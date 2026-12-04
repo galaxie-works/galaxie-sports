@@ -52,7 +52,7 @@ const typeList = z
     return items as SearchType[];
   })
   .meta({
-    description: `Tipos separados por vírgula (padrão: todos): ${SEARCH_TYPES.join(', ')}.`,
+    description: `Comma-separated types (default: all): ${SEARCH_TYPES.join(', ')}.`,
     example: 'team,competition',
   });
 
@@ -64,20 +64,24 @@ export const SearchQuery = LocaleQuery.extend({
     .max(80)
     .meta({
       description:
-        'Termo (≥ 2 caracteres), sem diferença de caixa nem de acento: nome, apelido, sigla ou nome anterior. ' +
-        'Um confronto ("Palmeiras x Corinthians", "vs", "-" com espaços) traz os jogos entre os dois times: ao ' +
-        'vivo, os próximos (até um ano) e os já disputados, e um time de cada lado.',
+        'Search term (≥ 2 characters), ignoring case and accents: name, nickname, abbreviation or former ' +
+        'name. A matchup ("Palmeiras x Corinthians", "vs", "-" with spaces) returns the matches between ' +
+        'the two teams: live, upcoming (up to one year) and already played, plus one team for each side.',
       example: 'verdao',
     }),
   types: typeList.optional(),
-  sport: z.string().max(40).optional().meta({ description: 'Só times, competições e jogos deste esporte.' }),
+  sport: z
+    .string()
+    .max(40)
+    .optional()
+    .meta({ description: 'Only teams, competitions and matches of this sport.' }),
   limit: z.coerce
     .number()
     .int()
     .min(1)
     .max(20)
     .default(5)
-    .meta({ description: 'Máximo de resultados por tipo (1–20, padrão 5).' }),
+    .meta({ description: 'Maximum results per type (1–20, default 5).' }),
 });
 export type SearchQuery = z.input<typeof SearchQuery>;
 
@@ -85,31 +89,31 @@ export const SearchResult = z
   .object({
     type: z.enum(SEARCH_TYPES),
     id: z.string().meta({
-      description: 'UUID da entidade; código do país em `country` (ex.: `BR`).',
+      description: 'Entity UUID; country code for `country` (e.g. `BR`).',
       example: '01a15fba-ec17-7d8b-90d7-47b3ccbe967e',
     }),
-    slug: z.string().nullable().meta({ description: 'Slug da competição; null nos outros tipos.' }),
-    name: z.string().meta({ description: 'Nome para exibição, no locale pedido.', example: 'Palmeiras' }),
+    slug: z.string().nullable().meta({ description: 'Competition slug; null for other types.' }),
+    name: z.string().meta({ description: 'Display name, in the requested locale.', example: 'Palmeiras' }),
     matched: z.string().nullable().meta({
-      description: 'Apelido, sigla ou nome anterior que casou com o termo; null quando foi o próprio nome.',
+      description:
+        'Nickname, abbreviation or former name that matched the term; null when it was the name itself.',
       example: 'Verdão',
     }),
     match: z.enum(SEARCH_MATCHES),
     sport: z.string().nullable().meta({ example: 'football' }),
-    country: z.string().nullable().meta({ description: 'Código do país da entidade.', example: 'BR' }),
-    image: AssetUrl.meta({ description: 'Escudo, logo, foto, imagem do estádio ou bandeira.' }),
+    country: z.string().nullable().meta({ description: 'Country code of the entity.', example: 'BR' }),
+    image: AssetUrl.meta({ description: 'Crest, logo, photo, stadium image or flag.' }),
     detail: z.string().nullable().meta({
-      description:
-        'Contexto curto: país do time, time atual da pessoa, cidade do estádio, competição do jogo…',
+      description: "Short context: team's country, person's current team, stadium's city, match competition…",
       example: 'Brasil',
     }),
     event: z
       .object({
         starts_at: z.iso.datetime({ offset: true }),
         status: z.enum(EVENT_STATUSES),
-        live: z.boolean().meta({ description: 'Em andamento agora (mesma regra de `/v1/events/live`).' }),
+        live: z.boolean().meta({ description: 'In progress now (same rule as `/v1/events/live`).' }),
         provisional: z.boolean().meta({
-          description: 'Jogo provisório: anunciado oficialmente e ainda não publicado pelo fornecedor.',
+          description: 'Provisional match: officially announced and not yet published by the data source.',
         }),
         competition: z.string().nullable(),
         participants: z.array(ParticipantRef),
@@ -117,7 +121,8 @@ export const SearchResult = z
       .nullable()
       .meta({
         description:
-          'Só nos resultados `event`: jogos ao vivo e dos próximos 14 dias dos times encontrados (provisórios: 90 dias).',
+          'Only in `event` results: live matches and those in the next 14 days for the teams found ' +
+          '(provisional: 90 days).',
       }),
   })
   .meta({ id: 'SearchResult' });
@@ -125,11 +130,11 @@ export type SearchResult = z.infer<typeof SearchResult>;
 
 export const SearchResponse = z
   .object({
-    q: z.string().meta({ description: 'Termo como foi buscado (sem espaços nas pontas).' }),
+    q: z.string().meta({ description: 'Term as searched (trimmed).' }),
     data: z.array(SearchResult).meta({
       description:
-        'Resultados de todos os tipos numa lista só, do melhor casamento para o pior (exato, começo, trecho); ' +
-        'no empate, a ordem de `types` e a relevância de cada tipo.',
+        'Results of all types in a single list, from best match to worst (exact, prefix, partial); on ' +
+        "ties, the order of `types` and each type's relevance.",
     }),
   })
   .meta({ id: 'SearchResponse' });

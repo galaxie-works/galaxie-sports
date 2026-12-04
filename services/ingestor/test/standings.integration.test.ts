@@ -2,10 +2,14 @@
  * Recálculo das tabelas no Postgres: grupos do fornecedor preservados entre recálculos seguidos (o replace grava
  * `computed` sobre a linha do provedor) e conferências da NBA com nome legado.
  */
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   competition,
+  country,
   event,
   eventParticipant,
   participant,
@@ -1068,5 +1072,78 @@ describe('trava do #880: fornecedor com mais jogos', () => {
       .where(eq(standing.seasonId, s.seasonId));
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.source === 'provider' && r.played === 3)).toBe(true);
+  });
+});
+
+describe('beisebol com ligas e divisões pelo nome dos times (team_groups, #1762)', () => {
+  it('troca a tabela única pelos grupos e volta a ela quando um nome não casa, sem sobra', async () => {
+    await db
+      .insert(sport)
+      .values({ slug: 'baseball', name: { 'pt-BR': 'Beisebol' } })
+      .onConflictDoNothing();
+    await db
+      .insert(country)
+      .values({ code: 'US', name: { 'pt-BR': 'EUA' } })
+      .onConflictDoNothing();
+    const s = await seedSeason('baseball', 'mlb-teste', [
+      'New York Yankees',
+      'Boston Red Sox',
+      'Chicago White Sox',
+      'Detroit Tigers',
+    ]);
+    await db.update(competition).set({ countryCode: 'US' }).where(eq(competition.id, s.competitionId));
+    const dir = await mkdtemp(join(tmpdir(), 'rules-'));
+    await writeFile(
+      join(dir, 'mlb-teste.yaml'),
+      [
+        'slug: mlb-teste',
+        'team_groups:',
+        "  - { group: American League, teams: ['yankees$', 'red sox$', 'white sox$', 'tigers$'] }",
+        "  - { group: American League East, teams: ['yankees$', 'red sox$'] }",
+        "  - { group: American League Central, teams: ['white sox$', 'tigers$'] }",
+      ].join('\n'),
+    );
+    const [nyy, bos, cws, det] = [
+      'New York Yankees',
+      'Boston Red Sox',
+      'Chicago White Sox',
+      'Detroit Tigers',
+    ].map(s.team);
+    // tabela única de um recálculo anterior
+    await db.insert(standing).values(
+      [nyy!, bos!, cws!, det!].map((id, i) => ({
+        seasonId: s.seasonId,
+        group: '',
+        participantId: id,
+        rank: i + 1,
+        points: 0,
+        source: 'computed',
+      })),
+    );
+    for (const [h, a, sc] of [
+      [nyy, cws, [5, 2]],
+      [bos, det, [3, 1]],
+      [det, nyy, [4, 0]],
+      [cws, bos, [7, 6]],
+    ] as const)
+      await finished('baseball', s.seasonId, h!, a!, [...sc] as [number, number]);
+
+    const grouped = await recomputeSeasonStandings(db, s.seasonId, { publish: false, rulesDir: dir });
+    expect(grouped).toMatchObject({ outcome: 'written', rows: 8 });
+    expect(grouped.skipped).toBeUndefined();
+    const rows = await tableOf(s.seasonId);
+    expect([...new Set(rows.map((r) => r.group))]).toEqual([
+      'American League',
+      'American League Central',
+      'American League East',
+    ]);
+    expect(rows.every((r) => r.played === 2)).toBe(true);
+
+    // nome que casa com duas expressões: fica a tabela única e os grupos saem
+    await db.update(participant).set({ name: 'Detroit Red Sox' }).where(eq(participant.id, det!));
+    const single = await recomputeSeasonStandings(db, s.seasonId, { publish: false, rulesDir: dir });
+    expect(single).toMatchObject({ outcome: 'written', rows: 4 });
+    expect(single.skipped?.[0]?.reason).toMatch(/red sox\$ casa com 2 times/);
+    expect([...new Set((await tableOf(s.seasonId)).map((r) => r.group))]).toEqual(['']);
   });
 });

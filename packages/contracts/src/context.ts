@@ -21,7 +21,7 @@ export const ContextQuery = LocaleQuery.extend({
     .string()
     .regex(/^(\d{4}|current)$/, 'use o ano (ex.: 2026) ou "current"')
     .default('current')
-    .meta({ description: 'Ano da temporada ou `current` (padrão).' }),
+    .meta({ description: 'Season year or `current` (default).' }),
 });
 
 export const ContextParams = CompetitionParams;
@@ -46,7 +46,10 @@ export const CompetitionContext = z
   .object({
     competition: EventCompetitionRef.extend({ type: z.enum(COMPETITION_TYPES) }),
     season: SeasonRef.nullable(),
-    format: z.enum(COMPETITION_FORMATS).nullable().meta({ description: 'null sem regulamento próprio.' }),
+    format: z
+      .enum(COMPETITION_FORMATS)
+      .nullable()
+      .meta({ description: 'null when there are no specific regulations.' }),
     groups: z.array(
       z.object({
         name: z.string().nullable(),
@@ -73,7 +76,7 @@ export const CompetitionContext = z
             aggregate: z
               .array(z.object({ participant_id: z.uuid(), goals: z.number().int() }))
               .nullable()
-              .meta({ description: 'Soma das partidas já iniciadas (ida e volta).' }),
+              .meta({ description: 'Aggregate of the matches already started (two legs).' }),
             winner_id: z.uuid().nullable(),
             status: z.enum(['scheduled', 'in_progress', 'decided']),
           }),
@@ -82,7 +85,7 @@ export const CompetitionContext = z
     ),
     decisive_events: z
       .array(Event)
-      .meta({ description: 'Próximos jogos com algo em jogo (stakes decisivos), por importância.' }),
+      .meta({ description: 'Upcoming matches with something at stake (decisive stakes), by importance.' }),
   })
-  .meta({ id: 'CompetitionContext', description: 'O que está em jogo na competição (docs/05 §3.1).' });
+  .meta({ id: 'CompetitionContext', description: 'What is at stake in the competition.' });
 export type CompetitionContext = z.infer<typeof CompetitionContext>;

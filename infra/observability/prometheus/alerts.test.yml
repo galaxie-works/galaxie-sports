@@ -1180,3 +1180,67 @@ tests:
             exp_annotations:
               summary: 'football /sidelined: sem busca há 2d 14h 0m 0s'
               description: 'Quem renova é o job sync:daily. Veja ops.job_run e ops.sync_cursor do endpoint, a cota DAILY (governor) e o mapa de frescor em docs/03 §11.1.'
+
+  - name: chat ao vivo com entrega lenta (p95 acima de 3 s por 5 minutos)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="1"}'
+        values: '0+3x20'
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="3"}'
+        values: '0+6x20'
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="5"}'
+        values: '0+30x20'
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="+Inf"}'
+        values: '0+60x20'
+      - series: 'galaxie_chat_delivery_seconds_count'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ChatDeliverySlow
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ChatDeliverySlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 'Entrega do chat ao vivo com p95 acima de 3 s'
+              description: 'As mensagens levam mais de 3 s (p95) da gravação até as conexões há 5 minutos. Veja no painel galaxie-chat os lotes por segundo, o modo multidão e a latência do Valkey.'
+
+  - name: chat ao vivo com entrega em dia não alerta
+    interval: 1m
+    input_series:
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="1"}'
+        values: '0+60x20'
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="3"}'
+        values: '0+60x20'
+      - series: 'galaxie_chat_delivery_seconds_bucket{le="+Inf"}'
+        values: '0+60x20'
+      - series: 'galaxie_chat_delivery_seconds_count'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ChatDeliverySlow
+        exp_alerts: []
+
+  - name: chat ao vivo com mais de 2% de erro no envio
+    interval: 1m
+    input_series:
+      - series: 'galaxie_http_request_duration_seconds_count{method="POST",route="/v1/chat/rooms/:fixtureId/messages",status_code="201"}'
+        values: '0+100x20'
+      - series: 'galaxie_http_request_duration_seconds_count{method="POST",route="/v1/chat/rooms/:fixtureId/messages",status_code="500"}'
+        values: '0+5x20'
+      - series: 'galaxie_http_request_duration_seconds_count{method="POST",route="/v1/chat/rooms/:fixtureId/messages",status_code="429"}'
+        values: '0+50x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ChatSendErrors
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ChatSendErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 'Envio do chat ao vivo com erro acima de 2%'
+              description: 'Mais de 2% dos envios ao chat voltaram com erro do servidor (5xx) nos últimos 5 minutos. Veja os logs da API com route=/v1/chat/rooms/:fixtureId/messages e o Postgres.'

@@ -12,6 +12,22 @@ import data from './snapshot.json';
 
 const SNAPSHOT = data as Record<string, unknown>;
 
+/**
+ * Valor gravado de uma leitura, ou `undefined`. A versão em inglês mostra a amostra do Brasil: uma leitura
+ * em `en` que não está na cópia cai na mesma leitura em `pt-BR` (nomes e fases em português no lugar de uma
+ * página de erro) até a cópia ser regravada com o inglês (#1701).
+ */
+export function snapshotValue(name: FetcherName, args: unknown[]): unknown {
+  const key = snapshotKey(name, args);
+  if (key in SNAPSHOT) return SNAPSHOT[key];
+  if (!args.includes('en')) return undefined;
+  const fallback = snapshotKey(
+    name,
+    args.map((a) => (a === 'en' ? 'pt-BR' : a)),
+  );
+  return fallback in SNAPSHOT ? SNAPSHOT[fallback] : undefined;
+}
+
 const REQUIRED = new Set<FetcherName>(['getEvent', 'getCompetition', 'getTeamOverview', 'getPersonOverview']);
 
 export const snapshotSource = {
@@ -19,8 +35,8 @@ export const snapshotSource = {
     FETCHER_NAMES.map((name) => [
       name,
       async (...args: unknown[]) => {
-        const key = snapshotKey(name, args);
-        if (key in SNAPSHOT) return SNAPSHOT[key];
+        const value = snapshotValue(name, args);
+        if (value !== undefined) return value;
         if (REQUIRED.has(name)) notFound();
         return null;
       },

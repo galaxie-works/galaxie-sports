@@ -3,7 +3,13 @@
  * modelo. O modelo nunca escolhe ids: devolve o tipo, as opções e um termo de busca da entidade; o servidor busca a
  * entidade em `/v1/search` e passa tudo por `parseWidgetInput` (a mesma validação de salvar).
  */
-import { THEME_PRESET_IDS, WIDGET_CATALOG, WIDGET_OPTIONS, type ThemePresetId } from '@galaxie/widgets';
+import {
+  THEME_PRESET_IDS,
+  WIDGET_CATALOG,
+  WIDGET_OPTIONS,
+  widgetKindIsMultiSport,
+  type ThemePresetId,
+} from '@galaxie/widgets';
 
 import {
   defaultsFromEntity,
@@ -17,7 +23,7 @@ import {
   WIDGET_LOCALES,
   type WidgetLocale,
 } from '@/lib/builder/config';
-import { sportChoices } from '@/lib/builder/sports';
+import { defaultSport, sportChoices } from '@/lib/builder/sports';
 import type { WidgetEntityType, WidgetKind, WidgetTheme } from '@/lib/builder/types';
 
 /** Nome da função no catálogo da Cosmos (o mínimo em créditos é cadastrado na tela Funções). */
@@ -224,14 +230,23 @@ export function parseComposeAnswer(
     .slice(0, max);
 }
 
-/** Esporte pedido, se for do tipo, do menu do Builder e do plano; senão null (fica o padrão do tipo). */
+/**
+ * Esporte pedido, se for do tipo, do menu do Builder e do plano. Sem ele, nos tipos que começam por um esporte
+ * (futebol), esse esporte, ou o primeiro do plano que o tipo aceita quando o plano não tem esse: a busca da entidade
+ * e o widget salvo ficam no mesmo esporte, e o editor não abre num esporte fora do plano (#1493). Nos tipos de todos
+ * os esportes e nos de um esporte só (implícito), null.
+ */
 export function composeSport(
   kind: WidgetKind,
   sport: string | null,
   tenantSports: readonly string[],
 ): string | null {
+  const choices = sportChoices(tenantSports, kind).map((c) => c.sport);
   const s = sportOf(kind, sport);
-  return s && sportChoices(tenantSports, kind).some((c) => c.sport === s) ? s : null;
+  if (s && choices.includes(s)) return s;
+  const fallback = widgetKindIsMultiSport(kind) ? defaultSport(kind) : null;
+  if (!fallback) return null;
+  return choices.includes(fallback) ? fallback : (choices[0] ?? null);
 }
 
 /** Nome do tema da marca como entra no prompt: só letras, números e pontuação simples, curto. */

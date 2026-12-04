@@ -1,6 +1,6 @@
 {
-  "id": "6ac4c359-d958-4b1d-bfdc-c4cdfebca0b7",
-  "prevId": "1b437320-8734-4966-b1e2-1ce8f5a22d27",
+  "id": "e8bca61b-07fb-4996-82f1-ebade60d24cf",
+  "prevId": "76b69106-e208-4018-ba19-5bf8f5c769d4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16021,6 +16021,19 @@
           "notNull": true,
           "default": "'{}'"
         },
+        "coverage": {
+          "name": "coverage",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coverage_extra_countries": {
+          "name": "coverage_extra_countries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "rate_limit_per_minute": {
           "name": "rate_limit_per_minute",
           "type": "integer",
@@ -16205,9 +16218,87 @@
           "name": "tenant_capacity_tier",
           "value": "\"api\".\"tenant\".\"capacity_tier\" is null or \"api\".\"tenant\".\"capacity_tier\" in ('C1', 'C2', 'C3', 'C4')"
         },
+        "tenant_coverage_extra_countries": {
+          "name": "tenant_coverage_extra_countries",
+          "value": "\"api\".\"tenant\".\"coverage_extra_countries\" >= 0"
+        },
         "tenant_state": {
           "name": "tenant_state",
           "value": "\"api\".\"tenant\".\"state\" in ('draft', 'pending_review', 'rejected', 'trial', 'trial_expired', 'active', 'past_due', 'suspended', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "api.tenant_coverage_country": {
+      "name": "tenant_coverage_country",
+      "schema": "api",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'football'"
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chosen_by": {
+          "name": "chosen_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tenant_coverage_country_tenant_id_tenant_id_fk": {
+          "name": "tenant_coverage_country_tenant_id_tenant_id_fk",
+          "tableFrom": "tenant_coverage_country",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "tenant_coverage_country_tenant_id_sport_country_code_pk": {
+          "name": "tenant_coverage_country_tenant_id_sport_country_code_pk",
+          "columns": [
+            "tenant_id",
+            "sport",
+            "country_code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tenant_coverage_country_code": {
+          "name": "tenant_coverage_country_code",
+          "value": "\"api\".\"tenant_coverage_country\".\"country_code\" ~ '^[A-Z]{2}(-[A-Z]{3})?$'"
         }
       },
       "isRLSEnabled": false
@@ -24951,6 +25042,162 @@
       },
       "isRLSEnabled": false
     },
+    "chat.access_log": {
+      "name": "access_log",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_hold_until": {
+          "name": "legal_hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "access_log_profile_idx": {
+          "name": "access_log_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "access_log_purge_idx": {
+          "name": "access_log_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "access_log_tenant_id_tenant_id_fk": {
+          "name": "access_log_tenant_id_tenant_id_fk",
+          "tableFrom": "access_log",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "access_log_pkey": {
+          "name": "access_log_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "access_log_kind": {
+          "name": "access_log_kind",
+          "value": "kind in ('message', 'reaction')"
+        },
+        "access_log_user_agent": {
+          "name": "access_log_user_agent",
+          "value": "\"chat\".\"access_log\".\"user_agent\" is null or length(\"chat\".\"access_log\".\"user_agent\") <= 512"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "chat.game_message": {
       "name": "game_message",
       "schema": "chat",
@@ -25119,6 +25366,248 @@
         "guidelines_acceptance_version": {
           "name": "guidelines_acceptance_version",
           "value": "\"chat\".\"guidelines_acceptance\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.legal_export": {
+      "name": "legal_export",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_ref": {
+          "name": "case_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authority": {
+          "name": "authority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "hold_until": {
+          "name": "hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exported_rows": {
+          "name": "exported_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_by": {
+          "name": "generated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "legal_export_status_idx": {
+          "name": "legal_export_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "legal_export_profile_idx": {
+          "name": "legal_export_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "legal_export_purge_idx": {
+          "name": "legal_export_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "legal_export_tenant_id_tenant_id_fk": {
+          "name": "legal_export_tenant_id_tenant_id_fk",
+          "tableFrom": "legal_export",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "legal_export_pkey": {
+          "name": "legal_export_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "legal_export_status": {
+          "name": "legal_export_status",
+          "value": "status in ('pending', 'delivered', 'rejected')"
+        },
+        "legal_export_case_ref": {
+          "name": "legal_export_case_ref",
+          "value": "length(\"chat\".\"legal_export\".\"case_ref\") between 1 and 120"
+        },
+        "legal_export_authority": {
+          "name": "legal_export_authority",
+          "value": "length(\"chat\".\"legal_export\".\"authority\") between 1 and 200"
+        },
+        "legal_export_note": {
+          "name": "legal_export_note",
+          "value": "\"chat\".\"legal_export\".\"note\" is null or length(\"chat\".\"legal_export\".\"note\") <= 1000"
+        },
+        "legal_export_decision_note": {
+          "name": "legal_export_decision_note",
+          "value": "\"chat\".\"legal_export\".\"decision_note\" is null or length(\"chat\".\"legal_export\".\"decision_note\") <= 1000"
+        },
+        "legal_export_period": {
+          "name": "legal_export_period",
+          "value": "\"chat\".\"legal_export\".\"period_from\" < \"chat\".\"legal_export\".\"period_to\""
         }
       },
       "isRLSEnabled": false
@@ -25570,6 +26059,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "report_at": {
+          "name": "report_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "messages": {
+          "name": "messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_messages": {
+          "name": "held_messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "writers": {
+          "name": "writers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reactions": {
+          "name": "reactions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moments": {
+          "name": "moments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -25632,6 +26157,10 @@
         "room_stats_counts": {
           "name": "room_stats_counts",
           "value": "\"chat\".\"room_stats\".\"peak_connections\" >= 0 and \"chat\".\"room_stats\".\"overflow_connections\" >= 0"
+        },
+        "room_stats_report_counts": {
+          "name": "room_stats_report_counts",
+          "value": "coalesce(\"chat\".\"room_stats\".\"messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"held_messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"writers\", 0) >= 0"
         }
       },
       "isRLSEnabled": false
@@ -27346,6 +27875,127 @@
         "subscription_item_quantity": {
           "name": "subscription_item_quantity",
           "value": "\"billing\".\"subscription_item\".\"quantity\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.tenant_competition_grant": {
+      "name": "tenant_competition_grant",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competition_slug": {
+          "name": "competition_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tenant_competition_grant_tenant_idx": {
+          "name": "tenant_competition_grant_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "valid_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tenant_competition_grant_tenant_id_tenant_id_fk": {
+          "name": "tenant_competition_grant_tenant_id_tenant_id_fk",
+          "tableFrom": "tenant_competition_grant",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tenant_competition_grant_reason": {
+          "name": "tenant_competition_grant_reason",
+          "value": "length(trim(\"billing\".\"tenant_competition_grant\".\"reason\")) > 0"
+        },
+        "tenant_competition_grant_revoked": {
+          "name": "tenant_competition_grant_revoked",
+          "value": "(\"billing\".\"tenant_competition_grant\".\"revoked_at\" is null) = (\"billing\".\"tenant_competition_grant\".\"revoked_by\" is null)"
         }
       },
       "isRLSEnabled": false
