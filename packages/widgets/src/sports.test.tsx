@@ -135,6 +135,25 @@ describe('tabela nos outros esportes', () => {
       if (!sportProfile(sport).draws) expect(rows.every((r) => r.drawn === 0)).toBe(true);
     }
   });
+
+  it('fora do futebol, o que está em jogo e o contexto de IA não falam em rebaixamento, G-4 nem pênaltis (#1790)', () => {
+    const football = /rebaix|Z-4|G-4|pênalti|empate/i;
+    for (const sport of TEAM_SPORTS.filter((s) => s !== 'football')) {
+      const f = createPreviewFixtures(new Date(), sport);
+      const later = f.events.find((e) => e.id === PREVIEW_IDS.scheduledEvent)!;
+      const texts = [
+        ...later.stakes.map((s) => s.text['pt-BR']),
+        ...later.participants.flatMap((p) => p.fan_tags.map((t) => t.text['pt-BR'])),
+        ...Object.values(f.contexts).flatMap((c) => c.data.map((d) => d.text)),
+      ];
+      for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
+    }
+    // o futebol segue com o roteiro original
+    const later = createPreviewFixtures(new Date(), 'football').events.find(
+      (e) => e.id === PREVIEW_IDS.scheduledEvent,
+    )!;
+    expect(later.stakes.some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
+  });
 });
 
 describe('placar nos outros esportes', () => {
