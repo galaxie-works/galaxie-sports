@@ -1,27 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   GS_CHAT_REACTIONS,
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
   chatFeedStep,
   feedCursor,
+  chatPollOptionLabel,
   chatRetryMs,
+  chatSponsorColor,
+  currentChatPoll,
   fillText,
   maxReactionTotals,
   mergeChatMessages,
+  mergeChatPolls,
   mergeGameMessages,
   parseSse,
   safeImageUrl,
   type ChatFeedCursor,
   type GsChatFeed,
+  safeLink,
   type GsChatGameMessage,
   type GsChatGuidelines,
   type GsChatMessage,
+  type GsChatPoll,
   type GsChatReaction,
   type GsChatRoom,
   type GsChatRoomState,
+  type GsChatSponsor,
 } from '../core/model.js';
 import {
   ErrorState,
@@ -31,6 +38,7 @@ import {
   useFanSession,
   useFormatters,
   useGalaxieQuery,
+  useFanJson,
   useGalaxieWidget,
 } from '../core/react.js';
 
@@ -43,10 +51,14 @@ export interface LiveChatProps {
   showGame?: boolean | undefined;
   /** Reações ao jogo (padrão: sim). */
   showReactions?: boolean | undefined;
+  /** Enquete da sala, quando a equipe lança uma (padrão: sim). */
+  showPolls?: boolean | undefined;
   /** Onde fica o campo de escrever (padrão: embaixo). */
   inputPosition?: 'bottom' | 'top' | undefined;
   /** Só leitura: sem campo de escrever, nem para quem pode (padrão: não). */
   readOnly?: boolean | undefined;
+  /** Faixa e mensagem do patrocinador da sala, quando o cliente configurou (padrão: sim). */
+  showSponsor?: boolean | undefined;
 }
 
 const enc = encodeURIComponent;
@@ -59,6 +71,9 @@ const ROOM_REFRESH_MS = 60_000;
 const CROWD_NOTICE_MS = 60_000;
 /** Leitor sem login e TV releem o feed cacheável (#978) neste ritmo (o cache guarda 2 s). */
 const FEED_POLL_MS = 2_000;
+/** Releitura do patrocínio da sala (troca de patrocinador no meio do jogo): a cada 10 minutos. */
+const SPONSOR_REFRESH_MS = 600_000;
+const sponsorRefreshMs = () => SPONSOR_REFRESH_MS;
 
 type Item =
   | { type: 'message'; at: string; message: GsChatMessage; held: boolean }
@@ -110,10 +125,12 @@ function LiveChatRoom({
   height = 420,
   showGame = true,
   showReactions = true,
+  showPolls = true,
   inputPosition = 'bottom',
   readOnly = false,
+  showSponsor = true,
 }: LiveChatProps) {
-  const { texts, locale, baseUrl, publishableKey, fetchImpl } = useGalaxieWidget();
+  const { texts, locale, baseUrl, publishableKey, fetchImpl, theme } = useGalaxieWidget();
   const T = texts.liveChat;
   const fan = useFanSession();
   const fmt = useFormatters();
@@ -128,12 +145,38 @@ function LiveChatRoom({
     setHidden(readHidden());
   }, []);
 
+  // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor. Só pede
+  // com o chat à vista (cada resposta com patrocinador conta uma impressão)
+  const sponsorOn = mounted && !hidden && showSponsor && Boolean(path);
+  const sponsorAsFan = fan.status === 'ready';
+  const sponsorWaits = fan.status === 'checking';
+  const anonSponsor = useGalaxieQuery<{ data: GsChatSponsor | null }>(
+    sponsorOn && !sponsorAsFan && !sponsorWaits ? `${path}/sponsor` : null,
+    {},
+    sponsorRefreshMs,
+  );
+  const fanSponsor = useFanJson<GsChatSponsor | null>(
+    sponsorOn && sponsorAsFan ? `${path}/sponsor/me` : null,
+    SPONSOR_REFRESH_MS,
+  );
+  const freshSponsor = sponsorAsFan ? fanSponsor.data : (anonSponsor.data?.data ?? null);
+  // a sessão relendo o token (checking) não apaga a faixa: fica a última até a resposta nova
+  const lastSponsor = useRef<GsChatSponsor | null>(null);
+  useEffect(() => {
+    if (!sponsorWaits) lastSponsor.current = freshSponsor ?? null;
+  }, [sponsorWaits, freshSponsor]);
+  const rawSponsor = !sponsorOn ? null : sponsorWaits ? lastSponsor.current : freshSponsor;
+  const sponsor = rawSponsor?.sponsor?.name ? rawSponsor : null;
+
   const [messages, setMessages] = useState<GsChatMessage[]>([]);
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
   const [game, setGame] = useState<GsChatGameMessage[]>([]);
   const [reactions, setReactions] = useState<Partial<Record<GsChatReaction, number>>>({});
   const [state, setState] = useState<GsChatRoomState | null>(null);
   const [pinned, setPinned] = useState<GsChatMessage | null>(null);
+  const [polls, setPolls] = useState<GsChatPoll[]>([]);
+  /** Voto do torcedor por enquete (o stream não traz o voto de ninguém). */
+  const [myVotes, setMyVotes] = useState<Readonly<Record<string, string>>>({});
   const [reconnecting, setReconnecting] = useState(false);
   // modo multidão (#979): o último lote da sala veio com só uma seleção
   const [crowd, setCrowd] = useState(false);
@@ -274,12 +317,21 @@ function LiveChatRoom({
         markCrowd(p.crowd === true);
       } else if (event === 'chat.state' && p && typeof p.state === 'string') {
         setState(p.state as GsChatRoomState);
+      } else if (event === 'chat.removed' && p && Array.isArray(p.ids)) {
+        // tirada do ar depois de entregue (moderação): sai da tela
+        const gone = new Set((p.ids as unknown[]).filter((id): id is string => typeof id === 'string'));
+        setMessages((cur) => cur.filter((m) => !gone.has(m.id)));
       } else if (event === 'chat.game' && p && Array.isArray(p.messages)) {
         const list = p.messages as GsChatGameMessage[];
         // a abertura manda a lista inteira: troca (o lance que saiu da linha do tempo some)
         setGame((cur) => (p.snapshot === true ? mergeGameMessages([], list) : mergeGameMessages(cur, list)));
       } else if (event === 'chat.reactions' && p && p.total && typeof p.total === 'object') {
         setReactions((cur) => maxReactionTotals(cur, p.total as Partial<Record<GsChatReaction, number>>));
+      } else if (event === 'chat.polls' && p && Array.isArray(p.polls)) {
+        // a abertura manda as enquetes mais novas da sala inteiras: troca
+        setPolls((cur) => mergeChatPolls(cur, p.polls as GsChatPoll[], true));
+      } else if (event === 'chat.poll' && p && p.poll && typeof p.poll === 'object') {
+        setPolls((cur) => mergeChatPolls(cur, [p.poll as GsChatPoll]));
       } else if (event === 'ready' && p && typeof p.last_event_id === 'string') {
         lastIdRef.current = p.last_event_id || lastIdRef.current;
       } else if (event === 'chat.reset') {
@@ -525,6 +577,96 @@ function LiveChatRoom({
     [path, fan],
   );
 
+  // enquete (#984): a que a sala mostra, o voto do torcedor e o envio
+  const poll = showPolls ? currentChatPoll(polls) : null;
+  const [voting, setVoting] = useState(false);
+  const [voteError, setVoteError] = useState<{ poll: string; text: string } | null>(null);
+  const [voteStatus, setVoteStatus] = useState('');
+  const asked = useRef(new Set<string>());
+  const pollRef = useRef<HTMLElement>(null);
+  const fanReady = fan.status === 'ready' && fan.can('read');
+  // busca o voto do torcedor; uma falha libera nova tentativa
+  const fetchMine = useCallback(
+    (id: string) => {
+      asked.current.add(id);
+      void fan
+        .fetch(`/v1/polls/${enc(id)}`)
+        .then(async (res) => {
+          if (!res.ok) {
+            asked.current.delete(id);
+            return;
+          }
+          const body = (await res.json().catch(() => null)) as { data?: GsChatPoll } | null;
+          const mine = body?.data?.my_option_id;
+          if (mine) setMyVotes((cur) => ({ ...cur, [id]: mine }));
+        })
+        .catch(() => asked.current.delete(id));
+    },
+    [fan],
+  );
+  // quem entra já votado: busca o voto dele uma vez por enquete
+  useEffect(() => {
+    if (!poll || !fanReady || myVotes[poll.id] || asked.current.has(poll.id)) return;
+    fetchMine(poll.id);
+  }, [poll, fanReady, myVotes, fetchMine]);
+  // o prazo da enquete fecha os botões mesmo sem o aviso do stream
+  const [now, setNow] = useState(() => Date.now());
+  const closesAt = poll?.open && poll.closes_at ? Date.parse(poll.closes_at) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(closesAt)) return;
+    const wait = closesAt - Date.now();
+    if (wait <= 0) return;
+    const t = setTimeout(() => setNow(Date.now()), Math.min(wait + 50, 2_147_000_000));
+    return () => clearTimeout(t);
+  }, [closesAt]);
+  const pollOpen = !!poll?.open && !(Number.isFinite(closesAt) && closesAt <= now);
+  const voteRef = useRef(false);
+  const vote = useCallback(
+    async (target: GsChatPoll, optionId: string) => {
+      if (voteRef.current) return;
+      voteRef.current = true;
+      setVoting(true);
+      setVoteError(null);
+      const fail = (text: string) => setVoteError({ poll: target.id, text });
+      try {
+        const res = await fan.fetch(`/v1/polls/${enc(target.id)}/votes`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ option_id: optionId }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          data?: GsChatPoll;
+          errors?: Array<{ path?: string; message?: string }>;
+        } | null;
+        if (res.status === 201 && json?.data) {
+          const data = json.data;
+          setMyVotes((cur) => ({ ...cur, [target.id]: data.my_option_id ?? optionId }));
+          setPolls((cur) => mergeChatPolls(cur, [{ ...data, my_option_id: null }]));
+          setVoteStatus(T.poll.voted);
+          pollRef.current?.focus();
+          return;
+        }
+        const refusal = json?.errors?.find((x) => x.path === 'refusal')?.message;
+        if (refusal === 'already_voted') {
+          // votou em outra aba: busca o voto para mostrar o resultado
+          fail(T.poll.alreadyVoted);
+          fetchMine(target.id);
+        } else if (refusal === 'closed') {
+          fail(T.poll.closedNow);
+          setPolls((cur) => cur.map((x) => (x.id === target.id ? { ...x, open: false } : x)));
+        } else if (refusal === 'sanctioned' || res.status === 403) fail(T.poll.notAllowed);
+        else fail(T.poll.error);
+      } catch {
+        fail(T.poll.error);
+      } finally {
+        voteRef.current = false;
+        setVoting(false);
+      }
+    },
+    [fan, T, fetchMine],
+  );
+  const pollError = voteError && poll && voteError.poll === poll.id ? voteError.text : null;
+
   const toggleHidden = () => {
     const next = !hidden;
     setHidden(next);
@@ -656,6 +798,20 @@ function LiveChatRoom({
       </>
     );
 
+  const brand = chatSponsorColor(sponsor?.brand_color);
+  const brandStyle = brand ? ({ '--gs-chat-brand': brand } as CSSProperties) : undefined;
+  const sponsorLink = safeLink(sponsor?.sponsor.link_url);
+  const sponsorLogo = safeImageUrl(
+    theme.mode === 'dark'
+      ? (sponsor?.sponsor.logo_dark_url ?? sponsor?.sponsor.logo_light_url)
+      : sponsor?.sponsor.logo_light_url,
+  );
+  const sponsorMark = sponsorLogo ? (
+    <img src={sponsorLogo} alt={sponsor?.sponsor.name ?? ''} loading="lazy" referrerPolicy="no-referrer" />
+  ) : (
+    <span>{sponsor?.sponsor.name}</span>
+  );
+
   const avatar = (url: string | null) => {
     const src = safeImageUrl(url);
     return src ? (
@@ -669,6 +825,24 @@ function LiveChatRoom({
       <div className="gs-chat">
         {notice ? <p className="gs-chat-note">{notice}</p> : null}
         {inputPosition === 'top' ? composer : null}
+        {sponsor ? (
+          <div className="gs-chat-sponsor" style={brandStyle}>
+            <span className="gs-small gs-muted">{T.sponsoredBy}</span>
+            {sponsorLink ? (
+              <a href={sponsorLink} target="_blank" rel="sponsored noopener noreferrer">
+                {sponsorMark}
+              </a>
+            ) : (
+              <span>{sponsorMark}</span>
+            )}
+          </div>
+        ) : null}
+        {sponsor?.pinned_text ? (
+          <div className="gs-chat-pinned gs-chat-sponsor-msg" style={brandStyle}>
+            <span className="gs-small gs-muted">{T.sponsorMessage}</span>
+            <span className="gs-chat-body">{sponsor.pinned_text}</span>
+          </div>
+        ) : null}
         {pinned ? (
           <div className="gs-chat-pinned">
             <span className="gs-small gs-muted">{T.pinned}</span>
@@ -682,6 +856,74 @@ function LiveChatRoom({
           <p className="gs-small gs-muted" role="status">
             {T.crowd}
           </p>
+        ) : null}
+        {poll ? (
+          <section ref={pollRef} className="gs-chat-poll" aria-labelledby="gs-chat-poll-q" tabIndex={-1}>
+            <span className="gs-small gs-muted">
+              {T.poll.label}
+              {!pollOpen ? ` · ${T.poll.closed}` : ''}
+            </span>
+            <span id="gs-chat-poll-q" className="gs-chat-poll-q">
+              {poll.question ?? (poll.kind === 'man_of_match' ? T.poll.manOfMatch : T.poll.label)}
+            </span>
+            {pollOpen && !myVotes[poll.id] && fanReady && current !== 'closed' && !unavailable ? (
+              <ul className="gs-chat-poll-options">
+                {poll.options.map((o) => (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      className="gs-chat-poll-option"
+                      disabled={voting}
+                      aria-label={fillText(T.poll.voteFor, { option: chatPollOptionLabel(o) })}
+                      onClick={() => void vote(poll, o.id)}
+                    >
+                      {chatPollOptionLabel(o)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="gs-chat-poll-options">
+                {poll.options.map((o) => {
+                  const share = `${Math.round(o.share * 100)}%`;
+                  const mine = myVotes[poll.id] === o.id;
+                  const label = chatPollOptionLabel(o);
+                  return (
+                    <li key={o.id} className="gs-chat-poll-result" data-gs-mine={mine || undefined}>
+                      <span className="gs-sr-only">
+                        {fillText(T.poll.result, { option: label, share })}
+                        {mine ? ` (${T.poll.yourVote})` : ''}
+                      </span>
+                      <span className="gs-chat-poll-row" aria-hidden="true">
+                        <span>
+                          {label}
+                          {mine ? ` · ${T.poll.yourVote}` : ''}
+                        </span>
+                        <span>{share}</span>
+                      </span>
+                      <span className="gs-chat-poll-bar" aria-hidden="true">
+                        <span className="gs-chat-poll-fill" style={{ width: share }} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {pollOpen && !myVotes[poll.id] && !fanReady ? (keyHint ?? <FanGate need="read" />) : null}
+            <span className="gs-small gs-muted">
+              {poll.total_votes === 1
+                ? T.poll.oneVote
+                : fillText(T.poll.votes, { n: fmt.integer(poll.total_votes) })}
+            </span>
+            <span className="gs-sr-only" role="status">
+              {voteStatus}
+            </span>
+            {pollError ? (
+              <p className="gs-chat-error" role="alert">
+                {pollError}
+              </p>
+            ) : null}
+          </section>
         ) : null}
         <div
           ref={logRef}

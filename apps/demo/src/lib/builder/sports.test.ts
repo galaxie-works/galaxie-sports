@@ -42,12 +42,14 @@ describe('abas de esporte do catálogo', () => {
       'live_chat',
       'fan_achievements',
       'fan_cards',
+      'fan_campaigns',
     ]);
     expect(tabs.find((t) => t.family.id === 'automobilismo')?.kinds).toEqual([
       'live_list',
       'score_ticker',
       'standings',
       'where_to_watch',
+      'ai_context',
       'race_result',
       'race_weekend',
       'season_calendar',
@@ -57,8 +59,10 @@ describe('abas de esporte do catálogo', () => {
       'live_chat',
       'fan_achievements',
       'fan_cards',
+      'fan_campaigns',
     ]);
     expect(tabs.find((t) => t.family.id === 'lutas')?.kinds).toContain('fight_card');
+    expect(tabs.find((t) => t.family.id === 'lutas')?.kinds).toContain('ai_context');
     // Hipismo e Olimpíadas e Pan: abas do catálogo fora do menu de esportes, no fim
     expect(tabs.find((t) => t.family.id === 'hipismo')?.kinds).toEqual([
       'equestrian_results',
@@ -83,7 +87,13 @@ describe('abas de esporte do catálogo', () => {
   });
 
   it('aba sem tipo de widget pronto não aparece', () => {
-    expect(catalogTabs(['ai_context'], [])).toHaveLength(1);
+    expect(catalogTabs(['match_stakes'], [])).toHaveLength(1);
+    // contexto de IA: futebol, F1 e MMA (#1493)
+    expect(catalogTabs(['ai_context'], []).map((t) => t.family.id)).toEqual([
+      'futebol',
+      'automobilismo',
+      'lutas',
+    ]);
     expect(catalogTabs(['match_card'], []).map((t) => t.family.id)).not.toContain('automobilismo');
     expect(catalogTabs(['fight_card'], []).map((t) => t.family.id)).toEqual(['lutas']);
   });
@@ -105,7 +115,8 @@ describe('esporte do widget', () => {
     expect(sportForNewWidget('live_list', undefined)).toBeNull();
     expect(sportForNewWidget('match_card', 'basketball')).toBe('basketball');
     expect(sportForNewWidget('match_card', undefined)).toBe('football');
-    expect(sportForNewWidget('ai_context', 'football')).toBeNull();
+    expect(sportForNewWidget('match_stakes', 'football')).toBeNull();
+    expect(sportForNewWidget('ai_context', 'motorsport')).toBe('formula-1');
   });
 
   it('trocar o tipo mantém o esporte quando o novo aceita', () => {
@@ -114,7 +125,8 @@ describe('esporte do widget', () => {
     expect(sportOnKindChange('standings', null)).toBe('football');
     expect(sportOnKindChange('standings', 'mma')).toBe('football');
     expect(sportOnKindChange('athlete_profile', 'formula-1')).toBe('formula-1');
-    expect(sportOnKindChange('ai_context', 'nba')).toBeNull();
+    expect(sportOnKindChange('match_stakes', 'nba')).toBeNull();
+    expect(sportOnKindChange('ai_context', 'mma')).toBe('mma');
     expect(defaultSport('live_list')).toBeNull();
   });
 
@@ -123,7 +135,8 @@ describe('esporte do widget', () => {
     expect(widgetFamily('live_list', {})).toBeNull();
     expect(widgetFamily('standings', { competitionId: 'x' })?.id).toBe('futebol');
     expect(widgetFamily('standings', { sport: 'volleyball' })?.id).toBe('volei');
-    expect(widgetFamily('ai_context', {})?.id).toBe('futebol');
+    expect(widgetFamily('match_stakes', {})?.id).toBe('futebol');
+    expect(widgetFamily('ai_context', { sport: 'mma' })?.id).toBe('lutas');
   });
 
   it('seletor do editor: cada esporte da API (Basquete e NBA separados), só os do plano', () => {
@@ -142,7 +155,7 @@ describe('esporte do widget', () => {
     expect(searchSport('live_list', 'nba')).toBe('nba');
     expect(searchSport('live_list', null)).toBeNull();
     expect(searchSport('match_card', 'volleyball')).toBe('volleyball');
-    expect(searchSport('ai_context', null)).toBe('football');
+    expect(searchSport('match_stakes', null)).toBe('football');
   });
 
   it('seletor do tipo: só os esportes que ele aceita', () => {

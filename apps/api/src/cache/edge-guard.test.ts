@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { API_PLANS, type Database } from '@galaxie/db';
+import type { Database } from '@galaxie/db';
 import { EDGE_MAX_TTL_SEC, EDGE_TTL_HEADER, isEdgeEligible } from './edge.js';
 import { cacheControl } from './policy.js';
 import { generateAdminKey, hashAdminKey } from '../admin/guard.js';
@@ -10,7 +10,16 @@ import { memoryTenant } from '../test-helpers.js';
 
 const PLANS = parsePlans({
   plans: Object.fromEntries(
-    [...API_PLANS].map((p) => [p, { name: p, modules: ['core_data'], rateLimitPerMinute: 60 }]),
+    ['trial', 'core_data', 'fan_experience', 'live_intelligence', 'enterprise'].map((p) => [
+      p,
+      {
+        name: p,
+        modules: ['core_data'],
+        rateLimitPerMinute: 60,
+        selfService: true,
+        signup: p === 'core_data',
+      },
+    ]),
   ),
 });
 

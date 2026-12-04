@@ -268,6 +268,8 @@ export async function applyStripeEvent(
       return finish(r.outcome, r.rechargeAttemptId);
     }
     const session = event.data.object;
+    // o Checkout da assinatura dos planos também chega aqui (o mesmo evento no Stripe): é do webhook de planos
+    if (session.mode === 'subscription') return finish('ignored', null);
     const intent = await findIntent(tx, session);
     if (!intent) return finish('unknown_intent', null);
     if (intent.status !== 'pending') return finish('already_closed', intent.id);

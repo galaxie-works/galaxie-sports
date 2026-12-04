@@ -1,4 +1,5 @@
 import {
+  STANDINGS_ORDERS,
   STANDINGS_TABLE_KINDS,
   TIE_BREAKER_IDS,
   ZONE_KINDS,
@@ -7,6 +8,7 @@ import {
   type KnockoutRules,
   type KnockoutStageRules,
   type LeagueRules,
+  type StandingsOrder,
   type StandingsRules,
   type StandingsTableKind,
   type StandingsTableRule,
@@ -142,7 +144,15 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
       yellow: int(slug, 'standings.fair_play.yellow', fairPlay.yellow, 1),
       red: int(slug, 'standings.fair_play.red', fairPlay.red, 3),
     },
+    order: standingsOrder(slug, s.order),
   };
+}
+
+function standingsOrder(slug: string, raw: unknown): StandingsOrder {
+  if (raw === undefined || raw === null) return 'points';
+  if (typeof raw !== 'string' || !(STANDINGS_ORDERS as readonly string[]).includes(raw))
+    fail(slug, `standings.order inválido: ${String(raw)}`);
+  return raw as StandingsOrder;
 }
 
 function parseZone(slug: string, raw: unknown): Zone {

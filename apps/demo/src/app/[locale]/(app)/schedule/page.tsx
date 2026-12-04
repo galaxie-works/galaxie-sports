@@ -19,6 +19,7 @@ import { defaultMarket, type Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
+import { countryName } from '@/lib/navigation';
 import type { TrailVisit } from '@/lib/trail';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -65,7 +66,7 @@ async function Content({ searchParams }: { searchParams: PageProps<'/[locale]/sc
   const agenda = await getExploreAgenda(locale, query);
   const api = exploreAgendaRequest(locale, query);
   const market = defaultMarket(locale);
-  const marketName = (t.nav.countries as Record<string, string>)[market] ?? market;
+  const marketName = countryName(t, locale, market);
   const dayIndex = agenda.days.findIndex((d) => d.date === agenda.day);
   const dayCount = agenda.days[dayIndex]?.count ?? 0;
 

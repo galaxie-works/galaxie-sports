@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import {
   API_MODULES,
-  API_PLANS,
   CAPACITY_TIERS,
+  PLAN_ID_RE,
   MODULE_USAGE_METRICS,
   type CapacityTier,
   type ModuleUsageMetric,
@@ -14,7 +14,8 @@ import {
  */
 
 const moduleId = z.enum(API_MODULES);
-const planId = z.enum(API_PLANS);
+/** Plano: chave de `plans.yaml` (#1447, sem enum). Que o plano existe, confere o `checkConsistency`. */
+const planId = z.string().regex(PLAN_ID_RE, 'chave de plano em snake_case');
 /** Chave de faixa ou feature: `<modulo>.<nome>` em snake_case. */
 const dottedKey = z.string().regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/, 'chave no formato modulo.nome');
 
@@ -89,17 +90,22 @@ export const PlanTemplate = z
     rateLimitPerMinute: z.number().int().positive(),
     dailyRequestQuota: z.number().int().positive().nullable().default(null),
     defaultKeyEnv: z.enum(['live', 'test']).default('live'),
-    /** Plano com prazo (trial): dias a partir do onboarding; null = sem prazo. */
-    trialDays: z.number().int().positive().nullable().default(null),
+    /**
+     * Plano com prazo (o `trial` legado): a conta nasce no estado trial com o prazo de `TRIAL_DAYS` (Ajustes › Clientes ›
+     * Cadastros e trials; decisão do Wagner de 03/12: o painel manda nos dias, não o catálogo).
+     */
+    trial: z.boolean().default(false),
     /** O cliente contrata sozinho, pela loja; false = só por contrato. */
     selfService: z.boolean().default(false),
+    /** O plano com que a conta nasce no cadastro em autoatendimento (PL3): exatamente um plano, e `selfService`. */
+    signup: z.boolean().default(false),
     /** Faixas que o plano fixa para os módulos dele (`modulo.faixa` → valor). */
     tiers: z.record(dottedKey, z.number().int().nonnegative()).default({}),
   })
   .strict();
 export type PlanTemplate = z.output<typeof PlanTemplate>;
 
-export const PlansFile = z.object({ plans: z.partialRecord(planId, PlanTemplate) }).strict();
+export const PlansFile = z.object({ plans: z.record(planId, PlanTemplate) }).strict();
 
 // Uma definição só (#1446): a do `@galaxie/db`, que também é a do check constraint `organization_capacity_tier`.
 export { CAPACITY_TIERS, type CapacityTier };

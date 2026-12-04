@@ -17,6 +17,7 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { WidgetTheme } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
@@ -33,11 +34,13 @@ export interface BrandbookResult {
   charged: number;
 }
 
-type Quote = { credits: number; pages: number };
+type Quote = { credits: number; pages: number; host?: string };
+type Source = 'pdf' | 'site';
 
 /**
- * "Criar com a Cosmos" (#1004): envia o PDF, mostra o custo estimado e, com a confirmação, devolve os temas para o
- * editor. O mesmo arquivo vai nas duas etapas (o servidor não guarda o PDF entre elas).
+ * "Criar com a Cosmos" (#1004): envia o PDF ou o endereço do site da marca (#1377), mostra o custo estimado e, com a
+ * confirmação, devolve os temas para o editor. O mesmo arquivo ou endereço vai nas duas etapas (o servidor não guarda
+ * nada entre elas).
  */
 export function BrandbookDialog({
   onResult,
@@ -50,7 +53,9 @@ export function BrandbookDialog({
   const { t } = useI18n();
   const c = t.client.themes.cosmos;
   const [open, setOpen] = useState(false);
+  const [source, setSource] = useState<Source>('pdf');
   const [file, setFile] = useState<File | null>(null);
+  const [address, setAddress] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState<'estimar' | 'criar' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,15 +65,18 @@ export function BrandbookDialog({
   const message = (code: unknown) =>
     (typeof code === 'string' && (c.errors as Record<string, string>)[code]) || c.errors.generic;
 
+  const ready = source === 'pdf' ? file !== null : address.trim().length > 3;
+
   async function send(step: 'estimar' | 'criar') {
-    if (!file) return;
+    if (!ready) return;
     setBusy(step);
     setError(null);
     const ctl = new AbortController();
     abort.current = ctl;
     try {
       const body = new FormData();
-      body.set('arquivo', file);
+      if (source === 'pdf') body.set('arquivo', file!);
+      else body.set('endereco', address.trim());
       if (step === 'criar' && quote) body.set('creditos', String(quote.credits));
       const res = await fetch(`/api/client/cosmos/theme?step=${step}`, {
         method: 'POST',
@@ -82,7 +90,12 @@ export function BrandbookDialog({
         const notes = typeof json?.notes === 'string' && json.notes ? ` ${json.notes}` : '';
         return setError(message(json?.error) + notes);
       }
-      if (step === 'estimar') return setQuote({ credits: Number(json.credits), pages: Number(json.pages) });
+      if (step === 'estimar')
+        return setQuote({
+          credits: Number(json.credits),
+          pages: Number(json.pages),
+          ...(typeof json.host === 'string' ? { host: json.host } : {}),
+        });
       onResult(json as unknown as BrandbookResult);
       close();
     } catch {
@@ -98,6 +111,7 @@ export function BrandbookDialog({
     abort.current?.abort();
     setOpen(false);
     setFile(null);
+    setAddress('');
     setQuote(null);
     setError(null);
   }
@@ -119,28 +133,68 @@ export function BrandbookDialog({
           <DialogTitle>{c.title}</DialogTitle>
           <DialogDescription>{c.description}</DialogDescription>
         </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="brandbook-file">{c.file}</FieldLabel>
-          <Input
-            id="brandbook-file"
-            type="file"
-            accept="application/pdf,.pdf"
-            disabled={busy !== null}
-            onChange={(e) => choose(e.target.files?.[0] ?? null)}
-          />
-          <FieldDescription>{c.privacy}</FieldDescription>
-        </Field>
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[source]}
+          disabled={busy !== null}
+          onValueChange={(next) => {
+            const v = next[0] as Source | undefined;
+            if (v !== 'pdf' && v !== 'site') return;
+            setSource(v);
+            setQuote(null);
+            setError(null);
+          }}
+        >
+          <ToggleGroupItem value="pdf">{c.sourcePdf}</ToggleGroupItem>
+          <ToggleGroupItem value="site">{c.sourceSite}</ToggleGroupItem>
+        </ToggleGroup>
+        {source === 'pdf' ? (
+          <Field>
+            <FieldLabel htmlFor="brandbook-file">{c.file}</FieldLabel>
+            <Input
+              id="brandbook-file"
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={busy !== null}
+              onChange={(e) => choose(e.target.files?.[0] ?? null)}
+            />
+            <FieldDescription>{c.privacy}</FieldDescription>
+          </Field>
+        ) : (
+          <Field>
+            <FieldLabel htmlFor="brandbook-site">{c.site}</FieldLabel>
+            <Input
+              id="brandbook-site"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder={c.sitePlaceholder}
+              value={address}
+              disabled={busy !== null}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setQuote(null);
+                setError(null);
+              }}
+            />
+            <FieldDescription>{c.sitePrivacy}</FieldDescription>
+          </Field>
+        )}
         {quote ? (
           <Alert>
             <AlertDescription>
-              {fill(staff ? c.staffCost : c.cost, { credits: quote.credits, pages: quote.pages })}
+              {quote.host
+                ? fill(staff ? c.staffCostSite : c.costSite, { credits: quote.credits, host: quote.host })
+                : fill(staff ? c.staffCost : c.cost, { credits: quote.credits, pages: quote.pages })}
             </AlertDescription>
           </Alert>
         ) : null}
         {busy === 'criar' ? (
           <Alert>
             <Spinner />
-            <AlertDescription>{c.creating}</AlertDescription>
+            <AlertDescription>{source === 'site' ? c.creatingSite : c.creating}</AlertDescription>
           </Alert>
         ) : null}
         {error ? (
@@ -155,12 +209,12 @@ export function BrandbookDialog({
             </Button>
           ) : null}
           {quote ? (
-            <Button onClick={() => send('criar')} disabled={!file || busy !== null}>
+            <Button onClick={() => send('criar')} disabled={!ready || busy !== null}>
               {busy === 'criar' ? <Spinner /> : <Sparkles />}
               {c.confirm}
             </Button>
           ) : (
-            <Button onClick={() => send('estimar')} disabled={!file || busy !== null}>
+            <Button onClick={() => send('estimar')} disabled={!ready || busy !== null}>
               {busy === 'estimar' ? <Spinner /> : null}
               {busy === 'estimar' ? c.estimating : c.estimate}
             </Button>

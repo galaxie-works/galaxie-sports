@@ -172,3 +172,35 @@ describe('SchedulerService: chaves trocadas no painel (#1087)', () => {
     expect(lines()).not.toContain(KEY);
   });
 });
+
+describe('SchedulerService: volume do painel nos args (#1443)', () => {
+  it('argsFor monta os args com o env efetivo de cada execução', async () => {
+    const seen: string[][] = [];
+    const s = new SchedulerService({
+      profile: 'agents',
+      jobs: [
+        job('review-suggestions', {
+          args: ['--max', '10'],
+          argsFor: (env) => ['--max', env.AI_JOB_REVIEW_MAX ?? '10'],
+        }),
+      ],
+      env: {},
+      log: logger,
+      run: async (j) => {
+        seen.push(j.args);
+        return result(j.name);
+      },
+    });
+    running = s;
+    const apply = (o: Map<string, string>) =>
+      (s as unknown as { applyConfig(o: Map<string, string>): void }).applyConfig(o);
+    apply(new Map());
+    await s.execute('review-suggestions', 'manual');
+    apply(new Map([['AI_JOB_REVIEW_MAX', '3']]));
+    await s.execute('review-suggestions', 'manual');
+    expect(seen).toEqual([
+      ['--max', '10'],
+      ['--max', '3'],
+    ]);
+  });
+});

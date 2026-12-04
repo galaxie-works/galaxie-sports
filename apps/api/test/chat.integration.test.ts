@@ -287,7 +287,7 @@ describe('Chat ao vivo: salas (#959)', () => {
     const res = await send(teen.token, fixture, 'oi');
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ code: 'FAN_AGE_RESTRICTED' });
-    expect(res.json().detail).toMatch(/maiores de 18/);
+    expect(res.json().detail).toMatch(/aged 18 or over/);
     expect((await send(kid.token, fixture, 'oi')).statusCode).toBe(403);
   });
 
