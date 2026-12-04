@@ -40,6 +40,14 @@ import { clocksFor } from '../src/engage/moderation-routes.js';
 import { CommunityAutoPosts } from '../src/engage/community-auto-posts.js';
 import { buildServer } from '../src/server.js';
 import { checkPostPhoto, type PostPhotoCheckInput } from '../src/engage/community-post-photo.js';
+import { CommunityCosmos } from '../src/engage/community-cosmos.js';
+import {
+  DEFAULT_MODERATION_CONFIG,
+  readModerationCeiling,
+  saveModerationConfig,
+  type ModerationItem,
+  type ModerationOutcome,
+} from '@galaxie/cosmos';
 
 /** Faixa do catálogo (`modules.yaml`, #1446): o teto de Comunidades de verdade, não um número do teste. */
 const limitDef = moduleLimitDefs(loadCatalog())['communities.max_communities'];
@@ -1037,6 +1045,73 @@ describe('Feed da Comunidade (#946)', () => {
       }),
     ).toBe(true);
     expect((await get(adult.token, `/v1/communities/${c.id}/posts`)).json().data.posts).toEqual([]);
+  });
+
+  it('Cosmos (#1665): a denúncia leva o texto do autor ao motor e o que ela esconde sai do ar, sem desfazer a equipe', async () => {
+    const { t, c, adult } = await member('feed-cosmos');
+    const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Texto do autor' })).json()
+      .data;
+    // outro membro comenta (o intervalo entre textos vale por autor)
+    const other = await fan(t.key);
+    expect((await post(other.token, `/v1/communities/${c.id}/join`)).statusCode).toBe(200);
+    const k = (await post(other.token, `/v1/posts/${p.id}/comments`, { body: 'Comentário do autor' })).json()
+      .data;
+    const submitted: ModerationItem[] = [];
+    const cosmos = new CommunityCosmos(db, {
+      batcher: { submit: (i) => void submitted.push(i), drain: async () => {} },
+      clocksFor: (tenantId, country, at) => clocksFor(db, tenantId, country, at),
+    });
+    // sem a função ligada no cliente, nada vai
+    expect(await cosmos.submitReport({ tenantId: t.id, kind: 'comment', contentId: k.id })).toBe(false);
+    const ceiling = await readModerationCeiling(db);
+    await saveModerationConfig(db, {
+      tenantId: t.id,
+      scope: { kind: 'tenant', id: '' },
+      config: {
+        ...DEFAULT_MODERATION_CONFIG,
+        features: { ...DEFAULT_MODERATION_CONFIG.features, communities: true },
+      },
+      ceiling,
+      expectedVersion: 0,
+      userId: 'teste',
+    });
+    const on = new CommunityCosmos(db, {
+      batcher: { submit: (i) => void submitted.push(i), drain: async () => {} },
+      clocksFor: (tenantId, country, at) => clocksFor(db, tenantId, country, at),
+    });
+    expect(await on.submitReport({ tenantId: t.id, kind: 'comment', contentId: k.id })).toBe(true);
+    expect(submitted[0]).toMatchObject({
+      module: 'communities',
+      targetType: 'comment',
+      community: c.id,
+      text: 'Comentário do autor',
+      targetProfileId: other.profileId,
+    });
+    const hide = (kind: 'post' | 'comment', id: string): ModerationOutcome => ({
+      item: { module: 'communities', targetType: kind, tenantId: t.id, targetId: id } as ModerationItem,
+      by: 'cosmos',
+      verdict: null,
+      plan: {
+        allow: false,
+        queue: false,
+        actions: [{ action: 'hide', step: 'auto' }],
+        level: 2,
+        threshold: 2,
+      },
+    });
+    await cosmos.applyDecision(hide('comment', k.id));
+    expect((await get(adult.token, `/v1/posts/${p.id}/comments`)).json().data).toEqual([]);
+    // a equipe devolveu o post ao ar: uma decisão atrasada da Cosmos não esconde de novo
+    await setContentVisibility(db, {
+      tenantId: t.id,
+      kind: 'post',
+      id: p.id,
+      visibility: 'public',
+      actor: 'staff:1',
+    });
+    await cosmos.applyDecision(hide('post', p.id));
+    const feed = (await get(adult.token, `/v1/communities/${c.id}/posts`)).json().data.posts;
+    expect(feed.map((x: { id: string }) => x.id)).toEqual([p.id]);
   });
 });
 
