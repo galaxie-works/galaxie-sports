@@ -1029,6 +1029,8 @@ const chatRoom = {
     settings: { slow_mode_seconds: 5, strictness: 'standard' as const, max_chars: 280 },
     messages: [chatMessage],
     pinned: null,
+    // destaques do anfitrião (#968 parte 2): lista vazia até o anfitrião destacar uma mensagem
+    highlights: [],
     reactions: { fire: 1204, clap: 380 },
     game_messages: [
       {
