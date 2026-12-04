@@ -16,10 +16,13 @@ import {
   sport,
   type Database,
 } from '@galaxie/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { addEntry, ensureWallet, getWallet, type TaskDeps } from '@galaxie/cosmos';
+import { gameText } from '@galaxie/engage';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
+import { ChatCosmosHost } from '../src/chat/cosmos-host.js';
 import { buildServer } from '../src/server.js';
 import { openSse, type SseClient, type SseMessage } from './sse-client.js';
 
@@ -283,5 +286,419 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       headers: { 'x-galaxie-key': key },
     });
     expect(room.json().data.game_messages).toEqual([]);
+  });
+
+  it('Cosmos anfitriã (#1828): destaque no lance, só no cliente que ligou; gol anulado sai do topo', async () => {
+    const key = await tenantKey('jogo-cosmos');
+    const other = await tenantKey('jogo-sem-cosmos');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const fixture = await game();
+    const reader = await stream(key, fixture);
+    const outsider = await stream(other, fixture);
+    type H = { body: string; host_label: string; minute: number | null };
+    const tops = (c: SseClient) =>
+      c.messages
+        .filter((m) => m.event === 'chat.highlights')
+        .map((m) => (JSON.parse(m.data) as { highlights: H[] }).highlights);
+
+    await incident(fixture, 'goal', 'Normal Goal', home, scorer, 31);
+    await reader.waitFor(() => tops(reader).some((l) => l.length > 0), 4_000);
+    expect(tops(reader).at(-1)![0]).toMatchObject({ host_label: 'jogo-cosmos', minute: 31 });
+    expect(tops(reader).at(-1)![0]!.body).toMatch(/Gol: Palmeiras/);
+
+    // e a enquete do momento: próximo gol, com os dois times e "Ninguém", no stream da sala
+    type P = {
+      id: string;
+      open: boolean;
+      question: string | null;
+      auto_kind: string | null;
+      options: { label: string | null }[];
+    };
+    const polls = (c: SseClient) =>
+      c.messages.filter((m) => m.event === 'chat.poll').map((m) => (JSON.parse(m.data) as { poll: P }).poll);
+    await reader.waitFor(() => polls(reader).length > 0, 4_000);
+    expect(polls(reader)[0]).toMatchObject({ question: 'Quem marca o próximo gol?', auto_kind: null });
+    expect(
+      polls(reader)[0]!
+        .options.map((o) => o.label)
+        .at(-1),
+    ).toBe('Ninguém');
+
+    await incident(fixture, 'var', 'Goal cancelled', home, null, 32);
+    await reader.waitFor(
+      () => tops(reader).some((l) => l.length > 0 && l.every((h) => !/Gol: Palmeiras/.test(h.body))),
+      4_000,
+    );
+    // o VAR virou o destaque de cima; o do gol anulado saiu
+    expect(
+      tops(reader)
+        .at(-1)!
+        .map((h) => h.body)
+        .join(' '),
+    ).not.toMatch(/Gol: Palmeiras/);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(tops(outsider).every((l) => l.length === 0)).toBe(true);
+    expect(polls(outsider)).toEqual([]);
+
+    // gol que o provedor entrega depois do fim: destaque sim, "próximo gol" não
+    // o VAR fechou o "próximo gol" do gol anulado (o aviso chega pelo stream)
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 4_000);
+    const before = new Set(polls(reader).map((p) => p.id));
+    await db.update(event).set({ status: 'finished' }).where(eq(event.id, fixture));
+    await incident(fixture, 'goal', 'Normal Goal', away, null, 88);
+    await reader.waitFor(() => tops(reader).some((l) => l.some((h) => h.minute === 88)), 4_000);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(polls(reader).filter((p) => !before.has(p.id))).toEqual([]);
+  });
+
+  it('Cosmos anfitriã: a cópia que achou o lance novo mas chegou depois acerta o destaque da outra', async () => {
+    await tenantKey('jogo-cosmos-corrida');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-corrida'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const fixture = await game();
+    const host = new ChatCosmosHost(db);
+    const key = 'goal:x:y:31';
+    const data = (home: number) => ({
+      minute: 31,
+      extra: null,
+      detail: 'Normal Goal',
+      team: { id: randomBytes(4).toString('hex'), name: 'Palmeiras', crest_url: null },
+      player: 'Fulano',
+      score: { home, away: 0 },
+    });
+    const v1 = data(1);
+    const v2 = { ...data(2), team: v1.team };
+    const bodies = async () =>
+      [
+        ...(await db.execute<{ body: string }>(sql`
+          select h.body from chat.room_highlight h join api.tenant t on t.id = h.tenant_id
+           where t.slug = 'jogo-cosmos-corrida' and h.event_id = ${fixture}::uuid and h.removed_at is null`)),
+      ].map((r) => r.body);
+    // A grava o lance (1x0) e publica
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${fixture}::uuid, ${key}, 'goal', ${JSON.stringify(v1)}::jsonb)`);
+    await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v1, created: true });
+    expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v1 })['pt-BR']]);
+    // B leu antes de A gravar (achou o lance novo) e grava o placar acertado (2x0) depois do destaque de A
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify(v2)}::jsonb
+      where event_id = ${fixture}::uuid and source_key = ${key}`);
+    await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v2, created: true });
+    expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v2 })['pt-BR']]);
+  });
+  it('Cosmos anfitriã (#1828 parte 3): resumo do intervalo pelo LLM, conferido e cobrado de quem tem saldo', async () => {
+    await tenantKey('jogo-cosmos-resumo');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-resumo'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const [{ id: tenantId }] = [
+      ...(await db.execute<{ id: string }>(sql`select id from api.tenant where slug = 'jogo-cosmos-resumo'`)),
+    ] as [{ id: string }];
+    await ensureWallet(db, tenantId);
+    await addEntry(db, {
+      tenantId,
+      kind: 'purchase',
+      credits: 1000,
+      idempotencyKey: `k-${randomBytes(6).toString('hex')}`,
+    });
+    type Client = NonNullable<TaskDeps['client']>;
+    /** Modelo de mentira: a resposta pode olhar o pedido (os fatos) e fazer algo durante a chamada. */
+    const fake = (
+      answer: string | ((facts: string) => string),
+      seen: string[],
+      during?: () => Promise<void>,
+    ): Client => ({
+      provider: 'fake',
+      async complete(req) {
+        const facts = req.messages.map((m) => JSON.stringify(m.content)).join('\n');
+        seen.push(facts);
+        await during?.();
+        return {
+          text: typeof answer === 'string' ? answer : answer(facts),
+          usage: { inputTokens: 500, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 60 },
+          final: true,
+          finishReason: 'stop',
+          provider: 'fake',
+          model: req.model,
+        };
+      },
+      stream() {
+        throw new Error('não usado');
+      },
+    });
+    const env = { COSMOS_ANTHROPIC_API_KEY: 'k' };
+    const goal = {
+      minute: 12,
+      extra: null,
+      detail: 'Normal Goal',
+      team: { id: home, name: 'Palmeiras', crest_url: null },
+      player: 'Estêvão',
+      score: { home: 1, away: 0 },
+    };
+    // como o feed grava o intervalo: sem minuto
+    const half = {
+      minute: null,
+      extra: null,
+      detail: null,
+      team: null,
+      player: null,
+      score: { home: 1, away: 0 },
+    };
+    const write = (fixture: string, data = half, created = true) => ({
+      eventId: fixture,
+      sourceKey: 'status:break:1',
+      kind: 'half_time' as const,
+      data,
+      created,
+    });
+    const seed = async () => {
+      const fixture = await game();
+      await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data) values
+        (${fixture}::uuid, 'goal:a:b:12', 'goal', ${JSON.stringify(goal)}::jsonb),
+        (${fixture}::uuid, 'status:break:1', 'half_time', ${JSON.stringify(half)}::jsonb)`);
+      return fixture;
+    };
+    const bodies = async (fixture: string) => [
+      ...(await db.execute<{ body: string; cosmos_key: string }>(sql`
+          select body, cosmos_key from chat.room_highlight
+           where tenant_id = ${tenantId}::uuid and event_id = ${fixture}::uuid and removed_at is null
+           order by created_at, id`)),
+    ];
+    const interval = async (client: Client) => {
+      const fixture = await seed();
+      const host = new ChatCosmosHost(db, { task: { client, env } });
+      await host.handle(write(fixture));
+      await host.drain();
+      return bodies(fixture);
+    };
+    const available = async () => (await getWallet(db, tenantId))!.available;
+
+    // o modelo escreve só com o que está nos fatos: vira destaque ao lado da frase pronta do intervalo
+    const start = await available();
+    const seen: string[] = [];
+    const text = 'Intervalo: Palmeiras 1 x 0 Botafogo, gol de Estêvão aos 12.';
+    const ok = await interval(fake(JSON.stringify({ text }), seen));
+    expect(ok.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR'], text]);
+    expect(ok[1]!.cosmos_key).toBe('summary:status:break:1');
+    // só o cliente com saldo chamou o modelo (as outras salas da Cosmos não têm carteira)
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('<facts>');
+    expect(seen[0]).not.toMatch(/torcedor|fan_profile/);
+    const afterOk = await available();
+    expect(afterOk).toBeLessThanOrEqual(start - 5);
+
+    // número inventado: recusa, fica só a frase pronta, e a resposta recusada não é cobrada
+    const bad = await interval(fake(JSON.stringify({ text: 'Palmeiras 3 x 0 no intervalo.' }), []));
+    expect(bad.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR']]);
+    expect(await available()).toBe(afterOk);
+
+    // duas cópias da API acham o intervalo novo ao mesmo tempo: só uma toma a vez da sala e chama o modelo
+    const twice: string[] = [];
+    const both = await seed();
+    const client = fake(JSON.stringify({ text }), twice);
+    const copies = [
+      new ChatCosmosHost(db, { task: { client, env } }),
+      new ChatCosmosHost(db, { task: { client, env } }),
+    ];
+    await Promise.all(copies.map((h) => h.handle(write(both))));
+    await Promise.all(copies.map((h) => h.drain()));
+    expect(twice).toHaveLength(1);
+    expect((await bodies(both)).filter((h) => h.cosmos_key.startsWith('summary:'))).toHaveLength(1);
+
+    // o provedor entrega um gol do primeiro tempo enquanto o modelo escreve: o resumo com o placar velho não sai, e a
+    // releitura dessa gravação escreve o novo (o placar do intervalo sai dos gols do período)
+    const goal30 = { ...goal, minute: 30, player: 'Lima', score: { home: 2, away: 0 } };
+    const late = await seed();
+    const asked: string[] = [];
+    const host = new ChatCosmosHost(db, {
+      task: {
+        env,
+        client: fake(
+          (facts) =>
+            JSON.stringify({
+              text: /full_time/.test(facts)
+                ? 'Fim: Palmeiras 3 x 0.'
+                : /\\"home\\":2/.test(facts)
+                  ? 'Intervalo: Palmeiras 2 x 0.'
+                  : 'Intervalo: Palmeiras 1 x 0.',
+            }),
+          asked,
+          async () => {
+            if (asked.length > 1) return;
+            await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+              values (${late}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30)}::jsonb)`);
+          },
+        ),
+      },
+    });
+    await host.handle(write(late));
+    await host.drain();
+    expect((await bodies(late)).some((h) => h.cosmos_key.startsWith('summary:'))).toBe(false);
+    await host.handle({ eventId: late, sourceKey: 'goal:a:b:30', kind: 'goal', data: goal30, created: true });
+    await host.drain();
+    expect((await bodies(late)).find((h) => h.cosmos_key.startsWith('summary:'))?.body).toBe(
+      'Intervalo: Palmeiras 2 x 0.',
+    );
+
+    // correção depois de publicado (o gol do intervalo foi anulado): o resumo velho sai do ar e entra o novo
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify({ ...goal, cancelled: true })}::jsonb
+      where event_id = ${late}::uuid and source_key = 'goal:a:b:12'`);
+    await host.handle({
+      eventId: late,
+      sourceKey: 'goal:a:b:12',
+      kind: 'goal',
+      data: { ...goal, cancelled: true },
+      created: false,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(3);
+    expect(asked[2]).toMatch(/cancelled/);
+    expect((await bodies(late)).filter((h) => h.cosmos_key.startsWith('summary:'))).toHaveLength(1);
+    // e a mesma correção de novo (outra cópia) não chama o modelo outra vez
+    await host.handle({
+      eventId: late,
+      sourceKey: 'goal:a:b:12',
+      kind: 'goal',
+      data: { ...goal, cancelled: true },
+      created: false,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(3);
+
+    // lance do segundo tempo gravado depois do intervalo: não muda o resumo do intervalo
+    const second = { ...goal, minute: 60, score: { home: 3, away: 0 } };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'goal:a:b:60', 'goal', ${JSON.stringify(second)}::jsonb)`);
+    await host.handle({ eventId: late, sourceKey: 'goal:a:b:60', kind: 'goal', data: second, created: true });
+    await host.drain();
+    expect(asked).toHaveLength(3);
+
+    // vermelho do primeiro tempo que o provedor entrega depois do intervalo: entra no resumo do intervalo
+    const red40 = { ...goal, minute: 40, detail: 'Red Card', player: 'Costa', score: null };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'red:a:b:40', 'red_card', ${JSON.stringify(red40)}::jsonb)`);
+    await host.handle({
+      eventId: late,
+      sourceKey: 'red:a:b:40',
+      kind: 'red_card',
+      data: red40,
+      created: true,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(4);
+    expect(asked[3]).toMatch(/red_card/);
+
+    // fim de jogo: o vermelho que o provedor entrega depois do fim entra no resumo do fim (o de antes sai do ar)
+    const full = { ...half, minute: 90, score: { home: 3, away: 0 } };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'status:finished', 'full_time', ${JSON.stringify(full)}::jsonb)`);
+    await host.handle({
+      eventId: late,
+      sourceKey: 'status:finished',
+      kind: 'full_time',
+      data: full,
+      created: true,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(5);
+    expect(asked[4]).not.toMatch(/Red Card.*80|\\"minute\\":80/);
+    const red = { ...goal, minute: 80, detail: 'Red Card', player: 'Costa', score: null };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'red:a:b:80', 'red_card', ${JSON.stringify(red)}::jsonb)`);
+    await host.handle({ eventId: late, sourceKey: 'red:a:b:80', kind: 'red_card', data: red, created: true });
+    await host.drain();
+    expect(asked).toHaveLength(6);
+    expect(asked[5]).toMatch(/\\"minute\\":80/);
+    expect((await bodies(late)).find((h) => h.cosmos_key === 'summary:status:finished')?.body).toBe(
+      'Fim: Palmeiras 3 x 0.',
+    );
+
+    // a equipe tirou o resumo do fim do ar: a correção seguinte nem chama o modelo (não cobra um resumo que não sai)
+    await db.execute(sql`update chat.room_highlight set removed_at = now(), removed_by = 'user:equipe'
+      where tenant_id = ${tenantId}::uuid and event_id = ${late}::uuid and cosmos_key = 'summary:status:finished'`);
+    const var85 = { ...goal, minute: 85, detail: 'Penalty confirmed', player: null, score: null };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'var:a:b:85', 'var', ${JSON.stringify(var85)}::jsonb)`);
+    await host.handle({ eventId: late, sourceKey: 'var:a:b:85', kind: 'var', data: var85, created: true });
+    await host.drain();
+    expect(asked).toHaveLength(6);
+
+    // uma correção do provedor grava o gol atrasado e depois o placar do intervalo: uma chamada só, com o estado final
+    const batch = await seed();
+    const calls: string[] = [];
+    const batcher = new ChatCosmosHost(db, {
+      summarySettleMs: 200,
+      task: { env, client: fake(JSON.stringify({ text: 'Intervalo: Palmeiras 2 x 0.' }), calls) },
+    });
+    await batcher.handle(write(batch));
+    await batcher.drain();
+    expect(calls).toHaveLength(1);
+    const goal30b = { ...goal, minute: 30, score: { home: 2, away: 0 } };
+    const half2 = { ...half, score: { home: 2, away: 0 } };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${batch}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30b)}::jsonb)`);
+    await batcher.handle({
+      eventId: batch,
+      sourceKey: 'goal:a:b:30',
+      kind: 'goal',
+      data: goal30b,
+      created: true,
+    });
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify(half2)}::jsonb
+      where event_id = ${batch}::uuid and source_key = 'status:break:1'`);
+    await batcher.handle(write(batch, half2, false));
+    await new Promise((r) => setTimeout(r, 600));
+    await batcher.drain();
+    expect(calls).toHaveLength(2);
+    const last = JSON.parse((JSON.parse(calls[1]!) as string).replace(/<\/?facts>/g, '')) as {
+      score: unknown;
+      plays: { minute: number }[];
+    };
+    expect(last.score).toEqual({ home: 2, away: 0 });
+    expect(last.plays.map((p) => p.minute)).toEqual([12, 30]);
+
+    // muitas salas na fila: a correção que tomou a vez de uma sala com fatos novos enquanto ela esperava não deixa essa
+    // sala pagar o resumo velho
+    await tenantKey('jogo-cosmos-resumo-2');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-resumo-2'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const [{ id: tenant2 }] = [
+      ...(await db.execute<{ id: string }>(
+        sql`select id from api.tenant where slug = 'jogo-cosmos-resumo-2'`,
+      )),
+    ] as [{ id: string }];
+    await ensureWallet(db, tenant2);
+    await addEntry(db, {
+      tenantId: tenant2,
+      kind: 'purchase',
+      credits: 1000,
+      idempotencyKey: `k-${randomBytes(6).toString('hex')}`,
+    });
+    const queued = await seed();
+    const one: string[] = [];
+    const serial = new ChatCosmosHost(db, {
+      summaryConcurrency: 1,
+      task: {
+        env,
+        client: fake(JSON.stringify({ text }), one, async () => {
+          // a outra sala já foi tomada por um resumo com fatos novos
+          await db.execute(sql`update chat.cosmos_summary set facts_hash = 'fatos-novos'
+            where event_id = ${queued}::uuid and source_key = 'status:break:1'
+              and tenant_id <> (select tenant_id from chat.cosmos_summary
+                                 where event_id = ${queued}::uuid and source_key = 'status:break:1'
+                                 order by tenant_id limit 1)`);
+        }),
+      },
+    });
+    await serial.handle(write(queued));
+    await serial.drain();
+    expect(one).toHaveLength(1);
   });
 });

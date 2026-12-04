@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   fightWonType,
+  mmaIsMainEvent,
+  mmaScheduledRounds,
   momentMatches,
   momentRuleSupported,
   type FootballMatch,
@@ -232,6 +234,7 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     const f1 = {
       ...game('formula-1', 0, 0, {}),
       score: null,
+      raceSession: 'Race',
       participants: [
         { participantId: 'd1', side: 'grid', position: 1, result: { grid: 12, pits: 1 } },
         { participantId: 'd2', side: 'grid', position: 2, result: { grid: 1, pits: 2 } },
@@ -265,10 +268,42 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     expect(momentMatches(rule('race.result', { finishers_min: 1 }), dnf, fan)).toBe(true);
   });
 
+  it('F1 (#1742): treino, classificação e sprint nunca contam em race.result sem pedido explícito', () => {
+    const field = Array.from({ length: 20 }, (_, i) => ({
+      participantId: `d${i + 1}`,
+      side: 'grid',
+      position: i + 1,
+      result: { grid: i + 1, pits: 1 },
+    }));
+    const at = (raceSession: string | null) =>
+      ({ ...game('formula-1', 0, 0, {}), score: null, raceSession, participants: field }) as FootballMatch;
+    const full = rule('race.result', { finishers_min: 18 });
+    expect(momentMatches(full, at('Race'), fan)).toBe(true);
+    for (const s of [
+      '1st Practice',
+      '3rd Practice',
+      'Qualifying',
+      '2nd Qualifying',
+      'Sprint Shootout',
+      'Sprint',
+    ])
+      expect(momentMatches(full, at(s), fan)).toBe(false);
+    // sem o tipo da sessão: na dúvida, nada
+    expect(momentMatches(full, at(null), fan)).toBe(false);
+    // a sprint só conta quando a regra pede
+    const sprint = rule('race.result', { finishers_min: 18, session: ['sprint'] });
+    expect(momentMatches(sprint, at('Sprint'), fan)).toBe(true);
+    expect(momentMatches(sprint, at('Race'), fan)).toBe(false);
+    expect(momentRuleSupported(rule('race.result', { session: ['race', 'sprint'] }) as never)).toBe(true);
+    expect(momentRuleSupported(rule('race.result', { session: ['warmup'] }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('race.result', { session: 'race' }) as never)).toBe(false);
+  });
+
   it('F1 e MMA do coração (#1286): o pódio e a vitória são do piloto ou do lutador do Perfil', () => {
     const f1 = {
       ...game('formula-1', 0, 0, {}),
       score: null,
+      raceSession: 'Race',
       participants: [
         { participantId: 'd1', side: 'grid', position: 1, result: { grid: 1, pits: 1 } },
         { participantId: 'd2', side: 'grid', position: 3, result: { grid: 14, pits: 2 } },
@@ -463,5 +498,50 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
         fan,
       ),
     ).toBe(false);
+  });
+
+  it('MMA (#1703): finish, último round programado e luta de 5 rounds', () => {
+    expect(mmaScheduledRounds(true, 'Lightweight')).toBe(5);
+    expect(mmaScheduledRounds(false, 'Lightweight Title')).toBe(5);
+    expect(mmaScheduledRounds(null, 'Lightweight Title')).toBe(5);
+    expect(mmaScheduledRounds(false, 'Bantamweight')).toBe(3);
+    expect(mmaScheduledRounds(null, 'Bantamweight')).toBeNull();
+    const card = 'UFC 300: Pereira vs. Hill';
+    // `is_main` é o card principal inteiro: a principal é a dos dois sobrenomes no nome do card
+    expect(mmaIsMainEvent(true, card, ['Alex Pereira', 'Jamahal Hill'])).toBe(true);
+    expect(mmaIsMainEvent(true, card, ['Zhang Weili', 'Yan Xiaonan'])).toBe(false);
+    expect(mmaIsMainEvent(false, card, ['Alex Pereira', 'Jamahal Hill'])).toBe(false);
+    expect(mmaIsMainEvent(true, null, ['Alex Pereira', 'Jamahal Hill'])).toBeNull();
+    expect(mmaIsMainEvent(null, card, ['Alex Pereira', 'Jamahal Hill'])).toBeNull();
+    const fight = (wonType: string, round: number, isMain: boolean | null, headliner = isMain === true) =>
+      ({
+        ...game('mma', 0, 0, {}),
+        score: null,
+        participants: [],
+        fight: {
+          wonType,
+          round,
+          minute: '2:00',
+          isMain,
+          category: 'Lightweight',
+          cardName: card,
+          fighters: headliner ? ['Alex Pereira', 'Jamahal Hill'] : ['Justin Gaethje', 'Max Holloway'],
+        },
+      }) as FootballMatch;
+    const lastRound = rule('fight.result', { finish: true, last_round: true });
+    expect(momentMatches(lastRound, fight('KO', 3, false), fan)).toBe(true);
+    expect(momentMatches(lastRound, fight('SUB', 5, true), fan)).toBe(true);
+    expect(momentMatches(lastRound, fight('KO', 3, true), fan)).toBe(false);
+    expect(momentMatches(lastRound, fight('S Dec', 3, false), fan)).toBe(false);
+    expect(momentMatches(lastRound, fight('KO', 3, null), fan)).toBe(false);
+    // card principal, mas não a luta principal: 3 rounds
+    expect(momentMatches(lastRound, fight('KO', 3, true, false), fan)).toBe(true);
+    expect(momentMatches(lastRound, fight('KO', 5, true, false), fan)).toBe(false);
+    const fifth = rule('fight.result', { finish: true, scheduled_rounds: 5, round_min: 5 });
+    expect(momentMatches(fifth, fight('TKO', 5, true), fan)).toBe(true);
+    expect(momentMatches(fifth, fight('TKO', 4, true), fan)).toBe(false);
+    expect(momentMatches(fifth, fight('U Dec', 5, true), fan)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { scheduled_rounds: 4 }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { finish: false }) as never)).toBe(false);
   });
 });

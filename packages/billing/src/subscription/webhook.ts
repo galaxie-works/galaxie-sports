@@ -33,6 +33,7 @@ import {
 import type { Catalog } from '../catalog/catalog.js';
 import { canTransition } from '../tenant-state/state.js';
 import { transitionTenantState } from '../tenant-state/transition.js';
+import { coverageFromItems } from './coverage-items.js';
 import {
   getSubscription,
   type FetchLike,
@@ -71,7 +72,7 @@ export interface BillingEventResult {
 
 export interface ApplyBillingEventOptions {
   secretKey: string;
-  catalog: Pick<Catalog, 'plans' | 'capacity'>;
+  catalog: Pick<Catalog, 'plans' | 'capacity' | 'coverage'>;
   now?: Date;
   fetchImpl?: FetchLike;
   /** Invalida os direitos de uma marca depois do commit (a API passa o do cache dela; sem ele, o TTL cobre). */
@@ -261,14 +262,24 @@ export async function applyBillingStripeEvent(
           .where(inArray(price.stripePriceId, stripePriceIds))
       : [];
     const byStripe = new Map(priceRows.map((r) => [r.stripePriceId!, r]));
+    // cobertura que a assinatura já comprava (os itens espelhados antes deste evento): a troca é aplicada por
+    // diferença, para não apagar pacote ou país dado à mão pela equipe
+    const previousItems = await tx
+      .select({ itemKind: price.itemKind, itemKey: price.itemKey, quantity: subscriptionItem.quantity })
+      .from(subscriptionItem)
+      .innerJoin(price, eq(price.id, subscriptionItem.priceId))
+      .where(eq(subscriptionItem.subscriptionId, subscriptionRowId));
     let planKey: string | null = null;
     let capacityKey: CapacityTier | null = null;
+    const coverageItems: { itemKind: string; itemKey: string; quantity: number }[] = [];
     const keepItems: string[] = [];
     for (const item of sub.items.data) {
       const row = byStripe.get(item.price.id);
       if (!row) continue;
       if (row.itemKind === 'plan') planKey = row.itemKey;
       if (row.itemKind === 'capacity') capacityKey = row.itemKey as CapacityTier;
+      if (row.itemKind === 'addon')
+        coverageItems.push({ itemKind: row.itemKind, itemKey: row.itemKey, quantity: item.quantity ?? 1 });
       const itemValues = {
         subscriptionId: subscriptionRowId,
         priceId: row.id,
@@ -307,6 +318,8 @@ export async function applyBillingStripeEvent(
             id: tenant.id,
             state: tenant.state,
             plan: tenant.plan,
+            coverage: tenant.coverage,
+            coverageExtraCountries: tenant.coverageExtraCountries,
             organizationId: tenant.organizationId,
           })
           .from(tenant)
@@ -342,6 +355,8 @@ export async function applyBillingStripeEvent(
         .set({ capacityTier: capacityKey, updatedAt: now })
         .where(eq(organization.id, organizationId));
 
+    const subscribed = coverageFromItems(options.catalog, coverageItems);
+    const previous = coverageFromItems(options.catalog, previousItems);
     const transitions: NonNullable<BillingEventResult['transitions']> = [];
     for (const t of tenants) {
       // marca de outra organização no metadata: não mexe
@@ -358,6 +373,31 @@ export async function applyBillingStripeEvent(
             updatedAt: now,
           })
           .where(eq(tenant.id, t.id));
+      // cobertura (#1763): o que a assinatura comprou a mais entra, o que deixou de comprar sai; o resto da cobertura
+      // (pacote ou país dado à mão) fica. A marca sem cobertura definida (null, vê tudo) não muda por assinatura sem
+      // pacote; a venda de pacote exige o país escolhido antes (coverage-change.ts). Item de cobertura que chegue por
+      // outro caminho (painel do Stripe) também não liga o recorte de quem vê tudo: só a escolha do país liga.
+      // Fora do pagamento (past_due) só a saída vale: o espelho dos itens já muda agora, então a diferença tem de ser
+      // aplicada agora ou se perde (o pacote ficaria de graça); a entrada espera o pagamento.
+      if (t.coverage !== null && (subscribed || previous)) {
+        const now_ = subscribed ?? { packages: [], extraCountries: 0 };
+        const before = previous ?? { packages: [], extraCountries: 0 };
+        const gone = new Set(before.packages.filter((p) => !now_.packages.includes(p)));
+        const packages = [
+          ...new Set([...(t.coverage ?? []).filter((p) => !gone.has(p)), ...(paying ? now_.packages : [])]),
+        ].sort();
+        const delta = now_.extraCountries - before.extraCountries;
+        const extra = Math.max(0, t.coverageExtraCountries + (paying ? delta : Math.min(0, delta)));
+        const same =
+          t.coverage !== null &&
+          packages.join() === [...t.coverage].sort().join() &&
+          extra === t.coverageExtraCountries;
+        if (!same)
+          await tx
+            .update(tenant)
+            .set({ coverage: packages, coverageExtraCountries: extra, updatedAt: now })
+            .where(eq(tenant.id, t.id));
+      }
       const to = targetTenantState(status, t.state, event.type);
       if (!to) continue;
       // suspensa pela equipe não volta com o pagamento

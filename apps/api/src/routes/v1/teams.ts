@@ -1,3 +1,4 @@
+import { competitionScope, teamInCompetitionsCond } from '../../data-coverage/scope.js';
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import * as z from 'zod';
@@ -261,6 +262,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
     const query = parseInput(TeamsQuery, request.query);
     const locale = localeOf(request, query);
     const sports = sportScope(request, query.sport);
+    const covered = await competitionScope(request);
     const cursor = query.cursor ? decodeCursor(TeamCursor, query.cursor) : undefined;
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
@@ -271,6 +273,8 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         const conds: SQL[] = [];
         if (query.sport) conds.push(eq(participant.sport, query.sport));
         if (sports) conds.push(inArray(participant.sport, sports));
+        // cobertura por pacotes (#1763): o time aparece se joga alguma competição coberta
+        if (covered) conds.push(teamInCompetitionsCond(participant.id, covered));
         if (query.country) conds.push(eq(participant.countryCode, query.country));
         if (query.q) {
           // com e sem acento: "sao paulo" acha "São Paulo" (perfil) e "são paulo" acha "Sao Paulo" (fornecedor)
@@ -582,6 +586,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const market = resolveMarket(request, query.market);
+    const competitions = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
@@ -604,6 +609,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
             end: win.end,
             team: p.id,
             sport: query.sport,
+            competitions,
             competition: query.competition,
             country: query.country,
             status: query.status,

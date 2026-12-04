@@ -195,6 +195,48 @@ describe('perfis por esporte', () => {
     expect(checkSportCatalog(catalog, fixed)[0]!.status).toBe('mismatch');
   });
 
+  it('handebol: torneio de seleções (national_teams) vai para a base como tournament; a conferência segue ok (#1681)', () => {
+    const league = (id: number, name: string) => ({
+      id,
+      name,
+      type: 'Cup',
+      logo: null,
+      country: { id: 0, name: 'World', code: null, flag: null },
+      seasons: [{ season: 2025, start: '2025-01-14', end: '2025-02-02', current: true }],
+    });
+    const catalog = [
+      {
+        slug: 'world-championship-handball',
+        name: 'World Championship',
+        country: 'World',
+        type: 'cup' as const,
+        national_teams: true,
+        api_sports_id: 153,
+        tier: 1,
+      },
+      {
+        slug: 'ehf-champions-league',
+        name: 'Champions League',
+        country: 'World',
+        type: 'cup' as const,
+        api_sports_id: 145,
+        tier: 1,
+      },
+    ];
+    const rows = SPORT_PROFILES.handball.build(
+      new Map<string, unknown>([
+        ['/countries', []],
+        ['/leagues', [league(153, 'World Championship'), league(145, 'Champions League')]],
+      ]),
+      { catalog, today: TODAY },
+    );
+    expect(rows.competitions.map((c) => [c.providerId, c.type])).toEqual([
+      ['153', 'tournament'],
+      ['145', 'cup'],
+    ]);
+    expect(checkSportCatalog(catalog, rows).map((c) => c.status)).toEqual(['ok', 'ok']);
+  });
+
   it('AFL sem país usa Austrália', () => {
     const rows = SPORT_PROFILES.afl.build(
       new Map([

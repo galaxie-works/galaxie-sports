@@ -9,6 +9,7 @@ export * from './chat-room.js';
 export * from './chat-guidelines.js';
 export * from './chat-game.js';
 export * from './community-auto.js';
+export * from './cosmos-polls.js';
 export * from './fan-age.js';
 export * from './age-gate.js';
 export * from './guardian-consent.js';
