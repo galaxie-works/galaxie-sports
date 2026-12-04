@@ -281,27 +281,6 @@ describe('App da Comunidade', () => {
     );
   });
 
-  it('login_url: https; http só no localhost do desenvolvimento (#1808)', async () => {
-    const k = await tenantKey('app-login', ['communities']);
-    const put = (login_url: string) =>
-      app.inject({
-        method: 'PUT',
-        url: '/v1/community-app/site',
-        headers: { 'x-galaxie-key': k.key },
-        payload: { slug: 'clube-login', brand_name: 'L', primary_color: '#112233', login_url },
-      });
-    for (const good of ['http://localhost:3000/community-handoff', 'http://demo.localhost:3000/entrar']) {
-      const res = await put(good);
-      expect(res.statusCode).toBe(200);
-      expect(res.json().data.login_url).toBe(good);
-    }
-    for (const bad of ['http://l.example.org/login', 'http://localhost.evil.com/login']) {
-      const res = await put(bad);
-      expect(res.statusCode).toBe(400);
-      expect(res.json().errors[0].path).toBe('login_url');
-    }
-  });
-
   it('código vence em 60 s e o subdomínio é de um cliente só', async () => {
     const c = await tenantKey('app-c', ['communities']);
     expect((await site(c.key, 'clube-c')).statusCode).toBe(200);

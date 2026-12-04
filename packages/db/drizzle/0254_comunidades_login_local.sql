@@ -1,2 +1,0 @@
-ALTER TABLE "community"."app_site" DROP CONSTRAINT "app_site_login_url_ck";--> statement-breakpoint
-ALTER TABLE "community"."app_site" ADD CONSTRAINT "app_site_login_url_ck" CHECK ("community"."app_site"."login_url" like 'https://%' or "community"."app_site"."login_url" ~ '^http://([a-z0-9-]+\.)*localhost(:[0-9]{1,5})?([/?#]|$)');
