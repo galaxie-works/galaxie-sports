@@ -1,6 +1,6 @@
 {
-  "id": "c1d625ad-0d9c-4000-9483-a06f623da09f",
-  "prevId": "24669804-03f6-43d3-9b54-b6fe5de28700",
+  "id": "73c6fb8a-3e44-4490-803a-156a840a4256",
+  "prevId": "e83891e2-c8a0-4db1-b5d8-f6a890df2e3c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25324,6 +25324,74 @@
           "value": "\"chat\".\"access_log\".\"user_agent\" is null or length(\"chat\".\"access_log\".\"user_agent\") <= 512"
         }
       },
+      "isRLSEnabled": false
+    },
+    "chat.cosmos_summary": {
+      "name": "cosmos_summary",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facts_hash": {
+          "name": "facts_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cosmos_summary_tenant_id_tenant_id_fk": {
+          "name": "cosmos_summary_tenant_id_tenant_id_fk",
+          "tableFrom": "cosmos_summary",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cosmos_summary_pkey": {
+          "name": "cosmos_summary_pkey",
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "source_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "chat.game_message": {
