@@ -27,10 +27,16 @@ import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
 import { RedisChatRoomStats } from './chat/room-stats.js';
 import { chatSponsorRoutes } from './chat/sponsor-routes.js';
-import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
+import {
+  communityFeedRoutes,
+  startCommunityPurge,
+  type CommunityFeedRoutesDeps,
+} from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
+import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
+import { startPostPhotoRetry } from './engage/community-post-photo.js';
 import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
@@ -98,6 +104,7 @@ import {
 import { StreamTokenSigner } from './realtime/stream-token.js';
 import { docsRoutes } from './routes/docs.js';
 import { cosmosStripeRoutes } from './routes/internal/cosmos-stripe.js';
+import { billingStripeRoutes } from './routes/billing-stripe.js';
 import {
   ageVerificationConfigFromEnv,
   ageVerificationFanRoutes,
@@ -243,6 +250,8 @@ export interface ServerOptions {
   fanTokens?: FanTokenSigner | null;
   /** Moderação da foto de perfil (#1025); os testes passam a própria para esperar o resultado. */
   fanAvatarCheck?: FanRoutesDeps['avatarCheck'];
+  /** Moderação da foto do post de membro nas Comunidades (#946); testes trocam. */
+  communityPhotoCheck?: CommunityFeedRoutesDeps['photoCheck'];
   /** Marca de Perfil excluído (Valkey; memória sem Valkey). */
   fanRevocations?: FanRevocations;
   /** Diretório dos regulamentos (padrão: config/rules do monorepo). */
@@ -259,6 +268,11 @@ export interface ServerOptions {
   lineup?: LineupOptions;
   /** Webhook do Stripe da Cosmos AI (#993); padrão: STRIPE_WEBHOOK_SECRET do ambiente. */
   cosmos?: { stripeWebhookSecret?: string };
+  /**
+   * Webhook do Stripe da assinatura das organizações (F4 #1638); padrão: STRIPE_BILLING_WEBHOOK_SECRET e
+   * STRIPE_SECRET_KEY do ambiente.
+   */
+  billingStripe?: { webhookSecret?: string; secretKey?: string; fetchImpl?: typeof fetch };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
   /** Autorização do responsável pelo fluxo da Galaxie (#1108); padrão: GUARDIAN_CONTACT_KEY, SMTP_* e GUARDIAN_PAGE_URL. */
@@ -782,7 +796,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
-    await communityFeedRoutes(instance, { db: options.db, now: options.now });
+    await communityFeedRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      photoCheck: options.communityPhotoCheck,
+    });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
@@ -803,6 +821,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     db: options.db,
     webhookSecret: options.cosmos?.stripeWebhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET,
     now: options.now,
+  });
+
+  // escopo próprio, como o da Cosmos: o corpo cru da assinatura do Stripe (F4 #1638)
+  app.register(billingStripeRoutes, {
+    db: options.db,
+    webhookSecret: options.billingStripe?.webhookSecret ?? process.env.STRIPE_BILLING_WEBHOOK_SECRET,
+    secretKey: options.billingStripe?.secretKey ?? process.env.STRIPE_SECRET_KEY,
+    ...(resolveEntitlements ? { invalidate: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    now: options.now,
+    fetchImpl: options.billingStripe?.fetchImpl,
   });
 
   if (options.admin?.keyHashes.length && options.db) {
@@ -910,6 +938,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       stopFraud();
       stopCampaigns();
     });
+    // posts automáticos do jogo no Feed das Comunidades (#1367): tempo real e varredura de 10 min
+    const autoPosts = new CommunityAutoPosts(options.db, { logger: app.log });
+    if (app.realtime) app.realtime.subscribe(autoPosts.handle);
+    const stopAutoPosts = startCommunityAutoPosts(autoPosts, app.log);
+    app.addHook('onClose', async () => stopAutoPosts());
+    const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
+    app.addHook('onClose', async () => stopPhotoRetry());
   }
 
   return app;
