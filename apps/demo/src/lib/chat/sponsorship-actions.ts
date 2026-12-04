@@ -6,7 +6,6 @@
  * cargo saem da sessão; cada gravação entra na auditoria da equipe (`withStaffAudit`). A mensagem fixada passa pela
  * base de regras do cliente nos três idiomas do painel, como a enquete da sala.
  */
-import { screen } from '@galaxie/engage';
 import { revalidatePath } from 'next/cache';
 
 import { can } from '@/lib/client/permissions';
@@ -19,6 +18,7 @@ import { fill } from '@/lib/i18n/text';
 
 import { hasLiveChat } from './access';
 import { ChatSponsorshipError, deleteChatSponsorship, saveChatSponsorship } from './sponsorship';
+import { pinnedTextRefused } from './sponsorship-screen';
 import { MAX_CHAT_SPONSORSHIPS, parseChatSponsorship, type ChatSponsorshipIssue } from './sponsorship-utils';
 
 export interface ChatSponsorshipResult {
@@ -29,7 +29,6 @@ export interface ChatSponsorshipResult {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Os idiomas do painel: um palavrão em qualquer um deles não vai para a faixa. */
-const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
 
 async function session() {
   const locale = await getRequestLocale();
@@ -70,7 +69,7 @@ export const saveChatSponsorshipAction = withStaffAudit(
     const text = parsed.value.pinnedText;
     if (text) {
       const lists = await compiledTenantLists(s.tenantId);
-      if (LOCALES.some((locale) => screen(text, { kind: 'chat_message', locale }, lists).action !== 'allow'))
+      if (pinnedTextRefused(text, lists))
         return { ok: false, error: s.T.errors.refused, issues: ['textRefused'] };
     }
     try {
