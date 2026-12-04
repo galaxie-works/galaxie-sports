@@ -91,8 +91,8 @@ describe('ChangeFeedListener — cursor salvo em api.change_feed_cursor', () => 
     const l = listener(cache, cdn);
     await l.start();
     await l.poll();
-    expect(await cache.get('placar-e1')).toBeUndefined();
-    expect(await cache.get('placar-e2')).toBeDefined();
+    expect(await cache.get('placar-e1')).toMatchObject({ purged: true }); // marcada, não servida como HIT (#1831)
+    expect((await cache.get('placar-e2'))?.purged).toBeUndefined();
     expect(cdn.purged.flat()).toContain('event:e1');
     expect(l.floor).toBe(gol!.id);
     await l.stop();

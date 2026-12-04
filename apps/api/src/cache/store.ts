@@ -18,6 +18,11 @@ export interface CachedResponse {
    * Cache-Control usa o que resta dele. Ausente em entradas gravadas antes deste campo.
    */
   ttl?: number;
+  /**
+   * Purgada por uma mudança (#1831). Rota com `staleSec` trata como vencida: uma requisição recalcula e as que
+   * chegam durante o recálculo levam esta, como STALE (`no-cache`). Rota sem `staleSec` trata como ausente.
+   */
+  purged?: boolean;
 }
 
 /** Cache de respostas por chave, com invalidação por tag (purge). */
@@ -67,6 +72,24 @@ end
 return 1
 `;
 
+/**
+ * Marca as entradas como purgadas (`"purged":true` no começo do JSON), mantendo o TTL. KEYS = entradas. Entrada
+ * que já sumiu ou já está marcada fica como está. Retorna quantas marcou.
+ */
+const PURGE_SCRIPT = `
+local n = 0
+for i = 1, #KEYS do
+  local v = redis.call('GET', KEYS[i])
+  if v and string.sub(v, 1, 1) == '{' and string.sub(v, 1, 15) ~= '{"purged":true,' then
+    redis.call('SET', KEYS[i], '{"purged":true,' .. string.sub(v, 2), 'KEEPTTL')
+    n = n + 1
+  end
+end
+return n
+`;
+const PURGE_COMMAND = 'galaxieCachePurge';
+type CachePurgeCommand = (numKeys: number, ...keys: string[]) => Promise<number>;
+
 /** Nome do comando do script no cliente (defineCommand: EVALSHA, com EVAL só quando o Valkey não tem o script). */
 const SET_COMMAND = 'galaxieCacheSet';
 type CacheSetCommand = (numKeys: number, ...args: (string | number)[]) => Promise<number>;
@@ -85,6 +108,8 @@ export class RedisResponseCache implements ResponseCache {
   ) {
     if (typeof (redis as unknown as Record<string, unknown>)[SET_COMMAND] !== 'function')
       redis.defineCommand(SET_COMMAND, { lua: SET_SCRIPT });
+    if (typeof (redis as unknown as Record<string, unknown>)[PURGE_COMMAND] !== 'function')
+      redis.defineCommand(PURGE_COMMAND, { lua: PURGE_SCRIPT });
   }
 
   private key(k: string) {
@@ -132,11 +157,13 @@ export class RedisResponseCache implements ResponseCache {
     const marks = this.redis.multi();
     for (const tag of unique) marks.set(this.markKey(tag), seq, 'EX', PURGE_MARK_TTL_SEC);
     await marks.exec();
+    // marca em vez de apagar (#1831): a rota com staleSec serve a anterior só enquanto um recálculo roda
+    const command = (this.redis as unknown as Record<string, CachePurgeCommand>)[PURGE_COMMAND]!;
     let purged = 0;
     for (const tag of unique) {
       const tk = this.tagKey(tag);
       const members = await this.redis.smembers(tk);
-      if (members.length) purged += await this.redis.del(...members);
+      if (members.length) purged += await command.call(this.redis, members.length, ...members);
       await this.redis.del(tk);
     }
     return purged;
@@ -181,9 +208,9 @@ export class MemoryResponseCache implements ResponseCache {
     if (this.purgedAt.size > 5_000) this.purgedAt.clear();
     for (const t of wanted) this.purgedAt.set(t, this.seq);
     let purged = 0;
-    for (const [k, e] of this.entries) {
-      if (e.value.tags.some((t) => wanted.has(t))) {
-        this.entries.delete(k);
+    for (const e of this.entries.values()) {
+      if (!e.value.purged && e.value.tags.some((t) => wanted.has(t))) {
+        e.value = { ...e.value, purged: true };
         purged += 1;
       }
     }

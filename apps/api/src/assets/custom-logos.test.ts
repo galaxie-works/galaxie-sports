@@ -56,7 +56,7 @@ describe('versão da flag na chave do cache', () => {
     toggle.v = '';
     expect((await cache.get('k'))?.body).toBe('fornecedor');
     expect(await cache.purgeTags(['team:1'])).toBe(2);
-    expect(await cache.get('k')).toBeUndefined();
+    expect(await cache.get('k')).toMatchObject({ purged: true }); // marcada; o sendCached recalcula (#1831)
   });
 });
 

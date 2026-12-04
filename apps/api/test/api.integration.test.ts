@@ -561,7 +561,16 @@ describe('cache, ETag e change feed', () => {
     expect(await cache.get('k3')).toMatchObject({ tags: ['event:1'] });
     // a entrada gravada continua indexada pela tag
     expect(await cache.purgeTags(['event:1'])).toBe(2);
-    expect(await cache.get('k3')).toBeUndefined();
+    // purge marca a entrada (#1831): continua legível como purgada, com o mesmo TTL, e não é marcada de novo
+    const purged = await cache.get('k3');
+    expect(purged).toMatchObject({ purged: true, tags: ['event:1'], body: '{}' });
+    expect(await redis.ttl(`${keyPrefix}race:cache:k3`)).toBeGreaterThan(50);
+    await cache.set('k5', entry(['event:9']), 60);
+    expect(await cache.purgeTags(['event:9'])).toBe(1);
+    expect(await cache.purgeTags(['event:9'])).toBe(0); // o índice da tag já foi limpo
+    // regravar depois do recálculo tira a marca
+    expect(await cache.set('k3', entry(['event:1']), 60, await cache.purgeMark())).toBe(true);
+    expect((await cache.get('k3'))?.purged).toBeUndefined();
   });
 
   it('parâmetro de query desconhecido não fura o cache (chave pela query validada)', async () => {

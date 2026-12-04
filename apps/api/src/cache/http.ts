@@ -32,7 +32,9 @@ export interface CachedRouteOptions {
    * Rotas quentes (placar ao vivo, agenda do dia, tabela): segundos que a entrada fica no Valkey depois do TTL.
    * Vencido o TTL, só uma requisição deste processo recalcula; as que chegam enquanto isso recebem o valor
    * anterior (`x-galaxie-cache: STALE`, `no-cache`). Sem entrada nenhuma, as requisições simultâneas esperam o
-   * mesmo load (singleflight). Purge apaga a entrada: depois de uma mudança nunca se serve o valor velho.
+   * mesmo load (singleflight). Purge (mudança) também vence a entrada: a primeira requisição depois dele recalcula
+   * e espera; as que chegam durante esse recálculo levam a anterior como STALE (#1831). Se o recálculo falhar, a
+   * anterior também sai como STALE. Rota sem `staleSec`: entrada purgada é tratada como ausente.
    * Só para rotas cujo load não varia além da chave do cache (o resultado é dividido entre as requisições).
    */
   staleSec?: number;
@@ -179,6 +181,8 @@ export async function sendCached(
     readable = false;
     request.log.warn({ err }, 'cache indisponível (leitura)');
   }
+  // purgada numa rota sem janela de stale: como antes, nunca se serve o valor anterior à mudança
+  if (entry?.purged && !options.staleSec) entry = undefined;
 
   let ttl: number;
   if (entry && !isStale(entry, options)) {
@@ -254,7 +258,9 @@ export async function sendCached(
 
 /** A entrada passou do TTL e só está no Valkey pela janela do stale-while-revalidate? */
 function isStale(entry: CachedResponse, options: CachedRouteOptions, now = Date.now()): boolean {
-  if (!options.staleSec || entry.ttl == null) return false;
+  if (!options.staleSec) return false;
+  if (entry.purged) return true;
+  if (entry.ttl == null) return false;
   return now - entry.storedAt >= entry.ttl * 1000;
 }
 
