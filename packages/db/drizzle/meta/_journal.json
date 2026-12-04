@@ -1107,6 +1107,13 @@
       "when": 1796338733445,
       "tag": "0220_game_curadoria_catalogo",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796342354283,
+      "tag": "0222_idade_denuncia",
+      "breakpoints": true
     }
   ]
 }

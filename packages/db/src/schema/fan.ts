@@ -143,6 +143,11 @@ export const fanProfile = fan.table(
      * moderação. Só a correção da faixa (#1110) libera.
      */
     ageFrozenAt: timestamp('age_frozen_at', { withTimezone: true }),
+    /**
+     * A equipe do cliente pediu comprovação de idade por denúncia (#1376): sem comprovação feita depois disso em 7 dias
+     * (`AGE_PROOF_DAYS`), a faixa congela. null = nada pedido.
+     */
+    ageProofRequestedAt: timestamp('age_proof_requested_at', { withTimezone: true }),
     /** ISO 3166-1 alfa-2, maiúsculo. */
     country: text('country').notNull(),
     locale: text('locale').notNull(),
