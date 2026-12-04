@@ -596,13 +596,14 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       // API antiga, sem `methods`: só o rosto
       if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
-      // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil
-      if (body.available_in_country === false && next !== 'approved') return 'unavailable';
+      // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil uma vez
+      const off = body.available_in_country === false;
+      if (off && next !== 'approved') return 'unavailable';
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
       // falta comprovar (faixa congelada, ficha que pede documento), oferece outra verificação em vez de reler sem parar
       const id = body.data!.verification_id;
-      if (AGE_CHECK_REFRESHED.has(id)) return 'idle';
+      if (AGE_CHECK_REFRESHED.has(id)) return off ? 'unavailable' : 'idle';
       AGE_CHECK_REFRESHED.add(id);
       refreshRef.current();
       // liberado, o portão troca este componente pelo recurso; senão a próxima conferência cai no `idle` acima
@@ -719,6 +720,8 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     return (
       <div className="gs-state" data-gs-age-check="unavailable" role="status">
         <p>{t.notInCountry}</p>
+        {/* o caminho do próprio site, quando ele passou um */}
+        {fallback}
       </div>
     );
   if (state === 'loading') return <div className="gs-state">{texts.loading}</div>;

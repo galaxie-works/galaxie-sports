@@ -278,7 +278,8 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     ...structuredClone(STRICT_LEGAL_RULES),
     punishmentNoticeRequired: true,
     entity: 'llc',
-    galaxieAgeVerification: false,
+    // #1857 é só EUA e Canadá: quem vem de fora (UE, por exemplo) continua com a verificação, que a DEFAULT exige
+    galaxieAgeVerification: true,
     currency: 'USD',
     dateFormat: 'yyyy-MM-dd',
     timeZone: 'UTC',
@@ -288,16 +289,18 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
 };
 
 /**
- * Verificação de idade da Galaxie na ficha sem o campo (#1857): desligada na LLC até o aval jurídico, ligada na Ltda.
- * Religar é mudar a ficha em Ajustes, sem deploy.
+ * Verificação de idade da Galaxie na ficha sem o campo (#1857): desligada nos países da LLC (EUA e Canadá) até o aval
+ * jurídico, ligada na Ltda e na `DEFAULT` (quem vem de fora precisa dela para a comprovação que a DEFAULT exige).
+ * Entidade desconhecida fica desligada. Religar é mudar a ficha em Ajustes, sem deploy.
  */
-export const galaxieAgeVerificationDefault = (entity: PolicyEntity): boolean => entity !== 'llc';
+export const galaxieAgeVerificationDefault = (entity: PolicyEntity, key?: PolicyKey): boolean =>
+  key === DEFAULT_POLICY_KEY || entity === 'ltda';
 
-/** Completa uma ficha gravada antes do #1857 com a verificação de idade da Galaxie pela entidade. */
-export function withAgeVerificationRule(p: CountryPolicy): CountryPolicy {
+/** Completa uma ficha gravada antes do #1857 com a verificação de idade da Galaxie pela entidade (e a chave). */
+export function withAgeVerificationRule(p: CountryPolicy, key?: PolicyKey): CountryPolicy {
   const v = (p as Partial<CountryPolicy>).galaxieAgeVerification;
   if (typeof v === 'boolean') return p;
-  return { ...p, galaxieAgeVerification: galaxieAgeVerificationDefault(p.entity) };
+  return { ...p, galaxieAgeVerification: galaxieAgeVerificationDefault(p.entity, key) };
 }
 
 /** Completa uma ficha gravada antes do #1104 com as regras de idade mais protetivas (campo ausente nunca afrouxa). */
@@ -355,8 +358,8 @@ export function withLegalRules(p: CountryPolicy): CountryPolicy {
 }
 
 /** Ficha completa: regras de idade (#1104) e jurídicas (#1115) que faltarem entram no mais protetivo. */
-export const completePolicy = (p: CountryPolicy): CountryPolicy =>
-  withAgeVerificationRule(withLegalRules(withAgeRules(p)));
+export const completePolicy = (p: CountryPolicy, key?: PolicyKey): CountryPolicy =>
+  withAgeVerificationRule(withLegalRules(withAgeRules(p)), key);
 
 export type PolicyIssue = { path: string; message: string };
 
@@ -665,11 +668,11 @@ export function resolvePolicy(
   };
   const chosen = pick();
   if (!chosen) return null;
-  const chosenPolicy = completePolicy(policies.get(chosen.key)!);
+  const chosenPolicy = completePolicy(policies.get(chosen.key)!, chosen.key);
   // a DEFAULT nunca protege menos que a ficha do país principal, que valia antes dela
   const base =
     chosen.key === DEFAULT_POLICY_KEY && primary && policies.has(primary)
-      ? strictestOf(chosenPolicy, completePolicy(policies.get(primary)!))
+      ? strictestOf(chosenPolicy, completePolicy(policies.get(primary)!, primary))
       : chosenPolicy;
   // o endurecimento do cliente vale para o país do torcedor; se o cliente não marcou esse país (ou caiu no
   // fallback), vale o do país principal, para o torcedor de fora não escapar do que o cliente endureceu

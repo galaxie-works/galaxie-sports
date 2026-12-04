@@ -188,7 +188,7 @@ export async function getEngageModules(
   ]);
   // ficha sem o campo segue a entidade (LLC desligada), como na API
   const unavailableIn = policies
-    .filter((p) => !completePolicy(p.policy).galaxieAgeVerification)
+    .filter((p) => !completePolicy(p.policy, p.country).galaxieAgeVerification)
     .map((p) => p.country);
   const byKey = new Map(saved.map((r) => [r.key, r.value]));
   const defs = moduleLimits();

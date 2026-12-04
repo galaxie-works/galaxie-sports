@@ -193,9 +193,31 @@ describe('ficha usada pelo torcedor', () => {
 });
 
 describe('verificação de idade da Galaxie por país (#1857)', () => {
-  it('desligada nos EUA, no Canadá e na DEFAULT (LLC); ligada na Ltda', () => {
+  it('desligada nos EUA e no Canadá; ligada na Ltda e na DEFAULT', () => {
     for (const [key, p] of Object.entries(INITIAL_COUNTRY_POLICIES))
-      expect(p.galaxieAgeVerification, key).toBe(p.entity === 'ltda');
+      expect(p.galaxieAgeVerification, key).toBe(key !== 'US' && key !== 'CA');
+  });
+
+  it('DEFAULT gravada sem o campo continua ligada: o torcedor europeu ainda comprova a idade', () => {
+    const { galaxieAgeVerification: _d, ...oldDefault } = INITIAL_COUNTRY_POLICIES[DEFAULT_POLICY_KEY]!;
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    const stored = new Map<string, CountryPolicy>([
+      [DEFAULT_POLICY_KEY, oldDefault as CountryPolicy],
+      ['US', oldUs as CountryPolicy],
+      ['BR', oldBr as CountryPolicy],
+    ]);
+    const br = [{ country: 'BR', primary: true }];
+    expect(resolvePolicy('DE', stored, br)!.policy.galaxieAgeVerification).toBe(true);
+    expect(resolvePolicy('US', stored, br)!.policy.galaxieAgeVerification).toBe(false);
+    // cliente da LLC: o de fora segue a ficha do país principal, desligada
+    expect(
+      resolvePolicy('DE', stored, [{ country: 'US', primary: true }])!.policy.galaxieAgeVerification,
+    ).toBe(false);
+    // entidade desconhecida não liga
+    expect(
+      completePolicy({ ...(oldBr as CountryPolicy), entity: 'xx' as 'ltda' }).galaxieAgeVerification,
+    ).toBe(false);
   });
 
   it('ficha gravada sem o campo segue a entidade; com o campo, vale o campo (religar sem deploy)', () => {
