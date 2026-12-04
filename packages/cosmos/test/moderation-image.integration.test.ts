@@ -342,7 +342,7 @@ describe('triagem local antes da Cosmos (#1025)', () => {
     expect(c?.hiddenAt).toBeNull();
   });
 
-  it('provedor que não lê imagem: fila humana, sem chamar o modelo', async () => {
+  it('DeepSeek gravada (não lê imagem e não recebe dado pessoal): a chamada vai para a Anthropic (#1854)', async () => {
     await db.execute(
       sql`update cosmos.function_def set provider = 'deepseek' where name = ${IMAGE_MODERATION_FUNCTION}`,
     );
@@ -350,8 +350,8 @@ describe('triagem local antes da Cosmos (#1025)', () => {
       const t = await newTenant(10_000);
       const client = fakeClient(verdict('none', 0));
       const o = await moderateImage(db, image(t), { client, env, settings, ceiling, screen: null });
-      expect(o).toMatchObject({ visible: false, fallback: 'unavailable' });
-      expect(client.requests).toHaveLength(0);
+      expect(o.by).toBe('cosmos');
+      expect(client.requests).toHaveLength(1);
     } finally {
       await withFunction();
     }

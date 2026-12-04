@@ -6,6 +6,7 @@ import {
   ASSISTANT_FUNCTION,
   ASSISTANT_STREAMERS,
   COSMOS_PROVIDERS,
+  cosmosFunctionHasPersonalData,
   FILE_FUNCTIONS,
   activeFunction,
   defaultModelFor,
@@ -167,8 +168,9 @@ describe('provedor e modelo por função (#1088)', () => {
   });
 
   it('o assistente só salva com provedor que ele sabe chamar; os outros aparecem indisponíveis', async () => {
-    const sem = COSMOS_PROVIDERS.filter((p) => !ASSISTANT_STREAMERS[p]);
-    const com = COSMOS_PROVIDERS.filter((p) => ASSISTANT_STREAMERS[p]);
+    // dado pessoal (#1854): a DeepSeek tem chamador, mas não serve ao assistente
+    const sem = COSMOS_PROVIDERS.filter((p) => !ASSISTANT_STREAMERS[p] || p === 'deepseek');
+    const com = COSMOS_PROVIDERS.filter((p) => ASSISTANT_STREAMERS[p] && p !== 'deepseek');
     const def = { name: ASSISTANT_FUNCTION, minCredits: 0.001, permission: 'cosmos.assistant' };
     for (const provider of sem)
       await expectCode(upsertFunctionDef(db, { ...def, provider }), 'provider_unavailable');
@@ -179,6 +181,8 @@ describe('provedor e modelo por função (#1088)', () => {
     const free = (await listFunctionDefs(db)).find(
       (f) => f.name !== ASSISTANT_FUNCTION && !FILE_FUNCTIONS.includes(f.name),
     );
-    expect(free?.callable).toEqual([...COSMOS_PROVIDERS]);
+    expect(free?.callable).toEqual(
+      COSMOS_PROVIDERS.filter((p) => !cosmosFunctionHasPersonalData(free!.name) || p !== 'deepseek'),
+    );
   });
 });

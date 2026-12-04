@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI_FUNCTIONS,
+  COSMOS_FUNCTIONS_WITH_PERSONAL_DATA,
+  COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
   aiFunctionProblem,
+  personalDataFallback,
   aiProvidersInUse,
   providersFor,
   resolveAiFunction,
@@ -68,5 +71,25 @@ describe('funções de IA com provedor e modelo próprios (#1439)', () => {
     const env = { AI_PROVIDER: 'openai', AI_CONTEXT_PROVIDER: 'anthropic' };
     expect(aiProvidersInUse(env).sort()).toEqual(['anthropic', 'gemini', 'openai']);
     expect(aiProvidersInUse(env, ['curator'])).toEqual(['openai']);
+  });
+});
+
+describe('dado pessoal fora da DeepSeek (#1854)', () => {
+  it('função com dado pessoal não oferece a DeepSeek; as internas de hoje não mandam dado pessoal', () => {
+    expect(providersFor({ web: false, personalData: true })).toEqual(['openai', 'anthropic', 'gemini']);
+    expect(providersFor({ web: false, personalData: false })).toContain('deepseek');
+    // texto esportivo, pesquisa de direitos, grade e canais: a DeepSeek segue disponível onde não pesquisa
+    for (const f of AI_FUNCTIONS) expect(f.personalData, f.id).toBe(false);
+  });
+
+  it('as listas da Cosmos não se cruzam', () => {
+    for (const name of COSMOS_FUNCTIONS_WITH_PERSONAL_DATA)
+      expect(COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA, name).not.toContain(name);
+  });
+
+  it('a troca vai para a Anthropic, depois a OpenAI, pela chave', () => {
+    expect(personalDataFallback(() => true)).toBe('anthropic');
+    expect(personalDataFallback((p) => p === 'openai')).toBe('openai');
+    expect(personalDataFallback(() => false)).toBe('anthropic');
   });
 });

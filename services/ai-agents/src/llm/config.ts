@@ -114,7 +114,11 @@ export function functionLlmEnv(id: AiFunctionId, env: Env = process.env): Env {
   const problem = aiFunctionProblem(env, id);
   if (problem) throw new LlmError(problem, 'config', false);
   const fn = aiFunction(id);
-  const { provider, model } = resolveAiFunction(env, id);
+  const { provider, model, replaced } = resolveAiFunction(env, id);
+  if (replaced)
+    console.warn(
+      `[ia] ${fn.providerKey}: ${replaced} não recebe dado pessoal (#1854); a função ${id} usa ${provider}.`,
+    );
   const modelKey = TIER_MODEL_KEY[fn.tier];
   const current = env.AI_PROVIDER?.trim().toLowerCase() || 'openai';
   if (provider === current) return model ? { ...env, [modelKey]: model } : env;
