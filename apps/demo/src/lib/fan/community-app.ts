@@ -42,6 +42,17 @@ export async function requestCommunityHandoff(
   if (res.status !== 201) return { ok: false, reason: 'unavailable' };
   const body = (await res.json().catch(() => null)) as { data?: { url?: unknown } } | null;
   const url = body?.data?.url;
-  if (typeof url !== 'string' || !url.startsWith('https://')) return { ok: false, reason: 'unavailable' };
+  if (typeof url !== 'string' || !isAppUrl(url)) return { ok: false, reason: 'unavailable' };
   return { ok: true, url };
+}
+
+/** https; http só no `*.localhost` do dev (`COMMUNITY_APP_DOMAIN=localhost:3100`). */
+export function isAppUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    if (u.username || u.password) return false;
+    return u.protocol === 'https:' || (u.protocol === 'http:' && /(^|\.)localhost$/.test(u.hostname));
+  } catch {
+    return false;
+  }
 }
