@@ -135,6 +135,25 @@ describe('tabela nos outros esportes', () => {
       if (!sportProfile(sport).draws) expect(rows.every((r) => r.drawn === 0)).toBe(true);
     }
   });
+
+  it('o que está em jogo e o cenário da prévia não falam de futebol nos outros esportes (#1790)', () => {
+    const football = /rebaixamento|Z-4|G-4|pênaltis|pontos de vantagem|gols?\b/i;
+    for (const sport of TEAM_SPORTS.filter((s) => s !== 'football')) {
+      const f = createPreviewFixtures(new Date(), sport);
+      const texts = [
+        ...f.events.flatMap((e) => [
+          ...(e.stakes ?? []).map((s) => s.text['pt-BR']),
+          ...e.participants.flatMap((p) => (p.fan_tags ?? []).map((t) => t.text['pt-BR'])),
+        ]),
+        ...Object.values(f.contexts).flatMap((c) => c.data.map((d) => d.text)),
+      ];
+      expect(texts.length).toBeGreaterThan(0);
+      for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
+    }
+    // o futebol segue com o roteiro original
+    const later = createPreviewFixtures(new Date(), 'football').events[1]!;
+    expect((later.stakes ?? []).map((s) => s.text['pt-BR'])).toContain('Precisa pontuar para sair do Z-4');
+  });
 });
 
 describe('placar nos outros esportes', () => {

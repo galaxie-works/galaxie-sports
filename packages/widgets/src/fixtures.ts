@@ -265,9 +265,11 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
   const events = f.events.map((e, i) => sportifyEvent(e, sport, i));
   const live = events[0]!;
+  neutralStakes(events[1]!);
   return {
     ...f,
     events,
+    contexts: { ...f.contexts, ...neutralContexts(now) },
     standings: sportifyStandings(f.standings, sport),
     h2h: {
       ...f.h2h,
@@ -495,6 +497,74 @@ function footballFixtures(now: Date): PreviewFixtures {
   const h2h = previewH2h(now);
   const teamEvents = previewTeamEvents(now, events[0]!);
   return { events, standings, whereToWatch, contexts, related, h2h, teamEvents };
+}
+
+/**
+ * Fora do futebol não há G-4, Z-4 nem rebaixamento (#1790): o jogo mais tarde fala em liderança e
+ * fase final, que valem para as ligas com playoffs (NBA, NHL, MLB) e para as de pontos corridos.
+ */
+function neutralStakes(later: GsEvent): void {
+  later.participants[0] = {
+    ...later.participants[0]!,
+    fan_tags: [
+      { code: 'in_title_race', priority: 15, text: { 'pt-BR': 'Na briga pela liderança' } },
+      { code: 'can_reach_playoffs', priority: 40, text: { 'pt-BR': 'De olho na fase final' } },
+    ],
+  };
+  later.participants[1] = {
+    ...later.participants[1]!,
+    fan_tags: [
+      { code: 'playoff_spot_at_risk', priority: 20, text: { 'pt-BR': 'Na luta por vaga na fase final' } },
+    ],
+  };
+  later.stakes = [
+    stake('home', TEAMS.serra.id, 'win_takes_lead', 'Com vitória, assume a liderança'),
+    stake('home', TEAMS.serra.id, 'unbeaten_home', 'Invicto em casa há 8 jogos'),
+    stake(
+      'away',
+      TEAMS.litoral.id,
+      'needs_win_playoff_spot',
+      'Precisa vencer para seguir na briga pela fase final',
+    ),
+    stake('both', null, 'derby_bragging', 'Vale a melhor campanha no clássico do ano'),
+  ];
+}
+
+/** Cenário e resumo sem pontos, pênaltis nem rebaixamento, para os esportes fora do futebol. */
+function neutralContexts(now: Date): Record<string, EventContext> {
+  const ctx = (event_id: string, data: EventContext['data']): EventContext => ({
+    event_id,
+    locale: 'pt-BR',
+    data,
+  });
+  return {
+    [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
+      contextText(
+        'scenario',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul precisando vencer para se isolar na ponta. O Estrela venceu os últimos cinco jogos e chega embalado.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.scheduledEvent]: ctx(PREVIEW_IDS.scheduledEvent, [
+      contextText(
+        'scenario',
+        'O Atlético Serra assume a liderança se vencer o clássico e o Aurora tropeçar. Do outro lado, o União Litoral precisa vencer para seguir na briga por vaga na fase final: perdeu três dos últimos quatro jogos fora de casa.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.finishedEvent]: ctx(PREVIEW_IDS.finishedEvent, [
+      contextText(
+        'scenario',
+        'Real Planalto e Sporting Vale decidem a vaga na final da Liga Exemplo.',
+        new Date(now.getTime() - 6 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'O Real Planalto está na final depois de eliminar o Sporting Vale na semifinal.',
+        now,
+      ),
+    ]),
+  };
 }
 
 function stake(
