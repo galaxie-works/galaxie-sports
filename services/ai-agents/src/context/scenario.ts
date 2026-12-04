@@ -94,6 +94,11 @@ export interface ScenarioFacts {
   };
   history?: ScenarioHistory;
   league?: {
+    /**
+     * `points`: tabela de pontos (futebol, NHL). `record`: tabela por campanha (NFL, MLB, NBA), sem pontos para o
+     * torcedor; `rank` é a posição na tabela, não a seed dos playoffs (#1776).
+     */
+    ranking: 'points' | 'record';
     teams_in_table: number;
     home: ScenarioLeagueRow;
     away: ScenarioLeagueRow;
@@ -113,7 +118,10 @@ export interface ScenarioDistances {
 
 export interface ScenarioLeagueRow {
   rank: number;
-  points: number;
+  /** Fora quando a tabela não é de pontos (`league.ranking = 'record'`). */
+  points?: number;
+  /** Campanha (vitórias, derrotas, empates) quando a tabela é por campanha (NFL, MLB, NBA). */
+  record?: { won: number; lost: number; tied: number };
   played: number;
   remaining: number | null;
   distances?: ScenarioDistances;
@@ -227,8 +235,18 @@ export function buildScenarioFacts(
   const lg = result.league;
   if (lg) {
     const chosen = scenarioStakes(result);
+    const ranking = byRecord(result) ? 'record' : 'points';
     const row = (side: 'home' | 'away', id: string, remaining: number | null): ScenarioLeagueRow => {
       const r = lg.rows.find((x) => x.teamId === id)!;
+      if (ranking === 'record') {
+        // sem pontos nem distância em pontos: "26 pontos" de um 13-4 não existe para o fã (#1776)
+        return {
+          rank: r.rank,
+          ...(r.record ? { record: { won: r.record.won, lost: r.record.lost, tied: r.record.drawn } } : {}),
+          played: r.played,
+          remaining,
+        };
+      }
       const distances = distancesOf(side, chosen, lg.salience?.[side], locales);
       return {
         rank: r.rank,
@@ -239,12 +257,22 @@ export function buildScenarioFacts(
       };
     };
     facts.league = {
+      ranking,
       teams_in_table: lg.teams,
       home: row('home', core.home.id, lg.remaining.home),
       away: row('away', core.away.id, lg.remaining.away),
     };
   }
   return facts;
+}
+
+/**
+ * Tabela por campanha (NFL, MLB, NBA): os pontos do motor são 2V+E ou só vitórias, números que o torcedor não
+ * conhece. O texto fala em campanha.
+ */
+function byRecord(result: Pick<EventStakes, 'rules'>): boolean {
+  const st = result.rules?.standings;
+  return !!st && (st.pointsFromRecord === true || st.order === 'win_percentage');
 }
 
 /** Fatos citáveis no texto do locale (validador). */
@@ -283,6 +311,8 @@ export function scenarioFactSheet(
   if (facts.league) {
     for (const r of [facts.league.home, facts.league.away]) {
       b.number(r.rank, r.points, r.played, r.remaining);
+      // a campanha "13-4" tem o formato de um placar
+      if (r.record) b.number(r.record.won, r.record.lost, r.record.tied).score(r.record.won, r.record.lost);
       const d = r.distances;
       b.number(d?.to_leader, d?.above_relegation_zone, ...(d?.to_zone ?? []).map((z) => z.points));
       for (const z of d?.to_zone ?? []) b.name(z.zone[locale]);
@@ -413,6 +443,9 @@ export function scenarioSystemPrompt(): string {
     '- `league`: posição, pontos, jogos e jogos restantes de cada time; `distances` (quando houver) = distância em',
     '  pontos de cada briga que importa: `to_leader` (atrás do líder), `above_relegation_zone` (acima do primeiro',
     '  time na zona de rebaixamento; 0 = já está nela), `to_zone` (atrás do último time dentro da vaga).',
+    '- `league.ranking = "record"` (NFL, MLB, NBA): a tabela é por campanha, sem pontos. Cite a campanha',
+    '  (`record`: vitórias, derrotas e empates, ex.: "13-4") e nunca fale em pontos. `rank` é a posição na',
+    '  tabela da conferência ou liga, não a seed dos playoffs: não a chame de seed nem de cabeça de chave.',
     '- `stakes` traz só o que é relevante para cada time (até 3). Não fale de brigas que não estão nos stakes',
     '  (ex.: não diga que um time "luta contra o rebaixamento" se nenhum stake dele trata disso).',
     '- `stakes[].labels[locale]`: o significado exato de cada código. Reescreva com naturalidade, sem mudar a',
