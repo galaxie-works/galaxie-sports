@@ -122,6 +122,7 @@ export const PERSONAL_DATA_FALLBACK_PROVIDERS: readonly AiProvider[] = ['anthrop
 /** Funções da Cosmos sem dado pessoal: as únicas que podem usar a DeepSeek. */
 export const COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA: readonly string[] = [
   'channels.import', // lista de canais do cliente (PDF ou print)
+  'chat.host_summary', // resumo do jogo na sala (só lances do jogo, nada dos torcedores)
   'lineup.review', // grade das operadoras
   'match.text', // texto do jogo
   'theme.from_brandbook', // manual da marca

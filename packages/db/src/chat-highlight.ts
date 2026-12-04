@@ -481,3 +481,163 @@ export async function closeCosmosPolls(
   for (const r of rows) await notifyRoomPoll(db, r.tenant_id, r.id);
   return rows.length;
 }
+
+// ---------------------------------------------------------------- resumo da Cosmos anfitriã (#1828 parte 3)
+
+/** Chave do resumo da Cosmos de um momento (intervalo, fim): um por sala, ao lado do destaque com a frase pronta. */
+export const cosmosSummaryKey = (sourceKey: string) => `summary:${sourceKey}`;
+
+/** Sala que pode receber o resumo: o cliente e o idioma padrão dele. */
+export interface CosmosSummaryRoom {
+  tenantId: string;
+  locale: string | null;
+}
+
+/**
+ * Salas do jogo em que a Cosmos é anfitriã agora (as regras do destaque) e que ainda não têm a vez deste momento com
+ * estes fatos. É a lista de quem pode pagar uma chamada ao modelo; cada sala ainda toma a vez (`claimCosmosSummary`)
+ * antes de chamar.
+ */
+export async function cosmosSummaryRooms(
+  db: Db,
+  input: { eventId: string; kind: string; sourceKey: string; factsHash: string },
+): Promise<CosmosSummaryRoom[]> {
+  const result = await db.execute<{ tenant_id: string; default_locale: string | null }>(sql`
+    select t.id as tenant_id, t.default_locale
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and not exists (
+         select 1 from chat.cosmos_summary s
+          where s.tenant_id = t.id and s.event_id = ${input.eventId}::uuid and s.source_key = ${input.sourceKey}
+            and s.facts_hash = ${input.factsHash})
+       -- o resumo que a equipe tirou do ar não volta: nem chama o modelo (não cobra um resumo que não sai)
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid
+            and h.cosmos_key = ${cosmosSummaryKey(input.sourceKey)}
+            and h.removed_at is not null and h.removed_by <> ${COSMOS_HOST})
+     order by t.id`);
+  return [...result].map((r) => ({ tenantId: r.tenant_id, locale: r.default_locale }));
+}
+
+/**
+ * Toma a vez da sala neste momento, com estes fatos, ANTES da chamada ao modelo: duas cópias da API que acham o
+ * momento novo ao mesmo tempo não cobram duas vezes. Fatos diferentes (lance corrigido) tomam a vez de novo. true se
+ * esta chamada ficou com a vez.
+ */
+export async function claimCosmosSummary(
+  db: Db,
+  input: { tenantId: string; eventId: string; sourceKey: string; factsHash: string },
+): Promise<boolean> {
+  const result = await db.execute(sql`
+    insert into chat.cosmos_summary (tenant_id, event_id, source_key, facts_hash)
+    values (${input.tenantId}::uuid, ${input.eventId}::uuid, ${input.sourceKey}, ${input.factsHash})
+    on conflict (tenant_id, event_id, source_key) do update
+       set facts_hash = excluded.facts_hash, claimed_at = now()
+     where chat.cosmos_summary.facts_hash <> excluded.facts_hash
+    returning 1`);
+  return [...result].length > 0;
+}
+
+/**
+ * A vez da sala ainda é destes fatos? Conferido logo antes de cada chamada ao modelo: com muitas salas na fila, uma
+ * correção que chegou no meio já tomou a vez com os fatos novos, e a sala que ainda esperava não paga um resumo velho.
+ */
+export async function cosmosSummaryClaimed(
+  db: Db,
+  input: { tenantId: string; eventId: string; sourceKey: string; factsHash: string },
+): Promise<boolean> {
+  const result = await db.execute(sql`
+    select 1 from chat.cosmos_summary
+     where tenant_id = ${input.tenantId}::uuid and event_id = ${input.eventId}::uuid
+       and source_key = ${input.sourceKey} and facts_hash = ${input.factsHash}`);
+  return [...result].length > 0;
+}
+
+/** Fila do resumo de um momento (até o fim da transação): tomar a vez, tirar do ar e publicar não se cruzam. */
+export const lockCosmosSummary = (db: Db, eventId: string, sourceKey: string) =>
+  lockCosmosKey(db, eventId, cosmosSummaryKey(sourceKey));
+
+/** Momentos do jogo que já tiveram resumo (a correção de um lance pode deixá-los velhos). */
+export async function cosmosSummaryMoments(db: Db, eventId: string): Promise<string[]> {
+  const result = await db.execute<{ source_key: string }>(sql`
+    select distinct source_key from chat.cosmos_summary where event_id = ${eventId}::uuid`);
+  return [...result].map((r) => r.source_key);
+}
+
+/**
+ * Tira do ar os resumos deste momento escritos com outros fatos (um lance mudou depois): o resumo novo entra no lugar,
+ * e sem saldo a sala fica só com o destaque do lance, nunca com um placar velho. Só os da Cosmos. Rode numa transação.
+ */
+export async function retireStaleCosmosSummaries(
+  db: Db,
+  input: { eventId: string; sourceKey: string; factsHash: string },
+): Promise<number> {
+  const key = cosmosSummaryKey(input.sourceKey);
+  await lockCosmosKey(db, input.eventId, key);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    update chat.room_highlight h
+       set removed_at = now(), removed_by = ${COSMOS_HOST}
+     where h.event_id = ${input.eventId}::uuid and h.cosmos_key = ${key}
+       and h.posted_by = ${COSMOS_HOST} and h.removed_at is null
+       and not exists (
+         select 1 from chat.cosmos_summary s
+          where s.tenant_id = h.tenant_id and s.event_id = h.event_id and s.source_key = ${input.sourceKey}
+            and s.facts_hash = ${input.factsHash})
+    returning h.tenant_id, h.id`);
+  const rows = [...result];
+  for (const r of rows)
+    await notify(db, { tenantId: r.tenant_id, fixtureId: input.eventId, highlightId: r.id, removed: true });
+  return rows.length;
+}
+
+/**
+ * Publica o resumo que a Cosmos escreveu para um cliente (um por momento e sala; o de fatos novos toma o lugar do
+ * velho). Confere de novo as regras da sala (a equipe pode ter agido enquanto o modelo escrevia), que o momento ainda
+ * está gravado e que a vez ainda é destes fatos (a correção que chegou durante a chamada não deixa sair o resumo
+ * velho). O resumo que a equipe tirou do ar não volta. Devolve o id do destaque, ou null se não publicou. Rode numa
+ * transação (o aviso ao stream sai no commit).
+ */
+export async function postCosmosSummary(
+  db: Db,
+  input: {
+    tenantId: string;
+    eventId: string;
+    kind: string;
+    sourceKey: string;
+    factsHash: string;
+    minute: number | null;
+    body: string;
+  },
+): Promise<string | null> {
+  const body = input.body.trim().slice(0, ROOM_HIGHLIGHT_MAX);
+  if (!body) return null;
+  const key = cosmosSummaryKey(input.sourceKey);
+  await lockCosmosKey(db, input.eventId, key);
+  const minute = validMinute(input.minute);
+  const [row] = await db.execute<{ id: string }>(sql`
+    insert into chat.room_highlight as h (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
+    select t.id, ${input.eventId}::uuid, ${body},
+           coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
+           ${minute}, ${COSMOS_HOST}, ${key}
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and t.id = ${input.tenantId}::uuid
+       and exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey})
+       and exists (
+         select 1 from chat.cosmos_summary s
+          where s.tenant_id = t.id and s.event_id = ${input.eventId}::uuid and s.source_key = ${input.sourceKey}
+            and s.facts_hash = ${input.factsHash})
+    on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do update
+       set body = excluded.body, minute = excluded.minute, removed_at = null, removed_by = null
+     where h.posted_by = ${COSMOS_HOST} and (h.removed_at is null or h.removed_by = ${COSMOS_HOST})
+    returning id`);
+  if (!row) return null;
+  await notify(db, {
+    tenantId: input.tenantId,
+    fixtureId: input.eventId,
+    highlightId: row.id,
+    removed: false,
+  });
+  return row.id;
+}

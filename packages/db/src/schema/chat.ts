@@ -253,6 +253,25 @@ export const chatGameMessage = chat.table(
   ],
 );
 
+/**
+ * Resumo da Cosmos anfitriã no intervalo e no fim (#1828 parte 3): a vez de cada sala e momento, tomada ANTES da
+ * chamada ao modelo (duas cópias da API que acham o momento novo não cobram duas vezes). `facts_hash` são os fatos que o
+ * resumo leu: a correção de um lance muda o hash, o resumo velho sai do ar e a Cosmos escreve outro.
+ */
+export const chatCosmosSummary = chat.table(
+  'cosmos_summary',
+  {
+    tenantId: tenantRef(),
+    /** `core.event.id`, sem chave estrangeira. */
+    eventId: uuid('event_id').notNull(),
+    /** Chave da mensagem do jogo do momento (`status:...`). */
+    sourceKey: text('source_key').notNull(),
+    factsHash: text('facts_hash').notNull(),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: 'cosmos_summary_pkey', columns: [t.tenantId, t.eventId, t.sourceKey] })],
+);
+
 /** Um minuto de pico de conversa no relatório de fim de jogo, colado ao lance mais perto (se houve). */
 export interface ChatRoomMoment {
   /** Início do minuto (ISO). */
