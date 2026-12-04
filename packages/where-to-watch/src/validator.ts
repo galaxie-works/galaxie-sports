@@ -403,7 +403,13 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
       if (ev.stance === 'denies') g.denials.set(ev.url, evidence);
       else {
         // fonte do jogo: trecho achado agora, ou achado antes e não perdido, numa página que cita a emissora
-        if (ev.mentionsBroadcaster !== false && ((verified && !lost) || ev.excerptFound === true))
+        // e não perdeu o confronto; a fonte da própria linha de direitos (página da temporada) não conta
+        if (
+          !rightsUrls.has(ev.url) &&
+          ev.mentionsBroadcaster !== false &&
+          ev.matchOnPage !== false &&
+          ((verified && !lost) || ev.excerptFound === true)
+        )
           g.gameSource = true;
         const prev = g.support.get(ev.url);
         if (!prev || prev.score < score) g.support.set(ev.url, evidence);

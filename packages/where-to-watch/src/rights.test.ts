@@ -379,9 +379,23 @@ describe('validador — candidatas da tabela de direitos', () => {
         { excerptFound: false },
         { excerptVerified: true, excerptFound: false },
         { excerptFound: true, mentionsBroadcaster: false },
-        { excerptFound: true, accessible: false },
+        // página da temporada com o trecho, mas sem o confronto
+        { excerptFound: true, matchOnPage: false },
       ])
         expect(run([gameSource(over)]).options[0]).toMatchObject({ status: 'probable' });
+    });
+
+    it('a fonte da própria linha de direitos, citada pelo LLM, não vale como fonte do jogo', () => {
+      const dir = exclusive();
+      const url = dir.rightsFor('liga-x', KICKOFF)!.sources[0]!;
+      expect(run([gameSource({ url, excerptFound: true })]).options[0]).toMatchObject({
+        status: 'probable',
+      });
+    });
+
+    it('fonte verificada que nega o jogo não confirma', () => {
+      const [o] = run([gameSource({ excerptFound: true, stance: 'denies' })]).options;
+      expect(o?.status).not.toBe('confirmed');
     });
 
     it('direito não exclusivo continua como hoje: fonte do jogo confirma sem trecho verificado', () => {
