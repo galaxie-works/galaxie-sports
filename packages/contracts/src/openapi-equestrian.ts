@@ -21,35 +21,35 @@ import {
 import { getOp } from './openapi-ops.js';
 
 const withDescription = <T extends object>(op: T, description: string) => ({ ...op, description });
-const TAG = 'Hipismo';
+const TAG = 'Equestrian';
 const e404 = [400, 401, 403, 404, 429] as (400 | 401 | 403 | 404 | 429)[];
 const RULES =
-  ' Classificação geral e rodada são registros distintos; `null` é "não publicado" (nunca zero); cada linha traz ' +
-  '`source`. A categoria está fora da oferta comercial enquanto o licenciamento não é concluído (`notice`).';
+  ' Overall results and rounds are separate records; `null` means "not published" (never zero); each row ' +
+  'carries `source`. Not yet commercially available while licensing is in progress (`notice`).';
 
 /** Hipismo (docs/13-hipismo.md §5) — módulo `core_data`. */
 export function equestrianPaths(): ZodOpenApiPathsObject {
   return {
     '/v1/equestrian/overview': {
       get: withDescription(
-        getOp('Resumo do hipismo: cobertura, destaques e provas recentes', TAG, EqOverview, {
+        getOp('Equestrian summary: coverage, highlights and recent competitions', TAG, EqOverview, {
           query: LocaleQuery,
         }),
-        'Cobertura por país e por tipo de histórico, destaques da América Latina, provas recentes e campeonatos com ' +
-          'rodadas documentadas.' +
+        'Coverage by country and type of history, Latin American highlights, recent competitions and ' +
+          'championships with documented rounds.' +
           RULES,
       ),
     },
     '/v1/equestrian/athletes': {
       get: withDescription(
-        getOp('Cavaleiros e amazonas', TAG, page(EqAthleteSummary), { query: EqAthletesQuery }),
-        'Busca por nome ou ID FEI, filtro por país (representação atual) e por cobertura do histórico.' +
+        getOp('Riders', TAG, page(EqAthleteSummary), { query: EqAthletesQuery }),
+        'Search by name or FEI ID, filter by country (current representation) and by history coverage.' +
           RULES,
       ),
     },
     '/v1/equestrian/athletes/{id}': {
       get: getOp(
-        'Perfil do atleta, cavalos, rankings e cobertura',
+        'Athlete profile, horses, rankings and coverage',
         TAG,
         EqAthleteDetail,
         { path: EqIdParams, query: LocaleQuery },
@@ -57,11 +57,11 @@ export function equestrianPaths(): ZodOpenApiPathsObject {
       ),
     },
     '/v1/equestrian/horses': {
-      get: getOp('Cavalos', TAG, page(EqHorseSummary), { query: EqHorsesQuery }),
+      get: getOp('Horses', TAG, page(EqHorseSummary), { query: EqHorsesQuery }),
     },
     '/v1/equestrian/horses/{id}': {
       get: getOp(
-        'Ficha do cavalo, proprietários e cavaleiros',
+        'Horse record, owners and riders',
         TAG,
         EqHorseDetail,
         { path: EqIdParams, query: LocaleQuery },
@@ -70,34 +70,34 @@ export function equestrianPaths(): ZodOpenApiPathsObject {
     },
     '/v1/equestrian/results': {
       get: withDescription(
-        getOp('Histórico de resultados (classificações gerais)', TAG, page(EqResult), {
+        getOp('Results history (overall results)', TAG, page(EqResult), {
           query: EqResultsQuery,
         }),
-        'Filtros por atleta, cavalo, prova, país do conjunto ou do concurso, período, nível e status. Ordenado do mais ' +
-          'recente para o mais antigo.' +
+        'Filters by athlete, horse, competition, country of the combination or of the show, period, ' +
+          'level and status. Ordered from most recent to oldest.' +
           RULES,
       ),
     },
     '/v1/equestrian/competitions': {
-      get: getOp('Provas', TAG, page(EqCompetitionSummary), { query: EqCompetitionsQuery }),
+      get: getOp('Competitions', TAG, page(EqCompetitionSummary), { query: EqCompetitionsQuery }),
     },
     '/v1/equestrian/competitions/{id}': {
       get: withDescription(
         getOp(
-          'Prova e classificação',
+          'Competition and results',
           TAG,
           EqCompetitionDetail,
           { path: EqIdParams, query: LocaleQuery },
           e404,
         ),
-        'Classificação da prova. Quando a lista completa não foi lida, só os conjuntos presentes na base aparecem e ' +
-          '`completeness.all_entries_observed` é false.',
+        'Competition results. When the full list has not been read, only the combinations in the ' +
+          'database appear and `completeness.all_entries_observed` is false.',
       ),
     },
     '/v1/equestrian/championships/{key}': {
       get: withDescription(
         getOp(
-          'Rodadas documentadas e equipes de um campeonato',
+          'Documented rounds and teams of a championship',
           TAG,
           EqChampionship,
           {
@@ -106,14 +106,15 @@ export function equestrianPaths(): ZodOpenApiPathsObject {
           },
           e404,
         ),
-        'Rodadas/etapas observadas em documentos oficiais (ex.: athens_2004_jumping, jerez_2002_jumping), equipes e ' +
-          'divergências entre fontes.',
+        'Rounds/legs observed in official documents (e.g. athens_2004_jumping, jerez_2002_jumping), ' +
+          'teams and discrepancies between sources.',
       ),
     },
     '/v1/equestrian/rankings': {
       get: withDescription(
-        getOp('Posições observadas em rankings', TAG, list(EqRankingObservation), { query: LocaleQuery }),
-        'Observações pontuais (sem edição inferida quando a fonte não a mostra); não é o ranking completo.',
+        getOp('Positions observed in rankings', TAG, list(EqRankingObservation), { query: LocaleQuery }),
+        'Point-in-time observations (no edition is inferred when the source does not show it); this is ' +
+          'not the full ranking.',
       ),
     },
   };

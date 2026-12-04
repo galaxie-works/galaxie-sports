@@ -20,12 +20,12 @@ export const MirrorEnvelope = z
     paging: z.object({ current: z.number().int(), total: z.number().int() }).optional(),
     response: z.unknown(),
   })
-  .meta({ id: 'MirrorEnvelope', description: 'Mesmo envelope da api-sports.' });
+  .meta({ id: 'MirrorEnvelope', description: 'Same envelope as the mirrored format.' });
 export type MirrorEnvelope = z.infer<typeof MirrorEnvelope>;
 
 export const MirrorParams = z.object({
   sport: z.enum(MIRROR_SPORTS),
   endpoint: z
     .string()
-    .meta({ description: 'Endpoint do fornecedor sem a barra inicial.', example: 'fixtures' }),
+    .meta({ description: 'Mirrored endpoint without the leading slash.', example: 'fixtures' }),
 });

@@ -24,9 +24,9 @@ export const SIDELINED_SOURCES = ['match', 'history'] as const;
 
 const SidelinedTeamRef = z
   .object({
-    id: z.uuid().nullable().meta({ description: 'null quando o time ainda não está no core.' }),
+    id: z.uuid().nullable().meta({ description: 'null when the team is not in the database yet.' }),
     name: z.string().nullable(),
-    side: z.enum(['home', 'away']).nullable().meta({ description: 'Lado no jogo (só na rota do evento).' }),
+    side: z.enum(['home', 'away']).nullable().meta({ description: 'Side in the match (event route only).' }),
     logo: AssetUrl,
   })
   .meta({ id: 'SidelinedTeamRef' });
@@ -34,27 +34,31 @@ const SidelinedTeamRef = z
 export const SidelinedPlayer = z
   .object({
     person: z.object({
-      id: z.uuid().nullable().meta({ description: 'null quando o jogador ainda não está no core.' }),
+      id: z.uuid().nullable().meta({ description: 'null when the player is not in the database yet.' }),
       name: z.string().meta({ example: 'Gabriel Barbosa' }),
       photo: AssetUrl,
     }),
-    position: z.string().nullable().meta({ description: 'Posição no elenco atual.', example: 'Attacker' }),
-    number: z.number().int().nullable().meta({ description: 'Camisa no elenco atual.' }),
+    position: z
+      .string()
+      .nullable()
+      .meta({ description: 'Position in the current squad.', example: 'Attacker' }),
+    number: z.number().int().nullable().meta({ description: 'Shirt number in the current squad.' }),
     status: z.enum(SIDELINED_STATUSES),
     category: z.enum(SIDELINED_CATEGORIES),
     reason: z
       .string()
       .nullable()
-      .meta({ description: 'Motivo como o fornecedor escreve.', example: 'Hamstring Injury' }),
+      .meta({ description: 'Reason as written by the source.', example: 'Hamstring Injury' }),
     reason_label: z.string().nullable().meta({
-      description: 'Motivo no locale pedido (os mais comuns traduzidos; o resto, a categoria).',
+      description:
+        'Reason in the requested locale (the most common ones translated; the rest, the category).',
       example: 'Lesão na coxa (posterior)',
     }),
-    since: z.iso.date().nullable().meta({ description: 'Início do afastamento, quando conhecido.' }),
+    since: z.iso.date().nullable().meta({ description: 'Start of the absence, when known.' }),
     until: z.iso
       .date()
       .nullable()
-      .meta({ description: 'Previsão de volta (fim do afastamento), quando o fornecedor informa.' }),
+      .meta({ description: 'Expected return (end of the absence), when the source reports it.' }),
     source: z.enum(SIDELINED_SOURCES),
   })
   .meta({ id: 'SidelinedPlayer' });
@@ -65,16 +69,16 @@ export const EventSidelined = z
     event_id: z.uuid(),
     available: z.boolean().meta({
       description:
-        'false quando não há lista do fornecedor para o jogo nem afastamento em aberto em nenhum dos elencos ' +
-        '(desfalques desconhecidos, não "nenhum desfalque").',
+        'false when there is no source list for the match and no open absence in either squad (absences ' +
+        'unknown, not "no absences").',
     }),
     teams: z.array(
       z.object({
         team: SidelinedTeamRef,
         available: z.boolean().meta({
           description:
-            'false quando não há lista do fornecedor para o jogo nem afastamento em aberto neste time: `players` ' +
-            'vazio aqui é desconhecido, não "nenhum desfalque".',
+            'false when there is no source list for the match and no open absence in this team: an empty ' +
+            '`players` here means unknown, not "no absences".',
         }),
         players: z.array(SidelinedPlayer),
       }),
@@ -86,16 +90,16 @@ export type EventSidelined = z.infer<typeof EventSidelined>;
 export const TeamSidelined = z
   .object({
     team: SidelinedTeamRef,
-    as_of: z.iso.date().meta({ description: 'Data de referência (hoje, UTC).' }),
+    as_of: z.iso.date().meta({ description: 'Reference date (today, UTC).' }),
     available: z.boolean().meta({
       description:
-        'false quando não há lista do fornecedor para o próximo jogo nem afastamento em aberto no elenco ' +
-        '(desfalques desconhecidos, não "nenhum desfalque").',
+        'false when there is no source list for the next match and no open absence in the squad ' +
+        '(absences unknown, not "no absences").',
     }),
     next_event_id: z
       .uuid()
       .nullable()
-      .meta({ description: 'Próximo jogo do time nos próximos 10 dias, cuja lista também entra.' }),
+      .meta({ description: "The team's next match within the next 10 days, whose list is also included." }),
     players: z.array(SidelinedPlayer),
   })
   .meta({ id: 'TeamSidelined' });
@@ -105,8 +109,8 @@ export const SidelinedQuery = LocaleQuery;
 export type SidelinedQuery = z.input<typeof SidelinedQuery>;
 
 const RULES =
-  ' Fora primeiro, depois as dúvidas; dentro de cada grupo, pela previsão de volta (a mais distante primeiro). ' +
-  '`until` nulo = sem previsão. Hoje só no futebol.';
+  ' Out first, then doubtful; within each group, by expected return (furthest first). `until` null = no ' +
+  'expected return. Football only for now.';
 
 /** Rotas de desfalques (módulo `core_data`). */
 export function sidelinedPaths(): ZodOpenApiPathsObject {
@@ -115,30 +119,30 @@ export function sidelinedPaths(): ZodOpenApiPathsObject {
     '/v1/events/{id}/sidelined': {
       get: {
         ...getOp(
-          'Desfalques do jogo: lesionados, suspensos e dúvidas de cada time',
-          'Eventos',
+          'Match absences: injured, suspended and doubtful players for each team',
+          'Events',
           EventSidelined,
           { path: EventParams, query: SidelinedQuery },
           e404,
         ),
         description:
-          'A lista do fornecedor para o jogo (`injuries`, sincronizada no dia) e, enquanto ela não sai, os ' +
-          'afastamentos em aberto dos jogadores do elenco atual na data do jogo.' +
+          "The source's injury list for the match (synced daily) and, until it is published, open absences " +
+          'of current squad players on the match date.' +
           RULES,
       },
     },
     '/v1/teams/{id}/sidelined': {
       get: {
         ...getOp(
-          'Desfalques atuais do time',
-          'Times e pessoas',
+          'Current team absences',
+          'Teams and people',
           TeamSidelined,
           { path: TeamParams, query: SidelinedQuery },
           e404,
         ),
         description:
-          'Afastamentos em aberto hoje dos jogadores do elenco atual, somados à lista do fornecedor para o ' +
-          'próximo jogo do time (até 10 dias).' +
+          "Open absences today of current squad players, plus the source's list for the team's next " +
+          'match (within 10 days).' +
           RULES,
       },
     },

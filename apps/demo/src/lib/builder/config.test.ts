@@ -208,17 +208,20 @@ describe('widget salvo', () => {
     const card = parseWidgetInput(withSport('basketball'), opts);
     expect(card.ok && card.value.config.defaults.sport).toBe('basketball');
     expect(parseWidgetInput(withSport('formula-1'), opts)).toEqual({ ok: false, error: 'sport' });
-    // "o que está em jogo" é só de futebol: o esporte é implícito
+    // "o que está em jogo": os esportes com regulamento no motor de regras (#1493)
+    const stakes = parseWidgetInput({ ...base, kind: 'match_stakes', config: withSport('nba').config }, opts);
+    expect(stakes.ok && stakes.value.config.defaults.sport).toBe('nba');
     expect(
-      parseWidgetInput({ ...base, kind: 'match_stakes', config: { ...withSport('football').config } }, opts),
-    ).toEqual({ ok: false, error: 'sport' });
-    // contexto de IA: futebol, F1 e MMA (#1493); os de liga ainda não
-    const fight = parseWidgetInput({ ...base, kind: 'ai_context', config: withSport('mma').config }, opts);
-    expect(fight.ok && fight.value.config.defaults.sport).toBe('mma');
-    expect(parseWidgetInput({ ...base, kind: 'ai_context', config: withSport('nba').config }, opts)).toEqual({
+      parseWidgetInput({ ...base, kind: 'match_stakes', config: withSport('volleyball').config }, opts),
+    ).toEqual({
       ok: false,
       error: 'sport',
     });
+    // contexto de IA: futebol, F1, MMA e os de liga (#1493)
+    const fight = parseWidgetInput({ ...base, kind: 'ai_context', config: withSport('mma').config }, opts);
+    expect(fight.ok && fight.value.config.defaults.sport).toBe('mma');
+    const league = parseWidgetInput({ ...base, kind: 'ai_context', config: withSport('nba').config }, opts);
+    expect(league.ok && league.value.config.defaults.sport).toBe('nba');
     const bad = { ...base.config, defaults: { sport: 'Basket Ball' } };
     expect(parseWidgetInput({ ...base, kind: 'live_list', config: bad }, opts)).toEqual({
       ok: false,

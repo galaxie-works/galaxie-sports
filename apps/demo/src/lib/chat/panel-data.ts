@@ -92,6 +92,25 @@ export interface RoomStats {
   peakAt: string | null;
   overflow: number;
   firstOverflowAt: string | null;
+  /** Relatório de fim de jogo (#987 parte 2); null enquanto a sala não fechou. */
+  report: RoomReportSnapshot | null;
+}
+
+export interface RoomReportSnapshot {
+  /**
+   * null: o apagamento pelo prazo já podia ter levado mensagens quando o relatório fechou; sem contagem, em vez de
+   * um número parcial (vale para `held`, `writers` e os minutos de mais conversa).
+   */
+  messages: number | null;
+  held: number | null;
+  writers: number | null;
+  /** null: o contador de reações já tinha expirado quando o relatório fechou. */
+  reactions: Partial<Record<string, number>> | null;
+  moments: {
+    at: string;
+    messages: number;
+    play: { kind: string; minute: number | null; extra: number | null; team: string | null } | null;
+  }[];
 }
 
 /** Pico da sala e estouro da faixa (#987); null se ninguém abriu a sala ainda. */
@@ -101,8 +120,15 @@ export async function loadRoomStats(tenantId: string, fixtureId: string): Promis
     peak_at: Date | null;
     overflow: number;
     first_overflow_at: Date | null;
+    report_at: Date | null;
+    messages: number | null;
+    held_messages: number | null;
+    writers: number | null;
+    reactions: Partial<Record<string, number>> | null;
+    moments: RoomReportSnapshot['moments'] | null;
   }>(
-    `select peak_connections as peak, peak_at, overflow_connections as overflow, first_overflow_at
+    `select peak_connections as peak, peak_at, overflow_connections as overflow, first_overflow_at,
+            report_at, messages, held_messages, writers, reactions, moments
        from chat.room_stats where tenant_id = $1 and event_id = $2`,
     [tenantId, fixtureId],
   );
@@ -113,6 +139,15 @@ export async function loadRoomStats(tenantId: string, fixtureId: string): Promis
     peakAt: r.peak_at?.toISOString() ?? null,
     overflow: r.overflow,
     firstOverflowAt: r.first_overflow_at?.toISOString() ?? null,
+    report: r.report_at
+      ? {
+          messages: r.messages,
+          held: r.held_messages,
+          writers: r.writers,
+          reactions: r.reactions,
+          moments: r.moments ?? [],
+        }
+      : null,
   };
 }
 

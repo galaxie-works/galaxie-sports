@@ -49,29 +49,30 @@ const csv = (max: number, item: z.ZodType<string, string>, description: string) 
     .meta({ description });
 
 export const StreamQuery = z.object({
-  events: csv(200, z.string().regex(UUID, 'id de evento inválido'), 'IDs de evento (até 200).'),
-  competitions: csv(50, z.string().regex(UUID, 'id de competição inválido'), 'IDs de competição (até 50).'),
-  sports: csv(20, z.string().min(1).max(40), 'Esportes (slug), ex.: `football,basketball`.'),
+  events: csv(200, z.string().regex(UUID, 'id de evento inválido'), 'Event IDs (up to 200).'),
+  competitions: csv(50, z.string().regex(UUID, 'id de competição inválido'), 'Competition IDs (up to 50).'),
+  sports: csv(20, z.string().min(1).max(40), 'Sports (slug), e.g. `football,basketball`.'),
   topics: csv(
     10,
     z.string().refine((t) => resolveTopic(t) !== undefined, 'tópico desconhecido'),
-    'Tópicos: `score,status,incidents,where_to_watch,context` (ou o nome completo). Padrão: todos os do plano.',
+    'Topics: `score,status,incidents,where_to_watch,context` (or the full name). Default: all topics ' +
+      'in your plan.',
   ),
   last_event_id: z.coerce
     .number()
     .int()
     .min(0)
     .optional()
-    .meta({ description: 'Alternativa ao header `Last-Event-ID` para retomar a partir de uma mudança.' }),
+    .meta({ description: 'Alternative to the `Last-Event-ID` header to resume from a change.' }),
   token: z
     .string()
     .max(1000)
     .optional()
     .meta({
       description:
-        'Token curto (5 min) para clientes `EventSource`, que não enviam headers: peça em ' +
-        '`POST /v1/stream/token` no seu backend, com a chave no header, e abra o stream com `?token=`. ' +
-        'Vale só para abrir este stream do seu tenant (docs/05 §5.1).',
+        'Short-lived token (5 min) for `EventSource` clients, which do not send headers: request it from ' +
+        '`POST /v1/stream/token` on your backend, with the key in the header, and open the stream with ' +
+        '`?token=`. Only valid to open this stream for your account.',
     }),
   key: z
     .string()
@@ -80,9 +81,9 @@ export const StreamQuery = z.object({
     .meta({
       param: { deprecated: true },
       description:
-        '**Obsoleto** (aceito até 27/12/2026, com os headers `Deprecation` e `Sunset`): a chave secreta na URL ' +
-        'fica em históricos, logs de proxies e referers. Use `?token=` (`POST /v1/stream/token`) ou o header ' +
-        '`x-galaxie-key` (docs/05 §5.1).',
+        '**Deprecated** (accepted until 2026-12-27, with the `Deprecation` and `Sunset` headers): a ' +
+        'secret key in the URL ends up in browser history, proxy logs and referers. Use `?token=` (`POST ' +
+        '/v1/stream/token`) or the `x-galaxie-key` header.',
     }),
 });
 export type StreamQuery = z.infer<typeof StreamQuery>;
@@ -92,13 +93,13 @@ export const StreamToken = z
   .object({
     data: z.object({
       token: z.string().meta({
-        description: 'Abre o `/v1/stream` do tenant em `?token=`; não serve para outra rota.',
+        description: "Opens your account's `/v1/stream` with `?token=`; not valid for any other route.",
         example: 'gst_eyJ2IjoxLCJ0Ijoi….Zm9v',
       }),
       expires_at: z.iso
         .datetime()
-        .meta({ description: 'Prazo para ABRIR o stream (o stream aberto continua).' }),
-      expires_in: z.number().int().meta({ description: 'Segundos até expirar.', example: 300 }),
+        .meta({ description: 'Deadline to OPEN the stream (an open stream continues).' }),
+      expires_in: z.number().int().meta({ description: 'Seconds until expiry.', example: 300 }),
     }),
   })
   .meta({ id: 'StreamToken' });
@@ -110,26 +111,25 @@ export type StreamToken = z.infer<typeof StreamToken>;
  */
 export const RealtimeChange = z
   .object({
-    id: z
-      .string()
-      .meta({ description: 'ID da mudança (monotônico; usado no Last-Event-ID).', example: '1042' }),
+    id: z.string().meta({ description: 'Change ID (monotonic; used in Last-Event-ID).', example: '1042' }),
     topic: z.enum(CHANGE_TOPICS),
     event_id: z.string().meta({ example: '0192c7e2-6c1f-7a33-9a51-5b3e0f7c2d10' }),
     sport: z.string().nullable().meta({ example: 'football' }),
     competition_id: z.string().nullable(),
     changed: z
       .array(z.string())
-      .meta({ description: 'Campos alterados (ex.: `score`, `status`, `clock`, `incidents`).' }),
+      .meta({ description: 'Changed fields (e.g. `score`, `status`, `clock`, `incidents`).' }),
     data: z.record(z.string(), z.unknown()).meta({
       description:
-        'Novos valores: `score`; `status`/`status_detail`/`clock`; `incidents` (lances novos); ' +
-        '`countries` (onde assistir); `contexts` (locale/kind publicados). `goal_cancelled: true` no ' +
-        '`event.incident_added` sinaliza gol anulado (lance de VAR de gol anulado, do fornecedor ou inferido).',
+        'New values: `score`; `status`/`status_detail`/`clock`; `incidents` (new plays); `countries` ' +
+        '(where to watch); `contexts` (published locale/kind). `goal_cancelled: true` on ' +
+        '`event.incident_added` flags a disallowed goal (VAR play for a disallowed goal, reported by the ' +
+        'source or inferred).',
     }),
     previous: z
       .record(z.string(), z.unknown())
       .optional()
-      .meta({ description: 'Valores anteriores relevantes (`status`; `score` no `event.score_changed`).' }),
+      .meta({ description: 'Relevant previous values (`status`; `score` on `event.score_changed`).' }),
     occurred_at: z.string().meta({ example: '2026-10-21T22:47:12.345Z' }),
   })
   .meta({ id: 'RealtimeChange' });

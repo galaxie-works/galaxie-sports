@@ -226,6 +226,75 @@ describe('Chat ao vivo: salas (#959)', () => {
     ).rejects.toThrow();
   });
 
+  it('feed cacheável (#978): o tenant na URL, os últimos lotes, borda de 2 s e erro sem cache', async () => {
+    clock = Date.now();
+    const a = await tenantKey('chat-feed-a', ['core_data', 'live_chat']);
+    const b = await tenantKey('chat-feed-b', ['core_data', 'live_chat']);
+    const fixture = await game(10);
+    const fa = await fan(a.key, 1);
+    const feedUrl = (await room(a.key, fixture)).json().data.feed_url as string;
+    expect(feedUrl).toBe(`/v1/chat/rooms/${fixture}/feed?tenant=${a.id}`);
+    const feed = () => app.inject({ method: 'GET', url: feedUrl, headers: { 'x-galaxie-key': a.key } });
+
+    const empty = await feed();
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json().data).toMatchObject({ fixture_id: fixture, state: 'open', batches: [] });
+    expect(empty.headers['cache-control']).toBe('public, max-age=2, s-maxage=2');
+    // vai para o Worker de borda (#1257): marca de 2 s e tag
+    expect(empty.headers['x-galaxie-edge-ttl']).toBe('2');
+    expect(empty.headers['cache-tag']).toBe('chat-feed');
+    expect(empty.headers['x-robots-tag']).toContain('noindex');
+
+    expect((await send(fa.token, fixture, 'pelo cache')).statusCode).toBe(201);
+    // o hub fecha o lote a cada segundo
+    let body = (await feed()).json().data;
+    for (let i = 0; i < 40 && body.batches.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      body = (await feed()).json().data;
+    }
+    expect(body.batches).toHaveLength(1);
+    expect(body.batches[0].id).toMatch(/^\d+-1$/);
+    expect(body.batches[0].messages.map((m: { body: string }) => m.body)).toEqual(['pelo cache']);
+    // nada de quem lê na resposta (a mesma para todos no cache)
+    expect(JSON.stringify(body)).not.toContain(a.key);
+    expect(body.removed).toEqual([]);
+    expect(body.polls).toEqual([]);
+
+    // a moderação tira do ar depois de entregue: o lote guardado não republica, e `removed` tira da tela de quem leu
+    const [sent] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'hidden' where body = 'pelo cache' returning id`,
+    );
+    const afterHide = (await feed()).json().data;
+    expect(afterHide.batches[0].messages).toEqual([]);
+    expect(afterHide.removed).toEqual([sent!.id]);
+
+    // enquete da sala (#984): vem no feed, sem o voto de ninguém
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/polls',
+      headers: { 'x-galaxie-key': a.key },
+      payload: { fixture_id: fixture, question: 'Quem marca primeiro?', options: ['Time X', 'Time Y'] },
+    });
+    expect(created.statusCode).toBe(201);
+    // a lista de enquetes da abertura fica 1 s em memória
+    let withPoll = (await feed()).json().data;
+    for (let i = 0; i < 30 && withPoll.polls.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      withPoll = (await feed()).json().data;
+    }
+    expect(withPoll.polls).toHaveLength(1);
+    expect(withPoll.polls[0]).toMatchObject({ id: created.json().data.id, open: true, my_option_id: null });
+
+    // a chave de outro tenant não lê o feed deste, e o erro não fica no cache
+    const wrong = await app.inject({ method: 'GET', url: feedUrl, headers: { 'x-galaxie-key': b.key } });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.headers['cache-control']).toBe('no-store');
+    expect(wrong.headers['x-galaxie-edge-ttl']).toBeUndefined();
+    const noKey = await app.inject({ method: 'GET', url: feedUrl });
+    expect(noKey.statusCode).toBe(401);
+    expect(noKey.headers['cache-control']).toBe('no-store');
+  });
+
   it('sem live_chat: ler e enviar recusam', async () => {
     clock = Date.now();
     const t = await tenantKey('chat-sem', ['core_data', 'communities']);
@@ -480,9 +549,19 @@ describe('Chat ao vivo: salas (#959)', () => {
     });
     expect(cfg.json().data).toMatchObject({ flood_max_per_minute: 3, flood_block_seconds: 60 });
     const f = await fan(t.key, 1);
+    // o /metrics conta cada envio pelo resultado (#980)
+    const counter = async (outcome: string) => {
+      const text = (await app.inject({ method: 'GET', url: '/metrics' })).body;
+      return Number(
+        new RegExp(`galaxie_chat_messages_total\\{outcome="${outcome}"\\} (\\d+)`).exec(text)?.[1],
+      );
+    };
+    const [published0, flood0] = [await counter('published'), await counter('flood')];
     for (const body of ['um', 'dois', 'três'])
       expect((await send(f.token, fixture, body)).statusCode).toBe(201);
     const blocked = await send(f.token, fixture, 'quatro');
+    expect(await counter('published')).toBe(published0 + 3);
+    expect(await counter('flood')).toBe(flood0 + 1);
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers['retry-after']).toBe('60');
     expect(blocked.json().errors[0].message).toBe('flood');
