@@ -69,8 +69,14 @@ describe('screen: bloqueio comum (não publica, avisa, sem punição)', () => {
   });
 
   it('link permitido passa', () => {
-    expect(chat('placar em https://galaxie.sports/jogo/1').action).toBe('allow');
-    expect(chat('placar em galaxie.sports').action).toBe('allow');
+    expect(chat('placar em https://platform.galaxiesports.com/jogo/1').action).toBe('allow');
+    expect(chat('placar em galaxiesports.com').action).toBe('allow');
+  });
+
+  it('galaxie.sports não é nosso: link barrado como qualquer outro (#1482)', () => {
+    const r = chat('placar em https://galaxie.sports/jogo/1');
+    expect(r.action).toBe('block');
+    expect(r.reasons).toContain('link');
   });
 
   it.each([

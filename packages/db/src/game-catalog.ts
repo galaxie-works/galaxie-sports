@@ -81,6 +81,8 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.score.breakdown.hits': 'core.event.score -> breakdown -> <lado> -> hits',
   'event.derby_id': 'core.event.derby_id',
   'event.participants': 'core.event_participant (participant_id, side, position)',
+  'event.participants.result.winner':
+    'core.event_participant.result -> winner (vencedor marcado pelo fornecedor)',
   'event.state_log': 'core.event_state_log (to_status, occurred_at)',
   'event.incidents.type=goal': "core.event_incident.type = 'goal'",
   'event.incidents.type=own_goal': "core.event_incident.type = 'own_goal'",
@@ -103,6 +105,8 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'fan.presence': 'fan.presence_window (started_at..last_seen_at por jogo)',
   'fan.prediction': 'game.prediction (kind, final_points, full_hit no fechamento)',
   'fan.favorite_team_id': 'fan.profile.favorite_team_id',
+  'fan.favorite_person_id': 'fan.profile.favorite_person_id (piloto ou lutador do coração, #1286)',
+  'fan.time_zone': 'fan.profile.time_zone (fuso IANA do torcedor, #1286)',
   'fan.participation': 'game.participation_daily (action)',
   'program.time_zone': 'game.program.time_zone',
 });
@@ -195,6 +199,15 @@ const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
   'football.var_goal_disallowed',
   'football.comeback',
   'football.result',
+  // #1278: placar por período, resultado comum, beisebol, F1 e MMA
+  'score.result',
+  'score.comeback',
+  'score.period',
+  'game.result',
+  'game.comeback',
+  'baseball.no_hitter',
+  'race.result',
+  'fight.result',
 ]);
 const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 

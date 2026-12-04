@@ -1,0 +1,6 @@
+ALTER TABLE "fan"."age_verification" ADD COLUMN "guardian_request_id" uuid;--> statement-breakpoint
+ALTER TABLE "fan"."guardian_request" ADD COLUMN "verified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "fan"."guardian_request" ADD COLUMN "verified_method" text;--> statement-breakpoint
+ALTER TABLE "fan"."age_verification" ADD CONSTRAINT "age_verification_guardian_request_fk" FOREIGN KEY ("tenant_id","guardian_request_id") REFERENCES "fan"."guardian_request"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "age_verification_guardian_request_idx" ON "fan"."age_verification" USING btree ("tenant_id","guardian_request_id","created_at") WHERE "fan"."age_verification"."guardian_request_id" is not null;--> statement-breakpoint
+ALTER TABLE "fan"."guardian_request" ADD CONSTRAINT "guardian_request_verified" CHECK ((verified_at is null and verified_method is null) or (verified_at is not null and verified_method in ('estimated', 'verified')));

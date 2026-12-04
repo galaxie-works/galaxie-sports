@@ -33,6 +33,7 @@ import {
   type CountryPolicy,
 } from '@galaxie/engage';
 import {
+  AGE_PROOF_DAYS,
   auditFanEvent,
   closeAgeDowngradeCases,
   holdContent,
@@ -106,9 +107,12 @@ function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
       age_assurance: { method: p.ageAssurance, at: p.ageAssuranceAt?.toISOString() ?? null },
       guardian: { status: p.guardianStatus, linked_account: p.guardianLinked },
       age_status: fanAgeStatus(facts, policy),
+      age_proof_due_at: ageProofDue(p)?.toISOString() ?? null,
       country: p.country,
       locale: p.locale,
       favorite_team_id: p.favoriteTeamId,
+      favorite_person_id: p.favoritePersonId,
+      time_zone: p.timeZone,
       // o que vale para os outros torcedores: menor fica privado (#1107)
       visibility: effectiveVisibility(facts, p.visibility),
       minor_protections: minorDefaultsApply(facts)
@@ -181,6 +185,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
           method: body.ageAssurance?.method ?? 'self',
           at: body.ageAssurance ? new Date(body.ageAssurance.at) : null,
           provider: body.ageAssurance?.provider ?? null,
+          dateOnly: body.ageAssurance ? !body.ageAssurance.at.includes('T') : false,
         },
         guardian: {
           status: body.guardian?.status ?? 'none',
@@ -191,6 +196,8 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
         locale: body.locale,
         holderAdult: body.holderAdult,
         favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
       },
       // caso na fila e auditoria na mesma transação: falhou, nada fica gravado e a nova tentativa refaz tudo
       async (tx, done) => {
@@ -319,7 +326,12 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       db(),
       fan.tenantId,
       fan.profileId,
-      { favoriteTeamId: body.favoriteTeamId, visibility: body.visibility },
+      {
+        favoriteTeamId: body.favoriteTeamId,
+        favoritePersonId: body.favoritePersonId,
+        timeZone: body.timeZone,
+        visibility: body.visibility,
+      },
       { adultOnly: opens },
     );
     if (!changed && opens && (await readFan(db(), fan.tenantId, fan.profileId)))
@@ -433,4 +445,13 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       return reply.code(204).send();
     },
   );
+}
+
+/**
+ * Prazo da comprovação de idade pedida pela equipe (#1376), enquanto ela não chega: a conta segue igual até lá, e o
+ * cliente mostra o aviso com o caminho de comprovar. A comprovação que chega fecha o pedido na hora.
+ */
+function ageProofDue(p: Pick<FanProfileView, 'ageProofRequestedAt'>): Date | null {
+  const at = p.ageProofRequestedAt;
+  return at ? new Date(at.getTime() + AGE_PROOF_DAYS * 86_400_000) : null;
 }

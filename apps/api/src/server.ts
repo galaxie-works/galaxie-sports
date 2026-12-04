@@ -30,12 +30,15 @@ import {
 } from './engage/presence-routes.js';
 import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
+import { RedisChatRoomStats } from './chat/room-stats.js';
+import { chatSponsorRoutes } from './chat/sponsor-routes.js';
 import {
   communityFeedRoutes,
   startCommunityPurge,
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
@@ -107,6 +110,7 @@ import {
 import { StreamTokenSigner } from './realtime/stream-token.js';
 import { docsRoutes } from './routes/docs.js';
 import { cosmosStripeRoutes } from './routes/internal/cosmos-stripe.js';
+import { billingStripeRoutes } from './routes/billing-stripe.js';
 import {
   ageVerificationConfigFromEnv,
   ageVerificationFanRoutes,
@@ -147,6 +151,12 @@ import {
 
 export interface ServerOptions {
   db?: Database;
+  /**
+   * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
+   * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
+   * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
+   */
+  backgroundSweeps?: boolean;
   /** Valkey/Redis: cache de respostas e rate limit compartilhados. Sem ele, usa memória. */
   redis?: Redis;
   /** Prefixo das chaves no Valkey (permite isolar ambientes/testes). Padrão `gs:`. */
@@ -269,6 +279,11 @@ export interface ServerOptions {
   lineup?: LineupOptions;
   /** Webhook do Stripe da Cosmos AI (#993); padrão: STRIPE_WEBHOOK_SECRET do ambiente. */
   cosmos?: { stripeWebhookSecret?: string };
+  /**
+   * Webhook do Stripe da assinatura das organizações (F4 #1638); padrão: STRIPE_BILLING_WEBHOOK_SECRET e
+   * STRIPE_SECRET_KEY do ambiente.
+   */
+  billingStripe?: { webhookSecret?: string; secretKey?: string; fetchImpl?: typeof fetch };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
   /** Autorização do responsável pelo fluxo da Galaxie (#1108); padrão: GUARDIAN_CONTACT_KEY, SMTP_* e GUARDIAN_PAGE_URL. */
@@ -735,6 +750,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: options.guardian ?? guardianConfigFromEnv(),
       limiter,
       invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      ageVerification: ageVerificationConfig,
       now: options.now,
     });
     await presenceRoutes(instance, {
@@ -785,8 +801,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // detecção de robô (#1290), no mesmo Valkey
       ...(options.redis ? { bot: new RedisBotGuard(options.redis, prefix) } : {}),
       stream: options.chat?.stream,
+      // pico por sala (#987) no mesmo Valkey; o pico do mês vai para a medição do módulo
+      ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
+      usage: () => app.moduleUsage,
       polls: roomPolls,
     });
+    // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
+    await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
@@ -796,6 +817,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       photoCheck: options.communityPhotoCheck,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -815,6 +837,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     db: options.db,
     webhookSecret: options.cosmos?.stripeWebhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET,
     now: options.now,
+  });
+
+  // escopo próprio, como o da Cosmos: o corpo cru da assinatura do Stripe (F4 #1638)
+  app.register(billingStripeRoutes, {
+    db: options.db,
+    webhookSecret: options.billingStripe?.webhookSecret ?? process.env.STRIPE_BILLING_WEBHOOK_SECRET,
+    secretKey: options.billingStripe?.secretKey ?? process.env.STRIPE_SECRET_KEY,
+    ...(resolveEntitlements ? { invalidate: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    now: options.now,
+    fetchImpl: options.billingStripe?.fetchImpl,
   });
 
   if (options.admin?.keyHashes.length && options.db) {
@@ -927,11 +959,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (options.db) {
     const scorer = new GameScorer(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
-    const stopSweep = startGameSweep(scorer, app.log);
+    const sweeps = options.backgroundSweeps ?? process.env.BACKGROUND_SWEEPS !== 'off';
+    if (!sweeps) app.log.warn('gamificação: varreduras em segundo plano desligadas (BACKGROUND_SWEEPS=off)');
+    const off = () => {};
+    const stopSweep = sweeps ? startGameSweep(scorer, app.log) : off;
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
-    const stopFraud = startFraudSweep(options.db, app.log);
+    const stopFraud = sweeps ? startFraudSweep(options.db, app.log) : off;
     // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min
-    const stopCampaigns = startCampaignSweep(options.db, app.log);
+    const stopCampaigns = sweeps ? startCampaignSweep(options.db, app.log) : off;
     app.addHook('onClose', async () => {
       stopSweep();
       stopFraud();

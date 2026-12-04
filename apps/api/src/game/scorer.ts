@@ -18,12 +18,13 @@ import {
   addPeriodPoints,
   recordParticipation,
   pollVoteCandidates,
+  triviaAnswerCandidates,
   watchedCandidates,
   momentCandidates,
   momentMatch,
   momentPresence,
   markMomentCounted,
-  profileFavoriteTeam,
+  profileEventContext,
   whereEvent,
   applyAchievementProgress,
   creditPoints,
@@ -53,6 +54,7 @@ import {
   WATCHED_MIN_FRACTION,
   outcomeFromScore,
   ruleMatches,
+  MOMENT_SPORTS,
   momentMatches,
   type FootballMatch,
   type MomentRule,
@@ -98,7 +100,7 @@ const needsFavorite = (list: readonly GameActiveAchievement[]) =>
     return !!where && typeof where === 'object' && 'favorite_playing' in where;
   });
 
-/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
+/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso (do torcedor, #1286, ou do programa). */
 async function whereContext(
   db: Pick<Database, 'execute'>,
   cache: Map<string, GameWhereEvent | null>,
@@ -336,6 +338,7 @@ export class GameScorer {
     voided: number;
     watched: number;
     polls: number;
+    trivia: number;
     moments: number;
   }> {
     await lockPredictions(this.db);
@@ -356,8 +359,9 @@ export class GameScorer {
     }
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
+    const trivia = await this.sweepTrivia();
     const moments = await this.sweepMoments();
-    return { finalized, voided, watched, polls, moments };
+    return { finalized, voided, watched, polls, trivia, moments };
   }
 
   /**
@@ -423,7 +427,7 @@ export class GameScorer {
             'participation',
           );
           const context = needsWhere(active)
-            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, program.timeZone)
+            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
             : undefined;
           const input = {
             type: 'participation' as const,
@@ -457,7 +461,7 @@ export class GameScorer {
   }
 
   /**
-   * Conquistas de momento do futebol (#1277): depois da janela de correção, cada Perfil com presença num jogo
+   * Conquistas de momento (#1277 no futebol, #1278 nos outros esportes): depois da janela de correção, cada Perfil com presença num jogo
    * encerrado é avaliado uma vez (`game.moment_counted`). A regra pura (`momentMatches`) confere o fato pelos lances,
    * o time do coração e a presença (no instante do lance ou 2/3 do jogo). Cada Conquista que conta soma 1, uma vez por
    * jogo, com o Degrau, a Carta e o bônus de sempre, na mesma transação da marca.
@@ -468,7 +472,7 @@ export class GameScorer {
     const matches = new Map<string, FootballMatch | null>();
     const events = new Map<string, GameWhereEvent | null>();
     let counted = 0;
-    for (const c of await momentCandidates(this.db, { since, until })) {
+    for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
       try {
         if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
         const match = matches.get(c.eventId);
@@ -487,12 +491,13 @@ export class GameScorer {
           : [];
         const fan = {
           favoriteTeamId: c.favoriteTeamId,
+          favoritePersonId: c.favoritePersonId,
           presence,
           presentMs: c.presentMs,
           eventMs: c.eventMs,
         };
         const context = needsWhere(candidates)
-          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, program.timeZone)
+          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
           : undefined;
         const matched = candidates.filter((a) =>
           momentMatches(a.rule as unknown as MomentRule, match, fan, context),
@@ -538,22 +543,55 @@ export class GameScorer {
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await pollVoteCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'poll',
+      rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
+    );
+  }
+
+  /**
+   * Acerto na trivia (#960): conta uma vez por Perfil e pergunta, com os Pontos de participação (teto diário), o
+   * Ranking do período e a Conquista "Conhecedor". Olha os acertos das últimas 48 h; a trivia não depende da
+   * Gamificação, então nada aqui bloqueia a resposta.
+   */
+  async sweepTrivia(): Promise<number> {
+    const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await triviaAnswerCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'trivia',
+      rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
+    );
+  }
+
+  /** Sinal de participação das Comunidades (enquete, trivia): Pontos com o teto diário, Ranking e Conquista. */
+  private async sweepParticipation(
+    action: 'poll' | 'trivia',
+    candidates: {
+      tenantId: string;
+      profileId: string;
+      profileCountry: string;
+      at: Date;
+      ref: string;
+      note: string;
+    }[],
+  ): Promise<number> {
     let counted = 0;
-    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de votos)
+    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de sinais)
     const programs = new Map<string, ReturnType<typeof resolveProgram>>();
     const scales = new Map<string, Promise<PointsScale>>();
-    for (const c of await pollVoteCandidates(this.db, { since })) {
+    for (const c of candidates) {
       try {
         const pk = `${c.tenantId}:${c.profileCountry}`;
         if (!programs.has(pk)) programs.set(pk, resolveProgram(this.db, c.tenantId, c.profileCountry));
         const program = await programs.get(pk)!;
-        const keys = periodKeys(c.votedAt, program.timeZone);
+        const keys = periodKeys(c.at, program.timeZone);
         const day = new Intl.DateTimeFormat('en-CA', {
           timeZone: program.timeZone,
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',
-        }).format(c.votedAt);
+        }).format(c.at);
         const sk = `${c.tenantId}:${program.programCountry}:${program.ruleVersion}`;
         if (!scales.has(sk))
           scales.set(sk, this.programScale(c.tenantId, program.programCountry, program.ruleVersion));
@@ -568,9 +606,9 @@ export class GameScorer {
             ...key,
             profileId: c.profileId,
             day,
-            action: 'poll',
-            ref: `poll:${c.pollId}`,
-            points: cappedParticipationPoints('poll', 0, scale),
+            action,
+            ref: c.ref,
+            points: cappedParticipationPoints(action, 0, scale),
             dailyCap: scale.dailyParticipationCap,
           });
           if (!rec) return false;
@@ -579,10 +617,10 @@ export class GameScorer {
               ...key,
               profileId: c.profileId,
               amount: rec.points,
-              reason: 'poll',
+              reason: action,
               source: 'communities',
-              sourceEvent: `poll:${c.pollId}`,
-              note: 'Voto em enquete',
+              sourceEvent: c.ref,
+              note: c.note,
             });
             if (credit.ok)
               await addPeriodPoints(tx, {
@@ -592,8 +630,8 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'poll' as const, sport: null };
-          const matched = (await activeAchievements(tx, key)).filter(
+          const input = { type: 'participation' as const, action, sport: null };
+          const matched = ofInput(await activeAchievements(tx, key), 'participation').filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
           if (matched.length)
@@ -603,14 +641,14 @@ export class GameScorer {
               ruleVersion: program.ruleVersion,
               season: keys.year,
               periods: [keys.month, keys.year],
-              sourceEvent: `poll:${c.pollId}`,
+              sourceEvent: c.ref,
               matched,
             });
           return true;
         });
         if (done) counted++;
       } catch (err) {
-        this.options.logger?.warn({ err, poll: c.pollId }, 'gamificação: voto em enquete falhou');
+        this.options.logger?.warn({ err, ref: c.ref }, `gamificação: ${action} falhou`);
       }
     }
     return counted;
@@ -680,19 +718,21 @@ export class GameScorer {
             (await achievements(r.tenantId, r.programCountry)).filter((a) => entryAppliesTo(a, ev.sport)),
             'prediction',
           );
-          const context = needsWhere(active)
+          // o fuso do torcedor (#1286) vale para a hora e o dia da semana; sem ele, o do programa
+          const profileCtx = needsWhere(active)
+            ? await profileEventContext(tx, {
+                tenantId: r.tenantId,
+                profileId: r.profileId,
+                startsAt: ev.startsAt,
+              })
+            : null;
+          const context = profileCtx
             ? await whereContext(
                 tx,
                 events,
                 ev.id,
-                needsFavorite(active)
-                  ? await profileFavoriteTeam(tx, {
-                      tenantId: r.tenantId,
-                      profileId: r.profileId,
-                      startsAt: ev.startsAt,
-                    })
-                  : null,
-                zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
+                needsFavorite(active) ? profileCtx.favoriteTeamId : null,
+                profileCtx.timeZone ?? zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
               )
             : undefined;
           const input = {

@@ -1168,6 +1168,164 @@ describe('Enquetes (#947)', () => {
   });
 });
 
+describe('Trivia (#960)', () => {
+  const secret = (key: string, method: 'POST' | 'PATCH' | 'GET', url: string, payload?: object) =>
+    app.inject({ method, url, headers: { 'x-galaxie-key': key }, ...(payload ? { payload } : {}) });
+
+  async function setup(slug: string, modules = ['core_data', 'communities']) {
+    const t = await tenantKey(slug, modules);
+    const lg = await league(`liga-${slug}`, ['Time X', 'Time Y']);
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const [c] = await listCommunities(db, t.id);
+    return { t, c: c! };
+  }
+
+  it('membro responde uma vez; a certa só aparece depois da resposta; não membro não joga', async () => {
+    const { t, c } = await setup('trivia-a');
+    const created = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Quem foi o artilheiro do último campeonato?',
+      options: ['Fulano', 'Beltrano', 'Ciclano'],
+      correct_index: 1,
+      explanation: 'Beltrano fez 21 gols.',
+    });
+    expect(created.statusCode).toBe(201);
+    const q = created.json().data;
+    expect(q).toMatchObject({ scope: 'community', status: 'published', open: true, correct_index: 1 });
+
+    const member = await fan(t.key);
+    await post(member.token, `/v1/communities/${c.id}/join`);
+    const listed = await get(member.token, `/v1/communities/${c.id}/trivia`);
+    expect(listed.json().data).toHaveLength(1);
+    expect(listed.json().data[0]).toMatchObject({ id: q.id, correct_index: null, explanation: null });
+
+    const wrong = await post(member.token, `/v1/trivia/${q.id}/answers`, { option_index: 0 });
+    expect(wrong.statusCode).toBe(201);
+    expect(wrong.json().data).toMatchObject({
+      correct: false,
+      correct_index: 1,
+      explanation: 'Beltrano fez 21 gols.',
+    });
+    expect(wrong.json().data.question).toMatchObject({
+      my_option_index: 0,
+      total_answers: 1,
+      correct_answers: 0,
+    });
+    const again = await post(member.token, `/v1/trivia/${q.id}/answers`, { option_index: 1 });
+    expect(again.json().errors[0].message).toBe('already_answered');
+    const bad = await post((await fan(t.key)).token, `/v1/trivia/${q.id}/answers`, { option_index: 3 });
+    expect(bad.json().errors[0].message).toBe('not_member');
+
+    const teen = await fan(t.key, '13_17');
+    const join = await post(teen.token, `/v1/communities/${c.id}/join`);
+    if (join.statusCode === 200) {
+      const right = await post(teen.token, `/v1/trivia/${q.id}/answers`, { option_index: 1 });
+      expect(right.json().data.correct).toBe(true);
+      const out = await post(teen.token, `/v1/trivia/${q.id}/answers`, { option_index: 9 });
+      expect(out.statusCode).toBe(400);
+    }
+  });
+
+  it('rascunho não aparece até aprovar; fechada não aceita resposta e mostra a certa para todos', async () => {
+    const { t, c } = await setup('trivia-b');
+    const draft = (
+      await secret(t.key, 'POST', '/v1/trivia', {
+        community_id: c.id,
+        question: 'Em que ano o clube foi fundado?',
+        options: ['1900', '1910'],
+        correct_index: 0,
+        draft: true,
+      })
+    ).json().data;
+    expect(draft.status).toBe('draft');
+    const member = await fan(t.key);
+    await post(member.token, `/v1/communities/${c.id}/join`);
+    expect((await get(member.token, `/v1/communities/${c.id}/trivia`)).json().data).toHaveLength(0);
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).statusCode).toBe(404);
+    const bank = await secret(t.key, 'GET', `/v1/trivia?community_id=${c.id}`);
+    expect(bank.json().data[0]).toMatchObject({ id: draft.id, status: 'draft', correct_index: 0 });
+
+    expect(
+      (await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { published: true })).json().data.status,
+    ).toBe('published');
+    expect((await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { published: true })).statusCode).toBe(
+      409,
+    );
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).json().data.correct_index).toBeNull();
+    const closed = await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { closed: true });
+    expect(closed.json().data).toMatchObject({ status: 'closed', open: false });
+    const late = await post(member.token, `/v1/trivia/${draft.id}/answers`, { option_index: 0 });
+    expect(late.json().errors[0].message).toBe('closed');
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).json().data.correct_index).toBe(0);
+
+    // rascunho descartado nunca vai ao ar
+    const dropped = (
+      await secret(t.key, 'POST', '/v1/trivia', {
+        community_id: c.id,
+        question: 'Pergunta descartada?',
+        options: ['Sim', 'Não'],
+        correct_index: 0,
+        draft: true,
+      })
+    ).json().data;
+    await secret(t.key, 'PATCH', `/v1/trivia/${dropped.id}`, { closed: true });
+    expect((await get(member.token, `/v1/trivia/${dropped.id}`)).statusCode).toBe(404);
+  });
+
+  it('relâmpago da Sala do Jogo exige o Chat ao vivo; texto com aposta e certa fora das opções são recusados', async () => {
+    const { t, c } = await setup('trivia-room', ['core_data', 'communities', 'live_chat']);
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select id from core.event order by created_at desc limit 1`,
+    );
+    const room = await secret(t.key, 'POST', '/v1/trivia', {
+      fixture_id: ev!.id,
+      question: 'Quantos títulos o Time X tem?',
+      options: ['3', '5'],
+      correct_index: 1,
+    });
+    expect(room.statusCode).toBe(201);
+    expect(room.json().data).toMatchObject({ scope: 'room', community_id: null, fixture_id: ev!.id });
+    expect(room.json().data.closes_at).not.toBeNull();
+    const someone = await fan(t.key);
+    const listed = await get(someone.token, `/v1/chat/rooms/${ev!.id}/trivia`);
+    expect(listed.json().data.map((x: { id: string }) => x.id)).toEqual([room.json().data.id]);
+    expect(
+      (await post(someone.token, `/v1/trivia/${room.json().data.id}/answers`, { option_index: 1 })).json()
+        .data.correct,
+    ).toBe(true);
+
+    const bet = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Qual a melhor bet para apostar no jogo?',
+      options: ['bet365', 'Outra'],
+      correct_index: 0,
+    });
+    expect(bet.statusCode).toBe(400);
+    const outOfRange = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Pergunta?',
+      options: ['A', 'B'],
+      correct_index: 2,
+    });
+    expect(outOfRange.statusCode).toBe(400);
+
+    const noChat = await setup('trivia-nochat');
+    const refused = await secret(noChat.t.key, 'POST', '/v1/trivia', {
+      fixture_id: ev!.id,
+      question: 'Quem marca?',
+      options: ['A', 'B'],
+      correct_index: 0,
+    });
+    expect(refused.statusCode).toBe(403);
+  });
+});
+
 describe('Salas do Jogo a partir da Comunidade (#949)', () => {
   /** Um time por Comunidade (todos os times do campeonato), com o jogo de agora e jogos fora e dentro da janela. */
   async function setup(slug: string, modules: string[]) {

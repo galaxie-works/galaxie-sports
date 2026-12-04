@@ -190,6 +190,20 @@ describe('compra de créditos pelo Stripe', () => {
       ).outcome,
     ).toBe('unknown_intent');
     expect((await applyStripeEvent(db, evt('invoice.paid', session))).outcome).toBe('ignored');
+    // Checkout da assinatura dos planos (#1638): mesmo com a referência de uma intenção nossa, não é da Cosmos
+    expect(
+      (
+        await applyStripeEvent(
+          db,
+          evt('checkout.session.completed', {
+            ...session,
+            id: 'cs_plano',
+            mode: 'subscription',
+            payment_status: 'paid',
+          }),
+        )
+      ).outcome,
+    ).toBe('ignored');
     // 36 caracteres hex sem hífens: não é uuid para o Postgres; vira unknown_intent (200), não erro (500)
     const hex = randomBytes(18).toString('hex');
     expect(hex).toHaveLength(36);

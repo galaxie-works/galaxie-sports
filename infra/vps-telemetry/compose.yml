@@ -96,6 +96,10 @@ services:
       # Cosmos AI (#993): segredo do endpoint do webhook do Stripe (whsec_…). Vazio, POST /webhooks/stripe/cosmos
       # responde 503 e o Stripe tenta de novo depois
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Assinatura dos planos (F4 #1638): segredo do endpoint POST /webhooks/stripe (na troca, o novo e o antigo
+      # separados por vírgula) e a chave secreta, que lê a assinatura no Stripe. Faltando qualquer um, a rota responde 503
+      STRIPE_BILLING_WEBHOOK_SECRET: ${STRIPE_BILLING_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       # Verificação de idade da Galaxie (#1109): conta no Didit (também trocáveis no painel). Faltando qualquer uma,
       # POST /v1/fans/me/age-verification e POST /webhooks/didit/age-verification respondem 503
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}

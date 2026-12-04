@@ -248,3 +248,16 @@ export async function gameCountryAllowed(db: Database, tenantId: string, country
     .where(eq(tenantCountry.tenantId, tenantId));
   return rows.length === 0 || rows.some((r) => r.country === country);
 }
+
+export {
+  CatalogCurationFailure,
+  listCatalogForCuration,
+  listCatalogRevisions,
+  setCatalogActive,
+  setCatalogStepThreshold,
+  updateCatalogText,
+  type CatalogCurationError,
+  type CatalogCurationItem,
+  type CatalogCurationStep,
+  type CatalogRevisionView,
+} from './game-catalog-curation.js';

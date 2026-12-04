@@ -39,6 +39,10 @@
       "types": "./dist/community-polls.d.ts",
       "default": "./dist/community-polls.js"
     },
+    "./community-trivia": {
+      "types": "./dist/community-trivia.d.ts",
+      "default": "./dist/community-trivia.js"
+    },
     "./webhooks": {
       "types": "./dist/webhooks.d.ts",
       "default": "./dist/webhooks.js"
@@ -74,6 +78,10 @@
     "./moderation-queue": {
       "types": "./dist/moderation-queue.d.ts",
       "default": "./dist/moderation-queue.js"
+    },
+    "./moderation-health": {
+      "types": "./dist/moderation-health.d.ts",
+      "default": "./dist/moderation-health.js"
     },
     "./schema": {
       "types": "./dist/schema/index.d.ts",

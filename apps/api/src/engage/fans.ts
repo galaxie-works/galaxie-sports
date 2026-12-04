@@ -8,6 +8,7 @@ import {
   eraseModerationContent,
   fanAccount,
   fanErasureLog,
+  fanGuardianRevocation,
   fanPointsRevokedEvent,
   fanProfile,
   fanWallet,
@@ -21,7 +22,7 @@ import {
   type FanHolderAdult,
   type FanVisibility,
 } from '@galaxie/db';
-import { isGalaxieConsentId, type FanAgeFacts } from '@galaxie/engage';
+import { GALAXIE_CONSENT_PREFIX, isGalaxieConsentId, type FanAgeFacts } from '@galaxie/engage';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { planAvatar, type AvatarPlan } from './fan-avatar.js';
 
@@ -33,12 +34,17 @@ export interface FanUpsert {
   avatarUrl?: string | undefined;
   /** Faixa fina (#1105); a larga sai dela. */
   ageBand: FanAgeBandDetail;
-  ageAssurance: { method: FanAgeAssurance; at: Date | null; provider: string | null };
+  /** `dateOnly`: o cliente mandou só a data (`2026-12-03`), sem a hora; `at` é a meia-noite UTC desse dia. */
+  ageAssurance: { method: FanAgeAssurance; at: Date | null; provider: string | null; dateOnly?: boolean };
   guardian: { status: FanGuardianStatus; consentId: string | null; linked: boolean };
   country: string;
   locale: string;
   holderAdult: FanHolderAdult;
   favoriteTeamId?: string | undefined;
+  /** Piloto ou lutador do coração (#1286). */
+  favoritePersonId?: string | undefined;
+  /** Fuso IANA do torcedor (#1286); sem ele, vale o do programa. */
+  timeZone?: string | undefined;
 }
 
 export interface FanUpsertResult {
@@ -78,6 +84,23 @@ export function unfreezesWith(
   );
 }
 
+/**
+ * Comprovação que fecha o pedido da equipe (#1376): estimativa ou verificação feita depois do pedido, e não no futuro
+ * (folga de 5 minutos). Com só a data, vale a do mesmo dia do pedido: o cliente não disse a hora.
+ */
+export function provesAgeSince(
+  requestedAt: Date,
+  assurance: FanUpsert['ageAssurance'],
+  now: Date = new Date(),
+): boolean {
+  if (!UNFREEZE_METHODS.includes(assurance.method) || assurance.at === null) return false;
+  if (assurance.at.getTime() > now.getTime() + 5 * 60_000) return false;
+  const since = assurance.dateOnly
+    ? Date.UTC(requestedAt.getUTCFullYear(), requestedAt.getUTCMonth(), requestedAt.getUTCDate())
+    : requestedAt.getTime() + 1;
+  return assurance.at.getTime() >= since;
+}
+
 export interface FanProfileView {
   profileId: string;
   accountId: string;
@@ -94,9 +117,13 @@ export interface FanProfileView {
   guardianFeatures: string[] | null;
   guardianLinked: boolean;
   ageFrozenAt: Date | null;
+  /** Comprovação de idade pedida pela equipe (#1376). */
+  ageProofRequestedAt: Date | null;
   country: string;
   locale: string;
   favoriteTeamId: string | null;
+  favoritePersonId: string | null;
+  timeZone: string | null;
   visibility: FanVisibility;
   holderAdult: FanHolderAdult;
 }
@@ -175,6 +202,7 @@ export async function upsertFan(
         ageAssurance: fanProfile.ageAssurance,
         ageAssuranceAt: fanProfile.ageAssuranceAt,
         ageAssuranceProvider: fanProfile.ageAssuranceProvider,
+        ageProofRequestedAt: fanProfile.ageProofRequestedAt,
       })
       .from(fanProfile)
       .where(
@@ -246,6 +274,11 @@ export async function upsertFan(
       ...guardian,
       guardianLinked: input.guardian.linked,
       ...(downgradedFrom ? { ageFrozenAt: sql`now()` as never } : unfrozen ? { ageFrozenAt: null } : {}),
+      // a comprovação pedida pela equipe chegou (#1376): o pedido fecha agora, mesmo que o token seguinte venha sem ela
+      // ou que a verificação da Galaxie continue valendo no lugar dela
+      ...(before?.ageProofRequestedAt && provesAgeSince(before.ageProofRequestedAt, input.ageAssurance)
+        ? { ageProofRequestedAt: null }
+        : {}),
     };
     // foto nova (ou de antes do #1025) fica pendente até a moderação de imagem decidir
     const avatar = planAvatar(before, avatarUrl, new Date());
@@ -263,6 +296,9 @@ export async function upsertFan(
         locale: input.locale,
         favoriteTeamId: input.favoriteTeamId ?? null,
         favoriteTeamSince: input.favoriteTeamId ? (sql`now()` as never) : null,
+        favoritePersonId: input.favoritePersonId ?? null,
+        favoritePersonSince: input.favoritePersonId ? (sql`now()` as never) : null,
+        timeZone: input.timeZone ?? null,
       })
       .onConflictDoUpdate({
         target: [fanProfile.tenantId, fanProfile.accountId, fanProfile.externalProfileId],
@@ -277,10 +313,28 @@ export async function upsertFan(
           country: input.country,
           locale: input.locale,
           ...(input.favoriteTeamId ? favoriteChange(input.favoriteTeamId) : {}),
+          ...(input.favoritePersonId ? favoritePersonChange(input.favoritePersonId) : {}),
+          ...(input.timeZone ? { timeZone: input.timeZone } : {}),
           updatedAt: sql`now()`,
         },
       })
       .returning({ id: fanProfile.id });
+    // o `revoked` do cliente sobre a autorização da Galaxie vira prova da revogação (#1112), como a do responsável
+    if (
+      before?.guardianStatus === 'granted' &&
+      isGalaxieConsentId(before.guardianConsentId) &&
+      input.guardian.status === 'revoked'
+    )
+      await tx
+        .insert(fanGuardianRevocation)
+        .values({
+          tenantId: input.tenantId,
+          profileId: profile!.id,
+          consentId: before.guardianConsentId!.slice(GALAXIE_CONSENT_PREFIX.length),
+          revokedBy: 'client',
+          revokedAt: new Date(),
+        })
+        .onConflictDoNothing({ target: [fanGuardianRevocation.tenantId, fanGuardianRevocation.consentId] });
     // Perfil gravado antes da faixa fina (#1105) não tem de onde comparar: nada de troca inventada
     const fromDetail = before?.ageBandDetail ?? null;
     const bandChange =
@@ -348,9 +402,12 @@ export async function readFan(
       guardianFeatures: fanProfile.guardianFeatures,
       guardianLinked: fanProfile.guardianLinked,
       ageFrozenAt: fanProfile.ageFrozenAt,
+      ageProofRequestedAt: fanProfile.ageProofRequestedAt,
       country: fanProfile.country,
       locale: fanProfile.locale,
       favoriteTeamId: fanProfile.favoriteTeamId,
+      favoritePersonId: fanProfile.favoritePersonId,
+      timeZone: fanProfile.timeZone,
       visibility: fanProfile.visibility,
       holderAdult: fanAccount.holderAdult,
     })
@@ -406,13 +463,28 @@ const favoriteChange = (teamId: string | null) => {
   };
 };
 
-/** O torcedor muda a visibilidade campo a campo e o time do coração. */
+/**
+ * Troca do piloto ou lutador do coração (#1286): a data muda só quando a pessoa muda, e quem escolhe depois do início
+ * da corrida ou da luta não conta por ela naquele evento. Sem a pessoa anterior: a varredura não volta atrás nela.
+ */
+const favoritePersonChange = (personId: string | null) => {
+  const changed = sql`${fanProfile.favoritePersonId} is distinct from ${personId}::uuid`;
+  return {
+    favoritePersonId: personId,
+    favoritePersonSince:
+      sql`case when ${changed} then now() else ${fanProfile.favoritePersonSince} end` as never,
+  };
+};
+
+/** O torcedor muda a visibilidade campo a campo, o time e o piloto ou lutador do coração e o fuso. */
 export async function patchFan(
   db: Database,
   tenantId: string,
   profileId: string,
   patch: {
     favoriteTeamId?: string | null | undefined;
+    favoritePersonId?: string | null | undefined;
+    timeZone?: string | null | undefined;
     visibility?: { [K in keyof FanVisibility]?: FanVisibility[K] | undefined } | undefined;
   },
   /** Só grava se o Perfil ainda for adulto e não congelado (abrir a visibilidade, #1107), na mesma instrução. */
@@ -422,6 +494,8 @@ export async function patchFan(
   if (patch.favoriteTeamId !== undefined) {
     Object.assign(set, favoriteChange(patch.favoriteTeamId));
   }
+  if (patch.favoritePersonId !== undefined) Object.assign(set, favoritePersonChange(patch.favoritePersonId));
+  if (patch.timeZone !== undefined) set.timeZone = patch.timeZone;
   const visibility = Object.fromEntries(
     Object.entries(patch.visibility ?? {}).filter(([, v]) => v !== undefined),
   );
@@ -491,6 +565,9 @@ export async function eraseFan(
         favoriteTeamSince: null,
         favoriteTeamPrevId: null,
         favoriteTeamPrevSince: null,
+        favoritePersonId: null,
+        favoritePersonSince: null,
+        timeZone: null,
         visibility: {},
         ageAssuranceProvider: null,
         guardianConsentId: null,

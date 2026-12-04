@@ -1071,7 +1071,15 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       en: "The match room: fans chat live, with the match inside the chat and reactions. Reading needs no sign-in; writing needs the fan's sign-in.",
     },
     requiredProps: ['eventId'],
-    optionalProps: ['height', 'showGame', 'showReactions', 'showPolls', 'inputPosition', 'readOnly'],
+    optionalProps: [
+      'height',
+      'showGame',
+      'showReactions',
+      'showPolls',
+      'inputPosition',
+      'readOnly',
+      'showSponsor',
+    ],
     exampleProps: { eventId: PREVIEW_IDS.liveEvent },
     // o stream da sala substitui a releitura
     polling: false,

@@ -59,6 +59,13 @@ export type GamePredictionState = (typeof GAME_PREDICTION_STATES)[number];
 
 /** Categoria da Conquista no Catálogo (revisão de produto de 08/11). */
 export const GAME_ACHIEVEMENT_CATEGORIES = ['participation', 'hit', 'moment', 'consumption'] as const;
+/**
+ * Por que a Conquista do Catálogo está desligada (#910): `engine` (o motor ainda não conta a regra), `data` (falta o
+ * dado ou a conferência contra jogos reais) ou `curation` (a Galaxie desligou em Ajustes). Só a de `curation` liga
+ * pela tela; as outras, só por migration do importador.
+ */
+export const GAME_INACTIVE_SOURCES = ['engine', 'data', 'curation'] as const;
+export type GameInactiveSource = (typeof GAME_INACTIVE_SOURCES)[number];
 export type GameAchievementCategory = (typeof GAME_ACHIEVEMENT_CATEGORIES)[number];
 
 /** Sinal real de participação. Compra e clique do Shopping não existem aqui, de propósito. */
@@ -316,13 +323,20 @@ export const gameCatalogAchievement = game.table(
     seasonal: boolean('seasonal').notNull().default(false),
     active: boolean('active').notNull().default(true),
     inactiveReason: text('inactive_reason'),
+    inactiveSource: text('inactive_source').$type<GameInactiveSource>(),
     name: jsonb('name').$type<GameI18n>().notNull(),
     description: jsonb('description').$type<GameI18n>().notNull().default({}),
+    /** A Galaxie curou em Ajustes (#910): o importador não sobrescreve texto nem liga a Conquista. */
+    curatedAt: timestamp('curated_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index('catalog_achievement_sport_idx').on(t.sport, t.active),
+    check(
+      'catalog_achievement_inactive_source',
+      sql`${t.inactiveSource} is null or ${t.inactiveSource} in ('engine', 'data', 'curation')`,
+    ),
     check('catalog_achievement_id', sql`${t.id} ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$' and length(${t.id}) <= 80`),
     check('catalog_achievement_category', inList('category', GAME_ACHIEVEMENT_CATEGORIES)),
     check('catalog_achievement_inactive', sql`${t.active} or ${t.inactiveReason} is not null`),
@@ -342,6 +356,8 @@ export const gameCatalogStep = game.table(
     bonusPoints: integer('bonus_points').notNull().default(0),
     /** Carta que o Degrau dá (chave da arte), se der. */
     cardKey: text('card_key'),
+    /** A Galaxie mudou o limite em Ajustes (#910): o importador não sobrescreve. */
+    curatedAt: timestamp('curated_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -350,6 +366,35 @@ export const gameCatalogStep = game.table(
     check('catalog_step_step', sql`${t.step} between 1 and 5`),
     check('catalog_step_threshold', sql`${t.threshold} >= 1`),
     check('catalog_step_bonus', sql`${t.bonusPoints} >= 0`),
+  ],
+);
+
+/**
+ * Histórico da curadoria do Catálogo em Ajustes (#910), só acréscimo: quem mudou, quando, o porquê e o antes e o
+ * depois do que mudou (texto, ligada ou o limite de um Degrau). O importador não escreve aqui (é migration).
+ */
+export const gameCatalogRevision = game.table(
+  'catalog_revision',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    achievementId: text('achievement_id')
+      .notNull()
+      .references(() => gameCatalogAchievement.id, { onDelete: 'restrict' }),
+    /** Degrau do limite mudado; null = mudança na Conquista. */
+    step: smallint('step'),
+    /** `galaxie:<id do usuário>`. */
+    actor: text('actor').notNull(),
+    reason: text('reason').notNull(),
+    before: jsonb('before').$type<Record<string, unknown>>().notNull(),
+    after: jsonb('after').$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('catalog_revision_achievement_idx').on(t.achievementId, t.createdAt),
+    index('catalog_revision_recent_idx').on(t.createdAt),
+    check('catalog_revision_step', sql`${t.step} is null or ${t.step} between 1 and 5`),
+    check('catalog_revision_reason_len', sql`length(${t.reason}) between 3 and 500`),
+    check('catalog_revision_actor_len', sql`length(${t.actor}) between 1 and 200`),
   ],
 );
 

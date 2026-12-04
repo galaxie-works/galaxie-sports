@@ -26,6 +26,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -721,5 +722,112 @@ export const communityAppSession = community.table(
     uniqueIndex('app_session_secret_uq').on(t.secretHash),
     index('app_session_account_idx').on(t.tenantId, t.accountId),
     index('app_session_expires_idx').on(t.expiresAt),
+  ],
+);
+
+/** Trivia (#960): na Comunidade (`community`) ou na Sala do Jogo (`room`, a relâmpago do intervalo). */
+export const COMMUNITY_TRIVIA_SCOPES = ['community', 'room'] as const;
+export type CommunityTriviaScope = (typeof COMMUNITY_TRIVIA_SCOPES)[number];
+
+/** Quem escreveu: a equipe do cliente ou a Cosmos (sugestão que só vai ao ar depois da aprovação do cliente). */
+export const COMMUNITY_TRIVIA_SOURCES = ['staff', 'cosmos'] as const;
+export type CommunityTriviaSource = (typeof COMMUNITY_TRIVIA_SOURCES)[number];
+
+/** Rascunho (sugestão esperando aprovação), no ar e fechada. */
+export const COMMUNITY_TRIVIA_STATUSES = ['draft', 'published', 'closed'] as const;
+export type CommunityTriviaStatus = (typeof COMMUNITY_TRIVIA_STATUSES)[number];
+
+/**
+ * Pergunta da trivia (#960), o banco de perguntas da Comunidade e da Sala do Jogo. De 2 a 4 opções, uma certa. A
+ * resposta certa só sai para quem já respondeu ou depois de fechada.
+ */
+export const communityTriviaQuestion = community.table(
+  'trivia_question',
+  {
+    tenantId: tenantRef(),
+    id: communityId(),
+    scope: text('scope').$type<CommunityTriviaScope>().notNull(),
+    /** A Comunidade (`community`); null na Sala do Jogo. */
+    communityId: uuid('community_id'),
+    /** O jogo: obrigatório na Sala do Jogo; opcional na Comunidade (pergunta ligada a um jogo). */
+    eventId: uuid('event_id'),
+    /** Pergunta já filtrada pela base de regras. */
+    question: text('question').notNull(),
+    options: text('options').array().notNull(),
+    /** Posição da opção certa em `options` (0 a 3). */
+    correctIndex: smallint('correct_index').notNull(),
+    /** Explicação mostrada depois de responder (opcional). */
+    explanation: text('explanation'),
+    source: text('source').$type<CommunityTriviaSource>().notNull().default('staff'),
+    status: text('status').$type<CommunityTriviaStatus>().notNull().default('published'),
+    /** Quem criou: `tenant:<prefixo da chave>`, `panel:<id>`, `galaxie:<id>` ou `cosmos`. */
+    createdBy: text('created_by').notNull(),
+    /** Quem aprovou a sugestão da Cosmos (ou publicou o rascunho). */
+    publishedBy: text('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** Respostas abertas até aqui; null = até a equipe fechar. */
+    closesAt: timestamp('closes_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedBy: text('closed_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'trivia_question_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'trivia_question_community_fk',
+      columns: [t.tenantId, t.communityId],
+      foreignColumns: [communityCommunity.tenantId, communityCommunity.id],
+    }).onDelete('cascade'),
+    index('trivia_question_community_idx').on(t.tenantId, t.communityId, t.id),
+    index('trivia_question_event_idx').on(t.tenantId, t.eventId, t.id),
+    check('trivia_question_scope', inList('scope', COMMUNITY_TRIVIA_SCOPES)),
+    check('trivia_question_source', inList('source', COMMUNITY_TRIVIA_SOURCES)),
+    check('trivia_question_status', inList('status', COMMUNITY_TRIVIA_STATUSES)),
+    check(
+      'trivia_question_scope_target',
+      sql`(${t.scope} = 'community' and ${t.communityId} is not null) or (${t.scope} = 'room' and ${t.communityId} is null and ${t.eventId} is not null)`,
+    ),
+    check('trivia_question_len', sql`length(${t.question}) between 1 and 300`),
+    check('trivia_question_options', sql`cardinality(${t.options}) between 2 and 4`),
+    check(
+      'trivia_question_correct',
+      sql`${t.correctIndex} >= 0 and ${t.correctIndex} < cardinality(${t.options})`,
+    ),
+    check(
+      'trivia_question_explanation_len',
+      sql`${t.explanation} is null or length(${t.explanation}) between 1 and 500`,
+    ),
+    check('trivia_question_published', sql`(${t.status} = 'draft') = (${t.publishedAt} is null)`),
+  ],
+);
+
+/** Uma resposta por Perfil e pergunta, sem trocar. 13 a 17 também joga (responder não é escrever). */
+export const communityTriviaAnswer = community.table(
+  'trivia_answer',
+  {
+    tenantId: tenantRef(),
+    questionId: uuid('question_id').notNull(),
+    profileId: uuid('profile_id').notNull(),
+    optionIndex: smallint('option_index').notNull(),
+    correct: boolean('correct').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'trivia_answer_pkey', columns: [t.tenantId, t.questionId, t.profileId] }),
+    foreignKey({
+      name: 'trivia_answer_question_fk',
+      columns: [t.tenantId, t.questionId],
+      foreignColumns: [communityTriviaQuestion.tenantId, communityTriviaQuestion.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'trivia_answer_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    // a Gamificação varre os acertos recentes para os Pontos e a Conquista "Conhecedor"
+    index('trivia_answer_created_idx')
+      .on(t.createdAt)
+      .where(sql`${t.correct}`),
+    check('trivia_answer_option', sql`${t.optionIndex} between 0 and 3`),
   ],
 );

@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   GS_CHAT_REACTIONS,
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
   chatPollOptionLabel,
   chatRetryMs,
+  chatSponsorColor,
   currentChatPoll,
   fillText,
   maxReactionTotals,
@@ -15,6 +16,7 @@ import {
   mergeGameMessages,
   parseSse,
   safeImageUrl,
+  safeLink,
   type GsChatGameMessage,
   type GsChatGuidelines,
   type GsChatMessage,
@@ -22,6 +24,7 @@ import {
   type GsChatReaction,
   type GsChatRoom,
   type GsChatRoomState,
+  type GsChatSponsor,
 } from '../core/model.js';
 import {
   ErrorState,
@@ -31,6 +34,7 @@ import {
   useFanSession,
   useFormatters,
   useGalaxieQuery,
+  useFanJson,
   useGalaxieWidget,
 } from '../core/react.js';
 
@@ -49,6 +53,8 @@ export interface LiveChatProps {
   inputPosition?: 'bottom' | 'top' | undefined;
   /** Só leitura: sem campo de escrever, nem para quem pode (padrão: não). */
   readOnly?: boolean | undefined;
+  /** Faixa e mensagem do patrocinador da sala, quando o cliente configurou (padrão: sim). */
+  showSponsor?: boolean | undefined;
 }
 
 const enc = encodeURIComponent;
@@ -57,6 +63,9 @@ const MAX_MESSAGES = 200;
 const HIDDEN_KEY = 'gs-live-chat-hidden';
 /** Releitura da sala (estado, fixada) enquanto o stream não manda a mudança: a cada minuto. */
 const ROOM_REFRESH_MS = 60_000;
+/** Releitura do patrocínio da sala (troca de patrocinador no meio do jogo): a cada 10 minutos. */
+const SPONSOR_REFRESH_MS = 600_000;
+const sponsorRefreshMs = () => SPONSOR_REFRESH_MS;
 
 type Item =
   | { type: 'message'; at: string; message: GsChatMessage; held: boolean }
@@ -111,8 +120,9 @@ function LiveChatRoom({
   showPolls = true,
   inputPosition = 'bottom',
   readOnly = false,
+  showSponsor = true,
 }: LiveChatProps) {
-  const { texts, locale, baseUrl, publishableKey, fetchImpl } = useGalaxieWidget();
+  const { texts, locale, baseUrl, publishableKey, fetchImpl, theme } = useGalaxieWidget();
   const T = texts.liveChat;
   const fan = useFanSession();
   const fmt = useFormatters();
@@ -126,6 +136,29 @@ function LiveChatRoom({
     setMounted(true);
     setHidden(readHidden());
   }, []);
+
+  // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor. Só pede
+  // com o chat à vista (cada resposta com patrocinador conta uma impressão)
+  const sponsorOn = mounted && !hidden && showSponsor && Boolean(path);
+  const sponsorAsFan = fan.status === 'ready';
+  const sponsorWaits = fan.status === 'checking';
+  const anonSponsor = useGalaxieQuery<{ data: GsChatSponsor | null }>(
+    sponsorOn && !sponsorAsFan && !sponsorWaits ? `${path}/sponsor` : null,
+    {},
+    sponsorRefreshMs,
+  );
+  const fanSponsor = useFanJson<GsChatSponsor | null>(
+    sponsorOn && sponsorAsFan ? `${path}/sponsor/me` : null,
+    SPONSOR_REFRESH_MS,
+  );
+  const freshSponsor = sponsorAsFan ? fanSponsor.data : (anonSponsor.data?.data ?? null);
+  // a sessão relendo o token (checking) não apaga a faixa: fica a última até a resposta nova
+  const lastSponsor = useRef<GsChatSponsor | null>(null);
+  useEffect(() => {
+    if (!sponsorWaits) lastSponsor.current = freshSponsor ?? null;
+  }, [sponsorWaits, freshSponsor]);
+  const rawSponsor = !sponsorOn ? null : sponsorWaits ? lastSponsor.current : freshSponsor;
+  const sponsor = rawSponsor?.sponsor?.name ? rawSponsor : null;
 
   const [messages, setMessages] = useState<GsChatMessage[]>([]);
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
@@ -648,6 +681,20 @@ function LiveChatRoom({
       </>
     );
 
+  const brand = chatSponsorColor(sponsor?.brand_color);
+  const brandStyle = brand ? ({ '--gs-chat-brand': brand } as CSSProperties) : undefined;
+  const sponsorLink = safeLink(sponsor?.sponsor.link_url);
+  const sponsorLogo = safeImageUrl(
+    theme.mode === 'dark'
+      ? (sponsor?.sponsor.logo_dark_url ?? sponsor?.sponsor.logo_light_url)
+      : sponsor?.sponsor.logo_light_url,
+  );
+  const sponsorMark = sponsorLogo ? (
+    <img src={sponsorLogo} alt={sponsor?.sponsor.name ?? ''} loading="lazy" referrerPolicy="no-referrer" />
+  ) : (
+    <span>{sponsor?.sponsor.name}</span>
+  );
+
   const avatar = (url: string | null) => {
     const src = safeImageUrl(url);
     return src ? (
@@ -661,6 +708,24 @@ function LiveChatRoom({
       <div className="gs-chat">
         {notice ? <p className="gs-chat-note">{notice}</p> : null}
         {inputPosition === 'top' ? composer : null}
+        {sponsor ? (
+          <div className="gs-chat-sponsor" style={brandStyle}>
+            <span className="gs-small gs-muted">{T.sponsoredBy}</span>
+            {sponsorLink ? (
+              <a href={sponsorLink} target="_blank" rel="sponsored noopener noreferrer">
+                {sponsorMark}
+              </a>
+            ) : (
+              <span>{sponsorMark}</span>
+            )}
+          </div>
+        ) : null}
+        {sponsor?.pinned_text ? (
+          <div className="gs-chat-pinned gs-chat-sponsor-msg" style={brandStyle}>
+            <span className="gs-small gs-muted">{T.sponsorMessage}</span>
+            <span className="gs-chat-body">{sponsor.pinned_text}</span>
+          </div>
+        ) : null}
         {pinned ? (
           <div className="gs-chat-pinned">
             <span className="gs-small gs-muted">{T.pinned}</span>
