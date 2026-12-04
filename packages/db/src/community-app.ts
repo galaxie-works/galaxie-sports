@@ -7,12 +7,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
-import {
-  communityAppHandoff,
-  communityAppSession,
-  communityAppSite,
-  type CommunityAppHostState,
-} from './schema/community.js';
+import { communityAppHandoff, communityAppSession, communityAppSite } from './schema/community.js';
 
 export const APP_HANDOFF_PREFIX = 'gch_';
 export const APP_SESSION_PREFIX = 'gcs_';
@@ -57,8 +52,6 @@ export interface CommunityAppSiteInput {
 
 export interface CommunityAppSiteView extends CommunityAppSiteInput {
   tenantId: string;
-  customHost: string | null;
-  customHostState: CommunityAppHostState | null;
   updatedAt: Date;
 }
 
@@ -74,8 +67,6 @@ export interface CommunityAppResolved extends CommunityAppSiteView {
 const siteColumns = {
   tenantId: communityAppSite.tenantId,
   slug: communityAppSite.slug,
-  customHost: communityAppSite.customHost,
-  customHostState: communityAppSite.customHostState,
   brandName: communityAppSite.brandName,
   logoUrl: communityAppSite.logoUrl,
   primaryColor: communityAppSite.primaryColor,
@@ -130,32 +121,8 @@ export async function saveCommunityAppSite(
 }
 
 /**
- * Liga, confirma ou tira o domínio do próprio cliente (só a Galaxie, pelo `/internal/admin`). `pending` até o
- * certificado sair; só `active` resolve.
- */
-export async function setCommunityAppCustomHost(
-  db: Database,
-  tenantId: string,
-  host: string | null,
-  state: CommunityAppHostState | null,
-): Promise<CommunityAppSiteView> {
-  try {
-    const done = await db
-      .update(communityAppSite)
-      .set({ customHost: host, customHostState: host ? (state ?? 'pending') : null, updatedAt: sql`now()` })
-      .where(eq(communityAppSite.tenantId, tenantId))
-      .returning({ tenantId: communityAppSite.tenantId });
-    if (!done.length) throw new CommunityAppError('no_site');
-  } catch (err) {
-    if (isUniqueViolation(err, 'app_site_custom_host_uq')) throw new CommunityAppError('host_taken');
-    throw err;
-  }
-  return (await getCommunityAppSite(db, tenantId))!;
-}
-
-/**
- * O site do host pedido: `<slug>.<baseDomain>` ou o domínio ativo do cliente. Site desligado ou host desconhecido:
- * null. O host chega minúsculo e sem porta.
+ * O site do host pedido: só `<slug>.<baseDomain>` (sem domínio do cliente). Site desligado ou host desconhecido: null.
+ * O host chega minúsculo e sem porta.
  */
 export async function resolveCommunityAppHost(
   db: Database,
@@ -164,12 +131,9 @@ export async function resolveCommunityAppHost(
 ): Promise<CommunityAppResolved | null> {
   const h = host.trim().toLowerCase().replace(/\.$/, '');
   const suffix = `.${baseDomain.toLowerCase()}`;
-  const slug = h.endsWith(suffix) ? h.slice(0, -suffix.length) : null;
-  if (slug !== null && (!slug || slug.includes('.'))) return null;
-  const where =
-    slug !== null
-      ? eq(communityAppSite.slug, slug)
-      : and(eq(communityAppSite.customHost, h), eq(communityAppSite.customHostState, 'active'));
+  if (!h.endsWith(suffix)) return null;
+  const slug = h.slice(0, -suffix.length);
+  if (!slug || slug.includes('.')) return null;
   const [row] = await db
     .select({
       ...siteColumns,
@@ -178,7 +142,7 @@ export async function resolveCommunityAppHost(
     })
     .from(communityAppSite)
     .innerJoin(sql`api.tenant t`, sql`t.id = ${communityAppSite.tenantId}`)
-    .where(and(where, eq(communityAppSite.enabled, true)));
+    .where(and(eq(communityAppSite.slug, slug), eq(communityAppSite.enabled, true)));
   if (!row) return null;
   const { modules, access, ...site } = row;
   const has = (m: string) => access && modules.includes(m);

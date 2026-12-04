@@ -843,7 +843,6 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         header: COMMUNITY_APP_KEY_HEADER,
         keyPattern: COMMUNITY_APP_KEY_RE,
       }),
-      ...(adminGuard ? { adminGuard } : {}),
       ...(options.now ? { now: options.now } : {}),
     });
   }

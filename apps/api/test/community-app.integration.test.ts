@@ -12,7 +12,7 @@ import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { buildServer } from '../src/server.js';
 
 const APP_KEY = `gs_app_${randomBytes(32).toString('base64url')}`;
-const BASE = 'comunidade.example.com';
+const BASE = 'community.example.com';
 
 /** App da Comunidade (#1029): site, código de entrada, sessão, escolha de Perfil e recusas. */
 
@@ -151,8 +151,8 @@ describe('App da Comunidade', () => {
       url: `https://clube-a.${BASE}`,
       primary_color: '#0B5FFF',
       default_locale: 'pt-BR',
-      custom_host: null,
     });
+    expect(put.json().data).not.toHaveProperty('custom_host');
 
     // Conta com um adulto, um adolescente e uma criança: a criança fica de fora
     const adult = await fan(a.key, '18plus', 'familia');
@@ -345,32 +345,4 @@ describe('App da Comunidade', () => {
     expect((await internal('sites/resolve', { host: 'outro.example.net' })).statusCode).toBe(404);
   });
 
-  it('domínio do próprio cliente: só resolve depois de ativo', async () => {
-    const h = await tenantKey('app-h', ['communities']);
-    expect((await site(h.key, 'clube-h')).statusCode).toBe(200);
-    const set = (host: string | null, state?: string) =>
-      app.inject({
-        method: 'PUT',
-        url: `/internal/admin/tenants/${h.id}/community-app/custom-host`,
-        remoteAddress: '10.1.2.3',
-        headers: { 'x-galaxie-admin-key': ADMIN_KEY },
-        payload: { host, ...(state ? { state } : {}) },
-      });
-    expect((await set('Comunidade.Clube-H.com.br')).statusCode).toBe(200);
-    expect((await internal('sites/resolve', { host: 'comunidade.clube-h.com.br' })).statusCode).toBe(404);
-    expect((await set('comunidade.clube-h.com.br', 'active')).json().data.custom_host_state).toBe('active');
-    expect((await internal('sites/resolve', { host: 'comunidade.clube-h.com.br' })).json().data.slug).toBe(
-      'clube-h',
-    );
-    // a chave do app não liga domínio
-    const byApp = await app.inject({
-      method: 'PUT',
-      url: `/internal/admin/tenants/${h.id}/community-app/custom-host`,
-      remoteAddress: '10.1.2.3',
-      headers: { 'x-galaxie-app-key': APP_KEY },
-      payload: { host: null },
-    });
-    expect(byApp.statusCode).toBe(401);
-    expect((await set(null)).json().data.custom_host).toBeNull();
-  });
 });

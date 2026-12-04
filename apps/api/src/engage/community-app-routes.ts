@@ -10,7 +10,8 @@
  * - resolver o host no site do cliente, trocar o código por uma sessão (30 dias), listar os Perfis da sessão, emitir o
  *   `gft_` do Perfil escolhido e encerrar a sessão. Perfil menor de 13 nunca entra; cliente sem o módulo, também não.
  *
- * Da Galaxie (`/internal/admin`, chave administrativa): ligar o domínio do próprio cliente.
+ * O endereço é sempre o subdomínio da Galaxie (`<slug>.community.galaxiesports.com`): sem domínio do cliente (Wagner,
+ * 04/12/2026).
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import * as z from 'zod';
@@ -34,7 +35,6 @@ import {
   resolveCommunityAppHost,
   revokeCommunityAppSession,
   saveCommunityAppSite,
-  setCommunityAppCustomHost,
   verifyPublishableKey,
   type CommunityAppResolved,
   type CommunityAppSiteView,
@@ -54,7 +54,7 @@ export interface CommunityAppDeps {
   db: Database | undefined;
   signer: FanTokenSigner | null;
   revocations: FanRevocations;
-  /** Domínio base dos subdomínios do app (ex.: `comunidade.galaxiesports.com`); sem ele, o app fica desligado. */
+  /** Domínio base dos subdomínios do app (ex.: `community.galaxiesports.com`); sem ele, o app fica desligado. */
   baseDomain: string | undefined;
   now?: () => Date;
 }
@@ -66,8 +66,6 @@ function siteBody(site: CommunityAppSiteView, baseDomain: string): CommunityAppS
   return {
     slug: site.slug,
     url: siteUrl(site, baseDomain),
-    custom_host: site.customHost,
-    custom_host_state: site.customHostState,
     brand_name: site.brandName,
     logo_url: site.logoUrl,
     primary_color: site.primaryColor,
@@ -215,20 +213,10 @@ const HostBody = z.strictObject({ host: z.string().min(1).max(253) });
 const RedeemBody = HostBody.extend({ code: z.string().max(200) });
 const SessionBody = HostBody.extend({ session: z.string().max(200) });
 const TokenBody = SessionBody.extend({ profile_id: z.uuid() });
-const CustomHostBody = z.strictObject({
-  host: z
-    .string()
-    .toLowerCase()
-    .regex(/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'use a hostname')
-    .nullable(),
-  state: z.enum(['pending', 'active']).default('pending'),
-});
 
 export interface CommunityAppInternalDeps extends CommunityAppDeps {
   guard: AdminGuard;
   ttl: FanTokenTtl;
-  /** Chave administrativa: liga as rotas `/internal/admin/...` do app. */
-  adminGuard?: AdminGuard;
 }
 
 /** Resposta do host resolvido: o que o servidor do app precisa para montar a tela, sem nada secreto. */
@@ -377,30 +365,4 @@ export async function communityAppInternalRoutes(
       return reply.code(204).send();
     });
   });
-
-  const adminGuard = deps.adminGuard;
-  if (adminGuard)
-    app.register(async (scoped) => {
-      scoped.addHook('onRequest', async (request) => adminGuard.check(request));
-      scoped.put<{ Params: { id: string } }>(
-        '/internal/admin/tenants/:id/community-app/custom-host',
-        { config },
-        async (request) => {
-          const id = parseInput(z.object({ id: z.uuid() }), request.params).id;
-          const body = parseInput(CustomHostBody, request.body);
-          try {
-            const site = await setCommunityAppCustomHost(db(), id, body.host, body.host ? body.state : null);
-            return {
-              data: { tenant_id: id, custom_host: site.customHost, custom_host_state: site.customHostState },
-            };
-          } catch (err) {
-            if (err instanceof CommunityAppError && err.code === 'no_site')
-              throw problems.notFound('Community App site');
-            if (err instanceof CommunityAppError && err.code === 'host_taken')
-              throw problems.conflict('This host is used by another client.');
-            throw err;
-          }
-        },
-      );
-    });
 }

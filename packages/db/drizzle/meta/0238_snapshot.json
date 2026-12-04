@@ -31560,18 +31560,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "custom_host": {
-          "name": "custom_host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "custom_host_state": {
-          "name": "custom_host_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "brand_name": {
           "name": "brand_name",
           "type": "text",
@@ -31657,21 +31645,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "app_site_custom_host_uq": {
-          "name": "app_site_custom_host_uq",
-          "columns": [
-            {
-              "expression": "custom_host",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -31697,10 +31670,6 @@
         "app_site_slug_ck": {
           "name": "app_site_slug_ck",
           "value": "\"community\".\"app_site\".\"slug\" ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'"
-        },
-        "app_site_custom_host_ck": {
-          "name": "app_site_custom_host_ck",
-          "value": "(\"community\".\"app_site\".\"custom_host\" is null) = (\"community\".\"app_site\".\"custom_host_state\" is null) and (\"community\".\"app_site\".\"custom_host_state\" is null or \"community\".\"app_site\".\"custom_host_state\" in ('pending', 'active'))"
         },
         "app_site_colors_ck": {
           "name": "app_site_colors_ck",

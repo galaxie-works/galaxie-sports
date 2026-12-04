@@ -15,7 +15,7 @@ multi-cliente: o host do pedido diz qual é o cliente.
    cliente a cada 15 minutos.
 
 O site de cada cliente (subdomínio, marca, cores, login) é gravado pelo cliente em `PUT /v1/community-app/site`. O
-domínio do próprio cliente é ligado pela Galaxie (`PUT /internal/admin/tenants/:id/community-app/custom-host`).
+endereço é sempre `<slug>.community.galaxiesports.com`: não há domínio do próprio cliente.
 
 ## Ambiente
 
@@ -25,7 +25,7 @@ domínio do próprio cliente é ligado pela Galaxie (`PUT /internal/admin/tenant
 | `GALAXIE_PUBLIC_API_URL` | URL pública da API, para o navegador (ex.: `https://api.galaxiesports.com`). Os widgets falam direto com ela, com a chave publicável do cliente |
 | `GALAXIE_APP_KEY` | Chave do app (`gs_app_…`, de `pnpm --filter @galaxie/api community-app:key`). Só o hash vai para a API, em `COMMUNITY_APP_KEY_HASHES` |
 
-Na API: `COMMUNITY_APP_DOMAIN` (domínio base dos subdomínios, ex.: `comunidade.galaxiesports.com`),
+Na API: `COMMUNITY_APP_DOMAIN` (domínio base dos subdomínios, ex.: `community.galaxiesports.com`),
 `COMMUNITY_APP_KEY_HASHES` e `COMMUNITY_APP_IP_ALLOWLIST`.
 
 ## Desenvolvimento

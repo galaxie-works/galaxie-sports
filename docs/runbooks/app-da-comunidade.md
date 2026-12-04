@@ -1,8 +1,9 @@
 # App da Comunidade (#1029) e a demo como primeiro cliente (#1026)
 
 O App da Comunidade (`apps/community`) é o app das Comunidades de cada cliente, com a marca dele, hospedado pela
-Galaxie. Um só serviço atende todos os clientes: o host do pedido diz qual site mostrar (`<slug>.<COMMUNITY_APP_DOMAIN>`
-ou o domínio do próprio cliente, ligado pela Galaxie).
+Galaxie. Um só serviço atende todos os clientes: o host do pedido diz qual site mostrar, sempre
+`<slug>.<COMMUNITY_APP_DOMAIN>` (em produção, `clube.community.galaxiesports.com`). Não há domínio do próprio cliente
+(decisão do Wagner em 04/12/2026).
 
 ## 1. Chave do app (uma vez por ambiente)
 
@@ -14,7 +15,7 @@ Mostra a chave `gs_app_…` e o hash dela.
 
 | Onde | Variável | Valor |
 | --- | --- | --- |
-| API | `COMMUNITY_APP_DOMAIN` | domínio base dos subdomínios (ex.: `comunidade.galaxiesports.com`) |
+| API | `COMMUNITY_APP_DOMAIN` | domínio base dos subdomínios (ex.: `community.galaxiesports.com`) |
 | API | `COMMUNITY_APP_KEY_HASHES` | o hash (vários, separados por vírgula, para trocar a chave sem parar) |
 | API | `COMMUNITY_APP_IP_ALLOWLIST` | opcional: IPs do serviço do app |
 | App | `GALAXIE_API_URL` | URL interna da API (ex.: `http://api:8080`) |
@@ -46,7 +47,10 @@ No tenant da demo:
 
 Perfil `13_17` entra e só lê e reage (regras do chat e das Comunidades); `under13` não entra.
 
-## 4. Domínio do cliente
+## 4. Endereço e certificado
 
-`PUT /internal/admin/tenants/<id>/community-app/custom-host` com `{ "host": "comunidade.cliente.com", "state":
-"pending" }`; depois do DNS e do certificado, `state: "active"`. `host: null` desliga.
+Todos os clientes ficam em `<slug>.community.galaxiesports.com`. Um registro DNS curinga
+(`*.community.galaxiesports.com`) aponta para a VPS, e um certificado curinga cobre todos os subdomínios. O
+Universal SSL da Cloudflare só cobre um nível (`*.galaxiesports.com`), então o curinga de dois níveis sai pelo
+Traefik com desafio DNS (token da Cloudflare só com edição de DNS da zona) e o registro fica sem proxy (nuvem
+cinza), ou pelo Advanced Certificate Manager da Cloudflare, se o proxy for necessário.

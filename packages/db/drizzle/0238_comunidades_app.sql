@@ -22,8 +22,6 @@ CREATE TABLE "community"."app_session" (
 CREATE TABLE "community"."app_site" (
 	"tenant_id" uuid PRIMARY KEY NOT NULL,
 	"slug" text NOT NULL,
-	"custom_host" text,
-	"custom_host_state" text,
 	"brand_name" text NOT NULL,
 	"logo_url" text,
 	"primary_color" text NOT NULL,
@@ -36,7 +34,6 @@ CREATE TABLE "community"."app_site" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "app_site_slug_ck" CHECK ("community"."app_site"."slug" ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'),
-	CONSTRAINT "app_site_custom_host_ck" CHECK (("community"."app_site"."custom_host" is null) = ("community"."app_site"."custom_host_state" is null) and ("community"."app_site"."custom_host_state" is null or "community"."app_site"."custom_host_state" in ('pending', 'active'))),
 	CONSTRAINT "app_site_colors_ck" CHECK ("community"."app_site"."primary_color" ~ '^#[0-9A-Fa-f]{6}$' and ("community"."app_site"."accent_color" is null or "community"."app_site"."accent_color" ~ '^#[0-9A-Fa-f]{6}$')),
 	CONSTRAINT "app_site_login_url_ck" CHECK ("community"."app_site"."login_url" like 'https://%')
 );
@@ -48,5 +45,4 @@ CREATE INDEX "app_handoff_expires_idx" ON "community"."app_handoff" USING btree 
 CREATE UNIQUE INDEX "app_session_secret_uq" ON "community"."app_session" USING btree ("secret_hash");--> statement-breakpoint
 CREATE INDEX "app_session_account_idx" ON "community"."app_session" USING btree ("tenant_id","account_id");--> statement-breakpoint
 CREATE INDEX "app_session_expires_idx" ON "community"."app_session" USING btree ("expires_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "app_site_slug_uq" ON "community"."app_site" USING btree ("slug");--> statement-breakpoint
-CREATE UNIQUE INDEX "app_site_custom_host_uq" ON "community"."app_site" USING btree ("custom_host");
+CREATE UNIQUE INDEX "app_site_slug_uq" ON "community"."app_site" USING btree ("slug");

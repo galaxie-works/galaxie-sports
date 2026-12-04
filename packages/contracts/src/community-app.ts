@@ -61,11 +61,6 @@ export const CommunityAppSite = z
   .object({
     slug: z.string(),
     url: z.string().meta({ description: 'Endereço do app no subdomínio da Galaxie.' }),
-    custom_host: z
-      .string()
-      .nullable()
-      .meta({ description: 'Domínio do próprio cliente, ligado pela Galaxie.' }),
-    custom_host_state: z.enum(['pending', 'active']).nullable(),
     brand_name: z.string(),
     logo_url: z.string().nullable(),
     primary_color: z.string(),

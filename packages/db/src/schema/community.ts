@@ -638,17 +638,14 @@ export const communityPollVote = community.table(
 /**
  * App da Comunidade (#1029): a casa das Comunidades de cada cliente, hospedada pela Galaxie, com a marca dele.
  *
- * - `app_site`: um por cliente. O endereço é `<slug>.<domínio base do app>` (subdomínio da Galaxie) e, quando a Galaxie
- *   liga, também o domínio do próprio cliente (`custom_host`, em `pending` até o certificado sair). A marca (nome,
- *   logo, cores) e a URL de login do cliente ficam aqui;
+ * - `app_site`: um por cliente. O endereço é sempre `<slug>.<domínio base do app>` (subdomínio da Galaxie, como
+ *   `clube.community.galaxiesports.com`; sem domínio do cliente, decisão do Wagner em 04/12). A marca (nome, logo,
+ *   cores) e a URL de login do cliente ficam aqui;
  * - `app_handoff`: o código de uso único (60 s) que o servidor do cliente pede para mandar o torcedor ao app. Guarda
  *   só o hash do código, a Conta e os Perfis que o cliente já identificou (com o token `gft_` dele);
  * - `app_session`: a sessão do torcedor no app, trocada pelo código. Guarda só o hash do segredo; o app pede um
  *   `gft_` novo do Perfil escolhido enquanto a sessão vale, sem voltar ao cliente a cada 15 minutos.
  */
-export const COMMUNITY_APP_HOST_STATES = ['pending', 'active'] as const;
-export type CommunityAppHostState = (typeof COMMUNITY_APP_HOST_STATES)[number];
-
 export const communityAppSite = community.table(
   'app_site',
   {
@@ -657,9 +654,6 @@ export const communityAppSite = community.table(
       .references(() => tenant.id, { onDelete: 'cascade' }),
     /** Subdomínio da Galaxie: minúsculas, dígitos e hífen. */
     slug: text('slug').notNull(),
-    /** Domínio do próprio cliente (ex.: `comunidade.clube.com.br`), ligado pela Galaxie. */
-    customHost: text('custom_host'),
-    customHostState: text('custom_host_state').$type<CommunityAppHostState>(),
     brandName: text('brand_name').notNull(),
     logoUrl: text('logo_url'),
     primaryColor: text('primary_color').notNull(),
@@ -680,12 +674,7 @@ export const communityAppSite = community.table(
   },
   (t) => [
     uniqueIndex('app_site_slug_uq').on(t.slug),
-    uniqueIndex('app_site_custom_host_uq').on(t.customHost),
     check('app_site_slug_ck', sql`${t.slug} ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'`),
-    check(
-      'app_site_custom_host_ck',
-      sql`(${t.customHost} is null) = (${t.customHostState} is null) and (${t.customHostState} is null or ${t.customHostState} in ('pending', 'active'))`,
-    ),
     check(
       'app_site_colors_ck',
       sql`${t.primaryColor} ~ '^#[0-9A-Fa-f]{6}$' and (${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9A-Fa-f]{6}$')`,
