@@ -34,6 +34,13 @@ Com a chave secreta do cliente (módulo `communities`):
 3. No login dele, o servidor do cliente pede os tokens `gft_` da Conta (`POST /v1/fans/tokens`), troca por um código em
    `POST /v1/community-app/handoffs` e redireciona para a `url` devolvida.
 
+Entrada direta ou com confirmação (#1807): o botão "Entrar" do app passa pelo `/login` do próprio app, que grava um
+cookie curto (`gca_login`, 10 min) e manda para o `login_url` com a mesma marca no `return_to` (o cliente devolve o
+`return_to` sem mexer). Na volta, o `/entrar` entra direto só se o cookie e a marca do `return_to` forem iguais.
+Sem isso (entrada iniciada no site do cliente, como o item "Comunidades" do menu da demo, ou um link de entrada que
+outra pessoa mandou), o app mostra "Entrar como X?" com os Perfis da Conta e só troca a Conta do navegador se a
+pessoa confirmar; "Não sou eu" encerra essa sessão na API.
+
 ## 3. A demo como cliente (#1026)
 
 A "página de login do cliente" da demo é `https://<demo>/community-handoff`. A rota exige a sessão da demo (sem ela,
@@ -43,6 +50,8 @@ app. No menu do usuário da demo, "Comunidades" leva para lá.
 No tenant da demo:
 
 - `slug`: `demo`; `brand_name`: `Galaxie Sports`; `login_url`: `https://<host da demo>/community-handoff`.
+  No desenvolvimento, `login_url` aceita http só em `localhost`/`*.localhost` (#1808), por exemplo
+  `http://localhost:3000/community-handoff`.
 - `publishable_key`: chave publicável de produção da demo, com a origem do app.
 
 Perfil `13_17` entra e só lê e reage (regras do chat e das Comunidades); `under13` não entra.

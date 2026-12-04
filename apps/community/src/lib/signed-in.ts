@@ -4,7 +4,7 @@ import type { WidgetsConfig } from '@/components/app-widgets';
 
 import { appContext, type AppContext } from './context';
 import { galaxie, type AppProfile } from './galaxie';
-import { loginUrl, safeReturnTo } from './session';
+import { appLoginPath, safeReturnTo } from './session';
 
 export interface SignedIn extends AppContext {
   profile: AppProfile;
@@ -20,15 +20,15 @@ export const publicApiUrl = () =>
   );
 
 /**
- * O contexto com o Perfil escolhido. Sem sessão, manda para o login do cliente voltando a `path`; com sessão e sem
+ * O contexto com o Perfil escolhido. Sem sessão, manda para o login (pelo `/login` do app) voltando a `path`; com sessão e sem
  * Perfil, para a escolha. `widgets` é null enquanto o cliente não gravou a chave publicável.
  */
 export async function signedIn(path: string): Promise<SignedIn> {
   const ctx = await appContext();
   if (!ctx) notFound();
-  if (!ctx.session) redirect(loginUrl(ctx.site.login_url, path));
+  if (!ctx.session) redirect(appLoginPath(path));
   const profiles = await galaxie().profiles(ctx.host, ctx.session);
-  if (!profiles) redirect(loginUrl(ctx.site.login_url, path));
+  if (!profiles) redirect(appLoginPath(path));
   const profile = profiles.find((p) => p.profile_id === ctx.profileId);
   if (!profile) redirect(`/perfil?return_to=${encodeURIComponent(safeReturnTo(path))}`);
   const widgets: WidgetsConfig | null = ctx.site.publishable_key
@@ -37,7 +37,7 @@ export async function signedIn(path: string): Promise<SignedIn> {
         publishableKey: ctx.site.publishable_key,
         locale: ctx.locale,
         primaryColor: ctx.site.primary_color,
-        loginHref: loginUrl(ctx.site.login_url, path),
+        loginHref: appLoginPath(path),
       }
     : null;
   return { ...ctx, profile, profiles, widgets };

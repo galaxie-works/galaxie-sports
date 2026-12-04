@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { appContext } from '@/lib/context';
 import { galaxie } from '@/lib/galaxie';
-import { loginUrl, safeReturnTo } from '@/lib/session';
+import { appLoginPath, safeReturnTo } from '@/lib/session';
 
 /** Escolha do Perfil: a Conta tem mais de um, e a entrada não disse qual usar. */
 export default async function ChooseProfile({
@@ -12,10 +12,10 @@ export default async function ChooseProfile({
 }) {
   const ctx = await appContext();
   if (!ctx) notFound();
-  const { site, t, session, host } = ctx;
+  const { t, session, host } = ctx;
   const returnTo = safeReturnTo((await searchParams).return_to);
   const profiles = session ? await galaxie().profiles(host, session) : null;
-  if (!profiles) redirect(loginUrl(site.login_url, returnTo));
+  if (!profiles) redirect(appLoginPath(returnTo));
   return (
     <div className="card">
       <h1>{t.chooseProfile}</h1>
