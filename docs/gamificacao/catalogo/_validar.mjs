@@ -59,7 +59,7 @@ const LEGACY_IDS = new Set([
 const HIT_BONUS = [20, 40, 80, 150, 300];
 const MOMENT_STEP_BONUS = [10, 20, 40, 75, 150];
 const MOMENT_SINGLE_BONUS = { common: 10, special: 25, rare: 60, historic: 120, legendary: 200 };
-const DATA_PREFIXES = ['event.', 'football.detail.', 'race.detail.', 'race.summary.', 'fight.detail.', 'fan.', 'program.time_zone', 'proposed.'];
+const DATA_PREFIXES = ['event.', 'football.detail.', 'race.detail.', 'race.summary.', 'fight.detail.', 'fight.summary.', 'fan.', 'program.time_zone', 'proposed.'];
 const NEGATIVE_STD =
   'logos, crests, badges, brand names, sponsor marks, readable text, letters, numbers, jersey numbers, recognizable faces, real athletes, real stadiums, club colors, national flags, watermark, blurry, extra limbs, deformed hands';
 const FRAME = {
@@ -89,7 +89,7 @@ const FACTS = {
   'score.period': ['team', 'period', 'points_min', 'margin_min', 'shutout'],
   'baseball.no_hitter': ['team'],
   'race.result': ['driver', 'position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max', 'session'],
-  'fight.result': ['fighter', 'won_type', 'round_max', 'minute_max', 'round_min'],
+  'fight.result': ['fighter', 'won_type', 'round_max', 'minute_max', 'round_min', 'finish', 'last_round', 'scheduled_rounds'],
 };
 const FACT_SPORTS = {
   'score.breakdown': ['baseball', 'afl'],
@@ -100,7 +100,7 @@ const FACT_SPORTS = {
   'race.': ['formula-1'],
   'fight.': ['mma'],
 };
-const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday', 'competition', 'session'];
+const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday', 'competition', 'session', 'gender', 'format'];
 // sessões de um fim de semana de corrida (`where.session` e `race.result.session`, #1679 e #1742)
 const RACE_SESSIONS = ['practice', 'qualifying', 'sprint_qualifying', 'sprint', 'race'];
 const COUNT_KEYS = ['competition', 'country', 'sport', 'team', 'stage', 'season', 'month', 'weekday'];
@@ -219,6 +219,10 @@ function checkRule(file, id, rule, sport) {
     if (rule.where.derby !== undefined && rule.where.derby !== true) err(file, `${id}: where.derby só aceita true`);
     if (rule.where.session !== undefined && !(Array.isArray(rule.where.session) && rule.where.session.length && rule.where.session.every((s) => RACE_SESSIONS.includes(s))))
       err(file, `${id}: where.session precisa de uma lista de ${RACE_SESSIONS.join(', ')}`);
+    if (rule.where.gender !== undefined && !(Array.isArray(rule.where.gender) && rule.where.gender.length && rule.where.gender.every((g) => ['women', 'men'].includes(g))))
+      err(file, `${id}: where.gender precisa de uma lista de women, men`);
+    if (rule.where.format !== undefined && !(Array.isArray(rule.where.format) && rule.where.format.length && rule.where.format.every((f) => ['sevens', 'fifteens'].includes(f))))
+      err(file, `${id}: where.format precisa de uma lista de sevens, fifteens`);
     if (rule.where.local_hour && !(/^\d\d:\d\d$/.test(rule.where.local_hour.from) && /^\d\d:\d\d$/.test(rule.where.local_hour.to)))
       err(file, `${id}: where.local_hour precisa de from/to HH:MM`);
   }

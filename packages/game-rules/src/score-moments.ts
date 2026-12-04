@@ -90,7 +90,16 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'driver',
     'session',
   ]),
-  'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'round_min', 'fighter']),
+  'fight.result': new Set([
+    'won_type',
+    'round_max',
+    'minute_max',
+    'round_min',
+    'fighter',
+    'finish',
+    'last_round',
+    'scheduled_rounds',
+  ]),
 };
 
 /** Esportes em que o fato existe. */
@@ -435,6 +444,18 @@ const clock = (mss: string): number | null => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
+/**
+ * Rounds programados de uma luta de MMA (#1703). O fornecedor não manda o número: no UFC, a luta principal da noite
+ * (`is_main`) e a de cinturão têm 5 rounds; as outras, 3. Sem a marca de luta principal, null (na dúvida, nada).
+ */
+export function mmaScheduledRounds(
+  isMain: boolean | null | undefined,
+  category: string | null | undefined,
+): number | null {
+  if (isMain == null) return null;
+  return isMain || /\btitle\b/i.test(category ?? '') ? 5 : 3;
+}
+
 function fightResult(
   p: Record<string, unknown>,
   match: FootballMatch,
@@ -453,6 +474,14 @@ function fightResult(
   if (p.won_type !== undefined && p.won_type !== type) return [];
   if (p.round_max !== undefined && (f.round === null || f.round > num(p.round_max, 0))) return [];
   if (p.round_min !== undefined && (f.round === null || f.round < num(p.round_min, 0))) return [];
+  // `finish` (#1703): terminou antes do limite (KO/TKO ou finalização), não na decisão dos juízes
+  if (p.finish === true && type === 'decision') return [];
+  if (p.scheduled_rounds !== undefined || p.last_round === true) {
+    const scheduled = mmaScheduledRounds(f.isMain, f.category);
+    if (scheduled === null) return [];
+    if (p.scheduled_rounds !== undefined && scheduled !== num(p.scheduled_rounds, 0)) return [];
+    if (p.last_round === true && f.round !== scheduled) return [];
+  }
   if (p.minute_max !== undefined) {
     const limit = typeof p.minute_max === 'string' ? clock(p.minute_max) : null;
     const at = f.minute ? clock(f.minute) : null;

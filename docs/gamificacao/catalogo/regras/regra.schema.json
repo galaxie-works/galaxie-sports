@@ -133,6 +133,9 @@
         "winner_from_grid_min": { "type": "integer", "minimum": 2 },
         "finishers_min": { "type": "integer", "minimum": 1 },
         "pits_max": { "type": "integer", "minimum": 0 },
+        "finish": { "const": true },
+        "last_round": { "const": true },
+        "scheduled_rounds": { "enum": [3, 5] },
         "session": { "type": "array", "minItems": 1, "items": { "enum": ["practice", "qualifying", "sprint_qualifying", "sprint", "race"] } },
         "driver": { "enum": ["any", "favorite"] },
         "fighter": { "enum": ["any", "favorite"] },
@@ -161,7 +164,9 @@
         },
         "weekday": { "type": "array", "minItems": 1, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
         "competition": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } },
-        "session": { "type": "array", "minItems": 1, "items": { "enum": ["practice", "qualifying", "sprint_qualifying", "sprint", "race"] } }
+        "session": { "type": "array", "minItems": 1, "items": { "enum": ["practice", "qualifying", "sprint_qualifying", "sprint", "race"] } },
+        "gender": { "type": "array", "minItems": 1, "items": { "enum": ["women", "men"] } },
+        "format": { "type": "array", "minItems": 1, "items": { "enum": ["sevens", "fifteens"] } }
       }
     },
     "count": {

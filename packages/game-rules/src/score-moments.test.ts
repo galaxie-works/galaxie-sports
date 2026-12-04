@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fightWonType,
+  mmaScheduledRounds,
   momentMatches,
   momentRuleSupported,
   type FootballMatch,
@@ -496,5 +497,31 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
         fan,
       ),
     ).toBe(false);
+  });
+
+  it('MMA (#1703): finish, último round programado e luta de 5 rounds', () => {
+    expect(mmaScheduledRounds(true, 'Lightweight')).toBe(5);
+    expect(mmaScheduledRounds(false, 'Lightweight Title')).toBe(5);
+    expect(mmaScheduledRounds(false, 'Bantamweight')).toBe(3);
+    expect(mmaScheduledRounds(null, 'Bantamweight')).toBeNull();
+    const fight = (wonType: string, round: number, isMain: boolean | null) =>
+      ({
+        ...game('mma', 0, 0, {}),
+        score: null,
+        participants: [],
+        fight: { wonType, round, minute: '2:00', isMain, category: 'Lightweight' },
+      }) as FootballMatch;
+    const lastRound = rule('fight.result', { finish: true, last_round: true });
+    expect(momentMatches(lastRound, fight('KO', 3, false), fan)).toBe(true);
+    expect(momentMatches(lastRound, fight('SUB', 5, true), fan)).toBe(true);
+    expect(momentMatches(lastRound, fight('KO', 3, true), fan)).toBe(false);
+    expect(momentMatches(lastRound, fight('S Dec', 3, false), fan)).toBe(false);
+    expect(momentMatches(lastRound, fight('KO', 3, null), fan)).toBe(false);
+    const fifth = rule('fight.result', { finish: true, scheduled_rounds: 5, round_min: 5 });
+    expect(momentMatches(fifth, fight('TKO', 5, true), fan)).toBe(true);
+    expect(momentMatches(fifth, fight('TKO', 4, true), fan)).toBe(false);
+    expect(momentMatches(fifth, fight('U Dec', 5, true), fan)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { scheduled_rounds: 4 }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('fight.result', { finish: false }) as never)).toBe(false);
   });
 });

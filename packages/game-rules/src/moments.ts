@@ -95,8 +95,17 @@ export interface FootballMatch {
   }[];
   incidents: MatchIncident[];
   stateLog: MatchStateChange[];
-  /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`). */
-  fight?: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /**
+   * MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`) e, do `summary`, `is_main` e `category`, de
+   * onde saem os rounds programados (#1703).
+   */
+  fight?: {
+    wonType: string | null;
+    round: number | null;
+    minute: string | null;
+    isMain?: boolean | null;
+    category?: string | null;
+  } | null;
   /** F1: sessão como o fornecedor manda (`sport_event_detail.summary.type`: "1st Practice", "Sprint", "Race"). */
   raceSession?: string | null;
   /** Horário marcado: o `1H` observado só vale como início do jogo até 30 min depois dele. */
@@ -215,6 +224,10 @@ const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
   session: (v) =>
     Array.isArray(v) && v.length > 0 && v.every((x) => (RACE_SESSIONS as readonly unknown[]).includes(x)),
   in_extra: isBool,
+  // `fight.result` (#1703): terminou antes do limite; no último round programado; luta de 3 ou de 5 rounds
+  finish: (v) => v === true,
+  last_round: (v) => v === true,
+  scheduled_rounds: (v) => v === 3 || v === 5,
   min_minute: isNum,
   max_minute: isNum,
   period: oneOf('1H', '2H', 'ET'),

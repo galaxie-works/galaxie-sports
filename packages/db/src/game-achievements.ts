@@ -1200,7 +1200,14 @@ export interface GameMomentMatch {
   }[];
   startsAt: Date | null;
   /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
-  fight: { wonType: string | null; round: number | null; minute: string | null } | null;
+  fight: {
+    wonType: string | null;
+    round: number | null;
+    minute: string | null;
+    /** `summary.is_main` e `summary.category`: de onde saem os rounds programados (#1703). */
+    isMain: boolean | null;
+    category: string | null;
+  } | null;
   /** F1: `sport_event_detail.summary.type` do kind `race` ("1st Practice", "Sprint", "Race"), para `race.result` (#1742). */
   raceSession: string | null;
   /**
@@ -1242,9 +1249,17 @@ export async function momentMatch(
   );
   const [fight] =
     ev.sport === 'mma'
-      ? await db.execute<{ won_type: string | null; round: string | null; minute: string | null }>(
+      ? await db.execute<{
+          won_type: string | null;
+          round: string | null;
+          minute: string | null;
+          is_main: boolean | null;
+          category: string | null;
+        }>(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
-                     detail->'result'->>'minute' as minute
+                     detail->'result'->>'minute' as minute,
+                     case jsonb_typeof(summary->'is_main') when 'boolean' then (summary->>'is_main')::boolean end as is_main,
+                     summary->>'category' as category
                 from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
         )
       : [];
@@ -1322,6 +1337,8 @@ export async function momentMatch(
           wonType: fight.won_type,
           round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
           minute: fight.minute,
+          isMain: fight.is_main,
+          category: fight.category,
         }
       : null,
     raceSession: race?.type ?? null,
@@ -1389,6 +1406,8 @@ export interface GameWhereEvent {
   startsAt: Date;
   /** F1: `sport_event_detail.summary.type` do kind `race` ("1st Practice", "Race"), para `where.session` (#1679). */
   session: string | null;
+  /** `core.competition.name`, de onde saem `where.gender` e `where.format` (#1703). */
+  competitionName: string | null;
 }
 
 export async function whereEvent(
@@ -1407,13 +1426,14 @@ export async function whereEvent(
     starts_at: string | Date;
     participants: string[] | null;
     session: string | null;
+    competition_name: string | null;
   }>(sql`
     select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
            c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
            e.starts_at,
            (select array_agg(ep.participant_id::text order by ep.participant_id)
               from core.event_participant ep where ep.event_id = e.id) as participants,
-           d.summary->>'type' as session
+           d.summary->>'type' as session, c.name as competition_name
       from core.event e
       left join core.competition c on c.id = e.competition_id
       left join core.stage s on s.id = e.stage_id
@@ -1432,6 +1452,7 @@ export async function whereEvent(
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
     session: ev.session,
+    competitionName: ev.competition_name,
   };
 }
 
@@ -1484,13 +1505,14 @@ export async function finishedEventsBetween(
     starts_at: string | Date;
     participants: string[] | null;
     session: string | null;
+    competition_name: string | null;
   }>(sql`
     select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
            c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
            e.starts_at,
            (select array_agg(ep.participant_id::text order by ep.participant_id)
               from core.event_participant ep where ep.event_id = e.id) as participants,
-           d.summary->>'type' as session
+           d.summary->>'type' as session, c.name as competition_name
       from core.event e
       left join core.competition c on c.id = e.competition_id
       left join core.stage s on s.id = e.stage_id
@@ -1514,6 +1536,7 @@ export async function finishedEventsBetween(
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
     session: ev.session,
+    competitionName: ev.competition_name,
   }));
 }
 

@@ -47,3 +47,26 @@ UPDATE "game"."catalog_achievement"
    SET "active" = true, "inactive_reason" = NULL, "inactive_source" = NULL
  WHERE "id" = 'handball.loyalty.tournament_games' AND "active" = false AND "curated_at" IS NULL
    AND "inactive_reason" = 'Importada inativa: nenhuma competição é gravada com o tipo tournament (#1681).';
+--> statement-breakpoint
+-- #1703: as três que esperavam dado novo ganham a regra de verdade (where.format; finish, last_round e
+-- scheduled_rounds no fight.result) e seguem inativas até a conferência contra jogos reais (#1276).
+UPDATE "game"."catalog_achievement"
+   SET "rule" = '{"input":"participation","action":"watched","where":{"sport":["rugby"],"format":["sevens"]}}'::jsonb,
+       "requires_data" = ARRAY['fan.participation', 'fan.presence', 'event.sport', 'event.competition.name']::text[],
+       "inactive_reason" = 'Importada inativa: where.format (sevens pelo nome da competição) ainda não foi conferido contra jogos reais da base (#1703, #1276).'
+ WHERE "id" = 'rugby.loyalty.sevens_weekend' AND "active" = false AND "curated_at" IS NULL
+   AND "inactive_reason" LIKE 'nada no contrato diz que um jogo é de sevens%';
+--> statement-breakpoint
+UPDATE "game"."catalog_achievement"
+   SET "rule" = '{"input":"moment","fact":"fight.result","params":{"finish":true,"last_round":true},"presence":"game"}'::jsonb,
+       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.category', 'event.status=finished', 'fan.presence']::text[],
+       "inactive_reason" = 'Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).'
+ WHERE "id" = 'mma.moments.final_round_finish' AND "active" = false AND "curated_at" IS NULL
+   AND "inactive_reason" LIKE 'a linguagem só tem round_max no fato fight.result%';
+--> statement-breakpoint
+UPDATE "game"."catalog_achievement"
+   SET "rule" = '{"input":"moment","fact":"fight.result","params":{"finish":true,"scheduled_rounds":5,"round_min":5},"presence":"game"}'::jsonb,
+       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.category', 'event.status=finished', 'fan.presence']::text[],
+       "inactive_reason" = 'Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).'
+ WHERE "id" = 'mma.moments.fifth_round_finish' AND "active" = false AND "curated_at" IS NULL
+   AND "inactive_reason" LIKE 'precisa de round_min 5%';

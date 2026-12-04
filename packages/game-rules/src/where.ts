@@ -25,6 +25,33 @@ export interface WhereContext {
    * "Sprint", "Race"), para `where.session` (#1679); null fora da F1 ou sem o dado.
    */
   session?: string | null;
+  /** Nome da competição no fornecedor (`core.competition.name`), de onde saem `where.gender` e `where.format` (#1703). */
+  competitionName?: string | null;
+}
+
+/**
+ * Competição feminina ou masculina pelo nome do fornecedor (#1703): a api-sports marca as femininas no nome ("World
+ * Championship Women", "AFLW", "Frauen", "LBF W", "FA WSL"). Sem a marca, masculina. Sem nome, null.
+ */
+export function competitionGender(name: string | null | undefined): 'women' | 'men' | null {
+  const n = (name ?? '').trim();
+  if (!n) return null;
+  return /\bwomen\b|\bwomen's\b|\bfemenin|\bfeminin|\bféminin|\bfrauen\b|\bdamen\b|\bladies\b|\baflw\b|\bwsl\b|\(w\)|\sW$/i.test(
+    n,
+  )
+    ? 'women'
+    : 'men';
+}
+
+/** Formato do rugby pelo nome da competição (#1703): sevens ("Sevens", "7's") ou XV. Fora do rugby, null. */
+export function competitionFormat(
+  sport: string,
+  name: string | null | undefined,
+): 'sevens' | 'fifteens' | null {
+  if (sport !== 'rugby') return null;
+  const n = (name ?? '').trim();
+  if (!n) return null;
+  return /\bsevens\b|\b7'?s\b|\brugby 7\b/i.test(n) ? 'sevens' : 'fifteens';
 }
 
 /** Tipos de sessão de um fim de semana de corrida (os mesmos de `parseRaceSession` em `@galaxie/providers`). */
@@ -78,6 +105,8 @@ const WHERE_KEYS = new Set([
   'weekday',
   'competition',
   'session',
+  'gender',
+  'format',
 ]);
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -100,6 +129,10 @@ export function whereSupported(where: unknown): boolean {
       k === 'session' &&
       !(strings(v) && v.length > 0 && v.every((x) => (RACE_SESSIONS as readonly string[]).includes(x)))
     )
+      return false;
+    if (k === 'gender' && !(strings(v) && v.length > 0 && v.every((x) => x === 'women' || x === 'men')))
+      return false;
+    if (k === 'format' && !(strings(v) && v.length > 0 && v.every((x) => x === 'sevens' || x === 'fifteens')))
       return false;
     if ((k === 'derby' || k === 'favorite_playing') && v !== true) return false;
     if (k === 'local_hour') {
@@ -161,6 +194,8 @@ export function whereMatches(
     weekday?: string[];
     competition?: string[];
     session?: string[];
+    gender?: string[];
+    format?: string[];
   };
   if (w.sport && !w.sport.includes(ctx.sport)) return false;
   if (w.competition && (!ctx.competitionId || !w.competition.includes(ctx.competitionId))) return false;
@@ -174,6 +209,14 @@ export function whereMatches(
     // sem o tipo da sessão (fora da F1, dado faltando), não conta: na dúvida, nada
     const session = raceSessionOf(ctx.session);
     if (!session || !w.session.includes(session)) return false;
+  }
+  if (w.gender) {
+    const gender = competitionGender(ctx.competitionName);
+    if (!gender || !w.gender.includes(gender)) return false;
+  }
+  if (w.format) {
+    const format = competitionFormat(ctx.sport, ctx.competitionName);
+    if (!format || !w.format.includes(format)) return false;
   }
   if (w.derby && !ctx.derby) return false;
   if (w.favorite_playing && (!ctx.favoriteTeamId || !ctx.participants.includes(ctx.favoriteTeamId)))

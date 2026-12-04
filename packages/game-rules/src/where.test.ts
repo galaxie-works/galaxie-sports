@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   KNOCKOUT_STAGES,
+  competitionFormat,
+  competitionGender,
   inLocalWindow,
   raceSessionOf,
   localClock,
@@ -171,5 +173,39 @@ describe('filtros where (#1279)', () => {
     expect(raceSessionOf('1st Sprint Shootout')).toBe('sprint_qualifying');
     expect(raceSessionOf('Sprint Qualifying')).toBe('sprint_qualifying');
     expect(raceSessionOf('Warm Up')).toBeNull();
+  });
+
+  it('gender e format (#1703): pelo nome da competição no fornecedor', () => {
+    for (const n of [
+      'World Championship Women',
+      'LBF W',
+      'FA WSL',
+      'Frauen Bundesliga',
+      'Copa America Femenina',
+      'AFLW',
+    ])
+      expect(competitionGender(n)).toBe('women');
+    for (const n of ['World Championship', 'NBA', 'Bundesliga', "Pan American Games 7's"])
+      expect(competitionGender(n)).toBe('men');
+    expect(competitionGender(null)).toBeNull();
+    expect(competitionFormat('rugby', "Olympic Games 7's Women")).toBe('sevens');
+    expect(competitionFormat('rugby', 'Sevens World Cup')).toBe('sevens');
+    expect(competitionFormat('rugby', 'Top 14')).toBe('fifteens');
+    expect(competitionFormat('football', 'Sevens Cup')).toBeNull();
+    const women = { gender: ['women'] };
+    expect(whereSupported(women)).toBe(true);
+    expect(whereSupported({ gender: ['mixed'] })).toBe(false);
+    expect(whereSupported({ format: ['sevens'] })).toBe(true);
+    expect(whereSupported({ format: ['tens'] })).toBe(false);
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: 'World Championship Women' }))).toBe(
+      true,
+    );
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: 'World Championship' }))).toBe(
+      false,
+    );
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: null }))).toBe(false);
+    const sevens = { sport: ['rugby'], format: ['sevens'] };
+    expect(whereMatches(sevens, ctx({ sport: 'rugby', competitionName: 'Sevens World Cup' }))).toBe(true);
+    expect(whereMatches(sevens, ctx({ sport: 'rugby', competitionName: 'Six Nations' }))).toBe(false);
   });
 });

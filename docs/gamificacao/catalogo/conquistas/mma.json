@@ -618,22 +618,24 @@
       "input": "moment",
       "fact": "fight.result",
       "params": {
-        "round_max": 5
+        "finish": true,
+        "scheduled_rounds": 5,
+        "round_min": 5
       },
       "presence": "game"
     },
     "requires_data": [
       "fight.detail.result.won_type",
       "fight.detail.result.round",
+      "fight.summary.is_main",
+      "fight.summary.category",
       "event.status=finished",
-      "fan.presence",
-      "proposed.fight.detail.scheduled_rounds",
-      "proposed.rule.fact.fight.result.round_min"
+      "fan.presence"
     ],
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "precisa de round_min 5 (a linguagem só tem round_max, que inclui os rounds 1 a 4) e de saber que a luta era de 5 rounds (proposed.fight.detail.scheduled_rounds). A regra acima é só a aproximação e não pode ser ligada assim.",
+    "inactive_reason": "Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).",
     "real_world_frequency": "4,8% das lutas de 5 rounds acabam no 5º round (25 de 523 entre 2016 e 2026, 2 ou 3 por ano em toda a organização principal); para quem assiste as 25 lutas de 5 rounds do ano, cerca de 1 (fonte: agentmma.com/mma-lab/ufc-finishes-by-round; ufc.com/news/numbers-fifth-round-finishes)",
     "name": {
       "pt": "Fim no quinto round",
@@ -664,22 +666,23 @@
       "input": "moment",
       "fact": "fight.result",
       "params": {
-        "round_max": 3
+        "finish": true,
+        "last_round": true
       },
       "presence": "game"
     },
     "requires_data": [
       "fight.detail.result.won_type",
       "fight.detail.result.round",
+      "fight.summary.is_main",
+      "fight.summary.category",
       "event.status=finished",
-      "fan.presence",
-      "proposed.fight.detail.scheduled_rounds",
-      "proposed.rule.fact.fight.result.round_min"
+      "fan.presence"
     ],
     "stepped": true,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "a linguagem só tem round_max no fato fight.result, não round_min nem \"último round programado\"; falta proposed.fight.detail.scheduled_rounds (3 ou 5) e um parâmetro round_min (ou last_round: true). A regra acima é só a aproximação (qualquer fim até o 3º round, o que inclui decisões) e não pode ser ligada assim.",
+    "inactive_reason": "Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).",
     "real_world_frequency": "8,1% das lutas de 3 rounds acabam no 3º round (391 de 4.824 entre 2016 e 2026) e 4,8% das de 5 rounds acabam no 5º; para quem assiste 180 lutas por ano, 14 a 15 fins no último round (fonte: agentmma.com/mma-lab/ufc-finishes-by-round)",
     "name": {
       "pt": "Fim no último round",
