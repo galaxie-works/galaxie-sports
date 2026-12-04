@@ -355,6 +355,34 @@ describe('LiveList', () => {
     expect(container.querySelector('.gs-row-channels')).toBeNull();
   });
 
+  it('trocar a chave pede os canais de novo, sem herdar a recusa da chave anterior', async () => {
+    const preview = createPreviewFetch();
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const key = new Headers(init?.headers).get(PUBLISHABLE_KEY_HEADER);
+      return String(input).includes('include=broadcasts') && key === 'pk_sem_modulo'
+        ? jsonResponse({ title: 'Plan does not include the where_to_watch module' }, 403)
+        : preview(input, init);
+    }) as unknown as typeof fetch;
+    const tree = (key: string) => (
+      <GalaxieWidgetProvider
+        baseUrl="https://api.exemplo.test/"
+        publishableKey={key}
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        market="BR"
+        timeZone="America/Sao_Paulo"
+        fetch={fetchImpl}
+      >
+        <LiveList sport="football" showChannels />
+      </GalaxieWidgetProvider>
+    );
+    const view = render(tree('pk_sem_modulo'));
+    await screen.findByText('Clube Aurora');
+    expect(view.container.querySelector('.gs-row-channels')).toBeNull();
+    view.rerender(tree('pk_com_modulo'));
+    expect(await screen.findByText('TV Exemplo')).toBeTruthy();
+  });
+
   it('pênaltis podem ser desligados', async () => {
     const { container } = setup(<LiveList sport="football" showPenalties={false} />);
     await screen.findByText('Clube Aurora');

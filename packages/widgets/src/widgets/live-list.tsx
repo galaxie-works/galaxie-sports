@@ -161,14 +161,17 @@ export function LiveList({
             ? DAY_REFRESH_MS
             : null,
   );
+  // ao trocar a chave, a URL ou o mercado, o erro que o hook ainda guarda é da configuração anterior: não
+  // vale como recusa da nova (só um erro que chegar depois dela)
+  const [errorKey, setErrorKey] = useState<{ key: string; stale: GalaxieWidgetError | null }>({
+    key: channelsKey,
+    stale: null,
+  });
+  if (errorKey.key !== channelsKey) setErrorKey({ key: channelsKey, stale: query.error });
+  const freshError = errorKey.key === channelsKey && query.error !== errorKey.stale ? query.error : null;
   // ajuste no render (não em efeito): o erro da consulta com os canais não chega a aparecer
-  if (
-    withChannels &&
-    !query.data &&
-    query.error &&
-    (query.error.status === 400 || query.error.status === 403)
-  )
-    setRefusal({ key: channelsKey, error: query.error });
+  if (withChannels && !query.data && freshError && (freshError.status === 400 || freshError.status === 403))
+    setRefusal({ key: channelsKey, error: freshError });
   // até a consulta sem os canais começar, o erro na mão ainda é o da recusa: mostra carregando
   const retrying = refusal !== null && query.error === refusal.error;
   // rótulo de dia vizinho só quando é exatamente ontem ou amanhã; outra data tem título neutro
