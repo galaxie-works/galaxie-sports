@@ -1065,7 +1065,7 @@ describe('direitos por temporada (nível 1)', () => {
       ),
     ).toBeUndefined();
 
-    // a agenda passa a usar os direitos pesquisados: exclusivo → publica sem LLM
+    // a agenda passa a usar os direitos pesquisados: exclusivo sem LLM → "a confirmar" (#1723)
     const t7 = new Date(KICKOFF.getTime() - 6 * 24 * H);
     const due = await plan(t7, ['BR', 'MX'], id);
     expect(due.map((d) => [d.country, d.mode, d.rights.origin])).toEqual([['BR', 'rights', 'research']]);
@@ -1073,9 +1073,10 @@ describe('direitos por temporada (nível 1)', () => {
     const s = setup(t7);
     await s.runner.runQueued({ limit: 5, eventId: id! });
     const pub = await getPublicWhereToWatch(db, { eventId: id!, country: 'BR' });
-    // pesquisa validada com fonte da própria emissora (0,9) + detentor (0,1)
-    expect(pub!.options.map((o) => [o.row.broadcasterId, Number(o.row.confidence)])).toEqual([
-      ['streaming_b', 1],
+    // pesquisa validada com fonte da própria emissora (0,9) + detentor (0,1); sem fonte do jogo, não confirma
+    expect(pub).toMatchObject({ status: 'unknown', options: [] });
+    expect(pub!.toConfirm.map((o) => [o.row.broadcasterId, Number(o.row.confidence), o.row.flags])).toEqual([
+      ['streaming_b', 1, ['from_rights', 'rights_only']],
     ]);
 
     // reconfirmação mensal sem tokens: a fonte sumiu → nova versão pendente, volta para a fila

@@ -168,3 +168,59 @@ describe('writer: LLM + validador + retry + fallback', () => {
     expect(res.texts.find((t) => t.locale === 'es-PE')).toMatchObject({ origin: 'llm', attempts: 2 });
   });
 });
+
+describe('cenário: tabela por campanha (NFL, #1776)', () => {
+  async function nflStakes(): Promise<EventStakes> {
+    const rules = await loadCompetitionRules('nfl', { season: 2026 });
+    const row = (teamId: string, rank: number, won: number, lost: number) => ({
+      teamId,
+      rank,
+      points: 2 * won,
+      played: won + lost,
+      record: { won, drawn: 0, lost },
+    });
+    const standing = null;
+    return {
+      stakes: [],
+      rules,
+      league: {
+        group: 'AFC East / AFC North',
+        rows: [row(core.home.id, 2, 13, 4), row(core.away.id, 5, 11, 6)],
+        teams: 16,
+        remaining: { home: 0, away: 0 },
+        standings: { home: standing, away: standing },
+        salience: { home: standing, away: standing },
+      },
+    };
+  }
+
+  it('sem pontos 2V+E: a campanha no lugar, e a posição não é chamada de seed', async () => {
+    const stakes = await nflStakes();
+    const facts = buildScenarioFacts(core, stakes, AGENT_LOCALES);
+    expect(facts.league?.ranking).toBe('record');
+    expect(facts.league?.home).toEqual({
+      rank: 2,
+      record: { won: 13, lost: 4, tied: 0 },
+      played: 17,
+      remaining: 0,
+    });
+    expect(facts.league?.home.points).toBeUndefined();
+    expect(scenarioSystemPrompt()).toContain('não a seed dos playoffs');
+    // o validador aceita a campanha e recusa os 26 "pontos" que não existem para o torcedor
+    const sheet = scenarioFactSheet(core, facts, stakes.stakes, 'pt-BR');
+    expect(
+      checkGeneratedText('O Corinthians chega com campanha de 13-4.', {
+        locale: 'pt-BR',
+        facts: sheet,
+        surface: 'tv',
+      }),
+    ).toEqual([]);
+    expect(
+      checkGeneratedText('O Corinthians chega com 26 pontos.', {
+        locale: 'pt-BR',
+        facts: sheet,
+        surface: 'tv',
+      }),
+    ).not.toEqual([]);
+  });
+});

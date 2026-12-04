@@ -171,7 +171,11 @@ export function maxRounds(
   return out;
 }
 
-/** Total de rodadas: `matches_per_team` do regulamento; senão a maior rodada conhecida da temporada. */
+/**
+ * Total de rodadas: `matches_per_team` do regulamento ou a maior rodada conhecida da temporada, a maior das
+ * duas. Com folga, há mais rodadas que jogos por time (NFL: 17 jogos em 18 semanas, #1776), e o progresso
+ * não pode saturar antes da última.
+ */
 export function totalRoundsOf(
   rules: CompetitionRules | null,
   seasonId: string | null,
@@ -180,9 +184,10 @@ export function totalRoundsOf(
   known: Map<string, number>,
 ): number | null {
   if (!stageKind || !LEAGUE_PROGRESS_KINDS.has(stageKind)) return null;
-  if (rules?.league?.matchesPerTeam) return rules.league.matchesPerTeam;
   const prefix = roundPrefix(stageLabel);
-  return seasonId && prefix ? (known.get(`${seasonId}|${prefix}`) ?? null) : null;
+  const seen = seasonId && prefix ? (known.get(`${seasonId}|${prefix}`) ?? null) : null;
+  const perTeam = rules?.league?.matchesPerTeam ?? null;
+  return perTeam && seen ? Math.max(perTeam, seen) : (perTeam ?? seen);
 }
 
 // ─── regulamentos em cache ───────────────────────────────────────────────────────────────────────
