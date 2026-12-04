@@ -400,26 +400,45 @@ describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)',
     }
   });
 
-  it('purge apaga a entrada: depois de uma mudança nunca se serve o valor anterior', async () => {
-    vi.useFakeTimers({ now: new Date('2026-10-29T20:00:00Z'), toFake: ['Date'] });
-    try {
-      const cache = new MemoryResponseCache();
-      const t = gatedApp(cache);
-      const first = t.app.inject({ url: '/live' });
-      await t.release();
-      await first;
-      vi.advanceTimersByTime(11_000);
-      await cache.purgeTags(['event:1']);
-      t.set('gol');
-      const a = t.app.inject({ url: '/live' });
-      const b = t.app.inject({ url: '/live' });
-      await t.release();
-      expect((await a).json()).toEqual({ placar: 'gol' });
-      expect((await b).json()).toEqual({ placar: 'gol' });
-      expect(t.loads()).toBe(2);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('purge vence a entrada: a primeira depois dele recalcula, quem chega durante o recálculo leva STALE (#1831)', async () => {
+    const cache = new MemoryResponseCache();
+    const t = gatedApp(cache);
+    const first = t.app.inject({ url: '/live' });
+    await t.release();
+    await first;
+    expect(await cache.purgeTags(['event:1'])).toBe(1);
+    expect(await cache.purgeTags(['event'])).toBe(0); // já marcada
+    t.set('gol');
+    const leader = t.app.inject({ url: '/live' });
+    await vi.waitFor(() => expect(t.loads()).toBe(2));
+    const during = await t.app.inject({ url: '/live' });
+    expect(during.headers['x-galaxie-cache']).toBe('STALE');
+    expect(during.headers['cache-control']).toBe('no-cache');
+    expect(during.json()).toEqual({ placar: 'v1' });
+    await t.release();
+    const led = await leader;
+    expect(led.headers['x-galaxie-cache']).toBe('MISS');
+    expect(led.json()).toEqual({ placar: 'gol' });
+    const after = await t.app.inject({ url: '/live' });
+    expect(after.headers['x-galaxie-cache']).toBe('HIT');
+    expect(after.json()).toEqual({ placar: 'gol' });
+    expect(t.loads()).toBe(2);
+  });
+
+  it('rota sem staleSec: entrada purgada é tratada como ausente, nunca sai o valor anterior', async () => {
+    const cache = new MemoryResponseCache();
+    const t = gatedApp(cache, { staleSec: 0 });
+    const first = t.app.inject({ url: '/live' });
+    await t.release();
+    await first;
+    await cache.purgeTags(['event:1']);
+    t.set('gol');
+    const a = t.app.inject({ url: '/live' });
+    const b = t.app.inject({ url: '/live' });
+    await vi.waitFor(() => expect(t.loads()).toBe(3));
+    await t.release();
+    expect((await a).json()).toEqual({ placar: 'gol' });
+    expect((await b).json()).toEqual({ placar: 'gol' });
   });
 
   it('quem entra num load depois de um purge não recebe a resposta anterior à mudança', async () => {
