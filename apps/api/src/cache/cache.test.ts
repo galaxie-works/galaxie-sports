@@ -86,6 +86,7 @@ describe('corpo comprimido no cache (#1832)', () => {
     expect(pickEncoding('identity', both)).toBeUndefined();
     expect(pickEncoding('BR', { gzip: 'y' })).toBeUndefined();
     expect(pickEncoding(['deflate', 'gzip'], both)).toBe('gzip');
+    expect(pickEncoding('gzip ;q=1', both)).toBe('gzip');
   });
 });
 

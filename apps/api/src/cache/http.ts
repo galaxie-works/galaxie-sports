@@ -108,7 +108,8 @@ export function pickEncoding(
   if (!value) return undefined;
   const q = new Map<string, number>();
   for (const part of value.split(',')) {
-    const [name, ...params] = part.trim().toLowerCase().split(';');
+    const [raw, ...params] = part.toLowerCase().split(';');
+    const name = raw?.trim();
     if (!name) continue;
     const qp = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
     const n = qp ? Number(qp.slice(2)) : 1;
@@ -363,9 +364,12 @@ async function compute(
     storedAt: Date.now(),
     ttl,
     ...(options.staleSec ? { swr: true } : {}),
-    ...(await compressBody(body)),
   };
-  if (loaded.store !== false && ttl > 0) {
+  const willStore = loaded.store !== false && ttl > 0;
+  // comprime só o que vai ao cache: com store:false ou com o Valkey fora (leitura falhou), cada requisição pagaria
+  // as duas compressões para mandar no máximo uma (fica para o Traefik, como antes)
+  if (willStore && readable) Object.assign(entry, await compressBody(body));
+  if (willStore) {
     try {
       // recusada: uma tag da resposta foi purgada durante o load, então ela pode ser anterior à mudança;
       // sai sem cache compartilhado (a próxima requisição monta de novo)
