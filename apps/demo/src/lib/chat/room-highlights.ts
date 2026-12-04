@@ -76,8 +76,9 @@ export async function roomHighlightsAction(rawFixtureId: string): Promise<RoomHi
 /** Minuto do lance mais recente do jogo (o destaque fica marcado no tempo do jogo); null antes do início. */
 async function currentMinute(fixtureId: string): Promise<number | null> {
   const { rows } = await pool.query<{ minute: number | null }>(
-    `select minute from chat.game_message
-      where event_id = $1 and minute is not null
+    // o minuto fica dentro de `data` (jsonb), como a API grava o lance
+    `select round((data->>'minute')::numeric)::int as minute from chat.game_message
+      where event_id = $1 and jsonb_typeof(data->'minute') = 'number'
       order by id desc limit 1`,
     [fixtureId],
   );
