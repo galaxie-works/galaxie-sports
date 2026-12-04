@@ -217,25 +217,27 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Coleção completa', es: 'Colección completa', en: 'Collection completed' },
     description:
-      'Um torcedor completou uma Coleção de Cartas e destravou o cosmético dela (moldura, fundo ou título). Sai uma ' +
-      'vez só por Coleção e Perfil. Coleção com Carta de Conquista desligada não fecha até a Conquista voltar.',
+      'A fan completed a Card Collection and unlocked its cosmetic (frame, background or title). Sent once per ' +
+      'Collection and Profile. A Collection with a Card whose Achievement is off does not complete until it comes back.',
     payload: engageEnvelope('WebhookGameCollectionCompleted', 'game.collection.completed', {
       profile_id: profileId,
       program_country: z.string().length(2),
-      collection_id: z.string().meta({ description: 'Id estável da Coleção no Catálogo (`afl.comebacks`).' }),
-      cards: z.number().int().positive().meta({ description: 'Quantas Cartas a Coleção tem.' }),
+      collection_id: z
+        .string()
+        .meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+      cards: z.number().int().positive().meta({ description: 'How many Cards the Collection has.' }),
       unlock: z
         .object({
           kind: z.enum(['frame', 'background', 'title']),
-          id: z.string().meta({ description: 'Id do cosmético no Catálogo (`title.last_quarter_hero`).' }),
+          id: z.string().meta({ description: 'Cosmetic ID in the Catalog (`title.last_quarter_hero`).' }),
         })
-        .meta({ description: 'O cosmético que a Coleção destravou.' }),
+        .meta({ description: 'The cosmetic the Collection unlocked.' }),
       rule_version: z.number().int().positive().meta({
-        description: 'Versão das regras do programa que valia quando a Carta que fechou foi ganha.',
+        description: 'Version of the program rules in force when the closing Card was earned.',
       }),
       source_event: z.string().meta({
         description:
-          'Id do fato real que deu a última Carta, opaco e estável: a Coleção nunca fecha duas vezes.',
+          'ID of the real-world fact behind the last Card, opaque and stable: a Collection never completes twice.',
       }),
     }),
   },
