@@ -34,6 +34,11 @@ export interface LeagueOutlookInput {
    * limite seguro: garantida só entre os `spots + wildcards` primeiros da tabela, e nunca impossível.
    */
   divisions?: readonly (readonly TeamId[])[];
+  /**
+   * A ordem da tabela não desempata times com os mesmos pontos (tabela montada pela soma de grupos, NFL): entre
+   * times encerrados com os mesmos pontos, cada um pode terminar à frente do outro.
+   */
+  tiesUnresolved?: boolean;
 }
 
 export type ZoneStatus = 'clinched' | 'possible' | 'impossible';
@@ -136,7 +141,8 @@ function buildStates(input: LeagueOutlookInput): Map<TeamId, TeamState> {
     }
     states.set(t.teamId, {
       teamId: t.teamId,
-      rank: i + 1,
+      // sem desempate, os mesmos pontos dão a mesma posição (1 + quantos têm mais pontos)
+      rank: input.tiesUnresolved ? 1 + input.table.filter((o) => o.points > t.points).length : i + 1,
       points: t.points,
       played: t.played,
       remaining,
@@ -155,9 +161,12 @@ function certainlyAbove(o: TeamState, x: TeamState): boolean {
   return o.remaining === 0 && x.remaining === 0 && o.points === x.points && o.rank < x.rank;
 }
 
-/** `o` pode terminar à frente de (ou empatado com) `x`? */
+/**
+ * `o` pode terminar à frente de (ou empatado com) `x`? Entre encerrados com os mesmos pontos, decide a posição;
+ * na mesma posição (tabela sem desempate), sim.
+ */
 function possiblyAbove(o: TeamState, x: TeamState): boolean {
-  if (o.remaining === 0 && x.remaining === 0 && o.points === x.points) return o.rank < x.rank;
+  if (o.remaining === 0 && x.remaining === 0 && o.points === x.points) return o.rank <= x.rank;
   return o.maxPoints >= x.points;
 }
 
@@ -177,23 +186,35 @@ function rankBounds(x: TeamState, states: Map<TeamId, TeamState>): RankBounds {
   return { best: 1 + above, worst: 1 + threats };
 }
 
-/**
- * Os times da divisão de X (zonas com `division`), com os estados da tabela; null sem divisões ou com X fora
- * de todas.
- */
+/** A divisão de X (zonas com `division`) e, por divisão, quantos times certamente terminam à frente dele. */
+interface DivisionView {
+  /** Os times da divisão de X, com os estados da tabela. */
+  own: Map<TeamId, TeamState>;
+  /** Times certamente à frente de X em cada divisão da tabela. */
+  aboveBy: number[];
+}
+
+/** null sem divisões ou com X fora de todas. */
 function divisionOf(
   x: TeamState,
   states: Map<TeamId, TeamState>,
   divisions: LeagueOutlookInput['divisions'],
-): Map<TeamId, TeamState> | null {
+): DivisionView | null {
   const ids = divisions?.find((d) => d.includes(x.teamId));
-  if (!ids) return null;
-  const out = new Map<TeamId, TeamState>();
+  if (!divisions || !ids) return null;
+  const own = new Map<TeamId, TeamState>();
   for (const id of ids) {
     const s = states.get(id);
-    if (s) out.set(id, s);
+    if (s) own.set(id, s);
   }
-  return out;
+  const aboveBy = divisions.map(
+    (d) =>
+      d.filter((id) => {
+        const o = states.get(id);
+        return o !== undefined && o.teamId !== x.teamId && certainlyAbove(o, x);
+      }).length,
+  );
+  return { own, aboveBy };
 }
 
 /**
@@ -201,21 +222,35 @@ function divisionOf(
  * - Garantida: entre os `spots` primeiros da divisão, ou entre os `spots + wildcards` primeiros da tabela (fora
  *   das vagas da divisão, há `spots` da própria divisão à frente, que já são vagas de divisão, e no máximo
  *   `wildcards − 1` dos demais).
- * - Impossível: fora dos `spots` da divisão e, além disso, abaixo da faixa da tabela (à frente, mais que as vagas
- *   de divisão e os wildcards) ou abaixo dos `spots + wildcards` da própria divisão (os `wildcards` da divisão
- *   logo acima, sem vaga de divisão, já ocupam todos os wildcards à frente dele).
+ * - Impossível: fora dos `spots` da divisão e com pelo menos `wildcards` times sem vaga de divisão certamente à
+ *   frente. Em cada divisão, dos que certamente terminam à frente, no máximo `spots` têm vaga de divisão; os
+ *   demais disputam o wildcard à frente dele. Sem a contagem por divisão, vale a da tabela inteira (à frente, mais
+ *   que as vagas de divisão e os wildcards).
  * - Sem a divisão, nunca impossível: o líder de uma divisão fraca entra de qualquer posição da tabela.
  */
-function divisionZoneStatus(zone: Zone, conf: RankBounds, div: RankBounds | null): ZoneStatus {
+function divisionZoneStatus(
+  zone: Zone,
+  conf: RankBounds,
+  div: RankBounds | null,
+  aboveBy: readonly number[] | null,
+): ZoneStatus {
   const { spots, wildcards } = zone.division!;
   if ((div && div.worst <= spots) || conf.worst <= spots + wildcards) return 'clinched';
-  if (!div || div.best <= spots || (conf.best <= zone.to && div.best <= spots + wildcards)) return 'possible';
-  return 'impossible';
+  if (!div || div.best <= spots) return 'possible';
+  const blocked = aboveBy ? aboveBy.reduce((sum, n) => sum + Math.max(0, n - spots), 0) : 0;
+  if (blocked >= wildcards || conf.best > zone.to) return 'impossible';
+  return 'possible';
 }
 
-function zoneStatus(zone: Zone, best: number, worst: number, div: RankBounds | null = null): ZoneStatus {
+function zoneStatus(
+  zone: Zone,
+  best: number,
+  worst: number,
+  div: RankBounds | null = null,
+  aboveBy: readonly number[] | null = null,
+): ZoneStatus {
   if (isBadZone(zone)) return best >= zone.from ? 'clinched' : worst >= zone.from ? 'possible' : 'impossible';
-  if (zone.division) return divisionZoneStatus(zone, { best, worst }, div);
+  if (zone.division) return divisionZoneStatus(zone, { best, worst }, div, aboveBy);
   return worst <= zone.to ? 'clinched' : best <= zone.to ? 'possible' : 'impossible';
 }
 
@@ -223,10 +258,10 @@ function outlookOf(
   x: TeamState,
   states: Map<TeamId, TeamState>,
   league: LeagueRules,
-  division: Map<TeamId, TeamState> | null = null,
+  division: DivisionView | null = null,
 ): TeamOutlook {
   const { best: bestRank, worst: worstRank } = rankBounds(x, states);
-  const div = division ? rankBounds(x, division) : null;
+  const div = division ? rankBounds(x, division.own) : null;
   return {
     teamId: x.teamId,
     rank: x.rank,
@@ -241,7 +276,7 @@ function outlookOf(
     zones: league.zones.map((z) => ({
       zone: z.id,
       kind: z.kind,
-      status: zoneStatus(z, bestRank, worstRank, div),
+      status: zoneStatus(z, bestRank, worstRank, div, division?.aboveBy ?? null),
     })),
   };
 }
@@ -430,7 +465,7 @@ function sideStakes(
   const { league } = input;
   const division = divisionOf(x, model.states, input.divisions);
   const outlook = outlookOf(x, model.states, league, division);
-  const divModel = division ? divisionRoundModel(model, division) : null;
+  const divModel = division ? divisionRoundModel(model, division.own) : null;
   const teams = model.states.size;
   const out: Stake[] = [];
   const showPossible = input.includePossibilities ?? possibilityWindow(league, x.remaining);
