@@ -4,7 +4,10 @@
  */
 export const SESSION_COOKIE = 'gca_session';
 export const PROFILE_COOKIE = 'gca_profile';
-/** Marca curta de "esta pessoa pediu para entrar por aqui" (`/login`); o `/entrar` só entra direto com ela (#1807). */
+/**
+ * Marca curta de "esta pessoa pediu para entrar por aqui" (`/login`, #1807). O mesmo valor vai no `return_to` que o
+ * cliente devolve ao `/entrar`; só entra direto quem tem o cookie e o código com o mesmo valor.
+ */
 export const LOGIN_COOKIE = 'gca_login';
 /** Sessão de um código que chegou sem a marca: fica aqui até a pessoa confirmar que a conta é a dela. */
 export const PENDING_COOKIE = 'gca_pending';
@@ -43,6 +46,24 @@ export function safeReturnTo(value: string | null | undefined): string {
 /** Entrada pelo próprio app: o `/login` grava a marca e manda para o login do cliente. */
 export function appLoginPath(returnTo: string): string {
   return `/login?return_to=${encodeURIComponent(safeReturnTo(returnTo))}`;
+}
+
+const NONCE_PARAM = 'gca_login';
+
+/** `return_to` com a marca do `/login` (o cliente devolve o `return_to` sem mexer). */
+export function withLoginNonce(returnTo: string, nonce: string): string {
+  const u = new URL(safeReturnTo(returnTo), 'https://app.invalid');
+  u.searchParams.set(NONCE_PARAM, nonce);
+  const path = `${u.pathname}${u.search}${u.hash}`;
+  return path.length <= 500 ? path : `/?${NONCE_PARAM}=${encodeURIComponent(nonce)}`;
+}
+
+/** Tira a marca do `return_to` que voltou do cliente: o caminho limpo e a marca (ou null). */
+export function takeLoginNonce(returnTo: string): { path: string; nonce: string | null } {
+  const u = new URL(safeReturnTo(returnTo), 'https://app.invalid');
+  const nonce = u.searchParams.get(NONCE_PARAM);
+  u.searchParams.delete(NONCE_PARAM);
+  return { path: safeReturnTo(`${u.pathname}${u.search}${u.hash}`), nonce };
 }
 
 /** Um cookie do pedido (rotas recebem o `Request` cru). */

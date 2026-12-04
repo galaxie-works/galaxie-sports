@@ -1,7 +1,7 @@
 /**
- * Entrar pelo app: grava a marca curta (`gca_login`) e manda para o login do cliente, que volta pelo `/entrar`. A
- * marca só é gravada quando o pedido nasce no próprio app (ou a pessoa digitou o endereço): um site de fora que abra
- * este endereço não consegue pular a confirmação do `/entrar` (#1807).
+ * Entrar pelo app: grava a marca curta (`gca_login`) e manda para o login do cliente com a mesma marca no `return_to`,
+ * que volta pelo `/entrar` (#1807). Um código de outra Conta não traz a marca deste navegador, então não pula a
+ * confirmação, mesmo que alguém de fora tenha feito o navegador abrir este endereço.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -16,6 +16,7 @@ import {
   loginUrl,
   requestHost,
   safeReturnTo,
+  withLoginNonce,
 } from '@/lib/session';
 
 export async function GET(request: Request) {
@@ -25,15 +26,10 @@ export async function GET(request: Request) {
   try {
     const site = await galaxie().site(host);
     if (!site) return redirectTo(request, '/');
-    const res = NextResponse.redirect(loginUrl(site.login_url, returnTo), 303);
+    const nonce = randomBytes(16).toString('hex');
+    const res = NextResponse.redirect(loginUrl(site.login_url, withLoginNonce(returnTo, nonce)), 303);
     res.headers.set('cache-control', 'no-store');
-    const from = request.headers.get('sec-fetch-site');
-    if (from === 'same-origin' || from === 'none')
-      res.cookies.set(
-        LOGIN_COOKIE,
-        randomBytes(16).toString('hex'),
-        cookieOptions(new Date(Date.now() + LOGIN_TTL_MS)),
-      );
+    res.cookies.set(LOGIN_COOKIE, nonce, cookieOptions(new Date(Date.now() + LOGIN_TTL_MS)));
     return res;
   } catch (err) {
     if (err instanceof GalaxieAppError) return redirectTo(request, '/?entrada=indisponivel');

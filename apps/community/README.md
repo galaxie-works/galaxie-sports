@@ -5,11 +5,14 @@ multi-cliente: o host do pedido diz qual é o cliente.
 
 ## Como o torcedor entra
 
-1. Sem sessão, o app manda para a página de login do cliente (`login_url` do site), com `return_to`.
+1. Sem sessão, o app passa pelo `/login` dele, que grava uma marca curta (`gca_login`) e manda para a página de login
+   do cliente (`login_url` do site), com `return_to` levando a mesma marca. O cliente devolve o `return_to` sem mexer.
 2. Depois do login, o servidor do cliente pede um token `gft_` por Perfil da Conta (`POST /v1/fans/tokens`) e troca os
    tokens por um código de uso único (`POST /v1/community-app/handoffs`, 60 s).
 3. O cliente redireciona para `https://<site>/entrar?code=gch_…`. O app troca o código por uma sessão de 30 dias
-   (cookie httpOnly do host) e tira o código da URL.
+   (cookie httpOnly do host) e tira o código da URL. Só entra direto quando o cookie e o `return_to` trazem a mesma
+   marca (#1807); sem ela (entrada iniciada no site do cliente ou link de outra pessoa), o app pergunta "Entrar como
+   X?" antes de trocar a Conta do navegador.
 4. Com um Perfil, ele já fica escolhido; com mais de um, o app pergunta (`/perfil`). Perfil menor de 13 não entra.
 5. Os widgets pedem o `gft_` do Perfil em `/api/fan/token` (mesma origem); o app renova pela sessão, sem voltar ao
    cliente a cada 15 minutos.

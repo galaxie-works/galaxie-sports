@@ -23,25 +23,24 @@ describe('/login', () => {
     client.site.mockResolvedValue({ slug: 'clube', login_url: 'https://clube.example.com/entrar-app' });
   });
 
-  it('pedido do próprio app: grava a marca e vai ao login do cliente com o caminho de volta', async () => {
-    const res = await GET(req('?return_to=/comunidades', 'same-origin'));
+  it('grava a marca e manda ao login do cliente com a mesma marca no caminho de volta', async () => {
+    const res = await GET(req('?return_to=/comunidades?x=1', 'same-origin'));
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('https://clube.example.com/entrar-app?return_to=%2Fcomunidades');
-    expect(res.headers.getSetCookie().join('\n')).toMatch(/gca_login=[0-9a-f]{32};.*HttpOnly/i);
+    const nonce = res.headers
+      .getSetCookie()
+      .join('\n')
+      .match(/gca_login=([0-9a-f]{32});.*HttpOnly/i)?.[1];
+    expect(nonce).toBeDefined();
+    const back = new URL(res.headers.get('location')!);
+    expect(`${back.origin}${back.pathname}`).toBe('https://clube.example.com/entrar-app');
+    expect(back.searchParams.get('return_to')).toBe(`/comunidades?x=1&gca_login=${nonce}`);
   });
 
-  it('endereço digitado também grava; caminho de outro site vira /', async () => {
-    const res = await GET(req('?return_to=//evil.com', 'none'));
-    expect(res.headers.get('location')).toBe('https://clube.example.com/entrar-app?return_to=%2F');
-    expect(res.headers.getSetCookie().join('\n')).toContain('gca_login=');
-  });
-
-  it('aberto por outro site (ou sem Sec-Fetch-Site): vai ao login, mas sem a marca', async () => {
-    for (const site of ['cross-site', undefined]) {
-      const res = await GET(req('?return_to=/', site));
-      expect(res.headers.get('location')).toMatch(/^https:\/\/clube\.example\.com\/entrar-app/);
-      expect(res.headers.getSetCookie().join('\n')).not.toContain('gca_login=');
-    }
+  it('caminho de outro site vira /, com a marca', async () => {
+    const res = await GET(req('?return_to=//evil.com', 'cross-site'));
+    expect(new URL(res.headers.get('location')!).searchParams.get('return_to')).toMatch(
+      /^\/\?gca_login=[0-9a-f]{32}$/,
+    );
   });
 
   it('host sem app: volta à capa', async () => {

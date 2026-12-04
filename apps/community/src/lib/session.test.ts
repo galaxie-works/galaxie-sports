@@ -8,6 +8,8 @@ import {
   loginUrl,
   packPending,
   readCookie,
+  takeLoginNonce,
+  withLoginNonce,
   requestHost,
   safeReturnTo,
   unpackPending,
@@ -89,5 +91,13 @@ describe('sessão e endereços', () => {
     expect(unpackPending(v)).toEqual({ session: 'gcs_a.b', expires: new Date('2027-01-01T00:00:00Z') });
     expect(unpackPending('gcs_x')).toBeNull();
     expect(unpackPending(null)).toBeNull();
+  });
+
+  it('marca do /login no return_to: vai e volta, e o caminho volta limpo', () => {
+    const rt = withLoginNonce('/c/1?tab=feed#x', 'abc');
+    expect(rt).toBe('/c/1?tab=feed&gca_login=abc#x');
+    expect(takeLoginNonce(rt)).toEqual({ path: '/c/1?tab=feed#x', nonce: 'abc' });
+    expect(takeLoginNonce('/c/1')).toEqual({ path: '/c/1', nonce: null });
+    expect(withLoginNonce(`/${'a'.repeat(495)}`, 'abc')).toBe('/?gca_login=abc');
   });
 });

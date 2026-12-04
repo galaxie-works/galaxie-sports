@@ -2,6 +2,8 @@
  * Fim da entrada: a sessão vira o cookie do app. Com um Perfil só, ele já fica escolhido; com mais de um, o app
  * pergunta. Serve ao `/entrar` (com a marca do `/login`) e à confirmação (`/entrar/continuar`).
  */
+import { createHash, timingSafeEqual } from 'node:crypto';
+
 import { NextResponse } from 'next/server';
 
 import type { AppProfile } from './galaxie';
@@ -35,4 +37,19 @@ export function signInResponse(
   res.cookies.delete(LOGIN_COOKIE);
   res.cookies.delete(PENDING_COOKIE);
   return res;
+}
+
+/**
+ * Marca da sessão pendente que a página de confirmação mostrou: o formulário manda a marca, e o `/entrar/continuar`
+ * só aceita se ela ainda for a do cookie (outra aba pode ter trocado a sessão pendente por outra Conta).
+ */
+export function pendingTag(session: string): string {
+  return createHash('sha256').update(`gca_pending:${session}`).digest('base64url').slice(0, 32);
+}
+
+export function samePendingTag(session: string, tag: unknown): boolean {
+  if (typeof tag !== 'string') return false;
+  const a = Buffer.from(pendingTag(session));
+  const b = Buffer.from(tag);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

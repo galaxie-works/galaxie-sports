@@ -2,8 +2,9 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 
 import { appContext } from '@/lib/context';
-import { galaxie } from '@/lib/galaxie';
+import { GalaxieAppError, galaxie } from '@/lib/galaxie';
 import { fill } from '@/lib/i18n';
+import { pendingTag } from '@/lib/sign-in';
 import { PENDING_COOKIE, safeReturnTo, unpackPending } from '@/lib/session';
 
 /**
@@ -21,7 +22,12 @@ export default async function ConfirmSignIn({
   const returnTo = safeReturnTo((await searchParams).return_to);
   const pending = unpackPending((await cookies()).get(PENDING_COOKIE)?.value ?? null);
   if (!pending) redirect('/?entrada=invalida');
-  const profiles = await galaxie().profiles(host, pending.session);
+  const profiles = await galaxie()
+    .profiles(host, pending.session)
+    .catch((err: unknown) => {
+      if (err instanceof GalaxieAppError) redirect('/?entrada=indisponivel');
+      throw err;
+    });
   if (!profiles?.length) redirect('/?entrada=invalida');
   return (
     <div className="card">
@@ -43,6 +49,7 @@ export default async function ConfirmSignIn({
       <div className="actions">
         <form action="/entrar/continuar" method="post">
           <input type="hidden" name="return_to" value={returnTo} />
+          <input type="hidden" name="pending" value={pendingTag(pending.session)} />
           <button type="submit" className="button">
             {t.confirmYes}
           </button>

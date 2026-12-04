@@ -35,9 +35,10 @@ Com a chave secreta do cliente (módulo `communities`):
    `POST /v1/community-app/handoffs` e redireciona para a `url` devolvida.
 
 Entrada direta ou com confirmação (#1807): o botão "Entrar" do app passa pelo `/login` do próprio app, que grava um
-cookie curto (`gca_login`, 10 min) e só então manda para o `login_url`. Na volta, o `/entrar` com esse cookie entra
-direto. Sem ele (entrada iniciada no site do cliente, como o item "Comunidades" do menu da demo, ou um link de entrada
-que outra pessoa mandou), o app mostra "Entrar como X?" com os Perfis da Conta e só troca a Conta do navegador se a
+cookie curto (`gca_login`, 10 min) e manda para o `login_url` com a mesma marca no `return_to` (o cliente devolve o
+`return_to` sem mexer). Na volta, o `/entrar` entra direto só se o cookie e a marca do `return_to` forem iguais.
+Sem isso (entrada iniciada no site do cliente, como o item "Comunidades" do menu da demo, ou um link de entrada que
+outra pessoa mandou), o app mostra "Entrar como X?" com os Perfis da Conta e só troca a Conta do navegador se a
 pessoa confirmar; "Não sou eu" encerra essa sessão na API.
 
 ## 3. A demo como cliente (#1026)

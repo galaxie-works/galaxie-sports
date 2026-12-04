@@ -9,6 +9,7 @@ vi.mock('@/lib/galaxie', async (orig) => ({
 
 const { POST: CONTINUE } = await import('./route');
 const { POST: CANCEL } = await import('../cancelar/route');
+const { pendingTag } = await import('@/lib/sign-in');
 
 const EXP = Date.parse('2027-01-01T00:00:00Z');
 const P1 = {
@@ -18,8 +19,14 @@ const P1 = {
   age_band: '18plus',
 };
 
-const post = (path: string, opts: { cookie?: string; fetchSite?: string; returnTo?: string } = {}) => {
-  const body = new URLSearchParams({ return_to: opts.returnTo ?? '/comunidades' });
+const post = (
+  path: string,
+  opts: { cookie?: string; fetchSite?: string; returnTo?: string; pending?: string } = {},
+) => {
+  const body = new URLSearchParams({
+    return_to: opts.returnTo ?? '/comunidades',
+    pending: opts.pending ?? pendingTag('gcs_x'),
+  });
   return new Request(`http://interno:3100${path}`, {
     method: 'POST',
     body,
@@ -46,6 +53,22 @@ describe('/entrar/continuar e /entrar/cancelar', () => {
     expect(client.profiles).toHaveBeenCalledWith('clube.comunidade.example.com', 'gcs_x');
   });
 
+  it('a página mostrou outra Conta (outra aba trocou a pendente): não entra e pergunta de novo', async () => {
+    client.profiles.mockResolvedValue([P1]);
+    const res = await CONTINUE(
+      post('/entrar/continuar', { cookie: `gca_pending=${EXP}.gcs_y`, pending: pendingTag('gcs_x') }),
+    );
+    expect(res.headers.get('location')).toBe(
+      'https://clube.comunidade.example.com/entrar/confirmar?return_to=%2Fcomunidades',
+    );
+    expect(res.headers.getSetCookie().join('\n')).not.toContain('gca_session=');
+    expect(client.profiles).not.toHaveBeenCalled();
+    const noTag = await CONTINUE(
+      post('/entrar/continuar', { cookie: `gca_pending=${EXP}.gcs_x`, pending: '' }),
+    );
+    expect(noTag.headers.get('location')).toMatch(/\/entrar\/confirmar/);
+  });
+
   it('sem sessão pendente ou pendente vencida: volta à capa com o aviso', async () => {
     let res = await CONTINUE(post('/entrar/continuar'));
     expect(res.headers.get('location')).toMatch(/\/\?entrada=invalida$/);
@@ -53,6 +76,14 @@ describe('/entrar/continuar e /entrar/cancelar', () => {
     res = await CONTINUE(post('/entrar/continuar', { cookie: `gca_pending=${EXP}.gcs_x` }));
     expect(res.headers.get('location')).toMatch(/\/\?entrada=invalida$/);
     expect(res.headers.getSetCookie().join('\n')).not.toContain('gca_session=gcs');
+  });
+
+  it('Conta sem Perfil que entre no app: encerra a sessão pendente', async () => {
+    client.profiles.mockResolvedValue([]);
+    client.revoke.mockResolvedValue(undefined);
+    const res = await CONTINUE(post('/entrar/continuar', { cookie: `gca_pending=${EXP}.gcs_x` }));
+    expect(res.headers.get('location')).toMatch(/\/\?entrada=sem-perfil$/);
+    expect(client.revoke).toHaveBeenCalledWith('clube.comunidade.example.com', 'gcs_x');
   });
 
   it('formulário de outro site: recusa', async () => {

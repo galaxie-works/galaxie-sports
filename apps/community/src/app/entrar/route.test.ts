@@ -39,7 +39,7 @@ describe('/entrar', () => {
 
   it('um Perfil: grava a sessão e o Perfil e volta ao caminho pedido, sem o código na URL', async () => {
     client.redeem.mockResolvedValue({ session: 'gcs_s', expires_at: '2027-01-01T00:00:00Z', profiles: [P1] });
-    const res = await GET(req('?code=gch_c&return_to=/comunidades'));
+    const res = await GET(req('?code=gch_c&return_to=%2Fcomunidades%3Fgca_login%3Dn0nce'));
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('https://clube.comunidade.example.com/comunidades');
     const cookies = res.headers.getSetCookie().join('\n');
@@ -55,7 +55,7 @@ describe('/entrar', () => {
       expires_at: '2027-01-01T00:00:00Z',
       profiles: [P1, P2],
     });
-    const res = await GET(req('?code=gch_c&return_to=//evil.com'));
+    const res = await GET(req('?code=gch_c&return_to=%2F%3Fgca_login%3Dn0nce'));
     expect(res.headers.get('location')).toBe('https://clube.comunidade.example.com/perfil?return_to=%2F');
     expect(res.headers.getSetCookie().join('\n')).not.toContain(`gca_profile=${P1.profile_id}`);
   });
@@ -85,6 +85,26 @@ describe('/entrar', () => {
     expect(cookies).toMatch(
       new RegExp(`gca_pending=${Date.parse('2027-01-01T00:00:00Z')}\\.gcs_x;.*HttpOnly`, 'i'),
     );
+  });
+
+  it('cookie do /login sem a mesma marca no código (código de outra Conta): pergunta, e a marca não vale de novo', async () => {
+    client.redeem.mockResolvedValue({ session: 'gcs_x', expires_at: '2027-01-01T00:00:00Z', profiles: [P1] });
+    for (const rt of ['%2Fcomunidades', '%2Fcomunidades%3Fgca_login%3Doutra']) {
+      const res = await GET(req(`?code=gch_c&return_to=${rt}`));
+      expect(res.headers.get('location')).toBe(
+        'https://clube.comunidade.example.com/entrar/confirmar?return_to=%2Fcomunidades',
+      );
+      const cookies = res.headers.getSetCookie().join('\n');
+      expect(cookies).not.toContain('gca_session=');
+      expect(cookies).toMatch(/gca_login=;/);
+    }
+  });
+
+  it('a marca some também quando a entrada falha', async () => {
+    client.redeem.mockResolvedValue(null);
+    const res = await GET(req('?code=gch_c&return_to=%2F%3Fgca_login%3Dn0nce'));
+    expect(res.headers.get('location')).toMatch(/\/\?entrada=invalida$/);
+    expect(res.headers.getSetCookie().join('\n')).toMatch(/gca_login=;/);
   });
 
   it('uma confirmação anterior que ficou pela metade é encerrada', async () => {
