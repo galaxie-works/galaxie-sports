@@ -31,7 +31,7 @@ Na API: `COMMUNITY_APP_DOMAIN` (domínio base dos subdomínios, ex.: `community.
 ## Desenvolvimento
 
 ```bash
-pnpm --filter @galaxie/community dev     # http://<slug>.localhost:3100, com COMMUNITY_APP_DOMAIN=localhost na API
+pnpm --filter @galaxie/community dev     # http://<slug>.localhost:3100, com COMMUNITY_APP_DOMAIN=localhost:3100 na API
 pnpm --filter @galaxie/community test
 ```
 

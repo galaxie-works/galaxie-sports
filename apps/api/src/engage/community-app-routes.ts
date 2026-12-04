@@ -59,8 +59,12 @@ export interface CommunityAppDeps {
   now?: () => Date;
 }
 
-const siteUrl = (site: Pick<CommunityAppSiteView, 'slug'>, baseDomain: string) =>
-  `https://${site.slug}.${baseDomain}`;
+/** No dev, `COMMUNITY_APP_DOMAIN=localhost:3100`: http e com a porta do app; fora do `localhost`, sempre https. */
+const LOCAL_BASE = /^(?:[a-z0-9-]+\.)*localhost(?::\d{1,5})?$/;
+export const siteUrl = (site: Pick<CommunityAppSiteView, 'slug'>, baseDomain: string) =>
+  `${LOCAL_BASE.test(baseDomain) ? 'http' : 'https'}://${site.slug}.${baseDomain}`;
+/** O host que o app resolve chega sem porta. */
+const hostBase = (baseDomain: string) => baseDomain.replace(/:\d{1,5}$/, '');
 
 function siteBody(site: CommunityAppSiteView, baseDomain: string): CommunityAppSite {
   return {
@@ -259,7 +263,7 @@ export async function communityAppInternalRoutes(
   /** O site do host, com o módulo no plano. Host desconhecido ou sem o módulo: 404 (o app mostra "não encontrado"). */
   const siteOf = async (host: string) => {
     if (!deps.baseDomain) throw problems.degraded('Community App not configured (COMMUNITY_APP_DOMAIN).');
-    const site = await resolveCommunityAppHost(db(), host, deps.baseDomain);
+    const site = await resolveCommunityAppHost(db(), host, hostBase(deps.baseDomain));
     if (!site || !site.communities) throw problems.notFound('Community App');
     return site;
   };
