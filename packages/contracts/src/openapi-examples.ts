@@ -1,4 +1,35 @@
 import * as z from 'zod';
+import {
+  CopySuggestion,
+  Derby,
+  DerbySummary,
+  Glossary,
+  TeamRivals,
+  TeamSemantic,
+  UpcomingDerby,
+} from './semantic.js';
+import {
+  Delegation,
+  GamesDetail,
+  GamesSummary,
+  MedalHistory,
+  MedalTable,
+  MsEventDetail,
+  NocToday,
+  ScheduleUnit,
+} from './multisport.js';
+import {
+  EqAthleteDetail,
+  EqAthleteSummary,
+  EqChampionship,
+  EqCompetitionDetail,
+  EqCompetitionSummary,
+  EqHorseDetail,
+  EqHorseSummary,
+  EqOverview,
+  EqRankingObservation,
+  EqResult,
+} from './equestrian.js';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Account, AccountKey, UsageReport } from './account.js';
 import { Bracket } from './bracket.js';
@@ -408,7 +439,619 @@ const bracketContest = {
   created_at: '2026-08-01T12:00:00Z',
 } satisfies z.input<typeof CommunityBracketContest>;
 
+// ─── hipismo ─────────────────────────────────────────────────────────────────────────────────────
+
+const EQ_ID = {
+  werthein: '01a16700-0000-7000-8000-000000000001',
+  pessoa: '01a16700-0000-7000-8000-000000000002',
+  warren: '01a16710-0000-7000-8000-000000000001',
+  gp: '01a16720-0000-7000-8000-000000000001',
+  athens: '01a16720-0000-7000-8000-000000000002',
+};
+const eqSource = {
+  provider: 'fei-public',
+  kind: 'athlete_performance_history',
+  url: 'https://data.fei.org/Person/Performance.aspx?p=10000380',
+  observed_at: '2026-11-20T10:00:00.000Z',
+};
+const eqNotice = {
+  license: 'fei_public_pages_unlicensed',
+  commercial: false,
+  message:
+    'We are working on licensing with the FEI and the national federations, but the processes and access are ' +
+    'extremely difficult and expensive. For that reason, equestrian is not part of the Galaxie offer at the ' +
+    'moment, but it can be quoted if a partner is interested.',
+};
+const eqArg = { code: 'ARG', iso2: 'AR', name: 'Argentina', flag_url: `${ASSETS}/flags/ar.svg` };
+const eqBra = { code: 'BRA', iso2: 'BR', name: 'Brazil', flag_url: `${ASSETS}/flags/br.svg` };
+const eqWerthein = { id: EQ_ID.werthein, fei_id: '10000380', name: 'Lucas Werthein', country: eqArg };
+const eqWarren = {
+  id: EQ_ID.warren,
+  fei_id: 'NED04702',
+  name: 'WARREN',
+  breed: 'KWPN',
+  born_year: 2012,
+  age: 14,
+  profile: 'detailed' as const,
+};
+const eqGp = {
+  id: EQ_ID.gp,
+  name: 'Longines Grand Prix',
+  level: 'CSI5*-W',
+  stars: 5,
+  date: '2026-10-18',
+  venue: 'Buenos Aires',
+  country: eqArg,
+  height_cm: 160,
+  is_grand_prix: true,
+};
+const eqGpSummary = {
+  ...eqGp,
+  level_kind: 'CSI',
+  judging: 'Table A',
+  article: '238.2.2',
+  show: { start: '2026-10-15', end: '2026-10-18' },
+  prize: { total: 200000, currency: 'USD', raw: 'USD 200,000' },
+  entries_in_base: 40,
+  latam_entries: 12,
+  all_entries_observed: true,
+};
+const eqRanking = {
+  id: '01a16730-0000-7000-8000-000000000001',
+  ranking: 'Longines Rankings',
+  athlete: eqWerthein,
+  horse: null,
+  horse_name_as_published: null,
+  rank: 87,
+  rank_raw: '87',
+  points: 1215,
+  edition: '2026-11',
+  coverage: 'top_1000',
+  source: { ...eqSource, kind: 'ranking', url: 'https://data.fei.org/Ranking/Search.aspx' },
+};
+const eqResult = {
+  id: '01a16740-0000-7000-8000-000000000001',
+  kind: 'competition_entry' as const,
+  date: '2026-10-18',
+  competition: eqGp,
+  athlete: eqWerthein,
+  athlete_name_as_published: 'Lucas Werthein',
+  horse: eqWarren,
+  horse_name_as_published: 'WARREN',
+  country: eqArg,
+  country_basis: 'published_in_result',
+  position: 1,
+  position_raw: '1',
+  status: 'classified' as const,
+  score: {
+    raw: '0/0/38.12',
+    parse_status: 'raw_preserved_requires_article_specific_parser',
+    penalties: 0,
+    penalties_jumping: 0,
+    penalties_time: 0,
+    time_seconds: 38.12,
+    parts: [
+      { sequence: 1, raw: '0', kind: 'penalties', value: 0 },
+      { sequence: 2, raw: '0', kind: 'penalties', value: 0 },
+      { sequence: 3, raw: '38.12', kind: 'time', value: 38.12 },
+    ],
+  },
+  rounds_raw: null,
+  published_breakdown: null,
+  prize: { amount: 66000, currency: 'USD', raw: '66,000.00' },
+  quality_flags: null,
+  source: { ...eqSource, kind: 'competition_entry', url: 'https://data.fei.org/Result/ResultList.aspx' },
+};
+
+// ─── multiesporte ────────────────────────────────────────────────────────────────────────────────
+
+const msQuality = { level: 'complete' as const, coverage: 1, publishable: true, notice: null };
+const paris = {
+  slug: 'og-summer-2024',
+  type: 'OG' as const,
+  season: 'summer' as const,
+  year: 2024,
+  edition: 33,
+  name: 'Olympic Games Paris 2024',
+  host_city: 'Paris',
+  host_noc: 'FRA',
+  start_date: '2024-07-26',
+  end_date: '2024-08-11',
+  tz: 'Europe/Paris',
+  status: 'completed' as const,
+  medal_data_quality: msQuality,
+};
+const nocBra = { code: 'BRA', name: 'Brazil', iso2: 'BR' };
+const msSources = [{ source: 'wikidata', license: 'CC0-1.0', url: 'https://www.wikidata.org/wiki/Q995653' }];
+const MS_ID = {
+  floor: '01a16800-0000-7000-8000-000000000001',
+  floorUnit: '01a16810-0000-7000-8000-000000000001',
+  rebeca: '01a16820-0000-7000-8000-000000000001',
+  biles: '01a16820-0000-7000-8000-000000000002',
+};
+const floorEvent = {
+  id: MS_ID.floor,
+  name: "Women's Floor Exercise",
+  gender: 'W' as const,
+  is_team: false,
+  discipline: { code: 'GAR', name: 'Artistic Gymnastics', sport: { code: 'GYM', name: 'Gymnastics' } },
+};
+const floorUnit = {
+  id: MS_ID.floorUnit,
+  name: "Women's Floor Exercise Final",
+  starts_at: '2024-08-05T14:23:00+02:00',
+  ends_at: '2024-08-05T15:10:00+02:00',
+  status: 'finished' as const,
+  venue: 'Bercy Arena',
+  is_medal_unit: true,
+  core_event_id: null,
+};
+const rebecaGold = {
+  medal: 'G' as const,
+  noc: nocBra,
+  participant: { id: MS_ID.rebeca, kind: 'athlete' as const, name: 'Rebeca Andrade', members: [] },
+  awarded_at: '2024-08-05',
+  revoked: false,
+};
+
+// ─── camada semântica ────────────────────────────────────────────────────────────────────────────
+
+const SAO_PAULO_ID = '01a15fc2-0000-7000-8000-000000000003';
+const semPalmeiras = {
+  slug: 'palmeiras',
+  participant_id: ID.palmeiras,
+  name: 'Palmeiras',
+  country: 'BR',
+  kind: 'club' as const,
+};
+const semSaoPaulo = {
+  slug: 'sao-paulo',
+  participant_id: SAO_PAULO_ID,
+  name: 'São Paulo',
+  country: 'BR',
+  kind: 'club' as const,
+};
+const choqueRei = {
+  slug: 'choque-rei',
+  name: 'Choque-Rei',
+  aliases: ['San-Pal'],
+  scope: 'state' as const,
+  intensity: 5,
+  teams: [semPalmeiras, semSaoPaulo],
+  review_status: 'approved' as const,
+};
+const choqueReiNext = {
+  event_id: '01a16900-0000-7000-8000-000000000001',
+  starts_at: '2026-12-06T16:00:00-03:00',
+  status: 'scheduled',
+  competition: { id: ID.serieA, slug: serieA.slug, name: serieA.name },
+  participants: [
+    { side: 'home', id: SAO_PAULO_ID, name: 'São Paulo', slug: 'sao-paulo' },
+    { side: 'away', id: ID.palmeiras, name: 'Palmeiras', slug: 'palmeiras' },
+  ],
+};
+const choqueReiMatch = {
+  event_id: '01a16900-0000-7000-8000-000000000002',
+  starts_at: '2026-07-19T16:00:00-03:00',
+  competition: { id: ID.serieA, slug: serieA.slug, name: serieA.name },
+  home: { slug: 'palmeiras', participant_id: ID.palmeiras, name: 'Palmeiras', score: 2 },
+  away: { slug: 'sao-paulo', participant_id: SAO_PAULO_ID, name: 'São Paulo', score: 0 },
+  winner: 'palmeiras',
+  penalties: null,
+};
+const rivalSaoPaulo = {
+  team: semSaoPaulo,
+  derby: { slug: 'choque-rei', name: 'Choque-Rei', intensity: 5 },
+  intensity: 5,
+  mutual: true,
+};
+
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
+  'GET /v1/derbies': ex(list(DerbySummary), { data: [choqueRei] }),
+  'GET /v1/derbies/upcoming': ex(list(UpcomingDerby), { data: [{ ...choqueReiNext, derby: choqueRei }] }),
+  'GET /v1/derbies/{slug}': ex(Derby, {
+    ...choqueRei,
+    labels: { 'pt-BR': 'Choque-Rei', en: 'Choque-Rei' },
+    first_match: null,
+    origin: "Rivalry between two of São Paulo's biggest clubs.",
+    trivia: ['One of the four big derbies in São Paulo state.'],
+    text_locale: 'en',
+    sources: ['https://pt.wikipedia.org/wiki/Choque-Rei'],
+    next_event: choqueReiNext,
+    all_time: {
+      matches: 340,
+      draws: 105,
+      teams: [
+        { slug: 'palmeiras', wins: 120, goals: 470 },
+        { slug: 'sao-paulo', wins: 115, goals: 455 },
+      ],
+      basis: 'all',
+      as_of: '2026-07-19',
+      sources: ['https://pt.wikipedia.org/wiki/Choque-Rei'],
+      review_status: 'approved',
+    },
+    retrospect: {
+      available: true,
+      source: 'core',
+      scope: 'database',
+      since: 2013,
+      matches: 40,
+      draws: 12,
+      teams: [
+        { slug: 'palmeiras', wins: 16, goals: 52 },
+        { slug: 'sao-paulo', wins: 12, goals: 41 },
+      ],
+      biggest_wins: [choqueReiMatch],
+      last_5: [choqueReiMatch],
+      first_match_at: '2013-02-03T17:00:00-02:00',
+      last_match_at: choqueReiMatch.starts_at,
+    },
+  }),
+  'GET /v1/teams/{id}/semantic': ex(TeamSemantic, {
+    slug: 'palmeiras',
+    participant_id: ID.palmeiras,
+    kind: 'club',
+    country: 'BR',
+    name: 'Palmeiras',
+    official_name: 'Sociedade Esportiva Palmeiras',
+    short_name: 'Palmeiras',
+    abbreviation: 'PAL',
+    logo: teamLogo(ID.palmeiras),
+    city: 'São Paulo',
+    region: 'SP',
+    founded: '1914-08-26',
+    colors: ['green', 'white'],
+    nicknames: ['Verdão', 'Porco'],
+    mascot: 'Periquito',
+    fans: { demonym: 'palmeirense', group_nicknames: ['Família Palmeiras'] },
+    rallying_cries: ['Avanti, Palestra!'],
+    stadium: {
+      name: 'Allianz Parque',
+      nicknames: ['Arena Palmeiras'],
+      former_names: [{ name: 'Palestra Itália', until: '2010-07-09' }],
+      city: 'São Paulo',
+    },
+    rivals: [rivalSaoPaulo],
+    identity: ['Founded by Italian immigrants as Palestra Itália.'],
+    text_locale: 'en',
+    copy_hints: { locale: 'pt-BR', cheer: ['Vai, Verdão!'], nicknames: ['Verdão'] },
+    world_cup_titles: null,
+    sources: ['https://www.palmeiras.com.br'],
+    review_status: 'approved',
+  }),
+  'GET /v1/teams/{id}/rivals': ex(TeamRivals, { team: semPalmeiras, data: [rivalSaoPaulo] }),
+  'GET /v1/glossary': ex(Glossary, {
+    locale: 'pt-BR',
+    source_locale: 'pt-BR',
+    data: [
+      {
+        key: 'secar',
+        term: 'secar',
+        meaning: 'To root against a rival in a match it is playing.',
+        example: 'Hoje é dia de secar o rival.',
+        category: 'rivalry',
+        copy_intents: ['rivalry'],
+        requires: 'declared_rival',
+        note: null,
+        sources: ['editorial'],
+        review_status: 'approved',
+      },
+    ],
+  }),
+  'GET /v1/copy': ex(CopySuggestion, {
+    locale: 'pt-BR',
+    permission: {
+      allowed_intents: ['inform', 'anticipate', 'cheer'],
+      max_tone: 3,
+      rule: 'Afinidade declarada: torcida liberada até o tom 3.',
+    },
+    selection: {
+      key: 'pt-BR.cheer-3',
+      template: 'Vai, {team}!',
+      text: 'Vai, Verdão!',
+      intent: 'cheer',
+      tone: 3,
+      max_tone: 3,
+      downgraded: false,
+      confidence: 'HIGH',
+      review_status: 'approved',
+    },
+  }),
+  'GET /v1/multisport/games': ex(list(GamesSummary), { data: [paris] }),
+  'GET /v1/multisport/games/{slug}': ex(GamesDetail, {
+    ...paris,
+    competitions: [
+      {
+        id: '01a16830-0000-7000-8000-000000000001',
+        slug: 'olympics-football-women',
+        name: 'Olympic Football Tournament, Women',
+        sport: 'football',
+        gender: 'W',
+        season: { year: 2024, label: '2024' },
+        provider_league_id: '524',
+      },
+    ],
+  }),
+  'GET /v1/multisport/games/{slug}/medals': ex(MedalTable, {
+    games: paris,
+    sort: 'gold',
+    data_quality: msQuality,
+    sources: msSources,
+    data: [
+      {
+        rank: 1,
+        noc: { code: 'USA', name: 'United States', iso2: 'US' },
+        gold: 40,
+        silver: 44,
+        bronze: 42,
+        total: 126,
+        rank_by_gold: 1,
+        rank_by_total: 1,
+      },
+      {
+        rank: 20,
+        noc: nocBra,
+        gold: 3,
+        silver: 7,
+        bronze: 10,
+        total: 20,
+        rank_by_gold: 20,
+        rank_by_total: 12,
+      },
+    ],
+  }),
+  'GET /v1/multisport/games/{slug}/schedule': ex(page(ScheduleUnit), {
+    data: [{ ...floorUnit, phase: { code: 'FNL', name: 'Final' }, event: floorEvent }],
+    next_cursor: null,
+  }),
+  'GET /v1/multisport/games/{slug}/events/{id}': ex(MsEventDetail, {
+    ...floorEvent,
+    games: { slug: paris.slug, name: paris.name },
+    event_date: '2024-08-05',
+    phases: [
+      {
+        code: 'FNL',
+        name: 'Final',
+        units: [
+          {
+            ...floorUnit,
+            results: [
+              {
+                participant: { id: MS_ID.rebeca, kind: 'athlete', name: 'Rebeca Andrade', noc: 'BRA' },
+                rank: 1,
+                value: '14.166',
+                type: 'POINTS',
+                irm: null,
+                records: [],
+              },
+              {
+                participant: { id: MS_ID.biles, kind: 'athlete', name: 'Simone Biles', noc: 'USA' },
+                rank: 2,
+                value: '14.133',
+                type: 'POINTS',
+                irm: null,
+                records: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    medals: [rebecaGold],
+  }),
+  'GET /v1/multisport/games/{slug}/nocs/{noc}/athletes': ex(Delegation, {
+    games: paris,
+    noc: nocBra,
+    basis: 'medals_and_results',
+    data: [
+      {
+        person_id: MS_ID.rebeca,
+        name: 'Rebeca Andrade',
+        gender: 'F',
+        birth_date: '1999-05-08',
+        medals: { gold: 1, silver: 2, bronze: 1, total: 4 },
+        events: [{ id: MS_ID.floor, name: floorEvent.name, medal: 'G' }],
+      },
+    ],
+  }),
+  'GET /v1/multisport/games/{slug}/today/{noc}': ex(NocToday, {
+    games: paris,
+    noc: nocBra,
+    date: '2024-08-05',
+    tz: 'Europe/Paris',
+    units: [{ ...floorUnit, phase: { code: 'FNL', name: 'Final' }, event: floorEvent }],
+    medals: [{ ...rebecaGold, event: floorEvent }],
+    medal_data_quality: msQuality,
+    medal_chances: null,
+    where_to_watch: null,
+  }),
+  'GET /v1/multisport/history/medals': ex(MedalHistory, {
+    nocs: [nocBra],
+    data: [
+      {
+        games: { slug: paris.slug, type: 'OG', season: 'summer', year: 2024, name: paris.name },
+        noc: 'BRA',
+        gold: 3,
+        silver: 7,
+        bronze: 10,
+        total: 20,
+        rank_by_gold: 20,
+        rank_by_total: 12,
+        data_quality: msQuality,
+      },
+    ],
+    totals: [{ noc: 'BRA', gold: 3, silver: 7, bronze: 10, total: 20 }],
+    withheld: [],
+    withheld_total: 0,
+    sources: msSources,
+  }),
+  'GET /v1/equestrian/overview': ex(EqOverview, {
+    notice: eqNotice,
+    dataset: {
+      provider: 'fei-public',
+      package: 'latam-jumping-2026-11',
+      package_sha256: null,
+      imported_at: '2026-11-20T12:00:00.000Z',
+    },
+    coverage: {
+      athletes: { complete: 120, partial: 35, not_collected: 410 },
+      by_country: [
+        { country: eqBra, athletes: 180, results: 5400, first: '2001-03-10', last: '2026-11-16' },
+        { country: eqArg, athletes: 95, results: 2900, first: '2002-04-21', last: '2026-10-18' },
+      ],
+      horses: { detailed: 640, pending: 1210 },
+      competitions: { total: 2300, full_standings: 410 },
+      results: 18500,
+      rounds: 3200,
+      note: 'Public FEI pages; coverage varies by athlete.',
+    },
+    highlights: [
+      {
+        ...eqWerthein,
+        history_coverage: 'complete',
+        results: 210,
+        first_result: '2009-05-02',
+        last_result: '2026-10-18',
+        horses: 14,
+        wins: 18,
+      },
+    ],
+    recent_competitions: [eqGpSummary],
+    championships: [
+      { key: 'athens_2004_jumping', name: 'Athens 2004 Jumping', start: '2004-08-20', rounds: 380 },
+    ],
+    rankings: [eqRanking],
+  }),
+  'GET /v1/equestrian/athletes': ex(page(EqAthleteSummary), {
+    data: [
+      {
+        ...eqWerthein,
+        history_coverage: 'complete',
+        results: 210,
+        first_result: '2009-05-02',
+        last_result: '2026-10-18',
+        horses: 14,
+        wins: 18,
+      },
+    ],
+    next_cursor: null,
+  }),
+  'GET /v1/equestrian/athletes/{id}': ex(EqAthleteDetail, {
+    ...eqWerthein,
+    name_as_published: 'WERTHEIN Lucas',
+    gender: 'male',
+    birth_date: '1980-01-01',
+    nationality: 'ARG',
+    registry_status: 'active',
+    coverage: {
+      history: 'complete',
+      displayed_total_raw: '210 Competition(s) / 11 Page(s)',
+      collected_results: 210,
+      results_in_base: 210,
+      note: 'All pages shown by the source were read.',
+    },
+    stats: {
+      results: 210,
+      classified: 188,
+      wins: 18,
+      podiums: 41,
+      first_result: '2009-05-02',
+      last_result: '2026-10-18',
+      by_year: [
+        { year: 2026, results: 24, wins: 3 },
+        { year: 2025, results: 31, wins: 2 },
+      ],
+      prize_by_currency: [{ currency: 'USD', amount: 412000, results: 63 }],
+    },
+    horses: [{ ...eqWarren, results: 42, first: '2021-02-14', last: '2026-10-18', best_position: 1 }],
+    rankings: [eqRanking],
+    rounds: 6,
+    championships: [{ key: 'athens_2004_jumping', name: 'Athens 2004 Jumping', rounds: 6 }],
+    disagreements: [],
+    source: eqSource,
+    notice: eqNotice,
+  }),
+  'GET /v1/equestrian/horses': ex(page(EqHorseSummary), {
+    data: [{ ...eqWarren, results: 42, riders: 2, last_result: '2026-10-18' }],
+    next_cursor: null,
+  }),
+  'GET /v1/equestrian/horses/{id}': ex(EqHorseDetail, {
+    ...eqWarren,
+    birth_name: 'WARREN',
+    birth_date: '2012-01-01',
+    gender: 'gelding',
+    color: 'bay',
+    studbook: 'KWPN',
+    breeder: null,
+    sire: 'Cornet Obolensky',
+    dam: 'Odessa',
+    dam_sire: 'Nabab de Reve',
+    birth_country: 'NED',
+    admin_nf: 'ARG',
+    owners: [{ name: 'Werthein Stables', nationality: 'ARG', since_raw: '2020', percentage_raw: '100%' }],
+    riders: [{ ...eqWerthein, results: 42, first: '2021-02-14', last: '2026-10-18' }],
+    stats: { results: 42, wins: 6, podiums: 13 },
+    rankings: [],
+    source: { ...eqSource, kind: 'horse_profile', url: 'https://data.fei.org/Horse/Details.aspx?p=NED04702' },
+    notice: eqNotice,
+  }),
+  'GET /v1/equestrian/competitions': ex(page(EqCompetitionSummary), {
+    data: [eqGpSummary],
+    next_cursor: null,
+  }),
+  'GET /v1/equestrian/competitions/{id}': ex(EqCompetitionDetail, {
+    ...eqGpSummary,
+    article_text: 'Two rounds, the second one against the clock.',
+    schedule_number: '12',
+    fei_reference_code: '2026_CI_0123_S_S_01',
+    completeness: {
+      all_entries_observed: true,
+      displayed_entries: 40,
+      entries_in_base: 40,
+      note: 'Full results list read.',
+    },
+    standings: [eqResult],
+    championship_key: null,
+    source: { ...eqSource, kind: 'competition_entry', url: 'https://data.fei.org/Result/ResultList.aspx' },
+    notice: eqNotice,
+  }),
+  'GET /v1/equestrian/championships/{key}': ex(EqChampionship, {
+    key: 'athens_2004_jumping',
+    name: 'Athens 2004 Jumping',
+    start: '2004-08-20',
+    end: '2004-08-27',
+    competition_id: EQ_ID.athens,
+    stages: [{ stage: 'qualifier_1', date: '2004-08-20', observations: 77 }],
+    rounds: [
+      {
+        id: '01a16750-0000-7000-8000-000000000001',
+        event_key: 'athens_2004_jumping',
+        stage: 'qualifier_1',
+        date: '2004-08-20',
+        date_precision: 'day',
+        athlete: { id: EQ_ID.pessoa, fei_id: '10002321', name: 'Rodrigo Pessoa', country: eqBra },
+        athlete_name_as_published: 'PESSOA Rodrigo',
+        horse: null,
+        horse_name_as_published: 'BALOUBET DU ROUET',
+        country: eqBra,
+        bib: '18',
+        rank_raw: '1',
+        status: 'completed',
+        penalties_jumping: 0,
+        penalties_time: 0,
+        score: 0,
+        score_raw: '0',
+        score_semantics: 'penalties',
+        time_seconds: 77.41,
+        source: { ...eqSource, kind: 'official_report', url: null, pdf_page: 112 },
+      },
+    ],
+    teams: [],
+    disagreements: [],
+    notice: eqNotice,
+  }),
+  'GET /v1/equestrian/rankings': ex(list(EqRankingObservation), { data: [eqRanking] }),
+  'GET /v1/equestrian/results': ex(page(EqResult), { data: [eqResult], next_cursor: null }),
   'GET /v1/sports': ex(list(Sport), {
     data: [
       { slug: 'football', name: 'Football', competitions: 412, mirror: '/mirror/football' },
