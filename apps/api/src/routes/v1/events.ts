@@ -140,7 +140,11 @@ async function addBroadcasts(
   market: string,
 ): Promise<string[]> {
   const ids = events.map((e) => e.id);
-  const summaries = await getBroadcastSummaries(db, { eventIds: ids, country: market }, ctx.wtwConfig?.() ?? null);
+  const summaries = await getBroadcastSummaries(
+    db,
+    { eventIds: ids, country: market },
+    ctx.wtwConfig?.() ?? null,
+  );
   const logo = (l: { storageKey: string | null; sourceUrl: string | null } | null) =>
     l ? assetUrl(ctx.assetsBaseUrl, l.storageKey, l.sourceUrl) : null;
   for (const e of events) {
