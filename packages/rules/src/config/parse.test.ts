@@ -228,4 +228,25 @@ describe('zona por divisão + wildcard (#1757)', () => {
     });
     expect(r.tables[0]?.divisions?.test('Atlantic Division')).toBe(true);
   });
+
+  it('team_groups: grupo com nome e ao menos dois times, sem repetir o grupo', () => {
+    const parse = (team_groups: unknown) => () => parseCompetitionRules({ slug: 'x', team_groups });
+    expect(parse([{ group: 'AL East', teams: ['yankees$', 'red sox$'] }])().teamGroups?.[0]?.teams[1]?.test('Boston Red Sox')).toBe(true);
+    expect(parseCompetitionRules({ slug: 'x' }).teamGroups).toBeUndefined();
+    expect(parse([{ teams: ['a', 'b'] }])).toThrow(/group/);
+    expect(parse([{ group: 'AL', teams: ['a'] }])).toThrow(/dois times/);
+    expect(parse([{ group: 'AL', teams: ['a', 'b'] }, { group: 'AL', teams: ['c', 'd'] }])).toThrow(/duplicado/);
+    expect(parse([{ group: 'AL', teams: ['a', '('] }])).toThrow(/inválida/);
+  });
+
+  it('merge_groups só em fase sem rounds', () => {
+    const table = (extra: Record<string, unknown>) => () =>
+      parseCompetitionRules({
+        slug: 'x',
+        tables: [{ key: 'afc', name: { 'pt-BR': 'AFC' }, groups: '^afc ', merge_groups: true, ...extra }],
+      });
+    expect(table({})().tables[0]?.mergeGroups).toBe(true);
+    expect(table({ rounds: 'week' })).toThrow(/merge_groups/);
+    expect(table({ kind: 'other' })).toThrow(/merge_groups/);
+  });
 });

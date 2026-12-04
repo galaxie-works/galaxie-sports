@@ -515,6 +515,7 @@ async function leagueContext(
     homeId: core.home.id,
     awayId: core.away.id,
     ...(choice.divisions ? { divisions: choice.divisions } : {}),
+    ...(choice.tiesUnresolved ? { tiesUnresolved: true } : {}),
   };
   try {
     return {
