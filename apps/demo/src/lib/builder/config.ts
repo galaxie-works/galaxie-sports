@@ -6,6 +6,7 @@
  * Só tipos de `@galaxie/db` e a entrada sem React de `@galaxie/widgets` (`/registry`) entram aqui: o
  * módulo vai para o navegador e para rotas do servidor.
  */
+import { MARKET_CODES } from '@galaxie/geo/markets';
 import type { WidgetLocale as PackageLocale } from '@galaxie/widgets';
 import {
   REGISTRY_CORE_NAME,
@@ -77,6 +78,7 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'fan_campaigns',
 ] as const satisfies readonly WidgetKind[];
 
 /** O que o painel oferece: vídeos fora até decisão do dono (um widget já salvo continua editável). */
@@ -148,6 +150,7 @@ export const ENTITY_TYPES: Record<WidgetKind, readonly WidgetEntityType[]> = {
   live_chat: ['event'],
   fan_achievements: [],
   fan_cards: [],
+  fan_campaigns: [],
 };
 
 /**
@@ -204,6 +207,7 @@ export const REQUIRED_ENTITY: Record<WidgetKind, WidgetEntityType | null> = {
   live_chat: 'event',
   fan_achievements: null,
   fan_cards: null,
+  fan_campaigns: null,
 };
 
 /** Tipos que precisam de uma das entidades aceitas, qualquer uma (sem prop obrigatória no componente). */
@@ -229,12 +233,15 @@ export const fontLabel = (stack: string) =>
     .trim()
     .replace(/^["']|["']$/g, '');
 
-/** Mercados oferecidos quando o plano não restringe (o plano com mercados mostra só os dele). */
-export const DEFAULT_MARKETS = ['BR', 'AR', 'MX', 'CO', 'CL', 'PE', 'UY', 'PY', 'EC', 'US', 'ES', 'PT'];
+/**
+ * Mercados oferecidos quando o plano não restringe (o plano com mercados mostra só os dele): os mercados ativos de
+ * config/geo, os que têm relevância por país na API.
+ */
+export const DEFAULT_MARKETS: readonly string[] = MARKET_CODES;
 
 /** Mercados que o tenant pode escolher (o primeiro é o padrão de um widget novo). */
-export const marketsFor = (tenantMarkets: string[]) =>
-  tenantMarkets.length ? tenantMarkets : DEFAULT_MARKETS;
+export const marketsFor = (tenantMarkets: string[]): string[] =>
+  tenantMarkets.length ? tenantMarkets : [...DEFAULT_MARKETS];
 
 export const RADIUS_MAX = 24;
 export const NAME_MAX = 80;
@@ -598,6 +605,7 @@ export const REGISTRY_COMPONENTS: Record<WidgetKind, string> = {
   live_chat: 'GalaxieLiveChat',
   fan_achievements: 'GalaxieAchievementShelf',
   fan_cards: 'GalaxieCardAlbum',
+  fan_campaigns: 'GalaxieCampaignBoard',
 };
 
 /**

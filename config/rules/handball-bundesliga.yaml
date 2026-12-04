@@ -1,0 +1,36 @@
+# Handball-Bundesliga (Alemanha, handebol), temporada 2026/27.
+# 18 clubes em turno e returno, 34 rodadas. Campeão pela tabela, sem playoffs.
+# Pontos: 2 pela vitória, 1 pelo empate, 0 pela derrota.
+# 1º vai à EHF Champions League; 17º e 18º caem para a 2. Handball-Bundesliga. As demais vagas europeias
+# dependem da EHF e de convites e não entram como zona.
+# Desempate (HBL): confronto direto (pontos, saldo, gols pró), depois saldo e gols pró no geral.
+# A CONFERIR: Spielordnung da HBL (daikin-hbl.de) para 2026/27; a fonte abaixo é secundária.
+# Revise a cada temporada.
+slug: handball-bundesliga
+name: Handball-Bundesliga
+format: league
+
+standings:
+  points: { win: 2, draw: 1, loss: 0 }
+  tie_breakers:
+    - h2h_points
+    - h2h_goal_difference
+    - h2h_goals_for
+    - goal_difference
+    - goals_for
+    - drawing_of_lots
+
+league:
+  teams: 18
+  matches_per_team: 34
+  meetings_per_pair: 2
+  title: true
+  zones:
+    - { id: champions_league, kind: qualification, from: 1, to: 1 }
+    - { id: relegation, kind: relegation, from: 17, to: 18 }
+
+knockout: null
+
+sources:
+  - https://www.daikin-hbl.de
+  - https://en.wikipedia.org/wiki/2026%E2%80%9327_Handball-Bundesliga

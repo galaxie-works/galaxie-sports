@@ -1,15 +1,13 @@
 import { eq, sql } from 'drizzle-orm';
-import {
-  API_MODULES,
-  apiKey,
-  PLAN_MODULES,
-  tenant,
-  type ApiModule,
-  type ApiPlan,
-  type Database,
-} from '@galaxie/db';
+import { API_MODULES, apiKey, tenant, type ApiModule, type ApiPlan, type Database } from '@galaxie/db';
 import { createApiKey, type CreatedKey } from '@galaxie/db/api-keys';
-import { recordTenantCreated, transitionTenantState } from '@galaxie/billing';
+import {
+  loadPlans,
+  planTemplate,
+  recordTenantCreated,
+  transitionTenantState,
+  type PlanCatalog,
+} from '@galaxie/billing';
 
 export { createApiKey, type CreatedKey };
 
@@ -20,15 +18,19 @@ export interface TenantInput {
   slug: string;
   name: string;
   plan: ApiPlan;
-  /** Padrão: módulos do plano. */
+  /** Padrão: módulos do plano (`config/catalog/plans.yaml`). */
   modules?: ApiModule[];
   markets?: string[];
   sports?: string[];
+  /** Padrão: o do plano. */
   rateLimitPerMinute?: number;
+  /** Padrão: a do banco (sem cota); o onboarding pelo modelo (`resolveTenantValues`) usa a do plano. */
   dailyRequestQuota?: number | null;
   /** Fim do trial (plano `trial`); null = sem prazo. */
   trialEndsAt?: Date | null;
 }
+
+let defaultPlans: PlanCatalog | undefined;
 
 export function isModule(value: string): value is ApiModule {
   return (API_MODULES as readonly string[]).includes(value);
@@ -42,15 +44,18 @@ export async function upsertTenant(
   db: DbOrTx,
   input: TenantInput,
   actor = 'cli:tenant-create',
+  plans: PlanCatalog = (defaultPlans ??= loadPlans()),
 ): Promise<{ id: string; created: boolean }> {
+  // módulos e limite por minuto vêm do modelo do plano (#1447: antes, PLAN_MODULES e 120 fixos no código)
+  const template = planTemplate(plans, input.plan);
   const values = {
     slug: input.slug,
     name: input.name,
     plan: input.plan,
-    modules: input.modules ?? [...PLAN_MODULES[input.plan]],
+    modules: input.modules ?? [...template.modules],
     markets: (input.markets ?? []).map((m) => m.toUpperCase()),
     sports: input.sports ?? [],
-    rateLimitPerMinute: input.rateLimitPerMinute ?? 120,
+    rateLimitPerMinute: input.rateLimitPerMinute ?? template.rateLimitPerMinute,
     ...(input.dailyRequestQuota !== undefined ? { dailyRequestQuota: input.dailyRequestQuota } : {}),
     ...(input.trialEndsAt !== undefined ? { trialEndsAt: input.trialEndsAt } : {}),
   };

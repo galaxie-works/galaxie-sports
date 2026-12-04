@@ -9,6 +9,7 @@ import { getEngageModules, getTenantUsage, type TenantInfo } from '@/lib/client/
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
+import { countryName } from '@/lib/navigation';
 
 import { EngageModules } from './engage-modules';
 
@@ -47,7 +48,7 @@ export async function TenantOverview({
   const num = new Intl.NumberFormat(locale);
   const plan = o.plans[tenant.plan as keyof Texts['plans']] ?? tenant.plan;
   const sports = tenant.sports.map((s) => t.nav.sports[s as keyof Dictionary['nav']['sports']] ?? s);
-  const markets = tenant.markets.map((m) => t.nav.countries[m as keyof Dictionary['nav']['countries']] ?? m);
+  const markets = tenant.markets.map((m) => countryName(t, locale, m));
   const max = Math.max(1, ...usage.days.map((d) => d.total));
   const quotaPercent = tenant.dailyRequestQuota
     ? Math.min(100, Math.round((usage.today / tenant.dailyRequestQuota) * 100))

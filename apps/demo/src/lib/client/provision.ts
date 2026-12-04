@@ -61,6 +61,7 @@ import {
 import { DEFAULT_THEMES } from '@galaxie/widgets';
 import {
   recordCatalogVersion,
+  signupPlan,
   recordTenantCreated,
   transitionTenantState,
   type Catalog,
@@ -75,9 +76,6 @@ import { emailDomain, isFreeEmailDomain } from '@/lib/signup/email-domain';
 
 /** O mesmo prazo dos convites da tela Usuários e cargos (`members.ts`); repetido para não puxar o pool do auth. */
 const INVITE_TTL_DAYS = 7;
-
-/** Plano com que a conta nasce (PL3): os três módulos do Fan Experience em teste. */
-export const SIGNUP_PLAN = 'fan_experience' as const;
 
 /** Rótulo das chaves emitidas pelo provisionamento (aparece na lista de chaves da API). */
 const KEY_LABEL = 'provisionamento';
@@ -268,7 +266,9 @@ async function upsertTenant(
   reviewStatus: OrganizationReviewStatus,
   now: Date,
 ) {
-  const plan = input.catalog.plans[SIGNUP_PLAN];
+  // plano com que a conta nasce (PL3): o `signup: true` do plans.yaml (#1447), hoje o Fan Experience
+  const planId = signupPlan(input.catalog.plans);
+  const plan = input.catalog.plans[planId]!;
   const [existing] = await tx
     .select({ id: tenant.id, organizationId: tenant.organizationId })
     .from(tenant)
@@ -281,7 +281,7 @@ async function upsertTenant(
     .values({
       slug: input.brand.slug,
       name: input.brand.name,
-      plan: SIGNUP_PLAN,
+      plan: planId,
       modules: [...plan.modules],
       markets: [input.organization.country.toUpperCase()],
       sports: input.brand.sports ?? [],

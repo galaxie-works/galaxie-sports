@@ -21,7 +21,14 @@ import {
   type EventProvisional,
 } from '@galaxie/db';
 import { expectedEnd, parseRound, preMatchStatus } from '@galaxie/providers';
-import { PROVISIONAL_MATCH_MS, PROVISIONAL_PROVIDER, type Tx, uuidv7 } from '@galaxie/core-writer';
+import {
+  isEventStatus,
+  loadOverrides,
+  PROVISIONAL_MATCH_MS,
+  PROVISIONAL_PROVIDER,
+  type Tx,
+  uuidv7,
+} from '@galaxie/core-writer';
 import { recomputeEventImportance } from '../normalize/importance.js';
 import { provisionalKickoff, type ProvisionalFixture, type ProvisionalSide } from './config.js';
 
@@ -166,10 +173,16 @@ async function syncOne(tx: Tx, f: ProvisionalFixture, now: Date): Promise<Provis
   )[0];
   if (existing && !existing.isProvisional)
     return result('official', existing.id, existing.provisional?.mergedProviderEventId ?? null);
+  // correção manual do status (#1372): o anúncio editorial não passa por cima dela
+  const forcedStatus = existing
+    ? (await loadOverrides(tx, [existing.id])).get(existing.id)?.status?.value
+    : undefined;
+  const manualStatus = isEventStatus(forcedStatus) ? forcedStatus : null;
 
   if (f.status === 'cancelled') {
     if (!existing) return result('unchanged', null, 'cancelado antes de ser gravado');
     if (existing.status === 'cancelled') return result('unchanged', existing.id);
+    if (manualStatus) return result('unchanged', existing.id, 'status com correção manual');
     await tx
       .update(event)
       .set({ status: 'cancelled', statusDetail: 'CANC', updatedAt: now })
@@ -298,7 +311,7 @@ async function syncOne(tx: Tx, f: ProvisionalFixture, now: Date): Promise<Provis
       .sort()
       .join('|');
   // reanunciado depois de cancelado volta ao pré-jogo; senão, o relógio (events:clock) é dono do estado
-  const nextStatus = existing.status === 'cancelled' ? status : existing.status;
+  const nextStatus = manualStatus ?? (existing.status === 'cancelled' ? status : existing.status);
   const changed =
     existing.competitionId !== columns.competitionId ||
     existing.seasonId !== columns.seasonId ||

@@ -166,13 +166,23 @@ export function countryName(
   const known = (t.nav.countries as Record<string, string | undefined>)[code];
   if (known) return known;
   if (apiName) return apiName;
+  // extensões da api-sports (GB-SCT) não são regiões ISO: o nome sai da lista de exceções
+  const nation = UK_NATIONS[code];
+  if (nation) return nation[locale.startsWith('pt') ? 'pt' : locale.startsWith('es') ? 'es' : 'en'];
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
-    // extensões da api-sports (GB-SCT) não são regiões ISO
     return code;
   }
 }
+
+/** As nações do Reino Unido no futebol (códigos da api-sports), que o `Intl.DisplayNames` não conhece. */
+const UK_NATIONS: Record<string, { pt: string; es: string; en: string }> = {
+  'GB-ENG': { pt: 'Inglaterra', es: 'Inglaterra', en: 'England' },
+  'GB-SCT': { pt: 'Escócia', es: 'Escocia', en: 'Scotland' },
+  'GB-WLS': { pt: 'País de Gales', es: 'Gales', en: 'Wales' },
+  'GB-NIR': { pt: 'Irlanda do Norte', es: 'Irlanda del Norte', en: 'Northern Ireland' },
+};
 
 /** Subtítulo da confederação ("América do Sul"); o código sozinho quando o dicionário não tem. */
 export function confederationLabel(

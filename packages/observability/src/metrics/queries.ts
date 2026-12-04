@@ -390,7 +390,7 @@ export interface ChangeFeedConsumerRow {
  * Lances de VAR dos jogos de futebol que começaram nos últimos 7 dias, por `detail` (#641). A métrica fica só com os
  * textos que o contrato ainda não conhece (`VAR_DETAILS`): um texto novo da api-sports precisa de veredito, peso e
  * tradução. O recorte por esporte e pelas duas pontas do horário usa `event_sport_starts_idx`; os lances saem pelo
- * índice parcial `event_incident_var_idx` (só os lances de VAR, migration 0156). Antes ela descia no
+ * índice parcial `event_incident_var_detail_idx` (só os lances de VAR, com o `detail`: sai só do índice, migration 0214; antes o 0156, que ia ao heap de cada lance, #1250). Antes ela descia no
  * `event_incident_seq_uq` de cada jogo da semana, e com o cache frio do deploy passava do statement_timeout. O `type`
  * já vem normalizado em minúsculas (`var`).
  */

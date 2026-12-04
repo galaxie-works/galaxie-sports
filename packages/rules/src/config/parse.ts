@@ -1,4 +1,5 @@
 import {
+  STANDINGS_ORDERS,
   STANDINGS_TABLE_KINDS,
   TIE_BREAKER_IDS,
   ZONE_KINDS,
@@ -7,6 +8,7 @@ import {
   type KnockoutRules,
   type KnockoutStageRules,
   type LeagueRules,
+  type StandingsOrder,
   type StandingsRules,
   type StandingsTableKind,
   type StandingsTableRule,
@@ -142,8 +144,18 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
       yellow: int(slug, 'standings.fair_play.yellow', fairPlay.yellow, 1),
       red: int(slug, 'standings.fair_play.red', fairPlay.red, 3),
     },
+    order: standingsOrder(slug, s.order),
   };
 }
+
+function standingsOrder(slug: string, raw: unknown): StandingsOrder {
+  if (raw === undefined || raw === null) return 'points';
+  if (typeof raw !== 'string' || !(STANDINGS_ORDERS as readonly string[]).includes(raw))
+    fail(slug, `standings.order inválido: ${String(raw)}`);
+  return raw as StandingsOrder;
+}
+
+const ZONE_DIVISION_BAD: ReadonlySet<ZoneKind> = new Set(['relegation', 'relegation_playoff', 'elimination']);
 
 function parseZone(slug: string, raw: unknown): Zone {
   if (!isObject(raw)) fail(slug, 'zona inválida');
@@ -156,7 +168,15 @@ function parseZone(slug: string, raw: unknown): Zone {
   const from = int(slug, `zona ${id}.from`, raw.from);
   const to = int(slug, `zona ${id}.to`, raw.to);
   if (from < 1 || to < from) fail(slug, `zona ${id}: faixa ${from}–${to} inválida`);
-  return { id, kind: kind as ZoneKind, from, to };
+  if (raw.division === undefined || raw.division === null) return { id, kind: kind as ZoneKind, from, to };
+  if (!isObject(raw.division)) fail(slug, `zona ${id}.division deve ser um objeto`);
+  if (from !== 1 || ZONE_DIVISION_BAD.has(kind as ZoneKind))
+    fail(slug, `zona ${id}: division só vale para zona boa que começa no 1º`);
+  const spots = int(slug, `zona ${id}.division.spots`, raw.division.spots);
+  const wildcards = int(slug, `zona ${id}.division.wildcards`, raw.division.wildcards, 0);
+  if (spots < 1 || wildcards < 0 || spots + wildcards > to)
+    fail(slug, `zona ${id}: division com ${spots} vaga(s) e ${wildcards} wildcard(s) não cabe em 1–${to}`);
+  return { id, kind: kind as ZoneKind, from, to, division: { spots, wildcards } };
 }
 
 function parseLeague(slug: string, raw: unknown): LeagueRules | null {
@@ -313,6 +333,10 @@ function parseTables(slug: string, raw: unknown, leagueRaw: unknown): StandingsT
       rounds,
       groupName,
       crossGroupMatches: bool(slug, `tabela ${key}.cross_group_matches`, t.cross_group_matches, false),
+      divisions:
+        t.divisions === undefined || t.divisions === null
+          ? null
+          : regex(slug, `tabela ${key}.divisions`, t.divisions),
       countries,
       computed,
       league: t.league === undefined ? null : parseLeague(slug, deepMerge(leagueRaw ?? {}, t.league)),

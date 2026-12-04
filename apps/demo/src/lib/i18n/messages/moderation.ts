@@ -71,6 +71,8 @@ export default defineMessages(
         mute: 'Silenciar',
         suspend: 'Suspender',
         ban: 'Banir',
+        age_proof: 'Pedir comprovação de idade',
+        age_freeze: 'Congelar como menor',
       },
       decisionHelp: {
         approve:
@@ -80,6 +82,10 @@ export default defineMessages(
         mute: 'A pessoa não escreve neste lugar pelo tempo escolhido. O conteúdo sai do ar.',
         suspend: 'A pessoa fica fora de todas as Comunidades e Salas do Jogo pelo tempo escolhido.',
         ban: 'A pessoa fica fora de todas as Comunidades e Salas do Jogo, sem prazo. Ela pode apelar.',
+        age_proof:
+          'A conta segue igual e a pessoa tem 7 dias para comprovar a idade (estimativa pelo rosto ou documento). Sem comprovação no prazo, a conta passa a valer como de menor: só lê, reage e palpita.',
+        age_freeze:
+          'A conta passa a valer como de menor agora: só lê, reage e palpita. Volta a adulto quando a pessoa comprovar a idade.',
       },
       hours: '{count} h',
       days: '{count} dias',
@@ -120,6 +126,7 @@ export default defineMessages(
         appeal: 'Apelação se decide na tela de apelações.',
         notAutomatic: 'Só dá para desfazer decisão automática. Decisão de pessoa vai por apelação.',
         noAuthor: 'Este item não tem autor conhecido: dá para remover, mas não para punir.',
+        notAdult: 'Esta conta já não está como de adulto: não há o que decidir sobre a idade.',
         noPlace: 'Este item não tem sala nem comunidade: silenciar não se aplica.',
         noPolicy: 'Falta a ficha do país deste cliente em Ajustes. Sem ela, a decisão não é gravada.',
         generic: 'Não deu para registrar a decisão. Tente de novo.',
@@ -175,6 +182,7 @@ export default defineMessages(
         betting: 'Apostas',
         minors: 'Menores',
         other: 'Outro',
+        underage: 'Parece menor de idade',
         none: 'Nada',
       },
     },
@@ -342,6 +350,8 @@ export default defineMessages(
           mute: 'Mute',
           suspend: 'Suspend',
           ban: 'Ban',
+          age_proof: 'Ask for age proof',
+          age_freeze: 'Freeze as a minor',
         },
         decisionHelp: {
           approve:
@@ -351,6 +361,10 @@ export default defineMessages(
           mute: 'The person cannot post here for the chosen time. The content goes offline.',
           suspend: 'The person is kept out of all Communities and Game Rooms for the chosen time.',
           ban: 'The person is kept out of all Communities and Game Rooms, with no end date. They can appeal.',
+          age_proof:
+            'The account stays as it is and the person has 7 days to prove their age (face estimate or ID). Without proof in time, the account counts as a minor: read, react and predict only.',
+          age_freeze:
+            'The account counts as a minor from now on: read, react and predict only. It goes back to adult when the person proves their age.',
         },
         hours: '{count} h',
         days: '{count} days',
@@ -391,6 +405,7 @@ export default defineMessages(
           appeal: 'Appeals are decided on the appeals screen.',
           notAutomatic: 'Only automatic decisions can be undone. A person’s decision goes through an appeal.',
           noAuthor: 'This item has no known author: it can be removed, but no one can be penalized.',
+          notAdult: 'This account is no longer an adult account: there is no age decision to make.',
           noPlace: 'This item has no room or community: muting does not apply.',
           noPolicy:
             'This client’s country policy is missing in Settings. Without it, the decision is not recorded.',
@@ -441,6 +456,7 @@ export default defineMessages(
           betting: 'Betting',
           minors: 'Minors',
           other: 'Other',
+          underage: 'Looks underage',
           none: 'Nothing',
         },
       },
@@ -603,6 +619,8 @@ export default defineMessages(
           mute: 'Silenciar',
           suspend: 'Suspender',
           ban: 'Banear',
+          age_proof: 'Pedir comprobación de edad',
+          age_freeze: 'Congelar como menor',
         },
         decisionHelp: {
           approve:
@@ -613,6 +631,10 @@ export default defineMessages(
           suspend:
             'La persona queda afuera de todas las Comunidades y Salas del Partido durante el tiempo elegido.',
           ban: 'La persona queda afuera de todas las Comunidades y Salas del Partido, sin plazo. Puede apelar.',
+          age_proof:
+            'La cuenta sigue igual y la persona tiene 7 días para comprobar su edad (estimación por el rostro o documento). Sin comprobación en el plazo, la cuenta pasa a valer como de menor: solo lee, reacciona y pronostica.',
+          age_freeze:
+            'La cuenta pasa a valer como de menor desde ahora: solo lee, reacciona y pronostica. Vuelve a adulto cuando la persona compruebe su edad.',
         },
         hours: '{count} h',
         days: '{count} días',
@@ -655,6 +677,7 @@ export default defineMessages(
           notAutomatic:
             'Solo se puede deshacer una decisión automática. La decisión de una persona va por apelación.',
           noAuthor: 'Este ítem no tiene autor conocido: se puede quitar, pero no sancionar.',
+          notAdult: 'Esta cuenta ya no figura como de adulto: no hay decisión de edad que tomar.',
           noPlace: 'Este ítem no tiene sala ni comunidad: silenciar no aplica.',
           noPolicy: 'Falta la ficha del país de este cliente en Ajustes. Sin ella, la decisión no se guarda.',
           generic: 'No se pudo registrar la decisión. Probá de nuevo.',
@@ -710,6 +733,7 @@ export default defineMessages(
           betting: 'Apuestas',
           minors: 'Menores',
           other: 'Otro',
+          underage: 'Parece menor de edad',
           none: 'Nada',
         },
       },
