@@ -307,7 +307,12 @@ function leagueStakes(event: Event): Event {
     stakes: [
       stake('home', TEAMS.serra.id, 'win_takes_lead', 'Com vitória, assume a liderança'),
       stake('home', TEAMS.serra.id, 'unbeaten_home', 'Invicto em casa há 8 jogos'),
-      stake('away', TEAMS.litoral.id, 'needs_win_playoffs', 'Precisa vencer para entrar na zona dos playoffs'),
+      stake(
+        'away',
+        TEAMS.litoral.id,
+        'needs_win_playoffs',
+        'Precisa vencer para entrar na zona dos playoffs',
+      ),
       stake('both', null, 'derby_bragging', 'Vale a melhor campanha no clássico do ano'),
     ],
   };
