@@ -1,4 +1,18 @@
 import * as z from 'zod';
+import { FanLedger, FanMe, FanTokenResponse, FanWallet } from './fans.js';
+import { FanAppealResponse, FanBlocks, FanSanctions, ModerationReportResponse } from './moderation.js';
+import { EventPresence, FanPresenceResponse } from './presence.js';
+import { ChannelGuide } from './channel-guide.js';
+import { ChannelList, ChannelListUpload } from './channel-list.js';
+import { ShopEntity } from './shop.js';
+import { ExploreAgenda, ExploreSummary } from './explore.js';
+import { DriverEditorial, DriverTraits } from './driver-profile.js';
+import { RaceCareer, RaceLegends, TeamPhotos } from './racing.js';
+import { PersonOverview, TeamOverview } from './teams.js';
+import { CompetitionContext } from './context.js';
+import { EventContext } from './event-context.js';
+import { TeamStatistics } from './team-statistics.js';
+import { TransferList } from './transfers.js';
 import {
   CopySuggestion,
   Derby,
@@ -31,7 +45,7 @@ import {
   EqResult,
 } from './equestrian.js';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { Account, AccountKey, UsageReport } from './account.js';
+import { Account, AccountKey, RotatedKey, UsageReport } from './account.js';
 import { Bracket } from './bracket.js';
 import { CompetitionChampions } from './champions.js';
 import { CompetitionLeaders } from './leaders.js';
@@ -54,13 +68,21 @@ import {
   CommunityTriviaResponse,
 } from './community-trivia.js';
 import { list, page } from './common.js';
-import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
+import {
+  Event,
+  EventFightCard,
+  EventLineups,
+  EventStats,
+  EventTimeline,
+  HeadToHead,
+  TeamSummary,
+} from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
 import { FanCollections, FanCosmetics, FanEquippedCosmetics, FanPublicProfile, FanShowcase } from './game.js';
-import { CountryCompetitions, CountryDetail } from './navigation.js';
+import { CountryCompetitions, CountryDetail, Navigation } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
-import { Broadcaster, WhereToWatch } from './where-to-watch.js';
+import { Broadcaster, Platform, PlatformLineup, WhereToWatch } from './where-to-watch.js';
 import { StreamToken } from './realtime.js';
 
 /**
@@ -646,7 +668,912 @@ const rivalSaoPaulo = {
   mutual: true,
 };
 
+// ─── times, competições e pessoas (detalhes) ─────────────────────────────────────────────────────
+
+const compRef = { id: ID.serieA, slug: serieA.slug, name: serieA.name, logo: serieA.logo };
+const season2026 = { year: 2026, label: '2026' };
+const hah = (home: number, away: number) => ({ home, away, total: home + away });
+const transferPlayer = {
+  id: '01a15fe0-7a8b-7c9d-8e0f-000000000301',
+  name: 'Vitor Roque',
+  photo: `${ASSETS}/people/01a15fe0-7a8b-7c9d-8e0f-000000000301.webp`,
+};
+const transferIn = {
+  person: transferPlayer,
+  date: '2026-01-15',
+  direction: 'in' as const,
+  kind: 'fee' as const,
+  fee: '€ 25M',
+  type: 'Transfer',
+  from: {
+    id: '01a15fc2-0000-7000-8000-000000000101',
+    name: 'Barcelona',
+    logo: teamLogo('01a15fc2-0000-7000-8000-000000000101'),
+  },
+  to: { id: ID.palmeiras, name: 'Palmeiras', logo: teamLogo(ID.palmeiras) },
+};
+
+const palmeirasFull = ex(Team, {
+  ...palmeirasTeam,
+  logo_source: 'acervo',
+  logo_formats: {
+    svg: `${ASSETS}/acervo/football/teams/${ID.palmeiras}.svg`,
+    png: teamLogo(ID.palmeiras),
+    webp: `${ASSETS}/acervo/football/teams/${ID.palmeiras}.webp`,
+  },
+  logo_sizes: null,
+  logo_credit: null,
+  country_ref: BR,
+  founded: 1914,
+  venue: { id: ID.allianz, name: 'Allianz Parque', city: 'São Paulo', image: null },
+  colors: {
+    primary: '#006937',
+    secondary: '#ffffff',
+    monochrome: false,
+    gradient: 'linear-gradient(9deg, #000 0%, #006937 100%)',
+  },
+  external_ids: { wikidata: 'Q80964' },
+  former_names: [],
+});
+
+const wevertonPerson = ex(Person, {
+  id: weverton.id,
+  name: weverton.name,
+  first_name: 'Weverton',
+  last_name: 'Pereira da Silva',
+  birth_date: weverton.birth_date,
+  birth_place: 'Rio Branco',
+  birth_country: 'Brazil',
+  age: weverton.age,
+  nationality: 'Brazil',
+  height_cm: 189,
+  weight_kg: 88,
+  photo: weverton.photo,
+  teams: [{ team: palmeiras, role: 'player', number: 21, position: 'Goalkeeper', season: 2026 }],
+  external_ids: { wikidata: 'Q2621330' },
+});
+
+// ─── automobilismo e MMA ─────────────────────────────────────────────────────────────────────────
+
+const SENNA_ID = '01a17200-0000-7000-8000-000000000001';
+const sennaPhoto = (file: string, role: 'portrait' | 'car', season: number | null) => ({
+  url: `${ASSETS}/acervo/motorsport/drivers/${SENNA_ID}/${role}-${season ?? 'career'}.webp`,
+  width: 1200,
+  height: 800,
+  role,
+  season,
+  credit: {
+    source: 'Wikimedia Commons' as const,
+    title: `File:${file}`,
+    page_url: `https://commons.wikimedia.org/wiki/File:${file.replace(/ /g, '_')}`,
+    author: 'Gabriele',
+    author_url: null,
+    license: 'CC BY 2.0',
+    license_url: 'https://creativecommons.org/licenses/by/2.0/',
+    credit: null,
+    share_alike: false,
+    text: 'Photo: Gabriele / Wikimedia Commons · CC BY 2.0',
+  },
+});
+const mclaren = {
+  id: '01a17200-0000-7000-8000-000000000101',
+  name: 'McLaren',
+  logo: `${ASSETS}/acervo/motorsport/constructors/mclaren.png`,
+};
+const prost = { id: '01a17200-0000-7000-8000-000000000002', name: 'Alain Prost' };
+const sennaRace = (n: number, name: string, date: string, position: number | null) => ({
+  event_id: `01a17210-0000-7000-8000-${String(n).padStart(12, '0')}`,
+  name,
+  date,
+  position,
+});
+const mmaFight = {
+  ...upcoming,
+  id: '01a17300-0000-7000-8000-000000000001',
+  sport: 'mma',
+  stage: { kind: 'main_event', leg: null, name: 'Main event' },
+  participants: upcoming.participants.map((p, i) => ({
+    ...p,
+    id: `01a17300-0000-7000-8000-00000000010${i}`,
+    name: i === 0 ? 'Alex Pereira' : 'Jamahal Hill',
+    short_name: null,
+    logo: null,
+    nickname: null,
+    fan_tags: [],
+  })),
+  venue: null,
+  referee: null,
+  derby: null,
+};
+
+// ─── navegação, plataformas e Explorar ───────────────────────────────────────────────────────────
+
+const conmebol = { code: 'CONMEBOL', name: 'CONMEBOL (South America)' };
+const claroTv = {
+  id: 'claro-tv-plus-br',
+  slug: 'claro-tv-plus',
+  name: 'Claro tv+',
+  kind: 'pay_tv_operator' as const,
+  country: 'BR',
+  broadcaster_id: null,
+  logo: `${ASSETS}/platforms/claro-tv-plus.svg`,
+  logo_dark: null,
+  logo_credit: null,
+};
+const exploreWindow = { from: '2026-11-28T03:00:00.000Z', to: '2026-12-05T03:00:00.000Z' };
+const serieAFacet = {
+  id: ID.serieA,
+  slug: serieA.slug,
+  sport: 'football',
+  name: serieA.name,
+  type: 'league' as const,
+  tier: 1,
+  logo: serieA.logo,
+};
+
+// ─── lista de canais e loja ──────────────────────────────────────────────────────────────────────
+
+const channelMatch = {
+  country: 'BR',
+  provider_id: premiere.id,
+  provider: 'Premiere',
+  access: 'linear' as const,
+  match: 'exato' as const,
+  channels: [{ index: 12, name: 'Premiere FC HD' }],
+  origin: 'codigo' as const,
+  note: null,
+};
+const shopEntity = {
+  entity: { kind: 'participant' as const, id: ID.palmeiras },
+  stores: [
+    {
+      store: { id: 'loja-oficial-palmeiras', name: 'Palmeiras Store', country: 'BR' },
+      products: [
+        {
+          id: '01a17400-0000-7000-8000-000000000001',
+          product_type: 'home_kit',
+          title: 'Palmeiras Home Jersey 2026',
+          season: '2026',
+          price: 349.99,
+          currency: 'BRL',
+          image_url: 'https://store.example.com/images/palmeiras-home-2026.jpg',
+          fetched_at: '2026-11-28T09:00:00.000Z',
+          source: 'live' as const,
+          buy_url: 'https://api.galaxiesports.com/v1/shop/click/01a17400-0000-7000-8000-000000000001',
+        },
+      ],
+    },
+  ],
+  disclosure: 'affiliate' as const,
+};
+
+// ─── torcedor: conta, carteira e moderação ───────────────────────────────────────────────────────
+
+const FAN_ID = '01a17500-0000-7000-8000-000000000001';
+const fanMe = {
+  data: {
+    profile_id: FAN_ID,
+    nickname: 'verdao_92',
+    avatar_url: `${ASSETS}/fans/${FAN_ID}/avatar.webp`,
+    avatar_status: 'visible' as const,
+    age_band: '18plus' as const,
+    age_band_detail: '18plus' as const,
+    age_assurance: { method: 'self' as const, at: '2026-03-02T14:10:00.000Z' },
+    guardian: { status: 'none' as const, linked_account: false },
+    age_status: 'can_write' as const,
+    age_proof_due_at: null,
+    country: 'BR',
+    locale: 'pt-BR',
+    favorite_team_id: ID.palmeiras,
+    favorite_person_id: null,
+    time_zone: 'America/Sao_Paulo',
+    visibility: { avatar: 'public' as const, favorite_team: 'public' as const, level: 'public' as const },
+    minor_protections: [],
+    capabilities: ['read' as const, 'predict' as const, 'write' as const],
+    holder_adult: 'yes' as const,
+  },
+};
+const channelListBase = {
+  status: 'review' as const,
+  ai_status: 'not_needed' as const,
+  source: 'm3u' as const,
+  default_country: 'BR',
+  markets: ['BR'],
+  processed_at: '2026-11-28T12:00:00.000Z',
+  confirmed_at: null,
+  channels: [
+    { index: 11, name: 'Globo SP HD', group: 'Open TV' },
+    { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+  ],
+  matches: [channelMatch],
+  confirmed_matches: [],
+};
+
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
+  'PUT /v1/channel-list': ex(ChannelListUpload, { ...channelListBase, duplicates: 0, truncated: 0 }),
+  'POST /v1/channel-list/reprocess': ex(ChannelList, channelListBase),
+  'POST /v1/channel-list/confirm': ex(ChannelList, {
+    ...channelListBase,
+    status: 'confirmed',
+    confirmed_at: '2026-11-28T12:05:00.000Z',
+    confirmed_matches: [channelMatch],
+  }),
+  'POST /v1/account/keys/rotate': ex(RotatedKey, {
+    key: {
+      id: 'key_01a15f02',
+      prefix: '7b1e2c9d0a4f',
+      key: 'gs_live_7b1e2c9d0a4f_••••••••',
+      notice: 'Store this key now: it will not be shown again.',
+    },
+    previous: { ...liveKey, expiresAt: '2026-12-05T12:00:00.000Z' },
+  }),
+  'GET /v1/fans/me': ex(FanMe, fanMe),
+  'PATCH /v1/fans/me': ex(FanMe, fanMe),
+  'POST /v1/fans/tokens': ex(FanTokenResponse, {
+    data: {
+      token: 'gft_eyJ2IjoxLCJraWQiOi….Zm9v',
+      expires_at: '2026-11-28T19:15:00.000Z',
+      expires_in: 900,
+      profile_id: FAN_ID,
+    },
+  }),
+  'GET /v1/fans/me/wallet': ex(FanWallet, {
+    data: [
+      {
+        program_country: 'BR',
+        points: 1840,
+        balance: 1840,
+        level: { level: 4, min_points: 1500, next_min_points: 2500 },
+      },
+    ],
+  }),
+  'GET /v1/fans/me/wallet/ledger': ex(FanLedger, {
+    data: [
+      {
+        id: '01a17510-0000-7000-8000-000000000002',
+        reason: 'prediction',
+        points_delta: 30,
+        balance_delta: 30,
+        points_after: 1840,
+        balance_after: 1840,
+        reverts_id: null,
+        note: null,
+        created_at: '2026-11-23T00:05:00.000Z',
+      },
+      {
+        id: '01a17510-0000-7000-8000-000000000001',
+        reason: 'presence',
+        points_delta: 10,
+        balance_delta: 10,
+        points_after: 1810,
+        balance_after: 1810,
+        reverts_id: null,
+        note: null,
+        created_at: '2026-11-22T23:55:00.000Z',
+      },
+    ],
+    program_country: 'BR',
+    next_before: null,
+  }),
+  'GET /v1/fans/me/blocks': ex(FanBlocks, {
+    data: [{ profile_id: '01a17500-0000-7000-8000-000000000009', created_at: '2026-11-20T21:30:00.000Z' }],
+  }),
+  'GET /v1/fans/me/sanctions': ex(FanSanctions, {
+    data: [
+      {
+        id: '01a17520-0000-7000-8000-000000000001',
+        level: 'mute',
+        scope: 'place',
+        scope_id: '01a17530-0000-7000-8000-000000000001',
+        reason: 'Repeated messages (flood).',
+        starts_at: '2026-11-22T22:40:00.000Z',
+        ends_at: '2026-11-22T22:43:00.000Z',
+        revoked_at: null,
+        active: false,
+        appeals: [],
+      },
+    ],
+  }),
+  'POST /v1/fans/me/sanctions/{sanctionId}/appeals': ex(FanAppealResponse, {
+    data: {
+      appeal_id: '01a17540-0000-7000-8000-000000000001',
+      stage: 1,
+      route: 'team',
+      due_at: '2026-11-25T22:40:00.000Z',
+    },
+  }),
+  'POST /v1/fans/me/presence': ex(FanPresenceResponse, {
+    data: {
+      counted: true,
+      reason: null,
+      interaction_due: false,
+      heartbeat_s: 60,
+      present: 1284,
+      server_time: '2026-11-29T22:31:00.000Z',
+    },
+  }),
+  'GET /v1/events/{eventId}/presence': ex(EventPresence, { data: { event_id: ID.event2, present: 1284 } }),
+  'POST /v1/moderation/reports': ex(ModerationReportResponse, {
+    data: { case_id: '01a17550-0000-7000-8000-000000000001', hidden: false, duplicate: false },
+  }),
+  'GET /v1/channel-list': ex(ChannelList, {
+    status: 'review',
+    ai_status: 'not_needed',
+    source: 'm3u',
+    default_country: 'BR',
+    markets: ['BR'],
+    processed_at: '2026-11-28T12:00:00.000Z',
+    confirmed_at: null,
+    channels: [
+      { index: 11, name: 'Globo SP HD', group: 'Open TV' },
+      { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+    ],
+    matches: [channelMatch],
+    confirmed_matches: [],
+  }),
+  'GET /v1/widgets/{id}/channel-guide': ex(ChannelGuide, {
+    widget_id: '01a17410-0000-7000-8000-000000000001',
+    date: '2026-11-29',
+    country: 'BR',
+    status: 'ok',
+    channels: ['Premiere FC HD'],
+    entries: [{ event: upcoming, channels: ['Premiere FC HD'] }],
+  }),
+  'GET /v1/shop/{kind}/{id}': ex(ShopEntity, shopEntity),
+  'GET /v1/widgets/{id}/shop': ex(ShopEntity, shopEntity),
+  'GET /v1/navigation': ex(Navigation, {
+    sports: [
+      {
+        slug: 'football',
+        name: 'Football',
+        competitions: 76,
+        events: 2413,
+        has_data: true,
+        mirror: '/mirror/football',
+      },
+    ],
+    countries: [{ code: 'BR', name: 'Brazil', flag: `${ASSETS}/flags/br.svg`, confederation: conmebol }],
+    confederations: [{ ...conmebol, countries: ['AR', 'BR', 'UY'] }],
+  }),
+  'GET /v1/platforms': ex(list(Platform), { data: [claroTv] }),
+  'GET /v1/platforms/{id}/lineup': ex(PlatformLineup, {
+    platform: claroTv,
+    plans: [
+      {
+        id: 'claro-tv-plus-br-top',
+        name: 'Top HD',
+        channels: [
+          { ...globo, id: globo.id, access: 'included' },
+          { ...premiere, access: 'addon' },
+        ],
+        services: [],
+      },
+    ],
+  }),
+  'GET /v1/explore/agenda': ex(ExploreAgenda, {
+    generated_at: '2026-11-28T12:00:00.000Z',
+    window: exploreWindow,
+    total: 2413,
+    days: [
+      { date: '2026-11-28', count: 312 },
+      { date: '2026-11-29', count: 455 },
+    ],
+    day: null,
+    facets: {
+      sports: [{ slug: 'football', count: 1980 }],
+      countries: [{ code: 'BR', count: 140 }],
+      competitions: [{ id: ID.serieA, slug: serieA.slug, sport: 'football', name: serieA.name, count: 10 }],
+    },
+    highlights: [upcoming],
+    data: [upcoming],
+    next_cursor: 'eyJvZmZzZXQiOjUwfQ',
+  }),
+  'GET /v1/explore/summary': ex(ExploreSummary, {
+    generated_at: '2026-11-28T12:00:00.000Z',
+    window: exploreWindow,
+    sports: [
+      {
+        slug: 'football',
+        name: 'Football',
+        competitions: 76,
+        participants: 9094,
+        upcoming: 1980,
+        live: 14,
+        top_competitions: [serieAFacet],
+      },
+    ],
+    countries: [
+      {
+        code: 'BR',
+        name: 'Brazil',
+        flag: `${ASSETS}/flags/br.svg`,
+        confederation: conmebol,
+        competitions: 14,
+        main_competition: serieAFacet,
+        top_teams: [{ ...palmeiras, colors: palmeirasFull.colors }],
+        upcoming: 140,
+        live: 2,
+        highlight: upcoming,
+        announced: [],
+      },
+    ],
+    confederations: [{ ...conmebol, countries: ['AR', 'BR', 'UY'] }],
+  }),
+  'GET /v1/teams/{id}/career': ex(RaceCareer, {
+    participant_id: SENNA_ID,
+    kind: 'driver',
+    profile: {
+      first_name: 'Ayrton',
+      last_name: 'Senna',
+      number: 12,
+      birth_date: '1960-03-21',
+      birth_place: 'São Paulo',
+      birth_country: BR,
+    },
+    current_season: null,
+    competition: { id: '01a17200-0000-7000-8000-000000000201', slug: 'formula-1', name: 'Formula 1' },
+    totals: {
+      seasons: 11,
+      races: 161,
+      wins: 41,
+      poles: 65,
+      podiums: 80,
+      fastest_laps: 19,
+      points: 614,
+      titles: 3,
+      top10: 96,
+      dnfs: 63,
+      best_finish: { position: 1, count: 41 },
+      best_grid: { position: 1, count: 65 },
+      sprint: { races: 0, points: 0, wins: 0, podiums: 0, poles: 0, top10: 0 },
+    },
+    titles: [1988, 1990, 1991],
+    best_finish: 1,
+    first_race: sennaRace(1, 'Brazilian Grand Prix', '1984-03-25', null),
+    first_win: sennaRace(2, 'Portuguese Grand Prix', '1985-04-21', 1),
+    last_race: sennaRace(3, 'San Marino Grand Prix', '1994-05-01', null),
+    teams: [{ ...mclaren, from: 1988, to: 1993 }],
+    teammates: [{ ...prost, logo: null, races: 32, seasons: [1988, 1989] }],
+    seasons: [
+      {
+        year: 1988,
+        position: 1,
+        final: true,
+        points: 90,
+        races: 16,
+        wins: 8,
+        poles: 13,
+        podiums: 11,
+        fastest_laps: 3,
+        top10: 14,
+        dnfs: 2,
+        sprint: { races: 0, points: 0, wins: 0, podiums: 0, poles: 0, top10: 0 },
+        number: 12,
+        teams: [mclaren],
+        car: sennaPhoto('Senna mclaren 1988.jpg', 'car', 1988),
+      },
+    ],
+    portrait: sennaPhoto('Senna imola89.jpg', 'portrait', null),
+    highlight: { season: 1988, car: sennaPhoto('Senna mclaren 1988.jpg', 'car', 1988) },
+  }),
+  'GET /v1/teams/{id}/editorial': ex(DriverEditorial, {
+    participant_id: SENNA_ID,
+    slug: 'f1-ayrton-senna',
+    locale: 'en',
+    text_locale: 'pt-BR',
+    tier: 'legend',
+    bio: {
+      text: 'Três vezes campeão mundial de Fórmula 1 (1988, 1990 e 1991), todas pela McLaren.',
+      sources: ['https://www.formula1.com/en/information/drivers-hall-of-fame-ayrton-senna'],
+    },
+    style: {
+      kind: 'aggressive',
+      text: 'Agressivo nas ultrapassagens e implacável na classificação.',
+      sources: ['https://www.formula1.com/en/information/drivers-hall-of-fame-ayrton-senna'],
+    },
+    strengths: [
+      { key: 'qualifying', text: '65 pole positions na carreira.', source: null },
+      { key: 'wet_weather', text: 'Referência em pista molhada.', source: null },
+    ],
+    moments: [
+      {
+        year: 1985,
+        race: 'Portuguese Grand Prix',
+        event_id: '01a17210-0000-7000-8000-000000000002',
+        wet: true,
+        text: 'Primeira vitória, sob chuva forte no Estoril.',
+        source: null,
+      },
+    ],
+    rivalries: [
+      {
+        driver: { id: prost.id, f1db_id: 'alain-prost', name: prost.name },
+        text: 'Companheiros na McLaren em 1988 e 1989, decidiram dois títulos entre si.',
+        source: null,
+      },
+    ],
+    review_status: 'approved',
+  }),
+  'GET /v1/teams/{id}/traits': ex(DriverTraits, {
+    participant_id: SENNA_ID,
+    tier: 'legend',
+    circuits: {
+      criterion: { order: ['wins', 'podiums'], min_races: 3 },
+      favorites: [
+        {
+          circuit: { id: 'monaco', venue_id: null, name: 'Circuit de Monaco' },
+          races: 10,
+          wins: 6,
+          poles: 5,
+          podiums: 8,
+          best_finish: 1,
+          avg_finish: 2.1,
+        },
+      ],
+      all: [],
+    },
+    qualifying_vs_race: {
+      races: 161,
+      poles: 65,
+      pole_rate: 0.4,
+      avg_grid: 3.1,
+      avg_finish: 3.4,
+      avg_positions_gained: -0.3,
+      label: 'qualifier',
+      grid_duel_rate: 0.77,
+      race_duel_rate: 0.66,
+    },
+    teammates: {
+      career: { grid: { won: 124, lost: 37 }, race: { won: 70, lost: 36 } },
+      by_teammate: [
+        {
+          teammate: prost,
+          seasons: [1988, 1989],
+          races: 32,
+          grid: { won: 25, lost: 7 },
+          race: { won: 14, lost: 11 },
+        },
+      ],
+      by_season: [
+        {
+          year: 1988,
+          teammate: prost,
+          team: { id: mclaren.id, name: mclaren.name },
+          races: 16,
+          grid: { won: 14, lost: 2 },
+          race: { won: 8, lost: 6 },
+        },
+      ],
+    },
+    consistency: {
+      races: 161,
+      dnfs: 63,
+      dnf_rate: 0.39,
+      points: 614,
+      points_per_start: 3.81,
+      streaks: {
+        wins: {
+          length: 4,
+          from: {
+            event_id: '01a17210-0000-7000-8000-000000000004',
+            name: 'United States Grand Prix',
+            year: 1991,
+          },
+          to: { event_id: '01a17210-0000-7000-8000-000000000005', name: 'Monaco Grand Prix', year: 1991 },
+        },
+        podiums: {
+          length: 8,
+          from: { event_id: '01a17210-0000-7000-8000-000000000006', name: 'Mexican Grand Prix', year: 1988 },
+          to: { event_id: '01a17210-0000-7000-8000-000000000007', name: 'Belgian Grand Prix', year: 1988 },
+        },
+        points: {
+          length: 8,
+          from: { event_id: '01a17210-0000-7000-8000-000000000006', name: 'Mexican Grand Prix', year: 1988 },
+          to: { event_id: '01a17210-0000-7000-8000-000000000007', name: 'Belgian Grand Prix', year: 1988 },
+        },
+      },
+    },
+  }),
+  'GET /v1/sports/formula-1/legends': ex(RaceLegends, {
+    data: [
+      {
+        id: SENNA_ID,
+        name: 'Ayrton Senna',
+        first_name: 'Ayrton',
+        last_name: 'Senna',
+        country: BR,
+        titles: [1988, 1990, 1991],
+        wins: 41,
+        races: 161,
+        podiums: 80,
+        seasons: { from: 1984, to: 1994 },
+        active: false,
+        criteria: ['titles', 'wins'],
+        highlight: {
+          season: 1988,
+          team: {
+            ...mclaren,
+            constructor_name: 'McLaren',
+            livery: {
+              primary: '#e4002b',
+              secondary: '#ffffff',
+              gradient: 'linear-gradient(9deg, #000 0%, #e4002b 100%)',
+              source: 'https://commons.wikimedia.org/wiki/File:McLaren_MP4-4.jpg',
+            },
+          },
+          number: 12,
+          car: sennaPhoto('Senna mclaren 1988.jpg', 'car', 1988),
+        },
+        portrait: sennaPhoto('Senna imola89.jpg', 'portrait', null),
+      },
+    ],
+  }),
+  'GET /v1/events/{id}/card': ex(EventFightCard, {
+    card: {
+      id: '01a17300-0000-7000-8000-000000000201',
+      name: 'UFC 300: Pereira vs. Hill',
+      starts_at: '2024-04-13T22:00:00.000Z',
+      ends_at: '2024-04-14T06:00:00.000Z',
+    },
+    fights: [mmaFight],
+  }),
+  'GET /v1/teams/{id}/overview': ex(TeamOverview, {
+    team: palmeirasFull,
+    season: null,
+    seasons: [{ year: 2026, labels: ['2026'], events: 64, has_incidents: true, current: true }],
+    standings: [
+      {
+        competition: compRef,
+        season: season2026,
+        group: null,
+        rank: 1,
+        points: 74,
+        played: 36,
+        won: 22,
+        drawn: 8,
+        lost: 6,
+        goal_diff: 31,
+        form: 'WWDLW',
+        description: 'Libertadores group stage',
+      },
+    ],
+    competitions: [
+      {
+        competition: compRef,
+        season: season2026,
+        group: null,
+        campaign: {
+          status: 'league',
+          stage_kind: null,
+          label: { en: '1st place' },
+          detail: null,
+          rank: 1,
+          points: 74,
+          opponent: null,
+          decided_by_event_id: null,
+          ongoing: true,
+        },
+      },
+    ],
+    form: [
+      { event_id: ID.event, result: 'W', score: '2-1' },
+      { event_id: '01a17100-0000-7000-8000-000000000001', result: 'W', score: '3-0' },
+    ],
+    last_events: [event],
+    live_event: null,
+    next_event: upcoming,
+  }),
+  'GET /v1/people/{id}/overview': ex(PersonOverview, {
+    person: wevertonPerson,
+    nationality_ref: BR,
+    role: 'player',
+    position: 'Goalkeeper',
+    number: 21,
+    current_team: { ...palmeiras, colors: palmeirasFull.colors },
+    season: 2026,
+    seasons: [
+      { year: 2026, appearances: 41, goals: 0 },
+      { year: 2025, appearances: 58, goals: 0 },
+    ],
+    totals: {
+      appearances: 41,
+      starts: 41,
+      minutes: 3690,
+      goals: 0,
+      assists: 0,
+      yellow_cards: 3,
+      red_cards: 0,
+      rating: 7.02,
+    },
+    stats: [
+      {
+        appearances: 33,
+        starts: 33,
+        minutes: 2970,
+        goals: 0,
+        assists: 0,
+        yellow_cards: 2,
+        red_cards: 0,
+        rating: 7.05,
+        competition: compRef,
+        season: season2026,
+        team: palmeiras,
+        source: 'provider',
+      },
+    ],
+    career: [
+      {
+        team: palmeiras,
+        from: 2018,
+        to: 2026,
+        seasons: [2026, 2025, 2024],
+        appearances: 480,
+        goals: 0,
+        current: true,
+      },
+    ],
+    transfers: [
+      {
+        date: '2018-01-10',
+        type: 'Transfer',
+        from: {
+          id: '01a15fc2-0000-7000-8000-000000000102',
+          name: 'Athletico Paranaense',
+          logo: teamLogo('01a15fc2-0000-7000-8000-000000000102'),
+        },
+        to: { id: ID.palmeiras, name: 'Palmeiras', logo: teamLogo(ID.palmeiras) },
+      },
+    ],
+    trophies: [{ league: 'Copa Libertadores', country: 'World', season: '2021', place: 'Winner' }],
+    sidelined: [],
+    media: [{ kind: 'photo', url: weverton.photo, mirrored: true }],
+    recent_matches: [
+      {
+        event,
+        team_id: ID.palmeiras,
+        started: true,
+        minutes: 90,
+        rating: 7.4,
+        goals: 0,
+        assists: 0,
+        yellow_cards: 0,
+        red_cards: 0,
+      },
+    ],
+  }),
+  'GET /v1/teams/{id}/statistics': ex(TeamStatistics, {
+    team_id: ID.palmeiras,
+    sport: 'football',
+    data: {
+      competition: compRef,
+      season: season2026,
+      form: 'WWDLW',
+      record: { played: hah(18, 18), won: hah(12, 9), drawn: hah(4, 5), lost: hah(2, 4) },
+      goals: {
+        scored: hah(34, 25),
+        conceded: hah(12, 17),
+        scored_average: { home: 1.89, away: 1.39, total: 1.64 },
+        conceded_average: { home: 0.67, away: 0.94, total: 0.81 },
+        scored_by_minute: [
+          { from: 0, to: 15, count: 8 },
+          { from: 76, to: 90, count: 14 },
+        ],
+        conceded_by_minute: [
+          { from: 0, to: 15, count: 4 },
+          { from: 76, to: 90, count: 7 },
+        ],
+        scored_lines: [{ line: 2.5, over: 14, under: 22 }],
+        conceded_lines: [{ line: 1.5, over: 9, under: 27 }],
+      },
+      clean_sheets: hah(10, 7),
+      failed_to_score: hah(1, 4),
+      streaks: { wins: 6, draws: 2, losses: 1 },
+      biggest: {
+        win: { home: { for: 4, against: 0 }, away: { for: 3, against: 0 } },
+        loss: { home: { for: 0, against: 1 }, away: { for: 1, against: 3 } },
+        scored: { home: 4, away: 3 },
+        conceded: { home: 2, away: 3 },
+      },
+      penalties: { scored: 5, missed: 1, total: 6 },
+      formations: [
+        { formation: '4-2-3-1', played: 24 },
+        { formation: '4-3-3', played: 12 },
+      ],
+      cards: {
+        yellow: 71,
+        red: 3,
+        yellow_by_minute: [{ from: 76, to: 90, count: 22 }],
+        red_by_minute: [{ from: 76, to: 90, count: 2 }],
+      },
+      updated_at: '2026-11-28T23:10:00.000Z',
+    },
+    available: [{ competition: compRef, season: season2026 }],
+  }),
+  'GET /v1/teams/{id}/transfers': ex(TransferList, {
+    scope: { type: 'team', id: ID.palmeiras, name: 'Palmeiras', logo: teamLogo(ID.palmeiras) },
+    since: '2025-11-28',
+    data: [transferIn],
+  }),
+  'GET /v1/competitions/{id}/transfers': ex(TransferList, {
+    scope: { type: 'competition', id: ID.serieA, name: serieA.name, logo: serieA.logo },
+    since: '2025-11-28',
+    data: [transferIn],
+  }),
+  'GET /v1/teams/{id}/photos': ex(TeamPhotos, {
+    photos: [
+      {
+        url: `${ASSETS}/acervo/football/teams/${ID.palmeiras}/squad-2026.webp`,
+        width: 1600,
+        height: 900,
+        role: 'portrait',
+        season: 2026,
+        credit: {
+          source: 'Wikimedia Commons',
+          title: 'File:Palmeiras squad 2026.jpg',
+          page_url: 'https://commons.wikimedia.org/wiki/File:Palmeiras_squad_2026.jpg',
+          author: 'Example Author',
+          author_url: null,
+          license: 'CC BY-SA 4.0',
+          license_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+          credit: null,
+          share_alike: true,
+          text: 'Photo: Example Author / Wikimedia Commons · CC BY-SA 4.0',
+        },
+      },
+    ],
+  }),
+  'GET /v1/competitions/{id}/context': ex(CompetitionContext, {
+    competition: {
+      id: ID.serieA,
+      slug: serieA.slug,
+      name: serieA.name,
+      nickname: 'Brasileirão',
+      logo: serieA.logo,
+      type: 'league',
+    },
+    season: season2026,
+    format: 'league',
+    groups: [
+      {
+        name: null,
+        leader: { rank: 1, points: 74, played: 36, participant: palmeiras },
+        zones: [
+          {
+            id: 'libertadores_group_stage',
+            kind: 'qualification',
+            label: 'the Libertadores group stage',
+            from: 1,
+            to: 4,
+            teams: [
+              { rank: 1, points: 74, played: 36, participant: palmeiras },
+              { rank: 2, points: 71, played: 36, participant: flamengo },
+            ],
+          },
+        ],
+      },
+    ],
+    bracket: [],
+    decisive_events: [upcoming],
+  }),
+  'GET /v1/events/{id}/context': ex(EventContext, {
+    event_id: ID.event2,
+    locale: 'en',
+    data: [
+      {
+        kind: 'scenario',
+        locale: 'en',
+        text: 'Palmeiras lead by three points with two rounds left: a win at home seals the title.',
+        sentences: ['Palmeiras lead by three points with two rounds left.', 'A win at home seals the title.'],
+        origin: 'llm',
+        model: 'deepseek-chat',
+        confidence: 0.92,
+        review_status: 'auto',
+        generated_at: '2026-11-28T12:00:00.000Z',
+        fits: { tv: true, mobile: true, web: true },
+        sources: [{ kind: 'core', ref: 'core.standings', url: null }],
+      },
+    ],
+  }),
   'GET /v1/derbies': ex(list(DerbySummary), { data: [choqueRei] }),
   'GET /v1/derbies/upcoming': ex(list(UpcomingDerby), { data: [{ ...choqueReiNext, derby: choqueRei }] }),
   'GET /v1/derbies/{slug}': ex(Derby, {
@@ -1856,28 +2783,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     updated_at: '2026-10-28T02:40:00.000Z',
   }),
   'GET /v1/teams': ex(page(TeamSummary), { data: [palmeirasTeam], next_cursor: null }),
-  'GET /v1/teams/{id}': ex(Team, {
-    ...palmeirasTeam,
-    logo_source: 'acervo',
-    logo_formats: {
-      svg: `${ASSETS}/acervo/football/teams/${ID.palmeiras}.svg`,
-      png: teamLogo(ID.palmeiras),
-      webp: `${ASSETS}/acervo/football/teams/${ID.palmeiras}.webp`,
-    },
-    logo_sizes: null,
-    logo_credit: null,
-    country_ref: BR,
-    founded: 1914,
-    venue: { id: ID.allianz, name: 'Allianz Parque', city: 'São Paulo', image: null },
-    colors: {
-      primary: '#006937',
-      secondary: '#ffffff',
-      monochrome: false,
-      gradient: 'linear-gradient(9deg, #000 0%, #006937 100%)',
-    },
-    external_ids: { wikidata: 'Q80964' },
-    former_names: [],
-  }),
+  'GET /v1/teams/{id}': palmeirasFull,
   'GET /v1/teams/{id}/squad': ex(Squad, {
     team_id: ID.palmeiras,
     season: 2026,
@@ -1921,22 +2827,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     ],
     staff: [],
   }),
-  'GET /v1/people/{id}': ex(Person, {
-    id: weverton.id,
-    name: weverton.name,
-    first_name: 'Weverton',
-    last_name: 'Pereira da Silva',
-    birth_date: weverton.birth_date,
-    birth_place: 'Rio Branco',
-    birth_country: 'Brazil',
-    age: weverton.age,
-    nationality: 'Brazil',
-    height_cm: 189,
-    weight_kg: 88,
-    photo: weverton.photo,
-    teams: [{ team: palmeiras, role: 'player', number: 21, position: 'Goalkeeper', season: 2026 }],
-    external_ids: { wikidata: 'Q2621330' },
-  }),
+  'GET /v1/people/{id}': wevertonPerson,
   'GET /v1/search': ex(SearchResponse, {
     q: 'verdao',
     data: [
