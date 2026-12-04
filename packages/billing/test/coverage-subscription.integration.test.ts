@@ -142,6 +142,9 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
     const stripe = fakeStripe(subs);
     const opts = { secretKey: 'sk_test_x', catalog, now, fetchImpl: stripe.fetchImpl };
 
+    // marca com o país já escolhido (cobertura definida): a assinatura manda nos pacotes
+    await db.update(tenant).set({ coverage: [] }).where(eq(tenant.id, tenantId));
+
     const done = await applyBillingStripeEvent(
       db,
       event('evt_cob1', 'customer.subscription.created', { id: 'sub_cob' }),
@@ -226,7 +229,11 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
       currency: 'usd',
       metadata: { organization_id: organizationId, tenant_id: tenantId, kind: 'subscription' },
       items: {
-        data: [{ id: 'si_b', quantity: 1, current_period_end: PERIOD_END, price: { id: 'price_cd' } }],
+        // item de pacote vindo de fora da tela (painel do Stripe) não liga o recorte de quem vê tudo
+        data: [
+          { id: 'si_b', quantity: 1, current_period_end: PERIOD_END, price: { id: 'price_cd' } },
+          { id: 'si_b_nba', quantity: 1, current_period_end: PERIOD_END, price: { id: 'price_nba' } },
+        ],
       },
     };
     const stripe = fakeStripe(new Map([['sub_cob_b', sub]]));

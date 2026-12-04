@@ -375,8 +375,9 @@ export async function applyBillingStripeEvent(
           .where(eq(tenant.id, t.id));
       // cobertura (#1763): o que a assinatura comprou a mais entra, o que deixou de comprar sai; o resto da cobertura
       // (pacote ou país dado à mão) fica. A marca sem cobertura definida (null, vê tudo) não muda por assinatura sem
-      // pacote; a venda de pacote exige o país escolhido antes (coverage-change.ts).
-      if (paying && (subscribed || previous)) {
+      // pacote; a venda de pacote exige o país escolhido antes (coverage-change.ts). Item de cobertura que chegue por
+      // outro caminho (painel do Stripe) também não liga o recorte de quem vê tudo: só a escolha do país liga.
+      if (paying && t.coverage !== null && (subscribed || previous)) {
         const now_ = subscribed ?? { packages: [], extraCountries: 0 };
         const before = previous ?? { packages: [], extraCountries: 0 };
         const gone = new Set(before.packages.filter((p) => !now_.packages.includes(p)));
