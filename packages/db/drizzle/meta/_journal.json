@@ -1158,10 +1158,10 @@
       "breakpoints": true
     },
     {
-      "idx": 143,
+      "idx": 165,
       "version": "7",
-      "when": 1796261290828,
-      "tag": "0228_chat_exportacao_judicial",
+      "when": 1796351175045,
+      "tag": "0243_chat_exportacao_judicial",
       "breakpoints": true
     }
   ]
