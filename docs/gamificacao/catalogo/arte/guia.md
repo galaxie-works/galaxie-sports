@@ -384,6 +384,7 @@ Geração em lote: por Coleção, na ordem dos `card_key`, Degrau 1 ao 5, para a
 - Moldura de avatar: PNG 1024 × 1024 com alfa; a interface anima.
 - Selo: SVG (desenhado), com PNG 512 × 512 de apoio.
 - Nome: `<card_key>.<ext>`, `<id do cosmético>.<ext>`; nunca espaço nem acento.
+- Importação das Cartas (#1838): `pnpm --filter @galaxie/ingestor game:cartas-arte --pasta <dir> --mapa <lote.json> [--plan]`. O comando aceita o nome `<card_key>.png` ou o nome do Magnific com o id da criação (o mapa do lote, `[{ key, rarity, creation }]`, liga um ao outro). Ele recusa arte fora de 3:4 ou com menos de 600 px de largura, gera o PNG mestre e os três WebP, sobe tudo no storage (`game/cards/<card_key>.<sha>…`) e liga a arte à Carta em `game.catalog_collection_card.art_asset_id`. A API devolve a arte em `art` (`png`, `webp_600`, `webp_300`, `webp_120`) nas Cartas e na estante de Coleções. Reimportar é seguro: Carta com a mesma arte é pulada. A arte vai sem a moldura definitiva, porque a interface desenha a moldura vetor (#1822) por cima.
 
 ### 6.5 Orçamento: o que gerar, quando, e o que nunca gerar
 

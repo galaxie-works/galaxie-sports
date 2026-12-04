@@ -1275,6 +1275,13 @@
       "when": 1796421159201,
       "tag": "0265_cosmos_resumo_anfitria",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796427014437,
+      "tag": "0270_game_arte_cartas",
+      "breakpoints": true
     }
   ]
 }

@@ -2058,6 +2058,12 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-card:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
 .gs-album-card[data-missing]{border-style:dashed;background:var(--gs-surface);color:var(--gs-muted-foreground)}
 .gs-album-card strong{font-size:1.05em;line-height:1.2}
+.gs-album-card[data-art]{background:#0b1020}
+.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.gs-album-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.gs-album-card[data-art]::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.7));pointer-events:none}
+.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span,.gs-album-card[data-art]>.gs-album-copies{z-index:1}
+.gs-album-detail-art{display:block;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px;border:2px solid var(--gs-ach-color,var(--gs-border));border-radius:calc(var(--gs-radius)*.6);object-fit:cover}
 .gs-album-copies{position:absolute;top:6px;right:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700}
 @media (prefers-reduced-motion:reduce){.gs-album-card{transition:none}}
 @keyframes gs-ach-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -6686,6 +6692,16 @@ export interface GsFanCard {
   season: string;
   step: number;
   granted_at: string;
+  /** Arte da Carta (#1838); null ou ausente sem arte. */
+  art?: GsCardArt | null;
+}
+
+/** Arte de uma Carta (`CardArt` da API): PNG mestre e WebP 3:4 em 600, 300 e 120 px de largura. */
+export interface GsCardArt {
+  png: string;
+  webp_600: string | null;
+  webp_300: string | null;
+  webp_120: string | null;
 }
 
 /** Uma Carta do álbum: o Degrau de Conquista que a dá, e se o torcedor já tem. */
@@ -6699,6 +6715,8 @@ export interface GsAlbumCard {
   copies: number;
   /** Primeira vez que ganhou. */
   firstAt: string | null;
+  /** Arte da Carta (#1838), só nas que o torcedor tem; sem arte, o placeholder. */
+  art: GsCardArt | null;
 }
 
 export interface GsAlbumGroup {
@@ -6718,13 +6736,14 @@ export function buildAlbum(
   options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
 ): GsAlbumGroup[] {
   const { show = 'all', locale = 'pt-BR' } = options;
-  const mine = new Map<string, { copies: number; firstAt: string }>();
+  const mine = new Map<string, { copies: number; firstAt: string; art: GsCardArt | null }>();
   for (const c of cards) {
     const cur = mine.get(c.card_key);
-    if (!cur) mine.set(c.card_key, { copies: 1, firstAt: c.granted_at });
+    if (!cur) mine.set(c.card_key, { copies: 1, firstAt: c.granted_at, art: c.art ?? null });
     else {
       cur.copies += 1;
       if (c.granted_at < cur.firstAt) cur.firstAt = c.granted_at;
+      cur.art ??= c.art ?? null;
     }
   }
   const groups = new Map<string, GsAlbumCard[]>();
@@ -6739,6 +6758,7 @@ export function buildAlbum(
         threshold: s.threshold,
         copies: got?.copies ?? 0,
         firstAt: got?.firstAt ?? null,
+        art: got?.art ?? null,
       };
       const list = groups.get(a.family) ?? [];
       list.push(card);
