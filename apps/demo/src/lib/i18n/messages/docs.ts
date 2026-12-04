@@ -162,7 +162,7 @@ export default defineMessages(
         derbies:
           'Clássicos usam o slug: <c>{path}</c>. As rotas de semântica do time aceitam o UUID ou o slug do perfil (<c>/v1/teams/palmeiras/semantic</c>).',
         externalIds:
-          '<c>external_ids</c> (times, competições, pessoas) traz os IDs da fonte de origem, para cruzar com uma base que você já tenha.',
+          '<c>external_ids</c> (times, competições, pessoas) traz os IDs em fontes abertas (Wikidata, F1DB, FEI), para cruzar com uma base que você já tenha.',
         links:
           'As respostas se ligam pelos IDs: <c>participants[].id</c> do evento abre o time, <c>venue.id</c> abre o local, <c>competition.slug</c> abre a competição.',
       },
@@ -670,7 +670,7 @@ export default defineMessages(
           derbies:
             'Derbies use the slug: <c>{path}</c>. Team semantic routes accept the UUID or the profile slug (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (teams, competitions, people) carries the upstream source IDs, so you can match them against a database you already have.',
+            '<c>external_ids</c> (teams, competitions, people) carries the IDs at open data sources (Wikidata, F1DB, FEI), so you can match them against a database you already have.',
           links:
             'Responses link to each other through IDs: the event’s <c>participants[].id</c> opens the team, <c>venue.id</c> opens the venue, <c>competition.slug</c> opens the competition.',
         },
@@ -1176,7 +1176,7 @@ export default defineMessages(
           derbies:
             'Los clásicos usan el slug: <c>{path}</c>. Las rutas de semántica del equipo aceptan el UUID o el slug del perfil (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs de la fuente de origen, para cruzarlos con una base que ya tengas.',
+            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
           links:
             'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competencia.',
         },

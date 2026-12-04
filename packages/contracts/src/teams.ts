@@ -334,7 +334,9 @@ export const Person = z
         season: z.number().int().nullable().meta({ description: 'null = current squad.' }),
       }),
     ),
-    external_ids: z.record(z.string(), z.string()),
+    external_ids: z.record(z.string(), z.string()).meta({
+      description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    }),
   })
   .meta({ id: 'Person' });
 export type Person = z.infer<typeof Person>;
