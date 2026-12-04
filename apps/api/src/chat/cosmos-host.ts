@@ -56,17 +56,27 @@ export class ChatCosmosHost {
         );
         return;
       }
-      await this.db.transaction((tx) =>
-        postCosmosHighlights(tx as unknown as Database, {
+      const text = gameText({ kind: w.kind, ...w.data });
+      await this.db.transaction(async (tx) => {
+        await postCosmosHighlights(tx as unknown as Database, {
           eventId: w.eventId,
           cosmosKey: w.sourceKey,
           kind: w.kind,
           minute: w.data.minute,
-          text: gameText({ kind: w.kind, ...w.data }),
+          text,
           // o lance como está gravado agora: a correção pode ter chegado noutra cópia antes deste destaque
           render: (data) => ({ minute: data.minute, text: gameText({ kind: w.kind, ...data }) }),
-        }),
-      );
+        });
+        // duas cópias acharam o lance novo e a outra publicou primeiro com o dado dela: esta acerta o destaque (o
+        // reconcile seguinte não chama de novo, porque o lance não muda mais)
+        await refreshCosmosHighlights(tx as unknown as Database, {
+          eventId: w.eventId,
+          cosmosKey: w.sourceKey,
+          minute: w.data.minute,
+          text,
+          data: w.data,
+        });
+      });
     } catch (err) {
       this.options.logger?.warn({ err, event: w.eventId }, 'chat: destaque da Cosmos anfitriã falhou');
     }
