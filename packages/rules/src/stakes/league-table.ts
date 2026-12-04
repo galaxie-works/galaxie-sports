@@ -31,6 +31,8 @@ export type LeagueTableChoice<R extends LeagueTableRow> =
       rules: CompetitionRules;
       /** Tabela do grupo dos dois times, na ordem de classificação. */
       table: R[];
+      /** Times de cada divisão da tabela (`divisions` da fase), para as zonas por divisão + wildcard. */
+      divisions?: string[][];
       reason?: undefined;
       sides?: undefined;
     }
@@ -38,6 +40,7 @@ export type LeagueTableChoice<R extends LeagueTableRow> =
       phase?: undefined;
       rules: CompetitionRules;
       table?: undefined;
+      divisions?: undefined;
       reason: string;
       /**
        * Jogo entre tabelas paralelas que contam o jogo (`cross_group_matches`, conferências da NBA): a tabela de
@@ -51,6 +54,7 @@ export interface LeagueSideTable<R extends LeagueTableRow> {
   phase: StandingsTableRule;
   rules: CompetitionRules;
   table: R[];
+  divisions?: string[][];
 }
 
 /**
@@ -91,7 +95,57 @@ export function pickLeagueTable<R extends LeagueTableRow>(
   for (const r of scoped) groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
   const picked = pickGroupTable(groups.values(), homeId, awayId);
   if (!picked) return { rules, reason: 'times em grupos diferentes' };
-  return { phase: phase ?? null, rules, table: [...picked].sort((x, y) => x.rank - y.rank) };
+  return withDivisions(
+    phase ?? null,
+    rules,
+    [...picked].sort((x, y) => x.rank - y.rank),
+    rows,
+  );
+}
+
+/**
+ * A escolha com as divisões da tabela (`divisions` da fase): os grupos que casam e cujos times são, na maioria,
+ * dela (só esses times entram). Um time em dois grupos de divisão (rótulo velho e novo) fica no de mais jogos.
+ * Só valem se cobrem todos os times da tabela; senão, nenhuma (o motor fica no limite seguro).
+ */
+function withDivisions<R extends LeagueTableRow, P extends StandingsTableRule | null>(
+  phase: P,
+  rules: CompetitionRules,
+  table: R[],
+  rows: readonly R[],
+): { phase: P; rules: CompetitionRules; table: R[]; divisions?: string[][] } {
+  const divisions = phase ? divisionsOf(phase, table, rows) : null;
+  return divisions ? { phase, rules, table, divisions } : { phase, rules, table };
+}
+
+function divisionsOf<R extends LeagueTableRow>(
+  phase: StandingsTableRule,
+  table: readonly R[],
+  rows: readonly R[],
+): string[][] | null {
+  if (!phase.divisions) return null;
+  const inTable = new Set(table.map((r) => r.participantId));
+  const groups = new Map<string, R[]>();
+  for (const r of rows) {
+    if (!phase.divisions.test(r.group)) continue;
+    groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
+  }
+  const owner = new Map<string, { group: string; played: number }>();
+  for (const [group, all] of groups) {
+    // divisão de outra tabela (a outra conferência) fica de fora; um time de fora perdido no grupo, não
+    const g = all.filter((r) => inTable.has(r.participantId));
+    if (g.length * 2 <= all.length) continue;
+    const total = played(g);
+    for (const r of g) {
+      const cur = owner.get(r.participantId);
+      if (!cur || total > cur.played) owner.set(r.participantId, { group, played: total });
+    }
+  }
+  // divisões incompletas (time da tabela sem divisão) dariam garantia contra um subconjunto: fica o limite seguro
+  if (!table.every((r) => owner.has(r.participantId))) return null;
+  const byGroup = new Map<string, string[]>();
+  for (const [id, { group }] of owner) byGroup.set(group, [...(byGroup.get(group) ?? []), id]);
+  return byGroup.size ? [...byGroup.values()] : null;
 }
 
 /**
@@ -116,8 +170,8 @@ function parallelTable<R extends LeagueTableRow>(
     return { rules: competitionRules, reason: 'times fora da tabela da temporada' };
   const picked = pickGroupTable(groups.values(), homeId, awayId);
   if (!picked) {
-    const home = sideTable(competitionRules, groups, homeId);
-    const away = sideTable(competitionRules, groups, awayId);
+    const home = sideTable(competitionRules, groups, homeId, rows);
+    const away = sideTable(competitionRules, groups, awayId, rows);
     return {
       rules: competitionRules,
       reason: 'times em grupos diferentes',
@@ -126,7 +180,12 @@ function parallelTable<R extends LeagueTableRow>(
   }
   const phase = standingsTableOf(competitionRules, picked[0]!.group)!;
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return { phase, rules, table: [...picked].sort((x, y) => x.rank - y.rank) };
+  return withDivisions(
+    phase,
+    rules,
+    [...picked].sort((x, y) => x.rank - y.rank),
+    rows,
+  );
 }
 
 /** A tabela de um time entre as paralelas, se ela contar jogos contra as outras (`cross_group_matches`). */
@@ -134,6 +193,7 @@ function sideTable<R extends LeagueTableRow>(
   competitionRules: CompetitionRules,
   groups: Map<string, R[]>,
   teamId: string,
+  rows: readonly R[],
 ): LeagueSideTable<R> | null {
   let best: R[] | undefined;
   for (const g of groups.values())
@@ -142,7 +202,12 @@ function sideTable<R extends LeagueTableRow>(
   const phase = standingsTableOf(competitionRules, best[0]!.group)!;
   if (!phase.crossGroupMatches) return null;
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return { phase, rules, table: [...best].sort((x, y) => x.rank - y.rank) };
+  return withDivisions(
+    phase,
+    rules,
+    [...best].sort((x, y) => x.rank - y.rank),
+    rows,
+  );
 }
 
 const played = (g: readonly LeagueTableRow[]) => g.reduce((sum, r) => sum + r.played, 0);
@@ -220,7 +285,7 @@ export function crossTableStakes<R extends LeagueSideRow>(
     ['home', homeId],
     ['away', awayId],
   ] as const) {
-    const { rules, table } = sides[side];
+    const { rules, table, divisions } = sides[side];
     if (!rules.league || (rules.league.teams !== null && table.length !== rules.league.teams)) continue;
     try {
       out.push(
@@ -230,6 +295,7 @@ export function crossTableStakes<R extends LeagueSideRow>(
           points: rules.standings.points,
           side,
           teamId,
+          ...(divisions ? { divisions } : {}),
         }),
       );
     } catch (err) {
