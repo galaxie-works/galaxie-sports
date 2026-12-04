@@ -35,6 +35,7 @@ import {
   type LineupPlatform,
   type PlatformKind,
 } from '@galaxie/db';
+import { loadGeoConfig } from '@galaxie/geo';
 import { hostOf, normalizeName, type CountryDirectory, type WtwConfig } from '@galaxie/where-to-watch';
 import { detectPromptInjection, isAllowedUrl } from '../guardrails/index.js';
 import type { UsageWithSearches } from '../llm/budget.js';
@@ -106,11 +107,12 @@ import {
   type LineupPlanOutput,
   type LineupPlanPagesOutput,
 } from './schema.js';
+import { callOptions } from '../llm/call-options.js';
 
 const DAY = 86_400_000;
 
-/** Países do começo da grade. */
-export const LINEUP_COUNTRIES = ['BR', 'AR', 'MX', 'CO', 'CL'] as const;
+/** Países da pesquisa quando a CLI não recebe `--pais` (config/geo/confederations.yaml, `lineup_markets`). */
+export const lineupCountries = (): string[] => loadGeoConfig().lineupMarkets;
 /** Itens vistos há mais que isto entram na revisita. */
 export const LINEUP_STALE_DAYS = 30;
 
@@ -667,7 +669,7 @@ export class LineupResearcher {
           schema: LINEUP_DISCOVERY_SCHEMA,
           schemaName: LINEUP_DISCOVERY_SCHEMA_NAME,
           webSearch: true,
-          maxOutputTokens: 8_000,
+          ...callOptions('lineups.discovery'),
           purpose: discoveryPurpose(task.country),
         }),
       );
@@ -820,7 +822,7 @@ export class LineupResearcher {
         schemaName: LINEUP_PLAN_PAGES_SCHEMA_NAME,
         webSearch: true,
         ...(officialHosts.length ? { allowedDomains: officialHosts } : {}),
-        maxOutputTokens: 2_000,
+        ...callOptions('lineups.plan_pages'),
         purpose: planPagesPurpose(row.slug, task.country),
       }),
     );
@@ -984,7 +986,7 @@ export class LineupResearcher {
           schema: LINEUP_PAGE_EXTRACT_SCHEMA,
           schemaName: LINEUP_PAGE_EXTRACT_SCHEMA_NAME,
           webSearch: false,
-          maxOutputTokens: 16_000,
+          ...callOptions('lineups.extract'),
           purpose: extractPurpose(row.slug, task.country),
         }),
       );
@@ -1126,7 +1128,7 @@ export class LineupResearcher {
           schemaName,
           webSearch: true,
           ...(officialHosts.length ? { allowedDomains: officialHosts } : {}),
-          maxOutputTokens: 12_000,
+          ...callOptions('lineups.search'),
           purpose,
         }),
       );

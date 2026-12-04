@@ -21,7 +21,14 @@ import { finishedLeagueMatchStakes, leagueInputOf, prepareFinishedLeagueMatch } 
 import { salienceStanding, type SalienceStanding } from '../stakes/salience.js';
 import type { MatchResult } from '../standings/types.js';
 import { knockoutSeed } from '../standings/tables.js';
-import { phaseResults, pickLeagueTable, roundWithin } from '../stakes/league-table.js';
+import {
+  crossTableStakes,
+  finishedTableBlocker,
+  phaseResults,
+  pickLeagueTable,
+  roundWithin,
+  type LeagueSideTable,
+} from '../stakes/league-table.js';
 import { titleChaseSides, titleChaseStakes } from '../stakes/titles.js';
 
 /**
@@ -391,6 +398,38 @@ function isFinishedWithScore(core: StakesEventRef): boolean {
   );
 }
 
+/**
+ * Contexto de pontos corridos de uma partida entre tabelas paralelas: cada time com a posição, os jogos e a
+ * régua de distância (saliência) da própria tabela.
+ */
+function crossTableContext(
+  sides: { home: LeagueSideTable<StandingRow>; away: LeagueSideTable<StandingRow> },
+  core: StakesEventRef,
+): LeagueContext {
+  const of = (side: 'home' | 'away', id: string) => {
+    const { rules, table } = sides[side];
+    const input = table.map((r) => ({ teamId: r.participantId, points: r.points, played: r.played }));
+    const row = table.find((r) => r.participantId === id)!;
+    const league = rules.league!;
+    return {
+      row: { teamId: id, rank: row.rank, points: row.points, played: row.played },
+      remaining: league.matchesPerTeam === null ? null : league.matchesPerTeam - row.played,
+      standing: fanTagStanding(input, league, id),
+      salience: salienceStanding(input, league, id, rules.standings.points),
+    };
+  };
+  const home = of('home', core.home.id);
+  const away = of('away', core.away.id);
+  return {
+    group: `${sides.home.table[0]!.group} / ${sides.away.table[0]!.group}`,
+    rows: [home.row, away.row],
+    teams: sides.home.table.length,
+    remaining: { home: home.remaining, away: away.remaining },
+    standings: { home: home.standing, away: away.standing },
+    salience: { home: home.salience, away: away.salience },
+  };
+}
+
 async function leagueContext(
   db: Database,
   core: StakesEventRef,
@@ -412,7 +451,15 @@ async function leagueContext(
     core.home.id,
     core.away.id,
   );
-  if (choice.reason !== undefined) return { stakes: [], rules: choice.rules, reason: choice.reason };
+  if (choice.reason !== undefined) {
+    // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela, jogo por vir
+    if (choice.sides && !isFinishedWithScore(core)) {
+      const stakes = crossTableStakes(choice.sides, core.home.id, core.away.id);
+      if (stakes.length)
+        return { stakes, rules: choice.rules, league: crossTableContext(choice.sides, core) };
+    }
+    return { stakes: [], rules: choice.rules, reason: choice.reason };
+  }
   const { phase, rules, table } = choice;
   const league = rules.league!;
   const group = table[0]!.group;
@@ -422,13 +469,8 @@ async function leagueContext(
     return { stakes: [], rules, reason: `tabela incompleta (${table.length} de ${league.teams} times)` };
   if (isFinishedWithScore(core)) {
     // prorrogação e bônus mudam os pontos de um jogo sem aparecer no placar: a tabela de antes não sai dele
-    const pr = rules.standings.points;
-    if (pr.overtime || pr.bonus || pr.shootout)
-      return {
-        stakes: [],
-        rules,
-        reason: 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)',
-      };
+    const blocker = finishedTableBlocker(rules);
+    if (blocker) return { stakes: [], rules, reason: blocker };
     return finishedLeagueContext(db, core, rules, table, options, phase, all);
   }
   const input: LeagueTeamInput[] = table.map((r) => ({
@@ -472,6 +514,7 @@ async function leagueContext(
     points: rules.standings.points,
     homeId: core.home.id,
     awayId: core.away.id,
+    ...(choice.divisions ? { divisions: choice.divisions } : {}),
   };
   try {
     return {

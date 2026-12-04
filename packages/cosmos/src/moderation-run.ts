@@ -75,6 +75,11 @@ export interface ModerationItem {
   room: string | null;
   community: string | null;
   locale?: string;
+  /**
+   * Contexto do lugar (#981: jogo da sala, apelidos, clássico, gírias), montado pelo módulo a partir da base, nunca
+   * texto do torcedor. O lote é de um lugar só: vale o do primeiro item que o traz.
+   */
+  context?: string | null;
   /** `filter`: marcado pela Lista proibida ou pelo classificador; `report`: denunciado (já está na fila). */
   source: 'filter' | 'report';
   /** O que as regras fixas decidiram (B7). */
@@ -181,7 +186,9 @@ const caseSeverity = (v: Verdict) => v.severity * 25;
 /** Chave do lote: o mesmo cliente, o mesmo escopo e o mesmo módulo. */
 const batchKey = (item: ModerationItem) => {
   const scope = scopeOf(item);
-  return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}`;
+  // com contexto do lugar (gírias por locale, #981), o locale inteiro separa o lote: es-AR e es-MX têm gírias próprias
+  const locale = item.context ? (item.locale ?? 'pt-BR') : '';
+  return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}|${locale}`;
 };
 
 /** Imagem no caso: o tipo e a referência do arquivo (o caso apaga junto com o conteúdo, pelo relógio da ficha). */
@@ -347,6 +354,7 @@ async function askModel(
   const prompt = moderationPrompt(
     items.map((i) => ({ kind: i.kind, text: i.text })),
     items[0]!.locale,
+    items.find((i) => i.context)?.context ?? null,
   );
   const maxOutputTokens = items.length * ENGINE_LIMITS.outputTokensPerItem + 200;
   const wallet = await getWallet(db, tenantId);

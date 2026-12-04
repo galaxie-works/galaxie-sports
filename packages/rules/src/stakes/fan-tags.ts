@@ -770,6 +770,8 @@ export function fanTagStanding(
   const zoneLinePoints: Record<string, number> = {};
   for (const z of league.zones) {
     if (z.kind === 'relegation' || z.kind === 'relegation_playoff' || z.kind === 'elimination') continue;
+    // vaga por divisão + wildcard: a linha da vaga não é uma posição da tabela da conferência
+    if (z.division) continue;
     const p = pointsAt(z.to);
     if (p !== undefined) zoneLinePoints[z.id] = p;
   }

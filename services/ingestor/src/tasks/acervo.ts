@@ -1,5 +1,5 @@
 /**
- * `acervo.importar`: o `assets:acervo` como tarefa da fila. O pacote vem do S3 (`params.pacote`, em `tasks/<id>/` do
+ * `assets.import`: o `assets:acervo` como tarefa da fila. O pacote vem do S3 (`params.pacote`, em `tasks/<id>/` do
  * bucket privado das tarefas, S3_TASKS_BUCKET; um endereço no bucket público de assets ainda vale, com aviso no log),
  * baixado para um diretório temporário da tomada; o manifesto é o versionado em config/assets/acervo/<acervo>.yaml ou
  * `params.manifesto` no S3.

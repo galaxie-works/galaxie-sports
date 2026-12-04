@@ -68,6 +68,19 @@ describe('decisões possíveis', () => {
       'remove',
       'undo',
     ]);
+    // denúncia de idade (#1376): pedir comprovação ou congelar, só com autor
+    expect(applicableDecisions({ ...base, room: null, reasons: ['underage'] })).toEqual([
+      'approve',
+      'remove',
+      'suspend',
+      'ban',
+      'age_proof',
+      'age_freeze',
+    ]);
+    expect(applicableDecisions({ ...base, hasAuthor: false, reasons: ['underage'] })).toEqual([
+      'approve',
+      'remove',
+    ]);
   });
 });
 

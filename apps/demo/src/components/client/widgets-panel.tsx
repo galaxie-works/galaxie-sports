@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Goal,
   GalleryHorizontalEnd,
+  Gift,
   History,
   Hourglass,
   IdCard,
@@ -129,6 +130,7 @@ export const KIND_ICONS: Record<WidgetKind, LucideIcon> = {
   live_chat: MessagesSquare,
   fan_achievements: Trophy,
   fan_cards: GalleryHorizontalEnd,
+  fan_campaigns: Gift,
 };
 
 /** Nome e descrição do tipo de widget no idioma da tela (vêm do catálogo de `@galaxie/widgets`). */

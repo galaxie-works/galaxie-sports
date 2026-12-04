@@ -416,6 +416,27 @@ describe('enqueue com dedupe_key', () => {
     expect(again.id).not.toBe(first.id);
   });
 
+  it('a chave viva com o nome antigo do tipo também conta (#633)', async () => {
+    const old = await enqueue(workerA, { type: 'assets.espelhar', dedupeKey: 'assets-mirror:2026-12-03' });
+    expect(old.created).toBe(true);
+    expect(await enqueue(workerA, { type: 'assets.mirror', dedupeKey: 'assets-mirror:2026-12-03' })).toEqual({
+      id: old.id,
+      created: false,
+    });
+    expect(
+      await enqueue(workerA, { type: 'assets.espelhar', dedupeKey: 'assets-mirror:2026-12-03' }),
+    ).toEqual({
+      id: old.id,
+      created: false,
+    });
+    const task = await takeNext(workerA, 'w', ['assets.mirror', 'assets.espelhar']);
+    expect(task?.id).toBe(old.id);
+    await finish(workerA, task!, 'ok');
+    expect(
+      (await enqueue(workerA, { type: 'assets.mirror', dedupeKey: 'assets-mirror:2026-12-03' })).created,
+    ).toBe(true);
+  });
+
   it('20 enfileiramentos simultâneos com a mesma chave criam uma tarefa só', async () => {
     const results = await Promise.all(
       Array.from({ length: 20 }, (_, i) =>

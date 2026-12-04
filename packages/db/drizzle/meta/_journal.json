@@ -999,8 +999,162 @@
     {
       "idx": 142,
       "version": "7",
-      "when": 1796259532734,
-      "tag": "0227_chat_registro_acesso",
+      "when": 1796260117329,
+      "tag": "0200_locale_padrao_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796312871412,
+      "tag": "0202_game_catalogo_importado",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796314385435,
+      "tag": "0203_guardiao_autorizacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796319409943,
+      "tag": "0204_game_campanha_premios",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796321167751,
+      "tag": "0208_game_momento_futebol",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796322761478,
+      "tag": "0210_game_where_ativas",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796322930624,
+      "tag": "0211_game_contagem",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796325031101,
+      "tag": "0212_chat_patrocinio",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796330085020,
+      "tag": "0213_chat_pico",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796331477367,
+      "tag": "0214_indice_var_detail",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796332881032,
+      "tag": "0215_correcao_manual_evento",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796334320351,
+      "tag": "0216_fan_pessoa_fuso",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796335804461,
+      "tag": "0217_indices_relatorio_sala",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796337239817,
+      "tag": "0218_guardiao_estimativa",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796338673445,
+      "tag": "0219_guardiao_revogacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796338733445,
+      "tag": "0220_game_curadoria_catalogo",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796342354283,
+      "tag": "0222_idade_denuncia",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796343794716,
+      "tag": "0223_moderacao_dominio_galaxiesports",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796345754735,
+      "tag": "0225_assinatura_stripe",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796345755735,
+      "tag": "0229_comunidades_enquetes_automaticas",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796345756735,
+      "tag": "0230_comunidades_foto_de_membro",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796345816735,
+      "tag": "0232_game_step_grant_conquista",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796351038478,
+      "tag": "0242_chat_registro_acesso",
       "breakpoints": true
     },
     {

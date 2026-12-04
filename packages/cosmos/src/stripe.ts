@@ -158,6 +158,8 @@ export interface StripeCheckoutSession {
   id: string;
   object?: string;
   client_reference_id?: string | null;
+  /** `payment` (compra de créditos) ou `subscription` (assinatura dos planos, outro webhook: @galaxie/billing). */
+  mode?: string | null;
   metadata?: Record<string, string> | null;
   payment_status?: 'paid' | 'unpaid' | 'no_payment_required';
   amount_total?: number | null;

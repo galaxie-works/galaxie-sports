@@ -4,6 +4,9 @@
  * devolve as versões clara e escura do tema. Nada é salvo: o editor abre preenchido e quem salva é o cliente.
  *
  * Rota (e não ação do servidor) porque o PDF vai até 20 MB, acima do teto das ações.
+ *
+ * Pelo site (#1377): no lugar do arquivo vem `endereco`. A página e as folhas de estilo são buscadas pelo `net-guard`
+ * (endereço interno ou privado recusado) nas duas etapas, e só o resumo de cores e fontes vai ao modelo.
  */
 import {
   BRANDBOOK_MAX_BYTES,
@@ -12,7 +15,9 @@ import {
   isEncryptedPdf,
   isPdf,
   quoteBrandbook,
+  quoteBrandSite,
   readCosmosSettings,
+  siteUrl,
   runBrandbook,
   type BrandbookErrorCode,
 } from '@galaxie/cosmos';
@@ -22,6 +27,7 @@ import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { isStaffRole } from '@/lib/auth/roles';
+import { fetchBrandSite, type BrandSiteError } from '@/lib/cosmos/brand-site-fetch';
 
 /** Maior que o tempo máximo da leitura no provedor (150 s, uma tentativa só) e menor que o prazo da reserva (300 s). */
 export const maxDuration = 200;
@@ -56,7 +62,9 @@ type ErrorCode =
   | 'not_pdf'
   | 'encrypted'
   | 'too_many_pages'
-  | 'quote_changed';
+  | 'quote_changed'
+  | 'bad_url'
+  | BrandSiteError;
 
 const STATUS: Partial<Record<ErrorCode, number>> = {
   unauthorized: 401,
@@ -72,6 +80,10 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   rate_limited: 429,
   tenant_limit: 429,
   quote_changed: 409,
+  bad_url: 400,
+  site_blocked: 422,
+  site_unreachable: 422,
+  site_not_html: 422,
   unavailable: 503,
   failed: 502,
   unreadable: 422,
@@ -115,6 +127,8 @@ async function handle(
   step: 'estimar' | 'criar',
 ) {
   const form = await request.formData().catch(() => null);
+  const address = form?.get('endereco');
+  if (typeof address === 'string' && address.trim()) return handleSite(request, form!, address, who, step);
   const file = form?.get('arquivo');
   if (!(file instanceof File)) return fail('bad_request');
   if (file.size > BRANDBOOK_MAX_BYTES) return fail('too_large');
@@ -138,6 +152,57 @@ async function handle(
     ...(who.staff ? { staff: { route: '/api/client/cosmos/theme' } } : {}),
     pdf,
     fileName: file.name.slice(0, 120) || 'brandbook.pdf',
+    locale: await getRequestLocale(),
+    quote,
+    settings,
+    signal: request.signal,
+  });
+  if (!result.ok) return fail(result.error, result.notes ? { notes: result.notes } : {});
+  return Response.json({
+    ok: true,
+    light: result.themes.light,
+    dark: result.themes.dark,
+    adjusted: result.themes.adjusted,
+    notes: result.extract.notes,
+    fonts: [result.extract.headingFont, result.extract.bodyFont].filter(Boolean),
+    charged: result.charged,
+  });
+}
+
+/** Tema pelo site da marca (#1377): mesma estimativa, reserva, limites e resposta do PDF. */
+async function handleSite(
+  request: Request,
+  form: FormData,
+  address: string,
+  who: { tenantId: string; userId: string; staff: boolean },
+  step: 'estimar' | 'criar',
+) {
+  const url = siteUrl(address);
+  if (!url) return fail('bad_url');
+  // a busca do site custa rede e CPU mesmo antes da conferência do preço: o `criar` também conta no limite
+  if (step === 'criar' && !quoteAllowed(who.userId)) return fail('rate_limited');
+  const site = await fetchBrandSite(url, { signal: request.signal });
+  if (!site.ok) return fail(site.error);
+  // sem nenhuma cor no HTML nem no CSS (site só em JavaScript): recusa antes de cobrar
+  if (site.digest.colors === 0) return fail('unreadable');
+
+  const db = builderDb();
+  const settings = await readCosmosSettings(db);
+  const quote = await quoteBrandSite(db, {
+    tenantId: who.tenantId,
+    digestChars: site.digest.text.length,
+    settings,
+  });
+  if (!quote) return fail('unavailable');
+  const host = new URL(site.url).host;
+  if (step === 'estimar') return Response.json({ ok: true, credits: quote.credits, pages: 1, host });
+
+  if (Number(form.get('creditos')) !== quote.credits) return fail('quote_changed');
+  const result = await runBrandbook(db, {
+    tenantId: who.tenantId,
+    userId: who.userId,
+    ...(who.staff ? { staff: { route: '/api/client/cosmos/theme' } } : {}),
+    site: { url: site.url, digest: site.digest.text },
     locale: await getRequestLocale(),
     quote,
     settings,
