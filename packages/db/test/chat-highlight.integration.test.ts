@@ -318,11 +318,35 @@ describe('destaques do anfitrião (#968)', () => {
           cosmosKey: 'goal:a:p:12',
           minute: 12,
           text,
+          data: { minute: 12 },
         }),
       );
       expect(back).toBe(1);
       expect((await listRoomHighlights(db, on, ev)).map((h) => h.body)).toEqual([text['pt-BR']]);
       expect(await listRoomHighlights(db, spanish, ev)).toEqual([]);
+    });
+
+    it('aviso atrasado de uma correção mais velha não volta atrás', async () => {
+      const ev = randomUUID();
+      const newer = { minute: 90, score: { home: 3, away: 1 } };
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'status:finished', 'full_time', ${pg.json(newer)})`;
+      await cosmos(ev, 'status:finished', 'full_time');
+      const refresh = (body: string, data: unknown) =>
+        db.transaction((tx) =>
+          refreshCosmosHighlights(tx as unknown as Database, {
+            eventId: ev,
+            cosmosKey: 'status:finished',
+            minute: 90,
+            text: { 'pt-BR': body, es: body, en: body },
+            data,
+          }),
+        );
+      // a outra cópia regravou com o placar novo
+      expect(await refresh('Fim: 3 x 1', newer)).toBe(2);
+      // o aviso atrasado da correção anterior chega depois: nada muda
+      expect(await refresh('Fim: 2 x 1', { minute: 90, score: { home: 2, away: 1 } })).toBe(0);
+      expect((await listRoomHighlights(db, on, ev))[0]!.body).toBe('Fim: 3 x 1');
     });
 
     it('aviso atrasado do VAR não derruba o gol que já voltou a valer', async () => {
@@ -340,6 +364,9 @@ describe('destaques do anfitrião (#968)', () => {
 
     it('lance corrigido regrava só o destaque da Cosmos e avisa', async () => {
       const ev = randomUUID();
+      const fixedData = { minute: 90, score: { home: 2, away: 1 } };
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'status:finished', 'full_time', ${pg.json(fixedData)})`;
       await cosmos(ev, 'status:finished', 'full_time');
       await postRoomHighlight(db, {
         tenantId: on,
@@ -358,6 +385,7 @@ describe('destaques do anfitrião (#968)', () => {
           cosmosKey: 'status:finished',
           minute: 90,
           text: fixed,
+          data: fixedData,
         }),
       );
       expect(n).toBe(2);
@@ -374,6 +402,7 @@ describe('destaques do anfitrião (#968)', () => {
             cosmosKey: 'status:finished',
             minute: 90,
             text: fixed,
+            data: fixedData,
           }),
         ),
       ).toBe(0);
