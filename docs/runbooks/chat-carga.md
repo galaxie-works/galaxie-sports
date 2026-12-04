@@ -40,7 +40,9 @@ Valkey da produção).
 1. Crie (ou use) um tenant de teste com o módulo `live_chat` e uma chave secreta. Escolha um jogo cuja sala esteja
    aberta no horário do teste (ou abra a sala pelo painel).
 2. Suba a faixa de conexões do tenant de teste para caber os leitores. Cada cópia da API aceita até 5 mil conexões do
-   chat (teto do processo em `apps/api/src/chat/stream.ts`, acima disso 503): 100 mil leitores pedem 20 cópias.
+   chat (acima disso 503): 100 mil leitores pedem 20 cópias. Com memória sobrando, suba o teto da cópia com
+   `CHAT_SSE_MAX_CONNECTIONS` no ambiente da API (e reinicie a cópia); o limite por chave publicável e IP é
+   `CHAT_SSE_MAX_PER_PUBLISHABLE_IP` (padrão 20), que a máquina de carga pode estourar se usar a chave publicável.
 3. Monte o k6 com SSE (o k6 puro não lê SSE):
 
    ```bash
