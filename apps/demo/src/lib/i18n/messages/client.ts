@@ -663,6 +663,10 @@ export default defineMessages(
           },
           showReferee: { label: 'Árbitro', hint: 'Quem apita o jogo.' },
           showPenalties: { label: 'Pênaltis', hint: 'O placar da disputa de pênaltis ao lado do resultado.' },
+          showChannels: {
+            label: 'Onde assistir',
+            hint: 'Os canais do jogo no país do widget. Precisa do módulo Onde Assistir no plano.',
+          },
         },
         linkTitle: 'Link para o seu site',
         link: 'Página do jogo',
@@ -1915,6 +1919,10 @@ export default defineMessages(
             },
             showReferee: { label: 'Referee', hint: 'Who takes charge of the match.' },
             showPenalties: { label: 'Penalties', hint: 'The shoot-out score next to the result.' },
+            showChannels: {
+              label: 'Where to watch',
+              hint: "The match's channels in the widget's country. Needs the Where to Watch module in the plan.",
+            },
           },
           linkTitle: 'Link to your site',
           link: 'Match page',
@@ -3179,6 +3187,10 @@ export default defineMessages(
             showPenalties: {
               label: 'Penales',
               hint: 'El marcador de la tanda de penales junto al resultado.',
+            },
+            showChannels: {
+              label: 'Dónde ver',
+              hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
             },
           },
           linkTitle: 'Link a tu sitio',

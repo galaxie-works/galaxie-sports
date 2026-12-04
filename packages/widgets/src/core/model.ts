@@ -120,6 +120,7 @@ export const LIVE_LIST_FIELDS = [
   'showStakes',
   'showReferee',
   'showPenalties',
+  'showChannels',
 ] as const;
 export type LiveListField = (typeof LIVE_LIST_FIELDS)[number];
 
@@ -133,6 +134,7 @@ export const LIVE_LIST_FIELD_DEFAULTS: Record<LiveListField, boolean> = {
   showStakes: false,
   showReferee: false,
   showPenalties: true,
+  showChannels: false,
 };
 
 /** Quais jogos entram: todos do dia, só ao vivo, só os que ainda vão começar ou só os encerrados. */
@@ -712,6 +714,16 @@ export interface GsEvent {
   session?: GsSession | null | undefined;
   /** MMA: card, categoria e desfecho da luta. */
   fight?: GsFight | null | undefined;
+  /** Onde assistir no mercado, quando a lista é pedida com `include=broadcasts` (#676). */
+  broadcasts?: GsEventBroadcasts | undefined;
+}
+
+/** Resumo do onde assistir de um jogo na lista (`include=broadcasts`). */
+export interface GsEventBroadcasts {
+  country: string;
+  /** `to_confirm`: só quem tem os direitos, sem o canal deste jogo confirmado. */
+  status: 'confirmed' | 'to_confirm' | 'unknown';
+  channels: (GsAvailabilityLogo & { medium: string })[];
 }
 
 /** Lance do minuto a minuto (`/v1/events/{id}/timeline`), só o que os widgets usam. */
@@ -1764,6 +1776,9 @@ export const WIDGET_CSS = `
 .gs-row-meta>span{display:inline-flex;align-items:center;gap:4px;min-width:0}
 .gs-row-meta>span+span::before{content:'·';margin-right:2px}
 .gs-row-tags{display:flex;flex-wrap:wrap;gap:4px}
+.gs-row-channels{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.72em;color:var(--gs-muted-foreground)}
+.gs-channel-logo{flex:none;width:44px;height:18px;object-fit:contain;object-position:left center}
+.gs-row-channels-note{font-style:italic}
 .gs-row-tag{padding:1px 7px;border:1px solid var(--gs-border);border-radius:999px;font-size:.72em;color:var(--gs-muted-foreground)}
 .gs-row-tag[data-tag=derby]{border-color:color-mix(in srgb,var(--gs-primary) 60%,transparent);color:var(--gs-primary);font-weight:700}
 .gs-row[data-linked]{display:block;padding:0}

@@ -325,6 +325,36 @@ describe('LiveList', () => {
     expect(screen.queryByText('Clube Aurora')).toBeNull();
   });
 
+  it('canais do jogo pedem include=broadcasts; só os direitos viram "a confirmar"', async () => {
+    const { container, fetchImpl } = setup(<LiveList sport="football" showChannels />);
+    await screen.findByText('TV Exemplo');
+    expect(String(vi.mocked(fetchImpl).mock.calls[0]![0])).toMatch(/include=broadcasts/);
+    const rows = [...container.querySelectorAll('.gs-row-channels')];
+    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual(['confirmed', 'to_confirm']);
+    expect(rows[1]!.textContent).toContain('Canal a confirmar');
+    expect(rows[0]!.textContent).not.toContain('Canal a confirmar');
+  });
+
+  it('sem a opção, a lista não pede nem mostra canais', async () => {
+    const { container, fetchImpl } = setup(<LiveList sport="football" />);
+    await screen.findByText('Clube Aurora');
+    expect(String(vi.mocked(fetchImpl).mock.calls[0]![0])).not.toMatch(/include=/);
+    expect(container.querySelector('.gs-row-channels')).toBeNull();
+  });
+
+  it('plano sem onde assistir: a lista segue sem os canais', async () => {
+    const preview = createPreviewFetch();
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('include=broadcasts')
+        ? jsonResponse({ title: 'Plan does not include the where_to_watch module' }, 403)
+        : preview(input, init),
+    ) as unknown as typeof fetch;
+    const { container } = setup(<LiveList sport="football" showChannels />, { fetchImpl });
+    await screen.findByText('Clube Aurora');
+    expect(vi.mocked(fetchImpl).mock.calls).toHaveLength(2);
+    expect(container.querySelector('.gs-row-channels')).toBeNull();
+  });
+
   it('pênaltis podem ser desligados', async () => {
     const { container } = setup(<LiveList sport="football" showPenalties={false} />);
     await screen.findByText('Clube Aurora');

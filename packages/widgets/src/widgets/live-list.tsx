@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+
 import {
   LIVE_LIST_FIELD_DEFAULTS,
   LIVE_LIST_LIMIT,
@@ -13,6 +15,7 @@ import {
   localTimeZone,
   sidesOf,
   type GsEvent,
+  type GsEventBroadcasts,
   type GsEventList,
   type GsParticipant,
   type LiveListDay,
@@ -93,8 +96,13 @@ export function LiveList({
   showStakes = LIVE_LIST_FIELD_DEFAULTS.showStakes,
   showReferee = LIVE_LIST_FIELD_DEFAULTS.showReferee,
   showPenalties = LIVE_LIST_FIELD_DEFAULTS.showPenalties,
+  showChannels = LIVE_LIST_FIELD_DEFAULTS.showChannels,
 }: LiveListProps) {
-  const { texts, timeZone, locale, market } = useGalaxieWidget();
+  const { texts, timeZone, locale, market, theme } = useGalaxieWidget();
+  // canais pedidos mas recusados pela API (plano sem o módulo, mercado fora do plano): a lista segue sem eles
+  const [channelsRefused, setChannelsRefused] = useState(false);
+  const withChannels = showChannels && !channelsRefused;
+  const include = withChannels ? 'broadcasts' : undefined;
   const fmt = useFormatters();
   const mode: LiveListMode = date === 'live' || liveOnlyProp === true ? 'live' : (modeProp ?? 'all');
   const liveOnly = mode === 'live';
@@ -124,9 +132,10 @@ export function LiveList({
           to: today,
           status: IN_PLAY,
           limit: LIVE_LIST_LIMIT.max,
+          include,
         }
       : liveOnly
-        ? { competition: competitionId, sport, country, market }
+        ? { competition: competitionId, sport, country, market, include }
         : {
             competition: competitionId,
             team: teamId,
@@ -138,6 +147,7 @@ export function LiveList({
             order: byRelevance ? 'relevance' : undefined,
             relevance_min: minRelevance || undefined,
             limit: max,
+            include,
           },
     (list) =>
       !autoRefresh
@@ -148,6 +158,10 @@ export function LiveList({
             ? DAY_REFRESH_MS
             : null,
   );
+  const refused = withChannels && !query.data && (query.error?.status === 400 || query.error?.status === 403);
+  useEffect(() => {
+    if (refused) setChannelsRefused(true);
+  }, [refused]);
   // rótulo de dia vizinho só quando é exatamente ontem ou amanhã; outra data tem título neutro
   const title = titleFor(
     texts,
@@ -214,6 +228,9 @@ export function LiveList({
     stakes: showStakes,
     referee: showReferee,
     penalties: showPenalties,
+    channels: withChannels,
+    channelTexts: { label: texts.whereToWatch, toConfirm: texts.toConfirm },
+    dark: theme.mode === 'dark',
     shortNames: teamName === 'short',
     link,
     newTab: eventLinkNewTab,
@@ -306,6 +323,9 @@ function EventRow({
   referee,
   refereeLabel,
   penalties,
+  channels,
+  channelTexts,
+  dark,
   shortNames,
   link,
   newTab,
@@ -324,6 +344,10 @@ function EventRow({
   referee: boolean;
   refereeLabel: string;
   penalties: boolean;
+  /** Onde assistir na linha (`include=broadcasts`). */
+  channels: boolean;
+  channelTexts: { label: string; toConfirm: string };
+  dark: boolean;
   shortNames: boolean;
   link: string | null;
   newTab: boolean;
@@ -363,6 +387,9 @@ function EventRow({
             {ref ? <span data-gs-meta="referee">{`${refereeLabel}: ${ref}`}</span> : null}
           </div>
         ) : null}
+        {channels && event.broadcasts ? (
+          <Channels broadcasts={event.broadcasts} texts={channelTexts} dark={dark} />
+        ) : null}
         {derbyName || tags.length ? (
           <div className="gs-row-tags">
             {derbyName ? (
@@ -396,6 +423,36 @@ function EventRow({
         {content}
       </a>
     </li>
+  );
+}
+
+/** Até quatro canais do jogo (logo ou nome); só com os direitos, o aviso de canal a confirmar. */
+function Channels({
+  broadcasts,
+  texts,
+  dark,
+}: {
+  broadcasts: GsEventBroadcasts;
+  texts: { label: string; toConfirm: string };
+  dark: boolean;
+}) {
+  if (broadcasts.status === 'unknown' || broadcasts.channels.length === 0) return null;
+  return (
+    <div className="gs-row-channels" data-status={broadcasts.status} aria-label={texts.label}>
+      {broadcasts.channels.slice(0, 4).map((c) => {
+        const logo = dark ? (c.logo_dark ?? c.logo) : c.logo;
+        return logo ? (
+          <Crest key={c.id} src={logo} name={c.name} className="gs-channel-logo" />
+        ) : (
+          <span key={c.id} className="gs-row-tag" data-tag="channel">
+            {c.name}
+          </span>
+        );
+      })}
+      {broadcasts.status === 'to_confirm' ? (
+        <span className="gs-row-channels-note">{texts.toConfirm}</span>
+      ) : null}
+    </div>
   );
 }
 
