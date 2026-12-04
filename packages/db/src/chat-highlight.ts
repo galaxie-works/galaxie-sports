@@ -193,6 +193,26 @@ export interface CosmosHighlightText {
   en: string;
 }
 
+/** O texto no idioma padrão do cliente (alias `t` = cliente). */
+const cosmosBody = (text: CosmosHighlightText) => {
+  const clip = (s: string) => s.slice(0, ROOM_HIGHLIGHT_MAX);
+  return sql`case
+             when t.default_locale like 'es%' then ${clip(text.es)}
+             when t.default_locale like 'en%' then ${clip(text.en)}
+             else ${clip(text['pt-BR'])}
+           end`;
+};
+
+/**
+ * Fila por lance (até o fim da transação): publicar, atualizar e tirar do ar o destaque da Cosmos do mesmo lance não
+ * se cruzam entre as cópias da API. Sem isso, o gol anulado numa cópia antes de a outra publicar o destaque deixaria
+ * o destaque do gol anulado no ar.
+ */
+const lockCosmosKey = (db: Db, eventId: string, cosmosKey: string) =>
+  db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`cosmos:${eventId}:${cosmosKey}`}, 0))`);
+
+const validMinute = (m: number | null) => (m !== null && m >= 0 && m <= 200 ? m : null);
+
 /**
  * Publica o destaque da Cosmos do lance em cada sala do jogo em que ela é anfitriã: cliente ativo com o `live_chat`,
  * a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas do cliente e
@@ -211,16 +231,11 @@ export async function postCosmosHighlights(
     text: CosmosHighlightText;
   },
 ): Promise<{ tenantId: string; highlightId: string }[]> {
-  const minute = input.minute !== null && input.minute >= 0 && input.minute <= 200 ? input.minute : null;
-  const clip = (s: string) => s.slice(0, ROOM_HIGHLIGHT_MAX);
+  const minute = validMinute(input.minute);
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
   const result = await db.execute<{ tenant_id: string; id: string }>(sql`
     insert into chat.room_highlight (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
-    select t.id, ${input.eventId}::uuid,
-           case
-             when t.default_locale like 'es%' then ${clip(input.text.es)}
-             when t.default_locale like 'en%' then ${clip(input.text.en)}
-             else ${clip(input.text['pt-BR'])}
-           end,
+    select t.id, ${input.eventId}::uuid, ${cosmosBody(input.text)},
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
       from api.tenant t
@@ -239,6 +254,11 @@ export async function postCosmosHighlights(
           where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
             and p.created_by not in ('system', ${COSMOS_HOST})
             and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       -- o lance ainda vale agora (a outra cópia pode ter anulado o gol depois desta ler o lance)
+       and not exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+            and gm.data->>'cancelled' = 'true')
     on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do nothing
     returning tenant_id, id`);
   const rows = [...result].map((r) => ({ tenantId: r.tenant_id, highlightId: r.id }));
@@ -254,12 +274,13 @@ export async function postCosmosHighlights(
 
 /**
  * Tira do ar os destaques da Cosmos de um lance que deixou de valer (gol anulado pelo VAR). Só os dela: o destaque
- * da equipe nunca sai sozinho.
+ * da equipe nunca sai sozinho. Rode numa transação (a fila por lance vale até o commit).
  */
 export async function removeCosmosHighlights(
   db: Db,
   input: { eventId: string; cosmosKey: string },
 ): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
   const rows = await db
     .update(chatRoomHighlight)
     .set({ removedAt: sql`now()`, removedBy: COSMOS_HOST })
@@ -274,5 +295,31 @@ export async function removeCosmosHighlights(
     .returning({ tenantId: chatRoomHighlight.tenantId, id: chatRoomHighlight.id });
   for (const r of rows)
     await notify(db, { tenantId: r.tenantId, fixtureId: input.eventId, highlightId: r.id, removed: true });
+  return rows.length;
+}
+
+/**
+ * Regrava o destaque da Cosmos de um lance corrigido (o placar do fim acertado pelo provedor, o placar de um gol
+ * depois que o anterior foi anulado). Só os dela e só o que mudou; não cria destaque novo. Rode numa transação.
+ */
+export async function refreshCosmosHighlights(
+  db: Db,
+  input: { eventId: string; cosmosKey: string; minute: number | null; text: CosmosHighlightText },
+): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
+  const body = cosmosBody(input.text);
+  const minute = validMinute(input.minute);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    update chat.room_highlight h
+       set body = ${body}, minute = ${minute}
+      from api.tenant t
+     where t.id = h.tenant_id
+       and h.event_id = ${input.eventId}::uuid and h.cosmos_key = ${input.cosmosKey}
+       and h.posted_by = ${COSMOS_HOST} and h.removed_at is null
+       and (h.body is distinct from ${body} or h.minute is distinct from ${minute})
+    returning h.tenant_id, h.id`);
+  const rows = [...result];
+  for (const r of rows)
+    await notify(db, { tenantId: r.tenant_id, fixtureId: input.eventId, highlightId: r.id, removed: false });
   return rows.length;
 }
