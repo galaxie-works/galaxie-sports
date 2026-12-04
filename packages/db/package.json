@@ -31,6 +31,10 @@
       "types": "./dist/community.d.ts",
       "default": "./dist/community.js"
     },
+    "./community-bracket": {
+      "types": "./dist/community-bracket.d.ts",
+      "default": "./dist/community-bracket.js"
+    },
     "./community-polls": {
       "types": "./dist/community-polls.d.ts",
       "default": "./dist/community-polls.js"
