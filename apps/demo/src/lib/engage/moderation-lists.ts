@@ -14,6 +14,7 @@ import {
   normalizeDomain,
   normalizeHandle,
   normalizeTerm,
+  regionalLocale,
   type CompiledLists,
   type ListLocale,
   type ModerationListName,
@@ -144,8 +145,13 @@ export async function saveBaseList(input: {
   const list = input.list as ModerationListName;
   if (!(LIST_LOCALES as readonly string[]).includes(input.locale)) throw new ModerationListError('invalid');
   const locale = input.locale as ListLocale;
-  if (!(TERM_CATEGORIES as readonly string[]).includes(list) && locale !== 'all')
-    throw new ModerationListError('invalid');
+  // termo: por idioma e país; exceção: em `all` ou por país (#986); domínio e perfil: só `all`
+  const localeOk = (TERM_CATEGORIES as readonly string[]).includes(list)
+    ? true
+    : list === 'exceptions'
+      ? locale === 'all' || regionalLocale(locale) !== null
+      : locale === 'all';
+  if (!localeOk) throw new ModerationListError('invalid');
   if (!Array.isArray(input.terms) || input.terms.length > MAX_TERMS * 2)
     throw new ModerationListError('too_many');
   const terms = canonicalTerms(list, input.terms);
@@ -199,14 +205,18 @@ export function toListSet(
     allowedDomains: [],
     betDomains: [],
     exceptions: [],
+    regionalExceptions: {},
     allowedHandles: [],
   };
   for (const r of rows) {
     if (r.list === 'allowed_domains') set.allowedDomains!.push(...r.terms);
     else if (r.list === 'allowed_handles') set.allowedHandles!.push(...r.terms);
     else if (r.list === 'bet_domains') set.betDomains!.push(...r.terms);
-    else if (r.list === 'exceptions') set.exceptions!.push(...r.terms);
-    else {
+    else if (r.list === 'exceptions') {
+      const region = regionalLocale(r.locale);
+      if (region) (set.regionalExceptions![region] ??= []).push(...r.terms);
+      else set.exceptions!.push(...r.terms);
+    } else {
       const cat = r.list as TermCategory;
       const byLocale = (set.terms[cat] ??= {});
       (byLocale[r.locale] ??= []).push(...r.terms);

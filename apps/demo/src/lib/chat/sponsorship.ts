@@ -31,6 +31,11 @@ export interface ChatSponsorshipRow {
   endsAt: string | null;
   pinnedText: string | null;
   brandColor: string | null;
+  /**
+   * Versão para a gravação concorrente (#1778): a hora da última gravação em microssegundos. Quem grava manda a que
+   * leu; se outra pessoa gravou no meio, a gravação é recusada (`stale`) em vez de passar por cima.
+   */
+  version: string;
 }
 
 export interface ChatSponsorOption {
@@ -44,7 +49,7 @@ export interface ChatCompetitionOption {
 }
 
 export class ChatSponsorshipError extends Error {
-  constructor(readonly code: 'sponsor' | 'target' | 'limit' | 'notFound') {
+  constructor(readonly code: 'sponsor' | 'target' | 'limit' | 'notFound' | 'stale') {
     super(code);
     this.name = 'ChatSponsorshipError';
   }
@@ -55,6 +60,9 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 /** Nome da competição no idioma do painel: o rótulo traduzido (`labels`), senão o nome do cadastro. */
 const competitionName = (name: string | null, labels: Record<string, string> | null, locale: Locale) =>
   name === null ? null : localized(labels, locale) || name;
+
+/** A versão do patrocínio (#1778): `updated_at` em microssegundos, como texto (passa do inteiro seguro do JS). */
+const VERSION = `(extract(epoch from cs.updated_at) * 1000000)::bigint::text`;
 
 const PARTICIPANT = (
   side: 'home' | 'away',
@@ -85,10 +93,12 @@ export async function listChatSponsorships(
     ends_at: Date | null;
     pinned_text: string | null;
     brand_color: string | null;
+    version: string;
   }>(
     `select cs.id, cs.sponsor_id, s.name as sponsor_name, s.archived_at is not null as sponsor_archived, cs.scope,
             cs.event_id, ${PARTICIPANT('home')} as home, ${PARTICIPANT('away')} as away, e.starts_at as event_starts_at,
-            cs.competition_id, c.name as competition_name, c.labels as competition_labels, cs.starts_at, cs.ends_at, cs.pinned_text, cs.brand_color
+            cs.competition_id, c.name as competition_name, c.labels as competition_labels, cs.starts_at, cs.ends_at, cs.pinned_text, cs.brand_color,
+            ${VERSION} as version
        from chat.sponsorship cs
        join engage.sponsor s on s.tenant_id = cs.tenant_id and s.id = cs.sponsor_id
        left join core.event e on e.id = cs.event_id
@@ -114,6 +124,7 @@ export async function listChatSponsorships(
     endsAt: iso(r.ends_at),
     pinnedText: r.pinned_text,
     brandColor: r.brand_color,
+    version: r.version,
   }));
 }
 
@@ -169,6 +180,8 @@ export async function chatCompetitionOptions(
 export async function saveChatSponsorship(input: {
   tenantId: string;
   id: string | null;
+  /** Na alteração, a versão que a tela leu (`ChatSponsorshipRow.version`). */
+  version?: string | null;
   value: ChatSponsorshipInput;
   actor: string;
 }): Promise<string> {
@@ -229,14 +242,17 @@ export async function saveChatSponsorship(input: {
       id = ins.rows[0]!.id;
     } else {
       const upd = await client.query<{ id: string }>(
-        `update chat.sponsorship
+        `update chat.sponsorship cs
             set sponsor_id = $2, scope = $3, event_id = $4, competition_id = $5, starts_at = $6, ends_at = $7,
-                pinned_text = $8, brand_color = $9, updated_at = now()
-          where tenant_id = $1 and id = $10
-          returning id`,
-        [...params, input.id],
+                pinned_text = $8, brand_color = $9,
+                -- sempre anda (duas gravações no mesmo microssegundo não ficam com a mesma versão)
+                updated_at = greatest(clock_timestamp(), cs.updated_at + interval '1 microsecond')
+          where cs.tenant_id = $1 and cs.id = $10
+            and ($11::text is null or ${VERSION} = $11::text)
+          returning cs.id`,
+        [...params, input.id, input.version ?? null],
       );
-      if (!upd.rowCount) throw new ChatSponsorshipError('notFound');
+      if (!upd.rowCount) throw await missingOrStale(client, tenantId, input.id);
       id = upd.rows[0]!.id;
     }
     await client.query('commit');
@@ -249,11 +265,32 @@ export async function saveChatSponsorship(input: {
   }
 }
 
-/** Apaga o patrocínio (o patrocinador continua no cadastro; as impressões ficam no relatório #1021). */
-export async function deleteChatSponsorship(tenantId: string, id: string): Promise<void> {
-  const res = await pool.query(`delete from chat.sponsorship where tenant_id = $1 and id = $2`, [
+/** A gravação não achou a linha: sumiu (apagada) ou outra pessoa gravou no meio. */
+async function missingOrStale(
+  db: { query(text: string, values: unknown[]): Promise<{ rowCount: number | null }> },
+  tenantId: string,
+  id: string,
+): Promise<ChatSponsorshipError> {
+  const { rowCount } = await db.query(`select 1 from chat.sponsorship where tenant_id = $1 and id = $2`, [
     tenantId,
     id,
   ]);
-  if (!res.rowCount) throw new ChatSponsorshipError('notFound');
+  return new ChatSponsorshipError(rowCount ? 'stale' : 'notFound');
+}
+
+/**
+ * Apaga o patrocínio (o patrocinador continua no cadastro; as impressões ficam no relatório #1021). Com `version`, só
+ * apaga o que a tela leu: alterado por outra pessoa no meio, recusa (`stale`).
+ */
+export async function deleteChatSponsorship(
+  tenantId: string,
+  id: string,
+  version: string | null = null,
+): Promise<void> {
+  const res = await pool.query(
+    `delete from chat.sponsorship cs
+      where cs.tenant_id = $1 and cs.id = $2 and ($3::text is null or ${VERSION} = $3::text)`,
+    [tenantId, id, version],
+  );
+  if (!res.rowCount) throw await missingOrStale(pool, tenantId, id);
 }

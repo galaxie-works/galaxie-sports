@@ -12,6 +12,9 @@ import {
   createDb,
   ensureGameProgram,
   eraseGame,
+  readFanCards,
+  readFanCollections,
+  reconcileCollections,
   runMigrations,
   type Database,
 } from '../src/index.js';
@@ -218,18 +221,31 @@ describe('schema game', () => {
     const [counts] = await pg<{ total: number; active: number }[]>`
       select count(*)::int as total, count(*) filter (where active)::int as active from game.catalog_achievement`;
     expect(counts?.total).toBe(360);
-    // nenhuma regra ativa tem parte que o motor ainda não lê (moment); where desde a #1279 (0210), count desde a #1280
-    // (0211)
-    const unsupported = await pg`select id from game.catalog_achievement
+    // where desde a #1279 (0210), count desde a #1280 (0211), moment desde a conferência na produção (#1276, 0246): liga
+    // só o fato conferido; o resto fica inativo com o motivo de cada um e nenhum sobra com o motivo genérico da importação
+    const [moment] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule->>'input' = 'moment'`;
-    expect(unsupported).toEqual([]);
+    expect(moment?.n).toBe(119);
+    const pending = await pg<{ reason: string; n: number }[]>`
+      select inactive_reason as reason, count(*)::int as n from game.catalog_achievement
+       where inactive_reason like '%(#1276)%' group by 1 order by 1`;
+    expect(
+      pending.map((p) => `${p.reason.replace(/^Importada inativa: | \(#1276\)\.$/g, '')}:${p.n}`),
+    ).toEqual([
+      'a base ainda não tem jogo de AFL que confirme o fato:15',
+      'a base ainda não tem jogo de rugby que confirme o fato:12',
+      'a base não tem o grid de largada da F1:8',
+      'falta jogo de vôlei na base que confirme a virada:2',
+      'falta o par de corridas que confirme o fato na base:2',
+      'o basquete fora da NBA soma as prorrogações numa parcial só (ot), sem a segunda prorrogação:1',
+    ]);
     const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'where'`;
     expect(where?.n).toBeGreaterThanOrEqual(46);
     const [counted] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'count'`;
     expect(counted?.n).toBe(45);
-    expect(counts?.active).toBeGreaterThanOrEqual(99);
+    expect(counts?.active).toBeGreaterThanOrEqual(99 + 119);
     // as que o where ou a contagem sozinhos contariam errado ficaram inativas com o motivo de cada uma
     const held = await pg<{ reason: string; n: number }[]>`
       select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
@@ -267,12 +283,17 @@ describe('schema game', () => {
       subject: 'x',
       ruleVersion: 1,
     });
+    // Coleção completa (#1281) também sai
+    const [anyCol] = await pg<{ id: string }[]>`select id from game.catalog_collection order by id limit 1`;
+    await pg`insert into game.collection_completed (tenant_id, program_country, profile_id, collection_id, unlock_kind,
+      unlock_id, rule_version) values (${tenantA}, 'BR', ${p}, ${anyCol!.id}, 'title', 'title.x', 1)`;
     await db.transaction((tx) => eraseGame(tx, tenantA, p));
     const [left] = await pg`select
       (select count(*) from game.prediction where profile_id = ${p})::int as preds,
       (select count(*) from game.period_points where profile_id = ${p})::int as pts,
+      (select count(*) from game.collection_completed where profile_id = ${p})::int as cols,
       (select count(*) from game.audit_log where profile_id = ${p})::int as audit`;
-    expect(left).toEqual({ preds: 0, pts: 0, audit: 1 });
+    expect(left).toEqual({ preds: 0, pts: 0, cols: 0, audit: 1 });
   });
 });
 
@@ -425,5 +446,166 @@ describe('sequência de acertos (#1280)', () => {
     >`select season, count from game.achievement_progress
       where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} order by 1`;
     expect(seasons.map((r) => `${r.season}:${r.count}`)).toEqual(['2026:2', 'all:0']);
+  });
+});
+
+describe('Coleções (#1281)', () => {
+  it('o Catálogo traz as 109 Coleções e cada Carta delas é a de um Degrau', async () => {
+    const [n] = await pg<{ cols: number; cards: number; orphan: number; kinds: string[] }[]>`
+      select (select count(*)::int from game.catalog_collection) as cols,
+             (select count(*)::int from game.catalog_collection_card) as cards,
+             (select count(*)::int from game.catalog_collection_card k
+               where not exists (select 1 from game.catalog_step s where s.card_key = k.card_key)) as orphan,
+             (select array_agg(distinct unlock_kind order by unlock_kind) from game.catalog_collection) as kinds`;
+    expect(n).toEqual({ cols: 109, cards: 1172, orphan: 0, kinds: ['background', 'frame', 'title'] });
+  });
+
+  it('completar destrava uma vez só; Carta de Conquista desligada não deixa fechar', async () => {
+    const key = { tenantId: tenantA, programCountry: 'BR' };
+    const ids = ['test.colecao.a', 'test.colecao.b', 'test.colecao.c', 'test.colecao.d'];
+    for (const id of ids) {
+      await pg`insert into game.catalog_achievement (id, sport, category, family, rule, stepped, active, name)
+        values (${id}, null, 'participation', 'test', ${pg.json({ input: 'participation', action: 'poll' })}, false,
+                true, ${pg.json({ pt: id })})`;
+      await pg`insert into game.catalog_step (achievement_id, step, threshold, card_key) values (${id}, 1, 1, ${`${id}.1`})`;
+    }
+    await pg`insert into game.catalog_collection (id, name, unlock_kind, unlock_id) values
+      ('test.dupla', ${pg.json({ pt: 'Dupla' })}, 'title', 'title.test_dupla'),
+      ('test.travada', ${pg.json({ pt: 'Travada' })}, 'frame', 'frame.test_travada')`;
+    await pg`insert into game.catalog_collection_card (card_key, collection_id, rarity, name) values
+      ('test.colecao.a.1', 'test.dupla', 'common', ${pg.json({ pt: 'A' })}),
+      ('test.colecao.b.1', 'test.dupla', 'rare', ${pg.json({ pt: 'B' })}),
+      ('test.colecao.c.1', 'test.travada', 'common', ${pg.json({ pt: 'C' })}),
+      ('test.colecao.d.1', 'test.travada', 'legendary', ${pg.json({ pt: 'D' })})`;
+    try {
+      const p = await profile(tenantA);
+      const active = new Map((await activeAchievements(db, key)).map((a) => [a.id, a]));
+      const earn = (id: string) =>
+        db.transaction((tx) =>
+          applyAchievementProgress(tx, {
+            ...key,
+            profileId: p,
+            ruleVersion: 1,
+            season: '2026',
+            periods: ['2026-12', '2026'],
+            sourceEvent: `poll:${id}`,
+            matched: [active.get(id)!],
+          }),
+        );
+      const completed = async () =>
+        (
+          await pg<{ collection_id: string; unlock_id: string }[]>`
+            select collection_id, unlock_id from game.collection_completed
+             where tenant_id = ${tenantA} and profile_id = ${p} order by 1`
+        ).map((r) => `${r.collection_id}:${r.unlock_id}`);
+      await earn('test.colecao.a');
+      expect(await completed()).toEqual([]);
+      await earn('test.colecao.b');
+      expect(await completed()).toEqual(['test.dupla:title.test_dupla']);
+      const [row] = await pg<{ source_event: string; rule_version: number }[]>`
+        select source_event, rule_version from game.collection_completed
+         where tenant_id = ${tenantA} and profile_id = ${p} and collection_id = 'test.dupla'`;
+      expect(row).toEqual({ source_event: 'poll:test.colecao.b', rule_version: 1 });
+      // contar de novo a mesma Conquista não fecha de novo
+      await earn('test.colecao.b');
+      expect(await completed()).toEqual(['test.dupla:title.test_dupla']);
+
+      // o cliente desligou a D: mesmo com a Carta dela na mão, a Coleção não fecha
+      await earn('test.colecao.d');
+      await setGameAchievementEnabled(db, {
+        ...key,
+        achievementId: 'test.colecao.d',
+        enabled: false,
+        changedBy: 'test',
+      });
+      await earn('test.colecao.c');
+      expect(await completed()).toEqual(['test.dupla:title.test_dupla']);
+      const shelf = (await readFanCollections(db, { ...key, profileId: p })).filter((c) =>
+        c.collectionId.startsWith('test.'),
+      );
+      expect(
+        shelf.map((c) => ({
+          id: c.collectionId,
+          total: c.cardsTotal,
+          owned: c.cardsOwned,
+          completable: c.completable,
+          done: c.completedAt !== null,
+          silhouette: c.cards.filter((k) => !k.available).map((k) => k.cardKey),
+        })),
+      ).toEqual([
+        { id: 'test.dupla', total: 2, owned: 2, completable: true, done: true, silhouette: [] },
+        {
+          id: 'test.travada',
+          total: 2,
+          owned: 2,
+          completable: false,
+          done: false,
+          silhouette: ['test.colecao.d.1'],
+        },
+      ]);
+      // o cliente religou a D: a varredura fecha a Coleção que já estava completa, uma vez só
+      await setGameAchievementEnabled(db, {
+        ...key,
+        achievementId: 'test.colecao.d',
+        enabled: true,
+        changedBy: 'test',
+      });
+      expect(await reconcileCollections(db)).toBeGreaterThanOrEqual(1);
+      expect(await completed()).toEqual(['test.dupla:title.test_dupla', 'test.travada:frame.test_travada']);
+      await reconcileCollections(db);
+      expect(await completed()).toHaveLength(2);
+      const cards = await readFanCards(db, { ...key, profileId: p });
+      expect(cards.find((c) => c.cardKey === 'test.colecao.d.1')).toMatchObject({
+        rarity: 'legendary',
+        collectionId: 'test.travada',
+      });
+    } finally {
+      await pg`delete from game.catalog_collection where id like 'test.%'`;
+      await pg`delete from game.card_grant where card_key like 'test.colecao.%'`;
+      await pg`delete from game.step_grant where achievement_id like 'test.colecao.%'`;
+      await pg`delete from game.achievement_progress where achievement_id like 'test.colecao.%'`;
+      await pg`delete from game.program_achievement where achievement_id like 'test.colecao.%'`;
+      await pg`delete from game.catalog_achievement where id like 'test.colecao.%'`;
+    }
+  });
+});
+
+describe('trava com a curadoria (#1719)', () => {
+  it('o motor espera a curadoria e concede pelo limite novo, não pelo lido antes', async () => {
+    const key = { tenantId: tenantA, programCountry: 'BR' };
+    const p = await profile(tenantA);
+    const target = (await activeAchievements(db, key)).find(
+      (a) => a.thresholds[0] === 1 && (a.rule as { count?: unknown }).count === undefined,
+    );
+    expect(target).toBeDefined();
+    const apply = () =>
+      db.transaction((tx) =>
+        applyAchievementProgress(tx, {
+          ...key,
+          profileId: p,
+          ruleVersion: 1,
+          season: '2026',
+          periods: ['2026-11', '2026'],
+          sourceEvent: `trava:${p}`,
+          matched: [target!],
+        }),
+      );
+    let engine: Promise<unknown> | undefined;
+    try {
+      await pg.begin(async (cur) => {
+        await cur`select pg_advisory_xact_lock(hashtext('game.achievement'), hashtext(${target!.id}))`;
+        engine = apply();
+        // o motor fica esperando a trava enquanto a curadoria sobe o limite do 1º Degrau
+        await new Promise((r) => setTimeout(r, 300));
+        await cur`update game.catalog_step set threshold = 3 where achievement_id = ${target!.id} and step = 1`;
+      });
+      expect(await engine).toEqual([]);
+      const [row] = await pg<{ n: number }[]>`select count(*)::int as n from game.step_grant
+        where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${target!.id}`;
+      expect(row?.n).toBe(0);
+    } finally {
+      await engine?.catch(() => undefined);
+      await pg`update game.catalog_step set threshold = 1 where achievement_id = ${target!.id} and step = 1`;
+    }
   });
 });

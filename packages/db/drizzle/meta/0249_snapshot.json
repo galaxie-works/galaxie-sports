@@ -1,6 +1,6 @@
 {
   "id": "f2c9b5c3-3c04-493c-9c3b-8514d242a0cd",
-  "prevId": "e567687d-9258-48f6-adca-76b9f8e3a562",
+  "prevId": "dfd34036-1206-4c97-9826-df979ea045f2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20650,11 +20650,11 @@
         },
         "moderation_list_locale": {
           "name": "moderation_list_locale",
-          "value": "\"engage\".\"moderation_list\".\"locale\" in ('all', 'pt', 'es', 'en')"
+          "value": "locale in ('all', 'pt', 'es', 'en', 'es-AR', 'es-MX', 'es-CO', 'es-CL', 'es-PE', 'es-UY', 'es-EC')"
         },
         "moderation_list_domain_locale": {
           "name": "moderation_list_domain_locale",
-          "value": "\"engage\".\"moderation_list\".\"list\" not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or \"engage\".\"moderation_list\".\"locale\" = 'all'"
+          "value": "\"engage\".\"moderation_list\".\"list\" not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or \"engage\".\"moderation_list\".\"locale\" = 'all' or (\"engage\".\"moderation_list\".\"list\" = 'exceptions' and \"engage\".\"moderation_list\".\"locale\" like 'es-%')"
         },
         "moderation_list_tenant_exceptions": {
           "name": "moderation_list_tenant_exceptions",
@@ -25042,6 +25042,162 @@
       },
       "isRLSEnabled": false
     },
+    "chat.access_log": {
+      "name": "access_log",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_hold_until": {
+          "name": "legal_hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "access_log_profile_idx": {
+          "name": "access_log_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "access_log_purge_idx": {
+          "name": "access_log_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "access_log_tenant_id_tenant_id_fk": {
+          "name": "access_log_tenant_id_tenant_id_fk",
+          "tableFrom": "access_log",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "access_log_pkey": {
+          "name": "access_log_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "access_log_kind": {
+          "name": "access_log_kind",
+          "value": "kind in ('message', 'reaction')"
+        },
+        "access_log_user_agent": {
+          "name": "access_log_user_agent",
+          "value": "\"chat\".\"access_log\".\"user_agent\" is null or length(\"chat\".\"access_log\".\"user_agent\") <= 512"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "chat.game_message": {
       "name": "game_message",
       "schema": "chat",
@@ -25210,6 +25366,248 @@
         "guidelines_acceptance_version": {
           "name": "guidelines_acceptance_version",
           "value": "\"chat\".\"guidelines_acceptance\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.legal_export": {
+      "name": "legal_export",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_ref": {
+          "name": "case_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authority": {
+          "name": "authority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "hold_until": {
+          "name": "hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exported_rows": {
+          "name": "exported_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_by": {
+          "name": "generated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "legal_export_status_idx": {
+          "name": "legal_export_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "legal_export_profile_idx": {
+          "name": "legal_export_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "legal_export_purge_idx": {
+          "name": "legal_export_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "legal_export_tenant_id_tenant_id_fk": {
+          "name": "legal_export_tenant_id_tenant_id_fk",
+          "tableFrom": "legal_export",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "legal_export_pkey": {
+          "name": "legal_export_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "legal_export_status": {
+          "name": "legal_export_status",
+          "value": "status in ('pending', 'delivered', 'rejected')"
+        },
+        "legal_export_case_ref": {
+          "name": "legal_export_case_ref",
+          "value": "length(\"chat\".\"legal_export\".\"case_ref\") between 1 and 120"
+        },
+        "legal_export_authority": {
+          "name": "legal_export_authority",
+          "value": "length(\"chat\".\"legal_export\".\"authority\") between 1 and 200"
+        },
+        "legal_export_note": {
+          "name": "legal_export_note",
+          "value": "\"chat\".\"legal_export\".\"note\" is null or length(\"chat\".\"legal_export\".\"note\") <= 1000"
+        },
+        "legal_export_decision_note": {
+          "name": "legal_export_decision_note",
+          "value": "\"chat\".\"legal_export\".\"decision_note\" is null or length(\"chat\".\"legal_export\".\"decision_note\") <= 1000"
+        },
+        "legal_export_period": {
+          "name": "legal_export_period",
+          "value": "\"chat\".\"legal_export\".\"period_from\" < \"chat\".\"legal_export\".\"period_to\""
         }
       },
       "isRLSEnabled": false
@@ -25661,6 +26059,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "report_at": {
+          "name": "report_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "messages": {
+          "name": "messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_messages": {
+          "name": "held_messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "writers": {
+          "name": "writers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reactions": {
+          "name": "reactions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moments": {
+          "name": "moments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -25723,6 +26157,10 @@
         "room_stats_counts": {
           "name": "room_stats_counts",
           "value": "\"chat\".\"room_stats\".\"peak_connections\" >= 0 and \"chat\".\"room_stats\".\"overflow_connections\" >= 0"
+        },
+        "room_stats_report_counts": {
+          "name": "room_stats_report_counts",
+          "value": "coalesce(\"chat\".\"room_stats\".\"messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"held_messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"writers\", 0) >= 0"
         }
       },
       "isRLSEnabled": false
@@ -29895,6 +30333,272 @@
       },
       "isRLSEnabled": false
     },
+    "game.catalog_collection": {
+      "name": "catalog_collection",
+      "schema": "game",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "unlock_kind": {
+          "name": "unlock_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_id": {
+          "name": "unlock_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_collection_id": {
+          "name": "catalog_collection_id",
+          "value": "\"game\".\"catalog_collection\".\"id\" ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$' and length(\"game\".\"catalog_collection\".\"id\") <= 80"
+        },
+        "catalog_collection_unlock_kind": {
+          "name": "catalog_collection_unlock_kind",
+          "value": "unlock_kind in ('frame', 'background', 'title')"
+        },
+        "catalog_collection_unlock_id": {
+          "name": "catalog_collection_unlock_id",
+          "value": "length(\"game\".\"catalog_collection\".\"unlock_id\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.catalog_collection_card": {
+      "name": "catalog_collection_card",
+      "schema": "game",
+      "columns": {
+        "card_key": {
+          "name": "card_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "collection_id": {
+          "name": "collection_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rarity": {
+          "name": "rarity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flavor": {
+          "name": "flavor",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "catalog_collection_card_collection_idx": {
+          "name": "catalog_collection_card_collection_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_collection_card_collection_id_catalog_collection_id_fk": {
+          "name": "catalog_collection_card_collection_id_catalog_collection_id_fk",
+          "tableFrom": "catalog_collection_card",
+          "tableTo": "catalog_collection",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_collection_card_rarity": {
+          "name": "catalog_collection_card_rarity",
+          "value": "rarity in ('common', 'special', 'rare', 'historic', 'legendary')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.catalog_cosmetic": {
+      "name": "catalog_cosmetic",
+      "schema": "game",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_kind": {
+          "name": "unlock_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_ref": {
+          "name": "unlock_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_step": {
+          "name": "unlock_step",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "animated": {
+          "name": "animated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_cosmetic_id": {
+          "name": "catalog_cosmetic_id",
+          "value": "\"game\".\"catalog_cosmetic\".\"id\" ~ '^(frame|background|title)[.][a-z0-9_.]+$' and length(\"game\".\"catalog_cosmetic\".\"id\") <= 80"
+        },
+        "catalog_cosmetic_kind": {
+          "name": "catalog_cosmetic_kind",
+          "value": "kind in ('frame', 'background', 'title')"
+        },
+        "catalog_cosmetic_id_kind": {
+          "name": "catalog_cosmetic_id_kind",
+          "value": "split_part(\"game\".\"catalog_cosmetic\".\"id\", '.', 1) = \"game\".\"catalog_cosmetic\".\"kind\""
+        },
+        "catalog_cosmetic_unlock_kind": {
+          "name": "catalog_cosmetic_unlock_kind",
+          "value": "unlock_kind in ('level', 'collection', 'achievement')"
+        },
+        "catalog_cosmetic_unlock_step": {
+          "name": "catalog_cosmetic_unlock_step",
+          "value": "(\"game\".\"catalog_cosmetic\".\"unlock_kind\" = 'achievement') = (\"game\".\"catalog_cosmetic\".\"unlock_step\" is not null) and coalesce(\"game\".\"catalog_cosmetic\".\"unlock_step\", 1) between 1 and 5"
+        },
+        "catalog_cosmetic_level": {
+          "name": "catalog_cosmetic_level",
+          "value": "\"game\".\"catalog_cosmetic\".\"unlock_kind\" <> 'level' or \"game\".\"catalog_cosmetic\".\"unlock_ref\" ~ '^([1-9]|10)$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "game.catalog_revision": {
       "name": "catalog_revision",
       "schema": "game",
@@ -30119,6 +30823,321 @@
         "catalog_step_bonus": {
           "name": "catalog_step_bonus",
           "value": "\"game\".\"catalog_step\".\"bonus_points\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.collection_completed": {
+      "name": "collection_completed",
+      "schema": "game",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_country": {
+          "name": "program_country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "collection_id": {
+          "name": "collection_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_kind": {
+          "name": "unlock_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlock_id": {
+          "name": "unlock_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_event": {
+          "name": "source_event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "collection_completed_tenant_id_tenant_id_fk": {
+          "name": "collection_completed_tenant_id_tenant_id_fk",
+          "tableFrom": "collection_completed",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "collection_completed_profile_fk": {
+          "name": "collection_completed_profile_fk",
+          "tableFrom": "collection_completed",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "collection_completed_program_fk": {
+          "name": "collection_completed_program_fk",
+          "tableFrom": "collection_completed",
+          "tableTo": "program",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "tenant_id",
+            "program_country"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "program_country"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "collection_completed_rule_version_fk": {
+          "name": "collection_completed_rule_version_fk",
+          "tableFrom": "collection_completed",
+          "tableTo": "rule_version",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "tenant_id",
+            "program_country",
+            "rule_version"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "program_country",
+            "version"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_completed_pkey": {
+          "name": "collection_completed_pkey",
+          "columns": [
+            "tenant_id",
+            "program_country",
+            "profile_id",
+            "collection_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_completed_unlock_kind": {
+          "name": "collection_completed_unlock_kind",
+          "value": "unlock_kind in ('frame', 'background', 'title')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "game.cosmetic_equip": {
+      "name": "cosmetic_equip",
+      "schema": "game",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_country": {
+          "name": "program_country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "frame_id": {
+          "name": "frame_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "background_id": {
+          "name": "background_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title_id": {
+          "name": "title_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cosmetic_equip_tenant_id_tenant_id_fk": {
+          "name": "cosmetic_equip_tenant_id_tenant_id_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cosmetic_equip_frame_id_catalog_cosmetic_id_fk": {
+          "name": "cosmetic_equip_frame_id_catalog_cosmetic_id_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "catalog_cosmetic",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "frame_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cosmetic_equip_background_id_catalog_cosmetic_id_fk": {
+          "name": "cosmetic_equip_background_id_catalog_cosmetic_id_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "catalog_cosmetic",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "background_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cosmetic_equip_title_id_catalog_cosmetic_id_fk": {
+          "name": "cosmetic_equip_title_id_catalog_cosmetic_id_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "catalog_cosmetic",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "title_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cosmetic_equip_profile_fk": {
+          "name": "cosmetic_equip_profile_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cosmetic_equip_program_fk": {
+          "name": "cosmetic_equip_program_fk",
+          "tableFrom": "cosmetic_equip",
+          "tableTo": "program",
+          "schemaTo": "game",
+          "columnsFrom": [
+            "tenant_id",
+            "program_country"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "program_country"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cosmetic_equip_pkey": {
+          "name": "cosmetic_equip_pkey",
+          "columns": [
+            "tenant_id",
+            "program_country",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cosmetic_equip_frame": {
+          "name": "cosmetic_equip_frame",
+          "value": "\"game\".\"cosmetic_equip\".\"frame_id\" is null or \"game\".\"cosmetic_equip\".\"frame_id\" like 'frame.%'"
+        },
+        "cosmetic_equip_background": {
+          "name": "cosmetic_equip_background",
+          "value": "\"game\".\"cosmetic_equip\".\"background_id\" is null or \"game\".\"cosmetic_equip\".\"background_id\" like 'background.%'"
+        },
+        "cosmetic_equip_title": {
+          "name": "cosmetic_equip_title",
+          "value": "\"game\".\"cosmetic_equip\".\"title_id\" is null or \"game\".\"cosmetic_equip\".\"title_id\" like 'title.%'"
         }
       },
       "isRLSEnabled": false
@@ -35248,134 +36267,6 @@
       },
       "isRLSEnabled": false
     },
-    "community.trivia_answer": {
-      "name": "trivia_answer",
-      "schema": "community",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "question_id": {
-          "name": "question_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile_id": {
-          "name": "profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "option_index": {
-          "name": "option_index",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "correct": {
-          "name": "correct",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "trivia_answer_created_idx": {
-          "name": "trivia_answer_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"community\".\"trivia_answer\".\"correct\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "trivia_answer_tenant_id_tenant_id_fk": {
-          "name": "trivia_answer_tenant_id_tenant_id_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "tenant",
-          "schemaTo": "api",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "trivia_answer_question_fk": {
-          "name": "trivia_answer_question_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "trivia_question",
-          "schemaTo": "community",
-          "columnsFrom": [
-            "tenant_id",
-            "question_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "trivia_answer_profile_fk": {
-          "name": "trivia_answer_profile_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "profile",
-          "schemaTo": "fan",
-          "columnsFrom": [
-            "tenant_id",
-            "profile_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "trivia_answer_pkey": {
-          "name": "trivia_answer_pkey",
-          "columns": [
-            "tenant_id",
-            "question_id",
-            "profile_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "trivia_answer_option": {
-          "name": "trivia_answer_option",
-          "value": "\"community\".\"trivia_answer\".\"option_index\" between 0 and 3"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "community.trivia_question": {
       "name": "trivia_question",
       "schema": "community",
@@ -35628,6 +36519,134 @@
         "trivia_question_published": {
           "name": "trivia_question_published",
           "value": "(\"community\".\"trivia_question\".\"status\" = 'draft') = (\"community\".\"trivia_question\".\"published_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "community.trivia_answer": {
+      "name": "trivia_answer",
+      "schema": "community",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_index": {
+          "name": "option_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correct": {
+          "name": "correct",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "trivia_answer_created_idx": {
+          "name": "trivia_answer_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"community\".\"trivia_answer\".\"correct\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "trivia_answer_tenant_id_tenant_id_fk": {
+          "name": "trivia_answer_tenant_id_tenant_id_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trivia_answer_question_fk": {
+          "name": "trivia_answer_question_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "trivia_question",
+          "schemaTo": "community",
+          "columnsFrom": [
+            "tenant_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trivia_answer_profile_fk": {
+          "name": "trivia_answer_profile_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "trivia_answer_pkey": {
+          "name": "trivia_answer_pkey",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "trivia_answer_option": {
+          "name": "trivia_answer_option",
+          "value": "\"community\".\"trivia_answer\".\"option_index\" between 0 and 3"
         }
       },
       "isRLSEnabled": false

@@ -95,6 +95,18 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.incidents.sequence': 'core.event_incident.sequence',
   'event.incidents.participant_id': 'core.event_incident.participant_id',
   'event.incidents.person_id': 'core.event_incident.person_id',
+  'football.detail.statistics':
+    'core.football_fixture.detail -> statistics[] (por time, summary.teams para o lado)',
+  'football.detail.statistics.Goalkeeper Saves':
+    "core.football_fixture.detail -> statistics[].statistics[type = 'Goalkeeper Saves']",
+  'football.detail.statistics.Ball Possession':
+    "core.football_fixture.detail -> statistics[].statistics[type = 'Ball Possession']",
+  'football.detail.players.games.rating':
+    'core.football_fixture.detail -> players[].players[].statistics[0].games.rating',
+  'football.detail.players.games.minutes':
+    'core.football_fixture.detail -> players[].players[].statistics[0].games.minutes',
+  'football.detail.players.goals.saves':
+    'core.football_fixture.detail -> players[].players[].statistics[0].goals.saves',
   'race.detail.results.position': "core.sport_event_detail.detail -> results[].position (kind = 'race')",
   'race.detail.results.grid': "core.sport_event_detail.detail -> results[].grid (kind = 'race')",
   'race.detail.results.pits': "core.sport_event_detail.detail -> results[].pits (kind = 'race')",
@@ -113,7 +125,7 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
 
 /** Chaves de regra que o motor de hoje (`ruleMatches` do `@galaxie/game-rules`) sabe contar, por entrada. */
 const ENGINE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'predicted', 'where', 'count']),
   participation: new Set(['input', 'action', 'where', 'count']),
 };
 
@@ -128,7 +140,7 @@ const COUNT_DISTINCT = new Set([
   'month',
   'weekday',
 ]);
-const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction']);
+const COUNT_STREAK = new Set(['round', 'game', 'day', 'prediction', 'event']);
 
 const countGap = (count: unknown): string[] => {
   if (count === undefined) return [];
@@ -152,15 +164,18 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
   'favorite_playing',
   'local_hour',
   'weekday',
+  'competition',
 ]);
 
 const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
 const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const whereStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const WHERE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O valor da chave tem o formato que `whereSupported` aceita? Mesmo critério do motor, chave a chave. */
 const whereValueOk = (k: string, v: unknown): boolean => {
   if (k === 'sport' || k === 'competition_type' || k === 'stage') return whereStrings(v);
+  if (k === 'competition') return whereStrings(v) && v.length > 0 && v.every((id) => WHERE_UUID.test(id));
   if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
   if (k === 'derby' || k === 'favorite_playing') return v === true;
   if (k === 'local_hour') {
@@ -208,6 +223,9 @@ const MOMENT_FACTS_IN_ENGINE: ReadonlySet<string> = new Set([
   'baseball.no_hitter',
   'race.result',
   'fight.result',
+  // #1284: estatística do futebol (football_fixture.detail)
+  'football.team_stat',
+  'football.player_stat',
 ]);
 const MOMENT_KEYS: ReadonlySet<string> = new Set(['input', 'fact', 'params', 'presence', 'where']);
 
@@ -367,4 +385,143 @@ export function catalogImportSummary(entries: readonly CatalogFileEntry[]) {
     activeInDb: plan.filter((p) => p.active).length,
     heldByEngine: [...byReason.entries()].sort((a, b) => b[1] - a[1]),
   };
+}
+
+/** Coleção em `cartas/colecoes.json` (#1281). */
+export interface CatalogFileCollection {
+  id: string;
+  sport: string | null;
+  name: I18n;
+  description: I18n;
+  cards: string[];
+  /** Um cosmético só: `{ "frame": "frame.x" }`, `{ "background": "bg.x" }` ou `{ "title": "title.x" }`. */
+  unlock: Record<string, string>;
+}
+
+/** Carta em `cartas/<esporte>.json` (#1281); a arte e o prompt ficam fora do banco. */
+export interface CatalogFileCard {
+  card_key: string;
+  collection: string;
+  rarity: string;
+  name: I18n;
+  flavor?: I18n;
+}
+
+const COSMETIC_KINDS: ReadonlySet<string> = new Set(['frame', 'background', 'title']);
+const CARD_RARITIES: ReadonlySet<string> = new Set(['common', 'special', 'rare', 'historic', 'legendary']);
+
+/**
+ * SQL das Coleções (#1281): `game.catalog_collection` e `game.catalog_collection_card`, com `ON CONFLICT DO NOTHING`
+ * (rodar duas vezes não muda nada). Recusa Carta sem Coleção ou em duas, Coleção com Carta que não existe, raridade
+ * desconhecida e destrave que não seja um único cosmético (moldura, fundo ou título).
+ */
+export function collectionImportSql(
+  collections: readonly CatalogFileCollection[],
+  cards: readonly CatalogFileCard[],
+): string {
+  const errors: string[] = [];
+  const byKey = new Map(cards.map((c) => [c.card_key, c]));
+  if (byKey.size !== cards.length) errors.push('Carta repetida nos arquivos de cartas.');
+  const seen = new Map<string, string>();
+  for (const col of collections) {
+    const kinds = Object.keys(col.unlock ?? {});
+    if (kinds.length !== 1 || !COSMETIC_KINDS.has(kinds[0]!) || !col.unlock[kinds[0]!])
+      errors.push(`${col.id}: destrave precisa ser um cosmético só (frame, background ou title).`);
+    if (!col.cards.length) errors.push(`${col.id}: Coleção sem Carta.`);
+    for (const k of col.cards) {
+      const card = byKey.get(k);
+      if (!card) errors.push(`${col.id}: Carta ${k} não existe.`);
+      else if (card.collection !== col.id)
+        errors.push(`${col.id}: Carta ${k} diz ser da Coleção ${card.collection}.`);
+      if (seen.has(k)) errors.push(`${k}: Carta em duas Coleções (${seen.get(k)} e ${col.id}).`);
+      seen.set(k, col.id);
+    }
+  }
+  for (const c of cards) {
+    if (!CARD_RARITIES.has(c.rarity)) errors.push(`${c.card_key}: raridade ${c.rarity} desconhecida.`);
+    if (!seen.has(c.card_key)) errors.push(`${c.card_key}: Carta fora de qualquer Coleção.`);
+  }
+  if (errors.length) throw new CatalogImportError(errors.join('\n'));
+
+  const cols = [...collections].sort((a, b) => a.id.localeCompare(b.id));
+  const colRows = cols.map((c) => {
+    const [kind, id] = Object.entries(c.unlock)[0]!;
+    return `  (${q(c.id)}, ${qn(c.sport)}, ${json(c.name)}, ${json(c.description)}, ${q(kind)}, ${q(id)})`;
+  });
+  const cardRows = cols.flatMap((c) =>
+    [...c.cards].sort().map((k) => {
+      const card = byKey.get(k)!;
+      return `  (${q(k)}, ${q(c.id)}, ${q(card.rarity)}, ${json(card.name)}, ${json(card.flavor ?? {})})`;
+    }),
+  );
+  return (
+    [
+      `INSERT INTO "game"."catalog_collection" ("id", "sport", "name", "description", "unlock_kind", "unlock_id")\nVALUES\n` +
+        `${colRows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;`,
+      `INSERT INTO "game"."catalog_collection_card" ("card_key", "collection_id", "rarity", "name", "flavor")\nVALUES\n` +
+        `${cardRows.join(',\n')}\nON CONFLICT ("card_key") DO NOTHING;`,
+    ].join('\n--> statement-breakpoint\n') + '\n'
+  );
+}
+
+/** Um cosmético dos arquivos `cosmeticos/molduras.json`, `fundos.json` e `titulos.json` (#1282). */
+export interface CatalogFileCosmetic {
+  id: string;
+  name: I18n;
+  unlock: { level?: number; collection?: string; achievement?: string; step?: number };
+  animated: boolean;
+}
+
+/**
+ * SQL dos cosméticos (#1282) para `game.catalog_cosmetic`. Recusa destrave fora de Nível, Coleção ou Conquista com
+ * Degrau, Coleção que não existe e Coleção que aponta para um cosmético que não está nos arquivos.
+ */
+export function cosmeticImportSql(
+  cosmetics: readonly CatalogFileCosmetic[],
+  collections: readonly CatalogFileCollection[],
+): string {
+  const errors: string[] = [];
+  const ids = new Set(cosmetics.map((c) => c.id));
+  if (ids.size !== cosmetics.length) errors.push('Cosmético repetido nos arquivos.');
+  const colIds = new Set(collections.map((c) => c.id));
+  const rows: string[] = [];
+  for (const c of [...cosmetics].sort((a, b) => a.id.localeCompare(b.id))) {
+    const kind = c.id.split('.')[0]!;
+    if (!COSMETIC_KINDS.has(kind)) errors.push(`${c.id}: tipo ${kind} desconhecido.`);
+    const keys = Object.keys(c.unlock ?? {})
+      .sort()
+      .join('+');
+    let unlock: [string, string, number | null] | null = null;
+    if (keys === 'level' && Number.isInteger(c.unlock.level) && c.unlock.level! >= 1 && c.unlock.level! <= 10)
+      unlock = ['level', String(c.unlock.level), null];
+    else if (keys === 'collection' && c.unlock.collection) {
+      if (!colIds.has(c.unlock.collection))
+        errors.push(`${c.id}: Coleção ${c.unlock.collection} não existe.`);
+      unlock = ['collection', c.unlock.collection, null];
+    } else if (
+      keys === 'achievement+step' &&
+      c.unlock.achievement &&
+      Number.isInteger(c.unlock.step) &&
+      c.unlock.step! >= 1 &&
+      c.unlock.step! <= 5
+    )
+      unlock = ['achievement', c.unlock.achievement, c.unlock.step!];
+    if (!unlock) {
+      errors.push(`${c.id}: destrave precisa ser level, collection ou achievement + step.`);
+      continue;
+    }
+    rows.push(
+      `  (${q(c.id)}, ${q(kind)}, ${json(c.name)}, ${q(unlock[0])}, ${q(unlock[1])}, ${unlock[2] ?? 'NULL'}, ${c.animated ? 'true' : 'false'})`,
+    );
+  }
+  for (const col of collections) {
+    const [, target] = Object.entries(col.unlock)[0] ?? [];
+    if (target && !ids.has(target))
+      errors.push(`${col.id}: destrava ${target}, que não está nos cosméticos.`);
+  }
+  if (errors.length) throw new CatalogImportError(errors.join('\n'));
+  return (
+    `INSERT INTO "game"."catalog_cosmetic" ("id", "kind", "name", "unlock_kind", "unlock_ref", "unlock_step", "animated")\nVALUES\n` +
+    `${rows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;\n`
+  );
 }

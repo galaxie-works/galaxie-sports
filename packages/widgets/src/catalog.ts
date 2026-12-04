@@ -33,7 +33,6 @@ import type { CountdownProps } from './widgets/countdown.js';
 import type { LiveChatProps } from './widgets/live-chat.js';
 import type { AchievementShelfProps } from './widgets/achievement-shelf.js';
 import type { CardAlbumProps } from './widgets/card-album.js';
-import type { CommunityFeedProps } from './widgets/community-feed.js';
 import type { CampaignBoardProps } from './widgets/campaign-board.js';
 import type { TeamSquadProps } from './widgets/team-squad.js';
 import type { PlayerProfileProps } from './widgets/player-profile.js';
@@ -97,7 +96,6 @@ export interface WidgetPropsByKind {
   live_chat: LiveChatProps;
   fan_achievements: AchievementShelfProps;
   fan_cards: CardAlbumProps;
-  community_feed: CommunityFeedProps;
   fan_campaigns: CampaignBoardProps;
 }
 
@@ -151,7 +149,6 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'LiveChat'
     | 'AchievementShelf'
     | 'CardAlbum'
-    | 'CommunityFeed'
     | 'CampaignBoard';
   /** Componente que o arquivo instalado pelo registry exporta (com provider e tema embutidos). */
   registryComponent: string;
@@ -202,6 +199,7 @@ export const STAKES_SPORTS = [
   'handball',
   'rugby',
   'american-football',
+  'baseball',
 ] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
@@ -1133,23 +1131,6 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     optionalProps: ['sport', 'show'],
     exampleProps: {},
     // não segue o ao vivo do jogo: relê as Cartas sozinho a cada 5 min (a Carta sai com o Degrau, no definitivo)
-    polling: false,
-    sports: [],
-  },
-  community_feed: {
-    kind: 'community_feed',
-    component: 'CommunityFeed',
-    registryComponent: 'GalaxieCommunityFeed',
-    name: { 'pt-BR': 'Comunidade', es: 'Comunidad', en: 'Community' },
-    description: {
-      'pt-BR':
-        'A Comunidade do time, campeonato, atleta ou esporte da página: o torcedor entra, aceita os termos, lê o Feed, publica, curte, comenta e denuncia. O Voluntário modera ali mesmo. Precisa do login do torcedor.',
-      es: 'La Comunidad del equipo, torneo, atleta o deporte de la página: el hincha se une, acepta los términos, lee el feed, publica, da me gusta, comenta y denuncia. El voluntario modera ahí mismo. Requiere la sesión del hincha.',
-      en: "The Community of the page's team, competition, athlete or sport: fans join, accept the terms, read the feed, post, like, comment and report. Volunteers moderate right there. Needs the fan's sign-in.",
-    },
-    requiredProps: [],
-    optionalProps: ['communityId', 'teamId', 'competitionId', 'personId', 'sport', 'height', 'showComposer'],
-    exampleProps: { communityId: PREVIEW_IDS.community },
     polling: false,
     sports: [],
   },

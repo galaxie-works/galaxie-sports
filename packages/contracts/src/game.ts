@@ -177,12 +177,24 @@ export const FanAchievements = z
   .meta({ id: 'FanAchievements' });
 export type FanAchievements = z.infer<typeof FanAchievements>;
 
+const CardRarity = z
+  .enum(['common', 'special', 'rare', 'historic', 'legendary'])
+  .meta({ description: 'Card rarity in the Catalog: Common, Special, Rare, Historic or Legendary.' });
+
 const FanCardView = z.object({
   card_key: z.string(),
   achievement_id: z.string(),
   season: z.string(),
   step: z.number().int(),
   granted_at: z.string(),
+  rarity: CardRarity.nullable().optional().meta({
+    description: 'Catalog rarity. Null on a Card for one of your own Achievements, outside the Collections.',
+  }),
+  collection_id: z
+    .string()
+    .nullable()
+    .optional()
+    .meta({ description: "The Card's Collection in the Catalog." }),
 });
 
 export const FanCards = z
@@ -194,6 +206,130 @@ export const FanCards = z
   })
   .meta({ id: 'FanCards' });
 export type FanCards = z.infer<typeof FanCards>;
+
+const I18nText = z.object({
+  pt: z.string().optional(),
+  es: z.string().optional(),
+  en: z.string().optional(),
+});
+
+const FanCollectionView = z.object({
+  collection_id: z.string().meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+  sport: z.string().nullable().meta({ description: 'Null = a Collection shared by every sport.' }),
+  name: I18nText,
+  description: I18nText,
+  unlock: z
+    .object({ kind: z.enum(['frame', 'background', 'title']), id: z.string() })
+    .meta({ description: 'The cosmetic that completing the Collection unlocks, once.' }),
+  cards_total: z.number().int(),
+  cards_owned: z.number().int(),
+  completable: z.boolean().meta({
+    description:
+      'Every Achievement behind the Cards is on in the program. While one is off, the Collection does not ' +
+      'complete until it comes back.',
+  }),
+  completed_at: z.string().nullable(),
+  cards: z.array(
+    z.object({
+      card_key: z.string(),
+      rarity: CardRarity,
+      owned: z.boolean(),
+      available: z.boolean().meta({
+        description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+      }),
+    }),
+  ),
+});
+
+export const FanCollectionsQuery = z.object({
+  sport: z.string().min(1).max(40).optional().meta({
+    description: "Only the sport's Collections, plus the ones shared by every sport.",
+  }),
+});
+export type FanCollectionsQuery = z.infer<typeof FanCollectionsQuery>;
+
+export const FanCollections = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      collections: z.array(FanCollectionView),
+    }),
+  })
+  .meta({ id: 'FanCollections' });
+export type FanCollections = z.infer<typeof FanCollections>;
+
+const COSMETIC_KINDS = ['frame', 'background', 'title'] as const;
+const CosmeticId = z.string().min(3).max(80);
+
+const FanCosmeticView = z.object({
+  id: z.string().meta({ description: 'Stable cosmetic ID (`frame.cageside`, `title.a_game_a_day`).' }),
+  kind: z.enum(COSMETIC_KINDS).meta({ description: 'Avatar frame, Profile background or title.' }),
+  name: I18nText,
+  animated: z.boolean().meta({
+    description:
+      'Animated frame on the Profile. Chat, Ranking and `prefers-reduced-motion` show the static version.',
+  }),
+  unlock: z
+    .object({
+      kind: z.enum(['level', 'collection', 'achievement']),
+      ref: z.string().meta({ description: 'The Level (as text), the Collection ID or the Achievement ID.' }),
+      step: z
+        .number()
+        .int()
+        .min(1)
+        .max(5)
+        .nullable()
+        .meta({ description: 'Achievement Step; null for the others.' }),
+    })
+    .meta({ description: 'What unlocks it. Nothing is for sale.' }),
+  owned: z.boolean(),
+  equipped: z.boolean(),
+});
+
+const FanEquippedView = z
+  .object({
+    frame: z.string().nullable(),
+    background: z.string().nullable(),
+    title: z.string().nullable(),
+  })
+  .meta({ id: 'FanEquippedCosmetics' });
+
+export const FanCosmeticsQuery = z.object({
+  kind: z.enum(COSMETIC_KINDS).optional().meta({ description: 'Only one kind of cosmetic.' }),
+});
+export type FanCosmeticsQuery = z.infer<typeof FanCosmeticsQuery>;
+
+export const FanCosmetics = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      equipped: FanEquippedView,
+      cosmetics: z.array(FanCosmeticView),
+    }),
+  })
+  .meta({ id: 'FanCosmetics' });
+export type FanCosmetics = z.infer<typeof FanCosmetics>;
+
+export const FanEquipCosmeticsBody = z
+  .object({
+    frame: CosmeticId.nullable().optional(),
+    background: CosmeticId.nullable().optional(),
+    title: CosmeticId.nullable().optional(),
+  })
+  .refine(
+    (b) => b.frame !== undefined || b.background !== undefined || b.title !== undefined,
+    'nada para mudar',
+  )
+  .meta({
+    id: 'FanEquipCosmeticsBody',
+    description: 'ID to equip, null to remove; a missing field stays as it is.',
+  });
+export type FanEquipCosmeticsBody = z.infer<typeof FanEquipCosmeticsBody>;
+
+export const FanEquippedCosmetics = z
+  .object({ data: z.object({ program_country: z.string(), equipped: FanEquippedView }) })
+  .meta({ id: 'FanEquippedCosmeticsResponse' });
+export type FanEquippedCosmetics = z.infer<typeof FanEquippedCosmetics>;
 
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
@@ -568,6 +704,48 @@ export const gamePaths: ZodOpenApiPathsObject = {
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanCards) }, ...common },
+    },
+  },
+  '/v1/fans/me/collections': {
+    get: {
+      summary: 'My Collections',
+      description:
+        "The Catalog's Card Collections with the Cards the fan holds. Completing a Collection unlocks a cosmetic " +
+        '(frame, background or title) once; there is no trading or buying. A Card whose Achievement is off in the ' +
+        'program comes with `available: false`, and its Collection does not complete.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCollectionsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCollections) }, ...common },
+    },
+  },
+  '/v1/fans/me/cosmetics': {
+    get: {
+      summary: 'My cosmetics',
+      description:
+        "The fan's locker: Catalog frames, backgrounds and titles, with what is unlocked, what unlocks each one " +
+        '(Level, completed Collection or Achievement Step) and what is equipped. Everything is earned; nothing is for sale.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCosmeticsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCosmetics) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/cosmetics': {
+    put: {
+      summary: 'Equip cosmetics',
+      description:
+        'Equips a frame, a background and a title (one of each), or removes one with null. Only accepts an unlocked ' +
+        "cosmetic of the field's kind. Changing is free.",
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanEquipCosmeticsBody) },
+      responses: {
+        '200': { description: 'Equipped cosmetics', content: json(FanEquippedCosmetics) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem('Unknown cosmetic, of another kind or not unlocked yet (CONFLICT)'),
+        ...common,
+      },
     },
   },
   '/v1/rankings/{period}/me': {

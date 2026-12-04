@@ -28,6 +28,8 @@ export const FOOTBALL_MOMENT_FACTS = [
   'football.var_goal_disallowed',
   'football.comeback',
   'football.result',
+  'football.team_stat',
+  'football.player_stat',
 ] as const;
 export type FootballMomentFact = (typeof FOOTBALL_MOMENT_FACTS)[number];
 
@@ -97,6 +99,51 @@ export interface FootballMatch {
   fight?: { wonType: string | null; round: number | null; minute: string | null } | null;
   /** Horário marcado: o `1H` observado só vale como início do jogo até 30 min depois dele. */
   startsAt?: Date | null;
+  /**
+   * Futebol (#1284): estatística por time (`football_fixture.detail.statistics`, código estável de
+   * `TEAM_STAT_CODES`) e por jogador (`detail.players`, `PLAYER_STAT_CODES`), cada um com o lado (`home`/`away`).
+   */
+  footballStats?: FootballStats | null;
+}
+
+/** Códigos de estatística de time que o fato `football.team_stat` lê (os de `@galaxie/providers`). */
+export const TEAM_STAT_CODES = Object.freeze([
+  'possession_pct',
+  'shots_total',
+  'shots_on_goal',
+  'shots_off_goal',
+  'shots_blocked',
+  'shots_inside_box',
+  'shots_outside_box',
+  'xg',
+  'passes_total',
+  'passes_accurate',
+  'pass_accuracy_pct',
+  'corners',
+  'fouls',
+  'offsides',
+  'yellow_cards',
+  'red_cards',
+  'saves',
+] as const);
+
+/** Códigos de estatística de jogador que o fato `football.player_stat` lê. */
+export const PLAYER_STAT_CODES = Object.freeze([
+  'rating',
+  'minutes',
+  'goals',
+  'assists',
+  'saves',
+  'shots_total',
+  'shots_on',
+  'passes_key',
+  'tackles',
+  'penalty_saved',
+] as const);
+
+export interface FootballStats {
+  teams: { side: string; stats: Record<string, number> }[];
+  players: { side: string; stats: Record<string, number> }[];
 }
 
 /** O jogo encerrado como o motor de momento lê, em qualquer esporte (#1278). */
@@ -149,6 +196,8 @@ const PARAMS: Readonly<Record<FootballMomentFact, ReadonlySet<string>>> = {
     'total_min',
     'scoreless',
   ]),
+  'football.team_stat': new Set(['team', 'stat', 'min', 'max', 'outcome', 'clean_sheet']),
+  'football.player_stat': new Set(['team', 'stat', 'min', 'max', 'min_minutes']),
 };
 
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
@@ -185,7 +234,18 @@ const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
   sets: oneOf('3-0', '3-1', '3-2'),
   period_sweep: isBool,
   trailing_by_min: (v) => isNum(v) && (v as number) >= 1,
-  at: oneOf('any', 'last_regular'),
+  at: oneOf('any', 'last_regular', 'before_last'),
+  team_points_min: isNum,
+  opponent_points_max: isNum,
+  total_max: isNum,
+  overtimes_min: (v) => isNum(v) && (v as number) >= 1,
+  walk_off: isBool,
+  stat: oneOf('hits', 'errors', 'goals', 'behinds'),
+  min: (v) => isNum(v) && (v as number) >= 0,
+  max: (v) => isNum(v) && (v as number) >= 0,
+  round_min: isNum,
+  min_minutes: (v) => Number.isInteger(v) && (v as number) >= 0,
+  of: oneOf('team', 'opponent'),
   points_min: isNum,
   position_max: isNum,
   places_gained_min: isNum,
@@ -205,6 +265,17 @@ const periodValue = (fact: string) =>
     ? oneOf('1H', '2H', 'ET')
     : (v: unknown) => typeof v === 'string' && /^(any|last|[qphis]\d{1,2}|ot\d?|so|extra)$/.test(v);
 
+/** `stat` muda de sentido por fato: parcial do placar (`score.breakdown`) ou estatística do futebol (#1284). */
+const statValue = (fact: string) =>
+  fact === 'football.team_stat'
+    ? oneOf(...TEAM_STAT_CODES)
+    : fact === 'football.player_stat'
+      ? oneOf(...PLAYER_STAT_CODES)
+      : PARAM_VALUE.stat!;
+
+const paramValue = (fact: string, key: string) =>
+  key === 'period' ? periodValue(fact) : key === 'stat' ? statValue(fact) : PARAM_VALUE[key];
+
 /** A regra de momento é uma que o motor sabe avaliar (fato conhecido, só parâmetros conhecidos e válidos)? */
 export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input !== 'moment' || typeof rule.fact !== 'string') return false;
@@ -215,9 +286,15 @@ export function momentRuleSupported(rule: Record<string, unknown>): boolean {
   if (rule.presence !== undefined && rule.presence !== 'at_moment' && rule.presence !== 'game') return false;
   const params = rule.params ?? {};
   if (typeof params !== 'object' || params === null || Array.isArray(params)) return false;
-  return Object.entries(params as Record<string, unknown>).every(
-    ([k, v]) =>
-      known.has(k) && ((k === 'period' ? periodValue(rule.fact as string) : PARAM_VALUE[k])?.(v) ?? false),
+  const p = params as Record<string, unknown>;
+  // estatística do futebol: sem `stat` e sem limite, não há o que medir
+  if (
+    (rule.fact === 'football.team_stat' || rule.fact === 'football.player_stat') &&
+    (p.stat === undefined || (p.min === undefined && p.max === undefined))
+  )
+    return false;
+  return Object.entries(p).every(
+    ([k, v]) => known.has(k) && (paramValue(rule.fact as string, k)?.(v) ?? false),
   );
 }
 
@@ -230,6 +307,39 @@ const RED = new Set(['Red Card', 'Second Yellow card']);
 export const GOAL_CANCELLING_VAR_DETAIL = /^goal (cancel+ed|disallowed)\b/i;
 const isDisallow = (i: MatchIncident) =>
   i.type === 'var' && GOAL_CANCELLING_VAR_DETAIL.test((i.detail ?? '').trim());
+
+/** VAR que tira um vermelho (`Red card cancelled`, 189 casos na base em 03/12, #1276). */
+const isRedCancel = (i: MatchIncident) =>
+  i.type === 'var' && /^red card cancel+ed\b/i.test((i.detail ?? '').trim());
+
+/**
+ * Expulsões que ficaram: sem as que o VAR cancelou. Cada VAR de vermelho cancelado tira um cartão vermelho do mesmo
+ * time, de até 5 min antes ao minuto seguinte, preferindo o do mesmo jogador e, depois, o mais perto antes do VAR.
+ */
+export function validRedCards(incidents: readonly MatchIncident[]): MatchIncident[] {
+  const reds = incidents
+    .filter((i) => i.type === 'card' && RED.has(i.detail ?? '') && i.participantId)
+    .sort((a, b) => a.sequence - b.sequence);
+  const cancelled = new Set<MatchIncident>();
+  for (const v of incidents.filter(isRedCancel).sort((a, b) => a.sequence - b.sequence)) {
+    if (v.minute == null || !v.participantId) continue;
+    const rank = (c: MatchIncident) =>
+      (v.personId && c.personId === v.personId ? 0 : 1000) +
+      (c.minute! <= v.minute! ? v.minute! - c.minute! : 100 + c.minute! - v.minute!);
+    const target = reds
+      .filter(
+        (c) =>
+          !cancelled.has(c) &&
+          c.participantId === v.participantId &&
+          c.minute != null &&
+          c.minute <= v.minute! + 1 &&
+          c.minute >= v.minute! - 5,
+      )
+      .sort((a, b) => rank(a) - rank(b) || b.sequence - a.sequence)[0];
+    if (target) cancelled.add(target);
+  }
+  return reds.filter((c) => !cancelled.has(c));
+}
 
 /** Período do lance pelo minuto: 1º tempo até 45 (+acréscimo), 2º até 90, prorrogação depois. */
 export function periodOf(minute: number): '1H' | '2H' | 'ET' {
@@ -425,7 +535,7 @@ function occurrences(
     case 'football.penalty_missed':
       return inc.filter((i) => i.type === 'penalty_missed' && i.participantId && !i.shootout).map(at);
     case 'football.red_card':
-      return inc.filter((i) => i.type === 'card' && RED.has(i.detail ?? '') && i.participantId).map(at);
+      return validRedCards(inc).map(at);
     case 'football.var_goal_disallowed':
       return inc.filter((i) => isDisallow(i) && i.participantId).map(at);
     case 'football.comeback': {
@@ -481,9 +591,65 @@ function occurrences(
       }
       return out;
     }
+    case 'football.team_stat': {
+      const stats = match.footballStats?.teams;
+      if (!stats?.length) return [];
+      const stat = String(p.stat);
+      // resultado e gol zerado pelo mesmo cálculo do `football.result`
+      const results =
+        p.outcome !== undefined || p.clean_sheet !== undefined
+          ? new Set(
+              occurrences(
+                {
+                  ...rule,
+                  fact: 'football.result',
+                  params: {
+                    ...(p.outcome !== undefined ? { outcome: p.outcome } : {}),
+                    ...(p.clean_sheet !== undefined ? { clean_sheet: p.clean_sheet } : {}),
+                  },
+                },
+                match,
+              ).map((o) => o.team),
+            )
+          : null;
+      const out: Occurrence[] = [];
+      for (const t of stats) {
+        const team = sideTeam(match, t.side);
+        const v = t.stats[stat];
+        if (!team || !inRange(v, p)) continue;
+        if (results && !results.has(team)) continue;
+        out.push({ team, minute: null, extra: null });
+      }
+      return out;
+    }
+    case 'football.player_stat': {
+      const players = match.footballStats?.players;
+      if (!players?.length) return [];
+      const stat = String(p.stat);
+      const minMinutes = num(p.min_minutes, 0);
+      const out: Occurrence[] = [];
+      for (const pl of players) {
+        const team = sideTeam(match, pl.side);
+        if (!team || !inRange(pl.stats[stat], p)) continue;
+        if (minMinutes > 0 && num(pl.stats.minutes, 0) < minMinutes) continue;
+        out.push({ team, minute: null, extra: null });
+      }
+      return out;
+    }
   }
   return [];
 }
+
+/** Time do lado (`home`/`away`) pelos participantes do jogo. */
+const sideTeam = (match: FootballMatch, side: string) =>
+  match.participants.find((x) => x.side === side)?.participantId ?? null;
+
+/** Valor medido dentro de `min`/`max` (estatística ausente nunca conta). */
+const inRange = (v: number | undefined, p: Record<string, unknown>) =>
+  typeof v === 'number' &&
+  Number.isFinite(v) &&
+  (p.min === undefined || v >= num(p.min, Infinity)) &&
+  (p.max === undefined || v <= num(p.max, -Infinity));
 
 /** Atraso máximo do apito para aceitar o `1H` observado como início do jogo (o mesmo da timeline da API). */
 const FIRST_HALF_GRACE_MS = 30 * 60_000;
