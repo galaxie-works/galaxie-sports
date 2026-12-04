@@ -368,12 +368,40 @@ export function nflStage(stageRaw: unknown, weekRaw: unknown): StageSpec | null 
 
 /** Conferência de cada time da NBA pela sigla (`teams.*.code` do NBA v2); siglas fora daqui (All-Star etc.) ficam fora. */
 const NBA_CONFERENCE_BY_CODE: Readonly<Record<string, 'east' | 'west'>> = Object.fromEntries([
-  ...['ATL', 'BOS', 'BKN', 'CHA', 'CHI', 'CLE', 'DET', 'IND', 'MIA', 'MIL', 'NYK', 'ORL', 'PHI', 'TOR', 'WAS'].map(
-    (c) => [c, 'east'] as const,
-  ),
-  ...['DAL', 'DEN', 'GSW', 'HOU', 'LAC', 'LAL', 'MEM', 'MIN', 'NOP', 'OKC', 'PHX', 'POR', 'SAC', 'SAS', 'UTA'].map(
-    (c) => [c, 'west'] as const,
-  ),
+  ...[
+    'ATL',
+    'BOS',
+    'BKN',
+    'CHA',
+    'CHI',
+    'CLE',
+    'DET',
+    'IND',
+    'MIA',
+    'MIL',
+    'NYK',
+    'ORL',
+    'PHI',
+    'TOR',
+    'WAS',
+  ].map((c) => [c, 'east'] as const),
+  ...[
+    'DAL',
+    'DEN',
+    'GSW',
+    'HOU',
+    'LAC',
+    'LAL',
+    'MEM',
+    'MIN',
+    'NOP',
+    'OKC',
+    'PHX',
+    'POR',
+    'SAC',
+    'SAS',
+    'UTA',
+  ].map((c) => [c, 'west'] as const),
 ]);
 
 /** Finais da NBA: única série de pós-temporada entre as duas conferências. */
