@@ -238,7 +238,11 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         conn.write(
           formatSse(
             'chat.batch',
-            { batch_id: b.id, ...(b.crowd ? { crowd: true, omitted: b.omitted ?? 0 } : {}), messages: b.messages },
+            {
+              batch_id: b.id,
+              ...(b.crowd ? { crowd: true, omitted: b.omitted ?? 0 } : {}),
+              messages: b.messages,
+            },
             formatCursor(cursor),
           ),
         );

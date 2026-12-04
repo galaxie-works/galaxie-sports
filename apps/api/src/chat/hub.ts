@@ -390,7 +390,8 @@ export class ChatHub {
           continue;
         }
         const t = this.now();
-        for (const [r, until] of this.memCrowdUntil) if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
+        for (const [r, until] of this.memCrowdUntil)
+          if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
         if (queue.length >= this.crowdThresholdFor(room)) this.memCrowdUntil.set(room, t + this.crowdHoldMs);
         const crowd = (this.memCrowdUntil.get(room) ?? 0) > t;
         if (!crowd) this.memCrowdUntil.delete(room);
