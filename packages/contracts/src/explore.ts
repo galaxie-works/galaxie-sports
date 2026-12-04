@@ -19,7 +19,9 @@ export const ExploreCompetition = z
     id: z.uuid(),
     slug: z.string().meta({ example: 'brasileirao-serie-a' }),
     sport: z.string().meta({ example: 'football' }),
-    name: z.string().meta({ description: 'Nome localizado (ou o oficial).', example: 'Brasileirão Série A' }),
+    name: z
+      .string()
+      .meta({ description: 'Localized name (or the official one).', example: 'Brasileirão Série A' }),
     type: z.enum(COMPETITION_TYPES),
     tier: z.number().int().min(1).max(3),
     logo: AssetUrl,
@@ -34,7 +36,7 @@ export const ExploreTeam = z
     provider_name: ProviderName,
     short_name: z.string().nullable(),
     logo: AssetUrl,
-    colors: TeamColors.nullable().meta({ description: 'Cores do escudo; null enquanto não espelhado.' }),
+    colors: TeamColors.nullable().meta({ description: 'Crest colors; null until processed.' }),
   })
   .meta({ id: 'ExploreTeam' });
 export type ExploreTeam = z.infer<typeof ExploreTeam>;
@@ -43,28 +45,32 @@ const Upcoming = z
   .number()
   .int()
   .meta({
-    description: `Jogos que começam nos próximos ${EXPLORE_WINDOW_DAYS} dias (sem adiados e cancelados).`,
+    description: `Matches starting in the next ${EXPLORE_WINDOW_DAYS} days (excluding postponed and cancelled).`,
     example: 42,
   });
 const Live = z
   .number()
   .int()
-  .meta({ description: 'Jogos em andamento agora (mesma regra de /v1/events/live).' });
+  .meta({ description: 'Matches in progress now (same rule as /v1/events/live).' });
 
 export const ExploreSport = z
   .object({
     slug: z.string().meta({ example: 'football' }),
     name: z.string().meta({ example: 'Futebol' }),
-    competitions: z.number().int().meta({ description: 'Competições catalogadas (tier 1–2).', example: 76 }),
+    competitions: z
+      .number()
+      .int()
+      .meta({ description: 'Competitions in the catalog (tier 1–2).', example: 76 }),
     participants: z.number().int().meta({
-      description: 'Participantes no banco: times, seleções, pilotos, equipes ou lutadores.',
+      description: 'Participants in the database: teams, national teams, drivers, constructors or fighters.',
       example: 9094,
     }),
     upcoming: Upcoming,
     live: Live,
     top_competitions: z.array(ExploreCompetition).meta({
       description:
-        'Até 4 competições do catálogo em destaque: com jogos nos últimos 12 meses, menor tier, maior prestígio.',
+        'Up to 4 featured catalog competitions: with matches in the last 12 months, lowest tier, ' +
+        'highest prestige.',
     }),
   })
   .meta({ id: 'ExploreSport' });
@@ -77,30 +83,30 @@ export const ExploreCountry = z
     flag: AssetUrl,
     confederation: ConfederationRef,
     competitions: z.number().int().meta({
-      description: 'Competições domésticas catalogadas (tier 1–2), de todos os esportes.',
+      description: 'Domestic competitions in the catalog (tier 1–2), across all sports.',
       example: 14,
     }),
     main_competition: ExploreCompetition.nullable().meta({
       description:
-        'Liga principal do futebol: a liga nacional de menor tier e, nele, a primeira divisão (a primeira em ' +
-        '`featured` de config/geo, que marca as divisões em ordem).',
+        'Main football league: the national league with the lowest tier and, within it, the top division ' +
+        '(the first featured league for the country, in division order).',
     }),
     top_teams: z.array(ExploreTeam).meta({
       description:
-        'Até 5 clubes do país no futebol, por importância: os da base semântica primeiro, depois a soma da ' +
-        'importância dos jogos dos últimos 12 meses.',
+        'Up to 5 football clubs from the country, by importance: those in the semantic database first, ' +
+        'then by the summed importance of their matches in the last 12 months.',
     }),
     upcoming: Upcoming,
     live: Live,
     highlight: Event.nullable().meta({
       description:
-        `Próximo jogo de maior relevância no mercado do país (\`relevance.market\` = código do país), nos ` +
-        `próximos ${EXPLORE_WINDOW_DAYS} dias; empate vai para o mais cedo.`,
+        `Next match with the highest relevance in the country's market (\`relevance.market\` = country code), ` +
+        `in the next ${EXPLORE_WINDOW_DAYS} days; ties go to the earliest.`,
     }),
     announced: z.array(Event).meta({
       description:
-        'Até 2 jogos anunciados oficialmente e ainda não publicados pelo fornecedor (`provisional` preenchido) ' +
-        'que envolvem o país, nos próximos 90 dias, do mais cedo ao mais tarde; sem o `highlight`.',
+        'Up to 2 matches officially announced and not yet published by the data source (`provisional` ' +
+        'filled) involving the country, in the next 90 days, earliest first; without the `highlight`.',
     }),
   })
   .meta({ id: 'ExploreCountry' });
@@ -108,22 +114,23 @@ export type ExploreCountry = z.infer<typeof ExploreCountry>;
 
 export const ExploreSummary = z
   .object({
-    generated_at: z.string().meta({ description: 'Quando o resumo foi montado (UTC).' }),
+    generated_at: z.string().meta({ description: 'When the summary was built (UTC).' }),
     window: z
       .object({
-        from: z.string().meta({ description: 'Início (ISO 8601, UTC).' }),
-        to: z.string().meta({ description: 'Fim exclusivo (ISO 8601, UTC).' }),
+        from: z.string().meta({ description: 'Start (ISO 8601, UTC).' }),
+        to: z.string().meta({ description: 'Exclusive end (ISO 8601, UTC).' }),
       })
-      .meta({ description: `Janela de \`upcoming\` (${EXPLORE_WINDOW_DAYS} dias).` }),
-    sports: z.array(ExploreSport).meta({ description: 'Os esportes da navegação, na ordem do menu.' }),
+      .meta({ description: `Window for \`upcoming\` (${EXPLORE_WINDOW_DAYS} days).` }),
+    sports: z.array(ExploreSport).meta({ description: 'Navigation sports, in menu order.' }),
     countries: z.array(ExploreCountry).meta({
       description:
-        'Os países com liga nacional de primeira divisão no catálogo ativo (tier 1–2), na ordem do menu: por ' +
-        'confederação, pelo peso da liga principal (tier e ordem editorial), jogos nos próximos 7 dias e nome.',
+        'Countries with a top-division national league in the active catalog (tier 1–2), in menu order: ' +
+        'by confederation, by the weight of the main league (tier and editorial order), matches in the ' +
+        'next 7 days, and name.',
     }),
     confederations: z
       .array(ConfederationRef.extend({ countries: z.array(z.string()).meta({ example: ['BR', 'AR'] }) }))
-      .meta({ description: 'Países da navegação agrupados por confederação (como em /v1/navigation).' }),
+      .meta({ description: 'Navigation countries grouped by confederation (as in /v1/navigation).' }),
   })
   .meta({ id: 'ExploreSummary' });
 export type ExploreSummary = z.infer<typeof ExploreSummary>;
@@ -138,7 +145,7 @@ export const ExploreAgendaQuery = LocaleQuery.extend({
     .transform((v) => v.toUpperCase())
     .optional()
     .meta({
-      description: 'País da competição ou de um participante (como `/v1/events?country=`).',
+      description: 'Country of the competition or of a participant (as in `/v1/events?country=`).',
       example: 'BR',
     }),
   competition: z
@@ -146,7 +153,7 @@ export const ExploreAgendaQuery = LocaleQuery.extend({
     .min(1)
     .max(120)
     .optional()
-    .meta({ description: 'Slug ou UUID da competição.', example: 'brasileirao-serie-a' }),
+    .meta({ description: 'Competition slug or UUID.', example: 'brasileirao-serie-a' }),
   day: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
@@ -154,7 +161,8 @@ export const ExploreAgendaQuery = LocaleQuery.extend({
     .optional()
     .meta({
       description:
-        'Dia civil no fuso `tz` cujos jogos vêm em `data`. Padrão: o primeiro dia da janela com jogos.',
+        'Calendar day in the `tz` time zone whose matches come in `data`. Default: the first day in ' +
+        'the window with matches.',
       example: '2026-10-25',
     }),
   market: MarketParam.optional(),
@@ -164,41 +172,50 @@ export const ExploreAgendaQuery = LocaleQuery.extend({
     .min(1)
     .max(200)
     .default(60)
-    .meta({ description: 'Jogos por página (1–200).' }),
-  cursor: z.string().max(64).optional().meta({ description: 'Cursor opaco devolvido em `next_cursor`.' }),
+    .meta({ description: 'Matches per page (1–200).' }),
+  cursor: z.string().max(64).optional().meta({ description: 'Opaque cursor returned in `next_cursor`.' }),
 });
 export type ExploreAgendaQuery = z.input<typeof ExploreAgendaQuery>;
 
 const FacetCount = z
   .number()
   .int()
-  .meta({ description: 'Jogos da janela com este valor e os demais filtros.' });
+  .meta({ description: 'Matches in the window with this value and the other filters.' });
 
 export const ExploreAgenda = z
   .object({
-    generated_at: z.string().meta({ description: 'Quando a agenda foi montada (UTC).' }),
+    generated_at: z.string().meta({ description: 'When the schedule was built (UTC).' }),
     window: z
       .object({
-        from: z.string().meta({ description: 'Início (ISO 8601, UTC): agora.' }),
-        to: z.string().meta({ description: 'Fim exclusivo (ISO 8601, UTC).' }),
+        from: z.string().meta({ description: 'Start (ISO 8601, UTC): now.' }),
+        to: z.string().meta({ description: 'Exclusive end (ISO 8601, UTC).' }),
       })
       .meta({
-        description: `A mesma janela do resumo (\`/v1/explore/summary\`): ${EXPLORE_WINDOW_DAYS} dias.`,
+        description: `The same window as the summary (\`/v1/explore/summary\`): ${EXPLORE_WINDOW_DAYS} days.`,
       }),
-    total: z.number().int().meta({
-      description:
-        'Jogos da janela com os filtros. Sem filtro, é a soma de `upcoming` dos esportes do resumo (mesma consulta).',
-      example: 2413,
-    }),
+    total: z
+      .number()
+      .int()
+      .meta({
+        description:
+          'Matches in the window with the filters. Without filters, it is the sum of `upcoming` across ' +
+          "the summary's sports (same query).",
+        example: 2413,
+      }),
     days: z
       .array(z.object({ date: z.string().meta({ example: '2026-10-25' }), count: z.number().int() }))
-      .meta({ description: 'Todos os dias da janela no fuso `tz`, com a contagem (zero incluído).' }),
-    day: z.string().nullable().meta({ description: 'O dia dos jogos em `data`; null sem jogo na janela.' }),
+      .meta({
+        description: 'Every day in the window in the `tz` time zone, with the count (zero included).',
+      }),
+    day: z
+      .string()
+      .nullable()
+      .meta({ description: 'The day of the matches in `data`; null when there is no match in the window.' }),
     facets: z
       .object({
         sports: z.array(z.object({ slug: z.string(), count: FacetCount })),
         countries: z.array(z.object({ code: z.string(), count: FacetCount })).meta({
-          description: 'Os países da navegação (os mesmos do resumo).',
+          description: 'Navigation countries (the same as in the summary).',
         }),
         competitions: z.array(
           z.object({
@@ -210,12 +227,13 @@ export const ExploreAgenda = z
           }),
         ),
       })
-      .meta({ description: 'Contagens para os filtros: cada uma com os outros filtros aplicados.' }),
+      .meta({ description: 'Counts for the filters: each one with the other filters applied.' }),
     highlights: z.array(Event).meta({
       description:
-        'Até 6 jogos da janela (com os filtros) de maior relevância no mercado (`market`), com a nota.',
+        'Up to 6 matches in the window (with the filters) with the highest relevance in the market ' +
+        '(`market`), with the score.',
     }),
-    data: z.array(Event).meta({ description: 'Os jogos do dia `day`, por horário.' }),
+    data: z.array(Event).meta({ description: 'Matches on day `day`, by time.' }),
     next_cursor: z.string().nullable(),
   })
   .meta({ id: 'ExploreAgenda' });

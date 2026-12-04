@@ -18,20 +18,20 @@ export const ShopQuery = z.object({
     .string()
     .regex(/^[A-Za-z]{2}$/)
     .optional()
-    .meta({ description: 'País das lojas (ISO alfa-2). Sem ele, todas as lojas ligadas.' }),
+    .meta({ description: 'Store country (ISO alpha-2). Without it, all enabled stores.' }),
   event: z
     .uuid()
     .optional()
-    .meta({ description: 'Jogo da página: vai no link de compra para medir o clique.' }),
+    .meta({ description: 'Match of the page: goes into the purchase link to measure the click.' }),
   origin: z
     .enum(['site', 'app'])
     .default('site')
-    .meta({ description: 'Onde o botão aparece (site ou app).' }),
+    .meta({ description: 'Where the button appears (site or app).' }),
   lang: z
     .string()
     .regex(/^[a-z]{2,3}(-[A-Z]{2}|-\d{3})?$/)
     .optional()
-    .meta({ description: 'Idioma da página: vai no link de compra para o relatório de cliques.' }),
+    .meta({ description: 'Page language: goes into the purchase link for the click report.' }),
 });
 
 const ShopProduct = z.object({
@@ -39,15 +39,19 @@ const ShopProduct = z.object({
   product_type: z.string().meta({ description: 'home_kit, away_kit, cap, mug, commemorative, champion…' }),
   title: z.string(),
   season: z.string().nullable(),
-  price: z.number().nullable().meta({ description: 'null no modo link curado (a loja não informa preço).' }),
+  price: z
+    .number()
+    .nullable()
+    .meta({ description: 'null in curated link mode (the store does not provide a price).' }),
   currency: z.string().nullable(),
-  image_url: z.string().nullable().meta({ description: 'Imagem servida pela própria loja (nunca copiada).' }),
+  image_url: z.string().nullable().meta({ description: 'Image served by the store itself (never copied).' }),
   fetched_at: z.string().nullable().meta({
-    description: 'Quando a loja foi consultada; mostrar ao lado do preço (cache de no máximo 24 h).',
+    description: 'When the store was checked; show it next to the price (cached for at most 24 h).',
   }),
   source: z.enum(['curated', 'live']),
   buy_url: z.string().meta({
-    description: 'Link do botão "Comprar": passa pelo registro de cliques e abre a loja fora do app.',
+    description:
+      'Link for the "Buy" button: goes through click tracking and opens the store outside the app.',
   }),
 });
 
@@ -59,22 +63,24 @@ export const ShopEntity = z.object({
       display: z
         .enum(['link', 'qr'])
         .optional()
-        .meta({ description: 'Widget do cliente: `qr` em TV (só o QR code da loja, sem botão).' }),
+        .meta({ description: "Your widget: `qr` on TV (only the store's QR code, no button)." }),
       products: z.array(ShopProduct),
     }),
   ),
-  disclosure: z
-    .literal('affiliate')
-    .meta({ description: 'Os links são de parceiros: o aviso "podemos receber comissão" é obrigatório.' }),
+  disclosure: z.literal('affiliate').meta({
+    description: 'The links are affiliate links: the "we may earn a commission" notice is mandatory.',
+  }),
 });
 export type ShopEntity = z.infer<typeof ShopEntity>;
 
 export const WidgetShopParams = z.object({ id: z.uuid() });
 
 export const WidgetShopQuery = z.object({
-  kind: z.enum(SHOP_ENTITY_KINDS).meta({ description: 'De onde vem a entidade da página.' }),
-  entity: z.uuid().meta({ description: 'Id do time, seleção, campeonato, atleta ou piloto da página.' }),
-  event: z.uuid().optional().meta({ description: 'Jogo da página, para o relatório de cliques do cliente.' }),
+  kind: z.enum(SHOP_ENTITY_KINDS).meta({ description: "Where the page's entity comes from." }),
+  entity: z
+    .uuid()
+    .meta({ description: 'ID of the team, national team, competition, athlete or driver of the page.' }),
+  event: z.uuid().optional().meta({ description: 'Match of the page, for your click report.' }),
   lang: z
     .string()
     .regex(/^[a-z]{2,3}(-[A-Z]{2}|-\d{3})?$/)
@@ -87,33 +93,34 @@ export function shopPaths(): ZodOpenApiPathsObject {
     '/v1/widgets/{id}/shop': {
       get: {
         ...getOp(
-          'Shopping no widget do cliente: produtos da entidade nas lojas que o cliente ligou',
-          'Torcedor',
+          "Shopping in your widget: the entity's products in the stores you enabled",
+          'Fan',
           ShopEntity,
           { path: WidgetShopParams, query: WidgetShopQuery },
           e404,
         ),
         description:
-          'Módulo shopping, preso a um widget `shop_the_game` do próprio tenant. Só as lojas que o cliente ligou no ' +
-          'Builder, na ordem dele, com o caminho de cada uma (código próprio ou repasse pela Galaxie) e a checagem de ' +
-          'destino confirmada na versão atual das regras; sem ela, a lista vem vazia. O código de afiliado da Galaxie ' +
-          'nunca entra nestes links.',
+          'Shopping module, tied to a `shop_the_game` widget of your own account. Only the stores you ' +
+          "enabled in the Builder, in your order, with each store's path (your own code or pass-through " +
+          'via Galaxie) and the destination check confirmed under the current version of the rules; ' +
+          'without it, the list is empty. The Galaxie affiliate code never goes into these links.',
       },
     },
     '/v1/shop/{kind}/{id}': {
       get: {
         ...getOp(
-          'Shopping: produtos oficiais de um time, seleção, campeonato, atleta ou piloto',
-          'Torcedor',
+          'Shopping: official products of a team, national team, competition, athlete or driver',
+          'Fan',
           ShopEntity,
           { path: ShopParams, query: ShopQuery },
           e404,
         ),
         description:
-          'Módulo shopping. Produtos curados pela Galaxie, por loja de afiliado, com preço e estoque da loja ' +
-          '(cache de no máximo 24 h). Sem produto, a lista vem vazia e o bloco não deve aparecer. Os links levam o ' +
-          'código de afiliado só no destino liberado para o tenant; para clientes, o widget do Builder (#925). ' +
-          'Fora dos tenants da Galaxie, a resposta é sempre 200 com a lista vazia (mesmo sem cadastro).',
+          "Shopping module. Products curated by Galaxie, per affiliate store, with the store's price and " +
+          'stock (cached for at most 24 h). With no products, the list is empty and the block should not ' +
+          'be shown. Links carry the affiliate code only for the destination enabled for the account; ' +
+          'customers use the Builder widget route instead. For customer accounts, the response is always ' +
+          '200 with an empty list (even without any setup).',
       },
     },
   };

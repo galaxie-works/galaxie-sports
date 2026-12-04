@@ -6,12 +6,19 @@ import { LocaleQuery } from './common.js';
 // ─── estatísticas do time na temporada (#893) ────────────────────────────────────────────────────
 
 export const TeamStatisticsQuery = LocaleQuery.extend({
-  competition: z.string().min(1).max(120).optional().meta({
-    description:
-      'UUID ou slug da competição. Sem ele, a competição da temporada pedida (ou da mais recente) em que o time mais jogou.',
-  }),
+  competition: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .meta({
+      description:
+        'Competition UUID or slug. Without it, the competition of the requested season (or the most ' +
+        'recent one) in which the team played most.',
+    }),
   season: z.coerce.number().int().min(1900).max(2100).optional().meta({
-    description: 'Ano da temporada. Sem ele, a mais recente com estatísticas (da competição, se informada).',
+    description:
+      'Season year. Without it, the most recent one with statistics (for the competition, if given).',
     example: 2026,
   }),
 });
@@ -21,30 +28,31 @@ const count = z.number().int().nullable();
 
 const HomeAwayTotal = z
   .object({ home: count, away: count, total: count })
-  .meta({ id: 'HomeAwayTotal', description: 'Em casa, fora e no total (null: o dado não veio).' });
+  .meta({ id: 'HomeAwayTotal', description: 'Home, away and total (null: the data was not provided).' });
 
 const HomeAwayAverage = z
   .object({ home: z.number().nullable(), away: z.number().nullable(), total: z.number().nullable() })
-  .meta({ id: 'HomeAwayAverage', description: 'Média por jogo em casa, fora e no total.' });
+  .meta({ id: 'HomeAwayAverage', description: 'Average per match at home, away and in total.' });
 
 const MinuteRange = z
   .object({
-    from: z.number().int().nullable().meta({ description: 'Minuto inicial (null: minuto não informado).' }),
+    from: z.number().int().nullable().meta({ description: 'Starting minute (null: minute not reported).' }),
     to: z.number().int().nullable(),
     count: z.number().int(),
   })
   .meta({
     id: 'MinuteRange',
-    description: 'Quantos numa faixa de minutos do jogo. Faixas sem nenhum ficam de fora.',
+    description: 'How many in a match minute range. Ranges with none are left out.',
   });
 
 const GoalLine = z
   .object({ line: z.number(), over: count, under: count })
-  .meta({ id: 'GoalLine', description: 'Jogos acima e abaixo da linha de gols (0.5, 1.5, 2.5...).' });
+  .meta({ id: 'GoalLine', description: 'Matches over and under the goal line (0.5, 1.5, 2.5...).' });
 
-const ScoreLine = z
-  .object({ for: z.number().int(), against: z.number().int() })
-  .meta({ id: 'ScoreLine', description: 'Placar visto pelo time: os gols dele e os do adversário.' });
+const ScoreLine = z.object({ for: z.number().int(), against: z.number().int() }).meta({
+  id: 'ScoreLine',
+  description: "Score from the team's point of view: its goals and the opponent's.",
+});
 
 const HomeAway = <T extends z.ZodType>(t: T) => z.object({ home: t.nullable(), away: t.nullable() });
 
@@ -53,13 +61,12 @@ export const TeamSeasonStatistics = z
     competition: CompetitionSummary.pick({ id: true, slug: true, name: true, logo: true }),
     season: SeasonRef,
     form: z.string().nullable().meta({
-      description:
-        'Resultados da temporada (W vitória, D empate, L derrota), do mais recente ao mais antigo.',
+      description: 'Season results (W win, D draw, L loss), most recent first.',
       example: 'WWDLW',
     }),
     record: z
       .object({ played: HomeAwayTotal, won: HomeAwayTotal, drawn: HomeAwayTotal, lost: HomeAwayTotal })
-      .meta({ description: 'Jogos, vitórias, empates e derrotas.' }),
+      .meta({ description: 'Matches, wins, draws and losses.' }),
     goals: z.object({
       scored: HomeAwayTotal,
       conceded: HomeAwayTotal,
@@ -69,33 +76,33 @@ export const TeamSeasonStatistics = z
       conceded_by_minute: z.array(MinuteRange),
       scored_lines: z
         .array(GoalLine)
-        .meta({ description: 'Jogos acima e abaixo de cada linha de gols marcados.' }),
+        .meta({ description: 'Matches over and under each line of goals scored.' }),
       conceded_lines: z.array(GoalLine),
     }),
-    clean_sheets: HomeAwayTotal.meta({ description: 'Jogos sem sofrer gol.' }),
-    failed_to_score: HomeAwayTotal.meta({ description: 'Jogos sem marcar.' }),
+    clean_sheets: HomeAwayTotal.meta({ description: 'Matches without conceding.' }),
+    failed_to_score: HomeAwayTotal.meta({ description: 'Matches without scoring.' }),
     streaks: z
       .object({ wins: count, draws: count, losses: count })
-      .meta({ description: 'Maiores sequências da temporada.' }),
+      .meta({ description: 'Longest streaks of the season.' }),
     biggest: z.object({
-      win: HomeAway(ScoreLine).meta({ description: 'Maior vitória em casa e fora.' }),
-      loss: HomeAway(ScoreLine).meta({ description: 'Maior derrota em casa e fora.' }),
-      scored: HomeAway(z.number().int()).meta({ description: 'Mais gols marcados num jogo.' }),
-      conceded: HomeAway(z.number().int()).meta({ description: 'Mais gols sofridos num jogo.' }),
+      win: HomeAway(ScoreLine).meta({ description: 'Biggest win at home and away.' }),
+      loss: HomeAway(ScoreLine).meta({ description: 'Biggest loss at home and away.' }),
+      scored: HomeAway(z.number().int()).meta({ description: 'Most goals scored in a match.' }),
+      conceded: HomeAway(z.number().int()).meta({ description: 'Most goals conceded in a match.' }),
     }),
     penalties: z.object({ scored: count, missed: count, total: count }),
     formations: z
       .array(z.object({ formation: z.string().meta({ example: '4-2-3-1' }), played: z.number().int() }))
-      .meta({ description: 'Formações usadas, da mais usada para a menos.' }),
+      .meta({ description: 'Formations used, from most to least used.' }),
     cards: z.object({
-      yellow: count.meta({ description: 'Amarelos na temporada (soma das faixas de minuto).' }),
+      yellow: count.meta({ description: 'Yellow cards in the season (sum of the minute ranges).' }),
       red: count,
       yellow_by_minute: z.array(MinuteRange),
       red_by_minute: z.array(MinuteRange),
     }),
     updated_at: z
       .string()
-      .meta({ description: 'Quando o fornecedor entregou estes números (ISO 8601, UTC).' }),
+      .meta({ description: 'When these figures were received from the source (ISO 8601, UTC).' }),
   })
   .meta({ id: 'TeamSeasonStatistics' });
 export type TeamSeasonStatistics = z.infer<typeof TeamSeasonStatistics>;
@@ -106,7 +113,8 @@ export const TeamStatistics = z
     sport: z.string().meta({ example: 'football' }),
     data: TeamSeasonStatistics.nullable().meta({
       description:
-        'As estatísticas da competição e temporada escolhidas; null quando não há (o esporte ainda não tem o dado ou a temporada não foi coletada).',
+        'Statistics for the chosen competition and season; null when there are none (the sport does ' +
+        'not have this data yet or the season was not collected).',
     }),
     available: z
       .array(
@@ -116,8 +124,7 @@ export const TeamStatistics = z
         }),
       )
       .meta({
-        description:
-          'Todas as competições e temporadas com estatísticas do time, da mais recente à mais antiga (para seletores).',
+        description: 'All competitions and seasons with team statistics, most recent first (for selectors).',
       }),
   })
   .meta({ id: 'TeamStatistics' });
