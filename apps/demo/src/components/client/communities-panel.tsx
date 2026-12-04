@@ -2,19 +2,32 @@
 
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import {
   addScopeRuleAction,
+  createCommunityPollAction,
   createInviteAction,
+  createStaffPostAction,
   decideJoinRequestAction,
+  hideCommunityPostAction,
+  loadCommunityFeedAction,
+  pinCommunityPostAction,
   publishTermsAction,
   removeScopeRuleAction,
   saveCommunityConfigAction,
   suspendCommunityAction,
   type CommunityActionResult,
+  type StaffPostView,
 } from '@/app/[locale]/(app)/client/communities/actions';
+import {
+  communityMemberAction,
+  loadCommunityMembersAction,
+  volunteerAction,
+  type CommunityMemberView,
+  type MemberActionResult,
+} from '@/app/[locale]/(app)/client/communities/member-actions';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import { Button } from '@/components/ui/button';
@@ -56,6 +69,9 @@ type Dialogs =
   | { kind: 'config'; c: CommunityView }
   | { kind: 'terms'; c: CommunityView }
   | { kind: 'invite'; c: CommunityView }
+  | { kind: 'poll'; c: CommunityView }
+  | { kind: 'feed'; c: CommunityView }
+  | { kind: 'members'; c: CommunityView }
   | null;
 
 /**
@@ -256,6 +272,20 @@ export function CommunitiesPanel({
                         >
                           {T.list.invite}
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={c.state !== 'active'}
+                          onClick={() => setDialog({ kind: 'poll', c })}
+                        >
+                          {T.poll.button}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'feed', c })}>
+                          {T.feed.button}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'members', c })}>
+                          {T.members.button}
+                        </Button>
                         {galaxie ? (
                           <Button
                             size="sm"
@@ -342,6 +372,15 @@ export function CommunitiesPanel({
       {dialog?.kind === 'invite' ? (
         <InviteDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
       ) : null}
+      {dialog?.kind === 'members' ? (
+        <MembersDialog c={dialog.c} timeZone={timeZone} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'feed' ? (
+        <FeedDialog c={dialog.c} timeZone={timeZone} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'poll' ? (
+        <PollDialog c={dialog.c} pending={pending} run={run} onClose={() => setDialog(null)} />
+      ) : null}
     </div>
   );
 }
@@ -364,6 +403,8 @@ function ConfigDialog({
   const [joinMode, setJoinMode] = useState(c.joinMode);
   const [memberPosts, setMemberPosts] = useState(c.memberPosts);
   const [chatEnabled, setChatEnabled] = useState(c.chatEnabled);
+  const [autoPolls, setAutoPolls] = useState(c.autoPolls);
+  const [memberPhotos, setMemberPhotos] = useState(c.memberPhotos);
   const [historyDays, setHistoryDays] = useState(c.historyDays === null ? '' : String(c.historyDays));
   const name = c.name ?? T.list.unnamed;
   return (
@@ -397,6 +438,20 @@ function ConfigDialog({
             <Switch id="chat-enabled" checked={chatEnabled} onCheckedChange={setChatEnabled} />
             <FieldLabel htmlFor="chat-enabled">{T.config.chatEnabled}</FieldLabel>
           </Field>
+          <Field orientation="horizontal">
+            <Switch id="auto-polls" checked={autoPolls} onCheckedChange={setAutoPolls} />
+            <FieldLabel htmlFor="auto-polls">{T.config.autoPolls}</FieldLabel>
+          </Field>
+          <Field orientation="horizontal">
+            <Switch
+              id="member-photos"
+              checked={memberPhotos}
+              disabled={!memberPosts}
+              onCheckedChange={setMemberPhotos}
+            />
+            <FieldLabel htmlFor="member-photos">{T.config.memberPhotos}</FieldLabel>
+          </Field>
+          <FieldDescription>{T.config.memberPhotosHint}</FieldDescription>
           <Field>
             <FieldLabel htmlFor="history-days">{T.config.historyDays}</FieldLabel>
             <Input
@@ -423,6 +478,8 @@ function ConfigDialog({
                     joinMode,
                     memberPosts,
                     chatEnabled,
+                    autoPolls,
+                    memberPhotos,
                     historyDays: historyDays === '' ? null : Number(historyDays),
                   }),
                 onClose,
@@ -573,6 +630,452 @@ function InviteDialog({
               {T.invite.create}
             </Button>
           )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const POLL_MAX_OPTIONS = 6;
+
+/** Enquete livre da equipe no Feed da Comunidade (#947): pergunta, de 2 a 6 opções e prazo opcional. */
+function PollDialog({
+  c,
+  pending,
+  run,
+  onClose,
+}: {
+  c: CommunityView;
+  pending: boolean;
+  run: Run;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const [question, setQuestion] = useState('');
+  const [options, setOptions] = useState(['', '']);
+  const [days, setDays] = useState('');
+  const name = c.name ?? T.list.unnamed;
+  const filled = options.filter((o) => o.trim()).length;
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{fill(T.poll.title, { name })}</DialogTitle>
+          <DialogDescription>{T.poll.description}</DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="poll-question">{T.poll.question}</FieldLabel>
+            <Input
+              id="poll-question"
+              maxLength={200}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>{T.poll.options}</FieldLabel>
+            <div className="flex flex-col gap-2">
+              {options.map((o, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input
+                    aria-label={fill(T.poll.option, { n: i + 1 })}
+                    placeholder={fill(T.poll.option, { n: i + 1 })}
+                    maxLength={200}
+                    value={o}
+                    onChange={(e) => setOptions(options.map((v, j) => (j === i ? e.target.value : v)))}
+                  />
+                  {options.length > 2 ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={T.poll.remove}
+                      onClick={() => setOptions(options.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 />
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+              {options.length < POLL_MAX_OPTIONS ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setOptions([...options, ''])}
+                >
+                  <Plus />
+                  {T.poll.add}
+                </Button>
+              ) : null}
+            </div>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="poll-days">{T.poll.days}</FieldLabel>
+            <Input
+              id="poll-days"
+              inputMode="numeric"
+              value={days}
+              onChange={(e) => setDays(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            />
+          </Field>
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
+          </Button>
+          <Button
+            disabled={pending || !question.trim() || filled < 2}
+            onClick={() =>
+              run(
+                () =>
+                  createCommunityPollAction({
+                    id: c.id,
+                    question,
+                    options,
+                    days: days === '' ? null : Number(days),
+                  }),
+                onClose,
+              )
+            }
+          >
+            {pending ? <Spinner /> : null}
+            {T.poll.create}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const VISIBILITY_BADGE = { public: 'success-light', shadow: 'warning-light', hidden: 'secondary' } as const;
+
+/**
+ * Feed da Comunidade no console (#946): publicar como a equipe (texto, card de jogo, time ou atleta, e foto), fixar e
+ * tirar do ar. Mostra todas as visibilidades, inclusive o retido pela moderação.
+ */
+function FeedDialog({ c, timeZone, onClose }: { c: CommunityView; timeZone: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const f = useFormatters(timeZone);
+  const [posts, setPosts] = useState<StaffPostView[] | null>(null);
+  const [body, setBody] = useState('');
+  const [entity, setEntity] = useState<EntityValue | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [pending, start] = useTransition();
+  const name = c.name ?? T.list.unnamed;
+  const active = c.state === 'active';
+
+  const reload = useCallback(async () => {
+    const r = await loadCommunityFeedAction({ id: c.id });
+    if (!r.ok) toast.error(r.error ?? T.errors.generic);
+    setPosts(r.posts ?? []);
+  }, [c.id, T.errors.generic]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  function act(action: () => Promise<CommunityActionResult>, after?: () => void) {
+    start(async () => {
+      const r = await action();
+      if (!r.ok) {
+        toast.error(r.error ?? T.errors.generic);
+        return;
+      }
+      toast.success(T.saved);
+      after?.();
+      await reload();
+    });
+  }
+
+  function publish() {
+    const form = new FormData();
+    form.set('id', c.id);
+    form.set('body', body);
+    if (entity) {
+      form.set('attachmentType', entity.type);
+      form.set('attachmentId', entity.id);
+    }
+    if (photo) form.set('photo', photo);
+    act(
+      () => createStaffPostAction(form),
+      () => {
+        setBody('');
+        setEntity(null);
+        setPhoto(null);
+        setFormKey((k) => k + 1);
+      },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{fill(T.feed.title, { name })}</DialogTitle>
+          <DialogDescription>{T.feed.description}</DialogDescription>
+        </DialogHeader>
+        {active ? (
+          <FieldGroup key={formKey}>
+            <Field>
+              <FieldLabel htmlFor="feed-body">{T.feed.body}</FieldLabel>
+              <Textarea
+                id="feed-body"
+                rows={3}
+                maxLength={5000}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>{T.feed.attachment}</FieldLabel>
+              <EntityPicker types={['event', 'team', 'person']} value={entity} onChange={setEntity} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="feed-photo">{T.feed.photo}</FieldLabel>
+              <Input
+                id="feed-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+            </Field>
+            <Button className="self-start" disabled={pending || !body.trim()} onClick={publish}>
+              {pending ? <Spinner /> : null}
+              {T.feed.publish}
+            </Button>
+          </FieldGroup>
+        ) : null}
+        <div className="flex max-h-[45vh] flex-col gap-3 overflow-y-auto">
+          {posts === null ? (
+            <Spinner />
+          ) : posts.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{T.feed.empty}</p>
+          ) : (
+            posts.map((p) => (
+              <div key={p.id} className="flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-medium">{p.nickname ?? T.feed.authors[p.author]}</span>
+                  <Badge variant="outline">{T.feed.authors[p.author]}</Badge>
+                  <Badge
+                    variant={VISIBILITY_BADGE[p.visibility as keyof typeof VISIBILITY_BADGE] ?? 'secondary'}
+                  >
+                    {T.feed.visibility[p.visibility as keyof typeof T.feed.visibility] ?? p.visibility}
+                  </Badge>
+                  {p.pinned ? <Badge variant="info-light">{T.feed.pinned}</Badge> : null}
+                  <span className="text-muted-foreground">{f.date(p.createdAt)}</span>
+                </div>
+                {p.body ? <p className="text-sm whitespace-pre-wrap">{p.body}</p> : null}
+                {p.photoUrl ? (
+                  <img src={p.photoUrl} alt="" className="max-h-48 w-auto self-start rounded" />
+                ) : null}
+                {p.photoStatus && p.photoStatus !== 'visible' ? (
+                  <Badge variant="warning-light" className="self-start">
+                    {T.feed.photoStatus[p.photoStatus as keyof typeof T.feed.photoStatus] ?? p.photoStatus}
+                  </Badge>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground text-xs">
+                    {fill(T.feed.counts, { likes: p.likes, comments: p.comments })}
+                  </span>
+                  <span className="grow" />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending || p.visibility === 'hidden'}
+                    onClick={() => act(() => pinCommunityPostAction({ postId: p.id, pinned: !p.pinned }))}
+                  >
+                    {p.pinned ? T.feed.unpin : T.feed.pin}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() =>
+                      act(() => hideCommunityPostAction({ postId: p.id, hidden: p.visibility !== 'hidden' }))
+                    }
+                  >
+                    {p.visibility === 'hidden' ? T.feed.restore : T.feed.hide}
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const MEMBER_MUTE_HOURS = [1, 24] as const;
+
+/**
+ * Membros da Comunidade (#951): aviso, silêncio e Expulsão com escopo desta Comunidade, e o Voluntário. O servidor
+ * confere o cargo em cada ação; a tela mostra todas e devolve a recusa do cargo.
+ */
+function MembersDialog({
+  c,
+  timeZone,
+  onClose,
+}: {
+  c: CommunityView;
+  timeZone: string;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const T = t.communities;
+  const M = T.members;
+  const f = useFormatters(timeZone);
+  const [members, setMembers] = useState<CommunityMemberView[] | null>(null);
+  const [search, setSearch] = useState('');
+  const [pending, start] = useTransition();
+  const name = c.name ?? T.list.unnamed;
+
+  const reload = useCallback(
+    async (term: string) => {
+      const r = await loadCommunityMembersAction({ id: c.id, search: term });
+      if (!r.ok) toast.error(r.error ?? M.generic);
+      setMembers(r.members ?? []);
+    },
+    [c.id, M.generic],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void reload(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [reload, search]);
+
+  function act(action: () => Promise<MemberActionResult>) {
+    start(async () => {
+      const r = await action();
+      if (!r.ok) {
+        toast.error(r.error ?? M.generic);
+        return;
+      }
+      toast.success(M.done);
+      await reload(search);
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{fill(M.title, { name })}</DialogTitle>
+          <DialogDescription>{M.description}</DialogDescription>
+        </DialogHeader>
+        <Input
+          aria-label={M.search}
+          placeholder={M.search}
+          value={search}
+          maxLength={40}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="max-h-[50vh] overflow-y-auto">
+          {members === null ? (
+            <Spinner />
+          ) : members.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{M.empty}</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{M.nickname}</TableHead>
+                  <TableHead>{M.joined}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => (
+                  <TableRow key={m.profileId}>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{m.nickname ?? '—'}</span>
+                        {m.adult ? null : <Badge variant="secondary">{M.minor}</Badge>}
+                        {m.volunteer ? <Badge variant="info-light">{M.volunteer}</Badge> : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs">{f.date(m.joinedAt)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            act(() =>
+                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'warn' }),
+                            )
+                          }
+                        >
+                          {M.warn}
+                        </Button>
+                        {MEMBER_MUTE_HOURS.map((hours) => (
+                          <Button
+                            key={hours}
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            onClick={() =>
+                              act(() =>
+                                communityMemberAction({
+                                  id: c.id,
+                                  profileId: m.profileId,
+                                  action: 'mute',
+                                  hours,
+                                }),
+                              )
+                            }
+                          >
+                            {fill(M.mute, { hours })}
+                          </Button>
+                        ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() =>
+                            act(() =>
+                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'expel' }),
+                            )
+                          }
+                        >
+                          {M.expel}
+                        </Button>
+                        {m.adult ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending}
+                            onClick={() =>
+                              act(() =>
+                                volunteerAction({ id: c.id, profileId: m.profileId, promote: !m.volunteer }),
+                              )
+                            }
+                          >
+                            {m.volunteer ? M.demote : M.promote}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            {T.config.cancel}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -233,13 +233,21 @@ jobs:
 
       # Cada suíte cria um banco descartável e aplica todas as migrations numa transação só, e as suítes rodam em
       # paralelo: com o padrão (64), a tabela de locks compartilhada estoura ("out of shared memory").
-      - name: Postgres com mais locks por transação
+      # Banco descartável sem espera de disco (fsync, synchronous_commit, full_page_writes). O commit de toda
+      # transação com NOTIFY (o change feed) segura uma trava única do cluster até o WAL ir para o disco. Com as
+      # suítes em paralelo no disco do runner, a fila dessa trava passava do lock_timeout de 3 s do perfil api
+      # ("canceling statement due to lock timeout" no COMMIT, review-route da demo no #1694).
+      - name: Postgres com mais locks por transação e sem espera de disco
         run: |
           id="${{ job.services.postgres.id }}" # vale para todas as versões da matriz
           docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET fsync = off"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET synchronous_commit = off"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET full_page_writes = off"
           docker restart "$id"
           until docker exec "$id" pg_isready -U galaxie -d galaxie_sports; do sleep 1; done
           docker exec "$id" psql -U galaxie -d galaxie_sports -tAc "SHOW max_locks_per_transaction"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -tAc "SHOW fsync"
 
       - name: Testes de integração (Postgres)
         run: pnpm test:integration $AFFECTED

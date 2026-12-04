@@ -57,6 +57,18 @@ export const CommunityPoll = z
     question: z.string().nullable().meta({
       description: 'Question; null for player of the match (the text is rendered in the screen language).',
     }),
+    auto_kind: z
+      .enum(['first_scorer', 'man_of_match'])
+      .nullable()
+      .meta({
+        description:
+          'Automatic match poll: `first_scorer` ("who scores first?", closes at kickoff) or ' +
+          '`man_of_match` (player of the match, open for 12 h after full time). null for polls created by your team.',
+      }),
+    question_i18n: z
+      .object({ 'pt-BR': z.string(), es: z.string(), en: z.string() })
+      .nullable()
+      .meta({ description: "In automatic polls, the question in the three languages (show the reader's)." }),
     open: z.boolean(),
     closes_at: z.string().nullable(),
     total_votes: z.number().int(),

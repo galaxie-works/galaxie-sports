@@ -62,6 +62,39 @@ export default defineMessages(
       testUnreachable: 'O provedor não respondeu a tempo. Tente de novo.',
       resealed: '{n} chave(s) recifrada(s) com a chave atual.',
     },
+    prices: {
+      title: 'Planos e preços',
+      description:
+        'Preço de lista de cada plano e faixa de capacidade que se assina sozinho, por mercado, moeda e ciclo. Mudar um preço grava uma linha nova e desativa a antiga; quem já assina segue com o preço dele até a renovação. O id do Stripe aparece sozinho na primeira assinatura.',
+      empty: 'Nenhum preço cadastrado. Sem preço, ninguém consegue assinar.',
+      item: 'Item',
+      market: 'Mercado',
+      currency: 'Moeda',
+      interval: 'Ciclo',
+      amount: 'Valor',
+      stripe: 'Stripe',
+      createdBy: 'Quem cadastrou',
+      marketHint: 'ZZ = qualquer país sem preço próprio',
+      amountHint: 'Na moeda escolhida, por ciclo. Ex.: 1500 ou 1.500,00',
+      save: 'Gravar preço',
+      deactivate: 'Tirar de venda',
+      saved: 'Preço gravado.',
+      deactivated: 'Preço tirado de venda.',
+      pending: 'ainda não criado',
+      month: 'Mensal',
+      year: 'Anual',
+      plan: 'Plano',
+      capacity: 'Faixa de capacidade',
+      notAllowed: 'Só o admin da Galaxie muda preços.',
+      generic: 'Não foi possível gravar. Tente de novo.',
+      errors: {
+        item: 'Escolha um plano ou faixa que se assina sozinho.',
+        market: 'Mercado é o código do país com 2 letras (ou ZZ).',
+        currency: 'Escolha a moeda.',
+        interval: 'Escolha o ciclo.',
+        amount: 'Valor inválido.',
+      },
+    },
     page: {
       title: 'Sistema',
       description:
@@ -98,6 +131,7 @@ export default defineMessages(
       secondAppeal: 'Segunda apelação',
       terms: 'Termos e políticas',
       crests: 'Escudos e logos',
+      corrections: 'Correções de jogos',
       mirror: 'Espelho da api-sports',
       modules: 'Módulos por esporte',
       provider: 'Fornecedor e cota',
@@ -1079,6 +1113,47 @@ export default defineMessages(
     },
     schedulePrefix: 'Agenda: {job}',
     tasks: {
+      types: {
+        'example.echo': {
+          label: 'Exemplo da fila',
+          description: 'Devolve a mensagem em lotes e grava o checkpoint a cada um. Não muda dado nenhum.',
+        },
+        'assets.import': {
+          label: 'Importar acervo de escudos',
+          description:
+            'Importa o acervo de escudos de um pacote no S3: liga os escudos do manifesto aos times e competições e desliga os que saíram. Em lotes por país.',
+        },
+        'assets.mirror': {
+          label: 'Espelhar mídia',
+          description:
+            'Espelha no S3 os logos, bandeiras e fotos que faltam (CDN de mídia; não gasta cota da API), retomando do cursor por tipo de asset.',
+        },
+        'load.historical': {
+          label: 'Carga histórica',
+          description:
+            'Carga histórica do futebol: temporadas, detalhes, pessoas e perfis, em lotes por liga. Gasta cota; quando a cota do dia acaba, volta à fila para o dia seguinte.',
+        },
+        'backfill.normalize': {
+          label: 'Reprocessar o raw',
+          description:
+            'Reprocessa o raw do futebol para o core (normalização completa), um endpoint por lote. Não chama o fornecedor.',
+        },
+        'backfill.standings': {
+          label: 'Recalcular tabelas',
+          description:
+            'Recalcula as tabelas a partir dos resultados do core, em lotes de temporadas. Não chama o fornecedor.',
+        },
+        'tenant.verify_domain': {
+          label: 'Comprovar domínio',
+          description:
+            'Confere o registro TXT _galaxie-verify.<host> de um domínio da marca e marca o domínio como comprovado quando o valor bate.',
+        },
+        'tenant.lifecycle': {
+          label: 'Ciclo de vida dos clientes',
+          description:
+            'Trial vencido, inadimplência e suspensão dos clientes, e a reconferência diária dos domínios comprovados. Não apaga nada.',
+        },
+      },
       title: 'Tarefas',
       description:
         'Trabalho avulso e longo na fila (carga, backfill, acervo, espelho), retomado do checkpoint se o contêiner cair. O que apaga, troca ou religa dados roda primeiro em prévia; a execução de verdade sai da aprovação de um admin.',
@@ -2006,7 +2081,7 @@ export default defineMessages(
       TRIAL_DAYS: {
         label: 'Dias de trial',
         description:
-          'Prazo do trial do Fan Experience para quem se cadastra ou é criado pela equipe. Vale para as organizações novas; as existentes mantêm o prazo gravado.',
+          'Prazo de todo teste grátis: o do Fan Experience para quem se cadastra ou é criado pela equipe e o do plano trial antigo da API. Vale para as contas novas; as existentes mantêm o prazo gravado.',
       },
       TENANT_TRIAL_EXPIRED_DAYS: {
         label: 'Dias em trial vencido até cancelar',
@@ -2037,7 +2112,8 @@ export default defineMessages(
         description: 'Quantos dias antes do fim do teste de um módulo o lembrete sai.',
       },
       STRIPE_SECRET_KEY: { label: 'Stripe: chave secreta' },
-      STRIPE_WEBHOOK_SECRET: { label: 'Stripe: segredo do webhook' },
+      STRIPE_WEBHOOK_SECRET: { label: 'Stripe: segredo do webhook da Cosmos' },
+      STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: segredo do webhook da assinatura' },
       DIDIT_API_KEY: { label: 'Didit: chave da API' },
       DIDIT_WORKFLOW_ID: { label: 'Didit: id do workflow de idade' },
       DIDIT_WEBHOOK_SECRET: { label: 'Didit: segredo do webhook' },
@@ -2078,6 +2154,50 @@ export default defineMessages(
         label: 'Busca por significado do assistente',
         description:
           'Provedor que lê o sentido da pergunta para achar o trecho certo da documentação. Automático usa o primeiro com chave da Cosmos (OpenAI, depois Gemini); desligado, o assistente busca só por palavras.',
+      },
+      COSMOS_ASK_USER_PER_MINUTE: {
+        label: 'Perguntas ao assistente por pessoa por minuto',
+        description:
+          'Quantas perguntas cada pessoa faz à Cosmos AI em um minuto. Passou, o assistente pede para esperar.',
+      },
+      COSMOS_ASK_TENANT_PER_MINUTE: {
+        label: 'Perguntas ao assistente por cliente por minuto',
+        description: 'Soma de todas as pessoas de um cliente em um minuto.',
+      },
+      COSMOS_ASK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia no assistente (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho no assistente.',
+      },
+      COSMOS_BRANDBOOK_USER_PER_HOUR: {
+        label: 'Leituras de brandbook por pessoa por hora',
+        description: 'Quantos manuais de marca cada pessoa manda ler em uma hora.',
+      },
+      COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+        label: 'Leituras de brandbook por cliente por hora',
+        description: 'Soma de todas as pessoas de um cliente em uma hora.',
+      },
+      COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+        label: 'Leituras sem tema por cliente por dia',
+        description:
+          'Arquivos que não eram um manual de marca: a Galaxie paga a leitura, então o número fica baixo.',
+      },
+      COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia em brandbooks (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho lendo brandbooks.',
+      },
+      COSMOS_TASK_USER_PER_MINUTE: {
+        label: 'Tarefas da Cosmos por pessoa por minuto',
+        description:
+          'Pedidos de uma chamada (montar widget, ligar integração, perguntar sobre os dados…) por pessoa em um minuto, em cada função.',
+      },
+      COSMOS_ESTIMATES_PER_MINUTE: {
+        label: 'Estimativas de custo por pessoa por minuto',
+        description:
+          'O "cerca de N créditos" do assistente, recalculado a cada pausa na digitação. Não chama o provedor.',
+      },
+      COSMOS_PREVIEWS_PER_MINUTE: {
+        label: 'Testes da moderação por pessoa por minuto',
+        description: 'O "testar com uma mensagem" da moderação. Cada teste chama o modelo e gasta créditos.',
       },
       COSMOS_TRIAL_DAYS: {
         label: 'Validade dos créditos de teste',
@@ -2130,6 +2250,7 @@ export default defineMessages(
           'Os tenants do site e do app Galaxie, os únicos que recebem o código de afiliado da Galaxie. Vazio, nenhum tenant recebe. Ids separados por vírgula.',
       },
       FAN_TOKEN_SECRET: { label: 'Segredo do token do torcedor (.env)' },
+      GUARDIAN_CONTACT_KEY: { label: 'Chave do e-mail do responsável (.env)' },
       CHAT_ROOM_OPEN_BEFORE_MINUTES: {
         label: 'Chat: abertura da sala',
         description:
@@ -2244,6 +2365,39 @@ export default defineMessages(
         testUnreachable: 'The provider did not answer in time. Try again.',
         resealed: '{n} key(s) re-encrypted with the current key.',
       },
+      prices: {
+        title: 'Plans and pricing',
+        description:
+          'List price of each self-service plan and capacity tier, by market, currency and cycle. Changing a price records a new row and deactivates the old one; existing subscribers keep their price until renewal. The Stripe id appears on its own at the first subscription.',
+        empty: 'No prices set. Without a price, nobody can subscribe.',
+        item: 'Item',
+        market: 'Market',
+        currency: 'Currency',
+        interval: 'Cycle',
+        amount: 'Amount',
+        stripe: 'Stripe',
+        createdBy: 'Set by',
+        marketHint: 'ZZ = any country without its own price',
+        amountHint: 'In the chosen currency, per cycle. E.g. 1500 or 1,500.00',
+        save: 'Save price',
+        deactivate: 'Take off sale',
+        saved: 'Price saved.',
+        deactivated: 'Price taken off sale.',
+        pending: 'not created yet',
+        month: 'Monthly',
+        year: 'Yearly',
+        plan: 'Plan',
+        capacity: 'Capacity tier',
+        notAllowed: 'Only Galaxie admins change prices.',
+        generic: 'Could not save. Try again.',
+        errors: {
+          item: 'Pick a self-service plan or tier.',
+          market: 'Market is the 2-letter country code (or ZZ).',
+          currency: 'Pick the currency.',
+          interval: 'Pick the cycle.',
+          amount: 'Invalid amount.',
+        },
+      },
       page: {
         title: 'System',
         description:
@@ -2280,6 +2434,7 @@ export default defineMessages(
         secondAppeal: 'Second appeal',
         terms: 'Terms and policies',
         crests: 'Crests and logos',
+        corrections: 'Match corrections',
         mirror: 'api-sports mirror',
         modules: 'Modules by sport',
         provider: 'Provider and quota',
@@ -3236,6 +3391,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Schedule: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Queue example',
+            description:
+              'Returns the message in batches and saves the checkpoint after each one. Changes no data.',
+          },
+          'assets.import': {
+            label: 'Import crest collection',
+            description:
+              'Imports the crest collection from a package in S3: links the manifest crests to teams and competitions and unlinks the ones that left. In batches per country.',
+          },
+          'assets.mirror': {
+            label: 'Mirror media',
+            description:
+              'Mirrors the missing logos, flags and photos to S3 (media CDN; uses no API quota), resuming from the cursor per asset type.',
+          },
+          'load.historical': {
+            label: 'Historical load',
+            description:
+              'Historical football load: seasons, details, people and profiles, in batches per league. Uses quota; when the daily quota runs out, it goes back to the queue for the next day.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocess raw data',
+            description:
+              'Reprocesses the football raw data into the core (full normalization), one endpoint per batch. Does not call the provider.',
+          },
+          'backfill.standings': {
+            label: 'Recompute standings',
+            description:
+              'Recomputes the standings from the core results, in batches of seasons. Does not call the provider.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verify domain',
+            description:
+              'Checks the _galaxie-verify.<host> TXT record of a brand domain and marks the domain as verified when the value matches.',
+          },
+          'tenant.lifecycle': {
+            label: 'Client lifecycle',
+            description:
+              'Expired trials, overdue payments and suspension of clients, plus the daily recheck of verified domains. Deletes nothing.',
+          },
+        },
         title: 'Tasks',
         description:
           'One-off, long-running work in the queue (loads, backfills, logo library, mirror), resumed from the checkpoint if the container dies. Anything that deletes, replaces or relinks data runs as a preview first; the real run only starts when an admin approves it.',
@@ -4169,7 +4366,7 @@ export default defineMessages(
         TRIAL_DAYS: {
           label: 'Trial days',
           description:
-            'Length of the Fan Experience trial for self-service sign-ups and team-created customers. Applies to new organizations; existing ones keep the stored date.',
+            'Length of every free trial: the Fan Experience trial for self-service sign-ups and team-created customers, and the legacy API trial plan. Applies to new accounts; existing ones keep the stored date.',
         },
         TENANT_TRIAL_EXPIRED_DAYS: {
           label: 'Days in expired trial before cancelling',
@@ -4201,7 +4398,8 @@ export default defineMessages(
           description: 'How many days before a module trial ends the reminder goes out.',
         },
         STRIPE_SECRET_KEY: { label: 'Stripe: secret key' },
-        STRIPE_WEBHOOK_SECRET: { label: 'Stripe: webhook secret' },
+        STRIPE_WEBHOOK_SECRET: { label: 'Stripe: Cosmos webhook secret' },
+        STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: subscription webhook secret' },
         DIDIT_API_KEY: { label: 'Didit: API key' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: age workflow id' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: webhook secret' },
@@ -4242,6 +4440,51 @@ export default defineMessages(
           label: 'Assistant search by meaning',
           description:
             'Provider that reads the meaning of the question to find the right part of the docs. Automatic uses the first one with a Cosmos key (OpenAI, then Gemini); off, the assistant searches by words only.',
+        },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Assistant questions per person per minute',
+          description:
+            'How many questions each person can ask Cosmos AI in a minute. Past that, the assistant asks them to wait.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Assistant questions per client per minute',
+          description: "All of a client's people combined, in a minute.",
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for the assistant (%)',
+          description: 'How much of the Cosmos AI daily ceiling one client can spend alone on the assistant.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Brandbook reads per person per hour',
+          description: 'How many brand manuals each person can have read in an hour.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Brandbook reads per client per hour',
+          description: "All of a client's people combined, in an hour.",
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Reads without a theme per client per day',
+          description:
+            'Files that were not a brand manual: Galaxie pays for the read, so the number stays low.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for brandbooks (%)',
+          description:
+            'How much of the Cosmos AI daily ceiling one client can spend alone reading brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Cosmos tasks per person per minute',
+          description:
+            'Single-call requests (build a widget, connect an integration, ask about the data…) per person in a minute, for each function.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Cost estimates per person per minute',
+          description:
+            'The assistant\'s "about N credits", recalculated at each typing pause. It does not call the provider.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Moderation tests per person per minute',
+          description: 'Moderation\'s "test with a message". Each test calls the model and spends credits.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Trial credits validity',
@@ -4294,6 +4537,7 @@ export default defineMessages(
             "The Galaxie site and app tenants, the only ones that get Galaxie's affiliate code. Empty, no tenant gets it. Ids separated by commas.",
         },
         FAN_TOKEN_SECRET: { label: 'Fan token secret (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Guardian email key (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: room opening',
           description:
@@ -4407,6 +4651,39 @@ export default defineMessages(
         testUnreachable: 'El proveedor no respondió a tiempo. Probá de nuevo.',
         resealed: '{n} clave(s) cifrada(s) de nuevo con la clave actual.',
       },
+      prices: {
+        title: 'Planes y precios',
+        description:
+          'Precio de lista de cada plan y franja de capacidad que se suscribe solo, por mercado, moneda y ciclo. Cambiar un precio graba una fila nueva y desactiva la anterior; quien ya suscribe sigue con su precio hasta la renovación. El id de Stripe aparece solo en la primera suscripción.',
+        empty: 'No hay precios cargados. Sin precio, nadie puede suscribir.',
+        item: 'Ítem',
+        market: 'Mercado',
+        currency: 'Moneda',
+        interval: 'Ciclo',
+        amount: 'Valor',
+        stripe: 'Stripe',
+        createdBy: 'Quién lo cargó',
+        marketHint: 'ZZ = cualquier país sin precio propio',
+        amountHint: 'En la moneda elegida, por ciclo. Ej.: 1500 o 1.500,00',
+        save: 'Guardar precio',
+        deactivate: 'Sacar de venta',
+        saved: 'Precio guardado.',
+        deactivated: 'Precio sacado de venta.',
+        pending: 'todavía no creado',
+        month: 'Mensual',
+        year: 'Anual',
+        plan: 'Plan',
+        capacity: 'Franja de capacidad',
+        notAllowed: 'Solo el admin de Galaxie cambia precios.',
+        generic: 'No se pudo guardar. Probá de nuevo.',
+        errors: {
+          item: 'Elegí un plan o franja que se suscribe solo.',
+          market: 'El mercado es el código del país de 2 letras (o ZZ).',
+          currency: 'Elegí la moneda.',
+          interval: 'Elegí el ciclo.',
+          amount: 'Valor inválido.',
+        },
+      },
       page: {
         title: 'Sistema',
         description:
@@ -4443,6 +4720,7 @@ export default defineMessages(
         secondAppeal: 'Segunda apelación',
         terms: 'Términos y políticas',
         crests: 'Escudos y logos',
+        corrections: 'Correcciones de partidos',
         mirror: 'Espejo de api-sports',
         modules: 'Módulos por deporte',
         provider: 'Proveedor y cuota',
@@ -5419,6 +5697,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Agenda: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Ejemplo de la cola',
+            description:
+              'Devuelve el mensaje en lotes y guarda el checkpoint en cada uno. No cambia ningún dato.',
+          },
+          'assets.import': {
+            label: 'Importar acervo de escudos',
+            description:
+              'Importa el acervo de escudos de un paquete en S3: vincula los escudos del manifiesto a los equipos y competencias y desvincula los que salieron. En lotes por país.',
+          },
+          'assets.mirror': {
+            label: 'Espejar medios',
+            description:
+              'Espeja en S3 los logos, banderas y fotos que faltan (CDN de medios; no gasta cuota de la API), retomando desde el cursor por tipo de asset.',
+          },
+          'load.historical': {
+            label: 'Carga histórica',
+            description:
+              'Carga histórica del fútbol: temporadas, detalles, personas y perfiles, en lotes por liga. Gasta cuota; cuando se agota la cuota del día, vuelve a la cola para el día siguiente.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocesar el raw',
+            description:
+              'Reprocesa el raw del fútbol hacia el core (normalización completa), un endpoint por lote. No llama al proveedor.',
+          },
+          'backfill.standings': {
+            label: 'Recalcular tablas',
+            description:
+              'Recalcula las tablas a partir de los resultados del core, en lotes de temporadas. No llama al proveedor.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verificar dominio',
+            description:
+              'Revisa el registro TXT _galaxie-verify.<host> de un dominio de la marca y lo marca como verificado cuando el valor coincide.',
+          },
+          'tenant.lifecycle': {
+            label: 'Ciclo de vida de los clientes',
+            description:
+              'Trials vencidos, morosidad y suspensión de los clientes, y la reverificación diaria de los dominios verificados. No borra nada.',
+          },
+        },
         title: 'Tareas',
         description:
           'Trabajo puntual y largo en la cola (cargas, backfill, acervo, espejo), retomado desde el checkpoint si el contenedor cae. Lo que borra, reemplaza o revincula datos corre primero como vista previa; la ejecución real sale de la aprobación de un admin.',
@@ -6361,7 +6681,7 @@ export default defineMessages(
         TRIAL_DAYS: {
           label: 'Días de prueba',
           description:
-            'Plazo de la prueba de Fan Experience para quien se registra o es creado por el equipo. Vale para las organizaciones nuevas; las existentes mantienen la fecha guardada.',
+            'Plazo de toda prueba gratis: la de Fan Experience para quien se registra o es creado por el equipo y la del plan trial antiguo de la API. Vale para las cuentas nuevas; las existentes mantienen la fecha guardada.',
         },
         TENANT_TRIAL_EXPIRED_DAYS: {
           label: 'Días en prueba vencida hasta cancelar',
@@ -6393,7 +6713,8 @@ export default defineMessages(
           description: 'Cuántos días antes del fin de la prueba de un módulo sale el recordatorio.',
         },
         STRIPE_SECRET_KEY: { label: 'Stripe: clave secreta' },
-        STRIPE_WEBHOOK_SECRET: { label: 'Stripe: secreto del webhook' },
+        STRIPE_WEBHOOK_SECRET: { label: 'Stripe: secreto del webhook de Cosmos' },
+        STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: secreto del webhook de la suscripción' },
         DIDIT_API_KEY: { label: 'Didit: clave de la API' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: id del workflow de edad' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: secreto del webhook' },
@@ -6435,6 +6756,51 @@ export default defineMessages(
           label: 'Búsqueda por significado del asistente',
           description:
             'Proveedor que lee el sentido de la pregunta para encontrar la parte correcta de la documentación. Automático usa el primero con clave de Cosmos (OpenAI, luego Gemini); apagado, el asistente busca solo por palabras.',
+        },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Preguntas al asistente por persona por minuto',
+          description:
+            'Cuántas preguntas hace cada persona a Cosmos AI en un minuto. Pasado eso, el asistente pide esperar.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Preguntas al asistente por cliente por minuto',
+          description: 'Suma de todas las personas de un cliente en un minuto.',
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en el asistente (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente en el asistente.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Lecturas de brandbook por persona por hora',
+          description: 'Cuántos manuales de marca manda leer cada persona en una hora.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Lecturas de brandbook por cliente por hora',
+          description: 'Suma de todas las personas de un cliente en una hora.',
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Lecturas sin tema por cliente por día',
+          description:
+            'Archivos que no eran un manual de marca: Galaxie paga la lectura, así que el número queda bajo.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en brandbooks (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente leyendo brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Tareas de Cosmos por persona por minuto',
+          description:
+            'Pedidos de una llamada (armar widget, conectar integración, preguntar sobre los datos…) por persona en un minuto, en cada función.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Estimaciones de costo por persona por minuto',
+          description:
+            'El "cerca de N créditos" del asistente, recalculado en cada pausa al escribir. No llama al proveedor.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Pruebas de moderación por persona por minuto',
+          description:
+            'El "probar con un mensaje" de la moderación. Cada prueba llama al modelo y gasta créditos.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Vigencia de los créditos de prueba',
@@ -6487,6 +6853,7 @@ export default defineMessages(
             'Los tenants del sitio y de la app Galaxie, los únicos que reciben el código de afiliado de Galaxie. Vacío, ningún tenant lo recibe. Ids separados por comas.',
         },
         FAN_TOKEN_SECRET: { label: 'Secreto del token del hincha (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Clave del correo del representante (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: apertura de la sala',
           description:

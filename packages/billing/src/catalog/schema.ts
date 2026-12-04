@@ -90,8 +90,11 @@ export const PlanTemplate = z
     rateLimitPerMinute: z.number().int().positive(),
     dailyRequestQuota: z.number().int().positive().nullable().default(null),
     defaultKeyEnv: z.enum(['live', 'test']).default('live'),
-    /** Plano com prazo (trial): dias a partir do onboarding; null = sem prazo. */
-    trialDays: z.number().int().positive().nullable().default(null),
+    /**
+     * Plano com prazo (o `trial` legado): a conta nasce no estado trial com o prazo de `TRIAL_DAYS` (Ajustes › Clientes ›
+     * Cadastros e trials; decisão do Wagner de 03/12: o painel manda nos dias, não o catálogo).
+     */
+    trial: z.boolean().default(false),
     /** O cliente contrata sozinho, pela loja; false = só por contrato. */
     selfService: z.boolean().default(false),
     /** O plano com que a conta nasce no cadastro em autoatendimento (PL3): exatamente um plano, e `selfService`. */

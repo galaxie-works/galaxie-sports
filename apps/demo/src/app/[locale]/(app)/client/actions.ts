@@ -33,6 +33,7 @@ import {
   PublishableKeyLimitError,
   revokePublishableKey,
   saveWidget,
+  setPublishableKeyLocale,
   setTenantDefaultLocale,
   type PublishableKeyEnv,
 } from '@/lib/builder/store';
@@ -197,6 +198,24 @@ export const setDefaultLocale = withStaffAudit(
     if ('error' in r) return { ok: false, error: r.error };
     if (locale !== null && !isSupportedLocale(locale)) return { ok: false, error: t.errors.language };
     await setTenantDefaultLocale(builderDb(), r.tenant.id, locale);
+    revalidateClient();
+    return { ok: true };
+  },
+);
+
+/**
+ * Idioma padrão de uma chave já criada (#1445); null volta a herdar o do tenant. Recebe um objeto só para a auditoria da
+ * equipe gravar a chave e o idioma escolhido (`withStaffAudit` grava o primeiro argumento).
+ */
+export const setKeyLocale = withStaffAudit(
+  'keys.key-locale',
+  async ({ id, locale }: { id: string; locale: string | null }): Promise<ClientActionResult> => {
+    const t = await texts();
+    const r = await tenantOrError('keys.manage');
+    if ('error' in r) return { ok: false, error: r.error };
+    if (locale !== null && !isSupportedLocale(locale)) return { ok: false, error: t.errors.language };
+    if (!isUuid(id) || !(await setPublishableKeyLocale(builderDb(), r.tenant.id, id, locale)))
+      return { ok: false, error: t.errors.keyNotFound };
     revalidateClient();
     return { ok: true };
   },

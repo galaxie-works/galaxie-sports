@@ -3,7 +3,7 @@ import { InMemoryPackageStore } from '../assets/acervo/pacote.js';
 import { InMemoryObjectStore } from '../assets/object-store.js';
 import { acervoEnvDeps, coverageKey, publicWarnings, type AcervoTaskDeps } from './acervo.js';
 
-describe('acervo.importar: bucket das tarefas (#587)', () => {
+describe('assets.import: bucket das tarefas (#587)', () => {
   it('o relatório da prévia vai para o bucket privado das tarefas, não para o de assets', () => {
     const env = { S3_BUCKET: 'galaxie-sports-assets' };
     expect(acervoEnvDeps(env).bucket()).toBe('galaxie-sports-tasks');

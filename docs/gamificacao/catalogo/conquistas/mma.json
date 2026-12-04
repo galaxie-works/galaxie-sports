@@ -574,19 +574,20 @@
     "rule": {
       "input": "moment",
       "fact": "fight.result",
-      "params": {},
+      "params": {
+        "fighter": "favorite"
+      },
       "presence": "game"
     },
     "requires_data": [
-      "fight.detail.result.winner_participant_id",
+      "event.participants.result.winner",
       "event.status=finished",
       "fan.presence",
-      "proposed.fan.favorite_person_id"
+      "fan.favorite_person_id"
     ],
     "stepped": false,
     "seasonal": true,
-    "active": false,
-    "inactive_reason": "não há lutador do coração no Perfil (falta proposed.fan.favorite_person_id) e o fato fight.result não tem parâmetro de vencedor (\"favorite\"). A regra acima é só a aproximação (qualquer luta terminada) e não pode ser ligada assim.",
+    "active": true,
     "real_world_frequency": "estimativa própria: um lutador ativo da organização principal luta 2 ou 3 vezes por ano e vence cerca de metade, então o torcedor vê 1 a 2 vitórias do seu lutador por temporada",
     "name": {
       "pt": "Vitória do seu lutador",

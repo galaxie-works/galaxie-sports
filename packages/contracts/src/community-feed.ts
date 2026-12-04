@@ -54,7 +54,9 @@ export const CommunityPost = z
       .nullable()
       .meta({
         description:
-          "Automatic match post: the type and the data (the text is rendered in the reader's language).",
+          'Automatic match post: `kind` is `upcoming`, `kickoff`, `goal` or `full_time`; `data` carries the ' +
+          'teams, the score, the play and `text` with ready-made text in `pt-BR`, `es` and `en` (show the one in the ' +
+          "reader's language). A goal disallowed by VAR stays, with `cancelled: true`.",
       }),
     attachment: z.object({ type: z.enum(COMMUNITY_POST_ATTACHMENT_VALUES), id: z.uuid() }).nullable(),
     photo_url: z.string().nullable(),
@@ -82,6 +84,14 @@ export const CommunityPostBody = z
   .strictObject({
     body: z.string().min(1).max(5000),
     attachment: z.object({ type: z.enum(COMMUNITY_POST_ATTACHMENT_VALUES), id: z.uuid() }).nullish(),
+    photo_url: z
+      .url({ protocol: /^https$/ })
+      .max(2048)
+      .nullish()
+      .meta({
+        description:
+          'Foto do membro (HTTPS), só com `features.member_photos` ligado na Comunidade. A foto passa pela moderação de imagem: até a decisão, só o autor vê (#946).',
+      }),
   })
   .meta({ id: 'CommunityPostBody' });
 export type CommunityPostBody = z.infer<typeof CommunityPostBody>;

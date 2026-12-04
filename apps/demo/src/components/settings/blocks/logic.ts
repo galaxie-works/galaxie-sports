@@ -206,6 +206,7 @@ const GROUP_OF: Readonly<Record<string, CredentialGroup>> = {
   COSMOS_DEEPSEEK_API_KEY: 'ai',
   STRIPE_SECRET_KEY: 'payments',
   STRIPE_WEBHOOK_SECRET: 'payments',
+  STRIPE_BILLING_WEBHOOK_SECRET: 'payments',
   DIDIT_API_KEY: 'age',
   DIDIT_WORKFLOW_ID: 'age',
   DIDIT_WEBHOOK_SECRET: 'age',

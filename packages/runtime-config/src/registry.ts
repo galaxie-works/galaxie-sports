@@ -36,6 +36,7 @@ import {
   mirrorPeriodsKey,
 } from './mirror.js';
 import { AI_JOB_VOLUMES } from './ai-jobs.js';
+import { COSMOS_LIMIT_DEFAULTS, COSMOS_LIMIT_KEYS, type CosmosLimits } from './cosmos-limits.js';
 import { DAILY_CAP_KEYS, DAILY_CAP_MAX, MODULE_APIS, modulesError, modulesKey } from './modules.js';
 import type { ValidationError } from './resolve.js';
 
@@ -366,6 +367,8 @@ const SECRET_FORMATS = {
   google: /^AIza[0-9A-Za-z_-]{30,60}$/,
   stripeSecret: /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,300}$/,
   stripeWebhook: /^whsec_[A-Za-z0-9+/=_-]{10,300}$/,
+  /** Um ou mais segredos de webhook do Stripe, separados por vírgula (troca sem perder evento). */
+  stripeWebhookList: /^whsec_[A-Za-z0-9+/=_-]{10,300}(\s*,\s*whsec_[A-Za-z0-9+/=_-]{10,300})*$/,
   /** Token de GitHub, de métricas, chave do S3: ASCII visível, sem espaço. */
   token: /^[\x21-\x7e]{16,512}$/,
   /** Usuário e chave de acesso do S3, host e usuário do SMTP. */
@@ -913,8 +916,27 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('FEEDBACK_GITHUB_TOKEN', 'feedback', ['demo'], SECRET_FORMATS.token, 'refresh'),
   // Stripe da Galaxie Works LLC (#993): a chave secreta abre o checkout no painel do cliente; o segredo do webhook confere
   // a assinatura na API. Sem elas a compra fica indisponível
-  panelSecret('STRIPE_SECRET_KEY', 'cosmos', ['demo', 'ingestor'], SECRET_FORMATS.stripeSecret, 'refresh'),
+  // a mesma chave abre o Checkout e o portal da assinatura (F4 #1638, demo) e lê a assinatura no webhook (API, na partida)
+  panelSecret(
+    'STRIPE_SECRET_KEY',
+    'cosmos',
+    ['demo', 'ingestor', 'api'],
+    SECRET_FORMATS.stripeSecret,
+    'refresh',
+    {
+      api: 'restart',
+    },
+  ),
   panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhook, 'restart'),
+  // F4 #1638: segredo do endpoint da assinatura (POST /webhooks/stripe), separado do da Cosmos; na troca, o novo e o
+  // antigo separados por vírgula
+  panelSecret(
+    'STRIPE_BILLING_WEBHOOK_SECRET',
+    'cosmos',
+    ['api'],
+    SECRET_FORMATS.stripeWebhookList,
+    'restart',
+  ),
   // IAs externas da Cosmos AI (assistente e moderação dos clientes), separadas das chaves da IA interna: o gasto de cada
   // lado fica na conta própria do provedor. Quem lê é o assistente na demo, a cada pedido (process.env): a chave trocada
   // no painel vale em até 1 minuto. Vazia, o assistente responde "indisponível"
@@ -1040,6 +1062,18 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: 'auto',
   },
+  // limites operacionais da Cosmos (#1442): ritmo por pessoa e por cliente e a parte do teto do dia de cada cliente.
+  // Padrões em cosmos-limits.ts (os valores que estavam no código); relidos a cada pedido
+  ...(Object.keys(COSMOS_LIMIT_KEYS) as (keyof CosmosLimits)[]).map((id): SettingDef => ({
+    key: COSMOS_LIMIT_KEYS[id].key,
+    section: 'cosmos',
+    type: 'int',
+    min: COSMOS_LIMIT_KEYS[id].min,
+    max: COSMOS_LIMIT_KEYS[id].max,
+    services: COSMOS_LIMIT_KEYS[id].services,
+    apply: 'refresh',
+    default: String(COSMOS_LIMIT_DEFAULTS[id]),
+  })),
 
   // ── Engajamento (#1017) ───────────────────────────────────────────────────────────────────────
   // apagamento automático da moderação e do chat (dados pessoais): cada linha sai no prazo da ficha do país em que foi
@@ -1068,6 +1102,8 @@ export const SETTINGS: readonly SettingDef[] = [
     default: '900',
   },
   secret('FAN_TOKEN_SECRET', 'engage', ['api']),
+  // HMAC do e-mail do responsável (#1108); só no .env, gerada no deploy, nunca trocada
+  secret('GUARDIAN_CONTACT_KEY', 'engage', ['api']),
   // jogos ao mesmo tempo em que um Perfil conta presença ao vivo (#906, antirrobô). O cliente só pode baixar
   {
     key: 'FAN_PRESENCE_MAX_GAMES',
@@ -1215,14 +1251,15 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: '5',
   },
-  // Prazo do trial do Fan Experience no cadastro (PL3, PL15): api.tenant.trial_ends_at = agora + dias
+  // Prazo do teste grátis (PL3, PL15): api.tenant.trial_ends_at = agora + dias, no cadastro e no plano trial legado da
+  // API (decisão do Wagner de 03/12: o painel manda nos dias, não o catálogo)
   {
     key: 'TRIAL_DAYS',
     section: 'signup',
     type: 'int',
     min: 1,
     max: 365,
-    services: ['demo'],
+    services: ['demo', 'api'],
     apply: 'refresh',
     default: '30',
   },
@@ -1322,9 +1359,16 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('S3_SECRET_KEY', 'credentials', ['ingestor', 'demo'], SECRET_FORMATS.plain, 'next-run', {
     demo: 'refresh',
   }),
-  panelSecret('SMTP_HOST', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_USER', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_PASSWORD', 'credentials', ['demo'], SECRET_FORMATS.password, 'refresh'),
+  panelSecret('SMTP_HOST', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  panelSecret('SMTP_USER', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  // a API manda o e-mail ao responsável (#1108): lê o SMTP na partida
+  panelSecret('SMTP_PASSWORD', 'credentials', ['demo', 'api'], SECRET_FORMATS.password, 'refresh', {
+    api: 'restart',
+  }),
   // só no .env: não dá para guardar no banco a chave que abre o cofre, o login ou o próprio banco
   // o Prometheus manda o mesmo token lido do .env: trocar só no painel cortaria as métricas
   secret('METRICS_TOKEN', 'credentials', ['api']),

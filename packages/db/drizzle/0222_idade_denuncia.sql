@@ -1,0 +1,3 @@
+ALTER TABLE "engage"."moderation_report" DROP CONSTRAINT "moderation_report_reason";--> statement-breakpoint
+ALTER TABLE "fan"."profile" ADD COLUMN "age_proof_requested_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "engage"."moderation_report" ADD CONSTRAINT "moderation_report_reason" CHECK ("engage"."moderation_report"."reason" in ('hate', 'harassment', 'threat', 'sexual', 'spam', 'betting', 'personal_data', 'other', 'underage'));

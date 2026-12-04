@@ -114,6 +114,36 @@ export const ChatReactionResponse = z
   .meta({ id: 'ChatReactionResponse' });
 export type ChatReactionResponse = z.infer<typeof ChatReactionResponse>;
 
+export const ChatSponsor = z
+  .object({
+    data: z
+      .object({
+        scope: z.enum(['room', 'competition', 'tenant']).meta({
+          description:
+            'Onde o patrocínio foi configurado: a sala do jogo, a competição ou todas as salas do cliente.',
+        }),
+        sponsor: z.object({
+          id: z.uuid(),
+          name: z.string(),
+          link_url: z.string().nullable(),
+          logo_light_url: z.string().nullable().meta({ description: 'Logo para fundo claro.' }),
+          logo_dark_url: z.string().nullable().meta({ description: 'Logo para fundo escuro.' }),
+        }),
+        pinned_text: z
+          .string()
+          .nullable()
+          .meta({ description: 'Mensagem fixada do patrocinador no topo da sala (até 200 caracteres).' }),
+        brand_color: z
+          .string()
+          .nullable()
+          .meta({ description: 'Cor da marca, `#rrggbb`, para a faixa do patrocinador.' }),
+      })
+      .nullable()
+      .meta({ description: '`null`: nenhum patrocínio que este torcedor possa ver nesta sala agora.' }),
+  })
+  .meta({ id: 'ChatSponsor' });
+export type ChatSponsor = z.infer<typeof ChatSponsor>;
+
 export const ChatRoom = z
   .object({
     data: z.object({
@@ -233,6 +263,15 @@ export const ChatConfigBody = z
       description:
         'Anti-flood: seconds without sending after exceeding the limit; `null` = Galaxie default (180).',
     }),
+    autoPolls: z
+      .boolean()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Enquetes automáticas do jogo nas salas ("quem marca primeiro?" antes do jogo e o craque no fim); ' +
+          '`false` desliga, `null` volta ao padrão (ligadas).',
+      }),
   })
   .meta({ id: 'ChatConfigBody' });
 export type ChatConfigBody = z.infer<typeof ChatConfigBody>;
@@ -247,6 +286,7 @@ export const ChatConfig = z
       event_kinds: z.array(z.enum(CHAT_GAME_KIND_VALUES)),
       flood_max_per_minute: z.number().int(),
       flood_block_seconds: z.number().int(),
+      auto_polls: z.boolean().meta({ description: 'Enquetes automáticas do jogo nas salas (#947).' }),
       custom: z
         .array(z.string())
         .meta({ description: 'Fields with your own value (the rest use the defaults).' }),
@@ -302,6 +342,40 @@ export const chatPaths: ZodOpenApiPathsObject = {
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
+      },
+    },
+  },
+  '/v1/chat/rooms/{fixtureId}/sponsor': {
+    get: {
+      summary: 'Patrocínio da sala para quem não entrou',
+      description:
+        'Faixa do patrocinador, mensagem fixada e cor da marca (#985). Vale o patrocínio mais específico: a sala, ' +
+        'depois a competição, depois todas as salas do cliente. Sem login, a peça segue a regra mais restrita: ' +
+        'como menor de idade, no país principal do cliente (bebida alcoólica não aparece; publicidade a menor só ' +
+        'onde a ficha do país permite). Com login, use `/sponsor/me`. Exige o módulo `live_chat`.',
+      tags: [TAG],
+      requestParams: { path: ChatRoomParams },
+      responses: {
+        '200': { description: 'OK', content: json(ChatSponsor) },
+        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        ...keyErrors,
+      },
+    },
+  },
+  '/v1/chat/rooms/{fixtureId}/sponsor/me': {
+    get: {
+      summary: 'Patrocínio da sala para o torcedor',
+      description:
+        'O mesmo de `/sponsor`, pela faixa etária e pelo país do torcedor do token. Bebida alcoólica só para ' +
+        'maiores de 18; menores só onde a ficha do país permite publicidade a menor.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: ChatRoomParams },
+      responses: {
+        '200': { description: 'OK', content: json(ChatSponsor) },
+        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
+        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Jogo não encontrado (NOT_FOUND)'),
       },
     },
   },

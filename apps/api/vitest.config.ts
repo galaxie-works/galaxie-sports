@@ -9,5 +9,8 @@ export default defineConfig({
   test: {
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    // as varreduras em segundo plano do servidor de cada arquivo (relógio real) disputavam com as chamadas diretas de
+    // relógio fixo dos testes: pontuador, antifraude e Campanhas (#1744)
+    env: { BACKGROUND_SWEEPS: 'off' },
   },
 });

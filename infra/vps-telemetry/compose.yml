@@ -96,11 +96,24 @@ services:
       # Cosmos AI (#993): segredo do endpoint do webhook do Stripe (whsec_…). Vazio, POST /webhooks/stripe/cosmos
       # responde 503 e o Stripe tenta de novo depois
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Assinatura dos planos (F4 #1638): segredo do endpoint POST /webhooks/stripe (na troca, o novo e o antigo
+      # separados por vírgula) e a chave secreta, que lê a assinatura no Stripe. Faltando qualquer um, a rota responde 503
+      STRIPE_BILLING_WEBHOOK_SECRET: ${STRIPE_BILLING_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       # Verificação de idade da Galaxie (#1109): conta no Didit (também trocáveis no painel). Faltando qualquer uma,
       # POST /v1/fans/me/age-verification e POST /webhooks/didit/age-verification respondem 503
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}
+      # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
+      # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503
+      GUARDIAN_CONTACT_KEY: ${GUARDIAN_CONTACT_KEY:-}
+      GUARDIAN_PAGE_URL: ${GUARDIAN_PAGE_URL:-https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/guardian}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       API_PUBLIC_URL: https://${API_DOMAIN:?defina API_DOMAIN}
       # base do `type` dos erros (RFC 9457): as docs da plataforma (#1431); DOCS_DOMAIN no .env troca
       DOCS_PUBLIC_URL: https://${DOCS_DOMAIN:-docs.galaxiesports.com}
@@ -533,7 +546,7 @@ services:
       # própria no .env (como a dos agents): um SCHEDULER_MAX_JOBS=2 antigo no .env não passa do mem_limit acima
       SCHEDULER_MAX_JOBS: ${INGESTOR_MAX_JOBS:-1}
       SCHEDULER_JOB_HEAP_MB: ${SCHEDULER_JOB_HEAP_MB:-160}
-      # enqueue: o job com tarefa equivalente (assets-mirror → assets.espelhar) só enfileira, e o worker executa
+      # enqueue: o job com tarefa equivalente (assets-mirror → assets.mirror) só enfileira, e o worker executa
       # (docs/runbooks/tarefas.md › O scheduler e a fila). `run` volta a rodar no ingestor, sem worker
       QUEUE_MODE: ${QUEUE_MODE:-enqueue}
       # Qualidade dos dados (job data-quality): as regras da F1 leem a API do próprio stack; sem a chave, saem "puladas"
@@ -596,7 +609,7 @@ services:
       WORKER_MAX_TASKS: ${WORKER_TASK_SLOTS:-1}
       WORKER_TASK_HEAP_MB: ${WORKER_TASK_HEAP_MB:-160}
       WORKER_DRAIN_S: ${WORKER_DRAIN_S:-60}
-      WORKER_CONCURRENCY_ASSETS_ESPELHAR: ${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}
+      WORKER_CONCURRENCY_ASSETS_MIRROR: ${WORKER_CONCURRENCY_ASSETS_MIRROR:-${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}}
       # E-mails do ciclo de vida do tenant (tenant.lifecycle, plataforma F3): o mesmo SMTP do console; sem SMTP, o
       # registro fica sem entrega e o log avisa. Os links: o console e Planos e módulos (a loja, como na API)
       SMTP_HOST: ${SMTP_HOST:-}
@@ -606,11 +619,11 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       CONSOLE_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client
       UPGRADE_URL_BASE: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client/plans
-      WORKER_CONCURRENCY_CARGA_HISTORICA: ${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}
-      WORKER_CONCURRENCY_ACERVO_IMPORTAR: ${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_NORMALIZAR: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_TABELAS: ${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}
-      WORKER_CONCURRENCY_EXEMPLO_ECO: ${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}
+      WORKER_CONCURRENCY_LOAD_HISTORICAL: ${WORKER_CONCURRENCY_LOAD_HISTORICAL:-${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}}
+      WORKER_CONCURRENCY_ASSETS_IMPORT: ${WORKER_CONCURRENCY_ASSETS_IMPORT:-${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_NORMALIZE: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZE:-${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_STANDINGS: ${WORKER_CONCURRENCY_BACKFILL_STANDINGS:-${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}}
+      WORKER_CONCURRENCY_EXAMPLE_ECHO: ${WORKER_CONCURRENCY_EXAMPLE_ECHO:-${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}}
     healthcheck:
       test:
         [

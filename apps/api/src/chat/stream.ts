@@ -28,6 +28,8 @@ import { gameRoomKey } from './game.js';
 import { reactionRoomKey, removedRoomKey } from './hub.js';
 import { ChatHub, formatCursor, parseCursor, type ChatBatch, type ChatCursor } from './hub.js';
 import { PEAK_FLAG_MS, type ChatPeak } from './peak.js';
+import type { ChatRoomStats } from './room-stats.js';
+import type { ModuleUsageMeter } from '../engage/module-usage.js';
 
 export interface ChatStreamOptions {
   /** Streams do chat abertos neste processo (todos os clientes). Padrão 5000. */
@@ -55,6 +57,10 @@ interface Deps {
   gameSnapshot(fixtureId: string): Promise<{ kind: string }[]>;
   /** Total das reações do jogo na sala (#967), para quem entra. */
   reactionTotals(tenantId: string, fixtureId: string): Promise<Record<string, number>>;
+  /** Pico da sala e estouro da faixa (#987). */
+  stats?: ChatRoomStats | undefined;
+  /** Pico do mês do cliente (`peak_connections`, #1018), que o painel compara com a faixa. */
+  usage?: (() => ModuleUsageMeter | undefined) | undefined;
   /** Enquetes da sala (#984): as mais novas, para quem entra; sem ele, o stream não manda enquete. */
   polls?: {
     roomKey(tenantId: string, fixtureId: string): string;
@@ -122,7 +128,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
       const resume = parseCursor((Array.isArray(header) ? header[0] : header) || q.last_event_id);
       if (resume === null)
         throw problems.invalidParams([
-          { path: 'Last-Event-ID', message: 'deve ser o id de um evento chat.batch (<época>-<lote>)' },
+          { path: 'Last-Event-ID', message: 'must be the id of a chat.batch event (<epoch>-<batch>)' },
         ]);
 
       let tenant = request.tenant!;
@@ -133,8 +139,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           503,
           'DEGRADED',
-          'Limite de conexões do chat desta instância atingido',
-          'Tente reconectar após o Retry-After; enquanto isso, leia a sala pelo GET.',
+          'Chat connection limit of this instance reached',
+          'Reconnect after Retry-After; meanwhile, read the room with GET.',
           { headers: { 'retry-after': String(processLimitRetryAfter()) } },
         );
       reserved += 1;
@@ -186,8 +192,8 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         throw new ProblemError(
           429,
           'RATE_LIMITED',
-          'Muitas conexões do chat a partir deste endereço',
-          `Máximo de ${maxPerIp} streams do chat abertos por chave publicável e IP.`,
+          'Too many chat connections from this address',
+          `At most ${maxPerIp} open chat streams per publishable key and IP.`,
           { headers: { 'retry-after': '30' } },
         );
       }
@@ -196,6 +202,13 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         logPeak(request.log, tenant.slug, limit);
         void deps.peak.markPeak(tenant.tenantId).catch(() => {});
       }
+      // pico da sala e do cliente (#987): a medição nunca segura a conexão
+      const tenantId = tenant.tenantId;
+      if (deps.stats)
+        void deps.stats
+          .join(tenantId, fixtureId, connectionId, overflow)
+          .then((n) => deps.usage?.()?.connections(tenantId, 'live_chat', n.tenant))
+          .catch(() => {});
 
       reply.hijack();
       const headers: Record<string, string> = {};
@@ -230,14 +243,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (conn.closed) return;
         if (b.epoch !== cursor.epoch) {
           if (cursor.epoch !== '' && cursor.id > 0)
-            reset('A sala recomeçou a numeração dos lotes; releia a sala pelo GET.');
+            reset('The room restarted its batch numbering; reload the room with GET.');
           cursor = { epoch: b.epoch, id: b.id - 1 };
         }
         if (b.id <= cursor.id) return;
         if (b.id > cursor.id + 1) {
           const r = await deps.hub.since(room, cursor).catch(() => null);
           if (!r || !r.complete) {
-            reset('Parte das mensagens não chegou; releia a sala pelo GET.');
+            reset('Some messages were not delivered; reload the room with GET.');
             cursor = { epoch: b.epoch, id: b.id - 1 };
           } else for (const missed of r.batches) if (missed.id > cursor.id && missed.id < b.id) write(missed);
         }
@@ -320,6 +333,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         () => {
           conn.write(`: hb ${Date.now()}\n\n`);
           if (clientKey) deps.peak.perClient.renew(clientKey, connectionId).catch(() => {});
+          deps.stats?.renew(tenantId, fixtureId, connectionId).catch(() => {});
           if (acquired) deps.peak.connections.renew(tenant.tenantId, connectionId).catch(() => {});
           else if (!retrying) {
             // excedente: tenta a vaga de novo; conseguindo, sai do pico (que some sozinho sem excedentes)
@@ -355,6 +369,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         releaseSlot();
         conn.closed = true;
         releaseLeases();
+        deps.stats?.leave(tenantId, fixtureId, connectionId).catch(() => {});
       });
 
       conn.write(`retry: ${retryMs}\n: galaxie-sports chat\n\n`);
@@ -368,14 +383,14 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         if (resume) {
           const r = await deps.hub.since(room, resume);
           if (!r.complete) {
-            reset('Parte das mensagens desde o último lote saiu do histórico curto; releia a sala pelo GET.');
+            reset('Some messages since the last batch left the short history; reload the room with GET.');
             cursor = r.latest;
           } else for (const b of r.batches) write(b);
         } else cursor = await deps.hub.latest(room);
       } catch (err) {
         // Valkey fora: a conexão fica (sem tempestade de reconexão no banco); o cliente relê a sala e segue ao vivo
         request.log.warn({ err }, 'chat SSE: histórico indisponível');
-        if (resume) reset('O histórico curto está indisponível; releia a sala pelo GET.');
+        if (resume) reset('The short history is unavailable; reload the room with GET.');
         cursor = { epoch: '', id: 0 };
       }
       try {

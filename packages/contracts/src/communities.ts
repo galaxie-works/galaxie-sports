@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { CHAT_ROOM_STATES } from './chat.js';
 
 /**
  * Comunidades (épico #936, #939): uma Comunidade por Âncora (esporte, campeonato, time ou atleta) em cada cliente. O
@@ -71,6 +72,9 @@ export const CommunityDetail = z
       features: z.object({
         member_posts: z.boolean(),
         chat: z.boolean().meta({ description: 'Community chat enabled by you.' }),
+        member_photos: z
+          .boolean()
+          .meta({ description: 'Adult members can add a photo to a post. Off by default.' }),
       }),
     }),
   })
@@ -113,6 +117,45 @@ export const CommunityTerms = z
   })
   .meta({ id: 'CommunityTerms' });
 export type CommunityTerms = z.infer<typeof CommunityTerms>;
+
+/** Jogos da Âncora (#949): a Comunidade leva à Sala do Jogo de cada partida (uma por jogo e cliente, torcidas juntas). */
+export const CommunityGamesQuery = z.object({
+  days: z.coerce.number().int().min(1).max(30).default(14).meta({
+    description: 'Até quantos dias à frente (padrão 14). Jogos em andamento e das últimas 6 h entram.',
+  }),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type CommunityGamesQuery = z.infer<typeof CommunityGamesQuery>;
+
+export const CommunityGame = z
+  .object({
+    fixture_id: z.uuid().meta({ description: 'ID do jogo (o mesmo de /v1/events/{id}).' }),
+    sport: z.string(),
+    competition: z.object({ id: z.uuid(), name: z.string().nullable() }).nullable(),
+    starts_at: z.string(),
+    status: z.string().meta({ description: 'Situação do jogo (scheduled, live, finished...).' }),
+    participants: z.array(z.object({ id: z.uuid(), name: z.string().nullable(), side: z.string() })),
+    room: z
+      .object({
+        state: z.enum(CHAT_ROOM_STATES),
+        opens_at: z.string(),
+        closes_at: z.string(),
+        href: z
+          .string()
+          .meta({ description: 'Caminho da Sala do Jogo na API (`/v1/chat/rooms/{fixture_id}`).' }),
+      })
+      .nullable()
+      .meta({
+        description:
+          'Sala do Jogo da partida, com a janela de abertura e fechamento. `null` quando o cliente não tem o ' +
+          'módulo `live_chat`: o acesso não aparece.',
+      }),
+  })
+  .meta({ id: 'CommunityGame' });
+export type CommunityGame = z.infer<typeof CommunityGame>;
+
+export const CommunityGameList = z.object({ data: z.array(CommunityGame) }).meta({ id: 'CommunityGameList' });
+export type CommunityGameList = z.infer<typeof CommunityGameList>;
 
 const problem = (description: string) => ({
   description,
@@ -165,6 +208,25 @@ export const communityPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(CommunityTerms) },
         '404': problem('Version not found (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/games': {
+    get: {
+      summary: 'Jogos da Âncora e acesso às Salas do Jogo',
+      description:
+        'Os jogos da Âncora da Comunidade (em andamento, das últimas 6 h e dos próximos dias), em ordem de calendário, ' +
+        'cada um com a Sala do Jogo da partida e a janela de abertura e fechamento. A Sala é a mesma para as duas ' +
+        'torcidas e não pertence à Comunidade. Só para membros (`409` `not_member`). Sem o módulo `live_chat`, ' +
+        '`room` vem `null`.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityParams, query: CommunityGamesQuery },
+      responses: {
+        '200': { description: 'OK', content: json(CommunityGameList) },
+        '404': problem('Comunidade não encontrada ou fora do ar (NOT_FOUND)'),
+        '409': problem('Só para membros (CONFLICT, `not_member`)'),
         ...fanErrors,
       },
     },
