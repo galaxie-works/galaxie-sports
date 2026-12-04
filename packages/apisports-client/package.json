@@ -28,6 +28,6 @@
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
-    "postgres": "^4.1.1"
+    "postgres": "^4.2.0"
   }
 }

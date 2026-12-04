@@ -51,7 +51,8 @@ desenham um componente isolado, sem servidor, sem rota, sem banco e sem navegado
 
 - **`ci.yml`, job `checks`** (Postgres 17/Valkey 8 e Postgres 18/Valkey 9): formatação, lint, regra de dependência
   (`pnpm lint:deps`), build, typecheck, testes unitários, ordem e drift das migrations, migration destrutiva sem o rótulo
-  `contrair` e testes de integração. Cada suíte de integração cria um banco descartável `galaxie_test_<hex>` a partir de
+  `contrair` e testes de integração. Só a perna 17/8 roda o que não depende da versão do banco; a 18/9 roda o build e a
+  integração (#1378). Cada suíte de integração cria um banco descartável `galaxie_test_<hex>` a partir de
   `DATABASE_URL` e aplica todas as migrations (ver `apps/demo/test/support/auth-db.ts` e `tests/integration/README.md`).
   No PR roda só o que a mudança alcança (`turbo --affected`); na fila de merge e no push para a `main`, tudo.
 - **`ci.yml`, jobs `secrets` e `audit`**: gitleaks nos commits do PR e `pnpm audit --prod` (informativo).
