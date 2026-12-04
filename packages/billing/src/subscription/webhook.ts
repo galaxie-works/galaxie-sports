@@ -33,6 +33,7 @@ import {
 import type { Catalog } from '../catalog/catalog.js';
 import { canTransition } from '../tenant-state/state.js';
 import { transitionTenantState } from '../tenant-state/transition.js';
+import { coverageFromItems } from './coverage-items.js';
 import {
   getSubscription,
   type FetchLike,
@@ -71,7 +72,7 @@ export interface BillingEventResult {
 
 export interface ApplyBillingEventOptions {
   secretKey: string;
-  catalog: Pick<Catalog, 'plans' | 'capacity'>;
+  catalog: Pick<Catalog, 'plans' | 'capacity' | 'coverage'>;
   now?: Date;
   fetchImpl?: FetchLike;
   /** Invalida os direitos de uma marca depois do commit (a API passa o do cache dela; sem ele, o TTL cobre). */
@@ -263,12 +264,15 @@ export async function applyBillingStripeEvent(
     const byStripe = new Map(priceRows.map((r) => [r.stripePriceId!, r]));
     let planKey: string | null = null;
     let capacityKey: CapacityTier | null = null;
+    const coverageItems: { itemKind: string; itemKey: string; quantity: number }[] = [];
     const keepItems: string[] = [];
     for (const item of sub.items.data) {
       const row = byStripe.get(item.price.id);
       if (!row) continue;
       if (row.itemKind === 'plan') planKey = row.itemKey;
       if (row.itemKind === 'capacity') capacityKey = row.itemKey as CapacityTier;
+      if (row.itemKind === 'addon')
+        coverageItems.push({ itemKind: row.itemKind, itemKey: row.itemKey, quantity: item.quantity ?? 1 });
       const itemValues = {
         subscriptionId: subscriptionRowId,
         priceId: row.id,
@@ -307,6 +311,7 @@ export async function applyBillingStripeEvent(
             id: tenant.id,
             state: tenant.state,
             plan: tenant.plan,
+            coverage: tenant.coverage,
             organizationId: tenant.organizationId,
           })
           .from(tenant)
@@ -342,6 +347,7 @@ export async function applyBillingStripeEvent(
         .set({ capacityTier: capacityKey, updatedAt: now })
         .where(eq(organization.id, organizationId));
 
+    const subscribed = coverageFromItems(options.catalog, coverageItems);
     const transitions: NonNullable<BillingEventResult['transitions']> = [];
     for (const t of tenants) {
       // marca de outra organização no metadata: não mexe
@@ -355,6 +361,18 @@ export async function applyBillingStripeEvent(
             modules: [...template.modules] as ApiModule[],
             rateLimitPerMinute: template.rateLimitPerMinute,
             dailyRequestQuota: template.dailyRequestQuota,
+            updatedAt: now,
+          })
+          .where(eq(tenant.id, t.id));
+      // cobertura (#1763): os pacotes da assinatura viram a cobertura da marca. Só quando a assinatura tem item de
+      // cobertura ou a marca já tem cobertura definida; a marca sem cobertura (null, vê tudo) não muda por um evento
+      // de assinatura sem pacote. Sem pacote nenhum, a cobertura fica só no que o plano inclui.
+      if (paying && (subscribed || t.coverage !== null))
+        await tx
+          .update(tenant)
+          .set({
+            coverage: subscribed?.packages ?? [],
+            coverageExtraCountries: subscribed?.extraCountries ?? 0,
             updatedAt: now,
           })
           .where(eq(tenant.id, t.id));

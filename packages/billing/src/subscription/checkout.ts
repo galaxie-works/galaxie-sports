@@ -106,7 +106,7 @@ export async function ensureStripePrice(
   return saved?.id ?? created.id;
 }
 
-interface OrganizationForBilling {
+export interface OrganizationForBilling {
   id: string;
   name: string;
   legalName: string | null;
@@ -118,7 +118,10 @@ interface OrganizationForBilling {
   isGalaxie: boolean;
 }
 
-async function readOrganization(db: Database, organizationId: string): Promise<OrganizationForBilling> {
+export async function readOrganization(
+  db: Database,
+  organizationId: string,
+): Promise<OrganizationForBilling> {
   const [org] = await db
     .select({
       id: organization.id,
@@ -209,6 +212,8 @@ export function subscriptionCheckoutForm(
     plan: string;
     capacityTier: string;
     stripePriceIds: string[];
+    /** Quantidade de cada linha, na ordem de `stripePriceIds`; 1 quando falta. */
+    quantities?: number[];
   },
 ): URLSearchParams {
   const form = new URLSearchParams();
@@ -217,7 +222,7 @@ export function subscriptionCheckoutForm(
   form.set('client_reference_id', input.organizationId);
   input.stripePriceIds.forEach((id, i) => {
     form.set(`line_items[${i}][price]`, id);
-    form.set(`line_items[${i}][quantity]`, '1');
+    form.set(`line_items[${i}][quantity]`, String(input.quantities?.[i] ?? 1));
   });
   // só cartão na assinatura até o Stripe confirmar Pix recorrente (PL21)
   form.set('payment_method_types[0]', 'card');
@@ -262,7 +267,12 @@ export async function startSubscriptionCheckout(
     );
   const name =
     options.productName ??
-    ((l) => (l.kind === 'plan' ? (catalog.plans[l.key]?.name ?? l.key) : `Capacidade ${l.key}`));
+    ((l) =>
+      l.kind === 'plan'
+        ? (catalog.plans[l.key]?.name ?? l.key)
+        : l.kind === 'addon'
+          ? `Cobertura ${l.key.replace(/^coverage\./, '')}`
+          : `Capacidade ${l.key}`);
   const stripePriceIds: string[] = [];
   for (const line of quote.lines)
     stripePriceIds.push(await ensureStripePrice(db, secretKey, line.price, name(line), options.fetchImpl));
@@ -274,6 +284,7 @@ export async function startSubscriptionCheckout(
       plan,
       capacityTier: org.capacityTier,
       stripePriceIds,
+      quantities: quote.lines.map((l) => l.quantity ?? 1),
     }),
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   });

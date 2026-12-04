@@ -135,6 +135,8 @@ export interface StripeSubscription {
   canceled_at?: number | null;
   cancellation_details?: { reason?: string | null } | null;
   metadata?: Record<string, string> | null;
+  /** Agenda de mudanças presa à assinatura (pacote de cobertura a sair no fim do ciclo, #1763). */
+  schedule?: string | null;
   items: {
     data: {
       id: string;
