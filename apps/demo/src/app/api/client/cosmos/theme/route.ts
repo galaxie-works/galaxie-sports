@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   const ctx = await readClientContext();
   if (!ctx?.tenant) return fail('unauthorized');
   // o estado da conta fecha a Cosmos antes de qualquer leitura paga, como nas ações do painel (#1835)
-  if (stateBlocksWrite(ctx, 'cosmos.theme.create')) return fail('account_state');
+  if (stateBlocksWrite(ctx, 'builder.theme.cosmos')) return fail('account_state');
   // a equipe Galaxie lê em qualquer tenant, com ou sem o módulo, e a conta é da Galaxie (#1392): nada sai da
   // carteira do cliente, o custo fica em `cosmos.staff_usage`
   const staff = isStaffRole(ctx.role);
