@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { contentLocale } from '@/lib/i18n/config';
+import type { FetcherName } from '@/lib/galaxie/source-key';
+
 import { exampleIds } from './pages';
 import data from './snapshot.json';
+import { snapshotValue } from './snapshot';
 
 const SNAPSHOT = data as Record<string, unknown>;
 const keys = Object.keys(SNAPSHOT);
@@ -15,6 +19,37 @@ describe('cópia gravada do exemplo público', () => {
       expect(keys.some((k) => k.startsWith(`getTeamOverview("${ids.team}",`))).toBe(true);
       expect(keys.some((k) => k.startsWith(`getCompetition("${ids.competition}",`))).toBe(true);
       expect(keys.some((k) => k.startsWith(`getPersonOverview("${ids.player}",`))).toBe(true);
+    }
+  });
+
+  it('toda leitura das páginas existe no idioma do conteúdo de cada versão (#1701)', () => {
+    // o que cada página lê da fonte, pelo id da sua entidade
+    const READS: Record<'match' | 'team' | 'competition' | 'player', FetcherName[]> = {
+      match: ['getEvent', 'getEventContext', 'getH2h', 'getLineups', 'getTimeline', 'getStats'],
+      team: ['getTeamOverview', 'getTeamSemantic', 'getSquad'],
+      competition: ['getCompetition', 'getSeasonsWithData', 'getStandings', 'getCompetitionEvents'],
+      player: ['getPersonOverview'],
+    };
+    // a versão em espanhol mostra a Argentina e as outras, o Brasil; a gravação base é a do idioma da amostra
+    for (const locale of ['pt-BR', 'es-AR', 'en'] as const) {
+      const ids = exampleIds(locale);
+      const base = locale === 'es-AR' ? 'es-AR' : 'pt-BR';
+      const content = contentLocale(locale, locale === 'es-AR' ? 'AR' : 'BR');
+      for (const [page, names] of Object.entries(READS)) {
+        const id = ids[page as keyof typeof READS];
+        for (const name of names) {
+          const recorded = keys.filter((k) => k.startsWith(`${name}("${id}",`) && k.includes(`"${base}"`));
+          expect(recorded, `${locale}: ${name} de ${page}`).not.toEqual([]);
+          for (const k of recorded) {
+            const args = JSON.parse(`[${k.slice(k.indexOf('(') + 1, -1)}]`) as unknown[];
+            const value = snapshotValue(
+              name,
+              args.map((a) => (a === base ? content : a)),
+            );
+            expect(value, `${locale}: ${k}`).toBeDefined();
+          }
+        }
+      }
     }
   });
 

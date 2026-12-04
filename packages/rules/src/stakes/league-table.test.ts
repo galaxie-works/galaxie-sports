@@ -246,4 +246,10 @@ describe('finishedTableBlocker: quando a tabela de antes de um jogo encerrado nÃ
     for (const slug of ['nba'])
       expect(finishedTableBlocker(await loadCompetitionRules(slug))).toMatch(/aproveitamento/);
   });
+
+  it('pontos da campanha (NFL) bloqueiam mesmo sem order: win_percentage', async () => {
+    const nfl = await loadCompetitionRules('nfl', { season: 2026 });
+    const semOrdem = { standings: { ...nfl.standings, order: 'points' as const } };
+    expect(finishedTableBlocker(semOrdem)).toMatch(/campanha/);
+  });
 });
