@@ -304,6 +304,8 @@ function parseTables(slug: string, raw: unknown, leagueRaw: unknown): StandingsT
         slug,
         `tabela ${key}: só fase com rounds ou tabela anual podem ser recalculadas (computed: false)`,
       );
+    if (t.merge_groups === true && (kind !== 'phase' || rounds !== null))
+      fail(slug, `tabela ${key}: merge_groups só vale em fase sem rounds (tabelas paralelas, como as da NFL)`);
     const groupName = t.group_name === undefined || t.group_name === null ? null : t.group_name;
     if (groupName !== null && (typeof groupName !== 'string' || !groupName))
       fail(slug, `tabela ${key}.group_name deve ser texto`);

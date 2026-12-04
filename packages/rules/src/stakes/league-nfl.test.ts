@@ -53,6 +53,24 @@ describe('NFL: conferência pela soma das divisões', () => {
     expect(c.divisions).toHaveLength(4);
   });
 
+  it('no meio da temporada, a tabela somada mostra a ordem pelo aproveitamento (folgas)', async () => {
+    const nfl = await loadCompetitionRules('nfl', { season: 2026 });
+    const div = (d: Division, wins: number[], played: number[]) =>
+      division('AFC', d, wins, 0).map((r, i) => ({ ...r, played: played[i]!, lost: played[i]! - r.won }));
+    const rows = [
+      // AE1 6-1 (.857) com uma folga a mais que AN1 7-2 (.778)
+      ...div('East', [6, 4, 3, 1], [7, 8, 8, 8]),
+      ...div('North', [7, 5, 3, 2], [9, 8, 8, 8]),
+      ...div('South', [5, 4, 3, 2], [8, 8, 8, 8]),
+      ...div('West', [5, 4, 3, 2], [8, 8, 8, 8]),
+    ];
+    const c = pickLeagueTable(nfl, regular, rows, 'AE1', 'AN1');
+    expect(c.table?.slice(0, 2).map((r) => [r.participantId, r.rank])).toEqual([
+      ['AE1', 1],
+      ['AN1', 2],
+    ]);
+  });
+
   it('fim da temporada: o campeão da divisão fraca entra; empatados sem desempate ficam em aberto', async () => {
     const nfl = await loadCompetitionRules('nfl', { season: 2026 });
     const rows = [

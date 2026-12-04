@@ -200,7 +200,7 @@ function parallelTable<R extends LeagueTableRow>(
   }
   const phase = phaseOfTable(groups, phaseOf, picked);
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return withDivisions(phase, rules, ordered(phase, picked), rows);
+  return withDivisions(phase, rules, ordered(competitionRules, phase, picked), rows);
 }
 
 /** Chave de uma tabela `merge_groups` no mapa de grupos (não colide com nome de grupo do fornecedor). */
@@ -227,15 +227,24 @@ function merged<R extends LeagueTableRow>(rows: readonly R[]): R[] {
 
 /**
  * Linhas da tabela na ordem de classificação. Numa tabela `merge_groups`, as posições do fornecedor são de cada
- * grupo: a ordem sai dos pontos, a posição é 1 + quantos têm mais pontos, e o grupo vira o nome da tabela.
+ * grupo: a ordem sai dos pontos (ou do aproveitamento, com `order: win_percentage`, como a NFL mostra no meio da
+ * temporada, com folgas), a posição é 1 + quantos estão estritamente melhor, e o grupo vira o nome da tabela. O
+ * motor não usa essa posição: com `tiesUnresolved`, ele a refaz pelos pontos.
  */
-function ordered<R extends LeagueTableRow>(phase: StandingsTableRule, table: readonly R[]): R[] {
+function ordered<R extends LeagueTableRow>(
+  rules: CompetitionRules,
+  phase: StandingsTableRule,
+  table: readonly R[],
+): R[] {
   if (!phase.mergeGroups) return [...table].sort((x, y) => x.rank - y.rank);
   const pts = (r: R) => pointsOf(r) ?? 0;
+  const win = rules.standings.points.win || 1;
+  const pct = (r: R) => (r.played > 0 ? pts(r) / (r.played * win) : 0);
+  const score = rules.standings.order === 'win_percentage' ? pct : pts;
   const group = phase.groupName ?? phase.name.en ?? phase.name['pt-BR'];
   return [...table]
-    .sort((x, y) => pts(y) - pts(x) || x.rank - y.rank)
-    .map((r) => ({ ...r, group, rank: 1 + table.filter((o) => pts(o) > pts(r)).length }));
+    .sort((x, y) => score(y) - score(x) || pts(y) - pts(x) || x.rank - y.rank)
+    .map((r) => ({ ...r, group, rank: 1 + table.filter((o) => score(o) > score(r)).length }));
 }
 
 const pointsOf = (r: LeagueTableRow) => (r as { points?: number }).points;
@@ -269,7 +278,7 @@ function sideTable<R extends LeagueTableRow>(
   const phase = phaseOfTable(groups, phaseOf, best);
   if (!phase.crossGroupMatches) return null;
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return withDivisions(phase, rules, ordered(phase, best), rows);
+  return withDivisions(phase, rules, ordered(competitionRules, phase, best), rows);
 }
 
 const played = (g: readonly LeagueTableRow[]) => g.reduce((sum, r) => sum + r.played, 0);
@@ -285,6 +294,8 @@ export function finishedTableBlocker(rules: Pick<CompetitionRules, 'standings'>)
     return 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)';
   if (rules.standings.order === 'win_percentage')
     return 'tabela por aproveitamento: a de antes do jogo não sai da soma de vitórias';
+  if (rules.standings.pointsFromRecord)
+    return 'pontos da campanha (soma de grupos sem desempate): a tabela de antes do jogo não sai da soma';
   return null;
 }
 
