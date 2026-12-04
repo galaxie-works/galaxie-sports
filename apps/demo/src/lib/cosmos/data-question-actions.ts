@@ -4,6 +4,7 @@
  * Ações do modo "Dados da API" do assistente da Cosmos (#1006). O tenant, o cargo e o plano saem da sessão; a
  * pergunta e a tela vêm do navegador e são conferidas aqui antes do laço.
  */
+import { withStaffAudit } from '@/lib/client/staff';
 import { readClientContext } from '@/lib/client/session';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { isStaffRole } from '@/lib/auth/roles';
@@ -39,22 +40,25 @@ export async function dataQuestionMode(): Promise<{
 const ROUTE_MAX = 200;
 const TITLE_MAX = 200;
 
-export async function askDataWithCosmos(input: {
-  question: unknown;
-  context: unknown;
-}): Promise<
-  { ok: true; result: DataAnswer } | { ok: false; error: DataQuestionError | 'empty' | 'tooLong' }
-> {
-  const ctx = await readClientContext();
-  if (!ctx) return { ok: false, error: 'unauthorized' };
-  const question = typeof input.question === 'string' ? input.question.trim() : '';
-  if (!question) return { ok: false, error: 'empty' };
-  if ([...question].length > DATA_QUESTION_MAX) return { ok: false, error: 'tooLong' };
-  const c =
-    input.context && typeof input.context === 'object' ? (input.context as Record<string, unknown>) : {};
-  const context = {
-    route: typeof c.route === 'string' ? c.route.slice(0, ROUTE_MAX) : '/',
-    title: typeof c.title === 'string' ? c.title.slice(0, TITLE_MAX) : '',
-  };
-  return askDataQuestion(ctx, { question, context }, await getRequestLocale());
-}
+export const askDataWithCosmos = withStaffAudit(
+  'cosmos.data.ask',
+  async function askDataWithCosmos(input: {
+    question: unknown;
+    context: unknown;
+  }): Promise<
+    { ok: true; result: DataAnswer } | { ok: false; error: DataQuestionError | 'empty' | 'tooLong' }
+  > {
+    const ctx = await readClientContext();
+    if (!ctx) return { ok: false, error: 'unauthorized' };
+    const question = typeof input.question === 'string' ? input.question.trim() : '';
+    if (!question) return { ok: false, error: 'empty' };
+    if ([...question].length > DATA_QUESTION_MAX) return { ok: false, error: 'tooLong' };
+    const c =
+      input.context && typeof input.context === 'object' ? (input.context as Record<string, unknown>) : {};
+    const context = {
+      route: typeof c.route === 'string' ? c.route.slice(0, ROUTE_MAX) : '/',
+      title: typeof c.title === 'string' ? c.title.slice(0, TITLE_MAX) : '',
+    };
+    return askDataQuestion(ctx, { question, context }, await getRequestLocale());
+  },
+);

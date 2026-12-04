@@ -202,6 +202,8 @@ describe('estado da conta nas ações de escrita', () => {
     };
     walk(join(SRC, 'app', '[locale]', '(app)', 'client'));
     walk(join(SRC, 'lib', 'chat'));
+    walk(join(SRC, 'lib', 'cosmos'));
+    walk(join(SRC, 'lib', 'moderation'));
     expect(names.length).toBeGreaterThan(40);
     expect(names.filter((n) => sectionOfAction(n) === null)).toEqual([]);
     expect(sectionOfAction('builder.theme.save')).toBe('themes');
@@ -246,5 +248,44 @@ describe('cobertura das ações do painel', () => {
     expect(bare).toEqual([]);
     expect(wrapped.length).toBeGreaterThan(20);
     expect(new Set(wrapped).size).toBe(wrapped.length);
+  });
+});
+
+/** As ações da Cosmos AI e da fila de moderação (#1835) também passam pelo embrulho: trava do estado e rastro. */
+describe('cobertura das ações da Cosmos e da moderação', () => {
+  const READS = new Set([
+    'listCosmosPackages',
+    'cosmosPurchaseStatus',
+    'estimateAssistantQuestion',
+    'dataQuestionMode',
+    'olderCosmosEntries',
+    'moreDecisions',
+  ]);
+  const LIB = join(__dirname, '..');
+  const files = [
+    ...readdirSync(join(LIB, 'cosmos'))
+      .filter((n) => /actions\.ts$/.test(n))
+      .map((n) => join(LIB, 'cosmos', n)),
+    join(LIB, 'moderation', 'queue-actions.ts'),
+  ];
+
+  it('cada export de escrita é withStaffAudit com prefixo cosmos.* ou moderation.*', () => {
+    expect(files.length).toBeGreaterThanOrEqual(12);
+    const bare: string[] = [];
+    const wrapped: string[] = [];
+    for (const file of files) {
+      const code = readFileSync(file, 'utf8');
+      const rel = relative(LIB, file).replace(/\\/g, '/');
+      for (const m of code.matchAll(/^export async function (\w+)/gm))
+        if (!READS.has(m[1]!)) bare.push(`${rel}: ${m[1]}`);
+      for (const m of code.matchAll(
+        /^export const (\w+) = withStaffAudit\(\s*'([a-z0-9_-]+(?:\.[a-z0-9_-]+)+)'/gm,
+      ))
+        wrapped.push(m[2]!);
+    }
+    expect(bare).toEqual([]);
+    expect(wrapped.length).toBeGreaterThanOrEqual(22);
+    expect(new Set(wrapped).size).toBe(wrapped.length);
+    expect(wrapped.every((n) => n.startsWith('cosmos.') || n.startsWith('moderation.'))).toBe(true);
   });
 });

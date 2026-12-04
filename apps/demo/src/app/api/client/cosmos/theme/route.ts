@@ -25,6 +25,7 @@ import {
 import { builderDb } from '@/lib/builder/store';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
+import { stateBlocksWrite } from '@/lib/client/staff';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { isStaffRole } from '@/lib/auth/roles';
 import { fetchBrandSite, type BrandSiteError } from '@/lib/cosmos/brand-site-fetch';
@@ -64,10 +65,12 @@ type ErrorCode =
   | 'too_many_pages'
   | 'quote_changed'
   | 'bad_url'
+  | 'account_state'
   | BrandSiteError;
 
 const STATUS: Partial<Record<ErrorCode, number>> = {
   unauthorized: 401,
+  account_state: 403,
   staff: 403,
   module: 403,
   role: 403,
@@ -95,6 +98,8 @@ const fail = (code: ErrorCode, extra: object = {}) =>
 export async function POST(request: Request) {
   const ctx = await readClientContext();
   if (!ctx?.tenant) return fail('unauthorized');
+  // o estado da conta fecha a Cosmos antes de qualquer leitura paga, como nas ações do painel (#1835)
+  if (stateBlocksWrite(ctx, 'cosmos.theme.create')) return fail('account_state');
   // a equipe Galaxie lê em qualquer tenant, com ou sem o módulo, e a conta é da Galaxie (#1392): nada sai da
   // carteira do cliente, o custo fica em `cosmos.staff_usage`
   const staff = isStaffRole(ctx.role);

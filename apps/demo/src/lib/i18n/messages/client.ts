@@ -514,6 +514,8 @@ export default defineMessages(
           busy: 'Já há uma leitura sua em andamento. Espere ela terminar.',
           rate_limited: 'Muitas leituras de brandbook por agora. Tente de novo mais tarde.',
           tenant_limit: 'O limite de leituras de brandbook de hoje foi atingido. Tente amanhã.',
+          account_state:
+            'Enquanto a conta está neste estado, a Cosmos AI fica fechada; só Planos e módulos e Chaves ficam abertos.',
           too_many_pages: 'O PDF passa de 100 páginas. Envie só as páginas de cores, fontes e componentes.',
           encrypted: 'O PDF está protegido por senha. Envie uma versão sem senha.',
           generic: 'Não deu para criar o tema agora.',
@@ -1762,6 +1764,8 @@ export default defineMessages(
             busy: 'One of your readings is already running. Wait for it to finish.',
             rate_limited: 'Too many brandbook readings right now. Try again later.',
             tenant_limit: "Today's brandbook reading limit was reached. Try again tomorrow.",
+            account_state:
+              'While the account is in this state, Cosmos AI is closed; only Plans and modules and Keys stay open.',
             too_many_pages: 'The PDF has more than 100 pages. Send only the color, font and component pages.',
             encrypted: 'The PDF is password protected. Send a version without a password.',
             generic: 'Could not create the theme right now.',
@@ -3015,6 +3019,8 @@ export default defineMessages(
             busy: 'Ya tenés una lectura en curso. Esperá a que termine.',
             rate_limited: 'Demasiadas lecturas de brandbook por ahora. Probá de nuevo más tarde.',
             tenant_limit: 'Se alcanzó el límite de lecturas de brandbook de hoy. Probá mañana.',
+            account_state:
+              'Mientras la cuenta esté en este estado, Cosmos AI queda cerrada; solo Planes y módulos y Claves quedan abiertos.',
             too_many_pages:
               'El PDF tiene más de 100 páginas. Enviá solo las páginas de colores, fuentes y componentes.',
             encrypted: 'El PDF está protegido con contraseña. Enviá una versión sin contraseña.',
