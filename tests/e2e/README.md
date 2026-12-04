@@ -67,7 +67,7 @@ Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só 
 `visual/*.visual.ts` contra as referências de `visual/__screenshots__/<projeto>/<arquivo>/`.
 
 - **Telas:** home (inteira em pt-BR; nos outros idiomas, a primeira dobra, para não pesar o repositório), as quatro
-  páginas de `/example` (o Campeonato em en fica de fora até o #1701), login e cadastro em pt-BR, en e es-AR; visão geral do console,
+  páginas de `/example`, login e cadastro em pt-BR, en e es-AR; visão geral do console,
   Chaves, Planos e módulos, Builder (lista e editor com o widget fixo do seed), a ficha da organização em Ajustes ›
   Organizações (a lista muda com os cadastros de cada execução), os passos do cadastro depois do código e o widget no
   portal de teste, em pt-BR.

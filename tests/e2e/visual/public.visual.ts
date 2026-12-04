@@ -24,10 +24,6 @@ for (const locale of LOCALES) {
 
     for (const { name, path } of PAGES) {
       test(name, async ({ page, context }) => {
-        test.fixme(
-          locale === 'en' && name === 'exemplo-campeonato',
-          '#1701: a cópia gravada não tem o conteúdo em en',
-        );
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await context.addCookies([{ name: 'galaxie-idioma', value: locale, url: DEMO_URL }]);
