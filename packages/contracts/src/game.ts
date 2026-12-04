@@ -390,11 +390,9 @@ export const CampaignRegulation = z
     data: z.object({
       campaign_id: z.uuid(),
       version: z.number().int().positive(),
-      locale: z
-        .enum(['pt', 'es', 'en'])
-        .meta({
-          description: 'The language delivered (falls back to pt when the requested one is missing).',
-        }),
+      locale: z.enum(['pt', 'es', 'en']).meta({
+        description: 'The language delivered (falls back to pt when the requested one is missing).',
+      }),
       body: z.string(),
     }),
   })
