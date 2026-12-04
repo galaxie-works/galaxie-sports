@@ -42,6 +42,7 @@ import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
+import { ChatHighlightFeed } from './chat/highlight-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
@@ -541,6 +542,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.addHook('onReady', () => chatVisibility.start());
     app.addHook('onClose', () => chatVisibility.stop());
   }
+  // destaques do anfitrião (#968): aviso do Postgres até a sala aberta
+  const chatHighlights = options.db
+    ? new ChatHighlightFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatHighlights) {
+    app.addHook('onReady', () => chatHighlights.start());
+    app.addHook('onClose', () => chatHighlights.stop());
+  }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
     publishable,
@@ -839,6 +848,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
       usage: () => app.moduleUsage,
       polls: roomPolls,
+      highlights: chatHighlights,
     });
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
