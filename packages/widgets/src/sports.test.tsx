@@ -142,8 +142,8 @@ describe('tabela nos outros esportes', () => {
       const f = createPreviewFixtures(new Date(), sport);
       const later = f.events.find((e) => e.id === PREVIEW_IDS.scheduledEvent)!;
       const texts = [
-        ...later.stakes.map((s) => s.text['pt-BR']),
-        ...later.participants.flatMap((p) => p.fan_tags.map((t) => t.text['pt-BR'])),
+        ...(later.stakes ?? []).map((s) => s.text['pt-BR']),
+        ...later.participants.flatMap((p) => (p.fan_tags ?? []).map((t) => t.text['pt-BR'])),
         ...Object.values(f.contexts).flatMap((c) => c.data.map((d) => d.text)),
       ];
       for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
@@ -152,7 +152,7 @@ describe('tabela nos outros esportes', () => {
     const later = createPreviewFixtures(new Date(), 'football').events.find(
       (e) => e.id === PREVIEW_IDS.scheduledEvent,
     )!;
-    expect(later.stakes.some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
+    expect((later.stakes ?? []).some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
   });
 });
 

@@ -287,7 +287,7 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
  * Fora do futebol (#1790): o jogo mais tarde fala em playoffs e mando de quadra, sem G-4, Z-4 nem
  * rebaixamento, que não existem na NBA, na NHL e na maioria das ligas dos outros coletivos.
  */
-function leagueStakes(event: Event): Event {
+function leagueStakes<E extends GsEvent>(event: E): E {
   const [home, away] = event.participants;
   return {
     ...event,
