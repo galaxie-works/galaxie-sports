@@ -35,6 +35,7 @@ const data: RoomPollsData = {
       closesAt: '2026-12-02T23:00:00.000Z',
       totalVotes: 4,
       createdAt: '2026-12-02T22:00:00.000Z',
+      byCosmos: true,
       options: [
         { id: 'o1', label: 'Time X', votes: 3 },
         { id: 'o2', label: 'Time Y', votes: 1 },
@@ -59,6 +60,8 @@ describe('RoomPollsPanel (#984)', () => {
   it('mostra o resultado com a parcela de cada opção e fecha a votação', async () => {
     view(true);
     expect(screen.getByText('Quem marca primeiro?')).toBeTruthy();
+    // a enquete da Cosmos anfitriã leva o selo (#1828)
+    expect(screen.getByText('Cosmos')).toBeTruthy();
     expect(screen.getByText('75% · 3')).toBeTruthy();
     expect(screen.getByText('4 votos')).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Fechar votação' })));

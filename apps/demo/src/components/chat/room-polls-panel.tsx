@@ -238,6 +238,11 @@ export function RoomPollsPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">{p.question}</span>
                     <div className="flex items-center gap-2">
+                      {p.byCosmos ? (
+                        <Badge variant="info-light" radius="full">
+                          {T.highlights.cosmos.badge}
+                        </Badge>
+                      ) : null}
                       <Badge variant={p.open ? 'success-light' : 'secondary'} radius="full">
                         {p.open ? T.open : T.closed}
                       </Badge>

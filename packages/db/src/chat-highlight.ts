@@ -4,8 +4,9 @@
  * API: o destaque publicado ou tirado do ar avisa o canal `chat_room_highlight` no commit, e cada instância da API
  * manda o aviso às conexões da sala dela.
  */
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { createAutoPoll, notifyRoomPoll } from './community-polls.js';
 import { type ChatGameData, chatRoomHighlight } from './schema/chat.js';
 
 export const CHAT_HIGHLIGHT_CHANNEL = 'chat_room_highlight';
@@ -186,6 +187,29 @@ export const COSMOS_HOST = 'cosmos';
 /** Depois que alguém da equipe age na sala (destaque ou enquete), a Cosmos espera este tempo: o humano manda. */
 export const COSMOS_HUMAN_PRIORITY_MS = 10 * 60_000;
 
+/**
+ * `from ... where` das salas do jogo em que a Cosmos é anfitriã agora (alias `t` = cliente): cliente ativo com o
+ * `live_chat`, a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas
+ * do cliente e ninguém da equipe agindo na sala (destaque ou enquete) nos últimos 10 min.
+ */
+const cosmosHostRooms = (eventId: string, kind: string) => sql`
+      from api.tenant t
+      left join chat.tenant_config tc on tc.tenant_id = t.id
+      left join chat.room r on r.tenant_id = t.id and r.event_id = ${eventId}::uuid
+     where 'live_chat' = any(t.modules)
+       and t.state in ('trial', 'active', 'past_due')
+       and coalesce(r.cosmos_host, tc.cosmos_host, false)
+       and (tc.event_kinds is null or ${kind} = any(tc.event_kinds))
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
+            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       and not exists (
+         select 1 from community.poll p
+          where p.tenant_id = t.id and p.event_id = ${eventId}::uuid and p.scope = 'room'
+            and p.created_by not in ('system', ${COSMOS_HOST})
+            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))`;
+
 /** O texto do lance nos idiomas do widget; o destaque vai no idioma padrão do cliente. */
 export interface CosmosHighlightText {
   'pt-BR': string;
@@ -254,22 +278,7 @@ export async function postCosmosHighlights(
     select t.id, ${input.eventId}::uuid, ${cosmosBody(text)},
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
-      from api.tenant t
-      left join chat.tenant_config tc on tc.tenant_id = t.id
-      left join chat.room r on r.tenant_id = t.id and r.event_id = ${input.eventId}::uuid
-     where 'live_chat' = any(t.modules)
-       and t.state in ('trial', 'active', 'past_due')
-       and coalesce(r.cosmos_host, tc.cosmos_host, false)
-       and (tc.event_kinds is null or ${input.kind} = any(tc.event_kinds))
-       and not exists (
-         select 1 from chat.room_highlight h
-          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
-            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
-       and not exists (
-         select 1 from community.poll p
-          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
-            and p.created_by not in ('system', ${COSMOS_HOST})
-            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+      ${cosmosHostRooms(input.eventId, input.kind)}
        -- o lance ainda vale agora (a outra cópia pode ter anulado o gol depois desta ler o lance)
        and not exists (
          select 1 from chat.game_message gm
@@ -318,6 +327,93 @@ export async function removeCosmosHighlights(
   return rows.length;
 }
 
+/** Texto nos idiomas do widget; a enquete vai no idioma padrão do cliente. */
+const localized = (locale: string | null, text: CosmosHighlightText): string =>
+  locale?.startsWith('es') ? text.es : locale?.startsWith('en') ? text.en : text['pt-BR'];
+
+/** Enquete da Cosmos ainda aberta na sala (no máximo uma por vez). */
+const openCosmosPoll = (tenantId: string | SQL, eventId: string) => sql`
+  select 1 as one from community.poll p
+   where p.tenant_id = ${typeof tenantId === 'string' ? sql`${tenantId}::uuid` : tenantId}
+     and p.event_id = ${eventId}::uuid and p.scope = 'room'
+     and p.created_by = ${COSMOS_HOST} and p.closed_at is null
+     and (p.closes_at is null or p.closes_at > now())`;
+
+/**
+ * Lança a enquete da Cosmos do momento do jogo em cada sala em que ela é anfitriã (as mesmas regras do destaque) e
+ * com as enquetes automáticas ligadas nas salas do cliente (`auto_polls`). Uma por lance e sala (`auto_kind`), e só
+ * uma da Cosmos aberta por sala de cada vez: a próxima espera a anterior fechar. Pergunta e opção extra no idioma
+ * padrão do cliente; os times entram pelo nome. Devolve as enquetes criadas (o aviso ao stream sai no commit).
+ */
+export async function postCosmosPolls(
+  db: Database,
+  input: {
+    eventId: string;
+    /** Tipo da mensagem do jogo (filtra pelos tipos que o cliente ligou nas salas). */
+    kind: string;
+    /** Chave da mensagem do jogo: a enquete só sai se o lance ainda vale (gol não anulado). */
+    sourceKey: string;
+    autoKind: string;
+    question: CosmosHighlightText;
+    home: { id: string; name: string };
+    away: { id: string; name: string };
+    extra: { position: 'middle' | 'last'; label: CosmosHighlightText };
+    closesAt: Date;
+  },
+): Promise<{ tenantId: string; pollId: string }[]> {
+  const rooms = await db.execute<{ id: string; default_locale: string | null }>(sql`
+    select t.id, t.default_locale
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and tc.auto_polls is distinct from false
+       and not exists (${openCosmosPoll(sql`t.id`, input.eventId)})`);
+  const out: { tenantId: string; pollId: string }[] = [];
+  for (const room of rooms) {
+    const team = (t: { id: string; name: string }) => ({
+      label: t.name.slice(0, 120),
+      personId: null,
+      participantId: t.id,
+    });
+    const extra = {
+      label: localized(room.default_locale, input.extra.label),
+      personId: null,
+      participantId: null,
+    };
+    const options =
+      input.extra.position === 'middle'
+        ? [team(input.home), extra, team(input.away)]
+        : [team(input.home), team(input.away), extra];
+    // fila por sala: dois lances tratados ao mesmo tempo em cópias diferentes da API não abrem duas enquetes dela
+    const id = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`cosmos-poll:${room.id}:${input.eventId}`}, 0))`,
+      );
+      const [busy] = await tx.execute<{ one: number }>(sql`${openCosmosPoll(room.id, input.eventId)}`);
+      if (busy) return null;
+      // fila com o VAR do mesmo lance (closeCosmosPolls): gol anulado antes daqui não ganha enquete
+      await lockCosmosKey(tx as unknown as Db, input.eventId, input.sourceKey);
+      const [gone] = await tx.execute<{ one: number }>(sql`
+        select 1 as one from chat.game_message gm
+         where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey}
+           and gm.data->>'cancelled' = 'true'`);
+      if (gone) return null;
+      return createAutoPoll(tx as unknown as Database, {
+        tenantId: room.id,
+        scope: 'room',
+        communityId: null,
+        eventId: input.eventId,
+        kind: 'free',
+        autoKind: input.autoKind,
+        question: localized(room.default_locale, input.question),
+        closesAt: input.closesAt,
+        createdBy: COSMOS_HOST,
+        options,
+      });
+    });
+    if (id) out.push({ tenantId: room.id, pollId: id });
+  }
+  return out;
+}
+
 /**
  * Regrava o destaque da Cosmos de um lance corrigido (o placar do fim acertado pelo provedor, o placar de um gol
  * depois que o anterior foi anulado) e devolve ao ar o do gol anulado que voltou a valer. Só os dela e só o que
@@ -357,5 +453,31 @@ export async function refreshCosmosHighlights(
   const rows = [...result];
   for (const r of rows)
     await notify(db, { tenantId: r.tenant_id, fixtureId: input.eventId, highlightId: r.id, removed: false });
+  return rows.length;
+}
+
+/**
+ * Fecha as enquetes da Cosmos de um lance que deixou de valer (o "próximo gol" de um gol anulado), na mesma fila do
+ * lance: a enquete criada antes do VAR fecha aqui; a que viria depois não sai (`postCosmosPolls` relê o lance). Só as
+ * dela. Rode numa transação; o aviso ao stream sai no commit.
+ */
+export async function closeCosmosPolls(
+  db: Db,
+  input: { eventId: string; sourceKey: string; autoKind: string },
+): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.sourceKey);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    update community.poll
+       set closed_at = now(), closed_by = ${COSMOS_HOST}
+     where event_id = ${input.eventId}::uuid and scope = 'room' and auto_kind = ${input.autoKind}
+       and created_by = ${COSMOS_HOST} and closed_at is null
+       -- o lance segue anulado agora (o aviso atrasado do VAR não fecha a enquete do gol que voltou)
+       and exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey}
+            and gm.data->>'cancelled' = 'true')
+    returning tenant_id, id`);
+  const rows = [...result];
+  for (const r of rows) await notifyRoomPoll(db, r.tenant_id, r.id);
   return rows.length;
 }

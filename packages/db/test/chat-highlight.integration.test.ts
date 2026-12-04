@@ -11,7 +11,10 @@ import {
   createDb,
   listRoomHighlights,
   parseChatHighlight,
+  listPolls,
   postCosmosHighlights,
+  postCosmosPolls,
+  closeCosmosPolls,
   postRoomHighlight,
   refreshCosmosHighlights,
   removeCosmosHighlights,
@@ -447,6 +450,131 @@ describe('destaques do anfitrião (#968)', () => {
       ).toBe(0);
       await settle();
       expect(notices.filter((x) => x.fixtureId === ev && !x.removed)).toHaveLength(2);
+    });
+
+    describe('enquetes nos momentos do jogo', () => {
+      const home = { id: randomUUID(), name: 'Time A' };
+      const away = { id: randomUUID(), name: 'Time B' };
+      const question = {
+        'pt-BR': 'Quem marca o próximo gol?',
+        es: '¿Quién anota el próximo gol?',
+        en: 'Next?',
+      };
+      const nobody = { 'pt-BR': 'Ninguém', es: 'Nadie', en: 'No one' };
+      const launch = (eventId: string, autoKind = 'cosmos:next_goal:goal:a:p:12', closesInMs = 600_000) =>
+        postCosmosPolls(db, {
+          eventId,
+          kind: 'goal',
+          sourceKey: autoKind.replace(/^cosmos:next_goal:/, ''),
+          autoKind,
+          question,
+          home,
+          away,
+          extra: { position: 'last', label: nobody },
+          closesAt: new Date(Date.now() + closesInMs),
+        });
+      const polls = (t: string, ev: string) =>
+        listPolls(db, {
+          tenantId: t,
+          where: { roomEventId: ev },
+          viewerProfileId: null,
+          limit: 10,
+          now: new Date(),
+        });
+
+      it('lança onde a Cosmos é anfitriã, no idioma do cliente, uma vez por lance', async () => {
+        const ev = randomUUID();
+        const first = await launch(ev);
+        expect(mine(first, on)).toHaveLength(1);
+        expect(mine(first, off)).toHaveLength(0);
+        expect(mine(first, spanish)).toHaveLength(1);
+        expect([...mine(await launch(ev), on), ...mine(await launch(ev), spanish)]).toEqual([]);
+        const [es] = await polls(spanish, ev);
+        expect(es).toMatchObject({
+          question: question.es,
+          autoKind: 'cosmos:next_goal:goal:a:p:12',
+          open: true,
+        });
+        expect(es!.options.map((o) => o.label)).toEqual(['Time A', 'Time B', 'Nadie']);
+        expect(es!.options[0]!.participantId).toBe(home.id);
+        const [pt] = await polls(on, ev);
+        expect(pt!.question).toBe(question['pt-BR']);
+        const [row] = await pg`select created_by from community.poll where id = ${pt!.id}`;
+        expect(row!.created_by).toBe('cosmos');
+      });
+
+      it('uma da Cosmos aberta por sala: a próxima espera a anterior fechar', async () => {
+        const ev = randomUUID();
+        expect(mine(await launch(ev, 'cosmos:winner'), on)).toHaveLength(1);
+        expect(mine(await launch(ev, 'cosmos:next_goal:goal:x'), on)).toHaveLength(0);
+        await pg`update community.poll set closes_at = now() - interval '1 second' where event_id = ${ev}`;
+        expect(mine(await launch(ev, 'cosmos:next_goal:goal:x'), on)).toHaveLength(1);
+      });
+
+      it('dois lances ao mesmo tempo (cópias diferentes da API) abrem uma só enquete dela por sala', async () => {
+        const ev = randomUUID();
+        const [a, b] = await Promise.all([
+          launch(ev, 'cosmos:winner'),
+          launch(ev, 'cosmos:next_goal:goal:y'),
+        ]);
+        expect(mine([...a, ...b], on)).toHaveLength(1);
+        expect(mine([...a, ...b], spanish)).toHaveLength(1);
+        expect(await polls(on, ev)).toHaveLength(1);
+      });
+
+      it('gol anulado: a enquete do próximo gol não sai, e a já aberta fecha e libera a sala', async () => {
+        const ev = randomUUID();
+        const key = 'cosmos:next_goal:goal:a:p:12';
+        await pg`insert into chat.game_message (event_id, source_key, kind, data)
+          values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12 })})`;
+        expect(mine(await launch(ev, key), on)).toHaveLength(1);
+        await pg`update chat.game_message set data = ${pg.json({ minute: 12, cancelled: true })} where event_id = ${ev}`;
+        const closed = await db.transaction((tx) =>
+          closeCosmosPolls(tx as unknown as Database, {
+            eventId: ev,
+            sourceKey: 'goal:a:p:12',
+            autoKind: key,
+          }),
+        );
+        expect(closed).toBe(2);
+        expect((await polls(on, ev))[0]!.open).toBe(false);
+        // outro gol anulado antes de a cópia lenta lançar a enquete dele: nada
+        await pg`insert into chat.game_message (event_id, source_key, kind, data)
+          values (${ev}, 'goal:b:q:30', 'goal', ${pg.json({ minute: 30, cancelled: true })})`;
+        expect(await launch(ev, 'cosmos:next_goal:goal:b:q:30')).toEqual([]);
+        // a sala ficou livre: o próximo lance que vale ganha a enquete
+        expect(mine(await launch(ev, 'cosmos:after_break:status:break:1'), on)).toHaveLength(1);
+      });
+
+      it('o empate vai no meio', async () => {
+        const ev = randomUUID();
+        await postCosmosPolls(db, {
+          eventId: ev,
+          kind: 'kickoff',
+          sourceKey: 'status:live',
+          autoKind: 'cosmos:winner',
+          question,
+          home,
+          away,
+          extra: { position: 'middle', label: { 'pt-BR': 'Empate', es: 'Empate', en: 'Draw' } },
+          closesAt: new Date(Date.now() + 60_000),
+        });
+        expect((await polls(on, ev))[0]!.options.map((o) => o.label)).toEqual(['Time A', 'Empate', 'Time B']);
+      });
+
+      it('respeita as enquetes automáticas desligadas e o humano que acabou de agir', async () => {
+        const ev = randomUUID();
+        await pg`update chat.tenant_config set auto_polls = false where tenant_id = ${on}`;
+        await pg`insert into community.poll (tenant_id, scope, event_id, kind, question, created_by)
+          values (${spanish}, 'room', ${ev}, 'free', 'Quem vence?', 'tenant:u2')`;
+        try {
+          const rows = await launch(ev);
+          expect(mine(rows, on)).toHaveLength(0);
+          expect(mine(rows, spanish)).toHaveLength(0);
+        } finally {
+          await pg`update chat.tenant_config set auto_polls = null where tenant_id = ${on}`;
+        }
+      });
     });
   });
 });

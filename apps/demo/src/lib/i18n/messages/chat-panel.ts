@@ -97,7 +97,7 @@ export default defineMessages(
       autoPolls: 'Enquetes automáticas do jogo (quem marca primeiro e craque)',
       cosmosHost: 'Cosmos como anfitriã das salas',
       cosmosHostHint:
-        'Publica o destaque do anfitrião nos lances (início, gol, vermelho, VAR, intervalo e fim). Quando alguém da equipe publica um destaque ou lança uma enquete na sala, a Cosmos espera 10 minutos.',
+        'Publica o destaque do anfitrião nos lances (início, gol, vermelho, VAR, intervalo e fim) e, com as enquetes automáticas ligadas, lança uma enquete curta no início, a cada gol e no intervalo. Quando alguém da equipe publica um destaque ou lança uma enquete na sala, a Cosmos espera 10 minutos.',
       kinds: {
         kickoff: 'Início',
         goal: 'Gol',
@@ -402,7 +402,7 @@ export default defineMessages(
         autoPolls: 'Automatic match polls (first scorer and player of the match)',
         cosmosHost: 'Cosmos as room host',
         cosmosHostHint:
-          'Posts the host highlight on key moments (kickoff, goal, red card, VAR, half time and full time). When someone on your team posts a highlight or launches a poll in the room, Cosmos waits 10 minutes.',
+          'Posts the host highlight on key moments (kickoff, goal, red card, VAR, half time and full time) and, with automatic polls on, launches a short poll at kickoff, after each goal and at half time. When someone on your team posts a highlight or launches a poll in the room, Cosmos waits 10 minutes.',
         kinds: {
           kickoff: 'Kickoff',
           goal: 'Goal',
@@ -708,7 +708,7 @@ export default defineMessages(
         autoPolls: 'Encuestas automáticas del partido (quién anota primero y figura)',
         cosmosHost: 'Cosmos como anfitriona de las salas',
         cosmosHostHint:
-          'Publica el destacado del anfitrión en las jugadas (inicio, gol, roja, VAR, entretiempo y final). Cuando alguien del equipo publica un destacado o lanza una encuesta en la sala, Cosmos espera 10 minutos.',
+          'Publica el destacado del anfitrión en las jugadas (inicio, gol, roja, VAR, entretiempo y final) y, con las encuestas automáticas activadas, lanza una encuesta corta al inicio, en cada gol y en el entretiempo. Cuando alguien del equipo publica un destacado o lanza una encuesta en la sala, Cosmos espera 10 minutos.',
         kinds: {
           kickoff: 'Inicio',
           goal: 'Gol',
