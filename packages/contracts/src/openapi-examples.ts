@@ -7,6 +7,12 @@ import { CompetitionLeaders } from './leaders.js';
 import { EventSidelined, TeamSidelined } from './sidelined.js';
 import { Competition, CompetitionSummary, Country, Sport, Standings, Venue } from './catalog.js';
 import { ChatFeed } from './chat.js';
+import {
+  CommunityBracketContest,
+  CommunityBracketContestList,
+  CommunityBracketContestResponse,
+  CommunityBracketResponse,
+} from './community-bracket.js';
 import { CommunityModerationMe, CommunityModerationResult } from './community-feed.js';
 import {
   CommunityTrivia,
@@ -365,6 +371,25 @@ const triviaAnswered = {
 } satisfies z.input<typeof CommunityTrivia>;
 const triviaStaff = { ...triviaCommunity, correct_index: 0, explanation: triviaAnswered.explanation };
 const moderated = ex(CommunityModerationResult, { data: { ok: true } });
+
+const bracketContest = {
+  id: '01a160c0-7d3e-7f40-8b50-000000000001',
+  competition_id: ID.libertadores,
+  season_id: '01a160c0-7d3e-7f40-8b50-0000000000aa',
+  sport: 'football',
+  slots: [
+    { home_id: ID.palmeiras, away_id: ID.botafogo },
+    { home_id: ID.flamengo, away_id: ID.saoPaulo },
+  ],
+  rounds: 2,
+  round_points: [10, 20],
+  locks_at: '2026-08-11T22:30:00Z',
+  open: true,
+  scored_rounds: 0,
+  winners: [],
+  finished: false,
+  created_at: '2026-08-01T12:00:00Z',
+} satisfies z.input<typeof CommunityBracketContest>;
 
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/sports': ex(list(Sport), {
@@ -1411,6 +1436,30 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     next: null,
   }),
   'GET /v1/chat/rooms/{fixtureId}/trivia': ex(CommunityTriviaList, { data: [triviaRoom], next: null }),
+  'POST /v1/brackets': ex(CommunityBracketContestResponse, { data: bracketContest }),
+  'GET /v1/brackets': ex(CommunityBracketContestList, { data: [bracketContest], next: null }),
+  'GET /v1/brackets/{contestId}': ex(CommunityBracketResponse, {
+    data: {
+      contest: bracketContest,
+      entry: {
+        picks: [[ID.palmeiras, ID.flamengo], [ID.palmeiras]],
+        points: 0,
+        hits: [],
+        updated_at: '2026-08-05T19:40:00Z',
+      },
+    },
+  }),
+  'PUT /v1/brackets/{contestId}/entry': ex(CommunityBracketResponse, {
+    data: {
+      contest: bracketContest,
+      entry: {
+        picks: [[ID.palmeiras, ID.saoPaulo], [ID.saoPaulo]],
+        points: 0,
+        hits: [],
+        updated_at: '2026-08-06T10:15:00Z',
+      },
+    },
+  }),
 };
 
 const METHODS = ['get', 'put', 'post', 'patch', 'delete'] as const;
