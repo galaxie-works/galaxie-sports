@@ -74,6 +74,9 @@ const store = {
  */
 const POLL_MS = 3_000;
 const POLL_TRIES = 100;
+// sessão ainda `pending` ao voltar: o responsável pode ter fechado a tela do provedor sem terminar,
+// então espera pouco (~1 min) e devolve o botão enquanto houver tentativa
+const PENDING_POLL_TRIES = 20;
 
 const viewData = (status: number, json: unknown): Request | null =>
   status === 200 && json && typeof json === 'object' && 'data' in json
@@ -138,7 +141,10 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     // sem `estimation` (API antiga): espera como antes, ao voltar do provedor
     (last === 'review' ||
       (state.returning && (last === 'pending' || state.request.estimation === undefined)));
-  const waiting = deciding && polls < POLL_TRIES;
+  const left = state.step === 'form' ? state.request.estimation?.attempts_left : undefined;
+  const waiting = deciding && polls < (last === 'review' ? POLL_TRIES : PENDING_POLL_TRIES);
+  // depois da espera, só fica sem botão quando a decisão ainda vai chegar e não há como tentar de novo
+  const stuck = last === 'review' || (last === 'pending' && left === 0);
   useEffect(() => {
     if (!waiting || state.step !== 'form') return;
     const { token } = state;
@@ -305,8 +311,7 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
       }
       if (status === 404) return setState({ step: 'invalid' });
       if (status === 409) setError(t.verify.noAttempts);
-      else if (status === 429) setError(t.errors.generic);
-      else setError(t.errors.generic);
+      else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
     } catch {
       setError(t.errors.generic);
     }
@@ -388,12 +393,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
               <p role="status" className="text-muted-foreground">
                 {last === 'review' ? t.verify.review : t.verify.waiting}
               </p>
-            ) : deciding || (last === 'pending' && request.estimation?.attempts_left === 0) ? (
+            ) : stuck ? (
               // a decisão ainda vai chegar: sem botão (não gasta tentativa) e sem dizer que deu errado
               <p role="status">{t.verify.slow}</p>
             ) : (
               <>
-                {last === 'declined' || last === 'abandoned' || last === 'expired' ? (
+                {last === 'pending' ? (
+                  <p role="status">{t.verify.slow}</p>
+                ) : last === 'declined' ||
+                  last === 'abandoned' ||
+                  last === 'expired' ||
+                  last === 'approved' ? (
                   <p role="status">
                     {t.verify.failed}{' '}
                     {fill(t.verify.left, { left: String(request.estimation?.attempts_left ?? 0) })}

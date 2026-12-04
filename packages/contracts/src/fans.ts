@@ -545,8 +545,8 @@ export const GuardianConsentView = z
             .meta({
               description:
                 'Outcome of the latest age estimation for this request: `pending` (no decision yet), `review` ' +
-                '(the provider is checking an ID document), `declined`, `abandoned` or `expired`. `null` before ' +
-                'the first one.',
+                '(the provider is checking an ID document), `approved` (the estimation finished but did not confirm ' +
+                'the minimum age), `declined`, `abandoned` or `expired`. `null` before the first one.',
             }),
           attempts_left: z.number().int().min(0).meta({
             description: 'Estimations still allowed for this request. At 0 the request can only be refused.',
@@ -555,8 +555,8 @@ export const GuardianConsentView = z
         .nullable()
         .meta({
           description:
-            'Where `verification` is `required` or the attempts ran out: how the estimation is going. `null` ' +
-            'otherwise.',
+            'While the request still waits for an age estimation (method `estimated`, not yet granted or ' +
+            'verified): how the estimation is going. `null` otherwise.',
         }),
     }),
   })
