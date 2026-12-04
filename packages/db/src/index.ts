@@ -294,5 +294,6 @@ export * from './community-feed.js';
 export * from './community-games.js';
 export * from './tenant-notifications.js';
 export * from './community-polls.js';
+export * from './community-trivia.js';
 export * from './community-post-photo.js';
 export * from './community-staff.js';

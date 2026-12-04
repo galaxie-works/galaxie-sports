@@ -32,6 +32,7 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
@@ -798,6 +799,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       photoCheck: options.communityPhotoCheck,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
