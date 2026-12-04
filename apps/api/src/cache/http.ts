@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { EDGE_TTL_HEADER, edgeTtl } from './edge.js';
 import { cacheControl } from './policy.js';
@@ -66,7 +68,57 @@ function countResult(request: FastifyRequest, result: CacheResult): void {
  * (CDN) nunca servir a resposta de um tenant a outro. A publicável é a mesma para todos os torcedores do
  * widget de uma operadora, então a CDN ainda guarda uma cópia por operadora (por isso não `private`).
  */
-export const CACHE_VARY = 'Accept-Language, x-galaxie-key, x-galaxie-publishable-key';
+export const CACHE_VARY = 'Accept-Language, x-galaxie-key, x-galaxie-publishable-key, Accept-Encoding';
+
+/** Corpo abaixo disto vai sem compressão (o ganho não paga o header e o trabalho). */
+export const COMPRESS_MIN_BYTES = 1024;
+
+const brotliAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+/**
+ * Comprime o corpo em `br` e `gzip`, fora da thread principal (pool do libuv). Roda uma vez por load, não por
+ * requisição. Brotli na qualidade 5: perto da 11 no tamanho para JSON, a uma fração do tempo.
+ */
+export async function compressBody(body: string): Promise<Pick<CachedResponse, 'br' | 'gzip'>> {
+  if (Buffer.byteLength(body) < COMPRESS_MIN_BYTES) return {};
+  const raw = Buffer.from(body);
+  const [br, gz] = await Promise.all([
+    brotliAsync(raw, {
+      params: {
+        [zlibConstants.BROTLI_PARAM_QUALITY]: 5,
+        [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+        [zlibConstants.BROTLI_PARAM_SIZE_HINT]: raw.length,
+      },
+    }),
+    gzipAsync(raw, { level: 6 }),
+  ]);
+  return { br: br.toString('base64'), gzip: gz.toString('base64') };
+}
+
+/**
+ * Codificação da resposta pelo `Accept-Encoding` do cliente, entre as que a entrada tem: `br` antes de `gzip`
+ * (empate de q), `q=0` recusa, `*` vale para as duas. Sem header ou sem nenhuma aceita: sem compressão.
+ */
+export function pickEncoding(
+  header: string | string[] | undefined,
+  available: { br?: unknown; gzip?: unknown },
+): 'br' | 'gzip' | undefined {
+  const value = Array.isArray(header) ? header.join(',') : header;
+  if (!value) return undefined;
+  const q = new Map<string, number>();
+  for (const part of value.split(',')) {
+    const [name, ...params] = part.trim().toLowerCase().split(';');
+    if (!name) continue;
+    const qp = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
+    const n = qp ? Number(qp.slice(2)) : 1;
+    q.set(name, Number.isFinite(n) ? n : 0);
+  }
+  const weight = (enc: string) => q.get(enc) ?? q.get('*') ?? 0;
+  const candidates = (['br', 'gzip'] as const).filter((e) => available[e] && weight(e) > 0);
+  if (!candidates.length) return undefined;
+  return candidates.reduce((best, e) => (weight(e) > weight(best) ? e : best));
+}
 
 /** Teto do header `surrogate-key`: clientes HTTP (undici/Node) recusam cabeçalhos acima de 16 KB no total. */
 export const SURROGATE_KEY_MAX = 8 * 1024;
@@ -249,11 +301,13 @@ export async function sendCached(
   });
   if (edge !== undefined) reply.header(EDGE_TTL_HEADER, String(edge));
 
+  const encoding = pickEncoding(request.headers['accept-encoding'], entry);
+  // ETag fraco na versão comprimida: os bytes mudam com a codificação, o conteúdo não (304 vale para as duas)
+  if (encoding) reply.header('etag', `W/${entry.etag}`);
   if (matchesEtag(request.headers['if-none-match'], entry.etag)) return reply.code(304).send();
-  return reply
-    .code(entry.status)
-    .header('content-type', entry.contentType ?? 'application/json; charset=utf-8')
-    .send(entry.body);
+  reply.code(entry.status).header('content-type', entry.contentType ?? 'application/json; charset=utf-8');
+  if (!encoding) return reply.send(entry.body);
+  return reply.header('content-encoding', encoding).send(Buffer.from(entry[encoding]!, 'base64'));
 }
 
 /** A entrada passou do TTL e só está no Valkey pela janela do stale-while-revalidate? */
@@ -309,6 +363,7 @@ async function compute(
     storedAt: Date.now(),
     ttl,
     ...(options.staleSec ? { swr: true } : {}),
+    ...(await compressBody(body)),
   };
   if (loaded.store !== false && ttl > 0) {
     try {

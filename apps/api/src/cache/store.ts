@@ -29,6 +29,12 @@ export interface CachedResponse {
    * (`{"swr":true,...`): o script do purge decide pelo começo da string, sem decodificar o corpo.
    */
   swr?: boolean;
+  /**
+   * Corpo já comprimido (base64), feito uma vez no load (#1832): o HIT manda `br` ou `gzip` conforme o
+   * `Accept-Encoding`, sem comprimir de novo a cada requisição. Ausente em corpo pequeno e em entrada antiga.
+   */
+  br?: string;
+  gzip?: string;
 }
 
 /** Cache de respostas por chave, com invalidação por tag (purge). */
