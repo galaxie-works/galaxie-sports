@@ -267,7 +267,7 @@ export async function fileReport(
         .onConflictDoNothing()
         .returning({ id: moderationReport.id });
       const [current] = await tx
-        .select({ hiddenAt: moderationCase.hiddenAt })
+        .select({ hiddenAt: moderationCase.hiddenAt, module: moderationCase.module })
         .from(moderationCase)
         .where(and(eq(moderationCase.tenantId, input.tenantId), eq(moderationCase.id, c.id)));
       if (!report)
@@ -282,7 +282,19 @@ export async function fileReport(
         .where(and(eq(moderationReport.tenantId, input.tenantId), eq(moderationReport.caseId, c.id)));
       const reasons = stats[0]?.reasons ?? [input.reason];
       const reporters = stats[0]?.reporters ?? 1;
-      const hide = input.rules.hides && reporters >= input.rules.hideAt && current?.hiddenAt == null;
+      // limite de denúncias: a mensagem ou o post sai do ar até a revisão, não só o caso (#1815). O alvo é o do caso
+      // (o módulo do primeiro denunciante); conteúdo que não saiu (a equipe já decidiu) não marca o caso oculto
+      const reached = input.rules.hides && reporters >= input.rules.hideAt && current?.hiddenAt == null;
+      const content = {
+        module: current?.module ?? input.module,
+        targetType: input.targetType,
+        targetId: input.targetId,
+      };
+      const hide =
+        reached &&
+        (isCaseContent(content)
+          ? await hideCaseContent(tx, input.tenantId, content, { kind: 'reports' })
+          : true);
       await tx
         .update(moderationCase)
         .set({
@@ -310,8 +322,6 @@ export async function fileReport(
         caseId: c.id,
         reason: input.reason,
       });
-      // limite de denúncias: a mensagem ou o post sai do ar até a revisão, não só o caso (#1815)
-      if (hide) await hideCaseContent(tx, input.tenantId, input, { kind: 'reports' });
       if (hide)
         await audit(tx, {
           tenantId: input.tenantId,
@@ -1949,10 +1959,17 @@ export async function moderationNotesFor(
 
 const CONTENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Mensagem do chat ou post/comentário de Comunidade: o conteúdo que a fila tira do ar e devolve. */
+function isCaseContent(c: { module: string | null; targetType: string; targetId: string }): boolean {
+  if (!CONTENT_UUID.test(c.targetId)) return false;
+  if (c.module === 'chat') return c.targetType === 'message';
+  return c.module === 'communities' && (c.targetType === 'post' || c.targetType === 'comment');
+}
+
 /**
  * Tira do ar o conteúdo do caso (#1815): a equipe removeu pela fila (`queue`) ou o limite de denúncias ocultou até a
- * revisão (`reports`). Mensagem do chat: `was_shadow` se estava em silêncio invisível, sai do topo da sala e some da
- * tela de quem está vendo no commit (#1705); o limite marca `report_hidden` (aprovar devolve) e não tira o que a
+ * revisão (`reports`). Mensagem do chat: `was_shadow` se estava em silêncio invisível, sai do topo da sala (só na
+ * remoção: aprovar devolve a fixada do limite) e some da tela de quem está vendo no commit (#1705); o limite marca `report_hidden` (aprovar devolve) e não tira o que a
  * equipe já devolveu (`restored`). Post ou comentário: `was_shadow`, desafixa e grava quem decidiu (`reports` para o
  * limite, que não passa por cima do que a equipe ou a Cosmos já decidiram). true = saiu do ar agora.
  */
@@ -1983,7 +2000,8 @@ async function hideCaseContent(
       unpinned as (
         update chat.room r set pinned_message_id = null, pinned_by = null, pinned_at = null, updated_at = now()
           from hidden h
-         where r.tenant_id = h.tenant_id and r.pinned_message_id = h.id
+         where ${reports ? sql`false` : sql`true`}
+           and r.tenant_id = h.tenant_id and r.pinned_message_id = h.id
         returning r.id
       )
       select r.id as room_id, r.event_id::text as fixture_id
@@ -2007,7 +2025,8 @@ async function hideCaseContent(
   }
   if (c.module === 'communities' && (c.targetType === 'post' || c.targetType === 'comment')) {
     const table = c.targetType === 'post' ? 'community.post' : 'community.comment';
-    const unpin = c.targetType === 'post' ? sql`, pinned_at = null, pinned_by = null` : sql``;
+    // o limite não desafixa: aprovar devolve o aviso fixado no lugar dele
+    const unpin = c.targetType === 'post' && !reports ? sql`, pinned_at = null, pinned_by = null` : sql``;
     const rows = await tx.execute<{ id: string }>(sql`
       update ${sql.raw(table)}
          set flags = case when visibility = 'shadow' and not ('was_shadow' = any(flags))

@@ -546,4 +546,51 @@ describe('remover e o limite de denúncias tiram do ar de verdade (#1815)', () =
       moderated_by: 'user:mod',
     });
   });
+  it('o limite usa o alvo do caso: módulo trocado por quem denuncia não tira nada do ar', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    // o primeiro denunciante abre o caso noutro módulo; os seguintes mandam 'chat' para o mesmo alvo
+    const first = await reportBy(await profile(), {
+      module: 'gamification',
+      targetType: 'message',
+      targetId: id,
+      author,
+    });
+    let last;
+    for (let i = 0; i < 2; i++)
+      last = await reportBy(await profile(), { module: 'chat', targetType: 'message', targetId: id, author });
+    expect(first.ok && last?.ok && last.caseId === first.caseId).toBe(true);
+    expect((await chatRow(id))?.visibility).toBe('public');
+    // o caso continua no módulo do primeiro denunciante: aprovar não mexe na mensagem do chat
+    expect(first.ok && (await approve(first.caseId))).toBe(true);
+    expect(await chatRow(id)).toEqual({ visibility: 'public', flags: [] });
+  });
+
+  it('o limite não desafixa: aprovar devolve a fixada no topo; desfazer não vale para caso de denúncia', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    await pg`update chat.room set pinned_message_id = ${id}, pinned_by = 'user:mod', pinned_at = now() where id = ${r.id}`;
+    const p = await post(author, 'public', [], null);
+    await pg`update community.post set pinned_at = now(), pinned_by = 'user:mod' where id = ${p.id}`;
+    const cases: string[] = [];
+    for (const target of [
+      { module: 'chat', targetType: 'message', targetId: id, author },
+      { module: 'communities', targetType: 'post', targetId: p.id, author },
+    ]) {
+      let out;
+      for (let i = 0; i < 3; i++) out = await reportBy(await profile(), target);
+      expect(out).toMatchObject({ ok: true, hidden: true });
+      if (out?.ok) cases.push(out.caseId);
+    }
+    expect((await chatRow(id))?.visibility).toBe('hidden');
+    const [pinnedRoom] = await pg`select pinned_message_id from chat.room where id = ${r.id}`;
+    expect(pinnedRoom!.pinned_message_id).toBe(id);
+    for (const caseId of cases) expect(await approve(caseId)).toBe(true);
+    expect((await chatRow(id))?.visibility).toBe('public');
+    const [back] =
+      await pg`select visibility, moderated_by, pinned_at is not null as pinned from community.post where id = ${p.id}`;
+    expect(back).toEqual({ visibility: 'public', moderated_by: 'user:mod', pinned: true });
+  });
 });
