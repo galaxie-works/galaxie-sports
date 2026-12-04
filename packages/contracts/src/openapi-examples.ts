@@ -1341,10 +1341,12 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'POST /v1/guardian-consent/view': ex(GuardianConsentView, {
     data: {
       client: 'Example Sports',
+      privacy_url: 'https://example-sports.com/privacy',
       country: 'BR',
       locale: 'pt-BR',
       method: 'self_declared',
       verification: 'not_needed',
+      verification_methods: ['face', 'document'],
       features: ['read', 'predict', 'earnPoints', 'ranking'],
       text_version: GUARDIAN_TEXT,
       expires_at: guardianRequest.expires_at,
@@ -1361,6 +1363,9 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   }),
   'POST /v1/guardian-consent/revoke': ex(GuardianConsentRevoked, guardianRevoked),
   'GET /v1/fans/me/age-verification': ex(AgeVerificationLatest, {
+    methods: ['face', 'document'],
+    available_in_country: true,
+    client: { name: 'Example Sports', privacy_url: 'https://example-sports.com/privacy' },
     data: { ...ageCheck, status: 'approved', method: 'estimated', decided_at: '2026-12-01T13:04:10.000Z' },
   }),
   'POST /v1/fans/me/age-verification': ex(AgeVerificationStart, {
