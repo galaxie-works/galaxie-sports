@@ -387,7 +387,8 @@ export async function postCosmosPolls(
 
 /**
  * Regrava o destaque da Cosmos de um lance corrigido (o placar do fim acertado pelo provedor, o placar de um gol
- * depois que o anterior foi anulado). Só os dela e só o que mudou; não cria destaque novo. Rode numa transação.
+ * depois que o anterior foi anulado) e devolve ao ar o do gol anulado que voltou a valer. Só os dela e só o que
+ * mudou; o que a equipe tirou do ar fica fora; não cria destaque novo. Rode numa transação.
  */
 export async function refreshCosmosHighlights(
   db: Db,
@@ -398,12 +399,19 @@ export async function refreshCosmosHighlights(
   const minute = validMinute(input.minute);
   const result = await db.execute<{ tenant_id: string; id: string }>(sql`
     update chat.room_highlight h
-       set body = ${body}, minute = ${minute}
+       set body = ${body}, minute = ${minute}, removed_at = null, removed_by = null
       from api.tenant t
      where t.id = h.tenant_id
        and h.event_id = ${input.eventId}::uuid and h.cosmos_key = ${input.cosmosKey}
-       and h.posted_by = ${COSMOS_HOST} and h.removed_at is null
-       and (h.body is distinct from ${body} or h.minute is distinct from ${minute})
+       and h.posted_by = ${COSMOS_HOST}
+       -- no ar, ou tirado pela própria Cosmos (gol anulado que voltou); o que a equipe tirou fica fora
+       and (h.removed_at is null or h.removed_by = ${COSMOS_HOST})
+       and (h.removed_at is not null or h.body is distinct from ${body} or h.minute is distinct from ${minute})
+       -- o lance vale agora
+       and not exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+            and gm.data->>'cancelled' = 'true')
     returning h.tenant_id, h.id`);
   const rows = [...result];
   for (const r of rows)

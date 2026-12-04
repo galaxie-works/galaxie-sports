@@ -292,6 +292,39 @@ describe('destaques do anfitrião (#968)', () => {
       expect(await listRoomHighlights(db, on, ev)).toEqual([]);
     });
 
+    it('gol anulado que volta a valer devolve o destaque dela; o que a equipe tirou fica fora', async () => {
+      const ev = randomUUID();
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12 })})`;
+      const posted = await cosmos(ev);
+      const spanishRow = posted.find((r) => r.tenantId === spanish)!;
+      // a equipe tira o da sala em espanhol; o VAR anula o gol e a Cosmos tira os dela
+      await removeRoomHighlight(db, {
+        tenantId: spanish,
+        eventId: ev,
+        highlightId: spanishRow.highlightId,
+        by: 'tenant:u1',
+      });
+      await pg`update chat.game_message set data = ${pg.json({ minute: 12, cancelled: true })} where event_id = ${ev}`;
+      await db.transaction((tx) =>
+        removeCosmosHighlights(tx as unknown as Database, { eventId: ev, cosmosKey: 'goal:a:p:12' }),
+      );
+      expect(await listRoomHighlights(db, on, ev)).toEqual([]);
+      // o VAR volta atrás
+      await pg`update chat.game_message set data = ${pg.json({ minute: 12 })} where event_id = ${ev}`;
+      const back = await db.transaction((tx) =>
+        refreshCosmosHighlights(tx as unknown as Database, {
+          eventId: ev,
+          cosmosKey: 'goal:a:p:12',
+          minute: 12,
+          text,
+        }),
+      );
+      expect(back).toBe(1);
+      expect((await listRoomHighlights(db, on, ev)).map((h) => h.body)).toEqual([text['pt-BR']]);
+      expect(await listRoomHighlights(db, spanish, ev)).toEqual([]);
+    });
+
     it('lance corrigido regrava só o destaque da Cosmos e avisa', async () => {
       const ev = randomUUID();
       await cosmos(ev, 'status:finished', 'full_time');
