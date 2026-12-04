@@ -161,6 +161,25 @@ describe('tabela nos outros esportes', () => {
   });
 });
 
+describe('detalhe do jogo nos outros esportes (#1874)', () => {
+  it('sem estatística nem lance a lance de futebol: o mesmo vazio que a API devolve', async () => {
+    for (const sport of TEAM_SPORTS.filter((s) => s !== 'football')) {
+      const fetchImpl = createPreviewFetch({ sport });
+      const id = PREVIEW_IDS.finishedEvent;
+      const stats = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/stats`)).json();
+      expect(stats, sport).toMatchObject({ available: false, teams: [] });
+      const timeline = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/timeline`)).json();
+      expect(timeline.incidents, sport).toEqual([]);
+    }
+    // o futebol segue com o detalhe de exemplo
+    const football = createPreviewFetch();
+    const stats = await (
+      await football(`https://api.exemplo/v1/events/${PREVIEW_IDS.finishedEvent}/stats`)
+    ).json();
+    expect(stats.available).toBe(true);
+  });
+});
+
 describe('placar nos outros esportes', () => {
   it('vôlei: sets no placar e os pontos de cada set na tabela de parciais', async () => {
     const { container } = setup(<MatchCard eventId={PREVIEW_IDS.finishedEvent} />, 'volleyball');
