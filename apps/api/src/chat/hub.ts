@@ -97,8 +97,12 @@ export interface ChatHubOptions {
   onDelivered?: (batch: ChatBatch, listeners: number, at: number) => void;
 }
 
-/** Sala de mensagens dos torcedores (`<tenant>:<jogo>`), não a das reações nem a do jogo. */
-const isFanRoom = (room: string) => !room.startsWith('react:') && !room.startsWith('game:');
+/**
+ * Sala de mensagens dos torcedores (`<tenant>:<jogo>`). As salas auxiliares têm prefixo e ficam de fora: reações
+ * (`react:`), jogo (`game:`), mensagens tiradas do ar (`removed:`) e enquetes (`poll:`); cada conexão ouve várias
+ * delas e contaria duas ou três vezes.
+ */
+export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test(room);
 
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
