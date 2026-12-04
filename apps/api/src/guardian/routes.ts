@@ -17,6 +17,7 @@ import {
   GuardianConsentDecideBody,
   GuardianConsentRequestBody,
   GuardianConsentRevokeBody,
+  GuardianConsentSettingsBody,
   GuardianConsentVerifyBody,
   GuardianConsentViewBody,
   type GuardianConsentDecision,
@@ -25,6 +26,7 @@ import {
   type GuardianConsentLatest,
   type GuardianConsentRequestResponse,
   type GuardianConsentRevoked,
+  type GuardianConsentSettings,
   type GuardianConsentView,
 } from '@galaxie/contracts';
 import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from '@galaxie/engage';
@@ -50,6 +52,7 @@ import {
   guardianVerificationTarget,
   latestGuardianRequest,
   activeConsentByToken,
+  changeGuardianSettings,
   openGuardianRequest,
   revokeGuardianConsent,
   viewGuardianRequest,
@@ -321,7 +324,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           expires_at: out.page.expiresAt.toISOString(),
           status: out.page.granted ? 'granted' : 'pending',
           granted: out.page.granted
-            ? { at: out.page.granted.at.toISOString(), features: out.page.granted.features }
+            ? {
+                at: out.page.granted.at.toISOString(),
+                features: out.page.granted.features,
+                daily_minutes: out.page.granted.dailyMinutes,
+              }
             : null,
         },
       };
@@ -373,6 +380,28 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },
     };
     return reply.code(201).send(res);
+  });
+
+  app.post('/v1/guardian-consent/settings', { config: { public: true } }, async (request, reply) => {
+    await limitIp(request.ip);
+    const body = parseInput(GuardianConsentSettingsBody, request.body);
+    const database = db();
+    const active = await activeConsentByToken(database, body.token);
+    if (!active) throw problems.notFound('Link');
+    const changed = await changeGuardianSettings(database, active, {
+      features: body.features,
+      dailyMinutes: body.dailyMinutes,
+      now: now(),
+    });
+    if (!changed) throw problems.notFound('Link');
+    deps.invalidate?.(active.tenantId, active.profileId);
+    const after = await activeConsentByToken(database, body.token);
+    request.log.info({ profile: active.profileId }, 'autorização do responsável: fan.guardian.changed');
+    reply.header('cache-control', 'no-store');
+    const res: GuardianConsentSettings = {
+      data: { features: after?.features ?? [], daily_minutes: after?.dailyMinutes ?? null },
+    };
+    return res;
   });
 
   app.post('/v1/guardian-consent/revoke', { config: { public: true } }, async (request, reply) => {

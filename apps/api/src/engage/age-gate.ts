@@ -14,6 +14,7 @@ import { fanProfile, type Database } from '@galaxie/db';
 import { ageGate, type AgeCapability, type AgeGateResult, type FanAgeFacts } from '@galaxie/engage';
 import type { CountryPolicy } from '@galaxie/engage';
 import { and, eq, isNull } from 'drizzle-orm';
+import { localDayMinute, type DailyUsage } from './daily-usage.js';
 import type { FanTokenClaims } from './fan-token.js';
 import { profileAgeFacts } from './fans.js';
 import { policyForFan } from './moderation-routes.js';
@@ -33,6 +34,19 @@ export interface FanAgeGateOptions {
   now?: () => number;
   /** Cada recusa, sem identificar o torcedor: métrica por motivo, capacidade e país. */
   onDenied?: (d: AgeGateDenial) => void;
+  /** Uso do dia, para o limite que o responsável escolheu no painel (#1111). Sem ele, o limite não é medido. */
+  usage?: DailyUsage;
+  /** Falha ao medir o uso (o portão deixa passar: o limite não derruba o produto). */
+  onUsageError?: (err: unknown) => void;
+}
+
+/** Ao bater o limite do dia, só o que é leitura (e a segurança: denunciar, bloquear) segue. */
+const WITHIN_DAILY_LIMIT: readonly AgeCapability[] = ['read', 'safety'];
+
+interface ProfileGateFacts {
+  facts: FanAgeFacts;
+  /** Limite de uso por dia (minutos) escolhido pelo responsável; null = sem limite. */
+  dailyMinutes: number | null;
 }
 
 /** Perfil excluído ou inexistente: o hook responde como token inválido. */
@@ -49,7 +63,7 @@ interface Cached<T> {
 }
 
 export class FanAgeGate {
-  private readonly profiles = new Map<string, Cached<FanAgeFacts | null>>();
+  private readonly profiles = new Map<string, Cached<ProfileGateFacts | null>>();
   private readonly policies = new Map<string, Cached<CountryPolicy | null>>();
   /** Quando cada Perfil foi limpo: leitura iniciada antes disso não entra no cache. */
   private readonly invalidated = new Map<string, number>();
@@ -74,7 +88,7 @@ export class FanAgeGate {
   }
 
   async check(fan: Pick<FanTokenClaims, 'tenantId' | 'profileId' | 'country'>, capability: AgeCapability) {
-    const [facts, policy] = await Promise.all([
+    const [profile, policy] = await Promise.all([
       this.cached(this.profiles, `${fan.tenantId}:${fan.profileId}`, () =>
         this.readFacts(fan.tenantId, fan.profileId),
       ),
@@ -82,10 +96,29 @@ export class FanAgeGate {
         policyForFan(this.db, fan.tenantId, fan.country),
       ),
     ]);
-    if (!facts) throw new AgeGateProfileGone();
-    const result = ageGate({ policy, fan: facts, capability });
+    if (!profile) throw new AgeGateProfileGone();
+    let result = ageGate({ policy, fan: profile.facts, capability });
+    if (result.allowed && profile.dailyMinutes !== null && this.options.usage) {
+      const used = await this.usedToday(fan, policy?.timeZone ?? 'UTC');
+      if (used !== null && used > profile.dailyMinutes && !WITHIN_DAILY_LIMIT.includes(capability))
+        result = { allowed: false, reason: 'daily_limit' };
+    }
     if (!result.allowed) this.denied({ reason: result.reason, capability, country: fan.country });
     return result;
+  }
+
+  /** Marca o minuto de agora e devolve os minutos usados hoje; null se o Valkey falhar. */
+  private async usedToday(
+    fan: Pick<FanTokenClaims, 'tenantId' | 'profileId'>,
+    timeZone: string,
+  ): Promise<number | null> {
+    const { day, minute } = localDayMinute(this.now(), timeZone);
+    try {
+      return await this.options.usage!.touch(fan.tenantId, fan.profileId, day, minute);
+    } catch (err) {
+      this.options.onUsageError?.(err);
+      return null;
+    }
   }
 
   /** Conta a recusa na métrica (também as que o hook decide sem o banco, como o menor de 13 no token). */
@@ -105,7 +138,7 @@ export class FanAgeGate {
     return value;
   }
 
-  private async readFacts(tenantId: string, profileId: string): Promise<FanAgeFacts | null> {
+  private async readFacts(tenantId: string, profileId: string): Promise<ProfileGateFacts | null> {
     const [row] = await this.db
       .select({
         ageBand: fanProfile.ageBand,
@@ -113,6 +146,7 @@ export class FanAgeGate {
         ageAssurance: fanProfile.ageAssurance,
         guardianStatus: fanProfile.guardianStatus,
         guardianFeatures: fanProfile.guardianFeatures,
+        guardianDailyMinutes: fanProfile.guardianDailyMinutes,
         guardianLinked: fanProfile.guardianLinked,
         ageFrozenAt: fanProfile.ageFrozenAt,
       })
@@ -121,6 +155,9 @@ export class FanAgeGate {
         and(eq(fanProfile.tenantId, tenantId), eq(fanProfile.id, profileId), isNull(fanProfile.deletedAt)),
       )
       .limit(1);
-    return row ? profileAgeFacts(row) : null;
+    if (!row) return null;
+    const facts = profileAgeFacts(row);
+    // o limite só vale para o menor com a autorização da Galaxie (o painel é dela); adulto nunca tem limite
+    return { facts, dailyMinutes: facts.band === '18plus' ? null : row.guardianDailyMinutes };
   }
 }

@@ -117,6 +117,7 @@ const AGE_DENIAL_DETAIL: Record<Exclude<AgeGateReason, 'ok'>, string> = {
   guardian_link: "The fan's account must be linked to the parent's or guardian's account.",
   age_assurance: 'The age assurance level is below what the country requires for this feature.',
   not_in_country: "The country's rules sheet does not allow this feature.",
+  daily_limit: 'The daily usage limit the parent or guardian chose is used up: read-only until tomorrow.',
 };
 
 /**

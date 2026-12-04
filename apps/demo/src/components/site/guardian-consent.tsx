@@ -27,7 +27,7 @@ interface Request {
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
-  granted?: { at: string; features: Feature[] } | null;
+  granted?: { at: string; features: Feature[]; daily_minutes: number | null } | null;
 }
 
 type State =
@@ -63,6 +63,8 @@ const store = {
   },
 };
 /** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
+/** Limites diários que o painel oferece (minutos); `none` = sem limite. */
+const DAILY_OPTIONS = [30, 60, 120, 180, 240] as const;
 const POLL_MS = 3_000;
 const POLL_TRIES = 20;
 
@@ -72,7 +74,7 @@ const viewData = (status: number, json: unknown): Request | null =>
     : null;
 
 async function post(
-  action: 'view' | 'verify' | 'decide' | 'revoke',
+  action: 'view' | 'verify' | 'decide' | 'revoke' | 'settings',
   body: object,
 ): Promise<{ status: number; json: unknown }> {
   const res = await fetch(`/api/guardian/${action}`, {
@@ -95,6 +97,9 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
 
   const [biometric, setBiometric] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // painel (#1111): o ajuste em edição; null = o que vale hoje
+  const [panel, setPanel] = useState<{ features: Set<Feature>; minutes: number | null } | null>(null);
+  const [saved, setSaved] = useState(false);
   const [polls, setPolls] = useState(0);
 
   useEffect(() => {
@@ -179,7 +184,55 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   const { token, request } = state;
 
   if (request.status === 'granted' && request.granted) {
-    const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(request.granted.at));
+    const granted = request.granted;
+    const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(granted.at));
+    const current = panel ?? { features: new Set(granted.features), minutes: granted.daily_minutes };
+    const dirty =
+      panel !== null &&
+      (panel.minutes !== granted.daily_minutes ||
+        FEATURES.some((f) => panel.features.has(f) !== granted.features.includes(f)));
+    const edit = (next: Partial<{ features: Set<Feature>; minutes: number | null }>) => {
+      setSaved(false);
+      setPanel({ ...current, ...next });
+    };
+    const save = async () => {
+      setError(null);
+      setSending(true);
+      try {
+        const { status, json } = await post('settings', {
+          token,
+          features: [...current.features],
+          dailyMinutes: current.minutes,
+        });
+        const data = (json as { data?: { features: Feature[]; daily_minutes: number | null } } | null)?.data;
+        if (status === 200 && data) {
+          setState((prev) =>
+            prev.step === 'form' && prev.request.granted
+              ? {
+                  ...prev,
+                  request: {
+                    ...prev.request,
+                    granted: {
+                      ...prev.request.granted,
+                      features: data.features,
+                      daily_minutes: data.daily_minutes,
+                    },
+                  },
+                }
+              : prev,
+          );
+          setPanel(null);
+          setSaved(true);
+          return;
+        }
+        if (status === 404) return setState({ step: 'invalid' });
+        setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
+      } catch {
+        setError(t.errors.generic);
+      } finally {
+        setSending(false);
+      }
+    };
     const revoke = async () => {
       setError(null);
       setSending(true);
@@ -200,12 +253,68 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
           {fill(t.manage.intro, { client: request.client, date: at })}
         </p>
-        <ul className="mt-4 flex list-disc flex-col gap-2 pl-6">
-          {FEATURES.filter((f) => request.granted!.features.includes(f)).map((f) => (
-            <li key={f}>{t.features[f].label}</li>
+        <ul className="mt-4 flex flex-col gap-4">
+          {FEATURES.map((f) => (
+            <li key={f} className="flex items-start gap-3">
+              <Checkbox
+                id={`${id}-panel-${f}`}
+                checked={current.features.has(f)}
+                // ler é a base da autorização: para tirar, revogue
+                disabled={f === 'read' || sending}
+                onCheckedChange={(on) => {
+                  const next = new Set(current.features);
+                  if (on === true) next.add(f);
+                  else next.delete(f);
+                  edit({ features: next });
+                }}
+                aria-describedby={`${id}-panel-${f}-hint`}
+                className="mt-1"
+              />
+              <label htmlFor={`${id}-panel-${f}`} className="flex flex-col">
+                <span className="font-medium">{t.features[f].label}</span>
+                <span id={`${id}-panel-${f}-hint`} className="text-muted-foreground text-sm">
+                  {t.features[f].hint}
+                </span>
+              </label>
+            </li>
           ))}
         </ul>
-        <p className="text-muted-foreground mt-6 leading-relaxed">{t.manage.body}</p>
+        <div className="mt-8 flex flex-col gap-2">
+          <label htmlFor={`${id}-daily`} className="font-medium">
+            {t.manage.dailyLabel}
+          </label>
+          <select
+            id={`${id}-daily`}
+            className="border-input bg-background h-11 rounded-md border px-3 sm:max-w-xs"
+            value={current.minutes === null ? 'none' : String(current.minutes)}
+            disabled={sending}
+            onChange={(e) => edit({ minutes: e.target.value === 'none' ? null : Number(e.target.value) })}
+            aria-describedby={`${id}-daily-hint`}
+          >
+            {DAILY_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {m < 60
+                  ? fill(t.manage.minutes, { count: String(m) })
+                  : fill(t.manage.hours, { count: String(m / 60) })}
+              </option>
+            ))}
+            <option value="none">{t.manage.noLimit}</option>
+          </select>
+          <p id={`${id}-daily-hint`} className="text-muted-foreground text-sm">
+            {t.manage.dailyHint}
+          </p>
+        </div>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button size="lg" disabled={!dirty || sending} onClick={() => void save()}>
+            {sending ? t.sending : t.manage.save}
+          </Button>
+          {saved ? (
+            <p role="status" className="text-muted-foreground">
+              {t.manage.saved}
+            </p>
+          ) : null}
+        </div>
+        <p className="text-muted-foreground mt-10 leading-relaxed">{t.manage.body}</p>
         {error ? (
           <p className="text-destructive mt-6" role="alert">
             {error}

@@ -14,6 +14,8 @@
  */
 import {
   GALAXIE_CONSENT_PREFIX,
+  GUARDIAN_DAILY_MINUTES_DEFAULT,
+  GUARDIAN_FEATURES,
   GUARDIAN_LIMITS,
   GUARDIAN_LINK_TTL_MS,
   GUARDIAN_TEXT_VERSION,
@@ -31,6 +33,7 @@ import {
   fanGuardianConsent,
   fanGuardianRequest,
   fanGuardianRevocation,
+  fanGuardianSetting,
   fanProfile,
   tenant as tenantTable,
   type Database,
@@ -281,7 +284,7 @@ export interface GuardianPageData {
   textVersion: string;
   expiresAt: Date;
   /** Autorização em vigor dada por este link (#1112): a página vira a de revogar. `null` enquanto o pedido está aberto. */
-  granted: { at: Date; features: GuardianFeature[] } | null;
+  granted: { at: Date; features: GuardianFeature[]; dailyMinutes: number | null } | null;
 }
 
 export type ViewOutcome =
@@ -324,7 +327,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     // depois de autorizar, o link só serve para revogar, e só enquanto a autorização vale no Perfil
     const active = await activeConsentByToken(db, token);
     if (!active) return { ok: false, reason: 'invalid_link' };
-    granted = { at: active.grantedAt, features: active.features };
+    granted = { at: active.grantedAt, features: active.features, dailyMinutes: active.dailyMinutes };
   } else if (row.status !== 'pending' || row.expiresAt <= now) return { ok: false, reason: 'invalid_link' };
   return {
     ok: true,
@@ -499,6 +502,7 @@ export async function decideGuardianRequest(
         guardianStatus: 'granted',
         guardianConsentId: `${GALAXIE_CONSENT_PREFIX}${consent!.id}`,
         guardianFeatures: features,
+        guardianDailyMinutes: GUARDIAN_DAILY_MINUTES_DEFAULT,
         updatedAt: sql`now()`,
       })
       .where(and(eq(fanProfile.tenantId, row.tenantId), eq(fanProfile.id, row.profileId)));
@@ -561,6 +565,8 @@ export interface ActiveGuardianConsent {
   client: string;
   locale: string;
   features: GuardianFeature[];
+  /** Limite de uso por dia (minutos) escolhido no painel; null = sem limite. */
+  dailyMinutes: number | null;
   grantedAt: Date;
 }
 
@@ -578,7 +584,8 @@ export async function activeConsentByToken(
       tenantId: fanGuardianConsent.tenantId,
       profileId: fanGuardianConsent.profileId,
       consentId: fanGuardianConsent.id,
-      features: fanGuardianConsent.features,
+      features: fanProfile.guardianFeatures,
+      dailyMinutes: fanProfile.guardianDailyMinutes,
       grantedAt: fanGuardianConsent.grantedAt,
       locale: fanGuardianConsent.locale,
       client: tenantTable.name,
@@ -621,9 +628,71 @@ export async function activeConsentByToken(
     consentId: row.consentId,
     client: row.client,
     locale: row.locale,
-    features: row.features as GuardianFeature[],
+    // o que vale hoje: o Perfil guarda o último ajuste do painel (#1111); a prova guarda o que foi autorizado
+    features: (row.features ?? ['read']) as GuardianFeature[],
+    dailyMinutes: row.dailyMinutes,
     grantedAt: row.grantedAt,
   };
+}
+
+/**
+ * O responsável ajusta no painel (#1111) os recursos e o limite diário. Cada ajuste é um registro novo, ligado à
+ * autorização (o histórico vai junto da prova); o Perfil passa a valer na hora. Devolve false se a autorização já não
+ * vale.
+ */
+export async function changeGuardianSettings(
+  db: Database,
+  active: Pick<ActiveGuardianConsent, 'tenantId' | 'profileId' | 'consentId'>,
+  input: { features: GuardianFeature[]; dailyMinutes: number | null; now: Date },
+): Promise<boolean> {
+  const features = GUARDIAN_FEATURES.filter((f) => f === 'read' || input.features.includes(f));
+  return db.transaction(async (tx) => {
+    const [profile] = await tx
+      .select({
+        status: fanProfile.guardianStatus,
+        consentId: fanProfile.guardianConsentId,
+        country: fanProfile.country,
+      })
+      .from(fanProfile)
+      .where(
+        and(
+          eq(fanProfile.tenantId, active.tenantId),
+          eq(fanProfile.id, active.profileId),
+          isNull(fanProfile.deletedAt),
+        ),
+      )
+      .for('update');
+    if (
+      !profile ||
+      profile.status !== 'granted' ||
+      profile.consentId !== `${GALAXIE_CONSENT_PREFIX}${active.consentId}`
+    )
+      return false;
+    await tx.insert(fanGuardianSetting).values({
+      tenantId: active.tenantId,
+      profileId: active.profileId,
+      consentId: active.consentId,
+      features,
+      dailyMinutes: input.dailyMinutes,
+      changedAt: input.now,
+    });
+    await tx
+      .update(fanProfile)
+      .set({ guardianFeatures: features, guardianDailyMinutes: input.dailyMinutes, updatedAt: input.now })
+      .where(and(eq(fanProfile.tenantId, active.tenantId), eq(fanProfile.id, active.profileId)));
+    const policy = await policyForFan(db, active.tenantId, profile.country);
+    if (policy)
+      await auditFanEvent(tx, {
+        tenantId: active.tenantId,
+        actor: { id: 'galaxie:guardian-consent:guardian', kind: 'system' },
+        action: 'guardian.changed',
+        clocks: clocksFrom(policy, input.now),
+        subjectProfileId: active.profileId,
+        reason: 'ajuste do responsável no painel',
+        rules: { consentId: active.consentId, features, dailyMinutes: input.dailyMinutes },
+      });
+    return true;
+  });
 }
 
 /**
@@ -662,6 +731,7 @@ export async function revokeGuardianConsent(
         guardianStatus: 'revoked',
         guardianConsentId: null,
         guardianFeatures: null,
+        guardianDailyMinutes: null,
         updatedAt: input.now,
       })
       .where(and(eq(fanProfile.tenantId, input.tenantId), eq(fanProfile.id, input.profileId)));

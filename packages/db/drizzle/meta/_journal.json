@@ -1114,6 +1114,13 @@
       "when": 1796342354283,
       "tag": "0222_idade_denuncia",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796343797105,
+      "tag": "0224_guardiao_painel",
+      "breakpoints": true
     }
   ]
 }

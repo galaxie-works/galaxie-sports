@@ -513,7 +513,13 @@ export const GuardianConsentView = z
           'serve para revogar (#1112), sem prazo.',
       }),
       granted: z
-        .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
+        .object({
+          at: z.iso.datetime(),
+          features: z.array(z.enum(GUARDIAN_FEATURES)),
+          daily_minutes: z.number().int().nullable().meta({
+            description: 'Limite de uso por dia escolhido no painel (#1111), em minutos; null = sem limite.',
+          }),
+        })
         .nullable()
         .meta({ description: 'A autorização em vigor, quando `status` é `granted`.' }),
     }),
@@ -542,6 +548,30 @@ export const GuardianConsentVerifyStart = z
   })
   .meta({ id: 'GuardianConsentVerifyStart' });
 export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
+
+/** `POST /v1/guardian-consent/settings` (#1111): o responsável ajusta recursos e limite diário no painel. */
+export const GuardianConsentSettingsBody = z
+  .strictObject({
+    token: GuardianToken,
+    features: z.array(z.enum(GUARDIAN_FEATURES)).min(1).max(GUARDIAN_FEATURES.length),
+    dailyMinutes: z
+      .union([z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.null()])
+      .meta({
+        description: 'Limite de uso por dia em minutos (30, 60, 120, 180 ou 240); null = sem limite.',
+      }),
+  })
+  .meta({ id: 'GuardianConsentSettingsBody' });
+export type GuardianConsentSettingsBody = z.infer<typeof GuardianConsentSettingsBody>;
+
+export const GuardianConsentSettings = z
+  .object({
+    data: z.object({
+      features: z.array(z.enum(GUARDIAN_FEATURES)),
+      daily_minutes: z.number().int().nullable(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentSettings' });
+export type GuardianConsentSettings = z.infer<typeof GuardianConsentSettings>;
 
 /** `POST /v1/guardian-consent/revoke` (#1112): o responsável revoga, pelo link do e-mail. */
 export const GuardianConsentRevokeBody = z
@@ -721,6 +751,23 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '200': { description: 'OK', content: json(GuardianConsentProof) },
         '401': problem('Chave ausente, inválida ou publicável (INVALID_KEY)'),
         '404': problem('Perfil não encontrado (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/settings': {
+    post: {
+      summary: 'Painel do responsável: ajusta recursos e limite diário',
+      description:
+        'O mesmo link do e-mail, enquanto a autorização vale (#1111). `read` fica sempre; os outros recursos ligam e ' +
+        'desligam, e o limite diário vem com 2 horas. Vale em até 1 minuto em todos os módulos. Cada ajuste fica ' +
+        'registrado junto da prova.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentSettingsBody) },
+      responses: {
+        '200': { description: 'Ajuste gravado', content: json(GuardianConsentSettings) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '404': problem('Link inválido ou autorização que já não vale (NOT_FOUND)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
       },
     },
   },

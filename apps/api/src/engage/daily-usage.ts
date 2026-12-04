@@ -1,0 +1,67 @@
+/**
+ * Uso do dia do adolescente com limite escolhido pelo responsável (#1111). Conta minutos com atividade: cada minuto do
+ * relógio local (fuso da ficha do país) em que o Perfil fez ao menos uma ação entra num conjunto do Valkey. O widget
+ * aberto faz ações o tempo todo (leituras, presença), então os minutos de tela aberta contam; minutos sem nenhuma ação
+ * não contam. O conjunto some em 2 dias.
+ */
+import type { Redis } from 'ioredis';
+
+export interface DailyUsage {
+  /** Marca o minuto e devolve quantos minutos o Perfil já usou no dia. */
+  touch(tenantId: string, profileId: string, day: string, minute: number): Promise<number>;
+}
+
+const TTL_S = 2 * 86_400;
+
+export class RedisDailyUsage implements DailyUsage {
+  constructor(
+    private readonly redis: Redis,
+    private readonly prefix: string,
+  ) {}
+
+  async touch(tenantId: string, profileId: string, day: string, minute: number): Promise<number> {
+    const key = `${this.prefix}fan-usage:${tenantId}:${profileId}:${day}`;
+    const res = await this.redis.multi().sadd(key, String(minute)).expire(key, TTL_S).scard(key).exec();
+    const count = res?.[2]?.[1];
+    return typeof count === 'number' ? count : 0;
+  }
+}
+
+export class MemoryDailyUsage implements DailyUsage {
+  private readonly days = new Map<string, Set<number>>();
+
+  async touch(tenantId: string, profileId: string, day: string, minute: number): Promise<number> {
+    const key = `${tenantId}:${profileId}:${day}`;
+    let set = this.days.get(key);
+    if (!set) {
+      if (this.days.size >= 50_000) this.days.clear();
+      set = new Set();
+      this.days.set(key, set);
+    }
+    set.add(minute);
+    return set.size;
+  }
+}
+
+/** Dia (`AAAA-MM-DD`) e minuto do dia no fuso da ficha do país. */
+export function localDayMinute(at: number, timeZone: string): { day: string; minute: number } {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(at));
+  } catch {
+    return localDayMinute(at, 'UTC');
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
+  return {
+    day: `${get('year')}-${get('month')}-${get('day')}`,
+    minute: Number(get('hour')) * 60 + Number(get('minute')),
+  };
+}
