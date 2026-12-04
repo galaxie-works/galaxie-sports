@@ -1219,6 +1219,13 @@
       "when": 1796375649623,
       "tag": "0250_game_vitrine",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796375650623,
+      "tag": "0252_comunidades_palpite_chaveamento",
+      "breakpoints": true
     }
   ]
 }
