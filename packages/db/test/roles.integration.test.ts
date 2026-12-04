@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
+  PRIVATE_TABLES,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -108,8 +109,10 @@ describe('papéis por serviço', () => {
       if (service === 'backup') continue; // pg_read_all_data: conferido no teste do backup
       const { read, write, prune = [], append = [], modify = [], update = [] } = ROLE_GRANTS[service];
       const role = roleName(service, prefix);
+      // tabela privada (#975): o schema inteiro não alcança, só o nome
       const covers = (scopes: readonly string[], t: { schema: string; name: string }) =>
-        scopes.includes(t.schema) || scopes.includes(`${t.schema}.${t.name}`);
+        (scopes.includes(t.schema) && !PRIVATE_TABLES.includes(`${t.schema}.${t.name}`)) ||
+        scopes.includes(`${t.schema}.${t.name}`);
       const wrong: string[] = [];
       for (const t of tables) {
         const [p] = await owner<{ sel: boolean; ins: boolean; upd: boolean; del: boolean; trunc: boolean }[]>`
@@ -129,6 +132,19 @@ describe('papéis por serviço', () => {
       }
       expect(wrong).toEqual([]);
     }
+  });
+
+  it('registro de acesso do chat (#975): a API acrescenta e poda, ninguém muda; o painel e os agentes não leem', async () => {
+    const priv = async (service: (typeof ROLE_SERVICES)[number], p: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${roleName(service, prefix)}, 'chat.access_log', ${p}) as ok`;
+      return row!.ok;
+    };
+    expect(await priv('api', 'insert')).toBe(true);
+    expect(await priv('api', 'delete')).toBe(true);
+    expect(await priv('api', 'update')).toBe(false);
+    for (const service of ['demo', 'agents', 'ingestor', 'live'] as const)
+      expect(await priv(service, 'select')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {
