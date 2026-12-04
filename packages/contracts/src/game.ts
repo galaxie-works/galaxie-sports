@@ -179,7 +179,7 @@ export type FanAchievements = z.infer<typeof FanAchievements>;
 
 const CardRarity = z
   .enum(['common', 'special', 'rare', 'historic', 'legendary'])
-  .meta({ description: 'Raridade da Carta no Catálogo: Comum, Especial, Rara, Histórica ou Lendária.' });
+  .meta({ description: 'Card rarity in the Catalog: Common, Special, Rare, Historic or Legendary.' });
 
 const FanCardView = z.object({
   card_key: z.string(),
@@ -188,10 +188,13 @@ const FanCardView = z.object({
   step: z.number().int(),
   granted_at: z.string(),
   rarity: CardRarity.nullable().optional().meta({
-    description:
-      'Raridade do Catálogo (#1281). Null na Carta de Conquista própria do cliente, fora das Coleções.',
+    description: 'Catalog rarity. Null on a Card for one of your own Achievements, outside the Collections.',
   }),
-  collection_id: z.string().nullable().optional().meta({ description: 'Coleção da Carta no Catálogo.' }),
+  collection_id: z
+    .string()
+    .nullable()
+    .optional()
+    .meta({ description: "The Card's Collection in the Catalog." }),
 });
 
 export const FanCards = z
@@ -211,19 +214,19 @@ const I18nText = z.object({
 });
 
 const FanCollectionView = z.object({
-  collection_id: z.string().meta({ description: 'Id estável da Coleção no Catálogo (`afl.comebacks`).' }),
-  sport: z.string().nullable().meta({ description: 'Null = Coleção comum a todos os esportes.' }),
+  collection_id: z.string().meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+  sport: z.string().nullable().meta({ description: 'Null = a Collection shared by every sport.' }),
   name: I18nText,
   description: I18nText,
   unlock: z
     .object({ kind: z.enum(['frame', 'background', 'title']), id: z.string() })
-    .meta({ description: 'O cosmético que completar a Coleção destrava, uma vez só.' }),
+    .meta({ description: 'The cosmetic that completing the Collection unlocks, once.' }),
   cards_total: z.number().int(),
   cards_owned: z.number().int(),
   completable: z.boolean().meta({
     description:
-      'Todas as Conquistas das Cartas estão ligadas no programa. Com alguma desligada, a Coleção não fecha até ela ' +
-      'voltar.',
+      'Every Achievement behind the Cards is on in the program. While one is off, the Collection does not ' +
+      'complete until it comes back.',
   }),
   completed_at: z.string().nullable(),
   cards: z.array(
@@ -233,14 +236,16 @@ const FanCollectionView = z.object({
       owned: z.boolean(),
       available: z
         .boolean()
-        .meta({ description: 'False = Carta de Conquista desligada no programa: mostre em silhueta.' }),
+        .meta({
+          description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+        }),
     }),
   ),
 });
 
 export const FanCollectionsQuery = z.object({
   sport: z.string().min(1).max(40).optional().meta({
-    description: 'Só as Coleções do esporte, mais as comuns a todos os esportes.',
+    description: "Only the sport's Collections, plus the ones shared by every sport.",
   }),
 });
 export type FanCollectionsQuery = z.infer<typeof FanCollectionsQuery>;
@@ -705,11 +710,11 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/collections': {
     get: {
-      summary: 'Minhas Coleções',
+      summary: 'My Collections',
       description:
-        'As Coleções de Cartas do Catálogo com as Cartas que o torcedor tem. Completar uma Coleção destrava um ' +
-        'cosmético (moldura, fundo ou título), uma vez só; não há troca nem compra. Carta de Conquista desligada no ' +
-        'programa aparece com `available: false`, e a Coleção dela não fecha.',
+        "The Catalog's Card Collections with the Cards the fan holds. Completing a Collection unlocks a cosmetic " +
+        '(frame, background or title) once; there is no trading or buying. A Card whose Achievement is off in the ' +
+        'program comes with `available: false`, and its Collection does not complete.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanCollectionsQuery },
