@@ -1,5 +1,6 @@
 /**
- * Pontuação do Palpite de chaveamento (#961). A cada 10 min, olha os bolões travados e ainda em andamento: carrega o
+ * Pontuação do Palpite de chaveamento (#961). A cada 10 min, olha os bolões em andamento (antecipa a trava se o
+ * primeiro jogo foi remarcado para mais cedo) e, nos travados, carrega o
  * chaveamento real da temporada (`loadSeasonBracket`) e, para cada fase decidida por inteiro, soma no chaveamento de
  * cada torcedor os acertos (pelo time) vezes o peso da fase. Com a Gamificação no plano, os Pontos entram na carteira
  * única (motivo `prediction`, origem `communities`) e no Ranking do mês e do ano.
@@ -10,6 +11,7 @@
 import { eq } from 'drizzle-orm';
 import {
   addPeriodPoints,
+  advanceBracketLock,
   bracketContestsToScore,
   bracketEntriesToScore,
   bracketHits,
@@ -59,21 +61,58 @@ export function decidedRounds(
   return out;
 }
 
+/**
+ * Quando a 1ª fase do bolão começa de verdade: o horário mais cedo dos jogos dela, ou `now` se algum confronto já
+ * saiu de `scheduled`. Null se a fase não aparece no chaveamento.
+ */
+export function firstRoundStart(
+  contest: Pick<BracketContestRow, 'slots'>,
+  bracket: Pick<Bracket, 'rounds'>,
+  now: Date,
+): Date | null {
+  const wanted = new Set(contest.slots.map(([a, b]) => pairKey(a, b)));
+  const round = bracket.rounds.find(
+    (r) =>
+      r.kind !== 'third_place' &&
+      r.ties.length === wanted.size &&
+      r.ties.every((t) => t.home && t.away && wanted.has(pairKey(t.home.id, t.away.id))),
+  );
+  if (!round) return null;
+  if (round.ties.some((t) => t.status !== 'scheduled')) return now;
+  const starts = round.ties
+    .flatMap((t) => t.legs.map((l) => Date.parse(l.starts_at)))
+    .filter(Number.isFinite);
+  return starts.length ? new Date(Math.min(...starts)) : null;
+}
+
 export class BracketScorer {
   constructor(
     private readonly ctx: AppContext & { db: Database },
     private readonly log?: Log,
   ) {}
 
+  /** Chaveamentos reais já carregados nesta passada, por temporada (vários clientes com bolão na mesma copa). */
+  private brackets = new Map<string, Promise<Bracket>>();
+
   /** Uma passada: devolve quantos chaveamentos pontuaram alguma fase. */
   async sweep(): Promise<number> {
+    this.brackets = new Map();
     let scored = 0;
-    for (const contest of await bracketContestsToScore(this.ctx.db, this.ctx.now())) {
-      try {
-        scored += await this.scoreContest(contest);
-      } catch (err) {
-        this.log?.warn({ err, contest: contest.id }, 'comunidades: pontuar o palpite de chaveamento falhou');
+    let after: BracketContestRow | undefined;
+    for (;;) {
+      const page = await bracketContestsToScore(this.ctx.db, { after, limit: 200 });
+      for (const contest of page) {
+        try {
+          scored += await this.scoreContest(contest);
+        } catch (err) {
+          this.log?.warn(
+            { err, contest: contest.id },
+            'comunidades: pontuar o palpite de chaveamento falhou',
+          );
+        }
       }
+      if (page.length < 200) break;
+      after = page[page.length - 1];
     }
     return scored;
   }
@@ -89,12 +128,28 @@ export class BracketScorer {
       .from(season)
       .where(eq(season.id, contest.seasonId));
     if (!c || !s) return 0;
-    const { body } = await loadSeasonBracket(this.ctx, { competition: c, season: s }, 'en', 'UTC');
+    let load = this.brackets.get(s.id);
+    if (!load) {
+      load = loadSeasonBracket(this.ctx, { competition: c, season: s }, 'en', 'UTC').then((r) => r.body);
+      load.catch(() => this.brackets.delete(s.id));
+      this.brackets.set(s.id, load);
+    }
+    const body = await load;
+    const now = this.ctx.now();
+    // o primeiro jogo foi antecipado (ou já começou): a trava acompanha, para ninguém trocar com o jogo rolando
+    const start = firstRoundStart(contest, body, now);
+    if (start && start < contest.locksAt) {
+      await advanceBracketLock(db, { tenantId: contest.tenantId, contestId: contest.id, locksAt: start });
+    }
+    if ((start && start < contest.locksAt ? start : contest.locksAt) > now) return 0;
     const decided = decidedRounds(contest, body, contest.scoredRounds);
     let scored = 0;
     for (const [offset, winners] of decided.entries()) {
       const round = contest.scoredRounds + offset;
-      scored += await this.scoreRound(contest, round, winners);
+      const result = await this.scoreRound(contest, round, winners);
+      scored += result.scored;
+      // Algum chaveamento falhou: a fase fica aberta e a próxima varredura tenta de novo só os que faltam.
+      if (result.failed > 0) break;
       await closeBracketRound(db, {
         tenantId: contest.tenantId,
         contestId: contest.id,
@@ -106,7 +161,11 @@ export class BracketScorer {
     return scored;
   }
 
-  private async scoreRound(contest: BracketContestRow, round: number, winners: string[]): Promise<number> {
+  private async scoreRound(
+    contest: BracketContestRow,
+    round: number,
+    winners: string[],
+  ): Promise<{ scored: number; failed: number }> {
     const db = this.ctx.db;
     const programs = new Map<string, ReturnType<typeof resolveProgram>>();
     const entries = await bracketEntriesToScore(db, {
@@ -116,6 +175,7 @@ export class BracketScorer {
     });
     const ref = `bracket:${contest.id}:${round + 1}`;
     let scored = 0;
+    let failed = 0;
     for (const e of entries) {
       const hits = bracketHits(e.picks[round] ?? [], winners);
       const points = hits * bracketRoundPoints(round);
@@ -156,10 +216,11 @@ export class BracketScorer {
         });
         if (done) scored++;
       } catch (err) {
+        failed++;
         this.log?.warn({ err, contest: contest.id, round }, 'comunidades: pontuar um chaveamento falhou');
       }
     }
-    return scored;
+    return { scored, failed };
   }
 }
 

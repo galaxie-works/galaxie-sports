@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bracketHits, bracketRoundsFor, validateBracketPicks } from '@galaxie/db';
-import { decidedRounds } from './community-bracket-sweep.js';
+import { decidedRounds, firstRoundStart } from './community-bracket-sweep.js';
 
 const tie = (home: string, away: string, winner: string | null) => ({
   home: { id: home },
@@ -62,5 +62,27 @@ describe('Palpite de chaveamento (#961): regras', () => {
     expect(decidedRounds({ slots, rounds: 3 }, { rounds }, 1)).toEqual([['a', 'g'], ['g']]);
     // chaveamento de outra fase: nada
     expect(decidedRounds({ slots: [['a', 'z']], rounds: 1 }, { rounds }, 0)).toEqual([]);
+  });
+
+  it('a trava acompanha o primeiro jogo da 1ª fase (remarcado ou já começado)', () => {
+    const now = new Date('2026-08-10T12:00:00Z');
+    const two: [string, string][] = [
+      ['a', 'b'],
+      ['c', 'd'],
+    ];
+    const withLegs = (t: ReturnType<typeof tie>, starts: string) => ({ ...t, legs: [{ starts_at: starts }] });
+    const first = round('quarterfinal', [
+      withLegs(tie('a', 'b', null), '2026-08-12T22:00:00Z'),
+      withLegs(tie('d', 'c', null), '2026-08-11T20:00:00Z'),
+    ] as never);
+    expect(firstRoundStart({ slots: two }, { rounds: [first] }, now)).toEqual(
+      new Date('2026-08-11T20:00:00Z'),
+    );
+    const started = round('quarterfinal', [
+      withLegs(tie('a', 'b', null), '2026-08-12T22:00:00Z'),
+      { ...withLegs(tie('c', 'd', null), '2026-08-10T11:00:00Z'), status: 'live' },
+    ] as never);
+    expect(firstRoundStart({ slots: two }, { rounds: [started] }, now)).toEqual(now);
+    expect(firstRoundStart({ slots: [['x', 'y']] }, { rounds: [first] }, now)).toBeNull();
   });
 });

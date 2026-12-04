@@ -37,7 +37,7 @@ import {
   type BracketContestRow,
   type BracketEntryRow,
 } from '@galaxie/db';
-import type { TenantContext } from '../auth/authenticator.js';
+import { assertSport, type TenantContext } from '../auth/authenticator.js';
 import { loadSeasonBracket } from '../competitions/bracket-load.js';
 import type { AppContext } from '../context.js';
 import { ProblemError, problems } from '../errors.js';
@@ -116,6 +116,7 @@ export async function communityBracketRoutes(
       throw problems.invalidParams([
         { path: 'competition_id', message: 'bracket contests are for football and basketball only' },
       ]);
+    assertSport(tenant, c.sport);
     const [s] = await database
       .select({ id: season.id, year: season.year, label: season.label })
       .from(season)

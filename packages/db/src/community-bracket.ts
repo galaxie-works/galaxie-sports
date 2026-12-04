@@ -10,7 +10,7 @@
  * Aqui ficam as regras puras (validar, pontuar) e a leitura e gravação, sempre filtradas pelo tenant. A varredura que
  * credita os Pontos fica na API (`engage/community-bracket-sweep`).
  */
-import { and, desc, eq, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { communityBracketContest, communityBracketEntry } from './schema/community.js';
 
@@ -244,18 +244,25 @@ export async function getBracketEntry(
   return row ?? null;
 }
 
-/** Bolões travados e ainda em andamento, de todos os clientes (para a varredura). */
+/**
+ * Bolões ainda em andamento, de todos os clientes (para a varredura), travados ou não: a varredura também antecipa a
+ * trava quando o primeiro jogo muda de horário. Paginado por cursor (`locksAt`, `tenantId`, `id`): a varredura passa
+ * por todos, e um bolão parado não segura os mais novos.
+ */
 export async function bracketContestsToScore(
   db: Pick<Database, 'select'>,
-  now: Date,
-  limit = 200,
+  opts: { limit?: number; after?: Pick<BracketContestRow, 'locksAt' | 'tenantId' | 'id'> | undefined } = {},
 ): Promise<BracketContestRow[]> {
+  const c = communityBracketContest;
+  const after = opts.after
+    ? sql`(${c.locksAt}, ${c.tenantId}, ${c.id}) > (${opts.after.locksAt}, ${opts.after.tenantId}, ${opts.after.id})`
+    : undefined;
   return db
     .select(contestCols)
-    .from(communityBracketContest)
-    .where(and(isNull(communityBracketContest.finishedAt), lte(communityBracketContest.locksAt, now)))
-    .orderBy(communityBracketContest.locksAt)
-    .limit(limit);
+    .from(c)
+    .where(and(isNull(c.finishedAt), after))
+    .orderBy(c.locksAt, c.tenantId, c.id)
+    .limit(opts.limit ?? 200);
 }
 
 export interface BracketScoringEntry {
@@ -347,6 +354,25 @@ export async function closeBracketRound(
         eq(communityBracketContest.tenantId, input.tenantId),
         eq(communityBracketContest.id, input.contestId),
         eq(communityBracketContest.scoredRounds, input.round),
+      ),
+    )
+    .returning({ id: communityBracketContest.id });
+  return rows.length > 0;
+}
+
+/** Antecipa a trava do bolão (o primeiro jogo foi remarcado para mais cedo ou já começou). Só adianta, nunca adia. */
+export async function advanceBracketLock(
+  db: Pick<Database, 'update'>,
+  input: { tenantId: string; contestId: string; locksAt: Date },
+): Promise<boolean> {
+  const rows = await db
+    .update(communityBracketContest)
+    .set({ locksAt: input.locksAt })
+    .where(
+      and(
+        eq(communityBracketContest.tenantId, input.tenantId),
+        eq(communityBracketContest.id, input.contestId),
+        gt(communityBracketContest.locksAt, input.locksAt),
       ),
     )
     .returning({ id: communityBracketContest.id });

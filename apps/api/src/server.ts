@@ -967,7 +967,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
     app.addHook('onClose', async () => stopPhotoRetry());
     // Palpite de chaveamento (#961): pontua cada fase decidida, a cada 10 min
-    const stopBracket = startBracketSweep(new BracketScorer({ ...ctx, db: options.db }, app.log), app.log);
+    const stopBracket = sweeps
+      ? startBracketSweep(new BracketScorer({ ...ctx, db: options.db }, app.log), app.log)
+      : off;
     app.addHook('onClose', async () => stopBracket());
   }
 
