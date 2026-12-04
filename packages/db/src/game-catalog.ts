@@ -165,7 +165,17 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
   'local_hour',
   'weekday',
   'competition',
+  'session',
+  'gender',
+  'format',
 ]);
+
+/** Valores de `where.session` (#1679), `where.gender` e `where.format` (#1703), como no `where.ts` do motor. */
+const WHERE_ENUMS: Readonly<Record<string, ReadonlySet<string>>> = {
+  session: new Set(['practice', 'qualifying', 'sprint_qualifying', 'sprint', 'race']),
+  gender: new Set(['women', 'men']),
+  format: new Set(['sevens', 'fifteens']),
+};
 
 const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
 const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -178,6 +188,8 @@ const whereValueOk = (k: string, v: unknown): boolean => {
   if (k === 'competition') return whereStrings(v) && v.length > 0 && v.every((id) => WHERE_UUID.test(id));
   if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
   if (k === 'derby' || k === 'favorite_playing') return v === true;
+  const allowed = WHERE_ENUMS[k];
+  if (allowed) return whereStrings(v) && v.length > 0 && v.every((x) => allowed.has(x));
   if (k === 'local_hour') {
     const h = v as { from?: unknown; to?: unknown } | null;
     return (
