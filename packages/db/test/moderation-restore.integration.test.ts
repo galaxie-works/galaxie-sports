@@ -8,6 +8,7 @@ import {
   createDb,
   fileReport,
   runMigrations,
+  setContentVisibility,
   undoDecision,
   type Database,
   type ModerationClocks,
@@ -613,5 +614,47 @@ describe('remover e o limite de denúncias tiram do ar de verdade (#1815)', () =
     expect(pinnedRoom!.pinned_message_id).toBeNull();
     const [row] = await pg`select visibility, moderated_by, pinned_at from community.post where id = ${p.id}`;
     expect(row).toEqual({ visibility: 'hidden', moderated_by: 'user:mod', pinned_at: null });
+  });
+});
+
+describe('painel das Comunidades: tirar e devolver (#1818)', () => {
+  it('devolve em silêncio invisível o que estava assim, e não devolve o que está sob guarda', async () => {
+    const author = await profile();
+    const shadow = await post(author, 'shadow', [], null);
+    const set = (id: string, visibility: 'public' | 'hidden') =>
+      setContentVisibility(db, { tenantId, kind: 'post', id, visibility, actor: 'user:mod' });
+    expect(await set(shadow.id, 'hidden')).toBe(true);
+    expect(await contentRow('post', shadow.id)).toEqual({
+      visibility: 'hidden',
+      flags: ['was_shadow'],
+      moderated_by: 'user:mod',
+    });
+    expect(await set(shadow.id, 'public')).toBe(true);
+    expect(await contentRow('post', shadow.id)).toEqual({
+      visibility: 'shadow',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
+
+    // a Cosmos tirou um comentário em silêncio invisível: devolver pelo painel volta shadow
+    const p = await post(author, 'public', [], null);
+    const [c] =
+      await pg`insert into community.comment (tenant_id, post_id, profile_id, body, visibility, flags, moderated_by, purge_at)
+      values (${tenantId}, ${p.id}, ${author}, 'oi', 'hidden', ${['was_shadow']}, 'cosmos', ${later}) returning id`;
+    expect(
+      await setContentVisibility(db, {
+        tenantId,
+        kind: 'comment',
+        id: c!.id as string,
+        visibility: 'public',
+        actor: 'user:mod',
+      }),
+    ).toBe(true);
+    expect((await contentRow('comment', c!.id as string))?.visibility).toBe('shadow');
+
+    const held = await post(author, 'hidden', [], 'legal_hold');
+    await pg`update community.post set legal_hold_until = now() + interval '30 days' where id = ${held.id}`;
+    expect(await set(held.id, 'public')).toBe(false);
+    expect((await contentRow('post', held.id))?.visibility).toBe('hidden');
   });
 });
