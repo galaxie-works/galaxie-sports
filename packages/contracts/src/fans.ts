@@ -472,6 +472,16 @@ export const AgeVerificationLatest = z
         "false when Galaxie age verification is off in the fan's country (United States and Canada for now): " +
         'check age in your own system and send the result in the token (`ageAssurance`).',
     }),
+    client: z
+      .object({
+        name: z.string(),
+        privacy_url: z.string().nullable(),
+      })
+      .meta({
+        description:
+          'Who offers the verification to the fan, for the notice: the client name and its privacy policy ' +
+          '(https; null when the client has not set it, and the notice leaves out the rights item).',
+      }),
     data: AgeVerificationItem.nullable(),
   })
   .meta({ id: 'AgeVerificationLatest' });
@@ -542,6 +552,9 @@ export const GuardianConsentView = z
   .object({
     data: z.object({
       client: z.string().meta({ description: 'Name of the requesting client.' }),
+      privacy_url: z.string().nullable().meta({
+        description: "Client's privacy policy (https), cited in the age check notice; null when not set.",
+      }),
       country: z.string().length(2),
       locale: z.string(),
       method: z.enum(['self_declared', 'estimated']).meta({

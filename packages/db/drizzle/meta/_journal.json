@@ -1254,6 +1254,13 @@
       "when": 1796401836133,
       "tag": "0260_idade_verificacao_documento",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796404707516,
+      "tag": "0261_idade_politica_privacidade",
+      "breakpoints": true
     }
   ]
 }

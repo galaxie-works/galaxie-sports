@@ -2084,7 +2084,19 @@ export interface WidgetTexts {
     /** Comprovação de idade feita pela Galaxie (#1109): aviso de biometria, consentimento e estados. */
     ageCheck: {
       title: string;
+      /** Aviso v2 (#1855): quem oferece (`{client}`), onde, o que fica e o que é apagado. */
       notice: string;
+      noticeFace: string;
+      noticeKeep: string;
+      noticeOptional: string;
+      /** Só com o caminho do documento ligado (#1842). */
+      noticeDocument: string;
+      noticeWithout: string;
+      /** Antes do link da política de privacidade do cliente; sem a URL, o item não aparece. */
+      noticeRights: string;
+      noticePrivacyLink: string;
+      /** `{client}` quando a API não diz o nome. */
+      clientFallback: string;
       consent: string;
       start: string;
       starting: string;
@@ -2914,9 +2926,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirme que você tem 18 anos ou mais para participar.',
         notice:
-          'A verificação é feita pela Didit, parceira de verificação de idade. Ela usa uma selfie com prova de vida para estimar a sua idade. Se ficar em dúvida, pede um documento e compara o rosto do documento com a selfie. Guardamos só o resultado. A Didit apaga a foto, o documento e os dados do rosto depois da verificação.',
+          'Para confirmar que você tem 18 anos ou mais, {client} usa a Galaxie Sports, que faz a verificação pela Didit, parceira especializada, na União Europeia.',
+        noticeFace:
+          'A Didit pede uma selfie com prova de vida e estima a sua idade. Se ficar em dúvida, pede uma foto de documento e compara com a selfie.',
+        noticeKeep:
+          'Ficamos só com o resultado (se você tem 18 anos ou mais). Data de nascimento, foto, documento e dados do rosto não são guardados: a Didit os apaga logo depois da decisão.',
+        noticeOptional: 'Você não é obrigado a usar o rosto.',
+        noticeDocument: 'Se preferir, verifique só com um documento, sem selfie.',
+        noticeWithout: 'Sem verificar, você continua lendo e reagindo, mas não escreve nem recebe Prêmio.',
+        noticeRights: 'Seus direitos e a política de privacidade:',
+        noticePrivacyLink: 'política de privacidade de {client}',
+        clientFallback: 'este site',
         consent:
-          'Concordo com o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) para confirmar a minha idade.',
+          'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -3758,9 +3780,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirma que tienes 18 años o más para participar.',
         notice:
-          'La verificación la hace Didit, socio de verificación de edad. Usa una selfie con prueba de vida para estimar tu edad. Si tiene dudas, pide un documento y compara el rostro del documento con la selfie. Solo guardamos el resultado. Didit borra la foto, el documento y los datos del rostro después de la verificación.',
+          'Para confirmar que tienes 18 años o más, {client} usa Galaxie Sports, que hace la verificación con Didit, socio especializado, en la Unión Europea.',
+        noticeFace:
+          'Didit pide una selfie con prueba de vida y estima tu edad. Si tiene dudas, pide una foto de un documento y la compara con la selfie.',
+        noticeKeep:
+          'Solo nos quedamos con el resultado (si tienes 18 años o más). No se guardan la fecha de nacimiento, la foto, el documento ni los datos del rostro: Didit los borra apenas decide.',
+        noticeOptional: 'No estás obligado a usar tu rostro.',
+        noticeDocument: 'Si prefieres, verifica solo con un documento, sin selfie.',
+        noticeWithout: 'Sin verificar, sigues leyendo y reaccionando, pero no escribes ni recibes Premio.',
+        noticeRights: 'Tus derechos y la política de privacidad:',
+        noticePrivacyLink: 'política de privacidad de {client}',
+        clientFallback: 'este sitio',
         consent:
-          'Acepto el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) para confirmar mi edad.',
+          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -4607,9 +4639,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirm you are 18 or older to take part.',
         notice:
-          'Verification is done by Didit, our age verification partner. It uses a selfie with a liveness check to estimate your age. If unsure, it asks for an ID document and compares the face on it with the selfie. We keep only the result. Didit deletes the photo, the document and the face data after the check.',
+          'To confirm you are 18 or older, {client} uses Galaxie Sports, which runs the check through Didit, a specialist partner, in the European Union.',
+        noticeFace:
+          'Didit asks for a selfie with a liveness check and estimates your age. If unsure, it asks for a photo of an ID document and compares it with the selfie.',
+        noticeKeep:
+          'We keep only the result (whether you are 18 or older). Your date of birth, photo, document and face data are not stored: Didit deletes them right after the decision.',
+        noticeOptional: "You don't have to use your face.",
+        noticeDocument: 'If you prefer, verify with an ID document only, without a selfie.',
+        noticeWithout:
+          "Without verifying, you can keep reading and reacting, but you can't write or receive Prizes.",
+        noticeRights: 'Your rights and the privacy policy:',
+        noticePrivacyLink: "{client}'s privacy policy",
+        clientFallback: 'this site',
         consent:
-          'I agree to the use of my image (selfie, liveness check and, if needed, comparison with my ID) to confirm my age.',
+          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -6013,7 +6056,7 @@ export type FanAgeStatus = (typeof FAN_AGE_STATUSES)[number];
 export const FAN_STATUS_EVENT = 'galaxie:fan-status';
 
 /** Versão do texto de consentimento biométrico (`texts.fan.ageCheck`); sobe quando o texto muda (#1109). */
-export const AGE_CHECK_CONSENT_VERSION = 'v1';
+export const AGE_CHECK_CONSENT_VERSION = 'v2';
 
 /** `GET /v1/fans/me/age-verification` e `POST` (o que o widget usa, #1109). */
 export interface GsAgeVerification {

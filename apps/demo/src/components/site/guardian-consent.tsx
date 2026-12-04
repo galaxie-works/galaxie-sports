@@ -26,6 +26,8 @@ interface Request {
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
   verification_methods?: ('face' | 'document')[];
+  /** Política de privacidade do cliente (#1855); null ou ausente = o item de direitos não aparece. */
+  privacy_url?: string | null;
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
@@ -373,7 +375,29 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
             <h3 id={`${id}-verify`} className="font-semibold">
               {t.verify.title}
             </h3>
-            <p className="leading-relaxed">{t.verify.notice}</p>
+            <p className="leading-relaxed">{fill(t.verify.notice, client)}</p>
+            {/* aviso v2 (#1855): o que é feito, o que fica, que o rosto não é obrigatório e onde ver os direitos */}
+            <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+              <li>{t.verify.noticeFace}</li>
+              <li>{t.verify.noticeKeep}</li>
+              <li>
+                {t.verify.noticeOptional}
+                {request.verification_methods?.includes('document') ? ` ${t.verify.noticeDocument}` : ''}
+              </li>
+              {request.privacy_url?.startsWith('https://') ? (
+                <li>
+                  {t.verify.noticeRights}{' '}
+                  <a
+                    href={request.privacy_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {fill(t.verify.noticePrivacyLink, client)}
+                  </a>
+                </li>
+              ) : null}
+            </ul>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
                 {t.verify.waiting}

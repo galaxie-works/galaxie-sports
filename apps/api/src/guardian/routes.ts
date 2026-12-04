@@ -318,6 +318,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const res: GuardianConsentView = {
         data: {
           client: out.page.client,
+          privacy_url: out.page.privacyUrl,
           country: out.page.country,
           locale: out.page.locale,
           method: out.page.method,

@@ -103,6 +103,19 @@ export const verificationNotInCountry = () =>
     { reason: 'not_in_country' },
   );
 
+/** Nome do cliente e política de privacidade dele, para o aviso da verificação (#1855). */
+export async function tenantNotice(
+  db: Database,
+  tenantId: string,
+): Promise<{ name: string; privacy_url: string | null }> {
+  const [row] = await db
+    .select({ name: tenantTable.name, privacyUrl: tenantTable.privacyUrl })
+    .from(tenantTable)
+    .where(eq(tenantTable.id, tenantId))
+    .limit(1);
+  return { name: row?.name ?? '', privacy_url: row?.privacyUrl ?? null };
+}
+
 export async function tenantHasAgeVerification(db: Database, tenantId: string): Promise<boolean> {
   const [row] = await db
     .select({
@@ -208,15 +221,17 @@ export async function ageVerificationFanRoutes(
       const database = db();
       if (!(await tenantHasAgeVerification(database, fan.tenantId)))
         throw problems.moduleNotInPlan('age_verification');
-      const [row, allowed] = await Promise.all([
+      const [row, allowed, notice] = await Promise.all([
         latestAgeVerification(database, fan.tenantId, fan.profileId),
         galaxieVerificationAllowed(database, fan.tenantId, fan.country),
+        tenantNotice(database, fan.tenantId),
       ]);
       reply.header('cache-control', 'no-store');
       const res: AgeVerificationLatest = {
         // vazio no país sem a verificação da Galaxie (#1857): o widget mostra o caminho do cliente
         methods: client && allowed ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
         available_in_country: allowed,
+        client: notice,
         data: row
           ? {
               verification_id: row.id,

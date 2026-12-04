@@ -407,7 +407,14 @@ describe('verificação de idade da Galaxie (#1109)', () => {
     expect((await latest(fan.token)).json()).toEqual({
       methods: ['face', 'document'],
       available_in_country: true,
+      // aviso v2 (#1855): quem oferece; sem a política gravada, null
+      client: { name: 'idade-doc', privacy_url: null },
       data: null,
+    });
+    await sql`update api.tenant set privacy_url = 'https://idade-doc.test/privacidade' where id = ${t.id}`;
+    expect((await latest(fan.token)).json().client).toEqual({
+      name: 'idade-doc',
+      privacy_url: 'https://idade-doc.test/privacidade',
     });
     // o caminho do rosto continua pedindo o consentimento biométrico
     expect(
@@ -463,6 +470,7 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       expect((await latest(fan.token)).json()).toEqual({
         methods: [],
         available_in_country: false,
+        client: { name: 'idade-llc', privacy_url: null },
         data: null,
       });
       for (const payload of [
@@ -784,6 +792,7 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
         verification: 'unavailable',
         verification_methods: [],
+        privacy_url: null,
       });
       const res = await verify(fan.secret);
       expect(res.statusCode).toBe(403);

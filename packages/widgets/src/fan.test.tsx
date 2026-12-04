@@ -449,7 +449,8 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
         return new Response(JSON.stringify({ data: null }), { status: 200 });
       });
       setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
-      expect(await screen.findByText(/Didit/)).toBeTruthy();
+      // sem o nome do cliente na resposta (API antiga): "este site"
+      expect(await screen.findByText(/este site usa a Galaxie Sports/)).toBeTruthy();
       const go = screen.getByRole('button', { name: 'Verificar idade' }) as HTMLButtonElement;
       expect(go.disabled).toBe(true);
       fireEvent.click(screen.getByRole('checkbox'));
@@ -459,7 +460,7 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(posts).toHaveLength(1);
       expect(posts[0]).toMatchObject({
         returnUrl: 'https://site.exemplo/jogo',
-        consent: { textVersion: 'v1' },
+        consent: { textVersion: 'v2' },
       });
       expect(Date.parse((posts[0] as { consent: { givenAt: string } }).consent.givenAt)).not.toBeNaN();
     } finally {
@@ -559,6 +560,40 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('aviso v2 (#1855): nome do cliente, link da política e frase do documento só com o caminho ligado', async () => {
+    const body = (methods: string[], privacy: string | null) =>
+      JSON.stringify({
+        methods,
+        available_in_country: true,
+        client: { name: 'Clube Exemplo', privacy_url: privacy },
+        data: null,
+      });
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(
+        () => new Response(body(['face', 'document'], 'https://clube.exemplo/privacidade'), { status: 200 }),
+      ),
+    );
+    expect(await screen.findByText(/Clube Exemplo usa a Galaxie Sports/)).toBeTruthy();
+    expect(screen.getByText(/União Europeia/)).toBeTruthy();
+    expect(screen.getByText(/Se preferir, verifique só com um documento/)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'política de privacidade de Clube Exemplo' });
+    expect(link.getAttribute('href')).toBe('https://clube.exemplo/privacidade');
+    cleanup();
+    // sem o documento e sem a URL: nem a frase do documento nem o item de direitos
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(body(['face'], null), { status: 200 })),
+    );
+    expect(await screen.findByText(/Clube Exemplo usa a Galaxie Sports/)).toBeTruthy();
+    expect(screen.getByText(/Você não é obrigado a usar o rosto/)).toBeTruthy();
+    expect(screen.queryByText(/Se preferir, verifique só com um documento/)).toBeNull();
+    expect(screen.queryByText(/Seus direitos/)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('sem o caminho do documento configurado, só o rosto aparece', async () => {

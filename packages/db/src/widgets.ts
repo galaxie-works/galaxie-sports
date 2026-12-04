@@ -701,6 +701,39 @@ export async function setTenantDefaultLocale(
     .where(eq(tenant.id, tenantId));
 }
 
+/** Política de privacidade do tenant (#1855), citada no aviso da verificação de idade; null = não informada. */
+export async function getTenantPrivacyUrl(db: Database, tenantId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ url: tenant.privacyUrl })
+    .from(tenant)
+    .where(eq(tenant.id, tenantId))
+    .limit(1);
+  return row?.url ?? null;
+}
+
+/**
+ * Normaliza a URL da política de privacidade (#1855): só https, sem credenciais, até 500 caracteres. null = inválida.
+ */
+export function normalizePrivacyUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value || value.length > 500) return null;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Grava a política de privacidade do tenant (#1855); null apaga. */
+export async function setTenantPrivacyUrl(db: Database, tenantId: string, url: string | null): Promise<void> {
+  await db
+    .update(tenant)
+    .set({ privacyUrl: url, updatedAt: sql`now()` })
+    .where(eq(tenant.id, tenantId));
+}
+
 /**
  * Troca o idioma padrão de uma chave ativa do tenant (#1445); null volta a herdar o do tenant. A API lê o
  * novo valor em até 60 s. false se a chave não é do tenant ou já foi revogada.

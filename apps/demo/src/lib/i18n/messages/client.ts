@@ -379,6 +379,15 @@ export default defineMessages(
         'Idioma das respostas de todas as chaves deste tenant quando o pedido não diz o idioma (?locale ou Accept-Language). A chave pode ter o próprio idioma, que vale antes deste.',
       tenantLanguageApi: 'Padrão da API (português)',
       tenantLanguageSaved: 'Idioma padrão salvo. Vale para as respostas novas em até 1 minuto.',
+      privacyTitle: 'Política de privacidade',
+      privacyDescription:
+        'Endereço (https) da sua política de privacidade. Aparece no aviso da verificação de idade e na página do responsável.',
+      privacyLabel: 'URL da política de privacidade',
+      privacyPlaceholder: 'https://',
+      privacyMissing:
+        'Sem a URL, o aviso da verificação de idade sai sem o item "seus direitos e a política de privacidade". Preencha antes de ligar a verificação.',
+      privacySave: 'Salvar',
+      privacySaved: 'Política de privacidade salva.',
       keyLanguageLabel: 'Idioma da chave {name}',
       keyLanguageSaved: 'Idioma da chave salvo. Vale para as respostas novas em até 1 minuto.',
     },
@@ -1175,6 +1184,7 @@ export default defineMessages(
       keyLimit: 'O tenant já tem {max} chaves publicáveis ativas. Revogue as que não usa.',
       keyNotFound: 'Chave não encontrada ou já revogada.',
       language: 'Idioma inválido.',
+      privacyUrl: 'Informe um endereço https válido.',
       widgetNotFound: 'Widget não encontrado.',
       generic: 'Não deu certo. Tente de novo.',
       brandThemes: {
@@ -1580,6 +1590,15 @@ export default defineMessages(
           "Response language for all of this tenant's keys when the request does not state one (?locale or Accept-Language). A key can have its own language, which takes precedence.",
         tenantLanguageApi: 'API default (Portuguese)',
         tenantLanguageSaved: 'Default language saved. It applies to new responses within 1 minute.',
+        privacyTitle: 'Privacy policy',
+        privacyDescription:
+          'Address (https) of your privacy policy. It appears in the age verification notice and on the parent or guardian page.',
+        privacyLabel: 'Privacy policy URL',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Without the URL, the age verification notice goes out without the "your rights and the privacy policy" item. Fill it in before turning verification on.',
+        privacySave: 'Save',
+        privacySaved: 'Privacy policy saved.',
         keyLanguageLabel: 'Language of key {name}',
         keyLanguageSaved: 'Key language saved. It applies to new responses within 1 minute.',
       },
@@ -2381,6 +2400,7 @@ export default defineMessages(
         keyLimit: 'The tenant already has {max} active publishable keys. Revoke the ones you do not use.',
         keyNotFound: 'Key not found or already revoked.',
         language: 'Invalid language.',
+        privacyUrl: 'Enter a valid https address.',
         widgetNotFound: 'Widget not found.',
         generic: "That didn't work. Try again.",
         brandThemes: {
@@ -2784,6 +2804,15 @@ export default defineMessages(
         tenantLanguageApi: 'Predeterminado de la API (portugués)',
         tenantLanguageSaved:
           'Idioma predeterminado guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
+        privacyTitle: 'Política de privacidad',
+        privacyDescription:
+          'Dirección (https) de tu política de privacidad. Aparece en el aviso de la verificación de edad y en la página del responsable.',
+        privacyLabel: 'URL de la política de privacidad',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Sin la URL, el aviso de la verificación de edad sale sin el punto "tus derechos y la política de privacidad". Complétala antes de activar la verificación.',
+        privacySave: 'Guardar',
+        privacySaved: 'Política de privacidad guardada.',
         keyLanguageLabel: 'Idioma de la clave {name}',
         keyLanguageSaved: 'Idioma de la clave guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
       },
@@ -3602,6 +3631,7 @@ export default defineMessages(
         keyLimit: 'El tenant ya tiene {max} claves publicables activas. Revocá las que no usás.',
         keyNotFound: 'Clave no encontrada o ya revocada.',
         language: 'Idioma inválido.',
+        privacyUrl: 'Indica una dirección https válida.',
         widgetNotFound: 'Widget no encontrado.',
         generic: 'No funcionó. Probá de nuevo.',
         brandThemes: {

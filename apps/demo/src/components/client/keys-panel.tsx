@@ -6,7 +6,13 @@ import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 
-import { createKey, revokeKey, setDefaultLocale, setKeyLocale } from '@/app/[locale]/(app)/client/actions';
+import {
+  createKey,
+  revokeKey,
+  setDefaultLocale,
+  setKeyLocale,
+  setPrivacyUrl,
+} from '@/app/[locale]/(app)/client/actions';
 import { Alert, AlertDescription } from '@/components/reui/alert';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
@@ -142,6 +148,65 @@ export function TenantLanguagePanel({ value }: { value: string | null }) {
             disabled={pending}
           />
         </div>
+      </FramePanel>
+    </Frame>
+  );
+}
+
+/** Política de privacidade do cliente (#1855): citada no aviso da verificação de idade e na página do responsável. */
+export function TenantPrivacyPanel({
+  value,
+  ageVerification,
+}: {
+  value: string | null;
+  ageVerification: boolean;
+}) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const k = t.client.keys;
+  const [url, setUrl] = useState(value ?? '');
+  const [pending, startTransition] = useTransition();
+  function save() {
+    startTransition(async () => {
+      const res = await setPrivacyUrl(url);
+      if (!res.ok) return void toast.error(res.error ?? t.client.errors.generic);
+      toast.success(k.privacySaved);
+      router.refresh();
+    });
+  }
+  return (
+    <Frame>
+      <FramePanel>
+        <FrameHeader className="p-0 pb-3">
+          <FrameTitle>{k.privacyTitle}</FrameTitle>
+          <FrameDescription>{k.privacyDescription}</FrameDescription>
+        </FrameHeader>
+        <FieldGroup className="max-w-xl">
+          {ageVerification && !value ? (
+            <Alert variant="warning">
+              <ShieldAlert />
+              <AlertDescription>{k.privacyMissing}</AlertDescription>
+            </Alert>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="tenant-privacy-url">{k.privacyLabel}</FieldLabel>
+            <Input
+              id="tenant-privacy-url"
+              type="url"
+              inputMode="url"
+              placeholder={k.privacyPlaceholder}
+              value={url}
+              onChange={(e) => setUrl(e.currentTarget.value)}
+              disabled={pending}
+            />
+          </Field>
+          <div>
+            <Button onClick={save} disabled={pending || url.trim() === (value ?? '')}>
+              {pending ? <Spinner /> : null}
+              {k.privacySave}
+            </Button>
+          </div>
+        </FieldGroup>
       </FramePanel>
     </Frame>
   );

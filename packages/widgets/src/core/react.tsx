@@ -21,6 +21,7 @@ import {
   PROBLEM_STATUSES,
   fanGateMessage,
   fanTokenExpiresAt,
+  fillText,
   isFanToken,
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
@@ -574,6 +575,8 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
   const [consent, setConsent] = useState(false);
   // caminhos que a API oferece agora (#1842): `document` é o de quem recusa o rosto
   const [methods, setMethods] = useState<readonly ('face' | 'document')[]>(['face']);
+  // quem oferece e a política de privacidade do cliente, para o aviso v2 (#1855)
+  const [client, setClient] = useState<{ name: string; privacy_url: string | null } | null>(null);
   const [polls, setPolls] = useState(0);
   // sobe a cada conferência manual: reagenda a automática (o timer anterior foi invalidado pela geração)
   const [round, setRound] = useState(0);
@@ -592,7 +595,13 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
         data: GsAgeVerification | null;
         methods?: ('face' | 'document')[];
         available_in_country?: boolean;
+        client?: { name?: unknown; privacy_url?: unknown };
       };
+      if (body.client)
+        setClient({
+          name: typeof body.client.name === 'string' ? body.client.name : '',
+          privacy_url: typeof body.client.privacy_url === 'string' ? body.client.privacy_url : null,
+        });
       // API antiga, sem `methods`: só o rosto
       if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
@@ -715,6 +724,10 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     setState('idle');
   };
 
+  const clientName = client?.name.trim() || t.clientFallback;
+  // só https: o endereço vem do painel do cliente, mas o widget não abre outro esquema
+  const privacyUrl =
+    client?.privacy_url && /^https:\/\//i.test(client.privacy_url) ? client.privacy_url : null;
   if (state === 'hidden') return <div className="gs-state">{fallback}</div>;
   if (state === 'unavailable')
     return (
@@ -758,7 +771,24 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       <p>
         <strong>{t.title}</strong>
       </p>
-      <p>{t.notice}</p>
+      <p>{fillText(t.notice, { client: clientName })}</p>
+      <ul>
+        <li>{t.noticeFace}</li>
+        <li>{t.noticeKeep}</li>
+        <li>
+          {t.noticeOptional}
+          {/* a frase do documento só com o caminho do documento ligado (#1842) */}
+          {methods.includes('document') ? ` ${t.noticeDocument}` : ''} {t.noticeWithout}
+        </li>
+        {privacyUrl ? (
+          <li>
+            {t.noticeRights}{' '}
+            <a href={privacyUrl} target="_blank" rel="noopener noreferrer">
+              {fillText(t.noticePrivacyLink, { client: clientName })}
+            </a>
+          </li>
+        ) : null}
+      </ul>
       <label>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
         {t.consent}

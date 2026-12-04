@@ -35,6 +35,8 @@ import {
   saveWidget,
   setPublishableKeyLocale,
   setTenantDefaultLocale,
+  setTenantPrivacyUrl,
+  normalizePrivacyUrl,
   type PublishableKeyEnv,
 } from '@/lib/builder/store';
 import type { BrandThemeItem, Widget, WidgetKind } from '@/lib/builder/types';
@@ -198,6 +200,24 @@ export const setDefaultLocale = withStaffAudit(
     if ('error' in r) return { ok: false, error: r.error };
     if (locale !== null && !isSupportedLocale(locale)) return { ok: false, error: t.errors.language };
     await setTenantDefaultLocale(builderDb(), r.tenant.id, locale);
+    revalidateClient();
+    return { ok: true };
+  },
+);
+
+/**
+ * Política de privacidade do cliente (#1855), citada no aviso da verificação de idade e na página do responsável.
+ * Vazia apaga.
+ */
+export const setPrivacyUrl = withStaffAudit(
+  'keys.privacy-url',
+  async (url: string): Promise<ClientActionResult> => {
+    const t = await texts();
+    const r = await tenantOrError('keys.manage');
+    if ('error' in r) return { ok: false, error: r.error };
+    const value = url.trim() ? normalizePrivacyUrl(url) : null;
+    if (url.trim() && !value) return { ok: false, error: t.errors.privacyUrl };
+    await setTenantPrivacyUrl(builderDb(), r.tenant.id, value);
     revalidateClient();
     return { ok: true };
   },
