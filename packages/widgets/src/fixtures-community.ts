@@ -10,7 +10,7 @@ const TEAM_ID = '0199a5c0-0000-7000-8000-0000000000a1';
 const community = {
   id: COMMUNITY_PREVIEW_ID,
   name: 'Clube Aurora',
-  anchor: { type: 'team', id: TEAM_ID, sport: 'football' },
+  anchor: { type: 'participant', id: TEAM_ID, sport: 'football' },
   join_mode: 'open',
   members: 12_480,
   terms_version: 1,

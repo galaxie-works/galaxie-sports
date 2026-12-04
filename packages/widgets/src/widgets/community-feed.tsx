@@ -30,7 +30,7 @@ export interface CommunityFeedProps {
   showComposer?: boolean | undefined;
 }
 
-type AnchorType = 'sport' | 'competition' | 'team' | 'person';
+type AnchorType = 'sport' | 'competition' | 'participant' | 'person';
 
 interface Community {
   id: string;
@@ -118,7 +118,7 @@ function autoText(post: Post, locale: WidgetLocale): string | null {
 
 /** A Âncora pedida pelas props, na ordem: time, atleta, campeonato, esporte. */
 function wantedAnchor(p: CommunityFeedProps): { type: AnchorType; id: string } | null {
-  if (p.teamId) return { type: 'team', id: p.teamId };
+  if (p.teamId) return { type: 'participant', id: p.teamId };
   if (p.personId) return { type: 'person', id: p.personId };
   if (p.competitionId) return { type: 'competition', id: p.competitionId };
   if (p.sport) return { type: 'sport', id: p.sport };
@@ -504,16 +504,21 @@ function CommunityView({
   }
 
   const canPost = showComposer && community.features?.member_posts !== false;
-  const composer = canPost ? (
-    <FanGate need="write">
-      {community.me.needs_acceptance && !terms ? (
+  // termos novos para aceitar: o aviso vale para publicar e comentar, então aparece mesmo sem o campo de post
+  const termsPrompt =
+    community.me.needs_acceptance && !terms ? (
+      <FanGate need="write">
         <p className="gs-chat-note">
           {T.termsRequired}{' '}
           <button type="button" className="gs-chat-report" onClick={() => void openTerms()}>
             {T.readTerms}
           </button>
         </p>
-      ) : (
+      </FanGate>
+    ) : null;
+  const composer =
+    canPost && !termsPrompt ? (
+      <FanGate need="write">
         <form className="gs-chat-form" onSubmit={publish}>
           <textarea
             className="gs-chat-input"
@@ -528,14 +533,14 @@ function CommunityView({
             {T.publish}
           </button>
         </form>
-      )}
-    </FanGate>
-  ) : null;
+      </FanGate>
+    ) : null;
 
   return (
     <WidgetFrame kind="community_feed">
       {header}
       <div className="gs-chat">
+        {termsPrompt}
         {composer}
         {termsBox}
         {sendError ? (
