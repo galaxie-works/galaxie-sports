@@ -32,5 +32,10 @@ export function useFanJson<T>(path: string | null): [FanJsonState<T>, () => void
     };
   }, [path, ready, tick]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
-  return [ready ? state : { status: 'loading' }, reload];
+  // sem sessão do torcedor (`none`, `expired`) ou com a API fora (`unavailable`): erro, não "carregando" para sempre
+  const notReady: FanJsonState<T> =
+    fan.status === 'checking'
+      ? { status: 'loading' }
+      : { status: 'error', code: fan.status === 'unavailable' ? 503 : 401 };
+  return [ready ? state : notReady, reload];
 }

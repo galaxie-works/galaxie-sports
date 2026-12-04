@@ -47,11 +47,14 @@ describe('sessão e endereços', () => {
     expect(isSameOrigin(req({ origin: 'https://a.example.com', host: 'a.example.com' }))).toBe(true);
     expect(isSameOrigin(req({ origin: 'https://evil.example.com', host: 'a.example.com' }))).toBe(false);
     expect(isSameOrigin(req({ host: 'a.example.com' }))).toBe(false);
+    expect(isSameOrigin(req({ origin: 'http://a.localhost:3100', host: 'a.localhost:3100' }))).toBe(true);
   });
 
   it('monta a URL no host do pedido, em https atrás do proxy', () => {
     const req = new Request('http://interno:3100/entrar', { headers: { host: 'a.example.com' } });
     expect(hereUrl(req, '/perfil').toString()).toBe('https://a.example.com/perfil');
+    const dev = new Request('http://interno:3100/entrar', { headers: { host: 'clube.localhost:3100' } });
+    expect(hereUrl(dev, '/perfil').toString()).toBe('http://clube.localhost:3100/perfil');
   });
 
   it('texto preto ou branco pelo contraste da cor do cliente', () => {

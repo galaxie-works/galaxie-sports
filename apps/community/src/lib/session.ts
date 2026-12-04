@@ -56,7 +56,7 @@ export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
   if (!origin) return false;
   try {
-    return new URL(origin).host === requestHost(request.headers);
+    return new URL(origin).hostname === requestHost(request.headers);
   } catch {
     return false;
   }
@@ -67,7 +67,11 @@ export function isSameOrigin(request: Request): boolean {
  * https, a não ser que o proxy diga o contrário.
  */
 export function hereUrl(request: Request, path: string): URL {
-  const host = requestHost(request.headers) ?? new URL(request.url).host;
+  // o host sem porta resolve o cliente; o redirecionamento mantém a porta (`<slug>.localhost:3100` no dev)
+  const raw = (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))?.split(',')[0]?.trim();
+  const port = raw?.match(/:(\d{1,5})$/)?.[1];
+  const name = requestHost(request.headers);
+  const host = name ? (port ? `${name}:${port}` : name) : new URL(request.url).host;
   const forwarded = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
   const local = /^(localhost|127\.0\.0\.1)$|\.localhost$/.test(host.replace(/:\d+$/, ''));
   const proto = forwarded === 'http' || (!forwarded && local) ? 'http' : 'https';
