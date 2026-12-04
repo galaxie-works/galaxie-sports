@@ -408,7 +408,7 @@ describe('jogos dos esportes coletivos (respostas reais recortadas)', () => {
     expect(byId(b.events, '3').stageLabel).toBe('nba-cup-final');
     expect(byId(b.events, '1').stageLabel).toBe('stage-2');
     expect(byId(b.events, '5').stageLabel).toBe('stage-1');
-    expect(b.stages.find((s) => s.providerLabel === 'nba-cup-final')).toMatchObject({ kind: 'final' });
+    expect(b.stages.find((s) => s.providerLabel === 'nba-cup-final')).toMatchObject({ kind: 'cup_final' });
     expect(b.competitions[0]!.seasons[0]).toMatchObject({ startDate: '2024-10-10', endDate: '2024-12-18' });
   });
 
@@ -503,12 +503,20 @@ describe('fases', () => {
       order: 2203,
     });
     expect(nflStage('FCS (Division I-AA)', 'Bowls')).toMatchObject({
-      kind: 'playoff',
+      kind: 'bowl',
       name: { 'pt-BR': 'FCS · Bowls', es: 'FCS · Bowls' },
     });
     expect(nbaStage(2)?.kind).toBe('regular');
     expect(nbaStage(1)?.kind).toBe('friendly');
     expect(nbaStage(null)).toBeNull();
+    // #1680: pós-temporada dentro da conferência é playoff; entre conferências, Finais da NBA
+    expect(nbaStage(3, ['BOS', 'NYK'])).toMatchObject({ kind: 'playoff', label: 'stage-3' });
+    expect(nbaStage(3, ['SAS', 'MIN'])?.kind).toBe('playoff');
+    expect(nbaStage(3, ['okc', 'BOS'])).toMatchObject({ kind: 'final', label: 'nba-finals' });
+    expect(nbaStage(3)?.kind).toBe('playoff');
+    // temporada regular entre conferências segue regular; sigla desconhecida (All-Star) não vira Finais
+    expect(nbaStage(2, ['LAL', 'BOS'])?.kind).toBe('regular');
+    expect(nbaStage(3, ['EST', 'WST'])?.kind).toBe('playoff');
   });
 
   it('americanFootballGroup separa as divisões por conferência', () => {

@@ -32,6 +32,7 @@ import {
 import { desiredGameMessages, gameText, statusSignal, type GameText } from '@galaxie/engage';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { assetUrl } from '../util.js';
+import type { GameMessageWrite } from './cosmos-host.js';
 import type { ChatHub } from './hub.js';
 
 /** Mensagem do jogo como sai para o widget. */
@@ -114,6 +115,8 @@ export class ChatGameFeed {
       assetsBaseUrl?: string | undefined;
       logger?: { warn(obj: object, msg?: string): void };
       now?: () => number;
+      /** Cada mensagem do jogo gravada ou mudada por esta cópia (a Cosmos anfitriã, #1828). Não deve lançar. */
+      onWrite?: (w: GameMessageWrite) => Promise<void>;
     } = {},
   ) {}
 
@@ -297,6 +300,13 @@ export class ChatGameFeed {
       if (!row) continue;
       await this.hub.enqueue(gameRoomKey(eventId), gameView(row)).catch((err: unknown) => {
         this.options.logger?.warn({ err, event: eventId }, 'chat: lote do jogo indisponível');
+      });
+      await this.options.onWrite?.({
+        eventId,
+        sourceKey: w.key,
+        kind: row.kind,
+        data: row.data,
+        created: !exists,
       });
     }
   }

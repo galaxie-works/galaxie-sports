@@ -303,5 +303,6 @@ export * from './community-app.js';
 export * from './community-polls.js';
 export * from './community-trivia.js';
 export * from './chat-visibility.js';
+export * from './chat-highlight.js';
 export * from './community-post-photo.js';
 export * from './community-staff.js';

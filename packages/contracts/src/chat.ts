@@ -97,6 +97,31 @@ export const ChatRoomSettings = z
 
 export const CHAT_REACTION_VALUES = ['fire', 'clap', 'shock', 'laugh', 'angry', 'ball'] as const;
 
+/**
+ * Destaque do anfitrião (#968): recado curto da equipe do cliente no topo da sala, com o selo de anfitrião e o nome
+ * da marca. Não se denuncia nem se responde.
+ */
+export const ChatHighlight = z
+  .object({
+    id: z.uuid(),
+    body: z.string(),
+    host_label: z
+      .string()
+      .meta({ description: "Shown with the host badge: your brand name, never a staff member's." }),
+    minute: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Match minute of the latest play when it was posted; null before kickoff.' }),
+    created_at: z.string(),
+  })
+  .meta({ id: 'ChatHighlight' });
+export type ChatHighlight = z.infer<typeof ChatHighlight>;
+
+const HIGHLIGHTS_DESCRIPTION =
+  'Host highlights, newest first (up to 5): show the first one at the top of the room with the host badge. ' +
+  'Replace the list, like the `chat.highlights` stream event.';
+
 /** Contagem das reações por reação (só as que têm contagem). */
 export const ChatReactionCounts = z.partialRecord(z.enum(CHAT_REACTION_VALUES), z.number().int()).meta({
   id: 'ChatReactionCounts',
@@ -172,6 +197,7 @@ export const ChatRoom = z
         description: 'Message pinned at the top by your moderators; null when there is none.',
       }),
       reactions: ChatReactionCounts.meta({ description: 'Total reactions to the match in this room.' }),
+      highlights: z.array(ChatHighlight).meta({ description: HIGHLIGHTS_DESCRIPTION }),
       game_messages: z.array(ChatGameMessage).meta({
         description: 'The match inside the chat, only with the types you enabled, oldest first.',
       }),
@@ -231,6 +257,7 @@ export const ChatFeed = z
           '(`my_option_id` null): replace the list, like the `chat.polls` sent when the stream opens.',
       }),
       reactions: ChatReactionCounts,
+      highlights: z.array(ChatHighlight).meta({ description: HIGHLIGHTS_DESCRIPTION }),
       game_messages: z
         .array(ChatGameMessage)
         .meta({ description: 'The whole list of the match in the chat (replace it).' }),
@@ -571,7 +598,9 @@ export const chatPaths: ZodOpenApiPathsObject = {
         '(aggregated result, at most once per second; also when it closes at its deadline); replace the ' +
         'poll by `id` (the stream already drops stale reads: a closed poll never reopens, an open one ' +
         "never loses votes). In the stream `my_option_id` is always `null`: the fan's own vote comes in " +
-        'the vote response and in `GET /v1/polls/{id}`. `access_revoked` before closing when the key or ' +
+        'the vote response and in `GET /v1/polls/{id}`. Host highlights: `chat.highlights` ' +
+        '(`{highlights: [ChatHighlight]}`, newest first, up to 5; on open with `snapshot: true`) whenever ' +
+        'the host posts or takes one down; replace the list. `access_revoked` before closing when the key or ' +
         'module stops being valid. In the browser, use an SSE client over `fetch` with the publishable ' +
         'key in the header (the key never goes in the URL); at most 20 streams per publishable key and ' +
         'IP (429). Requires the `live_chat` module.',

@@ -40,6 +40,7 @@ describe('ChatHub em memória', () => {
     // a mesma conexão ouve as salas auxiliares; elas não contam nem viram tenant
     hub.subscribe('removed:t1:j1', () => {});
     hub.subscribe('poll:t1:j1', () => {});
+    hub.subscribe('highlight:t1:j1', () => {});
     expect([...hub.rooms()]).toEqual([
       { tenant: 't1', listeners: 2 },
       { tenant: 't2', listeners: 1 },
@@ -50,6 +51,7 @@ describe('ChatHub em memória', () => {
     await hub.broadcast('react:t1:j1', { fire: 1 });
     await hub.broadcast('removed:t1:j1', { ids: ['a'] });
     await hub.broadcast('poll:t1:j1', { id: 'p' });
+    hub.deliverLocal('highlight:t1:j1', { highlights: [] });
     await hub.tick();
     expect(seen).toEqual([{ room: 't1:j1', listeners: 2, at: 5_000 }]);
     offA();

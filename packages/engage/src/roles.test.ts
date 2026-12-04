@@ -66,6 +66,29 @@ describe('matriz de cargos (#1019)', () => {
     expect(can(member('admin'), 'legal.export', { tenantId: T })).toBe(false);
   });
 
+  it('anfitrião da Sala do Jogo (#968): por cargo, do Moderador para cima, no escopo, e o Dono muda o piso', () => {
+    const who = (o?: RoleOverrides) =>
+      TENANT_ROLES.filter((r) =>
+        can(
+          { kind: 'member', tenantId: T, role: r, scope: null, ...(o ? { overrides: o } : {}) },
+          'chat.host',
+          {
+            tenantId: T,
+            room: 'f1',
+          },
+        ),
+      );
+    expect(who()).toEqual(['owner', 'admin', 'senior_moderator', 'moderator']);
+    // Voluntário é Perfil de torcedor, fora do console: nunca recebe
+    expect(canReceive('volunteer', 'chat.host')).toBe(false);
+    expect(who(setRolePermission(null, 'moderator', 'chat.host', false))).toEqual([
+      'owner',
+      'admin',
+      'senior_moderator',
+    ]);
+    expect(can(member('moderator', { rooms: ['f2'] }), 'chat.host', { tenantId: T, room: 'f1' })).toBe(false);
+  });
+
   it('Cosmos AI: Admin vê, só o Dono compra, liga e desliga; Moderador só pergunta', () => {
     const who = (action: 'cosmos.view' | 'cosmos.manage' | 'cosmos.assistant.ask') =>
       TENANT_ROLES.filter((r) => can(member(r), action, { tenantId: T }));

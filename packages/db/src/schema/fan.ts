@@ -205,6 +205,10 @@ export const fanProfile = fan.table(
       .on(t.tenantId, t.accountId, t.externalProfileId)
       .where(sql`${t.externalProfileId} is not null`),
     index('profile_account_idx').on(t.tenantId, t.accountId),
+    // a varredura de hora em hora dos pedidos de comprovação de idade (dueAgeProofs, #1754): só quem tem pedido
+    index('profile_age_proof_idx')
+      .on(t.ageProofRequestedAt, t.id)
+      .where(sql`${t.ageProofRequestedAt} is not null and ${t.deletedAt} is null`),
     check('profile_age_band', sql`${t.ageBand} in ('under13', '13_17', '18plus')`),
     check('profile_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
     check(

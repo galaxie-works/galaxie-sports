@@ -88,10 +88,13 @@ export function scopeChange(
   change: RealtimeChange,
   filter: ChangeFilter,
   tenant: TenantScope,
+  /** Competições da cobertura do tenant (#1763); null/ausente = todas. Mudança de competição fora não sai. */
+  covered?: ReadonlySet<string> | null,
 ): RealtimeChange | undefined {
   if (!filter.topics.has(change.topic)) return undefined;
   if (!tenant.modules.includes(TOPIC_MODULE[change.topic])) return undefined;
   if (tenant.sports.length && change.sport && !tenant.sports.includes(change.sport)) return undefined;
+  if (covered && change.competition_id && !covered.has(change.competition_id)) return undefined;
   if (restricts(filter.events) && !filter.events.has(change.event_id)) return undefined;
   if (restricts(filter.sports) && !(change.sport && filter.sports.has(change.sport))) return undefined;
   if (

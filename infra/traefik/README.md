@@ -5,7 +5,8 @@ HTTP-01, redirecionamento 80 → 443 e roteamento pelos labels dos contêineres 
 quem tem `traefik.enable=true`). Roda em `network_mode: host`; nenhuma stack publica porta.
 
 [`compose.yml`](compose.yml) é o arquivo da VPS (`/docker/traefik/docker-compose.yml`), lido em 29/10/2026, com o
-**access log** a mais. O `.env` de lá só tem `ACME_EMAIL` ([`env.example`](env.example)). Os certificados ficam no
+**access log** e o **resolver DNS-01** a mais. O `.env` de lá tem `ACME_EMAIL` e, com o resolver, `CF_DNS_API_TOKEN`
+([`env.example`](env.example)). Os certificados ficam no
 volume `traefik_traefik-letsencrypt` (`acme.json`): não apague, senão todo domínio pede certificado de novo e o Let's
 Encrypt limita a 5 por semana por conjunto de domínios.
 
@@ -13,7 +14,7 @@ Encrypt limita a 5 por semana por conjunto de domínios.
 
 | Peça | Onde |
 |---|---|
-| Configuração estática (entrypoints, ACME, provider Docker, access log) | este `compose.yml`, na VPS em `/docker/traefik` |
+| Configuração estática (entrypoints, ACME HTTP-01 e DNS-01, provider Docker, access log) | este `compose.yml`, na VPS em `/docker/traefik` |
 | Routers e serviços do Galaxie Sports | labels em [`infra/vps-telemetry/compose.yml`](../vps-telemetry/compose.yml) (`gsports-*`) |
 | Compressão (gzip e br) e nova tentativa | middlewares `gsports-compress` e `gsports-retry`, por labels na stack do Galaxie Sports, ligados por `EDGE_MIDDLEWARES` no `.env` dela (abaixo) |
 | Routers das outras stacks | nos composes delas, fora deste repositório (não mexer) |
@@ -63,6 +64,22 @@ E as outras stacks respondendo como antes (os hosts delas).
 cd /docker/traefik && cp docker-compose.yml.bak-<data> docker-compose.yml && docker compose up -d
 ```
 
+## Resolver DNS-01 para o certificado curinga (App da Comunidade, #1780; precisa do OK do Wagner: reinicia a borda)
+
+O App da Comunidade atende `<slug>.community.galaxiesports.com`: um certificado curinga (`*.community…`), que o HTTP-01
+não emite. O resolver `letsencrypt-dns` faz o desafio DNS-01 na Cloudflare com um token de API e guarda os
+certificados em `acme-dns.json`, no mesmo volume (o `acme.json` do HTTP-01 não muda). Nenhum router usa o resolver até a
+stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`; sem o token, o Traefik sobe igual.
+
+1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissões **Zone › Zone › Read** e **Zone › DNS › Edit** (o lego precisa das duas), recurso só a
+   zona `galaxiesports.com`. Guardar o token só no `/docker/traefik/.env` da VPS (`CF_DNS_API_TOKEN=`, chmod 600).
+2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml`, `docker compose config -q && docker
+   compose up -d`), fora de horário de jogo.
+3. Conferir: `docker compose exec traefik env | grep -c CF_DNS_API_TOKEN` (1) e, depois do passo da stack
+   ([docs/runbooks/app-da-comunidade.md](../../docs/runbooks/app-da-comunidade.md)), `docker compose logs --since 10m
+   traefik | grep -i acme` sem erro e o certificado `*.community.galaxiesports.com` no navegador.
+4. Voltar: o `docker-compose.yml.bak-*`, como acima. O `acme-dns.json` pode ficar (só o resolver o lê).
+
 ## Compressão (gzip e br)
 
 Testada em 29/10/2026 com o Traefik v3.7.16 numa stack descartável no NAS: JSON sai com `Content-Encoding: br` (ou
@@ -71,7 +88,8 @@ middlewares vazio deixa o router como está; o mesmo middleware declarado igual 
 
 O middleware `gsports-compress` é declarado por labels na `api`, no `site`, no `console`, no `s3` e na `maintenance` (igual nos
 quatro: some só se os quatro caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
-imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte).
+imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte; a API
+manda as respostas do cache acima de 1 KB já comprimidas em `br` ou `gzip`, feitas uma vez por cálculo, #1832).
 Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio (o padrão), nada muda.
 
 Ligar (precisa do OK do Wagner; não reinicia o Traefik):

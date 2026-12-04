@@ -42,6 +42,8 @@ import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
+import { ChatCosmosHost } from './chat/cosmos-host.js';
+import { ChatHighlightFeed } from './chat/highlight-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
@@ -66,6 +68,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
+import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
 import {
@@ -374,6 +377,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   }
   const store = options.tenantStore ?? (options.db ? new PgTenantStore(options.db) : undefined);
   const resolveEntitlements = entitlementsResolver(options, prefix, app.log);
+  // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
+  // (competição, evento) respondem 403 COMPETITION_NOT_IN_PLAN fora da cobertura; as listas filtram
+  if (options.db && options.entitlements !== false) {
+    app.decorate('competitionCoverage', competitionCoverageIndex(options.db));
+    app.addHook('preHandler', guardCoverageItem);
+  }
   const authenticator = store
     ? new Authenticator(store, {
         ...(throttle ? { throttle } : {}),
@@ -540,6 +549,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (chatVisibility) {
     app.addHook('onReady', () => chatVisibility.start());
     app.addHook('onClose', () => chatVisibility.stop());
+  }
+  // destaques do anfitrião (#968): aviso do Postgres até a sala aberta
+  const chatHighlights = options.db
+    ? new ChatHighlightFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatHighlights) {
+    app.addHook('onReady', () => chatHighlights.start());
+    app.addHook('onClose', () => chatHighlights.stop());
   }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
@@ -839,6 +856,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
       usage: () => app.moduleUsage,
       polls: roomPolls,
+      highlights: chatHighlights,
     });
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
@@ -982,12 +1000,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       },
     });
     // o jogo dentro do chat (#965): gol, cartão vermelho, VAR, início, intervalo e fim viram mensagem da sala
+    // a Cosmos como anfitriã (#1828): destaque nos lances e resumo no intervalo e no fim, nas salas em que o cliente a ligou
+    const cosmosHost = new ChatCosmosHost(options.db, { logger: app.log });
     const gameFeed = new ChatGameFeed(options.db, chatHub, {
       assetsBaseUrl: options.assetsBaseUrl,
       logger: app.log,
+      onWrite: (w) => cosmosHost.handle(w),
     });
     if (app.realtime) app.realtime.subscribe(gameFeed.handle);
     else app.log.warn('chat: tempo real desligado, o jogo não entra no chat');
+    // o resumo da Cosmos no intervalo e no fim roda fora do reconcile: espera o que está em andamento ao desligar
+    app.addHook('onClose', () => cosmosHost.drain());
   }
 
   // pontuador do Palpite (#942): provisório pelo tempo real, definitivo pela varredura (que também cobre o tempo real

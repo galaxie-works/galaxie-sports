@@ -4,6 +4,7 @@
  * filtro, o total é a soma de `upcoming` dos esportes do resumo; com `country`, o `upcoming` do país. As contas
  * são funções puras, testadas à parte; a rota só carrega as linhas e monta os eventos da página.
  */
+import { competitionsCond } from '../events/queries.js';
 import { and, gte, lt } from 'drizzle-orm';
 import type { ExploreAgenda } from '@galaxie/contracts';
 import { event } from '@galaxie/db';
@@ -152,6 +153,8 @@ export async function loadExploreAgenda(
   bctx: BuildContext,
   options: {
     sports: string[] | null;
+    /** Competições da cobertura do tenant (#1763); null/ausente = todas. */
+    competitions?: string[] | null;
     filters: AgendaFilters;
     countries: readonly string[];
     market: string | null;
@@ -163,7 +166,11 @@ export async function loadExploreAgenda(
   const window = exploreWindow(bctx.now);
   const rows = await selectWindowEvents(
     bctx,
-    and(gte(event.startsAt, window.from), lt(event.startsAt, window.to)),
+    and(
+      gte(event.startsAt, window.from),
+      lt(event.startsAt, window.to),
+      options.competitions ? competitionsCond(options.competitions) : undefined,
+    ),
     options.sports,
   );
   const counts = agendaCounts(rows, window, options.filters, bctx.tz, options.countries);

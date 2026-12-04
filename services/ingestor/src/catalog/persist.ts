@@ -26,7 +26,8 @@ export interface CompetitionRow {
   name: string;
   labels: I18nText | null;
   countryCode: string;
-  type: 'league' | 'cup';
+  /** `tournament`: copa de seleções marcada no YAML (`national_teams`, #1681). */
+  type: 'league' | 'cup' | 'tournament';
   tier: number;
   livePriority: string;
   /** Prestígio editorial 0–10 (copas continentais, seleções), somado à importância dos eventos. */

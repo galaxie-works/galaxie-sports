@@ -25,6 +25,7 @@ import {
   type GsChatGameMessage,
   type GsChatGuidelines,
   type GsChatMessage,
+  type GsChatHighlight,
   type GsChatPoll,
   type GsChatReaction,
   type GsChatRoom,
@@ -176,6 +177,10 @@ function LiveChatRoom({
   const [state, setState] = useState<GsChatRoomState | null>(null);
   const [pinned, setPinned] = useState<GsChatMessage | null>(null);
   const [polls, setPolls] = useState<GsChatPoll[]>([]);
+  // destaques do anfitrião (#968): a lista inteira troca a cada aviso
+  const [highlights, setHighlights] = useState<GsChatHighlight[]>([]);
+  // com o stream entregando destaques, ele manda: a releitura da sala que estava a caminho não volta a lista atrás
+  const liveHighlights = useRef(false);
   /** Voto do torcedor por enquete (o stream não traz o voto de ninguém). */
   const [myVotes, setMyVotes] = useState<Readonly<Record<string, string>>>({});
   const [reconnecting, setReconnecting] = useState(false);
@@ -199,6 +204,7 @@ function LiveChatRoom({
     setReactions((cur) => maxReactionTotals(cur, room.reactions));
     setState(room.state);
     setPinned(room.pinned ?? null);
+    if (!liveHighlights.current && Array.isArray(room.highlights)) setHighlights(room.highlights);
   }, [room]);
 
   // Quem não escreve (sem login, chave de site, TV em só leitura) lê pelo feed cacheável (#978); quem tem a sessão
@@ -263,6 +269,7 @@ function LiveChatRoom({
         if (gone.size)
           setMessages((cur) => (cur.some((m) => gone.has(m.id)) ? cur.filter((m) => !gone.has(m.id)) : cur));
         if (Array.isArray(feed.polls)) setPolls((cur) => replaceChatPolls(cur, feed.polls!));
+        if (Array.isArray(feed.highlights)) setHighlights(feed.highlights);
         if (step.apply.length) {
           const batch = step.apply.flatMap((b) => b.messages);
           setHeld((cur) =>
@@ -339,6 +346,9 @@ function LiveChatRoom({
         setPolls((cur) => mergeChatPolls(cur, p.polls as GsChatPoll[], true));
       } else if (event === 'chat.poll' && p && p.poll && typeof p.poll === 'object') {
         setPolls((cur) => mergeChatPolls(cur, [p.poll as GsChatPoll]));
+      } else if (event === 'chat.highlights' && p && Array.isArray(p.highlights)) {
+        liveHighlights.current = true;
+        setHighlights(p.highlights as GsChatHighlight[]);
       } else if (event === 'ready' && p && typeof p.last_event_id === 'string') {
         lastIdRef.current = p.last_event_id || lastIdRef.current;
       } else if (event === 'chat.reset') {
@@ -396,9 +406,12 @@ function LiveChatRoom({
         }
         // a conexão rendeu: a próxima espera recomeça do mínimo
         if (gotEvent) failures = 0;
+        // sem stream, a releitura da sala volta a valer para os destaques até a próxima abertura
+        liveHighlights.current = false;
         schedule(null);
       } catch {
         if (controller.signal.aborted) return;
+        liveHighlights.current = false;
         schedule(null);
       }
     };
@@ -406,6 +419,7 @@ function LiveChatRoom({
     return () => {
       controller.abort();
       clearTimeout(timer);
+      liveHighlights.current = false;
     };
   }, [
     mounted,
@@ -586,6 +600,8 @@ function LiveChatRoom({
 
   // enquete (#984): a que a sala mostra, o voto do torcedor e o envio
   const poll = showPolls ? currentChatPoll(polls) : null;
+  // o destaque mais novo do anfitrião fica no topo da sala
+  const highlight = highlights[0] ?? null;
   const [voting, setVoting] = useState(false);
   const [voteError, setVoteError] = useState<{ poll: string; text: string } | null>(null);
   const [voteStatus, setVoteStatus] = useState('');
@@ -848,6 +864,15 @@ function LiveChatRoom({
           <div className="gs-chat-pinned gs-chat-sponsor-msg" style={brandStyle}>
             <span className="gs-small gs-muted">{T.sponsorMessage}</span>
             <span className="gs-chat-body">{sponsor.pinned_text}</span>
+          </div>
+        ) : null}
+        {highlight ? (
+          <div className="gs-chat-pinned gs-chat-highlight" role="status">
+            <span className="gs-small gs-muted">
+              {T.host} · {highlight.host_label}
+              {highlight.minute !== null ? ` · ${highlight.minute}'` : ''}
+            </span>
+            <span className="gs-chat-body">{highlight.body}</span>
           </div>
         ) : null}
         {pinned ? (
