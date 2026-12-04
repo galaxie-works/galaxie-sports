@@ -1,14 +1,15 @@
 /**
- * O pouco do Stripe que a assinatura usa (F4 #1638), sem SDK, no mesmo estilo do `stripe.ts` da Cosmos: requisição
- * `x-www-form-urlencoded` com a versão da API fixa e conferência da assinatura do webhook. A chave secreta
- * (STRIPE_SECRET_KEY) e o segredo do webhook (STRIPE_BILLING_WEBHOOK_SECRET) ficam só no servidor; o número do cartão
- * nunca passa por aqui (o cliente paga na página do Stripe).
+ * O cliente do Stripe da plataforma, sem SDK: o da assinatura (F4 #1638) e, desde o #1706, também o da Cosmos
+ * (`@galaxie/cosmos` reexporta daqui). Requisição `x-www-form-urlencoded` com a versão da API fixa e conferência da
+ * assinatura do webhook. A chave secreta (STRIPE_SECRET_KEY) e os segredos dos webhooks (STRIPE_BILLING_WEBHOOK_SECRET,
+ * STRIPE_WEBHOOK_SECRET) ficam só no servidor; o número do cartão nunca passa por aqui (o cliente paga na página do
+ * Stripe).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const STRIPE_API = 'https://api.stripe.com/v1';
 
-/** Versão fixa da API, a mesma da Cosmos: uma troca no painel do Stripe não muda o comportamento sem passar pelo código. */
+/** Versão fixa da API, a única do projeto: uma troca no painel do Stripe não muda o comportamento sem passar pelo código. */
 export const STRIPE_API_VERSION = '2025-03-31.basil';
 
 /** Janela aceita entre o carimbo da assinatura do webhook e agora (a mesma das bibliotecas do Stripe). */
