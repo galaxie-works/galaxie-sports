@@ -41,10 +41,10 @@ export const ModerationReportBody = z
   .strictObject({
     targetType: z.enum(MODERATION_REPORT_TARGETS),
     targetId: Ref.meta({ description: 'ID of the content in the module (message, post) or of the Profile.' }),
-    targetProfileId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'Profile that authored the content, when known.' }),
+    targetProfileId: z.uuid().optional().meta({
+      description:
+        'Profile that authored the content, when known. For a chat message or a Community post or comment, the author, room and Community come from the content itself.',
+    }),
     module: z.enum(MODERATION_MODULES),
     room: Ref.optional().meta({ description: 'Match room, if any.' }),
     community: Ref.optional().meta({ description: 'Community, if any.' }),
@@ -145,14 +145,17 @@ export const moderationPaths: ZodOpenApiPathsObject = {
       description:
         'The fan reports a message, comment, post, Profile, Community or League name, or behavior. ' +
         'Reporting the same content again does not count twice (`duplicate`). With reports from ' +
-        'different fans, the content is hidden pending review. More than 20 reports per hour: 429.',
+        'different fans, the content is hidden pending review. More than 20 reports per hour: 429. ' +
+        'A chat message, post or comment must exist and be visible to the fan (a Community post or comment: ' +
+        'only its members), or the report gets 404. A message is reported in `chat`, a post or comment in ' +
+        '`communities` (another `module`: 400).',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(ModerationReportBody) },
       responses: {
         '201': { description: 'Report queued', content: json(ModerationReportResponse) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
-        '404': problem('Reported Profile not found (NOT_FOUND)'),
+        '404': problem('Reported Profile, message, post or comment not found (NOT_FOUND)'),
         '409': problem("Report of the fan's own content (CONFLICT)"),
         '503': problem('Country policy not configured for your account (DEGRADED)'),
         ...common,
