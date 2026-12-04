@@ -7,6 +7,7 @@
  * destaque chega ao stream da sala. Cada ação entra na auditoria da base (#953).
  */
 import {
+  COSMOS_HOST,
   listRoomHighlights,
   postRoomHighlight,
   removeRoomHighlight,
@@ -15,6 +16,7 @@ import {
 } from '@galaxie/db/chat-highlight';
 import { recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
 import { screen, STAFF_SCREEN_LOCALES } from '@galaxie/engage';
+import { sql } from 'drizzle-orm';
 
 import { pool } from '@/lib/auth/db';
 import { builderDb } from '@/lib/builder/store';
@@ -35,6 +37,14 @@ export interface RoomHighlightView {
   hostLabel: string;
   minute: number | null;
   createdAt: string;
+  /** Publicado pela Cosmos como anfitriã (#1828). */
+  byCosmos: boolean;
+}
+
+/** A Cosmos como anfitriã nesta sala (#1828): o ajuste da sala (null = segue o cliente) e o padrão do cliente. */
+export interface RoomCosmosHostView {
+  room: boolean | null;
+  tenantDefault: boolean;
 }
 
 export interface RoomHighlightResult {
@@ -70,8 +80,65 @@ export async function roomHighlightsAction(rawFixtureId: string): Promise<RoomHi
     hostLabel: r.hostLabel,
     minute: r.minute,
     createdAt: r.createdAt.toISOString(),
+    byCosmos: r.postedBy === COSMOS_HOST,
   }));
 }
+
+/** O ajuste da Cosmos anfitriã da sala; null sem o cargo ou o módulo. */
+export async function roomCosmosHostAction(rawFixtureId: string): Promise<RoomCosmosHostView | null> {
+  const s = await session();
+  const fixtureId = fixtureOf(rawFixtureId);
+  if ('error' in s || !fixtureId || !hasLiveChat(s.ctx)) return null;
+  if (!allowed(s.ctx, 'moderation.queue.view', { room: fixtureId }).ok) return null;
+  const { rows } = await pool.query<{ room: boolean | null; tenant_default: boolean | null }>(
+    `select (select cosmos_host from chat.room where tenant_id = $1 and event_id = $2) as room,
+            (select cosmos_host from chat.tenant_config where tenant_id = $1) as tenant_default`,
+    [s.ctx.tenant.id, fixtureId],
+  );
+  return { room: rows[0]?.room ?? null, tenantDefault: rows[0]?.tenant_default === true };
+}
+
+/** Liga, desliga ou devolve ao padrão do cliente (null) a Cosmos anfitriã nesta sala. Pede `chat.host` na sala. */
+export const setRoomCosmosHostAction = withStaffAudit(
+  'chat.cosmos_host',
+  async function setRoomCosmosHostAction(input: {
+    fixtureId: string;
+    value: boolean | null;
+  }): Promise<RoomHighlightResult> {
+    const s = await session();
+    if ('error' in s) return { ok: false, error: s.error };
+    const { ctx, actor, T } = s;
+    const fixtureId = fixtureOf(input.fixtureId);
+    if (!fixtureId || (input.value !== null && typeof input.value !== 'boolean'))
+      return { ok: false, error: T.invalid };
+    if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_HOST_RULE, { room: fixtureId }).ok)
+      return { ok: false, error: T.role };
+    const exists = await pool.query(`select 1 from core.event where id = $1`, [fixtureId]);
+    if (!exists.rowCount) return { ok: false, error: T.notFound };
+    let clocks;
+    try {
+      clocks = await clocksFor(ctx.tenant.id, null);
+    } catch (err) {
+      if (err instanceof NoPolicyError) return { ok: false, error: T.noPolicy };
+      throw err;
+    }
+    const db = builderDb();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        insert into chat.room (tenant_id, event_id, cosmos_host) values (${ctx.tenant.id}, ${fixtureId}, ${input.value})
+        on conflict (tenant_id, event_id) do update set cosmos_host = excluded.cosmos_host, updated_at = now()`);
+      await recordModerationDecision(tx as unknown as typeof db, {
+        tenantId: ctx.tenant.id,
+        actor,
+        action: 'chat.cosmos_host',
+        clocks,
+        reason: 'chat.cosmos_host',
+        rules: { room: fixtureId, cosmosHost: input.value },
+      });
+    });
+    return { ok: true };
+  },
+);
 
 /** Minuto do lance mais recente do jogo (o destaque fica marcado no tempo do jogo); null antes do início. */
 async function currentMinute(fixtureId: string): Promise<number | null> {

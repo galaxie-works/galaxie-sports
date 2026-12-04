@@ -6,7 +6,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { chatRoomHighlight } from './schema/chat.js';
+import { type ChatGameData, chatRoomHighlight } from './schema/chat.js';
 
 export const CHAT_HIGHLIGHT_CHANNEL = 'chat_room_highlight';
 
@@ -177,4 +177,185 @@ export async function readRoomHighlight(
       ),
     );
   return row ?? null;
+}
+
+// ---------------------------------------------------------------- Cosmos como anfitriã (#1828)
+
+/** Autor dos destaques da Cosmos. */
+export const COSMOS_HOST = 'cosmos';
+/** Depois que alguém da equipe age na sala (destaque ou enquete), a Cosmos espera este tempo: o humano manda. */
+export const COSMOS_HUMAN_PRIORITY_MS = 10 * 60_000;
+
+/** O texto do lance nos idiomas do widget; o destaque vai no idioma padrão do cliente. */
+export interface CosmosHighlightText {
+  'pt-BR': string;
+  es: string;
+  en: string;
+}
+
+/** O texto no idioma padrão do cliente (alias `t` = cliente). */
+const cosmosBody = (text: CosmosHighlightText) => {
+  const clip = (s: string) => s.slice(0, ROOM_HIGHLIGHT_MAX);
+  return sql`case
+             when t.default_locale like 'es%' then ${clip(text.es)}
+             when t.default_locale like 'en%' then ${clip(text.en)}
+             else ${clip(text['pt-BR'])}
+           end`;
+};
+
+/**
+ * Fila por lance (até o fim da transação): publicar, atualizar e tirar do ar o destaque da Cosmos do mesmo lance não
+ * se cruzam entre as cópias da API. Sem isso, o gol anulado numa cópia antes de a outra publicar o destaque deixaria
+ * o destaque do gol anulado no ar.
+ */
+const lockCosmosKey = (db: Db, eventId: string, cosmosKey: string) =>
+  db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`cosmos:${eventId}:${cosmosKey}`}, 0))`);
+
+const validMinute = (m: number | null) => (m !== null && m >= 0 && m <= 200 ? m : null);
+
+/**
+ * Publica o destaque da Cosmos do lance em cada sala do jogo em que ela é anfitriã: cliente ativo com o `live_chat`,
+ * a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas do cliente e
+ * ninguém da equipe agindo na sala nos últimos 10 min. Um destaque por lance e sala (`cosmos_key`), mesmo com várias
+ * cópias da API ouvindo o mesmo lance. Devolve as salas em que publicou (o aviso ao stream sai no commit).
+ */
+export async function postCosmosHighlights(
+  db: Db,
+  input: {
+    eventId: string;
+    /** Chave da mensagem do jogo (`goal:...`, `status:break:1`...). */
+    cosmosKey: string;
+    /** Tipo da mensagem do jogo (filtra pelos tipos que o cliente ligou nas salas). */
+    kind: string;
+    minute: number | null;
+    text: CosmosHighlightText;
+    /**
+     * Refaz minuto e texto a partir do lance como está gravado agora (lido dentro da fila do lance). Sem ele, valem
+     * `minute` e `text`. Com várias cópias da API, a correção do placar pode chegar antes de o destaque existir: a
+     * regravação não acha nada, e esta cópia publicaria o placar velho para sempre.
+     */
+    render?: (data: ChatGameData) => { minute: number | null; text: CosmosHighlightText };
+  },
+): Promise<{ tenantId: string; highlightId: string }[]> {
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
+  let { minute: rawMinute, text } = input;
+  if (input.render) {
+    const [gm] = await db.execute<{ data: ChatGameData }>(sql`
+      select data from chat.game_message
+       where event_id = ${input.eventId}::uuid and source_key = ${input.cosmosKey}`);
+    if (gm) {
+      if (gm.data?.cancelled === true) return [];
+      ({ minute: rawMinute, text } = input.render(gm.data));
+    }
+  }
+  const minute = validMinute(rawMinute);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    insert into chat.room_highlight (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
+    select t.id, ${input.eventId}::uuid, ${cosmosBody(text)},
+           coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
+           ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
+      from api.tenant t
+      left join chat.tenant_config tc on tc.tenant_id = t.id
+      left join chat.room r on r.tenant_id = t.id and r.event_id = ${input.eventId}::uuid
+     where 'live_chat' = any(t.modules)
+       and t.state in ('trial', 'active', 'past_due')
+       and coalesce(r.cosmos_host, tc.cosmos_host, false)
+       and (tc.event_kinds is null or ${input.kind} = any(tc.event_kinds))
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
+            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       and not exists (
+         select 1 from community.poll p
+          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
+            and p.created_by not in ('system', ${COSMOS_HOST})
+            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       -- o lance ainda vale agora (a outra cópia pode ter anulado o gol depois desta ler o lance)
+       and not exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+            and gm.data->>'cancelled' = 'true')
+    on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do nothing
+    returning tenant_id, id`);
+  const rows = [...result].map((r) => ({ tenantId: r.tenant_id, highlightId: r.id }));
+  for (const r of rows)
+    await notify(db, {
+      tenantId: r.tenantId,
+      fixtureId: input.eventId,
+      highlightId: r.highlightId,
+      removed: false,
+    });
+  return rows;
+}
+
+/**
+ * Tira do ar os destaques da Cosmos de um lance que deixou de valer (gol anulado pelo VAR). Só os dela: o destaque
+ * da equipe nunca sai sozinho. Rode numa transação (a fila por lance vale até o commit).
+ */
+export async function removeCosmosHighlights(
+  db: Db,
+  input: { eventId: string; cosmosKey: string },
+): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
+  const rows = await db
+    .update(chatRoomHighlight)
+    .set({ removedAt: sql`now()`, removedBy: COSMOS_HOST })
+    .where(
+      and(
+        eq(chatRoomHighlight.eventId, input.eventId),
+        eq(chatRoomHighlight.cosmosKey, input.cosmosKey),
+        eq(chatRoomHighlight.postedBy, COSMOS_HOST),
+        isNull(chatRoomHighlight.removedAt),
+        // o lance segue anulado agora: o aviso atrasado do VAR não derruba o gol que já voltou a valer
+        sql`exists (select 1 from chat.game_message gm
+                     where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+                       and gm.data->>'cancelled' = 'true')`,
+      ),
+    )
+    .returning({ tenantId: chatRoomHighlight.tenantId, id: chatRoomHighlight.id });
+  for (const r of rows)
+    await notify(db, { tenantId: r.tenantId, fixtureId: input.eventId, highlightId: r.id, removed: true });
+  return rows.length;
+}
+
+/**
+ * Regrava o destaque da Cosmos de um lance corrigido (o placar do fim acertado pelo provedor, o placar de um gol
+ * depois que o anterior foi anulado) e devolve ao ar o do gol anulado que voltou a valer. Só os dela e só o que
+ * mudou; o que a equipe tirou do ar fica fora; não cria destaque novo. Rode numa transação.
+ */
+export async function refreshCosmosHighlights(
+  db: Db,
+  input: {
+    eventId: string;
+    cosmosKey: string;
+    minute: number | null;
+    text: CosmosHighlightText;
+    /** Os dados do lance que geraram o texto: só regrava se ainda são os de `chat.game_message` (aviso atrasado não volta atrás). */
+    data: unknown;
+  },
+): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.cosmosKey);
+  const body = cosmosBody(input.text);
+  const minute = validMinute(input.minute);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    update chat.room_highlight h
+       set body = ${body}, minute = ${minute}, removed_at = null, removed_by = null
+      from api.tenant t
+     where t.id = h.tenant_id
+       and h.event_id = ${input.eventId}::uuid and h.cosmos_key = ${input.cosmosKey}
+       and h.posted_by = ${COSMOS_HOST}
+       -- no ar, ou tirado pela própria Cosmos (gol anulado que voltou); o que a equipe tirou fica fora
+       and (h.removed_at is null or h.removed_by = ${COSMOS_HOST})
+       and (h.removed_at is not null or h.body is distinct from ${body} or h.minute is distinct from ${minute})
+       -- o lance vale agora e é este mesmo (o aviso de uma correção mais velha, atrasado noutra cópia, não volta atrás)
+       and exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+            and gm.data is not distinct from ${JSON.stringify(input.data)}::jsonb
+            and gm.data->>'cancelled' is distinct from 'true')
+    returning h.tenant_id, h.id`);
+  const rows = [...result];
+  for (const r of rows)
+    await notify(db, { tenantId: r.tenant_id, fixtureId: input.eventId, highlightId: r.id, removed: false });
+  return rows.length;
 }
