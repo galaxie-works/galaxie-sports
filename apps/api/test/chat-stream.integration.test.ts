@@ -3,15 +3,19 @@ import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
+import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySanction,
+  chatGameMessage,
   chatOverflowInMonth,
+  closeChatRoomReport,
   closeDb,
   createDb,
   event,
   readChatRoomStats,
+  pendingChatRoomReports,
   runMigrations,
   saveChatRoomStats,
   sport,
@@ -316,7 +320,12 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect(h).toMatchObject({ peak: '3', overflow: '1' });
     expect(Number(h.first_overflow_at)).toBeGreaterThan(0);
     const stats = new RedisChatRoomStats(redis, keyPrefix);
-    await saveChatRoomStats(db, await stats.drain());
+    const read = await stats.drain();
+    await saveChatRoomStats(db, read);
+    // sem a confirmação a sala continua no conjunto (a instância caiu entre ler e gravar); confirmada, sai
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(true);
+    await stats.ack(read);
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(false);
     const saved = await readChatRoomStats(db, tenantId, fixture);
     expect(saved).toMatchObject({ peakConnections: 3, overflowConnections: 1 });
     expect(saved!.firstOverflowAt).toBeInstanceOf(Date);
@@ -340,6 +349,69 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     ]);
     expect(await readChatRoomStats(db, ghost, fixture)).toBeNull();
     expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({ peakConnections: 4 });
+
+    // relatório de fim de jogo (#987 parte 2): só contagem, o lance mais perto do minuto de mais conversa, uma vez
+    expect(await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000))).toContainEqual({
+      tenantId,
+      eventId: fixture,
+    });
+    await db.insert(chatGameMessage).values([
+      {
+        eventId: fixture,
+        sourceKey: 'incident:gol',
+        kind: 'goal',
+        data: {
+          minute: 23,
+          extra: null,
+          detail: 'Normal Goal',
+          team: { id: 't', name: 'Casa', crest_url: null },
+          player: null,
+          score: { home: 1, away: 0 },
+        },
+      },
+      {
+        eventId: fixture,
+        sourceKey: 'incident:anulado',
+        kind: 'goal',
+        data: {
+          minute: 24,
+          extra: null,
+          detail: 'Goal cancelled',
+          team: null,
+          player: null,
+          score: null,
+          cancelled: true,
+        },
+      },
+    ]);
+    // duas instâncias ao mesmo tempo: só uma conta e grava
+    const closed = await Promise.all([
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+    ]);
+    expect(closed.filter(Boolean)).toHaveLength(1);
+    const [report] = await db.execute<{
+      messages: number;
+      held_messages: number;
+      writers: number;
+      reactions: Record<string, number>;
+      moments: { messages: number; play: { kind: string; minute: number; team: string } | null }[];
+    }>(sql`select messages, held_messages, writers, reactions, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${fixture}`);
+    expect(report).toMatchObject({
+      messages: 2,
+      held_messages: 0,
+      writers: 1,
+      reactions: { fire: 2, clap: 1 },
+    });
+    const total = report!.moments.reduce((n, m) => n + m.messages, 0);
+    expect(total).toBe(2);
+    expect(report!.moments[0]!.play).toEqual({ kind: 'goal', minute: 23, extra: null, team: 'Casa' });
+    // fechado uma vez: a segunda rodada (outra instância) não reescreve, e a sala sai da lista
+    expect(await closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: null })).toBe(false);
+    expect(
+      await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000)),
+    ).not.toContainEqual({ tenantId, eventId: fixture });
   });
 });
 

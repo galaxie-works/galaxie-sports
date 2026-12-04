@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/app-shell/empty-state';
 import { loadChatRoom, loadRoomMessages, loadRoomReportData, loadRoomStats } from '@/lib/chat/panel-data';
 import { roomPollsAction } from '@/lib/chat/room-polls';
 import { buildRoomReport } from '@/lib/chat/room-report';
-import { fill } from '@/lib/i18n/text';
+import { RoomStatsSummary } from '@/components/chat/room-stats-summary';
 import {
   AUTHOR_ACTION_RULE,
   MUTE_MINUTES,
@@ -58,8 +58,6 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           // enquetes da sala (#984)
           roomPollsAction(fixtureId).catch(() => null),
         ]);
-        const clock = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
-        const num = new Intl.NumberFormat(locale);
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>
           MUTE_MINUTES.filter((m) => allowed(ctx, rule, { ...place, durationSec: m * 60 }).ok);
@@ -83,24 +81,7 @@ async function Room({ fixtureId }: { fixtureId: string }) {
                 {T.room.queue}
               </Link>
             </div>
-            {stats ? (
-              <div className="flex flex-col gap-1 text-sm">
-                <p className="text-muted-foreground">
-                  {fill(T.room.peak, {
-                    n: num.format(stats.peak),
-                    time: stats.peakAt ? clock.format(new Date(stats.peakAt)) : '–',
-                  })}
-                </p>
-                {stats.overflow > 0 ? (
-                  <p className="text-destructive" role="status">
-                    {fill(T.room.overflow, {
-                      n: num.format(stats.overflow),
-                      time: stats.firstOverflowAt ? clock.format(new Date(stats.firstOverflowAt)) : '–',
-                    })}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+            {stats ? <RoomStatsSummary stats={stats} locale={locale} timeZone={timeZone} t={t} /> : null}
             <ChatRoomPanel
               fixtureId={fixtureId}
               title={room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`}
