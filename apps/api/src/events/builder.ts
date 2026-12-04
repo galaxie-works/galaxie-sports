@@ -710,12 +710,20 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
           ['away', awayId],
         ] as const) {
           const own = choice.sides[side];
-          if (own.rules.league)
-            standings[side] = fanTagStanding(
-              own.table.map((s) => ({ teamId: s.participantId, points: s.points, played: s.played })),
-              own.rules.league,
-              teamId,
-            );
+          if (!own.rules.league) continue;
+          const ownTable = own.table.map((s) => ({
+            teamId: s.participantId,
+            points: s.points,
+            played: s.played,
+          }));
+          standings[side] = fanTagStanding(ownTable, own.rules.league, teamId);
+          // a mesma régua de distância dos jogos dentro da conferência, cada lado na sua tabela
+          salienceBefore[side] = salienceStanding(
+            ownTable,
+            own.rules.league,
+            teamId,
+            own.rules.standings.points,
+          );
         }
         stakes.push(...crossTableStakes(choice.sides, homeId, awayId));
       }

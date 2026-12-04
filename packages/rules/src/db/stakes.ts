@@ -27,6 +27,7 @@ import {
   phaseResults,
   pickLeagueTable,
   roundWithin,
+  type LeagueSideTable,
 } from '../stakes/league-table.js';
 import { titleChaseSides, titleChaseStakes } from '../stakes/titles.js';
 
@@ -397,6 +398,38 @@ function isFinishedWithScore(core: StakesEventRef): boolean {
   );
 }
 
+/**
+ * Contexto de pontos corridos de uma partida entre tabelas paralelas: cada time com a posição, os jogos e a
+ * régua de distância (saliência) da própria tabela.
+ */
+function crossTableContext(
+  sides: { home: LeagueSideTable<StandingRow>; away: LeagueSideTable<StandingRow> },
+  core: StakesEventRef,
+): LeagueContext {
+  const of = (side: 'home' | 'away', id: string) => {
+    const { rules, table } = sides[side];
+    const input = table.map((r) => ({ teamId: r.participantId, points: r.points, played: r.played }));
+    const row = table.find((r) => r.participantId === id)!;
+    const league = rules.league!;
+    return {
+      row: { teamId: id, rank: row.rank, points: row.points, played: row.played },
+      remaining: league.matchesPerTeam === null ? null : league.matchesPerTeam - row.played,
+      standing: fanTagStanding(input, league, id),
+      salience: salienceStanding(input, league, id, rules.standings.points),
+    };
+  };
+  const home = of('home', core.home.id);
+  const away = of('away', core.away.id);
+  return {
+    group: `${sides.home.table[0]!.group} / ${sides.away.table[0]!.group}`,
+    rows: [home.row, away.row],
+    teams: sides.home.table.length,
+    remaining: { home: home.remaining, away: away.remaining },
+    standings: { home: home.standing, away: away.standing },
+    salience: { home: home.salience, away: away.salience },
+  };
+}
+
 async function leagueContext(
   db: Database,
   core: StakesEventRef,
@@ -422,7 +455,8 @@ async function leagueContext(
     // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela, jogo por vir
     if (choice.sides && !isFinishedWithScore(core)) {
       const stakes = crossTableStakes(choice.sides, core.home.id, core.away.id);
-      if (stakes.length) return { stakes, rules: choice.rules };
+      if (stakes.length)
+        return { stakes, rules: choice.rules, league: crossTableContext(choice.sides, core) };
     }
     return { stakes: [], rules: choice.rules, reason: choice.reason };
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '../config/loader.js';
+import { salienceStanding, salientStakes } from './salience.js';
 import {
   crossTableStakes,
   finishedTableBlocker,
@@ -142,6 +143,31 @@ describe('crossTableStakes: partida entre conferências, cada lado na sua tabela
     const codes = crossTableStakes(c.sides!, 'E6', 'W11').map((s) => [s.team, s.code]);
     expect(codes).toContainEqual(['home', 'qualifies_for_playoffs']);
     expect(codes.filter(([t]) => t === 'away').map(([, code]) => code)).toContain('can_qualify_for_play_in');
+  });
+
+  it('a régua de distância de cada conferência corta a mera possibilidade de quem está longe', async () => {
+    const nba = await loadCompetitionRules('nba', { season: 2026 });
+    const conf = (prefix: 'E' | 'W', wins: (i: number) => number) =>
+      Array.from({ length: 15 }, (_, i) => ({
+        group: `${prefix === 'E' ? 'Eastern' : 'Western'} Conference`,
+        participantId: `${prefix}${i + 1}`,
+        rank: i + 1,
+        played: 72,
+        points: wins(i),
+      }));
+    // 10 jogos para o fim: o 11º do Leste a 10 vitórias do 6º
+    const all = [...conf('E', (i) => 50 - i * 2), ...conf('W', (i) => 50 - i * 2)];
+    const c = pickLeagueTable(nba, regular('Regular Season'), all, 'E11', 'W1');
+    const stakes = crossTableStakes(c.sides!, 'E11', 'W1');
+    const own = c.sides!.home;
+    const input = own.table.map((r) => ({ teamId: r.participantId, points: r.points, played: r.played }));
+    const salience = {
+      home: salienceStanding(input, own.rules.league!, 'E11', own.rules.standings.points),
+    };
+    const far = (list: readonly { team: string; code: string }[]) =>
+      list.filter((s) => s.team === 'home' && s.code === 'can_qualify_for_playoffs');
+    expect(far(stakes)).toHaveLength(1);
+    expect(far(salientStakes(stakes, salience))).toHaveLength(0);
   });
 
   it('tabela que não conta o jogo de fora (sem cross_group_matches): sem lados', async () => {
