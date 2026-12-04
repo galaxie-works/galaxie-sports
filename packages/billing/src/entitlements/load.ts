@@ -5,6 +5,7 @@ import {
   moduleTrial,
   organization,
   tenant,
+  tenantCoverageCountry,
   tenantModuleLimit,
   tenantOverride,
   wallet,
@@ -41,13 +42,16 @@ export async function loadEntitlementInputs(
       catalogVersion: tenant.catalogVersion,
       capacityTier: sql<string | null>`coalesce(${organization.capacityTier}, ${tenant.capacityTier})`,
       organizationId: tenant.organizationId,
+      coverage: tenant.coverage,
+      coverageExtraCountries: tenant.coverageExtraCountries,
     })
     .from(tenant)
     .leftJoin(organization, eq(organization.id, tenant.organizationId))
     .where(eq(tenant.id, tenantId))
     .limit(1);
   if (!t) return null;
-  const [moduleLimits, overrides, wallets, moduleTrials] = await Promise.all([
+  const { coverage, coverageExtraCountries, ...tenantRow } = t;
+  const [moduleLimits, overrides, wallets, moduleTrials, coverageCountries] = await Promise.all([
     db
       .select({ key: tenantModuleLimit.key, value: tenantModuleLimit.value })
       .from(tenantModuleLimit)
@@ -80,13 +84,25 @@ export async function loadEntitlementInputs(
       .select({ module: moduleTrial.module, endsAt: moduleTrial.endsAt })
       .from(moduleTrial)
       .where(and(eq(moduleTrial.tenantId, tenantId), gt(moduleTrial.endsAt, now))),
+    // países do pacote de país (#1763): só interessam ao tenant com cobertura definida
+    coverage === null
+      ? Promise.resolve([])
+      : db
+          .select({
+            sport: tenantCoverageCountry.sport,
+            countryCode: tenantCoverageCountry.countryCode,
+            createdAt: tenantCoverageCountry.createdAt,
+          })
+          .from(tenantCoverageCountry)
+          .where(eq(tenantCoverageCountry.tenantId, tenantId)),
   ]);
   return {
-    tenant: { ...t, capacityTier: (t.capacityTier ?? null) as CapacityTier | null },
+    tenant: { ...tenantRow, capacityTier: (tenantRow.capacityTier ?? null) as CapacityTier | null },
     moduleLimits,
     overrides,
     wallet: wallets[0] ?? null,
     moduleTrials,
+    coverage: { packages: coverage, extraCountries: coverageExtraCountries, countries: coverageCountries },
   };
 }
 

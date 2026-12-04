@@ -1,0 +1,148 @@
+# Pacotes de cobertura do catálogo comercial (#1763, épico #1136): de ONDE vêm os dados que o cliente recebe (esporte,
+# país da liga, região). O plano diz O QUE ele recebe (módulos, faixas); a cobertura diz de onde. O assinante escolhe o
+# plano e soma pacotes como itens à parte da assinatura. Liga avulsa não é pacote: só por contrato, com a exceção
+# `competition_grant` (billing.tenant_override).
+#
+# Preço não mora aqui: o repositório é público. Os valores ficam em Ajustes > Planos e preços (billing.price, item_kind
+# `addon`, chave `coverage.<pacote>`).
+#
+# País de COBERTURA é o país da liga (core.competition.country_code). Não confundir com o país do onde assistir
+# (`where_to_watch.markets`, o país do torcedor): nomes diferentes no catálogo e na tela.
+#
+# Tenant sem cobertura definida (api.tenant.coverage nulo, todo tenant anterior a este arquivo) continua vendo tudo, como
+# a lista vazia de esportes e mercados: o contrato da API só ganha, nunca perde.
+#
+# Campos de cada pacote (chave `<esporte>.<nome>` ou `sport.<esporte>`, em snake_case depois do ponto):
+#   name                    nome comercial exibido
+#   sport                   esporte (slug de core.sport) que o pacote cobre
+#   kind                    country   o cliente escolhe os países (api.tenant_coverage_country); um item por país
+#                           region    recorte pronto de países e confederações
+#                           sport     o esporte inteiro (todas as competições dele)
+#   domesticCountries       países de liga cujas competições domésticas entram (ISO2 da api-sports, como GB-ENG)
+#   domesticConfederations  confederações cujos membros têm as competições domésticas incluídas
+#   internationalScopes     escopos das copas internacionais que entram (config/geo/competition-scope.yaml):
+#                           continental_clubs, national_teams, world_clubs. No pacote `country`, valem as copas da
+#                           confederação do país escolhido; no `region`, as das `confederations` abaixo
+#   confederations          confederações das copas internacionais do pacote `region` (FIFA = as globais)
+#   include / exclude       competições (slug) somadas ou tiradas à mão do recorte acima
+#   selfService             o cliente compra sozinho, pela loja (false = só por contrato)
+
+packages:
+  # ── futebol ──
+  # País: todas as ligas e copas nacionais do país escolhido + as copas continentais de clubes do continente dele
+  # (Brasil leva Séries A a D, Copa do Brasil, estaduais, Libertadores, Sul-Americana e Recopa). O Core Data já inclui
+  # um país; os extras são a quantidade do item na assinatura.
+  football.country:
+    name: Football country
+    sport: football
+    kind: country
+    internationalScopes: [continental_clubs]
+    selfService: true
+
+  football.south_america:
+    name: South America
+    sport: football
+    kind: region
+    domesticConfederations: [CONMEBOL]
+    confederations: [CONMEBOL]
+    internationalScopes: [continental_clubs, national_teams]
+    selfService: true
+
+  football.europe_top5:
+    name: Europe Top 5 + UEFA
+    sport: football
+    kind: region
+    domesticCountries: [GB-ENG, ES, IT, DE, FR]
+    confederations: [UEFA]
+    internationalScopes: [continental_clubs, national_teams]
+    selfService: true
+
+  football.north_central_america:
+    name: North and Central America
+    sport: football
+    kind: region
+    domesticConfederations: [CONCACAF]
+    confederations: [CONCACAF]
+    internationalScopes: [continental_clubs, national_teams]
+    selfService: true
+
+  # Só as copas da confederação, sem as ligas nacionais
+  football.uefa:
+    name: UEFA competitions
+    sport: football
+    kind: region
+    confederations: [UEFA]
+    internationalScopes: [continental_clubs, national_teams]
+    selfService: true
+
+  football.conmebol:
+    name: CONMEBOL competitions
+    sport: football
+    kind: region
+    confederations: [CONMEBOL]
+    internationalScopes: [continental_clubs, national_teams]
+    selfService: true
+
+  # Futebol do mundo todo: todas as competições do esporte
+  football.world:
+    name: World football
+    sport: football
+    kind: sport
+    selfService: true
+
+  # ── outros esportes: o esporte inteiro ──
+  sport.basketball:
+    name: Basketball
+    sport: basketball
+    kind: sport
+    selfService: true
+  sport.nba:
+    name: NBA
+    sport: nba
+    kind: sport
+    selfService: true
+  sport.volleyball:
+    name: Volleyball
+    sport: volleyball
+    kind: sport
+    selfService: true
+  sport.formula_1:
+    name: Formula 1
+    sport: formula-1
+    kind: sport
+    selfService: true
+  sport.mma:
+    name: MMA
+    sport: mma
+    kind: sport
+    selfService: true
+  sport.american_football:
+    name: American football
+    sport: american-football
+    kind: sport
+    selfService: true
+  sport.baseball:
+    name: Baseball
+    sport: baseball
+    kind: sport
+    selfService: true
+  sport.hockey:
+    name: Hockey
+    sport: hockey
+    kind: sport
+    selfService: true
+  sport.handball:
+    name: Handball
+    sport: handball
+    kind: sport
+    selfService: true
+  sport.rugby:
+    name: Rugby
+    sport: rugby
+    kind: sport
+    selfService: true
+  sport.afl:
+    name: Australian football
+    sport: afl
+    kind: sport
+    selfService: true

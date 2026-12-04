@@ -91,10 +91,18 @@ export const price = billing.table(
 );
 
 /**
- * Tipos de exceção: liga um módulo fora do plano, tira um módulo, fixa uma faixa, soma unidades de um add-on ou liga
- * uma feature. Toda exceção tem motivo, autor e validade (para não virar "o normal").
+ * Tipos de exceção: liga um módulo fora do plano, tira um módulo, fixa uma faixa, soma unidades de um add-on, liga
+ * uma feature ou soma uma liga avulsa à cobertura (`competition_grant`, chave `<esporte>/<slug>`, só por contrato,
+ * #1763). Toda exceção tem motivo, autor e validade (para não virar "o normal").
  */
-export const OVERRIDE_KINDS = ['module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant'] as const;
+export const OVERRIDE_KINDS = [
+  'module_grant',
+  'module_revoke',
+  'tier',
+  'addon',
+  'feature_grant',
+  'competition_grant',
+] as const;
 export type OverrideKind = (typeof OVERRIDE_KINDS)[number];
 
 /** O que um tenant tem a mais ou a menos que o catálogo, por acordo. */
@@ -106,7 +114,7 @@ export const tenantOverride = billing.table(
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
     kind: text('kind').$type<OverrideKind>().notNull(),
-    /** Módulo, faixa (`modulo.faixa`), add-on ou feature, conforme `kind`. */
+    /** Módulo, faixa (`modulo.faixa`), add-on, feature ou competição (`<esporte>/<slug>`), conforme `kind`. */
     key: text('key').notNull(),
     /** Valor da faixa (`tier`) ou unidades do add-on (`addon`); null nos outros tipos. */
     value: integer('value'),
@@ -122,7 +130,7 @@ export const tenantOverride = billing.table(
   (t) => [
     check(
       'tenant_override_kind',
-      sql`${t.kind} in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant')`,
+      sql`${t.kind} in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant', 'competition_grant')`,
     ),
     check(
       'tenant_override_value',
