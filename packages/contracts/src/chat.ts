@@ -211,6 +211,17 @@ export const ChatFeed = z
           'Os últimos lotes da sala (até 8 s), do mais antigo para o mais novo. O cliente aplica os de número maior ' +
           'que o último que viu; época diferente ou buraco antes do primeiro: relê a sala pelo GET.',
       }),
+      removed: z.array(z.uuid()).meta({
+        description:
+          'Mensagens da sala tiradas do ar (moderação ou Perfil excluído) entre as mais novas: o cliente tira da tela, ' +
+          'como no `chat.removed` do stream. Os lotes já vêm sem elas.',
+      }),
+      // CommunityPoll (community-polls.ts) importa communities.ts, que importa este arquivo: o ciclo fica de fora
+      polls: z.array(z.looseObject({ id: z.uuid() })).meta({
+        description:
+          'Enquetes da sala (#984) no formato `CommunityPoll`, as 5 mais novas, sem o voto de ninguém ' +
+          '(`my_option_id` null): a lista troca, como o `chat.polls` da abertura do stream.',
+      }),
       reactions: ChatReactionCounts,
       game_messages: z
         .array(ChatGameMessage)

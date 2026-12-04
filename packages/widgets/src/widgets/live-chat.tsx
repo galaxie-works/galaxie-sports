@@ -15,6 +15,7 @@ import {
   maxReactionTotals,
   mergeChatMessages,
   mergeChatPolls,
+  replaceChatPolls,
   mergeGameMessages,
   parseSse,
   safeImageUrl,
@@ -257,6 +258,11 @@ function LiveChatRoom({
         // se o torcedor entrar, o stream emenda daqui (Last-Event-ID) em vez de pular o que veio no meio
         if (step.last) lastIdRef.current = `${step.last.epoch}-${step.last.id}`;
         if (step.reread) retryRoom();
+        // tirada do ar depois de entregue (moderação): sai da tela, como o `chat.removed` do stream
+        const gone = new Set((feed.removed ?? []).filter((id): id is string => typeof id === 'string'));
+        if (gone.size)
+          setMessages((cur) => (cur.some((m) => gone.has(m.id)) ? cur.filter((m) => !gone.has(m.id)) : cur));
+        if (Array.isArray(feed.polls)) setPolls((cur) => replaceChatPolls(cur, feed.polls!));
         if (step.apply.length) {
           const batch = step.apply.flatMap((b) => b.messages);
           setHeld((cur) =>

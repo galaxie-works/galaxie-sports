@@ -61,6 +61,7 @@ import {
   acceptGuidelines,
   ensureRoom,
   insertMessage,
+  hiddenMessageIds,
   lastSentAt,
   patchRoom,
   readRoom,
@@ -124,6 +125,8 @@ const FEED_BATCHES = 8;
 const FEED_MAX_AGE_S = 2;
 const feedPath = (tenantId: string, fixtureId: string) =>
   `/v1/chat/rooms/${fixtureId}/feed?tenant=${tenantId}`;
+/** Mensagens mais novas da sala que o feed confere: as 200 que o widget guarda na tela, com folga. */
+const FEED_REMOVED_WINDOW = 300;
 
 /** Valores efetivos da sala: a sala, senão o cliente, senão a Galaxie. */
 function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSettingsValues) {
@@ -386,10 +389,20 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
               return [];
             })
         : [];
-      const [game, totals] = await Promise.all([
+      // o lote no Valkey guarda a mensagem como saiu: a que a moderação tirou do ar depois não volta pelo feed, e a
+      // lista `removed` tira da tela de quem já leu (o feed não tem o `chat.removed` do stream)
+      const batchIds = batches.flatMap((b) =>
+        (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
+      );
+      const [game, totals, removed, polls] = await Promise.all([
         gameMessages(db(), fixtureId),
         reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+        // sem a conferência o feed falha (sem cache) em vez de mandar o que pode ter saído do ar
+        room ? hiddenMessageIds(db(), tenantId, room.id, batchIds, FEED_REMOVED_WINDOW) : Promise.resolve([]),
+        // enquetes da sala (#984), sem o voto de ninguém: a mesma lista da abertura do stream
+        show ? cachedPolls(`${tenantId}:${fixtureId}`).catch(() => []) : Promise.resolve([]),
       ]);
+      const gone = new Set(removed);
       reply
         .header('cache-control', `public, max-age=${FEED_MAX_AGE_S}, s-maxage=${FEED_MAX_AGE_S}`)
         .header('x-robots-tag', 'noindex, nofollow')
@@ -404,8 +417,12 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           batches: batches.map((b) => ({
             id: formatCursor(b),
             ...(b.crowd ? { crowd: true, omitted: b.omitted ?? 0 } : {}),
-            messages: b.messages as ChatFeed['data']['batches'][number]['messages'],
+            messages: (b.messages as ChatFeed['data']['batches'][number]['messages']).filter(
+              (m) => !gone.has(m.id),
+            ),
           })),
+          removed,
+          polls: polls as ChatFeed['data']['polls'],
           reactions: totals,
           game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         },

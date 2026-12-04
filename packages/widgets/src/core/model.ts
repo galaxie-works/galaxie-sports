@@ -5907,6 +5907,10 @@ export interface GsChatFeed {
   fixture_id: string;
   state: GsChatRoomState;
   batches: GsChatFeedBatch[];
+  /** Tiradas do ar entre as mais novas da sala: saem da tela (o `chat.removed` do stream). */
+  removed?: string[];
+  /** Enquetes da sala, sem o voto de ninguém: a lista troca (o `chat.polls` do stream). */
+  polls?: GsChatPoll[];
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
 }
@@ -6099,6 +6103,18 @@ export function mergeChatPolls(
   return [...byId.values()]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, GS_CHAT_POLLS_MAX);
+}
+
+/**
+ * Lista de enquetes do feed (#978): troca a lista (a que saiu da sala some), mas a cópia mais nova de cada enquete
+ * fica (a cópia do feed guardada na borda pode ser mais velha que a que o voto já mostrou).
+ */
+export function replaceChatPolls(current: GsChatPoll[], incoming: GsChatPoll[]): GsChatPoll[] {
+  const ids = new Set(incoming.flatMap((p) => (p && typeof p.id === 'string' ? [p.id] : [])));
+  return mergeChatPolls(
+    current.filter((p) => ids.has(p.id)),
+    incoming,
+  );
 }
 
 /** A enquete que a sala mostra: a aberta mais nova, senão a mais nova (com o resultado). */

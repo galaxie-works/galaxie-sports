@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_THEMES,
   chatFeedStep,
+  replaceChatPolls,
   chatRetryMs,
   chatSponsorColor,
   currentChatPoll,
@@ -669,6 +670,47 @@ describe('chat ao vivo: feed cacheável (#978)', () => {
       'gs_pk_test_site',
     );
     expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+  });
+
+  it('o feed traz as enquetes da sala e tira da tela a mensagem que a moderação tirou do ar', async () => {
+    let reads = 0;
+    const feed = (): GsChatFeed => {
+      reads += 1;
+      return reads === 1
+        ? {
+            fixture_id: FIXTURE,
+            state: 'open',
+            batches: [b('5-1', m2)],
+            removed: [],
+            polls: [poll()],
+            reactions: {},
+            game_messages: [],
+          }
+        : {
+            fixture_id: FIXTURE,
+            state: 'open',
+            batches: [b('5-1')],
+            removed: [m2.id],
+            polls: [poll({ open: false, total_votes: 4 })],
+            reactions: {},
+            game_messages: [],
+          };
+    };
+    const { fetchImpl } = api({ room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }), feed });
+    setup(fetchImpl as unknown as typeof fetch, { token: null });
+    await screen.findByText('pelo cache');
+    expect(await screen.findByText('Quem marca primeiro?')).toBeTruthy();
+    // a próxima leitura (2 s): a mensagem sai e a enquete troca pela cópia nova
+    await waitFor(() => expect(screen.queryByText('pelo cache')).toBeNull(), { timeout: 4_000 });
+    expect(reads).toBeGreaterThan(1);
+    expect(screen.getByText('Quem marca primeiro?')).toBeTruthy();
+  });
+
+  it('replaceChatPolls: a lista troca, mas a cópia mais nova de cada enquete fica', () => {
+    const newer = poll({ total_votes: 9 });
+    const gone = poll({ id: '0190f000-0000-7000-8000-0000000000f2' });
+    expect(replaceChatPolls([newer, gone], [poll({ total_votes: 3 })])).toEqual([newer]);
+    expect(replaceChatPolls([gone], [])).toEqual([]);
   });
 
   it('com a sessão do torcedor, fica no stream mesmo com o feed na sala', async () => {

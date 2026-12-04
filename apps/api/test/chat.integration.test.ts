@@ -256,6 +256,33 @@ describe('Chat ao vivo: salas (#959)', () => {
     expect(body.batches[0].messages.map((m: { body: string }) => m.body)).toEqual(['pelo cache']);
     // nada de quem lê na resposta (a mesma para todos no cache)
     expect(JSON.stringify(body)).not.toContain(a.key);
+    expect(body.removed).toEqual([]);
+    expect(body.polls).toEqual([]);
+
+    // a moderação tira do ar depois de entregue: o lote guardado não republica, e `removed` tira da tela de quem leu
+    const [sent] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'hidden' where body = 'pelo cache' returning id`,
+    );
+    const afterHide = (await feed()).json().data;
+    expect(afterHide.batches[0].messages).toEqual([]);
+    expect(afterHide.removed).toEqual([sent!.id]);
+
+    // enquete da sala (#984): vem no feed, sem o voto de ninguém
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/polls',
+      headers: { 'x-galaxie-key': a.key },
+      payload: { fixture_id: fixture, question: 'Quem marca primeiro?', options: ['Time X', 'Time Y'] },
+    });
+    expect(created.statusCode).toBe(201);
+    // a lista de enquetes da abertura fica 1 s em memória
+    let withPoll = (await feed()).json().data;
+    for (let i = 0; i < 30 && withPoll.polls.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      withPoll = (await feed()).json().data;
+    }
+    expect(withPoll.polls).toHaveLength(1);
+    expect(withPoll.polls[0]).toMatchObject({ id: created.json().data.id, open: true, my_option_id: null });
 
     // a chave de outro tenant não lê o feed deste, e o erro não fica no cache
     const wrong = await app.inject({ method: 'GET', url: feedUrl, headers: { 'x-galaxie-key': b.key } });
