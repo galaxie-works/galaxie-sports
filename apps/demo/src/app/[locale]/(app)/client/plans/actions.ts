@@ -364,6 +364,7 @@ export const changeCoveragePackageAction = withStaffAudit(
         requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
       });
       for (const path of PATHS) revalidatePath(path);
+      if (done.pendingPayment) return fail(c.pendingPayment);
       return { ok: true, effectiveAt: done.effectiveAt.toISOString() };
     } catch (err) {
       if (err instanceof CoverageChangeError) return fail(c.errors[err.code]);

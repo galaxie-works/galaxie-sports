@@ -241,6 +241,8 @@ export default defineMessages(
         added:
           'Pacote comprado. A cobrança proporcional sai agora e a cobertura muda quando o Stripe confirmar.',
         removed: 'O pacote sai em {date}, no fim do ciclo.',
+        pendingPayment:
+          'O pagamento do pacote não passou e ele não entrou. Confira o cartão da assinatura e tente de novo.',
         errors: {
           no_country_package: 'O catálogo não tem pacote de país.',
           too_many: 'Mais países do que o plano e os pacotes cobrem.',
@@ -1477,6 +1479,8 @@ export default defineMessages(
           added:
             'Package bought. The prorated charge goes out now and coverage changes once Stripe confirms.',
           removed: 'The package leaves on {date}, at the end of the cycle.',
+          pendingPayment:
+            "The package payment didn't go through, so it wasn't added. Check the subscription card and try again.",
           errors: {
             no_country_package: 'The catalog has no country package.',
             too_many: 'More countries than the plan and packages cover.',
@@ -2721,6 +2725,8 @@ export default defineMessages(
           added:
             'Paquete comprado. El cobro proporcional sale ahora y la cobertura cambia cuando Stripe confirme.',
           removed: 'El paquete sale el {date}, al fin del ciclo.',
+          pendingPayment:
+            'El pago del paquete no pasó y no se agregó. Revisá la tarjeta de la suscripción y probá de nuevo.',
           errors: {
             no_country_package: 'El catálogo no tiene paquete de país.',
             too_many: 'Más países de los que cubren el plan y los paquetes.',

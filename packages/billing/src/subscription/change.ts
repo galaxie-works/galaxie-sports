@@ -243,6 +243,8 @@ async function planChange(
       const item = current.find((c) => c.stripePriceId === r.stripePriceId)!;
       items.set(`items[${n}][id]`, item.stripeItemId);
       items.set(`items[${n}][price]`, priceId);
+      // trocar o preço volta a quantidade a 1 no Stripe: o pacote de país leva a que já tem
+      items.set(`items[${n}][quantity]`, String(item.quantity ?? 1));
       n++;
     }
   }

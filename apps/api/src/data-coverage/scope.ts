@@ -13,7 +13,7 @@ import {
 } from '@galaxie/billing';
 import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
 import { problems } from '../errors.js';
-import { UUID_RE } from '../util.js';
+import { UUID_RE, uuidArray } from '../util.js';
 
 /**
  * Guarda da cobertura por pacotes (#1763, fase 2): de quais competições o tenant recebe dados. O escopo vem dos direitos
@@ -226,7 +226,7 @@ export function teamInCompetitionsCond(
 ): SQL {
   return sql`exists (select 1 from core.event_participant ep join core.event e on e.id = ep.event_id
                      where ep.participant_id = ${participantId}
-                       and e.competition_id = any(${competitionIds as string[]}::uuid[]))`;
+                       and e.competition_id = any(${uuidArray(competitionIds)}))`;
 }
 
 /**
@@ -247,13 +247,13 @@ export async function filterSearchHits<H extends { result: { type: string; id: s
   const [eventRows, teamRows] = await Promise.all([
     eventIds.length
       ? db.execute<{ id: string }>(
-          sql`select id from core.event where id = any(${eventIds}::uuid[])
-                and competition_id = any(${covered as string[]}::uuid[])`,
+          sql`select id from core.event where id = any(${uuidArray(eventIds)})
+                and competition_id = any(${uuidArray(covered)})`,
         )
       : Promise.resolve([] as { id: string }[]),
     teamIds.length
       ? db.execute<{ id: string }>(
-          sql`select p.id from core.participant p where p.id = any(${teamIds}::uuid[])
+          sql`select p.id from core.participant p where p.id = any(${uuidArray(teamIds)})
                 and ${teamInCompetitionsCond(sql`p.id`, covered)}`,
         )
       : Promise.resolve([] as { id: string }[]),

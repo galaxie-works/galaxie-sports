@@ -38,6 +38,8 @@ export interface CoverageChangeResult {
   pkg: string;
   /** Quando vale: agora (adicionar) ou no fim do ciclo (remover). */
   effectiveAt: Date;
+  /** Compra presa à espera do pagamento (cartão recusado ou 3DS): nada muda e a troca do ciclo não é gasta. */
+  pendingPayment: boolean;
 }
 
 interface ScheduleItem {
@@ -178,6 +180,7 @@ export async function changeCoveragePackage(
     const existing = items.find((i) => i.itemKind === 'addon' && i.itemKey === itemKey);
     const end = periodEnd(sub);
     const idem = `galaxie-coverage-${sub.id}-${input.action}-${input.pkg}-${end ?? 0}`;
+    let pendingPayment = false;
 
     if (input.action === 'add') {
       const form = new URLSearchParams();
@@ -219,6 +222,10 @@ export async function changeCoveragePackage(
           ...opts,
         });
       }
+      // sem pagamento o Stripe guarda a compra como pendente e não muda a assinatura: a trava do ciclo só vale para a
+      // compra paga, senão a marca ficaria sem pacote e sem poder tentar de novo até a renovação
+      const after = await getSubscription(secretKey, sub.id, options.fetchImpl);
+      pendingPayment = Boolean(after.pending_update);
     } else {
       if (!existing)
         throw new CoverageChangeError('not_subscribed', `O pacote ${input.pkg} não está na assinatura.`);
@@ -266,7 +273,7 @@ export async function changeCoveragePackage(
     }
 
     // uma troca por ciclo
-    if (end) {
+    if (end && !pendingPayment) {
       const meta = new URLSearchParams();
       meta.set(`metadata[${COVERAGE_LOCK_METADATA}]`, String(end));
       await stripeCall(secretKey, 'POST', `/subscriptions/${encodeURIComponent(sub.id)}`, {
@@ -279,6 +286,7 @@ export async function changeCoveragePackage(
       action: input.action,
       pkg: input.pkg,
       effectiveAt: input.action === 'add' || !end ? now : new Date(end * 1000),
+      pendingPayment,
     };
   });
 }

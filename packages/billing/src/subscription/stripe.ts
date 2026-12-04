@@ -132,6 +132,8 @@ export interface StripeSubscription {
   cancel_at_period_end?: boolean;
   /** Agenda presa à assinatura (descida para o fim do ciclo, #1737; pacote de cobertura a sair, #1763). */
   schedule?: string | null;
+  /** Mudança presa à espera do pagamento (`payment_behavior=pending_if_incomplete`); some quando paga ou expira. */
+  pending_update?: { expires_at?: number } | null;
   canceled_at?: number | null;
   cancellation_details?: { reason?: string | null } | null;
   metadata?: Record<string, string> | null;

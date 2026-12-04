@@ -5,7 +5,7 @@ import type { EventStatus } from '@galaxie/contracts';
 import { competition, event, type Database } from '@galaxie/db';
 import { assertSport } from '../auth/authenticator.js';
 import { problems } from '../errors.js';
-import { decodeCursor, encodeCursor, UUID_RE } from '../util.js';
+import { decodeCursor, encodeCursor, UUID_RE, uuidArray } from '../util.js';
 
 // status em andamento e "ao vivo de verdade": a mesma regra do resumo pré-calculado da home (@galaxie/explore)
 export { actuallyLiveCond, IN_PLAY, SUSPENDED_LIVE_GRACE_MS } from '@galaxie/explore';
@@ -57,7 +57,7 @@ export function competitionCond(idOrSlug: string): SQL {
 
 /** Eventos das competições da cobertura (#1763): um parâmetro só (array), nunca uma lista de ids no SQL. */
 export function competitionsCond(ids: readonly string[]): SQL {
-  return sql`${event.competitionId} = any(${ids as string[]}::uuid[])`;
+  return sql`${event.competitionId} = any(${uuidArray(ids)})`;
 }
 
 export function filterConds(f: EventFilters): SQL[] {

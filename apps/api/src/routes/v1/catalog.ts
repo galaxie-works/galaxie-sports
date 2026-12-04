@@ -52,6 +52,7 @@ import {
   logoSource,
   parseInput,
   UUID_RE,
+  uuidArray,
 } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
 import { enrichRaceStandings } from '../../events/race-standings.js';
@@ -189,7 +190,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       load: async () => {
         const db = requireDb(ctx);
         const conds: SQL[] = [];
-        if (covered) conds.push(sql`${competition.id} = any(${covered}::uuid[])`);
+        if (covered) conds.push(sql`${competition.id} = any(${uuidArray(covered)})`);
         if (query.sport) conds.push(eq(competition.sport, query.sport));
         if (query.country) conds.push(eq(competition.countryCode, query.country));
         if (query.tier) conds.push(eq(competition.tier, query.tier));
