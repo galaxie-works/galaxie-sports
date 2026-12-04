@@ -266,8 +266,7 @@ const stillChargeable = sql`exists (
 export const RECHARGE_REPLAY_WINDOW_MS = 24 * 60 * 60_000;
 
 const declineReason = (e: unknown) =>
-  (e as StripeRequestError & { code?: string | undefined }).code ??
-  `stripe_${(e as StripeRequestError).status}`;
+  (e as StripeRequestError).code ?? `stripe_${(e as StripeRequestError).status}`;
 
 /**
  * Tentativa que não pode mais cobrar: a que ainda não falou com o Stripe é encerrada na hora; a que já falou fica

@@ -5,8 +5,8 @@
  *
  * Fora de `/internal` de propósito: o proxy da VPS não expõe `/internal` na internet, e é o Stripe que chama.
  *
- * Autenticado pela assinatura do Stripe (`Stripe-Signature`, segredo STRIPE_WEBHOOK_SECRET), não por chave
- * da Galaxie: é o Stripe que chama. O corpo chega cru (a assinatura é do texto exato), e o crédito só entra
+ * Autenticado pela assinatura do Stripe (`Stripe-Signature`, segredo STRIPE_WEBHOOK_SECRET; aceita uma lista
+ * separada por vírgula para a troca do segredo, como o da assinatura), não por chave da Galaxie: é o Stripe que chama. O corpo chega cru (a assinatura é do texto exato), e o crédito só entra
  * com o pagamento confirmado, uma vez por evento (`cosmos.stripe_event`). Sem o segredo, responde 503 e o
  * Stripe tenta de novo depois.
  *
@@ -23,7 +23,7 @@ const BODY_LIMIT = 256 * 1024;
 
 export interface CosmosStripeOptions {
   db?: Database | undefined;
-  /** Segredo do endpoint no Stripe (`whsec_…`); ausente = rota responde 503. */
+  /** Segredo(s) do endpoint no Stripe (`whsec_…`, separados por vírgula); ausente = rota responde 503. */
   webhookSecret?: string | undefined;
   now?: (() => Date) | undefined;
 }
@@ -41,12 +41,16 @@ export async function cosmosStripeRoutes(app: FastifyInstance, options: CosmosSt
     // assinatura do Stripe no lugar da chave (auditoria de rotas em security.test.ts)
     { config: { public: true, signed: 'stripe' }, bodyLimit: BODY_LIMIT },
     async (request, reply) => {
-      const secret = options.webhookSecret?.trim();
-      if (!secret || !options.db) return reply.code(503).send({ error: 'cosmos_stripe_unavailable' });
+      const secrets = (options.webhookSecret ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (secrets.length === 0 || !options.db)
+        return reply.code(503).send({ error: 'cosmos_stripe_unavailable' });
       const raw = typeof request.body === 'string' ? request.body : '';
       const header = request.headers['stripe-signature'];
       const now = options.now?.() ?? new Date();
-      if (!verifyStripeSignature(raw, typeof header === 'string' ? header : undefined, secret, now))
+      if (!verifyStripeSignature(raw, typeof header === 'string' ? header : undefined, secrets, now))
         return reply.code(401).send({ error: 'invalid_signature' });
       const event = parseStripeEvent(raw);
       if (!event) return reply.code(400).send({ error: 'invalid_event' });
