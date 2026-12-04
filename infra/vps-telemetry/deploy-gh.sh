@@ -15,7 +15,7 @@
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
 # healthy. A chave SSH e o known_hosts vêm do workflow.
 #
-# Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_BACKUP,
+# Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_COMMUNITY, TAG_BACKUP,
 # TAG_PROMETHEUS, TAG_GRAFANA), sempre o in-<hash> da entrada dela no SHA (infra/ops/image-hash.sh, a mesma fórmula do
 # docker.yml). DEPLOY_SHA, no mesmo .env, só registra o SHA publicado: não vai para o env de nenhum serviço (env novo
 # recriaria o contêiner). Um SHA anterior aos três projetos continua publicável, para voltar versão: o compose dele tem o
@@ -547,12 +547,15 @@ restore_previous() {
 # Quem saiu do compose e segue no ar sem o grupo da imagem dele ter trocado neste deploy (a retirada falhou num deploy
 # anterior, por exemplo): sai agora. Só imagem nossa que um serviço do compose novo usa (os substitutos já estão no ar,
 # no plano como "igual, fica") e fora dos grupos que falharam (argumentos: as imagens deles). Falhou: avisa, e o
-# deploy seguinte tenta de novo.
+# deploy seguinte tenta de novo. Exceção: imagem de app sem substituto (STANDALONE: o App da Comunidade, #1780), que
+# sai também quando nenhum serviço do compose novo a usa (volta para um SHA de antes dele: o app não fica no ar falando
+# com uma API que não o conhece).
+STANDALONE=" community "
 retire_leftovers() {
   local gone ours=" " s
   for s in "${!SVC_IMAGE[@]}"; do ours+="${SVC_IMAGE[$s]} "; done
   for gone in "${!GONE[@]}"; do
-    case "$ours" in *" ${GONE[$gone]} "*) ;; *) continue ;; esac
+    case "$ours$STANDALONE" in *" ${GONE[$gone]} "*) ;; *) continue ;; esac
     case " $* " in *" ${GONE[$gone]} "*) continue ;; esac
     if ssh "$VPS" "cd $DIR && bash -s -- --retire $gone" < "$HERE/rolling-swap.sh"; then
       unset "GONE[$gone]"
@@ -594,7 +597,7 @@ up_wait() {
 }
 
 # Troca lado a lado (rolling-swap.sh): o antigo só sai com o novo healthy. O worker da fila drena antes de sair.
-side_by_side() { case "$1" in api | webhooks | site | console | demo | worker) return 0 ;; esac; return 1; }
+side_by_side() { case "$1" in api | webhooks | site | console | demo | community | worker) return 0 ;; esac; return 1; }
 
 # Troca um grupo (os serviços da mesma tag), nesta ordem: o live primeiro e sozinho, cópia a cópia (a líder primeiro; a
 # reserva assume enquanto a nova sobe); depois os de recriação simples (ingestor, agents), juntos; por último os lado a
@@ -681,7 +684,7 @@ rollback_group() {
       continue
     fi
     case "$s" in
-      live | api | webhooks | site | console | demo | worker)
+      live | api | webhooks | site | console | demo | community | worker)
         ssh "$VPS" "cd $DIR && export $COMPOSE_BAK && if docker compose config --services </dev/null | grep -qx $s; then \
           bash -s -- $s; else bash -s -- --retire $s; fi" < "$HERE/rolling-swap.sh" ||
           echo "FAIL  $s: a volta para a configuração anterior falhou"
@@ -704,8 +707,8 @@ mark_not_published() {
 }
 
 # live → ingestor/agents → worker (o mesmo grupo: a TAG_INGESTOR, nesta ordem dentro dele) → api/webhooks →
-# site/console (ou demo) → cada imagem do resto → o que não tem imagem nossa
-GROUPS_ORDER=("live ingestor agents worker" "api webhooks" "site console demo" "backup" "prometheus" "grafana")
+# site/console (ou demo) → o App da Comunidade → cada imagem do resto → o que não tem imagem nossa
+GROUPS_ORDER=("live ingestor agents worker" "api webhooks" "site console demo" "community" "backup" "prometheus" "grafana")
 others=""
 for s in $TROCA; do
   case " ${GROUPS_ORDER[*]} " in *" $s "*) ;; *) others+=" $s" ;; esac

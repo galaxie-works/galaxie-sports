@@ -42,6 +42,7 @@ import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
+import { ChatCosmosHost } from './chat/cosmos-host.js';
 import { ChatHighlightFeed } from './chat/highlight-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
@@ -1007,12 +1008,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       },
     });
     // o jogo dentro do chat (#965): gol, cartão vermelho, VAR, início, intervalo e fim viram mensagem da sala
+    // a Cosmos como anfitriã (#1828): destaque nos lances e resumo no intervalo e no fim, nas salas em que o cliente a ligou
+    const cosmosHost = new ChatCosmosHost(options.db, { logger: app.log });
     const gameFeed = new ChatGameFeed(options.db, chatHub, {
       assetsBaseUrl: options.assetsBaseUrl,
       logger: app.log,
+      onWrite: (w) => cosmosHost.handle(w),
     });
     if (app.realtime) app.realtime.subscribe(gameFeed.handle);
     else app.log.warn('chat: tempo real desligado, o jogo não entra no chat');
+    // o resumo da Cosmos no intervalo e no fim roda fora do reconcile: espera o que está em andamento ao desligar
+    app.addHook('onClose', () => cosmosHost.drain());
   }
 
   // pontuador do Palpite (#942): provisório pelo tempo real, definitivo pela varredura (que também cobre o tempo real

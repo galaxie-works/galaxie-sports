@@ -1029,8 +1029,6 @@ const chatRoom = {
     settings: { slow_mode_seconds: 5, strictness: 'standard' as const, max_chars: 280 },
     messages: [chatMessage],
     pinned: null,
-    // destaques do anfitrião (#968 parte 2): lista vazia até o anfitrião destacar uma mensagem
-    highlights: [],
     reactions: { fire: 1204, clap: 380 },
     game_messages: [
       {
@@ -1049,6 +1047,15 @@ const chatRoom = {
         },
         created_at: '2026-11-29T22:24:00.000Z',
         updated_at: '2026-11-29T22:24:00.000Z',
+      },
+    ],
+    highlights: [
+      {
+        id: '0193a8f2-7c41-7d10-9e6b-3f2a1c4d5e66',
+        body: 'Big chance for Palmeiras! Who scores next? Vote in the poll.',
+        host_label: 'Your Brand',
+        minute: 23,
+        created_at: '2026-11-29T22:24:30.000Z',
       },
     ],
   },

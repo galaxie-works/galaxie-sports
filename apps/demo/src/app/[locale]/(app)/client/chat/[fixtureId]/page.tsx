@@ -13,7 +13,7 @@ import { ChatSponsorshipPanel } from '@/components/chat/chat-sponsorship-panel';
 import { ClientArea } from '@/components/client/client-area';
 import { EmptyState } from '@/components/app-shell/empty-state';
 import { loadChatRoom, loadRoomMessages, loadRoomReportData, loadRoomStats } from '@/lib/chat/panel-data';
-import { roomHighlightsAction } from '@/lib/chat/room-highlights';
+import { roomCosmosHostAction, roomHighlightsAction } from '@/lib/chat/room-highlights';
 import { roomPollsAction } from '@/lib/chat/room-polls';
 import { buildRoomReport } from '@/lib/chat/room-report';
 import { RoomStatsSummary } from '@/components/chat/room-stats-summary';
@@ -50,7 +50,7 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           loadRoomStats(ctx.tenant.id, fixtureId),
         ]);
         // o relatório e as enquetes não derrubam a sala: se a leitura falhar, a sala aparece sem eles
-        const [messages, reportData, polls, highlights] = await Promise.all([
+        const [messages, reportData, polls, highlights, cosmos] = await Promise.all([
           room ? loadRoomMessages(ctx.tenant.id, room.roomId) : [],
           room
             ? loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId, allowed(ctx, 'cosmos.view').ok).catch(
@@ -64,6 +64,8 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           roomPollsAction(fixtureId).catch(() => null),
           // destaques do anfitrião (#968)
           roomHighlightsAction(fixtureId).catch(() => null),
+          // a Cosmos como anfitriã nesta sala (#1828)
+          roomCosmosHostAction(fixtureId).catch(() => null),
         ]);
         const title = room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`;
         // patrocínio só desta sala (#985): cadastro do cliente, como os patrocinadores
@@ -118,6 +120,7 @@ async function Room({ fixtureId }: { fixtureId: string }) {
                 initial={highlights}
                 canHost={host}
                 timeZone={timeZone}
+                cosmos={cosmos}
               />
             ) : null}
             {polls ? (

@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         # A entrada de cada imagem (o que o build lê do contexto e muda a imagem) está em infra/ops/image-hash.sh: a pasta
-        # dela, ou, nas três do Node, que copiam a raiz inteira (COPY . ., menos o .dockerignore) mas só leem parte dela,
+        # dela, ou, nas do Node, que copiam a raiz inteira (COPY . ., menos o .dockerignore) mas só leem parte dela,
         # a lista de infra/ops/image-inputs.mjs.
         include:
           - image: api
@@ -64,6 +64,10 @@ jobs:
           - image: demo
             context: .
             file: apps/demo/Dockerfile
+          # App da Comunidade (#1029, #1780): <slug>.community.<domínio>, serviço `community` do compose de apps
+          - image: community
+            context: .
+            file: apps/community/Dockerfile
           - image: backup
             context: infra/backup
             file: infra/backup/Dockerfile
@@ -140,9 +144,9 @@ jobs:
           file: ${{ matrix.file }}
           push: ${{ env.PUBLISH == 'true' }}
           # nos PRs as imagens do Node ficam no Docker local para as checagens de arquivos abaixo
-          load: ${{ env.PUBLISH != 'true' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo') }}
+          load: ${{ env.PUBLISH != 'true' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo' || matrix.image == 'community') }}
           labels: works.galaxie.context-tree=${{ steps.input.outputs.hash }}
-          # as três do Node gravam o hash em GALAXIE_IMAGE_HASH (o /version e o build_info leem dali). Determinístico: a
+          # as do Node gravam o hash em GALAXIE_IMAGE_HASH (o /version e o build_info leem dali). Determinístico: a
           # mesma entrada dá o mesmo valor, e o reaproveitamento acima continua valendo
           build-args: ${{ matrix.context == '.' && format('IMAGE_HASH=in-{0}', steps.input.outputs.hash) || '' }}
           # Só tags do GHCR: com push ligado o Buildx envia TODAS as tags (uma sem registry iria para o Docker Hub).
@@ -176,7 +180,7 @@ jobs:
             console.log("ok:", need.length, "caminhos");'
 
       - name: Hash da entrada dentro da imagem (GALAXIE_IMAGE_HASH)
-        if: env.PUBLISH != 'true' && steps.input.outputs.source == '' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo')
+        if: env.PUBLISH != 'true' && steps.input.outputs.source == '' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo' || matrix.image == 'community')
         env:
           WANT: GALAXIE_IMAGE_HASH=in-${{ steps.input.outputs.hash }}
         run: |
@@ -187,9 +191,9 @@ jobs:
       # O repositório é público e as imagens vão para o GHCR: nenhum .env pode entrar (o .dockerignore exclui **/.env*,
       # menos o .env.example). Segredo só no .env da VPS, em tempo de execução.
       - name: Nenhum .env dentro da imagem
-        if: env.PUBLISH != 'true' && steps.input.outputs.source == '' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo')
+        if: env.PUBLISH != 'true' && steps.input.outputs.source == '' && (matrix.image == 'api' || matrix.image == 'ingestor' || matrix.image == 'demo' || matrix.image == 'community')
         run: |
-          # /srv é o app inteiro nas três imagens; node_modules de terceiros fica de fora (não é código nosso)
+          # /srv é o app inteiro nas imagens do Node; node_modules de terceiros fica de fora (não é código nosso)
           found=$(docker run --rm --entrypoint sh "$IMAGE:$GITHUB_SHA" -c \
             "find /srv -name node_modules -prune -o \( -name .env -o -name '.env.*' \) ! -name .env.example -print")
           if [ -n "$found" ]; then
@@ -425,7 +429,7 @@ jobs:
           out=$(for p in apps dados obs; do SHA=$(git rev-parse HEAD) bash infra/vps-telemetry/deploy-gh.sh --project "$p" --services; done)
           echo "$out"
           got=$(printf '%s\n' "$out" | sed -n 's/.*imagens: //p' | tr ' ' '\n' | sort | tr '\n' ' ')
-          want="api backup demo grafana ingestor prometheus "
+          want="api backup community demo grafana ingestor prometheus "
           [ "$got" = "$want" ] || { echo "::error::imagens do compose ($got) ≠ publicadas pelo docker.yml ($want)"; exit 1; }
 
       - name: Alertas — teste simulado (promtool)

@@ -11,7 +11,13 @@
  */
 import { closePoll, CommunityPollError, createPoll, listPolls, readPoll } from '@galaxie/db/community-polls';
 import { recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
-import { roomPollTemplates, screen, STAFF_SCREEN_LOCALES, type RoomPollTemplate } from '@galaxie/engage';
+import {
+  COSMOS_POLL_PREFIX,
+  roomPollTemplates,
+  screen,
+  STAFF_SCREEN_LOCALES,
+  type RoomPollTemplate,
+} from '@galaxie/engage';
 
 import { pool } from '@/lib/auth/db';
 import { builderDb } from '@/lib/builder/store';
@@ -40,6 +46,8 @@ export interface RoomPollView {
   closesAt: string | null;
   totalVotes: number;
   createdAt: string;
+  /** Lançada pela Cosmos anfitriã (#1828). */
+  byCosmos: boolean;
   options: RoomPollOption[];
 }
 
@@ -93,6 +101,7 @@ const view = (p: Awaited<ReturnType<typeof listPolls>>[number], manOfMatch: stri
   closesAt: p.closesAt?.toISOString() ?? null,
   totalVotes: p.totalVotes,
   createdAt: p.createdAt.toISOString(),
+  byCosmos: p.autoKind?.startsWith(COSMOS_POLL_PREFIX) ?? false,
   options: p.options.map((o) => ({
     id: o.id,
     label: o.label ?? o.personName ?? o.participantName ?? '?',

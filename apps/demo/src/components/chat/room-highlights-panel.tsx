@@ -7,11 +7,14 @@ import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
   postRoomHighlightAction,
   removeRoomHighlightAction,
   roomHighlightsAction,
+  setRoomCosmosHostAction,
+  type RoomCosmosHostView,
   type RoomHighlightView,
 } from '@/lib/chat/room-highlights';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
@@ -29,11 +32,14 @@ export function RoomHighlightsPanel({
   initial,
   canHost,
   timeZone,
+  cosmos,
 }: {
   fixtureId: string;
   initial: RoomHighlightView[];
   canHost: boolean;
   timeZone: string;
+  /** A Cosmos como anfitriã nesta sala (#1828); null quando a leitura falhou. */
+  cosmos: RoomCosmosHostView | null;
 }) {
   const { t } = useI18n();
   const T = t.chatPolls.highlights;
@@ -41,6 +47,9 @@ export function RoomHighlightsPanel({
   const [items, setItems] = useState(initial);
   const [body, setBody] = useState('');
   const [pending, start] = useTransition();
+  const [cosmosMode, setCosmosMode] = useState<'default' | 'on' | 'off'>(
+    cosmos?.room === true ? 'on' : cosmos?.room === false ? 'off' : 'default',
+  );
 
   // uma consulta por vez e nada com a aba escondida, como as enquetes
   useEffect(() => {
@@ -86,6 +95,48 @@ export function RoomHighlightsPanel({
           <FrameDescription>{T.description}</FrameDescription>
         </FrameHeader>
         <div className="flex flex-col gap-6">
+          {cosmos ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`cosmos-host-${fixtureId}`}>{T.cosmos.label}</Label>
+              <Select
+                value={cosmosMode}
+                disabled={!canHost || pending}
+                onValueChange={(v) => {
+                  const next = (v ?? 'default') as typeof cosmosMode;
+                  const before = cosmosMode;
+                  setCosmosMode(next);
+                  start(async () => {
+                    try {
+                      const r = await setRoomCosmosHostAction({
+                        fixtureId,
+                        value: next === 'default' ? null : next === 'on',
+                      });
+                      if (r.ok) toast.success(T.cosmos.saved);
+                      else {
+                        setCosmosMode(before);
+                        toast.error(r.error ?? T.errors.generic);
+                      }
+                    } catch {
+                      setCosmosMode(before);
+                      toast.error(T.errors.generic);
+                    }
+                  });
+                }}
+              >
+                <SelectTrigger id={`cosmos-host-${fixtureId}`} className="w-full sm:w-80">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">
+                    {cosmos.tenantDefault ? T.cosmos.defaultOn : T.cosmos.defaultOff}
+                  </SelectItem>
+                  <SelectItem value="on">{T.cosmos.on}</SelectItem>
+                  <SelectItem value="off">{T.cosmos.off}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{T.cosmos.hint}</p>
+            </div>
+          ) : null}
           {canHost ? (
             <form
               className="flex flex-col gap-2"
@@ -129,6 +180,11 @@ export function RoomHighlightsPanel({
                       <Badge variant="primary-light" radius="full">
                         {h.hostLabel}
                       </Badge>
+                      {h.byCosmos ? (
+                        <Badge variant="info-light" radius="full">
+                          {T.cosmos.badge}
+                        </Badge>
+                      ) : null}
                       <span className="text-xs text-muted-foreground">
                         {h.minute !== null ? `${fill(T.minute, { minute: h.minute })} · ` : ''}
                         {f.time(h.createdAt)}

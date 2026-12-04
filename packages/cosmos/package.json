@@ -26,6 +26,10 @@
     "./moderation-engine": {
       "types": "./dist/moderation-engine.d.ts",
       "default": "./dist/moderation-engine.js"
+    },
+    "./text-check": {
+      "types": "./dist/text-check.d.ts",
+      "default": "./dist/text-check.js"
     }
   },
   "files": [

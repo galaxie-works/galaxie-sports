@@ -6,7 +6,6 @@ import {
   ASSISTANT_FUNCTION,
   ASSISTANT_STREAMERS,
   COSMOS_PROVIDERS,
-  FILE_FUNCTIONS,
   activeFunction,
   defaultModelFor,
   isCosmosError,
@@ -167,18 +166,28 @@ describe('provedor e modelo por função (#1088)', () => {
   });
 
   it('o assistente só salva com provedor que ele sabe chamar; os outros aparecem indisponíveis', async () => {
-    const sem = COSMOS_PROVIDERS.filter((p) => !ASSISTANT_STREAMERS[p]);
-    const com = COSMOS_PROVIDERS.filter((p) => ASSISTANT_STREAMERS[p]);
+    // dado pessoal (#1854): a DeepSeek tem chamador, mas não serve ao assistente
+    const sem = COSMOS_PROVIDERS.filter((p) => !ASSISTANT_STREAMERS[p] || p === 'deepseek');
+    const com = COSMOS_PROVIDERS.filter((p) => ASSISTANT_STREAMERS[p] && p !== 'deepseek');
     const def = { name: ASSISTANT_FUNCTION, minCredits: 0.001, permission: 'cosmos.assistant' };
     for (const provider of sem)
       await expectCode(upsertFunctionDef(db, { ...def, provider }), 'provider_unavailable');
     await upsertFunctionDef(db, { ...def, provider: com[0]! });
     const row = (await listFunctionDefs(db)).find((f) => f.name === ASSISTANT_FUNCTION);
     expect(row?.callable).toEqual(com);
-    // outra função (sem chamador de modelo ainda) não é travada por provedor; as de arquivo têm teste próprio
-    const free = (await listFunctionDefs(db)).find(
-      (f) => f.name !== ASSISTANT_FUNCTION && !FILE_FUNCTIONS.includes(f.name),
-    );
-    expect(free?.callable).toEqual([...COSMOS_PROVIDERS]);
+    // outra função (sem chamador próprio) não é travada por provedor, só pelo dado pessoal (#1854); as de arquivo têm
+    // teste próprio
+    const rows = await listFunctionDefs(db);
+    expect(rows.find((f) => f.name === 'match.text')?.callable).toEqual([
+      'anthropic',
+      'openai',
+      'gemini',
+      'deepseek',
+    ]);
+    expect(rows.find((f) => f.name === 'assistant.data')?.callable).toEqual([
+      'anthropic',
+      'openai',
+      'gemini',
+    ]);
   });
 });

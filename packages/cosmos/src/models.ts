@@ -5,9 +5,21 @@
  */
 import { effectiveModelPrices } from '@galaxie/ai-ledger/pricing';
 import { COSMOS_PROVIDERS, type CosmosProvider } from '@galaxie/db/schema';
-import { AI_PROVIDER_MODEL_PREFIX, defaultModelOf } from '@galaxie/runtime-config';
+import {
+  AI_PROVIDER_MODEL_PREFIX,
+  COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
+  cosmosFunctionHasPersonalData,
+  defaultModelOf,
+  personalDataFallback,
+  providerTakesPersonalData,
+} from '@galaxie/runtime-config';
 
-export { COSMOS_PROVIDERS, type CosmosProvider };
+export {
+  COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
+  COSMOS_PROVIDERS,
+  cosmosFunctionHasPersonalData,
+  type CosmosProvider,
+};
 
 /** Provedor das funções sem escolha. */
 export const COSMOS_DEFAULT_PROVIDER: CosmosProvider = 'anthropic';
@@ -31,6 +43,25 @@ export function resolveFunctionModel(row: {
 }): FunctionModel {
   const provider = row.provider ?? COSMOS_DEFAULT_PROVIDER;
   return { provider, model: row.model?.trim() || defaultModelFor(provider) };
+}
+
+/** A função pode usar o provedor? Função com dado pessoal não usa a DeepSeek (#1854). */
+export const providerAllowedFor = (functionName: string, provider: CosmosProvider): boolean =>
+  !cosmosFunctionHasPersonalData(functionName) || providerTakesPersonalData(provider);
+
+/**
+ * Provedor e modelo que a chamada usa de fato: o gravado, ou, numa função com dado pessoal gravada na DeepSeek (antes
+ * da trava ou direto no banco), a Anthropic ou a OpenAI (a primeira com a chave da Cosmos), no modelo leve padrão.
+ * `replaced` é o provedor gravado que foi trocado.
+ */
+export function functionModelFor(
+  row: { name: string; provider: CosmosProvider | null; model: string | null },
+  env: Record<string, string | undefined> = process.env,
+): FunctionModel & { replaced?: CosmosProvider } {
+  const resolved = resolveFunctionModel(row);
+  if (providerAllowedFor(row.name, resolved.provider)) return resolved;
+  const provider = personalDataFallback((p) => isCosmosProvider(p) && cosmosApiKey(p, env) !== null);
+  return { provider, model: defaultModelFor(provider), replaced: resolved.provider };
 }
 
 const MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,80}$/;
