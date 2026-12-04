@@ -382,7 +382,7 @@ const communityAppSite = {
   primary_color: '#0B5FFF',
   accent_color: null,
   login_url: 'https://www.meuclube.com/login',
-  publishable_key: 'gs_pk_live_Xq3fV9a1c7e2b8d4a60kLmN0pR5sT7uW9yZ2bC4dE6f',
+  publishable_key: 'gs_pk_live_example',
   shop_widget_id: null,
   default_locale: 'pt-BR',
   enabled: true,
