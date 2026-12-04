@@ -55,6 +55,37 @@ describe('resumo da Cosmos anfitriã', () => {
     expect(facts.plays[0]).not.toHaveProperty('cancelled');
   });
 
+  it('fatos: o placar do intervalo sai dos gols válidos do período, não do guardado no apito', () => {
+    // o gol do minuto 30 anulado depois do intervalo; a mensagem do intervalo ainda diz 1x1
+    const f = summaryFacts({
+      moment: 'half_time',
+      home: 'Aurora',
+      away: 'Serra',
+      score: { home: 1, away: 1 },
+      messages,
+    });
+    expect(f.score).toEqual({ home: 1, away: 0 });
+    const allCancelled = [play('goal', { minute: 5, score: { home: 1, away: 0 }, cancelled: true })];
+    expect(
+      summaryFacts({
+        moment: 'half_time',
+        home: null,
+        away: null,
+        score: { home: 1, away: 0 },
+        messages: allCancelled,
+      }).score,
+    ).toEqual({ home: 0, away: 0 });
+    // sem gol no período, vale o guardado; no fim, sempre o guardado (o feed corrige o do fim)
+    expect(
+      summaryFacts({ moment: 'half_time', home: null, away: null, score: { home: 0, away: 0 }, messages: [] })
+        .score,
+    ).toEqual({ home: 0, away: 0 });
+    expect(
+      summaryFacts({ moment: 'full_time', home: null, away: null, score: { home: 2, away: 1 }, messages })
+        .score,
+    ).toEqual({ home: 2, away: 1 });
+  });
+
   it('fatos: no máximo 30 lances', () => {
     const many = Array.from({ length: 40 }, (_, i) => play('goal', { minute: i }));
     expect(

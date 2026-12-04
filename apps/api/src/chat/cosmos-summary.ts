@@ -45,7 +45,11 @@ export interface SummaryFacts {
   plays: SummaryPlay[];
 }
 
-/** Os fatos do momento: os lances gravados até ele (sem início, intervalo e fim), na ordem do jogo. */
+/**
+ * Os fatos do momento: os lances do período (sem início, intervalo e fim), na ordem do jogo. O placar do intervalo sai
+ * dos gols do período: a mensagem do intervalo guarda o placar da hora do apito e o feed não a corrige (só a do fim),
+ * e o gol leva o placar corrido só dos gols válidos. Sem gol no período, vale o placar guardado.
+ */
 export function summaryFacts(input: {
   moment: 'half_time' | 'full_time';
   home: string | null;
@@ -54,6 +58,14 @@ export function summaryFacts(input: {
   messages: readonly { kind: ChatGameKind; data: ChatGameData }[];
 }): SummaryFacts {
   const plays: SummaryPlay[] = [];
+  let score = input.score;
+  if (input.moment === 'half_time') {
+    const goals = input.messages.filter((m) => m.kind === 'goal');
+    if (goals.length) {
+      const valid = goals.filter((m) => m.data.cancelled !== true && m.data.score);
+      score = valid.at(-1)?.data.score ?? { home: 0, away: 0 };
+    }
+  }
   for (const m of input.messages) {
     if (m.kind !== 'goal' && m.kind !== 'red_card' && m.kind !== 'var') continue;
     if (plays.length >= PLAYS_MAX) break;
@@ -70,7 +82,7 @@ export function summaryFacts(input: {
       ...(d.secondYellow === true ? { secondYellow: true as const } : {}),
     });
   }
-  return { moment: input.moment, home: input.home, away: input.away, score: input.score, plays };
+  return { moment: input.moment, home: input.home, away: input.away, score, plays };
 }
 
 const TONE_GUIDE: Record<BrandVoiceTone, string> = {

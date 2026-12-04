@@ -510,9 +510,9 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(twice).toHaveLength(1);
     expect((await bodies(both)).filter((h) => h.cosmos_key.startsWith('summary:'))).toHaveLength(1);
 
-    // o placar do intervalo é acertado enquanto o modelo escreve: o resumo com o placar velho não sai, e a releitura
-    // da correção escreve o novo com os fatos acertados
-    const fixed = { ...half, score: { home: 2, away: 0 } };
+    // o provedor entrega um gol do primeiro tempo enquanto o modelo escreve: o resumo com o placar velho não sai, e a
+    // releitura dessa gravação escreve o novo (o placar do intervalo sai dos gols do período)
+    const goal30 = { ...goal, minute: 30, player: 'Lima', score: { home: 2, away: 0 } };
     const late = await seed();
     const asked: string[] = [];
     const host = new ChatCosmosHost(db, {
@@ -530,8 +530,8 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
           asked,
           async () => {
             if (asked.length > 1) return;
-            await db.execute(sql`update chat.game_message set data = ${JSON.stringify(fixed)}::jsonb
-              where event_id = ${late}::uuid and source_key = 'status:break:1'`);
+            await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+              values (${late}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30)}::jsonb)`);
           },
         ),
       },
@@ -539,7 +539,7 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await host.handle(write(late));
     await host.drain();
     expect((await bodies(late)).some((h) => h.cosmos_key.startsWith('summary:'))).toBe(false);
-    await host.handle(write(late, fixed, false));
+    await host.handle({ eventId: late, sourceKey: 'goal:a:b:30', kind: 'goal', data: goal30, created: true });
     await host.drain();
     expect((await bodies(late)).find((h) => h.cosmos_key.startsWith('summary:'))?.body).toBe(
       'Intervalo: Palmeiras 2 x 0.',
@@ -638,15 +638,15 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await batcher.handle(write(batch));
     await batcher.drain();
     expect(calls).toHaveLength(1);
-    const goal30 = { ...goal, minute: 30, score: { home: 2, away: 0 } };
+    const goal30b = { ...goal, minute: 30, score: { home: 2, away: 0 } };
     const half2 = { ...half, score: { home: 2, away: 0 } };
     await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
-      values (${batch}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30)}::jsonb)`);
+      values (${batch}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30b)}::jsonb)`);
     await batcher.handle({
       eventId: batch,
       sourceKey: 'goal:a:b:30',
       kind: 'goal',
-      data: goal30,
+      data: goal30b,
       created: true,
     });
     await db.execute(sql`update chat.game_message set data = ${JSON.stringify(half2)}::jsonb
