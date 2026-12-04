@@ -116,8 +116,8 @@ export const setMessageHiddenAction = withStaffAudit(
           update chat.message
              set visibility = 'hidden',
                  -- tirada pela equipe: aprovar ou desfazer na fila não devolve (#1810)
-                 flags = case when visibility = 'shadow' then array_append(array_remove(flags, 'cosmos_hidden'), 'was_shadow')
-                              else array_remove(flags, 'cosmos_hidden') end
+                 flags = case when visibility = 'shadow' then array_append(array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden'), 'was_shadow')
+                              else array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden') end
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility <> 'hidden'
           returning id`)
@@ -126,7 +126,9 @@ export const setMessageHiddenAction = withStaffAudit(
              set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
                  -- devolvida pela equipe: a decisão atrasada da Cosmos (#981) não esconde de novo
                  flags = array_append(
-                   array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'restored'),
+                   array_remove(
+                     array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'report_hidden'),
+                     'restored'),
                    'restored')
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility = 'hidden'

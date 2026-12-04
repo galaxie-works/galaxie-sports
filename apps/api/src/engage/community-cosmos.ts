@@ -167,15 +167,17 @@ export class CommunityCosmos {
       profile_id: string | null;
       body: string;
       visibility: string;
+      flags: string[];
+      moderated_by: string | null;
       locale: string | null;
       country: string | null;
     }>(
       r.kind === 'post'
-        ? sql`select x.community_id, x.profile_id, x.body, x.visibility, p.locale, p.country
+        ? sql`select x.community_id, x.profile_id, x.body, x.visibility, x.flags, x.moderated_by, p.locale, p.country
                 from community.post x
                 left join fan.profile p on p.tenant_id = x.tenant_id and p.id = x.profile_id
                where x.tenant_id = ${r.tenantId} and x.id = ${id} limit 1`
-        : sql`select po.community_id, x.profile_id, x.body, x.visibility, p.locale, p.country
+        : sql`select po.community_id, x.profile_id, x.body, x.visibility, x.flags, x.moderated_by, p.locale, p.country
                 from community.comment x
                 join community.post po on po.tenant_id = x.tenant_id and po.id = x.post_id
                 left join fan.profile p on p.tenant_id = x.tenant_id and p.id = x.profile_id
@@ -183,9 +185,11 @@ export class CommunityCosmos {
     );
     const row = rows[0];
     // post da equipe (sem Perfil) não vai: a Cosmos modera o torcedor
-    if (!row || row.visibility === 'hidden' || !row.profile_id || !row.country) return false;
+    // o que o limite de denúncias tirou até a revisão ainda vai: a Cosmos decide punição e gravidade (#1815)
+    const byReports = row?.visibility === 'hidden' && row.moderated_by === 'reports';
+    if (!row || (row.visibility === 'hidden' && !byReports) || !row.profile_id || !row.country) return false;
     const country = row.country;
-    const shadow = row.visibility === 'shadow';
+    const shadow = row.visibility === 'shadow' || (byReports && row.flags.includes('was_shadow'));
     return this.submit({
       tenantId: r.tenantId,
       communityId: row.community_id,
