@@ -91,6 +91,17 @@ export interface Zone {
   kind: ZoneKind;
   from: number;
   to: number;
+  /**
+   * Vaga por divisão + wildcard (NHL, MLB): os `spots` primeiros de cada divisão da tabela e os `wildcards`
+   * melhores dos demais. A faixa `from`–`to` é a da tabela toda (divisões × spots + wildcards); a divisão de
+   * cada time vem dos grupos de `divisions` da tabela.
+   */
+  division?: ZoneDivision;
+}
+
+export interface ZoneDivision {
+  spots: number;
+  wildcards: number;
 }
 
 export interface LeagueRules {
@@ -182,6 +193,11 @@ export interface StandingsTableRule {
    * falso: só jogos dentro do grupo entram.
    */
   crossGroupMatches: boolean;
+  /**
+   * Grupos de `core.standing` que são as divisões desta tabela (NHL: "Atlantic Division"): os times de cada um
+   * têm de estar todos nela. Usados pelas zonas com `division`.
+   */
+  divisions: RegExp | null;
   /**
    * Times da tabela pelo país do clube (`core.participant.country_code`), sem depender dos grupos do
    * fornecedor: Leagues Cup, uma tabela da MLS (US, CA) e outra da Liga MX (MX), com jogos só entre as duas

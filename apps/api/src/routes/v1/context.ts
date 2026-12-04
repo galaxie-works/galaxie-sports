@@ -163,8 +163,11 @@ export async function contextRoutes(app: FastifyInstance, ctx: AppContext): Prom
               played: r.st.played,
               participant: ref({ ...r.p, key: r.key, url: r.url }, names),
             });
-            const zoneDefs = rules?.league?.zones.length
-              ? rules.league.zones.map((z) => ({
+            // a zona por divisão + wildcard não é uma faixa de posições do grupo (o líder de uma divisão fraca entra
+            // lá de baixo): fica de fora, e sem outra zona valem as descrições do fornecedor
+            const rankZones = rules?.league?.zones.filter((z) => !z.division) ?? [];
+            const zoneDefs = rankZones.length
+              ? rankZones.map((z) => ({
                   id: z.id,
                   kind: z.kind,
                   label: zoneLabel(z.id, locale as StakeLocale),

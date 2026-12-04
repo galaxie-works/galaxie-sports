@@ -1,6 +1,6 @@
 {
-  "id": "7f7b5005-52f0-47b2-9181-04ba1c75df49",
-  "prevId": "77ec0240-92d4-451a-b70f-76cfe9e6edb6",
+  "id": "e567687d-9258-48f6-adca-76b9f8e3a562",
+  "prevId": "1b437320-8734-4966-b1e2-1ce8f5a22d27",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -32652,6 +32652,27 @@
             },
             {
               "expression": "granted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "step_grant_achievement_step_idx": {
+          "name": "step_grant_achievement_step_idx",
+          "columns": [
+            {
+              "expression": "achievement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "step",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

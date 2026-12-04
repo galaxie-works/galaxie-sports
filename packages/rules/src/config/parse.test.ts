@@ -198,3 +198,34 @@ describe('Leagues Cup: pênaltis e tabelas pelo país', () => {
     ).toThrow(RulesConfigError);
   });
 });
+
+describe('zona por divisão + wildcard (#1757)', () => {
+  const zone = (extra: Record<string, unknown>) =>
+    parseCompetitionRules({
+      slug: 'x',
+      league: { teams: 16, zones: [{ id: 'playoffs', kind: 'playoff', from: 1, to: 8, ...extra }] },
+    });
+
+  it('lê vagas e wildcards; sem division, a zona fica como era', () => {
+    expect(zone({ division: { spots: 3, wildcards: 2 } }).league?.zones[0]?.division).toEqual({
+      spots: 3,
+      wildcards: 2,
+    });
+    expect(zone({}).league?.zones[0]).not.toHaveProperty('division');
+  });
+
+  it('recusa zona ruim, zona que não começa no 1º e vagas que não cabem na faixa', () => {
+    expect(() => zone({ kind: 'relegation', division: { spots: 1 } })).toThrow(/zona boa/);
+    expect(() => zone({ from: 2, division: { spots: 1 } })).toThrow(/zona boa/);
+    expect(() => zone({ division: { spots: 3, wildcards: 6 } })).toThrow(/não cabe/);
+    expect(() => zone({ division: { wildcards: 2 } })).toThrow(RulesConfigError);
+  });
+
+  it('divisions da tabela é expressão regular', () => {
+    const r = parseCompetitionRules({
+      slug: 'x',
+      tables: [{ key: 'east', name: { 'pt-BR': 'Leste' }, groups: '^east$', divisions: 'division$' }],
+    });
+    expect(r.tables[0]?.divisions?.test('Atlantic Division')).toBe(true);
+  });
+});
