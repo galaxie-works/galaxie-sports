@@ -124,6 +124,7 @@ describe('pacotes de cobertura na assinatura (#1763, fase 3)', () => {
       requestedBy: 'panel:u',
       customerId: 'cus',
       plan: 'core_data',
+      capacityTier: 'C1',
       stripePriceIds: ['a', 'b', 'c'],
       quantities: q.lines.map((l) => l.quantity ?? 1),
     });

@@ -284,6 +284,8 @@ export const previewSubscriptionChangeAction = withStaffAudit(
 /** Confirma a troca no Stripe. */
 export const changeSubscriptionAction = withStaffAudit('plans.change', async (input: ChangeRequest) =>
   runChange(input, 'apply'),
+);
+
 /** Dias do ciclo da assinatura viva da organização; sem assinatura, 30. */
 async function cycleDaysOf(organizationId: string | null | undefined): Promise<number> {
   if (!organizationId) return 30;

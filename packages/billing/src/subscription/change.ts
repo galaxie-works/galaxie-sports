@@ -16,7 +16,7 @@ import type { Database } from '@galaxie/db/client';
 import { organization, price, type CapacityTier, type SubscriptionInterval } from '@galaxie/db/schema';
 import type { Catalog } from '../catalog/catalog.js';
 import { ensureStripePrice, liveSubscriptionOf, loadActivePrices } from './checkout.js';
-import { buildQuote, type Quote } from './quote.js';
+import { buildQuote, pickPrice, QuoteError, type Quote } from './quote.js';
 import {
   getSubscription,
   StripeApiError,
@@ -202,12 +202,50 @@ async function planChange(
     options.productName ??
     ((l) => (l.kind === 'plan' ? (catalog.plans[l.key]?.name ?? l.key) : `Capacidade ${l.key}`));
   const next: { kind: 'plan' | 'capacity'; stripePriceId: string }[] = [];
-  for (const line of quote.lines)
+  for (const line of quote.lines) {
+    if (line.kind === 'addon') continue;
     next.push({
       kind: line.kind,
       stripePriceId: await ensureStripePrice(db, secretKey, line.price, name(line), options.fetchImpl),
     });
+  }
   const items = subscriptionChangeItems(current, next);
+  // pacotes de cobertura (#1763) ficam na troca; mudando o ciclo, vão para o preço do pacote no ciclo novo (os itens
+  // de uma assinatura têm o mesmo ciclo)
+  const addonSwap = new Map<string, string>();
+  const addonIds = current
+    .filter((c) => !c.kind && c.interval !== input.interval)
+    .map((c) => c.stripePriceId);
+  if (addonIds.length) {
+    const rows = await db
+      .select({ stripePriceId: price.stripePriceId, itemKind: price.itemKind, itemKey: price.itemKey })
+      .from(price)
+      .where(inArray(price.stripePriceId, addonIds));
+    const active = await loadActivePrices(db);
+    let n = new Set([...items.keys()].map((k) => k.match(/^items\[(\d+)\]/)?.[1])).size;
+    for (const r of rows) {
+      if (r.itemKind !== 'addon') continue;
+      const target = pickPrice(active, 'addon', r.itemKey, {
+        market: org?.country ?? 'ZZ',
+        currency: sub.currency as Quote['currency'],
+        interval: input.interval,
+      });
+      if (!target || target.amountMinor <= 0)
+        throw new QuoteError('no_price', `Sem preço do pacote ${r.itemKey} no ciclo ${input.interval}.`);
+      const priceId = await ensureStripePrice(
+        db,
+        secretKey,
+        target,
+        `Cobertura ${r.itemKey.replace(/^coverage\./, '')}`,
+        options.fetchImpl,
+      );
+      addonSwap.set(r.stripePriceId!, priceId);
+      const item = current.find((c) => c.stripePriceId === r.stripePriceId)!;
+      items.set(`items[${n}][id]`, item.stripeItemId);
+      items.set(`items[${n}][price]`, priceId);
+      n++;
+    }
+  }
   let direction = changeDirection(current, quote);
   if ([...items.keys()].length === 0) direction = 'same';
   const pending = sub.schedule ? await readScheduledChange(secretKey, sub.schedule, options.fetchImpl) : null;
@@ -216,7 +254,9 @@ async function planChange(
     throw new SubscriptionChangeError('unchanged', 'A assinatura já está nesse plano, faixa e ciclo.');
   const nextItems = [
     ...next.map((n) => ({ price: n.stripePriceId, quantity: 1 })),
-    ...current.filter((c) => !c.kind).map((c) => ({ price: c.stripePriceId, quantity: c.quantity ?? 1 })),
+    ...current
+      .filter((c) => !c.kind)
+      .map((c) => ({ price: addonSwap.get(c.stripePriceId) ?? c.stripePriceId, quantity: c.quantity ?? 1 })),
   ];
   const ends = sub.items.data.map((i) => i.current_period_end).filter((n): n is number => Boolean(n));
   const periodEnd = ends.length ? Math.min(...ends) : null;
