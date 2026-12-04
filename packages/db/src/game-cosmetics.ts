@@ -243,7 +243,10 @@ async function showcaseCandidates(
     select 'collection' as kind, c.id, c.name, null::int as step, d.completed_at as at
       from done d join game.catalog_collection c on c.id = d.collection_id
     union all
-    select 'achievement', a.id, a.name, max(g.step)::int, max(g.granted_at)
+    -- o Degrau mais alto e a hora em que ele saiu pela primeira vez: numa Conquista por temporada, o 1º Degrau
+    -- desta temporada não traz para a frente o 5º do ano passado
+    select 'achievement', a.id, a.name, max(g.step)::int,
+           (array_agg(g.granted_at order by g.step desc, g.granted_at))[1]
       from game.step_grant g join game.catalog_achievement a on a.id = g.achievement_id
      where g.tenant_id = ${key.tenantId} and g.program_country = ${key.programCountry}
        and g.profile_id = ${key.profileId}

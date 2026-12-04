@@ -278,6 +278,25 @@ describe('Vitrine e Perfil público (#1747)', () => {
     expect(v.items).toHaveLength(4);
   });
 
+  it('Conquista por temporada: a peça mostra o Degrau mais alto com a hora dele, não a do Degrau desta temporada', async () => {
+    const p = await profile();
+    const key = { tenantId, programCountry: 'BR', profileId: p };
+    const [a] = await pg<{ id: string }[]>`
+      select a.id from game.catalog_achievement a
+       where (select count(*) from game.catalog_step s where s.achievement_id = a.id) >= 2
+       order by a.id limit 1`;
+    const grant = (season: string, step: number, at: string) => pg`insert into game.step_grant (tenant_id,
+        program_country, profile_id, achievement_id, season, step, threshold, rule_version, source_event, granted_at)
+      select ${tenantId}, 'BR', ${p}, ${a!.id}, ${season}, ${step}, s.threshold, 1, ${`temporada:${season}:${step}`},
+             ${at}::timestamptz
+        from game.catalog_step s where s.achievement_id = ${a!.id} and s.step = ${step}`;
+    await grant('2025', 2, '2025-10-01');
+    await grant('2026', 1, '2026-11-20');
+    const [item] = (await readShowcase(db, key)).items;
+    expect(item).toMatchObject({ id: a!.id, step: 2 });
+    expect(item!.at.toISOString()).toBe('2025-10-01T00:00:00.000Z');
+  });
+
   it('chat e Ranking: moldura e título só de adulto, campo a campo; Perfil público esconde o que é privado', async () => {
     const adult = await profile();
     const minor = await profile('13_17');
