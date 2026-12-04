@@ -275,6 +275,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             granted_at: c.grantedAt.toISOString(),
             revoked: c.revokedAt && c.revokedBy ? { at: c.revokedAt.toISOString(), by: c.revokedBy } : null,
             active: c.active,
+            settings: c.settings.map((x) => ({
+              changed_at: x.changedAt.toISOString(),
+              features: x.features as GuardianConsentProof['data']['consents'][number]['features'],
+              daily_minutes: x.dailyMinutes,
+            })),
           })),
           denials: proof.denials.map((d) => ({
             request_id: d.requestId,
@@ -327,6 +332,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             ? {
                 at: out.page.granted.at.toISOString(),
                 features: out.page.granted.features,
+                authorized_features: out.page.granted.authorized,
                 daily_minutes: out.page.granted.dailyMinutes,
               }
             : null,
@@ -393,8 +399,15 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       dailyMinutes: body.dailyMinutes,
       now: now(),
     });
-    if (!changed) throw problems.notFound('Link');
-    deps.invalidate?.(active.tenantId, active.profileId);
+    if (changed === 'closed') throw problems.notFound('Link');
+    if (changed === 'beyond')
+      throw problems.invalidParams([
+        {
+          path: 'features',
+          message: 'only features authorized in the accepted text; a new one needs a new consent',
+        },
+      ]);
+    if (changed === 'changed') deps.invalidate?.(active.tenantId, active.profileId);
     const after = await activeConsentByToken(database, body.token);
     request.log.info({ profile: active.profileId }, 'autorização do responsável: fan.guardian.changed');
     reply.header('cache-control', 'no-store');

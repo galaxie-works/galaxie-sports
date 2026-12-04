@@ -40,7 +40,7 @@ import {
   type GuardianRevoker,
   type GuardianRequestStatus,
 } from '@galaxie/db';
-import { and, count, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { clocksFrom, policyForFan } from '../engage/moderation-routes.js';
 
@@ -284,7 +284,13 @@ export interface GuardianPageData {
   textVersion: string;
   expiresAt: Date;
   /** Autorização em vigor dada por este link (#1112): a página vira a de revogar. `null` enquanto o pedido está aberto. */
-  granted: { at: Date; features: GuardianFeature[]; dailyMinutes: number | null } | null;
+  granted: {
+    at: Date;
+    features: GuardianFeature[];
+    /** O que o responsável autorizou no texto aceito: o painel liga e desliga só dentro disso. */
+    authorized: GuardianFeature[];
+    dailyMinutes: number | null;
+  } | null;
 }
 
 export type ViewOutcome =
@@ -327,7 +333,12 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     // depois de autorizar, o link só serve para revogar, e só enquanto a autorização vale no Perfil
     const active = await activeConsentByToken(db, token);
     if (!active) return { ok: false, reason: 'invalid_link' };
-    granted = { at: active.grantedAt, features: active.features, dailyMinutes: active.dailyMinutes };
+    granted = {
+      at: active.grantedAt,
+      features: active.features,
+      authorized: active.authorized,
+      dailyMinutes: active.dailyMinutes,
+    };
   } else if (row.status !== 'pending' || row.expiresAt <= now) return { ok: false, reason: 'invalid_link' };
   return {
     ok: true,
@@ -506,6 +517,15 @@ export async function decideGuardianRequest(
         updatedAt: sql`now()`,
       })
       .where(and(eq(fanProfile.tenantId, row.tenantId), eq(fanProfile.id, row.profileId)));
+    // o ajuste inicial também fica no histórico da prova: o limite padrão vale desde a autorização
+    await tx.insert(fanGuardianSetting).values({
+      tenantId: row.tenantId,
+      profileId: row.profileId,
+      consentId: consent!.id,
+      features,
+      dailyMinutes: GUARDIAN_DAILY_MINUTES_DEFAULT,
+      changedAt: input.now,
+    });
     await audit('guardian.granted', {
       consentId: consent!.id,
       features,
@@ -565,6 +585,8 @@ export interface ActiveGuardianConsent {
   client: string;
   locale: string;
   features: GuardianFeature[];
+  /** O que foi autorizado no texto aceito (a prova); o painel não passa disso. */
+  authorized: GuardianFeature[];
   /** Limite de uso por dia (minutos) escolhido no painel; null = sem limite. */
   dailyMinutes: number | null;
   grantedAt: Date;
@@ -585,6 +607,7 @@ export async function activeConsentByToken(
       profileId: fanGuardianConsent.profileId,
       consentId: fanGuardianConsent.id,
       features: fanProfile.guardianFeatures,
+      authorized: fanGuardianConsent.features,
       dailyMinutes: fanProfile.guardianDailyMinutes,
       grantedAt: fanGuardianConsent.grantedAt,
       locale: fanGuardianConsent.locale,
@@ -630,21 +653,24 @@ export async function activeConsentByToken(
     locale: row.locale,
     // o que vale hoje: o Perfil guarda o último ajuste do painel (#1111); a prova guarda o que foi autorizado
     features: (row.features ?? ['read']) as GuardianFeature[],
+    authorized: row.authorized as GuardianFeature[],
     dailyMinutes: row.dailyMinutes,
     grantedAt: row.grantedAt,
   };
 }
 
 /**
- * O responsável ajusta no painel (#1111) os recursos e o limite diário. Cada ajuste é um registro novo, ligado à
- * autorização (o histórico vai junto da prova); o Perfil passa a valer na hora. Devolve false se a autorização já não
- * vale.
+ * O responsável ajusta no painel (#1111) os recursos e o limite diário. O link é a credencial e não tem prazo, então
+ * os recursos ficam dentro do que ele autorizou no texto aceito (a prova): desligar e religar vale; um recurso novo
+ * pede uma autorização nova, com a declaração e o texto em vigor. Cada ajuste é um registro novo, ligado à
+ * autorização (o histórico vai na prova); o Perfil passa a valer na hora. Ajuste igual ao que vale não grava nada.
  */
 export async function changeGuardianSettings(
   db: Database,
-  active: Pick<ActiveGuardianConsent, 'tenantId' | 'profileId' | 'consentId'>,
+  active: Pick<ActiveGuardianConsent, 'tenantId' | 'profileId' | 'consentId' | 'authorized'>,
   input: { features: GuardianFeature[]; dailyMinutes: number | null; now: Date },
-): Promise<boolean> {
+): Promise<'changed' | 'unchanged' | 'beyond' | 'closed'> {
+  if (input.features.some((f) => !active.authorized.includes(f))) return 'beyond';
   const features = GUARDIAN_FEATURES.filter((f) => f === 'read' || input.features.includes(f));
   return db.transaction(async (tx) => {
     const [profile] = await tx
@@ -652,6 +678,8 @@ export async function changeGuardianSettings(
         status: fanProfile.guardianStatus,
         consentId: fanProfile.guardianConsentId,
         country: fanProfile.country,
+        features: fanProfile.guardianFeatures,
+        dailyMinutes: fanProfile.guardianDailyMinutes,
       })
       .from(fanProfile)
       .where(
@@ -667,7 +695,14 @@ export async function changeGuardianSettings(
       profile.status !== 'granted' ||
       profile.consentId !== `${GALAXIE_CONSENT_PREFIX}${active.consentId}`
     )
-      return false;
+      return 'closed';
+    const current = profile.features ?? ['read'];
+    if (
+      profile.dailyMinutes === input.dailyMinutes &&
+      current.length === features.length &&
+      features.every((f) => current.includes(f))
+    )
+      return 'unchanged';
     await tx.insert(fanGuardianSetting).values({
       tenantId: active.tenantId,
       profileId: active.profileId,
@@ -691,7 +726,7 @@ export async function changeGuardianSettings(
         reason: 'ajuste do responsável no painel',
         rules: { consentId: active.consentId, features, dailyMinutes: input.dailyMinutes },
       });
-    return true;
+    return 'changed';
   });
 }
 
@@ -812,8 +847,23 @@ export async function guardianProof(db: Database, tenantId: string, profileId: s
     .from(fanProfile)
     .where(and(eq(fanProfile.tenantId, tenantId), eq(fanProfile.id, profileId)));
   const current = profile?.consentId ?? null;
+  // os ajustes do painel (#1111), do mais antigo ao mais novo, junto de cada autorização
+  const settings = await db
+    .select({
+      consentId: fanGuardianSetting.consentId,
+      features: fanGuardianSetting.features,
+      dailyMinutes: fanGuardianSetting.dailyMinutes,
+      changedAt: fanGuardianSetting.changedAt,
+    })
+    .from(fanGuardianSetting)
+    .where(and(eq(fanGuardianSetting.tenantId, tenantId), eq(fanGuardianSetting.profileId, profileId)))
+    .orderBy(asc(fanGuardianSetting.changedAt));
   return {
-    consents: consents.map((c) => ({ ...c, active: current === `${GALAXIE_CONSENT_PREFIX}${c.id}` })),
+    consents: consents.map((c) => ({
+      ...c,
+      active: current === `${GALAXIE_CONSENT_PREFIX}${c.id}`,
+      settings: settings.filter((s) => s.consentId === c.id),
+    })),
     denials,
   };
 }

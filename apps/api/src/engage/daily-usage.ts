@@ -43,7 +43,10 @@ export class MemoryDailyUsage implements DailyUsage {
   }
 }
 
-/** Dia (`AAAA-MM-DD`) e minuto do dia no fuso da ficha do país. */
+/**
+ * Dia (`AAAA-MM-DD`) no fuso da ficha do país, para a chave, e o minuto em UTC, para contar: na volta do horário de
+ * verão a mesma hora local se repete, e o minuto local contaria duas vezes o mesmo membro.
+ */
 export function localDayMinute(at: number, timeZone: string): { day: string; minute: number } {
   let parts: Intl.DateTimeFormatPart[];
   try {
@@ -52,16 +55,10 @@ export function localDayMinute(at: number, timeZone: string): { day: string; min
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
     }).formatToParts(new Date(at));
   } catch {
     return localDayMinute(at, 'UTC');
   }
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
-  return {
-    day: `${get('year')}-${get('month')}-${get('day')}`,
-    minute: Number(get('hour')) * 60 + Number(get('minute')),
-  };
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, minute: Math.floor(at / 60_000) };
 }

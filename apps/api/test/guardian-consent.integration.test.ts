@@ -385,23 +385,48 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       daily_minutes: 120,
     });
 
-    const res = await settings({ token: secret, features: ['predict', 'ranking'], dailyMinutes: 60 });
+    // o link não tem prazo: recurso fora do que foi autorizado pede uma autorização nova
+    const beyond = await settings({ token: secret, features: ['predict', 'ranking'], dailyMinutes: 60 });
+    expect(beyond.statusCode).toBe(400);
+    expect((await view(secret)).json().data.granted).toMatchObject({
+      features: ['read', 'predict'],
+      authorized_features: ['read', 'predict'],
+      daily_minutes: 120,
+    });
+
+    const res = await settings({ token: secret, features: ['read'], dailyMinutes: 60 });
     expect(res.statusCode).toBe(200);
     // `read` fica sempre
-    expect(res.json().data).toEqual({ features: ['read', 'predict', 'ranking'], daily_minutes: 60 });
-    expect((await view(secret)).json().data.granted).toMatchObject({
-      features: ['read', 'predict', 'ranking'],
+    expect(res.json().data).toEqual({ features: ['read'], daily_minutes: 60 });
+    // religar o que foi autorizado vale
+    expect((await settings({ token: secret, features: ['predict'], dailyMinutes: 60 })).json().data).toEqual({
+      features: ['read', 'predict'],
       daily_minutes: 60,
     });
+    // o mesmo ajuste de novo não grava nada
+    expect((await settings({ token: secret, features: ['predict'], dailyMinutes: 60 })).statusCode).toBe(200);
     const [profile] = await sql`select guardian_features, guardian_daily_minutes
       from fan.profile where id = ${fan.profileId}`;
-    expect(profile).toEqual({
-      guardian_features: ['read', 'predict', 'ranking'],
-      guardian_daily_minutes: 60,
+    expect(profile).toEqual({ guardian_features: ['read', 'predict'], guardian_daily_minutes: 60 });
+    // o histórico começa na autorização (limite padrão) e vai na prova
+    const rows = await sql`select features, daily_minutes from fan.guardian_setting
+      where profile_id = ${fan.profileId} order by changed_at`;
+    expect(rows).toEqual([
+      { features: ['read', 'predict'], daily_minutes: 120 },
+      { features: ['read'], daily_minutes: 60 },
+      { features: ['read', 'predict'], daily_minutes: 60 },
+    ]);
+    const seq = fanSeq;
+    const proof = await app.inject({
+      method: 'GET',
+      url: `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`,
+      headers: { 'x-galaxie-key': t.key },
     });
-    const rows =
-      await sql`select features, daily_minutes from fan.guardian_setting where profile_id = ${fan.profileId}`;
-    expect(rows).toEqual([{ features: ['read', 'predict', 'ranking'], daily_minutes: 60 }]);
+    expect(proof.json().data.consents[0].settings).toEqual([
+      expect.objectContaining({ features: ['read', 'predict'], daily_minutes: 120 }),
+      expect.objectContaining({ features: ['read'], daily_minutes: 60 }),
+      expect.objectContaining({ features: ['read', 'predict'], daily_minutes: 60 }),
+    ]);
     await expect(sql`delete from fan.guardian_setting where profile_id = ${fan.profileId}`).rejects.toThrow(
       /só inserção/,
     );

@@ -27,7 +27,13 @@ interface Request {
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
-  granted?: { at: string; features: Feature[]; daily_minutes: number | null } | null;
+  granted?: {
+    at: string;
+    features: Feature[];
+    /** O que foi autorizado no texto aceito: o painel não passa disso. */
+    authorized_features?: Feature[];
+    daily_minutes: number | null;
+  } | null;
 }
 
 type State =
@@ -253,8 +259,9 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
           {fill(t.manage.intro, { client: request.client, date: at })}
         </p>
+        <p className="text-muted-foreground mt-4 text-sm">{t.manage.onlyAuthorized}</p>
         <ul className="mt-4 flex flex-col gap-4">
-          {FEATURES.map((f) => (
+          {FEATURES.filter((f) => granted.authorized_features?.includes(f) ?? true).map((f) => (
             <li key={f} className="flex items-start gap-3">
               <Checkbox
                 id={`${id}-panel-${f}`}

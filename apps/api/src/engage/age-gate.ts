@@ -11,7 +11,13 @@
  * ficha do país dele.
  */
 import { fanProfile, type Database } from '@galaxie/db';
-import { ageGate, type AgeCapability, type AgeGateResult, type FanAgeFacts } from '@galaxie/engage';
+import {
+  ageGate,
+  isGalaxieConsentId,
+  type AgeCapability,
+  type AgeGateResult,
+  type FanAgeFacts,
+} from '@galaxie/engage';
 import type { CountryPolicy } from '@galaxie/engage';
 import { and, eq, isNull } from 'drizzle-orm';
 import { localDayMinute, type DailyUsage } from './daily-usage.js';
@@ -148,6 +154,7 @@ export class FanAgeGate {
         guardianFeatures: fanProfile.guardianFeatures,
         guardianDailyMinutes: fanProfile.guardianDailyMinutes,
         guardianLinked: fanProfile.guardianLinked,
+        guardianConsentId: fanProfile.guardianConsentId,
         ageFrozenAt: fanProfile.ageFrozenAt,
       })
       .from(fanProfile)
@@ -157,7 +164,12 @@ export class FanAgeGate {
       .limit(1);
     if (!row) return null;
     const facts = profileAgeFacts(row);
-    // o limite só vale para o menor com a autorização da Galaxie (o painel é dela); adulto nunca tem limite
-    return { facts, dailyMinutes: facts.band === '18plus' ? null : row.guardianDailyMinutes };
+    // o limite só vale para o menor com a autorização da Galaxie em vigor (o painel é dela): sobra de uma autorização
+    // que caiu não prende ninguém a um limite que ninguém mais administra. Adulto nunca tem limite
+    const managed =
+      facts.band !== '18plus' &&
+      row.guardianStatus === 'granted' &&
+      isGalaxieConsentId(row.guardianConsentId);
+    return { facts, dailyMinutes: managed ? row.guardianDailyMinutes : null };
   }
 }

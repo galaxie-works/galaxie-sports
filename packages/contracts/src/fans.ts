@@ -516,6 +516,11 @@ export const GuardianConsentView = z
         .object({
           at: z.iso.datetime(),
           features: z.array(z.enum(GUARDIAN_FEATURES)),
+          authorized_features: z.array(z.enum(GUARDIAN_FEATURES)).meta({
+            description:
+              'O que o responsável autorizou no texto aceito. O painel liga e desliga só dentro disso; um recurso ' +
+              'novo pede uma autorização nova.',
+          }),
           daily_minutes: z.number().int().nullable().meta({
             description: 'Limite de uso por dia escolhido no painel (#1111), em minutos; null = sem limite.',
           }),
@@ -616,6 +621,19 @@ export const GuardianConsentProof = z
             description:
               'Se é a autorização em vigor no Perfil. Revogada, substituída ou derrubada pela troca de país: `false`.',
           }),
+          settings: z
+            .array(
+              z.object({
+                changed_at: z.iso.datetime(),
+                features: z.array(z.enum(GUARDIAN_FEATURES)),
+                daily_minutes: z.number().int().nullable(),
+              }),
+            )
+            .meta({
+              description:
+                'Os ajustes do responsável (#1111), do mais antigo ao mais novo: o primeiro é o da autorização ' +
+                '(limite padrão), os seguintes vêm do painel. O último é o que vale.',
+            }),
         }),
       ),
       denials: z.array(

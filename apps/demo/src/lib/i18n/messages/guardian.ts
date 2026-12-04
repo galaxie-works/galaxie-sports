@@ -69,6 +69,8 @@ export default defineMessages(
     manage: {
       title: 'Autorização em vigor',
       intro: 'Você autorizou {client} em {date}. Ajuste o que o adolescente pode fazer:',
+      onlyAuthorized:
+        'Aqui você liga e desliga o que já autorizou. Para liberar outra coisa, o adolescente pede uma autorização nova.',
       dailyLabel: 'Tempo de uso por dia',
       dailyHint:
         'Ao chegar no limite, ele só lê até o dia seguinte. Os palpites já enviados continuam valendo.',
@@ -163,6 +165,8 @@ export default defineMessages(
       manage: {
         title: 'Permission in effect',
         intro: 'You gave {client} permission on {date}. Adjust what the teen can do:',
+        onlyAuthorized:
+          'Here you turn on and off what you already authorized. To allow something else, the teen asks for a new authorization.',
         dailyLabel: 'Daily usage time',
         dailyHint:
           'Once the limit is reached, they can only read until the next day. Predictions already sent still count.',
@@ -257,6 +261,8 @@ export default defineMessages(
       manage: {
         title: 'Autorización vigente',
         intro: 'Usted autorizó a {client} el {date}. Ajuste lo que el adolescente puede hacer:',
+        onlyAuthorized:
+          'Aquí activa y desactiva lo que ya autorizó. Para permitir otra cosa, el adolescente pide una autorización nueva.',
         dailyLabel: 'Tiempo de uso por día',
         dailyHint:
           'Al llegar al límite, solo lee hasta el día siguiente. Los pronósticos ya enviados siguen valiendo.',
