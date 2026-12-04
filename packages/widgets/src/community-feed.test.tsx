@@ -18,9 +18,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 /** API de mentira: Comunidade com termos, o torcedor fora dela e, depois de entrar, um Feed com um post de outro. */
-function fakeApi(opts: { volunteer?: boolean } = {}) {
+function fakeApi(opts: { volunteer?: boolean; needsTerms?: boolean } = {}) {
   const calls: { method: string; path: string; body: unknown }[] = [];
-  let member = false;
+  let member = opts.needsTerms ?? false;
   const preview = createPreviewFetch();
   const community = () => ({
     id: CID,
@@ -32,8 +32,8 @@ function fakeApi(opts: { volunteer?: boolean } = {}) {
     me: {
       membership: member ? 'active' : null,
       pending_request: false,
-      accepted_terms_version: member ? 3 : null,
-      needs_acceptance: false,
+      accepted_terms_version: member ? (opts.needsTerms ? 2 : 3) : null,
+      needs_acceptance: opts.needsTerms ?? false,
     },
   });
   const post = {
@@ -189,6 +189,14 @@ describe('<CommunityFeed>', () => {
     expect(await screen.findByText('Comentário 2')).toBeTruthy();
     expect(screen.getByText('Comentário 1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: T.more })).toBeNull();
+  });
+
+  it('termos novos: o aviso aparece mesmo sem o campo de post', async () => {
+    renderFeed({ teamId: TEAM, showComposer: false }, fakeApi({ needsTerms: true }).impl);
+    await screen.findByText('Post de outro torcedor');
+    expect(screen.queryByLabelText(T.placeholder)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: T.readTerms }));
+    expect(await screen.findByText('Respeite todo mundo.')).toBeTruthy();
   });
 
   it('página sem Comunidade avisa', async () => {

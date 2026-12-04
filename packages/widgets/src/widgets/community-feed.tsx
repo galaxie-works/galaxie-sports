@@ -504,16 +504,21 @@ function CommunityView({
   }
 
   const canPost = showComposer && community.features?.member_posts !== false;
-  const composer = canPost ? (
-    <FanGate need="write">
-      {community.me.needs_acceptance && !terms ? (
+  // termos novos para aceitar: o aviso vale para publicar e comentar, então aparece mesmo sem o campo de post
+  const termsPrompt =
+    community.me.needs_acceptance && !terms ? (
+      <FanGate need="write">
         <p className="gs-chat-note">
           {T.termsRequired}{' '}
           <button type="button" className="gs-chat-report" onClick={() => void openTerms()}>
             {T.readTerms}
           </button>
         </p>
-      ) : (
+      </FanGate>
+    ) : null;
+  const composer =
+    canPost && !termsPrompt ? (
+      <FanGate need="write">
         <form className="gs-chat-form" onSubmit={publish}>
           <textarea
             className="gs-chat-input"
@@ -528,14 +533,14 @@ function CommunityView({
             {T.publish}
           </button>
         </form>
-      )}
-    </FanGate>
-  ) : null;
+      </FanGate>
+    ) : null;
 
   return (
     <WidgetFrame kind="community_feed">
       {header}
       <div className="gs-chat">
+        {termsPrompt}
         {composer}
         {termsBox}
         {sendError ? (
