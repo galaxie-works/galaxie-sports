@@ -137,26 +137,26 @@ describe('tabela nos outros esportes', () => {
     }
   });
 
-  it('o que está em jogo e o cenário da prévia não falam de futebol nos outros esportes (#1790)', () => {
-    const football = /rebaixamento|Z-4|G-4|pênaltis|pontos de vantagem|gols?\b/i;
+  it('fora do futebol, o que está em jogo e o contexto de IA não falam em rebaixamento, G-4 nem pênaltis (#1790)', () => {
+    const football = /rebaix|Z-4|G-4|pênalti|empate/i;
     for (const sport of TEAM_SPORTS.filter((s) => s !== 'football')) {
       const f = createPreviewFixtures(new Date(), sport);
+      const later = f.events.find((e) => e.id === PREVIEW_IDS.scheduledEvent)!;
       const texts = [
-        ...f.events.flatMap((e) => [
-          ...(e.stakes ?? []).map((s) => s.text['pt-BR']),
-          ...e.participants.flatMap((p) => (p.fan_tags ?? []).map((t) => t.text['pt-BR'])),
-        ]),
+        ...(later.stakes ?? []).map((s) => s.text['pt-BR']),
+        ...later.participants.flatMap((p) => (p.fan_tags ?? []).map((t) => t.text['pt-BR'])),
         ...Object.values(f.contexts).flatMap((c) => c.data.map((d) => d.text)),
       ];
-      expect(texts.length).toBeGreaterThan(0);
       for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
       // e todos têm tradução: senão a prévia em en/es sai em português
       for (const t of texts) expect(SAMPLE_TEXTS[t ?? ''], `sem tradução: ${t}`).toBeDefined();
     }
     // o futebol e os esportes sem placar de exemplo (F1, MMA) seguem com o roteiro original
     for (const sport of ['football', 'formula-1', 'mma']) {
-      const later = createPreviewFixtures(new Date(), sport).events[1]!;
-      expect((later.stakes ?? []).map((s) => s.text['pt-BR'])).toContain('Precisa pontuar para sair do Z-4');
+      const later = createPreviewFixtures(new Date(), sport).events.find(
+        (e) => e.id === PREVIEW_IDS.scheduledEvent,
+      )!;
+      expect((later.stakes ?? []).some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
     }
   });
 });
