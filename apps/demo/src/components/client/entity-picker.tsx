@@ -89,7 +89,7 @@ export function EntityPicker({
     staleTime: 60_000,
     retry: false,
     queryFn: async ({ signal }) => {
-      const res = await fetch('/api/client/coverage', { signal });
+      const res = await fetch('/api/client/data-coverage', { signal });
       if (!res.ok) return null;
       return ((await res.json()) as { competitions: string[] | null }).competitions;
     },
