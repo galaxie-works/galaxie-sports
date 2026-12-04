@@ -6,7 +6,7 @@
 # Publica a main na VPS com o mesmo roteiro de sempre — e termina com o smoke test, para nada que
 # funciona local ficar quebrado em silêncio na produção.
 #
-#   infra/vps-telemetry/deploy.sh                 # constrói api/ingestor/demo do origin/main e publica
+#   infra/vps-telemetry/deploy.sh                 # constrói api/ingestor/demo/community do origin/main e publica
 #   infra/vps-telemetry/deploy.sh <sha>           # um commit específico
 #   SKIP_BUILD=1 infra/vps-telemetry/deploy.sh    # reaproveita imagens já construídas para o SHA
 #   SKIP_CI_CHECK=1 infra/vps-telemetry/deploy.sh # publica sem conferir o CI do SHA (emergência, SHA antigo)
@@ -14,7 +14,7 @@
 # Passos:
 #   1. CI do SHA (execuções do GitHub Actions, via gh): vermelho ou cancelado → para antes de tudo; ainda rodando →
 #      espera, depois do build, até CI_WAIT_MIN minutos (padrão 20)
-#   2. worktree temporária no SHA → docker build de api, ingestor e demo (tag = SHA); backup, prometheus e grafana
+#   2. worktree temporária no SHA → docker build de api, ingestor, demo e community (tag = SHA); backup, prometheus e grafana
 #      levam no rótulo o hash git da própria pasta: a VPS já tem a imagem com esse hash → só ganha a tag do SHA;
 #      senão é construída aqui e vai junto
 #   3. trava na VPS ($DIR/.deploy.lock): um deploy por vez, de qualquer máquina, até o fim do script. Só é pedida
@@ -218,8 +218,15 @@ ci_gate 0
 WT="$(mktemp -d)/galaxie-deploy"
 git -C "$ROOT" worktree add -q --detach "$WT" "$SHA"
 
+# as do Node; o App da Comunidade (#1780) só num SHA que já tem o serviço
+NODE_SPECS=(api:apps/api ingestor:services/ingestor demo:apps/demo)
+NODE_TAGS=(API DEMO INGESTOR)
+if [ -f "$WT/apps/community/Dockerfile" ] && grep -q '^  community:$' "$WT/infra/vps-telemetry/compose.yml"; then
+  NODE_SPECS+=(community:apps/community)
+  NODE_TAGS+=(COMMUNITY)
+fi
 if [ -z "${SKIP_BUILD:-}" ]; then
-  for spec in api:apps/api ingestor:services/ingestor demo:apps/demo; do
+  for spec in "${NODE_SPECS[@]}"; do
     name="${spec%%:*}"
     echo "build $name"
     docker build -q --build-arg "IMAGE_HASH=$SHA" -f "$WT/${spec#*:}/Dockerfile" -t "$REG-$name:$SHA" "$WT" >/dev/null
@@ -227,7 +234,8 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 
 # backup, prometheus e grafana: contexto do build é a própria pasta, cujo hash git vai no rótulo da imagem
-IMAGES=("$REG-api:$SHA" "$REG-ingestor:$SHA" "$REG-demo:$SHA")
+IMAGES=()
+for spec in "${NODE_SPECS[@]}"; do IMAGES+=("$REG-${spec%%:*}:$SHA"); done
 RETAG="true"
 for spec in backup:infra/backup prometheus:infra/observability/prometheus grafana:infra/observability/grafana; do
   name="${spec%%:*}"
@@ -303,7 +311,7 @@ LIVE_SCALE_REMOTE=""
 [ "$SCALE" != 0 ] || LIVE_SCALE_REMOTE="\$(grep -q '^  live:' compose.yml && echo --scale live=0)"
 # as imagens construídas aqui têm a tag do SHA: ele vai nas TAG_* de apps. Dados e obs não passam por este roteiro
 env_lines="DEPLOY_SHA=$SHA"
-for t in API DEMO INGESTOR; do env_lines+=$'\n'"TAG_$t=$SHA"; done
+for t in "${NODE_TAGS[@]}"; do env_lines+=$'\n'"TAG_$t=$SHA"; done
 # segredos internos vazios gerados no .env antes do .env.next (ensure-secrets.sh); o que já existe nunca muda
 if [ -f "$WT/infra/vps-telemetry/ensure-secrets.sh" ]; then
   ssh "$VPS" "cd $DIR && bash -s" < "$WT/infra/vps-telemetry/ensure-secrets.sh" ||
@@ -314,7 +322,7 @@ if [ -f "$WT/infra/vps-telemetry/ensure-secrets.sh" ]; then
 fi
 # .env.next: o .env com as tags novas. Vem antes de qualquer comando no compose novo: o .env de antes das tags por serviço
 # não tem as TAG_*, e o compose novo não interpola sem elas. Vira o .env na troca (ou sai na limpeza da saída)
-ssh "$VPS" "$CD && (umask 077 && { grep -vE '^(IMAGE_TAG|DEPLOY_SHA|TAG_API|TAG_DEMO|TAG_INGESTOR)=' .env; printf '%s\n' '$env_lines'; } > .env.next)"
+ssh "$VPS" "$CD && (umask 077 && { grep -vE '^(IMAGE_TAG|DEPLOY_SHA|TAG_API|TAG_DEMO|TAG_INGESTOR|TAG_COMMUNITY)=' .env; printf '%s\n' '$env_lines'; } > .env.next)"
 # página de manutenção (serviço maintenance: imagem upstream fixa, sem tag de deploy): baixa a imagem só se ainda não
 # estiver na VPS, antes de trocar qualquer coisa. O up não recria o serviço (o hash dele não muda de um deploy para o
 # outro); só quando o compose dele muda (rótulo works.galaxie.maintenance-rev), e aí em ~1 s, com demo e API no ar.

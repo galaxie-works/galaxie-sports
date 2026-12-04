@@ -152,7 +152,7 @@ export async function quoteBrandbook(
   env: Record<string, string | undefined> = process.env,
 ): Promise<BrandbookQuote | null> {
   const [fn, wallet] = await Promise.all([
-    activeFunction(db, BRANDBOOK_FUNCTION),
+    activeFunction(db, BRANDBOOK_FUNCTION, env),
     getWallet(db, input.tenantId),
   ]);
   if (!fn || !providerReadsPdf(fn.provider) || !cosmosApiKey(fn.provider, env)) return null;
@@ -177,7 +177,7 @@ export async function quoteBrandSite(
   env: Record<string, string | undefined> = process.env,
 ): Promise<BrandbookQuote | null> {
   const [fn, wallet] = await Promise.all([
-    activeFunction(db, BRANDBOOK_FUNCTION),
+    activeFunction(db, BRANDBOOK_FUNCTION, env),
     getWallet(db, input.tenantId),
   ]);
   if (!fn || !cosmosApiKey(fn.provider, env)) return null;
