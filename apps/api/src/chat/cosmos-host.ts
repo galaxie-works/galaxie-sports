@@ -17,6 +17,7 @@
 import type { ChatGameData, ChatGameKind, Database } from '@galaxie/db';
 import {
   closeCosmosPolls,
+  event,
   eventParticipant,
   participant,
   postCosmosHighlights,
@@ -36,6 +37,9 @@ export interface GameMessageWrite {
   /** Primeira gravação do lance (não a atualização de um que já existia). */
   created: boolean;
 }
+
+/** Situações do jogo em que a Cosmos lança enquete. */
+const LIVE_STATUSES = new Set(['live', 'break']);
 
 const HOST_KINDS = new Set<ChatGameKind>(['kickoff', 'goal', 'red_card', 'var', 'half_time', 'full_time']);
 
@@ -100,6 +104,10 @@ export class ChatCosmosHost {
     const moment = cosmosMomentPoll({ kind: w.kind, sourceKey: w.sourceKey, cancelled: w.data.cancelled });
     if (!moment) return;
     try {
+      // só com o jogo rolando ou no intervalo: o gol que o provedor entrega depois do fim fica no lance a lance, sem
+      // "próximo gol" com o jogo encerrado
+      const [ev] = await this.db.select({ status: event.status }).from(event).where(eq(event.id, w.eventId));
+      if (!ev || !LIVE_STATUSES.has(ev.status)) return;
       const teams = await this.db
         .select({ id: participant.id, name: participant.name, side: eventParticipant.side })
         .from(eventParticipant)

@@ -333,5 +333,13 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await new Promise((r) => setTimeout(r, 500));
     expect(tops(outsider).every((l) => l.length === 0)).toBe(true);
     expect(polls(outsider)).toEqual([]);
+
+    // gol que o provedor entrega depois do fim: destaque sim, "próximo gol" não
+    const before = polls(reader).length;
+    await db.update(event).set({ status: 'finished' }).where(eq(event.id, fixture));
+    await incident(fixture, 'goal', 'Normal Goal', away, null, 88);
+    await reader.waitFor(() => tops(reader).some((l) => l.some((h) => h.minute === 88)), 4_000);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(polls(reader).length).toBe(before);
   });
 });
