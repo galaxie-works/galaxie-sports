@@ -1279,8 +1279,8 @@
     {
       "idx": 182,
       "version": "7",
-      "when": 1796427407359,
-      "tag": "0270_chat_sala_sem_escudo",
+      "when": 1796427602282,
+      "tag": "0273_chat_sala_sem_escudo",
       "breakpoints": true
     }
   ]
