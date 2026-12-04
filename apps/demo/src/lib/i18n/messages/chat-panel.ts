@@ -37,6 +37,8 @@ export default defineMessages(
         writers: { one: '{n} pessoa escreveu', other: '{n} pessoas escreveram' },
         reactions: 'Reações',
         noReactions: 'Nenhuma reação contada (ou o contador expirou antes de o relatório fechar).',
+        noCounts:
+          'Sem contagem de mensagens: o prazo de guarda já podia ter apagado parte delas quando o relatório fechou.',
         moments: 'Minutos de mais conversa',
         moment: { one: '{time}: {n} mensagem', other: '{time}: {n} mensagens' },
         play: '{kind} aos {minute}',
@@ -235,6 +237,8 @@ export default defineMessages(
           writers: { one: '{n} person wrote', other: '{n} people wrote' },
           reactions: 'Reactions',
           noReactions: 'No reactions counted (or the counter expired before the report closed).',
+          noCounts:
+            'No message count: the retention period could already have deleted some of them when the report closed.',
           moments: 'Busiest minutes',
           moment: { one: '{time}: {n} message', other: '{time}: {n} messages' },
           play: '{kind} at {minute}',
@@ -433,6 +437,8 @@ export default defineMessages(
           writers: { one: '{n} persona escribió', other: '{n} personas escribieron' },
           reactions: 'Reacciones',
           noReactions: 'No se contaron reacciones (o el contador expiró antes de cerrar el informe).',
+          noCounts:
+            'Sin conteo de mensajes: el plazo de conservación ya podía haber borrado parte de ellos cuando cerró el informe.',
           moments: 'Minutos de más conversación',
           moment: { one: '{time}: {n} mensaje', other: '{time}: {n} mensajes' },
           play: '{kind} a los {minute}',

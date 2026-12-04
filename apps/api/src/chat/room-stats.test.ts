@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryChatRoomStats, ROOM_LEASE_MS } from './room-stats.js';
+import {
+  MemoryChatRoomStats,
+  MIN_CONTENT_RETENTION_MS,
+  ROOM_LEASE_MS,
+  reportMessagesComplete,
+} from './room-stats.js';
 
 describe('pico da sala (#987)', () => {
   it('guarda o maior número de pessoas na sala, o estouro e o total do cliente', async () => {
@@ -71,5 +76,15 @@ describe('pico da sala (#987)', () => {
     // o hash saiu: a sala que voltar ao conjunto por engano não tem leitura e sai de novo
     await s.ack([]);
     expect(await s.drain()).toEqual([]);
+  });
+});
+
+describe('relatório de fim de jogo (#987 parte 2)', () => {
+  it('conta as mensagens só enquanto o apagamento pelo prazo não pode ter chegado na sala', () => {
+    const opensAt = 10_000;
+    expect(reportMessagesComplete(opensAt, opensAt + 3 * 3_600_000)).toBe(true);
+    expect(reportMessagesComplete(opensAt, opensAt + MIN_CONTENT_RETENTION_MS - 1)).toBe(true);
+    // a mensagem mais velha pode ter saído: a contagem seria parcial
+    expect(reportMessagesComplete(opensAt, opensAt + MIN_CONTENT_RETENTION_MS)).toBe(false);
   });
 });

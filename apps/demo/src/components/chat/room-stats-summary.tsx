@@ -63,11 +63,15 @@ export function RoomStatsSummary({
         <p className="font-medium">{R.title}</p>
         {report ? (
           <>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1">
-              <li>{count(report.messages, R.messages)}</li>
-              <li>{count(report.writers, R.writers)}</li>
-              <li className="text-muted-foreground">{count(report.held, R.held)}</li>
-            </ul>
+            {report.messages === null ? (
+              <p className="text-muted-foreground">{R.noCounts}</p>
+            ) : (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                <li>{count(report.messages, R.messages)}</li>
+                <li>{count(report.writers ?? 0, R.writers)}</li>
+                <li className="text-muted-foreground">{count(report.held ?? 0, R.held)}</li>
+              </ul>
+            )}
             {reactions === null ? (
               <p className="text-muted-foreground">{R.noReactions}</p>
             ) : reactions.length ? (

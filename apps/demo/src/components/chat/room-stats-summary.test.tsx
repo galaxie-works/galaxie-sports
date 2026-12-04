@@ -74,4 +74,20 @@ describe('pico e relatório de fim de jogo no painel (#987)', () => {
     expect(screen.getByText(/No se contaron reacciones/)).toBeTruthy();
     expect(screen.getByText('0 mensajes en la sala')).toBeTruthy();
   });
+
+  it('sem contagem quando o prazo de guarda já podia ter apagado mensagens', () => {
+    render(
+      <RoomStatsSummary
+        stats={{
+          ...base,
+          report: { messages: null, held: null, writers: null, reactions: null, moments: [] },
+        }}
+        locale="en"
+        timeZone="UTC"
+        t={getDictionary('en')}
+      />,
+    );
+    expect(screen.getByText(/No message count/)).toBeTruthy();
+    expect(screen.queryByText(/messages in the room/)).toBeNull();
+  });
 });

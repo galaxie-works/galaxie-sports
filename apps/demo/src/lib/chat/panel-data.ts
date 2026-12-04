@@ -97,9 +97,13 @@ export interface RoomStats {
 }
 
 export interface RoomReportSnapshot {
-  messages: number;
-  held: number;
-  writers: number;
+  /**
+   * null: o apagamento pelo prazo já podia ter levado mensagens quando o relatório fechou; sem contagem, em vez de
+   * um número parcial (vale para `held`, `writers` e os minutos de mais conversa).
+   */
+  messages: number | null;
+  held: number | null;
+  writers: number | null;
   /** null: o contador de reações já tinha expirado quando o relatório fechou. */
   reactions: Partial<Record<string, number>> | null;
   moments: {
@@ -137,9 +141,9 @@ export async function loadRoomStats(tenantId: string, fixtureId: string): Promis
     firstOverflowAt: r.first_overflow_at?.toISOString() ?? null,
     report: r.report_at
       ? {
-          messages: r.messages ?? 0,
-          held: r.held_messages ?? 0,
-          writers: r.writers ?? 0,
+          messages: r.messages,
+          held: r.held_messages,
+          writers: r.writers,
           reactions: r.reactions,
           moments: r.moments ?? [],
         }

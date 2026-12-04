@@ -31,6 +31,7 @@ import {
   saveChatRoomStats,
   closeChatRoomReport,
   pendingChatRoomReports,
+  type ChatRoomReportCursor,
   type ChatStrictness,
   type Database,
 } from '@galaxie/db';
@@ -82,7 +83,7 @@ import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
-import { MemoryChatRoomStats, type ChatRoomStats } from './room-stats.js';
+import { MemoryChatRoomStats, reportMessagesComplete, type ChatRoomStats } from './room-stats.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
 import { pollRoomKey, type RoomPollFeed } from '../engage/room-poll-feed.js';
 
@@ -828,6 +829,9 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   const REPORT_AFTER_MS = 90 * 60_000;
   const REACTIONS_FOR_MS = 24 * 3_600_000;
   const REPORT_SINCE_MS = 2 * 24 * 3_600_000;
+  const REPORT_PAGE = 50;
+  const REPORT_MAX_PAGES = 20;
+  const MAX_OPEN_BEFORE_MS = 24 * 3_600_000;
   let reporting = false;
   const closeReports = async () => {
     if (!deps.db || reporting) return;
@@ -840,31 +844,53 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   };
   const closeReportsRound = async (database: NonNullable<typeof deps.db>) => {
     const t = now().getTime();
-    // só jogos dos últimos 2 dias: os mais velhos já perderam mensagens e reações e dariam números falsos
-    const pending = await pendingChatRoomReports(
-      database,
-      new Date(t - REPORT_AFTER_MS),
-      new Date(t - REPORT_SINCE_MS),
-    );
-    for (const p of pending) {
-      try {
-        const ev = await readChatEvent(database, p.eventId);
-        if (ev) {
-          // adiado: a sala fecha, mas o jogo ainda vai acontecer com o mesmo id; o relatório espera
-          if (ev.status === 'postponed') continue;
-          const { window } = await loadRoom(p.tenantId, p.eventId, false);
-          if (window.state !== 'closed') continue;
-        }
-        // contador vazio = expirou ou o Valkey reiniciou: sem contagem, não "zero reações"
-        const counted =
-          ev && t - ev.startsAt.getTime() < REACTIONS_FOR_MS
-            ? await reactions.totals(`${p.tenantId}:${p.eventId}`)
-            : null;
-        const totals = counted && Object.keys(counted).length ? counted : null;
-        await closeChatRoomReport(database, { tenantId: p.tenantId, eventId: p.eventId, reactions: totals });
-      } catch (err) {
-        app.log.warn({ err, eventId: p.eventId }, 'chat: relatório de fim de jogo');
+    // só jogos dos últimos 2 dias: os mais velhos já perderam mensagens e reações e dariam números falsos. Em
+    // páginas: sala que ainda não pode fechar (janela aberta) não segura as que já podem
+    let after: ChatRoomReportCursor | null = null;
+    for (let page = 0; page < REPORT_MAX_PAGES; page++) {
+      const { rows, next } = await pendingChatRoomReports(
+        database,
+        new Date(t - REPORT_AFTER_MS),
+        new Date(t - REPORT_SINCE_MS),
+        REPORT_PAGE,
+        after,
+      );
+      for (const p of rows) await closeReport(database, p, t);
+      if (!next) return;
+      after = next;
+    }
+  };
+  const closeReport = async (
+    database: NonNullable<typeof deps.db>,
+    p: { tenantId: string; eventId: string; startedAt: Date },
+    t: number,
+  ) => {
+    try {
+      const ev = await readChatEvent(database, p.eventId);
+      // sala aberta antes disso pode ter perdido mensagens para o apagamento pelo prazo (o relógio de conteúdo mais
+      // curto da ficha é 1 dia): sem a abertura (jogo sumiu), conta a antecedência máxima de 24 h
+      let opensAt = p.startedAt.getTime() - MAX_OPEN_BEFORE_MS;
+      if (ev) {
+        // adiado: a sala fecha, mas o jogo ainda vai acontecer com o mesmo id; o relatório espera
+        if (ev.status === 'postponed') return;
+        const { window } = await loadRoom(p.tenantId, p.eventId, false);
+        if (window.state !== 'closed') return;
+        opensAt = window.opensAt;
       }
+      // contador vazio = expirou ou o Valkey reiniciou: sem contagem, não "zero reações"
+      const counted =
+        ev && t - ev.startsAt.getTime() < REACTIONS_FOR_MS
+          ? await reactions.totals(`${p.tenantId}:${p.eventId}`)
+          : null;
+      const totals = counted && Object.keys(counted).length ? counted : null;
+      await closeChatRoomReport(database, {
+        tenantId: p.tenantId,
+        eventId: p.eventId,
+        reactions: totals,
+        messagesComplete: reportMessagesComplete(opensAt, t),
+      });
+    } catch (err) {
+      app.log.warn({ err, eventId: p.eventId }, 'chat: relatório de fim de jogo');
     }
   };
   if (deps.db) {

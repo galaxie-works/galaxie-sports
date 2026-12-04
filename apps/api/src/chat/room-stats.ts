@@ -264,3 +264,15 @@ export class MemoryChatRoomStats implements ChatRoomStats {
     }
   }
 }
+
+/** O relógio de conteúdo mais curto que a ficha do país aceita (`retention.removedContentDays` ≥ 1). */
+export const MIN_CONTENT_RETENTION_MS = 24 * 3_600_000;
+
+/**
+ * O relatório de fim de jogo só grava a contagem de mensagens quando nenhuma mensagem da sala pode ter saído pelo
+ * apagamento do prazo: a mais velha nasceu na abertura da sala e vive pelo menos `MIN_CONTENT_RETENTION_MS`.
+ * Depois disso a contagem seria parcial e fica sem número (null), em vez de um número falso para sempre.
+ */
+export function reportMessagesComplete(opensAt: number, now: number): boolean {
+  return now < opensAt + MIN_CONTENT_RETENTION_MS;
+}

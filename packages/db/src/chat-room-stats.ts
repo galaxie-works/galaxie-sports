@@ -102,29 +102,64 @@ export async function chatOverflowInMonth(
   return { rooms: Number(row?.rooms ?? 0), connections: Number(row?.connections ?? 0) };
 }
 
+/** Posição na fila de relatórios pendentes: a próxima página começa depois dela. */
+export interface ChatRoomReportCursor {
+  /** A hora como o Postgres escreve (com microssegundos). */
+  at: string;
+  tenantId: string;
+  eventId: string;
+}
+
 /**
  * Salas medidas ainda sem relatório de fim de jogo, de jogos que começaram entre `startedAfter` e `startedBefore` (a
  * API confere a janela da sala antes de fechar). Jogo que sumiu do catálogo entra pela última medição. Mais antigas
- * primeiro. Jogo mais velho que `startedAfter` fica sem relatório: as mensagens e as reações já saíram.
+ * primeiro, em páginas (`after`): sala que ainda não pode fechar não segura as outras. Jogo adiado fica de fora (o
+ * relatório espera o jogo acontecer). Jogo mais velho que `startedAfter` fica sem relatório: as mensagens e as
+ * reações já saíram.
  */
 export async function pendingChatRoomReports(
   db: Database,
   startedBefore: Date,
   startedAfter: Date,
   limit = 50,
-): Promise<{ tenantId: string; eventId: string }[]> {
+  after: ChatRoomReportCursor | null = null,
+): Promise<{
+  rows: { tenantId: string; eventId: string; startedAt: Date }[];
+  next: ChatRoomReportCursor | null;
+}> {
   const before = startedBefore.toISOString();
-  const after = startedAfter.toISOString();
-  const rows = await db.execute<{ tenant_id: string; event_id: string }>(sql`
-    select rs.tenant_id, rs.event_id
+  const since = startedAfter.toISOString();
+  const page = after
+    ? sql`and (coalesce(e.starts_at, rs.updated_at), rs.tenant_id, rs.event_id)
+              > (${after.at}::timestamptz, ${after.tenantId}::uuid, ${after.eventId}::uuid)`
+    : sql``;
+  // a posição vai como texto do Postgres: o Date do JS corta os microssegundos e repetiria a última linha
+  const rows = await db.execute<{
+    tenant_id: string;
+    event_id: string;
+    at: Date | string;
+    at_key: string;
+  }>(sql`
+    select rs.tenant_id, rs.event_id, coalesce(e.starts_at, rs.updated_at) as at,
+           coalesce(e.starts_at, rs.updated_at)::text as at_key
       from chat.room_stats rs
       left join core.event e on e.id = rs.event_id
      where rs.report_at is null
+       and e.status is distinct from 'postponed'
        and coalesce(e.starts_at, rs.updated_at) < ${before}::timestamptz
-       and coalesce(e.starts_at, rs.updated_at) > ${after}::timestamptz
-     order by coalesce(e.starts_at, rs.updated_at)
+       and coalesce(e.starts_at, rs.updated_at) > ${since}::timestamptz
+       ${page}
+     order by coalesce(e.starts_at, rs.updated_at), rs.tenant_id, rs.event_id
      limit ${limit}`);
-  return rows.map((r) => ({ tenantId: r.tenant_id, eventId: r.event_id }));
+  const out = rows.map((r) => ({ tenantId: r.tenant_id, eventId: r.event_id, startedAt: new Date(r.at) }));
+  const last = rows.at(-1);
+  return {
+    rows: out,
+    next:
+      rows.length === limit && last
+        ? { at: last.at_key, tenantId: last.tenant_id, eventId: last.event_id }
+        : null,
+  };
 }
 
 /** Os minutos de mais conversa que entram no relatório. */
@@ -136,10 +171,7 @@ export const CHAT_REPORT_MOMENTS = 3;
  * min antes a 1 min depois do início do minuto; gol anulado não conta). Só contagem: nenhuma mensagem nem torcedor.
  * `false` quando já estava fechado (outra instância chegou antes).
  */
-export async function closeChatRoomReport(
-  db: Database,
-  input: { tenantId: string; eventId: string; reactions: Partial<Record<string, number>> | null },
-): Promise<boolean> {
+export async function closeChatRoomReport(db: Database, input: ChatRoomReportInput): Promise<boolean> {
   const { tenantId, eventId } = input;
   return db.transaction(async (tx) => {
     // várias instâncias varrem a mesma fila: só quem pega a trava conta (as outras não repetem as consultas)
@@ -155,11 +187,39 @@ export async function closeChatRoomReport(
   });
 }
 
+export interface ChatRoomReportInput {
+  tenantId: string;
+  eventId: string;
+  reactions: Partial<Record<string, number>> | null;
+  /**
+   * `false` quando o apagamento pelo prazo já pode ter levado mensagens da sala: o relatório fecha sem contagem de
+   * mensagens (null) em vez de gravar um número parcial para sempre.
+   */
+  messagesComplete?: boolean;
+}
+
 async function closeLocked(
   db: Parameters<Parameters<Database['transaction']>[0]>[0],
-  input: { tenantId: string; eventId: string; reactions: Partial<Record<string, number>> | null },
+  input: ChatRoomReportInput,
 ): Promise<boolean> {
   const { tenantId, eventId } = input;
+  const t = chatRoomStats;
+  if (input.messagesComplete === false) {
+    const done = await db
+      .update(t)
+      .set({
+        reportAt: sql`now()`,
+        messages: null,
+        heldMessages: null,
+        writers: null,
+        reactions: input.reactions,
+        moments: null,
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(t.tenantId, tenantId), eq(t.eventId, eventId), sql`${t.reportAt} is null`))
+      .returning({ eventId: t.eventId });
+    return done.length > 0;
+  }
   const [totals] = await db.execute<{ messages: string; held: string; writers: string }>(sql`
       select count(*) filter (where m.visibility = 'public') as messages,
              count(*) filter (where m.visibility <> 'public') as held,
@@ -201,7 +261,6 @@ async function closeLocked(
     messages: Number(p.n),
     play: p.kind ? { kind: p.kind, minute: p.minute, extra: p.extra, team: p.team } : null,
   }));
-  const t = chatRoomStats;
   const done = await db
     .update(t)
     .set({

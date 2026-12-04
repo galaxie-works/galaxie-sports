@@ -1,5 +1,5 @@
 import { CHAT_GUIDELINES_VERSION } from '@galaxie/engage';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
@@ -351,10 +351,11 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({ peakConnections: 4 });
 
     // relatório de fim de jogo (#987 parte 2): só contagem, o lance mais perto do minuto de mais conversa, uma vez
-    expect(await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000))).toContainEqual({
-      tenantId,
-      eventId: fixture,
-    });
+    const pendingIds = async () =>
+      (await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 500)).rows.map(
+        (r) => `${r.tenantId}:${r.eventId}`,
+      );
+    expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
     await db.insert(chatGameMessage).values([
       {
         eventId: fixture,
@@ -409,9 +410,48 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect(report!.moments[0]!.play).toEqual({ kind: 'goal', minute: 23, extra: null, team: 'Casa' });
     // fechado uma vez: a segunda rodada (outra instância) não reescreve, e a sala sai da lista
     expect(await closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: null })).toBe(false);
+    expect(await pendingIds()).not.toContain(`${tenantId}:${fixture}`);
+
+    // a fila anda em páginas: sala que não pode fechar não segura as mais novas; jogo adiado fica de fora
+    const extra = [randomUUID(), randomUUID(), randomUUID()];
+    await saveChatRoomStats(
+      db,
+      extra.map((eventId) => ({ ...saved!, eventId, peakAt: new Date() })),
+    );
+    const postponed = await game();
+    await saveChatRoomStats(db, [{ ...saved!, eventId: postponed, peakAt: new Date() }]);
+    await db.execute(sql`update core.event set status = 'postponed' where id = ${postponed}`);
+    const seen: string[] = [];
+    let after: Awaited<ReturnType<typeof pendingChatRoomReports>>['next'] = null;
+    for (let i = 0; i < 50; i++) {
+      const page = await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 2, after);
+      expect(page.rows.length).toBeLessThanOrEqual(2);
+      seen.push(...page.rows.map((r) => `${r.tenantId}:${r.eventId}`));
+      if (!page.next) break;
+      after = page.next;
+    }
+    expect(seen).toEqual(expect.arrayContaining(extra.map((e) => `${tenantId}:${e}`)));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).not.toContain(`${tenantId}:${postponed}`);
+
+    // o apagamento pelo prazo já pode ter levado mensagens: o relatório fecha sem contagem, não com número parcial
     expect(
-      await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000)),
-    ).not.toContainEqual({ tenantId, eventId: fixture });
+      await closeChatRoomReport(db, {
+        tenantId,
+        eventId: extra[0]!,
+        reactions: null,
+        messagesComplete: false,
+      }),
+    ).toBe(true);
+    const [unknown] = await db.execute<{
+      report_at: Date | null;
+      messages: number | null;
+      writers: number | null;
+      moments: unknown;
+    }>(sql`select report_at, messages, writers, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${extra[0]!}`);
+    expect(unknown).toMatchObject({ messages: null, writers: null, moments: null });
+    expect(unknown!.report_at).not.toBeNull();
   });
 });
 
