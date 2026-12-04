@@ -183,11 +183,9 @@ export type ChatRoom = z.infer<typeof ChatRoom>;
 
 export const ChatFeedQuery = z
   .strictObject({
-    tenant: z
-      .uuid()
-      .meta({
-        description: "The room's tenant: the same as the key's (the room's feed_url already includes it).",
-      }),
+    tenant: z.uuid().meta({
+      description: "The room's tenant: the same as the key's (the room's feed_url already includes it).",
+    }),
   })
   .meta({ id: 'ChatFeedQuery' });
 export type ChatFeedQuery = z.infer<typeof ChatFeedQuery>;
