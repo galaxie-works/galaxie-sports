@@ -2006,9 +2006,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reactions{display:flex;flex-wrap:wrap;gap:4px}
 .gs-chat-reaction{appearance:none;display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;cursor:pointer}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
-.gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);height:100%;min-height:0;padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
-.gs-chat-tv .gs-chat{flex:1}
-.gs-chat-tv .gs-chat-log{flex:1;overflow:hidden}
+.gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
+.gs-chat-tv .gs-chat-log{overflow:hidden}
 .gs-chat-tv .gs-chat-avatar{width:1.4em;height:1.4em}
 .gs-chat-tv .gs-small{font-size:.8em}
 .gs-chat-reaction[data-gs-static]{cursor:default}

@@ -847,6 +847,32 @@ describe('chat ao vivo: faixa da smart TV (#983)', () => {
     expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
   });
 
+  it('conversa com altura fixa (corta em cima) e chat escondido no navegador aparece ao virar TV', async () => {
+    localStorage.setItem('gs-live-chat-hidden', '1');
+    const { fetchImpl } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: tvFeed,
+    });
+    const tree = (tv: boolean) => (
+      <GalaxieWidgetProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gs_pk_test_site"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={fetchImpl as unknown as typeof fetch}
+        fanToken={null}
+      >
+        <LiveChat eventId={FIXTURE} tv={tv} height={500} />
+      </GalaxieWidgetProvider>
+    );
+    const { rerender } = render(tree(false));
+    await screen.findByRole('button', { name: T.show });
+    rerender(tree(true));
+    await screen.findByText('pelo cache');
+    expect(screen.getByRole('log').style.height).toBe('500px');
+    localStorage.removeItem('gs-live-chat-hidden');
+  });
+
   it('sem joinUrl (ou fora da TV) não há QR', async () => {
     const { fetchImpl } = api({
       room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),

@@ -181,8 +181,8 @@ function LiveChatRoom({
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     setMounted(true);
-    // na TV não há o botão de mostrar: o chat esconde só no navegador
-    if (!tv) setHidden(readHidden());
+    // na TV não há o botão de mostrar: o chat esconde só no navegador, e virar TV mostra o chat escondido
+    setHidden(tv ? false : readHidden());
   }, [tv]);
 
   // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor. Só pede
@@ -1007,7 +1007,8 @@ function LiveChatRoom({
           aria-label={T.log}
           // na TV ninguém rola: segue sempre o fim da conversa
           tabIndex={tv ? undefined : 0}
-          style={tv ? undefined : { maxHeight: height }}
+          // na TV a conversa tem altura fixa e corta em cima: as mais novas ficam sempre à vista
+          style={tv ? { height } : { maxHeight: height }}
           onScroll={(e) => {
             if (tv) return;
             const el = e.currentTarget;
