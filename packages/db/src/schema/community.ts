@@ -680,7 +680,11 @@ export const communityAppSite = community.table(
       'app_site_colors_ck',
       sql`${t.primaryColor} ~ '^#[0-9A-Fa-f]{6}$' and (${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9A-Fa-f]{6}$')`,
     ),
-    check('app_site_login_url_ck', sql`${t.loginUrl} like 'https://%'`),
+    // https; http só para o dev em `localhost`/`*.localhost` (#1808)
+    check(
+      'app_site_login_url_ck',
+      sql`${t.loginUrl} like 'https://%' or ${t.loginUrl} ~ '^http://([a-z0-9-]+\\.)*localhost(:[0-9]{1,5})?([/?#]|$)'`,
+    ),
   ],
 );
 

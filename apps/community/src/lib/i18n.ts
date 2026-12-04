@@ -49,6 +49,11 @@ const pt = {
   chooseProfileLead: 'Escolha o Perfil. Dá para trocar depois.',
   switchProfile: 'Trocar de Perfil',
   teen: '13 a 17 anos',
+  confirmTitle: 'Entrar como {name}?',
+  confirmLead:
+    'Este link de entrada é da conta de {brand} com os Perfis abaixo. Continue só se a conta for sua.',
+  confirmYes: 'Sim, é a minha conta',
+  confirmNo: 'Não sou eu',
   codeInvalid: 'O link de entrada venceu ou já foi usado. Entre de novo.',
   noProfiles: 'Nenhum Perfil desta conta pode usar o app. Perfis de menores de 13 anos não entram.',
   notFoundTitle: 'App não encontrado',
@@ -94,6 +99,11 @@ const es: Dictionary = {
   chooseProfileLead: 'Elegí el Perfil. Podés cambiarlo después.',
   switchProfile: 'Cambiar de Perfil',
   teen: '13 a 17 años',
+  confirmTitle: '¿Ingresar como {name}?',
+  confirmLead:
+    'Este enlace de ingreso es de la cuenta de {brand} con los Perfiles de abajo. Seguí solo si la cuenta es tuya.',
+  confirmYes: 'Sí, es mi cuenta',
+  confirmNo: 'No soy yo',
   codeInvalid: 'El enlace de ingreso venció o ya se usó. Ingresá de nuevo.',
   noProfiles:
     'Ningún Perfil de esta cuenta puede usar la app. Los Perfiles de menores de 13 años no ingresan.',
@@ -138,6 +148,11 @@ const en: Dictionary = {
   chooseProfileLead: 'Pick a Profile. You can switch later.',
   switchProfile: 'Switch Profile',
   teen: 'Ages 13 to 17',
+  confirmTitle: 'Sign in as {name}?',
+  confirmLead:
+    'This sign-in link belongs to the {brand} account with the Profiles below. Continue only if the account is yours.',
+  confirmYes: 'Yes, this is my account',
+  confirmNo: 'Not me',
   codeInvalid: 'The sign-in link expired or was already used. Sign in again.',
   noProfiles: 'No Profile of this account can use the app. Profiles under 13 cannot join.',
   notFoundTitle: 'App not found',

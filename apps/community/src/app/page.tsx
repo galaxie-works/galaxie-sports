@@ -4,7 +4,7 @@ import { AppWidgets } from '@/components/app-widgets';
 import { Communities } from '@/components/communities';
 import { appContext } from '@/lib/context';
 import { fill } from '@/lib/i18n';
-import { loginUrl } from '@/lib/session';
+import { appLoginPath } from '@/lib/session';
 import { signedIn } from '@/lib/signed-in';
 
 const NOTICES = {
@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         <div className="card">
           <h1>{site.brand_name}</h1>
           <p className="muted">{fill(t.signInLead, { brand: site.brand_name })}</p>
-          <a className="button" href={loginUrl(site.login_url, '/')}>
+          <a className="button" href={appLoginPath('/')}>
             {t.signIn}
           </a>
         </div>

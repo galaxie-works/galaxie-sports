@@ -4,6 +4,12 @@
  */
 export const SESSION_COOKIE = 'gca_session';
 export const PROFILE_COOKIE = 'gca_profile';
+/** Marca curta de "esta pessoa pediu para entrar por aqui" (`/login`); o `/entrar` só entra direto com ela (#1807). */
+export const LOGIN_COOKIE = 'gca_login';
+/** Sessão de um código que chegou sem a marca: fica aqui até a pessoa confirmar que a conta é a dela. */
+export const PENDING_COOKIE = 'gca_pending';
+export const LOGIN_TTL_MS = 10 * 60_000;
+export const PENDING_TTL_MS = 5 * 60_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +38,37 @@ export function safeReturnTo(value: string | null | undefined): string {
   } catch {
     return '/';
   }
+}
+
+/** Entrada pelo próprio app: o `/login` grava a marca e manda para o login do cliente. */
+export function appLoginPath(returnTo: string): string {
+  return `/login?return_to=${encodeURIComponent(safeReturnTo(returnTo))}`;
+}
+
+/** Um cookie do pedido (rotas recebem o `Request` cru). */
+export function readCookie(request: Request, name: string): string | null {
+  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** A sessão pendente guarda o vencimento junto: `<epoch ms>.<segredo>`. */
+export function packPending(session: string, expiresAt: string): string {
+  return `${Date.parse(expiresAt)}.${session}`;
+}
+
+export function unpackPending(value: string | null): { session: string; expires: Date } | null {
+  const m = value?.match(/^(\d{10,16})\.(.+)$/);
+  if (!m) return null;
+  return { session: m[2]!, expires: new Date(Number(m[1])) };
 }
 
 /** A página de login do cliente, com o caminho para voltar. */

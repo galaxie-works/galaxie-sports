@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { contrastOn } from './brand';
-import { hereUrl, isSameOrigin, loginUrl, requestHost, safeReturnTo } from './session';
+import {
+  appLoginPath,
+  hereUrl,
+  isSameOrigin,
+  loginUrl,
+  packPending,
+  readCookie,
+  requestHost,
+  safeReturnTo,
+  unpackPending,
+} from './session';
 
 const h = (init: Record<string, string>) => new Headers(init);
 
@@ -60,5 +70,24 @@ describe('sessão e endereços', () => {
   it('texto preto ou branco pelo contraste da cor do cliente', () => {
     expect(contrastOn('#0B5FFF')).toBe('#FFFFFF');
     expect(contrastOn('#FFD400')).toBe('#000000');
+  });
+
+  it('entrada pelo /login do app, com o caminho de volta seguro', () => {
+    expect(appLoginPath('/comunidades?x=1')).toBe('/login?return_to=%2Fcomunidades%3Fx%3D1');
+    expect(appLoginPath('//evil.com')).toBe('/login?return_to=%2F');
+  });
+
+  it('lê um cookie do pedido pelo nome exato', () => {
+    const r = new Request('http://x/', { headers: { cookie: 'a_gca_login=1; gca_login=abc%20d; b=2' } });
+    expect(readCookie(r, 'gca_login')).toBe('abc d');
+    expect(readCookie(r, 'gca_pending')).toBeNull();
+    expect(readCookie(new Request('http://x/'), 'gca_login')).toBeNull();
+  });
+
+  it('sessão pendente guarda o vencimento junto e recusa valor estranho', () => {
+    const v = packPending('gcs_a.b', '2027-01-01T00:00:00Z');
+    expect(unpackPending(v)).toEqual({ session: 'gcs_a.b', expires: new Date('2027-01-01T00:00:00Z') });
+    expect(unpackPending('gcs_x')).toBeNull();
+    expect(unpackPending(null)).toBeNull();
   });
 });
