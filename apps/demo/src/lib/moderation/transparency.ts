@@ -37,6 +37,27 @@ export interface TransparencyReport {
 
 const n = (v: unknown) => Number(v ?? 0);
 
+/**
+ * A primeira decisão de cada caso (fora as apelações), lida na auditoria imutável: desfazer a decisão automática
+ * (`undoDecision`) e julgar a apelação regravam `resolved_at` e `status` do caso, então o caso decidido num mês e
+ * desfeito no outro continua contando como decidido no mês da decisão, com o prazo da decisão. Sem linha
+ * `case.resolve`/`case.dismiss` na auditoria (caso antigo), vale o que o caso guarda.
+ */
+const DECISIONS = `with first_decision as (
+    select distinct on (case_id) case_id, action, created_at
+      from engage.moderation_audit
+     where tenant_id = $1 and case_id is not null and action in ('case.resolve', 'case.dismiss')
+     order by case_id, created_at
+  ), decisions as (
+    select c.created_at,
+           coalesce(fd.created_at, c.resolved_at) as decided_at,
+           case fd.action when 'case.resolve' then 'resolved' when 'case.dismiss' then 'dismissed'
+                else c.status end as status
+      from engage.moderation_case c
+      left join first_decision fd on fd.case_id = c.id
+     where c.tenant_id = $1 and c.source <> 'appeal'
+  )`;
+
 export async function loadTransparencyReport(
   tenantId: string,
   month: ReportMonth,
@@ -77,16 +98,16 @@ async function loadReport(
         args,
       ),
       pool.query<{ status: 'resolved' | 'dismissed'; secs: number }>(
-        `select status, extract(epoch from resolved_at - created_at)::float8 as secs
-           from engage.moderation_case
-          where tenant_id = $1 and source <> 'appeal' and status in ('resolved', 'dismissed')
-            and resolved_at >= ${range} and resolved_at < ${end}`,
+        `${DECISIONS}
+         select status, extract(epoch from decided_at - created_at)::float8 as secs
+           from decisions
+          where status in ('resolved', 'dismissed') and decided_at >= ${range} and decided_at < ${end}`,
         args,
       ),
       pool.query<{ count: string }>(
-        `select count(*) as count from engage.moderation_case
-          where tenant_id = $1 and source <> 'appeal' and created_at < least(${end}, now())
-            and (resolved_at is null or resolved_at >= least(${end}, now()))`,
+        `${DECISIONS}
+         select count(*) as count from decisions
+          where created_at < least(${end}, now()) and (decided_at is null or decided_at >= least(${end}, now()))`,
         args,
       ),
       pool.query<{ level: string; count: string }>(
