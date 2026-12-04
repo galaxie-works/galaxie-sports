@@ -170,6 +170,8 @@ describe('detalhe do jogo nos outros esportes (#1874)', () => {
       expect(stats, sport).toMatchObject({ available: false, teams: [] });
       const timeline = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/timeline`)).json();
       expect(timeline.incidents, sport).toEqual([]);
+      const lineups = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/lineups`)).json();
+      expect(lineups, sport).toMatchObject({ available: false, lineups: [] });
     }
     // o futebol segue com o detalhe de exemplo
     const football = createPreviewFetch();
