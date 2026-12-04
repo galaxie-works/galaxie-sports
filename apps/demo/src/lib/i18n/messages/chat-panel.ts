@@ -162,7 +162,9 @@ export default defineMessages(
       pendingDescription:
         'Pedidos dos Donos esperando a equipe Galaxie. Escolha o cliente no seletor de tenant e abra a ficha do torcedor para gerar o arquivo.',
       pendingEmpty: 'Nenhum pedido esperando.',
-      pendingItem: '{tenant} · {case} · pedido em {date}',
+      pendingItem: '{tenant} · {case} · {fan} · pedido em {date}',
+      otherTenant:
+        'Esta ficha é do cliente {tenant}. Troque para ele no seletor de tenant e abra a ficha de novo.',
       openFile: 'Abrir a ficha',
     },
     errors: {
@@ -384,7 +386,9 @@ export default defineMessages(
         pendingDescription:
           'Owner requests waiting for the Galaxie team. Pick the client in the tenant switcher and open the fan’s file to generate the export.',
         pendingEmpty: 'No requests waiting.',
-        pendingItem: '{tenant} · {case} · requested on {date}',
+        pendingItem: '{tenant} · {case} · {fan} · requested on {date}',
+        otherTenant:
+          'This file belongs to the client {tenant}. Switch to it in the tenant switcher and open the file again.',
         openFile: 'Open the file',
       },
       errors: {
@@ -607,7 +611,9 @@ export default defineMessages(
         pendingDescription:
           'Pedidos de los Dueños esperando al equipo Galaxie. Elegí el cliente en el selector de tenant y abrí la ficha del hincha para generar el archivo.',
         pendingEmpty: 'Ningún pedido esperando.',
-        pendingItem: '{tenant} · {case} · pedido el {date}',
+        pendingItem: '{tenant} · {case} · {fan} · pedido el {date}',
+        otherTenant:
+          'Esta ficha es del cliente {tenant}. Cambiá a él en el selector de tenant y abrí la ficha de nuevo.',
         openFile: 'Abrir la ficha',
       },
       errors: {

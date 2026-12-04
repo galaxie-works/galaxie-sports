@@ -78,6 +78,11 @@ export const requestLegalExportAction = withStaffAudit(
     const { caseRef, authority, from, to, note } = clean.value;
     const db = builderDb();
     await db.transaction(async (tx) => {
+      // a mesma trava que o gatilho chat.legal_hold_inherit pega compartilhada: mensagem e acesso gravados ao mesmo
+      // tempo esperam este pedido (e herdam a guarda) ou já estão confirmados quando o UPDATE abaixo roda
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('chat.legal_export:' || ${tenantId}::text || ':' || ${profileId}::text))`,
+      );
       // o período em instantes, no fuso da tela; o dia final entra inteiro
       const [row] = await tx.execute<{ id: string; from: string; to: string; hold: string }>(sql`
         insert into chat.legal_export (tenant_id, profile_id, case_ref, authority, period_from, period_to, note,

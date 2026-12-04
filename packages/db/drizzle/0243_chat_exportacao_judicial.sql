@@ -30,4 +30,34 @@ CREATE TABLE "chat"."legal_export" (
 ALTER TABLE "chat"."legal_export" ADD CONSTRAINT "legal_export_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "api"."tenant"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "legal_export_status_idx" ON "chat"."legal_export" USING btree ("status","requested_at");--> statement-breakpoint
 CREATE INDEX "legal_export_profile_idx" ON "chat"."legal_export" USING btree ("tenant_id","profile_id","requested_at");--> statement-breakpoint
-CREATE INDEX "legal_export_purge_idx" ON "chat"."legal_export" USING btree ("purge_at");
+CREATE INDEX "legal_export_purge_idx" ON "chat"."legal_export" USING btree ("purge_at");--> statement-breakpoint
+-- Guarda herdada (#975): a mensagem e o acesso gravados depois do pedido, mas dentro do período dele (o dia final
+-- entra inteiro), nascem com a maior guarda dos pedidos que valem (pendente ou entregue, guarda ainda no futuro).
+-- A trava compartilhada por Perfil espera o pedido em andamento: o pedido pega a mesma trava exclusiva antes de
+-- gravar, então a linha concorrente ou é vista pelo UPDATE do pedido ou vê o pedido já confirmado.
+-- SECURITY DEFINER com search_path fixo: quem grava (a API) não precisa ler chat.legal_export.
+CREATE FUNCTION chat.legal_hold_inherit() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  at_ts timestamptz;
+  hold timestamptz;
+BEGIN
+  IF TG_TABLE_NAME = 'access_log' THEN at_ts := NEW.at; ELSE at_ts := NEW.created_at; END IF;
+  IF at_ts IS NULL THEN at_ts := now(); END IF;
+  PERFORM pg_advisory_xact_lock_shared(hashtext('chat.legal_export:' || NEW.tenant_id::text || ':' || NEW.profile_id::text));
+  SELECT max(e.hold_until) INTO hold FROM chat.legal_export e
+   WHERE e.tenant_id = NEW.tenant_id AND e.profile_id = NEW.profile_id
+     AND e.status IN ('pending', 'delivered') AND e.hold_until > now()
+     AND at_ts >= e.period_from AND at_ts < e.period_to;
+  IF hold IS NOT NULL THEN
+    NEW.legal_hold_until := greatest(coalesce(NEW.legal_hold_until, hold), hold);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER access_log_legal_hold BEFORE INSERT ON chat.access_log
+  FOR EACH ROW EXECUTE FUNCTION chat.legal_hold_inherit();
+--> statement-breakpoint
+CREATE TRIGGER message_legal_hold BEFORE INSERT ON chat.message
+  FOR EACH ROW EXECUTE FUNCTION chat.legal_hold_inherit();

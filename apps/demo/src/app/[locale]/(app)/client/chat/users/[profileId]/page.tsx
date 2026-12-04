@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function UserFileView({ profileId }: { profileId: string }) {
+async function UserFileView({ profileId, tenant }: { profileId: string; tenant: string | null }) {
   const [t, locale, timeZone] = await Promise.all([getT(), getLocale(), getTimeZone()]);
   const T = t.chatPanel.userFile;
   const f = createFormatters(locale, timeZone);
@@ -35,6 +35,16 @@ async function UserFileView({ profileId }: { profileId: string }) {
         // a ficha é do tenant inteiro: cargo com escopo de sala não a abre
         const deny = <EmptyState title={t.client.tenant.denyTitle} description={t.client.tenant.denyBody} />;
         if (!UUID.test(profileId) || !allowed(ctx, 'moderation.queue.view').ok) return deny;
+        // link da fila de pedidos (#975): a ficha é de outro tenant; a troca passa pelo seletor (com o motivo)
+        if (tenant && tenant !== ctx.tenant.id) {
+          const other = ctx.tenants.find((x) => x.id === tenant);
+          return (
+            <EmptyState
+              title={t.chatPanel.errors.notFound}
+              description={fill(t.chatPanel.legalExport.otherTenant, { tenant: other?.name ?? tenant })}
+            />
+          );
+        }
         const file = await loadUserFile(ctx.tenant.id, profileId);
         if (!file) return <EmptyState title={t.chatPanel.errors.notFound} />;
         const canNote = allowed(ctx, 'moderation.hide').ok;
@@ -154,8 +164,16 @@ async function UserFileView({ profileId }: { profileId: string }) {
 }
 
 // Os params só são lidos dentro do Suspense (o Next recusa dado de requisição no shell do prerender)
-async function UserFilePage({ params }: { params: Promise<{ profileId: string }> }) {
-  const [t, { profileId: raw }] = await Promise.all([getT(), params]);
+async function UserFilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ profileId: string }>;
+  searchParams: Promise<{ tenant?: string | string[] }>;
+}) {
+  const [t, { profileId: raw }, query] = await Promise.all([getT(), params, searchParams]);
+  const tenant =
+    typeof query.tenant === 'string' && UUID.test(query.tenant) ? query.tenant.toLowerCase() : null;
   return (
     <>
       <PageHeader
@@ -167,13 +185,19 @@ async function UserFilePage({ params }: { params: Promise<{ profileId: string }>
         ]}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
-        <UserFileView profileId={raw.toLowerCase()} />
+        <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
       </div>
     </>
   );
 }
 
-export default function ClientChatUserFilePage({ params }: { params: Promise<{ profileId: string }> }) {
+export default function ClientChatUserFilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ profileId: string }>;
+  searchParams: Promise<{ tenant?: string | string[] }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -182,7 +206,7 @@ export default function ClientChatUserFilePage({ params }: { params: Promise<{ p
         </LoadingStatus>
       }
     >
-      <UserFilePage params={params} />
+      <UserFilePage params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

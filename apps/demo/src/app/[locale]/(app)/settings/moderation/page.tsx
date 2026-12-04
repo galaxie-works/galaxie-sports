@@ -34,7 +34,10 @@ async function Content() {
         texts={t.chatPanel.legalExport}
         items={pending.map((p) => ({
           id: p.id,
+          tenantId: p.tenantId,
           tenantName: p.tenantName ?? p.tenantId,
+          profileId: p.profileId,
+          fan: p.nickname ?? p.profileId,
           caseRef: p.caseRef,
           requested: f.dateTime(p.requestedAt),
         }))}

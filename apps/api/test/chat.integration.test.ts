@@ -446,6 +446,26 @@ describe('Chat ao vivo: salas (#959)', () => {
       sql`select case_ref from chat.legal_export where tenant_id = ${t.id}`,
     );
     expect(legalLeft.map((r) => r.case_ref)).toEqual(['preservado']);
+    // pedido que cobre hoje: o que chega depois dele, dentro do período, já nasce guardado; o recusado não guarda
+    await db.execute(sql`insert into chat.legal_export
+      (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at, status)
+      values (${t.id}, ${pid}, 'recusado', 'Vara', now() - interval '1 day', now() + interval '1 day', 'dono',
+              now() + interval '900 days', now() + interval '900 days', 'rejected')`);
+    await db.execute(sql`insert into chat.legal_export
+      (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at)
+      values (${t.id}, ${pid}, 'hoje', 'Vara', now() - interval '1 day', now() + interval '1 day', 'dono',
+              now() + interval '365 days', now() + interval '365 days')`);
+    const later = (await send(f.token, fixture, 'depois do pedido')).json().data.id as string;
+    const [heldMsg] = await db.execute<{ days: number }>(
+      sql`select round(extract(epoch from legal_hold_until - now()) / 86400)::int as days
+            from chat.message where tenant_id = ${t.id} and id = ${later}`,
+    );
+    expect(heldMsg!.days).toBe(365);
+    const [heldAccess] = await db.execute<{ days: number }>(
+      sql`select round(extract(epoch from legal_hold_until - now()) / 86400)::int as days
+            from chat.access_log where tenant_id = ${t.id} and message_id = ${later}`,
+    );
+    expect(heldAccess!.days).toBe(365);
   });
 
   it('anti-flood: passou do limite do cliente em 60 s, fica sem enviar (429 com retry-after)', async () => {
