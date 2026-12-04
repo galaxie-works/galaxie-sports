@@ -1,0 +1,99 @@
+'use server';
+
+/**
+ * Patrocínio do Chat ao vivo no painel do cliente (#985 parte 2): escolher o patrocinador do cadastro (#1021), onde
+ * ele aparece (todas as salas, uma competição ou um jogo), o período, a mensagem fixada e a cor da marca. O tenant e o
+ * cargo saem da sessão; cada gravação entra na auditoria da equipe (`withStaffAudit`). A mensagem fixada passa pela
+ * base de regras do cliente nos três idiomas do painel, como a enquete da sala.
+ */
+import { screen } from '@galaxie/engage';
+import { revalidatePath } from 'next/cache';
+
+import { can } from '@/lib/client/permissions';
+import { withStaffAudit } from '@/lib/client/staff';
+import { readClientContext } from '@/lib/client/session';
+import { compiledTenantLists } from '@/lib/engage/moderation-lists';
+import { getDictionary } from '@/lib/i18n/dictionary';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { fill } from '@/lib/i18n/text';
+
+import { hasLiveChat } from './access';
+import { ChatSponsorshipError, deleteChatSponsorship, saveChatSponsorship } from './sponsorship';
+import { MAX_CHAT_SPONSORSHIPS, parseChatSponsorship, type ChatSponsorshipIssue } from './sponsorship-utils';
+
+export interface ChatSponsorshipResult {
+  ok: boolean;
+  error?: string;
+  issues?: ChatSponsorshipIssue[];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Os idiomas do painel: um palavrão em qualquer um deles não vai para a faixa. */
+const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
+
+async function session() {
+  const locale = await getRequestLocale();
+  const dict = getDictionary(locale);
+  const T = dict.chatPanel.sponsorship;
+  const E = dict.chatPanel.errors;
+  const ctx = await readClientContext();
+  if (!ctx?.tenant) return { T, error: E.forbidden } as const;
+  // o patrocínio é cadastro do cliente, como os patrocinadores (#1021): cargo com settings.manage
+  if (!can(ctx, 'settings.manage') || !hasLiveChat({ role: ctx.role, tenant: ctx.tenant }))
+    return { T, error: E.role } as const;
+  return { T, tenantId: ctx.tenant.id, actor: ctx.email } as const;
+}
+
+function failure(err: unknown, T: Awaited<ReturnType<typeof session>>['T']): ChatSponsorshipResult {
+  if (err instanceof ChatSponsorshipError) {
+    if (err.code === 'limit')
+      return { ok: false, error: fill(T.errors.limit, { max: MAX_CHAT_SPONSORSHIPS }) };
+    return { ok: false, error: T.errors[err.code] };
+  }
+  console.error('[chat] patrocínio da sala falhou', err);
+  return { ok: false, error: T.errors.generic };
+}
+
+/** Cria (`id` nulo) ou altera o patrocínio. */
+export const saveChatSponsorshipAction = withStaffAudit(
+  'chat.sponsorship.save',
+  async (input: { id: string | null; sponsorship: unknown }): Promise<ChatSponsorshipResult> => {
+    const s = await session();
+    if ('error' in s) return { ok: false, error: s.error };
+    if (input.id !== null && !(typeof input.id === 'string' && UUID.test(input.id)))
+      return { ok: false, error: s.T.errors.notFound };
+    const parsed = parseChatSponsorship(input.sponsorship);
+    if (!parsed.ok) return { ok: false, error: s.T.errors.invalid, issues: parsed.issues };
+    const text = parsed.value.pinnedText;
+    if (text) {
+      const lists = await compiledTenantLists(s.tenantId);
+      if (LOCALES.some((locale) => screen(text, { kind: 'chat_message', locale }, lists).action !== 'allow'))
+        return { ok: false, error: s.T.errors.refused, issues: ['textRefused'] };
+    }
+    try {
+      await saveChatSponsorship({ tenantId: s.tenantId, id: input.id, value: parsed.value, actor: s.actor });
+    } catch (err) {
+      return failure(err, s.T);
+    }
+    revalidatePath('/client/chat', 'layout');
+    return { ok: true };
+  },
+);
+
+/** Apaga o patrocínio; o patrocinador continua no cadastro e as impressões, no relatório. */
+export const deleteChatSponsorshipAction = withStaffAudit(
+  'chat.sponsorship.delete',
+  async (input: { id: string }): Promise<ChatSponsorshipResult> => {
+    const s = await session();
+    if ('error' in s) return { ok: false, error: s.error };
+    if (!(typeof input.id === 'string' && UUID.test(input.id)))
+      return { ok: false, error: s.T.errors.notFound };
+    try {
+      await deleteChatSponsorship(s.tenantId, input.id.toLowerCase());
+    } catch (err) {
+      return failure(err, s.T);
+    }
+    revalidatePath('/client/chat', 'layout');
+    return { ok: true };
+  },
+);

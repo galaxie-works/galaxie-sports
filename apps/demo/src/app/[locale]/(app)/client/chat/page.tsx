@@ -7,11 +7,13 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ChatSettingsForm } from '@/components/chat/chat-settings-form';
+import { ChatSponsorshipPanel } from '@/components/chat/chat-sponsorship-panel';
 import { ClientArea } from '@/components/client/client-area';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import { loadChatRooms, loadChatSettings } from '@/lib/chat/panel-data';
 import { roomTitle } from '@/lib/chat/panel-utils';
+import { chatCompetitionOptions, chatSponsorOptions, listChatSponsorships } from '@/lib/chat/sponsorship';
 import { allowed } from '@/lib/client/permissions';
 import { createFormatters } from '@/lib/i18n/format';
 import { getRequestLocale, getT, getTimeZone } from '@/lib/i18n/server';
@@ -36,6 +38,14 @@ async function Rooms() {
         ]);
         const visible = rooms.filter((r) => allowed(ctx, 'moderation.queue.view', { room: r.fixtureId }).ok);
         const canSettings = allowed(ctx, 'settings.manage').ok;
+        // patrocínio das salas (#985): cadastro do cliente, como os patrocinadores
+        const sponsorship = canSettings
+          ? await Promise.all([
+              listChatSponsorships(ctx.tenant.id, locale),
+              chatSponsorOptions(ctx.tenant.id),
+              chatCompetitionOptions(ctx.tenant.id, locale),
+            ])
+          : null;
         return (
           <>
             <Frame>
@@ -68,6 +78,15 @@ async function Rooms() {
                 )}
               </FramePanel>
             </Frame>
+            {sponsorship ? (
+              <ChatSponsorshipPanel
+                items={sponsorship[0]}
+                sponsors={sponsorship[1]}
+                competitions={sponsorship[2]}
+                room={null}
+                timeZone={timeZone}
+              />
+            ) : null}
             {canSettings ? <ChatSettingsForm initial={settings} /> : null}
           </>
         );
