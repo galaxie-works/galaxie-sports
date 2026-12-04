@@ -237,6 +237,8 @@ describe('destaques do anfitrião (#968)', () => {
     it('gol anulado tira do ar só o destaque da Cosmos daquele gol e avisa', async () => {
       const ev = randomUUID();
       await cosmos(ev);
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12, cancelled: true })})`;
       const staff = await postRoomHighlight(db, {
         tenantId: on,
         eventId: ev,
@@ -321,6 +323,19 @@ describe('destaques do anfitrião (#968)', () => {
       expect(back).toBe(1);
       expect((await listRoomHighlights(db, on, ev)).map((h) => h.body)).toEqual([text['pt-BR']]);
       expect(await listRoomHighlights(db, spanish, ev)).toEqual([]);
+    });
+
+    it('aviso atrasado do VAR não derruba o gol que já voltou a valer', async () => {
+      const ev = randomUUID();
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12 })})`;
+      await cosmos(ev);
+      expect(
+        await db.transaction((tx) =>
+          removeCosmosHighlights(tx as unknown as Database, { eventId: ev, cosmosKey: 'goal:a:p:12' }),
+        ),
+      ).toBe(0);
+      expect(await listRoomHighlights(db, on, ev)).toHaveLength(1);
     });
 
     it('lance corrigido regrava só o destaque da Cosmos e avisa', async () => {

@@ -290,6 +290,10 @@ export async function removeCosmosHighlights(
         eq(chatRoomHighlight.cosmosKey, input.cosmosKey),
         eq(chatRoomHighlight.postedBy, COSMOS_HOST),
         isNull(chatRoomHighlight.removedAt),
+        // o lance segue anulado agora: o aviso atrasado do VAR não derruba o gol que já voltou a valer
+        sql`exists (select 1 from chat.game_message gm
+                     where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
+                       and gm.data->>'cancelled' = 'true')`,
       ),
     )
     .returning({ tenantId: chatRoomHighlight.tenantId, id: chatRoomHighlight.id });
