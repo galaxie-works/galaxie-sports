@@ -923,7 +923,7 @@
         "team": "favorite",
         "side": "home",
         "outcome": "win",
-        "margin_max": 1
+        "walk_off": true
       },
       "presence": "game"
     },
@@ -932,14 +932,13 @@
       "event.score",
       "event.status=finished",
       "event.participants",
-      "proposed.rule.param.score.result.walk_off",
       "fan.presence",
       "fan.favorite_team_id"
     ],
     "stepped": true,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "o placar por entrada permite derivar o walk-off (o mandante vence, marcou na última entrada jogada e, antes dela, não estava na frente: corridas do mandante até a entrada anterior menores ou iguais às corridas totais do visitante), mas a linguagem não tem esse parâmetro. Falta walk_off (bool) no fato score.result, com essa derivação no motor. A regra acima é só a aproximação (vitória em casa por uma corrida) e não pode ser ligada assim; a versão nas entradas extras já está ativa em baseball.moments.walk_off_extra.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "202 vitórias de walk-off na liga principal em 2019 e 202 em 2026 (8,3% dos 2.430 jogos); para o time do torcedor, 6 a 7 por temporada de 162 jogos (fonte: mlb.com/news/walk-off-wins-for-all-30-teams-in-2019; legionreport.com/?p=39534)",
     "name": {
       "pt": "Decidido em casa",

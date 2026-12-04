@@ -34,6 +34,12 @@ const EDGE_EXCLUDED_PATHS: readonly RegExp[] = [
   /^\/v1\/(account|fans|chat|moderation|shop)(\/|$)/,
 ];
 
+/**
+ * Exceção aos caminhos excluídos: o feed da sala do chat (#978) é igual para todo leitor do site e foi feito para a
+ * borda, com cópia de 2 s (a rota põe a marca; aqui só se libera o caminho).
+ */
+const EDGE_ALLOWED_LIVE_PATHS: readonly RegExp[] = [/^\/v1\/chat\/rooms\/[^/]+\/feed$/];
+
 export interface EdgeResponse {
   method: string;
   /** Caminho e query da requisição (`request.url`). */
@@ -56,7 +62,9 @@ export function isEdgeEligible(res: EdgeResponse): boolean {
   if (res.method.toUpperCase() !== 'GET' || res.status !== 200 || res.hasAuthorization) return false;
   if (res.route?.fan || res.route?.admin || res.route?.allowQueryKey) return false;
   const path = res.url.split('?')[0] ?? '';
-  if (!path.startsWith('/v1/') || EDGE_EXCLUDED_PATHS.some((re) => re.test(path))) return false;
+  if (!path.startsWith('/v1/')) return false;
+  if (!EDGE_ALLOWED_LIVE_PATHS.some((re) => re.test(path)) && EDGE_EXCLUDED_PATHS.some((re) => re.test(path)))
+    return false;
   const cc = [res.cacheControl ?? ''].flat().join(',').toLowerCase();
   const directives = cc.split(',').map((d) => d.trim().split('=')[0]);
   return (

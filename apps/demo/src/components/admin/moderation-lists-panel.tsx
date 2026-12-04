@@ -4,6 +4,7 @@ import {
   DOMAIN_LISTS,
   LIST_LOCALES,
   MODERATION_LISTS,
+  REGIONAL_LOCALES,
   SCREEN_KINDS,
   TERM_CATEGORIES,
   type ListLocale,
@@ -60,13 +61,18 @@ export interface ModerationLogView {
 
 const SAMPLE = 4;
 
-/** Listas que podem existir: categoria de termo por idioma; domínios e exceções só em `all`. */
+/**
+ * Listas que podem existir: categoria de termo por idioma e país; exceções em `all` e por país (#986); domínios só em
+ * `all`.
+ */
 const ALL_LISTS: Array<{ list: ModerationListName; locale: ListLocale }> = MODERATION_LISTS.flatMap((list) =>
   (TERM_CATEGORIES as readonly string[]).includes(list)
     ? LIST_LOCALES.map((locale) => ({ list, locale }))
-    : [{ list, locale: 'all' as ListLocale }],
+    : list === 'exceptions'
+      ? (['all', ...REGIONAL_LOCALES] as ListLocale[]).map((locale) => ({ list, locale }))
+      : [{ list, locale: 'all' as ListLocale }],
 );
-const TEST_LOCALES = ['pt-BR', 'es-AR', 'en'] as const;
+const TEST_LOCALES = ['pt-BR', 'es', ...REGIONAL_LOCALES, 'en'] as const;
 
 /**
  * Ajustes → Conformidade → Moderação (#969): as listas base do filtro (tabela e edição com versão e motivo), o

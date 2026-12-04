@@ -2779,6 +2779,8 @@ export interface WidgetTexts {
     >;
     unknownAuthor: string;
     reconnecting: string;
+    /** Modo multidão (#979): o lote traz só uma seleção. */
+    crowd: string;
     cancelled: string;
     states: Record<GsChatRoomState, string>;
     /** Erro genérico ao enviar. */
@@ -3574,6 +3576,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
+      crowd: 'Muita gente falando: mostrando uma seleção das mensagens.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'A sala abre perto do início do jogo.',
@@ -4372,6 +4375,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
+      crowd: 'Mucha gente hablando: mostramos una selección de los mensajes.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'La sala abre cerca del inicio del partido.',
@@ -5163,6 +5167,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
+      crowd: 'Lots of people talking: showing a selection of messages.',
       cancelled: 'Disallowed',
       states: {
         scheduled: 'The room opens close to kickoff.',
@@ -5825,6 +5830,8 @@ export interface GsChatMessage {
   body: string;
   author: { profile_id: string; nickname: string | null; avatar_url: string | null };
   created_at: string;
+  /** Só no stream: a equipe devolveu ao ar depois (#1705); `created_at` segue a hora do envio. */
+  released?: true;
 }
 
 /** Diretrizes do chat (#957): o torcedor aceita antes da primeira mensagem. */
@@ -5886,6 +5893,65 @@ export interface GsChatRoom {
   pinned?: GsChatMessage | null;
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
+  /** Feed cacheável da sala (#978): leitor sem login e TV releem por ele em vez do stream. */
+  feed_url?: string;
+}
+
+/** Um lote do feed cacheável (#978): `id` = `<época>-<lote>`, o mesmo do evento `chat.batch`. */
+export interface GsChatFeedBatch {
+  id: string;
+  crowd?: boolean;
+  omitted?: number;
+  messages: GsChatMessage[];
+}
+
+export interface GsChatFeed {
+  fixture_id: string;
+  state: GsChatRoomState;
+  batches: GsChatFeedBatch[];
+  /** Tiradas do ar entre as mais novas da sala: saem da tela (o `chat.removed` do stream). */
+  removed?: string[];
+  /** Enquetes da sala, sem o voto de ninguém: a lista troca (o `chat.polls` do stream). */
+  polls?: GsChatPoll[];
+  reactions: Partial<Record<GsChatReaction, number>>;
+  game_messages: GsChatGameMessage[];
+}
+
+/** Onde o leitor do feed está: época e último lote aplicado. */
+export interface ChatFeedCursor {
+  epoch: string;
+  id: number;
+}
+
+/** Cursor `época-id` (o mesmo do `Last-Event-ID` do stream), ou null. */
+export function feedCursor(id: string): ChatFeedCursor | null {
+  const m = /^(\d{1,16})-(\d{1,12})$/.exec(id);
+  return m ? { epoch: m[1]!, id: Number(m[2]) } : null;
+}
+
+/**
+ * Os lotes do feed que o leitor ainda não viu, em ordem. `reread` quando não dá para emendar: a época mudou (a
+ * numeração recomeçou) ou falta lote entre o último visto e o primeiro do feed (o leitor ficou para trás mais que a
+ * janela do feed); aí o widget relê a sala e aplica tudo o que veio (a junção descarta repetidas).
+ */
+export function chatFeedStep(
+  last: ChatFeedCursor | null,
+  batches: readonly GsChatFeedBatch[],
+): { apply: GsChatFeedBatch[]; reread: boolean; last: ChatFeedCursor | null } {
+  const parsed = batches
+    .map((b) => ({ b, c: feedCursor(b.id) }))
+    .filter((x): x is { b: GsChatFeedBatch; c: ChatFeedCursor } => x.c !== null)
+    .sort((x, y) => x.c.id - y.c.id);
+  const newest = parsed.at(-1)?.c ?? null;
+  if (!newest) return { apply: [], reread: false, last };
+  if (!last) return { apply: parsed.map((x) => x.b), reread: false, last: newest };
+  const sameEpoch = parsed.filter((x) => x.c.epoch === last.epoch);
+  if (newest.epoch !== last.epoch || sameEpoch.length !== parsed.length)
+    return { apply: parsed.map((x) => x.b), reread: true, last: newest };
+  const fresh = parsed.filter((x) => x.c.id > last.id);
+  if (!fresh.length) return { apply: [], reread: false, last: newest.id >= last.id ? newest : last };
+  const reread = fresh[0]!.c.id > last.id + 1;
+  return { apply: fresh.map((x) => x.b), reread, last: newest };
 }
 
 /** Um evento do SSE (`event:`, `data:` e `id:`). */
@@ -6039,6 +6105,18 @@ export function mergeChatPolls(
   return [...byId.values()]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, GS_CHAT_POLLS_MAX);
+}
+
+/**
+ * Lista de enquetes do feed (#978): troca a lista (a que saiu da sala some), mas a cópia mais nova de cada enquete
+ * fica (a cópia do feed guardada na borda pode ser mais velha que a que o voto já mostrou).
+ */
+export function replaceChatPolls(current: GsChatPoll[], incoming: GsChatPoll[]): GsChatPoll[] {
+  const ids = new Set(incoming.flatMap((p) => (p && typeof p.id === 'string' ? [p.id] : [])));
+  return mergeChatPolls(
+    current.filter((p) => ids.has(p.id)),
+    incoming,
+  );
 }
 
 /** A enquete que a sala mostra: a aberta mais nova, senão a mais nova (com o resultado). */

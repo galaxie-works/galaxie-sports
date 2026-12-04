@@ -11,7 +11,7 @@
  */
 import { closePoll, CommunityPollError, createPoll, listPolls, readPoll } from '@galaxie/db/community-polls';
 import { recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
-import { ROOM_POLL_LOCALES, roomPollTemplates, screen, type RoomPollTemplate } from '@galaxie/engage';
+import { roomPollTemplates, screen, STAFF_SCREEN_LOCALES, type RoomPollTemplate } from '@galaxie/engage';
 
 import { pool } from '@/lib/auth/db';
 import { builderDb } from '@/lib/builder/store';
@@ -134,7 +134,7 @@ export async function roomPollsAction(
 
 /** Texto da equipe: a base de regras (do cliente) recusa o que barraria ou esconderia, em qualquer idioma. */
 function refused(text: string, lists: Awaited<ReturnType<typeof compiledTenantLists>>): boolean {
-  return ROOM_POLL_LOCALES.some(
+  return STAFF_SCREEN_LOCALES.some(
     (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
   );
 }

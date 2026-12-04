@@ -589,8 +589,7 @@
       "fact": "score.result",
       "params": {
         "team": "favorite",
-        "outcome": "win",
-        "margin_min": 14
+        "team_points_min": 40
       },
       "presence": "game"
     },
@@ -601,13 +600,12 @@
       "event.score.periods",
       "event.participants",
       "fan.presence",
-      "fan.favorite_team_id",
-      "proposed.rule.params.score.result.points_min"
+      "fan.favorite_team_id"
     ],
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "o dado existe (event.score traz os pontos do time), mas o fato score.result não tem parâmetro de pontos do próprio time: total_min soma os dois lados e points_min só existe em score.period. Precisa do parâmetro points_min em score.result (proposed.rule.params.score.result.points_min). A regra acima é só a aproximação (vitória por 14 ou mais).",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "estimativa própria: o time que mais marcou 40 ou mais pontos desde 2018 tem 22 jogos assim em 7 temporadas (3 por ano), e os de menos têm 1 em 5 temporadas; a média da liga fica em 4 a 6% dos jogos de um time, 0,7 a 1 por temporada (base: statmuse.com/nfl/ask/most-games-with-40-points-by-an-nfl-team-since-2018; statmuse.com/nfl/ask/fewest-games-with-40-points-by-an-nfl-team-since-2020)",
     "name": {
       "pt": "Quarenta pontos",

@@ -10,6 +10,7 @@ import { CloudflareCdnPurger, cloudflarePurgeConfig } from './cache/cloudflare-p
 import { hardeningFromEnv } from './config.js';
 import type { ReviewStatus } from './context.js';
 import { FanTokenSigner } from './engage/fan-token.js';
+import { chatStreamOptionsFromEnv } from './chat/stream-env.js';
 import { buildServer } from './server.js';
 
 /** config/assets/denylist.yaml (ou MEDIA_DENYLIST_PATH): mídia que nunca aparece reescrita no espelho. */
@@ -110,6 +111,8 @@ const app = buildServer({
     // segredo do token curto do SSE: o mesmo em todas as instâncias (sem ele, um aleatório por processo)
     streamTokenSecret: process.env.STREAM_TOKEN_SECRET,
   },
+  // stream do chat (#1708): teto de conexões por cópia e os outros ajustes, com o padrão de chat/stream.ts
+  chat: { stream: chatStreamOptionsFromEnv(process.env) },
   ...(process.env.ASSETS_PUBLIC_BASE_URL ? { assetsBaseUrl: process.env.ASSETS_PUBLIC_BASE_URL } : {}),
   customLogos: true,
   // token do torcedor (gft_, #937): sem FAN_TOKEN_SECRET as rotas do torcedor respondem 503
