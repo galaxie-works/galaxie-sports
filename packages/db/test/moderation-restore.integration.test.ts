@@ -8,6 +8,7 @@ import {
   createDb,
   fileReport,
   runMigrations,
+  contentUnderLegalHold,
   setContentVisibility,
   undoDecision,
   type Database,
@@ -655,6 +656,35 @@ describe('painel das Comunidades: tirar e devolver (#1818)', () => {
     const held = await post(author, 'hidden', [], 'legal_hold');
     await pg`update community.post set legal_hold_until = now() + interval '30 days' where id = ${held.id}`;
     expect(await set(held.id, 'public')).toBe(false);
-    expect((await contentRow('post', held.id))?.visibility).toBe('hidden');
+    // sob guarda nada muda, e o painel sabe dizer por quê (#1820)
+    expect(await contentRow('post', held.id)).toEqual({
+      visibility: 'hidden',
+      flags: [],
+      moderated_by: 'legal_hold',
+    });
+    const underHold = (id: string) => contentUnderLegalHold(db, { tenantId, kind: 'post', id });
+    expect(await underHold(held.id)).toBe(true);
+    expect(await underHold(shadow.id)).toBe(false);
+
+    // guarda vencida: devolve
+    await pg`update community.post set legal_hold_until = now() - interval '1 day' where id = ${held.id}`;
+    expect(await underHold(held.id)).toBe(false);
+    expect(await set(held.id, 'public')).toBe(true);
+    expect((await contentRow('post', held.id))?.visibility).toBe('public');
+
+    // público, tirado e devolvido: volta público, sem marca
+    const pub = await post(author, 'public', [], null);
+    expect(await set(pub.id, 'hidden')).toBe(true);
+    expect(await contentRow('post', pub.id)).toEqual({
+      visibility: 'hidden',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
+    expect(await set(pub.id, 'public')).toBe(true);
+    expect(await contentRow('post', pub.id)).toEqual({
+      visibility: 'public',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
   });
 });
