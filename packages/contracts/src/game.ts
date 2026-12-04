@@ -342,11 +342,9 @@ const ShowcaseItemView = z.object({
       'An Achievement (its highest Step) or a completed Collection, which counts as a single piece.',
   }),
   id: z.string(),
-  ref: z
-    .string()
-    .meta({
-      description: 'What to send in the `PUT` to arrange it (`achievement:<id>`, `collection:<id>`).',
-    }),
+  ref: z.string().meta({
+    description: 'What to send in the `PUT` to arrange it (`achievement:<id>`, `collection:<id>`).',
+  }),
   name: I18nText,
   step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null for a Collection.' }),
   at: z.string().meta({ description: 'When the Step was reached or the Collection completed.' }),
