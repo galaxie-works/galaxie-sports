@@ -6,6 +6,7 @@ import {
   closeCase,
   closeDb,
   createDb,
+  fileReport,
   runMigrations,
   undoDecision,
   type Database,
@@ -247,7 +248,8 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
       clocks: clocks(),
       hide: true,
     });
-    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: ['cosmos_hidden'] });
+    // removido pela equipe: a marca da Cosmos sai (a decisão passa a ser da equipe, #1815)
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: [] });
   });
 
   it('Comunidades: aprovar devolve o post, e desfazer devolve o comentário, como decisão da equipe', async () => {
@@ -389,6 +391,156 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
     // a decisão atrasada da Cosmos olha restored (chat) e moderated_by (Comunidades) e não esconde
     expect(await chatRow(id)).toEqual({ visibility: 'public', flags: ['restored'] });
     expect(await contentRow('post', p.id)).toEqual({
+      visibility: 'public',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
+  });
+});
+
+describe('remover e o limite de denúncias tiram do ar de verdade (#1815)', () => {
+  const remove = (caseId: string) =>
+    closeCase(db, {
+      tenantId,
+      caseId,
+      status: 'resolved',
+      actor: mod,
+      reason: 'queue.remove',
+      note: null,
+      clocks: clocks(),
+      hide: true,
+    });
+  const approve = (caseId: string) =>
+    closeCase(db, {
+      tenantId,
+      caseId,
+      status: 'dismissed',
+      actor: mod,
+      reason: 'queue.approve',
+      note: null,
+      clocks: clocks(),
+    });
+  const reportBy = (
+    reporter: string,
+    input: { module: string; targetType: string; targetId: string; author: string },
+  ) =>
+    fileReport(db, {
+      tenantId,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      targetProfileId: input.author,
+      module: input.module,
+      room: null,
+      community: null,
+      reporterProfileId: reporter,
+      reason: 'hate',
+      note: null,
+      content: null,
+      clocks: clocks(),
+      rules: { perHour: 20, hideAt: 3, hides: true, severity: () => 90 },
+    });
+
+  it('chat: remover tira do ar, desafixa e avisa a sala; em silêncio invisível guarda was_shadow', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    const shadow = await message(r.id, author, 'shadow', ['muted']);
+    await pg`update chat.room set pinned_message_id = ${id}, pinned_by = 'user:mod', pinned_at = now() where id = ${r.id}`;
+    const caseId = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: true,
+    });
+    const shadowCase = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: shadow,
+      author,
+      open: true,
+    });
+
+    const heard: string[] = [];
+    const sub = await pg.listen(CHAT_VISIBILITY_CHANNEL, (payload) => heard.push(payload));
+    try {
+      expect(await remove(caseId)).toBe(true);
+      expect(await remove(shadowCase)).toBe(true);
+      await expect.poll(() => heard.length).toBe(2);
+    } finally {
+      await sub.unlisten();
+    }
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: [] });
+    expect(await chatRow(shadow)).toEqual({ visibility: 'hidden', flags: ['muted', 'was_shadow'] });
+    const [pinned] = await pg`select pinned_message_id from chat.room where id = ${r.id}`;
+    expect(pinned!.pinned_message_id).toBeNull();
+    expect(JSON.parse(heard[0]!)).toMatchObject({ r: r.id, f: r.eventId, m: id, h: true });
+  });
+
+  it('Comunidades: remover tira do ar, desafixa e grava quem decidiu; o que a Cosmos tirou passa à equipe', async () => {
+    const author = await profile();
+    const p = await post(author, 'public', [], null);
+    await pg`update community.post set pinned_at = now(), pinned_by = 'user:mod' where id = ${p.id}`;
+    const byCosmos = await post(author, 'hidden', [], 'cosmos');
+    for (const id of [p.id, byCosmos.id])
+      expect(
+        await remove(
+          await cosmosCase({ module: 'communities', targetType: 'post', targetId: id, author, open: true }),
+        ),
+      ).toBe(true);
+    const [row] = await pg`select visibility, moderated_by, pinned_at from community.post where id = ${p.id}`;
+    expect(row).toEqual({ visibility: 'hidden', moderated_by: 'user:mod', pinned_at: null });
+    expect((await contentRow('post', byCosmos.id))?.moderated_by).toBe('user:mod');
+  });
+
+  it('chat: o limite de denúncias tira do ar até a revisão, e aprovar devolve', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    const target = { module: 'chat', targetType: 'message', targetId: id, author };
+    const first = await reportBy(await profile(), target);
+    await reportBy(await profile(), target);
+    expect((await chatRow(id)).visibility).toBe('public');
+    const third = await reportBy(await profile(), target);
+    expect(third).toMatchObject({ ok: true, hidden: true });
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: ['report_hidden'] });
+
+    expect(first.ok && (await approve(first.caseId))).toBe(true);
+    expect(await chatRow(id)).toEqual({ visibility: 'public', flags: ['restored'] });
+  });
+
+  it('o limite de denúncias não tira o que a equipe já decidiu', async () => {
+    const author = await profile();
+    const r = await room();
+    const restored = await message(r.id, author, 'public', ['restored']);
+    const p = await post(author, 'public', [], 'user:outra');
+    for (const target of [
+      { module: 'chat', targetType: 'message', targetId: restored, author },
+      { module: 'communities', targetType: 'post', targetId: p.id, author },
+    ])
+      for (let i = 0; i < 3; i++) await reportBy(await profile(), target);
+    expect((await chatRow(restored)).visibility).toBe('public');
+    expect((await contentRow('post', p.id))?.visibility).toBe('public');
+  });
+
+  it('Comunidades: o limite de denúncias tira o comentário do ar, e aprovar devolve', async () => {
+    const author = await profile();
+    const p = await post(author, 'public', [], null);
+    const [c] = await pg`insert into community.comment (tenant_id, post_id, profile_id, body, purge_at)
+      values (${tenantId}, ${p.id}, ${author}, 'comentário', ${later}) returning id`;
+    const target = { module: 'communities', targetType: 'comment', targetId: c!.id as string, author };
+    let caseId = '';
+    for (let i = 0; i < 3; i++) {
+      const out = await reportBy(await profile(), target);
+      if (out.ok) caseId = out.caseId;
+    }
+    expect(await contentRow('comment', c!.id as string)).toEqual({
+      visibility: 'hidden',
+      flags: [],
+      moderated_by: 'reports',
+    });
+    expect(await approve(caseId)).toBe(true);
+    expect(await contentRow('comment', c!.id as string)).toEqual({
       visibility: 'public',
       flags: [],
       moderated_by: 'user:mod',
