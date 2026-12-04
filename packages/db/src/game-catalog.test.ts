@@ -7,8 +7,11 @@ import {
   DATA_PATHS,
   LEGACY_ACHIEVEMENT_IDS,
   catalogImportSql,
+  collectionImportSql,
   engineGap,
   planCatalogImport,
+  type CatalogFileCard,
+  type CatalogFileCollection,
   type CatalogFileEntry,
   type CatalogFileLevel,
 } from './game-catalog.js';
@@ -161,5 +164,49 @@ describe('importador do Catálogo (#1275)', () => {
   it('aspas no texto não quebram o SQL', () => {
     const sql = catalogImportSql([{ ...base, name: { pt: "D'Ávila", es: 'x', en: 'x' } }], []);
     expect(sql).toContain(`D''Ávila`);
+  });
+});
+
+describe('Coleções (#1281)', () => {
+  const cardsDir = join(CATALOG, 'cartas');
+  const collections = JSON.parse(
+    readFileSync(join(cardsDir, 'colecoes.json'), 'utf8'),
+  ) as CatalogFileCollection[];
+  const cards: CatalogFileCard[] = readdirSync(cardsDir)
+    .filter((f) => f.endsWith('.json') && f !== 'colecoes.json')
+    .flatMap((f) => JSON.parse(readFileSync(join(cardsDir, f), 'utf8')) as CatalogFileCard[]);
+
+  it('o Catálogo inteiro importa, em ordem estável', () => {
+    const sql = collectionImportSql(collections, cards);
+    expect(sql).toBe(collectionImportSql([...collections].reverse(), [...cards].reverse()));
+    expect(
+      sql.match(/^ {2}\('[a-z0-9_.]+', '[a-z0-9_.]+', '(common|special|rare|historic|legendary)'/gm),
+    ).toHaveLength(1172);
+    expect(sql).toContain('ON CONFLICT ("id") DO NOTHING');
+    expect(sql).toContain('ON CONFLICT ("card_key") DO NOTHING');
+  });
+
+  it('recusa Carta fora de Coleção, em duas, inexistente, raridade nova e destrave com dois cosméticos', () => {
+    const col: CatalogFileCollection = {
+      id: 'test.col',
+      sport: null,
+      name: { pt: 'a', es: 'a', en: 'a' },
+      description: { pt: 'a', es: 'a', en: 'a' },
+      cards: ['test.a.1'],
+      unlock: { title: 'title.x' },
+    };
+    const card: CatalogFileCard = {
+      card_key: 'test.a.1',
+      collection: 'test.col',
+      rarity: 'common',
+      name: { pt: 'a', es: 'a', en: 'a' },
+    };
+    expect(() => collectionImportSql([col], [card])).not.toThrow();
+    const bad = (c: CatalogFileCollection[], k: CatalogFileCard[]) => () => collectionImportSql(c, k);
+    expect(bad([col], [card, { ...card, card_key: 'test.b.1' }])).toThrow(/fora de qualquer Coleção/);
+    expect(bad([col, { ...col, id: 'test.col2' }], [card])).toThrow(/em duas Coleções/);
+    expect(bad([{ ...col, cards: ['test.a.1', 'test.z.1'] }], [card])).toThrow(/não existe/);
+    expect(bad([col], [{ ...card, rarity: 'mythic' }])).toThrow(CatalogImportError);
+    expect(bad([{ ...col, unlock: { title: 'title.x', frame: 'frame.x' } }], [card])).toThrow(/cosmético só/);
   });
 });

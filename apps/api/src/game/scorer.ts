@@ -44,6 +44,7 @@ import {
   type GameMatchedAchievement,
   type GameProgressStep,
   breakAchievementStreak,
+  reconcileCollections,
   teamGamesBetween,
   finishedEventsBetween,
   EVENTS_BETWEEN_CAP,
@@ -410,6 +411,7 @@ export class GameScorer {
     watched: number;
     polls: number;
     moments: number;
+    collections: number;
   }> {
     await lockPredictions(this.db);
     let finalized = 0;
@@ -430,7 +432,9 @@ export class GameScorer {
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
     const moments = await this.sweepMoments();
-    return { finalized, voided, watched, polls, moments };
+    // Coleções completas que não fecharam (Conquista religada depois, Cartas de antes da 0247) (#1281)
+    const collections = await reconcileCollections(this.db);
+    return { finalized, voided, watched, polls, moments, collections };
   }
 
   /**

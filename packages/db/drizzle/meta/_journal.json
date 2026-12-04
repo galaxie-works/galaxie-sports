@@ -1191,6 +1191,13 @@
       "when": 1796368069777,
       "tag": "0246_game_momentos_conferidos",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796370558094,
+      "tag": "0247_game_colecoes",
+      "breakpoints": true
     }
   ]
 }

@@ -177,12 +177,24 @@ export const FanAchievements = z
   .meta({ id: 'FanAchievements' });
 export type FanAchievements = z.infer<typeof FanAchievements>;
 
+const CardRarity = z
+  .enum(['common', 'special', 'rare', 'historic', 'legendary'])
+  .meta({ description: 'Card rarity in the Catalog: Common, Special, Rare, Historic or Legendary.' });
+
 const FanCardView = z.object({
   card_key: z.string(),
   achievement_id: z.string(),
   season: z.string(),
   step: z.number().int(),
   granted_at: z.string(),
+  rarity: CardRarity.nullable().optional().meta({
+    description: 'Catalog rarity. Null on a Card for one of your own Achievements, outside the Collections.',
+  }),
+  collection_id: z
+    .string()
+    .nullable()
+    .optional()
+    .meta({ description: "The Card's Collection in the Catalog." }),
 });
 
 export const FanCards = z
@@ -194,6 +206,57 @@ export const FanCards = z
   })
   .meta({ id: 'FanCards' });
 export type FanCards = z.infer<typeof FanCards>;
+
+const I18nText = z.object({
+  pt: z.string().optional(),
+  es: z.string().optional(),
+  en: z.string().optional(),
+});
+
+const FanCollectionView = z.object({
+  collection_id: z.string().meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+  sport: z.string().nullable().meta({ description: 'Null = a Collection shared by every sport.' }),
+  name: I18nText,
+  description: I18nText,
+  unlock: z
+    .object({ kind: z.enum(['frame', 'background', 'title']), id: z.string() })
+    .meta({ description: 'The cosmetic that completing the Collection unlocks, once.' }),
+  cards_total: z.number().int(),
+  cards_owned: z.number().int(),
+  completable: z.boolean().meta({
+    description:
+      'Every Achievement behind the Cards is on in the program. While one is off, the Collection does not ' +
+      'complete until it comes back.',
+  }),
+  completed_at: z.string().nullable(),
+  cards: z.array(
+    z.object({
+      card_key: z.string(),
+      rarity: CardRarity,
+      owned: z.boolean(),
+      available: z.boolean().meta({
+        description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+      }),
+    }),
+  ),
+});
+
+export const FanCollectionsQuery = z.object({
+  sport: z.string().min(1).max(40).optional().meta({
+    description: "Only the sport's Collections, plus the ones shared by every sport.",
+  }),
+});
+export type FanCollectionsQuery = z.infer<typeof FanCollectionsQuery>;
+
+export const FanCollections = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      collections: z.array(FanCollectionView),
+    }),
+  })
+  .meta({ id: 'FanCollections' });
+export type FanCollections = z.infer<typeof FanCollections>;
 
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
@@ -568,6 +631,19 @@ export const gamePaths: ZodOpenApiPathsObject = {
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanCards) }, ...common },
+    },
+  },
+  '/v1/fans/me/collections': {
+    get: {
+      summary: 'My Collections',
+      description:
+        "The Catalog's Card Collections with the Cards the fan holds. Completing a Collection unlocks a cosmetic " +
+        '(frame, background or title) once; there is no trading or buying. A Card whose Achievement is off in the ' +
+        'program comes with `available: false`, and its Collection does not complete.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCollectionsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCollections) }, ...common },
     },
   },
   '/v1/rankings/{period}/me': {
