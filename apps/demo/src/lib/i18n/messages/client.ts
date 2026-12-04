@@ -150,6 +150,44 @@ export default defineMessages(
       unavailable: 'Não foi possível ler os direitos do tenant agora. Tente de novo em instantes.',
       blockedNotice:
         'Este tenant está sem acesso no momento (suspenso ou com o teste encerrado). Fale com o time da Galaxie para regularizar.',
+      subscription: {
+        title: 'Assinatura',
+        description:
+          'Assine o plano da marca para continuar depois do teste. A cobrança é no cartão, renova sozinha e pode ser cancelada para terminar no fim do ciclo.',
+        monthly: 'Mensal',
+        yearly: 'Anual',
+        perMonth: '{price} por mês',
+        perYear: '{price} por ano',
+        subscribeMonthly: 'Assinar mensal',
+        subscribeYearly: 'Assinar anual',
+        manage: 'Gerenciar cobrança',
+        manageHint: 'Cartão, faturas, recibos e cancelamento ficam no portal do Stripe.',
+        redirecting: 'Abrindo o Stripe…',
+        includes: '{plan} com a faixa de capacidade {tier}',
+        noPrice:
+          'Os preços deste plano ainda não foram cadastrados para o seu país. Fale com o time da Galaxie para contratar.',
+        contractOnly:
+          'Este plano ou esta faixa de capacidade é por contrato com a Galaxie. Fale com o time para contratar.',
+        unavailable:
+          'A assinatura está indisponível no momento. Tente de novo mais tarde ou fale com o time da Galaxie.',
+        notAllowed: 'Só o Dono e o Financeiro da organização assinam e gerenciam a cobrança.',
+        success: 'Pagamento recebido. A conta fica ativa assim que o Stripe confirmar, em alguns segundos.',
+        canceled: 'Assinatura não concluída. Nada foi cobrado.',
+        since: 'Renova em {date}',
+        endsAt: 'Cancelada: termina em {date}',
+        galaxie: 'A organização da Galaxie não assina planos.',
+        alreadySubscribed: 'A organização já tem assinatura. Use Gerenciar cobrança.',
+        status: {
+          incomplete: 'Aguardando pagamento',
+          incomplete_expired: 'Pagamento não concluído',
+          trialing: 'Em teste',
+          active: 'Ativa',
+          past_due: 'Pagamento pendente',
+          canceled: 'Cancelada',
+          unpaid: 'Não paga',
+          paused: 'Pausada',
+        },
+      },
     },
     checklist: {
       title: 'Primeira sessão',
@@ -1276,6 +1314,45 @@ export default defineMessages(
         unavailable: "We could not read this tenant's entitlements right now. Try again in a moment.",
         blockedNotice:
           'This tenant has no access right now (suspended or trial ended). Talk to the Galaxie team to sort it out.',
+        subscription: {
+          title: 'Subscription',
+          description:
+            "Subscribe to the brand's plan to keep going after the trial. Billed to a card, renews automatically and can be cancelled to end at the end of the cycle.",
+          monthly: 'Monthly',
+          yearly: 'Yearly',
+          perMonth: '{price} per month',
+          perYear: '{price} per year',
+          subscribeMonthly: 'Subscribe monthly',
+          subscribeYearly: 'Subscribe yearly',
+          manage: 'Manage billing',
+          manageHint: 'Card, invoices, receipts and cancellation live in the Stripe portal.',
+          redirecting: 'Opening Stripe…',
+          includes: '{plan} with capacity tier {tier}',
+          noPrice:
+            'Prices for this plan have not been set for your country yet. Contact the Galaxie team to subscribe.',
+          contractOnly:
+            'This plan or capacity tier is by contract with Galaxie. Contact the team to subscribe.',
+          unavailable:
+            'Subscriptions are unavailable right now. Try again later or contact the Galaxie team.',
+          notAllowed: "Only the organization's Owner and Billing roles subscribe and manage billing.",
+          success:
+            'Payment received. The account becomes active as soon as Stripe confirms, in a few seconds.',
+          canceled: 'Subscription not completed. Nothing was charged.',
+          since: 'Renews on {date}',
+          endsAt: 'Cancelled: ends on {date}',
+          galaxie: 'The Galaxie organization does not subscribe to plans.',
+          alreadySubscribed: 'The organization already has a subscription. Use Manage billing.',
+          status: {
+            incomplete: 'Awaiting payment',
+            incomplete_expired: 'Payment not completed',
+            trialing: 'Trialing',
+            active: 'Active',
+            past_due: 'Payment due',
+            canceled: 'Cancelled',
+            unpaid: 'Unpaid',
+            paused: 'Paused',
+          },
+        },
       },
       checklist: {
         title: 'First session',
@@ -2410,6 +2487,44 @@ export default defineMessages(
         unavailable: 'No pudimos leer los derechos del tenant ahora. Probá de nuevo en un momento.',
         blockedNotice:
           'Este tenant no tiene acceso por ahora (suspendido o con la prueba terminada). Hablá con el equipo de Galaxie para regularizarlo.',
+        subscription: {
+          title: 'Suscripción',
+          description:
+            'Suscribí el plan de la marca para seguir después de la prueba. Se cobra con tarjeta, se renueva sola y se puede cancelar para que termine al final del ciclo.',
+          monthly: 'Mensual',
+          yearly: 'Anual',
+          perMonth: '{price} por mes',
+          perYear: '{price} por año',
+          subscribeMonthly: 'Suscribir mensual',
+          subscribeYearly: 'Suscribir anual',
+          manage: 'Gestionar cobro',
+          manageHint: 'Tarjeta, facturas, recibos y cancelación están en el portal de Stripe.',
+          redirecting: 'Abriendo Stripe…',
+          includes: '{plan} con la franja de capacidad {tier}',
+          noPrice:
+            'Los precios de este plan todavía no están cargados para tu país. Hablá con el equipo de Galaxie para contratar.',
+          contractOnly:
+            'Este plan o esta franja de capacidad es por contrato con Galaxie. Hablá con el equipo para contratar.',
+          unavailable:
+            'La suscripción no está disponible por ahora. Probá de nuevo más tarde o hablá con el equipo de Galaxie.',
+          notAllowed: 'Solo el Dueño y Finanzas de la organización suscriben y gestionan el cobro.',
+          success: 'Pago recibido. La cuenta queda activa apenas Stripe lo confirme, en unos segundos.',
+          canceled: 'Suscripción no completada. No se cobró nada.',
+          since: 'Se renueva el {date}',
+          endsAt: 'Cancelada: termina el {date}',
+          galaxie: 'La organización de Galaxie no suscribe planes.',
+          alreadySubscribed: 'La organización ya tiene suscripción. Usá Gestionar cobro.',
+          status: {
+            incomplete: 'Esperando el pago',
+            incomplete_expired: 'Pago no completado',
+            trialing: 'En prueba',
+            active: 'Activa',
+            past_due: 'Pago pendiente',
+            canceled: 'Cancelada',
+            unpaid: 'Impaga',
+            paused: 'Pausada',
+          },
+        },
       },
       checklist: {
         title: 'Primera sesión',

@@ -111,17 +111,39 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   api: {
     read: [...APP_SCHEMAS, `${DEMO_AUTH_SCHEMA}.${DEMO_FEED_CURSOR}`],
     // Gamificação (#905): tabela por tabela, para o registro de auditoria ficar só de acréscimo (abaixo)
-    write: ['api', 'enrich', 'ops', 'fan', 'engage', 'chat', 'community', ...GAME_API_WRITE],
+    // F4 #1638: os itens da assinatura espelham o Stripe (item removido lá sai daqui)
+    write: [
+      'api',
+      'enrich',
+      'ops',
+      'fan',
+      'engage',
+      'chat',
+      'community',
+      ...GAME_API_WRITE,
+      'billing.subscription_item',
+    ],
     // Cosmos AI: só o webhook do Stripe (applyStripeEvent: crédito da compra e da recarga automática, #993/#994)
-    modify: ['cosmos.stripe_event', 'cosmos.wallet', 'cosmos.recharge_attempt'],
-    // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado
-    update: ['cosmos.purchase_intent', 'cosmos.auto_recharge'],
+    // Assinatura no Stripe (F4 #1638, applyBillingStripeEvent): o espelho da assinatura e dos itens e o registro dos
+    // eventos aplicados
+    modify: [
+      'cosmos.stripe_event',
+      'cosmos.wallet',
+      'cosmos.recharge_attempt',
+      'billing.subscription',
+      'billing.stripe_event',
+    ],
+    // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado. F4: o webhook
+    // grava a faixa de capacidade assinada e o cliente do Stripe na organização
+    update: ['cosmos.purchase_intent', 'cosmos.auto_recharge', 'billing.organization'],
     // lançamento negativo (estorno) passa por evaluateBalance, que grava alerta e abre tentativa de recarga
     append: [
       'cosmos.ledger',
       'cosmos.balance_alert',
       // plataforma comercial (#1137): a API grava a versão do catálogo que carregou ao subir
       'billing.catalog_version',
+      // F4: o pagamento muda o estado do tenant (transitionTenantState grava o evento)
+      'billing.tenant_state_event',
       // Gamificação (#905): o registro de auditoria só recebe linha nova; o resto do schema `game` é da API
       'game.audit_log',
     ],
