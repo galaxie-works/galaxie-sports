@@ -86,6 +86,7 @@ import {
   logoCreditText,
   logoSource,
   parseInput,
+  publicExternalIds,
   UUID_RE,
 } from '../../util.js';
 import { resolveMarket } from '../../events/relevance.js';
@@ -246,7 +247,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         ? { id: v.v.id, ...venueDisplay(v.v), image: assetUrl(ctx.assetsBaseUrl, v.key, v.url) }
         : null,
       colors: teamColors(row.logoPalette),
-      external_ids: Object.fromEntries(ids.map((i) => [i.provider, i.providerId])),
+      external_ids: publicExternalIds(ids),
       former_names: await teamFormerNames(db, row.p),
     };
   }

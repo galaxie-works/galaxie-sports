@@ -94,6 +94,8 @@ const cdnPurger = cdnPurge.config
   : undefined;
 const app = buildServer({
   ...hardening,
+  // espelho fora da superfície pública (#1845): só com MIRROR_ROUTE=on
+  mirrorRoute: process.env.MIRROR_ROUTE === 'on',
   ...(cdnPurger ? { cdnPurger } : {}),
   ...(db ? { db } : {}),
   ...(redis ? { redis } : {}),
