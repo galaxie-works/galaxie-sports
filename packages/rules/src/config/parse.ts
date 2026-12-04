@@ -145,6 +145,7 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
       red: int(slug, 'standings.fair_play.red', fairPlay.red, 3),
     },
     order: standingsOrder(slug, s.order),
+    pointsFromRecord: bool(slug, 'standings.points_from_record', s.points_from_record, false),
   };
 }
 
@@ -337,6 +338,7 @@ function parseTables(slug: string, raw: unknown, leagueRaw: unknown): StandingsT
         t.divisions === undefined || t.divisions === null
           ? null
           : regex(slug, `tabela ${key}.divisions`, t.divisions),
+      mergeGroups: bool(slug, `tabela ${key}.merge_groups`, t.merge_groups, false),
       countries,
       computed,
       league: t.league === undefined ? null : parseLeague(slug, deepMerge(leagueRaw ?? {}, t.league)),

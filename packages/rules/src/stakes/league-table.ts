@@ -18,6 +18,10 @@ export const TABLE_STAGE_KINDS: ReadonlySet<string> = new Set(['group', 'league_
 export interface LeagueTableRow {
   group: string;
   participantId: string;
+  /** Campanha, para `standings.points_from_record` (NFL). */
+  won?: number | null;
+  drawn?: number | null;
+  lost?: number | null;
   rank: number;
   played: number;
   updatedAt?: Date | null;
@@ -33,6 +37,8 @@ export type LeagueTableChoice<R extends LeagueTableRow> =
       table: R[];
       /** Times de cada divisão da tabela (`divisions` da fase), para as zonas por divisão + wildcard. */
       divisions?: string[][];
+      /** Tabela montada pela soma de grupos (`merge_groups`): a ordem não desempata os mesmos pontos. */
+      tiesUnresolved?: boolean;
       reason?: undefined;
       sides?: undefined;
     }
@@ -41,6 +47,7 @@ export type LeagueTableChoice<R extends LeagueTableRow> =
       rules: CompetitionRules;
       table?: undefined;
       divisions?: undefined;
+      tiesUnresolved?: undefined;
       reason: string;
       /**
        * Jogo entre tabelas paralelas que contam o jogo (`cross_group_matches`, conferências da NBA): a tabela de
@@ -55,6 +62,7 @@ export interface LeagueSideTable<R extends LeagueTableRow> {
   rules: CompetitionRules;
   table: R[];
   divisions?: string[][];
+  tiesUnresolved?: boolean;
 }
 
 /**
@@ -71,6 +79,7 @@ export function pickLeagueTable<R extends LeagueTableRow>(
   homeId: string,
   awayId: string,
 ): LeagueTableChoice<R> {
+  rows = rescored(competitionRules, rows);
   const phases = competitionRules.tables.filter((t) => t.kind === 'phase' && t.rounds);
   const parallel = competitionRules.tables.filter((t) => t.kind === 'phase' && !t.rounds);
   if (!phases.length && parallel.length) return parallelTable(competitionRules, rows, homeId, awayId);
@@ -113,9 +122,15 @@ function withDivisions<R extends LeagueTableRow, P extends StandingsTableRule | 
   rules: CompetitionRules,
   table: R[],
   rows: readonly R[],
-): { phase: P; rules: CompetitionRules; table: R[]; divisions?: string[][] } {
+): { phase: P; rules: CompetitionRules; table: R[]; divisions?: string[][]; tiesUnresolved?: boolean } {
   const divisions = phase ? divisionsOf(phase, table, rows) : null;
-  return divisions ? { phase, rules, table, divisions } : { phase, rules, table };
+  return {
+    phase,
+    rules,
+    table,
+    ...(divisions ? { divisions } : {}),
+    ...(phase?.mergeGroups ? { tiesUnresolved: true } : {}),
+  };
 }
 
 function divisionsOf<R extends LeagueTableRow>(
@@ -159,32 +174,83 @@ function parallelTable<R extends LeagueTableRow>(
   homeId: string,
   awayId: string,
 ): LeagueTableChoice<R> {
+  // grupo do fornecedor → tabela; numa tabela `merge_groups` (NFL), todos os grupos dela viram um só
   const groups = new Map<string, R[]>();
+  const phaseOf = new Map<string, StandingsTableRule>();
   for (const r of rows) {
     const t = standingsTableOf(competitionRules, r.group);
     if (t?.kind !== 'phase' || t.rounds) continue;
-    groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
+    const key = t.mergeGroups ? `${MERGED}${t.key}` : r.group;
+    phaseOf.set(key, t);
+    groups.set(key, [...(groups.get(key) ?? []), r]);
   }
+  for (const [key, g] of groups) if (phaseOf.get(key)!.mergeGroups) groups.set(key, merged(g));
   const has = (id: string) => [...groups.values()].some((g) => g.some((r) => r.participantId === id));
   if (!has(homeId) || !has(awayId))
     return { rules: competitionRules, reason: 'times fora da tabela da temporada' };
   const picked = pickGroupTable(groups.values(), homeId, awayId);
   if (!picked) {
-    const home = sideTable(competitionRules, groups, homeId, rows);
-    const away = sideTable(competitionRules, groups, awayId, rows);
+    const home = sideTable(competitionRules, groups, phaseOf, homeId, rows);
+    const away = sideTable(competitionRules, groups, phaseOf, awayId, rows);
     return {
       rules: competitionRules,
       reason: 'times em grupos diferentes',
       ...(home && away ? { sides: { home, away } } : {}),
     };
   }
-  const phase = standingsTableOf(competitionRules, picked[0]!.group)!;
+  const phase = phaseOfTable(groups, phaseOf, picked);
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return withDivisions(
-    phase,
-    rules,
-    [...picked].sort((x, y) => x.rank - y.rank),
-    rows,
+  return withDivisions(phase, rules, ordered(phase, picked), rows);
+}
+
+/** Chave de uma tabela `merge_groups` no mapa de grupos (não colide com nome de grupo do fornecedor). */
+const MERGED = '\u0000';
+
+function phaseOfTable<R extends LeagueTableRow>(
+  groups: Map<string, R[]>,
+  phaseOf: Map<string, StandingsTableRule>,
+  table: readonly R[],
+): StandingsTableRule {
+  for (const [key, g] of groups) if (g === table) return phaseOf.get(key)!;
+  throw new Error('tabela fora do mapa de grupos');
+}
+
+/** A soma dos grupos de uma tabela `merge_groups`: um time em dois grupos (rótulo velho) fica no de mais jogos. */
+function merged<R extends LeagueTableRow>(rows: readonly R[]): R[] {
+  const best = new Map<string, R>();
+  for (const r of rows) {
+    const cur = best.get(r.participantId);
+    if (!cur || r.played > cur.played) best.set(r.participantId, r);
+  }
+  return [...best.values()];
+}
+
+/**
+ * Linhas da tabela na ordem de classificação. Numa tabela `merge_groups`, as posições do fornecedor são de cada
+ * grupo: a ordem sai dos pontos, a posição é 1 + quantos têm mais pontos, e o grupo vira o nome da tabela.
+ */
+function ordered<R extends LeagueTableRow>(phase: StandingsTableRule, table: readonly R[]): R[] {
+  if (!phase.mergeGroups) return [...table].sort((x, y) => x.rank - y.rank);
+  const pts = (r: R) => pointsOf(r) ?? 0;
+  const group = phase.groupName ?? phase.name.en ?? phase.name['pt-BR'];
+  return [...table]
+    .sort((x, y) => pts(y) - pts(x) || x.rank - y.rank)
+    .map((r) => ({ ...r, group, rank: 1 + table.filter((o) => pts(o) > pts(r)).length }));
+}
+
+const pointsOf = (r: LeagueTableRow) => (r as { points?: number }).points;
+
+/**
+ * Com `standings.points_from_record`, os pontos de cada linha saem da campanha (vitórias, empates e derrotas ×
+ * `points`). Linha sem campanha fica como veio.
+ */
+function rescored<R extends LeagueTableRow>(rules: CompetitionRules, rows: readonly R[]): readonly R[] {
+  if (!rules.standings.pointsFromRecord) return rows;
+  const p = rules.standings.points;
+  return rows.map((r) =>
+    typeof r.won === 'number' && typeof r.drawn === 'number' && typeof r.lost === 'number'
+      ? { ...r, points: r.won * p.win + r.drawn * p.draw + r.lost * p.loss }
+      : r,
   );
 }
 
@@ -192,6 +258,7 @@ function parallelTable<R extends LeagueTableRow>(
 function sideTable<R extends LeagueTableRow>(
   competitionRules: CompetitionRules,
   groups: Map<string, R[]>,
+  phaseOf: Map<string, StandingsTableRule>,
   teamId: string,
   rows: readonly R[],
 ): LeagueSideTable<R> | null {
@@ -199,15 +266,10 @@ function sideTable<R extends LeagueTableRow>(
   for (const g of groups.values())
     if (g.some((r) => r.participantId === teamId) && (!best || played(g) > played(best))) best = g;
   if (!best) return null;
-  const phase = standingsTableOf(competitionRules, best[0]!.group)!;
+  const phase = phaseOfTable(groups, phaseOf, best);
   if (!phase.crossGroupMatches) return null;
   const rules = phase.league ? { ...competitionRules, league: phase.league } : competitionRules;
-  return withDivisions(
-    phase,
-    rules,
-    [...best].sort((x, y) => x.rank - y.rank),
-    rows,
-  );
+  return withDivisions(phase, rules, ordered(phase, best), rows);
 }
 
 const played = (g: readonly LeagueTableRow[]) => g.reduce((sum, r) => sum + r.played, 0);
@@ -285,7 +347,7 @@ export function crossTableStakes<R extends LeagueSideRow>(
     ['home', homeId],
     ['away', awayId],
   ] as const) {
-    const { rules, table, divisions } = sides[side];
+    const { rules, table, divisions, tiesUnresolved } = sides[side];
     if (!rules.league || (rules.league.teams !== null && table.length !== rules.league.teams)) continue;
     try {
       out.push(
@@ -296,6 +358,7 @@ export function crossTableStakes<R extends LeagueSideRow>(
           side,
           teamId,
           ...(divisions ? { divisions } : {}),
+          ...(tiesUnresolved ? { tiesUnresolved } : {}),
         }),
       );
     } catch (err) {

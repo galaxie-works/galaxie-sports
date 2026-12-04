@@ -762,6 +762,7 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
               awayId,
               ...(nextRound ? { nextRound } : {}),
               ...(choice?.divisions ? { divisions: choice.divisions } : {}),
+              ...(choice?.tiesUnresolved ? { tiesUnresolved: true } : {}),
             }),
           );
         } catch {
