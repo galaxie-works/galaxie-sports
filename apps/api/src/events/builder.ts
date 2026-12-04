@@ -704,6 +704,14 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       if (table?.[0] && (table[0].participantId === homeId || table[0].participantId === awayId))
         contexts.add('lead');
       // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela
+      // líder da própria conferência num jogo entre conferências
+      if (
+        !table &&
+        choice?.sides &&
+        (choice.sides.home.table[0]?.participantId === homeId ||
+          choice.sides.away.table[0]?.participantId === awayId)
+      )
+        contexts.add('lead');
       if (!table && choice?.sides && open(e.status) && homeId && awayId) {
         for (const [side, teamId] of [
           ['home', homeId],
