@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
+  PRIVATE_TABLES,
+  PRIVATE_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -108,8 +110,10 @@ describe('papéis por serviço', () => {
       if (service === 'backup') continue; // pg_read_all_data: conferido no teste do backup
       const { read, write, prune = [], append = [], modify = [], update = [] } = ROLE_GRANTS[service];
       const role = roleName(service, prefix);
+      // tabela privada (#975): o schema inteiro não alcança, só o nome
       const covers = (scopes: readonly string[], t: { schema: string; name: string }) =>
-        scopes.includes(t.schema) || scopes.includes(`${t.schema}.${t.name}`);
+        (scopes.includes(t.schema) && !PRIVATE_TABLES.includes(`${t.schema}.${t.name}`)) ||
+        scopes.includes(`${t.schema}.${t.name}`);
       const wrong: string[] = [];
       for (const t of tables) {
         const [p] = await owner<{ sel: boolean; ins: boolean; upd: boolean; del: boolean; trunc: boolean }[]>`
@@ -120,7 +124,8 @@ describe('papéis por serviço', () => {
                  has_table_privilege(${role}, ${`${t.schema}.${t.name}`}, 'truncate') as trunc`;
         const name = `${t.schema}.${t.name}`;
         const w = covers(write, t);
-        const u = w || modify.includes(name) || update.includes(name);
+        // UPDATE só de coluna (PRIVATE_UPDATE_COLUMNS) não aparece como UPDATE da tabela: conferido no teste dela
+        const u = (w || modify.includes(name) || update.includes(name)) && !PRIVATE_UPDATE_COLUMNS[name];
         const i = w || modify.includes(name) || append.includes(name);
         const d = w || prune.includes(name);
         const r = i || d || covers(read, t);
@@ -129,6 +134,32 @@ describe('papéis por serviço', () => {
       }
       expect(wrong).toEqual([]);
     }
+  });
+
+  it('registro de acesso do chat (#975): a API acrescenta e poda, ninguém muda; o painel só lê e guarda; os agentes não leem', async () => {
+    const priv = async (service: (typeof ROLE_SERVICES)[number], p: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${roleName(service, prefix)}, 'chat.access_log', ${p}) as ok`;
+      return row!.ok;
+    };
+    expect(await priv('api', 'insert')).toBe(true);
+    expect(await priv('api', 'delete')).toBe(true);
+    expect(await priv('api', 'update')).toBe(false);
+    // a demo lê e põe a guarda da exportação judicial, sem criar nem apagar linha
+    expect(await priv('demo', 'select')).toBe(true);
+    // UPDATE só na coluna da guarda: IP, navegador, hora e prazo de expurgo ficam como gravados
+    expect(await priv('demo', 'update')).toBe(false);
+    const col = async (column: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_column_privilege(${roleName('demo', prefix)}, 'chat.access_log', ${column}, 'update') as ok`;
+      return row!.ok;
+    };
+    expect(await col('legal_hold_until')).toBe(true);
+    for (const column of ['ip', 'user_agent', 'at', 'purge_at']) expect(await col(column)).toBe(false);
+    expect(await priv('demo', 'insert')).toBe(false);
+    expect(await priv('demo', 'delete')).toBe(false);
+    for (const service of ['agents', 'ingestor', 'live'] as const)
+      expect(await priv(service, 'select')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {

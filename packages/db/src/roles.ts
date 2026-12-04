@@ -51,6 +51,22 @@ export const APP_SCHEMAS = [
  */
 const PERSONAL_SCHEMAS: readonly string[] = ['fan', 'chat', 'game', 'community'];
 
+/**
+ * Tabelas que o GRANT do schema inteiro não alcança: só o papel que cita a tabela pelo nome (`schema.tabela`) tem
+ * acesso, e só o que a lista dele diz. O registro de acesso do chat (#975: IP e navegador de cada torcedor, obrigação
+ * do Marco Civil) não pode ser mudado pela API (ela acrescenta e poda pelo relógio); a demo lê e põe a guarda só para a
+ * exportação judicial, e os agentes nem chegam ao schema.
+ */
+export const PRIVATE_TABLES: readonly string[] = ['chat.access_log'];
+
+/**
+ * Colunas que o UPDATE alcança numa tabela privada (o resto fica intocável para todo papel): na do registro de acesso,
+ * só a guarda da exportação judicial; IP, navegador, hora e prazo de expurgo nunca mudam depois de gravados.
+ */
+export const PRIVATE_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'chat.access_log': ['legal_hold_until'],
+};
+
 /** Tabelas do schema `game` que a API escreve; `game.audit_log` fica fora (só acréscimo). */
 const GAME_API_WRITE = [
   'game.program',
@@ -146,12 +162,17 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'billing.tenant_state_event',
       // Gamificação (#905): o registro de auditoria só recebe linha nova; o resto do schema `game` é da API
       'game.audit_log',
+      // registro de acesso do chat (#975): o envio grava, ninguém muda
+      'chat.access_log',
     ],
+    // o apagamento automático (moderation-purge) tira o registro de acesso vencido
+    prune: ['chat.access_log'],
   },
   // demo (painel de Ajustes): revisão semântica, grades e logos, escudos de time e competição, vídeos,
   // operação, widgets e chaves
   demo: {
-    read: APP_SCHEMAS.filter((s) => s !== 'raw'),
+    // o registro de acesso do chat é privado: a demo lê só para a exportação judicial da equipe Galaxie (#975)
+    read: [...APP_SCHEMAS.filter((s) => s !== 'raw'), 'chat.access_log'],
     write: [
       'ops',
       // antifraude da Gamificação (#934): congelar e liberar Perfil no painel do cliente
@@ -205,6 +226,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // painel do Chat ao vivo do cliente (#973): congelar, modo lento e o padrão das salas (sem apagar sala)
       'chat.room',
       'chat.tenant_config',
+      // exportação judicial (#975): o Dono pede, a equipe Galaxie entrega ou recusa; o pedido nunca é apagado aqui
+      'chat.legal_export',
       // painel da Gamificação do cliente (#917): ligar ou desligar Conquistas no programa
       'game.program_achievement',
       // Comunidades no painel do cliente (#939): escopo, configuração, convites e a fila de aprovação. A Comunidade
@@ -217,8 +240,10 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // correção manual de evento (#1690): grava a correção e trava a linha para desfazer; nunca apaga
       'core.event_override',
     ],
-    // painel do Chat ao vivo (#973): tirar do ar e devolver mensagem (a visibilidade); a mensagem nunca é apagada aqui
+    // painel do Chat ao vivo (#973): tirar do ar e devolver mensagem (a visibilidade); a mensagem nunca é apagada aqui.
+    // Exportação judicial (#975): o pedido preserva o registro de acesso (guarda), sem apagar nem criar linha
     update: [
+      'chat.access_log',
       // antifraude da Gamificação (#934): revisar o alerta (confirmar ou descartar); o alerta nunca é apagado
       'game.fraud_signal',
       // Prêmio atribuído (#945): o cliente marca a entrega; a atribuição é do fechamento, na API
@@ -425,6 +450,19 @@ export function rolePasswordsFromEnv(
   return out;
 }
 
+/** O que um papel tem numa tabela privada: só o que as listas dele citam pelo nome. */
+export function privateTablePrivileges(grants: RoleGrants, scope: string): string[] {
+  const has = (list: readonly string[] | undefined) => (list ?? []).includes(scope);
+  const out = new Set<string>();
+  if (has(grants.read)) out.add('select');
+  if (has(grants.write)) for (const p of ['select', 'insert', 'update', 'delete']) out.add(p);
+  if (has(grants.append)) for (const p of ['select', 'insert']) out.add(p);
+  if (has(grants.modify)) for (const p of ['select', 'insert', 'update']) out.add(p);
+  if (has(grants.update)) for (const p of ['select', 'update']) out.add(p);
+  if (has(grants.prune)) for (const p of ['select', 'delete']) out.add(p);
+  return ['select', 'insert', 'update', 'delete'].filter((p) => out.has(p));
+}
+
 const splitScope = (scope: string): { schema: string; table: string | null } => {
   const [schema, table] = scope.split('.');
   return { schema: schema!, table: table ?? null };
@@ -580,6 +618,19 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
           const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
           if (!exists[0]!.ok) continue;
           await tx`grant select, delete on ${tx(schema)}.${tx(table)} to ${r}`;
+        }
+        // tabela privada: tira o que veio pelo schema inteiro e devolve só o que a lista do papel cita pelo nome
+        for (const scope of PRIVATE_TABLES) {
+          const { schema, table } = splitScope(scope);
+          const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
+          if (!exists[0]!.ok) continue;
+          await tx`revoke all on ${tx(schema)}.${tx(table!)} from ${r}`;
+          const privileges = privateTablePrivileges(ROLE_GRANTS[service], scope);
+          const columns = PRIVATE_UPDATE_COLUMNS[scope];
+          const tableWide = columns ? privileges.filter((p) => p !== 'update') : privileges;
+          if (tableWide.length) await grantTable(schema, table!, tableWide.join(', '));
+          if (columns && privileges.includes('update'))
+            await tx`grant update (${tx(columns as string[])}) on ${tx(schema)}.${tx(table!)} to ${r}`;
         }
       }
       // tabela que a demo criar depois no demo_auth: o cursor do change feed já foi criado acima

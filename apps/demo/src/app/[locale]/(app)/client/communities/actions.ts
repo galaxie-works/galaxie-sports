@@ -25,7 +25,12 @@ import {
   type CommunityScopeKind,
   type CommunitySyncResult,
 } from '@galaxie/db/community';
-import { screen, validateCommunityConfig, validateCommunityTerms } from '@galaxie/engage';
+import {
+  screen,
+  STAFF_SCREEN_LOCALES,
+  validateCommunityConfig,
+  validateCommunityTerms,
+} from '@galaxie/engage';
 import { revalidatePath } from 'next/cache';
 
 import { isStaffRole } from '@/lib/auth/roles';
@@ -317,7 +322,7 @@ export const createCommunityPollAction = withStaffAudit(
       if (!community || community.state !== 'active') return { ok: false, error: c.t.errors.not_found };
       const lists = await compiledTenantLists(c.tenantId);
       const refused = [question, ...options].some((text) =>
-        ['pt-BR', 'es', 'en'].some(
+        STAFF_SCREEN_LOCALES.some(
           (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
         ),
       );
@@ -437,7 +442,7 @@ export const createStaffPostAction = withStaffAudit(
       const community = await readCommunity(db, c.tenantId, id);
       if (!community || community.state !== 'active') return { ok: false, error: c.t.errors.not_found };
       const lists = await compiledTenantLists(c.tenantId);
-      const refused = ['pt-BR', 'es', 'en'].some(
+      const refused = STAFF_SCREEN_LOCALES.some(
         (locale) => screen(body, { kind: 'wall_post', locale }, lists).action !== 'allow',
       );
       if (refused) return { ok: false, error: c.t.feed.refused };

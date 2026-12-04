@@ -1,6 +1,6 @@
 {
-  "id": "efe3a447-5d0d-4ae4-8def-09311abf94a3",
-  "prevId": "e567687d-9258-48f6-adca-76b9f8e3a562",
+  "id": "440f07bf-ccce-42d8-94d3-49c891d4e2c0",
+  "prevId": "e8bca61b-07fb-4996-82f1-ebade60d24cf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20650,11 +20650,11 @@
         },
         "moderation_list_locale": {
           "name": "moderation_list_locale",
-          "value": "\"engage\".\"moderation_list\".\"locale\" in ('all', 'pt', 'es', 'en')"
+          "value": "locale in ('all', 'pt', 'es', 'en', 'es-AR', 'es-MX', 'es-CO', 'es-CL', 'es-PE', 'es-UY', 'es-EC')"
         },
         "moderation_list_domain_locale": {
           "name": "moderation_list_domain_locale",
-          "value": "\"engage\".\"moderation_list\".\"list\" not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or \"engage\".\"moderation_list\".\"locale\" = 'all'"
+          "value": "\"engage\".\"moderation_list\".\"list\" not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or \"engage\".\"moderation_list\".\"locale\" = 'all' or (\"engage\".\"moderation_list\".\"list\" = 'exceptions' and \"engage\".\"moderation_list\".\"locale\" like 'es-%')"
         },
         "moderation_list_tenant_exceptions": {
           "name": "moderation_list_tenant_exceptions",
@@ -25042,6 +25042,162 @@
       },
       "isRLSEnabled": false
     },
+    "chat.access_log": {
+      "name": "access_log",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_hold_until": {
+          "name": "legal_hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "access_log_profile_idx": {
+          "name": "access_log_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "access_log_purge_idx": {
+          "name": "access_log_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "access_log_tenant_id_tenant_id_fk": {
+          "name": "access_log_tenant_id_tenant_id_fk",
+          "tableFrom": "access_log",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "access_log_pkey": {
+          "name": "access_log_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "access_log_kind": {
+          "name": "access_log_kind",
+          "value": "kind in ('message', 'reaction')"
+        },
+        "access_log_user_agent": {
+          "name": "access_log_user_agent",
+          "value": "\"chat\".\"access_log\".\"user_agent\" is null or length(\"chat\".\"access_log\".\"user_agent\") <= 512"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "chat.game_message": {
       "name": "game_message",
       "schema": "chat",
@@ -25210,6 +25366,248 @@
         "guidelines_acceptance_version": {
           "name": "guidelines_acceptance_version",
           "value": "\"chat\".\"guidelines_acceptance\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.legal_export": {
+      "name": "legal_export",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_ref": {
+          "name": "case_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authority": {
+          "name": "authority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "hold_until": {
+          "name": "hold_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exported_rows": {
+          "name": "exported_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_by": {
+          "name": "generated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purge_at": {
+          "name": "purge_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "legal_export_status_idx": {
+          "name": "legal_export_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "legal_export_profile_idx": {
+          "name": "legal_export_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "legal_export_purge_idx": {
+          "name": "legal_export_purge_idx",
+          "columns": [
+            {
+              "expression": "purge_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "legal_export_tenant_id_tenant_id_fk": {
+          "name": "legal_export_tenant_id_tenant_id_fk",
+          "tableFrom": "legal_export",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "legal_export_pkey": {
+          "name": "legal_export_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "legal_export_status": {
+          "name": "legal_export_status",
+          "value": "status in ('pending', 'delivered', 'rejected')"
+        },
+        "legal_export_case_ref": {
+          "name": "legal_export_case_ref",
+          "value": "length(\"chat\".\"legal_export\".\"case_ref\") between 1 and 120"
+        },
+        "legal_export_authority": {
+          "name": "legal_export_authority",
+          "value": "length(\"chat\".\"legal_export\".\"authority\") between 1 and 200"
+        },
+        "legal_export_note": {
+          "name": "legal_export_note",
+          "value": "\"chat\".\"legal_export\".\"note\" is null or length(\"chat\".\"legal_export\".\"note\") <= 1000"
+        },
+        "legal_export_decision_note": {
+          "name": "legal_export_decision_note",
+          "value": "\"chat\".\"legal_export\".\"decision_note\" is null or length(\"chat\".\"legal_export\".\"decision_note\") <= 1000"
+        },
+        "legal_export_period": {
+          "name": "legal_export_period",
+          "value": "\"chat\".\"legal_export\".\"period_from\" < \"chat\".\"legal_export\".\"period_to\""
         }
       },
       "isRLSEnabled": false
@@ -25661,6 +26059,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "report_at": {
+          "name": "report_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "messages": {
+          "name": "messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_messages": {
+          "name": "held_messages",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "writers": {
+          "name": "writers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reactions": {
+          "name": "reactions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moments": {
+          "name": "moments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -25723,6 +26157,10 @@
         "room_stats_counts": {
           "name": "room_stats_counts",
           "value": "\"chat\".\"room_stats\".\"peak_connections\" >= 0 and \"chat\".\"room_stats\".\"overflow_connections\" >= 0"
+        },
+        "room_stats_report_counts": {
+          "name": "room_stats_report_counts",
+          "value": "coalesce(\"chat\".\"room_stats\".\"messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"held_messages\", 0) >= 0 and coalesce(\"chat\".\"room_stats\".\"writers\", 0) >= 0"
         }
       },
       "isRLSEnabled": false

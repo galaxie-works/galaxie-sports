@@ -1160,7 +1160,35 @@
     {
       "idx": 165,
       "version": "7",
-      "when": 1796358658690,
+      "when": 1796358666169,
+      "tag": "0241_chat_relatorio",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796362802306,
+      "tag": "0242_chat_registro_acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796364644523,
+      "tag": "0243_chat_exportacao_judicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796366813182,
+      "tag": "0245_moderacao_listas_por_pais",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796368069777,
       "tag": "0246_game_momentos_conferidos",
       "breakpoints": true
     }
