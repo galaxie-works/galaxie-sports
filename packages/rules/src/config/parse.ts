@@ -146,6 +146,7 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
       red: int(slug, 'standings.fair_play.red', fairPlay.red, 3),
     },
     order: standingsOrder(slug, s.order),
+    pointsFromRecord: bool(slug, 'standings.points_from_record', s.points_from_record, false),
   };
 }
 
@@ -324,6 +325,8 @@ function parseTables(slug: string, raw: unknown, leagueRaw: unknown): StandingsT
         slug,
         `tabela ${key}: só fase com rounds ou tabela anual podem ser recalculadas (computed: false)`,
       );
+    if (t.merge_groups === true && (kind !== 'phase' || rounds !== null))
+      fail(slug, `tabela ${key}: merge_groups só vale em fase sem rounds (tabelas paralelas, como as da NFL)`);
     const groupName = t.group_name === undefined || t.group_name === null ? null : t.group_name;
     if (groupName !== null && (typeof groupName !== 'string' || !groupName))
       fail(slug, `tabela ${key}.group_name deve ser texto`);
@@ -358,6 +361,7 @@ function parseTables(slug: string, raw: unknown, leagueRaw: unknown): StandingsT
         t.divisions === undefined || t.divisions === null
           ? null
           : regex(slug, `tabela ${key}.divisions`, t.divisions),
+      mergeGroups: bool(slug, `tabela ${key}.merge_groups`, t.merge_groups, false),
       countries,
       computed,
       league: t.league === undefined ? null : parseLeague(slug, deepMerge(leagueRaw ?? {}, t.league)),

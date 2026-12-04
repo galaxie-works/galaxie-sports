@@ -238,4 +238,15 @@ describe('zona por divisão + wildcard (#1757)', () => {
     expect(parse([{ group: 'AL', teams: ['a', 'b'] }, { group: 'AL', teams: ['c', 'd'] }])).toThrow(/duplicado/);
     expect(parse([{ group: 'AL', teams: ['a', '('] }])).toThrow(/inválida/);
   });
+
+  it('merge_groups só em fase sem rounds', () => {
+    const table = (extra: Record<string, unknown>) => () =>
+      parseCompetitionRules({
+        slug: 'x',
+        tables: [{ key: 'afc', name: { 'pt-BR': 'AFC' }, groups: '^afc ', merge_groups: true, ...extra }],
+      });
+    expect(table({})().tables[0]?.mergeGroups).toBe(true);
+    expect(table({ rounds: 'week' })).toThrow(/merge_groups/);
+    expect(table({ kind: 'other' })).toThrow(/merge_groups/);
+  });
 });

@@ -13,49 +13,49 @@ export const ChampionsQuery = LocaleQuery.extend({
     .min(1)
     .max(200)
     .optional()
-    .meta({ description: 'Quantas edições, da mais recente para trás (1–200; padrão: todas).' }),
+    .meta({ description: 'How many editions, most recent first (1–200; default: all).' }),
   runner_up: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional()
     .meta({
       description:
-        'Inclui o vice de cada edição (`true`). Sai da final da temporada (mata-mata) ou do 2º lugar da tabela ' +
-        'única (pontos corridos) quando o nosso banco tem a temporada e o campeão bate com ela; senão, null.',
+        "Includes the runner-up of each edition (`true`). Taken from the season's final (knockout) or " +
+        'second place in the single table (league format) when the season is in our database and the ' +
+        'champion matches it; otherwise, null.',
     }),
 });
 export type ChampionsQuery = z.input<typeof ChampionsQuery>;
 
 export const ChampionEdition = z
   .object({
-    season_year: z.number().int().meta({ description: 'Ano da temporada ("2020–21" → 2020).' }),
-    season_label: z.string().meta({ description: 'Rótulo da edição ("2021", "2020–21").', example: '2023' }),
-    decided_on: z.string().meta({ description: 'Data (AAAA-MM-DD) em que o título foi decidido.' }),
+    season_year: z.number().int().meta({ description: 'Season year ("2020–21" → 2020).' }),
+    season_label: z.string().meta({ description: 'Edition label ("2021", "2020–21").', example: '2023' }),
+    decided_on: z.string().meta({ description: 'Date (YYYY-MM-DD) the title was decided.' }),
     champion: ParticipantRef.nullable().meta({
-      description:
-        'Campeão; null quando o vencedor não está no nosso catálogo de times (ex.: clube extinto).',
+      description: 'Champion; null when the winner is not in our team catalog (e.g. a defunct club).',
     }),
     champion_name: z.string().meta({
-      description: 'Nome do campeão: o do time do catálogo ou, sem time, o do Wikidata.',
+      description: "Champion name: the catalog team's name or, with no team, the Wikidata name.",
       example: 'Palmeiras',
     }),
     runner_up: ParticipantRef.nullable().meta({
-      description: 'Vice (só com `runner_up=true`); null quando não dá para afirmar.',
+      description: 'Runner-up (only with `runner_up=true`); null when it cannot be determined.',
     }),
   })
   .meta({ id: 'ChampionEdition' });
 
 export const ChampionRankingRow = z
   .object({
-    rank: z.number().int().meta({ description: 'Posição (empatados dividem a posição).' }),
+    rank: z.number().int().meta({ description: 'Rank (ties share the rank).' }),
     name: z
       .string()
-      .meta({ description: 'Nome do campeão: o do time do catálogo ou, sem time, o do Wikidata.' }),
+      .meta({ description: "Champion name: the catalog team's name or, with no team, the Wikidata name." }),
     participant: ParticipantRef.nullable().meta({
-      description: 'Time do catálogo; null para o campeão sem time no catálogo (ex.: clube extinto).',
+      description: 'Catalog team; null for a champion with no team in the catalog (e.g. a defunct club).',
     }),
     titles: z.number().int(),
-    seasons: z.array(z.string()).meta({ description: 'Edições vencidas, da mais recente para trás.' }),
+    seasons: z.array(z.string()).meta({ description: 'Editions won, most recent first.' }),
   })
   .meta({ id: 'ChampionRankingRow' });
 
@@ -68,29 +68,27 @@ export const CompetitionChampions = z
       name: z.string(),
       logo: AssetUrl,
     }),
-    editions: z
-      .array(ChampionEdition)
-      .meta({ description: 'Da mais recente para trás, cortada por `limit`.' }),
-    total_editions: z.number().int().meta({ description: 'Edições conhecidas antes do corte de `limit`.' }),
+    editions: z.array(ChampionEdition).meta({ description: 'Most recent first, cut by `limit`.' }),
+    total_editions: z.number().int().meta({ description: 'Known editions before the `limit` cut.' }),
     unlisted_champions: z
       .number()
       .int()
       .meta({
         description:
-          'Edições (de todas, não só as do `limit`) cujo campeão não está no nosso catálogo de times. Um clube ' +
-          'com dois itens no Wikidata (nome antigo, antecessor) pode aparecer duas vezes no ranking.',
+          'Editions (of all, not only those within `limit`) whose champion is not in our team catalog. A ' +
+          'club with two Wikidata items (former name, predecessor) may appear twice in the ranking.',
       }),
     ranking: z.array(ChampionRankingRow).meta({
       description:
-        'Quem tem mais títulos (todas as edições, não só as do `limit`): mais títulos, depois o título mais ' +
-        'recente, depois o nome. Vazio quando a lista de campeões não está completa (`ranking_complete`). ' +
-        'Um campeão fora do catálogo de times (clube extinto) aparece na posição real pelo nome do Wikidata, ' +
-        'com `participant` null.',
+        'Who has the most titles (all editions, not only those within `limit`): most titles, then most ' +
+        'recent title, then name. Empty when the list of champions is not complete (`ranking_complete`). ' +
+        'A champion outside the team catalog (defunct club) appears at its actual rank under its ' +
+        'Wikidata name, with `participant` null.',
     }),
     ranking_complete: z.boolean().meta({
       description:
-        'A lista de campeões não tem lacuna desde a primeira edição conhecida até a última, então a contagem ' +
-        'de títulos é confiável.',
+        'The list of champions has no gaps from the first known edition to the last, so the title count ' +
+        'is reliable.',
     }),
     coverage: z
       .object({
@@ -99,7 +97,7 @@ export const CompetitionChampions = z
       })
       .nullable()
       .meta({
-        description: 'Período coberto sem lacunas; null quando a competição não tem lista de campeões.',
+        description: 'Period covered without gaps; null when the competition has no list of champions.',
       }),
   })
   .meta({ id: 'CompetitionChampions' });

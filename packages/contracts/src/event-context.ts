@@ -11,14 +11,14 @@ export const EventContextQuery = LocaleQuery.extend({
   kind: z
     .enum(EVENT_CONTEXT_KINDS)
     .optional()
-    .meta({ description: '`scenario` (pré-jogo) ou `recap` (pós-jogo). Padrão: os dois.' }),
+    .meta({ description: '`scenario` (pre-match) or `recap` (post-match). Default: both.' }),
 });
 export type EventContextQuery = z.input<typeof EventContextQuery>;
 
 export const EventContextSource = z
   .object({
     kind: z.enum(['core', 'rules', 'knowledge', 'llm']).meta({
-      description: 'core (dados normalizados), rules (regulamento), knowledge (base semântica), llm.',
+      description: 'core (normalized data), rules (regulations), knowledge (semantic database), llm.',
     }),
     ref: z.string().meta({ example: 'core.event' }),
     url: z.string().nullable(),
@@ -36,18 +36,18 @@ export const EventContextText = z
     sentences: z.array(z.string()),
     origin: z.enum(['llm', 'fallback']).meta({
       description:
-        '`llm`: redigido pela IA a partir dos fatos e aprovado pelos guardrails (números, nomes, termos, tamanho); ' +
-        '`fallback`: texto determinístico montado dos fatos (regulamento/timeline).',
+        '`llm`: written by AI from the facts and approved by the guardrails (numbers, names, terms, ' +
+        'length); `fallback`: deterministic text assembled from the facts (regulations/timeline).',
     }),
-    model: z.string().meta({ description: 'Modelo do LLM ou `template:*` no texto determinístico.' }),
+    model: z.string().meta({ description: 'LLM model, or `template:*` for deterministic text.' }),
     confidence: z.number().min(0).max(1).nullable(),
     review_status: z
       .enum(['auto', 'reviewed'])
-      .meta({ description: '`auto` (publicado pelos guardrails) ou `reviewed` (conferido por pessoa).' }),
-    generated_at: z.string().meta({ description: 'ISO 8601 no fuso pedido (`tz`).' }),
+      .meta({ description: '`auto` (published by the guardrails) or `reviewed` (checked by a person).' }),
+    generated_at: z.string().meta({ description: 'ISO 8601 in the requested time zone (`tz`).' }),
     fits: z
       .object({ tv: z.boolean(), mobile: z.boolean(), web: z.boolean() })
-      .meta({ description: 'Superfícies em que o texto cabe (TV 320, mobile 600, web 1200 caracteres).' }),
+      .meta({ description: 'Surfaces the text fits (TV 320, mobile 600, web 1200 characters).' }),
     sources: z.array(EventContextSource),
   })
   .meta({ id: 'EventContextText' });
@@ -59,10 +59,14 @@ export const EventContext = z
     locale: z.string().meta({ example: 'pt-BR' }),
     data: z.array(EventContextText).meta({
       description:
-        'Versão vigente de cada tipo no locale pedido (sem fallback entre locales). Vazio enquanto nada foi gerado.',
+        'Current version of each type in the requested locale (no fallback between locales). Empty ' +
+        'until something is generated.',
     }),
   })
-  .meta({ id: 'EventContext', description: 'Cenário pré-jogo / resumo pós-jogo gerado por IA, com fontes.' });
+  .meta({
+    id: 'EventContext',
+    description: 'AI-generated pre-match scenario / post-match recap, with sources.',
+  });
 export type EventContext = z.infer<typeof EventContext>;
 
 /** Resumo do cenário/resumo no detalhe do evento (`GET /v1/events/{id}`), só com o módulo `live_intelligence`. */
@@ -82,7 +86,7 @@ export const EventContextSummary = z
   .meta({
     id: 'EventContextSummary',
     description:
-      'Texto vigente no locale da resposta. Presente só no detalhe e para tenants com `live_intelligence`; ' +
-      'fontes e metadados em `GET /v1/events/{id}/context`.',
+      'Current text in the response locale. Present only in the detail endpoint and for accounts with ' +
+      '`live_intelligence`; sources and metadata in `GET /v1/events/{id}/context`.',
   });
 export type EventContextSummary = z.infer<typeof EventContextSummary>;
