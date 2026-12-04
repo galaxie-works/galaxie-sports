@@ -25,7 +25,11 @@ async function Wallets() {
     <div className="flex flex-col gap-6">
       <WalletsTable rows={data.rows} timeZone={timeZone} />
       <PackagesSection packages={data.packages} />
-      <FunctionsSection functions={data.functions} callableFor={data.callableFor} />
+      <FunctionsSection
+        functions={data.functions}
+        callableFor={data.callableFor}
+        deepSeekFunctions={data.deepSeekFunctions}
+      />
     </div>
   );
 }

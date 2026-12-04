@@ -263,7 +263,7 @@ export async function runCosmosTask<T>(
   const env = deps.env ?? process.env;
   const timeoutMs = deps.timeoutMs ?? TASK_LIMITS.timeoutMs;
 
-  const fn = await activeFunction(db, input.functionName);
+  const fn = await activeFunction(db, input.functionName, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : null;
   if (!fn || (!deps.client && !apiKey)) return { ok: false, error: 'unavailable' };
   // arquivo para um provedor que não lê arquivo (DeepSeek) falharia no envio: recusa antes de reservar
