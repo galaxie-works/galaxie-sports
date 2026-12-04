@@ -216,15 +216,27 @@ export class ChatCosmosHost {
       db
         .select({ kind: chatGameMessage.kind, data: chatGameMessage.data })
         .from(chatGameMessage)
-        // comparado no banco: a data em JS perde os microssegundos e tiraria os lances gravados junto com o momento
         .where(
           and(
             eq(chatGameMessage.eventId, eventId),
-            sql`${chatGameMessage.createdAt} <= (select m.created_at from chat.game_message m
-                  where m.event_id = ${eventId}::uuid and m.source_key = ${sourceKey})`,
+            // o fim leva o jogo todo, mesmo o lance que o provedor entregou depois. O intervalo leva o que foi gravado
+            // até ele e o lance atrasado do primeiro tempo (minuto até o do intervalo); o segundo tempo fica fora.
+            // Comparado no banco: a data em JS perde os microssegundos e tiraria os lances gravados junto com o momento
+            moment.kind === 'full_time'
+              ? undefined
+              : sql`(${chatGameMessage.createdAt} <= (select m.created_at from chat.game_message m
+                      where m.event_id = ${eventId}::uuid and m.source_key = ${sourceKey})
+                     or (${moment.data.minute}::int is not null
+                         and (${chatGameMessage.data}->>'minute')::int <= ${moment.data.minute}::int))`,
           ),
         )
-        .orderBy(asc(chatGameMessage.createdAt), asc(chatGameMessage.id)),
+        // na ordem do jogo (o lance atrasado entra no minuto dele)
+        .orderBy(
+          sql`(${chatGameMessage.data}->>'minute')::int nulls last`,
+          sql`(${chatGameMessage.data}->>'extra')::int nulls first`,
+          asc(chatGameMessage.createdAt),
+          asc(chatGameMessage.id),
+        ),
     ]);
     const facts = summaryFacts({
       moment: moment.kind as 'half_time' | 'full_time',
