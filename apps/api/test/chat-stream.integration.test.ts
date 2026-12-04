@@ -727,7 +727,7 @@ describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
       });
     }
 
-    await new Promise((r) => setTimeout(r, 1_100));
+    // sem esperar o retrato curto vencer: o aviso já trocou o retrato da sala
     const room = await appA.inject({
       method: 'GET',
       url: `/v1/chat/rooms/${fixture}`,
@@ -742,8 +742,8 @@ describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
       await c.waitFor(() => lists(c).length === 3, 3_000);
       expect(lists(c)[2]).toEqual({ highlights: [] });
     }
-    // quem entra depois abre sem ele; o outro cliente nunca recebeu nada além da lista vazia da abertura
-    await new Promise((r) => setTimeout(r, 1_100));
+    // quem entra logo depois abre sem ele (o retrato de antes da remoção saiu com o aviso); o outro cliente nunca
+    // recebeu nada além da lista vazia da abertura
     const late = await stream(baseA, key, fixture);
     await late.waitFor((m) => m.event === 'ready');
     expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);

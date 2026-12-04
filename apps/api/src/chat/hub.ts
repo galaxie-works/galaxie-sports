@@ -104,7 +104,7 @@ export interface ChatHubOptions {
  * (`react:`), jogo (`game:`), mensagens tiradas do ar (`removed:`) e enquetes (`poll:`); cada conexão ouve várias
  * delas e contaria duas ou três vezes.
  */
-export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test(room);
+export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll|highlight):/.test(room);
 
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da

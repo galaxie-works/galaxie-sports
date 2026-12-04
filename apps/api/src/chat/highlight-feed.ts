@@ -36,6 +36,8 @@ export async function roomHighlights(
   return (await listRoomHighlights(db, tenantId, fixtureId)).map(highlightView);
 }
 
+const SNAPSHOT_MS = 1_000;
+
 export interface ChatHighlightFeedOptions {
   db: Database;
   hub: ChatHub;
@@ -52,6 +54,11 @@ export class ChatHighlightFeed {
   private errorAt = 0;
   /** Uma leitura por sala por vez: a seguinte espera a anterior (a mais nova sai por último). */
   private readonly chains = new Map<string, Promise<void>>();
+  /**
+   * Retrato curto (1 s) para a abertura em massa do stream. Cada aviso troca o retrato pela lista relida, então quem
+   * conecta logo depois de uma mudança não recebe a lista de antes dela.
+   */
+  private readonly snapshots = new Map<string, { at: number; value: Promise<ChatHighlight[]> }>();
 
   constructor(private readonly options: ChatHighlightFeedOptions) {}
 
@@ -62,12 +69,34 @@ export class ChatHighlightFeed {
     this.options.logger?.warn({ err }, msg);
   }
 
+  /** Destaques no ar da sala para a abertura do stream e o GET, com o retrato curto. */
+  snapshot(tenantId: string, fixtureId: string): Promise<ChatHighlight[]> {
+    const key = highlightRoomKey(tenantId, fixtureId);
+    const hit = this.snapshots.get(key);
+    if (hit && Date.now() - hit.at < SNAPSHOT_MS) return hit.value;
+    const value = roomHighlights(this.options.db, tenantId, fixtureId);
+    this.remember(key, value);
+    return value;
+  }
+
+  private remember(key: string, value: Promise<ChatHighlight[]>): void {
+    if (this.snapshots.size > 10_000) this.snapshots.clear();
+    const entry = { at: Date.now(), value };
+    this.snapshots.set(key, entry);
+    value.catch(() => {
+      if (this.snapshots.get(key) === entry) this.snapshots.delete(key);
+    });
+  }
+
   /** Relê a lista da sala e entrega às conexões desta instância. */
   handle(n: ChatHighlightNotice): Promise<void> {
     const key = highlightRoomKey(n.tenantId, n.fixtureId);
+    // o retrato de antes da mudança sai já: quem abre a sala agora relê o banco
+    this.snapshots.delete(key);
     const run = (this.chains.get(key) ?? Promise.resolve()).then(async () => {
       try {
         const highlights = await roomHighlights(this.options.db, n.tenantId, n.fixtureId);
+        this.remember(key, Promise.resolve(highlights));
         this.options.hub.deliverLocal(key, { highlights });
       } catch (err) {
         // fora do ar: o torcedor vê a mudança ao reler a sala

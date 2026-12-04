@@ -848,6 +848,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
       usage: () => app.moduleUsage,
       polls: roomPolls,
+      highlights: chatHighlights,
     });
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });

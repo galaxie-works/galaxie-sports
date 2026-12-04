@@ -91,7 +91,7 @@ import { BOT_BLOCK_MS, botLinks, MemoryBotGuard, SIGNAL_WINDOW_MS, type BotGuard
 import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
-import { highlightRoomKey, roomHighlights } from './highlight-feed.js';
+import { highlightRoomKey, roomHighlights, type ChatHighlightFeed } from './highlight-feed.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
 import { MemoryChatRoomStats, reportMessagesComplete, type ChatRoomStats } from './room-stats.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
@@ -124,6 +124,8 @@ export interface ChatRoutesDeps {
   statsFlushMs?: number | undefined;
   /** Enquetes ao vivo da sala (#984); sem ele, o stream não manda enquete. */
   polls?: RoomPollFeed | undefined;
+  /** Destaques do anfitrião (#968): o retrato da sala vem do feed, que o troca a cada aviso do canal. */
+  highlights?: Pick<ChatHighlightFeed, 'snapshot'> | undefined;
 }
 
 const MODULE = { module: 'live_chat' as const };
@@ -1024,11 +1026,13 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     const [tenantId, fixtureId] = room.split(':') as [string, string];
     return deps.polls ? deps.polls.snapshot(tenantId, fixtureId) : Promise.resolve([]);
   });
-  // destaques do anfitrião (#968): a abertura em massa não vira uma consulta por conexão
-  const cachedHighlights = shortCache(1_000, (room) => {
+  // destaques do anfitrião (#968): o retrato curto fica no feed, que o troca a cada aviso (sem lista velha na
+  // abertura logo depois de uma mudança); sem o feed, lê direto do banco
+  const cachedHighlights = (room: string) => {
     const [tenantId, fixtureId] = room.split(':') as [string, string];
+    if (deps.highlights) return deps.highlights.snapshot(tenantId, fixtureId);
     return deps.db ? roomHighlights(deps.db, tenantId, fixtureId) : Promise.resolve([]);
-  });
+  };
   const cachedKinds = shortCache(
     30_000,
     async (tenantId) => (await readTenantConfig(db(), tenantId)).eventKinds,
