@@ -29,6 +29,12 @@ export interface CachedResponse {
    * (`{"swr":true,...`): o script do purge decide pelo começo da string, sem decodificar o corpo.
    */
   swr?: boolean;
+  /**
+   * Corpo já comprimido (base64), feito uma vez no load (#1832): o HIT manda `br` ou `gzip` conforme o
+   * `Accept-Encoding`, sem comprimir de novo a cada requisição. Ausente em corpo pequeno e em entrada antiga.
+   */
+  br?: string;
+  gzip?: string;
 }
 
 /** Cache de respostas por chave, com invalidação por tag (purge). */
@@ -103,7 +109,7 @@ for i = 1, #KEYS do
 end
 return n
 `;
-/** Chaves por chamada do script do purge (cada regravação copia um corpo de até ~100 KB). */
+/** Chaves por chamada do script do purge (cada regravação copia a entrada inteira: corpo de até ~100 KB mais as versões br e gzip em base64). */
 const PURGE_BATCH = 50;
 const PURGE_COMMAND = 'galaxieCachePurge';
 type CachePurgeCommand = (numKeys: number, ...keys: string[]) => Promise<number>;

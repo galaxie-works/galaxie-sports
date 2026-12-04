@@ -31,7 +31,11 @@ export interface PermissionRow {
 }
 
 export const groupOf = (action: TenantAction): PermissionGroup =>
-  action.startsWith('moderation.') ? 'moderation' : action.startsWith('cosmos.') ? 'cosmos' : 'account';
+  action.startsWith('moderation.') || action.startsWith('chat.')
+    ? 'moderation'
+    : action.startsWith('cosmos.')
+      ? 'cosmos'
+      : 'account';
 
 /** Linhas da tabela, na ordem da matriz, com o efetivo de cada cargo. */
 export function permissionMatrix(overrides: RoleOverrides | null, editable: boolean): PermissionRow[] {
