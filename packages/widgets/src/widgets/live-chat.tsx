@@ -5,6 +5,8 @@ import {
   GS_CHAT_REACTIONS,
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
+  chatFeedStep,
+  feedCursor,
   chatPollOptionLabel,
   chatRetryMs,
   chatSponsorColor,
@@ -13,9 +15,12 @@ import {
   maxReactionTotals,
   mergeChatMessages,
   mergeChatPolls,
+  replaceChatPolls,
   mergeGameMessages,
   parseSse,
   safeImageUrl,
+  type ChatFeedCursor,
+  type GsChatFeed,
   safeLink,
   type GsChatGameMessage,
   type GsChatGuidelines,
@@ -65,6 +70,8 @@ const HIDDEN_KEY = 'gs-live-chat-hidden';
 const ROOM_REFRESH_MS = 60_000;
 // o modo multidão dura 60 s depois do último ciclo cheio no servidor
 const CROWD_NOTICE_MS = 60_000;
+/** Leitor sem login e TV releem o feed cacheável (#978) neste ritmo (o cache guarda 2 s). */
+const FEED_POLL_MS = 2_000;
 /** Releitura do patrocínio da sala (troca de patrocinador no meio do jogo): a cada 10 minutos. */
 const SPONSOR_REFRESH_MS = 600_000;
 const sponsorRefreshMs = () => SPONSOR_REFRESH_MS;
@@ -194,12 +201,102 @@ function LiveChatRoom({
     setPinned(room.pinned ?? null);
   }, [room]);
 
+  // Quem não escreve (sem login, chave de site, TV em só leitura) lê pelo feed cacheável (#978); quem tem a sessão
+  // do torcedor fica no stream. Enquanto a sessão é conferida, nenhum dos dois abre (não abre um para trocar já)
+  const feedUrl = room?.feed_url ?? null;
+  const roomLoaded = room !== null;
+  const viaFeed =
+    feedUrl !== null &&
+    (readOnly || fan.status === 'none' || fan.status === 'unavailable' || fan.status === 'expired');
+  const sessionKnown = fan.status !== 'checking';
+
   // cursor do stream fora do efeito: esconder e mostrar, ou reconectar, emenda de onde parou
   const lastIdRef = useRef<string | null>(null);
   const connectedOnce = useRef(false);
   const retryRoom = query.retry;
+
+  const feedCursorRef = useRef<ChatFeedCursor | null>(null);
   useEffect(() => {
-    if (!mounted || !path || hidden) return;
+    if (!mounted || hidden || !viaFeed || !feedUrl) return;
+    const controller = new AbortController();
+    const doFetch = fetchImpl ?? globalThis.fetch;
+    let failures = 0;
+    let retryAfter: string | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // veio do stream (a sessão caiu): emenda de onde o stream parou
+    if (!feedCursorRef.current && lastIdRef.current) feedCursorRef.current = feedCursor(lastIdRef.current);
+    // aba em segundo plano não relê: o navegador espaça os timers, cada leitura cairia num buraco e releria a sala
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', onVisible);
+      void poll();
+    };
+    const poll = async (): Promise<void> => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        document.addEventListener('visibilitychange', onVisible);
+        return;
+      }
+      try {
+        const headers: Record<string, string> = { accept: 'application/json' };
+        if (publishableKey) headers[PUBLISHABLE_KEY_HEADER] = publishableKey;
+        const res = await doFetch(`${baseUrl}${feedUrl}`, {
+          headers,
+          signal: controller.signal,
+          credentials: 'omit',
+        });
+        if (res.status === 401 || res.status === 403) return setUnavailable(true);
+        // sala que não existe mais: para, como o stream (a leitura da sala mostra o estado)
+        if (res.status === 404) return;
+        if (!res.ok) {
+          retryAfter = res.headers.get('retry-after');
+          throw new Error(String(res.status));
+        }
+        retryAfter = null;
+        const feed = ((await res.json()) as { data: GsChatFeed }).data;
+        const step = chatFeedStep(feedCursorRef.current, feed.batches);
+        feedCursorRef.current = step.last;
+        // se o torcedor entrar, o stream emenda daqui (Last-Event-ID) em vez de pular o que veio no meio
+        if (step.last) lastIdRef.current = `${step.last.epoch}-${step.last.id}`;
+        if (step.reread) retryRoom();
+        // tirada do ar depois de entregue (moderação): sai da tela, como o `chat.removed` do stream
+        const gone = new Set((feed.removed ?? []).filter((id): id is string => typeof id === 'string'));
+        if (gone.size)
+          setMessages((cur) => (cur.some((m) => gone.has(m.id)) ? cur.filter((m) => !gone.has(m.id)) : cur));
+        if (Array.isArray(feed.polls)) setPolls((cur) => replaceChatPolls(cur, feed.polls!));
+        if (step.apply.length) {
+          const batch = step.apply.flatMap((b) => b.messages);
+          setHeld((cur) =>
+            batch.some((m) => cur.has(m.id))
+              ? new Set([...cur].filter((x) => !batch.some((m) => m.id === x)))
+              : cur,
+          );
+          setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
+          markCrowd(step.apply.at(-1)!.crowd === true);
+        }
+        setState(feed.state);
+        setReactions((cur) => maxReactionTotals(cur, feed.reactions));
+        setGame(mergeGameMessages([], feed.game_messages));
+        setUnavailable(false);
+        setReconnecting(false);
+        failures = 0;
+      } catch {
+        if (controller.signal.aborted) return;
+        failures += 1;
+        if (failures > 1) setReconnecting(true);
+      }
+      if (!controller.signal.aborted)
+        timer = setTimeout(() => void poll(), failures ? chatRetryMs(failures, retryAfter) : FEED_POLL_MS);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+
+  useEffect(() => {
+    if (!mounted || !path || hidden || !roomLoaded || !sessionKnown || viaFeed) return;
     const controller = new AbortController();
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -309,7 +406,19 @@ function LiveChatRoom({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [mounted, path, hidden, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+  }, [
+    mounted,
+    path,
+    hidden,
+    roomLoaded,
+    sessionKnown,
+    viaFeed,
+    baseUrl,
+    publishableKey,
+    fetchImpl,
+    retryRoom,
+    markCrowd,
+  ]);
 
   // rolagem: segue o fim da conversa enquanto a pessoa está lá embaixo
   const logRef = useRef<HTMLDivElement | null>(null);
