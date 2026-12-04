@@ -720,7 +720,9 @@ export function normalizePrivacyUrl(raw: string): string | null {
   try {
     const u = new URL(value);
     if (u.protocol !== 'https:' || u.username || u.password) return null;
-    return u.toString();
+    // o limite vale para a forma gravada: percent-encoding e punycode podem alongar a URL
+    const normalized = u.toString();
+    return normalized.length > 500 ? null : normalized;
   } catch {
     return null;
   }

@@ -608,6 +608,8 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil uma vez
       const off = body.available_in_country === false;
       if (off && next !== 'approved') return 'unavailable';
+      // nenhum caminho configurado no provedor: some, como o 503 no início
+      if (Array.isArray(body.methods) && body.methods.length === 0 && next !== 'approved') return 'hidden';
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
       // falta comprovar (faixa congelada, ficha que pede documento), oferece outra verificação em vez de reler sem parar
@@ -791,18 +793,22 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
           </li>
         ) : null}
       </ul>
-      <label>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
-        {t.consent}
-      </label>
-      <button
-        type="button"
-        className="gs-button"
-        disabled={!consent || state === 'starting'}
-        onClick={() => void start()}
-      >
-        {state === 'starting' ? t.starting : t.start}
-      </button>
+      {methods.includes('face') && (
+        <>
+          <label>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
+            {t.consent}
+          </label>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={!consent || state === 'starting'}
+            onClick={() => void start()}
+          >
+            {state === 'starting' ? t.starting : t.start}
+          </button>
+        </>
+      )}
       {methods.includes('document') && (
         <div data-gs-age-check-method="document">
           <p>

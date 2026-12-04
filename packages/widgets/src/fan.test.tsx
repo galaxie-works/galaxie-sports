@@ -606,6 +606,35 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
     expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
   });
 
+  it('só o documento configurado: o rosto e o consentimento biométrico não aparecem', async () => {
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(JSON.stringify({ methods: ['document'], data: null }), { status: 200 })),
+    );
+    expect(await screen.findByRole('button', { name: 'Verificar só com documento' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('nenhum caminho configurado no país ligado: não oferece botão que só falharia no início', async () => {
+    let calls = 0;
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => {
+        calls += 1;
+        return new Response(JSON.stringify({ methods: [], available_in_country: true, data: null }), { status: 200 });
+      }),
+    );
+    await waitFor(() => expect(calls).toBeGreaterThan(0));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
+  });
+
   it('na volta: confere até aprovar e relê o Perfil (libera escrever)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let calls = 0;
