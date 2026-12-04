@@ -82,8 +82,23 @@ export function EntityPicker({
       return (await res.json()) as SearchResponse;
     },
   });
-  const results = (search.data?.data ?? []).filter((r): r is SearchResult & { type: WidgetEntityType } =>
-    (types as readonly string[]).includes(r.type),
+  // cobertura de dados da marca (#1763): competição fora dela não aparece (a API recusaria ao publicar)
+  const coverage = useQuery({
+    queryKey: ['builder-cobertura'],
+    enabled: types.includes('competition'),
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/client/coverage', { signal });
+      if (!res.ok) return null;
+      return ((await res.json()) as { competitions: string[] | null }).competitions;
+    },
+  });
+  const covered = coverage.data ? new Set(coverage.data) : null;
+  const results = (search.data?.data ?? []).filter(
+    (r): r is SearchResult & { type: WidgetEntityType } =>
+      (types as readonly string[]).includes(r.type) &&
+      !(r.type === 'competition' && covered && !covered.has(r.id)),
   );
 
   return (
