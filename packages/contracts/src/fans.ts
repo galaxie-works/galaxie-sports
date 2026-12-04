@@ -533,11 +533,11 @@ export const GuardianConsentView = z
           features: z.array(z.enum(GUARDIAN_FEATURES)),
           authorized_features: z.array(z.enum(GUARDIAN_FEATURES)).meta({
             description:
-              'O que o responsável autorizou no texto aceito. O painel liga e desliga só dentro disso; um recurso ' +
-              'novo pede uma autorização nova.',
+              'What the parent or guardian authorized in the accepted text. The panel turns features on and off ' +
+              'only within this; a new feature needs a new consent.',
           }),
           daily_minutes: z.number().int().nullable().meta({
-            description: 'Limite de uso por dia escolhido no painel (#1111), em minutos; null = sem limite.',
+            description: 'Daily usage limit chosen in the panel, in minutes; null = no limit.',
           }),
         })
         .nullable()
@@ -576,7 +576,7 @@ export const GuardianConsentSettingsBody = z
     dailyMinutes: z
       .union([z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.null()])
       .meta({
-        description: 'Limite de uso por dia em minutos (30, 60, 120, 180 ou 240); null = sem limite.',
+        description: 'Daily usage limit in minutes (30, 60, 120, 180 or 240); null = no limit.',
       }),
   })
   .meta({ id: 'GuardianConsentSettingsBody' });
@@ -644,8 +644,8 @@ export const GuardianConsentProof = z
             )
             .meta({
               description:
-                'Os ajustes do responsável (#1111), do mais antigo ao mais novo: o primeiro é o da autorização ' +
-                '(limite padrão), os seguintes vêm do painel. O último é o que vale.',
+                'The parent or guardian settings, oldest first: the first comes with the consent (default limit), ' +
+                'the next ones come from the panel. The last one is in force.',
             }),
         }),
       ),
@@ -790,18 +790,18 @@ export const fanPaths: ZodOpenApiPathsObject = {
   },
   '/v1/guardian-consent/settings': {
     post: {
-      summary: 'Painel do responsável: ajusta recursos e limite diário',
+      summary: 'Parent or guardian panel: adjust features and daily limit',
       description:
-        'O mesmo link do e-mail, enquanto a autorização vale (#1111). `read` fica sempre; os outros recursos ligam e ' +
-        'desligam, e o limite diário vem com 2 horas. Vale em até 1 minuto em todos os módulos. Cada ajuste fica ' +
-        'registrado junto da prova.',
+        'Uses the same link as the e-mail, while the consent is in force. `read` always stays on; the other features ' +
+        'turn on and off, and the daily limit starts at 2 hours. Takes effect within 1 minute in every module. ' +
+        'Each change is recorded with the consent proof.',
       tags: [TAG],
       requestBody: { content: json(GuardianConsentSettingsBody) },
       responses: {
-        '200': { description: 'Ajuste gravado', content: json(GuardianConsentSettings) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '404': problem('Link inválido ou autorização que já não vale (NOT_FOUND)'),
-        '429': problem('Limite por IP (RATE_LIMITED)'),
+        '200': { description: 'Settings saved', content: json(GuardianConsentSettings) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Invalid link or consent no longer in force (NOT_FOUND)'),
+        '429': problem('Per-IP limit (RATE_LIMITED)'),
       },
     },
   },
