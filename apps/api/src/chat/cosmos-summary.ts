@@ -62,8 +62,13 @@ export function summaryFacts(input: {
   if (input.moment === 'half_time') {
     const goals = input.messages.filter((m) => m.kind === 'goal');
     if (goals.length) {
-      const valid = goals.filter((m) => m.data.cancelled !== true && m.data.score);
-      score = valid.at(-1)?.data.score ?? { home: 0, away: 0 };
+      // o placar corrido só cresce: o maior total é o do último gol válido, seja qual for a ordem das linhas (dois gols
+      // no mesmo minuto, o primeiro gravado depois)
+      score = { home: 0, away: 0 };
+      for (const m of goals) {
+        const g = m.data.score;
+        if (m.data.cancelled !== true && g && g.home + g.away > score.home + score.away) score = g;
+      }
     }
   }
   for (const m of input.messages) {

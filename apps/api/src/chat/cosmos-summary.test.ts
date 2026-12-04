@@ -75,6 +75,14 @@ describe('resumo da Cosmos anfitriã', () => {
         messages: allCancelled,
       }).score,
     ).toEqual({ home: 0, away: 0 });
+    // dois gols no mesmo minuto, o primeiro gravado depois: o placar é o do maior total
+    const tie = [
+      play('goal', { minute: 40, score: { home: 1, away: 1 } }),
+      play('goal', { minute: 40, score: { home: 1, away: 0 } }),
+    ];
+    expect(
+      summaryFacts({ moment: 'half_time', home: null, away: null, score: null, messages: tie }).score,
+    ).toEqual({ home: 1, away: 1 });
     // sem gol no período, vale o guardado; no fim, sempre o guardado (o feed corrige o do fim)
     expect(
       summaryFacts({ moment: 'half_time', home: null, away: null, score: { home: 0, away: 0 }, messages: [] })
