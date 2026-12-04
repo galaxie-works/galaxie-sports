@@ -94,6 +94,8 @@ const GAME_API_WRITE = [
   'game.achievement_progress_key',
   // Coleções (#1281): a concessão da Carta fecha a Coleção e grava o cosmético destravado
   'game.collection_completed',
+  // Cosméticos (#1282): o torcedor equipa e tira, e o apagamento do torcedor leva a escolha
+  'game.cosmetic_equip',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */

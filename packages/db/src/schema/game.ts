@@ -701,6 +701,81 @@ export const gameCollectionCompleted = game.table(
   ],
 );
 
+/** Como um cosmético se destrava (#1282): Nível alcançado, Coleção completa ou Degrau de uma Conquista. */
+export const GAME_COSMETIC_UNLOCKS = ['level', 'collection', 'achievement'] as const;
+export type GameCosmeticUnlock = (typeof GAME_COSMETIC_UNLOCKS)[number];
+
+/**
+ * Cosméticos do Perfil público (#1282), importados de `docs/gamificacao/catalogo/cosmeticos/`: molduras, fundos e
+ * títulos. Tudo se ganha, nada se compra. `unlock_ref` é o Nível (em texto), o id da Coleção ou o id da Conquista; com
+ * Conquista, `unlock_step` diz o Degrau. Os Níveis nomeados ficam em `level_def`.
+ */
+export const gameCatalogCosmetic = game.table(
+  'catalog_cosmetic',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').$type<GameCosmeticKind>().notNull(),
+    name: jsonb('name').$type<GameI18n>().notNull(),
+    unlockKind: text('unlock_kind').$type<GameCosmeticUnlock>().notNull(),
+    unlockRef: text('unlock_ref').notNull(),
+    unlockStep: smallint('unlock_step'),
+    /** Moldura animada no Perfil; chat, Ranking e `prefers-reduced-motion` usam a versão estática. */
+    animated: boolean('animated').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      'catalog_cosmetic_id',
+      sql`${t.id} ~ '^(frame|background|title)[.][a-z0-9_.]+$' and length(${t.id}) <= 80`,
+    ),
+    check('catalog_cosmetic_kind', inList('kind', GAME_COSMETIC_KINDS)),
+    check('catalog_cosmetic_id_kind', sql`split_part(${t.id}, '.', 1) = ${t.kind}`),
+    check('catalog_cosmetic_unlock_kind', inList('unlock_kind', GAME_COSMETIC_UNLOCKS)),
+    check(
+      'catalog_cosmetic_unlock_step',
+      sql`(${t.unlockKind} = 'achievement') = (${t.unlockStep} is not null) and coalesce(${t.unlockStep}, 1) between 1 and 5`,
+    ),
+    check('catalog_cosmetic_level', sql`${t.unlockKind} <> 'level' or ${t.unlockRef} ~ '^([1-9]|10)$'`),
+  ],
+);
+
+/**
+ * O que o torcedor equipou no Perfil (#1282): uma moldura, um fundo e um título, cada um opcional. Só se equipa o que
+ * o Perfil destravou no programa; quem confere é quem grava (`equipCosmetics`).
+ */
+export const gameCosmeticEquip = game.table(
+  'cosmetic_equip',
+  {
+    tenantId: tenantRef(),
+    programCountry: programCountry(),
+    profileId: uuid('profile_id').notNull(),
+    frameId: text('frame_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
+    backgroundId: text('background_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
+    titleId: text('title_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'cosmetic_equip_pkey', columns: [t.tenantId, t.programCountry, t.profileId] }),
+    foreignKey({
+      name: 'cosmetic_equip_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'cosmetic_equip_program_fk',
+      columns: [t.tenantId, t.programCountry],
+      foreignColumns: [gameProgram.tenantId, gameProgram.programCountry],
+    }).onDelete('cascade'),
+    check('cosmetic_equip_frame', sql`${t.frameId} is null or ${t.frameId} like 'frame.%'`),
+    check(
+      'cosmetic_equip_background',
+      sql`${t.backgroundId} is null or ${t.backgroundId} like 'background.%'`,
+    ),
+    check('cosmetic_equip_title', sql`${t.titleId} is null or ${t.titleId} like 'title.%'`),
+  ],
+);
+
 /**
  * Sinal real de participação: conta uma vez por partida (`ref` = o jogo, a enquete, a trivia) e por dia, no fuso do
  * país. `points` já vem cortado pelo teto diário: passou do teto, conta para a Conquista mas não dá Pontos.

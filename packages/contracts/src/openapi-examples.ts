@@ -10,7 +10,7 @@ import { ChatFeed } from './chat.js';
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
-import { FanCollections } from './game.js';
+import { FanCollections, FanCosmetics, FanEquippedCosmetics } from './game.js';
 import { CountryCompetitions, CountryDetail } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
@@ -1240,6 +1240,56 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         },
       },
     ],
+  }),
+  'GET /v1/fans/me/cosmetics': ex(FanCosmetics, {
+    data: {
+      program_country: 'BR',
+      equipped: { frame: 'frame.derby', background: 'background.common.level_3', title: null },
+      cosmetics: [
+        {
+          id: 'frame.derby',
+          kind: 'frame',
+          name: { pt: 'Dia de clássico', es: 'Día de clásico', en: 'Derby Day' },
+          animated: false,
+          unlock: { kind: 'collection', ref: 'football.derby_days', step: null },
+          owned: true,
+          equipped: true,
+        },
+        {
+          id: 'frame.ever_present',
+          kind: 'frame',
+          name: { pt: 'Sempre presente', es: 'Siempre presente', en: 'Ever Present' },
+          animated: true,
+          unlock: { kind: 'achievement', ref: 'loyalty.watched', step: 5 },
+          owned: false,
+          equipped: false,
+        },
+        {
+          id: 'background.common.level_3',
+          kind: 'background',
+          name: { pt: 'Amanhecer no campo', es: 'Amanecer en el campo', en: 'Dawn on the Field' },
+          animated: false,
+          unlock: { kind: 'level', ref: '3', step: null },
+          owned: true,
+          equipped: true,
+        },
+        {
+          id: 'title.never_give_up',
+          kind: 'title',
+          name: { pt: 'Nunca se entrega', es: 'Nunca se entrega', en: 'Never Give Up' },
+          animated: false,
+          unlock: { kind: 'collection', ref: 'football.comebacks', step: null },
+          owned: false,
+          equipped: false,
+        },
+      ],
+    },
+  }),
+  'PUT /v1/fans/me/profile/cosmetics': ex(FanEquippedCosmetics, {
+    data: {
+      program_country: 'BR',
+      equipped: { frame: 'frame.derby', background: 'background.common.level_3', title: null },
+    },
   }),
   'GET /v1/fans/me/collections': ex(FanCollections, {
     data: {

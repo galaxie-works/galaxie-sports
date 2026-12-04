@@ -27,6 +27,10 @@ import {
   CampaignParams,
   CampaignRegulationQuery,
   FanCollectionsQuery,
+  FanCosmeticsQuery,
+  FanEquipCosmeticsBody,
+  type FanCosmetics,
+  type FanEquippedCosmetics,
   type AchievementCatalog,
   type CampaignRegulation,
   type Campaigns,
@@ -54,6 +58,9 @@ import {
   readFanAchievements,
   readFanCards,
   readFanCollections,
+  readFanCosmetics,
+  equipCosmetics,
+  CosmeticNotOwnedError,
   levelForPoints,
   peakPoints,
   readWallets,
@@ -370,6 +377,50 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         })),
       },
     };
+    return out;
+  });
+
+  app.get('/v1/fans/me/cosmetics', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const { kind } = parseInput(FanCosmeticsQuery, request.query);
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const locker = await readFanCosmetics(db(), {
+      ...program,
+      profileId: fan.profileId,
+      ...(kind ? { kind } : {}),
+    });
+    reply.header('cache-control', 'no-store');
+    const out: FanCosmetics = {
+      data: {
+        program_country: program.programCountry,
+        equipped: locker.equipped,
+        cosmetics: locker.cosmetics,
+      },
+    };
+    return out;
+  });
+
+  // equipar não publica nada novo: 13 a 17 anos ganham e usam cosmético (D1 do #904)
+  app.put('/v1/fans/me/profile/cosmetics', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const body = parseInput(FanEquipCosmeticsBody, request.body);
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    let equipped;
+    try {
+      equipped = await equipCosmetics(db(), { ...program, profileId: fan.profileId }, body);
+    } catch (err) {
+      if (err instanceof CosmeticNotOwnedError)
+        throw problems.conflict(
+          err.reason === 'locked'
+            ? `The cosmetic ${err.cosmeticId} is still locked for this Profile.`
+            : err.reason === 'wrong_kind'
+              ? `The cosmetic ${err.cosmeticId} does not fit this slot.`
+              : `Unknown cosmetic ${err.cosmeticId}.`,
+        );
+      throw err;
+    }
+    reply.header('cache-control', 'no-store');
+    const out: FanEquippedCosmetics = { data: { program_country: program.programCountry, equipped } };
     return out;
   });
 

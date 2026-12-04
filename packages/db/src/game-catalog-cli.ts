@@ -3,6 +3,7 @@
  *   pnpm game:catalog:import                 # SQL na saída padrão, resumo na de erro
  *   pnpm game:catalog:import --out <arquivo> # grava o SQL no arquivo (o fim da migration de dados)
  *   pnpm game:catalog:import --collections   # o SQL das Coleções de Cartas (#1281), no lugar do das Conquistas
+ *   pnpm game:catalog:import --cosmetics     # o SQL dos cosméticos do Perfil (#1282)
  * Roda antes o `_validar.mjs` do Catálogo e para se ele falhar. Não toca no banco: o SQL entra numa migration, que é
  * o caminho único para produção. Ver game-catalog.ts para as regras.
  */
@@ -15,6 +16,8 @@ import {
   catalogImportSql,
   catalogImportSummary,
   collectionImportSql,
+  cosmeticImportSql,
+  type CatalogFileCosmetic,
   type CatalogFileCard,
   type CatalogFileCollection,
   type CatalogFileEntry,
@@ -26,11 +29,12 @@ const CATALOG = join(ROOT, 'docs/gamificacao/catalogo');
 
 const all = process.argv.slice(2);
 const collectionsOnly = all.includes('--collections');
-const args = all.filter((a) => a !== '--collections');
+const cosmeticsOnly = all.includes('--cosmetics');
+const args = all.filter((a) => a !== '--collections' && a !== '--cosmetics');
 const outIdx = args.indexOf('--out');
 const out = outIdx >= 0 ? args[outIdx + 1] : null;
-if ((outIdx >= 0 && !out) || args.length !== (outIdx >= 0 ? 2 : 0)) {
-  console.error('uso: game-catalog-cli.js [--collections] [--out <arquivo.sql>]');
+if ((outIdx >= 0 && !out) || args.length !== (outIdx >= 0 ? 2 : 0) || (collectionsOnly && cosmeticsOnly)) {
+  console.error('uso: game-catalog-cli.js [--collections | --cosmetics] [--out <arquivo.sql>]');
   process.exit(2);
 }
 
@@ -50,6 +54,31 @@ const entries = readdirSync(dir)
   .sort()
   .flatMap((f) => readJson<CatalogFileEntry[]>(join(dir, f)));
 const levels = readJson<CatalogFileLevel[]>(join(CATALOG, 'cosmeticos/niveis.json'));
+
+const refuse = (err: unknown) => {
+  if (err instanceof CatalogImportError) {
+    console.error(`Importação recusada:\n${err.message}`);
+    process.exit(1);
+  }
+  throw err;
+};
+
+if (cosmeticsOnly) {
+  const cosDir = join(CATALOG, 'cosmeticos');
+  const cosmetics = ['molduras.json', 'fundos.json', 'titulos.json'].flatMap((f) =>
+    readJson<CatalogFileCosmetic[]>(join(cosDir, f)),
+  );
+  const collections = readJson<CatalogFileCollection[]>(join(CATALOG, 'cartas/colecoes.json'));
+  try {
+    const sql = cosmeticImportSql(cosmetics, collections);
+    if (out) writeFileSync(out, sql);
+    else process.stdout.write(sql);
+    console.error(`Cosméticos: ${cosmetics.length}.`);
+  } catch (err) {
+    refuse(err);
+  }
+  process.exit(0);
+}
 
 if (collectionsOnly) {
   const cardsDir = join(CATALOG, 'cartas');

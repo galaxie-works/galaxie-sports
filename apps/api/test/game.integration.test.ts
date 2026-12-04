@@ -297,6 +297,33 @@ describe('Palpite e Ranking (#942)', () => {
     expect(['frame', 'background', 'title']).toContain(predictions.unlock.kind);
     // Carta de Conquista desligada no Catálogo aparece em silhueta e a Coleção dela não fecha
     for (const c of collections) expect(c.completable).toBe(c.cards.every((k) => k.available));
+    // armário de cosméticos (#1282): a moldura do Nível 1 vem destravada; o resto mostra o que destrava
+    const locker = await app.inject({
+      method: 'GET',
+      url: '/v1/fans/me/cosmetics?kind=frame',
+      headers: auth(a.token),
+    });
+    expect(locker.statusCode).toBe(200);
+    const lockerData = locker.json().data as {
+      equipped: { frame: string | null };
+      cosmetics: { id: string; kind: string; owned: boolean; unlock: { kind: string } }[];
+    };
+    expect(lockerData.cosmetics).toHaveLength(32);
+    expect(lockerData.cosmetics.every((c) => c.kind === 'frame')).toBe(true);
+    expect(lockerData.cosmetics.find((c) => c.id === 'frame.level_1_2')).toMatchObject({ owned: true });
+    const locked = lockerData.cosmetics.find((c) => !c.owned)!;
+    const equip = (payload: Record<string, string | null>) =>
+      app.inject({ method: 'PUT', url: '/v1/fans/me/profile/cosmetics', headers: auth(a.token), payload });
+    expect((await equip({ frame: locked.id })).statusCode).toBe(409);
+    expect((await equip({ title: 'frame.level_1_2' })).statusCode).toBe(409);
+    expect((await equip({})).statusCode).toBe(400);
+    const equipped = await equip({ frame: 'frame.level_1_2' });
+    expect(equipped.statusCode).toBe(200);
+    expect(equipped.json().data.equipped).toEqual({
+      frame: 'frame.level_1_2',
+      background: null,
+      title: null,
+    });
     // Catálogo ativo do programa (#919): a estante mostra também as bloqueadas, com nome e Degraus
     const catalog = await app.inject({ method: 'GET', url: '/v1/achievements', headers: auth(a.token) });
     expect(catalog.statusCode).toBe(200);
