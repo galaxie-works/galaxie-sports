@@ -25,6 +25,8 @@ export {
 export {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
+  PRIVATE_TABLES,
+  privateTablePrivileges,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,

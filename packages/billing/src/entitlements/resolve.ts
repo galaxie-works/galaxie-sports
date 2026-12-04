@@ -14,6 +14,7 @@ import {
   type Catalog,
 } from '../catalog/catalog.js';
 import type { CapacityTier } from '../catalog/schema.js';
+import { resolveCoverage, type CoverageScope, type TenantCoverageRow } from '../data-coverage/coverage.js';
 import { STATES_WITHOUT_ACCESS, type TenantState } from '../tenant-state/state.js';
 
 /** Feature que a conta em `trial` não tem, mesmo com o módulo (doc 02 §O trial: SSE sim, webhooks não). */
@@ -58,6 +59,17 @@ export type EntitlementInputs = {
   wallet: { available: number; status: 'active' | 'blocked' } | null;
   /** `billing.module_trial` da marca com `ends_at > now` (F3, decisão 9); ausente = nenhum módulo em teste. */
   moduleTrials?: { module: ApiModule | string; endsAt: Date }[];
+  /** Cobertura do tenant (#1763); ausente ou `packages: null` = sem cobertura definida (vê tudo). */
+  coverage?: TenantCoverageRow;
+  /** Ligas avulsas por contrato (`billing.tenant_competition_grant`, #1763), vigentes ou não. */
+  competitionGrants?: CompetitionGrantRow[];
+};
+
+export type CompetitionGrantRow = {
+  sport: string;
+  competitionSlug: string;
+  validUntil: Date;
+  revokedAt: Date | null;
 };
 
 export type Entitlements = {
@@ -87,6 +99,11 @@ export type Entitlements = {
   markets: string[];
   /** Esportes; [] = todos. */
   sports: string[];
+  /**
+   * Cobertura de dados por pacotes (#1763): de onde vêm os dados (esporte, país da liga, região, ligas por contrato).
+   * null = sem cobertura definida: todas as competições (todo tenant anterior aos pacotes).
+   */
+  coverage: CoverageScope | null;
   /**
    * Cota e limite por minuto que valem agora: os do tenant ou, com a conta em `trial`, o menor entre eles e o modelo
    * `trial` de `config/catalog/plans.yaml` (decisão 14). A API aplica estes, não as colunas do tenant.
@@ -235,6 +252,12 @@ export function resolveEntitlements(
       moduleTrials[t.module as ApiModule] = t.endsAt.toISOString();
   }
 
+  // cobertura (#1763): pacotes do plano e do tenant, países escolhidos e ligas avulsas por contrato vigentes
+  const competitionGrants = (input.competitionGrants ?? [])
+    .filter((g) => !g.revokedAt && g.validUntil.getTime() > now.getTime())
+    .map((g) => `${g.sport}/${g.competitionSlug}`);
+  const coverage = resolveCoverage(catalog, tenant.plan, input.coverage, competitionGrants, warnings);
+
   const capTier =
     tenant.capacityTier && catalog.capacity.tiers[tenant.capacityTier]
       ? tenant.capacityTier
@@ -259,6 +282,7 @@ export function resolveEntitlements(
     },
     markets: [...tenant.markets],
     sports: [...tenant.sports],
+    coverage,
     limits,
     credits: input.wallet ? { available: input.wallet.available, status: input.wallet.status } : null,
     trialEndsAt: tenant.trialEndsAt ? tenant.trialEndsAt.toISOString() : null,

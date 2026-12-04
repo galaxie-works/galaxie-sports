@@ -199,6 +199,8 @@ export async function createAutoPoll(
         participantId: o.participantId,
       })),
     );
+    // a enquete automática da Sala também entra ao vivo no stream (#984): o aviso sai no commit
+    if (input.scope === 'room') await notifyRoomPoll(tx, input.tenantId, poll.id);
     return poll.id;
   });
 }

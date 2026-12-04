@@ -7,12 +7,14 @@
  * Com resultado encerrado e regulamento (o genérico também conta), a tabela é sempre a calculada, mesmo que a
  * do provedor (ex.: bootstrap Pro) seja mais nova que o último resultado: a calculada a substitui, com os mesmos
  * nomes de grupo (#880). A do provedor só vale no mata-mata e na temporada sem jogo. O beisebol fica de fora:
- * a calculada é uma tabela única e a do fornecedor vem por divisão (`recomputeWinPct`).
+ * a calculada é uma tabela única, ou as ligas e divisões do regulamento (`team_groups`, MLB), e a do fornecedor
+ * vem por divisão (`recomputeWinPct`).
  */
 import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
   competition,
   event,
+  participant,
   providerMap,
   publishChange,
   season,
@@ -26,8 +28,9 @@ import {
   type CompetitionRules,
   type MatchResult,
   type StandingsTable,
+  type TeamGroup,
 } from '@galaxie/rules';
-import { loadCompetitionRules } from '@galaxie/rules/config';
+import { hasCompetitionRules, loadCompetitionRules } from '@galaxie/rules/config';
 import { loadSeasonResults, writeComputedStandings } from '@galaxie/rules/db';
 import { computeTablesByRule, crossGroupTables, type TableRow } from './phases.js';
 import {
@@ -38,7 +41,7 @@ import {
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
-import { regularSeasonCutoff, winPctTables } from './win-pct.js';
+import { regularSeasonCutoff, teamGroupTables, winPctTables } from './win-pct.js';
 
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;
@@ -186,7 +189,22 @@ export async function recomputeSeasonStandings(
     // só ligas nacionais: torneio internacional (Clássico Mundial, Jogos Centro-Americanos) tem grupos e
     // super-rodada que o fornecedor não divide, então não dá para montar a tabela
     if (info.type !== 'league' || !/^[A-Z]{2}$/.test(info.countryCode ?? '')) return report('no_groups');
-    return recomputeWinPct(db, seasonId, info.competitionId, report, options);
+    // ligas e divisões pelo nome dos times (`team_groups`, MLB); sem regulamento próprio, a tabela única
+    // só o regulamento próprio: o genérico é do futebol
+    let teamGroups: readonly TeamGroup[] = [];
+    try {
+      if (hasCompetitionRules(info.slug, ...(options.rulesDir ? [options.rulesDir] : [])))
+        teamGroups =
+          (
+            await loadCompetitionRules(info.slug, {
+              season: info.year,
+              ...(options.rulesDir ? { dir: options.rulesDir } : {}),
+            })
+          ).teamGroups ?? [];
+    } catch (err) {
+      return report('rules_error', { detail: err instanceof Error ? err.message : String(err) });
+    }
+    return recomputeWinPct(db, seasonId, info.competitionId, teamGroups, report, options);
   }
 
   let rules;
@@ -648,15 +666,16 @@ async function dropStaleComputedRows(
 }
 
 /**
- * Beisebol: tabela única por aproveitamento com os jogos da fase regular (sem fase ou fase de tabela; os
- * playoffs ficam de fora). Fica fora do #880: a calculada é uma tabela única, e a do fornecedor vem por liga
- * e divisão, então a do fornecedor mais nova que o último resultado continua prevalecendo (gravar a calculada
- * por cima criaria uma tabela paralela de 30 times ao lado das divisões).
+ * Beisebol: tabela por aproveitamento com os jogos da fase regular (sem fase ou fase de tabela; os playoffs
+ * ficam de fora). Tabela única, ou as ligas e divisões do regulamento (`team_groups`, MLB, #1762). Fica fora do
+ * #880: a do fornecedor mais nova que o último resultado continua prevalecendo. As calculadas que este
+ * recálculo não regravou saem (troca entre a tabela única e os grupos).
  */
 async function recomputeWinPct(
   db: Database,
   seasonId: string,
   competitionId: string,
+  teamGroups: readonly TeamGroup[],
   report: (outcome: StandingsOutcome, extra?: Partial<SeasonStandingsReport>) => SeasonStandingsReport,
   options: RecomputeOptions,
 ): Promise<SeasonStandingsReport> {
@@ -688,8 +707,36 @@ async function recomputeWinPct(
   const matches = cutoff ? regular.filter((m) => m.playedAt! <= cutoff) : regular;
   if (!matches.length) return report('no_results');
 
-  const tables = winPctTables(matches);
+  let tables = winPctTables(matches);
+  let groupsSkipped: string | null = null;
+  if (teamGroups.length) {
+    const ids = [...new Set(tables.flatMap((t) => t.rows.map((r) => r.teamId)))];
+    const names = new Map(
+      (
+        await db
+          .select({ id: participant.id, name: participant.name })
+          .from(participant)
+          .where(inArray(participant.id, ids))
+      ).map((p) => [p.id, p.name]),
+    );
+    const grouped = teamGroupTables(tables, names, teamGroups);
+    if ('tables' in grouped) tables = grouped.tables;
+    else groupsSkipped = grouped.reason;
+  }
   const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
+  // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
+  // (ou voltar a ela), as calculadas que não foram regravadas saem
+  const keep = tables.flatMap((t) => t.rows.map((r) => sql`(${t.group}, ${r.teamId}::uuid)`));
+  if (keep.length)
+    await db
+      .delete(standing)
+      .where(
+        and(
+          eq(standing.seasonId, seasonId),
+          eq(standing.source, 'computed'),
+          sql`(${standing.group}, ${standing.participantId}) not in (${sql.join(keep, sql`, `)})`,
+        ),
+      );
   if (options.publish !== false && rows > 0) {
     await publishChange(db, {
       topic: 'standings',
@@ -703,10 +750,15 @@ async function recomputeWinPct(
       },
     });
   }
+  const detail = [
+    cutoff ? `fase regular até ${cutoff.slice(0, 10)}` : null,
+    groupsSkipped ? `tabela única: ${groupsSkipped}` : null,
+  ].filter(Boolean);
   return report('written', {
     results: matches.length,
     rows,
-    ...(cutoff ? { detail: `fase regular até ${cutoff.slice(0, 10)}` } : {}),
+    ...(detail.length ? { detail: detail.join('; ') } : {}),
+    ...(groupsSkipped ? { skipped: [{ table: 'team_groups', reason: groupsSkipped }] } : {}),
   });
 }
 

@@ -479,3 +479,35 @@ groups:
         annotations:
           summary: 'Teto de conexões SSE da API atingido'
           description: 'Aberturas do /v1/stream recusadas com 503 nos últimos 15 min. Veja galaxie_sse_connections_open e a memória do contêiner antes de subir SSE_MAX_CONNECTIONS.'
+
+  # Chat ao vivo (#980, painel galaxie-chat). A entrega é da gravação da mensagem até o lote chegar às conexões do
+  # processo (galaxie_chat_delivery_seconds); a meta do teste de carga é p95 ≤ 3 s com 100 mil leitores. Só com tráfego
+  # (≥ 6 mensagens entregues por minuto), para uma mensagem só não virar o p95.
+  - name: galaxie-chat
+    rules:
+      - alert: ChatDeliverySlow
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(galaxie_chat_delivery_seconds_bucket[5m]))) > 3
+          and on ()
+          sum(rate(galaxie_chat_delivery_seconds_count[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Entrega do chat ao vivo com p95 acima de 3 s'
+          description: 'As mensagens levam mais de 3 s (p95) da gravação até as conexões há 5 minutos. Veja no painel galaxie-chat os lotes por segundo, o modo multidão e a latência do Valkey.'
+
+      # Erro do servidor no envio: 5xx sobre os envios que não foram recusados pelas regras (4xx fica fora das duas
+      # contas, senão uma sala com muito modo lento diluiria o erro). Mais de 2% em 5 min, com 6 envios por minuto.
+      - alert: ChatSendErrors
+        expr: >-
+          sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code=~"5.."}[5m]))
+          / sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code!~"4.."}[5m])) > 0.02
+          and on ()
+          sum(rate(galaxie_http_request_duration_seconds_count{route="/v1/chat/rooms/:fixtureId/messages",status_code!~"4.."}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Envio do chat ao vivo com erro acima de 2%'
+          description: 'Mais de 2% dos envios ao chat voltaram com erro do servidor (5xx) nos últimos 5 minutos. Veja os logs da API com route=/v1/chat/rooms/:fixtureId/messages e o Postgres.'

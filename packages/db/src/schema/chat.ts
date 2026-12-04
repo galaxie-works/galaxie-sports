@@ -22,6 +22,7 @@ import {
   check,
   foreignKey,
   index,
+  inet,
   integer,
   jsonb,
   pgSchema,
@@ -45,6 +46,10 @@ export type ChatRoomStoredState = (typeof CHAT_ROOM_STORED_STATES)[number];
 /** Rigor da sala: `strict` esconde também o palavrão leve (padrão em jogo de risco, clássico). */
 export const CHAT_STRICTNESS = ['standard', 'strict'] as const;
 export type ChatStrictness = (typeof CHAT_STRICTNESS)[number];
+
+/** O que o torcedor fez na sala que entra no registro de acesso (#975). */
+export const CHAT_ACCESS_KINDS = ['message', 'reaction'] as const;
+export type ChatAccessKind = (typeof CHAT_ACCESS_KINDS)[number];
 
 export const CHAT_MESSAGE_VISIBILITY = ['public', 'shadow', 'hidden'] as const;
 export type ChatMessageVisibility = (typeof CHAT_MESSAGE_VISIBILITY)[number];
@@ -240,6 +245,14 @@ export const chatGameMessage = chat.table(
   ],
 );
 
+/** Um minuto de pico de conversa no relatório de fim de jogo, colado ao lance mais perto (se houve). */
+export interface ChatRoomMoment {
+  /** Início do minuto (ISO). */
+  at: string;
+  messages: number;
+  play: { kind: ChatGameKind; minute: number | null; extra: number | null; team: string | null } | null;
+}
+
 /**
  * Pico da Sala do Jogo (#987): o maior número de pessoas ligadas ao mesmo tempo na sala e quantas conexões entraram
  * só leitura porque a faixa do cliente estourou (D6). Medido no Valkey a cada entrada e gravado de tempos em tempos
@@ -256,12 +269,30 @@ export const chatRoomStats = chat.table(
     /** Conexões que entraram só leitura pela faixa (cada reconexão conta de novo). */
     overflowConnections: integer('overflow_connections').notNull().default(0),
     firstOverflowAt: timestamp('first_overflow_at', { withTimezone: true }),
+    /**
+     * Relatório de fim de jogo (#987 parte 2), fechado uma vez quando a sala fecha: o retrato fica mesmo depois que
+     * as mensagens saem pelo relógio de conteúdo. Só contagem: nenhuma mensagem nem torcedor.
+     */
+    reportAt: timestamp('report_at', { withTimezone: true }),
+    /** Mensagens que apareceram na sala (públicas) e as que o filtro ou a moderação seguraram. */
+    messages: integer('messages'),
+    heldMessages: integer('held_messages'),
+    /** Pessoas diferentes que escreveram. */
+    writers: integer('writers'),
+    /** Total de reações do jogo por tipo (null: o contador já tinha expirado quando o relatório fechou). */
+    reactions: jsonb('reactions').$type<Partial<Record<string, number>>>(),
+    /** Minutos de mais conversa, cada um com o lance do jogo mais perto (até 3). */
+    moments: jsonb('moments').$type<ChatRoomMoment[]>(),
     updatedAt: updatedAt(),
   },
   (t) => [
     primaryKey({ name: 'room_stats_pkey', columns: [t.tenantId, t.eventId] }),
     index('room_stats_overflow_idx').on(t.tenantId, t.firstOverflowAt),
     check('room_stats_counts', sql`${t.peakConnections} >= 0 and ${t.overflowConnections} >= 0`),
+    check(
+      'room_stats_report_counts',
+      sql`coalesce(${t.messages}, 0) >= 0 and coalesce(${t.heldMessages}, 0) >= 0 and coalesce(${t.writers}, 0) >= 0`,
+    ),
   ],
 );
 
@@ -340,5 +371,41 @@ export const chatGuidelinesAcceptance = chat.table(
   (t) => [
     primaryKey({ name: 'guidelines_acceptance_pkey', columns: [t.tenantId, t.profileId] }),
     check('guidelines_acceptance_version', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Registro de acesso do chat (#975, Marco Civil art. 15): quem usou qual sala, quando e de qual IP. É o relógio de
+ * acesso da ficha do país (6 meses no Brasil), separado das mensagens (relógio de conteúdo) e das decisões de
+ * moderação. Só o torcedor com login gera linha (quem só lê não tem identidade a registrar). Sem chave para o
+ * Perfil: o registro fica até o fim do prazo mesmo com o Perfil apagado, e sai só pelo `purge_at` (ou guarda legal).
+ * Nunca é público: só a exportação judicial da Galaxie o lê.
+ */
+export const chatAccessLog = chat.table(
+  'access_log',
+  {
+    tenantId: tenantRef(),
+    id: chatId(),
+    profileId: uuid('profile_id').notNull(),
+    /** O jogo da sala (`core.event`). */
+    eventId: uuid('event_id').notNull(),
+    kind: text('kind').$type<ChatAccessKind>().notNull(),
+    /** A mensagem enviada (`kind = message`). Sem chave: a mensagem sai antes, pelo relógio de conteúdo. */
+    messageId: uuid('message_id'),
+    ip: inet('ip').notNull(),
+    userAgent: text('user_agent'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    /** Relógio de acesso da ficha do país (`retention.accessLogDays`). */
+    purgeAt: timestamp('purge_at', { withTimezone: true }).notNull(),
+    /** Guarda por ordem judicial: não sai antes disso. */
+    legalHoldUntil: timestamp('legal_hold_until', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ name: 'access_log_pkey', columns: [t.tenantId, t.id] }),
+    check('access_log_kind', inList('kind', CHAT_ACCESS_KINDS)),
+    check('access_log_user_agent', sql`${t.userAgent} is null or length(${t.userAgent}) <= 512`),
+    // exportação por torcedor, em ordem de tempo
+    index('access_log_profile_idx').on(t.tenantId, t.profileId, t.at),
+    index('access_log_purge_idx').on(t.purgeAt),
   ],
 );

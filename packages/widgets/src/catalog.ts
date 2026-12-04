@@ -191,7 +191,16 @@ const AI_CONTEXT_SPORTS = EVENT_SPORTS;
  * regulamento a API não calcula stakes, e o widget só mostraria o vazio. O teste `catalog.test.ts` confere
  * esta lista contra os regulamentos.
  */
-export const STAKES_SPORTS = ['football', 'basketball', 'nba', 'hockey', 'handball', 'rugby'] as const;
+export const STAKES_SPORTS = [
+  'football',
+  'basketball',
+  'nba',
+  'hockey',
+  'handball',
+  'rugby',
+  'american-football',
+  'baseball',
+] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
   match_card: {

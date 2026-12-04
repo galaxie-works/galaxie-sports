@@ -51,6 +51,13 @@ export const APP_SCHEMAS = [
  */
 const PERSONAL_SCHEMAS: readonly string[] = ['fan', 'chat', 'game', 'community'];
 
+/**
+ * Tabelas que o GRANT do schema inteiro não alcança: só o papel que cita a tabela pelo nome (`schema.tabela`) tem
+ * acesso, e só o que a lista dele diz. O registro de acesso do chat (#975: IP e navegador de cada torcedor, obrigação
+ * do Marco Civil) não pode ser lido pelo painel nem mudado pela API: a API acrescenta e poda pelo relógio.
+ */
+export const PRIVATE_TABLES: readonly string[] = ['chat.access_log'];
+
 /** Tabelas do schema `game` que a API escreve; `game.audit_log` fica fora (só acréscimo). */
 const GAME_API_WRITE = [
   'game.program',
@@ -146,7 +153,11 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'billing.tenant_state_event',
       // Gamificação (#905): o registro de auditoria só recebe linha nova; o resto do schema `game` é da API
       'game.audit_log',
+      // registro de acesso do chat (#975): o envio grava, ninguém muda
+      'chat.access_log',
     ],
+    // o apagamento automático (moderation-purge) tira o registro de acesso vencido
+    prune: ['chat.access_log'],
   },
   // demo (painel de Ajustes): revisão semântica, grades e logos, escudos de time e competição, vídeos,
   // operação, widgets e chaves
@@ -175,6 +186,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'billing.organization',
       'billing.organization_member',
       'billing.domain',
+      // patrocínio do Chat ao vivo no painel (#985): criar, mudar e apagar o lugar do patrocinador (o cadastro fica)
+      'chat.sponsorship',
     ],
     // Cosmos AI (#1064): tabela por tabela e operação por operação, pelo que as funções de @galaxie/cosmos que a
     // demo chama gravam. Sem DELETE em nada da Cosmos (exceto apagar a exceção de moderação de uma sala e a cota de uma
@@ -423,6 +436,19 @@ export function rolePasswordsFromEnv(
   return out;
 }
 
+/** O que um papel tem numa tabela privada: só o que as listas dele citam pelo nome. */
+export function privateTablePrivileges(grants: RoleGrants, scope: string): string[] {
+  const has = (list: readonly string[] | undefined) => (list ?? []).includes(scope);
+  const out = new Set<string>();
+  if (has(grants.read)) out.add('select');
+  if (has(grants.write)) for (const p of ['select', 'insert', 'update', 'delete']) out.add(p);
+  if (has(grants.append)) for (const p of ['select', 'insert']) out.add(p);
+  if (has(grants.modify)) for (const p of ['select', 'insert', 'update']) out.add(p);
+  if (has(grants.update)) for (const p of ['select', 'update']) out.add(p);
+  if (has(grants.prune)) for (const p of ['select', 'delete']) out.add(p);
+  return ['select', 'insert', 'update', 'delete'].filter((p) => out.has(p));
+}
+
 const splitScope = (scope: string): { schema: string; table: string | null } => {
   const [schema, table] = scope.split('.');
   return { schema: schema!, table: table ?? null };
@@ -578,6 +604,15 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
           const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
           if (!exists[0]!.ok) continue;
           await tx`grant select, delete on ${tx(schema)}.${tx(table)} to ${r}`;
+        }
+        // tabela privada: tira o que veio pelo schema inteiro e devolve só o que a lista do papel cita pelo nome
+        for (const scope of PRIVATE_TABLES) {
+          const { schema, table } = splitScope(scope);
+          const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
+          if (!exists[0]!.ok) continue;
+          await tx`revoke all on ${tx(schema)}.${tx(table!)} from ${r}`;
+          const privileges = privateTablePrivileges(ROLE_GRANTS[service], scope);
+          if (privileges.length) await grantTable(schema, table!, privileges.join(', '));
         }
       }
       // tabela que a demo criar depois no demo_auth: o cursor do change feed já foi criado acima
