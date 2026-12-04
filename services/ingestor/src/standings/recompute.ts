@@ -721,6 +721,19 @@ async function recomputeWinPct(
     else groupsSkipped = grouped.reason;
   }
   const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
+  // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
+  // (ou voltar a ela), as calculadas que não foram regravadas saem
+  const keep = tables.flatMap((t) => t.rows.map((r) => sql`(${t.group}, ${r.teamId}::uuid)`));
+  if (keep.length)
+    await db
+      .delete(standing)
+      .where(
+        and(
+          eq(standing.seasonId, seasonId),
+          eq(standing.source, 'computed'),
+          sql`(${standing.group}, ${standing.participantId}) not in (${sql.join(keep, sql`, `)})`,
+        ),
+      );
   if (options.publish !== false && rows > 0) {
     await publishChange(db, {
       topic: 'standings',
