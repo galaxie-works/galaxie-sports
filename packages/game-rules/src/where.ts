@@ -36,7 +36,7 @@ export interface WhereContext {
 export function competitionGender(name: string | null | undefined): 'women' | 'men' | null {
   const n = (name ?? '').trim();
   if (!n) return null;
-  return /\bwomen\b|\bwomen's\b|\bfemenin|\bfeminin|\bféminin|\bfrauen\b|\bdamen\b|\bladies\b|\baflw\b|\bwsl\b|\(w\)|\sW$/i.test(
+  return /\bwomen\b|\bwomen's\b|\bfemenin|\bfemenil\b|\bfeminin|\bféminin|\bfrauen\b|\bdamen\b|\bladies\b|\baflw\b|\bwsl\b|\(w\)|\sW$/i.test(
     n,
   )
     ? 'women'
@@ -51,7 +51,7 @@ export function competitionFormat(
   if (sport !== 'rugby') return null;
   const n = (name ?? '').trim();
   if (!n) return null;
-  return /\bsevens\b|\b7'?s\b|\brugby 7\b/i.test(n) ? 'sevens' : 'fifteens';
+  return /\bsevens\b|\bseven'?s\b|\bsvns\b|\b7'?s\b|\brugby 7\b/i.test(n) ? 'sevens' : 'fifteens';
 }
 
 /** Tipos de sessão de um fim de semana de corrida (os mesmos de `parseRaceSession` em `@galaxie/providers`). */

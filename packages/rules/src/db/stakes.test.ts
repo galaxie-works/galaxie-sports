@@ -23,4 +23,18 @@ describe('computeEventStakes: fase eliminatória sem mata-mata no regulamento (#
       expect(result).toMatchObject({ stakes: [], reason: `regulamento sem mata-mata (fase ${kind})` });
     },
   );
+
+  it('futebol sem mata-mata no regulamento segue o padrão do futebol (playoff de rebaixamento da Bundesliga)', async () => {
+    const result = await computeEventStakes(noDb, {
+      id: 'e1',
+      sport: 'football',
+      startsAt: new Date('2026-05-01T00:00:00Z'),
+      competition: { slug: 'bundesliga' },
+      season: { id: 's1', year: 2025 },
+      stage: { id: 'st1', kind: 'playoff' },
+      home: { id: 'h' },
+      away: { id: 'a' },
+    });
+    expect(result.reason ?? '').not.toContain('regulamento sem mata-mata');
+  });
 });

@@ -182,6 +182,7 @@ describe('filtros where (#1279)', () => {
       'FA WSL',
       'Frauen Bundesliga',
       'Copa America Femenina',
+      'Liga MX Femenil',
       'AFLW',
     ])
       expect(competitionGender(n)).toBe('women');
@@ -190,6 +191,8 @@ describe('filtros where (#1279)', () => {
     expect(competitionGender(null)).toBeNull();
     expect(competitionFormat('rugby', "Olympic Games 7's Women")).toBe('sevens');
     expect(competitionFormat('rugby', 'Sevens World Cup')).toBe('sevens');
+    expect(competitionFormat('rugby', "Seven's World Series - USA")).toBe('sevens');
+    expect(competitionFormat('rugby', 'SVNS - Dubai')).toBe('sevens');
     expect(competitionFormat('rugby', 'Top 14')).toBe('fifteens');
     expect(competitionFormat('football', 'Sevens Cup')).toBeNull();
     const women = { gender: ['women'] };
