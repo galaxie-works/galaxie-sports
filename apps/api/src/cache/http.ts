@@ -308,6 +308,7 @@ async function compute(
     ...(loaded.meta ? { meta: loaded.meta } : {}),
     storedAt: Date.now(),
     ttl,
+    ...(options.staleSec ? { swr: true } : {}),
   };
   if (loaded.store !== false && ttl > 0) {
     try {
