@@ -2009,10 +2009,17 @@ async function hideCaseContent(
         join chat.room r on r.tenant_id = h.tenant_id and r.id = h.room_id`);
     if (!rows.length && !reports)
       // já fora do ar (Cosmos ou limite de denúncias): passa a ser decisão da equipe
+      // e sai do topo da sala: o limite deixou fixada para aprovar devolver no lugar (#1815)
       await tx.execute(sql`
-        update chat.message set flags = array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden')
-         where tenant_id = ${tenantId} and id = ${id}::uuid and visibility = 'hidden'
-           and flags && array['cosmos_hidden', 'report_hidden']::text[]`);
+        with taken as (
+          update chat.message set flags = array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden')
+           where tenant_id = ${tenantId} and id = ${id}::uuid and visibility = 'hidden'
+             and flags && array['cosmos_hidden', 'report_hidden']::text[]
+          returning tenant_id, id
+        )
+        update chat.room r set pinned_message_id = null, pinned_by = null, pinned_at = null, updated_at = now()
+          from taken t
+         where r.tenant_id = t.tenant_id and r.pinned_message_id = t.id`);
     for (const r of rows)
       await notifyChatVisibility(tx, {
         tenantId,
@@ -2038,8 +2045,9 @@ async function hideCaseContent(
       returning id`);
     if (!rows.length && !reports)
       // já fora do ar (Cosmos ou limite de denúncias): passa a ser decisão da equipe
+      // e sai do topo: o limite deixou fixado para aprovar devolver no lugar (#1815)
       await tx.execute(sql`
-        update ${sql.raw(table)} set moderated_by = ${by.actorId}
+        update ${sql.raw(table)} set moderated_by = ${by.actorId}${c.targetType === 'post' ? sql`, pinned_at = null, pinned_by = null` : sql``}
          where tenant_id = ${tenantId} and id = ${id}::uuid and visibility = 'hidden'
            and moderated_by in ('cosmos', 'reports')`);
     return rows.length > 0;

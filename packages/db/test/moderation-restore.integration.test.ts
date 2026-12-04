@@ -593,4 +593,25 @@ describe('remover e o limite de denúncias tiram do ar de verdade (#1815)', () =
       await pg`select visibility, moderated_by, pinned_at is not null as pinned from community.post where id = ${p.id}`;
     expect(back).toEqual({ visibility: 'public', moderated_by: 'user:mod', pinned: true });
   });
+  it('remover depois do limite tira a fixada do topo', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    await pg`update chat.room set pinned_message_id = ${id}, pinned_by = 'user:mod', pinned_at = now() where id = ${r.id}`;
+    const p = await post(author, 'public', [], null);
+    await pg`update community.post set pinned_at = now(), pinned_by = 'user:mod' where id = ${p.id}`;
+    for (const target of [
+      { module: 'chat', targetType: 'message', targetId: id, author },
+      { module: 'communities', targetType: 'post', targetId: p.id, author },
+    ]) {
+      let out;
+      for (let i = 0; i < 3; i++) out = await reportBy(await profile(), target);
+      expect(out?.ok && (await remove(out.caseId))).toBe(true);
+    }
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: [] });
+    const [pinnedRoom] = await pg`select pinned_message_id from chat.room where id = ${r.id}`;
+    expect(pinnedRoom!.pinned_message_id).toBeNull();
+    const [row] = await pg`select visibility, moderated_by, pinned_at from community.post where id = ${p.id}`;
+    expect(row).toEqual({ visibility: 'hidden', moderated_by: 'user:mod', pinned_at: null });
+  });
 });
