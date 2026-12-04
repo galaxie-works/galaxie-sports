@@ -16,6 +16,10 @@ import {
   canStartModuleTrial,
   previewSubscriptionChange,
   SubscriptionChangeError,
+  changeCoveragePackage,
+  ChooseCountriesError,
+  chooseCoverageCountries,
+  CoverageChangeError,
   ModuleTrialError,
   openBillingPortal,
   QuoteError,
@@ -279,4 +283,79 @@ export const previewSubscriptionChangeAction = withStaffAudit(
 /** Confirma a troca no Stripe. */
 export const changeSubscriptionAction = withStaffAudit('plans.change', async (input: ChangeRequest) =>
   runChange(input, 'apply'),
+export interface CoverageActionResult {
+  ok: boolean;
+  error?: string;
+  /** Quando a mudança vale (ISO 8601): agora ou no fim do ciclo. */
+  effectiveAt?: string;
+}
+
+/**
+ * Escolhe os países da cobertura (#1763): quantos o plano inclui mais os comprados; trocar um país vale uma vez por
+ * ciclo. Quem escolhe: quem contrata módulos (`canContractModules`). A primeira escolha liga a cobertura da marca.
+ */
+export const chooseCoverageCountriesAction = withStaffAudit(
+  'plans.coverage_countries',
+  async (input: { countries: string[] }): Promise<CoverageActionResult> => {
+    const [ctx, locale] = await Promise.all([readClientContext(), getRequestLocale()]);
+    const dict = getDictionary(locale).client;
+    const c = dict.planStore.coverage;
+    const fail = (error: string): CoverageActionResult => ({ ok: false, error });
+    if (!ctx) return fail(dict.errors.forbidden);
+    if (!ctx.tenant) return fail(dict.errors.noTenant);
+    if (!canContractModules(ctx)) return fail(dict.errors.role);
+    const countries = Array.isArray(input?.countries) ? input.countries.map(String).slice(0, 50) : [];
+    try {
+      await chooseCoverageCountries(builderDb(), catalog(), {
+        tenantId: ctx.tenant.id,
+        countries,
+        chosenBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `console:${ctx.userId}`,
+      });
+      for (const path of PATHS) revalidatePath(path);
+      return { ok: true, effectiveAt: new Date().toISOString() };
+    } catch (err) {
+      if (err instanceof ChooseCountriesError) return fail(c.errors[err.code]);
+      console.error('[cobertura] não foi possível gravar os países', err);
+      return fail(dict.errors.generic);
+    }
+  },
+);
+
+/**
+ * Compra (cobrança proporcional na hora) ou tira (no fim do ciclo) um pacote de cobertura da assinatura (#1763). Quem
+ * mexe: Dono e Financeiro (`canManageBilling`) ou a equipe com motivo. A cobertura muda pelo webhook do Stripe.
+ */
+export const changeCoveragePackageAction = withStaffAudit(
+  'plans.coverage_package',
+  async (input: { action: string; pkg: string }): Promise<CoverageActionResult> => {
+    const [ctx, locale] = await Promise.all([readClientContext(), getRequestLocale()]);
+    const dict = getDictionary(locale).client;
+    const c = dict.planStore.coverage;
+    const s = dict.planStore.subscription;
+    const fail = (error: string): CoverageActionResult => ({ ok: false, error });
+    if (!ctx) return fail(dict.errors.forbidden);
+    if (!ctx.tenant) return fail(dict.errors.noTenant);
+    if (!canManageBilling(ctx)) return fail(s.notAllowed);
+    if (!ctx.tenant.organizationId) return fail(dict.planStore.errors.noOrganization);
+    if (!stateHasAccess(ctx.tenant.state)) return fail(dict.planStore.errors.noAccess);
+    const action = input?.action === 'remove' ? 'remove' : 'add';
+    const pkg = String(input?.pkg ?? '');
+    const secret = stripeSecretKey();
+    if (!secret) return fail(s.unavailable);
+    try {
+      const done = await changeCoveragePackage(builderDb(), secret, catalog(), {
+        tenantId: ctx.tenant.id,
+        organizationId: ctx.tenant.organizationId,
+        action,
+        pkg,
+        requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
+      });
+      for (const path of PATHS) revalidatePath(path);
+      return { ok: true, effectiveAt: done.effectiveAt.toISOString() };
+    } catch (err) {
+      if (err instanceof CoverageChangeError) return fail(c.errors[err.code]);
+      console.error('[cobertura] o Stripe não aceitou a troca de pacote', err);
+      return fail(s.unavailable);
+    }
+  },
 );
