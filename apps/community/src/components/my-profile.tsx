@@ -8,10 +8,21 @@ export function MyProfile({
   t,
 }: {
   gamification: boolean;
-  t: { loading: string; profileManaged: string; teen: string };
+  t: { loading: string; profileManaged: string; teen: string; error: string; retry: string };
 }) {
   const fan = useFanSession();
-  if (fan.status !== 'ready' || !fan.me) return <p className="muted">{t.loading}</p>;
+  if (fan.status === 'checking' || (fan.status === 'ready' && !fan.me))
+    return <p className="muted">{t.loading}</p>;
+  // sem sessão do torcedor ou com a API fora: erro e um jeito de tentar de novo (recarregar renova a sessão)
+  if (fan.status !== 'ready' || !fan.me)
+    return (
+      <>
+        <p className="notice">{t.error}</p>
+        <a className="button ghost" href="/eu">
+          {t.retry}
+        </a>
+      </>
+    );
   const me = fan.me;
   return (
     <>

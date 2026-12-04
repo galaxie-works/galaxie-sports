@@ -118,7 +118,7 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
       // a chave vai para o navegador: tem de ser deste cliente, de produção, sem widget e aceitar a origem do app
       const verified = await verifyPublishableKey(db(), body.publishable_key);
       const origin = siteUrl({ slug: body.slug }, baseDomain());
-      const local = /^(localhost|.*\.localhost)$/.test(baseDomain());
+      const local = LOCAL_BASE.test(baseDomain());
       const problem =
         !verified || verified.tenantId !== tenant.tenantId
           ? 'Unknown or revoked publishable key of this client.'

@@ -15,6 +15,8 @@ export default async function MePage() {
             gamification={site.modules.gamification}
             t={{
               loading: t.loading,
+              error: t.error,
+              retry: t.retry,
               teen: t.teen,
               profileManaged: fill(t.profileManaged, { brand: site.brand_name }),
             }}
