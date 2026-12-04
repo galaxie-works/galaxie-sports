@@ -182,6 +182,12 @@ export const FanVisibilityBody = z.strictObject({
   favorite_team: Visibility.optional(),
   level: Visibility.optional(),
   badges: Visibility.optional(),
+  frame: Visibility.optional().meta({
+    description: "Profile frame for other fans. Missing = shown; a minor's Profile never shows it.",
+  }),
+  background: Visibility.optional().meta({ description: 'Public Profile background. Missing = shown.' }),
+  title: Visibility.optional().meta({ description: 'Profile title. Missing = shown.' }),
+  showcase: Visibility.optional().meta({ description: 'Public Profile showcase. Missing = shown.' }),
 });
 
 export const FanMe = z

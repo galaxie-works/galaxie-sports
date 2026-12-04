@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@galaxie/ai-ledger": "workspace:*",
+    "@galaxie/billing": "workspace:*",
     "@galaxie/db": "workspace:*",
     "@galaxie/engage": "workspace:*",
     "@galaxie/llm": "workspace:*",

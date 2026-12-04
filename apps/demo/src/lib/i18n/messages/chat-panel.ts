@@ -240,6 +240,8 @@ export default defineMessages(
         refused: 'A mensagem não passou pela base de regras do chat (palavrão, aposta, link ou contato).',
         limit: 'Limite de {max} patrocínios nas salas. Remova os antigos antes.',
         notFound: 'Patrocínio não encontrado. Recarregue a página.',
+        stale:
+          'Outra pessoa alterou este patrocínio enquanto você editava. Recarregue a página e tente de novo.',
         generic: 'Não deu para salvar agora. Tente de novo.',
       },
     },
@@ -541,6 +543,8 @@ export default defineMessages(
           refused: 'The message did not pass the chat rules (profanity, betting, links or contact details).',
           limit: 'Limit of {max} room sponsorships. Remove old ones first.',
           notFound: 'Sponsorship not found. Reload the page.',
+          stale:
+            'Someone else changed this sponsorship while you were editing. Reload the page and try again.',
           generic: 'Could not save now. Try again.',
         },
       },
@@ -843,6 +847,8 @@ export default defineMessages(
           refused: 'El mensaje no pasó la base de reglas del chat (insultos, apuestas, enlaces o contacto).',
           limit: 'Límite de {max} patrocinios en las salas. Quita los viejos antes.',
           notFound: 'Patrocinio no encontrado. Recarga la página.',
+          stale:
+            'Otra persona cambió este patrocinio mientras lo editabas. Recarga la página e inténtalo de nuevo.',
           generic: 'No se pudo guardar ahora. Intenta de nuevo.',
         },
       },

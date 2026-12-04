@@ -157,6 +157,35 @@ export type CommunityGame = z.infer<typeof CommunityGame>;
 export const CommunityGameList = z.object({ data: z.array(CommunityGame) }).meta({ id: 'CommunityGameList' });
 export type CommunityGameList = z.infer<typeof CommunityGameList>;
 
+export const CommunityMembersQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(200).optional().meta({ description: 'The `next` value from the previous page.' }),
+});
+export type CommunityMembersQuery = z.infer<typeof CommunityMembersQuery>;
+
+export const CommunityMember = z
+  .object({
+    profile_id: z.uuid(),
+    nickname: z.string(),
+    avatar_url: z
+      .string()
+      .nullable()
+      .meta({ description: 'Only a photo cleared by moderation that the fan made public.' }),
+    joined_at: z.string(),
+  })
+  .meta({ id: 'CommunityMember' });
+
+export const CommunityMemberList = z
+  .object({
+    total: z.number().int().meta({ description: 'Active members of all ages.' }),
+    data: z.array(CommunityMember).meta({
+      description: 'Adult members, newest in the Community first. Members under 18 are not listed.',
+    }),
+    next: z.string().nullable(),
+  })
+  .meta({ id: 'CommunityMemberList' });
+export type CommunityMemberList = z.infer<typeof CommunityMemberList>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
@@ -225,6 +254,24 @@ export const communityPaths: ZodOpenApiPathsObject = {
       requestParams: { path: CommunityParams, query: CommunityGamesQuery },
       responses: {
         '200': { description: 'OK', content: json(CommunityGameList) },
+        '404': problem('Community not found or offline (NOT_FOUND)'),
+        '409': problem('Members only (CONFLICT, `not_member`)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/members': {
+    get: {
+      summary: 'List members',
+      description:
+        'Total of active members and the list of adult members (nickname, cleared public photo, join date), ' +
+        'newest first. Members under 18 count in the total but are not listed. Members only (`409` ' +
+        '`not_member`).',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityParams, query: CommunityMembersQuery },
+      responses: {
+        '200': { description: 'OK', content: json(CommunityMemberList) },
         '404': problem('Community not found or offline (NOT_FOUND)'),
         '409': problem('Members only (CONFLICT, `not_member`)'),
         ...fanErrors,

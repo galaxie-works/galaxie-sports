@@ -16,6 +16,12 @@ import { startModerationPurge } from './engage/moderation-purge.js';
 import { FanAgeGate } from './engage/age-gate.js';
 import { fanRoutes, type FanRoutesDeps } from './engage/fan-routes.js';
 import {
+  COMMUNITY_APP_KEY_HEADER,
+  COMMUNITY_APP_KEY_RE,
+  communityAppInternalRoutes,
+  communityAppRoutes,
+} from './engage/community-app-routes.js';
+import {
   MemoryPresenceCounter,
   PresenceMaxGames,
   presenceRoutes,
@@ -32,7 +38,10 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
+import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
+import { ChatVisibilityFeed } from './chat/visibility-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
@@ -40,11 +49,13 @@ import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
+import { BracketScorer, startBracketSweep } from './engage/community-bracket-sweep.js';
 import { startCampaignSweep } from './game/campaigns.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
 import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { CommunityCosmos, type CommunityReportInput } from './engage/community-cosmos.js';
 import { glossarySlang } from './chat/cosmos-context.js';
 import { loadGlossary } from '@galaxie/knowledge';
 import { clocksFor } from './engage/moderation-routes.js';
@@ -222,6 +233,11 @@ export interface ServerOptions {
   cors?: CorsOptions;
   /** Rotas /internal/admin/* (só registradas com ao menos um hash de chave administrativa e banco). */
   admin?: AdminGuardOptions & { plans?: PlanCatalog };
+  /**
+   * App da Comunidade (#1029): domínio base dos subdomínios e hashes da chave do servidor do app
+   * (`/internal/community-app`). Sem domínio, as rotas respondem 503; sem chave, as internas ficam desligadas.
+   */
+  communityApp?: { baseDomain?: string; keyHashes: string[]; ipAllowlist?: string[] };
   /** Contadores de uso por tenant × dia × rota. Padrão: Valkey (ou memória sem Valkey); false desliga. */
   usage?: UsageBackend | false;
   /** Envio do buffer de uso ao backend (ms; padrão 1000) e consolidação no Postgres (ms; padrão 60000). */
@@ -489,6 +505,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     onDelivered: (batch, _listeners, at) => {
       metrics.chat.batches.inc({ mode: batch.crowd ? 'crowd' : 'normal' });
       for (const m of batch.messages) {
+        // a liberada pela moderação (#1705) esperou a equipe, não o lote: fica fora do tempo de entrega
+        if ((m as { released?: boolean }).released) continue;
         const created = Date.parse((m as { created_at?: string }).created_at ?? '');
         if (Number.isFinite(created)) metrics.chat.delivery.observe(Math.max(0, at - created) / 1000);
       }
@@ -514,6 +532,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (roomPolls) {
     app.addHook('onReady', () => roomPolls.start());
     app.addHook('onClose', () => roomPolls.stop());
+  }
+  // mensagem tirada do ar ou devolvida pela equipe no painel (#1705): aviso do Postgres até a sala aberta
+  const chatVisibility = options.db
+    ? new ChatVisibilityFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatVisibility) {
+    app.addHook('onReady', () => chatVisibility.start());
+    app.addHook('onClose', () => chatVisibility.stop());
   }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
@@ -730,6 +756,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.fanAvatarCheck ? { avatarCheck: options.fanAvatarCheck } : {}),
       gate: fanAgeGate,
     });
+    await communityAppRoutes(instance, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      baseDomain: options.communityApp?.baseDomain,
+      ...(options.now ? { now: options.now } : {}),
+    });
     await ageVerificationFanRoutes(instance, {
       db: options.db,
       config: ageVerificationConfig,
@@ -771,12 +804,23 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         })
       : undefined;
     if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    // Cosmos das Comunidades (#1665): só age no cliente com a função de moderação ligada para as Comunidades
+    const communityCosmos = chatDb
+      ? new CommunityCosmos(chatDb, { clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at) })
+      : undefined;
+    if (communityCosmos) instance.addHook('onClose', async () => communityCosmos.drain());
     await moderationRoutes(instance, {
       db: options.db,
       now: options.now,
       gate: fanAgeGate,
       ...(chatCosmos
         ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+      ...(communityCosmos
+        ? {
+            onCommunityReport: (r: CommunityReportInput) =>
+              communityCosmos.submitReport(r).then(() => undefined),
+          }
         : {}),
     });
     await chatRoutes(instance, {
@@ -805,8 +849,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       db: options.db,
       now: options.now,
       photoCheck: options.communityPhotoCheck,
+      cosmos: communityCosmos,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
+    await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -847,6 +894,24 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       plans,
       usage: usageBackend,
       ...(resolveEntitlements ? { onTenantChanged: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    });
+  }
+
+  if (options.communityApp?.keyHashes.length) {
+    const appOptions = options.communityApp;
+    app.register(communityAppInternalRoutes, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      ttl: new FanTokenTtl(options.db),
+      baseDomain: appOptions.baseDomain,
+      guard: new AdminGuard({
+        keyHashes: appOptions.keyHashes,
+        ...(appOptions.ipAllowlist ? { ipAllowlist: appOptions.ipAllowlist } : {}),
+        header: COMMUNITY_APP_KEY_HEADER,
+        keyPattern: COMMUNITY_APP_KEY_RE,
+      }),
+      ...(options.now ? { now: options.now } : {}),
     });
   }
 
@@ -950,6 +1015,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.addHook('onClose', async () => stopAutoPosts());
     const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
     app.addHook('onClose', async () => stopPhotoRetry());
+    // Palpite de chaveamento (#961): pontua cada fase decidida, a cada 10 min
+    const stopBracket = sweeps
+      ? startBracketSweep(new BracketScorer({ ...ctx, db: options.db }, app.log), app.log)
+      : off;
+    app.addHook('onClose', async () => stopBracket());
   }
 
   return app;

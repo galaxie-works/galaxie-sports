@@ -13,8 +13,12 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
+  COMMUNITY_WIDGET_MUTE_MINUTES,
+  CommentParams,
   CommentsQuery,
   CommunityCommentBody,
+  CommunityMemberParams,
+  CommunityMuteBody,
   CommunityParams,
   CommunityPostBody,
   FeedQuery,
@@ -23,13 +27,19 @@ import {
   type CommunityCommentResponse,
   type CommunityComments,
   type CommunityFeed,
+  type CommunityModerationMe,
+  type CommunityModerationResult,
   type CommunityPost,
   type CommunityPostResponse,
   type CommunityReactionResponse,
 } from '@galaxie/contracts';
 import {
   activeSanctions,
+  applySanction,
+  auditFanEvent,
+  commentTarget,
   communityOfPost,
+  fanStaffRole,
   insertComment,
   insertPost,
   insertPostPhoto,
@@ -39,17 +49,34 @@ import {
   memberStanding,
   purgeCommunityContent,
   readPost,
+  setContentVisibility,
   setReaction,
   type CommunityCommentRow,
   type CommunityPostRow,
   type CommunityRow,
   type Database,
 } from '@galaxie/db';
-import { AGE_ADULT, autoKindOf, needsNewAcceptance, screen, screenNotice } from '@galaxie/engage';
+import {
+  AGE_ADULT,
+  MUTE_LIMIT_SEC,
+  autoKindOf,
+  check,
+  checkSanction,
+  isTenantAction,
+  isTenantRole,
+  needsNewAcceptance,
+  normalizeOverrides,
+  screen,
+  screenNotice,
+  type Actor,
+  type RoleOverrides,
+  type TenantAction,
+} from '@galaxie/engage';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { readFan } from './fans.js';
+import type { CommunityCosmos } from './community-cosmos.js';
 import { clocksFor } from './moderation-routes.js';
 import { checkPostPhoto, type PostPhotoCheckInput } from './community-post-photo.js';
 import { scheduleAvatarCheck } from './fan-avatar.js';
@@ -60,6 +87,8 @@ export interface CommunityFeedRoutesDeps {
   now?: (() => Date) | undefined;
   /** Moderação da foto do post de membro (testes trocam). */
   photoCheck?: ((db: Database, input: PostPhotoCheckInput) => Promise<unknown>) | undefined;
+  /** Cosmos das Comunidades (#1665): olha o post e o comentário depois de publicados; nunca atrasa a resposta. */
+  cosmos?: Pick<CommunityCosmos, 'submit'> | undefined;
 }
 
 const READ = { fan: true, age: 'read' } as const;
@@ -243,7 +272,39 @@ export async function communityFeedRoutes(
       ...(shadowMuted ? ['muted'] : []),
     ];
     const clocks = await clocksFor(database, fan.tenantId, profile.country, at);
-    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, clocks, profile, at };
+    return { text, visibility, flags, purgeAt: clocks.contentPurgeAt, profile, at, screened, clocks };
+  }
+
+  /** Depois de gravar: a Cosmos olha o texto marcado (ou tudo, com a Leitura total), fora do caminho da resposta. */
+  function toCosmos(
+    fan: { tenantId: string; profileId: string; locale: string },
+    communityId: string,
+    kind: 'post' | 'comment',
+    contentId: string,
+    w: Awaited<ReturnType<typeof screenWrite>>,
+    log: { warn: (obj: object, msg: string) => void },
+  ) {
+    if (!deps.cosmos) return;
+    void deps.cosmos
+      .submit({
+        tenantId: fan.tenantId,
+        communityId,
+        kind,
+        contentId,
+        profileId: fan.profileId,
+        text: w.text,
+        locale: fan.locale,
+        rules: {
+          action: w.visibility === 'shadow' ? 'shadow' : w.screened.action,
+          reasons: w.screened.reasons,
+          categories: w.screened.categories,
+          suspect: w.screened.suspect,
+          evasion: w.screened.evasion,
+        },
+        clocks: async () => w.clocks,
+        source: 'filter',
+      })
+      .catch((err: unknown) => log.warn({ err }, 'comunidades: texto não foi à Cosmos'));
   }
 
   app.get(
@@ -318,6 +379,7 @@ export async function communityFeedRoutes(
         (err) => request.log.error({ err, tenantId: fan.tenantId }, 'moderação da foto do post falhou'),
       );
     }
+    toCosmos(fan, communityId, 'post', saved.id, w, request.log);
     const post = await readPost(db(), fan.tenantId, saved.id, fan.profileId, { now: w.at });
     const res: CommunityPostResponse = { data: postView(post!) };
     return reply.code(201).send(res);
@@ -354,6 +416,7 @@ export async function communityFeedRoutes(
       flags: w.flags,
       purgeAt: w.purgeAt,
     });
+    toCosmos(fan, c.id, 'comment', saved.id, w, request.log);
     const res: CommunityCommentResponse = {
       data: commentView({
         id: saved.id,
@@ -401,4 +464,204 @@ export async function communityFeedRoutes(
         return { data: { liked: on, likes } };
       },
     });
+  // ---------------------------------------------------------------------------------------------------------------
+  // Voluntário no widget (#951): esconder post ou comentário de membro e silenciar até o teto do cargo (1 h), só nas
+  // Comunidades do escopo dele. O cargo, o escopo e as permissões que o Dono mudou vêm do banco a cada pedido.
+
+  /** O torcedor como `Actor` do `check()`, ou `null` sem cargo no cliente. */
+  async function staffActor(tenantId: string, profileId: string): Promise<Actor | null> {
+    const row = await fanStaffRole(db(), { tenantId, profileId });
+    if (!row || !isTenantRole(row.role)) return null;
+    const raw: RoleOverrides = {};
+    for (const p of row.permissions)
+      if (isTenantRole(p.role) && isTenantAction(p.action)) (raw[p.role] ??= {})[p.action] = p.allowed;
+    return { kind: 'member', tenantId, role: row.role, scope: row.scope, overrides: normalizeOverrides(raw) };
+  }
+
+  const notModerator = () => refuse('not_moderator', 'You do not moderate this Community.');
+
+  /** Confere o cargo para `action` na Comunidade; devolve o `Actor` (o membro da Comunidade já foi conferido). */
+  async function requireModerator(
+    fan: { tenantId: string; profileId: string },
+    communityId: string,
+    action: TenantAction,
+    durationSec?: number,
+  ): Promise<Actor> {
+    const actor = await staffActor(fan.tenantId, fan.profileId);
+    if (!actor) throw notModerator();
+    const r = check(actor, action, {
+      tenantId: fan.tenantId,
+      community: communityId,
+      ...(durationSec === undefined ? {} : { durationSec }),
+    });
+    if (!r.ok)
+      throw r.reason === 'duration'
+        ? refuse('over_limit', 'This duration is over the limit of your role.')
+        : notModerator();
+    return actor;
+  }
+
+  const muteMaxMinutes = (actor: Actor, tenantId: string, communityId: string): number | null => {
+    const base = { tenantId, community: communityId };
+    const longest = [...COMMUNITY_WIDGET_MUTE_MINUTES]
+      .reverse()
+      .find((m) => check(actor, 'moderation.mute', { ...base, durationSec: m * 60 }).ok);
+    return longest ?? null;
+  };
+
+  app.get(
+    '/v1/communities/:communityId/moderation/me',
+    { config: READ },
+    async (request): Promise<CommunityModerationMe> => {
+      const fan = request.fan!;
+      const { communityId } = parseInput(CommunityParams, request.params);
+      await asMember(fan, communityId);
+      const actor = await staffActor(fan.tenantId, fan.profileId);
+      if (!actor) return { data: { role: null, hide: false, mute_max_minutes: null } };
+      return {
+        data: {
+          role: actor.kind === 'member' ? actor.role : null,
+          hide: check(actor, 'moderation.hide', { tenantId: fan.tenantId, community: communityId }).ok,
+          mute_max_minutes: muteMaxMinutes(actor, fan.tenantId, communityId),
+        },
+      };
+    },
+  );
+
+  /** Esconde o conteúdo e registra na auditoria da moderação, com o relógio da ficha do autor. */
+  async function hideContent(
+    fan: { tenantId: string; profileId: string },
+    input: { kind: 'post' | 'comment'; id: string; communityId: string; authorProfileId: string },
+  ) {
+    const database = db();
+    // o relógio é o da ficha do autor; Perfil já excluído, vale a do Voluntário
+    const author =
+      (await readFan(database, fan.tenantId, input.authorProfileId)) ??
+      (await readFan(database, fan.tenantId, fan.profileId));
+    if (!author) throw problems.invalidFanToken('Profile deleted.');
+    const at = now();
+    const clocks = await clocksFor(database, fan.tenantId, author.country, at);
+    const ok = await setContentVisibility(database, {
+      tenantId: fan.tenantId,
+      kind: input.kind,
+      id: input.id,
+      visibility: 'hidden',
+      actor: `fan:${fan.profileId}`,
+    });
+    if (!ok) throw problems.notFound(input.kind === 'post' ? 'Post' : 'Comment');
+    await auditFanEvent(database, {
+      tenantId: fan.tenantId,
+      actor: { id: `fan:${fan.profileId}`, kind: 'person' },
+      action: 'hide',
+      clocks,
+      subjectProfileId: input.authorProfileId,
+      reason: 'communities.volunteer_hide',
+      rules: {
+        from: 'widget',
+        module: 'communities',
+        kind: input.kind,
+        id: input.id,
+        community: input.communityId,
+      },
+    });
+  }
+
+  app.post(
+    '/v1/posts/:postId/hide',
+    { config: WRITE },
+    async (request): Promise<CommunityModerationResult> => {
+      const fan = request.fan!;
+      const { postId } = parseInput(PostParams, request.params);
+      const { c, post } = await memberPost(fan, postId);
+      await requireModerator(fan, c.id, 'moderation.hide');
+      // o post da equipe e o automático ficam com o console
+      if (post.author !== 'member' || !post.profileId)
+        throw refuse('staff_target', 'This post is from the staff.');
+      await hideContent(fan, {
+        kind: 'post',
+        id: postId,
+        communityId: c.id,
+        authorProfileId: post.profileId,
+      });
+      return { data: { ok: true } };
+    },
+  );
+
+  app.post(
+    '/v1/comments/:commentId/hide',
+    { config: WRITE },
+    async (request): Promise<CommunityModerationResult> => {
+      const fan = request.fan!;
+      const { commentId } = parseInput(CommentParams, request.params);
+      await gate.requireModule(fan.tenantId);
+      const target = await commentTarget(db(), fan.tenantId, commentId);
+      if (!target) throw problems.notFound('Comment');
+      // o post precisa estar à vista do torcedor (membro e dentro da janela)
+      const { c } = await memberPost(fan, target.postId);
+      await requireModerator(fan, c.id, 'moderation.hide');
+      await hideContent(fan, {
+        kind: 'comment',
+        id: commentId,
+        communityId: c.id,
+        authorProfileId: target.profileId,
+      });
+      return { data: { ok: true } };
+    },
+  );
+
+  app.post(
+    '/v1/communities/:communityId/members/:profileId/mute',
+    { config: WRITE },
+    async (request, reply) => {
+      const fan = request.fan!;
+      const { communityId, profileId } = parseInput(CommunityMemberParams, request.params);
+      const body = parseInput(CommunityMuteBody, request.body);
+      const { c } = await asMember(fan, communityId);
+      const durationSec = body.minutes * 60;
+      const actor = await requireModerator(fan, c.id, 'moderation.mute', durationSec);
+      if (profileId === fan.profileId) throw refuse('staff_target', 'You cannot mute yourself.');
+      const database = db();
+      const standing = await memberStanding(database, fan.tenantId, c.id, profileId);
+      if (!standing.member) throw problems.notFound('Member');
+      // quem tem cargo no cliente não é silenciado pelo widget
+      if (await fanStaffRole(database, { tenantId: fan.tenantId, profileId }))
+        throw refuse('staff_target', 'This member is part of the staff.');
+      const target = await readFan(database, fan.tenantId, profileId);
+      if (!target) throw problems.notFound('Member');
+      const at = now();
+      const endsAt = new Date(at.getTime() + durationSec * 1000);
+      const problemsFound = checkSanction(
+        { level: 'mute', hidden: false, decidedBy: 'person', endsAt: endsAt.getTime(), scopeId: c.id },
+        { now: at.getTime(), hiddenEnabled: false, policy: null },
+      );
+      if (problemsFound.length)
+        throw problems.invalidParams(problemsFound.map((p) => ({ path: 'minutes', message: p })));
+      const clocks = await clocksFor(database, fan.tenantId, target.country, at);
+      await applySanction(database, {
+        tenantId: fan.tenantId,
+        profileId,
+        accountId: null,
+        level: 'mute',
+        hidden: false,
+        // a fila grava o lugar do caso como `place`; o Feed barra o silêncio com o id da Comunidade
+        scope: 'place',
+        scopeId: c.id,
+        reason: 'communities.mute',
+        caseId: null,
+        actor: { id: `fan:${fan.profileId}`, kind: 'person' },
+        endsAt,
+        clocks,
+        rules: {
+          from: 'widget',
+          module: 'communities',
+          community: c.id,
+          role: actor.kind === 'member' ? actor.role : 'galaxie',
+          limitSec: actor.kind === 'member' ? (MUTE_LIMIT_SEC[actor.role] ?? null) : null,
+        },
+        now: at,
+      });
+      const res: CommunityModerationResult = { data: { ok: true } };
+      return reply.code(201).send(res);
+    },
+  );
 }

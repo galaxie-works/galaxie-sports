@@ -7,9 +7,25 @@ import { CompetitionLeaders } from './leaders.js';
 import { EventSidelined, TeamSidelined } from './sidelined.js';
 import { Competition, CompetitionSummary, Country, Sport, Standings, Venue } from './catalog.js';
 import { ChatFeed } from './chat.js';
+import {
+  CommunityBracketContest,
+  CommunityBracketContestList,
+  CommunityBracketContestResponse,
+  CommunityBracketResponse,
+} from './community-bracket.js';
+import { CommunityAppHandoffResponse, CommunityAppSiteResponse } from './community-app.js';
+import { CommunityMemberList } from './communities.js';
+import { CommunityModerationMe, CommunityModerationResult } from './community-feed.js';
+import {
+  CommunityTrivia,
+  CommunityTriviaAnswerResult,
+  CommunityTriviaList,
+  CommunityTriviaResponse,
+} from './community-trivia.js';
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
+import { FanCollections, FanCosmetics, FanEquippedCosmetics, FanPublicProfile, FanShowcase } from './game.js';
 import { CountryCompetitions, CountryDetail } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
@@ -315,6 +331,82 @@ const live = {
   momentum: 'live',
   participants: event.participants.map((p) => ({ ...p, winner: null })),
 } satisfies z.input<typeof Event>;
+
+const COMMUNITY_ID = '01a160a0-5b1c-7d2e-8f30-000000000001';
+const triviaCommunity = {
+  id: '01a160b0-6c2d-7e3f-8a40-000000000001',
+  scope: 'community',
+  community_id: COMMUNITY_ID,
+  fixture_id: null,
+  question: 'In which year did Palmeiras win its first Libertadores?',
+  options: ['1999', '2000', '2020', '2021'],
+  source: 'staff',
+  status: 'published',
+  open: true,
+  closes_at: '2026-05-31T23:59:00Z',
+  total_answers: 1240,
+  correct_answers: 812,
+  my_option_index: null,
+  correct_index: null,
+  explanation: null,
+  created_at: '2026-05-28T15:00:00Z',
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaRoom = {
+  ...triviaCommunity,
+  id: '01a160b0-6c2d-7e3f-8a40-000000000002',
+  scope: 'room',
+  community_id: null,
+  fixture_id: ID.event,
+  question: 'Who scored the first goal of the last Palmeiras × Flamengo match?',
+  options: ['Raphael Veiga', 'Pedro', 'Estêvão'],
+  closes_at: '2026-05-31T20:15:00Z',
+  total_answers: 318,
+  correct_answers: 140,
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaAnswered = {
+  ...triviaCommunity,
+  total_answers: 1241,
+  correct_answers: 813,
+  my_option_index: 0,
+  correct_index: 0,
+  explanation: 'Palmeiras beat Deportivo Cali on penalties in the 1999 final.',
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaStaff = { ...triviaCommunity, correct_index: 0, explanation: triviaAnswered.explanation };
+const moderated = ex(CommunityModerationResult, { data: { ok: true } });
+
+const communityAppSite = {
+  slug: 'meuclube',
+  url: 'https://meuclube.community.galaxiesports.com',
+  brand_name: 'Meu Clube',
+  logo_url: `${ASSETS}/clients/meuclube/logo.png`,
+  primary_color: '#0B5FFF',
+  accent_color: null,
+  login_url: 'https://www.meuclube.com/login',
+  publishable_key: 'gs_pk_live_example',
+  shop_widget_id: null,
+  default_locale: 'pt-BR',
+  enabled: true,
+  updated_at: '2026-08-01T12:00:00Z',
+} satisfies z.input<typeof CommunityAppSiteResponse>['data'];
+
+const bracketContest = {
+  id: '01a160c0-7d3e-7f40-8b50-000000000001',
+  competition_id: ID.libertadores,
+  season_id: '01a160c0-7d3e-7f40-8b50-0000000000aa',
+  sport: 'football',
+  slots: [
+    { home_id: ID.palmeiras, away_id: ID.botafogo },
+    { home_id: ID.flamengo, away_id: ID.saoPaulo },
+  ],
+  rounds: 2,
+  round_points: [10, 20],
+  locks_at: '2026-08-11T22:30:00Z',
+  open: true,
+  scored_rounds: 0,
+  winners: [],
+  finished: false,
+  created_at: '2026-08-01T12:00:00Z',
+} satisfies z.input<typeof CommunityBracketContest>;
 
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/sports': ex(list(Sport), {
@@ -1239,6 +1331,284 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         },
       },
     ],
+  }),
+  'GET /v1/fans/me/showcase': ex(FanShowcase, {
+    data: {
+      program_country: 'BR',
+      level: 4,
+      slots: 5,
+      custom: true,
+      items: [
+        {
+          kind: 'collection',
+          id: 'football.comebacks',
+          ref: 'collection:football.comebacks',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          step: null,
+          at: '2026-11-30T23:41:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'predictions.exact_score',
+          ref: 'achievement:predictions.exact_score',
+          name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+          step: 3,
+          at: '2026-11-22T21:58:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'loyalty.watched',
+          ref: 'achievement:loyalty.watched',
+          name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+          step: 2,
+          at: '2026-11-09T22:05:00Z',
+        },
+      ],
+    },
+  }),
+  'PUT /v1/fans/me/profile/showcase': ex(FanShowcase, {
+    data: {
+      program_country: 'BR',
+      level: 4,
+      slots: 5,
+      custom: true,
+      items: [
+        {
+          kind: 'collection',
+          id: 'football.comebacks',
+          ref: 'collection:football.comebacks',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          step: null,
+          at: '2026-11-30T23:41:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'predictions.exact_score',
+          ref: 'achievement:predictions.exact_score',
+          name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+          step: 3,
+          at: '2026-11-22T21:58:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'loyalty.watched',
+          ref: 'achievement:loyalty.watched',
+          name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+          step: 2,
+          at: '2026-11-09T22:05:00Z',
+        },
+      ],
+    },
+  }),
+  'GET /v1/fans/profiles/{profileId}': ex(FanPublicProfile, {
+    data: {
+      profile_id: '0193a4c1-5e2f-7b10-9c3d-4a5b6c7d8e9f',
+      nickname: 'verdao_1914',
+      frame: 'frame.derby',
+      background: 'background.common.level_3',
+      title: {
+        id: 'title.never_give_up',
+        name: { pt: 'Nunca se entrega', es: 'Nunca se entrega', en: 'Never Give Up' },
+      },
+      showcase: {
+        level: null,
+        slots: null,
+        custom: true,
+        items: [
+          {
+            kind: 'collection',
+            id: 'football.comebacks',
+            ref: 'collection:football.comebacks',
+            name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+            step: null,
+            at: '2026-11-30T23:41:00Z',
+          },
+          {
+            kind: 'achievement',
+            id: 'predictions.exact_score',
+            ref: 'achievement:predictions.exact_score',
+            name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+            step: 3,
+            at: '2026-11-22T21:58:00Z',
+          },
+          {
+            kind: 'achievement',
+            id: 'loyalty.watched',
+            ref: 'achievement:loyalty.watched',
+            name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+            step: 2,
+            at: '2026-11-09T22:05:00Z',
+          },
+        ],
+      },
+    },
+  }),
+  'GET /v1/fans/me/cosmetics': ex(FanCosmetics, {
+    data: {
+      program_country: 'BR',
+      equipped: { frame: 'frame.derby', background: 'background.common.level_3', title: null },
+      cosmetics: [
+        {
+          id: 'frame.derby',
+          kind: 'frame',
+          name: { pt: 'Dia de clássico', es: 'Día de clásico', en: 'Derby Day' },
+          animated: false,
+          unlock: { kind: 'collection', ref: 'football.derby_days', step: null },
+          owned: true,
+          equipped: true,
+        },
+        {
+          id: 'frame.ever_present',
+          kind: 'frame',
+          name: { pt: 'Sempre presente', es: 'Siempre presente', en: 'Ever Present' },
+          animated: true,
+          unlock: { kind: 'achievement', ref: 'loyalty.watched', step: 5 },
+          owned: false,
+          equipped: false,
+        },
+        {
+          id: 'background.common.level_3',
+          kind: 'background',
+          name: { pt: 'Amanhecer no campo', es: 'Amanecer en el campo', en: 'Dawn on the Field' },
+          animated: false,
+          unlock: { kind: 'level', ref: '3', step: null },
+          owned: true,
+          equipped: true,
+        },
+        {
+          id: 'title.never_give_up',
+          kind: 'title',
+          name: { pt: 'Nunca se entrega', es: 'Nunca se entrega', en: 'Never Give Up' },
+          animated: false,
+          unlock: { kind: 'collection', ref: 'football.comebacks', step: null },
+          owned: false,
+          equipped: false,
+        },
+      ],
+    },
+  }),
+  'PUT /v1/fans/me/profile/cosmetics': ex(FanEquippedCosmetics, {
+    data: {
+      program_country: 'BR',
+      equipped: { frame: 'frame.derby', background: 'background.common.level_3', title: null },
+    },
+  }),
+  'GET /v1/fans/me/collections': ex(FanCollections, {
+    data: {
+      program_country: 'BR',
+      collections: [
+        {
+          collection_id: 'football.comebacks',
+          sport: 'football',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          description: {
+            pt: 'Dois gols atrás, três gols atrás, decisão nos pênaltis: quem não desiste merece uma Carta.',
+            es: 'Dos goles abajo, tres goles abajo, definición por penales: quien no se rinde merece una Carta.',
+            en: 'Two down, three down, settled on penalties: those who never give up earn a Card.',
+          },
+          unlock: { kind: 'title', id: 'title.never_give_up' },
+          cards_total: 3,
+          cards_owned: 2,
+          completable: true,
+          completed_at: null,
+          cards: [
+            {
+              card_key: 'football.moments.comeback_three.1',
+              rarity: 'legendary',
+              owned: false,
+              available: true,
+            },
+            { card_key: 'football.moments.comeback_two.1', rarity: 'historic', owned: true, available: true },
+            { card_key: 'football.results.penalties_win.1', rarity: 'rare', owned: true, available: true },
+          ],
+        },
+      ],
+    },
+  }),
+  'GET /v1/communities/{communityId}/moderation/me': ex(CommunityModerationMe, {
+    data: { role: 'volunteer', hide: true, mute_max_minutes: 60 },
+  }),
+  'POST /v1/posts/{postId}/hide': moderated,
+  'POST /v1/comments/{commentId}/hide': moderated,
+  'POST /v1/communities/{communityId}/members/{profileId}/mute': moderated,
+  'POST /v1/trivia': ex(CommunityTriviaResponse, { data: triviaStaff }),
+  'GET /v1/trivia': ex(CommunityTriviaList, {
+    data: [
+      triviaStaff,
+      {
+        ...triviaStaff,
+        id: '01a160b0-6c2d-7e3f-8a40-000000000003',
+        status: 'draft',
+        source: 'cosmos',
+        open: false,
+        total_answers: 0,
+        correct_answers: 0,
+      },
+    ],
+    next: null,
+  }),
+  'GET /v1/trivia/{questionId}': ex(CommunityTriviaResponse, { data: triviaCommunity }),
+  'PATCH /v1/trivia/{questionId}': ex(CommunityTriviaResponse, {
+    data: { ...triviaStaff, status: 'closed', open: false },
+  }),
+  'POST /v1/trivia/{questionId}/answers': ex(CommunityTriviaAnswerResult, {
+    data: {
+      correct: true,
+      correct_index: 0,
+      explanation: triviaAnswered.explanation,
+      question: triviaAnswered,
+    },
+  }),
+  'GET /v1/communities/{communityId}/trivia': ex(CommunityTriviaList, {
+    data: [triviaCommunity],
+    next: null,
+  }),
+  'GET /v1/chat/rooms/{fixtureId}/trivia': ex(CommunityTriviaList, { data: [triviaRoom], next: null }),
+  'POST /v1/brackets': ex(CommunityBracketContestResponse, { data: bracketContest }),
+  'GET /v1/brackets': ex(CommunityBracketContestList, { data: [bracketContest], next: null }),
+  'GET /v1/brackets/{contestId}': ex(CommunityBracketResponse, {
+    data: {
+      contest: bracketContest,
+      entry: {
+        picks: [[ID.palmeiras, ID.flamengo], [ID.palmeiras]],
+        points: 0,
+        hits: [],
+        updated_at: '2026-08-05T19:40:00Z',
+      },
+    },
+  }),
+  'PUT /v1/brackets/{contestId}/entry': ex(CommunityBracketResponse, {
+    data: {
+      contest: bracketContest,
+      entry: {
+        picks: [[ID.palmeiras, ID.saoPaulo], [ID.saoPaulo]],
+        points: 0,
+        hits: [],
+        updated_at: '2026-08-06T10:15:00Z',
+      },
+    },
+  }),
+  'GET /v1/communities/{communityId}/members': ex(CommunityMemberList, {
+    total: 1284,
+    data: [
+      {
+        profile_id: '01a160c0-7d3e-7f40-8b50-000000000c01',
+        nickname: 'verdao_1914',
+        avatar_url: null,
+        joined_at: '2026-08-04T21:12:00Z',
+      },
+    ],
+    next: 'eyJqIjoiMjAyNi0wOC0wNFQyMToxMjowMFoifQ',
+  }),
+  'GET /v1/community-app/site': ex(CommunityAppSiteResponse, { data: communityAppSite }),
+  'PUT /v1/community-app/site': ex(CommunityAppSiteResponse, { data: communityAppSite }),
+  'POST /v1/community-app/handoffs': ex(CommunityAppHandoffResponse, {
+    data: {
+      code: 'gch_4Q2xV9mK7pL3sT8wZ1rY6nB5',
+      expires_at: '2026-08-05T19:41:00Z',
+      url: 'https://meuclube.community.galaxiesports.com/entrar?code=gch_4Q2xV9mK7pL3sT8wZ1rY6nB5',
+      profiles: 1,
+    },
   }),
 };
 

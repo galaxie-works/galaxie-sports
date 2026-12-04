@@ -57,6 +57,10 @@ export interface AdminGuardOptions {
   keyHashes: string[];
   /** IPs/CIDRs autorizados; ausente ou vazio = qualquer IP (use só atrás de VPN/rede privada). */
   ipAllowlist?: string[];
+  /** Header da chave; padrão `x-galaxie-admin-key`. O App da Comunidade (#1029) usa o próprio. */
+  header?: string;
+  /** Formato da chave; padrão `gs_admin_…`. */
+  keyPattern?: RegExp;
 }
 
 /**
@@ -67,8 +71,12 @@ export interface AdminGuardOptions {
 export class AdminGuard {
   private readonly digests: Buffer[];
   private readonly allow: BlockList | undefined;
+  private readonly header: string;
+  private readonly pattern: RegExp;
 
   constructor(options: AdminGuardOptions) {
+    this.header = options.header ?? ADMIN_KEY_HEADER;
+    this.pattern = options.keyPattern ?? ADMIN_KEY_RE;
     this.digests = options.keyHashes.map((h) => {
       const d = digestOf(h);
       if (!d) throw new Error('ADMIN_KEY_HASHES: use o formato sha256$<base64url> (pnpm admin:key).');
@@ -87,7 +95,7 @@ export class AdminGuard {
   }
 
   keyValid(raw: string | undefined): boolean {
-    if (!raw || !ADMIN_KEY_RE.test(raw.trim())) return false;
+    if (!raw || !this.pattern.test(raw.trim())) return false;
     const digest = createHash('sha256').update(raw.trim()).digest();
     // compara com todos (sem curto-circuito) para não vazar qual hash casou
     let ok = false;
@@ -97,8 +105,8 @@ export class AdminGuard {
 
   check(request: FastifyRequest): void {
     if (!this.ipAllowed(request.ip)) throw problems.notFound('Route');
-    const header = request.headers[ADMIN_KEY_HEADER];
+    const header = request.headers[this.header];
     if (!this.keyValid(Array.isArray(header) ? header[0] : header))
-      throw problems.invalidKey(`Send a valid admin key in the ${ADMIN_KEY_HEADER} header.`);
+      throw problems.invalidKey(`Send a valid key in the ${this.header} header.`);
   }
 }

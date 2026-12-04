@@ -20,7 +20,7 @@ export const DISTINCT_KEYS = Object.freeze([
 ] as const);
 export type DistinctKey = (typeof DISTINCT_KEYS)[number];
 
-export const STREAK_UNITS = Object.freeze(['round', 'game', 'day', 'prediction'] as const);
+export const STREAK_UNITS = Object.freeze(['round', 'game', 'day', 'prediction', 'event'] as const);
 export type StreakUnit = (typeof STREAK_UNITS)[number];
 
 export type CountRule =
@@ -52,6 +52,8 @@ export const countSupported = (count: unknown): boolean => parseCount(count) !==
 
 /** O jogo como a contagem lê: o contexto do `where` mais a competição, a temporada e a rodada. */
 export interface CountContext extends WhereContext {
+  /** `core.event.id`: desempata a marca da sequência de eventos (`unit: event`) entre eventos do mesmo horário. */
+  eventId?: string;
   competitionId: string | null;
   /** País da competição (ISO alfa-2); null em competição internacional. */
   competitionCountry: string | null;
@@ -103,6 +105,8 @@ export function distinctKeys(key: DistinctKey, ctx: CountContext): string[] {
  * - `round`: temporada e ordem da rodada (`season:order`); só a fase regular numerada.
  * - `game`: o início do jogo (ISO), para achar os jogos do time do coração que ficaram no meio.
  * - `prediction`: o instante do fechamento (ISO); a ordem é a do fechamento.
+ * - `event`: o início do jogo (ISO) e o id do evento (`ISO|id`), para achar os eventos do alcance da regra (`where`)
+ *   que ficaram no meio (#1284) e não confundir dois eventos do mesmo horário.
  */
 export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date): string | null {
   switch (unit) {
@@ -114,6 +118,8 @@ export function streakMark(unit: StreakUnit, ctx: CountContext, closedAt?: Date)
         : null;
     case 'game':
       return ctx.startsAt.toISOString();
+    case 'event':
+      return ctx.eventId ? `${ctx.startsAt.toISOString()}|${ctx.eventId}` : null;
     case 'prediction':
       return (closedAt ?? ctx.startsAt).toISOString();
   }
@@ -140,8 +146,9 @@ function roundLeagues(prev: {
 const dayNumber = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
 
 /**
- * Próximo passo da sequência quando a unidade foi cumprida. `missedBetween` vale para `game`: houve jogo do time do
- * coração encerrado entre a marca anterior e esta que o torcedor não assistiu (o banco confere).
+ * Próximo passo da sequência quando a unidade foi cumprida. `missedBetween` vale para `game` e `event`: houve jogo
+ * do time do coração (`game`) ou evento do alcance da regra (`event`) encerrado entre a marca anterior e esta que não
+ * contou (o banco confere).
  * Repetir a mesma unidade (outro jogo no mesmo dia, outro Palpite na mesma rodada) não muda nada; unidade fora de
  * ordem (mais antiga que a anterior) também não.
  */
@@ -178,7 +185,8 @@ export function streakAdvance(
         last: kept.map(([k, v]) => `${k}:${v.round}:${v.len}`).join('|'),
       };
     }
-    case 'game': {
+    case 'game':
+    case 'event': {
       if (mark <= prev.last) return null;
       return missedBetween ? { len: 1, last: mark } : { len: prev.len + 1, last: mark };
     }

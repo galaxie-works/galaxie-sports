@@ -6,6 +6,7 @@
  * saem da sessão, nunca do navegador; cada ação confere o cargo (#1019) na sala (o id do jogo) e entra na auditoria
  * da base (#953) com os relógios da ficha do país (D5).
  */
+import { notifyChatVisibility } from '@galaxie/db/chat-visibility';
 import { applySanction, recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
 import { SANCTION_SCOPE, checkSanction, retentionDeadlines, sanctionAction } from '@galaxie/engage';
 import { sql } from 'drizzle-orm';
@@ -114,7 +115,9 @@ export const setMessageHiddenAction = withStaffAudit(
         ? await tx.execute(sql`
           update chat.message
              set visibility = 'hidden',
-                 flags = case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end
+                 -- tirada pela equipe: aprovar ou desfazer na fila não devolve (#1810)
+                 flags = case when visibility = 'shadow' then array_append(array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden'), 'was_shadow')
+                              else array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden') end
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility <> 'hidden'
           returning id`)
@@ -122,7 +125,11 @@ export const setMessageHiddenAction = withStaffAudit(
           update chat.message
              set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
                  -- devolvida pela equipe: a decisão atrasada da Cosmos (#981) não esconde de novo
-                 flags = array_append(array_remove(array_remove(flags, 'was_shadow'), 'restored'), 'restored')
+                 flags = array_append(
+                   array_remove(
+                     array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'report_hidden'),
+                     'restored'),
+                   'restored')
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility = 'hidden'
              -- guarda legal (#1289): denunciada às autoridades não volta ao ar
@@ -134,6 +141,14 @@ export const setMessageHiddenAction = withStaffAudit(
         await tx.execute(sql`
         update chat.room set pinned_message_id = null, pinned_by = null, pinned_at = null, updated_at = now()
          where tenant_id = ${ctx.tenant.id} and id = ${roomId} and pinned_message_id = ${input.messageId}`);
+      // a sala aberta fica sabendo no commit (#1705): tirada sai da tela, devolvida ao ar entra no próximo lote
+      await notifyChatVisibility(tx, {
+        tenantId: ctx.tenant.id,
+        roomId,
+        fixtureId,
+        messageId: input.messageId,
+        hidden: input.hidden,
+      });
       await recordModerationDecision(tx as unknown as typeof db, {
         tenantId: ctx.tenant.id,
         actor,

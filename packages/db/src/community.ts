@@ -1014,3 +1014,59 @@ export async function removeMember(
     return rows.length > 0;
   });
 }
+
+export interface CommunityMemberView {
+  profileId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  joinedAt: Date;
+}
+
+/**
+ * Lista de membros (#1029): o total de membros ativos e os adultos, do mais novo na Comunidade ao mais antigo.
+ * Menor de 18 (ou faixa congelada) conta no total, mas nunca aparece (#1107). A foto só sai liberada e pública.
+ * Página por `(joined_at, profile_id)`.
+ */
+export async function communityMemberDirectory(
+  db: Pick<Database, 'execute'>,
+  input: {
+    tenantId: string;
+    communityId: string;
+    limit: number;
+    after?: { joinedAt: Date; profileId: string } | undefined;
+  },
+): Promise<{ total: number; members: CommunityMemberView[] }> {
+  const [count] = await db.execute<{ n: number }>(sql`
+    select count(*)::int as n from community.membership m
+      join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id and p.deleted_at is null
+     where m.tenant_id = ${input.tenantId} and m.community_id = ${input.communityId} and m.state = 'active'`);
+  const after = input.after
+    ? sql`and (m.joined_at, m.profile_id) < (${input.after.joinedAt.toISOString()}::timestamptz, ${input.after.profileId}::uuid)`
+    : sql``;
+  const rows = await db.execute<{
+    profile_id: string;
+    nickname: string;
+    avatar_url: string | null;
+    joined_at: string | Date;
+  }>(sql`
+    select m.profile_id, p.nickname, m.joined_at,
+           case when p.avatar_status = 'visible' and coalesce(p.visibility ->> 'avatar', 'private') = 'public'
+                then p.avatar_url end as avatar_url
+      from community.membership m
+      join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id
+     where m.tenant_id = ${input.tenantId} and m.community_id = ${input.communityId} and m.state = 'active'
+       and p.deleted_at is null and p.nickname is not null
+       and p.age_band = '18plus' and p.age_frozen_at is null
+       ${after}
+     order by m.joined_at desc, m.profile_id desc
+     limit ${input.limit}`);
+  return {
+    total: Number(count?.n ?? 0),
+    members: rows.map((r) => ({
+      profileId: r.profile_id,
+      nickname: r.nickname,
+      avatarUrl: r.avatar_url,
+      joinedAt: new Date(r.joined_at),
+    })),
+  };
+}

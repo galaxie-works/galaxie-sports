@@ -18,12 +18,17 @@ import {
   gameAchievementProgress,
   gameAchievementProgressKey,
   gameCardGrant,
+  gameCollectionCompleted,
   gameCatalogAchievement,
+  gameCatalogCollectionCard,
   gameCatalogStep,
   gameParticipationDaily,
   gamePeriodPoints,
   gameProgramAchievement,
   gameStepGrant,
+  type GameCardRarity,
+  type GameCosmeticKind,
+  type GameI18n,
 } from './schema/game.js';
 import { publishWebhookEvent } from './webhooks.js';
 
@@ -46,7 +51,10 @@ export interface GameActiveAchievement {
 export async function activeAchievements(
   db: Pick<Database, 'select'>,
   key: GameProgramKey,
+  /** Só estas Conquistas (a releitura depois da trava, #1719). */
+  ids?: readonly string[],
 ): Promise<GameActiveAchievement[]> {
+  if (ids && ids.length === 0) return [];
   const rows = await db
     .select({
       id: gameCatalogAchievement.id,
@@ -70,7 +78,11 @@ export async function activeAchievements(
         eq(gameProgramAchievement.achievementId, gameCatalogAchievement.id),
       ),
     )
-    .where(eq(gameCatalogAchievement.active, true))
+    .where(
+      ids
+        ? and(eq(gameCatalogAchievement.active, true), inArray(gameCatalogAchievement.id, [...ids]))
+        : eq(gameCatalogAchievement.active, true),
+    )
     .orderBy(gameCatalogAchievement.id, gameCatalogStep.step);
   const out = new Map<string, GameActiveAchievement>();
   for (const r of rows) {
@@ -240,7 +252,18 @@ export async function applyAchievementProgress(
   const reached: GameStepReached[] = [];
   // Perfil congelado pelo antifraude (#934): nem progresso, nem Degrau, nem Carta até alguém liberar
   if (await isProfileFrozen(tx, input)) return reached;
-  for (const a of input.matched) {
+  // Trava com a curadoria (#1719): compartilhada aqui, exclusiva quando a curadoria muda um limite. Em ordem de id,
+  // para duas varreduras nunca se travarem. Depois dela os Degraus são relidos: o limite que vale é o de agora, não o
+  // da lista lida antes da transação.
+  const ids = [...new Set(input.matched.map((a) => a.id))].sort();
+  for (const id of ids)
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('game.achievement'), hashtext(${id}))`);
+  const current = new Map((await activeAchievements(tx, input, ids)).map((a) => [a.id, a]));
+  for (const m of input.matched) {
+    const now = current.get(m.id);
+    // desligada ou tirada do Catálogo enquanto esperava a trava: não conta
+    if (!now) continue;
+    const a = { ...m, thresholds: now.thresholds, bonus: now.bonus, cards: now.cards };
     for (const season of a.seasonal ? ['all', input.season] : ['all']) {
       const count = await advanceProgress(
         tx,
@@ -271,8 +294,9 @@ export async function applyAchievementProgress(
         const completed = step === a.thresholds.length;
         reached.push({ achievementId: a.id, season, step, completed });
         const card = a.cards[i];
+        let cardNew = false;
         if (card) {
-          await tx
+          const inserted = await tx
             .insert(gameCardGrant)
             .values({
               tenantId: input.tenantId,
@@ -284,7 +308,9 @@ export async function applyAchievementProgress(
               step,
               ruleVersion: input.ruleVersion,
             })
-            .onConflictDoNothing();
+            .onConflictDoNothing()
+            .returning({ cardKey: gameCardGrant.cardKey });
+          cardNew = inserted.length > 0;
         }
         const bonus = a.bonus[i] ?? 0;
         // o bônus vem só da versão vitalícia: a sazonal repete o Degrau e não paga duas vezes
@@ -361,6 +387,16 @@ export async function applyAchievementProgress(
             },
           });
         }
+        // a Carta nova pode fechar a Coleção dela (#1281): o cosmético destrava uma vez só
+        if (card && cardNew)
+          await completeCollection(tx, {
+            tenantId: input.tenantId,
+            programCountry: input.programCountry,
+            profileId: input.profileId,
+            cardKey: card,
+            ruleVersion: input.ruleVersion,
+            sourceEvent: input.sourceEvent,
+          });
         // Prêmio preso ao Degrau (#945): uma vez por Conta em cada Prêmio
         await awardTriggerPrizes(tx, {
           tenantId: input.tenantId,
@@ -389,6 +425,140 @@ export async function applyAchievementProgress(
     }
   }
   return reached;
+}
+
+/**
+ * Fecha a Coleção da Carta (#1281) quando o Perfil tem todas as Cartas dela e todas as Conquistas dessas Cartas estão
+ * ligadas no programa (no Catálogo e não desligadas pelo cliente). Coleção com Carta de Conquista inativa não fecha.
+ * Grava `game.collection_completed` uma vez só (a própria linha é o registro: versão de regra, evento de origem e
+ * data) e publica o webhook `game.collection.completed`. Devolve a Coleção fechada agora, ou null. A auditoria
+ * `collection.completed` espera o PR `contrair` que amplia o check de `game.audit_log.kind` (#1746).
+ */
+export async function completeCollection(
+  tx: Tx,
+  input: GameProgramKey & {
+    profileId: string;
+    cardKey: string;
+    ruleVersion: number;
+    sourceEvent: string;
+  },
+): Promise<{ collectionId: string; unlockKind: string; unlockId: string } | null> {
+  const [col] = await tx.execute<{
+    id: string;
+    unlock_kind: string;
+    unlock_id: string;
+    total: number;
+    owned: number;
+    completable: boolean;
+  }>(sql`
+    select c.id, c.unlock_kind, c.unlock_id, count(*)::int as total,
+           count(*) filter (where exists (
+             select 1 from game.card_grant g
+              where g.tenant_id = ${input.tenantId} and g.program_country = ${input.programCountry}
+                and g.profile_id = ${input.profileId} and g.card_key = k.card_key))::int as owned,
+           bool_and(coalesce(a.active, false) and coalesce(pa.enabled, true)) as completable
+      from game.catalog_collection_card k
+      join game.catalog_collection c on c.id = k.collection_id
+      left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
+      left join game.catalog_achievement a on a.id = s.achievement_id
+      left join game.program_achievement pa
+        on pa.tenant_id = ${input.tenantId} and pa.program_country = ${input.programCountry}
+       and pa.achievement_id = s.achievement_id
+     where k.collection_id = (select collection_id from game.catalog_collection_card where card_key = ${input.cardKey})
+     group by c.id, c.unlock_kind, c.unlock_id`);
+  if (!col || !col.completable || col.owned < col.total) return null;
+  const done = await tx
+    .insert(gameCollectionCompleted)
+    .values({
+      tenantId: input.tenantId,
+      programCountry: input.programCountry,
+      profileId: input.profileId,
+      collectionId: col.id,
+      unlockKind: col.unlock_kind as GameCosmeticKind,
+      unlockId: col.unlock_id,
+      ruleVersion: input.ruleVersion,
+      sourceEvent: input.sourceEvent,
+    })
+    .onConflictDoNothing()
+    .returning({ collectionId: gameCollectionCompleted.collectionId });
+  if (done.length === 0) return null;
+  const unlock = { kind: col.unlock_kind, id: col.unlock_id };
+  await publishWebhookEvent(tx, {
+    tenantId: input.tenantId,
+    topic: 'game.collection.completed',
+    data: {
+      profile_id: input.profileId,
+      program_country: input.programCountry,
+      collection_id: col.id,
+      cards: col.total,
+      unlock,
+      rule_version: input.ruleVersion,
+      source_event: input.sourceEvent,
+    },
+  });
+  return { collectionId: col.id, unlockKind: col.unlock_kind, unlockId: col.unlock_id };
+}
+
+/**
+ * Fecha as Coleções que já podiam ter fechado e não fecharam (#1281): o Perfil tem todas as Cartas, mas uma Conquista
+ * estava desligada quando a última chegou (o cliente ou a curadoria religou depois), ou as Cartas vieram antes da 0247.
+ * Cada uma fecha na sua transação, pela versão de regra vigente do programa. Devolve quantas fecharam.
+ */
+export async function reconcileCollections(db: Database, opts: { limit?: number } = {}): Promise<number> {
+  const rows = await db.execute<{
+    tenant_id: string;
+    program_country: string;
+    profile_id: string;
+    collection_id: string;
+    card_key: string;
+    rule_version: number;
+  }>(sql`
+    with owned as (
+      select g.tenant_id, g.program_country, g.profile_id, k.collection_id,
+             count(distinct g.card_key)::int as n, min(g.card_key) as card_key
+        from game.card_grant g
+        join game.catalog_collection_card k on k.card_key = g.card_key
+       group by 1, 2, 3, 4
+    ), sizes as (
+      select collection_id, count(*)::int as n from game.catalog_collection_card group by 1
+    )
+    select o.tenant_id, o.program_country, o.profile_id, o.collection_id, o.card_key, p.rule_version
+      from owned o
+      join sizes z on z.collection_id = o.collection_id and z.n = o.n
+      join game.program p on p.tenant_id = o.tenant_id and p.program_country = o.program_country
+     where not exists (select 1 from game.collection_completed c
+                        where c.tenant_id = o.tenant_id and c.program_country = o.program_country
+                          and c.profile_id = o.profile_id and c.collection_id = o.collection_id)
+       -- Coleção com Conquista desligada no programa ainda não fecha
+       and not exists (
+         select 1 from game.catalog_collection_card k
+         left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
+         left join game.catalog_achievement a on a.id = s.achievement_id
+         left join game.program_achievement pa
+           on pa.tenant_id = o.tenant_id and pa.program_country = o.program_country and pa.achievement_id = s.achievement_id
+          where k.collection_id = o.collection_id
+            and not (coalesce(a.active, false) and coalesce(pa.enabled, true)))
+     order by o.tenant_id, o.program_country, o.profile_id, o.collection_id
+     limit ${opts.limit ?? 500}`);
+  let closed = 0;
+  for (const r of rows) {
+    const done = await db.transaction(async (tx) => {
+      const [alive] = await tx.execute<{ ok: number }>(
+        sql`select 1 as ok from fan.profile where tenant_id = ${r.tenant_id} and id = ${r.profile_id} and deleted_at is null for share`,
+      );
+      if (!alive) return null;
+      return completeCollection(tx, {
+        tenantId: r.tenant_id,
+        programCountry: r.program_country,
+        profileId: r.profile_id,
+        cardKey: r.card_key,
+        ruleVersion: r.rule_version,
+        sourceEvent: `collection:${r.collection_id}`,
+      });
+    });
+    if (done) closed++;
+  }
+  return closed;
 }
 
 export interface GameAchievementView {
@@ -476,7 +646,18 @@ export async function readFanAchievements(
 export async function readFanCards(
   db: Pick<Database, 'select'>,
   key: GameProgramKey & { profileId: string },
-): Promise<{ cardKey: string; achievementId: string; season: string; step: number; grantedAt: Date }[]> {
+): Promise<
+  {
+    cardKey: string;
+    achievementId: string;
+    season: string;
+    step: number;
+    grantedAt: Date;
+    /** Do Catálogo (#1281); null na Carta fora das Coleções (Conquista própria do cliente). */
+    rarity: GameCardRarity | null;
+    collectionId: string | null;
+  }[]
+> {
   return db
     .select({
       cardKey: gameCardGrant.cardKey,
@@ -484,8 +665,11 @@ export async function readFanCards(
       season: gameCardGrant.season,
       step: gameCardGrant.step,
       grantedAt: gameCardGrant.grantedAt,
+      rarity: gameCatalogCollectionCard.rarity,
+      collectionId: gameCatalogCollectionCard.collectionId,
     })
     .from(gameCardGrant)
+    .leftJoin(gameCatalogCollectionCard, eq(gameCatalogCollectionCard.cardKey, gameCardGrant.cardKey))
     .where(
       and(
         eq(gameCardGrant.tenantId, key.tenantId),
@@ -494,6 +678,84 @@ export async function readFanCards(
       ),
     )
     .orderBy(gameCardGrant.grantedAt);
+}
+
+export interface GameCollectionView {
+  collectionId: string;
+  sport: string | null;
+  name: GameI18n;
+  description: GameI18n;
+  unlock: { kind: GameCosmeticKind; id: string };
+  cardsTotal: number;
+  cardsOwned: number;
+  /** Todas as Conquistas das Cartas estão ligadas no programa; senão a Coleção não fecha. */
+  completable: boolean;
+  completedAt: Date | null;
+  /** `available: false` = Carta de Conquista desligada, mostrada em silhueta. */
+  cards: { cardKey: string; rarity: GameCardRarity; owned: boolean; available: boolean }[];
+}
+
+/** Estante de Coleções do torcedor (#1281): cada Coleção com as Cartas, as que ele tem e se ela pode fechar. */
+export async function readFanCollections(
+  db: Pick<Database, 'execute'>,
+  key: GameProgramKey & { profileId: string; sport?: string },
+): Promise<GameCollectionView[]> {
+  const bySport = key.sport ? sql`and (c.sport = ${key.sport} or c.sport is null)` : sql``;
+  const rows = await db.execute<{
+    id: string;
+    sport: string | null;
+    name: GameI18n;
+    description: GameI18n;
+    unlock_kind: GameCosmeticKind;
+    unlock_id: string;
+    completed_at: string | Date | null;
+    card_key: string;
+    rarity: GameCardRarity;
+    owned: boolean;
+    available: boolean;
+  }>(sql`
+    select c.id, c.sport, c.name, c.description, c.unlock_kind, c.unlock_id, done.completed_at,
+           k.card_key, k.rarity,
+           exists (select 1 from game.card_grant g
+                    where g.tenant_id = ${key.tenantId} and g.program_country = ${key.programCountry}
+                      and g.profile_id = ${key.profileId} and g.card_key = k.card_key) as owned,
+           coalesce(a.active, false) and coalesce(pa.enabled, true) as available
+      from game.catalog_collection c
+      join game.catalog_collection_card k on k.collection_id = c.id
+      left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
+      left join game.catalog_achievement a on a.id = s.achievement_id
+      left join game.program_achievement pa
+        on pa.tenant_id = ${key.tenantId} and pa.program_country = ${key.programCountry}
+       and pa.achievement_id = s.achievement_id
+      left join game.collection_completed done
+        on done.tenant_id = ${key.tenantId} and done.program_country = ${key.programCountry}
+       and done.profile_id = ${key.profileId} and done.collection_id = c.id
+     where true ${bySport}
+     order by c.id, k.card_key`);
+  const out = new Map<string, GameCollectionView>();
+  for (const r of rows) {
+    let v = out.get(r.id);
+    if (!v) {
+      v = {
+        collectionId: r.id,
+        sport: r.sport,
+        name: r.name,
+        description: r.description,
+        unlock: { kind: r.unlock_kind, id: r.unlock_id },
+        cardsTotal: 0,
+        cardsOwned: 0,
+        completable: true,
+        completedAt: r.completed_at ? new Date(r.completed_at) : null,
+        cards: [],
+      };
+      out.set(r.id, v);
+    }
+    v.cardsTotal++;
+    if (r.owned) v.cardsOwned++;
+    if (!r.available) v.completable = false;
+    v.cards.push({ cardKey: r.card_key, rarity: r.rarity, owned: r.owned, available: r.available });
+  }
+  return [...out.values()];
 }
 
 /** Soma Pontos no Ranking dos períodos (mês e ano). */
@@ -939,6 +1201,16 @@ export interface GameMomentMatch {
   startsAt: Date | null;
   /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
   fight: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /**
+   * Futebol (#1284): blocos `statistics` e `players` do espelho (`core.football_fixture.detail`) e os ids dos times
+   * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho ou com
+   * espelho baixado antes do fim do jogo.
+   */
+  footballDetail?: {
+    detail: { statistics: unknown; players: unknown };
+    home: number | null;
+    away: number | null;
+  } | null;
 }
 
 /**
@@ -972,6 +1244,18 @@ export async function momentMatch(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
                      detail->'result'->>'minute' as minute
                 from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
+  const [fixture] =
+    ev.sport === 'football'
+      ? await db.execute<{ statistics: unknown; players: unknown; home: number | null; away: number | null }>(
+          sql`select detail->'statistics' as statistics, detail->'players' as players,
+                     (summary->'teams'->'home'->>'id')::int as home, (summary->'teams'->'away'->>'id')::int as away
+                from core.football_fixture f
+               where f.event_id = ${eventId}
+                 -- só o espelho baixado depois do apito final: o do meio do jogo ainda muda (nota, posse)
+                 and f.detail_fetched_at >= (select max(l.occurred_at) from core.event_state_log l
+                                              where l.event_id = f.event_id and l.to_status = 'finished')`,
         )
       : [];
   const incidents = await db.execute<{
@@ -1030,6 +1314,13 @@ export async function momentMatch(
           wonType: fight.won_type,
           round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
           minute: fight.minute,
+        }
+      : null,
+    footballDetail: fixture
+      ? {
+          detail: { statistics: fixture.statistics, players: fixture.players },
+          home: fixture.home,
+          away: fixture.away,
         }
       : null,
   };
@@ -1127,6 +1418,84 @@ export async function whereEvent(
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
   };
+}
+
+/** Teto de eventos lidos por `finishedEventsBetween`; acima disso a sequência de eventos zera (intervalo longo demais). */
+export const EVENTS_BETWEEN_CAP = 2000;
+
+/**
+ * Eventos já começados do esporte entre dois instantes, com o contexto do `where`,
+ * para a sequência `count.streak` com `unit: event` (#1284): evento do alcance da regra que ficou no meio zera a
+ * sequência. Entram também os que ainda não encerraram (atrasado, suspenso, ao vivo): quando eles fecharem, a marca
+ * deles já é mais antiga e não conta, então só zerar agora evita contar a mais. Dois eventos podem começar no mesmo
+ * horário: com `afterId`/`beforeId` o limite é o par (início, id), a mesma ordem da marca `ISO|id`, e o evento do
+ * mesmo horário que já entrou na sequência não volta como perdido. `competitionIds` corta antes no banco. Volta no máximo `EVENTS_BETWEEN_CAP` + 1.
+ */
+export async function finishedEventsBetween(
+  db: Pick<Database, 'execute'>,
+  input: {
+    sport: string;
+    after: Date;
+    before: Date;
+    /** Com o id, o limite é o par (início, id): no mesmo horário só entram os eventos depois (ou antes) dele. */
+    afterId?: string;
+    beforeId?: string;
+    competitionIds?: readonly string[];
+  },
+): Promise<GameWhereEvent[]> {
+  const after = input.after.toISOString();
+  const before = input.before.toISOString();
+  const lower = input.afterId
+    ? sql`(e.starts_at, e.id) > (${after}::timestamptz, ${input.afterId}::uuid)`
+    : sql`e.starts_at >= ${after}::timestamptz`;
+  const upper = input.beforeId
+    ? sql`(e.starts_at, e.id) < (${before}::timestamptz, ${input.beforeId}::uuid)`
+    : sql`e.starts_at <= ${before}::timestamptz`;
+  const byCompetition = input.competitionIds?.length
+    ? sql`and e.competition_id in (${sql.join(
+        input.competitionIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})`
+    : sql``;
+  const rows = await db.execute<{
+    sport: string;
+    competition_id: string | null;
+    competition_country: string | null;
+    season_id: string | null;
+    stage_order: number | null;
+    competition_type: string | null;
+    stage_kind: string | null;
+    derby: boolean;
+    starts_at: string | Date;
+    participants: string[] | null;
+  }>(sql`
+    select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
+           c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
+           e.starts_at,
+           (select array_agg(ep.participant_id::text order by ep.participant_id)
+              from core.event_participant ep where ep.event_id = e.id) as participants
+      from core.event e
+      left join core.competition c on c.id = e.competition_id
+      left join core.stage s on s.id = e.stage_id
+     where e.sport = ${input.sport}
+       and e.status not in ('scheduled', 'postponed', 'cancelled', 'abandoned')
+       and ${lower}
+       and ${upper}
+       ${byCompetition}
+     order by e.starts_at, e.id
+     limit ${EVENTS_BETWEEN_CAP + 1}`);
+  return rows.map((ev) => ({
+    sport: ev.sport,
+    competitionId: ev.competition_id,
+    competitionCountry: ev.competition_country,
+    seasonId: ev.season_id,
+    stageOrder: ev.stage_order,
+    competitionType: ev.competition_type,
+    stageKind: ev.stage_kind,
+    derby: ev.derby,
+    participants: ev.participants ?? [],
+    startsAt: new Date(ev.starts_at),
+  }));
 }
 
 /**

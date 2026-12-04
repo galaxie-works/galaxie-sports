@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { PublicFrameField, PublicTitleField } from './cosmetic-badge.js';
 
 /**
  * Chat ao vivo (Sala do Jogo, épico #915, #959): uma sala por jogo e por cliente. Ler a sala usa a chave do cliente
@@ -64,6 +65,8 @@ export const ChatAuthor = z
     profile_id: z.uuid().meta({ description: 'Opaque Profile ID (never your own user ID).' }),
     nickname: z.string().nullable(),
     avatar_url: z.string().nullable().meta({ description: 'null when the fan hides their avatar.' }),
+    frame: PublicFrameField,
+    title: PublicTitleField,
   })
   .meta({ id: 'ChatAuthor' });
 
@@ -73,6 +76,10 @@ export const ChatMessage = z
     body: z.string(),
     author: ChatAuthor,
     created_at: z.string(),
+    released: z.literal(true).optional().meta({
+      description:
+        'Only in the room stream: the message was held and moderation released it later. `created_at` is still the original send time.',
+    }),
   })
   .meta({ id: 'ChatMessage' });
 export type ChatMessage = z.infer<typeof ChatMessage>;

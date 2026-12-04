@@ -74,4 +74,37 @@ describe('Chat ao vivo: modo multidão no Valkey (#979)', () => {
       await hub.stop();
     }
   });
+
+  it('liberada pela moderação (#1705): entra no lote do Valkey mesmo no modo multidão, sem gastar o teto; claim só uma vez', async () => {
+    const hub = new ChatHub({ redis, keyPrefix });
+    await hub.start();
+    const got: ChatBatch[] = [];
+    hub.subscribe('t1:j2', (b) => got.push(b));
+    try {
+      const old = { ...msg(-1, 39), created_at: '2026-12-02T00:00:00.000Z' };
+      expect(await hub.claim(`released:${old.id}:1`, 5_000)).toBe(true);
+      expect(await hub.claim(`released:${old.id}:1`, 5_000)).toBe(false);
+      await hub.enqueueReleased('t1:j2', old, 300);
+      // tirada mais velha que a devolução (chegou atrasada noutra instância): a devolução fica
+      await hub.dropReleased('t1:j2', old.id, 200);
+      expect(await hub.lastReleasedAt(old.id)).toBe(300);
+      // tirada de novo depois de devolvida, antes do lote: some da fila; a outra devolvida fica
+      const again = msg(-2, 38);
+      await hub.enqueueReleased('t1:j2', again, 100);
+      await hub.dropReleased('t1:j2', again.id, 150);
+      for (let i = 0; i < 200; i++) await hub.enqueue('t1:j2', msg(i, i % 39));
+      await hub.tick();
+      for (let i = 0; i < 40 && !got.length; i++) await new Promise((r) => setTimeout(r, 25));
+      const batch = got[0]!;
+      expect(batch.crowd).toBe(true);
+      const list = batch.messages as Array<ReturnType<typeof msg> & { released?: boolean }>;
+      expect(list[0]).toMatchObject({ id: old.id, released: true });
+      // a liberada mais a seleção normal (até 15)
+      expect(list.filter((m) => !m.released).length).toBeGreaterThanOrEqual(14);
+      expect(list.filter((m) => !m.released).length).toBeLessThanOrEqual(15);
+      expect(batch.omitted).toBe(201 - list.length);
+    } finally {
+      await hub.stop();
+    }
+  });
 });

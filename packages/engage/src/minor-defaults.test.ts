@@ -24,6 +24,10 @@ describe('padrão mais protetivo para menores (#1107)', () => {
       favorite_team: 'private',
       level: 'private',
       badges: 'private',
+      frame: 'private',
+      background: 'private',
+      title: 'private',
+      showcase: 'private',
     });
     expect(effectiveVisibility({ band: '18plus', frozen: false }, stored)).toEqual(stored);
   });

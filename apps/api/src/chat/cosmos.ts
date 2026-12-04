@@ -220,19 +220,22 @@ export class ChatCosmos {
       profile_id: string;
       body: string;
       visibility: string;
+      flags: string[];
       locale: string | null;
       country: string | null;
     }>(
-      sql`select m.room_id, m.profile_id, m.body, m.visibility, p.locale, p.country
+      sql`select m.room_id, m.profile_id, m.body, m.visibility, m.flags, p.locale, p.country
             from chat.message m
             left join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id
            where m.tenant_id = ${r.tenantId} and m.id = ${messageId}
            limit 1`,
     );
     const m = rows[0];
-    if (!m || m.visibility === 'hidden' || !m.country) return false;
+    // o que o limite de denúncias tirou até a revisão ainda vai: a Cosmos decide punição e gravidade (#1815)
+    const byReports = m?.visibility === 'hidden' && m.flags.includes('report_hidden');
+    if (!m || (m.visibility === 'hidden' && !byReports) || !m.country) return false;
     const country = m.country;
-    const shadow = m.visibility === 'shadow';
+    const shadow = m.visibility === 'shadow' || (byReports && m.flags.includes('was_shadow'));
     return this.submit({
       tenantId: r.tenantId,
       roomId: m.room_id,
@@ -265,7 +268,10 @@ export class ChatCosmos {
       with hidden as (
         update chat.message
            set visibility = 'hidden',
-               flags = case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end
+               -- cosmos_hidden: aprovar ou desfazer na fila devolve ao ar (#1810)
+               flags = array_append(
+                 case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end,
+                 'cosmos_hidden')
          where tenant_id = ${o.item.tenantId} and id = ${o.item.targetId} and visibility <> 'hidden'
            and not ('restored' = any(flags))
         returning tenant_id, id, room_id

@@ -10,6 +10,7 @@ import { fill } from '@/lib/i18n/text';
 
 import type { ClientAreaContext } from './client-area';
 import { SubscriptionButtons } from './subscription-buttons';
+import { SubscriptionChange } from './subscription-change';
 
 type BadgeVariant = 'success-light' | 'info-light' | 'warning-light' | 'destructive-light' | 'secondary';
 
@@ -31,8 +32,9 @@ export async function SubscriptionPanel({ ctx, t }: { ctx: ClientAreaContext; t:
   const { tenant } = ctx;
   if (!tenant.organizationId) return null;
   const s = t.client.planStore.subscription;
+  const canManage = canManageBilling(ctx);
   const [summary, fmt, locale] = await Promise.all([
-    readSubscriptionSummary(tenant.id, tenant.organizationId).catch((err: unknown) => {
+    readSubscriptionSummary(tenant.id, tenant.organizationId, canManage).catch((err: unknown) => {
       console.error('Planos e módulos: não foi possível ler a assinatura', err);
       return null;
     }),
@@ -40,7 +42,6 @@ export async function SubscriptionPanel({ ctx, t }: { ctx: ClientAreaContext; t:
     getLocale(),
   ]);
   if (!summary || summary.isGalaxie) return null;
-  const canManage = canManageBilling(ctx);
   const money = (minor: number, currency: string) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
       minor / 100,
@@ -99,6 +100,9 @@ export async function SubscriptionPanel({ ctx, t }: { ctx: ClientAreaContext; t:
           <p className="text-muted-foreground text-xs">{s.notAllowed}</p>
         ) : null}
         {canManage && sub ? <p className="text-muted-foreground text-xs">{s.manageHint}</p> : null}
+        {canManage && sub && summary.change && ['active', 'trialing'].includes(sub.status) ? (
+          <SubscriptionChange options={summary.change} />
+        ) : null}
       </FramePanel>
     </Frame>
   );
