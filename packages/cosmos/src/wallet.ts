@@ -21,9 +21,12 @@ import { assertQuota, isQuotaScope, quotaCandidates, quotaFor } from './quota.js
 const IMAGE_MODERATION_FUNCTION_NAME = 'moderation.image';
 import {
   COSMOS_PROVIDERS,
+  cosmosFunctionHasPersonalData,
+  functionModelFor,
   isCosmosProvider,
   isPricedModel,
   modelMatchesProvider,
+  providerAllowedFor,
   resolveFunctionModel,
   type CosmosProvider,
   type FunctionModel,
@@ -130,6 +133,8 @@ export const FILE_FUNCTIONS: readonly string[] = [
 ];
 
 export function providerHasCaller(functionName: string, provider: CosmosProvider): boolean {
+  // dado pessoal não vai à DeepSeek (#1854): nem aparece como opção nem salva
+  if (!providerAllowedFor(functionName, provider)) return false;
   if (functionName === ASSISTANT_FUNCTION) return Boolean(ASSISTANT_STREAMERS[provider]);
   if (FILE_FUNCTIONS.includes(functionName))
     return (BRANDBOOK_PROVIDERS as readonly string[]).includes(provider);
@@ -186,16 +191,26 @@ export async function upsertFunctionDef(db: Db, def: FunctionDefInput): Promise<
     });
 }
 
-/** Função ativa do catálogo: o mínimo em créditos e o provedor e modelo efetivos; null fora dele ou desativada. */
+/**
+ * Função ativa do catálogo: o mínimo em créditos e o provedor e modelo efetivos; null fora dele ou desativada. `env` é
+ * o mesmo de onde quem chama lê as chaves: a troca da DeepSeek (#1854) escolhe o provedor que tem chave nele.
+ */
 export async function activeFunction(
   db: Db,
   name: string,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<({ minCredits: number } & FunctionModel) | null> {
   const [fn] = await db
     .select({ minCredits: functionDef.minCredits, provider: functionDef.provider, model: functionDef.model })
     .from(functionDef)
     .where(and(eq(functionDef.name, name), eq(functionDef.active, true)));
-  return fn ? { minCredits: Number(fn.minCredits), ...resolveFunctionModel(fn) } : null;
+  if (!fn) return null;
+  const { replaced, ...model } = functionModelFor({ name, ...fn }, env);
+  if (replaced)
+    console.warn(
+      `[cosmos] ${name} tem dado pessoal e não usa ${replaced} (#1854); a chamada vai para ${model.provider}`,
+    );
+  return { minCredits: Number(fn.minCredits), ...model };
 }
 
 /** Mínimo em créditos de uma função ativa do catálogo; null quando está fora dele ou desativada. */
@@ -214,6 +229,10 @@ export interface FunctionDefRow {
   model: string | null;
   /** O que a chamada usa de fato. */
   effective: FunctionModel;
+  /** Manda dado pessoal ao modelo: sem DeepSeek (#1854). */
+  personalData: boolean;
+  /** Provedor gravado que a trava do dado pessoal trocou (o painel avisa). */
+  replaced: CosmosProvider | null;
   /** Provedores que esta função já sabe chamar (os outros aparecem como indisponíveis na tela). */
   callable: CosmosProvider[];
 }
@@ -221,17 +240,22 @@ export interface FunctionDefRow {
 /** Catálogo inteiro, ativas e desativadas, em ordem de nome (tela da equipe Galaxie). */
 export async function listFunctionDefs(db: Db): Promise<FunctionDefRow[]> {
   const rows = await db.select().from(functionDef).orderBy(functionDef.name);
-  return rows.map((r) => ({
-    name: r.name,
-    minCredits: Number(r.minCredits),
-    permission: r.permission,
-    screen: r.screen,
-    active: r.active,
-    provider: r.provider,
-    model: r.model,
-    effective: resolveFunctionModel(r),
-    callable: COSMOS_PROVIDERS.filter((p) => providerHasCaller(r.name, p)),
-  }));
+  return rows.map((r) => {
+    const { replaced, ...effective } = functionModelFor(r);
+    return {
+      name: r.name,
+      minCredits: Number(r.minCredits),
+      permission: r.permission,
+      screen: r.screen,
+      active: r.active,
+      provider: r.provider,
+      model: r.model,
+      effective,
+      personalData: cosmosFunctionHasPersonalData(r.name),
+      replaced: replaced ?? null,
+      callable: COSMOS_PROVIDERS.filter((p) => providerHasCaller(r.name, p)),
+    };
+  });
 }
 
 /** Início do dia UTC de `now` (o teto de segurança vira junto com o dia UTC). */

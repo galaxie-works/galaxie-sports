@@ -329,7 +329,7 @@ async function decideImage(
   }
 
   const env = deps.env ?? process.env;
-  const fn = await activeFunction(db, IMAGE_MODERATION_FUNCTION);
+  const fn = await activeFunction(db, IMAGE_MODERATION_FUNCTION, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : undefined;
   // provedor que não lê imagem (cadastro antigo): nem tenta, a imagem vai para a fila
   if (!fn || !providerHasCaller(IMAGE_MODERATION_FUNCTION, fn.provider) || (!deps.client && !apiKey))
