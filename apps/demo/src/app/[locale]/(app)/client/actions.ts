@@ -7,6 +7,7 @@
  */
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
+import { isSupportedLocale } from '@galaxie/contracts';
 
 import {
   ENTITY_TYPES,
@@ -32,6 +33,8 @@ import {
   PublishableKeyLimitError,
   revokePublishableKey,
   saveWidget,
+  setPublishableKeyLocale,
+  setTenantDefaultLocale,
   type PublishableKeyEnv,
 } from '@/lib/builder/store';
 import type { BrandThemeItem, Widget, WidgetKind } from '@/lib/builder/types';
@@ -131,6 +134,8 @@ export const createKey = withStaffAudit(
     widgetId: string | null;
     /** `live` (padrão, domínios públicos) ou `test` (gs_pk_test_, só localhost). */
     env?: PublishableKeyEnv;
+    /** Idioma padrão das respostas desta chave (#1445); null = o do tenant. */
+    defaultLocale?: string | null;
   }): Promise<CreateKeyResult> => {
     const t = await texts();
     const r = await tenantOrError('keys.manage');
@@ -143,6 +148,8 @@ export const createKey = withStaffAudit(
     if (origins.length > MAX_ORIGINS)
       return { ok: false, error: fill(t.errors.tooManyOrigins, { max: MAX_ORIGINS }) };
     const env: PublishableKeyEnv = input.env === 'test' ? 'test' : 'live';
+    if (input.defaultLocale && !isSupportedLocale(input.defaultLocale))
+      return { ok: false, error: t.errors.language };
     const outside = originsOutsideEnv(env, origins);
     if (outside.length)
       return {
@@ -167,6 +174,7 @@ export const createKey = withStaffAudit(
         allowedOrigins: origins,
         widgetId,
         env,
+        defaultLocale: input.defaultLocale || null,
         actor: `panel:${r.ctx.userId}`,
         max: maxKeys,
       });
@@ -178,6 +186,38 @@ export const createKey = withStaffAudit(
       console.error('[cliente] falha ao criar chave publicável', err);
       return { ok: false, error: t.errors.generic };
     }
+  },
+);
+
+/** Idioma padrão das respostas das chaves do tenant (#1445); null volta ao padrão da API. */
+export const setDefaultLocale = withStaffAudit(
+  'keys.locale',
+  async (locale: string | null): Promise<ClientActionResult> => {
+    const t = await texts();
+    const r = await tenantOrError('keys.manage');
+    if ('error' in r) return { ok: false, error: r.error };
+    if (locale !== null && !isSupportedLocale(locale)) return { ok: false, error: t.errors.language };
+    await setTenantDefaultLocale(builderDb(), r.tenant.id, locale);
+    revalidateClient();
+    return { ok: true };
+  },
+);
+
+/**
+ * Idioma padrão de uma chave já criada (#1445); null volta a herdar o do tenant. Recebe um objeto só para a auditoria da
+ * equipe gravar a chave e o idioma escolhido (`withStaffAudit` grava o primeiro argumento).
+ */
+export const setKeyLocale = withStaffAudit(
+  'keys.key-locale',
+  async ({ id, locale }: { id: string; locale: string | null }): Promise<ClientActionResult> => {
+    const t = await texts();
+    const r = await tenantOrError('keys.manage');
+    if ('error' in r) return { ok: false, error: r.error };
+    if (locale !== null && !isSupportedLocale(locale)) return { ok: false, error: t.errors.language };
+    if (!isUuid(id) || !(await setPublishableKeyLocale(builderDb(), r.tenant.id, id, locale)))
+      return { ok: false, error: t.errors.keyNotFound };
+    revalidateClient();
+    return { ok: true };
   },
 );
 

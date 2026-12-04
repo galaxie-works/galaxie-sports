@@ -58,6 +58,18 @@ export const CommunityPoll = z
       .string()
       .nullable()
       .meta({ description: 'Pergunta; no craque do jogo, null (o texto sai no idioma da tela).' }),
+    auto_kind: z
+      .enum(['first_scorer', 'man_of_match'])
+      .nullable()
+      .meta({
+        description:
+          'Enquete automática do jogo (#947): `first_scorer` ("quem marca primeiro?", fecha no início) ou ' +
+          '`man_of_match` (craque, aberto 12 h depois do fim). null na criada pela equipe.',
+      }),
+    question_i18n: z
+      .object({ 'pt-BR': z.string(), es: z.string(), en: z.string() })
+      .nullable()
+      .meta({ description: 'Na enquete automática, a pergunta nos três idiomas (mostre a de quem lê).' }),
     open: z.boolean(),
     closes_at: z.string().nullable(),
     total_votes: z.number().int(),

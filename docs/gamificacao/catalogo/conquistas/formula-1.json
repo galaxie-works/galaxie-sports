@@ -295,23 +295,22 @@
       "input": "moment",
       "fact": "race.result",
       "params": {
+        "driver": "favorite",
         "position_max": 3
       },
       "presence": "game"
     },
     "requires_data": [
       "race.detail.results.position",
-      "race.detail.results.grid",
-      "race.detail.startinggrid.grid",
+      "event.participants",
       "event.status=finished",
       "event.sport",
       "fan.presence",
-      "proposed.fan.favorite_person_id"
+      "fan.favorite_person_id"
     ],
     "stepped": true,
     "seasonal": true,
-    "active": false,
-    "inactive_reason": "não há piloto do coração no Perfil (fan.favorite_person_id não existe) e o fato race.result não tem parâmetro de piloto. Falta proposed.fan.favorite_person_id e um parâmetro driver: favorite. A regra acima é só a aproximação (qualquer pódio) e não pode ser ligada assim.",
+    "active": true,
     "real_world_frequency": "depende do piloto: um piloto de ponta sobe ao pódio em 10 a 20 corridas por temporada (o campeão de 2025 teve 18), um de meio de pelotão em 0 a 2; Platina = 10 (fonte: formula1.com/en/latest/article/in-numbers-all-the-key-statistics-from-norris-world-championship-winning.3pWBTiAtjp9y05LkqwngQN)",
     "name": {
       "pt": "Pódio do seu piloto",

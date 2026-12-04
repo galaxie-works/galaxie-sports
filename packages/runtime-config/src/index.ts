@@ -70,6 +70,7 @@ export {
   type BudgetDay,
 } from './ai-policy.js';
 export { AI_JOB_VOLUMES, aiJobVolume, type AiJobVolume } from './ai-jobs.js';
+export { COSMOS_LIMIT_DEFAULTS, COSMOS_LIMIT_KEYS, type CosmosLimits } from './cosmos-limits.js';
 export {
   applyOverrides,
   envReport,

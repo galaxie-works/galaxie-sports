@@ -130,6 +130,10 @@ export const communityCommunity = community.table(
     memberPosts: boolean('member_posts').notNull().default(true),
     /** Chat da Comunidade, permanente e só para membros. O cliente liga. */
     chatEnabled: boolean('chat_enabled').notNull().default(false),
+    /** Enquetes automáticas do jogo (#947: "quem marca primeiro?" e craque no fim). Ligadas; o cliente desliga. */
+    autoPolls: boolean('auto_polls').notNull().default(true),
+    /** Foto no post de membro (#946): desligada; o cliente liga. Só adulto publica, e cada foto passa pela moderação. */
+    memberPhotos: boolean('member_photos').notNull().default(false),
     /** Janela de exibição do Feed e do Chat em dias; null = padrão da Galaxie (teto de 2 anos, nunca a Guarda legal). */
     historyDays: integer('history_days'),
     state: text('state').$type<CommunityState>().notNull().default('active'),
@@ -393,6 +397,48 @@ export const communityPost = community.table(
   ],
 );
 
+/** Estado da foto do membro na moderação de imagem (#1025), como a foto de perfil. */
+export const COMMUNITY_PHOTO_STATUS = ['pending', 'visible', 'held', 'removed'] as const;
+export type CommunityPhotoStatus = (typeof COMMUNITY_PHOTO_STATUS)[number];
+
+/**
+ * Foto do post de membro (#946), uma por post. Fica `pending` (só o autor vê) até a moderação de imagem decidir:
+ * `visible` aparece para todos; `held` vai para a fila humana e volta ao ar quando a equipe fecha o caso sem esconder;
+ * `removed` a equipe tirou do ar e o caso já saiu pela retenção. `ref` é o alvo do caso (diferente do id do post: o
+ * caso da foto não se mistura com o do texto). A foto do post da equipe continua em `post.photo_url`.
+ */
+export const communityPostPhoto = community.table(
+  'post_photo',
+  {
+    tenantId: tenantRef(),
+    postId: uuid('post_id').notNull(),
+    /** URL que o servidor do cliente mandou; a foto é buscada com a proteção contra SSRF e não é guardada. */
+    url: text('url').notNull(),
+    status: text('status').$type<CommunityPhotoStatus>().notNull().default('pending'),
+    ref: uuid('ref').notNull(),
+    /** Hash da imagem moderada (sha-256). */
+    hash: text('hash'),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'post_photo_pkey', columns: [t.tenantId, t.postId] }),
+    foreignKey({
+      name: 'post_photo_post_fk',
+      columns: [t.tenantId, t.postId],
+      foreignColumns: [communityPost.tenantId, communityPost.id],
+    }).onDelete('cascade'),
+    uniqueIndex('post_photo_ref_uq').on(t.tenantId, t.ref),
+    // as pendentes que precisam de nova tentativa
+    index('post_photo_pending_idx')
+      .on(t.checkedAt)
+      .where(sql`${t.status} = 'pending'`),
+    check('post_photo_status', inList('status', COMMUNITY_PHOTO_STATUS)),
+    check('post_photo_url', sql`${t.url} ~ '^https://' and length(${t.url}) <= 2048`),
+  ],
+);
+
 export const communityComment = community.table(
   'comment',
   {
@@ -489,6 +535,8 @@ export const communityPoll = community.table(
     closesAt: timestamp('closes_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: text('closed_by'),
+    /** Enquete automática do jogo (#947): `first_scorer` ou `man_of_match`; null na criada pela equipe. */
+    autoKind: text('auto_kind'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -507,6 +555,13 @@ export const communityPoll = community.table(
     uniqueIndex('poll_mom_community_uq')
       .on(t.tenantId, t.communityId, t.eventId)
       .where(sql`${t.kind} = 'man_of_match' and ${t.scope} = 'community'`),
+    // uma enquete automática por tipo, jogo e lugar (a varredura repetida não cria outra)
+    uniqueIndex('poll_auto_room_uq')
+      .on(t.tenantId, t.eventId, t.autoKind)
+      .where(sql`${t.autoKind} is not null and ${t.scope} = 'room'`),
+    uniqueIndex('poll_auto_community_uq')
+      .on(t.tenantId, t.communityId, t.eventId, t.autoKind)
+      .where(sql`${t.autoKind} is not null and ${t.scope} = 'community'`),
     check('poll_scope', inList('scope', COMMUNITY_POLL_SCOPES)),
     check('poll_kind', inList('kind', COMMUNITY_POLL_KINDS)),
     check(

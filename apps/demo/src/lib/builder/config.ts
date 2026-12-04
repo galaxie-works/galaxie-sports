@@ -78,6 +78,7 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'fan_campaigns',
 ] as const satisfies readonly WidgetKind[];
 
 /** O que o painel oferece: vídeos fora até decisão do dono (um widget já salvo continua editável). */
@@ -149,6 +150,7 @@ export const ENTITY_TYPES: Record<WidgetKind, readonly WidgetEntityType[]> = {
   live_chat: ['event'],
   fan_achievements: [],
   fan_cards: [],
+  fan_campaigns: [],
 };
 
 /**
@@ -205,6 +207,7 @@ export const REQUIRED_ENTITY: Record<WidgetKind, WidgetEntityType | null> = {
   live_chat: 'event',
   fan_achievements: null,
   fan_cards: null,
+  fan_campaigns: null,
 };
 
 /** Tipos que precisam de uma das entidades aceitas, qualquer uma (sem prop obrigatória no componente). */
@@ -602,6 +605,7 @@ export const REGISTRY_COMPONENTS: Record<WidgetKind, string> = {
   live_chat: 'GalaxieLiveChat',
   fan_achievements: 'GalaxieAchievementShelf',
   fan_cards: 'GalaxieCardAlbum',
+  fan_campaigns: 'GalaxieCampaignBoard',
 };
 
 /**

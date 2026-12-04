@@ -39,6 +39,8 @@ export const REPORT_REASONS = [
   'betting',
   'personal_data',
   'other',
+  /** Conta de adulto que parece ser de menor (#1376): só o moderador do cliente decide, nada muda antes. */
+  'underage',
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
@@ -60,6 +62,7 @@ export const REASON_SEVERITY: Record<ReportReason, number> = {
   sexual: 80,
   harassment: 70,
   personal_data: 60,
+  underage: 60,
   betting: 50,
   spam: 30,
   other: 20,

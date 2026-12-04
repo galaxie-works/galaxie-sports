@@ -42,6 +42,7 @@ describe('abas de esporte do catálogo', () => {
       'live_chat',
       'fan_achievements',
       'fan_cards',
+      'fan_campaigns',
     ]);
     expect(tabs.find((t) => t.family.id === 'automobilismo')?.kinds).toEqual([
       'live_list',
@@ -58,6 +59,7 @@ describe('abas de esporte do catálogo', () => {
       'live_chat',
       'fan_achievements',
       'fan_cards',
+      'fan_campaigns',
     ]);
     expect(tabs.find((t) => t.family.id === 'lutas')?.kinds).toContain('fight_card');
     expect(tabs.find((t) => t.family.id === 'lutas')?.kinds).toContain('ai_context');

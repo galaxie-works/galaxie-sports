@@ -1,8 +1,19 @@
-import { validateSettingKey } from '@galaxie/runtime-config';
+import {
+  COSMOS_LIMIT_DEFAULTS,
+  COSMOS_LIMIT_KEYS,
+  settingDef,
+  validateSettingKey,
+} from '@galaxie/runtime-config';
 import { describe, expect, it } from 'vitest';
 
 import { ceilCredits, creditsFor } from './credits.js';
-import { parseCosmosSettings, readCosmosSettings } from './settings.js';
+import {
+  cosmosLimits,
+  parseCosmosLimits,
+  parseCosmosSettings,
+  readCosmosLimits,
+  readCosmosSettings,
+} from './settings.js';
 import { ledgerCsv, toClientEntry, type LedgerEntry } from './statement.js';
 import { toClientWallet, utcDayStart } from './wallet.js';
 
@@ -49,14 +60,52 @@ describe('flags da Cosmos', () => {
     >[0];
     await expect(
       readCosmosSettings(db, { COSMOS_CREDIT_USD: '0,01', COSMOS_DAILY_USD_CEILING: '25,5' }),
-    ).resolves.toEqual({ creditUsd: 0.01, dailyUsdCeiling: 25.5 });
+    ).resolves.toMatchObject({ creditUsd: 0.01, dailyUsdCeiling: 25.5 });
     // env inválido não vale: fica o padrão do código
     await expect(
       readCosmosSettings(db, { COSMOS_CREDIT_USD: 'abc', COSMOS_DAILY_USD_CEILING: '0' }),
     ).resolves.toEqual({
       creditUsd: null,
       dailyUsdCeiling: 25,
+      limits: COSMOS_LIMIT_DEFAULTS,
     });
+  });
+
+  it('limites da Cosmos (#1442): padrão = os números que estavam no código, env válido vale', async () => {
+    expect(COSMOS_LIMIT_DEFAULTS).toEqual({
+      askUserPerMinute: 10,
+      askTenantPerMinute: 60,
+      askTenantDailyPercent: 25,
+      brandbookUserPerHour: 5,
+      brandbookTenantPerHour: 15,
+      brandbookWaivedPerDay: 3,
+      brandbookTenantDailyPercent: 10,
+      taskUserPerMinute: 6,
+      estimatesPerMinute: 30,
+      previewsPerMinute: 6,
+    });
+    for (const id of Object.keys(COSMOS_LIMIT_KEYS) as (keyof typeof COSMOS_LIMIT_KEYS)[]) {
+      const def = settingDef(COSMOS_LIMIT_KEYS[id].key);
+      expect(def, id).toMatchObject({
+        section: 'cosmos',
+        type: 'int',
+        default: String(COSMOS_LIMIT_DEFAULTS[id]),
+      });
+    }
+    const db = { select: () => ({ from: async () => [] }) } as unknown as Parameters<
+      typeof readCosmosLimits
+    >[0];
+    await expect(
+      readCosmosLimits(db, { COSMOS_ASK_USER_PER_MINUTE: '3', COSMOS_TASK_USER_PER_MINUTE: '9999' }),
+    ).resolves.toMatchObject({ askUserPerMinute: 3, taskUserPerMinute: 6 });
+    // fora da faixa ou ilegível: o padrão
+    expect(parseCosmosLimits((k) => (k === 'COSMOS_ASK_TENANT_DAILY_PERCENT' ? '0' : 'x'))).toEqual(
+      COSMOS_LIMIT_DEFAULTS,
+    );
+    expect(
+      cosmosLimits({ limits: { ...COSMOS_LIMIT_DEFAULTS, previewsPerMinute: 2 } }).previewsPerMinute,
+    ).toBe(2);
+    expect(cosmosLimits({})).toBe(COSMOS_LIMIT_DEFAULTS);
   });
 
   it('interpreta unlimited e vazio', () => {

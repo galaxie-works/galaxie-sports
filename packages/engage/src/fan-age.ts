@@ -44,6 +44,11 @@ export interface FanAgeFacts {
   assurance: AgeAssuranceLevel;
   guardianStatus: FanGuardianStatus;
   guardianLinked: boolean;
+  /**
+   * Recursos que o responsável autorizou pelo fluxo da Galaxie (#1108); null (ou ausente) = autorização sem lista,
+   * declarada pelo cliente, que cobre o que a faixa permite.
+   */
+  guardianFeatures?: readonly string[] | null;
   /** A faixa desceu de `18plus` e está congelada até a correção (#1110). */
   frozen: boolean;
 }

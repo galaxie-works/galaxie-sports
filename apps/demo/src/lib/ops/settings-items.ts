@@ -1,5 +1,5 @@
 /**
- * Itens do menu de Ajustes (épico #1066): Início fixo no topo e 9 grupos com 46 itens, 29 que já existem e 17
+ * Itens do menu de Ajustes (épico #1066): Início fixo no topo e 9 grupos com 46 itens, 30 que já existem e 16
  * planejados com o selo "Em breve" (decisão A5). Puro (sem React nem servidor): o proxy, os redirecionamentos, o mapa
  * ajuste → página e os testes leem daqui; os ícones e os textos ficam em `components/admin/settings-nav.tsx` e no
  * dicionário (`ops.nav`).
@@ -62,7 +62,7 @@ export const SETTINGS_ITEMS = [
   // Comercial
   { id: 'catalog', href: '/settings/catalog', group: 'comercial', soon: { href: SETTINGS_EPIC_URL } },
   { id: 'metering', href: '/settings/metering', group: 'comercial', soon: { href: SETTINGS_EPIC_URL } },
-  { id: 'plans', href: '/settings/plans', group: 'comercial', soon: { href: SETTINGS_EPIC_URL } },
+  { id: 'plans', href: '/settings/plans', group: 'comercial' },
   { id: 'advertising', href: '/settings/advertising', group: 'comercial', soon: { href: SETTINGS_EPIC_URL } },
   // Conformidade
   // Ficha por país (#954): regras de idade, entidade, moeda e prêmio por país, com versão e histórico
@@ -83,6 +83,8 @@ export const SETTINGS_ITEMS = [
   { id: 'terms', href: '/settings/terms', group: 'conformidade', soon: { href: issue(1022) } },
   // Dados
   { id: 'crests', href: '/settings/crests', group: 'dados' },
+  // Correções de jogos (#1690): status e placar corrigidos à mão, que a reingestão não desfaz
+  { id: 'corrections', href: '/settings/corrections', group: 'dados' },
   { id: 'mirror', href: '/settings/mirror', group: 'dados' },
   // Módulos por esporte e tier (docs/03 §11.6): o liga/desliga de cada dado por esporte e tier, com o custo de cota
   { id: 'modules', href: '/settings/modules', group: 'dados' },
@@ -121,7 +123,7 @@ export const SETTINGS_ITEMS = [
 
 export type SettingsItem = (typeof SETTINGS_ITEMS)[number];
 export type SettingsItemId = SettingsItem['id'];
-/** Item ativo no menu: um dos 45 ou o Início. */
+/** Item ativo no menu: um dos 47 ou o Início. */
 export type SettingsNavId = SettingsItemId | typeof SETTINGS_HOME.id;
 
 type SoonItem = Extract<SettingsItem, { soon: SoonInfo }>;
