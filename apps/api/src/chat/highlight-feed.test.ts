@@ -78,4 +78,25 @@ describe('ChatHighlightFeed (#968)', () => {
     expect(await feed.snapshot(T, F)).toEqual([]);
     await feed.stop();
   });
+
+  it('na reconexão do canal, relê e entrega de novo só as salas com torcedor nesta instância', async () => {
+    const hub = new ChatHub();
+    const got: ChatBatch[] = [];
+    hub.subscribe(highlightRoomKey(T, F), (b) => got.push(b));
+    hub.subscribe(ChatHub.roomKey(T, F), () => {});
+    const reads: string[] = [];
+    const feed = new ChatHighlightFeed({
+      db: {} as Database,
+      hub,
+      listen: false,
+      read: async (tenantId, fixtureId) => {
+        reads.push(`${tenantId}:${fixtureId}`);
+        return [one];
+      },
+    });
+    await feed.resync();
+    expect(reads).toEqual([`${T}:${F}`]);
+    expect(got.map((b) => b.messages)).toEqual([[{ highlights: [one] }]]);
+    await feed.stop();
+  });
 });

@@ -320,6 +320,11 @@ export class ChatHub {
         yield { tenant: room.slice(0, room.indexOf(':')), listeners: set.size };
   }
 
+  /** Salas com alguém ouvindo neste processo cujo nome começa com o prefixo (releitura na reconexão de um canal). */
+  *localRooms(prefix: string): Iterable<string> {
+    for (const [room, set] of this.listeners) if (set.size && room.startsWith(prefix)) yield room;
+  }
+
   /** Ouvintes locais (conexões nesta instância) da sala. */
   localListeners(room: string): number {
     return this.listeners.get(room)?.size ?? 0;

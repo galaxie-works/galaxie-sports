@@ -134,14 +134,33 @@ export class ChatHighlightFeed {
     return run;
   }
 
+  /**
+   * Relê e entrega de novo a lista de cada sala com torcedor conectado nesta instância. Roda a cada (re)conexão no
+   * canal, porque o stream conectado não relê a sala sozinho. Mandar a mesma lista de novo não muda a tela.
+   */
+  resync(): Promise<void> {
+    const runs: Promise<void>[] = [];
+    for (const room of this.options.hub.localRooms('highlight:')) {
+      const [, tenantId, fixtureId] = room.split(':');
+      if (tenantId && fixtureId)
+        runs.push(this.handle({ tenantId, fixtureId, highlightId: '', removed: false }));
+    }
+    return Promise.all(runs).then(() => undefined);
+  }
+
   private async listen(): Promise<void> {
     if (this.options.listen === false || this.listening || this.stopped) return;
     this.listening = true;
     try {
-      const sub = await this.options.db.$client.listen(CHAT_HIGHLIGHT_CHANNEL, (payload) => {
-        const notice = parseChatHighlight(payload);
-        if (notice) void this.handle(notice);
-      });
+      const sub = await this.options.db.$client.listen(
+        CHAT_HIGHLIGHT_CHANNEL,
+        (payload) => {
+          const notice = parseChatHighlight(payload);
+          if (notice) void this.handle(notice);
+        },
+        // a cada (re)conexão no canal: o aviso que chegou com a conexão caída se perdeu
+        () => void this.resync(),
+      );
       this.unlisten = () => sub.unlisten();
     } catch (err) {
       // tenta de novo daqui a pouco; até lá, a sala vê o destaque ao reler
