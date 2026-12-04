@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Competition, CompetitionSummary, Country, Sport, Standings } from './catalog.js';
+import { ChatFeed } from './chat.js';
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, TeamSummary } from './events.js';
 import { SearchResponse } from './search.js';
@@ -693,6 +694,52 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       token: 'gst_eyJ2IjoxLCJ0Ijoi….Zm9v',
       expires_at: '2026-11-22T19:05:00.000Z',
       expires_in: 300,
+    },
+  }),
+  'GET /v1/chat/rooms/{fixtureId}/feed': ex(ChatFeed, {
+    data: {
+      fixture_id: ID.event,
+      state: 'open',
+      batches: [
+        {
+          id: 'b_000184',
+          messages: [
+            {
+              id: '01a16100-0000-7000-8000-000000000001',
+              body: 'What a goal from Veiga!',
+              author: {
+                profile_id: '01a16200-0000-7000-8000-000000000001',
+                nickname: 'verdao_1914',
+                avatar_url: null,
+              },
+              created_at: '2026-11-22T19:28:55.000Z',
+            },
+          ],
+        },
+        { id: 'b_000185', crowd: true, omitted: 37, messages: [] },
+      ],
+      removed: [],
+      polls: [],
+      reactions: { ball: 412, fire: 128 },
+      game_messages: [
+        {
+          id: '01a16300-0000-7000-8000-000000000001',
+          kind: 'goal',
+          minute: 27,
+          extra: null,
+          team: { id: ID.palmeiras, name: 'Palmeiras', crest_url: teamLogo(ID.palmeiras) },
+          player: 'Raphael Veiga',
+          score: { home: 1, away: 0 },
+          cancelled: false,
+          text: {
+            'pt-BR': "27' Gol do Palmeiras! Raphael Veiga. Palmeiras 1 x 0 Flamengo",
+            es: "27' ¡Gol de Palmeiras! Raphael Veiga. Palmeiras 1-0 Flamengo",
+            en: "27' Palmeiras goal! Raphael Veiga. Palmeiras 1–0 Flamengo",
+          },
+          created_at: '2026-11-22T19:28:45.000Z',
+          updated_at: '2026-11-22T19:28:45.000Z',
+        },
+      ],
     },
   }),
   'GET /v1/teams': ex(page(TeamSummary), { data: [palmeirasTeam], next_cursor: null }),
