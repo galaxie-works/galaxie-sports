@@ -18,7 +18,7 @@
  */
 import { watchedEnough } from './achievements.js';
 import { OTHER_MOMENT_FACTS, OTHER_MOMENT_PARAMS, factSports, otherOccurrences } from './score-moments.js';
-import { whereMatches, whereSupported, type WhereContext } from './where.js';
+import { RACE_SESSIONS, whereMatches, whereSupported, type WhereContext } from './where.js';
 
 export const FOOTBALL_MOMENT_FACTS = [
   'football.goal',
@@ -95,8 +95,22 @@ export interface FootballMatch {
   }[];
   incidents: MatchIncident[];
   stateLog: MatchStateChange[];
-  /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`). */
-  fight?: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /**
+   * MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`) e, do `summary`, `is_main` (card
+   * principal), `category` e os nomes dos lutadores, mais o nome do card (`core.stage.name`): de onde saem a luta
+   * principal e os rounds programados (#1703).
+   */
+  fight?: {
+    wonType: string | null;
+    round: number | null;
+    minute: string | null;
+    isMain?: boolean | null;
+    category?: string | null;
+    cardName?: string | null;
+    fighters?: (string | null)[] | null;
+  } | null;
+  /** F1: sessão como o fornecedor manda (`sport_event_detail.summary.type`: "1st Practice", "Sprint", "Race"). */
+  raceSession?: string | null;
   /** Horário marcado: o `1H` observado só vale como início do jogo até 30 min depois dele. */
   startsAt?: Date | null;
   /**
@@ -209,7 +223,14 @@ const oneOf =
 /** O valor aceito por parâmetro: valor fora disso deixa a regra sem suporte (inativa), em vez de contar errado. */
 const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
   team: oneOf('any', 'favorite', 'opponent'),
+  // `race.result` (#1742): lista de sessões que contam; sem o parâmetro, só a corrida
+  session: (v) =>
+    Array.isArray(v) && v.length > 0 && v.every((x) => (RACE_SESSIONS as readonly unknown[]).includes(x)),
   in_extra: isBool,
+  // `fight.result` (#1703): terminou antes do limite; no último round programado; luta de 3 ou de 5 rounds
+  finish: (v) => v === true,
+  last_round: (v) => v === true,
+  scheduled_rounds: (v) => v === 3 || v === 5,
   min_minute: isNum,
   max_minute: isNum,
   period: oneOf('1H', '2H', 'ET'),

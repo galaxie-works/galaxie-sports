@@ -13,6 +13,7 @@ Conferido contra o código da `main` em 16/11/2026 (`packages/db/src/schema/core
 | `event.id` | uuid | |
 | `event.sport` | texto | `football`, `basketball`, `nba`, `american-football`, `baseball`, `hockey`, `volleyball`, `handball`, `rugby`, `afl`, `formula-1`, `mma` |
 | `event.competition.id`, `event.competition.type` | uuid, texto | `type`: `league`, `cup`, `tournament` |
+| `event.competition.name` | texto | nome da competição no fornecedor (`core.competition.name`). Dá `where.gender` (feminina pela marca no nome: "Women", "Femenina", "Frauen", "LBF W", "FA WSL") e `where.format` no rugby (sevens: "Sevens", "7's"; o resto é XV), #1703 |
 | `event.competition.country` | texto | país da competição (`core.competition.country_code`, ISO 2; nulo em continental e mundial), para `count.distinct` por país |
 | `event.stage.kind` | texto | fase canônica (`core.stage.kind`): `regular`, `group`, `round_of_16`, `quarter_final`, `semi_final`, `final`, `race_weekend`… **(correção: era `event.stage.name`, que é o nome traduzido; a regra usa o `kind`)** |
 | `event.stage.round` | int ou null | número da rodada, tirado do rótulo do fornecedor da fase (`Regular Season - 12` → 12; `core.stage.provider_label`, `football_fixture.round`), para `count.streak` por rodada |
@@ -93,6 +94,8 @@ A linguagem de regras de hoje ([linguagem.md](linguagem.md)) **não** tem fato s
 
 Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`), corrida com muitos classificados, número de pit stops do vencedor. **Volta mais rápida não chega ao motor** (`proposed.race.detail.fastest_lap`). O piloto do coração está no Perfil (`fan.favorite_person_id`, #1286).
 
+Cada sessão do GP é um jogo de F1. O tipo dela vem em `race.summary.type` (`core.sport_event_detail.summary.type` do kind `race`: "1st Practice", "Qualifying", "Sprint Shootout", "Sprint", "Race"), normalizado para `practice`, `qualifying`, `sprint_qualifying`, `sprint` e `race`. É o que lê `where.session` (#1679) e o `session` do `race.result`, que sem o parâmetro conta só a corrida (#1742).
+
 ## 5. MMA: `fight.detail.result`
 
 ```json
@@ -100,6 +103,8 @@ Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`
 ```
 
 `won_type`: `KO/TKO`, `Submission`, `Decision` (unânime/dividida conforme o fornecedor). Na regra: `ko_tko`, `submission`, `decision`. Dá: nocaute ou finalização no 1º round, luta que foi para a decisão, fim até o minuto X do round Y. O lutador do coração está no Perfil (`fan.favorite_person_id`, #1286).
+
+O fornecedor não manda os rounds programados. No UFC, a luta principal da noite e a de cinturão têm 5 rounds, as outras 3. `fight.summary.is_main` marca o card principal inteiro, não a luta principal: a principal é a do card principal cujos dois sobrenomes (`fight.summary.fighters`) estão no nome do card (`event.stage.name`, "UFC 300: Pereira vs. Hill"), a mesma regra do bloco `fight.main_event` da API. Sem `is_main`, sem o nome do card ou sem os nomes dos lutadores, os parâmetros `scheduled_rounds` e `last_round` não contam, salvo luta de cinturão (#1703). Luta de cinturão fora da principal só sai certa se a categoria (`fight.summary.category`) trouxer "Title".
 
 ## 6. O que vem do torcedor e do programa
 
@@ -122,4 +127,4 @@ Use exatamente os caminhos acima, por exemplo:
 "requires_data": ["event.incidents.type=goal", "event.incidents.minute", "event.incidents.extra", "fan.presence", "fan.favorite_team_id"]
 ```
 
-Prefixos aceitos pelo validador: `event.`, `football.detail.`, `race.detail.`, `fight.detail.`, `fan.`, `program.time_zone`, `proposed.`. Qualquer `proposed.` obriga `active: false`. Antes de importar em produção, cada caminho é mapeado para a base e conferido contra jogos reais; o que não bater volta para ajuste.
+Prefixos aceitos pelo validador: `event.`, `football.detail.`, `race.detail.`, `race.summary.`, `fight.detail.`, `fight.summary.`, `fan.`, `program.time_zone`, `proposed.`. Qualquer `proposed.` obriga `active: false`. Antes de importar em produção, cada caminho é mapeado para a base e conferido contra jogos reais; o que não bater volta para ajuste.

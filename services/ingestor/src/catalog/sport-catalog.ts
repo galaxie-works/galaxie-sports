@@ -264,7 +264,7 @@ function competitionFrom(
     name,
     labels: (cfg?.labels as I18nText | undefined) ?? null,
     countryCode: sportCountryCode(country),
-    type,
+    type: cfg?.national_teams && type === 'cup' ? 'tournament' : type,
     tier: cfg?.tier ?? 3,
     livePriority: cfg?.live_priority ?? 'none',
     prestige: cfg?.prestige ?? 0,
@@ -644,7 +644,9 @@ export function checkSportCatalog(
     if (row.name !== c.name) diffs.push(`nome "${row.name}" ≠ "${c.name}"`);
     const country = countryName.get(row.countryCode) ?? row.countryCode;
     if (country !== c.country) diffs.push(`país "${country}" ≠ "${c.country}"`);
-    if (row.type !== c.type) diffs.push(`tipo "${row.type}" ≠ "${c.type}"`);
+    // copa de seleções vira `tournament` na base (#1681); o fornecedor continua mandando `cup`
+    const providerType = row.type === 'tournament' ? 'cup' : row.type;
+    if (providerType !== c.type) diffs.push(`tipo "${providerType}" ≠ "${c.type}"`);
     const currentSeason = row.seasons.find((s) => s.current)?.year;
     return diffs.length
       ? {
