@@ -1,4 +1,6 @@
 import * as z from 'zod';
+import { CommunityPollList, CommunityPollResponse } from './community-polls.js';
+
 import { FanLedger, FanMe, FanTokenResponse, FanWallet } from './fans.js';
 import { FanAppealResponse, FanBlocks, FanSanctions, ModerationReportResponse } from './moderation.js';
 import { EventPresence, FanPresenceResponse } from './presence.js';
@@ -51,7 +53,15 @@ import { CompetitionChampions } from './champions.js';
 import { CompetitionLeaders } from './leaders.js';
 import { EventSidelined, TeamSidelined } from './sidelined.js';
 import { Competition, CompetitionSummary, Country, Sport, Standings, Venue } from './catalog.js';
-import { ChatFeed } from './chat.js';
+import {
+  ChatConfig,
+  ChatFeed,
+  ChatGuidelines,
+  ChatMessageResponse,
+  ChatReactionResponse,
+  ChatRoom,
+  ChatSponsor,
+} from './chat.js';
 import {
   CommunityBracketContest,
   CommunityBracketContestList,
@@ -78,7 +88,25 @@ import {
   TeamSummary,
 } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
-import { FanCollections, FanCosmetics, FanEquippedCosmetics, FanPublicProfile, FanShowcase } from './game.js';
+import {
+  AchievementCatalog,
+  AchievementEarners,
+  CampaignRegulation,
+  Campaigns,
+  FanAchievements,
+  FanCards,
+  FanCollections,
+  FanCosmetics,
+  FanEquippedCosmetics,
+  FanGameSummary,
+  FanPrizes,
+  FanPublicProfile,
+  FanShowcase,
+  MyRanking,
+  OpenPredictions,
+  Ranking,
+  SavedPredictions,
+} from './game.js';
 import { CountryCompetitions, CountryDetail, Navigation } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
@@ -889,7 +917,342 @@ const channelListBase = {
   confirmed_matches: [],
 };
 
+// ─── gamificação ─────────────────────────────────────────────────────────────────────────────────
+
+const ACH_ID = '01a17600-0000-7000-8000-000000000001';
+const CAMPAIGN_ID = '01a17610-0000-7000-8000-000000000001';
+const fanAchievement = {
+  achievement_id: ACH_ID,
+  season: '2026',
+  count: 12,
+  steps: 2,
+  next_threshold: 20,
+  rarity: 0.18,
+};
+const fanCard = {
+  card_key: 'football.loyalty.favorite_games.2',
+  achievement_id: ACH_ID,
+  season: '2026',
+  step: 2,
+  granted_at: '2026-11-22T23:58:00.000Z',
+};
+const level4 = { level: 4, min_points: 1500, next_min_points: 2500 };
+const exactScore = {
+  kind: 'exact_score' as const,
+  value: { kind: 'exact_score' as const, home: 2, away: 1 },
+  state: 'open' as const,
+  points: 0,
+  full_hit: false,
+};
+
+// ─── chat ao vivo e enquetes ─────────────────────────────────────────────────────────────────────
+
+const ROOM_ID = '01a17700-0000-7000-8000-000000000001';
+const fanAuthor = { profile_id: FAN_ID, nickname: 'verdao_92', avatar_url: fanMe.data.avatar_url };
+const chatMessage = {
+  id: '01a17710-0000-7000-8000-000000000001',
+  body: 'Vamos, Verdão! Hoje é dia!',
+  author: fanAuthor,
+  created_at: '2026-11-29T21:58:00.000Z',
+};
+const roomPoll = {
+  id: '01a17720-0000-7000-8000-000000000001',
+  scope: 'room' as const,
+  community_id: null,
+  fixture_id: ID.event2,
+  kind: 'free' as const,
+  question: null,
+  auto_kind: 'first_scorer' as const,
+  question_i18n: {
+    'pt-BR': 'Quem marca o primeiro gol?',
+    es: '¿Quién marca el primer gol?',
+    en: 'Who scores the first goal?',
+  },
+  open: true,
+  closes_at: '2026-11-29T22:45:00.000Z',
+  total_votes: 812,
+  my_option_id: null,
+  options: [
+    {
+      id: '01a17730-0000-7000-8000-000000000001',
+      label: null,
+      person: { id: ID.veiga, name: 'Raphael Veiga' },
+      team: null,
+      votes: 503,
+      share: 0.62,
+    },
+    {
+      id: '01a17730-0000-7000-8000-000000000002',
+      label: null,
+      person: { id: pedroP.id, name: 'Pedro' },
+      team: null,
+      votes: 309,
+      share: 0.38,
+    },
+  ],
+  created_at: '2026-11-29T21:00:00.000Z',
+};
+const chatRoom = {
+  data: {
+    room_id: ROOM_ID,
+    fixture_id: ID.event2,
+    state: 'open' as const,
+    opens_at: '2026-11-29T21:00:00.000Z',
+    closes_at: '2026-11-30T00:30:00.000Z',
+    settings: { slow_mode_seconds: 5, strictness: 'standard' as const, max_chars: 280 },
+    messages: [chatMessage],
+    pinned: null,
+    reactions: { fire: 1204, clap: 380 },
+    game_messages: [
+      {
+        id: '01a17740-0000-7000-8000-000000000001',
+        kind: 'goal' as const,
+        minute: 23,
+        extra: null,
+        team: { id: ID.palmeiras, name: 'Palmeiras', crest_url: teamLogo(ID.palmeiras) },
+        player: 'Raphael Veiga',
+        score: { home: 1, away: 0 },
+        cancelled: false,
+        text: {
+          'pt-BR': "GOL do Palmeiras! Raphael Veiga, aos 23'.",
+          es: "¡GOL de Palmeiras! Raphael Veiga, a los 23'.",
+          en: "GOAL for Palmeiras! Raphael Veiga, 23'.",
+        },
+        created_at: '2026-11-29T22:24:00.000Z',
+        updated_at: '2026-11-29T22:24:00.000Z',
+      },
+    ],
+  },
+};
+const chatConfig = {
+  data: {
+    open_before_minutes: 60,
+    close_after_minutes: 30,
+    slow_mode_seconds: 5,
+    strictness: 'standard' as const,
+    event_kinds: [
+      'kickoff' as const,
+      'goal' as const,
+      'red_card' as const,
+      'half_time' as const,
+      'full_time' as const,
+    ],
+    flood_max_per_minute: 10,
+    flood_block_seconds: 180,
+    auto_polls: true,
+    custom: [],
+  },
+};
+const chatSponsor = {
+  data: {
+    scope: 'competition' as const,
+    sponsor: {
+      id: '01a17750-0000-7000-8000-000000000001',
+      name: 'Example Sponsor',
+      link_url: 'https://sponsor.example.com',
+      logo_light_url: `${ASSETS}/sponsors/example-light.svg`,
+      logo_dark_url: `${ASSETS}/sponsors/example-dark.svg`,
+    },
+    pinned_text: 'This room is presented by Example Sponsor.',
+    brand_color: '#0057b8',
+  },
+};
+
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
+  'GET /v1/chat/config': ex(ChatConfig, chatConfig),
+  'PUT /v1/chat/config': ex(ChatConfig, chatConfig),
+  'GET /v1/chat/guidelines': ex(ChatGuidelines, {
+    data: {
+      version: 1,
+      accepted_version: null,
+      title: 'How the chat works',
+      intro:
+        'The chat is for cheering together. Teasing the rival is part of the game. Insulting people is not.',
+      not_allowed_title: 'Not allowed here:',
+      not_allowed: [
+        'insulting anyone for their race, origin, religion, gender, sexual orientation, disability or any other trait',
+        'threatening, harassing or humiliating another person',
+        'betting, odds or sportsbook ads',
+      ],
+      who_writes:
+        "Only people aged 18 or over can write. If you are 13 to 17, you can read and react. Children under 13 can't join.",
+      consequences:
+        'If you break a rule, your message may be blocked or removed, and you may be paused from writing for a while, suspended or banned. You can see penalties and ask for a review from your Profile.',
+      report:
+        'Saw something wrong? Tap "Report" on the message. Racism, threats and anything involving children are handled first.',
+      accept: 'I have read and accept',
+    },
+  }),
+  'GET /v1/chat/rooms/{fixtureId}': ex(ChatRoom, chatRoom),
+  'PATCH /v1/chat/rooms/{fixtureId}': ex(ChatRoom, chatRoom),
+  'GET /v1/chat/rooms/{fixtureId}/sponsor': ex(ChatSponsor, chatSponsor),
+  'GET /v1/chat/rooms/{fixtureId}/sponsor/me': ex(ChatSponsor, chatSponsor),
+  'POST /v1/chat/rooms/{fixtureId}/messages': ex(ChatMessageResponse, {
+    data: { ...chatMessage, status: 'published' },
+  }),
+  'POST /v1/chat/rooms/{fixtureId}/reactions': ex(ChatReactionResponse, { data: { accepted: true } }),
+  'GET /v1/chat/rooms/{fixtureId}/polls': ex(CommunityPollList, { data: [roomPoll], next: null }),
+  'GET /v1/polls/{pollId}': ex(CommunityPollResponse, { data: roomPoll }),
+  'POST /v1/polls': ex(CommunityPollResponse, {
+    data: {
+      ...roomPoll,
+      total_votes: 0,
+      options: roomPoll.options.map((o) => ({ ...o, votes: 0, share: 0 })),
+    },
+  }),
+  'PATCH /v1/polls/{pollId}': ex(CommunityPollResponse, { data: { ...roomPoll, open: false } }),
+  'POST /v1/polls/{pollId}/votes': ex(CommunityPollResponse, {
+    data: { ...roomPoll, total_votes: 813, my_option_id: roomPoll.options[0]!.id },
+  }),
+  'GET /v1/achievements': ex(AchievementCatalog, {
+    data: {
+      program_country: 'BR',
+      achievements: [
+        {
+          id: ACH_ID,
+          sport: 'football',
+          category: 'participation',
+          family: 'loyalty',
+          stepped: true,
+          seasonal: true,
+          name: { pt: 'Fiel ao time', es: 'Fiel al equipo', en: 'Faithful fan' },
+          description: {
+            pt: 'Assista aos jogos do seu time do coração.',
+            es: 'Mira los partidos de tu equipo.',
+            en: "Watch your favorite team's matches.",
+          },
+          steps: [
+            { step: 1, threshold: 5, card_key: 'football.loyalty.favorite_games.1' },
+            { step: 2, threshold: 10, card_key: 'football.loyalty.favorite_games.2' },
+            { step: 3, threshold: 20, card_key: 'football.loyalty.favorite_games.3' },
+          ],
+        },
+      ],
+    },
+  }),
+  'GET /v1/achievements/{achievementId}/earners': ex(AchievementEarners, {
+    data: {
+      achievement_id: ACH_ID,
+      season: '2026',
+      total: 214,
+      earners: [{ profile_id: FAN_ID, nickname: 'verdao_92', avatar_url: fanMe.data.avatar_url, step: 2 }],
+    },
+  }),
+  'GET /v1/fans/me/achievements': ex(FanAchievements, {
+    data: { program_country: 'BR', achievements: [fanAchievement] },
+  }),
+  'GET /v1/fans/me/cards': ex(FanCards, { data: { program_country: 'BR', cards: [fanCard] } }),
+  'GET /v1/fans/me/prizes': ex(FanPrizes, {
+    data: {
+      program_country: 'BR',
+      prizes: [
+        {
+          award_id: '01a17620-0000-7000-8000-000000000001',
+          campaign_id: CAMPAIGN_ID,
+          campaign_title: { pt: 'Ranking de novembro', en: 'November ranking' },
+          prize_id: '01a17630-0000-7000-8000-000000000001',
+          kind: 'physical',
+          name: { pt: 'Camisa oficial autografada', en: 'Signed official jersey' },
+          status: 'awarded',
+          position: 1,
+          awarded_at: '2026-12-01T03:10:00.000Z',
+          code: null,
+        },
+      ],
+    },
+  }),
+  'GET /v1/rankings/{period}': ex(Ranking, {
+    data: {
+      period: '2026-11',
+      program_country: 'BR',
+      entries: [
+        { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
+        {
+          position: 2,
+          profile_id: '01a17500-0000-7000-8000-000000000002',
+          nickname: 'mengao_10',
+          points: 1795,
+          full_hits: 8,
+        },
+      ],
+    },
+  }),
+  'GET /v1/rankings/{period}/me': ex(MyRanking, {
+    data: { period: '2026-11', program_country: 'BR', position: 1, points: 1840, full_hits: 9 },
+  }),
+  'GET /v1/predictions/open': ex(OpenPredictions, {
+    data: {
+      event_id: ID.event2,
+      sport: 'football',
+      lock_at: '2026-11-29T22:00:00.000Z',
+      open: true,
+      kinds: ['exact_score', 'winner', 'quantity'],
+      floors: { corners: 8, cards: 3 },
+      predictions: [exactScore],
+      server_time: '2026-11-29T18:00:00.000Z',
+    },
+  }),
+  'PUT /v1/predictions/{eventId}': ex(SavedPredictions, {
+    data: { event_id: ID.event2, predictions: [exactScore] },
+  }),
+  'GET /v1/fans/{externalAccountId}/profiles/{externalProfileId}/game': ex(FanGameSummary, {
+    data: {
+      profile_id: FAN_ID,
+      program_country: 'BR',
+      points: 1840,
+      balance: 1840,
+      level: level4,
+      achievements: [fanAchievement],
+      cards: [fanCard],
+    },
+  }),
+  'GET /v1/campaigns': ex(Campaigns, {
+    data: {
+      program_country: 'BR',
+      time_zone: 'America/Sao_Paulo',
+      campaigns: [
+        {
+          id: CAMPAIGN_ID,
+          status: 'published',
+          basis: 'ranking_month',
+          period: '2026-11',
+          starts_at: '2026-11-01T03:00:00.000Z',
+          ends_at: '2026-12-01T03:00:00.000Z',
+          title: { pt: 'Ranking de novembro', en: 'November ranking' },
+          description: {
+            pt: 'Os 3 primeiros do mês ganham prêmios.',
+            en: 'The top 3 of the month win prizes.',
+          },
+          currency: 'BRL',
+          sponsor_id: null,
+          prizes: [
+            {
+              id: '01a17630-0000-7000-8000-000000000001',
+              kind: 'physical',
+              name: { pt: 'Camisa oficial autografada', en: 'Signed official jersey' },
+              description: { pt: 'Entregue pelo clube.', en: 'Delivered by the club.' },
+              unit_value: 500,
+              trigger: 'rank',
+              rank_from: 1,
+              rank_to: 1,
+              level: null,
+              achievement_id: null,
+              step: null,
+              quantity: 1,
+            },
+          ],
+        },
+      ],
+    },
+  }),
+  'GET /v1/campaigns/{campaignId}/regulation': ex(CampaignRegulation, {
+    data: {
+      campaign_id: CAMPAIGN_ID,
+      version: 1,
+      locale: 'pt',
+      body: '# Regulamento\n\n1. Participam torcedores maiores de 18 anos com Perfil no Brasil.\n2. …',
+    },
+  }),
   'PUT /v1/channel-list': ex(ChannelListUpload, { ...channelListBase, duplicates: 0, truncated: 0 }),
   'POST /v1/channel-list/reprocess': ex(ChannelList, channelListBase),
   'POST /v1/channel-list/confirm': ex(ChannelList, {
