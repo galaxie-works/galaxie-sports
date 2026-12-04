@@ -359,10 +359,16 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
         (r) => `${r.tenantId}:${r.eventId}`,
       );
     expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
+    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner
+    const [last] = await db.execute<{ at: string }>(sql`
+      select max(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
+       where r.tenant_id = ${tenantId} and r.event_id = ${fixture}`);
+    const playedAt = new Date(last!.at);
     await db.insert(chatGameMessage).values([
       {
         eventId: fixture,
         sourceKey: 'incident:gol',
+        createdAt: playedAt,
         kind: 'goal',
         data: {
           minute: 23,
@@ -376,6 +382,7 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
       {
         eventId: fixture,
         sourceKey: 'incident:anulado',
+        createdAt: playedAt,
         kind: 'goal',
         data: {
           minute: 24,
