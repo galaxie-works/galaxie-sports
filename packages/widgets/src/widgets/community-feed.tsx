@@ -30,7 +30,7 @@ export interface CommunityFeedProps {
   showComposer?: boolean | undefined;
 }
 
-type AnchorType = 'sport' | 'competition' | 'team' | 'person';
+type AnchorType = 'sport' | 'competition' | 'participant' | 'person';
 
 interface Community {
   id: string;
@@ -118,7 +118,7 @@ function autoText(post: Post, locale: WidgetLocale): string | null {
 
 /** A Âncora pedida pelas props, na ordem: time, atleta, campeonato, esporte. */
 function wantedAnchor(p: CommunityFeedProps): { type: AnchorType; id: string } | null {
-  if (p.teamId) return { type: 'team', id: p.teamId };
+  if (p.teamId) return { type: 'participant', id: p.teamId };
   if (p.personId) return { type: 'person', id: p.personId };
   if (p.competitionId) return { type: 'competition', id: p.competitionId };
   if (p.sport) return { type: 'sport', id: p.sport };

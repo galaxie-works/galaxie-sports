@@ -25,7 +25,7 @@ function fakeApi(opts: { volunteer?: boolean; needsTerms?: boolean } = {}) {
   const community = () => ({
     id: CID,
     name: 'Clube Aurora',
-    anchor: { type: 'team', id: TEAM, sport: 'football' },
+    anchor: { type: 'participant', id: TEAM, sport: 'football' },
     join_mode: 'open',
     members: member ? 2 : 1,
     terms_version: 3,
