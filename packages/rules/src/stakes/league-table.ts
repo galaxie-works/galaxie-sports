@@ -102,6 +102,20 @@ function parallelTable<R extends LeagueTableRow>(
   return { phase, rules, table: [...picked].sort((x, y) => x.rank - y.rank) };
 }
 
+/**
+ * Por que a tabela de antes de um jogo encerrado não sai do placar com este regulamento (null quando sai):
+ * prorrogação, pênaltis e bônus mudam os pontos sem aparecer no placar, e a tabela por aproveitamento não é
+ * a soma de pontos que o recálculo faz. Usada pelos stakes do motor e pelo montador de eventos da API.
+ */
+export function finishedTableBlocker(rules: Pick<CompetitionRules, 'standings'>): string | null {
+  const pr = rules.standings.points;
+  if (pr.overtime || pr.bonus || pr.shootout)
+    return 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)';
+  if (rules.standings.order === 'win_percentage')
+    return 'tabela por aproveitamento: a de antes do jogo não sai da soma de vitórias';
+  return null;
+}
+
 /** Resultado com o rótulo da rodada e o tipo do estágio (`loadLeagueResults`). */
 export interface PhaseResultInput {
   homeId: string;

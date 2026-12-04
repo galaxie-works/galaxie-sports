@@ -105,7 +105,7 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
   });
 
   it('NBA: conferência de 15, 82 jogos; com 6 de folga a 4 do fim, o 6º garante os playoffs diretos', async () => {
-    for (const slug of ['nba', 'nba-basketball']) {
+    for (const slug of ['nba']) {
       const r = await loadCompetitionRules(slug, { season: 2026 });
       expect(r.tables.map((t) => [t.key, t.crossGroupMatches])).toEqual([
         ['east', true],

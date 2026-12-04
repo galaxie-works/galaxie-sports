@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '../config/loader.js';
-import { phaseResults, pickLeagueTable, roundWithin } from './league-table.js';
+import { finishedTableBlocker, phaseResults, pickLeagueTable, roundWithin } from './league-table.js';
 
 /** Linhas de `core.standing`: cada time com os jogos dados, em ordem. */
 const rows = (group: string, teams: readonly string[], played: number) =>
@@ -169,5 +169,15 @@ describe('phaseResults: os jogos que o recálculo soma na fase', () => {
       { id: 'unk', homeId: 'A', awayId: 'B', roundLabel: 'Fecha 3', stageKind: 'group' },
     ];
     expect(phaseResults(ar, clausura, results, table).map((m) => m.id)).toEqual(['cl']);
+  });
+});
+
+describe('finishedTableBlocker: quando a tabela de antes de um jogo encerrado não sai do placar', () => {
+  it('futebol remonta; hóquei (prorrogação), rugby (bônus) e NBA (aproveitamento) não', async () => {
+    expect(finishedTableBlocker(await loadCompetitionRules('premier-league'))).toBeNull();
+    expect(finishedTableBlocker(await loadCompetitionRules('shl'))).toMatch(/prorrogação/);
+    expect(finishedTableBlocker(await loadCompetitionRules('top-14'))).toMatch(/bônus/);
+    for (const slug of ['nba'])
+      expect(finishedTableBlocker(await loadCompetitionRules(slug))).toMatch(/aproveitamento/);
   });
 });

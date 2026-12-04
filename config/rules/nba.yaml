@@ -14,6 +14,9 @@ format: league
 
 standings:
   points: { win: 1, draw: 0, loss: 0, draws: false }
+  # o fornecedor ordena por aproveitamento (times com números diferentes de jogos): jogo encerrado fica sem
+  # tabela de antes/depois, que o motor só remonta somando pontos
+  order: win_percentage
   tie_breakers:
     - drawing_of_lots
 
