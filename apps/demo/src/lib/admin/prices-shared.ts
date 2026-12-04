@@ -4,8 +4,11 @@
  */
 import type { PriceInterval } from '@galaxie/db/schema';
 
-/** O que esta tela cadastra: o plano da marca e a faixa de capacidade da organização, por mês ou por ano. */
-export const PRICE_FORM_KINDS = ['plan', 'capacity'] as const;
+/**
+ * O que esta tela cadastra: o plano da marca, a faixa de capacidade da organização e os pacotes de cobertura
+ * (`addon`, chave `coverage.<pacote>`, #1763), por mês ou por ano.
+ */
+export const PRICE_FORM_KINDS = ['plan', 'capacity', 'addon'] as const;
 export type PriceFormKind = (typeof PRICE_FORM_KINDS)[number];
 export const PRICE_FORM_INTERVALS = ['month', 'year'] as const satisfies readonly PriceInterval[];
 export const PRICE_FORM_CURRENCIES = ['usd', 'brl'] as const;

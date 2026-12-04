@@ -19,6 +19,8 @@ const PHASE_RANK: Readonly<Record<StageKind, number>> = {
   semi_final: 11,
   third_place: 12,
   final: 13,
+  cup_final: 2,
+  bowl: 4,
   race_weekend: 2,
   fight_card: 2,
 };

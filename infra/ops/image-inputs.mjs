@@ -41,7 +41,7 @@ export const IMAGES = {
   api: { roots: ['@galaxie/api'], external: ['config', 'data/knowledge', ...SELFHEAL] },
   demo: {
     roots: ['@galaxie/demo'],
-    external: ['config/broadcast-rights', 'config/broadcasters', 'config/catalog', ...SELFHEAL],
+    external: ['config/broadcast-rights', 'config/broadcasters', 'config/catalog', 'config/geo', ...SELFHEAL],
   },
   ingestor: {
     roots: ['@galaxie/ingestor', '@galaxie/ai-agents'],

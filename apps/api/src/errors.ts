@@ -126,6 +126,13 @@ export const problems = {
     new ProblemError(403, 'MODULE_NOT_IN_PLAN', `Plan does not include sport ${sport}`),
   marketNotInPlan: (market: string) =>
     new ProblemError(403, 'MARKET_NOT_IN_PLAN', `Plan does not include market ${market}`),
+  /** Competição fora da cobertura contratada (pacotes de país, região e esporte, #1763). */
+  competitionNotInPlan: (competition: string) =>
+    new ProblemError(
+      403,
+      'COMPETITION_NOT_IN_PLAN',
+      `Plan coverage does not include competition ${competition}`,
+    ),
   originNotAllowed: (origin: string | undefined) =>
     new ProblemError(
       403,
