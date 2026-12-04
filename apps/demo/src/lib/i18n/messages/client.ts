@@ -177,6 +177,36 @@ export default defineMessages(
         endsAt: 'Cancelada: termina em {date}',
         galaxie: 'A organização da Galaxie não assina planos.',
         alreadySubscribed: 'A organização já tem assinatura. Use Gerenciar cobrança.',
+        change: {
+          title: 'Trocar plano ou faixa',
+          hint: 'Subir vale na hora, com a diferença proporcional cobrada no cartão. Descer vale no fim do ciclo pago.',
+          scheduled:
+            'Troca agendada para {date}: {plan}, faixa {tier}, {cycle}. Para desfazer, escolha o que está assinado hoje e confirme.',
+          effectiveAt: 'Vale a partir de {date}. Até lá, segue o plano atual, sem cobrança extra.',
+          undo: 'Desfaz a troca agendada. Nada é cobrado.',
+          doneScheduled: 'Troca agendada para {date}.',
+          doneCanceled: 'Troca agendada desfeita.',
+          plan: 'Plano',
+          capacity: 'Faixa de capacidade',
+          interval: 'Ciclo',
+          tier: '{tier} · até {views} visualizações/mês',
+          preview: 'Ver valores',
+          newTotal: 'Novo valor: {price}',
+          dueNow: 'Cobrado agora (proporcional ao que falta do ciclo): {price}',
+          creditNow: 'Crédito na próxima fatura: {price}',
+          capacityWarning:
+            'Acima da faixa, o excedente é cobrado por mil visualizações. O widget nunca é desligado.',
+          confirm: 'Confirmar troca',
+          done: 'Troca feita. Os novos direitos aparecem em alguns segundos.',
+          errors: {
+            no_subscription: 'A organização não tem assinatura ativa.',
+            other_brand: 'A assinatura da organização é de outra marca. Fale com o time da Galaxie.',
+            unchanged: 'A assinatura já está nesse plano, faixa e ciclo.',
+            not_paying: 'Regularize o pagamento em Gerenciar cobrança antes de trocar.',
+            payment_failed:
+              'O cartão recusou a cobrança. Nada mudou: atualize o cartão em Gerenciar cobrança.',
+          },
+        },
         status: {
           incomplete: 'Aguardando pagamento',
           incomplete_expired: 'Pagamento não concluído',
@@ -1342,6 +1372,37 @@ export default defineMessages(
           endsAt: 'Cancelled: ends on {date}',
           galaxie: 'The Galaxie organization does not subscribe to plans.',
           alreadySubscribed: 'The organization already has a subscription. Use Manage billing.',
+          change: {
+            title: 'Change plan or tier',
+            hint: 'Upgrades apply right away, with the prorated difference charged to the card. Downgrades apply at the end of the paid cycle.',
+            scheduled:
+              'Change scheduled for {date}: {plan}, tier {tier}, {cycle}. To undo it, pick what you have today and confirm.',
+            effectiveAt: 'Applies from {date}. Until then, the current plan stays, with no extra charge.',
+            undo: 'Undoes the scheduled change. Nothing is charged.',
+            doneScheduled: 'Change scheduled for {date}.',
+            doneCanceled: 'Scheduled change undone.',
+            plan: 'Plan',
+            capacity: 'Capacity tier',
+            interval: 'Cycle',
+            tier: '{tier} · up to {views} views/month',
+            preview: 'See prices',
+            newTotal: 'New price: {price}',
+            dueNow: 'Charged now (prorated for the rest of the cycle): {price}',
+            creditNow: 'Credit on the next invoice: {price}',
+            capacityWarning:
+              'Above the tier, overage is billed per thousand views. The widget is never turned off.',
+            confirm: 'Confirm change',
+            done: 'Change done. The new entitlements show up in a few seconds.',
+            errors: {
+              no_subscription: 'The organization has no active subscription.',
+              other_brand:
+                "The organization's subscription belongs to another brand. Talk to the Galaxie team.",
+              unchanged: 'The subscription is already on this plan, tier and cycle.',
+              not_paying: 'Settle the payment in Manage billing before changing.',
+              payment_failed:
+                'The card declined the charge. Nothing changed: update the card in Manage billing.',
+            },
+          },
           status: {
             incomplete: 'Awaiting payment',
             incomplete_expired: 'Payment not completed',
@@ -2514,6 +2575,37 @@ export default defineMessages(
           endsAt: 'Cancelada: termina el {date}',
           galaxie: 'La organización de Galaxie no suscribe planes.',
           alreadySubscribed: 'La organización ya tiene suscripción. Usá Gestionar cobro.',
+          change: {
+            title: 'Cambiar plan o franja',
+            hint: 'Subir vale en el momento, con la diferencia proporcional cobrada en la tarjeta. Bajar vale al final del ciclo pagado.',
+            scheduled:
+              'Cambio agendado para el {date}: {plan}, franja {tier}, {cycle}. Para deshacerlo, elegí lo que tenés hoy y confirmá.',
+            effectiveAt: 'Vale a partir del {date}. Hasta entonces sigue el plan actual, sin cobro extra.',
+            undo: 'Deshace el cambio agendado. No se cobra nada.',
+            doneScheduled: 'Cambio agendado para el {date}.',
+            doneCanceled: 'Cambio agendado deshecho.',
+            plan: 'Plan',
+            capacity: 'Franja de capacidad',
+            interval: 'Ciclo',
+            tier: '{tier} · hasta {views} visualizaciones/mes',
+            preview: 'Ver valores',
+            newTotal: 'Nuevo valor: {price}',
+            dueNow: 'Cobrado ahora (proporcional a lo que falta del ciclo): {price}',
+            creditNow: 'Crédito en la próxima factura: {price}',
+            capacityWarning:
+              'Por encima de la franja, el excedente se cobra por mil visualizaciones. El widget nunca se apaga.',
+            confirm: 'Confirmar cambio',
+            done: 'Cambio hecho. Los nuevos derechos aparecen en unos segundos.',
+            errors: {
+              no_subscription: 'La organización no tiene suscripción activa.',
+              other_brand:
+                'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
+              unchanged: 'La suscripción ya está en ese plan, franja y ciclo.',
+              not_paying: 'Regularizá el pago en Gestionar cobro antes de cambiar.',
+              payment_failed:
+                'La tarjeta rechazó el cobro. No cambió nada: actualizá la tarjeta en Gestionar cobro.',
+            },
+          },
           status: {
             incomplete: 'Esperando el pago',
             incomplete_expired: 'Pago no completado',

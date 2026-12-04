@@ -204,7 +204,12 @@ export interface SubscriptionCheckoutInput {
 
 /** Corpo do Checkout em modo assinatura (separado para o teste). */
 export function subscriptionCheckoutForm(
-  input: SubscriptionCheckoutInput & { customerId: string; plan: string; stripePriceIds: string[] },
+  input: SubscriptionCheckoutInput & {
+    customerId: string;
+    plan: string;
+    capacityTier: string;
+    stripePriceIds: string[];
+  },
 ): URLSearchParams {
   const form = new URLSearchParams();
   form.set('mode', 'subscription');
@@ -221,6 +226,7 @@ export function subscriptionCheckoutForm(
     organization_id: input.organizationId,
     tenant_id: input.tenantId,
     plan: input.plan,
+    capacity_tier: input.capacityTier,
     requested_by: input.requestedBy,
   })) {
     form.set(`metadata[${k}]`, v);
@@ -262,7 +268,13 @@ export async function startSubscriptionCheckout(
     stripePriceIds.push(await ensureStripePrice(db, secretKey, line.price, name(line), options.fetchImpl));
   const customerId = await ensureStripeCustomer(db, secretKey, org, input.email, options.fetchImpl);
   const session = await stripeCall<{ id: string; url: string }>(secretKey, 'POST', '/checkout/sessions', {
-    body: subscriptionCheckoutForm({ ...input, customerId, plan, stripePriceIds }),
+    body: subscriptionCheckoutForm({
+      ...input,
+      customerId,
+      plan,
+      capacityTier: org.capacityTier,
+      stripePriceIds,
+    }),
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   });
   return { id: session.id, url: session.url, quote };
