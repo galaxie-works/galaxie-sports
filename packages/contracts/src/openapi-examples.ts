@@ -690,7 +690,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/broadcasters/{id}': ex(Broadcaster, espn),
   'POST /v1/stream/token': ex(StreamToken, {
     data: {
-      token: 'gst_eyJ2IjoxLCJ0IjoiMDFhMTVmIn0.Zm9vYmFy',
+      token: 'gst_eyJ2IjoxLCJ0Ijoi….Zm9v',
       expires_at: '2026-11-22T19:05:00.000Z',
       expires_in: 300,
     },
