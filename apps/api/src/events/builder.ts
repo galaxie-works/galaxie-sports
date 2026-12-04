@@ -35,6 +35,7 @@ import {
   localizeStake,
   pickGroupTable,
   phaseResults,
+  finishedTableBlocker,
   pickLeagueTable,
   prepareFinishedLeagueMatch,
   roundWithin,
@@ -741,7 +742,8 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
         homeId &&
         awayId &&
         r.st?.id &&
-        e.seasonId
+        e.seasonId &&
+        !finishedTableBlocker(leagueRules)
       ) {
         // encerrado: o que estava em jogo (tabela de antes) e o que o resultado mudou (tabela de depois)
         const inTable = new Set(table.map((s) => s.participantId));

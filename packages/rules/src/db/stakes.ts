@@ -21,7 +21,7 @@ import { finishedLeagueMatchStakes, leagueInputOf, prepareFinishedLeagueMatch } 
 import { salienceStanding, type SalienceStanding } from '../stakes/salience.js';
 import type { MatchResult } from '../standings/types.js';
 import { knockoutSeed } from '../standings/tables.js';
-import { phaseResults, pickLeagueTable, roundWithin } from '../stakes/league-table.js';
+import { finishedTableBlocker, phaseResults, pickLeagueTable, roundWithin } from '../stakes/league-table.js';
 import { titleChaseSides, titleChaseStakes } from '../stakes/titles.js';
 
 /**
@@ -422,13 +422,8 @@ async function leagueContext(
     return { stakes: [], rules, reason: `tabela incompleta (${table.length} de ${league.teams} times)` };
   if (isFinishedWithScore(core)) {
     // prorrogação e bônus mudam os pontos de um jogo sem aparecer no placar: a tabela de antes não sai dele
-    const pr = rules.standings.points;
-    if (pr.overtime || pr.bonus || pr.shootout)
-      return {
-        stakes: [],
-        rules,
-        reason: 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)',
-      };
+    const blocker = finishedTableBlocker(rules);
+    if (blocker) return { stakes: [], rules, reason: blocker };
     return finishedLeagueContext(db, core, rules, table, options, phase, all);
   }
   const input: LeagueTeamInput[] = table.map((r) => ({

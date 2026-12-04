@@ -65,7 +65,15 @@ export interface StandingsRules {
   h2hReapply: boolean;
   /** Pontos disciplinares por cartão para o critério `fair_play` (menor é melhor). */
   fairPlay: { yellow: number; red: number };
+  /**
+   * Como a tabela do fornecedor ordena: pela soma de pontos (padrão) ou pelo aproveitamento (NBA, com times
+   * em números diferentes de jogos). Com aproveitamento, a tabela de antes de um jogo não sai da soma.
+   */
+  order: StandingsOrder;
 }
+
+export const STANDINGS_ORDERS = ['points', 'win_percentage'] as const;
+export type StandingsOrder = (typeof STANDINGS_ORDERS)[number];
 
 export const ZONE_KINDS = [
   'qualification',
