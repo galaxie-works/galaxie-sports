@@ -114,7 +114,11 @@ function streamToken() {
 /** Conexão: abre o SSE, mede o `ready` e a entrega das mudanças; fecha em STREAM_MINUTES e reconecta. */
 export function stream() {
   const token = streamToken();
-  if (!token) return void sleep(3);
+  if (!token) {
+    // token recusado também é abertura que falhou: sem isto, falhas do token sumiriam do stream_opened
+    streamOpened.add(false);
+    return void sleep(3);
+  }
   const sports = encodeURIComponent(SPORTS.join(','));
   const started = Date.now();
   let ready = false;
