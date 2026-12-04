@@ -578,6 +578,14 @@ export const GuardianConsentView = z
                 .int()
                 .min(0)
                 .meta({ description: 'Predictions made in the last 7 days.' }),
+              reports_received_30d: z.number().int().min(0).meta({
+                description: 'Reports other fans made against the teen or their content in the last 30 days.',
+              }),
+              reports_made_30d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Reports the teen made in the last 30 days.' }),
               active_sanctions: z
                 .number()
                 .int()
@@ -586,6 +594,16 @@ export const GuardianConsentView = z
                   description:
                     'Moderation sanctions in force now (chat or community restrictions), including ones on the ' +
                     'whole account.',
+                }),
+              used_minutes_today: z
+                .number()
+                .int()
+                .min(0)
+                .nullable()
+                .meta({
+                  description:
+                    'Minutes with activity today, counted against the daily limit. `null` without a daily limit or ' +
+                    'when the count is temporarily unavailable.',
                 }),
             })
             .meta({

@@ -141,6 +141,10 @@ export const moderationCase = engage.table(
     index('moderation_case_room_idx')
       .on(t.tenantId, t.room)
       .where(sql`${t.room} is not null`),
+    // denúncias recebidas por um Perfil (resumo do painel do responsável, #1111) sem varrer os casos do cliente
+    index('moderation_case_target_profile_idx')
+      .on(t.tenantId, t.targetProfileId)
+      .where(sql`${t.targetProfileId} is not null`),
     index('moderation_case_purge_idx').on(t.purgeAt),
     check('moderation_case_source', inList(t.source, MODERATION_SOURCES)),
     check('moderation_case_target', inList(t.targetType, MODERATION_TARGETS)),

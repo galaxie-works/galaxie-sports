@@ -394,7 +394,11 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       points: 0,
       achievements: 0,
       predictions_7d: 0,
+      reports_received_30d: 0,
+      reports_made_30d: 0,
       active_sanctions: 0,
+      // nasce com o limite de 2 horas: os minutos de hoje aparecem ao lado
+      used_minutes_today: 0,
     });
     const startsAt = new Date(clock - 3_600_000);
     await sql`insert into fan.wallet (tenant_id, profile_id, program_country, points, balance)
@@ -413,10 +417,26 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       points: 40,
       active_sanctions: 1,
     });
+    // denúncias: recebidas e feitas, só a contagem (decisão do Wagner)
+    const other = await fanToken(t.key);
+    const report = (token: string, targetId: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/moderation/reports',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { targetType: 'profile', targetId, module: 'profile', reason: 'spam' },
+      });
+    expect((await report(other.token, fan.profileId)).statusCode).toBe(201);
+    expect((await report(fan.token, other.profileId)).statusCode).toBe(201);
+    expect((await view(secret)).json().data.granted.summary).toMatchObject({
+      reports_received_30d: 1,
+      reports_made_30d: 1,
+    });
     // punição estendida à Conta, dada em outro Perfil dela, também vale para o adolescente
     const sibling = await fanToken(t.key, { externalAccountId: `acc_${childSeq}` });
-    const [{ account_id: accountId }] =
-      await sql`select account_id from fan.profile where id = ${fan.profileId}`;
+    const [owner] = await sql<{ account_id: string }[]>`select account_id from fan.profile
+      where id = ${fan.profileId}`;
+    const accountId = owner!.account_id;
     await sql`insert into engage.moderation_sanction
       (tenant_id, profile_id, account_id, level, hidden, scope, reason, decided_by, decided_by_kind, starts_at, purge_at)
       values (${t.id}, ${sibling.profileId}, ${accountId}, 'ban', false, 'tenant', 'abuso', 'mod1', 'person',

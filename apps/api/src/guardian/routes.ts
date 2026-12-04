@@ -13,6 +13,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { guardianSummary } from './summary.js';
+import type { FanAgeGate } from '../engage/age-gate.js';
 import {
   FanProfileParams,
   GuardianConsentDecideBody,
@@ -91,6 +92,8 @@ export interface GuardianDeps {
   limiter: RateLimiter;
   /** Esquece o cache do portão de idade do Perfil (a autorização vale na hora). */
   invalidate?: ((tenantId: string, profileId: string) => void) | undefined;
+  /** Minutos de uso do dia, para o painel (#1111): o mesmo cálculo do portão. */
+  dailyLimit?: FanAgeGate['dailyLimit'] | undefined;
   /** Provedor da estimativa de idade (o mesmo do módulo `age_verification`, #1109). */
   ageVerification?: AgeVerificationConfig | undefined;
   now?: (() => Date) | undefined;
@@ -295,14 +298,20 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   );
 
   /** Resumo do painel (#1111), no formato do contrato. */
-  const grantedSummary = async (database: Database, tenantId: string, profileId: string) => {
-    const s = await guardianSummary(database, tenantId, profileId, now());
+  const grantedSummary = async (database: Database, tenantId: string, profileId: string, country: string) => {
+    const [s, daily] = await Promise.all([
+      guardianSummary(database, tenantId, profileId, now()),
+      deps.dailyLimit ? deps.dailyLimit({ tenantId, profileId, country }) : null,
+    ]);
     return {
       summary: {
         points: s.points,
         achievements: s.achievements,
         predictions_7d: s.predictions7d,
+        reports_received_30d: s.reportsReceived30d,
+        reports_made_30d: s.reportsMade30d,
         active_sanctions: s.activeSanctions,
+        used_minutes_today: daily?.used ?? null,
       },
     };
   };
@@ -344,7 +353,12 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           status: out.page.granted ? 'granted' : 'pending',
           granted: out.page.granted
             ? {
-                ...(await grantedSummary(database, out.page.tenantId, out.page.granted.profileId)),
+                ...(await grantedSummary(
+                  database,
+                  out.page.tenantId,
+                  out.page.granted.profileId,
+                  out.page.country,
+                )),
                 at: out.page.granted.at.toISOString(),
                 features: out.page.granted.features,
                 authorized_features: out.page.granted.authorized,

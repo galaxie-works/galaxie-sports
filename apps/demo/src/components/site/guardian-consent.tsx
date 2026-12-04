@@ -38,7 +38,10 @@ interface Request {
       points: number;
       achievements: number;
       predictions_7d: number;
+      reports_received_30d: number;
+      reports_made_30d: number;
       active_sanctions: number;
+      used_minutes_today?: number | null;
     };
   } | null;
 }
@@ -278,9 +281,14 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                   [t.manage.points, granted.summary.points],
                   [t.manage.achievements, granted.summary.achievements],
                   [t.manage.predictions, granted.summary.predictions_7d],
+                  [t.manage.reportsReceived, granted.summary.reports_received_30d],
+                  [t.manage.reportsMade, granted.summary.reports_made_30d],
                   [t.manage.sanctions, granted.summary.active_sanctions],
+                  ...(granted.summary.used_minutes_today != null && granted.daily_minutes !== null
+                    ? ([[t.manage.usedToday, granted.summary.used_minutes_today]] as const)
+                    : []),
                 ] as const
-              ).map(([label, value]) => (
+              ).map(([label, value]: readonly [string, number]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
                   <dt className="text-muted-foreground">{label}</dt>
                   <dd className="font-semibold tabular-nums">
