@@ -13,7 +13,9 @@ import {
   type SupportedLocale,
 } from '@galaxie/contracts';
 import { asset, event, eventParticipant, participant, stage, venue, venueDisplay } from '@galaxie/db';
-import { assertSport } from '../../auth/authenticator.js';
+import { assertMarket, assertModule, assertSport } from '../../auth/authenticator.js';
+import { getBroadcastSummaries } from '@galaxie/where-to-watch';
+import { wtwTag } from './where-to-watch.js';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL, STALE_SEC } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
@@ -119,16 +121,34 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const sports = sportScope(request, query.sport);
     const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
+    // onde assistir de cada jogo (#676): módulo where_to_watch e um mercado (o pedido ou o único do plano)
+    const broadcasts = query.include?.includes('broadcasts') ?? false;
+    if (broadcasts) {
+      if (request.tenant) assertModule(request.tenant, 'where_to_watch');
+      if (!market)
+        throw problems.invalidParams(
+          [{ path: 'market', message: 'required with include=broadcasts' }],
+          'Send `market` (ISO2) to include where to watch.',
+        );
+      if (request.tenant) assertMarket(request.tenant, market);
+    }
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
       staleSec: STALE_SEC.schedule,
-      vary: [locale, tz, `market:${market ?? ''}`, ...(sports ?? []), ...stakesVary(query.stakes)],
+      vary: [
+        locale,
+        tz,
+        `market:${market ?? ''}`,
+        ...(sports ?? []),
+        ...stakesVary(query.stakes),
+        ...(broadcasts ? ['include:broadcasts'] : []),
+      ],
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz, query.stakes);
         const win = scheduleWindow(query, tz, bctx.now);
         assertWindow(win.start, win.end);
-        return eventPage(
+        const page = await eventPage(
           bctx,
           {
             start: win.start,
@@ -146,6 +166,36 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
           { order: query.order, limit: query.limit, cursor: query.cursor },
           market,
         );
+        if (!broadcasts || !market) return page;
+        const ids = page.body.data.map((e) => e.id);
+        const summaries = await getBroadcastSummaries(
+          bctx.db,
+          { eventIds: ids, country: market },
+          ctx.wtwConfig?.() ?? null,
+        );
+        const logo = (l: { storageKey: string | null; sourceUrl: string | null } | null) =>
+          l ? assetUrl(ctx.assetsBaseUrl, l.storageKey, l.sourceUrl) : null;
+        for (const e of page.body.data) {
+          const s = summaries.get(e.id);
+          e.broadcasts = {
+            country: market,
+            status: s?.status ?? 'unknown',
+            channels: (s?.channels ?? []).map((c) => ({
+              id: c.broadcasterId,
+              name: c.name,
+              medium: c.medium,
+              logo: logo(c.logo),
+              logo_dark: c.logo?.darkStorageKey
+                ? assetUrl(ctx.assetsBaseUrl, c.logo.darkStorageKey, null)
+                : null,
+            })),
+          };
+        }
+        return {
+          ...page,
+          tags: [...page.tags, ...ids.map(wtwTag)],
+          ttl: Math.min(page.ttl, CACHE_TTL.whereToWatch),
+        };
       },
     });
   });

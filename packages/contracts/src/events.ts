@@ -11,6 +11,7 @@ import {
 } from './common.js';
 import { EventContextSummary } from './event-context.js';
 import { Photo } from './racing.js';
+import { EventBroadcasts } from './where-to-watch.js';
 
 /** Estados canônicos do evento (docs/04 §3). */
 export const EVENT_STATUSES = [
@@ -633,6 +634,11 @@ export const Event = z
         'Filled only for provisional matches (announced and not yet published by the data source).',
     }),
     context: EventContextSummary.optional(),
+    broadcasts: EventBroadcasts.optional().meta({
+      description:
+        'Where to watch in the market: only in `GET /v1/events` with `include=broadcasts` (requires the ' +
+        '`where_to_watch` module and a market).',
+    }),
     fight: EventFight.nullable().optional().meta({
       description: 'MMA only (`sport: mma`): card, segment, weight class and fight outcome.',
     }),
@@ -698,6 +704,10 @@ export const MarketParam = z
   .transform((v) => v.toUpperCase())
   .meta({ description: 'Market (ISO2 country) for relevance: `relevance` on the event.', example: 'BR' });
 
+/** Blocos opcionais por evento em `/v1/events` (`include=`). */
+export const EVENTS_INCLUDES = ['broadcasts'] as const;
+export type EventsInclude = (typeof EVENTS_INCLUDES)[number];
+
 export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   date: z
     .string()
@@ -751,6 +761,32 @@ export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
         'requires a market).',
     }),
   stakes: StakesParam,
+  include: z
+    .string()
+    .max(60)
+    .transform((v, c) => {
+      const parts = [
+        ...new Set(
+          v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        ),
+      ];
+      const bad = parts.filter((p) => !(EVENTS_INCLUDES as readonly string[]).includes(p));
+      if (bad.length) {
+        c.addIssue({ code: 'custom', message: `unknown include: ${bad.join(', ')}` });
+        return z.NEVER;
+      }
+      return parts as EventsInclude[];
+    })
+    .optional()
+    .meta({
+      description:
+        'Extra blocks per event, comma-separated. `broadcasts`: where to watch in the market (`market` or ' +
+        "your plan's market), with the channel logos; requires the `where_to_watch` module.",
+      example: 'broadcasts',
+    }),
 });
 export type EventsQuery = z.input<typeof EventsQuery>;
 
