@@ -3,7 +3,7 @@
  * `standings` da liga (LMB, LMP, LIDOM, LVBP… no plano free). Não há pontos: `points` = vitórias, como na
  * tabela do fornecedor, e a ordem é pct → vitórias → saldo de corridas → corridas pró.
  */
-import type { FormLetter, MatchResult, StandingRow, StandingsTable } from '@galaxie/rules';
+import type { FormLetter, MatchResult, StandingRow, StandingsTable, TeamGroup } from '@galaxie/rules';
 
 const DAY = 86_400_000;
 
@@ -100,15 +100,67 @@ export function winPctTables(matches: readonly MatchResult[]): StandingsTable[] 
         points: r.won,
         goalDifference: r.goalsFor - r.goalsAgainst,
       }));
-      list.sort(
-        (a, b) =>
-          winPct(b.won, b.lost) - winPct(a.won, a.lost) ||
-          b.won - a.won ||
-          b.goalDifference - a.goalDifference ||
-          b.goalsFor - a.goalsFor ||
-          a.teamId.localeCompare(b.teamId),
-      );
-      list.forEach((r, i) => (r.rank = i + 1));
-      return { group, rows: list };
+      return { group, rows: ranked(list) };
     });
+}
+
+/** Ordem da tabela por aproveitamento: pct → vitórias → saldo de corridas → corridas pró. */
+function ranked(rows: StandingRow[]): StandingRow[] {
+  rows.sort(
+    (a, b) =>
+      winPct(b.won, b.lost) - winPct(a.won, a.lost) ||
+      b.won - a.won ||
+      b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor ||
+      a.teamId.localeCompare(b.teamId),
+  );
+  rows.forEach((r, i) => (r.rank = i + 1));
+  return rows;
+}
+
+/** Time da temporada com poucos jogos que não precisa estar num grupo (seleção do All-Star: um jogo). */
+const STRAY_MAX_PLAYED = 3;
+
+/**
+ * Tabelas pelos grupos do regulamento (`team_groups`, MLB: ligas e divisões, #1762): cada time leva a sua
+ * campanha inteira (todos os jogos, também contra os de fora do grupo) para cada grupo em que está. Só vale se
+ * cada expressão casa com exatamente um time e todo time com campanha de verdade está em algum grupo; senão,
+ * devolve o motivo e o recálculo fica com a tabela única.
+ */
+export function teamGroupTables(
+  tables: readonly StandingsTable[],
+  names: ReadonlyMap<string, string>,
+  groups: readonly TeamGroup[],
+): { tables: StandingsTable[] } | { reason: string } {
+  const rows = new Map<string, StandingRow>();
+  for (const t of tables)
+    for (const r of t.rows) {
+      const cur = rows.get(r.teamId);
+      if (!cur || r.played > cur.played) rows.set(r.teamId, r);
+    }
+  const grouped = new Set<string>();
+  const out: StandingsTable[] = [];
+  for (const g of groups) {
+    const ids: string[] = [];
+    for (const re of g.teams) {
+      const hits = [...rows.keys()].filter((id) => re.test(names.get(id) ?? ''));
+      if (hits.length !== 1)
+        return {
+          reason: `${g.group}: ${re.source} casa com ${hits.length} times${hits.length ? ` (${hits.map((id) => names.get(id)).join(', ')})` : ''}`,
+        };
+      ids.push(hits[0]!);
+    }
+    if (new Set(ids).size !== ids.length) return { reason: `${g.group}: o mesmo time em duas expressões` };
+    for (const id of ids) grouped.add(id);
+    out.push({
+      group: g.group,
+      rows: ranked(ids.map((id) => ({ ...rows.get(id)!, group: g.group, form: [...rows.get(id)!.form] }))),
+    });
+  }
+  const stray = [...rows.values()].filter((r) => !grouped.has(r.teamId) && r.played > STRAY_MAX_PLAYED);
+  if (stray.length)
+    return {
+      reason: `times fora de team_groups: ${stray.map((r) => names.get(r.teamId) ?? r.teamId).join(', ')}`,
+    };
+  return { tables: out };
 }

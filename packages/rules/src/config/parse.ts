@@ -12,6 +12,7 @@ import {
   type StandingsRules,
   type StandingsTableKind,
   type StandingsTableRule,
+  type TeamGroup,
   type TableName,
   type TieBreaker,
   type TieBreakerId,
@@ -266,6 +267,26 @@ function regex(slug: string, field: string, value: unknown): RegExp {
   }
 }
 
+function teamGroups(slug: string, raw: unknown): { teamGroups?: TeamGroup[] } {
+  if (raw === undefined || raw === null) return {};
+  if (!Array.isArray(raw) || !raw.length) fail(slug, 'team_groups deve ser uma lista de grupos');
+  const seen = new Set<string>();
+  return {
+    teamGroups: raw.map((g, i) => {
+      if (!isObject(g) || typeof g.group !== 'string' || !g.group)
+        fail(slug, `team_groups[${i}] precisa de group (o nome gravado)`);
+      if (seen.has(g.group)) fail(slug, `team_groups: grupo duplicado (${g.group})`);
+      seen.add(g.group);
+      if (!Array.isArray(g.teams) || g.teams.length < 2)
+        fail(slug, `team_groups[${i}].teams deve listar ao menos dois times`);
+      return {
+        group: g.group,
+        teams: g.teams.map((t, j) => regex(slug, `team_groups[${i}].teams[${j}]`, t)),
+      };
+    }),
+  };
+}
+
 function tableName(slug: string, field: string, value: unknown): TableName {
   if (typeof value === 'string' && value) return { 'pt-BR': value };
   if (!isObject(value) || typeof value['pt-BR'] !== 'string' || !value['pt-BR'])
@@ -389,6 +410,7 @@ export function parseCompetitionRules(input: unknown, options: { season?: number
     league: parseLeague(slug, raw.league),
     knockout: parseKnockout(slug, raw.knockout),
     tables: parseTables(slug, raw.tables, raw.league),
+    ...teamGroups(slug, raw.team_groups),
     sources,
   };
   for (const sd of rules.knockout?.seeding ?? [])

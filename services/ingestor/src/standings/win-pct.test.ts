@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { regularSeasonCutoff, winPct, winPctTables } from './win-pct.js';
+import { regularSeasonCutoff, teamGroupTables, winPct, winPctTables } from './win-pct.js';
 
 const game = (homeId: string, awayId: string, homeGoals: number, awayGoals: number, day: number) => ({
   homeId,
@@ -76,5 +76,62 @@ describe('regularSeasonCutoff', () => {
       g('A', 'B', `2024-11-${String(10 + i).padStart(2, '0')}`),
     );
     expect(regularSeasonCutoff([g('C', 'A', '2024-11-01'), ...many])).toBeNull();
+  });
+});
+
+describe('teamGroupTables (MLB, #1762)', () => {
+  const names = new Map([
+    ['A', 'New York Yankees'],
+    ['B', 'Boston Red Sox'],
+    ['C', 'Chicago White Sox'],
+    ['D', 'Detroit Tigers'],
+    ['AS', 'American League'],
+    ['NS', 'National League'],
+  ]);
+  const groups = [
+    { group: 'American League', teams: [/\byankees$/i, /\bred sox$/i, /\bwhite sox$/i, /\btigers$/i] },
+    { group: 'American League East', teams: [/\byankees$/i, /\bred sox$/i] },
+    { group: 'American League Central', teams: [/\bwhite sox$/i, /\btigers$/i] },
+  ];
+  // duas voltas iguais (cada time com mais de 3 jogos) e o All-Star entre as seleções
+  const round = (d: number) => [
+    game('A', 'C', 5, 2, d),
+    game('B', 'D', 3, 1, d + 1),
+    game('D', 'A', 4, 0, d + 2),
+    game('C', 'B', 7, 6, d + 3),
+    game('A', 'B', 2, 1, d + 4),
+  ];
+  const tables = () => winPctTables([...round(1), ...round(10), game('AS', 'NS', 1, 0, 20)]);
+
+  it('grava a liga e as divisões com a campanha inteira de cada time', () => {
+    const r = teamGroupTables(tables(), names, groups);
+    if (!('tables' in r)) throw new Error(r.reason);
+    const show = r.tables.map((t) => [
+      t.group,
+      t.rows.map((x) => `${x.teamId} ${x.rank}º ${x.won}-${x.lost}`),
+    ]);
+    // D à frente de C no saldo de corridas (+4 contra -4)
+    expect(show).toEqual([
+      ['American League', ['A 1º 4-2', 'D 2º 2-2', 'C 3º 2-2', 'B 4º 2-4']],
+      ['American League East', ['A 1º 4-2', 'B 2º 2-4']],
+      ['American League Central', ['D 1º 2-2', 'C 2º 2-2']],
+    ]);
+    expect(r.tables[1]!.rows[0]!.group).toBe('American League East');
+  });
+
+  it('expressão que não casa (time renomeado) ou casa com dois: fica a tabela única, com o motivo', () => {
+    const renamed = new Map(names).set('D', 'Detroit Motors');
+    expect(teamGroupTables(tables(), renamed, groups)).toEqual({
+      reason: 'American League: \\btigers$ casa com 0 times',
+    });
+    const loose = [{ group: 'AL', teams: [/sox$/i, /\byankees$/i] }];
+    expect(teamGroupTables(tables(), names, loose)).toMatchObject({
+      reason: expect.stringMatching(/casa com 2 times/),
+    });
+  });
+
+  it('time com campanha fora dos grupos: fica a tabela única', () => {
+    const r = teamGroupTables(tables(), names, groups.slice(1, 2));
+    expect(r).toMatchObject({ reason: expect.stringMatching(/fora de team_groups: .*White Sox/) });
   });
 });

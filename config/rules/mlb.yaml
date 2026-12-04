@@ -1,0 +1,72 @@
+# MLB, temporada regular (2026). Fonte dos dados: api-sports Baseball (liga 1). O plano não traz a tabela do
+# fornecedor (SPORT_MIRROR.baseball): o recálculo monta a tabela por aproveitamento e grava as ligas e as
+# divisões pelos nomes dos times (team_groups, #1762).
+# 30 times em duas ligas de 15, cada uma com três divisões de 5; 162 jogos por time, contando os contra a outra
+# liga (interleague).
+# Playoffs por liga desde 2022: o 1º de cada divisão e os 3 melhores dos demais (wildcards), 6 por liga. O título
+# sai dos playoffs, não da tabela.
+# Pontos: não há; a tabela guarda vitórias e a ordem é por aproveitamento (adiamentos deixam times com números
+# diferentes de jogos). Sem empate.
+# Desempate: confronto direto, campanha na divisão... (regra oficial da MLB, sem jogo extra desde 2022); o motor
+# não tem esses critérios, então fica só o sorteio, que ele trata como empate sem resolver.
+# Jogo entre ligas: cada lado na sua tabela, com o adversário de fora (cross_group_matches).
+# Times pelo apelido, que não se repete na MLB (cada expressão tem de casar com exatamente um time da temporada;
+# senão o recálculo grava a tabela única e avisa). A seleção do All-Star (poucos jogos) fica de fora.
+# A CONFERIR: regulamento oficial da MLB de 2026 e os nomes dos times na api-sports. Revise a cada temporada.
+slug: mlb
+name: MLB
+format: league
+
+standings:
+  points: { win: 1, draw: 0, loss: 0, draws: false }
+  # tabela por aproveitamento: jogo encerrado fica sem tabela de antes/depois, que o motor só remonta somando pontos
+  order: win_percentage
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 15
+  matches_per_team: 162
+  # 13 contra cada time da divisão (6 ou 7 contra os da liga, 3 ou 4 contra os da outra)
+  meetings_per_pair: 13
+  title: false
+  zones:
+    # 3 divisões × 1 vaga + 3 wildcards
+    - { id: playoffs, kind: playoff, from: 1, to: 6, division: { spots: 1, wildcards: 3 } }
+
+tables:
+  - key: al
+    kind: phase
+    name: { pt-BR: Liga Americana, es: Liga Americana, en: American League }
+    groups: '^american league$'
+    divisions: '^american league (east|central|west)$'
+    cross_group_matches: true
+  - key: nl
+    kind: phase
+    name: { pt-BR: Liga Nacional, es: Liga Nacional, en: National League }
+    groups: '^national league$'
+    divisions: '^national league (east|central|west)$'
+    cross_group_matches: true
+
+team_groups:
+  - group: American League
+    teams: ['\borioles$', '\bred sox$', '\byankees$', '\brays$', '\bblue jays$', '\bwhite sox$', '\b(guardians|indians)$', '\btigers$', '\broyals$', '\btwins$', '\bastros$', '\bangels$', '\bathletics$', '\bmariners$', '\brangers$']
+  - group: American League East
+    teams: ['\borioles$', '\bred sox$', '\byankees$', '\brays$', '\bblue jays$']
+  - group: American League Central
+    teams: ['\bwhite sox$', '\b(guardians|indians)$', '\btigers$', '\broyals$', '\btwins$']
+  - group: American League West
+    teams: ['\bastros$', '\bangels$', '\bathletics$', '\bmariners$', '\brangers$']
+  - group: National League
+    teams: ['\bbraves$', '\bmarlins$', '\bmets$', '\bphillies$', '\bnationals$', '\bcubs$', '\breds$', '\bbrewers$', '\bpirates$', '\bcardinals$', '\b(diamondbacks|d-?backs)$', '\brockies$', '\bdodgers$', '\bpadres$', '\bgiants$']
+  - group: National League East
+    teams: ['\bbraves$', '\bmarlins$', '\bmets$', '\bphillies$', '\bnationals$']
+  - group: National League Central
+    teams: ['\bcubs$', '\breds$', '\bbrewers$', '\bpirates$', '\bcardinals$']
+  - group: National League West
+    teams: ['\b(diamondbacks|d-?backs)$', '\brockies$', '\bdodgers$', '\bpadres$', '\bgiants$']
+
+knockout: null
+
+sources:
+  - https://en.wikipedia.org/wiki/Major_League_Baseball_postseason

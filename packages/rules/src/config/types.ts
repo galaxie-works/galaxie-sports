@@ -221,5 +221,16 @@ export interface CompetitionRules {
   knockout: KnockoutRules | null;
   /** Tabelas da temporada por fase e auxiliares (vazio: um conjunto de grupos sem papel definido). */
   tables: StandingsTableRule[];
+  /**
+   * Grupos que o recálculo grava pelo nome do time, quando o fornecedor não manda os grupos (MLB: as ligas e as
+   * divisões, #1762). Cada time do grupo é uma expressão que casa com exatamente um time da temporada.
+   */
+  teamGroups?: TeamGroup[];
   sources: string[];
+}
+
+/** Um grupo do recálculo pelo nome dos times (`team_groups` do YAML). */
+export interface TeamGroup {
+  group: string;
+  teams: RegExp[];
 }
