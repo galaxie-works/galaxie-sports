@@ -14,7 +14,14 @@ import {
   checkBandShares,
   isTimeZone,
 } from './ai-policy.js';
-import { AI_DEFAULT_MODELS, AI_PROVIDERS, AI_TIERS } from './ai-catalog.js';
+import {
+  AI_DEFAULT_MODELS,
+  AI_FUNCTIONS,
+  AI_PROVIDERS,
+  AI_TIERS,
+  providersFor,
+  type AiFunctionId,
+} from './ai-catalog.js';
 import {
   FOOTBALL_MIRROR_GROUPS,
   MIRROR_APIS,
@@ -28,6 +35,8 @@ import {
   mirrorPeriodsError,
   mirrorPeriodsKey,
 } from './mirror.js';
+import { AI_JOB_VOLUMES } from './ai-jobs.js';
+import { COSMOS_LIMIT_DEFAULTS, COSMOS_LIMIT_KEYS, type CosmosLimits } from './cosmos-limits.js';
 import { DAILY_CAP_KEYS, DAILY_CAP_MAX, MODULE_APIS, modulesError, modulesKey } from './modules.js';
 import type { ValidationError } from './resolve.js';
 
@@ -233,7 +242,7 @@ export const AI_STATUSES = ['on', 'off'] as const;
 
 /**
  * AI_MODEL_PRICES: `modelo=entrada/cache/saída[/gravação]` (US$ por 1 milhão de tokens) separados por
- * vírgula. Espelho de MODEL_PRICES_PATTERN em packages/ai-ledger/src/pricing.ts.
+ * vírgula. Único padrão do formato: o ledger (packages/ai-ledger/src/pricing.ts) importa daqui.
  */
 const PRICE_NUM = '\\d+(?:\\.\\d+)?';
 const PRICE_ENTRY = `[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,80}=${PRICE_NUM}/(?:${PRICE_NUM})?/${PRICE_NUM}(?:/(?:${PRICE_NUM})?)?`;
@@ -300,6 +309,25 @@ const agents = (
   section: SettingSection,
   def: Omit<SettingDef, 'section' | 'services' | 'apply'>,
 ): SettingDef => ({ section, services: ['agents'], apply: 'next-run', ...def });
+/**
+ * Par provedor/modelo de cada função de IA (#1439). Provedor vazio = o padrão da função (ou o AI_PROVIDER global);
+ * função que pesquisa com fontes não oferece provedor sem busca na web. Modelo vazio = o padrão do provedor.
+ */
+function functionKeys(section: SettingSection, ids: readonly AiFunctionId[]): SettingDef[] {
+  return ids.flatMap((id) => {
+    const fn = AI_FUNCTIONS.find((f) => f.id === id)!;
+    return [
+      agents(section, {
+        key: fn.providerKey,
+        type: 'enum',
+        options: providersFor(fn),
+        allowEmpty: true,
+        default: 'defaultProvider' in fn ? fn.defaultProvider : null,
+      }),
+      agents(section, { key: fn.modelKey, type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
+    ];
+  });
+}
 /** Segredo só do .env: o painel mostra se está configurado, com o selo "só no servidor". */
 const secret = (key: string, section: SettingSection, services: readonly RuntimeService[]): SettingDef => ({
   key,
@@ -339,6 +367,8 @@ const SECRET_FORMATS = {
   google: /^AIza[0-9A-Za-z_-]{30,60}$/,
   stripeSecret: /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,300}$/,
   stripeWebhook: /^whsec_[A-Za-z0-9+/=_-]{10,300}$/,
+  /** Um ou mais segredos de webhook do Stripe, separados por vírgula (troca sem perder evento). */
+  stripeWebhookList: /^whsec_[A-Za-z0-9+/=_-]{10,300}(\s*,\s*whsec_[A-Za-z0-9+/=_-]{10,300})*$/,
   /** Token de GitHub, de métricas, chave do S3: ASCII visível, sem espaço. */
   token: /^[\x21-\x7e]{16,512}$/,
   /** Usuário e chave de acesso do S3, host e usuário do SMTP. */
@@ -402,6 +432,18 @@ export const SETTINGS: readonly SettingDef[] = [
     default: j.cron,
     job: j.name,
     critical: j.name === 'live-run' || j.name === 'sync-daily',
+  })),
+  // volume de cada job de IA (#1443): chamadas, itens e páginas por execução; o scheduler dos agentes monta os
+  // argumentos com o valor efetivo a cada rodada (ai-jobs.ts)
+  ...AI_JOB_VOLUMES.map((v): SettingDef => ({
+    key: v.key,
+    section: 'schedule',
+    type: 'int',
+    services: ['agents'],
+    apply: 'next-run',
+    min: v.min,
+    max: v.max,
+    default: String(v.default),
   })),
   {
     key: 'CHANGE_FEED_RETENTION_DAYS',
@@ -563,18 +605,8 @@ export const SETTINGS: readonly SettingDef[] = [
     critical: true,
   },
   agents('ai', { key: 'AI_TIMEOUT_MS', type: 'int', min: 10_000, max: 600_000, default: '180000' }),
-  // revisão das sugestões de edição da base semântica (job review-suggestions): Gemini por padrão
-  agents('ai', { key: 'AI_REVIEW_PROVIDER', type: 'enum', options: AI_PROVIDERS, default: 'gemini' }),
-  agents('ai', { key: 'AI_REVIEW_MODEL', type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
-  // casamento da lista de canais do cliente (job channel-lists): Gemini por padrão, só nas sobras
-  agents('ai', { key: 'AI_CHANNELS_PROVIDER', type: 'enum', options: AI_PROVIDERS, default: 'gemini' }),
-  agents('ai', {
-    key: 'AI_CHANNELS_MODEL',
-    type: 'text',
-    pattern: MODEL_ID,
-    allowEmpty: true,
-    default: null,
-  }),
+  // provedor e modelo de cada função dos agentes (#1439): o par de chaves sai do catálogo (ai-catalog.ts)
+  ...functionKeys('ai', ['context', 'curator', 'f1', 'review', 'channels', 'wtw', 'lineups']),
 
   // ── Onde Assistir ───────────────────────────────────────────────────────────────────────────
   agents('wtw', {
@@ -587,30 +619,8 @@ export const SETTINGS: readonly SettingDef[] = [
   agents('wtw', { key: 'WTW_MIN_RELEVANCE', type: 'number', min: 0, max: 100, default: '60' }),
   // alocação por rodada do wtw-run (desenho anterior); o canal do jogo é do job wtw-channel
   agents('wtw', { key: 'WTW_ROUND_ALLOCATION', type: 'enum', options: ['off', 'on'], default: 'off' }),
-  // canal do jogo (wtw-channel): Gemini por padrão — o grounding garante as URLs das fontes
-  agents('wtw', {
-    key: 'AI_MATCH_CHANNEL_PROVIDER',
-    type: 'enum',
-    options: AI_PROVIDERS,
-    allowEmpty: true,
-    default: null,
-  }),
-  agents('wtw', {
-    key: 'AI_MATCH_CHANNEL_MODEL',
-    type: 'text',
-    pattern: MODEL_ID,
-    allowEmpty: true,
-    default: null,
-  }),
-  // pesquisa de direitos por temporada com outro provedor (vazio = o AI_PROVIDER dos demais agentes)
-  agents('wtw', {
-    key: 'AI_RIGHTS_PROVIDER',
-    type: 'enum',
-    options: AI_PROVIDERS,
-    allowEmpty: true,
-    default: null,
-  }),
-  agents('wtw', { key: 'AI_RIGHTS_MODEL', type: 'text', pattern: MODEL_ID, allowEmpty: true, default: null }),
+  // canal do jogo (Gemini por padrão: o grounding garante as URLs das fontes) e direitos por temporada (#1439)
+  ...functionKeys('wtw', ['matchChannel', 'rights']),
   // momentos do canal do jogo (wtw-channel roda a cada 10 min; estes decidem quando há pesquisa):
   // consulta semanal das rodadas de 3 a 10 dias à frente, retentativas só para quem segue sem canal
   // confirmado e pós-jogo dos encerrados sem canal (services/ai-agents/src/wtw/channel/windows.ts)
@@ -906,8 +916,27 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('FEEDBACK_GITHUB_TOKEN', 'feedback', ['demo'], SECRET_FORMATS.token, 'refresh'),
   // Stripe da Galaxie Works LLC (#993): a chave secreta abre o checkout no painel do cliente; o segredo do webhook confere
   // a assinatura na API. Sem elas a compra fica indisponível
-  panelSecret('STRIPE_SECRET_KEY', 'cosmos', ['demo', 'ingestor'], SECRET_FORMATS.stripeSecret, 'refresh'),
+  // a mesma chave abre o Checkout e o portal da assinatura (F4 #1638, demo) e lê a assinatura no webhook (API, na partida)
+  panelSecret(
+    'STRIPE_SECRET_KEY',
+    'cosmos',
+    ['demo', 'ingestor', 'api'],
+    SECRET_FORMATS.stripeSecret,
+    'refresh',
+    {
+      api: 'restart',
+    },
+  ),
   panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhook, 'restart'),
+  // F4 #1638: segredo do endpoint da assinatura (POST /webhooks/stripe), separado do da Cosmos; na troca, o novo e o
+  // antigo separados por vírgula
+  panelSecret(
+    'STRIPE_BILLING_WEBHOOK_SECRET',
+    'cosmos',
+    ['api'],
+    SECRET_FORMATS.stripeWebhookList,
+    'restart',
+  ),
   // IAs externas da Cosmos AI (assistente e moderação dos clientes), separadas das chaves da IA interna: o gasto de cada
   // lado fica na conta própria do provedor. Quem lê é o assistente na demo, a cada pedido (process.env): a chave trocada
   // no painel vale em até 1 minuto. Vazia, o assistente responde "indisponível"
@@ -1033,6 +1062,18 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: 'auto',
   },
+  // limites operacionais da Cosmos (#1442): ritmo por pessoa e por cliente e a parte do teto do dia de cada cliente.
+  // Padrões em cosmos-limits.ts (os valores que estavam no código); relidos a cada pedido
+  ...(Object.keys(COSMOS_LIMIT_KEYS) as (keyof CosmosLimits)[]).map((id): SettingDef => ({
+    key: COSMOS_LIMIT_KEYS[id].key,
+    section: 'cosmos',
+    type: 'int',
+    min: COSMOS_LIMIT_KEYS[id].min,
+    max: COSMOS_LIMIT_KEYS[id].max,
+    services: COSMOS_LIMIT_KEYS[id].services,
+    apply: 'refresh',
+    default: String(COSMOS_LIMIT_DEFAULTS[id]),
+  })),
 
   // ── Engajamento (#1017) ───────────────────────────────────────────────────────────────────────
   // apagamento automático da moderação e do chat (dados pessoais): cada linha sai no prazo da ficha do país em que foi
@@ -1061,6 +1102,8 @@ export const SETTINGS: readonly SettingDef[] = [
     default: '900',
   },
   secret('FAN_TOKEN_SECRET', 'engage', ['api']),
+  // HMAC do e-mail do responsável (#1108); só no .env, gerada no deploy, nunca trocada
+  secret('GUARDIAN_CONTACT_KEY', 'engage', ['api']),
   // jogos ao mesmo tempo em que um Perfil conta presença ao vivo (#906, antirrobô). O cliente só pode baixar
   {
     key: 'FAN_PRESENCE_MAX_GAMES',
@@ -1208,14 +1251,15 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: '5',
   },
-  // Prazo do trial do Fan Experience no cadastro (PL3, PL15): api.tenant.trial_ends_at = agora + dias
+  // Prazo do teste grátis (PL3, PL15): api.tenant.trial_ends_at = agora + dias, no cadastro e no plano trial legado da
+  // API (decisão do Wagner de 03/12: o painel manda nos dias, não o catálogo)
   {
     key: 'TRIAL_DAYS',
     section: 'signup',
     type: 'int',
     min: 1,
     max: 365,
-    services: ['demo'],
+    services: ['demo', 'api'],
     apply: 'refresh',
     default: '30',
   },
@@ -1315,9 +1359,16 @@ export const SETTINGS: readonly SettingDef[] = [
   panelSecret('S3_SECRET_KEY', 'credentials', ['ingestor', 'demo'], SECRET_FORMATS.plain, 'next-run', {
     demo: 'refresh',
   }),
-  panelSecret('SMTP_HOST', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_USER', 'credentials', ['demo'], SECRET_FORMATS.plain, 'refresh'),
-  panelSecret('SMTP_PASSWORD', 'credentials', ['demo'], SECRET_FORMATS.password, 'refresh'),
+  panelSecret('SMTP_HOST', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  panelSecret('SMTP_USER', 'credentials', ['demo', 'api'], SECRET_FORMATS.plain, 'refresh', {
+    api: 'restart',
+  }),
+  // a API manda o e-mail ao responsável (#1108): lê o SMTP na partida
+  panelSecret('SMTP_PASSWORD', 'credentials', ['demo', 'api'], SECRET_FORMATS.password, 'refresh', {
+    api: 'restart',
+  }),
   // só no .env: não dá para guardar no banco a chave que abre o cofre, o login ou o próprio banco
   // o Prometheus manda o mesmo token lido do .env: trocar só no painel cortaria as métricas
   secret('METRICS_TOKEN', 'credentials', ['api']),

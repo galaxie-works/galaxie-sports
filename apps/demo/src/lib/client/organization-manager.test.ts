@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canManageOrganization } from './permissions';
+import { canManageBilling, canManageOrganization } from './permissions';
 
 describe('canManageOrganization', () => {
   it('a equipe Galaxie sempre cuida da organização', () => {
@@ -19,5 +19,21 @@ describe('canManageOrganization', () => {
       false,
     );
     expect(canManageOrganization({ role: 'client', memberRole: null, memberSource: null })).toBe(false);
+  });
+});
+
+describe('canManageBilling (F4 #1638)', () => {
+  it('Dono e Financeiro da organização e a equipe; nunca o Dono de uma marca só', () => {
+    expect(canManageBilling({ role: 'support', memberRole: null, memberSource: null })).toBe(true);
+    expect(canManageBilling({ role: 'client', memberRole: 'owner', memberSource: 'organization' })).toBe(
+      true,
+    );
+    expect(canManageBilling({ role: 'client', memberRole: 'billing', memberSource: 'organization' })).toBe(
+      true,
+    );
+    expect(canManageBilling({ role: 'client', memberRole: 'owner', memberSource: 'tenant' })).toBe(false);
+    expect(canManageBilling({ role: 'client', memberRole: 'admin', memberSource: 'organization' })).toBe(
+      false,
+    );
   });
 });

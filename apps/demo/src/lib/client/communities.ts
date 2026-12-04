@@ -42,6 +42,8 @@ export interface CommunityView {
   joinMode: CommunityRow['joinMode'];
   memberPosts: boolean;
   chatEnabled: boolean;
+  autoPolls: boolean;
+  memberPhotos: boolean;
   historyDays: number | null;
   state: CommunityRow['state'];
   termsVersion: number | null;
@@ -114,6 +116,8 @@ export async function communitiesOverview(tenantId: string, locale: string): Pro
       joinMode: c.joinMode,
       memberPosts: c.memberPosts,
       chatEnabled: c.chatEnabled,
+      autoPolls: c.autoPolls,
+      memberPhotos: c.memberPhotos,
       historyDays: c.historyDays,
       state: c.state,
       termsVersion: c.termsVersion,
