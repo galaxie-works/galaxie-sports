@@ -18,6 +18,9 @@ O texto afirma duas coisas que dependem da configuração da conta. Confira no c
 | Região | A aplicação (e os workflows `DIDIT_WORKFLOW_ID` e `DIDIT_DOCUMENT_WORKFLOW_ID`) está na região da União Europeia. | pendente | |
 | Retenção | Imagens, documento e dados do rosto são apagados depois da decisão (a API ainda pede o `DELETE` da sessão); nenhum modelo ou template facial fica guardado; sem lista de rostos (face search) ligada. | pendente | |
 
+| Treino | O uso dos dados para treinar modelos da Didit está desligado (vem ligado por padrão). | pendente | |
+| Entidade | Com qual entidade da Didit a conta contrata (a S.L. espanhola ou a Didit Identity, Inc., de Delaware) e onde os dados ficam. | pendente | |
+
 Se algum item não bater, o texto do aviso está errado: não ligue o módulo para clientes até corrigir a conta ou o texto (#1114, revisão do advogado).
 
 ## EUA e Canadá (#1857)
