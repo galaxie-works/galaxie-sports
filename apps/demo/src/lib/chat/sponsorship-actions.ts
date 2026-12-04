@@ -28,7 +28,14 @@ export interface ChatSponsorshipResult {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Os idiomas do painel: um palavrão em qualquer um deles não vai para a faixa. */
+/**
+ * A versão que a tela mandou (#1778): `null` quando não mandou (a gravação não confere), `undefined` quando veio
+ * inválida.
+ */
+function versionOf(raw: unknown): string | null | undefined {
+  if (raw === undefined || raw === null) return null;
+  return typeof raw === 'string' && /^\d{1,20}$/.test(raw) ? raw : undefined;
+}
 
 async function session() {
   const locale = await getRequestLocale();
@@ -59,11 +66,18 @@ function failure(err: unknown, T: Awaited<ReturnType<typeof session>>['T']): Cha
 /** Cria (`id` nulo) ou altera o patrocínio. */
 export const saveChatSponsorshipAction = withStaffAudit(
   'chat.sponsorship.save',
-  async (input: { id: string | null; sponsorship: unknown }): Promise<ChatSponsorshipResult> => {
+  async (input: {
+    id: string | null;
+    /** Na alteração, a versão que a tela leu (#1778). */
+    version?: string | null;
+    sponsorship: unknown;
+  }): Promise<ChatSponsorshipResult> => {
     const s = await session();
     if ('error' in s) return { ok: false, error: s.error };
     if (input.id !== null && !(typeof input.id === 'string' && UUID.test(input.id)))
       return { ok: false, error: s.T.errors.notFound };
+    const version = versionOf(input.version);
+    if (version === undefined) return { ok: false, error: s.T.errors.stale };
     const parsed = parseChatSponsorship(input.sponsorship);
     if (!parsed.ok) return { ok: false, error: s.T.errors.invalid, issues: parsed.issues };
     const text = parsed.value.pinnedText;
@@ -73,7 +87,13 @@ export const saveChatSponsorshipAction = withStaffAudit(
         return { ok: false, error: s.T.errors.refused, issues: ['textRefused'] };
     }
     try {
-      await saveChatSponsorship({ tenantId: s.tenantId, id: input.id, value: parsed.value, actor: s.actor });
+      await saveChatSponsorship({
+        tenantId: s.tenantId,
+        id: input.id,
+        version: input.id === null ? null : version,
+        value: parsed.value,
+        actor: s.actor,
+      });
     } catch (err) {
       return failure(err, s.T);
     }
@@ -85,13 +105,15 @@ export const saveChatSponsorshipAction = withStaffAudit(
 /** Apaga o patrocínio; o patrocinador continua no cadastro e as impressões, no relatório. */
 export const deleteChatSponsorshipAction = withStaffAudit(
   'chat.sponsorship.delete',
-  async (input: { id: string }): Promise<ChatSponsorshipResult> => {
+  async (input: { id: string; version?: string | null }): Promise<ChatSponsorshipResult> => {
     const s = await session();
     if ('error' in s) return { ok: false, error: s.error };
     if (!(typeof input.id === 'string' && UUID.test(input.id)))
       return { ok: false, error: s.T.errors.notFound };
+    const version = versionOf(input.version);
+    if (version === undefined) return { ok: false, error: s.T.errors.stale };
     try {
-      await deleteChatSponsorship(s.tenantId, input.id.toLowerCase());
+      await deleteChatSponsorship(s.tenantId, input.id.toLowerCase(), version);
     } catch (err) {
       return failure(err, s.T);
     }
