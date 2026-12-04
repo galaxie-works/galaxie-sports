@@ -749,4 +749,51 @@ describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
     expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);
     expect(lists(outside)).toEqual([{ highlights: [], snapshot: true }]);
   });
+
+  it('antes da abertura o stream não manda destaque; quando a sala abre, manda', async () => {
+    const key = await tenantKey('anfitriao-c');
+    const tenantId = tenantIds.get(key)!;
+    const now = Date.now();
+    const [row] = await db
+      .insert(event)
+      .values({
+        sport: 'football',
+        startsAt: new Date(now + 6 * 3_600_000),
+        endsAtExpected: new Date(now + 8 * 3_600_000),
+        status: 'scheduled',
+      })
+      .returning({ id: event.id });
+    const fixture = row!.id;
+    const post = (body: string) =>
+      db.transaction((tx) =>
+        postRoomHighlight(tx as unknown as Database, {
+          tenantId,
+          eventId: fixture,
+          body,
+          hostLabel: 'Clube',
+          minute: null,
+          by: 'tenant:u1',
+        }),
+      );
+    const early = await post('Daqui a pouco começa');
+    const c = await stream(baseA, key, fixture);
+    await c.waitFor((m) => m.event === 'ready');
+    await new Promise((r) => setTimeout(r, 800));
+    expect(lists(c)).toEqual([]);
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([]);
+
+    // a sala abre: a próxima mudança chega com a lista inteira
+    await db
+      .update(event)
+      .set({ startsAt: new Date(now - 60_000), status: 'live' })
+      .where(sql`${event.id} = ${fixture}`);
+    const later = await post('Começou!');
+    await c.waitFor(() => lists(c).length === 1, 3_000);
+    expect(lists(c)[0]!.highlights.map((h) => h.id)).toEqual([later.id, early.id]);
+  });
 });

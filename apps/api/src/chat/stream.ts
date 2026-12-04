@@ -321,14 +321,29 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
           })
         : () => {};
       // destaques do anfitrião (#968): a lista inteira a cada mudança; a que chega antes da lista inicial vence ela
+      // Como no GET da sala, nada de destaque antes da abertura: a conexão aberta com a sala agendada só passa a
+      // receber quando a sala abrir (o estado é relido a cada mudança, numa fila, para não trocar a ordem).
       let highlightsReady = false;
       let highlightsLate: object | undefined;
+      let highlightsOpen = state !== 'scheduled';
+      let highlightsChain = Promise.resolve();
+      const highlightsVisible = async (): Promise<boolean> => {
+        if (!highlightsOpen)
+          highlightsOpen =
+            (await deps.roomState(tenant.tenantId, fixtureId).catch(() => 'scheduled')) !== 'scheduled';
+        return highlightsOpen;
+      };
+      const sendHighlights = (list: object) => {
+        highlightsChain = highlightsChain.then(async () => {
+          if ((await highlightsVisible()) && !conn.closed) conn.write(formatSse('chat.highlights', list));
+        });
+      };
       const unsubscribeHighlights = deps.highlights
         ? deps.hub.subscribe(deps.highlights.roomKey(tenant.tenantId, fixtureId), (b) => {
             const last = b.messages.at(-1);
             if (!last) return;
             if (!highlightsReady) return void (highlightsLate = last);
-            if (!conn.closed) conn.write(formatSse('chat.highlights', last));
+            sendHighlights(last);
           })
         : () => {};
       const unsubscribeGame = deps.hub.subscribe(gameRoomKey(fixtureId), (b) => {
@@ -450,7 +465,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         pollsReady = true;
         for (const m of pollBacklog.splice(0)) writePoll(m);
       }
-      if (deps.highlights) {
+      if (deps.highlights && highlightsOpen) {
         try {
           // aviso que chegou durante a leitura é mais novo que ela: vai no lugar da lista inicial
           const highlights = await deps.highlights.snapshot(tenant.tenantId, fixtureId);
@@ -461,6 +476,9 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         }
         highlightsReady = true;
         if (highlightsLate) conn.write(formatSse('chat.highlights', highlightsLate));
+      } else {
+        highlightsReady = true;
+        if (highlightsLate) sendHighlights(highlightsLate);
       }
       const late = gameOf(gameBacklog.splice(0));
       if (late.length) conn.write(formatSse('chat.game', { messages: late }));
