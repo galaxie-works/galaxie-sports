@@ -92,9 +92,8 @@ export async function readCoverageSummary(
 
   const packages = purchasablePackages(cat, t.plan).map((key): CoveragePackageView => {
     const def = cat.coverage[key]!;
-    const row =
-      pickPrice(rows, 'addon', coverageItemKey(key), { market, currency, interval }) ??
-      pickPrice(rows, 'addon', coverageItemKey(key), { market, currency: 'usd', interval });
+    // na moeda da assinatura: os itens de uma assinatura no Stripe têm a mesma moeda
+    const row = pickPrice(rows, 'addon', coverageItemKey(key), { market, currency, interval });
     return {
       key,
       name: def.name,

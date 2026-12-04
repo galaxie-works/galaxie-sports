@@ -93,10 +93,12 @@ export function CoverageCountries({
 /** Comprar ou tirar um pacote: a compra cobra o proporcional na hora; a saída vale no fim do ciclo. */
 export function CoveragePackageButton({
   pkg,
+  name,
   action,
   label,
 }: {
   pkg: string;
+  name: string;
   action: 'add' | 'remove';
   label: string;
 }) {
@@ -106,6 +108,8 @@ export function CoveragePackageButton({
   const [pending, startTransition] = useTransition();
 
   const run = () => {
+    // a compra cobra na hora: confirma antes
+    if (action === 'add' && !window.confirm(fill(c.confirmBuy, { name }))) return;
     setError(null);
     startTransition(async () => {
       const res: CoverageActionResult = await changeCoveragePackageAction({ action, pkg });

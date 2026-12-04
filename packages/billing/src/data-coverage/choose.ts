@@ -1,8 +1,8 @@
 /**
  * A marca escolhe os países do pacote de país (#1763, fase 3): quantos o plano inclui mais os comprados
  * (`coverage_extra_countries`). A primeira escolha define a cobertura da marca (`api.tenant.coverage` deixa de ser
- * null). Trocar um país já escolhido vale uma vez por ciclo: o país novo não entra se outro foi escolhido há menos de
- * `cycleDays` (o `created_at` da linha conta a troca).
+ * null). Tirar um país vale uma vez por ciclo: nenhum sai se algum foi escolhido há menos de `cycleDays` (o
+ * `created_at` da linha conta a troca), então tirar e pôr em duas gravações também é uma troca só.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '@galaxie/db/client';
@@ -78,8 +78,9 @@ export async function chooseCoverageCountries(
     const added = wanted.filter((c) => !have.has(c));
     const removed = [...have].filter((c) => !wanted.includes(c)).sort();
 
-    // trocar (tirar um para pôr outro) uma vez por ciclo; só acrescentar numa vaga livre não conta
-    if (removed.length && added.length) {
+    // tirar um país vale uma vez por ciclo: só sai país escolhido há mais de um ciclo. Pôr numa vaga livre não conta,
+    // e a vaga aberta agora só se reabre no ciclo seguinte (o país novo fica com a data de hoje)
+    if (removed.length) {
       const cycleMs = (input.cycleDays ?? 30) * 86_400_000;
       const recent = current.some((r) => now.getTime() - r.createdAt.getTime() < cycleMs);
       if (recent)
@@ -97,17 +98,15 @@ export async function chooseCoverageCountries(
           ),
         );
     if (added.length)
-      await tx
-        .insert(tenantCoverageCountry)
-        .values(
-          added.map((countryCode) => ({
-            tenantId: input.tenantId,
-            sport,
-            countryCode,
-            chosenBy: input.chosenBy,
-            createdAt: now,
-          })),
-        );
+      await tx.insert(tenantCoverageCountry).values(
+        added.map((countryCode) => ({
+          tenantId: input.tenantId,
+          sport,
+          countryCode,
+          chosenBy: input.chosenBy,
+          createdAt: now,
+        })),
+      );
     // a primeira escolha liga a cobertura da marca
     await tx
       .update(tenant)

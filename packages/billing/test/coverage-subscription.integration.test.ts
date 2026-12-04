@@ -164,6 +164,7 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
     const create = stripe.calls.find((c) => c.path === '/subscription_items')!;
     expect(create.body!.get('price')).toBe('price_mma');
     expect(create.body!.get('proration_behavior')).toBe('always_invoice');
+    expect(create.body!.get('payment_behavior')).toBe('pending_if_incomplete');
     const lock = stripe.calls.find((c) => c.path === '/subscriptions/sub_cob' && c.method === 'POST')!;
     expect(lock.body!.get('metadata[coverage_locked_until]')).toBe(String(PERIOD_END));
 
@@ -199,7 +200,12 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
     const [t2] = await db.select().from(tenant).where(eq(tenant.id, tenantId));
     expect(t2!.coverageExtraCountries).toBe(2);
 
-    // sem pacote nenhum, a marca com cobertura definida fica no que o plano inclui
+    // pacote dado à mão pela equipe fica quando a assinatura muda
+    await db
+      .update(tenant)
+      .set({ coverage: ['football.uefa', 'sport.nba'] })
+      .where(eq(tenant.id, tenantId));
+    // sem pacote nenhum na assinatura, sai só o que ela comprava
     subs.set('sub_cob', { ...sub, items: { data: [item('si_cd', 'price_cd')] } });
     await applyBillingStripeEvent(
       db,
@@ -207,7 +213,7 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
       opts,
     );
     const [t3] = await db.select().from(tenant).where(eq(tenant.id, tenantId));
-    expect(t3!.coverage).toEqual([]);
+    expect(t3!.coverage).toEqual(['football.uefa']);
     expect(t3!.coverageExtraCountries).toBe(0);
   });
 
@@ -236,6 +242,17 @@ describe('pacotes de cobertura pela assinatura (#1763)', () => {
     );
     const [t] = await db.select().from(tenant).where(eq(tenant.id, tenantId));
     expect(t!.coverage).toBeNull();
+
+    // sem país escolhido, nada de pacote: a primeira compra cortaria as ligas que a marca vê
+    await expect(
+      changeCoveragePackage(
+        db,
+        'sk_test_x',
+        catalog,
+        { tenantId, organizationId, action: 'add', pkg: 'sport.nba', requestedBy: 'panel:u1' },
+        { now, fetchImpl: stripe.fetchImpl },
+      ),
+    ).rejects.toMatchObject({ code: 'choose_country_first' });
 
     await db.delete(subscription).where(eq(subscription.organizationId, organizationId));
     await expect(

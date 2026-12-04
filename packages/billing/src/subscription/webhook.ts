@@ -262,6 +262,13 @@ export async function applyBillingStripeEvent(
           .where(inArray(price.stripePriceId, stripePriceIds))
       : [];
     const byStripe = new Map(priceRows.map((r) => [r.stripePriceId!, r]));
+    // cobertura que a assinatura já comprava (os itens espelhados antes deste evento): a troca é aplicada por
+    // diferença, para não apagar pacote ou país dado à mão pela equipe
+    const previousItems = await tx
+      .select({ itemKind: price.itemKind, itemKey: price.itemKey, quantity: subscriptionItem.quantity })
+      .from(subscriptionItem)
+      .innerJoin(price, eq(price.id, subscriptionItem.priceId))
+      .where(eq(subscriptionItem.subscriptionId, subscriptionRowId));
     let planKey: string | null = null;
     let capacityKey: CapacityTier | null = null;
     const coverageItems: { itemKind: string; itemKey: string; quantity: number }[] = [];
@@ -312,6 +319,7 @@ export async function applyBillingStripeEvent(
             state: tenant.state,
             plan: tenant.plan,
             coverage: tenant.coverage,
+            coverageExtraCountries: tenant.coverageExtraCountries,
             organizationId: tenant.organizationId,
           })
           .from(tenant)
@@ -348,6 +356,7 @@ export async function applyBillingStripeEvent(
         .where(eq(organization.id, organizationId));
 
     const subscribed = coverageFromItems(options.catalog, coverageItems);
+    const previous = coverageFromItems(options.catalog, previousItems);
     const transitions: NonNullable<BillingEventResult['transitions']> = [];
     for (const t of tenants) {
       // marca de outra organização no metadata: não mexe
@@ -364,18 +373,27 @@ export async function applyBillingStripeEvent(
             updatedAt: now,
           })
           .where(eq(tenant.id, t.id));
-      // cobertura (#1763): os pacotes da assinatura viram a cobertura da marca. Só quando a assinatura tem item de
-      // cobertura ou a marca já tem cobertura definida; a marca sem cobertura (null, vê tudo) não muda por um evento
-      // de assinatura sem pacote. Sem pacote nenhum, a cobertura fica só no que o plano inclui.
-      if (paying && (subscribed || t.coverage !== null))
-        await tx
-          .update(tenant)
-          .set({
-            coverage: subscribed?.packages ?? [],
-            coverageExtraCountries: subscribed?.extraCountries ?? 0,
-            updatedAt: now,
-          })
-          .where(eq(tenant.id, t.id));
+      // cobertura (#1763): o que a assinatura comprou a mais entra, o que deixou de comprar sai; o resto da cobertura
+      // (pacote ou país dado à mão) fica. A marca sem cobertura definida (null, vê tudo) não muda por assinatura sem
+      // pacote; a venda de pacote exige o país escolhido antes (coverage-change.ts).
+      if (paying && (subscribed || previous)) {
+        const now_ = subscribed ?? { packages: [], extraCountries: 0 };
+        const before = previous ?? { packages: [], extraCountries: 0 };
+        const gone = new Set(before.packages.filter((p) => !now_.packages.includes(p)));
+        const packages = [
+          ...new Set([...(t.coverage ?? []).filter((p) => !gone.has(p)), ...now_.packages]),
+        ].sort();
+        const extra = Math.max(0, t.coverageExtraCountries - before.extraCountries + now_.extraCountries);
+        const same =
+          t.coverage !== null &&
+          packages.join() === [...t.coverage].sort().join() &&
+          extra === t.coverageExtraCountries;
+        if (!same)
+          await tx
+            .update(tenant)
+            .set({ coverage: packages, coverageExtraCountries: extra, updatedAt: now })
+            .where(eq(tenant.id, t.id));
+      }
       const to = targetTenantState(status, t.state, event.type);
       if (!to) continue;
       // suspensa pela equipe não volta com o pagamento

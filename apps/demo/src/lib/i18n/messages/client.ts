@@ -237,6 +237,7 @@ export default defineMessages(
         removeCountry: 'Tirar um país no fim do ciclo',
         noPrice: 'Sem preço cadastrado',
         needsSubscription: 'Assine o plano para comprar pacotes.',
+        confirmBuy: 'Comprar {name}? A cobrança proporcional do ciclo sai agora no cartão da assinatura.',
         added:
           'Pacote comprado. A cobrança proporcional sai agora e a cobertura muda quando o Stripe confirmar.',
         removed: 'O pacote sai em {date}, no fim do ciclo.',
@@ -252,6 +253,8 @@ export default defineMessages(
           one_change_per_cycle: 'A cobertura muda uma vez por ciclo.',
           no_subscription: 'A organização não tem assinatura ativa.',
           no_price: 'Sem preço cadastrado para este pacote. Fale com o time da Galaxie.',
+          choose_country_first:
+            'Escolha o país da cobertura antes de comprar pacotes: até lá a marca vê todas as competições.',
         },
       },
     },
@@ -1470,6 +1473,7 @@ export default defineMessages(
           removeCountry: 'Remove one country at end of cycle',
           noPrice: 'No price set',
           needsSubscription: 'Subscribe to the plan to buy packages.',
+          confirmBuy: 'Buy {name}? The prorated charge for this cycle goes to the subscription card now.',
           added:
             'Package bought. The prorated charge goes out now and coverage changes once Stripe confirms.',
           removed: 'The package leaves on {date}, at the end of the cycle.',
@@ -1485,6 +1489,8 @@ export default defineMessages(
             one_change_per_cycle: 'Coverage changes once per cycle.',
             no_subscription: 'The organization has no active subscription.',
             no_price: 'No price set for this package. Contact the Galaxie team.',
+            choose_country_first:
+              'Pick the coverage country before buying packages: until then your brand sees every competition.',
           },
         },
       },
@@ -2710,6 +2716,8 @@ export default defineMessages(
           removeCountry: 'Quitar un país al fin del ciclo',
           noPrice: 'Sin precio cargado',
           needsSubscription: 'Suscribí el plan para comprar paquetes.',
+          confirmBuy:
+            '¿Comprar {name}? El cobro proporcional del ciclo sale ahora en la tarjeta de la suscripción.',
           added:
             'Paquete comprado. El cobro proporcional sale ahora y la cobertura cambia cuando Stripe confirme.',
           removed: 'El paquete sale el {date}, al fin del ciclo.',
@@ -2725,6 +2733,8 @@ export default defineMessages(
             one_change_per_cycle: 'La cobertura cambia una vez por ciclo.',
             no_subscription: 'La organización no tiene suscripción activa.',
             no_price: 'Sin precio cargado para este paquete. Hablá con el equipo de Galaxie.',
+            choose_country_first:
+              'Elegí el país de la cobertura antes de comprar paquetes: hasta entonces la marca ve todas las competiciones.',
           },
         },
       },

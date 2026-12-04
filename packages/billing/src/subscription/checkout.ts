@@ -33,11 +33,14 @@ export class SubscriptionCheckoutError extends Error {
   }
 }
 
+/** Banco ou transação aberta (a troca de pacote de cobertura roda numa transação). */
+type DbOrTx = Database | Parameters<Parameters<Database['transaction']>[0]>[0];
+
 /** Idiomas do Checkout que batem com os do app (os mesmos da Cosmos). */
 const CHECKOUT_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-419' };
 
 /** Preços ativos de lista (a cotação escolhe mercado, moeda e ciclo). */
-export async function loadActivePrices(db: Database): Promise<PriceRow[]> {
+export async function loadActivePrices(db: DbOrTx): Promise<PriceRow[]> {
   const rows = await db
     .select({
       id: price.id,
@@ -74,7 +77,7 @@ export async function liveSubscriptionOf(db: Database, organizationId: string) {
  * gravado na linha. A chave de idempotência é a linha: duas assinaturas ao mesmo tempo não criam dois preços.
  */
 export async function ensureStripePrice(
-  db: Database,
+  db: DbOrTx,
   secretKey: string,
   row: PriceRow,
   productName: string,
@@ -118,10 +121,7 @@ export interface OrganizationForBilling {
   isGalaxie: boolean;
 }
 
-export async function readOrganization(
-  db: Database,
-  organizationId: string,
-): Promise<OrganizationForBilling> {
+export async function readOrganization(db: DbOrTx, organizationId: string): Promise<OrganizationForBilling> {
   const [org] = await db
     .select({
       id: organization.id,

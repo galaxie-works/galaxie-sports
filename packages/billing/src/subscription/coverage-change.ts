@@ -46,6 +46,7 @@ interface ScheduleItem {
 }
 interface StripeSchedule {
   id: string;
+  metadata?: Record<string, string> | null;
   current_phase?: { start_date: number; end_date: number } | null;
   phases: { start_date: number; end_date: number; items: ScheduleItem[] }[];
 }
@@ -58,8 +59,11 @@ function periodEnd(sub: StripeSubscription): number | null {
   return ends.length ? Math.min(...ends) : null;
 }
 
-/** A cobertura que os itens da assinatura compram, lendo `billing.price` pelo preço do Stripe. */
-async function subscribedCoverage(db: Database, catalog: Pick<Catalog, 'coverage'>, sub: StripeSubscription) {
+/** Os itens da assinatura com a chave de `billing.price` (qualquer linha, ativa ou não: o preço pode ter mudado). */
+async function subscriptionItems(
+  db: Database | Parameters<Parameters<Database['transaction']>[0]>[0],
+  sub: StripeSubscription,
+) {
   const ids = sub.items.data.map((i) => i.price.id);
   const rows = ids.length
     ? await db
@@ -68,16 +72,18 @@ async function subscribedCoverage(db: Database, catalog: Pick<Catalog, 'coverage
         .where(inArray(price.stripePriceId, ids))
     : [];
   const byStripe = new Map(rows.map((r) => [r.stripePriceId!, r]));
-  const items = sub.items.data.flatMap((i) => {
+  return sub.items.data.flatMap((i) => {
     const r = byStripe.get(i.price.id);
-    return r ? [{ itemKind: r.itemKind, itemKey: r.itemKey, quantity: i.quantity ?? 1 }] : [];
+    return r ? [{ id: i.id, itemKind: r.itemKind, itemKey: r.itemKey, quantity: i.quantity ?? 1 }] : [];
   });
-  return coverageFromItems(catalog, items) ?? { packages: [], extraCountries: 0 };
 }
 
+/** Metadado da agenda criada aqui: só ela é solta por este fluxo (outra agenda, do painel do Stripe, fica). */
+const SCHEDULE_MARK = 'galaxie_coverage';
+
 /**
- * A agenda presa à assinatura: `pending` quando a fase do pacote a sair ainda não começou; quando já começou (a
- * marca está na última fase), a agenda é solta e a assinatura volta a mudar direto.
+ * A agenda presa à assinatura: `pending` quando a fase do pacote a sair ainda não começou, ou quando a agenda não é
+ * deste fluxo; quando a nossa já está na última fase, ela é solta e a assinatura volta a mudar direto.
  */
 async function settleSchedule(
   secretKey: string,
@@ -93,9 +99,9 @@ async function settleSchedule(
     `/subscription_schedules/${encodeURIComponent(sub.schedule)}`,
     opts,
   );
+  if (schedule.metadata?.[SCHEDULE_MARK] !== '1') return 'pending';
   const last = schedule.phases.at(-1);
-  const nowS = now.getTime() / 1000;
-  if (last && last.start_date <= nowS) {
+  if (last && last.start_date <= now.getTime() / 1000) {
     await stripeCall(
       secretKey,
       'POST',
@@ -110,7 +116,10 @@ async function settleSchedule(
   return 'pending';
 }
 
-/** Compra (cobrança proporcional na hora) ou tira (no fim do ciclo) um pacote de cobertura da assinatura viva. */
+/**
+ * Compra (cobrança proporcional na hora) ou tira (no fim do ciclo) um pacote de cobertura da assinatura viva. Uma
+ * transação segura a linha da assinatura do começo ao fim: dois pedidos ao mesmo tempo não fazem duas trocas no ciclo.
+ */
 export async function changeCoveragePackage(
   db: Database,
   secretKey: string,
@@ -120,131 +129,156 @@ export async function changeCoveragePackage(
 ): Promise<CoverageChangeResult> {
   const now = options.now ?? new Date();
   const opts = options.fetchImpl ? { fetchImpl: options.fetchImpl } : {};
-  const [live] = await db
-    .select({
-      stripeSubscriptionId: subscription.stripeSubscriptionId,
-      currency: subscription.currency,
-      interval: subscription.interval,
-    })
-    .from(subscription)
-    .where(
-      and(
-        eq(subscription.organizationId, input.organizationId),
-        inArray(subscription.status, ['active', 'trialing']),
-      ),
-    )
-    .limit(1);
-  if (!live) throw new CoverageChangeError('no_subscription', 'A organização não tem assinatura ativa.');
-  const [t] = await db.select({ plan: tenant.plan }).from(tenant).where(eq(tenant.id, input.tenantId));
-  const org = await readOrganization(db, input.organizationId);
+  return db.transaction(async (tx) => {
+    const [live] = await tx
+      .select({
+        stripeSubscriptionId: subscription.stripeSubscriptionId,
+        currency: subscription.currency,
+        interval: subscription.interval,
+      })
+      .from(subscription)
+      .where(
+        and(
+          eq(subscription.organizationId, input.organizationId),
+          inArray(subscription.status, ['active', 'trialing']),
+        ),
+      )
+      .limit(1)
+      .for('update');
+    if (!live) throw new CoverageChangeError('no_subscription', 'A organização não tem assinatura ativa.');
+    const [t] = await tx
+      .select({ plan: tenant.plan, coverage: tenant.coverage })
+      .from(tenant)
+      .where(eq(tenant.id, input.tenantId));
+    // a marca sem cobertura definida vê tudo: o primeiro pacote ligaria o recorte sem país e cortaria dados
+    if (input.action === 'add' && (!t || t.coverage === null))
+      throw new CoverageChangeError(
+        'choose_country_first',
+        'Escolha o país da cobertura antes de comprar pacote.',
+      );
+    const org = await readOrganization(tx, input.organizationId);
 
-  const sub = await getSubscription(secretKey, live.stripeSubscriptionId, options.fetchImpl);
-  const pending = (await settleSchedule(secretKey, sub, now, options.fetchImpl)) === 'pending';
-  const current = await subscribedCoverage(db, catalog, sub);
-  const locked = Number(sub.metadata?.[COVERAGE_LOCK_METADATA] ?? 0) || null;
-  checkCoverageChange(catalog, {
-    plan: t?.plan ?? '',
-    action: input.action,
-    pkg: input.pkg,
-    current,
-    lockedUntil: locked,
-    pendingChange: pending,
-    now,
-  });
+    const sub = await getSubscription(secretKey, live.stripeSubscriptionId, options.fetchImpl);
+    const pending = (await settleSchedule(secretKey, sub, now, options.fetchImpl)) === 'pending';
+    const items = await subscriptionItems(tx, sub);
+    const current = coverageFromItems(catalog, items) ?? { packages: [], extraCountries: 0 };
+    const locked = Number(sub.metadata?.[COVERAGE_LOCK_METADATA] ?? 0) || null;
+    checkCoverageChange(catalog, {
+      plan: t?.plan ?? '',
+      action: input.action,
+      pkg: input.pkg,
+      current,
+      lockedUntil: locked,
+      pendingChange: pending,
+      now,
+    });
 
-  const itemKey = coverageItemKey(input.pkg);
-  const row = pickPrice(await loadActivePrices(db), 'addon', itemKey, {
-    market: org.country,
-    currency: live.currency,
-    interval: live.interval,
-  });
-  if (!row || row.amountMinor <= 0)
-    throw new CoverageChangeError(
-      'no_price',
-      `Sem preço do pacote ${input.pkg} em ${live.currency}/${live.interval} para ${org.country}.`,
-    );
-  const stripePriceId = await ensureStripePrice(
-    db,
-    secretKey,
-    row,
-    `Cobertura ${input.pkg}`,
-    options.fetchImpl,
-  );
-  const existing = sub.items.data.find((i) => i.price.id === stripePriceId);
-  const end = periodEnd(sub);
-  const idem = `galaxie-coverage-${sub.id}-${input.action}-${input.pkg}-${end ?? 0}`;
+    const itemKey = coverageItemKey(input.pkg);
+    // o item que já está na assinatura, pela chave (o preço do pacote pode ter mudado em Ajustes)
+    const existing = items.find((i) => i.itemKind === 'addon' && i.itemKey === itemKey);
+    const end = periodEnd(sub);
+    const idem = `galaxie-coverage-${sub.id}-${input.action}-${input.pkg}-${end ?? 0}`;
 
-  if (input.action === 'add') {
-    const form = new URLSearchParams();
-    form.set('proration_behavior', 'always_invoice');
-    form.set('metadata[requested_by]', input.requestedBy);
-    if (existing) {
-      form.set('quantity', String((existing.quantity ?? 1) + 1));
-      await stripeCall(secretKey, 'POST', `/subscription_items/${encodeURIComponent(existing.id)}`, {
-        body: form,
-        idempotencyKey: idem,
-        ...opts,
-      });
+    if (input.action === 'add') {
+      const form = new URLSearchParams();
+      form.set('proration_behavior', 'always_invoice');
+      // sem pagamento, nada muda: a assinatura só ganha o item quando a fatura do proporcional é paga
+      form.set('payment_behavior', 'pending_if_incomplete');
+      if (existing) {
+        form.set('quantity', String(existing.quantity + 1));
+        await stripeCall(secretKey, 'POST', `/subscription_items/${encodeURIComponent(existing.id)}`, {
+          body: form,
+          idempotencyKey: `${idem}-${now.getTime()}`,
+          ...opts,
+        });
+      } else {
+        const row = pickPrice(await loadActivePrices(tx), 'addon', itemKey, {
+          market: org.country,
+          currency: live.currency,
+          interval: live.interval,
+        });
+        if (!row || row.amountMinor <= 0)
+          throw new CoverageChangeError(
+            'no_price',
+            `Sem preço do pacote ${input.pkg} em ${live.currency}/${live.interval} para ${org.country}.`,
+          );
+        const stripePriceId = await ensureStripePrice(
+          tx,
+          secretKey,
+          row,
+          `Cobertura ${input.pkg}`,
+          options.fetchImpl,
+        );
+        form.set('subscription', sub.id);
+        form.set('price', stripePriceId);
+        form.set('quantity', '1');
+        // a chave leva o instante: depois de um cartão recusado, a nova tentativa não repete o erro guardado
+        await stripeCall(secretKey, 'POST', '/subscription_items', {
+          body: form,
+          idempotencyKey: `${idem}-${now.getTime()}`,
+          ...opts,
+        });
+      }
     } else {
-      form.set('subscription', sub.id);
-      form.set('price', stripePriceId);
-      form.set('quantity', '1');
-      await stripeCall(secretKey, 'POST', '/subscription_items', {
+      if (!existing)
+        throw new CoverageChangeError('not_subscribed', `O pacote ${input.pkg} não está na assinatura.`);
+      const created = await stripeCall<StripeSchedule>(secretKey, 'POST', '/subscription_schedules', {
+        body: new URLSearchParams({ from_subscription: sub.id }),
+        idempotencyKey: `${idem}-schedule`,
+        ...opts,
+      });
+      const phase = created.phases[0];
+      if (!phase) throw new Error(`Stripe: agenda ${created.id} sem fase`);
+      const isCountry = countryPackage(catalog)?.[0] === input.pkg;
+      const form = new URLSearchParams();
+      form.set('end_behavior', 'release');
+      form.set(`metadata[${SCHEDULE_MARK}]`, '1');
+      // o metadado da fase vira o da assinatura quando a fase começa: as duas levam o da assinatura (marca,
+      // organização) e a trava do ciclo
+      const meta = { ...(sub.metadata ?? {}), ...(end ? { [COVERAGE_LOCK_METADATA]: String(end) } : {}) };
+      for (const [k, v] of Object.entries(meta)) {
+        form.set(`phases[0][metadata][${k}]`, v);
+        form.set(`phases[1][metadata][${k}]`, v);
+      }
+      form.set('phases[0][start_date]', String(phase.start_date));
+      form.set('phases[0][end_date]', String(phase.end_date));
+      phase.items.forEach((it, i) => {
+        form.set(`phases[0][items][${i}][price]`, priceIdOf(it.price));
+        form.set(`phases[0][items][${i}][quantity]`, String(it.quantity ?? 1));
+      });
+      const existingPrice = sub.items.data.find((i) => i.id === existing.id)?.price.id;
+      let n = 0;
+      for (const it of phase.items) {
+        let quantity = it.quantity ?? 1;
+        if (priceIdOf(it.price) === existingPrice) quantity = isCountry ? quantity - 1 : 0;
+        if (quantity <= 0) continue;
+        form.set(`phases[1][items][${n}][price]`, priceIdOf(it.price));
+        form.set(`phases[1][items][${n}][quantity]`, String(quantity));
+        n++;
+      }
+      form.set('phases[1][iterations]', '1');
+      form.set('phases[1][proration_behavior]', 'none');
+      await stripeCall(secretKey, 'POST', `/subscription_schedules/${encodeURIComponent(created.id)}`, {
         body: form,
-        idempotencyKey: idem,
+        idempotencyKey: `${idem}-phases`,
         ...opts,
       });
     }
-  } else {
-    if (!existing)
-      throw new CoverageChangeError('not_subscribed', `O pacote ${input.pkg} não está na assinatura.`);
-    const created = await stripeCall<StripeSchedule>(secretKey, 'POST', '/subscription_schedules', {
-      body: new URLSearchParams({ from_subscription: sub.id }),
-      idempotencyKey: `${idem}-schedule`,
-      ...opts,
-    });
-    const phase = created.phases[0];
-    if (!phase) throw new Error(`Stripe: agenda ${created.id} sem fase`);
-    const isCountry = countryPackage(catalog)?.[0] === input.pkg;
-    const form = new URLSearchParams();
-    form.set('end_behavior', 'release');
-    form.set('phases[0][start_date]', String(phase.start_date));
-    form.set('phases[0][end_date]', String(phase.end_date));
-    phase.items.forEach((it, i) => {
-      form.set(`phases[0][items][${i}][price]`, priceIdOf(it.price));
-      form.set(`phases[0][items][${i}][quantity]`, String(it.quantity ?? 1));
-    });
-    let n = 0;
-    for (const it of phase.items) {
-      let quantity = it.quantity ?? 1;
-      if (priceIdOf(it.price) === stripePriceId) quantity = isCountry ? quantity - 1 : 0;
-      if (quantity <= 0) continue;
-      form.set(`phases[1][items][${n}][price]`, priceIdOf(it.price));
-      form.set(`phases[1][items][${n}][quantity]`, String(quantity));
-      n++;
-    }
-    form.set('phases[1][iterations]', '1');
-    form.set('phases[1][proration_behavior]', 'none');
-    await stripeCall(secretKey, 'POST', `/subscription_schedules/${encodeURIComponent(created.id)}`, {
-      body: form,
-      idempotencyKey: `${idem}-phases`,
-      ...opts,
-    });
-  }
 
-  // uma troca por ciclo
-  if (end) {
-    const meta = new URLSearchParams();
-    meta.set(`metadata[${COVERAGE_LOCK_METADATA}]`, String(end));
-    await stripeCall(secretKey, 'POST', `/subscriptions/${encodeURIComponent(sub.id)}`, {
-      body: meta,
-      idempotencyKey: `${idem}-lock`,
-      ...opts,
-    });
-  }
-  return {
-    action: input.action,
-    pkg: input.pkg,
-    effectiveAt: input.action === 'add' || !end ? now : new Date(end * 1000),
-  };
+    // uma troca por ciclo
+    if (end) {
+      const meta = new URLSearchParams();
+      meta.set(`metadata[${COVERAGE_LOCK_METADATA}]`, String(end));
+      await stripeCall(secretKey, 'POST', `/subscriptions/${encodeURIComponent(sub.id)}`, {
+        body: meta,
+        idempotencyKey: `${idem}-lock`,
+        ...opts,
+      });
+    }
+    return {
+      action: input.action,
+      pkg: input.pkg,
+      effectiveAt: input.action === 'add' || !end ? now : new Date(end * 1000),
+    };
+  });
 }

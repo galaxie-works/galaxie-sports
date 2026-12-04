@@ -97,7 +97,7 @@ export function buildQuote(
       !pickPrice(rows, 'capacity', input.capacityTier, input) &&
       (pickPrice(rows, 'capacity', input.capacityTier, usd)?.amountMinor ?? 0) > 0;
     // pacote de cobertura só com preço em dólar: idem
-    const coverageOnlyInUsd = coverageKeys(input).some(
+    const coverageOnlyInUsd = coverageKeys(input, catalog).some(
       ([key]) => !pickPrice(rows, 'addon', key, input) && pickPrice(rows, 'addon', key, usd),
     );
     if (!plan || plan.amountMinor <= 0 || capacityOnlyInUsd || coverageOnlyInUsd)
@@ -107,9 +107,16 @@ export function buildQuote(
 }
 
 /** Itens de cobertura do pedido: `[chave do item, quantidade]` (o de país só com país a mais). */
-function coverageKeys(input: Pick<QuoteInput, 'coverage'>): [string, number][] {
+function coverageKeys(
+  input: Pick<QuoteInput, 'coverage'>,
+  catalog: Partial<Pick<Catalog, 'coverage'>>,
+): [string, number][] {
   if (!input.coverage) return [];
-  return input.coverage.packages.map((p) => [coverageItemKey(p), 1]);
+  const keys: [string, number][] = input.coverage.packages.map((p) => [coverageItemKey(p), 1]);
+  const country = catalog.coverage ? countryPackage({ coverage: catalog.coverage })?.[0] : undefined;
+  if (country && input.coverage.extraCountries > 0)
+    keys.push([coverageItemKey(country), input.coverage.extraCountries]);
+  return keys;
 }
 
 function buildQuoteIn(
@@ -137,10 +144,7 @@ function buildQuoteIn(
   if (capacityPrice && capacityPrice.amountMinor > 0)
     lines.push({ kind: 'capacity', key: input.capacityTier, price: capacityPrice });
   if (input.coverage && catalog.coverage) {
-    const country = countryPackage({ coverage: catalog.coverage })?.[0];
-    const wanted: [string, number][] = [...coverageKeys(input)];
-    if (country && input.coverage.extraCountries > 0)
-      wanted.push([coverageItemKey(country), input.coverage.extraCountries]);
+    const wanted = coverageKeys(input, catalog);
     for (const [key, quantity] of wanted) {
       const row = pickPrice(rows, 'addon', key, input);
       if (!row || row.amountMinor <= 0)

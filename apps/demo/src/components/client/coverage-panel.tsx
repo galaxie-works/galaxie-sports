@@ -86,6 +86,7 @@ export async function CoveragePanel({ ctx, t }: { ctx: ClientAreaContext; t: Dic
                       {canBuy && p.price && (p.kind === 'country' || !p.subscribed) ? (
                         <CoveragePackageButton
                           pkg={p.key}
+                          name={p.name}
                           action="add"
                           label={p.kind === 'country' ? c.addCountry : c.add}
                         />
@@ -93,6 +94,7 @@ export async function CoveragePanel({ ctx, t }: { ctx: ClientAreaContext; t: Dic
                       {canBuy && p.subscribed ? (
                         <CoveragePackageButton
                           pkg={p.key}
+                          name={p.name}
                           action="remove"
                           label={p.kind === 'country' ? c.removeCountry : c.remove}
                         />

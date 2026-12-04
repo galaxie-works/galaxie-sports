@@ -20,6 +20,7 @@ import {
   ChooseCountriesError,
   chooseCoverageCountries,
   CoverageChangeError,
+  liveSubscriptionOf,
   ModuleTrialError,
   openBillingPortal,
   QuoteError,
@@ -283,6 +284,13 @@ export const previewSubscriptionChangeAction = withStaffAudit(
 /** Confirma a troca no Stripe. */
 export const changeSubscriptionAction = withStaffAudit('plans.change', async (input: ChangeRequest) =>
   runChange(input, 'apply'),
+/** Dias do ciclo da assinatura viva da organização; sem assinatura, 30. */
+async function cycleDaysOf(organizationId: string | null | undefined): Promise<number> {
+  if (!organizationId) return 30;
+  const live = await liveSubscriptionOf(builderDb(), organizationId);
+  return live?.interval === 'year' ? 365 : 30;
+}
+
 export interface CoverageActionResult {
   ok: boolean;
   error?: string;
@@ -304,12 +312,15 @@ export const chooseCoverageCountriesAction = withStaffAudit(
     if (!ctx) return fail(dict.errors.forbidden);
     if (!ctx.tenant) return fail(dict.errors.noTenant);
     if (!canContractModules(ctx)) return fail(dict.errors.role);
+    if (!stateHasAccess(ctx.tenant.state)) return fail(dict.planStore.errors.noAccess);
     const countries = Array.isArray(input?.countries) ? input.countries.map(String).slice(0, 50) : [];
     try {
       await chooseCoverageCountries(builderDb(), catalog(), {
         tenantId: ctx.tenant.id,
         countries,
         chosenBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `console:${ctx.userId}`,
+        // a troca vale uma vez por ciclo da assinatura (anual: 365 dias)
+        cycleDays: await cycleDaysOf(ctx.tenant.organizationId),
       });
       for (const path of PATHS) revalidatePath(path);
       return { ok: true, effectiveAt: new Date().toISOString() };
