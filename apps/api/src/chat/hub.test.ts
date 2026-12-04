@@ -172,4 +172,17 @@ describe('ChatHub em memória', () => {
     expect(await hub.claim('x', 1_000)).toBe(true);
     expect(await hub.claim('x', 1_000)).toBe(true);
   });
+
+  it('dropReleased tira da fila só a devolução da mensagem (#1705)', async () => {
+    const hub = new ChatHub();
+    const got: ChatBatch[] = [];
+    hub.subscribe('r', (b) => got.push(b));
+    await hub.enqueue('r', msg('a'));
+    await hub.enqueueReleased('r', msg('b'));
+    await hub.enqueueReleased('r', msg('c'));
+    await hub.dropReleased('r', 'b');
+    await hub.dropReleased('r', 'a');
+    await hub.tick();
+    expect((got[0]!.messages as { id: string }[]).map((m) => m.id)).toEqual(['a', 'c']);
+  });
 });

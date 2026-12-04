@@ -186,6 +186,17 @@ redis.call('PEXPIRE', KEYS[4], tonumber(ARGV[4]))
 redis.call('PUBLISH', KEYS[5], batch)
 return id`;
 
+// KEYS: fila da sala. ARGV: começo do JSON da devolução a tirar
+const DROP_RELEASED_SCRIPT = `
+local items = redis.call('LRANGE', KEYS[1], 0, -1)
+local n = 0
+for _, item in ipairs(items) do
+  if string.sub(item, 1, #ARGV[1]) == ARGV[1] then
+    n = n + redis.call('LREM', KEYS[1], 0, item)
+  end
+end
+return n`;
+
 const HISTORY_TTL_MS = 6 * 3600_000;
 
 /**
@@ -322,6 +333,35 @@ export class ChatHub {
   enqueueReleased(room: string, message: object): Promise<void> {
     const { released: _drop, ...rest } = message as { released?: unknown };
     return this.enqueue(room, { released: true, ...rest });
+  }
+
+  /**
+   * Tira da fila da sala a devolução ainda não entregue da mensagem (#1705): a equipe tirou do ar de novo antes do
+   * próximo lote. Só a marcada `released` com esse id sai (o JSON começa com `{"released":true,"id":"<id>",`).
+   */
+  async dropReleased(room: string, messageId: string): Promise<void> {
+    const { redis } = this.options;
+    if (!redis) {
+      const q = this.memQueue.get(room);
+      if (q)
+        this.memQueue.set(
+          room,
+          q.filter(
+            (m) =>
+              !(
+                (m as { released?: unknown; id?: unknown }).released === true &&
+                (m as { id?: unknown }).id === messageId
+              ),
+          ),
+        );
+      return;
+    }
+    await redis.eval(
+      DROP_RELEASED_SCRIPT,
+      1,
+      this.k('q', room),
+      `${RELEASED_PREFIX}"id":${JSON.stringify(messageId)},`,
+    );
   }
 
   /**

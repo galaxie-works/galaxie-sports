@@ -39,6 +39,8 @@ export class ChatVisibilityFeed {
   private stopped = false;
   private errorAt = 0;
   private readonly inflight = new Set<Promise<void>>();
+  /** O último aviso de cada mensagem em andamento nesta instância. */
+  private readonly chain = new Map<string, Promise<void>>();
 
   constructor(private readonly options: ChatVisibilityFeedOptions) {}
 
@@ -49,24 +51,36 @@ export class ChatVisibilityFeed {
     this.options.logger?.warn({ err }, msg);
   }
 
-  /** Aplica um aviso (o canal chama; os testes também). */
+  /**
+   * Aplica um aviso (o canal chama; os testes também). Os avisos da mesma mensagem rodam em ordem nesta instância: a
+   * tirada que chega logo depois da devolvida espera a devolvida terminar de pôr na fila, e então a tira de lá.
+   */
   handle(notice: ChatVisibilityNotice): Promise<void> {
-    const p = this.apply(notice)
+    const prev = this.chain.get(notice.messageId) ?? Promise.resolve();
+    const p: Promise<void> = prev
+      .then(() => this.apply(notice))
       .catch((err: unknown) => this.warn(err, 'chat: mudança da moderação não chegou à sala'))
-      .finally(() => this.inflight.delete(p));
+      .finally(() => {
+        this.inflight.delete(p);
+        if (this.chain.get(notice.messageId) === p) this.chain.delete(notice.messageId);
+      });
+    this.chain.set(notice.messageId, p);
     this.inflight.add(p);
     return p;
   }
 
   private async apply(n: ChatVisibilityNotice): Promise<void> {
+    const room = ChatHub.roomKey(n.tenantId, n.fixtureId);
     if (n.hidden) {
       this.options.hub.deliverLocal(removedRoomKey(n.tenantId, n.fixtureId), { id: n.messageId });
+      // devolvida e tirada de novo antes do próximo lote: a devolução que ainda está na fila não sai
+      await this.options.hub.dropReleased(room, n.messageId);
       return;
     }
     if (!(await this.options.hub.claim(`released:${n.messageId}:${n.at}`, CLAIM_TTL_MS))) return;
     const row = await pinnedMessage(this.options.db, n.tenantId, n.roomId, n.messageId);
     if (!row) return;
-    await this.options.hub.enqueueReleased(ChatHub.roomKey(n.tenantId, n.fixtureId), messageView(row));
+    await this.options.hub.enqueueReleased(room, messageView(row));
   }
 
   private async listen(): Promise<void> {

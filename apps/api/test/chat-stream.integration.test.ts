@@ -672,5 +672,13 @@ describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () =>
       ]);
       expect(c.messages.filter((m) => m.event === 'chat.removed')).toHaveLength(1);
     }
+
+    // devolvida e tirada de novo logo em seguida (antes do lote): a devolução não sai
+    await panel(false);
+    await panel(true);
+    for (const c of [onA, onB])
+      await c.waitFor(() => c.messages.filter((m) => m.event === 'chat.removed').length === 2, 3_000);
+    await new Promise((r) => setTimeout(r, 2_000));
+    for (const c of [onA, onB]) expect(released(c)).toHaveLength(1);
   });
 });

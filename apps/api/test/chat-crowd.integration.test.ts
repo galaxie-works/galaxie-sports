@@ -85,6 +85,10 @@ describe('Chat ao vivo: modo multidão no Valkey (#979)', () => {
       expect(await hub.claim(`released:${old.id}:1`, 5_000)).toBe(true);
       expect(await hub.claim(`released:${old.id}:1`, 5_000)).toBe(false);
       await hub.enqueueReleased('t1:j2', old);
+      // tirada de novo antes do lote: some da fila; a outra devolvida fica
+      const again = msg(-2, 38);
+      await hub.enqueueReleased('t1:j2', again);
+      await hub.dropReleased('t1:j2', again.id);
       for (let i = 0; i < 200; i++) await hub.enqueue('t1:j2', msg(i, i % 39));
       await hub.tick();
       for (let i = 0; i < 40 && !got.length; i++) await new Promise((r) => setTimeout(r, 25));
