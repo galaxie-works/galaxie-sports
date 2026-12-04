@@ -1,0 +1,51 @@
+# NHL, temporada regular (2026/27). Fonte dos dados: api-sports Hockey (liga 57), grupos "Eastern Conference",
+# "Western Conference" e as divisões ("Atlantic Division", "Metropolitan Division", "Central Division",
+# "Pacific Division").
+# 32 times em duas conferências de 16, cada uma com duas divisões de 8; 82 jogos por time, contando os contra a
+# outra conferência.
+# Playoffs por conferência: os 3 primeiros de cada divisão e os 2 melhores dos demais (wildcards), 8 por
+# conferência. O título sai dos playoffs, não da tabela.
+# Pontos: 2 pela vitória (no tempo normal, na prorrogação ou nos pênaltis), 1 pela derrota na prorrogação ou nos
+# pênaltis, 0 pela derrota no tempo normal. Não há empate no resultado final.
+# Desempate: aproveitamento de pontos, vitórias no tempo normal, vitórias sem contar pênaltis, vitórias,
+# confronto direto, saldo de gols... (regra oficial da NHL); o motor não tem esses critérios, então fica só o
+# sorteio, que ele trata como empate sem resolver.
+# Jogo entre conferências: cada lado na sua tabela, com o adversário de fora (cross_group_matches, #1756).
+# A CONFERIR: regulamento oficial da NHL de 2026/27. Revise a cada temporada.
+slug: nhl
+name: NHL
+format: league
+
+standings:
+  points: { win: 2, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } }
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 16
+  matches_per_team: 82
+  meetings_per_pair: 3
+  title: false
+  zones:
+    # 2 divisões × 3 vagas + 2 wildcards (#1757)
+    - { id: playoffs, kind: playoff, from: 1, to: 8, division: { spots: 3, wildcards: 2 } }
+
+tables:
+  - key: east
+    kind: phase
+    name: { pt-BR: Conferência Leste, es: Conferencia Este, en: Eastern Conference }
+    groups: '(^|· )eastern conference$'
+    divisions: '(^|· )(atlantic|metropolitan) division$'
+    cross_group_matches: true
+  - key: west
+    kind: phase
+    name: { pt-BR: Conferência Oeste, es: Conferencia Oeste, en: Western Conference }
+    groups: '(^|· )western conference$'
+    divisions: '(^|· )(central|pacific) division$'
+    cross_group_matches: true
+
+knockout: null
+
+sources:
+  - https://www.nhl.com/news/nhl-stanley-cup-playoff-format-tiebreaker-procedure
+  - https://en.wikipedia.org/wiki/Stanley_Cup_playoffs
