@@ -147,7 +147,8 @@ export const moderationPaths: ZodOpenApiPathsObject = {
         'Reporting the same content again does not count twice (`duplicate`). With reports from ' +
         'different fans, the content is hidden pending review. More than 20 reports per hour: 429. ' +
         'A chat message, post or comment must exist and be visible to the fan (a Community post or comment: ' +
-        'only its members), or the report gets 404.',
+        'only its members), or the report gets 404. A message is reported in `chat`, a post or comment in ' +
+        '`communities` (another `module`: 400).',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(ModerationReportBody) },

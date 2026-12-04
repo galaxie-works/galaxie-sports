@@ -1967,38 +1967,50 @@ export interface ReportTarget {
   room: string | null;
   /** Comunidade do post ou do comentário. */
   community: string | null;
+  /**
+   * Outro torcedor viu o conteúdo: público, ou tirado do ar depois de público. O silêncio invisível (`shadow`) e o
+   * que só o autor viu antes de sair do ar (`was_shadow`) não contam; o comentário vale só com o post pai visto.
+   */
+  seen: boolean;
 }
 
+/** Módulo dono da mensagem, do post e do comentário: a denúncia desses alvos vale só nele (#1817). */
+export const CONTENT_MODULE: Readonly<Record<string, string>> = {
+  message: 'chat',
+  post: 'communities',
+  comment: 'communities',
+};
+
 /**
- * Resolve a mensagem do chat ou o post/comentário de Comunidade denunciado (#1817): o conteúdo existe no cliente e
- * outro torcedor o viu (público, ou tirado do ar depois de público). O silêncio invisível (`shadow`) e o que só o autor
- * viu antes de sair do ar (`was_shadow`) não contam: quem denuncia não o enxergou. Fora desses módulos, devolve
- * `undefined` (nada a resolver); conteúdo que não existe ou não é visível, `null`.
+ * Resolve a mensagem do chat ou o post/comentário de Comunidade denunciado (#1817). Outro alvo: `undefined` (nada a
+ * resolver); conteúdo que não existe no cliente: `null`.
  */
 export async function resolveReportTarget(
   db: Executor,
-  t: { tenantId: string; module: string; targetType: string; targetId: string },
+  t: { tenantId: string; targetType: string; targetId: string },
 ): Promise<ReportTarget | null | undefined> {
-  if (!isContentTarget(t)) return undefined;
+  if (!CONTENT_MODULE[t.targetType]) return undefined;
   if (!CONTENT_UUID.test(t.targetId)) return null;
-  const seen = sql`(visibility = 'public' or (visibility = 'hidden' and not ('was_shadow' = any(flags))))`;
+  const seen = (a: string) =>
+    sql.raw(
+      `(${a}.visibility = 'public' or (${a}.visibility = 'hidden' and not ('was_shadow' = any(${a}.flags))))`,
+    );
   if (t.targetType === 'message') {
-    const [row] = await db.execute<{ profile_id: string; room_id: string }>(sql`
-      select profile_id, room_id from chat.message
-       where tenant_id = ${t.tenantId} and id = ${t.targetId}::uuid and ${seen}`);
-    return row ? { profileId: row.profile_id, room: row.room_id, community: null } : null;
+    const [row] = await db.execute<{ profile_id: string; room_id: string; seen: boolean }>(sql`
+      select m.profile_id, m.room_id, ${seen('m')} as seen from chat.message m
+       where m.tenant_id = ${t.tenantId} and m.id = ${t.targetId}::uuid`);
+    return row ? { profileId: row.profile_id, room: row.room_id, community: null, seen: row.seen } : null;
   }
   const [row] =
     t.targetType === 'post'
-      ? await db.execute<{ profile_id: string | null; community_id: string }>(sql`
-          select profile_id, community_id from community.post
-           where tenant_id = ${t.tenantId} and id = ${t.targetId}::uuid and ${seen}`)
-      : await db.execute<{ profile_id: string | null; community_id: string }>(sql`
-          select c.profile_id, p.community_id from community.comment c
+      ? await db.execute<{ profile_id: string | null; community_id: string; seen: boolean }>(sql`
+          select p.profile_id, p.community_id, ${seen('p')} as seen from community.post p
+           where p.tenant_id = ${t.tenantId} and p.id = ${t.targetId}::uuid`)
+      : await db.execute<{ profile_id: string | null; community_id: string; seen: boolean }>(sql`
+          select c.profile_id, p.community_id, (${seen('c')} and ${seen('p')}) as seen from community.comment c
             join community.post p on p.tenant_id = c.tenant_id and p.id = c.post_id
-           where c.tenant_id = ${t.tenantId} and c.id = ${t.targetId}::uuid
-             and (c.visibility = 'public' or (c.visibility = 'hidden' and not ('was_shadow' = any(c.flags))))`);
-  return row ? { profileId: row.profile_id, room: null, community: row.community_id } : null;
+           where c.tenant_id = ${t.tenantId} and c.id = ${t.targetId}::uuid`);
+  return row ? { profileId: row.profile_id, room: null, community: row.community_id, seen: row.seen } : null;
 }
 
 /** Mensagem do chat ou post/comentário de Comunidade: o conteúdo que a fila tira do ar e devolve. */

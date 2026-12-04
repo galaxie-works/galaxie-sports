@@ -168,8 +168,41 @@ describe('moderação do torcedor (#953)', () => {
       reason: 'spam',
     });
     expect(own.statusCode).toBe(409);
+    // o id em maiúsculas é o mesmo conteúdo: não abre outro caso
+    const upper = await call(reporters[0]!.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: msg.id.toUpperCase(),
+      module: 'chat',
+      reason: 'spam',
+    });
+    expect(upper.json().data).toMatchObject({ case_id: first.json().data.case_id, duplicate: true });
+    // a mensagem só vale no chat: outro módulo cairia no mesmo caso sem a conferência
+    const otherModule = await call(reporters[0]!.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: msg.id,
+      module: 'gamification',
+      reason: 'spam',
+    });
+    expect(otherModule.statusCode).toBe(400);
     // mensagem que não existe, ou em silêncio invisível (só o autor vê): 404
     const shadow = await chatMessage(t.id, author.profileId, 'shadow');
+    // o autor em silêncio invisível recebe o 409 de sempre, não um 404 que contaria o silêncio
+    const ownShadow = await call(author.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: shadow.id,
+      module: 'chat',
+      reason: 'spam',
+    });
+    expect(ownShadow.statusCode).toBe(409);
+    // tirada do ar depois de pública (o limite de denúncias): ainda vale denunciar
+    const reportHidden = await chatMessage(t.id, author.profileId, 'hidden');
+    const late = await call(reporters[0]!.token, 'POST', '/v1/moderation/reports', {
+      targetType: 'message',
+      targetId: reportHidden.id,
+      module: 'chat',
+      reason: 'spam',
+    });
+    expect(late.statusCode).toBe(201);
     for (const targetId of [shadow.id, '00000000-0000-4000-8000-000000000000', 'msg_1']) {
       const res = await call(reporters[0]!.token, 'POST', '/v1/moderation/reports', {
         targetType: 'message',

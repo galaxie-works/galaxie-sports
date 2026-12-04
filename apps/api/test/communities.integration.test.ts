@@ -1039,6 +1039,12 @@ describe('Feed da Comunidade (#946)', () => {
     ]);
     // post que não existe: 404
     expect((await report(reporter.token, 'post', randomUUID())).statusCode).toBe(404);
+    // comentário público num post em silêncio invisível: quem denuncia nunca viu o post, então 404
+    await db.execute(sql`update community.post set visibility = 'shadow' where id = ${p.id}`);
+    const [cm2] = await db.execute<{ id: string }>(sql`
+      insert into community.comment (tenant_id, post_id, profile_id, body, purge_at)
+      values (${t.id}, ${p.id}, ${commenter.profileId}, 'Outro', now() + interval '30 days') returning id`);
+    expect((await report(reporter.token, 'comment', cm2!.id)).statusCode).toBe(404);
   });
 
   it('comentário sob guarda segura o post pai no expurgo (on delete cascade)', async () => {
