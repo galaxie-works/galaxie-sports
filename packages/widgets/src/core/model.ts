@@ -2006,6 +2006,15 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reactions{display:flex;flex-wrap:wrap;gap:4px}
 .gs-chat-reaction{appearance:none;display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;cursor:pointer}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
+.gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);height:100%;min-height:0;padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
+.gs-chat-tv .gs-chat{flex:1}
+.gs-chat-tv .gs-chat-log{flex:1;overflow:hidden}
+.gs-chat-tv .gs-chat-avatar{width:1.4em;height:1.4em}
+.gs-chat-tv .gs-small{font-size:.8em}
+.gs-chat-reaction[data-gs-static]{cursor:default}
+.gs-chat-join{display:flex;align-items:center;gap:var(--gs-gap);margin:0}
+.gs-chat-join svg{flex:none;width:clamp(96px,8vw,160px);height:auto;border-radius:calc(var(--gs-radius)/1.5)}
+.gs-chat-join figcaption{font-weight:600}
 .gs-chat-poll{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.9em}
 .gs-chat-poll-q{font-weight:600}
 .gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
@@ -2843,6 +2852,8 @@ export interface WidgetTexts {
     reconnecting: string;
     /** Modo multidão (#979): o lote traz só uma seleção. */
     crowd: string;
+    /** TV (#983): legenda do QR code que abre a sala no celular. */
+    tvJoin: string;
     cancelled: string;
     states: Record<GsChatRoomState, string>;
     /** Erro genérico ao enviar. */
@@ -3684,6 +3695,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
       crowd: 'Muita gente falando: mostrando uma seleção das mensagens.',
+      tvJoin: 'Participe pelo celular',
       cancelled: 'Anulado',
       states: {
         scheduled: 'A sala abre perto do início do jogo.',
@@ -4528,6 +4540,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
       crowd: 'Mucha gente hablando: mostramos una selección de los mensajes.',
+      tvJoin: 'Participa desde el celular',
       cancelled: 'Anulado',
       states: {
         scheduled: 'La sala abre cerca del inicio del partido.',
@@ -5365,6 +5378,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
       crowd: 'Lots of people talking: showing a selection of messages.',
+      tvJoin: 'Join on your phone',
       cancelled: 'Disallowed',
       states: {
         scheduled: 'The room opens close to kickoff.',
@@ -6890,4 +6904,333 @@ export function prizeWhen(
     step: metal ? texts.achievements.steps[metal] : String(prize.step ?? 1),
     name: achievementName || (prize.achievement_id ?? ''),
   });
+}
+
+// ─── QR code (#983) ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * QR code sem dependência (#983): só o que o widget usa, o endereço da sala em bytes UTF-8, correção nível M
+ * (15%), versões 1 a 10 (até 213 bytes). O algoritmo segue a norma ISO/IEC 18004: Reed-Solomon em GF(256), blocos
+ * intercalados, as oito máscaras com a pontuação de penalidade e a informação de formato e de versão em BCH.
+ */
+
+/** Matriz quadrada: `true` = módulo escuro. */
+export type QrMatrix = boolean[][];
+
+// nível M, versões 1 a 10: códigos de correção por bloco e número de blocos (tabela 9 da norma)
+const QR_ECC_PER_BLOCK = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
+const QR_BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+const QR_MAX_VERSION = 10;
+// bits do nível M no formato
+const QR_ECL_BITS = 0;
+
+function qrRawModules(version: number): number {
+  let n = (16 * version + 128) * version + 64;
+  if (version >= 2) {
+    const align = Math.floor(version / 7) + 2;
+    n -= (25 * align - 10) * align - 55;
+    if (version >= 7) n -= 36;
+  }
+  return n;
+}
+
+const qrDataCodewords = (version: number) =>
+  Math.floor(qrRawModules(version) / 8) - QR_ECC_PER_BLOCK[version - 1]! * QR_BLOCKS[version - 1]!;
+
+function qrGfMul(x: number, y: number): number {
+  let z = 0;
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11d);
+    z ^= ((y >>> i) & 1) * x;
+  }
+  return z & 0xff;
+}
+
+function qrRsDivisor(degree: number): number[] {
+  const result = new Array<number>(degree).fill(0);
+  result[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < degree; j++) {
+      result[j] = qrGfMul(result[j]!, root);
+      if (j + 1 < degree) result[j] = result[j]! ^ result[j + 1]!;
+    }
+    root = qrGfMul(root, 0x02);
+  }
+  return result;
+}
+
+function qrRsRemainder(data: readonly number[], divisor: readonly number[]): number[] {
+  const result = new Array<number>(divisor.length).fill(0);
+  for (const b of data) {
+    const factor = b ^ result.shift()!;
+    result.push(0);
+    divisor.forEach((coef, i) => (result[i] = result[i]! ^ qrGfMul(coef, factor)));
+  }
+  return result;
+}
+
+function qrAlignment(version: number): number[] {
+  if (version === 1) return [];
+  const count = Math.floor(version / 7) + 2;
+  const step = Math.floor((version * 8 + count * 3 + 5) / (count * 4 - 4)) * 2;
+  const result = [6];
+  for (let pos = version * 4 + 10; result.length < count; pos -= step) result.splice(1, 0, pos);
+  return result;
+}
+
+/** Bytes → palavras de dados com o cabeçalho, o terminador e o enchimento; null se não cabe até a versão 10. */
+function qrEncodeData(bytes: Uint8Array): { version: number; codewords: number[] } | null {
+  for (let version = 1; version <= QR_MAX_VERSION; version++) {
+    const countBits = version <= 9 ? 8 : 16;
+    const capacity = qrDataCodewords(version) * 8;
+    const used = 4 + countBits + bytes.length * 8;
+    if (used > capacity) continue;
+    const bits: number[] = [];
+    const push = (value: number, len: number) => {
+      for (let i = len - 1; i >= 0; i--) bits.push((value >>> i) & 1);
+    };
+    push(0b0100, 4);
+    push(bytes.length, countBits);
+    for (const b of bytes) push(b, 8);
+    push(0, Math.min(4, capacity - bits.length));
+    push(0, (8 - (bits.length % 8)) % 8);
+    for (let pad = 0xec; bits.length < capacity; pad ^= 0xec ^ 0x11) push(pad, 8);
+    const codewords: number[] = [];
+    for (let i = 0; i < bits.length; i += 8)
+      codewords.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    return { version, codewords };
+  }
+  return null;
+}
+
+/** Divide em blocos, calcula a correção de cada um e intercala (dados, depois correção). */
+function qrInterleave(version: number, data: readonly number[]): number[] {
+  const numBlocks = QR_BLOCKS[version - 1]!;
+  const eccLen = QR_ECC_PER_BLOCK[version - 1]!;
+  const raw = Math.floor(qrRawModules(version) / 8);
+  const shortBlocks = numBlocks - (raw % numBlocks);
+  const shortLen = Math.floor(raw / numBlocks);
+  const divisor = qrRsDivisor(eccLen);
+  const blocks: number[][] = [];
+  for (let i = 0, k = 0; i < numBlocks; i++) {
+    const len = shortLen - eccLen + (i < shortBlocks ? 0 : 1);
+    const dat = data.slice(k, k + len);
+    k += len;
+    const ecc = qrRsRemainder(dat, divisor);
+    // bloco curto ganha um buraco para alinhar a intercalação
+    if (i < shortBlocks) dat.push(-1);
+    blocks.push([...dat, ...ecc]);
+  }
+  const result: number[] = [];
+  for (let i = 0; i < blocks[0]!.length; i++)
+    blocks.forEach((block, j) => {
+      if (i !== shortLen - eccLen || j >= shortBlocks) result.push(block[i]!);
+    });
+  return result;
+}
+
+class QrGrid {
+  readonly size: number;
+  readonly dark: boolean[][];
+  readonly fixed: boolean[][];
+  constructor(readonly version: number) {
+    this.size = version * 4 + 17;
+    this.dark = Array.from({ length: this.size }, () => new Array<boolean>(this.size).fill(false));
+    this.fixed = Array.from({ length: this.size }, () => new Array<boolean>(this.size).fill(false));
+  }
+  set(x: number, y: number, dark: boolean) {
+    this.dark[y]![x] = dark;
+    this.fixed[y]![x] = true;
+  }
+  drawFunctionPatterns() {
+    const { size } = this;
+    for (let i = 0; i < size; i++) {
+      this.set(6, i, i % 2 === 0);
+      this.set(i, 6, i % 2 === 0);
+    }
+    this.finder(3, 3);
+    this.finder(size - 4, 3);
+    this.finder(3, size - 4);
+    const align = qrAlignment(this.version);
+    const n = align.length;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++)
+            this.set(align[i]! + dx, align[j]! + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    this.drawFormat(0);
+    this.drawVersion();
+  }
+  finder(cx: number, cy: number) {
+    for (let dy = -4; dy <= 4; dy++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || y < 0 || x >= this.size || y >= this.size) continue;
+        const d = Math.max(Math.abs(dx), Math.abs(dy));
+        this.set(x, y, d !== 2 && d !== 4);
+      }
+  }
+  drawFormat(mask: number) {
+    const data = (QR_ECL_BITS << 3) | mask;
+    let rem = data;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const bits = ((data << 10) | rem) ^ 0x5412;
+    const bit = (i: number) => ((bits >>> i) & 1) !== 0;
+    const { size } = this;
+    for (let i = 0; i <= 5; i++) this.set(8, i, bit(i));
+    this.set(8, 7, bit(6));
+    this.set(8, 8, bit(7));
+    this.set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) this.set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) this.set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) this.set(8, size - 15 + i, bit(i));
+    this.set(8, size - 8, true);
+  }
+  drawVersion() {
+    if (this.version < 7) return;
+    let rem = this.version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const bits = (this.version << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const dark = ((bits >>> i) & 1) !== 0;
+      const a = this.size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      this.set(a, b, dark);
+      this.set(b, a, dark);
+    }
+  }
+  drawCodewords(codewords: readonly number[]) {
+    const { size } = this;
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++)
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const upward = ((right + 1) & 2) === 0;
+          const y = upward ? size - 1 - vert : vert;
+          if (!this.fixed[y]![x] && i < codewords.length * 8) {
+            this.dark[y]![x] = ((codewords[i >>> 3]! >>> (7 - (i & 7))) & 1) !== 0;
+            i++;
+          }
+        }
+    }
+  }
+  applyMask(mask: number) {
+    for (let y = 0; y < this.size; y++)
+      for (let x = 0; x < this.size; x++) {
+        if (this.fixed[y]![x]) continue;
+        let invert: boolean;
+        switch (mask) {
+          case 0:
+            invert = (x + y) % 2 === 0;
+            break;
+          case 1:
+            invert = y % 2 === 0;
+            break;
+          case 2:
+            invert = x % 3 === 0;
+            break;
+          case 3:
+            invert = (x + y) % 3 === 0;
+            break;
+          case 4:
+            invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+            break;
+          case 5:
+            invert = ((x * y) % 2) + ((x * y) % 3) === 0;
+            break;
+          case 6:
+            invert = (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
+            break;
+          default:
+            invert = (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+        }
+        if (invert) this.dark[y]![x] = !this.dark[y]![x];
+      }
+  }
+  penalty(): number {
+    const { size, dark } = this;
+    let score = 0;
+    const line = (get: (i: number) => boolean) => {
+      // regra 1 (sequência de 5+ da mesma cor) e regra 3 (padrão parecido com o localizador)
+      let run = 0;
+      let color = false;
+      for (let i = 0; i < size; i++) {
+        const c = get(i);
+        if (i > 0 && c === color) run++;
+        else {
+          if (run >= 5) score += run - 2;
+          color = c;
+          run = 1;
+        }
+      }
+      if (run >= 5) score += run - 2;
+      const pattern = [true, false, true, true, true, false, true];
+      for (let i = 0; i + 7 <= size; i++) {
+        if (!pattern.every((p, k) => get(i + k) === p)) continue;
+        const before = [1, 2, 3, 4].every((k) => i - k < 0 || !get(i - k));
+        const after = [1, 2, 3, 4].every((k) => i + 6 + k >= size || !get(i + 6 + k));
+        if (before || after) score += 40;
+      }
+    };
+    for (let y = 0; y < size; y++) line((x) => dark[y]![x]!);
+    for (let x = 0; x < size; x++) line((y) => dark[y]![x]!);
+    // regra 2: blocos 2x2 da mesma cor
+    for (let y = 0; y < size - 1; y++)
+      for (let x = 0; x < size - 1; x++) {
+        const c = dark[y]![x];
+        if (c === dark[y]![x + 1] && c === dark[y + 1]![x] && c === dark[y + 1]![x + 1]) score += 3;
+      }
+    // regra 4: equilíbrio entre escuros e claros
+    const total = size * size;
+    const darkCount = dark.reduce((a, row) => a + row.filter(Boolean).length, 0);
+    score += Math.floor(Math.abs(darkCount * 20 - total * 10) / total) * 10;
+    return score;
+  }
+}
+
+/** Texto → matriz do QR code (nível M), ou null quando não cabe até a versão 10. */
+export function qrMatrix(text: string): QrMatrix | null {
+  const encoded = qrEncodeData(new TextEncoder().encode(text));
+  if (!encoded) return null;
+  const { version } = encoded;
+  const all = qrInterleave(version, encoded.codewords);
+  let best: QrGrid | null = null;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    const grid = new QrGrid(version);
+    grid.drawFunctionPatterns();
+    grid.drawCodewords(all);
+    grid.applyMask(mask);
+    grid.drawFormat(mask);
+    const score = grid.penalty();
+    if (score < bestScore) {
+      best = grid;
+      bestScore = score;
+    }
+  }
+  return best!.dark;
+}
+
+/** Caminho SVG dos módulos escuros (um retângulo por sequência na linha), com a margem de 4 módulos. */
+export function qrPath(matrix: QrMatrix, quiet = 4): string {
+  const parts: string[] = [];
+  matrix.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (!row[x]) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < row.length && row[x]) x++;
+      parts.push(`M${start + quiet} ${y + quiet}h${x - start}v1h${start - x}z`);
+    }
+  });
+  return parts.join('');
 }

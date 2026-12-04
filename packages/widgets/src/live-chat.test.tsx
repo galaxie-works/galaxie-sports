@@ -24,7 +24,7 @@ import {
   type GsChatSponsor,
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
-import { LiveChat } from './widgets/live-chat.js';
+import { LiveChat, chatJoinUrl } from './widgets/live-chat.js';
 
 afterEach(() => {
   cleanup();
@@ -207,7 +207,14 @@ function api(
 
 function setup(
   fetchImpl: typeof fetch,
-  props: { readOnly?: boolean; token?: string | null; showSponsor?: boolean; showPolls?: boolean } = {},
+  props: {
+    readOnly?: boolean;
+    token?: string | null;
+    showSponsor?: boolean;
+    showPolls?: boolean;
+    tv?: boolean;
+    joinUrl?: string;
+  } = {},
 ) {
   render(
     <GalaxieWidgetProvider
@@ -223,6 +230,8 @@ function setup(
         readOnly={props.readOnly}
         showSponsor={props.showSponsor}
         showPolls={props.showPolls}
+        tv={props.tv}
+        joinUrl={props.joinUrl}
       />
     </GalaxieWidgetProvider>,
   );
@@ -788,5 +797,63 @@ describe('chat ao vivo: feed cacheável (#978)', () => {
     setup(fetchImpl as unknown as typeof fetch, { readOnly: true });
     await screen.findByText('pelo cache');
     expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+  });
+});
+
+describe('chat ao vivo: faixa da smart TV (#983)', () => {
+  const b = (id: string, ...messages: ReturnType<typeof msg>[]) => ({ id, messages });
+  const m2 = msg('00000000-0000-7000-8000-000000000002', 'pelo cache', '2026-11-18T19:01:00Z');
+  const tvFeed = (): GsChatFeed => ({
+    fixture_id: FIXTURE,
+    state: 'open',
+    batches: [b('5-1', m2)],
+    polls: [poll()],
+    reactions: { fire: 7 },
+    game_messages: [],
+  });
+
+  it('chatJoinUrl: {event} vira o id do jogo; só http(s)', () => {
+    expect(chatJoinUrl('https://clube.example.com/jogo/{event}/chat', 'a b')).toBe(
+      'https://clube.example.com/jogo/a%20b/chat',
+    );
+    expect(chatJoinUrl('javascript:alert(1)', 'x')).toBeNull();
+    expect(chatJoinUrl(undefined, 'x')).toBeNull();
+  });
+
+  it('só leitura pelo feed mesmo com sessão: sem campo, botões, denúncia, voto nem esconder; QR da sala', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: tvFeed,
+      sponsor: { anon: null, fan: null },
+    });
+    setup(fetchImpl as unknown as typeof fetch, {
+      tv: true,
+      joinUrl: 'https://clube.example.com/jogo/{event}/chat',
+    });
+    await screen.findByText('pelo cache');
+    expect(await screen.findByText('Quem marca primeiro?')).toBeTruthy();
+    expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+    // a TV não usa a sessão do torcedor: patrocínio pela regra de quem não entrou, sem voto buscado
+    expect(calls.some((c) => c.url.includes('/sponsor/me'))).toBe(false);
+    expect(calls.some((c) => c.url.includes('/v1/polls/'))).toBe(false);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // a contagem das reações continua, sem botão
+    expect(screen.getByRole('img', { name: /7/ })).toBeTruthy();
+    const qr = screen.getByRole('img', { name: 'Participe pelo celular' });
+    expect(qr.closest('figure')?.getAttribute('data-gs-join')).toBe(
+      `https://clube.example.com/jogo/${FIXTURE}/chat`,
+    );
+    expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
+  });
+
+  it('sem joinUrl (ou fora da TV) não há QR', async () => {
+    const { fetchImpl } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: tvFeed,
+    });
+    setup(fetchImpl as unknown as typeof fetch, { tv: true });
+    await screen.findByText('pelo cache');
+    expect(screen.queryByRole('img', { name: 'Participe pelo celular' })).toBeNull();
   });
 });
