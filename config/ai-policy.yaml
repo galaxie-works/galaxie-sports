@@ -41,6 +41,9 @@ competitions:
   p1:
     - fifa-club-world-cup
     - copa-america-femenina
+    # F1 e MMA (#1492): cenário e resumo pelo LLM, dentro do teto de IA (decisão do Wagner, 02/12/2026)
+    - formula-1-world-championship
+    - mma-all-fights
 
 # tamanho da resposta e temperature de cada chamada (#1441), por agente e etapa (`agente.etapa`). Toda etapa do
 # código (AI_CALL_STEPS em packages/ai-ledger/src/policy.ts) precisa estar aqui: faltou, a política é inválida.
