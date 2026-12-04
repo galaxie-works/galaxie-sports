@@ -227,7 +227,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     const hit = purgeOffsets.get(key);
     if (hit && at.getTime() - hit.at < 60_000) return hit;
     const policy = await policyForFan(db(), tenantId, country);
-    if (!policy) throw problems.degraded('Ficha do país não configurada para este cliente.');
+    if (!policy) throw problems.degraded('Country profile not configured for this tenant.');
     const d = retentionDeadlines(policy, 0);
     if (purgeOffsets.size > 10_000) purgeOffsets.clear();
     const offsets = { at: at.getTime(), content: d.contentPurgeAt, access: d.accessPurgeAt };
