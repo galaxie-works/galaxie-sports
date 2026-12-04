@@ -703,13 +703,28 @@ export async function changeGuardianSettings(
       features.every((f) => current.includes(f))
     )
       return 'unchanged';
+    // A hora do ajuste é tomada depois da trava do Perfil e sempre depois do último ajuste: dois pedidos
+    // ao mesmo tempo ficam na prova na ordem em que valeram, e o último da lista é o que vale.
+    const [last] = await tx
+      .select({
+        at: sql<Date | null>`max(${fanGuardianSetting.changedAt})`.mapWith((v) => (v ? new Date(v) : null)),
+      })
+      .from(fanGuardianSetting)
+      .where(
+        and(
+          eq(fanGuardianSetting.tenantId, active.tenantId),
+          eq(fanGuardianSetting.profileId, active.profileId),
+        ),
+      );
+    const changedAt =
+      last?.at && last.at.getTime() >= input.now.getTime() ? new Date(last.at.getTime() + 1) : input.now;
     await tx.insert(fanGuardianSetting).values({
       tenantId: active.tenantId,
       profileId: active.profileId,
       consentId: active.consentId,
       features,
       dailyMinutes: input.dailyMinutes,
-      changedAt: input.now,
+      changedAt,
     });
     await tx
       .update(fanProfile)

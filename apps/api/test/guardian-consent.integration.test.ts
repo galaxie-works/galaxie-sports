@@ -9,7 +9,11 @@ import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import type { GuardianMail } from '../src/guardian/mailer.js';
-import { expireGuardianRequests } from '../src/guardian/service.js';
+import {
+  activeConsentByToken,
+  changeGuardianSettings,
+  expireGuardianRequests,
+} from '../src/guardian/service.js';
 import { localDayMinute } from '../src/engage/daily-usage.js';
 import { buildServer } from '../src/server.js';
 
@@ -429,6 +433,19 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     ]);
     await expect(sql`delete from fan.guardian_setting where profile_id = ${fan.profileId}`).rejects.toThrow(
       /só inserção/,
+    );
+    // um pedido com a hora tomada antes do último (pedidos ao mesmo tempo) entra depois dele na prova
+    const active = await activeConsentByToken(db, secret);
+    expect(
+      await changeGuardianSettings(db, active!, { features: ['read'], dailyMinutes: 90, now: new Date(0) }),
+    ).toBe('changed');
+    const late = await app.inject({
+      method: 'GET',
+      url: `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`,
+      headers: { 'x-galaxie-key': t.key },
+    });
+    expect(late.json().data.consents[0].settings.at(-1)).toEqual(
+      expect.objectContaining({ features: ['read'], daily_minutes: 90 }),
     );
     // sem limite
     expect((await settings({ token: secret, features: ['read'], dailyMinutes: null })).json().data).toEqual({
