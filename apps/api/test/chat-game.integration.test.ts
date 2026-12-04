@@ -307,7 +307,13 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(tops(reader).at(-1)![0]!.body).toMatch(/Gol: Palmeiras/);
 
     // e a enquete do momento: próximo gol, com os dois times e "Ninguém", no stream da sala
-    type P = { question: string | null; auto_kind: string | null; options: { label: string | null }[] };
+    type P = {
+      id: string;
+      open: boolean;
+      question: string | null;
+      auto_kind: string | null;
+      options: { label: string | null }[];
+    };
     const polls = (c: SseClient) =>
       c.messages.filter((m) => m.event === 'chat.poll').map((m) => (JSON.parse(m.data) as { poll: P }).poll);
     await reader.waitFor(() => polls(reader).length > 0, 4_000);
@@ -335,11 +341,13 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(polls(outsider)).toEqual([]);
 
     // gol que o provedor entrega depois do fim: destaque sim, "próximo gol" não
-    const before = polls(reader).length;
+    // o VAR fechou o "próximo gol" do gol anulado (o aviso chega pelo stream)
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 4_000);
+    const before = new Set(polls(reader).map((p) => p.id));
     await db.update(event).set({ status: 'finished' }).where(eq(event.id, fixture));
     await incident(fixture, 'goal', 'Normal Goal', away, null, 88);
     await reader.waitFor(() => tops(reader).some((l) => l.some((h) => h.minute === 88)), 4_000);
     await new Promise((r) => setTimeout(r, 500));
-    expect(polls(reader).length).toBe(before);
+    expect(polls(reader).filter((p) => !before.has(p.id))).toEqual([]);
   });
 });
