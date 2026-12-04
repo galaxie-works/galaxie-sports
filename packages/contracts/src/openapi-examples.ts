@@ -411,8 +411,8 @@ const bracketContest = {
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/sports': ex(list(Sport), {
     data: [
-      { slug: 'football', name: 'Football', competitions: 412, mirror: '/mirror/football' },
-      { slug: 'basketball', name: 'Basketball', competitions: 96, mirror: '/mirror/basketball' },
+      { slug: 'football', name: 'Football', competitions: 412, mirror: null },
+      { slug: 'basketball', name: 'Basketball', competitions: 96, mirror: null },
       { slug: 'formula-1', name: 'Formula 1', competitions: 1, mirror: null },
     ],
   }),

@@ -148,7 +148,7 @@ function CompetitionList({ items }: { items: ExploreCompetition[] }) {
 /**
  * Card de esporte: ícone animado (toca no hover), nome, competições e jogos da semana numa linha e os
  * logos das competições em destaque. O card grande (futebol) mostra os três contadores e a lista de
- * competições. Sem nada no banco, apresenta o espelho compatível.
+ * competições. Sem nada no banco, mostra só o nome.
  */
 export function SportCard({
   sport,

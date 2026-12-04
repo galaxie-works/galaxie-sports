@@ -158,7 +158,7 @@ export interface ServerOptions {
   /**
    * Rota `/mirror/:sport/*` (espelho compatível com o formato do fornecedor de dados). Fora da superfície pública desde
    * 04/12/2026 (#1845, decisão do Wagner: o fornecedor não pode ser dedutível pela API): padrão desligada; o `main.ts`
-   * liga só com `MIRROR_ROUTE=on` (uso interno, ex.: o ambiente de dev). Desligada, a rota responde 404 e `/v1/sports`
+   * liga só com `MIRROR_ROUTE=on` (uso interno; nenhum ambiente liga hoje). Desligada, a rota responde 404 e `/v1/sports`
    * e `/v1/navigation` saem com `mirror: null`.
    */
   mirrorRoute?: boolean;

@@ -471,6 +471,8 @@ beforeAll(async () => {
     db,
     redis,
     keyPrefix,
+    // o espelho é só de uso interno (#1845); ligado aqui para testar a remontagem pelo core
+    mirrorRoute: true,
     assetsBaseUrl: ASSETS,
     now: () => NOW,
     changeFeed: { pollIntervalMs: 100 },

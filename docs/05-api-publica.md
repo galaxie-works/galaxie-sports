@@ -148,6 +148,8 @@ Com o proxy, a chave nunca sai do servidor, não há CORS (mesma origem) e a ope
 
 ## 2. Espelho compatível — `/mirror`
 
+> **Fora da superfície pública desde 04/12/2026 (#1845, decisão do Wagner):** o espelho deixava o fornecedor de dados dedutível. A rota só é registrada com `MIRROR_ROUTE=on` (uso interno), não está no OpenAPI nem no client, e `mirror` em `/v1/sports` e `/v1/navigation` sai sempre `null`. O que segue descreve o funcionamento interno.
+
 ```http
 GET /mirror/football/fixtures?league=71&season=2026&round=Regular Season - 30
 x-galaxie-key: gs_live_xxx
