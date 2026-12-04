@@ -4,7 +4,7 @@
  * API: o destaque publicado ou tirado do ar avisa o canal `chat_room_highlight` no commit, e cada instância da API
  * manda o aviso às conexões da sala dela.
  */
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { createAutoPoll } from './community-polls.js';
 import { chatRoomHighlight } from './schema/chat.js';
@@ -311,6 +311,14 @@ export async function removeCosmosHighlights(
 const localized = (locale: string | null, text: CosmosHighlightText): string =>
   locale?.startsWith('es') ? text.es : locale?.startsWith('en') ? text.en : text['pt-BR'];
 
+/** Enquete da Cosmos ainda aberta na sala (no máximo uma por vez). */
+const openCosmosPoll = (tenantId: string | SQL, eventId: string) => sql`
+  select 1 as one from community.poll p
+   where p.tenant_id = ${typeof tenantId === 'string' ? sql`${tenantId}::uuid` : tenantId}
+     and p.event_id = ${eventId}::uuid and p.scope = 'room'
+     and p.created_by = ${COSMOS_HOST} and p.closed_at is null
+     and (p.closes_at is null or p.closes_at > now())`;
+
 /**
  * Lança a enquete da Cosmos do momento do jogo em cada sala em que ela é anfitriã (as mesmas regras do destaque) e
  * com as enquetes automáticas ligadas nas salas do cliente (`auto_polls`). Uma por lance e sala (`auto_kind`), e só
@@ -335,11 +343,7 @@ export async function postCosmosPolls(
     select t.id, t.default_locale
       ${cosmosHostRooms(input.eventId, input.kind)}
        and tc.auto_polls is distinct from false
-       and not exists (
-         select 1 from community.poll p
-          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
-            and p.created_by = ${COSMOS_HOST} and p.closed_at is null
-            and (p.closes_at is null or p.closes_at > now()))`);
+       and not exists (${openCosmosPoll(sql`t.id`, input.eventId)})`);
   const out: { tenantId: string; pollId: string }[] = [];
   for (const room of rooms) {
     const team = (t: { id: string; name: string }) => ({
@@ -356,17 +360,25 @@ export async function postCosmosPolls(
       input.extra.position === 'middle'
         ? [team(input.home), extra, team(input.away)]
         : [team(input.home), team(input.away), extra];
-    const id = await createAutoPoll(db, {
-      tenantId: room.id,
-      scope: 'room',
-      communityId: null,
-      eventId: input.eventId,
-      kind: 'free',
-      autoKind: input.autoKind,
-      question: localized(room.default_locale, input.question),
-      closesAt: input.closesAt,
-      createdBy: COSMOS_HOST,
-      options,
+    // fila por sala: dois lances tratados ao mesmo tempo em cópias diferentes da API não abrem duas enquetes dela
+    const id = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`cosmos-poll:${room.id}:${input.eventId}`}, 0))`,
+      );
+      const [busy] = await tx.execute<{ one: number }>(sql`${openCosmosPoll(room.id, input.eventId)}`);
+      if (busy) return null;
+      return createAutoPoll(tx as unknown as Database, {
+        tenantId: room.id,
+        scope: 'room',
+        communityId: null,
+        eventId: input.eventId,
+        kind: 'free',
+        autoKind: input.autoKind,
+        question: localized(room.default_locale, input.question),
+        closesAt: input.closesAt,
+        createdBy: COSMOS_HOST,
+        options,
+      });
     });
     if (id) out.push({ tenantId: room.id, pollId: id });
   }

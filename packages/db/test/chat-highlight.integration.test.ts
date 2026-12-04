@@ -393,6 +393,17 @@ describe('destaques do anfitrião (#968)', () => {
         expect(mine(await launch(ev, 'cosmos:next_goal:goal:x'), on)).toHaveLength(1);
       });
 
+      it('dois lances ao mesmo tempo (cópias diferentes da API) abrem uma só enquete dela por sala', async () => {
+        const ev = randomUUID();
+        const [a, b] = await Promise.all([
+          launch(ev, 'cosmos:winner'),
+          launch(ev, 'cosmos:next_goal:goal:y'),
+        ]);
+        expect(mine([...a, ...b], on)).toHaveLength(1);
+        expect(mine([...a, ...b], spanish)).toHaveLength(1);
+        expect(await polls(on, ev)).toHaveLength(1);
+      });
+
       it('o empate vai no meio', async () => {
         const ev = randomUUID();
         await postCosmosPolls(db, {
