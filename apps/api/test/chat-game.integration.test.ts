@@ -17,9 +17,11 @@ import {
   type Database,
 } from '@galaxie/db';
 import { eq, sql } from 'drizzle-orm';
+import { gameText } from '@galaxie/engage';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
+import { ChatCosmosHost } from '../src/chat/cosmos-host.js';
 import { buildServer } from '../src/server.js';
 import { openSse, type SseClient, type SseMessage } from './sse-client.js';
 
@@ -349,5 +351,42 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await reader.waitFor(() => tops(reader).some((l) => l.some((h) => h.minute === 88)), 4_000);
     await new Promise((r) => setTimeout(r, 500));
     expect(polls(reader).filter((p) => !before.has(p.id))).toEqual([]);
+  });
+
+  it('Cosmos anfitriã: a cópia que achou o lance novo mas chegou depois acerta o destaque da outra', async () => {
+    await tenantKey('jogo-cosmos-corrida');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-corrida'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const fixture = await game();
+    const host = new ChatCosmosHost(db);
+    const key = 'goal:x:y:31';
+    const data = (home: number) => ({
+      minute: 31,
+      extra: null,
+      detail: 'Normal Goal',
+      team: { id: randomBytes(4).toString('hex'), name: 'Palmeiras', crest_url: null },
+      player: 'Fulano',
+      score: { home, away: 0 },
+    });
+    const v1 = data(1);
+    const v2 = { ...data(2), team: v1.team };
+    const bodies = async () =>
+      [
+        ...(await db.execute<{ body: string }>(sql`
+          select h.body from chat.room_highlight h join api.tenant t on t.id = h.tenant_id
+           where t.slug = 'jogo-cosmos-corrida' and h.event_id = ${fixture}::uuid and h.removed_at is null`)),
+      ].map((r) => r.body);
+    // A grava o lance (1x0) e publica
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${fixture}::uuid, ${key}, 'goal', ${JSON.stringify(v1)}::jsonb)`);
+    await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v1, created: true });
+    expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v1 })['pt-BR']]);
+    // B leu antes de A gravar (achou o lance novo) e grava o placar acertado (2x0) depois do destaque de A
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify(v2)}::jsonb
+      where event_id = ${fixture}::uuid and source_key = ${key}`);
+    await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v2, created: true });
+    expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v2 })['pt-BR']]);
   });
 });
