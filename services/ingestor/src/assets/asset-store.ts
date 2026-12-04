@@ -874,12 +874,32 @@ export class PgAssetStore implements AssetStore {
    * cobre os 12 esportes e qualquer tipo de imagem (times, jogadores, estádios...) sem adivinhar IDs.
    */
   async discoverFromRaw(since?: Date, after?: RawWatermark): Promise<string[]> {
+    return this.scanRaw(rawWindow(since, after));
+  }
+
+  /**
+   * A mesma varredura, só numa faixa de ids (`from` < id <= `to`): a descoberta incremental anda por faixas e grava
+   * a posição ao fim de cada uma, para uma execução interrompida continuar dali (#1380). Usa a chave primária.
+   */
+  async discoverFromRawRange(from: number, to: number): Promise<string[]> {
+    return this.scanRaw(sql`r.id > ${from} and r.id <= ${to}`);
+  }
+
+  /**
+   * Só o raw das transações que estavam em andamento quando a marca `after` foi tirada e que tem id até ela (o que
+   * fica acima da marca entra pelas faixas). Lê o cabeçalho das linhas, mas a regex só roda nas poucas que batem.
+   */
+  async discoverFromRawInFlight(after: RawWatermark): Promise<string[]> {
+    return this.scanRaw(sql`r.id <= ${after.maxRawId} and ${inFlightAt(after)}`);
+  }
+
+  private async scanRaw(where: SQL): Promise<string[]> {
     const pattern = `https?://media(-[0-9]+)?\\.api-sports\\.io(/[A-Za-z0-9_.-]+)+`;
     const rows = await this.db.execute<{ url: string }>(sql`
       select distinct m[1] as url
       from ${apiResponse} r,
         lateral regexp_matches(r.body::text, ${`(${pattern})`}, 'g') as m
-      where ${rawWindow(since, after)}
+      where ${where}
     `);
     const urls = new Set<string>();
     for (const r of rows) {
@@ -911,16 +931,20 @@ const XID_SPACE = 4_294_967_296; // o xmin da linha é o xid de 32 bits
  */
 function rawWindow(since: Date | undefined, after: RawWatermark | undefined): SQL {
   const conditions: SQL[] = [];
-  if (after) {
-    const xmin32 = after.xmin % XID_SPACE;
-    const span = Math.max(0, after.xmax - after.xmin);
-    conditions.push(
-      sql`(r.id > ${after.maxRawId} or ((r.xmin::text::bigint - ${xmin32} + ${XID_SPACE}) % ${XID_SPACE}) < ${span})`,
-    );
-  }
+  if (after) conditions.push(sql`(r.id > ${after.maxRawId} or ${inFlightAt(after)})`);
   if (since) conditions.push(sql`r.fetched_at >= ${since.toISOString()}::timestamptz`);
   return conditions.length ? sql.join(conditions, sql` and `) : sql`true`;
 }
+
+/** Linha gravada por uma transação que estava em andamento quando a marca foi tirada (xid em [xmin, xmax)). */
+function inFlightAt(after: RawWatermark): SQL {
+  const xmin32 = after.xmin % XID_SPACE;
+  const span = Math.max(0, after.xmax - after.xmin);
+  return sql`((r.xmin::text::bigint - ${xmin32} + ${XID_SPACE}) % ${XID_SPACE}) < ${span}`;
+}
+
+/** Linhas de raw por faixa da descoberta incremental (uma consulta por faixa, pela chave primária). */
+export const RAW_DISCOVERY_CHUNK = 20_000;
 
 export interface RawDiscoveryReport {
   /** Marca d'água da descoberta anterior (o que já tinha sido varrido); null = varreu a tabela inteira. */
@@ -929,6 +953,10 @@ export interface RawDiscoveryReport {
   watermark: RawWatermark;
   urls: number;
   added: number;
+  /** Faixas de id varridas nesta execução. */
+  chunks: number;
+  /** true = continuou de onde uma execução interrompida parou (`stats.resume`). */
+  resumed: boolean;
 }
 
 /**
@@ -939,19 +967,34 @@ export interface RawDiscoveryReport {
 export async function runRawDiscovery(
   db: Database,
   store: PgAssetStore,
-  options: { denylist: MediaDenylist; full?: boolean | undefined },
+  options: { denylist: MediaDenylist; full?: boolean | undefined; chunk?: number | undefined },
 ): Promise<RawDiscoveryReport> {
+  const chunk = Math.max(1, options.chunk ?? RAW_DISCOVERY_CHUNK);
+  // A última execução que deixou marca: a concluída (`watermark`) ou a interrompida no meio (`resume`, gravado ao fim
+  // de cada faixa). Antes das faixas a varredura era uma consulta só; com o raw grande ela estourava o tempo, nunca
+  // gravava a marca e a janela só crescia (#1380).
   const [last] = options.full
     ? []
     : await db
-        .select({ watermark: sql<RawWatermark | null>`${jobRun.stats}->'watermark'` })
+        .select({
+          status: jobRun.status,
+          watermark: sql<RawWatermark | null>`${jobRun.stats}->'watermark'`,
+          resume: sql<RawWatermark | null>`${jobRun.stats}->'resume'`,
+        })
         .from(jobRun)
-        .where(and(eq(jobRun.job, 'assets:discover-raw'), eq(jobRun.status, 'ok')))
+        .where(
+          and(
+            eq(jobRun.job, 'assets:discover-raw'),
+            sql`(${jobRun.status} = 'ok' or ${jobRun.stats} ? 'resume')`,
+          ),
+        )
         .orderBy(desc(jobRun.startedAt))
         .limit(1);
+  const complete = (w: RawWatermark | null | undefined): RawWatermark | null =>
+    w && [w.maxRawId, w.xmin, w.xmax].every(Number.isFinite) ? w : null;
+  const resumeFrom = last && last.status !== 'ok' ? complete(last.resume) : null;
   // sem marca d'água completa (execução anterior a ela), varre tudo de novo
-  const w = last?.watermark;
-  const after = w && [w.maxRawId, w.xmin, w.xmax].every(Number.isFinite) ? w : null;
+  const after = resumeFrom ?? (last?.status === 'ok' ? complete(last.watermark) : null);
   const [run] = await db.insert(jobRun).values({ job: 'assets:discover-raw', status: 'running' }).returning();
   try {
     // o maior id e as transações em andamento saem do mesmo snapshot (o desta consulta)
@@ -962,9 +1005,31 @@ export async function runRawDiscovery(
       from ${apiResponse}
     `);
     const watermark = { maxRawId: Number(top?.max ?? 0), xmin: Number(top!.xmin), xmax: Number(top!.xmax) };
-    const urls = await store.discoverFromRaw(undefined, after ?? undefined);
-    const added = await store.register(urls.filter((u) => !options.denylist.has(u)));
-    const report = { after, watermark, urls: urls.length, added };
+    const denied = (urls: string[]) => urls.filter((u) => !options.denylist.has(u));
+    const found = new Set<string>();
+    let added = 0;
+    let chunks = 0;
+    // 1º: o que estava em andamento na marca anterior e tem id abaixo dela (as faixas só olham para cima)
+    if (after) {
+      const inFlight = await store.discoverFromRawInFlight(after);
+      for (const u of inFlight) found.add(u);
+      added += await store.register(denied(inFlight));
+    }
+    // 2º: as faixas de id até a ponta deste snapshot. Ao fim de cada uma, a posição vai para `stats.resume` com o
+    // intervalo de transações deste snapshot: retomada, a próxima execução relê o que commitou depois dele.
+    for (let from = after?.maxRawId ?? 0; from < watermark.maxRawId; from += chunk) {
+      const to = Math.min(from + chunk, watermark.maxRawId);
+      const urls = await store.discoverFromRawRange(from, to);
+      for (const u of urls) found.add(u);
+      added += await store.register(denied(urls));
+      chunks++;
+      const resume: RawWatermark = { maxRawId: to, xmin: watermark.xmin, xmax: watermark.xmax };
+      await db
+        .update(jobRun)
+        .set({ stats: { after, watermark, resume, chunks, added } })
+        .where(eq(jobRun.id, run!.id));
+    }
+    const report = { after, watermark, urls: found.size, added, chunks, resumed: resumeFrom !== null };
     await db
       .update(jobRun)
       .set({ status: 'ok', finishedAt: new Date(), stats: report })

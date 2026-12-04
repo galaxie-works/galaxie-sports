@@ -29,6 +29,10 @@ export interface StaffFunction {
   effective: { provider: Provider; model: string };
   /** Provedores que a função já sabe chamar. */
   callable: Provider[];
+  /** Manda dado pessoal ao modelo: a DeepSeek não aparece (#1854). */
+  personalData: boolean;
+  /** Provedor gravado que a trava do dado pessoal trocou. */
+  replaced: Provider | null;
 }
 
 /** Em ordem alfabética (regra das listas do app). */
@@ -38,10 +42,13 @@ const DEFAULT = 'default';
 function FunctionDialog({
   fn,
   callableFor,
+  deepSeekFunctions,
 }: {
   fn?: StaffFunction;
   /** Funções que chamam modelo e os provedores de cada uma; as outras aceitam qualquer provedor. */
   callableFor: Record<string, Provider[]>;
+  /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (função nova fora da lista: sem DeepSeek). */
+  deepSeekFunctions: readonly string[];
 }) {
   const { t } = useI18n();
   const T = t.cosmosStaff.functions;
@@ -52,8 +59,9 @@ function FunctionDialog({
     name: fn?.name ?? '',
     minCredits: fn?.minCredits ?? 0,
     permission: fn?.permission ?? '',
-    provider: fn?.provider ?? '',
-    model: fn?.model ?? '',
+    // DeepSeek gravada numa função com dado pessoal: o formulário traz o provedor que a chamada usa hoje
+    provider: fn?.replaced ? fn.effective.provider : (fn?.provider ?? ''),
+    model: fn?.replaced ? '' : (fn?.model ?? ''),
     active: fn?.active ?? true,
     create: !fn,
   });
@@ -62,9 +70,11 @@ function FunctionDialog({
   const valid = form.name.trim() && form.permission.trim() && form.minCredits > 0;
   // provedor sem chamador nesta função aparece desligado: salvar deixaria a função "Ativa" sem responder
   const callable = fn?.callable ?? callableFor[form.name.trim()] ?? PROVIDERS;
+  // dado pessoal não vai à DeepSeek (#1854): ela nem aparece
+  const personalData = fn?.personalData ?? !deepSeekFunctions.includes(form.name.trim());
   const providerItems = [
     { value: DEFAULT, label: T.defaultProvider, disabled: false },
-    ...PROVIDERS.map((p) => ({
+    ...PROVIDERS.filter((p) => !(personalData && p === 'deepseek')).map((p) => ({
       value: p,
       label: callable.includes(p) ? T.providers[p] : `${T.providers[p]} · ${T.unavailable}`,
       disabled: !callable.includes(p),
@@ -146,6 +156,7 @@ function FunctionDialog({
               ))}
             </SelectContent>
           </Select>
+          {personalData ? <FieldDescription>{T.personalDataHint}</FieldDescription> : null}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-model`}>{T.model}</FieldLabel>
@@ -171,10 +182,13 @@ function FunctionDialog({
 export function FunctionsSection({
   functions,
   callableFor,
+  deepSeekFunctions,
 }: {
   functions: StaffFunction[];
   /** Provedores que cada função que chama modelo sabe chamar (os outros aparecem indisponíveis no cadastro). */
   callableFor: Record<string, Provider[]>;
+  /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (#1854). */
+  deepSeekFunctions: readonly string[];
 }) {
   const { t, locale } = useI18n();
   const T = t.cosmosStaff.functions;
@@ -183,7 +197,7 @@ export function FunctionsSection({
     <SettingsSection
       title={T.title}
       description={T.description}
-      action={<FunctionDialog callableFor={callableFor} />}
+      action={<FunctionDialog callableFor={callableFor} deepSeekFunctions={deepSeekFunctions} />}
     >
       {functions.length ? (
         <Table>
@@ -206,6 +220,11 @@ export function FunctionsSection({
                   {f.provider ? null : (
                     <span className="text-muted-foreground text-xs"> · {T.defaultProvider}</span>
                   )}
+                  {f.replaced ? (
+                    <Badge variant="warning-light" className="ms-2" title={T.personalDataReplacedHint}>
+                      {T.personalDataReplaced}
+                    </Badge>
+                  ) : null}
                   {f.callable.includes(f.effective.provider) ? null : (
                     <Badge variant="warning-light" className="ms-2" title={T.unavailableHint}>
                       {T.unavailable}
@@ -220,7 +239,7 @@ export function FunctionsSection({
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <FunctionDialog fn={f} callableFor={callableFor} />
+                  <FunctionDialog fn={f} callableFor={callableFor} deepSeekFunctions={deepSeekFunctions} />
                 </TableCell>
               </TableRow>
             ))}

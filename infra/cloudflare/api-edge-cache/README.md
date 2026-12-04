@@ -19,6 +19,11 @@ a chave ele mesmo e usa a Cache API.
   `apps/api/src/cache/edge.ts`: GET, TTL do recurso ≥ 1 h, nunca ao vivo, agenda do dia, onde assistir, `no-store`,
   erro, `/internal`, admin ou SSE), com tags (`Cache-Tag` ou `surrogate-key`), sem `Set-Cookie`. A cópia dura o
   valor da marca, no máximo 15 min: uma chave revogada para de receber cópias nesse prazo.
+- **Exceção ao vivo: o feed do chat** (`/v1/chat/rooms/{jogo}/feed`, #978). O leitor sem login e a TV releem a sala
+  a cada 2 s por ele, e a origem o marca com 2 s e a tag `chat-feed`. Como a chave inclui a chave publicável e a
+  origem da página, cada site tem a sua cópia e a lista de origens da chave continua valendo; a origem recebe uma
+  leitura por site a cada 2 s por data center, em vez de uma por torcedor. Conferir no deploy: duas leituras em
+  menos de 2 s com a mesma chave e `Origin` → a segunda `HIT`.
 - **Purge:** a cópia guarda o `Cache-Tag`; o `CloudflareCdnPurger` da API purga por tag quando o dado muda.
 - **Cliente:** IP (`x-real-ip`, que vira o `CF-Connecting-IP` da sub-requisição) e país (`CF-IPCountry`, lido pelo
   Shopping) seguem até a origem. Limite por minuto e cota não são contados no HIT (decisão de 16/11: sem limite de

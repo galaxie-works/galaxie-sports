@@ -1,3 +1,5 @@
+import { entitlements, loadCatalog, type Catalog } from '@galaxie/billing';
+import { competitionCoverageIndex, type CompetitionCoverageIndex } from '../data-coverage/scope.js';
 import { and, asc, eq, gt, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import {
   CHANGE_FEED_CHANNEL,
@@ -65,6 +67,11 @@ export interface WebhookWorkerOptions {
    * ops.runtime_env, neste intervalo. Padrão 15 s; `false` desliga (testes que não querem o painel).
    */
   controlsRefreshMs?: number | false;
+  /**
+   * Competições da cobertura do tenant (#1763), só para quem tem cobertura definida; null = todas. Padrão: direitos
+   * pelo catálogo (`@galaxie/billing`) e o índice de competições, com memória de 60 s por tenant.
+   */
+  coveredCompetitions?: (tenantId: string) => Promise<ReadonlySet<string> | null>;
   /**
    * Circuit breaker (#360): o endpoint que passa este tempo só falhando (nenhuma entrega com sucesso desde a
    * primeira falha, e pelo menos `breakerMinDead` entregas na DLQ) é desativado, com o motivo no portal do cliente. Padrão 24 h; 0 desliga. Falha nossa (segredo
@@ -168,6 +175,31 @@ export class WebhookWorker {
   private readonly endpointRatePerMinute: number;
   /** Janela do rate limit por endpoint (memória deste worker). */
   private readonly rateWindows = new Map<string, { start: number; count: number }>();
+
+  private readonly coverageMemo = new Map<string, { at: number; value: ReadonlySet<string> | null }>();
+  private coverageIndex: CompetitionCoverageIndex | null = null;
+
+  /** Competições cobertas do tenant (#1763), com memória curta; falha = todas (fail-open, como os direitos na API). */
+  private async coveredFor(tenantId: string): Promise<ReadonlySet<string> | null> {
+    const hit = this.coverageMemo.get(tenantId);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    let value: ReadonlySet<string> | null = null;
+    try {
+      if (this.options.coveredCompetitions) value = await this.options.coveredCompetitions(tenantId);
+      else {
+        const catalog = (this.catalog ??= loadCatalog());
+        const ent = await entitlements({ db: this.db, catalog }, tenantId);
+        this.coverageIndex ??= competitionCoverageIndex(this.db, { catalog });
+        value = ent ? await this.coverageIndex.idsFor(ent.coverage) : null;
+      }
+    } catch (err) {
+      this.options.logger?.warn({ err, tenantId }, 'webhooks: cobertura do tenant indisponível');
+    }
+    if (this.coverageMemo.size > 10_000) this.coverageMemo.clear();
+    this.coverageMemo.set(tenantId, { at: Date.now(), value });
+    return value;
+  }
+  private catalog: Catalog | null = null;
 
   constructor(
     private readonly db: Database,
@@ -348,8 +380,8 @@ export class WebhookWorker {
       // e as mudanças commitadas logo depois dele (já visíveis no lote) eram consumidas sem entrega — o
       // cursor avança sobre elas e a perda é definitiva. Lidos depois, todo endpoint commitado antes de uma
       // mudança visível no lote está visível.
-      const loadEndpoints = async () =>
-        (
+      const loadEndpoints = async () => {
+        const list = (
           await tx
             .select({ endpoint: webhookEndpoint, tenant })
             .from(webhookEndpoint)
@@ -379,8 +411,19 @@ export class WebhookWorker {
             modules: t.modules,
             topics: endpoint.topics,
           };
-          return { id: endpoint.id, scope, filter, engage };
+          return {
+            id: endpoint.id,
+            scope,
+            filter,
+            engage,
+            // cobertura por pacotes (#1763): só quem tem cobertura definida passa pelo resolvedor
+            coverage: t.coverage === null ? null : t.id,
+            covered: null as ReadonlySet<string> | null,
+          };
         });
+        for (const ep of list) if (ep.coverage) ep.covered = await this.coveredFor(ep.coverage);
+        return list;
+      };
 
       let created = 0;
       for (;;) {
@@ -418,7 +461,7 @@ export class WebhookWorker {
           const change = toRealtimeChange(row);
           if (!change) continue;
           for (const ep of endpoints) {
-            const scoped = scopeChange(change, ep.filter, ep.scope);
+            const scoped = scopeChange(change, ep.filter, ep.scope, ep.covered);
             if (scoped)
               deliveries.push({ endpointId: ep.id, changeId: row.id, topic: scoped.topic, payload: scoped });
           }

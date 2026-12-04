@@ -42,6 +42,22 @@ export const Account = z
       sports: z.array(z.string()).meta({ description: 'Sports; empty = all.' }),
       rateLimitPerMinute: z.number().int(),
       dailyRequestQuota: z.number().int().nullable(),
+      coverage: z
+        .object({
+          packages: z.array(z.string()).meta({ description: 'Coverage packages added on top of the plan.' }),
+          countries: z
+            .array(z.string())
+            .meta({ description: 'League countries chosen (ISO2 or subdivision, such as GB-ENG).' }),
+          competitions: z
+            .array(z.string())
+            .meta({ description: 'Leagues by contract, as `<sport>/<competition slug>`.' }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Competitions this key reaches. null = all (the plan covers everything or coverage is not set). ' +
+            'Outside it, lists are filtered and item routes answer 403 COMPETITION_NOT_IN_PLAN.',
+        }),
     }),
     key: AccountKey.extend({
       effectiveModules: z.array(z.string()).meta({ description: "Your plan's modules ∩ the key's scopes." }),

@@ -1167,8 +1167,120 @@
     {
       "idx": 166,
       "version": "7",
-      "when": 1796362719340,
-      "tag": "0251_guardiao_painel",
+      "when": 1796362802306,
+      "tag": "0242_chat_registro_acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796364644523,
+      "tag": "0243_chat_exportacao_judicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796366813182,
+      "tag": "0245_moderacao_listas_por_pais",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796368069777,
+      "tag": "0246_game_momentos_conferidos",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796370558094,
+      "tag": "0247_game_colecoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796372166666,
+      "tag": "0248_game_cosmeticos",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796372167666,
+      "tag": "0249_comunidades_trivia",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796375649623,
+      "tag": "0250_game_vitrine",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796375650623,
+      "tag": "0252_comunidades_palpite_chaveamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796375651623,
+      "tag": "0253_comunidades_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796385964550,
+      "tag": "0254_comunidades_login_local",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796396895890,
+      "tag": "0255_moderacao_indices_relatorio",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796397228841,
+      "tag": "0256_chat_destaques",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796397288841,
+      "tag": "0259_game_fases_e_sessoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796404918407,
+      "tag": "0262_chat_cosmos_anfitria",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796421159201,
+      "tag": "0265_cosmos_resumo_anfitria",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796427365563,
+      "tag": "0270_guardiao_painel",
       "breakpoints": true
     }
   ]

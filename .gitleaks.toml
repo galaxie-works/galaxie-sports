@@ -47,3 +47,15 @@ description = "Chave fictícia gs_test_abc no teste do curl da tela \"Tudo pront
 # Só a chave de exemplo exata, que não tem o formato de chave real (galaxie-api-key exige checksum).
 regexTarget = "line"
 regexes = ['''x-galaxie-key: gs_test_abc"''']
+
+[[allowlists]]
+description = "Token fictício do exemplo de POST /v1/stream/token no OpenAPI (commit 043498b do PR #1794; o arquivo hoje usa o exemplo do schema)"
+# Só o valor exato, que decodifica para {"v":1,"t":"01a15f"} e não é um token emitido.
+regexTarget = "match"
+regexes = ['''gst_eyJ2IjoxLCJ0IjoiMDFhMTVmIn0\.Zm9vYmFy''']
+
+[[allowlists]]
+description = "Chave de campeonato do hipismo (athens_2004_jumping): <sede>_<ano>_<modalidade>, não segredo"
+# Só o slug no formato cidade_ano_modalidade (exemplos do OpenAPI e contrato do hipismo).
+regexTarget = "match"
+regexes = ['''key:\s*'[a-z]+_(19|20)\d{2}_[a-z]+''']

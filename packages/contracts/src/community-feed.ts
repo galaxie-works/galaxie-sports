@@ -130,6 +130,56 @@ export const CommunityReactionResponse = z
   .meta({ id: 'CommunityReactionResponse' });
 export type CommunityReactionResponse = z.infer<typeof CommunityReactionResponse>;
 
+export const CommentParams = z.object({ commentId: z.uuid().meta({ description: 'Comment ID.' }) });
+export type CommentParams = z.infer<typeof CommentParams>;
+
+export const CommunityMemberParams = z.object({
+  communityId: z.uuid().meta({ description: 'Community ID.' }),
+  profileId: z.uuid().meta({ description: 'Member profile ID.' }),
+});
+export type CommunityMemberParams = z.infer<typeof CommunityMemberParams>;
+
+/** Silêncio pelo widget, em minutos (o Voluntário vai até 60). */
+export const COMMUNITY_WIDGET_MUTE_MINUTES = [5, 15, 30, 60] as const;
+
+export const CommunityMuteBody = z
+  .object({
+    minutes: z
+      .union(
+        COMMUNITY_WIDGET_MUTE_MINUTES.map((m) => z.literal(m)) as [
+          z.ZodLiteral<5>,
+          ...z.ZodLiteral<number>[],
+        ],
+      )
+      .meta({ description: 'How long the member stays muted in the Community, in minutes.' }),
+  })
+  .meta({ id: 'CommunityMuteBody' });
+export type CommunityMuteBody = z.infer<typeof CommunityMuteBody>;
+
+/** O que o torcedor pode moderar nesta Comunidade (Voluntário com ela no escopo, #951). */
+export const CommunityModerationMe = z
+  .object({
+    data: z.object({
+      role: z
+        .string()
+        .nullable()
+        .meta({ description: 'Role at the client (`volunteer`, ...); `null` without a role.' }),
+      hide: z.boolean().meta({ description: 'Can hide posts and comments from members.' }),
+      mute_max_minutes: z
+        .number()
+        .int()
+        .nullable()
+        .meta({ description: 'Longest mute allowed, in minutes; `null` if the role cannot mute.' }),
+    }),
+  })
+  .meta({ id: 'CommunityModerationMe' });
+export type CommunityModerationMe = z.infer<typeof CommunityModerationMe>;
+
+export const CommunityModerationResult = z
+  .object({ data: z.object({ ok: z.literal(true) }) })
+  .meta({ id: 'CommunityModerationResult' });
+export type CommunityModerationResult = z.infer<typeof CommunityModerationResult>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
@@ -224,6 +274,70 @@ export const communityFeedPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(CommunityReactionResponse) },
         '404': problem('Post not found (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/moderation/me': {
+    get: {
+      summary: 'What I can moderate here',
+      description:
+        'Lets the widget show volunteer moderation actions only to fans whose role covers this Community.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityParams },
+      responses: {
+        '200': { description: 'OK', content: json(CommunityModerationMe) },
+        '404': problem('Community not found (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/posts/{postId}/hide': {
+    post: {
+      summary: 'Hide post (volunteer moderator)',
+      description:
+        'Takes down a member post. Requires a role with `moderation.hide` that covers this Community; staff posts cannot be hidden.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PostParams },
+      responses: {
+        '200': { description: 'Hidden', content: json(CommunityModerationResult) },
+        '409': problem('No role that moderates this Community: `not_moderator` (CONFLICT)'),
+        '404': problem('Post not found (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/comments/{commentId}/hide': {
+    post: {
+      summary: 'Hide comment (volunteer moderator)',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommentParams },
+      responses: {
+        '200': { description: 'Hidden', content: json(CommunityModerationResult) },
+        '409': problem('No role that moderates this Community: `not_moderator` (CONFLICT)'),
+        '404': problem('Comment not found (NOT_FOUND)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/members/{profileId}/mute': {
+    post: {
+      summary: 'Mute member (volunteer moderator)',
+      description:
+        'Time-limited mute in this Community only; volunteer moderators can mute for up to 60 minutes. Anything longer goes to the moderation queue.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityMemberParams },
+      requestBody: { content: json(CommunityMuteBody) },
+      responses: {
+        '201': { description: 'Muted', content: json(CommunityModerationResult) },
+        '409': problem(
+          'No moderator role (`not_moderator`), above the role limit (`over_limit`) or staff target (`staff_target`) (CONFLICT)',
+        ),
+        '404': problem('Member not found (NOT_FOUND)'),
         ...fanErrors,
       },
     },

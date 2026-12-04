@@ -31,6 +31,6 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "postgres": "^4.1.1"
+    "postgres": "^4.2.0"
   }
 }

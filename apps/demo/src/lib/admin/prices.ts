@@ -6,6 +6,7 @@
  */
 import { and, desc, eq, sql } from 'drizzle-orm';
 
+import { coverageItemKey } from '@galaxie/billing';
 import { price } from '@galaxie/db/schema';
 
 import { builderDb } from '@/lib/builder/store';
@@ -23,9 +24,13 @@ import {
 export * from './prices-shared';
 
 /** Itens que a tela oferece: os planos e as faixas que se assinam sozinhos (os por contrato não têm preço de lista). */
-export function priceItemOptions(): { plan: string[]; capacity: string[] } {
+export function priceItemOptions(): { plan: string[]; capacity: string[]; addon: string[] } {
   const c = catalog();
   return {
+    // pacotes de cobertura que se compram sozinhos (#1763)
+    addon: Object.entries(c.coverage)
+      .filter(([, d]) => d.selfService)
+      .map(([id]) => coverageItemKey(id)),
     plan: Object.entries(c.plans)
       .filter(([, p]) => p.selfService)
       .map(([id]) => id),

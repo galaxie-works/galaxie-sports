@@ -10,9 +10,11 @@
  * Tudo exige o módulo `live_chat`. As regras (janela, quem envia) ficam em `@galaxie/engage`; o filtro de texto é a
  * base de moderação (#969), que nunca desliga.
  */
+import type { ChatSendOutcome } from '@galaxie/observability';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   ChatConfigBody,
+  ChatFeedQuery,
   ChatGuidelinesAcceptBody,
   type ChatGuidelines,
   ChatMessageBody,
@@ -20,6 +22,7 @@ import {
   ChatRoomParams,
   ChatRoomPatchBody,
   type ChatConfig,
+  type ChatFeed,
   type ChatMessageResponse,
   type ChatReactionResponse,
   type ChatRoom,
@@ -34,6 +37,8 @@ import {
   type ChatRoomReportCursor,
   type ChatStrictness,
   type Database,
+  readPublicBadges,
+  type GamePublicBadge,
 } from '@galaxie/db';
 import {
   AGE_MIN_PARTICIPATE,
@@ -42,6 +47,7 @@ import {
   chatGuidelines,
   gameKindEnabled,
   linkHosts,
+  retentionDeadlines,
   roomWindow,
   screen,
   screenNotice,
@@ -52,15 +58,18 @@ import {
 import type { TenantContext } from '../auth/authenticator.js';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
+import { EDGE_TTL_HEADER } from '../cache/edge.js';
 import { publicAvatars } from '../engage/fan-avatar.js';
 import { readFan } from '../engage/fans.js';
-import { clocksFor } from '../engage/moderation-routes.js';
+import { clocksFor, policyForFan } from '../engage/moderation-routes.js';
+import { accessIp, ReactionAccessDedup, recordChatAccess } from './access-log.js';
 import { ModerationLists } from '../engage/moderation.js';
 import {
   acceptedGuidelines,
   acceptGuidelines,
   ensureRoom,
   insertMessage,
+  hiddenMessageIds,
   lastSentAt,
   patchRoom,
   readRoom,
@@ -75,13 +84,14 @@ import {
   type ChatTenantConfigRow,
 } from './rooms.js';
 import { ChatSettings, type ChatSettingsValues } from './settings.js';
-import { ChatHub, reactionRoomKey } from './hub.js';
+import { ChatHub, formatCursor, reactionRoomKey } from './hub.js';
 import { MemoryFloodGuard, type FloodGuard } from './flood.js';
 import type { ChatCosmos } from './cosmos.js';
 import { BOT_BLOCK_MS, botLinks, MemoryBotGuard, SIGNAL_WINDOW_MS, type BotGuard } from './bot.js';
 import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
+import { highlightRoomKey, roomHighlights, type ChatHighlightFeed } from './highlight-feed.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
 import { MemoryChatRoomStats, reportMessagesComplete, type ChatRoomStats } from './room-stats.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
@@ -114,9 +124,20 @@ export interface ChatRoutesDeps {
   statsFlushMs?: number | undefined;
   /** Enquetes ao vivo da sala (#984); sem ele, o stream não manda enquete. */
   polls?: RoomPollFeed | undefined;
+  /** Destaques do anfitrião (#968): o retrato da sala vem do feed, que o troca a cada aviso do canal. */
+  highlights?: Pick<ChatHighlightFeed, 'snapshot'> | undefined;
 }
 
 const MODULE = { module: 'live_chat' as const };
+
+/** Lotes no feed cacheável (#978): com um lote por segundo, ~8 s de folga para o leitor que relê a cada 2 s. */
+const FEED_BATCHES = 8;
+/** Quanto a borda (Worker da Cloudflare) e o navegador guardam o feed. */
+const FEED_MAX_AGE_S = 2;
+const feedPath = (tenantId: string, fixtureId: string) =>
+  `/v1/chat/rooms/${fixtureId}/feed?tenant=${tenantId}`;
+/** Mensagens mais novas da sala que o feed confere: as 200 que o widget guarda na tela, com folga. */
+const FEED_REMOVED_WINDOW = 300;
 
 /** Valores efetivos da sala: a sala, senão o cliente, senão a Galaxie. */
 function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSettingsValues) {
@@ -135,11 +156,14 @@ function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSe
   };
 }
 
-function messageView(
+/** A mensagem como vai na sala (lote, GET e fixada), com a moldura (estática) e o título ao lado do Apelido (#1747);
+ * nunca o fundo nem a Vitrine. */
+export function messageView(
   m: Pick<
     ChatMessageRow,
     'id' | 'body' | 'profileId' | 'nickname' | 'avatarUrl' | 'avatarVisibility' | 'createdAt'
   >,
+  badge?: GamePublicBadge,
 ) {
   return {
     id: m.id,
@@ -148,6 +172,8 @@ function messageView(
       profile_id: m.profileId,
       nickname: m.nickname,
       avatar_url: m.avatarVisibility === 'private' ? null : m.avatarUrl,
+      frame: badge?.frame ?? null,
+      title: badge?.title ?? null,
     },
     created_at: m.createdAt.toISOString(),
   };
@@ -166,6 +192,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   const moderation = deps.db ? new ModerationLists(deps.db) : null;
   const now = () => deps.now?.() ?? new Date();
   const hub = deps.hub ?? new ChatHub();
+  // resultado de cada envio (#980): publicada, retida ou o motivo da recusa
+  const counted = <E>(outcome: ChatSendOutcome, err: E): E => {
+    app.metrics?.chat.messages.inc({ outcome });
+    return err;
+  };
   const reactions = deps.reactions ?? new MemoryReactionCounter();
   const flood = deps.flood ?? new MemoryFloodGuard();
   let floodErrorAt = 0;
@@ -220,16 +251,67 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     return deps.db;
   };
 
-  // relógio de conteúdo da ficha por cliente e país, guardado por 60 s (a ficha muda pouco; o envio é o caminho quente)
-  const purgeOffsets = new Map<string, { at: number; ms: number }>();
-  async function purgeAtFor(tenantId: string, country: string, at: Date): Promise<Date> {
+  // relógios de conteúdo e de acesso da ficha por cliente e país, guardados por 60 s (a ficha muda pouco; o envio é
+  // o caminho quente)
+  const purgeOffsets = new Map<string, { at: number; content: number; access: number }>();
+  async function offsetsFor(tenantId: string, country: string, at: Date) {
     const key = `${tenantId}:${country}`;
     const hit = purgeOffsets.get(key);
-    if (hit && at.getTime() - hit.at < 60_000) return new Date(at.getTime() + hit.ms);
-    const clocks = await clocksFor(db(), tenantId, country, new Date(0));
+    if (hit && at.getTime() - hit.at < 60_000) return hit;
+    const policy = await policyForFan(db(), tenantId, country);
+    if (!policy) throw problems.degraded('Country profile not configured for this tenant.');
+    const d = retentionDeadlines(policy, 0);
     if (purgeOffsets.size > 10_000) purgeOffsets.clear();
-    purgeOffsets.set(key, { at: at.getTime(), ms: clocks.contentPurgeAt.getTime() });
-    return new Date(at.getTime() + clocks.contentPurgeAt.getTime());
+    const offsets = { at: at.getTime(), content: d.contentPurgeAt, access: d.accessPurgeAt };
+    purgeOffsets.set(key, offsets);
+    return offsets;
+  }
+  async function purgeAtFor(tenantId: string, country: string, at: Date): Promise<Date> {
+    return new Date(at.getTime() + (await offsetsFor(tenantId, country, at)).content);
+  }
+
+  /**
+   * Registro de acesso (#975). Falhar aqui não derruba o envio (a mensagem já está gravada), mas fica no log: é
+   * obrigação legal, então o aviso sai sempre.
+   */
+  const reactionAccess = new ReactionAccessDedup();
+  async function logAccess(
+    request: FastifyRequest,
+    entry: { tenantId: string; profileId: string; eventId: string; country: string; at: Date } & (
+      { kind: 'message'; messageId: string } | { kind: 'reaction' }
+    ),
+  ): Promise<boolean> {
+    const ip = accessIp(request.ip);
+    if (!ip) {
+      // o IP fica fora do log da aplicação (outro prazo de guarda): só o aviso
+      request.log.warn('chat: registro de acesso sem IP válido');
+      return false;
+    }
+    try {
+      const offsets = await offsetsFor(entry.tenantId, entry.country, entry.at);
+      await recordChatAccess(db(), {
+        tenantId: entry.tenantId,
+        profileId: entry.profileId,
+        eventId: entry.eventId,
+        kind: entry.kind,
+        messageId: entry.kind === 'message' ? entry.messageId : null,
+        ip,
+        userAgent: request.headers['user-agent'],
+        at: entry.at,
+        purgeAt: new Date(entry.at.getTime() + offsets.access),
+      });
+      return true;
+    } catch (err) {
+      // a mensagem do erro do driver traz os parâmetros (IP, Perfil, navegador): só a classe e o código vão ao log
+      const e = err as { name?: unknown; code?: unknown; cause?: { code?: unknown } };
+      const code =
+        typeof e.code === 'string' ? e.code : typeof e.cause?.code === 'string' ? e.cause.code : null;
+      request.log.warn(
+        { errName: typeof e.name === 'string' ? e.name : 'Error', errCode: code },
+        'chat: registro de acesso falhou',
+      );
+      return false;
+    }
   }
 
   /**
@@ -308,6 +390,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         ? pinnedMessage(db(), tenantId, room.id, room.pinnedMessageId)
         : Promise.resolve(null),
     ]);
+    const authors = [...messages, ...(pinned ? [pinned] : [])].map((m) => m.profileId);
+    // cosmético não derruba a sala: sem a leitura, a mensagem sai sem moldura e sem título
+    const badges = await readPublicBadges(db(), tenantId, authors).catch(
+      () => new Map<string, GamePublicBadge>(),
+    );
     return {
       data: {
         room_id: room?.id ?? null,
@@ -320,10 +407,16 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           strictness: eff.strictness,
           max_chars: eff.maxChars,
         },
-        messages: messages.map(messageView),
-        pinned: pinned ? messageView(pinned) : null,
+        messages: messages.map((m) => messageView(m, badges.get(m.profileId))),
+        pinned: pinned ? messageView(pinned, badges.get(pinned.profileId)) : null,
         game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         reactions: await reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+        // destaques do anfitrião (#968): fora do ar, a sala abre sem eles
+        // (a sala pode não existir ainda: o anfitrião fala antes do primeiro torcedor)
+        highlights: visible.includes(window.state)
+          ? await cachedHighlights(`${tenantId}:${fixtureId}`).catch(() => [])
+          : [],
+        feed_url: feedPath(tenantId, fixtureId),
       },
     };
   }
@@ -336,6 +429,94 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow');
     return roomBody(tenantId, fixtureId, loaded);
   });
+
+  // Feed cacheável (#978): leitor sem login e TV releem a cada 2 s; só quem escreve fica no stream. A resposta é a
+  // mesma para qualquer leitor do site (só o que a sala já mostra a todos, nada de quem lê), então o Worker de borda
+  // (#1257, infra/cloudflare/api-edge-cache) guarda uma cópia por chave publicável e origem da página por 2 s: a
+  // lista de origens da chave continua valendo, e cada site busca a sala uma vez a cada 2 s por data center.
+  app.get(
+    '/v1/chat/rooms/:fixtureId/feed',
+    {
+      config: MODULE,
+      onSend: async (_request, reply, payload) => {
+        // erro (chave, módulo, jogo) nunca fica no cache
+        if (reply.statusCode !== 200) reply.header('cache-control', 'no-store').removeHeader(EDGE_TTL_HEADER);
+        return payload;
+      },
+    },
+    async (request, reply) => {
+      const { fixtureId } = parseInput(ChatRoomParams, request.params);
+      const { tenant } = parseInput(ChatFeedQuery, request.query);
+      const tenantId = request.tenant!.tenantId;
+      if (tenant !== tenantId)
+        throw problems.invalidParams([{ path: 'tenant', message: 'must be the key tenant' }]);
+      const loaded = await loadRoom(tenantId, fixtureId, false);
+      const { room, eff, window } = loaded;
+      const visible: ChatRoomState[] = ['open', 'frozen', 'read_only_peak', 'closed'];
+      const show = room !== null && visible.includes(window.state);
+      const key = ChatHub.roomKey(tenantId, fixtureId);
+      const batches = show
+        ? await hub
+            .latest(key)
+            .then((latest) =>
+              latest.id === 0
+                ? []
+                : hub
+                    .since(key, { epoch: latest.epoch, id: Math.max(0, latest.id - FEED_BATCHES) })
+                    .then((r) => r.batches),
+            )
+            .catch((err: unknown) => {
+              // Valkey fora: o feed sai sem lotes; o leitor fica com a leitura da sala
+              request.log.warn({ err }, 'chat: lotes do feed indisponíveis');
+              return [];
+            })
+        : [];
+      // o lote no Valkey guarda a mensagem como saiu: a que a moderação tirou do ar depois não volta pelo feed, e a
+      // lista `removed` tira da tela de quem já leu (o feed não tem o `chat.removed` do stream)
+      const batchIds = batches.flatMap((b) =>
+        (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
+      );
+      const [game, totals, removed, polls, highlights] = await Promise.all([
+        gameMessages(db(), fixtureId),
+        reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+        // sem a conferência o feed falha (sem cache) em vez de mandar o que pode ter saído do ar
+        room ? hiddenMessageIds(db(), tenantId, room.id, batchIds, FEED_REMOVED_WINDOW) : Promise.resolve([]),
+        // enquetes da sala (#984), sem o voto de ninguém: a mesma lista da abertura do stream
+        show ? cachedPolls(`${tenantId}:${fixtureId}`).catch(() => []) : Promise.resolve([]),
+        // destaques do anfitrião (#968): a mesma lista do stream
+        visible.includes(window.state)
+          ? cachedHighlights(`${tenantId}:${fixtureId}`).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      const gone = new Set(removed);
+      reply
+        .header('cache-control', `public, max-age=${FEED_MAX_AGE_S}, s-maxage=${FEED_MAX_AGE_S}`)
+        .header('x-robots-tag', 'noindex, nofollow')
+        // o Worker só guarda com a marca e com tag (purge não é preciso: a cópia vence em 2 s)
+        .header(EDGE_TTL_HEADER, String(FEED_MAX_AGE_S))
+        .header('surrogate-key', 'chat-feed')
+        .header('cache-tag', 'chat-feed');
+      const body: ChatFeed = {
+        data: {
+          fixture_id: fixtureId,
+          state: window.state,
+          batches: batches.map((b) => ({
+            id: formatCursor(b),
+            ...(b.crowd ? { crowd: true, omitted: b.omitted ?? 0 } : {}),
+            messages: (b.messages as ChatFeed['data']['batches'][number]['messages']).filter(
+              (m) => !gone.has(m.id),
+            ),
+          })),
+          removed,
+          polls: polls as ChatFeed['data']['polls'],
+          reactions: totals,
+          highlights,
+          game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
+        },
+      };
+      return body;
+    },
+  );
 
   app.patch('/v1/chat/rooms/:fixtureId', { config: MODULE }, async (request, reply) => {
     const tenant = secretTenant(request);
@@ -431,6 +612,29 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           'You cannot react right now. See your sanctions in your Profile.',
           { errors: [{ path: 'refusal', message: 'sanctioned' }] },
         );
+      // registro de acesso (#975) fora do caminho da resposta: num gol, milhares de "primeira reação" chegam juntas
+      const reactedAt = now();
+      const accessKey = `${fan.tenantId}:${fan.profileId}:${fixtureId}:${accessIp(request.ip) ?? ''}`;
+      if (reactionAccess.shouldRecord(accessKey, reactedAt.getTime()))
+        void (async () => {
+          const country = await readFan(db(), fan.tenantId, fan.profileId)
+            .then((p) => p?.country ?? null)
+            .catch(() => null);
+          const ok =
+            country !== null &&
+            (await logAccess(request, {
+              tenantId: fan.tenantId,
+              profileId: fan.profileId,
+              eventId: fixtureId,
+              country,
+              at: reactedAt,
+              kind: 'reaction',
+            }));
+          if (!ok) {
+            if (country === null) request.log.warn('chat: registro de acesso da reação sem país do Perfil');
+            reactionAccess.forget(accessKey);
+          }
+        })();
       const accepted = await reactions
         .add(`${fan.tenantId}:${fixtureId}`, fan.profileId, body.reaction)
         .catch((err: unknown) => {
@@ -497,20 +701,23 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw problems.fanAgeRestricted(`Profiles under ${AGE_MIN_PARTICIPATE} do not use social features.`);
       // o portão (config.age 'write') já conferiu a ficha do país; a faixa larga fica como segunda trava
       if (fan.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
       const loaded = await loadRoom(fan.tenantId, fixtureId);
       const room = loaded.room!;
       const { eff, window } = loaded;
       const refusal = sendRefusal(window.state, fan.ageBand);
       if (refusal)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Room closed for messages',
-          sendRefusalNotice(refusal, fan.locale),
-          {
-            errors: [{ path: 'refusal', message: refusal }],
-          },
+        throw counted(
+          'room_closed',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Room closed for messages',
+            sendRefusalNotice(refusal, fan.locale),
+            {
+              errors: [{ path: 'refusal', message: refusal }],
+            },
+          ),
         );
 
       // pico da faixa (D6): quem já estava escrevendo continua; quem chegou depois lê
@@ -522,12 +729,15 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         (await peak.inPeak(fan.tenantId).catch(peakFailOpen)) &&
         !(await peak.hasSeat(fan.tenantId, fan.profileId).catch(() => true))
       )
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Room closed for messages',
-          sendRefusalNotice('room_read_only_peak', fan.locale),
-          { errors: [{ path: 'refusal', message: 'room_read_only_peak' }] },
+        throw counted(
+          'peak',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Room closed for messages',
+            sendRefusalNotice('room_read_only_peak', fan.locale),
+            { errors: [{ path: 'refusal', message: 'room_read_only_peak' }] },
+          ),
         );
 
       const at = now();
@@ -545,10 +755,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         moderation!.forTenant(fan.tenantId),
         acceptedGuidelines(database, fan.tenantId, fan.profileId),
       ]);
-      if (!profile) throw problems.invalidFanToken('Profile deleted.');
+      if (!profile) throw counted('profile_gone', problems.invalidFanToken('Profile deleted.'));
       // a faixa do banco vale sobre a do token (mudou depois de o token sair)
       if (profile.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
 
       // Suspensão e Banimento valem em todas as salas do cliente; Silenciar, só onde aconteceu (a sala é o id da
       // sala ou o do jogo, que o painel do cliente usa, #973). O Silêncio oculto não
@@ -560,34 +770,43 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           here(s) && (s.level === 'suspension' || s.level === 'ban' || (s.level === 'mute' && !s.hidden)),
       );
       if (blocking)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Message blocked by a sanction',
-          'You cannot send messages right now. See your sanctions in your Profile.',
-          {
-            errors: [{ path: 'refusal', message: 'sanctioned' }],
-          },
+        throw counted(
+          'sanctioned',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Message blocked by a sanction',
+            'You cannot send messages right now. See your sanctions in your Profile.',
+            {
+              errors: [{ path: 'refusal', message: 'sanctioned' }],
+            },
+          ),
         );
       const shadowMuted = sanctions.some((s) => here(s) && s.level === 'mute' && s.hidden);
       // Diretrizes (#957): depois da sala, do pico e da punição (não pede aceite para nada); o widget mostra as
       // regras e pede o aceite
       if (accepted !== CHAT_GUIDELINES_VERSION)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Accept the Guidelines',
-          sendRefusalNotice('guidelines', fan.locale),
-          {
-            errors: [{ path: 'refusal', message: 'guidelines' }],
-          },
+        throw counted(
+          'guidelines',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Accept the Guidelines',
+            sendRefusalNotice('guidelines', fan.locale),
+            {
+              errors: [{ path: 'refusal', message: 'guidelines' }],
+            },
+          ),
         );
 
       const text = body.body.trim();
       if ([...text].length > eff.maxChars)
-        throw problems.invalidParams(
-          [{ path: 'body', message: `up to ${eff.maxChars} characters` }],
-          'Message too long.',
+        throw counted(
+          'too_long',
+          problems.invalidParams(
+            [{ path: 'body', message: `up to ${eff.maxChars} characters` }],
+            'Message too long.',
+          ),
         );
       const screened = screen(
         text,
@@ -599,21 +818,27 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         lists,
       );
       if (screened.reasons.includes('slow_mode'))
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Slow mode',
-          screenNotice(screened, fan.locale) ?? undefined,
-          {
-            headers: { 'retry-after': String(screened.retryAfterS ?? eff.slowModeSeconds) },
-          },
+        throw counted(
+          'slow_mode',
+          new ProblemError(
+            429,
+            'RATE_LIMITED',
+            'Slow mode',
+            screenNotice(screened, fan.locale) ?? undefined,
+            {
+              headers: { 'retry-after': String(screened.retryAfterS ?? eff.slowModeSeconds) },
+            },
+          ),
         );
       // rigor `strict`: o palavrão leve também volta para o autor, com aviso
       const strictBlock = eff.strictness === 'strict' && screened.reasons.includes('profanity');
       if (screened.action === 'block' || strictBlock)
-        throw problems.invalidParams(
-          [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Message not allowed.' }],
-          'Message refused by the chat rules.',
+        throw counted(
+          'filtered',
+          problems.invalidParams(
+            [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Message not allowed.' }],
+            'Message refused by the chat rules.',
+          ),
         );
 
       const visibility = screened.action === 'shadow' || shadowMuted ? 'shadow' : 'public';
@@ -636,15 +861,12 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           return 0;
         });
       if (floodLeft > 0)
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Too many messages',
-          sendRefusalNotice('flood', fan.locale),
-          {
+        throw counted(
+          'flood',
+          new ProblemError(429, 'RATE_LIMITED', 'Too many messages', sendRefusalNotice('flood', fan.locale), {
             headers: { 'retry-after': String(Math.ceil(floodLeft / 1000)) },
             errors: [{ path: 'refusal', message: 'flood' }],
-          },
+          }),
         );
       // robô (#1290): ritmo de máquina trava o envio e abre caso na fila; Conta com vários Perfis na sala e o mesmo
       // link entre Perfis só marcam a mensagem para a Cosmos e a fila. Valkey fora não barra ninguém
@@ -678,10 +900,13 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           at,
         ).catch((err: unknown) => request.log.error({ err }, 'chat: caso de robô não aberto'));
       if (botVerdict.blockedMs > 0)
-        throw new ProblemError(429, 'RATE_LIMITED', 'Sending paused', sendRefusalNotice('bot', fan.locale), {
-          headers: { 'retry-after': String(Math.ceil(botVerdict.blockedMs / 1000)) },
-          errors: [{ path: 'refusal', message: 'bot' }],
-        });
+        throw counted(
+          'bot',
+          new ProblemError(429, 'RATE_LIMITED', 'Sending paused', sendRefusalNotice('bot', fan.locale), {
+            headers: { 'retry-after': String(Math.ceil(botVerdict.blockedMs / 1000)) },
+            errors: [{ path: 'refusal', message: 'bot' }],
+          }),
+        );
       if (botVerdict.signals.length > 0) {
         if (!flags.includes('suspect')) flags.push('suspect');
         flags.push(...botVerdict.signals);
@@ -712,23 +937,43 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         { seconds: eff.slowModeSeconds, now: at },
       );
       if (!saved.ok)
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Slow mode',
-          `Wait ${saved.retryAfterS} s to send another message.`,
-          { headers: { 'retry-after': String(saved.retryAfterS) } },
+        throw counted(
+          'slow_mode',
+          new ProblemError(
+            429,
+            'RATE_LIMITED',
+            'Slow mode',
+            `Wait ${saved.retryAfterS} s to send another message.`,
+            { headers: { 'retry-after': String(saved.retryAfterS) } },
+          ),
         );
-      const view = messageView({
-        id: saved.id,
-        body: text,
+      await logAccess(request, {
+        tenantId: fan.tenantId,
         profileId: fan.profileId,
-        nickname: profile.nickname,
-        // a mensagem vai para a sala: só a foto liberada pela moderação (#1025)
-        avatarUrl: (await publicAvatars(database, fan.tenantId, [fan.profileId])).get(fan.profileId) ?? null,
-        avatarVisibility: profile.visibility.avatar,
-        createdAt: saved.createdAt,
+        eventId: fixtureId,
+        country: profile.country,
+        at,
+        kind: 'message',
+        messageId: saved.id,
       });
+      const view = messageView(
+        {
+          id: saved.id,
+          body: text,
+          profileId: fan.profileId,
+          nickname: profile.nickname,
+          // a mensagem vai para a sala: só a foto liberada pela moderação (#1025)
+          avatarUrl:
+            (await publicAvatars(database, fan.tenantId, [fan.profileId])).get(fan.profileId) ?? null,
+          avatarVisibility: profile.visibility.avatar,
+          createdAt: saved.createdAt,
+        },
+        (
+          await readPublicBadges(database, fan.tenantId, [fan.profileId]).catch(
+            () => new Map<string, GamePublicBadge>(),
+          )
+        ).get(fan.profileId),
+      );
       // Cosmos da sala (#981): a mensagem marcada vai ao lote dela, sem atrasar a entrega (só no cliente que a ligou)
       if (deps.cosmos)
         void deps.cosmos
@@ -753,6 +998,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       await peak.seat(fan.tenantId, fan.profileId).catch((err: unknown) => {
         request.log.warn({ err }, 'chat: lugar do torcedor indisponível');
       });
+      counted(visibility === 'public' ? 'published' : 'held', null);
       reply.header('cache-control', 'no-store');
       const res: ChatMessageResponse = {
         data: { ...view, status: visibility === 'public' ? 'published' : 'held' },
@@ -780,6 +1026,13 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     const [tenantId, fixtureId] = room.split(':') as [string, string];
     return deps.polls ? deps.polls.snapshot(tenantId, fixtureId) : Promise.resolve([]);
   });
+  // destaques do anfitrião (#968): o retrato curto fica no feed, que o troca a cada aviso (sem lista velha na
+  // abertura logo depois de uma mudança); sem o feed, lê direto do banco
+  const cachedHighlights = (room: string) => {
+    const [tenantId, fixtureId] = room.split(':') as [string, string];
+    if (deps.highlights) return deps.highlights.snapshot(tenantId, fixtureId);
+    return deps.db ? roomHighlights(deps.db, tenantId, fixtureId) : Promise.resolve([]);
+  };
   const cachedKinds = shortCache(
     30_000,
     async (tenantId) => (await readTenantConfig(db(), tenantId)).eventKinds,
@@ -805,6 +1058,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           },
         }
       : {}),
+    highlights: {
+      roomKey: highlightRoomKey,
+      snapshot: (tenantId: string, fixtureId: string) => cachedHighlights(`${tenantId}:${fixtureId}`),
+    },
   });
 
   // pico das salas (#987): o que o Valkey mediu vai para chat.room_stats e só então sai do conjunto (confirmação);

@@ -78,7 +78,47 @@ export interface GalaxieMetrics {
   shopConnectorRequests: Counter<'store' | 'outcome'>;
   /** Latência das consultas aos conectores do Shopping por loja (só as que foram à loja). */
   shopConnectorDuration: Histogram<'store'>;
+  /**
+   * Chat ao vivo (#980). `chat.viewers` é preenchido pela API depois de criar o hub: a leitura das salas abertas neste
+   * processo, para as gauges do scrape (sem fonte, as gauges ficam vazias).
+   */
+  chat: ChatMetrics;
 }
+
+/** Uma sala com gente neste processo: o tenant (rótulo das conexões) e quantos ouvem. */
+export interface ChatRoomListeners {
+  tenant: string;
+  listeners: number;
+}
+
+export interface ChatMetrics {
+  /** Envios por resultado: `published`, `held` (fica com o autor) ou o motivo da recusa. */
+  messages: Counter<'outcome'>;
+  /** Lotes entregues às conexões deste processo, por modo: `normal` ou `crowd` (#979). */
+  batches: Counter<'mode'>;
+  /** Da gravação da mensagem até o lote chegar às conexões deste processo (só salas com alguém ouvindo). */
+  delivery: Histogram;
+  /** Fonte das gauges de salas e pessoas, lida a cada scrape. */
+  viewers: { source?: () => Iterable<ChatRoomListeners> };
+}
+
+/** Motivos de recusa do envio do chat (rótulo `outcome` de galaxie_chat_messages_total, criados em 0). */
+export const CHAT_SEND_OUTCOMES = [
+  'published',
+  'held',
+  'room_closed',
+  'peak',
+  'sanctioned',
+  'guidelines',
+  'too_long',
+  'age_band',
+  'profile_gone',
+  'slow_mode',
+  'filtered',
+  'flood',
+  'bot',
+] as const;
+export type ChatSendOutcome = (typeof CHAT_SEND_OUTCOMES)[number];
 
 /**
  * Intervalo mínimo (ms) entre duas leituras do banco por coletor, por mais scrapers que haja. Só a API registra estes
@@ -255,6 +295,7 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
     registers: [registry],
   });
+  const chat = chatMetrics(registry);
   // séries criadas em 0: sem isso, o increase() dos alertas não vê o primeiro incremento de uma série nova
   for (const reason of ['process_limit', 'tenant_limit']) sseRejected.inc({ reason }, 0);
   for (const consumer of ['sse', 'cache-purge'])
@@ -268,6 +309,7 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     shopConnectorRequests,
     shopConnectorDuration,
     fanAgeDenied,
+    chat,
   };
 
   const livePoll = new Gauge({
@@ -897,4 +939,59 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
   });
 
   return { registry, httpDuration, ...runtime };
+}
+
+/** Métricas do chat ao vivo (#980): o painel galaxie-chat e os alertas ChatDeliverySlow e ChatSendErrors. */
+function chatMetrics(registry: Registry): ChatMetrics {
+  const viewers: ChatMetrics['viewers'] = {};
+  const rooms = () => [...(viewers.source?.() ?? [])];
+  new Gauge<'tenant'>({
+    name: 'galaxie_chat_viewers',
+    help: 'Conexões do chat ao vivo abertas neste processo, por tenant (cada conexão ouve uma sala)',
+    labelNames: ['tenant'],
+    registers: [registry],
+    collect() {
+      this.reset();
+      const byTenant = new Map<string, number>();
+      for (const r of rooms()) byTenant.set(r.tenant, (byTenant.get(r.tenant) ?? 0) + r.listeners);
+      for (const [tenant, n] of byTenant) this.set({ tenant }, n);
+    },
+  });
+  new Gauge({
+    name: 'galaxie_chat_rooms_active',
+    help: 'Salas do chat com pelo menos uma conexão neste processo',
+    registers: [registry],
+    collect() {
+      this.set(rooms().length);
+    },
+  });
+  new Gauge({
+    name: 'galaxie_chat_room_viewers_max',
+    help: 'Conexões da sala mais cheia neste processo',
+    registers: [registry],
+    collect() {
+      this.set(rooms().reduce((m, r) => Math.max(m, r.listeners), 0));
+    },
+  });
+  const messages = new Counter<'outcome'>({
+    name: 'galaxie_chat_messages_total',
+    help: 'Envios ao chat por resultado: published, held (só o autor vê) ou o motivo da recusa',
+    labelNames: ['outcome'],
+    registers: [registry],
+  });
+  const batches = new Counter<'mode'>({
+    name: 'galaxie_chat_batches_total',
+    help: 'Lotes do chat entregues às conexões deste processo, por modo (normal ou crowd, #979)',
+    labelNames: ['mode'],
+    registers: [registry],
+  });
+  const delivery = new Histogram({
+    name: 'galaxie_chat_delivery_seconds',
+    help: 'Da gravação da mensagem até o lote chegar às conexões deste processo',
+    buckets: [0.25, 0.5, 1, 1.5, 2, 3, 5, 10, 30],
+    registers: [registry],
+  });
+  for (const outcome of CHAT_SEND_OUTCOMES) messages.inc({ outcome }, 0);
+  for (const mode of ['normal', 'crowd']) batches.inc({ mode }, 0);
+  return { messages, batches, delivery, viewers };
 }

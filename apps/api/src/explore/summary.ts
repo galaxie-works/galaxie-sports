@@ -151,6 +151,8 @@ export async function loadExploreSummary(
   sports: string[] | null,
   assetsBaseUrl: string | undefined,
   log?: Log,
+  /** Competições da cobertura do tenant (#1763); null/ausente = todas. Corta competições e destaques fora dela. */
+  covered?: ReadonlySet<string> | null,
 ): Promise<ExploreSummary> {
   const { db, locale } = bctx;
   const { snapshot } = await exploreSnapshotFor(bctx, geo, log);
@@ -163,7 +165,7 @@ export async function loadExploreSummary(
       ...[...selection.sports.values()].flatMap((s) => s.topCompetitions),
       ...[...selection.countries.values()].flatMap((c) => (c.mainCompetition ? [c.mainCompetition] : [])),
     ]),
-  ];
+  ].filter((id) => !covered || covered.has(id));
   const teamIds = [...new Set([...selection.countries.values()].flatMap((c) => c.topTeams))];
   const highlightIds = [
     ...new Set(
@@ -214,7 +216,11 @@ export async function loadExploreSummary(
     teamsById(bctx, teamIds),
     highlightIds.length ? buildEvents(bctx, highlightIds) : Promise.resolve([]),
   ]);
-  const dtoBy = new Map(built.map((b) => [b.dto.id, b.dto]));
+  const dtoBy = new Map(
+    built
+      .filter((b) => !covered || (b.dto.competition && covered.has(b.dto.competition.id)))
+      .map((b) => [b.dto.id, b.dto]),
+  );
 
   // ── competições
   const competitionBy = new Map(

@@ -347,7 +347,7 @@ async function askModel(
   const fallbackAll = (reason: FallbackReason) =>
     items.map((item) => ({ item, by: 'fallback' as const, verdict: null, plan: null, fallback: reason }));
 
-  const fn = await activeFunction(db, MODERATION_FUNCTION);
+  const fn = await activeFunction(db, MODERATION_FUNCTION, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : undefined;
   if (!fn || (!deps.client && !apiKey)) return fallbackAll('unavailable');
 

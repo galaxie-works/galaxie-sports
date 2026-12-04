@@ -59,10 +59,14 @@ const UNKNOWN_TIER_POINTS = 5;
 
 export const PHASE_POINTS: Readonly<Record<StageKind, number>> = {
   final: 30,
+  // final da NBA Cup: decide um troféu dentro da temporada, abaixo das Finais da liga
+  cup_final: 22,
   semi_final: 22,
   quarter_final: 16,
   round_of_16: 12,
   playoff: 10,
+  // bowl universitário avulso: jogo único de pós-temporada que não elimina ninguém de um chaveamento
+  bowl: 8,
   third_place: 8,
   round_of_32: 8,
   relegation: 8,

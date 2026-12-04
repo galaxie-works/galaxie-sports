@@ -43,6 +43,31 @@ describe('motor de Conquistas', () => {
     expect(ruleMatches(byId('loyalty.watched'), hit)).toBe(false);
   });
 
+  it('filtro do placar palpitado (#1284): 0 x 0 na mosca', () => {
+    const nil = {
+      input: 'prediction',
+      kind: 'exact_score',
+      correct: true,
+      predicted: { home: 0, away: 0 },
+    } as const;
+    const base = {
+      type: 'prediction',
+      kind: 'exact_score',
+      correct: true,
+      fullHit: true,
+      sport: 'football',
+    } as const;
+    expect(ruleSupported(nil)).toBe(true);
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 0, away: 0 } })).toBe(true);
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 1, away: 0 } })).toBe(false);
+    // sem o valor palpitado, não conta
+    expect(ruleMatches(nil, base)).toBe(false);
+    expect(ruleSupported({ ...nil, kind: 'winner' })).toBe(false);
+    expect(ruleSupported({ ...nil, predicted: { home: 0 } })).toBe(false);
+    expect(ruleSupported({ ...nil, predicted: { home: -1, away: 0 } })).toBe(false);
+    expect(ruleSupported({ input: 'prediction', predicted: { home: 0, away: 0 } })).toBe(true);
+  });
+
   it('regra com parte que o motor ainda não lê nunca conta (count, where desconhecido); where sem contexto não conta', () => {
     const hit = {
       type: 'prediction',

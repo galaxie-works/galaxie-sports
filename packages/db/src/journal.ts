@@ -42,3 +42,48 @@ export function journalProblems(head: Journal, base?: Journal): string[] {
   });
   return problems;
 }
+
+export interface SnapshotRef {
+  id: string;
+  prevId: string;
+}
+
+/**
+ * Migrations do journal que nunca tiveram snapshot: a 0191 (só `CREATE EXTENSION pg_trgm`) foi escrita à mão e
+ * a 0192 aponta direto para a 0190. Não crescer esta lista: migration nova sai do `drizzle-kit generate`.
+ */
+export const MIGRATIONS_WITHOUT_SNAPSHOT: ReadonlySet<string> = new Set(['0191_extensao_pg_trgm']);
+
+/**
+ * Problemas dos snapshots (`meta/<número>_snapshot.json`), vazio se estiverem inteiros: cada migration do journal
+ * tem o seu, e cada um aponta (`prevId`) para o da migration anterior. Pega a renumeração que apagou um snapshot
+ * antigo: o `drizzle-kit generate` dá ao arquivo o número do `idx` (ex.: 0169) e grava por cima do snapshot que
+ * já existe com esse número, e quem renomeia o arquivo depois leva o antigo junto.
+ */
+export function snapshotProblems(
+  head: Journal,
+  readSnapshot: (prefix: string) => SnapshotRef | undefined,
+): string[] {
+  const problems: string[] = [];
+  let prev: { tag: string; snap: SnapshotRef } | undefined;
+  for (const e of head.entries) {
+    if (MIGRATIONS_WITHOUT_SNAPSHOT.has(e.tag)) continue;
+    const prefix = e.tag.slice(0, e.tag.indexOf('_'));
+    const snap = readSnapshot(prefix);
+    if (!snap) {
+      problems.push(
+        `${e.tag}: falta meta/${prefix}_snapshot.json; reponha o arquivo pelo histórico do git ` +
+          `(ao renumerar, o drizzle-kit grava o snapshot novo por cima do que já tem o mesmo número)`,
+      );
+      prev = undefined;
+      continue;
+    }
+    if (prev && snap.prevId !== prev.snap.id)
+      problems.push(
+        `${e.tag}: meta/${prefix}_snapshot.json aponta para ${snap.prevId}, mas o snapshot de ${prev.tag} ` +
+          `é ${prev.snap.id}; algum snapshot foi sobrescrito ou trocado`,
+      );
+    prev = { tag: e.tag, snap };
+  }
+  return problems;
+}

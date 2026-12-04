@@ -5,7 +5,7 @@
 #   ssh <vps> 'cd /docker/galaxie-sports && bash -s -- 3' < infra/vps-telemetry/prune-images.sh
 #
 # Cada troca traz uma tag nova da imagem que mudou, e nada tirava as antigas: com vários deploys por dia o disco enchia
-# (alerta DiskFillingUp, #452). Para cada imagem (api, demo, ingestor, backup, prometheus, grafana) ficam a tag no ar
+# (alerta DiskFillingUp, #452). Para cada imagem (api, demo, ingestor, community, backup, prometheus, grafana) ficam a tag no ar
 # (TAG_* do .env) e as KEEP anteriores distintas dela (padrão 3), lidas dos .env.bak-* mais novos: a volta de um serviço
 # usa a imediatamente anterior, e o deploy.sh (plano B) carrega imagens que podem não estar no GHCR. Um .env de antes das
 # tags por serviço vale pelo IMAGE_TAG, para todas. Sai só tag de deploy (<sha> ou in-<hash>, 40 hex) com o IMAGE_PREFIX
@@ -23,7 +23,10 @@ case "$KEEP" in '' | *[!0-9]*)
   ;;
 esac
 
-IMAGES=(api demo ingestor backup prometheus grafana)
+IMAGES=(api demo ingestor community backup prometheus grafana)
+# imagens mais novas que a VPS pode ainda não ter (sem TAG_* no .env até o primeiro deploy com elas): sem a tag, ficam
+# todas as tags dela em vez de parar a poda das outras
+OPTIONAL=" community "
 
 # a tag de uma imagem num .env: a dela ou, de antes das tags por serviço, a única
 tag_in() {
@@ -38,8 +41,14 @@ if [ -z "$prefix" ]; then
   echo "WARN  imagens: IMAGE_PREFIX fora do .env; nada removido"
   exit 0
 fi
+SKIP=" "
 for name in "${IMAGES[@]}"; do
   if [ -z "$(tag_in .env "$name")" ]; then
+    case "$OPTIONAL" in *" $name "*)
+      SKIP="$SKIP$name "
+      continue
+      ;;
+    esac
     echo "WARN  imagens: tag de $name fora do .env; nada removido"
     exit 0
   fi
@@ -52,6 +61,7 @@ mapfile -t backups < <(ls -1t .env.bak-* 2>/dev/null)
 # imagem:tag no ar e as KEEP anteriores distintas de cada imagem, do backup do .env mais novo para o mais velho
 keep=" "
 for name in "${IMAGES[@]}"; do
+  case "$SKIP" in *" $name "*) continue ;; esac
   keep="$keep$name:$(tag_in .env "$name") "
   n=0
   for f in "${backups[@]}"; do
@@ -70,6 +80,7 @@ while IFS= read -r ref; do
   repo="${ref%:*}"
   tag="${ref##*:}"
   [[ "$repo" == "$prefix-"* && "$repo" != *-lineup-render && "$tag" =~ ^(in-)?[0-9a-f]{40}$ ]] || continue
+  case "$SKIP" in *" ${repo#"$prefix"-} "*) continue ;; esac
   case "$keep" in *" ${repo#"$prefix"-}:$tag "*) continue ;; esac
   if docker rmi "$ref" >/dev/null 2>&1; then
     removed=$((removed + 1))

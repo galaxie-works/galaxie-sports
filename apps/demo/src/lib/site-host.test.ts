@@ -16,6 +16,8 @@ const ALLOWED = new Set([
   'apps/demo/src/lib/site.ts',
   'apps/demo/src/lib/galaxie/request.ts',
   'infra/ops/producao-atrasada.mjs',
+  // exemplos de resposta do OpenAPI (#1629): documentação servida na referência, não um host que o código usa
+  'packages/contracts/src/openapi-examples.ts',
 ]);
 const SKIP_DIR = new Set(['node_modules', 'dist', '.next', '.turbo', 'coverage', 'drizzle']);
 const CODE = /\.(ts|tsx|js|mjs|cjs|json|ya?ml|sh)$/;

@@ -29,9 +29,49 @@ const SUBGROUP: TableName = { 'pt-BR': 'Grupo', es: 'Grupo', en: 'Group' };
 export function standingsGroupLabel(table: StandingsTableRule, group: string, locale: string): string {
   const lang = langOf(locale);
   const base = pick(table.name, lang);
+  // tabela somada das divisões (NFL): cada grupo é uma divisão, e o nome diz qual ("AFC · Leste")
+  if (table.mergeGroups) return divisionLabelOf(base, group, lang) ?? base;
   const sub = /\b(?:group|grupo|zona|zone)\s+([a-z0-9]+)\b/i.exec(group)?.[1];
   if (!sub) return base;
   return `${base} · ${pick(table.subgroupLabel ?? SUBGROUP, lang)} ${sub.toUpperCase()}`;
+}
+
+/** Região da divisão no nome do fornecedor ("American League East", "Atlantic Division"). */
+const DIVISION_REGIONS: Record<string, TableName> = {
+  east: { 'pt-BR': 'Leste', es: 'Este', en: 'East' },
+  west: { 'pt-BR': 'Oeste', es: 'Oeste', en: 'West' },
+  north: { 'pt-BR': 'Norte', es: 'Norte', en: 'North' },
+  south: { 'pt-BR': 'Sul', es: 'Sur', en: 'South' },
+  central: { 'pt-BR': 'Central', es: 'Central', en: 'Central' },
+  atlantic: { 'pt-BR': 'Atlântico', es: 'Atlántico', en: 'Atlantic' },
+  metropolitan: { 'pt-BR': 'Metropolitana', es: 'Metropolitana', en: 'Metropolitan' },
+  pacific: { 'pt-BR': 'Pacífico', es: 'Pacífico', en: 'Pacific' },
+};
+const DIVISION_REGION = new RegExp(String.raw`\b(${Object.keys(DIVISION_REGIONS).join('|')})\b`, 'i');
+
+function divisionLabelOf(base: string, group: string, lang: Lang): string | null {
+  const region = DIVISION_REGION.exec(group)?.[1]?.toLowerCase();
+  return region ? `${base} · ${pick(DIVISION_REGIONS[region]!, lang)}` : null;
+}
+
+/**
+ * Tabela de que o grupo é uma divisão (`divisions` no regulamento; MLB: "American League East" é divisão da
+ * Liga Americana). Null se o grupo não é divisão de nenhuma tabela.
+ */
+export function standingsDivisionTableOf(
+  rules: Pick<CompetitionRules, 'tables'>,
+  group: string,
+): StandingsTableRule | null {
+  return rules.tables.find((t) => t.divisions?.test(group)) ?? null;
+}
+
+/**
+ * Nome exibido de um grupo que é divisão de uma tabela do regulamento: o da tabela com a região
+ * ("American League East" → "Liga Americana · Leste"). Null se a região não está no nome do fornecedor.
+ */
+export function divisionGroupLabel(table: StandingsTableRule, group: string, locale: string): string | null {
+  const lang = langOf(locale);
+  return divisionLabelOf(pick(table.name, lang), group, lang);
 }
 
 /**
@@ -192,7 +232,11 @@ export function isCurrentPhase(
   if (table.kind !== 'phase' || currentPhase === null) return false;
   if (table.key === currentPhase) return true;
   const current = rules.tables.find((t) => t.key === currentPhase);
-  return !!current?.rounds && !!table.rounds && current.rounds.source === table.rounds.source;
+  if (!current) return false;
+  // conferências/ligas da mesma temporada regular (NBA, NHL, NFL, MLB): sem rodadas próprias e com jogos entre
+  // elas, correm juntas (#1787)
+  if (!current.rounds && !table.rounds) return current.crossGroupMatches && table.crossGroupMatches;
+  return !!current.rounds && !!table.rounds && current.rounds.source === table.rounds.source;
 }
 
 /** Prioridade da linha de um time para "a posição dele na competição" (menor = mais importante). */

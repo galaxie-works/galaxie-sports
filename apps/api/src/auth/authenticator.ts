@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isSupportedLocale, type SupportedLocale } from '@galaxie/contracts';
 import type { AccessErrorReason, ApiModule, ApiPlan } from '@galaxie/db';
+import type { CoverageScope } from '@galaxie/billing';
 import { problems, type ProblemError } from '../errors.js';
 import { parseApiKey, verifySecret } from './keys.js';
 import type { KeyRecord, TenantRecord, TenantStore } from './tenant-store.js';
@@ -45,6 +46,11 @@ export interface TenantContext {
   features?: string[];
   /** Faixas dos direitos (`core_data.sse_connections` → 5 no trial); presente quando a API resolve os direitos. */
   tiers?: Record<string, number>;
+  /**
+   * Cobertura de dados por pacotes (#1763), dos direitos: null/ausente = todas as competições (tenant sem cobertura
+   * definida, ou direitos indisponíveis). A guarda mora em `coverage/scope.ts`.
+   */
+  coverage?: CoverageScope | null;
 }
 
 export interface AuthenticatorOptions {
@@ -398,6 +404,7 @@ export function withEntitlements(
     features: readonly string[];
     limits?: { rateLimitPerMinute: number; dailyRequestQuota: number | null };
     tiers?: Record<string, number>;
+    coverage?: CoverageScope | null;
   },
 ): TenantContext {
   const allows = ctx.keyAllows;
@@ -415,6 +422,7 @@ export function withEntitlements(
       ? { rateLimitPerMinute: ent.limits.rateLimitPerMinute, dailyRequestQuota: ent.limits.dailyRequestQuota }
       : {}),
     ...(ent.tiers ? { tiers: { ...ent.tiers } } : {}),
+    ...(ent.coverage !== undefined ? { coverage: ent.coverage } : {}),
   };
 }
 

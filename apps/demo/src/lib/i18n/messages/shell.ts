@@ -20,6 +20,7 @@ export default defineMessages(
       language: 'Idioma',
       signOut: 'Sair',
       fanProfile: 'Perfil de torcedor',
+      communities: 'Comunidades',
     },
     fanProfile: {
       title: 'Perfil de torcedor',
@@ -79,6 +80,7 @@ export default defineMessages(
         language: 'Language',
         signOut: 'Sign out',
         fanProfile: 'Fan profile',
+        communities: 'Communities',
       },
       fanProfile: {
         title: 'Fan profile',
@@ -136,6 +138,7 @@ export default defineMessages(
         language: 'Idioma',
         signOut: 'Cerrar sesión',
         fanProfile: 'Perfil de hincha',
+        communities: 'Comunidades',
       },
       fanProfile: {
         title: 'Perfil de hincha',

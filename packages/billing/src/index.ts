@@ -19,3 +19,7 @@ export * from './subscription/stripe.js';
 export * from './subscription/quote.js';
 export * from './subscription/checkout.js';
 export * from './subscription/webhook.js';
+export * from './subscription/change.js';
+export * from './subscription/coverage-items.js';
+export * from './subscription/coverage-change.js';
+export * from './data-coverage/choose.js';

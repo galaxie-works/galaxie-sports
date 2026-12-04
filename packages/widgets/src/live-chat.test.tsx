@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_THEMES,
+  chatFeedStep,
+  replaceChatPolls,
   chatRetryMs,
   chatSponsorColor,
   currentChatPoll,
@@ -15,6 +17,7 @@ import {
   parseSse,
   safeImageUrl,
   textsFor,
+  type GsChatFeed,
   type GsChatGameMessage,
   type GsChatPoll,
   type GsChatRoom,
@@ -93,6 +96,7 @@ function api(
     stream?: string;
     room?: GsChatRoom;
     guidelines?: boolean;
+    feed?: () => GsChatFeed;
     /** Patrocínio para quem não entrou e para o torcedor (#985). */
     sponsor?: { anon: GsChatSponsor | null; fan: GsChatSponsor | null };
     /** Recusa do voto (409 com o código em errors[path=refusal]). */
@@ -124,6 +128,8 @@ function api(
         { status: 200 },
       );
     if (u.includes('/stream')) return sse(opts.stream ?? '');
+    if (u.includes('/feed?') && opts.feed)
+      return new Response(JSON.stringify({ data: opts.feed() }), { status: 200 });
     if (u.endsWith('/v1/chat/guidelines'))
       return new Response(
         JSON.stringify({
@@ -355,6 +361,25 @@ describe('chat ao vivo: enquete (#984)', () => {
   });
 });
 
+describe('chat ao vivo: destaque do anfitrião (#968)', () => {
+  const highlight = (id: string, body: string, minute: number | null = 63) => ({
+    id,
+    body,
+    host_label: 'Clube X',
+    minute,
+    created_at: '2026-06-14T20:03:12.000Z',
+  });
+
+  it('o mais novo fica no topo, com o selo, o nome da marca e o minuto do jogo', async () => {
+    const stream = `event: chat.highlights\ndata: ${JSON.stringify({ highlights: [highlight('h2', 'Gol! Quem foi o melhor?'), highlight('h1', 'Bem-vindos')], snapshot: true })}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl, { token: null });
+    expect(await screen.findByText('Gol! Quem foi o melhor?')).toBeTruthy();
+    expect(screen.getByText(`${T.host} · Clube X · 63'`)).toBeTruthy();
+    expect(screen.queryByText('Bem-vindos')).toBeNull();
+  });
+});
+
 describe('chat ao vivo: enquete, recusas e voto anterior (#984)', () => {
   const opened = `event: chat.polls\ndata: ${JSON.stringify({ polls: [poll()], snapshot: true })}\n\n`;
   const clickVote = async (option: string) => {
@@ -496,6 +521,32 @@ describe('chat ao vivo: widget', () => {
     expect(new Headers(streamCall?.[1]?.headers).get('x-galaxie-publishable-key')).toBe('gs_pk_test_site');
   });
 
+  it('modo multidão (#979): lote com seleção avisa que mostra uma seleção', async () => {
+    const stream = `event: chat.batch\nid: 1-2\ndata: ${JSON.stringify({
+      batch_id: 2,
+      crowd: true,
+      messages: [msg('00000000-0000-7000-8000-000000000002', 'Que jogo', '2026-11-18T19:03:00Z')],
+    })}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl);
+    expect(await screen.findByText('Que jogo')).toBeTruthy();
+    expect(screen.getByText(T.crowd).getAttribute('role')).toBe('status');
+  });
+
+  it('modo multidão (#979): o aviso sai com o chat.reset', async () => {
+    const stream =
+      `event: chat.batch\nid: 1-2\ndata: ${JSON.stringify({
+        batch_id: 2,
+        crowd: true,
+        omitted: 40,
+        messages: [msg('00000000-0000-7000-8000-000000000002', 'Que jogo', '2026-11-18T19:03:00Z')],
+      })}\n\n` + `event: chat.reset\ndata: {}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl);
+    expect(await screen.findByText('Que jogo')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(T.crowd)).toBeNull());
+  });
+
   it('18plus escreve; a mensagem retida fica só para o autor, marcada', async () => {
     const { fetchImpl, calls } = api();
     setup(fetchImpl);
@@ -589,5 +640,153 @@ describe('chat ao vivo: widget', () => {
     cleanup();
     setup(api().fetchImpl);
     expect(await screen.findByText(T.hidden)).toBeTruthy();
+  });
+});
+
+describe('chat ao vivo: feed cacheável (#978)', () => {
+  const b = (id: string, ...messages: ReturnType<typeof msg>[]) => ({ id, messages });
+  const m2 = msg('00000000-0000-7000-8000-000000000002', 'pelo cache', '2026-11-18T19:01:00Z');
+
+  it('chatFeedStep: aplica só o que é novo, pede releitura com buraco ou época nova', () => {
+    const first = chatFeedStep(null, [b('9-3'), b('9-2')]);
+    expect(first.apply.map((x) => x.id)).toEqual(['9-2', '9-3']);
+    expect(first.last).toEqual({ epoch: '9', id: 3 });
+    expect(chatFeedStep(first.last, [b('9-2'), b('9-3')])).toMatchObject({ apply: [], reread: false });
+    expect(chatFeedStep(first.last, [b('9-3'), b('9-4')])).toMatchObject({
+      apply: [{ id: '9-4' }],
+      reread: false,
+      last: { epoch: '9', id: 4 },
+    });
+    // ficou para trás mais que a janela do feed
+    expect(chatFeedStep(first.last, [b('9-6'), b('9-7')])).toMatchObject({ reread: true, last: { id: 7 } });
+    // numeração recomeçou
+    expect(chatFeedStep(first.last, [b('12-1')])).toMatchObject({
+      reread: true,
+      last: { epoch: '12', id: 1 },
+    });
+    // cópia mais velha do cache (outra região): não volta o cursor
+    expect(chatFeedStep(first.last, [b('9-2')])).toMatchObject({ apply: [], last: { epoch: '9', id: 3 } });
+    expect(chatFeedStep(first.last, [])).toMatchObject({ apply: [], last: first.last });
+  });
+
+  it('sem login, lê pelo feed (com a chave publicável) e não abre o stream', async () => {
+    const feed = (): GsChatFeed => ({
+      fixture_id: FIXTURE,
+      state: 'open',
+      batches: [b('5-1', m2)],
+      reactions: { fire: 7 },
+      game_messages: [],
+    });
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed,
+    });
+    setup(fetchImpl as unknown as typeof fetch, { token: null });
+    await screen.findByText('pelo cache');
+    const feedCall = calls.find((c) => c.url.includes('/feed?tenant=t1'))!;
+    expect(feedCall.url).toBe(`https://api.exemplo.test/v1/chat/rooms/${FIXTURE}/feed?tenant=t1`);
+    expect((feedCall.init?.headers as Record<string, string>)['x-galaxie-publishable-key']).toBe(
+      'gs_pk_test_site',
+    );
+    expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+  });
+
+  it('o feed traz as enquetes da sala e tira da tela a mensagem que a moderação tirou do ar', async () => {
+    let reads = 0;
+    const feed = (): GsChatFeed => {
+      reads += 1;
+      return reads === 1
+        ? {
+            fixture_id: FIXTURE,
+            state: 'open',
+            batches: [b('5-1', m2)],
+            removed: [],
+            polls: [poll()],
+            reactions: {},
+            game_messages: [],
+          }
+        : {
+            fixture_id: FIXTURE,
+            state: 'open',
+            batches: [b('5-1')],
+            removed: [m2.id],
+            polls: [poll({ open: false, total_votes: 4 })],
+            reactions: {},
+            game_messages: [],
+          };
+    };
+    const { fetchImpl } = api({ room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }), feed });
+    setup(fetchImpl as unknown as typeof fetch, { token: null });
+    await screen.findByText('pelo cache');
+    expect(await screen.findByText('Quem marca primeiro?')).toBeTruthy();
+    // a próxima leitura (2 s): a mensagem sai e a enquete troca pela cópia nova
+    await waitFor(() => expect(screen.queryByText('pelo cache')).toBeNull(), { timeout: 4_000 });
+    expect(reads).toBeGreaterThan(1);
+    expect(screen.getByText('Quem marca primeiro?')).toBeTruthy();
+  });
+
+  it('replaceChatPolls: a lista troca, mas a cópia mais nova de cada enquete fica', () => {
+    const newer = poll({ total_votes: 9 });
+    const gone = poll({ id: '0190f000-0000-7000-8000-0000000000f2' });
+    expect(replaceChatPolls([newer, gone], [poll({ total_votes: 3 })])).toEqual([newer]);
+    expect(replaceChatPolls([gone], [])).toEqual([]);
+  });
+
+  it('com a sessão do torcedor, fica no stream mesmo com o feed na sala', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({ fixture_id: FIXTURE, state: 'open', batches: [], reactions: {}, game_messages: [] }),
+      stream: 'event: chat.batch\nid: 5-1\ndata: {"batch_id":1,"messages":[]}\n\n',
+    });
+    setup(fetchImpl as unknown as typeof fetch);
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/stream'))).toBe(true));
+    expect(calls.some((c) => c.url.includes('/feed?'))).toBe(false);
+  });
+
+  it('o torcedor que entra passa para o stream emendando do último lote do feed', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({
+        fixture_id: FIXTURE,
+        state: 'open',
+        batches: [b('5-1', m2)],
+        reactions: {},
+        game_messages: [],
+      }),
+    });
+    const tree = (token: string | null) => (
+      <GalaxieWidgetProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gs_pk_test_site"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={fetchImpl as unknown as typeof fetch}
+        fanToken={token}
+      >
+        <LiveChat eventId={FIXTURE} />
+      </GalaxieWidgetProvider>
+    );
+    const { rerender } = render(tree(null));
+    await screen.findByText('pelo cache');
+    rerender(tree(TOKEN));
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/stream'))).toBe(true));
+    const stream = calls.find((c) => c.url.includes('/stream'))!;
+    expect((stream.init?.headers as Record<string, string>)['last-event-id']).toBe('5-1');
+  });
+
+  it('TV em só leitura usa o feed mesmo com sessão', async () => {
+    const { fetchImpl, calls } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: () => ({
+        fixture_id: FIXTURE,
+        state: 'open',
+        batches: [b('5-1', m2)],
+        reactions: {},
+        game_messages: [],
+      }),
+    });
+    setup(fetchImpl as unknown as typeof fetch, { readOnly: true });
+    await screen.findByText('pelo cache');
+    expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
   });
 });

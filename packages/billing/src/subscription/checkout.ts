@@ -33,11 +33,14 @@ export class SubscriptionCheckoutError extends Error {
   }
 }
 
+/** Banco ou transação aberta (a troca de pacote de cobertura roda numa transação). */
+type DbOrTx = Database | Parameters<Parameters<Database['transaction']>[0]>[0];
+
 /** Idiomas do Checkout que batem com os do app (os mesmos da Cosmos). */
 const CHECKOUT_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-419' };
 
 /** Preços ativos de lista (a cotação escolhe mercado, moeda e ciclo). */
-export async function loadActivePrices(db: Database): Promise<PriceRow[]> {
+export async function loadActivePrices(db: DbOrTx): Promise<PriceRow[]> {
   const rows = await db
     .select({
       id: price.id,
@@ -74,7 +77,7 @@ export async function liveSubscriptionOf(db: Database, organizationId: string) {
  * gravado na linha. A chave de idempotência é a linha: duas assinaturas ao mesmo tempo não criam dois preços.
  */
 export async function ensureStripePrice(
-  db: Database,
+  db: DbOrTx,
   secretKey: string,
   row: PriceRow,
   productName: string,
@@ -106,7 +109,7 @@ export async function ensureStripePrice(
   return saved?.id ?? created.id;
 }
 
-interface OrganizationForBilling {
+export interface OrganizationForBilling {
   id: string;
   name: string;
   legalName: string | null;
@@ -118,7 +121,7 @@ interface OrganizationForBilling {
   isGalaxie: boolean;
 }
 
-async function readOrganization(db: Database, organizationId: string): Promise<OrganizationForBilling> {
+export async function readOrganization(db: DbOrTx, organizationId: string): Promise<OrganizationForBilling> {
   const [org] = await db
     .select({
       id: organization.id,
@@ -204,7 +207,14 @@ export interface SubscriptionCheckoutInput {
 
 /** Corpo do Checkout em modo assinatura (separado para o teste). */
 export function subscriptionCheckoutForm(
-  input: SubscriptionCheckoutInput & { customerId: string; plan: string; stripePriceIds: string[] },
+  input: SubscriptionCheckoutInput & {
+    customerId: string;
+    plan: string;
+    capacityTier: string;
+    stripePriceIds: string[];
+    /** Quantidade de cada linha, na ordem de `stripePriceIds`; 1 quando falta. */
+    quantities?: number[];
+  },
 ): URLSearchParams {
   const form = new URLSearchParams();
   form.set('mode', 'subscription');
@@ -212,7 +222,7 @@ export function subscriptionCheckoutForm(
   form.set('client_reference_id', input.organizationId);
   input.stripePriceIds.forEach((id, i) => {
     form.set(`line_items[${i}][price]`, id);
-    form.set(`line_items[${i}][quantity]`, '1');
+    form.set(`line_items[${i}][quantity]`, String(input.quantities?.[i] ?? 1));
   });
   // só cartão na assinatura até o Stripe confirmar Pix recorrente (PL21)
   form.set('payment_method_types[0]', 'card');
@@ -221,6 +231,7 @@ export function subscriptionCheckoutForm(
     organization_id: input.organizationId,
     tenant_id: input.tenantId,
     plan: input.plan,
+    capacity_tier: input.capacityTier,
     requested_by: input.requestedBy,
   })) {
     form.set(`metadata[${k}]`, v);
@@ -256,13 +267,25 @@ export async function startSubscriptionCheckout(
     );
   const name =
     options.productName ??
-    ((l) => (l.kind === 'plan' ? (catalog.plans[l.key]?.name ?? l.key) : `Capacidade ${l.key}`));
+    ((l) =>
+      l.kind === 'plan'
+        ? (catalog.plans[l.key]?.name ?? l.key)
+        : l.kind === 'addon'
+          ? `Cobertura ${l.key.replace(/^coverage\./, '')}`
+          : `Capacidade ${l.key}`);
   const stripePriceIds: string[] = [];
   for (const line of quote.lines)
     stripePriceIds.push(await ensureStripePrice(db, secretKey, line.price, name(line), options.fetchImpl));
   const customerId = await ensureStripeCustomer(db, secretKey, org, input.email, options.fetchImpl);
   const session = await stripeCall<{ id: string; url: string }>(secretKey, 'POST', '/checkout/sessions', {
-    body: subscriptionCheckoutForm({ ...input, customerId, plan, stripePriceIds }),
+    body: subscriptionCheckoutForm({
+      ...input,
+      customerId,
+      plan,
+      capacityTier: org.capacityTier,
+      stripePriceIds,
+      quantities: quote.lines.map((l) => l.quantity ?? 1),
+    }),
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   });
   return { id: session.id, url: session.url, quote };

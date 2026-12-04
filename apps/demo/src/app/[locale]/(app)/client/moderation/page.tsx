@@ -5,13 +5,16 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { ClientArea } from '@/components/client/client-area';
 import { DecisionHistory } from '@/components/moderation/decision-history';
+import { HealthPanel } from '@/components/moderation/health-panel';
 import { TransparencyReportView } from '@/components/moderation/transparency-report';
 import { ModerationArea } from '@/components/moderation/moderation-area';
 import { ReviewQueue } from '@/components/moderation/review-queue';
 import { SafetyNote } from '@/components/settings';
 import { Skeleton } from '@/components/ui/skeleton';
-import { allowed, canSomewhere, placeOf } from '@/lib/client/permissions';
+import { allowed, can, canSomewhere, placeOf } from '@/lib/client/permissions';
 import { getLocale, getT, getTimeZone } from '@/lib/i18n/server';
+import { loadHealth } from '@/lib/moderation/health-data';
+import { healthPlaceOf, pickHealthModule, pickPeriod } from '@/lib/moderation/health-utils';
 import { loadDecisions, loadModerationQueue } from '@/lib/moderation/queue-data';
 import { loadTransparencyReport } from '@/lib/moderation/transparency';
 import { pickMonth, reportMonths } from '@/lib/moderation/transparency-utils';
@@ -59,6 +62,8 @@ async function Moderation({
     action: one(params.action),
     actorKind: one(params.actorKind),
   });
+  const period = pickPeriod(one(params.period));
+  const healthModule = pickHealthModule(one(params.module));
   return (
     <ClientArea section="moderation">
       {async (ctx) => {
@@ -71,6 +76,9 @@ async function Moderation({
           tab === 'history' && canAudit ? loadDecisions(ctx.tenant.id, filters) : null,
           tab === 'transparency' && canReport ? loadTransparencyReport(ctx.tenant.id, month, timeZone) : null,
         ]);
+        // saúde (#958): os números do período, só dos lugares que o cargo abre
+        const health =
+          tab === 'health' ? await loadHealth(ctx.tenant.id, { period, module: healthModule, locale }) : null;
         // membro com escopo: só o que é da sala ou da comunidade dele
         const visible = queue.filter((item) => allowed(ctx, 'moderation.queue.view', placeOf(item)).ok);
         // decisões que o cargo abre no lugar de cada item e as durações de silêncio dentro do teto do cargo (o
@@ -104,6 +112,7 @@ async function Moderation({
                 })),
             }
           : null;
+        const showCredits = can(ctx, 'cosmos.view');
         return (
           <ModerationArea
             tab={tab}
@@ -120,6 +129,23 @@ async function Moderation({
                 />
               ) : (
                 <SafetyNote>{t.moderation.history.denied}</SafetyNote>
+              )
+            }
+            health={
+              health ? (
+                <HealthPanel
+                  // sem cosmos.view, os créditos nem chegam ao navegador (a prop vai serializada no HTML)
+                  rows={health.rows
+                    .filter((r) => allowed(ctx, 'moderation.queue.view', healthPlaceOf(r)).ok)
+                    .map((r) => (showCredits ? r : { ...r, credits: 0 }))}
+                  from={health.from}
+                  to={health.to}
+                  period={period}
+                  module={healthModule}
+                  showCredits={showCredits}
+                />
+              ) : (
+                <span />
               )
             }
             transparency={

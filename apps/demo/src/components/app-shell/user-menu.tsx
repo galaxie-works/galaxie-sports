@@ -1,9 +1,18 @@
 'use client';
 
-import { Blocks, ChevronsUpDown, Languages, LogOut, SlidersHorizontal, Trophy, Users } from 'lucide-react';
+import {
+  Blocks,
+  ChevronsUpDown,
+  Languages,
+  LogOut,
+  MessagesSquare,
+  SlidersHorizontal,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { AvatarInfoSkeleton } from '@/components/app-shell/skeletons';
@@ -26,6 +35,8 @@ import { useI18n } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/config';
 import { clearTrail, topLevelClick } from '@/lib/trail';
 
+import { COMMUNITY_HANDOFF_PATH, FAN_PROFILE_PARAM } from '@/lib/fan/community-app-paths';
+
 import { FanProfileDialog } from './fan-profile-dialog';
 import { FAN_TOKEN_CHANGED_EVENT } from '@galaxie/widgets';
 import { LanguageSelect } from './language-select';
@@ -45,6 +56,14 @@ export function UserMenu() {
   const { t } = useI18n();
   const { data, isPending, refetch } = authClient.useSession();
   const [fanOpen, setFanOpen] = useState(false);
+  // `/community-handoff` manda para cá quem ainda não tem o perfil de torcedor (`?fan-profile=1`)
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(FAN_PROFILE_PARAM) !== '1') return;
+    url.searchParams.delete(FAN_PROFILE_PARAM);
+    window.history.replaceState(null, '', url);
+    setFanOpen(true);
+  }, []);
 
   // Skeleton de largura fixa: o SidebarMenuSkeleton sorteia a largura (Math.random), o que o Next 16 não
   // aceita no prerender e que diverge na hidratação.
@@ -120,6 +139,11 @@ export function UserMenu() {
             <DropdownMenuItem onClick={() => setFanOpen(true)}>
               <Trophy />
               {t.shell.userMenu.fanProfile}
+            </DropdownMenuItem>
+            {/* App da Comunidade (#1026): a demo é o primeiro cliente; a rota pede o código e redireciona */}
+            <DropdownMenuItem render={<a href={COMMUNITY_HANDOFF_PATH} />}>
+              <MessagesSquare />
+              {t.shell.userMenu.communities}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

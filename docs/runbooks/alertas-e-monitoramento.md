@@ -58,6 +58,7 @@ disparando naquela hora. O que disparou e resolveu de madrugada fica no históri
 | `ApiRouteLatencyP99High` | Uma rota com tráfego (≥ 30 req/min) com p99 acima de 1 s por 15 min (fora `/metrics`, `/health`, `/internal`) |
 | `ApiLatencyP95High` | p95 das rotas de cliente acima de 150 ms por 10 min, só com tráfego (≥ 0,2 req/s, fora `/metrics`, `/health`, `/internal`). Com menos que isso o cache do ao vivo (10 s) nunca está quente e o p95 seria a requisição mais lenta da janela (#450) |
 | `SseProcessLimitReached` | O teto de streams SSE do processo (`SSE_MAX_CONNECTIONS`) estourou e clientes receberam 503 |
+| `ChatDeliverySlow`, `ChatSendErrors` | Chat ao vivo: p95 da entrega (gravação até as conexões) acima de 3 s por 5 min, ou mais de 2% dos envios com 5xx. Painel e teste de carga: [chat-carga.md](chat-carga.md) |
 | `AiCreditCheckStale` | A checagem de crédito não roda há 3 h (contêiner `agents` fora?) |
 | `SloBurnRateSlow` | Um SLO gasta o orçamento devagar demais: 10% dele em 1 dia ou em 3 dias ([docs/14](../14-slos-e-error-budget.md)) |
 | `SloBurnRateFast` com `slo="ao-vivo"` | Queima rápida do SLO do ao vivo (o push do ao vivo é o `LiveEventStale` e o `LiveTickGap`) |
@@ -468,5 +469,6 @@ de medir na produção, confira o `st` no `top` (com CPU roubada alta, os tempos
 | `galaxie_ai_spend_usd{budget_day}` | Gasto em US$ do dia de orçamento em `ops.llm_usage` (todos os agentes) |
 | `galaxie_ai_daily_budget_usd` | Teto global efetivo (sem a série quando é `unlimited`) |
 | `galaxie_webhook_*{endpoint,tenant}`, `galaxie_webhook_overdue_seconds` | Fila, DLQ, falhas, latência e atraso do worker dos webhooks (`api.webhook_delivery`; lista em [webhooks.md](webhooks.md#alertas)) |
+| `galaxie_chat_viewers{tenant}`, `galaxie_chat_rooms_active`, `galaxie_chat_room_viewers_max`, `galaxie_chat_messages_total{outcome}`, `galaxie_chat_batches_total{mode}`, `galaxie_chat_delivery_seconds` | Chat ao vivo deste processo: conexões por tenant, salas, sala mais cheia, envios por resultado, lotes e entrega ([chat-carga.md](chat-carga.md)) |
 
 O rótulo é `component`, não `service`: o scrape do Prometheus já põe `service="api"` em toda série da API.

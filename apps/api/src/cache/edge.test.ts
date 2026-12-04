@@ -39,6 +39,8 @@ describe('isEdgeEligible', () => {
     ['espelho', { url: '/mirror/football-v3/fixtures?id=1' }],
     ['SSE de dados', { url: '/v1/stream?token=x' }],
     ['SSE do chat', { url: '/v1/chat/rooms/123/stream' }],
+    ['sala do chat', { url: '/v1/chat/rooms/123' }],
+    ['feed do chat com sufixo', { url: '/v1/chat/rooms/123/feed/x' }],
     ['ao vivo', { url: '/v1/events/live' }],
     ['onde assistir', { url: '/v1/events/9/where-to-watch' }],
     ['guia de canais', { url: '/v1/widgets/abc/channel-guide' }],
@@ -50,6 +52,14 @@ describe('isEdgeEligible', () => {
     ['loja', { url: '/v1/shop/offers' }],
   ] as Array<[string, Partial<EdgeResponse>]>)('%s nunca vai à borda', (_name, change) => {
     expect(isEdgeEligible({ ...ok, ...change })).toBe(false);
+  });
+});
+
+describe('feed do chat (#978)', () => {
+  it('é a exceção ao vivo que pode ir à borda', () => {
+    expect(isEdgeEligible({ ...ok, url: '/v1/chat/rooms/123/feed?tenant=t1' })).toBe(true);
+    expect(guardEdgeTtl({ ...ok, url: '/v1/chat/rooms/123/feed?tenant=t1', value: '2' })).toBe(2);
+    expect(isEdgeEligible({ ...ok, url: '/v1/chat/rooms/123/feed', hasAuthorization: true })).toBe(false);
   });
 });
 

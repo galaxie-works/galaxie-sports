@@ -26,6 +26,10 @@
     "./moderation-engine": {
       "types": "./dist/moderation-engine.d.ts",
       "default": "./dist/moderation-engine.js"
+    },
+    "./text-check": {
+      "types": "./dist/text-check.d.ts",
+      "default": "./dist/text-check.js"
     }
   },
   "files": [
@@ -39,6 +43,7 @@
   },
   "dependencies": {
     "@galaxie/ai-ledger": "workspace:*",
+    "@galaxie/billing": "workspace:*",
     "@galaxie/db": "workspace:*",
     "@galaxie/engage": "workspace:*",
     "@galaxie/llm": "workspace:*",
@@ -47,9 +52,9 @@
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "drizzle-orm": "^0.45.4",
     "nsfwjs": "4.4.0",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
-    "postgres": "^4.1.1"
+    "postgres": "^4.2.0"
   }
 }
