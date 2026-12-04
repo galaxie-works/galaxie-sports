@@ -19,6 +19,16 @@ export function isCommunityAppPath(value: string): boolean {
   return !path.split('/').some((seg) => seg === '.' || seg === '..');
 }
 
+/**
+ * Página de login do cliente: https; http só no `localhost`/`*.localhost` do desenvolvimento (#1808). Igual à
+ * restrição `app_site_login_url_ck` do banco.
+ */
+export function isLoginUrl(value: string): boolean {
+  return (
+    value.startsWith('https://') || /^http:\/\/([a-z0-9-]+\.)*localhost(:[0-9]{1,5})?([/?#]|$)/.test(value)
+  );
+}
+
 export const COMMUNITY_APP_LOCALES = ['pt-BR', 'es', 'en'] as const;
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'use a cor em hexadecimal, como #0B5FFF');
@@ -41,12 +51,14 @@ export const CommunityAppSiteBody = z
     primary_color: hex.meta({ example: '#0B5FFF' }),
     accent_color: hex.nullable().default(null),
     login_url: z
-      .url({ protocol: /^https$/ })
+      .url({ protocol: /^https?$/ })
       .max(500)
+      .refine(isLoginUrl, { message: 'must be https (http only for localhost)' })
       .meta({
         description:
           'Your login page. The app sends signed-out fans here with `return_to` (the app path); after login, ' +
-          'your server requests a code and redirects the fan to the app.',
+          'your server requests a code and redirects the fan to the app. Must be https; http is accepted only ' +
+          'for `localhost` and `*.localhost` (development).',
       }),
     publishable_key: z
       .string()
