@@ -87,7 +87,7 @@ Wagner para o Traefik (reinicia a borda de todas as stacks).
    `community` sem router e grava `TAG_COMMUNITY` no `.env`. Conferir: `docker compose ps community` healthy. Se o
    pull falhar com 403/`denied`, o pacote `galaxie-sports-community` do GHCR precisa estar ligado ao repositório
    (GitHub › Packages › galaxie-sports-community › Package settings › Manage Actions access), como os outros.
-2. **Traefik com o resolver DNS-01**: criar o token da Cloudflare (Zone › DNS › Edit, só a zona
+2. **Traefik com o resolver DNS-01**: criar o token da Cloudflare (Zone › Zone › Read e Zone › DNS › Edit, só a zona
    `galaxiesports.com`), gravar em `/docker/traefik/.env` (`CF_DNS_API_TOKEN=`) e aplicar o `infra/traefik/compose.yml`
    ([infra/traefik/README.md](../../infra/traefik/README.md) › Resolver DNS-01).
 3. **DNS**: na Cloudflare, registro `A` `*.community` → IP da VPS (o mesmo de `api.`), **DNS only**. Conferir:

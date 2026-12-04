@@ -26,7 +26,7 @@ services:
       # novo (#1780): resolver DNS-01 na Cloudflare, para o certificado curinga do App da Comunidade
       # (*.community.<domínio>; o HTTP-01 não emite curinga). Arquivo próprio: o acme.json do HTTP-01 não muda. Sem
       # CF_DNS_API_TOKEN o Traefik sobe igual e o resolver só falha se um router o pedir (COMMUNITY_CERT_RESOLVER no
-      # .env da stack). Token: Zone › DNS › Edit só na zona do domínio. Runbook: docs/runbooks/app-da-comunidade.md
+      # .env da stack). Token: Zone › Zone › Read e Zone › DNS › Edit, só a zona. Runbook: docs/runbooks/app-da-comunidade.md
       - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge=true
       - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge.provider=cloudflare
       - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53

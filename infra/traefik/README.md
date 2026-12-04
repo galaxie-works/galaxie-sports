@@ -71,7 +71,7 @@ não emite. O resolver `letsencrypt-dns` faz o desafio DNS-01 na Cloudflare com 
 certificados em `acme-dns.json`, no mesmo volume (o `acme.json` do HTTP-01 não muda). Nenhum router usa o resolver até a
 stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`; sem o token, o Traefik sobe igual.
 
-1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissão **Zone › DNS › Edit**, recurso só a
+1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissões **Zone › Zone › Read** e **Zone › DNS › Edit** (o lego precisa das duas), recurso só a
    zona `galaxiesports.com`. Guardar o token só no `/docker/traefik/.env` da VPS (`CF_DNS_API_TOKEN=`, chmod 600).
 2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml`, `docker compose config -q && docker
    compose up -d`), fora de horário de jogo.

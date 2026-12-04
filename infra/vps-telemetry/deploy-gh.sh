@@ -547,12 +547,15 @@ restore_previous() {
 # Quem saiu do compose e segue no ar sem o grupo da imagem dele ter trocado neste deploy (a retirada falhou num deploy
 # anterior, por exemplo): sai agora. Só imagem nossa que um serviço do compose novo usa (os substitutos já estão no ar,
 # no plano como "igual, fica") e fora dos grupos que falharam (argumentos: as imagens deles). Falhou: avisa, e o
-# deploy seguinte tenta de novo.
+# deploy seguinte tenta de novo. Exceção: imagem de app sem substituto (STANDALONE: o App da Comunidade, #1780), que
+# sai também quando nenhum serviço do compose novo a usa (volta para um SHA de antes dele: o app não fica no ar falando
+# com uma API que não o conhece).
+STANDALONE=" community "
 retire_leftovers() {
   local gone ours=" " s
   for s in "${!SVC_IMAGE[@]}"; do ours+="${SVC_IMAGE[$s]} "; done
   for gone in "${!GONE[@]}"; do
-    case "$ours" in *" ${GONE[$gone]} "*) ;; *) continue ;; esac
+    case "$ours$STANDALONE" in *" ${GONE[$gone]} "*) ;; *) continue ;; esac
     case " $* " in *" ${GONE[$gone]} "*) continue ;; esac
     if ssh "$VPS" "cd $DIR && bash -s -- --retire $gone" < "$HERE/rolling-swap.sh"; then
       unset "GONE[$gone]"
