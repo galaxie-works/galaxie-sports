@@ -624,7 +624,9 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       { fanToken: tokenFor('site') },
       ageApi(() => {
         calls += 1;
-        return new Response(JSON.stringify({ methods: [], available_in_country: true, data: null }), { status: 200 });
+        return new Response(JSON.stringify({ methods: [], available_in_country: true, data: null }), {
+          status: 200,
+        });
       }),
     );
     await waitFor(() => expect(calls).toBeGreaterThan(0));
