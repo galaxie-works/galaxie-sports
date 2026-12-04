@@ -757,7 +757,9 @@ services:
   # com menos de 32 caracteres) as docs respondem 503. Healthcheck da imagem: GET /healthz, fora do login.
   docs:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-docs:${DOCS_IMAGE_TAG:-main}
-    pull_policy: ${PULL_POLICY:-always}
+    # missing, não always: o login do deploy no GHCR (token do Actions desta repo) não lê o pacote das docs, e a volta de
+    # versão do deploy-gh.sh roda `up -d` na stack toda. Atualizar é sempre à mão, com --pull always.
+    pull_policy: missing
     restart: unless-stopped
     mem_limit: 256m
     environment:
