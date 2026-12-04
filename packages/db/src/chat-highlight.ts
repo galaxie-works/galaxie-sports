@@ -6,7 +6,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { chatRoomHighlight } from './schema/chat.js';
+import { type ChatGameData, chatRoomHighlight } from './schema/chat.js';
 
 export const CHAT_HIGHLIGHT_CHANNEL = 'chat_room_highlight';
 
@@ -229,13 +229,29 @@ export async function postCosmosHighlights(
     kind: string;
     minute: number | null;
     text: CosmosHighlightText;
+    /**
+     * Refaz minuto e texto a partir do lance como está gravado agora (lido dentro da fila do lance). Sem ele, valem
+     * `minute` e `text`. Com várias cópias da API, a correção do placar pode chegar antes de o destaque existir: a
+     * regravação não acha nada, e esta cópia publicaria o placar velho para sempre.
+     */
+    render?: (data: ChatGameData) => { minute: number | null; text: CosmosHighlightText };
   },
 ): Promise<{ tenantId: string; highlightId: string }[]> {
-  const minute = validMinute(input.minute);
   await lockCosmosKey(db, input.eventId, input.cosmosKey);
+  let { minute: rawMinute, text } = input;
+  if (input.render) {
+    const [gm] = await db.execute<{ data: ChatGameData }>(sql`
+      select data from chat.game_message
+       where event_id = ${input.eventId}::uuid and source_key = ${input.cosmosKey}`);
+    if (gm) {
+      if (gm.data?.cancelled === true) return [];
+      ({ minute: rawMinute, text } = input.render(gm.data));
+    }
+  }
+  const minute = validMinute(rawMinute);
   const result = await db.execute<{ tenant_id: string; id: string }>(sql`
     insert into chat.room_highlight (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
-    select t.id, ${input.eventId}::uuid, ${cosmosBody(input.text)},
+    select t.id, ${input.eventId}::uuid, ${cosmosBody(text)},
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
       from api.tenant t

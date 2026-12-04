@@ -63,6 +63,8 @@ export class ChatCosmosHost {
           kind: w.kind,
           minute: w.data.minute,
           text: gameText({ kind: w.kind, ...w.data }),
+          // o lance como está gravado agora: a correção pode ter chegado noutra cópia antes deste destaque
+          render: (data) => ({ minute: data.minute, text: gameText({ kind: w.kind, ...data }) }),
         }),
       );
     } catch (err) {
