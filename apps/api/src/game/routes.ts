@@ -399,7 +399,8 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
             rarity: k.rarity,
             owned: k.owned,
             available: k.available,
-            art: cardArt(deps.assetsBaseUrl, k.art),
+            // a arte só vai para a Carta que o torcedor tem: a que falta não se revela antes (#1838)
+            art: k.owned ? cardArt(deps.assetsBaseUrl, k.art) : null,
           })),
         })),
       },

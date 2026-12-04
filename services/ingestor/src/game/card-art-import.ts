@@ -57,11 +57,22 @@ export function matchCardFiles(
   const images = files.filter((f) => IMAGE_EXT.has(extname(f).toLowerCase()));
   const out = new Map<string, string>();
   for (const e of entries) {
-    const exact = images.find((f) => f.slice(0, -extname(f).length) === e.key);
+    const exact = images.filter((f) => f.slice(0, -extname(f).length) === e.key);
     const byCreation = e.creation ? images.filter((f) => f.includes(e.creation!)) : [];
-    const file = exact ?? (byCreation.length === 1 ? byCreation[0] : undefined);
+    // mais de um candidato (key.png e key.jpg, ou o id em dois nomes) é ambíguo: fica sem arquivo
+    const file = exact.length
+      ? exact.length === 1
+        ? exact[0]
+        : undefined
+      : byCreation.length === 1
+        ? byCreation[0]
+        : undefined;
     if (file) out.set(e.key, file);
   }
+  // um arquivo para duas Cartas (id da criação repetido no mapa) também é ambíguo
+  const uses = new Map<string, number>();
+  for (const f of out.values()) uses.set(f, (uses.get(f) ?? 0) + 1);
+  for (const [k, f] of out) if (uses.get(f)! > 1) out.delete(k);
   return out;
 }
 
@@ -101,7 +112,7 @@ export async function importCardArt(
       push({
         key: e.key,
         status: 'missing_file',
-        reason: `nenhum arquivo ${e.key}.png nem com o id ${e.creation ?? '?'} no nome (ou mais de um).`,
+        reason: `nenhum arquivo ${e.key}.png nem com o id ${e.creation ?? '?'} no nome (ou mais de um, ou o mesmo arquivo para duas Cartas).`,
       });
       continue;
     }

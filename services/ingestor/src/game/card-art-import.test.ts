@@ -33,6 +33,17 @@ describe('matchCardFiles', () => {
       'common.a.1': 'common.a.1.png',
       'common.b.1': 'Magnific_iGx5l573uK_1k.png',
     });
+
+    // key.png e key.jpg juntos, ou o mesmo id da criação para duas Cartas: ambíguo, nenhuma leva arquivo
+    const amb = matchCardFiles(
+      [
+        { key: 'common.a.1' },
+        { key: 'common.b.1', creation: 'same' },
+        { key: 'common.c.1', creation: 'same' },
+      ],
+      ['common.a.1.png', 'common.a.1.jpg', 'x_same_1k.png'],
+    );
+    expect(amb.size).toBe(0);
   });
 });
 

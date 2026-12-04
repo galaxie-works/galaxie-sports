@@ -54,14 +54,16 @@ export async function prepareCardArt(cardKey: string, input: Uint8Array): Promis
       'unsupported_type',
       `${cardKey}: formato ${meta.format ?? 'desconhecido'} (aceita PNG, WebP ou JPEG).`,
     );
-  const width = meta.width ?? 0;
-  const height = meta.height ?? 0;
+  // a orientação do EXIF (JPEG de câmera, 6 e 8 giram 90°) vale antes de medir: o mestre sai já girado
+  const master = new Uint8Array(await sharp(input).rotate().png({ compressionLevel: 9 }).toBuffer());
+  const oriented = await sharp(master).metadata();
+  const width = oriented.width ?? 0;
+  const height = oriented.height ?? 0;
   if (width < CARD_ART_WIDTHS[0])
     throw new CrestError('too_small', `${cardKey}: ${width} px de largura (mínimo 600).`);
   if (Math.abs(width / height - RATIO) > RATIO * RATIO_TOLERANCE)
     throw new CrestError('unreadable', `${cardKey}: ${width}×${height} não é 3:4.`);
 
-  const master = new Uint8Array(await sharp(input).rotate().png({ compressionLevel: 9 }).toBuffer());
   const masterSha = sha(master);
   const objects: CrestObject[] = [];
   const png: CardArtVariant = {

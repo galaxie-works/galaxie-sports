@@ -2059,7 +2059,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-card[data-missing]{border-style:dashed;background:var(--gs-surface);color:var(--gs-muted-foreground)}
 .gs-album-card strong{font-size:1.05em;line-height:1.2}
 .gs-album-card[data-art]{background:#0b1020}
-.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span:not(.gs-album-copies){position:relative;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .gs-album-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .gs-album-card[data-art]::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.7));pointer-events:none}
 .gs-album-card[data-art]>strong,.gs-album-card[data-art]>span,.gs-album-card[data-art]>.gs-album-copies{z-index:1}
