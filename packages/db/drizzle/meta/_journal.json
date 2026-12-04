@@ -1254,6 +1254,13 @@
       "when": 1796397228841,
       "tag": "0256_chat_destaques",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796404918407,
+      "tag": "0262_chat_cosmos_anfitria",
+      "breakpoints": true
     }
   ]
 }

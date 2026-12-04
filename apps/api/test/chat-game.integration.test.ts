@@ -16,7 +16,7 @@ import {
   sport,
   type Database,
 } from '@galaxie/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
@@ -283,5 +283,42 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       headers: { 'x-galaxie-key': key },
     });
     expect(room.json().data.game_messages).toEqual([]);
+  });
+
+  it('Cosmos anfitriã (#1828): destaque no lance, só no cliente que ligou; gol anulado sai do topo', async () => {
+    const key = await tenantKey('jogo-cosmos');
+    const other = await tenantKey('jogo-sem-cosmos');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const fixture = await game();
+    const reader = await stream(key, fixture);
+    const outsider = await stream(other, fixture);
+    type H = { body: string; host_label: string; minute: number | null };
+    const tops = (c: SseClient) =>
+      c.messages
+        .filter((m) => m.event === 'chat.highlights')
+        .map((m) => (JSON.parse(m.data) as { highlights: H[] }).highlights);
+
+    await incident(fixture, 'goal', 'Normal Goal', home, scorer, 31);
+    await reader.waitFor(() => tops(reader).some((l) => l.length > 0), 4_000);
+    expect(tops(reader).at(-1)![0]).toMatchObject({ host_label: 'jogo-cosmos', minute: 31 });
+    expect(tops(reader).at(-1)![0]!.body).toMatch(/Gol: Palmeiras/);
+
+    await incident(fixture, 'var', 'Goal cancelled', home, null, 32);
+    await reader.waitFor(
+      () => tops(reader).some((l) => l.length > 0 && l.every((h) => !/Gol: Palmeiras/.test(h.body))),
+      4_000,
+    );
+    // o VAR virou o destaque de cima; o do gol anulado saiu
+    expect(
+      tops(reader)
+        .at(-1)!
+        .map((h) => h.body)
+        .join(' '),
+    ).not.toMatch(/Gol: Palmeiras/);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(tops(outsider).every((l) => l.length === 0)).toBe(true);
   });
 });

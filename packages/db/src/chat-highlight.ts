@@ -178,3 +178,101 @@ export async function readRoomHighlight(
     );
   return row ?? null;
 }
+
+// ---------------------------------------------------------------- Cosmos como anfitriã (#1828)
+
+/** Autor dos destaques da Cosmos. */
+export const COSMOS_HOST = 'cosmos';
+/** Depois que alguém da equipe age na sala (destaque ou enquete), a Cosmos espera este tempo: o humano manda. */
+export const COSMOS_HUMAN_PRIORITY_MS = 10 * 60_000;
+
+/** O texto do lance nos idiomas do widget; o destaque vai no idioma padrão do cliente. */
+export interface CosmosHighlightText {
+  'pt-BR': string;
+  es: string;
+  en: string;
+}
+
+/**
+ * Publica o destaque da Cosmos do lance em cada sala do jogo em que ela é anfitriã: cliente ativo com o `live_chat`,
+ * a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas do cliente e
+ * ninguém da equipe agindo na sala nos últimos 10 min. Um destaque por lance e sala (`cosmos_key`), mesmo com várias
+ * cópias da API ouvindo o mesmo lance. Devolve as salas em que publicou (o aviso ao stream sai no commit).
+ */
+export async function postCosmosHighlights(
+  db: Db,
+  input: {
+    eventId: string;
+    /** Chave da mensagem do jogo (`goal:...`, `status:break:1`...). */
+    cosmosKey: string;
+    /** Tipo da mensagem do jogo (filtra pelos tipos que o cliente ligou nas salas). */
+    kind: string;
+    minute: number | null;
+    text: CosmosHighlightText;
+  },
+): Promise<{ tenantId: string; highlightId: string }[]> {
+  const minute = input.minute !== null && input.minute >= 0 && input.minute <= 200 ? input.minute : null;
+  const clip = (s: string) => s.slice(0, ROOM_HIGHLIGHT_MAX);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    insert into chat.room_highlight (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
+    select t.id, ${input.eventId}::uuid,
+           case
+             when t.default_locale like 'es%' then ${clip(input.text.es)}
+             when t.default_locale like 'en%' then ${clip(input.text.en)}
+             else ${clip(input.text['pt-BR'])}
+           end,
+           coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
+           ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
+      from api.tenant t
+      left join chat.tenant_config tc on tc.tenant_id = t.id
+      left join chat.room r on r.tenant_id = t.id and r.event_id = ${input.eventId}::uuid
+     where 'live_chat' = any(t.modules)
+       and t.state in ('trial', 'active', 'past_due')
+       and coalesce(r.cosmos_host, tc.cosmos_host, false)
+       and (tc.event_kinds is null or ${input.kind} = any(tc.event_kinds))
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
+            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       and not exists (
+         select 1 from community.poll p
+          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
+            and p.created_by not in ('system', ${COSMOS_HOST})
+            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+    on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do nothing
+    returning tenant_id, id`);
+  const rows = [...result].map((r) => ({ tenantId: r.tenant_id, highlightId: r.id }));
+  for (const r of rows)
+    await notify(db, {
+      tenantId: r.tenantId,
+      fixtureId: input.eventId,
+      highlightId: r.highlightId,
+      removed: false,
+    });
+  return rows;
+}
+
+/**
+ * Tira do ar os destaques da Cosmos de um lance que deixou de valer (gol anulado pelo VAR). Só os dela: o destaque
+ * da equipe nunca sai sozinho.
+ */
+export async function removeCosmosHighlights(
+  db: Db,
+  input: { eventId: string; cosmosKey: string },
+): Promise<number> {
+  const rows = await db
+    .update(chatRoomHighlight)
+    .set({ removedAt: sql`now()`, removedBy: COSMOS_HOST })
+    .where(
+      and(
+        eq(chatRoomHighlight.eventId, input.eventId),
+        eq(chatRoomHighlight.cosmosKey, input.cosmosKey),
+        eq(chatRoomHighlight.postedBy, COSMOS_HOST),
+        isNull(chatRoomHighlight.removedAt),
+      ),
+    )
+    .returning({ tenantId: chatRoomHighlight.tenantId, id: chatRoomHighlight.id });
+  for (const r of rows)
+    await notify(db, { tenantId: r.tenantId, fixtureId: input.eventId, highlightId: r.id, removed: true });
+  return rows.length;
+}

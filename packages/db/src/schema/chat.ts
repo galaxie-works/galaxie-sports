@@ -95,6 +95,8 @@ export const chatRoom = chat.table(
     pinnedAt: timestamp('pinned_at', { withTimezone: true }),
     /** Modo escudo (#973): só torcedores antigos escrevem enquanto estiver ligado. */
     shield: boolean('shield').notNull().default(false),
+    /** Cosmos como anfitriã nesta sala (#1828); null = segue o padrão do cliente (`tenant_config.cosmos_host`). */
+    cosmosHost: boolean('cosmos_host'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -172,6 +174,8 @@ export const chatTenantConfig = chat.table(
     floodBlockSeconds: integer('flood_block_seconds'),
     /** Enquetes automáticas do jogo nas salas (#947); null = ligadas (padrão). */
     autoPolls: boolean('auto_polls'),
+    /** Cosmos como anfitriã das salas (#1828): destaques e enquetes nos lances; null = desligada (padrão). */
+    cosmosHost: boolean('cosmos_host'),
     updatedBy: text('updated_by').notNull(),
     updatedAt: updatedAt(),
   },
@@ -479,8 +483,13 @@ export const chatRoomHighlight = chat.table(
     hostLabel: text('host_label').notNull(),
     /** Minuto do jogo na publicação, quando há lance (sincroniza o destaque com o jogo). */
     minute: integer('minute'),
-    /** `user:<id>` ou `galaxie:<id>`. */
+    /** `user:<id>`, `galaxie:<id>` ou `cosmos` (a Cosmos como anfitriã, #1828). */
     postedBy: text('posted_by').notNull(),
+    /**
+     * Lance que gerou o destaque da Cosmos (a chave da mensagem do jogo, #1828): um destaque por lance e sala, mesmo
+     * com várias cópias da API ouvindo o mesmo lance. null nos destaques da equipe.
+     */
+    cosmosKey: text('cosmos_key'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     removedBy: text('removed_by'),
     createdAt: createdAt(),
@@ -490,6 +499,9 @@ export const chatRoomHighlight = chat.table(
     index('room_highlight_event_idx')
       .on(t.tenantId, t.eventId, t.id.desc())
       .where(sql`${t.removedAt} is null`),
+    uniqueIndex('room_highlight_cosmos_uq')
+      .on(t.tenantId, t.eventId, t.cosmosKey)
+      .where(sql`${t.cosmosKey} is not null`),
     check('room_highlight_body_len', sql`length(${t.body}) between 1 and 280`),
     check('room_highlight_label_len', sql`length(${t.hostLabel}) between 1 and 40`),
     check('room_highlight_minute', sql`${t.minute} is null or ${t.minute} between 0 and 200`),

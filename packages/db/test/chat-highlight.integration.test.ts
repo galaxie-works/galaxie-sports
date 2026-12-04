@@ -11,7 +11,9 @@ import {
   createDb,
   listRoomHighlights,
   parseChatHighlight,
+  postCosmosHighlights,
   postRoomHighlight,
+  removeCosmosHighlights,
   readRoomHighlight,
   removeRoomHighlight,
   runMigrations,
@@ -143,5 +145,111 @@ describe('destaques do anfitrião (#968)', () => {
   it('aviso inválido do canal vira null', () => {
     expect(parseChatHighlight('não é json')).toBeNull();
     expect(parseChatHighlight(JSON.stringify({ t: tenantId, f: fixture, h: 'x', x: false }))).toBeNull();
+  });
+
+  describe('Cosmos como anfitriã (#1828)', () => {
+    const text = { 'pt-BR': "12' GOL! Time A", es: "12' ¡GOL! Time A", en: "12' GOAL! Time A" };
+    const cosmos = (eventId: string, key = 'goal:a:p:12', kind = 'goal') =>
+      postCosmosHighlights(db, { eventId, cosmosKey: key, kind, minute: 12, text });
+    const mine = (rows: { tenantId: string }[], t: string) => rows.filter((r) => r.tenantId === t);
+    let on: string;
+    let off: string;
+    let spanish: string;
+
+    beforeAll(async () => {
+      const tenant = async (slug: string, locale: string | null) =>
+        (
+          await pg`insert into api.tenant (slug, name, plan, modules, default_locale)
+            values (${slug}, ${'Marca ' + slug}, 'enterprise', ${['live_chat']}, ${locale}) returning id`
+        )[0]!.id as string;
+      on = await tenant('cosmos-on', null);
+      off = await tenant('cosmos-off', null);
+      spanish = await tenant('cosmos-es', 'es-AR');
+      for (const [t, v] of [
+        [on, true],
+        [off, null],
+        [spanish, true],
+      ] as const)
+        await pg`insert into chat.tenant_config (tenant_id, cosmos_host, updated_by) values (${t}, ${v}, 'test')`;
+    });
+
+    it('publica só onde está ligada, no idioma do cliente, com a marca, e uma vez por lance', async () => {
+      const ev = randomUUID();
+      const first = await cosmos(ev);
+      expect(mine(first, on)).toHaveLength(1);
+      expect(mine(first, off)).toHaveLength(0);
+      expect(mine(first, spanish)).toHaveLength(1);
+      // outra cópia da API ouvindo o mesmo lance: nada de novo
+      expect([...mine(await cosmos(ev), on), ...mine(await cosmos(ev), spanish)]).toEqual([]);
+      const [es] = await listRoomHighlights(db, spanish, ev);
+      expect(es).toMatchObject({
+        body: text.es,
+        hostLabel: 'Marca cosmos-es',
+        minute: 12,
+        postedBy: 'cosmos',
+      });
+      expect((await listRoomHighlights(db, on, ev))[0]!.body).toBe(text['pt-BR']);
+    });
+
+    it('a sala manda no padrão do cliente', async () => {
+      const ev = randomUUID();
+      await pg`insert into chat.room (tenant_id, event_id, cosmos_host) values (${on}, ${ev}, false), (${off}, ${ev}, true)`;
+      const rows = await cosmos(ev);
+      expect(mine(rows, on)).toHaveLength(0);
+      expect(mine(rows, off)).toHaveLength(1);
+    });
+
+    it('o humano manda: destaque ou enquete da equipe nos últimos 10 min seguram a Cosmos', async () => {
+      const ev = randomUUID();
+      await postRoomHighlight(db, {
+        tenantId: on,
+        eventId: ev,
+        body: 'Recado da equipe',
+        hostLabel: 'Marca',
+        minute: null,
+        by: 'tenant:u1',
+      });
+      await pg`insert into community.poll (tenant_id, scope, event_id, kind, question, created_by)
+        values (${spanish}, 'room', ${ev}, 'free', 'Quem vence?', 'tenant:u2')`;
+      const rows = await cosmos(ev);
+      expect(mine(rows, on)).toHaveLength(0);
+      expect(mine(rows, spanish)).toHaveLength(0);
+      // a ação da equipe ficou para trás: a Cosmos volta
+      await pg`update chat.room_highlight set created_at = now() - interval '11 minutes' where event_id = ${ev}`;
+      await pg`update community.poll set created_at = now() - interval '11 minutes' where event_id = ${ev}`;
+      const later = await cosmos(ev, 'red_card:b:q:30', 'red_card');
+      expect(mine(later, on)).toHaveLength(1);
+      expect(mine(later, spanish)).toHaveLength(1);
+    });
+
+    it('respeita os tipos de lance que o cliente ligou nas salas', async () => {
+      const ev = randomUUID();
+      await pg`update chat.tenant_config set event_kinds = ${['goal']} where tenant_id = ${on}`;
+      try {
+        expect(mine(await cosmos(ev, 'status:break:1', 'half_time'), on)).toHaveLength(0);
+        expect(mine(await cosmos(ev), on)).toHaveLength(1);
+      } finally {
+        await pg`update chat.tenant_config set event_kinds = null where tenant_id = ${on}`;
+      }
+    });
+
+    it('gol anulado tira do ar só o destaque da Cosmos daquele gol e avisa', async () => {
+      const ev = randomUUID();
+      await cosmos(ev);
+      const staff = await postRoomHighlight(db, {
+        tenantId: on,
+        eventId: ev,
+        body: 'Que gol!',
+        hostLabel: 'Marca',
+        minute: 12,
+        by: 'tenant:u1',
+      });
+      await settle();
+      notices.length = 0;
+      expect(await removeCosmosHighlights(db, { eventId: ev, cosmosKey: 'goal:a:p:12' })).toBe(2);
+      await settle();
+      expect(notices.filter((n) => n.fixtureId === ev && n.removed)).toHaveLength(2);
+      expect((await listRoomHighlights(db, on, ev)).map((h) => h.id)).toEqual([staff.id]);
+    });
   });
 });
