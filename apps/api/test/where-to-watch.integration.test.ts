@@ -231,6 +231,11 @@ describe('GET /v1/events/{id}/where-to-watch', () => {
       'MARKET_NOT_IN_PLAN',
     );
     expect((await get(url('include=broadcasts'))).statusCode).toBe(400);
+    // a lista ao vivo aceita o mesmo include (o jogo não está ao vivo: lista vazia, mas as regras valem)
+    expect((await get('/v1/events/live?market=BR&include=broadcasts')).statusCode).toBe(200);
+    expect((await get('/v1/events/live?market=BR&include=broadcasts', keyNoModule)).json().code).toBe(
+      'MODULE_NOT_IN_PLAN',
+    );
     expect((await get(url('market=BR&include=odds'))).statusCode).toBe(400);
   });
 
