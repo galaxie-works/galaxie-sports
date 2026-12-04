@@ -113,7 +113,10 @@ export const AI_PROVIDER_WEB_SEARCH: Readonly<Record<AiProvider, boolean>> = {
  * classificação: as funções internas pelo campo `personalData` de `AI_FUNCTIONS` e as da Cosmos pelas listas abaixo.
  */
 export const PERSONAL_DATA_BLOCKED_PROVIDERS: readonly AiProvider[] = ['deepseek'];
-/** Ordem da troca quando a configuração aponta para um provedor bloqueado numa função com dado pessoal. */
+/**
+ * Ordem da troca quando a configuração aponta para um provedor bloqueado numa função com dado pessoal. Só os dois da
+ * decisão de 04/12/2026; a Gemini fica de fora de propósito (a troca não escolhe provedor que a decisão não citou).
+ */
 export const PERSONAL_DATA_FALLBACK_PROVIDERS: readonly AiProvider[] = ['anthropic', 'openai'];
 
 /** Funções da Cosmos sem dado pessoal: as únicas que podem usar a DeepSeek. */
@@ -123,8 +126,6 @@ export const COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA: readonly string[] = [
   'match.text', // texto do jogo
   'theme.from_brandbook', // manual da marca
   'usage.report', // uso da API somado por rota
-  'widget.compose', // widget pedido em uma frase
-  'widget.install', // passos de instalação no site
 ];
 /**
  * Funções da Cosmos com dado pessoal (documentação e teste). Função fora das duas listas, inclusive uma nova, conta
@@ -137,6 +138,8 @@ export const COSMOS_FUNCTIONS_WITH_PERSONAL_DATA: readonly string[] = [
   'moderation.batch', // mensagens dos torcedores
   'moderation.image', // fotos dos torcedores
   'webhook.diagnose', // corpo das respostas do receptor do cliente
+  'widget.compose', // pedido em texto livre do cliente
+  'widget.install', // descrição livre do site do cliente
 ];
 
 export const cosmosFunctionHasPersonalData = (name: string): boolean =>
@@ -294,8 +297,15 @@ const lower = (v: string | undefined) => v?.trim().toLowerCase() || undefined;
  * (#1854), com o modelo padrão dela; `replaced` avisa a troca.
  */
 export function resolveAiFunction(env: Env, id: AiFunctionId): ResolvedAiFunction {
-  const fn = aiFunction(id);
-  const resolved = resolveConfigured(env, id);
+  return guardPersonalData(aiFunction(id), resolveConfigured(env, id), env);
+}
+
+/** A trava do dado pessoal sobre o provedor já resolvido (separada para o teste com uma função de dado pessoal). */
+export function guardPersonalData(
+  fn: Pick<AiFunctionDef, 'personalData'>,
+  resolved: ResolvedAiFunction,
+  env: Env,
+): ResolvedAiFunction {
   if (!fn.personalData || providerTakesPersonalData(resolved.provider)) return resolved;
   return {
     provider: personalDataFallback((p) => Boolean(env[AI_PROVIDER_KEY_ENV[p]]?.trim())),

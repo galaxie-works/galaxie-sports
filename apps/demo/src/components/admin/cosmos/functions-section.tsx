@@ -59,8 +59,8 @@ function FunctionDialog({
     name: fn?.name ?? '',
     minCredits: fn?.minCredits ?? 0,
     permission: fn?.permission ?? '',
-    // DeepSeek gravada numa função com dado pessoal: o formulário volta ao padrão (a chamada já não usa a DeepSeek)
-    provider: fn?.replaced ? '' : (fn?.provider ?? ''),
+    // DeepSeek gravada numa função com dado pessoal: o formulário traz o provedor que a chamada usa hoje
+    provider: fn?.replaced ? fn.effective.provider : (fn?.provider ?? ''),
     model: fn?.replaced ? '' : (fn?.model ?? ''),
     active: fn?.active ?? true,
     create: !fn,

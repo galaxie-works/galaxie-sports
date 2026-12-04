@@ -22,6 +22,8 @@ const PERSONAL = [
   MODERATION_FUNCTION,
   IMAGE_MODERATION_FUNCTION,
   'webhook.diagnose',
+  'widget.compose',
+  'widget.install',
 ];
 const KEYS = { COSMOS_ANTHROPIC_API_KEY: 'a', COSMOS_OPENAI_API_KEY: 'o', COSMOS_DEEPSEEK_API_KEY: 'd' };
 
@@ -43,7 +45,8 @@ describe('dado pessoal fora da DeepSeek (#1854)', () => {
     for (const name of [...PERSONAL, 'nova.funcao'])
       expect(providerHasCaller(name, 'deepseek'), name).toBe(false);
     expect(providerHasCaller('match.text', 'deepseek')).toBe(true);
-    expect(providerHasCaller('widget.compose', 'deepseek')).toBe(true);
+    expect(providerHasCaller('usage.report', 'deepseek')).toBe(true);
+    expect(providerHasCaller('widget.compose', 'deepseek')).toBe(false);
     expect(providerHasCaller(ASSISTANT_FUNCTION, 'anthropic')).toBe(true);
     // o assistente tem chamador da DeepSeek, mas a trava vem antes
     expect(ASSISTANT_STREAMERS.deepseek).toBeDefined();

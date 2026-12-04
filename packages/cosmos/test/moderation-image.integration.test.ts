@@ -352,6 +352,7 @@ describe('triagem local antes da Cosmos (#1025)', () => {
       const o = await moderateImage(db, image(t), { client, env, settings, ceiling, screen: null });
       expect(o.by).toBe('cosmos');
       expect(client.requests).toHaveLength(1);
+      expect(client.requests[0]!.model.startsWith('claude-'), client.requests[0]!.model).toBe(true);
     } finally {
       await withFunction();
     }

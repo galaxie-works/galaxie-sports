@@ -4,6 +4,7 @@ import {
   COSMOS_FUNCTIONS_WITH_PERSONAL_DATA,
   COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
   aiFunctionProblem,
+  guardPersonalData,
   personalDataFallback,
   aiProvidersInUse,
   providersFor,
@@ -85,6 +86,37 @@ describe('dado pessoal fora da DeepSeek (#1854)', () => {
   it('as listas da Cosmos não se cruzam', () => {
     for (const name of COSMOS_FUNCTIONS_WITH_PERSONAL_DATA)
       expect(COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA, name).not.toContain(name);
+  });
+
+  it('função com dado pessoal na DeepSeek troca de provedor pelos três caminhos, sem levar o modelo', () => {
+    const personal = { personalData: true };
+    const keys = { ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o' };
+    const cases = [
+      // a própria chave
+      {
+        env: { ...keys, AI_CONTEXT_PROVIDER: 'deepseek', AI_CONTEXT_MODEL: 'deepseek-flash' },
+        id: 'context',
+      },
+      // herdado de outra função (a grade segue a pesquisa de direitos)
+      { env: { ...keys, AI_RIGHTS_PROVIDER: 'deepseek', AI_RIGHTS_MODEL: 'deepseek-v4-pro' }, id: 'lineups' },
+      // o AI_PROVIDER global
+      { env: { ...keys, AI_PROVIDER: 'deepseek' }, id: 'context' },
+    ] as const;
+    for (const { env, id } of cases) {
+      const configured = resolveAiFunction(env, id);
+      expect(configured.provider, id).toBe('deepseek');
+      expect(guardPersonalData(personal, configured, env)).toEqual({
+        provider: 'anthropic',
+        model: undefined,
+        source: configured.source,
+        replaced: 'deepseek',
+      });
+      // sem a chave da Anthropic, a OpenAI
+      expect(guardPersonalData(personal, configured, { OPENAI_API_KEY: 'o' }).provider).toBe('openai');
+      // sem dado pessoal, nada muda
+      expect(guardPersonalData({ personalData: false }, configured, env)).toEqual(configured);
+    }
+    expect(resolveAiFunction({ AI_PROVIDER: 'openai' }, 'context').replaced).toBeUndefined();
   });
 
   it('a troca vai para a Anthropic, depois a OpenAI, pela chave', () => {
