@@ -854,6 +854,15 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       removed: [],
       polls: [],
       reactions: { ball: 412, fire: 128 },
+      highlights: [
+        {
+          id: '0194f3a2-7b10-7c3e-9f1a-2b3c4d5e6f70',
+          body: 'Goal! Tell us in the chat who was the best on the pitch.',
+          host_label: 'Your Brand',
+          minute: 63,
+          created_at: '2026-06-14T20:03:12.000Z',
+        },
+      ],
       game_messages: [
         {
           id: '01a16300-0000-7000-8000-000000000001',

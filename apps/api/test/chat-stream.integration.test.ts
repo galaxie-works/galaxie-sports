@@ -20,6 +20,8 @@ import {
   saveChatRoomStats,
   sport,
   notifyChatVisibility,
+  postRoomHighlight,
+  removeRoomHighlight,
   type Database,
 } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -679,5 +681,72 @@ describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () =>
       await c.waitFor(() => c.messages.filter((m) => m.event === 'chat.removed').length === 2, 3_000);
     await new Promise((r) => setTimeout(r, 2_000));
     for (const c of [onA, onB]) expect(released(c)).toHaveLength(1);
+  });
+});
+
+describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
+  type Highlight = { id: string; body: string; host_label: string; minute: number | null };
+  const lists = (c: SseClient) =>
+    c.messages
+      .filter((m) => m.event === 'chat.highlights')
+      .map((m) => JSON.parse(m.data) as { highlights: Highlight[]; snapshot?: true });
+
+  it('publicado e tirado do ar no painel chegam às duas instâncias, só no cliente dele, e vão no GET', async () => {
+    const key = await tenantKey('anfitriao-a');
+    const other = await tenantKey('anfitriao-b');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    for (const c of [onA, onB, outside]) await c.waitFor((m) => m.event === 'ready');
+    expect(lists(onA)).toEqual([{ highlights: [], snapshot: true }]);
+
+    // o painel (fora da API): grava e avisa na mesma transação
+    const posted = await db.transaction((tx) =>
+      postRoomHighlight(tx as unknown as Database, {
+        tenantId,
+        eventId: fixture,
+        body: 'Gol! Quem foi o melhor em campo?',
+        hostLabel: 'Clube',
+        minute: 63,
+        by: 'tenant:u1',
+      }),
+    );
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 2, 3_000);
+      expect(lists(c)[1]).toEqual({
+        highlights: [
+          expect.objectContaining({
+            id: posted.id,
+            body: 'Gol! Quem foi o melhor em campo?',
+            host_label: 'Clube',
+            minute: 63,
+          }),
+        ],
+      });
+    }
+
+    await new Promise((r) => setTimeout(r, 1_100));
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([
+      expect.objectContaining({ id: posted.id, host_label: 'Clube' }),
+    ]);
+
+    await removeRoomHighlight(db, { tenantId, eventId: fixture, highlightId: posted.id, by: 'tenant:u1' });
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 3, 3_000);
+      expect(lists(c)[2]).toEqual({ highlights: [] });
+    }
+    // quem entra depois abre sem ele; o outro cliente nunca recebeu nada além da lista vazia da abertura
+    await new Promise((r) => setTimeout(r, 1_100));
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);
+    expect(lists(outside)).toEqual([{ highlights: [], snapshot: true }]);
   });
 });

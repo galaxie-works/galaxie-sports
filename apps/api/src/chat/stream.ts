@@ -66,6 +66,11 @@ interface Deps {
     roomKey(tenantId: string, fixtureId: string): string;
     snapshot(tenantId: string, fixtureId: string): Promise<object[]>;
   };
+  /** Destaques do anfitrião (#968): a lista no ar, para quem entra e a cada mudança. */
+  highlights?: {
+    roomKey(tenantId: string, fixtureId: string): string;
+    snapshot(tenantId: string, fixtureId: string): Promise<object[]>;
+  };
 }
 
 const StreamQuery = z.object({ last_event_id: z.string().max(40).optional() });
@@ -315,6 +320,17 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
             for (const m of b.messages) writePoll(m);
           })
         : () => {};
+      // destaques do anfitrião (#968): a lista inteira a cada mudança; a que chega antes da lista inicial vence ela
+      let highlightsReady = false;
+      let highlightsLate: object | undefined;
+      const unsubscribeHighlights = deps.highlights
+        ? deps.hub.subscribe(deps.highlights.roomKey(tenant.tenantId, fixtureId), (b) => {
+            const last = b.messages.at(-1);
+            if (!last) return;
+            if (!highlightsReady) return void (highlightsLate = last);
+            if (!conn.closed) conn.write(formatSse('chat.highlights', last));
+          })
+        : () => {};
       const unsubscribeGame = deps.hub.subscribe(gameRoomKey(fixtureId), (b) => {
         if (!gameReady) return void gameBacklog.push(...b.messages);
         const messages = gameOf(b.messages);
@@ -375,6 +391,7 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         unsubscribeReactions();
         unsubscribeRemoved();
         unsubscribePolls();
+        unsubscribeHighlights();
         open.delete(conn);
         releaseSlot();
         conn.closed = true;
@@ -432,6 +449,18 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
         }
         pollsReady = true;
         for (const m of pollBacklog.splice(0)) writePoll(m);
+      }
+      if (deps.highlights) {
+        try {
+          // aviso que chegou durante a leitura é mais novo que ela: vai no lugar da lista inicial
+          const highlights = await deps.highlights.snapshot(tenant.tenantId, fixtureId);
+          if (!highlightsLate) conn.write(formatSse('chat.highlights', { highlights, snapshot: true }));
+        } catch (err) {
+          // destaque fora: volta na próxima mudança
+          request.log.warn({ err }, 'chat SSE: destaques indisponíveis');
+        }
+        highlightsReady = true;
+        if (highlightsLate) conn.write(formatSse('chat.highlights', highlightsLate));
       }
       const late = gameOf(gameBacklog.splice(0));
       if (late.length) conn.write(formatSse('chat.game', { messages: late }));
