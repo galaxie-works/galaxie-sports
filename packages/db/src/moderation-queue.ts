@@ -8,6 +8,7 @@
  * (`purgeModeration`) e a exclusão do torcedor (`eraseModerationContent`) são as únicas exceções.
  */
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { notifyChatVisibility } from './chat-visibility.js';
 import type { Database } from './client.js';
 import { settlePostPhotosBeforePurge } from './community-post-photo.js';
 import { settleAvatarsBeforePurge } from './fan-avatar-public.js';
@@ -591,6 +592,9 @@ export async function undoDecision(
         status: moderationCase.status,
         resolvedBy: moderationCase.resolvedBy,
         targetProfileId: moderationCase.targetProfileId,
+        module: moderationCase.module,
+        targetType: moderationCase.targetType,
+        targetId: moderationCase.targetId,
         automatic: sql<boolean>`coalesce(${moderationCase.detail}, '{}'::jsonb) ?| array['filter', 'cosmos']`,
         held: sql<boolean>`${moderationCase.childSafety} or coalesce(${moderationCase.legalHoldUntil} > now(), false)`,
       })
@@ -641,6 +645,8 @@ export async function undoDecision(
         updatedAt: now,
       })
       .where(and(eq(moderationCase.tenantId, input.tenantId), eq(moderationCase.id, c.id)));
+    // o que a Cosmos tirou do ar volta (#1810)
+    const restored = await restoreCosmosContent(tx, input.tenantId, c, input.actor.id);
     await audit(tx, {
       tenantId: input.tenantId,
       actor: input.actor,
@@ -650,7 +656,7 @@ export async function undoDecision(
       caseId: c.id,
       reason: 'undo',
       content: input.note,
-      rules: { revoked: revoked.length, previous: c.status },
+      rules: { revoked: revoked.length, previous: c.status, restored },
     });
     return { ok: true, revoked: revoked.length } as const;
   });
@@ -681,7 +687,14 @@ export async function closeCase(
   const now = input.now ?? new Date();
   return db.transaction(async (tx) => {
     const [before] = await tx
-      .select({ status: moderationCase.status, hiddenAt: moderationCase.hiddenAt })
+      .select({
+        status: moderationCase.status,
+        hiddenAt: moderationCase.hiddenAt,
+        childSafety: moderationCase.childSafety,
+        module: moderationCase.module,
+        targetType: moderationCase.targetType,
+        targetId: moderationCase.targetId,
+      })
       .from(moderationCase)
       .where(and(eq(moderationCase.tenantId, input.tenantId), eq(moderationCase.id, input.caseId)))
       .for('update');
@@ -713,6 +726,11 @@ export async function closeCase(
       )
       .returning({ id: moderationCase.id, targetProfileId: moderationCase.targetProfileId });
     if (!row) return false;
+    // descartado: o que a Cosmos tirou do ar volta (#1810); abuso infantil continua fora
+    const restored =
+      input.status === 'dismissed' && !before.childSafety
+        ? await restoreCosmosContent(tx, input.tenantId, before, input.actor.id)
+        : false;
     const reason = input.reason ?? null;
     if (input.status === 'resolved' && input.hide && !before.hiddenAt)
       await audit(tx, {
@@ -733,6 +751,7 @@ export async function closeCase(
       caseId: row.id,
       reason,
       content: input.note,
+      ...(restored ? { rules: { restored } } : {}),
     });
     return true;
   });
@@ -1921,6 +1940,82 @@ export async function moderationNotesFor(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Conteúdo que a Cosmos tirou do ar (#1810)
+
+const CONTENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Aprovar ou desfazer na fila devolve ao ar o conteúdo do caso que a Cosmos tirou: a mensagem do chat marcada
+ * `cosmos_hidden` e o post ou comentário de Comunidade com `moderated_by = 'cosmos'`. Volta como estava antes
+ * (`shadow` se tinha `was_shadow`, senão `public`), marcado como decisão da equipe, para a decisão atrasada da Cosmos
+ * não esconder de novo; o que ainda está no ar também fica marcado assim. O que a equipe tirou à mão e o que está ou
+ * esteve sob guarda legal (#1289) não voltam por aqui.
+ * Mensagem que volta pública avisa a sala aberta no commit (#1705). true = algo voltou ao ar.
+ */
+async function restoreCosmosContent(
+  tx: Executor,
+  tenantId: string,
+  c: { module: string | null; targetType: string; targetId: string },
+  actorId: string,
+): Promise<boolean> {
+  if (!CONTENT_UUID.test(c.targetId)) return false;
+  const id = c.targetId.toLowerCase();
+  if (c.module === 'chat' && c.targetType === 'message') {
+    const rows = await tx.execute<{ room_id: string; fixture_id: string; visibility: string }>(sql`
+      with restored as (
+        update chat.message
+           set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
+               flags = array_append(
+                 array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'restored'),
+                 'restored')
+         where tenant_id = ${tenantId} and id = ${id}::uuid
+           and visibility = 'hidden' and 'cosmos_hidden' = any(flags)
+           and (legal_hold_until is null or legal_hold_until <= now())
+        returning tenant_id, id, room_id, visibility
+      )
+      select r.id as room_id, r.event_id::text as fixture_id, h.visibility
+        from restored h
+        join chat.room r on r.tenant_id = h.tenant_id and r.id = h.room_id`);
+    // ainda no ar (a equipe decidiu antes de a Cosmos esconder): a decisão atrasada não esconde mais
+    if (!rows.length)
+      await tx.execute(sql`
+        update chat.message set flags = array_append(array_remove(flags, 'cosmos_hidden'), 'restored')
+         where tenant_id = ${tenantId} and id = ${id}::uuid
+           and visibility <> 'hidden' and not ('restored' = any(flags))`);
+    for (const r of rows)
+      if (r.visibility === 'public')
+        await notifyChatVisibility(tx, {
+          tenantId,
+          roomId: r.room_id,
+          fixtureId: r.fixture_id,
+          messageId: id,
+          hidden: false,
+        });
+    return rows.length > 0;
+  }
+  if (c.module === 'communities' && (c.targetType === 'post' || c.targetType === 'comment')) {
+    const table = c.targetType === 'post' ? 'community.post' : 'community.comment';
+    const rows = await tx.execute<{ id: string }>(sql`
+      update ${sql.raw(table)}
+         set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
+             flags = array_remove(flags, 'was_shadow'),
+             moderated_by = ${actorId}
+       where tenant_id = ${tenantId} and id = ${id}::uuid
+         and visibility = 'hidden' and moderated_by = 'cosmos'
+         and (legal_hold_until is null or legal_hold_until <= now())
+      returning id`);
+    // ainda no ar (a equipe decidiu antes de a Cosmos esconder): a decisão atrasada não esconde mais
+    if (!rows.length)
+      await tx.execute(sql`
+        update ${sql.raw(table)} set moderated_by = ${actorId}
+         where tenant_id = ${tenantId} and id = ${id}::uuid
+           and visibility <> 'hidden' and moderated_by is null`);
+    return rows.length > 0;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Guarda legal e denúncia às autoridades (#1289)
 
 /** Leva a guarda à mensagem do chat do caso (tirada do ar e presa até o fim da guarda). */
@@ -1940,8 +2035,10 @@ async function holdChatMessage(
     update chat.message
        set legal_hold_until = greatest(coalesce(legal_hold_until, ${until.toISOString()}::timestamptz),
                                        ${until.toISOString()}::timestamptz),
+           -- sob guarda deixa de ser decisão da Cosmos: aprovar na fila não devolve nem depois da guarda (#1810)
            flags = case when visibility = 'shadow' and not ('was_shadow' = any(flags))
-                        then array_append(flags, 'was_shadow') else flags end,
+                        then array_append(array_remove(flags, 'cosmos_hidden'), 'was_shadow')
+                        else array_remove(flags, 'cosmos_hidden') end,
            visibility = 'hidden'
      where tenant_id = ${tenantId} and id = ${id}::uuid`);
 }
@@ -1967,6 +2064,8 @@ async function holdCommunityContent(
                                        ${until.toISOString()}::timestamptz),
            flags = case when visibility = 'shadow' and not ('was_shadow' = any(flags))
                         then array_append(flags, 'was_shadow') else flags end,
+           -- sob guarda deixa de ser decisão da Cosmos: aprovar na fila não devolve nem depois da guarda (#1810)
+           moderated_by = 'legal_hold',
            visibility = 'hidden'${unpin}
      where tenant_id = ${tenantId} and id = ${id}::uuid`);
 }

@@ -265,7 +265,10 @@ export class ChatCosmos {
       with hidden as (
         update chat.message
            set visibility = 'hidden',
-               flags = case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end
+               -- cosmos_hidden: aprovar ou desfazer na fila devolve ao ar (#1810)
+               flags = array_append(
+                 case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end,
+                 'cosmos_hidden')
          where tenant_id = ${o.item.tenantId} and id = ${o.item.targetId} and visibility <> 'hidden'
            and not ('restored' = any(flags))
         returning tenant_id, id, room_id
