@@ -302,6 +302,7 @@ export * from './community-bracket.js';
 export * from './community-app.js';
 export * from './community-polls.js';
 export * from './community-trivia.js';
+export * from './community-trivia-facts.js';
 export * from './chat-visibility.js';
 export * from './chat-highlight.js';
 export * from './community-post-photo.js';

@@ -109,6 +109,47 @@ export const CommunityTriviaAnswerResult = z
   .meta({ id: 'CommunityTriviaAnswerResult' });
 export type CommunityTriviaAnswerResult = z.infer<typeof CommunityTriviaAnswerResult>;
 
+/** Idiomas das perguntas sugeridas pela Cosmos. */
+export const COMMUNITY_TRIVIA_SUGGEST_LOCALES = ['pt-BR', 'es', 'en'] as const;
+/** Por que a Cosmos não sugeriu nada (409, em `errors[0].message`). */
+export const COMMUNITY_TRIVIA_SUGGEST_REFUSALS = [
+  'insufficient_credits',
+  'cosmos_unavailable',
+  'no_facts',
+  'no_suggestion',
+] as const;
+
+export const CommunityTriviaSuggestBody = z
+  .strictObject({
+    count: z
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .default(3)
+      .meta({ description: 'How many questions to suggest (1 to 5).' }),
+    locale: z.enum(COMMUNITY_TRIVIA_SUGGEST_LOCALES).optional().meta({
+      description: "Language of the questions. Defaults to the account's default language, or `pt-BR`.",
+    }),
+  })
+  .meta({ id: 'CommunityTriviaSuggestBody' });
+export type CommunityTriviaSuggestBody = z.infer<typeof CommunityTriviaSuggestBody>;
+
+export const CommunityTriviaSuggestResult = z
+  .object({
+    data: z.array(CommunityTrivia).meta({
+      description:
+        'The suggested questions, saved as drafts (`source: cosmos`). Publish each one with `PATCH`.',
+    }),
+    rejected: z
+      .number()
+      .int()
+      .meta({ description: 'Suggestions dropped by the checks (number or answer not in the data, rules).' }),
+    credits: z.number().int().meta({ description: 'Cosmos credits charged for this request.' }),
+  })
+  .meta({ id: 'CommunityTriviaSuggestResult' });
+export type CommunityTriviaSuggestResult = z.infer<typeof CommunityTriviaSuggestResult>;
+
 export const TriviaStaffQuery = PollsQuery.extend({
   community_id: z.uuid().optional(),
   fixture_id: z.uuid().optional(),
@@ -157,6 +198,27 @@ export const communityTriviaPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(CommunityTriviaList) },
         '400': problem('Send `community_id` or `fixture_id` (INVALID_PARAMS)'),
+        ...errors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/trivia/suggestions': {
+    post: {
+      summary: 'Suggest trivia questions with AI (client server)',
+      description:
+        "Secret key. The Cosmos writes questions about the Community's anchor (team, competition, athlete or sport) " +
+        'using only our sports data: profile and recent results. Each suggestion is checked (the correct answer and ' +
+        'every number must come from the data; content rules) and saved as a draft (`source: cosmos`) for staff to ' +
+        "review and publish with `PATCH`. Spends Cosmos credits from the Community's quota; a request with no usable " +
+        `question is not charged. Refused with \`409\` and \`${COMMUNITY_TRIVIA_SUGGEST_REFUSALS.join('`, `')}\`.`,
+      tags: [TAG],
+      requestParams: { path: CommunityParams },
+      requestBody: { content: json(CommunityTriviaSuggestBody) },
+      responses: {
+        '201': { description: 'Drafts created', content: json(CommunityTriviaSuggestResult) },
+        '404': problem('Community not found (NOT_FOUND)'),
+        '409': problem('No suggestion (CONFLICT)'),
+        '503': problem('Cosmos temporarily unavailable (DEGRADED)'),
         ...errors,
       },
     },

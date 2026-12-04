@@ -6,7 +6,9 @@
  *   Comunidade (módulo `communities`); sem ele, da Sala do Jogo (módulo `live_chat`), a trivia relâmpago do intervalo;
  * - `GET /v1/trivia/{id}` e `POST /v1/trivia/{id}/answers`: o torcedor lê e responde (`config.age: 'react'`: 13 a 17
  *   joga). Na Comunidade, só membro;
- * - `GET /v1/communities/{id}/trivia` (membro) e `GET /v1/chat/rooms/{jogo}/trivia` (torcedor).
+ * - `GET /v1/communities/{id}/trivia` (membro) e `GET /v1/chat/rooms/{jogo}/trivia` (torcedor);
+ * - `POST /v1/communities/{id}/trivia/suggestions`: a Cosmos sugere perguntas sobre a Âncora (#956), gravadas como
+ *   rascunho para a equipe aprovar, com o gasto na cota da Comunidade (`community:<id>`).
  *
  * Pergunta, opções e explicação passam pela base de regras (#969). Os Pontos do acerto e a Conquista "Conhecedor"
  * vêm da Gamificação, que varre os acertos (`GameScorer.sweepTrivia`); sem ela, a trivia funciona igual.
@@ -17,6 +19,7 @@ import {
   CommunityTriviaAnswerBody,
   CommunityTriviaCreateBody,
   CommunityTriviaPatchBody,
+  CommunityTriviaSuggestBody,
   PollsQuery,
   RoomPollsParams,
   TriviaParams,
@@ -25,11 +28,22 @@ import {
   type CommunityTriviaAnswerResult,
   type CommunityTriviaList,
   type CommunityTriviaResponse,
+  type CommunityTriviaSuggestResult,
 } from '@galaxie/contracts';
+import {
+  DEFAULT_BRAND_VOICE,
+  parseModelJson,
+  readBrandVoice,
+  readCosmosSettings,
+  runCosmosTask,
+  type TaskDeps,
+} from '@galaxie/cosmos';
+import { textLanguage } from '@galaxie/cosmos/text-check';
 import {
   activeSanctions,
   answerTrivia,
   closeTrivia,
+  communityTriviaFacts,
   CommunityTriviaError,
   createTrivia,
   event,
@@ -49,10 +63,19 @@ import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { ModerationLists } from './moderation.js';
+import {
+  parseSuggestions,
+  suggestPrompt,
+  TRIVIA_SUGGEST_FUNCTION,
+  triviaSuggestMaxOutputTokens,
+  type TriviaSuggestion,
+} from './trivia-suggest.js';
 
 export interface CommunityTriviaRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Chamada da Cosmos nas sugestões (testes trocam o cliente do modelo); sem ela, o provedor da função. */
+  cosmosTask?: Omit<TaskDeps, 'settings'> | undefined;
 }
 
 /** Servidor do cliente: chave do tenant (a rota confere que é a secreta). */
@@ -62,6 +85,11 @@ const FAN_ANSWER = { fan: true, age: 'react', fanBucket: { name: 'trivia', perMi
 
 const refuse = (refusal: string, detail: string) =>
   new ProblemError(409, 'CONFLICT', 'Answer refused', detail, {
+    errors: [{ path: 'refusal', message: refusal }],
+  });
+
+const suggestRefusal = (refusal: string, detail: string) =>
+  new ProblemError(409, 'CONFLICT', 'No suggestion', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -198,6 +226,115 @@ export async function communityTriviaRoutes(
       reveal: true,
     });
     const out: CommunityTriviaResponse = { data: triviaView(q!) };
+    return reply.code(201).send(out);
+  });
+
+  app.post('/v1/communities/:communityId/trivia/suggestions', { config: SECRET }, async (request, reply) => {
+    const tenant = secretTenant(request);
+    const { communityId } = parseInput(CommunityParams, request.params);
+    const body = parseInput(CommunityTriviaSuggestBody, request.body ?? {});
+    const database = db();
+    await gate.requireModule(tenant.tenantId);
+    const community = await readCommunity(database, tenant.tenantId, communityId);
+    if (!community || community.state !== 'active') throw problems.notFound('Community');
+    const locale = body.locale ?? tenant.defaultLocale ?? 'pt-BR';
+    const lang = textLanguage(locale);
+    const facts = await communityTriviaFacts(database, {
+      anchorType: community.anchorType,
+      anchorId: community.anchorId,
+      locale,
+      now: now(),
+    });
+    // só o nome (do esporte, por exemplo) não dá pergunta que se confira
+    const anchorDetails =
+      facts !== null && Object.keys(facts.anchor).some((k) => k !== 'type' && k !== 'name' && k !== 'sport');
+    if (!facts || (!facts.games.length && !anchorDetails))
+      throw suggestRefusal('no_facts', 'There is not enough data about this Community yet.');
+    const stored = await readBrandVoice(database, tenant.tenantId);
+    const voice = stored
+      ? { tone: stored.tone, avoid: stored.avoid, length: stored.length }
+      : DEFAULT_BRAND_VOICE;
+    const prompt = suggestPrompt({ facts, count: body.count, voice, language: lang });
+    // cada pergunta passa também pela base de regras do cliente (como a da equipe); a recusada sai do lote
+    const lists = await moderation!.forTenant(tenant.tenantId);
+    const allowed = (text: string) =>
+      ['pt-BR', 'es', 'en'].every(
+        (l) => screen(text, { kind: 'poll_option', locale: l }, lists).action === 'allow',
+      );
+    let rejected = 0;
+    const settings = await readCosmosSettings(database);
+    const r = await runCosmosTask<TriviaSuggestion[]>(
+      database,
+      {
+        tenantId: tenant.tenantId,
+        userId: `tenant:${tenant.keyPrefix}`,
+        functionName: TRIVIA_SUGGEST_FUNCTION,
+        scope: `community:${community.id}`,
+        system: prompt.system,
+        message: prompt.message,
+        maxOutputTokens: triviaSuggestMaxOutputTokens(body.count),
+        metadata: { communityId: community.id, anchorType: community.anchorType, count: body.count, lang },
+        evaluate: async (text) => {
+          const parsed = parseSuggestions(parseModelJson(text), {
+            facts,
+            count: body.count,
+            avoid: voice.avoid,
+            lang,
+          });
+          if (!parsed) return { usable: false, value: [] };
+          const ok = parsed.questions.filter((q) =>
+            [q.question, ...q.options, ...(q.explanation ? [q.explanation] : [])].every(allowed),
+          );
+          rejected = parsed.rejected.length + parsed.questions.length - ok.length;
+          return { usable: ok.length > 0, value: ok };
+        },
+      },
+      { ...deps.cosmosTask, settings },
+    );
+    if (!r.ok) {
+      if (r.error === 'rate_limited') throw problems.rateLimited(60);
+      if (r.error === 'insufficient')
+        throw suggestRefusal('insufficient_credits', 'Not enough Cosmos credits for this Community.');
+      if (r.error === 'unreadable')
+        throw suggestRefusal(
+          'no_suggestion',
+          'The Cosmos found no question it could check. Nothing was charged.',
+        );
+      if (r.error === 'failed' || r.error === 'unavailable')
+        throw problems.degraded('The Cosmos is unavailable right now. Nothing was charged.');
+      throw suggestRefusal('cosmos_unavailable', 'The Cosmos is turned off or blocked for this account.');
+    }
+    const created: string[] = [];
+    for (const q of r.value) {
+      const row = await createTrivia(database, {
+        tenantId: tenant.tenantId,
+        scope: 'community',
+        communityId: community.id,
+        eventId: null,
+        question: q.question,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        explanation: q.explanation,
+        source: 'cosmos',
+        draft: true,
+        closesAt: null,
+        createdBy: 'cosmos',
+        now: now(),
+      });
+      created.push(row.id);
+    }
+    const data = [];
+    for (const id of created) {
+      const q = await readTrivia(database, {
+        tenantId: tenant.tenantId,
+        questionId: id,
+        viewerProfileId: null,
+        now: now(),
+        reveal: true,
+      });
+      if (q) data.push(triviaView(q));
+    }
+    const out: CommunityTriviaSuggestResult = { data, rejected, credits: r.charged };
     return reply.code(201).send(out);
   });
 
