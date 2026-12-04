@@ -6,6 +6,7 @@
  * saem da sessão, nunca do navegador; cada ação confere o cargo (#1019) na sala (o id do jogo) e entra na auditoria
  * da base (#953) com os relógios da ficha do país (D5).
  */
+import { notifyChatVisibility } from '@galaxie/db/chat-visibility';
 import { applySanction, recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
 import { SANCTION_SCOPE, checkSanction, retentionDeadlines, sanctionAction } from '@galaxie/engage';
 import { sql } from 'drizzle-orm';
@@ -134,6 +135,15 @@ export const setMessageHiddenAction = withStaffAudit(
         await tx.execute(sql`
         update chat.room set pinned_message_id = null, pinned_by = null, pinned_at = null, updated_at = now()
          where tenant_id = ${ctx.tenant.id} and id = ${roomId} and pinned_message_id = ${input.messageId}`);
+      // a sala aberta fica sabendo no commit (#1705): tirada sai da tela, devolvida ao ar entra no próximo lote
+      await notifyChatVisibility(tx, {
+        tenantId: ctx.tenant.id,
+        roomId,
+        fixtureId,
+        messageId: input.messageId,
+        hidden: input.hidden,
+        at: Date.now(),
+      });
       await recordModerationDecision(tx as unknown as typeof db, {
         tenantId: ctx.tenant.id,
         actor,

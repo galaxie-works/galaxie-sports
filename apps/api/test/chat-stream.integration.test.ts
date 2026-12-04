@@ -19,6 +19,7 @@ import {
   runMigrations,
   saveChatRoomStats,
   sport,
+  notifyChatVisibility,
   type Database,
 } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -617,5 +618,59 @@ describe('Chat ao vivo: enquete na sala (#984)', () => {
     await reader.waitFor((m) => m.event === 'ready');
     expect(JSON.parse(reader.messages.find((m) => m.event === 'chat.polls')!.data).polls[0].open).toBe(true);
     await reader.waitFor(() => polls(reader).some((p) => !p.open), 5_000);
+  });
+});
+
+describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () => {
+  it('tirada sai da tela nas duas instâncias; devolvida entra uma vez só no lote, marcada', async () => {
+    const key = await tenantKey('liberada');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    await onA.waitFor((m) => m.event === 'ready');
+    await onB.waitFor((m) => m.event === 'ready');
+    expect((await send(baseA, token, fixture, 'volta já')).status).toBe(201);
+    await onB.waitFor((m) => m.event === 'chat.batch', 3_000);
+    const [row] = await db.execute<{ id: string; room_id: string }>(
+      sql`select id, room_id from chat.message where tenant_id = ${tenantId} and body = 'volta já'`,
+    );
+    // o painel (fora da API): muda e avisa na mesma transação
+    const panel = (hidden: boolean) =>
+      db.transaction(async (tx) => {
+        await tx.execute(
+          sql`update chat.message set visibility = ${hidden ? 'hidden' : 'public'} where id = ${row!.id}`,
+        );
+        await notifyChatVisibility(tx, {
+          tenantId,
+          roomId: row!.room_id,
+          fixtureId: fixture,
+          messageId: row!.id,
+          hidden,
+          at: Date.now(),
+        });
+      });
+
+    await panel(true);
+    for (const c of [onA, onB]) {
+      const removed = await c.waitFor((m) => m.event === 'chat.removed', 3_000);
+      expect(JSON.parse(removed.data)).toEqual({ ids: [row!.id] });
+    }
+
+    await panel(false);
+    const released = (c: SseClient) =>
+      batches(c)
+        .flatMap((b) => b.messages as Array<{ id?: string; body: string; released?: boolean }>)
+        .filter((m) => m.released);
+    for (const c of [onA, onB]) await c.waitFor(() => released(c).length > 0, 4_000);
+    // as duas instâncias ouviram o aviso; só uma pôs na fila
+    await new Promise((r) => setTimeout(r, 1_500));
+    for (const c of [onA, onB]) {
+      expect(released(c)).toEqual([
+        expect.objectContaining({ id: row!.id, body: 'volta já', released: true }),
+      ]);
+      expect(c.messages.filter((m) => m.event === 'chat.removed')).toHaveLength(1);
+    }
   });
 });

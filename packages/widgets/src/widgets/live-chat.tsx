@@ -313,7 +313,8 @@ function LiveChatRoom({
       if (event === 'chat.batch' && p && Array.isArray(p.messages)) {
         if (id) lastIdRef.current = id;
         const batch = p.messages as GsChatMessage[];
-        // a retida que a moderação liberou chega no lote: deixa de ser "só você vê"
+        // a mensagem que a equipe devolveu ao ar chega no lote (`released`, #1705), no lugar da hora original; a do
+        // próprio autor deixa de ser "só você vê"
         setHeld((cur) =>
           batch.some((m) => cur.has(m.id))
             ? new Set([...cur].filter((x) => !batch.some((m) => m.id === x)))

@@ -23,6 +23,8 @@
  * autor (variedade), das mais novas para as mais velhas, e só depois a segunda do mesmo autor. O resto sai do stream
  * (continua no banco e no GET) e o lote vem marcado (`crowd`), para a tela avisar que mostra uma seleção. Mensagem do
  * jogo vai pela sala `game:<jogo>` e nunca entra na seleção; o autor vê a própria mensagem pela resposta do envio.
+ * A mensagem que a moderação liberou depois (`released: true`, #1705) entra sempre na seleção: a decisão da equipe
+ * aparece para a sala inteira, mesmo no jogo cheio.
  */
 import type { Redis } from 'ioredis';
 
@@ -107,6 +109,13 @@ export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
 // multidão, tempo do modo (ms), mensagens no modo, bytes no modo
+
+/**
+ * Início do JSON da mensagem liberada pela moderação (#1705). O hub grava a mensagem com `released` como primeira
+ * chave, então o script reconhece pelo começo da string (o corpo nunca está no começo).
+ */
+export const RELEASED_PREFIX = '{"released":true,';
+
 const TAKE_SCRIPT = `
 local n = redis.call('LLEN', KEYS[1])
 if n == 0 then redis.call('SREM', KEYS[2], ARGV[1]) return 0 end
@@ -133,10 +142,14 @@ if crowd then
     count = count + 1
     bytes = bytes + #all[i] + 1
   end
+  -- liberada pela moderação (#1705): sempre no lote, fora da conta do teto
+  for i = 1, #all do
+    if string.sub(all[i], 1, ${RELEASED_PREFIX.length}) == '${RELEASED_PREFIX}' then picked[i] = true end
+  end
   -- para cedo: com 2000 na fila, decodificar tudo a cada segundo seguraria o Valkey
   for i = #all, 1, -1 do
     if count >= max or budget - bytes < 64 then break end
-    if bytes + #all[i] <= budget then
+    if not picked[i] and bytes + #all[i] <= budget then
       local a = author(i)
       if not authors[a] then authors[a] = true take(i) end
     end
@@ -145,8 +158,10 @@ if crowd then
     if count >= max or budget - bytes < 64 then break end
     if not picked[i] and bytes + #all[i] <= budget then take(i) end
   end
-  if count == 0 then take(#all) end
-  omitted = #all - count
+  local kept = 0
+  for i = 1, #all do if picked[i] then kept = kept + 1 end end
+  if kept == 0 then take(#all) kept = 1 end
+  omitted = #all - kept
   items = {}
   for i = 1, #all do if picked[i] then items[#items + 1] = all[i] end end
 else
@@ -191,9 +206,14 @@ export function selectCrowd<T extends object>(queue: readonly T[], max: number, 
     const a = (m as { author?: { profile_id?: unknown } }).author?.profile_id;
     return a == null ? `#${i}` : String(a);
   };
+  // liberada pela moderação (#1705): sempre no lote, fora da conta do teto
+  const kept = new Set<number>();
+  queue.forEach((m, i) => {
+    if ((m as { released?: unknown }).released === true) kept.add(i);
+  });
   const full = () => picked.size >= max || budget - bytes < 64;
   for (let i = queue.length - 1; i >= 0 && !full(); i--) {
-    if (bytes + size[i]! > budget) continue;
+    if (kept.has(i) || bytes + size[i]! > budget) continue;
     const a = authorOf(queue[i]!, i);
     if (!authors.has(a)) {
       authors.add(a);
@@ -201,9 +221,9 @@ export function selectCrowd<T extends object>(queue: readonly T[], max: number, 
     }
   }
   for (let i = queue.length - 1; i >= 0 && !full(); i--)
-    if (!picked.has(i) && bytes + size[i]! <= budget) take(i);
-  if (!picked.size && queue.length) take(queue.length - 1);
-  return queue.filter((_, i) => picked.has(i));
+    if (!picked.has(i) && !kept.has(i) && bytes + size[i]! <= budget) take(i);
+  if (!picked.size && !kept.size && queue.length) take(queue.length - 1);
+  return queue.filter((_, i) => picked.has(i) || kept.has(i));
 }
 
 export class ChatHub {
@@ -293,6 +313,25 @@ export class ChatHub {
    */
   deliverLocal(room: string, message: object): void {
     this.dispatch({ room, epoch: 'live', id: 0, messages: [message] });
+  }
+
+  /**
+   * Põe na fila da sala a mensagem que a moderação liberou (#1705), marcada `released`: entra sempre no lote, mesmo no
+   * modo multidão. `released` vai como primeira chave (o script do Valkey reconhece pelo começo do JSON).
+   */
+  enqueueReleased(room: string, message: object): Promise<void> {
+    const { released: _drop, ...rest } = message as { released?: unknown };
+    return this.enqueue(room, { released: true, ...rest });
+  }
+
+  /**
+   * Só uma instância faz: `true` para a primeira que pede a chave dentro de `ttlMs` (sem Valkey, sempre `true`). Para
+   * o aviso do Postgres que chega a todas as instâncias e deve virar uma mensagem só na fila.
+   */
+  async claim(key: string, ttlMs: number): Promise<boolean> {
+    const { redis } = this.options;
+    if (!redis) return true;
+    return (await redis.set(this.k('claim', key), '1', 'PX', ttlMs, 'NX')) === 'OK';
   }
 
   /** Põe a mensagem aprovada na fila da sala; sai no próximo lote. */
