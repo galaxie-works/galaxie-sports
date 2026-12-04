@@ -47,6 +47,10 @@
       "types": "./dist/community-trivia.d.ts",
       "default": "./dist/community-trivia.js"
     },
+    "./chat-highlight": {
+      "types": "./dist/chat-highlight.d.ts",
+      "default": "./dist/chat-highlight.js"
+    },
     "./chat-visibility": {
       "types": "./dist/chat-visibility.d.ts",
       "default": "./dist/chat-visibility.js"
