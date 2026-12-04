@@ -539,6 +539,22 @@ export async function setContentVisibility(
   return rows.length > 0;
 }
 
+/** O post ou comentário está sob guarda legal agora (#1820): o painel diz por que não volta ao ar. */
+export async function contentUnderLegalHold(
+  db: Database,
+  input: { tenantId: string; kind: 'post' | 'comment'; id: string },
+): Promise<boolean> {
+  const table = input.kind === 'post' ? communityPost : communityComment;
+  const [row] = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(
+      and(eq(table.tenantId, input.tenantId), eq(table.id, input.id), sql`${table.legalHoldUntil} > now()`),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 /**
  * Posts e comentários vencidos pelo relógio de conteúdo da ficha (#954). Apaga em lotes até zerar (ou até `maxBatches`,
  * para não prender a conexão); devolve quantos saíram. A leitura já esconde o vencido antes do expurgo. O que está sob
