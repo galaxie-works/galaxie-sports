@@ -18,6 +18,7 @@ import {
   addPeriodPoints,
   recordParticipation,
   pollVoteCandidates,
+  triviaAnswerCandidates,
   watchedCandidates,
   momentCandidates,
   momentMatch,
@@ -40,11 +41,14 @@ import {
   type GameActiveAchievement,
   type GamePendingPrediction,
   type GameWhereEvent,
+  type GameMomentMatch,
   type GameMatchedAchievement,
   type GameProgressStep,
   breakAchievementStreak,
   reconcileCollections,
   teamGamesBetween,
+  finishedEventsBetween,
+  EVENTS_BETWEEN_CAP,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -70,6 +74,8 @@ import {
   streakAdvance,
   streakMark,
   streakScopeMatches,
+  whereMatches,
+  footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -110,7 +116,7 @@ async function whereContext(
 ): Promise<CountContext | undefined> {
   if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
   const ev = cache.get(eventId);
-  return ev ? { ...ev, favoriteTeamId, timeZone } : undefined;
+  return ev ? { ...ev, eventId, favoriteTeamId, timeZone } : undefined;
 }
 
 /**
@@ -146,8 +152,75 @@ function progressStep(
               before: ctx.startsAt,
             })) > 0
           : false;
-      return streakAdvance(count.unit, prev, mark, missed);
+      return streakAdvance(count.unit, prev, mark, missed || (await eventMissed(db, a, ctx, prev)));
     },
+  };
+}
+
+/**
+ * Sequência de eventos (`unit: event`, #1284): algum evento já começado do mesmo esporte entre a marca anterior e
+ * este, no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
+ */
+async function eventMissed(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext,
+  prev: { len: number; last: string | null },
+): Promise<boolean> {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (count?.mode !== 'streak' || count.unit !== 'event' || prev.len === 0 || prev.last === null)
+    return false;
+  const where = (a.rule as { where?: Record<string, unknown> }).where;
+  const competitionIds = Array.isArray(where?.competition) ? (where.competition as string[]) : undefined;
+  // marca `ISO|id` (streakMark): só os eventos estritamente entre o contado por último e este, na ordem (início, id);
+  // os do mesmo horário que vêm antes do último já foram contados (ou ficaram para trás antes dele)
+  const [lastAt, lastId] = prev.last.split('|');
+  const between = await finishedEventsBetween(db, {
+    sport: ctx.sport,
+    after: new Date(lastAt!),
+    before: ctx.startsAt,
+    ...(lastId ? { afterId: lastId } : {}),
+    ...(ctx.eventId ? { beforeId: ctx.eventId } : {}),
+    ...(competitionIds ? { competitionIds } : {}),
+  });
+  if (between.length > EVENTS_BETWEEN_CAP) return true;
+  return between.some((ev) =>
+    whereMatches(where, { ...ev, favoriteTeamId: ctx.favoriteTeamId, timeZone: ctx.timeZone }),
+  );
+}
+
+/** Alguma Conquista de momento lê um complemento do fornecedor que o jogo ainda não tem? */
+export function waitsForComplement(
+  candidates: readonly GameActiveAchievement[],
+  match: FootballMatch,
+): boolean {
+  return candidates.some((a) => {
+    switch ((a.rule as { fact?: string }).fact) {
+      case 'fight.result':
+        return !match.fight?.wonType;
+      case 'race.result':
+        return !match.participants.some((x) => typeof x.position === 'number');
+      case 'football.team_stat':
+      case 'football.player_stat':
+        return !match.footballStats;
+      default:
+        return false;
+    }
+  });
+}
+
+/** O jogo do banco com a estatística do futebol já em números por lado (#1284). */
+function withFootballStats(m: GameMomentMatch | null): FootballMatch | null {
+  if (!m) return null;
+  const { footballDetail, ...rest } = m;
+  return {
+    ...rest,
+    footballStats: footballDetail
+      ? footballStatsFromDetail(footballDetail.detail, {
+          home: footballDetail.home,
+          away: footballDetail.away,
+        })
+      : null,
   };
 }
 
@@ -338,6 +411,7 @@ export class GameScorer {
     voided: number;
     watched: number;
     polls: number;
+    trivia: number;
     moments: number;
     collections: number;
   }> {
@@ -359,10 +433,11 @@ export class GameScorer {
     }
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
+    const trivia = await this.sweepTrivia();
     const moments = await this.sweepMoments();
     // Coleções completas que não fecharam (Conquista religada depois, Cartas de antes da 0247) (#1281)
     const collections = await reconcileCollections(this.db);
-    return { finalized, voided, watched, polls, moments, collections };
+    return { finalized, voided, watched, polls, trivia, moments, collections };
   }
 
   /**
@@ -475,7 +550,8 @@ export class GameScorer {
     let counted = 0;
     for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
       try {
-        if (!matches.has(c.eventId)) matches.set(c.eventId, await momentMatch(this.db, c.eventId));
+        if (!matches.has(c.eventId))
+          matches.set(c.eventId, withFootballStats(await momentMatch(this.db, c.eventId)));
         const match = matches.get(c.eventId);
         if (!match) continue;
         const program = await resolveProgram(this.db, c.tenantId, c.profileCountry);
@@ -483,6 +559,10 @@ export class GameScorer {
         const candidates = (await activeAchievements(this.db, key)).filter(
           (a) => (a.rule as { input?: string }).input === 'moment' && entryAppliesTo(a, c.sport),
         );
+        // o complemento do fornecedor chega depois (o resultado da luta e a classificação da F1 pelo espelho diário,
+        // a estatística do futebol pelo espelho baixado depois do apito): sem ele o jogo não é marcado e volta na
+        // varredura seguinte, dentro das 48 h
+        if (waitsForComplement(candidates, match)) continue;
         const presence = candidates.length
           ? await momentPresence(this.db, {
               tenantId: c.tenantId,
@@ -544,22 +624,55 @@ export class GameScorer {
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await pollVoteCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'poll',
+      rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
+    );
+  }
+
+  /**
+   * Acerto na trivia (#960): conta uma vez por Perfil e pergunta, com os Pontos de participação (teto diário), o
+   * Ranking do período e a Conquista "Conhecedor". Olha os acertos das últimas 48 h; a trivia não depende da
+   * Gamificação, então nada aqui bloqueia a resposta.
+   */
+  async sweepTrivia(): Promise<number> {
+    const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await triviaAnswerCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'trivia',
+      rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
+    );
+  }
+
+  /** Sinal de participação das Comunidades (enquete, trivia): Pontos com o teto diário, Ranking e Conquista. */
+  private async sweepParticipation(
+    action: 'poll' | 'trivia',
+    candidates: {
+      tenantId: string;
+      profileId: string;
+      profileCountry: string;
+      at: Date;
+      ref: string;
+      note: string;
+    }[],
+  ): Promise<number> {
     let counted = 0;
-    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de votos)
+    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de sinais)
     const programs = new Map<string, ReturnType<typeof resolveProgram>>();
     const scales = new Map<string, Promise<PointsScale>>();
-    for (const c of await pollVoteCandidates(this.db, { since })) {
+    for (const c of candidates) {
       try {
         const pk = `${c.tenantId}:${c.profileCountry}`;
         if (!programs.has(pk)) programs.set(pk, resolveProgram(this.db, c.tenantId, c.profileCountry));
         const program = await programs.get(pk)!;
-        const keys = periodKeys(c.votedAt, program.timeZone);
+        const keys = periodKeys(c.at, program.timeZone);
         const day = new Intl.DateTimeFormat('en-CA', {
           timeZone: program.timeZone,
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',
-        }).format(c.votedAt);
+        }).format(c.at);
         const sk = `${c.tenantId}:${program.programCountry}:${program.ruleVersion}`;
         if (!scales.has(sk))
           scales.set(sk, this.programScale(c.tenantId, program.programCountry, program.ruleVersion));
@@ -574,9 +687,9 @@ export class GameScorer {
             ...key,
             profileId: c.profileId,
             day,
-            action: 'poll',
-            ref: `poll:${c.pollId}`,
-            points: cappedParticipationPoints('poll', 0, scale),
+            action,
+            ref: c.ref,
+            points: cappedParticipationPoints(action, 0, scale),
             dailyCap: scale.dailyParticipationCap,
           });
           if (!rec) return false;
@@ -585,10 +698,10 @@ export class GameScorer {
               ...key,
               profileId: c.profileId,
               amount: rec.points,
-              reason: 'poll',
+              reason: action,
               source: 'communities',
-              sourceEvent: `poll:${c.pollId}`,
-              note: 'Voto em enquete',
+              sourceEvent: c.ref,
+              note: c.note,
             });
             if (credit.ok)
               await addPeriodPoints(tx, {
@@ -598,8 +711,8 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'poll' as const, sport: null };
-          const matched = (await activeAchievements(tx, key)).filter(
+          const input = { type: 'participation' as const, action, sport: null };
+          const matched = ofInput(await activeAchievements(tx, key), 'participation').filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
           if (matched.length)
@@ -609,14 +722,14 @@ export class GameScorer {
               ruleVersion: program.ruleVersion,
               season: keys.year,
               periods: [keys.month, keys.year],
-              sourceEvent: `poll:${c.pollId}`,
+              sourceEvent: c.ref,
               matched,
             });
           return true;
         });
         if (done) counted++;
       } catch (err) {
-        this.options.logger?.warn({ err, poll: c.pollId }, 'gamificação: voto em enquete falhou');
+        this.options.logger?.warn({ err, ref: c.ref }, `gamificação: ${action} falhou`);
       }
     }
     return counted;
@@ -709,6 +822,7 @@ export class GameScorer {
             correct: result.correct,
             fullHit: result.fullHit,
             sport: ev.sport,
+            value: predictionValue(r.value),
             ...(context ? { context } : {}),
           };
           const closedAt = new Date(this.now());

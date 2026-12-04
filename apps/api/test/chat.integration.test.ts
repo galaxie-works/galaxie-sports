@@ -15,6 +15,7 @@ import {
 } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { moderationPurgeOn, purgeChatMessages } from '../src/engage/moderation-purge.js';
+import { purgeChatAccessLog, purgeChatLegalExports } from '../src/chat/access-log.js';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
@@ -261,6 +262,75 @@ describe('Chat ao vivo: salas (#959)', () => {
     ).rejects.toThrow();
   });
 
+  it('feed cacheável (#978): o tenant na URL, os últimos lotes, borda de 2 s e erro sem cache', async () => {
+    clock = Date.now();
+    const a = await tenantKey('chat-feed-a', ['core_data', 'live_chat']);
+    const b = await tenantKey('chat-feed-b', ['core_data', 'live_chat']);
+    const fixture = await game(10);
+    const fa = await fan(a.key, 1);
+    const feedUrl = (await room(a.key, fixture)).json().data.feed_url as string;
+    expect(feedUrl).toBe(`/v1/chat/rooms/${fixture}/feed?tenant=${a.id}`);
+    const feed = () => app.inject({ method: 'GET', url: feedUrl, headers: { 'x-galaxie-key': a.key } });
+
+    const empty = await feed();
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json().data).toMatchObject({ fixture_id: fixture, state: 'open', batches: [] });
+    expect(empty.headers['cache-control']).toBe('public, max-age=2, s-maxage=2');
+    // vai para o Worker de borda (#1257): marca de 2 s e tag
+    expect(empty.headers['x-galaxie-edge-ttl']).toBe('2');
+    expect(empty.headers['cache-tag']).toBe('chat-feed');
+    expect(empty.headers['x-robots-tag']).toContain('noindex');
+
+    expect((await send(fa.token, fixture, 'pelo cache')).statusCode).toBe(201);
+    // o hub fecha o lote a cada segundo
+    let body = (await feed()).json().data;
+    for (let i = 0; i < 40 && body.batches.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      body = (await feed()).json().data;
+    }
+    expect(body.batches).toHaveLength(1);
+    expect(body.batches[0].id).toMatch(/^\d+-1$/);
+    expect(body.batches[0].messages.map((m: { body: string }) => m.body)).toEqual(['pelo cache']);
+    // nada de quem lê na resposta (a mesma para todos no cache)
+    expect(JSON.stringify(body)).not.toContain(a.key);
+    expect(body.removed).toEqual([]);
+    expect(body.polls).toEqual([]);
+
+    // a moderação tira do ar depois de entregue: o lote guardado não republica, e `removed` tira da tela de quem leu
+    const [sent] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'hidden' where body = 'pelo cache' returning id`,
+    );
+    const afterHide = (await feed()).json().data;
+    expect(afterHide.batches[0].messages).toEqual([]);
+    expect(afterHide.removed).toEqual([sent!.id]);
+
+    // enquete da sala (#984): vem no feed, sem o voto de ninguém
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/polls',
+      headers: { 'x-galaxie-key': a.key },
+      payload: { fixture_id: fixture, question: 'Quem marca primeiro?', options: ['Time X', 'Time Y'] },
+    });
+    expect(created.statusCode).toBe(201);
+    // a lista de enquetes da abertura fica 1 s em memória
+    let withPoll = (await feed()).json().data;
+    for (let i = 0; i < 30 && withPoll.polls.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      withPoll = (await feed()).json().data;
+    }
+    expect(withPoll.polls).toHaveLength(1);
+    expect(withPoll.polls[0]).toMatchObject({ id: created.json().data.id, open: true, my_option_id: null });
+
+    // a chave de outro tenant não lê o feed deste, e o erro não fica no cache
+    const wrong = await app.inject({ method: 'GET', url: feedUrl, headers: { 'x-galaxie-key': b.key } });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.headers['cache-control']).toBe('no-store');
+    expect(wrong.headers['x-galaxie-edge-ttl']).toBeUndefined();
+    const noKey = await app.inject({ method: 'GET', url: feedUrl });
+    expect(noKey.statusCode).toBe(401);
+    expect(noKey.headers['cache-control']).toBe('no-store');
+  });
+
   it('sem live_chat: ler e enviar recusam', async () => {
     clock = Date.now();
     const t = await tenantKey('chat-sem', ['core_data', 'communities']);
@@ -394,6 +464,115 @@ describe('Chat ao vivo: salas (#959)', () => {
     expect(roomRow?.pinned).toBeNull();
   });
 
+  it('registro de acesso (#975): cada envio deixa IP, navegador e hora; sai pelo relógio de acesso, não o de conteúdo', async () => {
+    clock = Date.now();
+    const t = await tenantKey('chat-acesso', ['core_data', 'live_chat']);
+    const fixture = await game(5);
+    await app.inject({
+      method: 'PUT',
+      url: '/v1/chat/config',
+      headers: { 'x-galaxie-key': t.key },
+      payload: { slowModeSeconds: 0 },
+    });
+    const f = await fan(t.key, 1);
+    const sent = await app.inject({
+      method: 'POST',
+      url: `/v1/chat/rooms/${fixture}/messages`,
+      headers: { authorization: `Bearer ${f.token}`, 'user-agent': 'Navegador de teste/1.0' },
+      remoteAddress: '203.0.113.7',
+      payload: { body: 'com registro' },
+    });
+    expect(sent.statusCode).toBe(201);
+    const id = sent.json().data.id as string;
+    expect((await send(f.token, fixture, 'outra')).statusCode).toBe(201);
+    const rows = await db.execute<{
+      kind: string;
+      message_id: string | null;
+      ip: string;
+      user_agent: string | null;
+      days: number;
+    }>(sql`select kind, message_id, host(ip) as ip, user_agent,
+                  round(extract(epoch from purge_at - at) / 86400)::int as days
+             from chat.access_log where tenant_id = ${t.id} order by at, id`);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ kind: 'message', message_id: id, ip: '203.0.113.7' });
+    expect(rows[0]!.user_agent).toBe('Navegador de teste/1.0');
+    // ficha do Brasil: 6 meses de acesso, 90 dias de conteúdo
+    expect(rows[0]!.days).toBe(183);
+    // reação: só a primeira da visita vira linha
+    for (let i = 0; i < 3; i++)
+      await app.inject({
+        method: 'POST',
+        url: `/v1/chat/rooms/${fixture}/reactions`,
+        headers: { authorization: `Bearer ${f.token}` },
+        remoteAddress: '203.0.113.7',
+        payload: { reaction: 'fire' },
+      });
+    // a linha da reação sai fora do caminho da resposta
+    const reactionRows = async () =>
+      (
+        await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from chat.access_log where tenant_id = ${t.id} and kind = 'reaction'`,
+        )
+      )[0]!.n;
+    for (let i = 0; i < 40 && (await reactionRows()) === 0; i++) await new Promise((r) => setTimeout(r, 25));
+    expect(await reactionRows()).toBe(1);
+    // vencido sai; vencido com ordem judicial fica
+    await db.execute(
+      sql`update chat.access_log set purge_at = now() - interval '1 minute' where tenant_id = ${t.id}`,
+    );
+    await db.execute(sql`update chat.access_log set legal_hold_until = now() + interval '30 days'
+                          where tenant_id = ${t.id} and message_id = ${id}`);
+    expect(await purgeChatAccessLog(db, new Date())).toBeGreaterThanOrEqual(2);
+    const left = await db.execute<{ message_id: string | null }>(
+      sql`select message_id from chat.access_log where tenant_id = ${t.id}`,
+    );
+    expect(left.map((r) => r.message_id)).toEqual([id]);
+    // a mensagem continua: o relógio de conteúdo é outro
+    const msgs = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from chat.message where tenant_id = ${t.id}`,
+    );
+    expect(msgs[0]!.n).toBe(2);
+    // pedido de exportação judicial (#975): some só quando passaram o prazo e a preservação
+    const pid = (
+      await db.execute<{ profile_id: string }>(
+        sql`select profile_id from chat.access_log where tenant_id = ${t.id} limit 1`,
+      )
+    )[0]!.profile_id;
+    const legal = (refs: string, hold: string) =>
+      db.execute(sql`insert into chat.legal_export
+        (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at)
+        values (${t.id}, ${pid}, ${refs}, 'Vara', now() - interval '10 days', now() - interval '1 day', 'dono',
+                now() + ${hold}::interval, now() - interval '1 minute')`);
+    await legal('vencido', '-1 day');
+    await legal('preservado', '30 days');
+    expect(await purgeChatLegalExports(db, new Date())).toBe(1);
+    const legalLeft = await db.execute<{ case_ref: string }>(
+      sql`select case_ref from chat.legal_export where tenant_id = ${t.id}`,
+    );
+    expect(legalLeft.map((r) => r.case_ref)).toEqual(['preservado']);
+    // pedido que cobre hoje: o que chega depois dele, dentro do período, já nasce guardado; o recusado não guarda
+    await db.execute(sql`insert into chat.legal_export
+      (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at, status)
+      values (${t.id}, ${pid}, 'recusado', 'Vara', now() - interval '1 day', now() + interval '1 day', 'dono',
+              now() + interval '900 days', now() + interval '900 days', 'rejected')`);
+    await db.execute(sql`insert into chat.legal_export
+      (tenant_id, profile_id, case_ref, authority, period_from, period_to, requested_by, hold_until, purge_at)
+      values (${t.id}, ${pid}, 'hoje', 'Vara', now() - interval '1 day', now() + interval '1 day', 'dono',
+              now() + interval '365 days', now() + interval '365 days')`);
+    const later = (await send(f.token, fixture, 'depois do pedido')).json().data.id as string;
+    const [heldMsg] = await db.execute<{ days: number }>(
+      sql`select round(extract(epoch from legal_hold_until - now()) / 86400)::int as days
+            from chat.message where tenant_id = ${t.id} and id = ${later}`,
+    );
+    expect(heldMsg!.days).toBe(365);
+    const [heldAccess] = await db.execute<{ days: number }>(
+      sql`select round(extract(epoch from legal_hold_until - now()) / 86400)::int as days
+            from chat.access_log where tenant_id = ${t.id} and message_id = ${later}`,
+    );
+    expect(heldAccess!.days).toBe(365);
+  });
+
   it('anti-flood: passou do limite do cliente em 60 s, fica sem enviar (429 com retry-after)', async () => {
     clock = Date.now();
     const t = await tenantKey('chat-flood', ['core_data', 'live_chat']);
@@ -406,9 +585,19 @@ describe('Chat ao vivo: salas (#959)', () => {
     });
     expect(cfg.json().data).toMatchObject({ flood_max_per_minute: 3, flood_block_seconds: 60 });
     const f = await fan(t.key, 1);
+    // o /metrics conta cada envio pelo resultado (#980)
+    const counter = async (outcome: string) => {
+      const text = (await app.inject({ method: 'GET', url: '/metrics' })).body;
+      return Number(
+        new RegExp(`galaxie_chat_messages_total\\{outcome="${outcome}"\\} (\\d+)`).exec(text)?.[1],
+      );
+    };
+    const [published0, flood0] = [await counter('published'), await counter('flood')];
     for (const body of ['um', 'dois', 'três'])
       expect((await send(f.token, fixture, body)).statusCode).toBe(201);
     const blocked = await send(f.token, fixture, 'quatro');
+    expect(await counter('published')).toBe(published0 + 3);
+    expect(await counter('flood')).toBe(flood0 + 1);
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers['retry-after']).toBe('60');
     expect(blocked.json().errors[0].message).toBe('flood');

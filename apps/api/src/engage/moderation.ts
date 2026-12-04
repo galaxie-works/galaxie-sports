@@ -9,6 +9,7 @@ import {
   DEFAULT_MODERATION_LISTS,
   compileLists,
   type CompiledLists,
+  regionalLocale,
   type ListLocale,
   type ModerationListName,
   type ModerationListSet,
@@ -33,6 +34,7 @@ function toSet(rows: Row[]): ModerationListSet {
     allowedDomains: [],
     betDomains: [],
     exceptions: [],
+    regionalExceptions: {},
     allowedHandles: [],
   };
   for (const r of rows) {
@@ -40,8 +42,11 @@ function toSet(rows: Row[]): ModerationListSet {
     if (list === 'allowed_domains') set.allowedDomains!.push(...r.terms);
     else if (list === 'allowed_handles') set.allowedHandles!.push(...r.terms);
     else if (list === 'bet_domains') set.betDomains!.push(...r.terms);
-    else if (list === 'exceptions') set.exceptions!.push(...r.terms);
-    else {
+    else if (list === 'exceptions') {
+      const region = regionalLocale(r.locale);
+      if (region) (set.regionalExceptions![region] ??= []).push(...r.terms);
+      else set.exceptions!.push(...r.terms);
+    } else {
       const byLocale = (set.terms[list as TermCategory] ??= {});
       (byLocale[r.locale as ListLocale] ??= []).push(...r.terms);
     }

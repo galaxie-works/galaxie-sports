@@ -1412,6 +1412,17 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       ],
     },
   ],
+  community_feed: [
+    {
+      key: 'height',
+      type: 'number',
+      default: 560,
+      min: 240,
+      max: 1200,
+      label: l('Altura do Feed (px)', 'Altura del feed (px)', 'Feed height (px)'),
+    },
+    bool('showComposer', l('Campo de publicar', 'Campo para publicar', 'Post box'), true),
+  ],
   fan_campaigns: [
     {
       key: 'view',

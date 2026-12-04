@@ -25,6 +25,9 @@ export {
 export {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
+  PRIVATE_TABLES,
+  PRIVATE_UPDATE_COLUMNS,
+  privateTablePrivileges,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -277,6 +280,7 @@ export * from './sponsors.js';
 export * from './chat-room-stats.js';
 export * from './chat-sponsorship.js';
 export * from './moderation-queue.js';
+export * from './moderation-health.js';
 export {
   listTenantAccessErrors,
   listTenantSecretKeyStates,
@@ -295,5 +299,7 @@ export * from './community-feed.js';
 export * from './community-games.js';
 export * from './tenant-notifications.js';
 export * from './community-polls.js';
+export * from './community-trivia.js';
+export * from './chat-visibility.js';
 export * from './community-post-photo.js';
 export * from './community-staff.js';

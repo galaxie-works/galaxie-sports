@@ -32,7 +32,9 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
+import { ChatVisibilityFeed } from './chat/visibility-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
@@ -485,7 +487,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     keyPrefix: prefix,
     logger: app.log,
     ...(options.chat?.intervalMs ? { intervalMs: options.chat.intervalMs } : {}),
+    // métricas do chat (#980): lotes por modo e o tempo da gravação até a entrega, mensagem a mensagem
+    onDelivered: (batch, _listeners, at) => {
+      metrics.chat.batches.inc({ mode: batch.crowd ? 'crowd' : 'normal' });
+      for (const m of batch.messages) {
+        // a liberada pela moderação (#1705) esperou a equipe, não o lote: fica fora do tempo de entrega
+        if ((m as { released?: boolean }).released) continue;
+        const created = Date.parse((m as { created_at?: string }).created_at ?? '');
+        if (Number.isFinite(created)) metrics.chat.delivery.observe(Math.max(0, at - created) / 1000);
+      }
+    },
   });
+  metrics.chat.viewers.source = () => chatHub.rooms();
   const chatPeak = options.redis ? new RedisChatPeak(options.redis, prefix) : new MemoryChatPeak();
   // reações (#967): contador no Valkey, comum a todas as instâncias
   const chatReactions = options.redis
@@ -505,6 +518,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (roomPolls) {
     app.addHook('onReady', () => roomPolls.start());
     app.addHook('onClose', () => roomPolls.stop());
+  }
+  // mensagem tirada do ar ou devolvida pela equipe no painel (#1705): aviso do Postgres até a sala aberta
+  const chatVisibility = options.db
+    ? new ChatVisibilityFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatVisibility) {
+    app.addHook('onReady', () => chatVisibility.start());
+    app.addHook('onClose', () => chatVisibility.stop());
   }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
@@ -798,6 +819,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       photoCheck: options.communityPhotoCheck,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());

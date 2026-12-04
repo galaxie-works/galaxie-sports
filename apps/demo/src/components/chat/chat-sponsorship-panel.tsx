@@ -32,6 +32,9 @@ import { endDayOf, endsAtOf, startDayOf, startsAtOf } from '@/lib/client/sponsor
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 
+/** Cor de partida do seletor quando o patrocínio ainda não tem cor (a mesma do exemplo do campo de texto). */
+const COLOR_START = '#1a73e8';
+
 /** A sala de um jogo, quando o painel está na página da sala: o patrocínio só pode ser desta sala. */
 export interface ChatSponsorshipRoom {
   eventId: string;
@@ -78,7 +81,7 @@ export function ChatSponsorshipPanel({
 
   const remove = (s: ChatSponsorshipRow) =>
     start(async () => {
-      const r = await deleteChatSponsorshipAction({ id: s.id });
+      const r = await deleteChatSponsorshipAction({ id: s.id, version: s.version });
       if (!r.ok) return void toast.error(r.error ?? T.errors.generic);
       setEditing((e) => (e !== 'new' && e?.id === s.id ? null : e));
       toast.success(T.removed);
@@ -235,6 +238,7 @@ function SponsorshipForm({
     start(async () => {
       const r = await saveChatSponsorshipAction({
         id: current?.id ?? null,
+        version: current?.version ?? null,
         sponsorship: {
           sponsorId,
           scope,
@@ -321,7 +325,10 @@ function SponsorshipForm({
               type="color"
               aria-label={T.color}
               className="h-9 w-12 shrink-0 cursor-pointer rounded-md border bg-transparent"
-              value={/^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : '#000000'}
+              value={/^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : COLOR_START}
+              // sem cor, o seletor abre numa cor de partida; escolher essa mesma cor não dispara o onChange do
+              // navegador, então a partida já fica gravada no campo ao abrir (#1778). Apagar o texto tira a cor.
+              onClick={() => setBrandColor((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : COLOR_START))}
               onChange={(e) => setBrandColor(e.target.value)}
             />
             <Input

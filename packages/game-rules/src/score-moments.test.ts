@@ -339,6 +339,8 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
       'decision',
       null,
     ]);
+    // valores reais da produção (03/12, #1276)
+    expect(['TKO - Dr', 'M Dec', 'KOMBAT'].map(fightWonType)).toEqual(['ko_tko', 'decision', null]);
     const fight = {
       ...game('mma', 0, 0, {}),
       score: null,
@@ -348,5 +350,118 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     expect(momentMatches(rule('fight.result', { round_max: 1, minute_max: '1:00' }), fight, fan)).toBe(true);
     expect(momentMatches(rule('fight.result', { round_max: 1, minute_max: '0:30' }), fight, fan)).toBe(false);
     expect(momentMatches(rule('fight.result', { won_type: 'submission' }), fight, fan)).toBe(false);
+  });
+
+  it('linguagem rodada 2 (#1284): pontos do time e do adversário, total máximo, prorrogações e walk-off', () => {
+    const q = { q1: [30, 20], q2: [30, 20], q3: [30, 30], q4: [30, 30] } as P;
+    const nba = game('nba', 120, 100, q);
+    const favWin = (params: Record<string, unknown>) =>
+      momentMatches(rule('score.result', { team: 'favorite', ...params }), nba, fan);
+    expect(favWin({ team_points_min: 120 })).toBe(true);
+    expect(favWin({ team_points_min: 121 })).toBe(false);
+    expect(favWin({ opponent_points_max: 100 })).toBe(true);
+    expect(favWin({ total_max: 219 })).toBe(false);
+    const ot2 = game('nba', 130, 128, { ...q, q4: [20, 48], ot: [5, 5], ot2: [5, 3] } as P);
+    expect(momentMatches(rule('score.result', { overtimes_min: 2 }), ot2, fan)).toBe(true);
+    expect(momentMatches(rule('score.result', { overtimes_min: 3 }), ot2, fan)).toBe(false);
+    // walk-off: a casa empatada entra na 9ª e vence; vencendo desde antes, não é walk-off
+    const inn = (last: [number, number]) =>
+      Object.fromEntries(
+        Array.from({ length: 9 }, (_, i) => [`i${i + 1}`, i === 8 ? last : i === 0 ? [2, 2] : [0, 0]]),
+      ) as P;
+    const walk = game('baseball', 3, 2, inn([1, 0]));
+    expect(momentMatches(rule('score.result', { team: 'favorite', walk_off: true }), walk, fan)).toBe(true);
+    expect(momentMatches(rule('score.result', { team: 'opponent', walk_off: true }), walk, fan)).toBe(false);
+    const ahead = game('baseball', 3, 2, { ...inn([0, 0]), i1: [3, 2] } as P);
+    expect(momentMatches(rule('score.result', { walk_off: true }), ahead, fan)).toBe(false);
+    // a casa vencia por 2 x 1, o visitante fez 2 no começo da 9ª e a casa virou com 2: walk-off de 4 x 3
+    const lost = game('baseball', 4, 3, { ...inn([2, 2]), i1: [2, 1] } as P);
+    expect(momentMatches(rule('score.result', { team: 'favorite', walk_off: true }), lost, fan)).toBe(true);
+  });
+
+  it('linguagem rodada 2 (#1284): virada na última entrada jogada, breakdown e round mínimo', () => {
+    // a casa perdia por 1 ao fim da 9ª e virou na 10ª
+    const ten = game('baseball', 3, 2, {
+      i1: [0, 2],
+      i2: [0, 0],
+      i3: [0, 0],
+      i4: [0, 0],
+      i5: [0, 0],
+      i6: [0, 0],
+      i7: [0, 0],
+      i8: [0, 0],
+      i9: [1, 0],
+      extra: [2, 0],
+    } as P);
+    expect(
+      momentMatches(
+        rule('score.comeback', { team: 'favorite', trailing_by_min: 1, at: 'before_last' }),
+        ten,
+        fan,
+      ),
+    ).toBe(true);
+    // perdia por 1 (não por 2) ao entrar na 10ª
+    expect(
+      momentMatches(
+        rule('score.comeback', { team: 'favorite', trailing_by_min: 2, at: 'before_last' }),
+        ten,
+        fan,
+      ),
+    ).toBe(false);
+    const late = game('baseball', 3, 2, {
+      i1: [0, 2],
+      i2: [0, 0],
+      i3: [0, 0],
+      i4: [0, 0],
+      i5: [0, 0],
+      i6: [0, 0],
+      i7: [0, 0],
+      i8: [1, 0],
+      i9: [2, 0],
+    } as P);
+    expect(
+      momentMatches(
+        rule('score.comeback', { team: 'favorite', trailing_by_min: 1, at: 'before_last' }),
+        late,
+        fan,
+      ),
+    ).toBe(true);
+    const afl = game('afl', 100, 80, { q1: [25, 20], q2: [25, 20], q3: [25, 20], q4: [25, 20] } as P, {
+      score: {
+        home: 100,
+        away: 80,
+        periods: {
+          q1: { home: 25, away: 20 },
+          q2: { home: 25, away: 20 },
+          q3: { home: 25, away: 20 },
+          q4: { home: 25, away: 20 },
+        },
+        breakdown: { home: { goals: 15, behinds: 10 }, away: { goals: 12, behinds: 8 } },
+      },
+    });
+    expect(
+      momentMatches(rule('score.breakdown', { team: 'favorite', stat: 'goals', min: 15 }), afl, fan),
+    ).toBe(true);
+    expect(
+      momentMatches(
+        rule('score.breakdown', { team: 'favorite', stat: 'behinds', of: 'opponent', max: 7 }),
+        afl,
+        fan,
+      ),
+    ).toBe(false);
+    expect(momentRuleSupported(rule('score.breakdown', { stat: 'rbi' }) as never)).toBe(false);
+    const fight = {
+      ...game('mma', 0, 0, {}),
+      score: null,
+      fight: { wonType: 'KO', round: 5, minute: '1:10' },
+    };
+    expect(momentMatches(rule('fight.result', { round_min: 5 }), fight as FootballMatch, fan)).toBe(true);
+    expect(
+      momentMatches(
+        rule('fight.result', { round_min: 5 }),
+        { ...fight, fight: { ...fight.fight, round: 3 } } as FootballMatch,
+        fan,
+      ),
+    ).toBe(false);
   });
 });
