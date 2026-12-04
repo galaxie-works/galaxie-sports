@@ -6,7 +6,7 @@
 # aproveitamento; com todos no mesmo número de jogos, vitórias dão a mesma ordem. Sem empate.
 # Desempate: confronto direto, campeão de divisão, campanha na divisão e na conferência... (regra oficial da
 # NBA); o motor não tem esses critérios, então fica só o sorteio, que ele trata como empate sem resolver.
-# Jogo entre conferências: cada time está numa tabela, então não há "o que está em jogo" (fica para depois).
+# Jogo entre conferências: cada lado na sua tabela, com o adversário de fora (cross_group_matches, #1756).
 # A CONFERIR: regulamento oficial da NBA de 2026/27. Revise a cada temporada.
 slug: nba
 name: NBA

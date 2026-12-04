@@ -35,6 +35,7 @@ import {
   localizeStake,
   pickGroupTable,
   phaseResults,
+  crossTableStakes,
   finishedTableBlocker,
   pickLeagueTable,
   prepareFinishedLeagueMatch,
@@ -702,6 +703,22 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       const crossGroup = phase?.crossGroupMatches === true;
       if (table?.[0] && (table[0].participantId === homeId || table[0].participantId === awayId))
         contexts.add('lead');
+      // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela
+      if (!table && choice?.sides && open(e.status) && homeId && awayId) {
+        for (const [side, teamId] of [
+          ['home', homeId],
+          ['away', awayId],
+        ] as const) {
+          const own = choice.sides[side];
+          if (own.rules.league)
+            standings[side] = fanTagStanding(
+              own.table.map((s) => ({ teamId: s.participantId, points: s.points, played: s.played })),
+              own.rules.league,
+              teamId,
+            );
+        }
+        stakes.push(...crossTableStakes(choice.sides, homeId, awayId));
+      }
       if (table && leagueRules?.league && open(e.status) && homeId && awayId && r.st?.id) {
         const inTable = new Set(table.map((s) => s.participantId));
         const nextRound = roundWithin(

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '../config/loader.js';
-import { finishedTableBlocker, phaseResults, pickLeagueTable, roundWithin } from './league-table.js';
+import {
+  crossTableStakes,
+  finishedTableBlocker,
+  phaseResults,
+  pickLeagueTable,
+  roundWithin,
+} from './league-table.js';
 
 /** Linhas de `core.standing`: cada time com os jogos dados, em ordem. */
 const rows = (group: string, teams: readonly string[], played: number) =>
@@ -109,12 +115,46 @@ describe('pickLeagueTable: a tabela da fase do jogo, não a de mais jogos', () =
     ];
     const c = pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'E5');
     expect([c.phase?.key, c.table?.length, c.rules.league?.teams]).toEqual(['east', 15, 15]);
-    expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'W5').reason).toBe(
-      'times em grupos diferentes',
-    );
+    const cross = pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'W5');
+    expect(cross.reason).toBe('times em grupos diferentes');
+    expect([cross.sides?.home.phase.key, cross.sides?.away.phase.key]).toEqual(['east', 'west']);
+    expect(cross.sides?.home.table.map((r) => r.participantId)).toEqual(east);
     expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'X9').reason).toBe(
       'times fora da tabela da temporada',
     );
+  });
+});
+
+describe('crossTableStakes: partida entre conferências, cada lado na sua tabela', () => {
+  it('NBA a 3 jogos do fim: o 6º do Leste (6 de folga) garante os playoffs; o 11º do Oeste ainda pode o play-in', async () => {
+    const nba = await loadCompetitionRules('nba', { season: 2026 });
+    const conf = (prefix: string, wins: (i: number) => number) =>
+      Array.from({ length: 15 }, (_, i) => ({
+        group: `${prefix === 'E' ? 'Eastern' : 'Western'} Conference`,
+        participantId: `${prefix}${i + 1}`,
+        rank: i + 1,
+        played: 79,
+        points: wins(i),
+      }));
+    // Leste: o 7º a 6 vitórias do 6º. Oeste: o 11º a 2 do 10º.
+    const all = [...conf('E', (i) => (i < 6 ? 60 - i : 48 - i)), ...conf('W', (i) => 55 - i * 2)];
+    const c = pickLeagueTable(nba, regular('Regular Season'), all, 'E6', 'W11');
+    const codes = crossTableStakes(c.sides!, 'E6', 'W11').map((s) => [s.team, s.code]);
+    expect(codes).toContainEqual(['home', 'qualifies_for_playoffs']);
+    expect(codes.filter(([t]) => t === 'away').map(([, code]) => code)).toContain('can_qualify_for_play_in');
+  });
+
+  it('tabela que não conta o jogo de fora (sem cross_group_matches): sem lados', async () => {
+    const nba = await loadCompetitionRules('nba', { season: 2026 });
+    const solo = {
+      ...nba,
+      tables: nba.tables.map((t) => ({ ...t, crossGroupMatches: false })),
+    };
+    const all = [
+      ...rows('Eastern Conference', ['E1', 'E2'], 10),
+      ...rows('Western Conference', ['W1', 'W2'], 10),
+    ];
+    expect(pickLeagueTable(solo, regular('Regular Season'), all, 'E1', 'W1').sides).toBeUndefined();
   });
 });
 

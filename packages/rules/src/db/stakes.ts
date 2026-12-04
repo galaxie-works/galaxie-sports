@@ -21,7 +21,13 @@ import { finishedLeagueMatchStakes, leagueInputOf, prepareFinishedLeagueMatch } 
 import { salienceStanding, type SalienceStanding } from '../stakes/salience.js';
 import type { MatchResult } from '../standings/types.js';
 import { knockoutSeed } from '../standings/tables.js';
-import { finishedTableBlocker, phaseResults, pickLeagueTable, roundWithin } from '../stakes/league-table.js';
+import {
+  crossTableStakes,
+  finishedTableBlocker,
+  phaseResults,
+  pickLeagueTable,
+  roundWithin,
+} from '../stakes/league-table.js';
 import { titleChaseSides, titleChaseStakes } from '../stakes/titles.js';
 
 /**
@@ -412,7 +418,14 @@ async function leagueContext(
     core.home.id,
     core.away.id,
   );
-  if (choice.reason !== undefined) return { stakes: [], rules: choice.rules, reason: choice.reason };
+  if (choice.reason !== undefined) {
+    // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela, jogo por vir
+    if (choice.sides && !isFinishedWithScore(core)) {
+      const stakes = crossTableStakes(choice.sides, core.home.id, core.away.id);
+      if (stakes.length) return { stakes, rules: choice.rules };
+    }
+    return { stakes: [], rules: choice.rules, reason: choice.reason };
+  }
   const { phase, rules, table } = choice;
   const league = rules.league!;
   const group = table[0]!.group;
