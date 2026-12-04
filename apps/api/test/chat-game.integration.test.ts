@@ -306,6 +306,18 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(tops(reader).at(-1)![0]).toMatchObject({ host_label: 'jogo-cosmos', minute: 31 });
     expect(tops(reader).at(-1)![0]!.body).toMatch(/Gol: Palmeiras/);
 
+    // e a enquete do momento: próximo gol, com os dois times e "Ninguém", no stream da sala
+    type P = { question: string | null; auto_kind: string | null; options: { label: string | null }[] };
+    const polls = (c: SseClient) =>
+      c.messages.filter((m) => m.event === 'chat.poll').map((m) => (JSON.parse(m.data) as { poll: P }).poll);
+    await reader.waitFor(() => polls(reader).length > 0, 4_000);
+    expect(polls(reader)[0]).toMatchObject({ question: 'Quem marca o próximo gol?', auto_kind: null });
+    expect(
+      polls(reader)[0]!
+        .options.map((o) => o.label)
+        .at(-1),
+    ).toBe('Ninguém');
+
     await incident(fixture, 'var', 'Goal cancelled', home, null, 32);
     await reader.waitFor(
       () => tops(reader).some((l) => l.length > 0 && l.every((h) => !/Gol: Palmeiras/.test(h.body))),
@@ -320,5 +332,6 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     ).not.toMatch(/Gol: Palmeiras/);
     await new Promise((r) => setTimeout(r, 500));
     expect(tops(outsider).every((l) => l.length === 0)).toBe(true);
+    expect(polls(outsider)).toEqual([]);
   });
 });

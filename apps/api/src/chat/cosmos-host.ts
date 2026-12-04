@@ -9,10 +9,20 @@
  * - **O humano manda:** a sala em que alguém da equipe publicou destaque ou lançou enquete nos últimos 10 min fica
  *   com ele; a Cosmos volta depois.
  * - **Gol anulado:** o destaque da Cosmos daquele gol sai do ar.
+ * - **Enquetes nos momentos do jogo:** no início, a cada gol que vale e no intervalo, a Cosmos lança uma enquete curta
+ *   com frase pronta e os times do jogo (`cosmosMomentPoll`), onde as enquetes automáticas das salas estão ligadas.
+ *   Uma da Cosmos aberta por sala de cada vez.
  */
 import type { ChatGameData, ChatGameKind, Database } from '@galaxie/db';
-import { postCosmosHighlights, removeCosmosHighlights } from '@galaxie/db';
-import { gameText } from '@galaxie/engage';
+import {
+  eventParticipant,
+  participant,
+  postCosmosHighlights,
+  postCosmosPolls,
+  removeCosmosHighlights,
+} from '@galaxie/db';
+import { cosmosMomentPoll, gameText } from '@galaxie/engage';
+import { and, eq, inArray } from 'drizzle-orm';
 
 /** Mensagem do jogo que acabou de ser gravada. */
 export interface GameMessageWrite {
@@ -29,7 +39,10 @@ const HOST_KINDS = new Set<ChatGameKind>(['kickoff', 'goal', 'red_card', 'var', 
 export class ChatCosmosHost {
   constructor(
     private readonly db: Database,
-    private readonly options: { logger?: { warn(obj: object, msg?: string): void } } = {},
+    private readonly options: {
+      logger?: { warn(obj: object, msg?: string): void };
+      now?: () => number;
+    } = {},
   ) {}
 
   /** Nunca lança: falha vira log (o lance a lance segue sem o destaque). */
@@ -52,6 +65,38 @@ export class ChatCosmosHost {
       );
     } catch (err) {
       this.options.logger?.warn({ err, event: w.eventId }, 'chat: destaque da Cosmos anfitriã falhou');
+    }
+    await this.poll(w);
+  }
+
+  /** A enquete do momento (início, gol que vale, intervalo). Nunca lança. */
+  private async poll(w: GameMessageWrite): Promise<void> {
+    const moment = cosmosMomentPoll({ kind: w.kind, sourceKey: w.sourceKey, cancelled: w.data.cancelled });
+    if (!moment) return;
+    try {
+      const teams = await this.db
+        .select({ id: participant.id, name: participant.name, side: eventParticipant.side })
+        .from(eventParticipant)
+        .innerJoin(participant, eq(participant.id, eventParticipant.participantId))
+        .where(
+          and(eq(eventParticipant.eventId, w.eventId), inArray(eventParticipant.side, ['home', 'away'])),
+        );
+      const home = teams.find((t) => t.side === 'home');
+      const away = teams.find((t) => t.side === 'away');
+      // sem os dois times não há opções (corrida, luta sem cantos)
+      if (!home || !away) return;
+      await postCosmosPolls(this.db, {
+        eventId: w.eventId,
+        kind: w.kind,
+        autoKind: moment.autoKind,
+        question: moment.question,
+        home,
+        away,
+        extra: moment.extra,
+        closesAt: new Date((this.options.now?.() ?? Date.now()) + moment.openMs),
+      });
+    } catch (err) {
+      this.options.logger?.warn({ err, event: w.eventId }, 'chat: enquete da Cosmos anfitriã falhou');
     }
   }
 }

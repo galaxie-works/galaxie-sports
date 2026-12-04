@@ -6,6 +6,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { createAutoPoll } from './community-polls.js';
 import { chatRoomHighlight } from './schema/chat.js';
 
 export const CHAT_HIGHLIGHT_CHANNEL = 'chat_room_highlight';
@@ -186,6 +187,29 @@ export const COSMOS_HOST = 'cosmos';
 /** Depois que alguém da equipe age na sala (destaque ou enquete), a Cosmos espera este tempo: o humano manda. */
 export const COSMOS_HUMAN_PRIORITY_MS = 10 * 60_000;
 
+/**
+ * `from ... where` das salas do jogo em que a Cosmos é anfitriã agora (alias `t` = cliente): cliente ativo com o
+ * `live_chat`, a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas
+ * do cliente e ninguém da equipe agindo na sala (destaque ou enquete) nos últimos 10 min.
+ */
+const cosmosHostRooms = (eventId: string, kind: string) => sql`
+      from api.tenant t
+      left join chat.tenant_config tc on tc.tenant_id = t.id
+      left join chat.room r on r.tenant_id = t.id and r.event_id = ${eventId}::uuid
+     where 'live_chat' = any(t.modules)
+       and t.state in ('trial', 'active', 'past_due')
+       and coalesce(r.cosmos_host, tc.cosmos_host, false)
+       and (tc.event_kinds is null or ${kind} = any(tc.event_kinds))
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
+            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+       and not exists (
+         select 1 from community.poll p
+          where p.tenant_id = t.id and p.event_id = ${eventId}::uuid and p.scope = 'room'
+            and p.created_by not in ('system', ${COSMOS_HOST})
+            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))`;
+
 /** O texto do lance nos idiomas do widget; o destaque vai no idioma padrão do cliente. */
 export interface CosmosHighlightText {
   'pt-BR': string;
@@ -223,22 +247,7 @@ export async function postCosmosHighlights(
            end,
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
-      from api.tenant t
-      left join chat.tenant_config tc on tc.tenant_id = t.id
-      left join chat.room r on r.tenant_id = t.id and r.event_id = ${input.eventId}::uuid
-     where 'live_chat' = any(t.modules)
-       and t.state in ('trial', 'active', 'past_due')
-       and coalesce(r.cosmos_host, tc.cosmos_host, false)
-       and (tc.event_kinds is null or ${input.kind} = any(tc.event_kinds))
-       and not exists (
-         select 1 from chat.room_highlight h
-          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid and h.posted_by <> ${COSMOS_HOST}
-            and h.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
-       and not exists (
-         select 1 from community.poll p
-          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
-            and p.created_by not in ('system', ${COSMOS_HOST})
-            and p.created_at > now() - make_interval(secs => ${COSMOS_HUMAN_PRIORITY_MS / 1000}))
+      ${cosmosHostRooms(input.eventId, input.kind)}
     on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do nothing
     returning tenant_id, id`);
   const rows = [...result].map((r) => ({ tenantId: r.tenant_id, highlightId: r.id }));
@@ -275,4 +284,70 @@ export async function removeCosmosHighlights(
   for (const r of rows)
     await notify(db, { tenantId: r.tenantId, fixtureId: input.eventId, highlightId: r.id, removed: true });
   return rows.length;
+}
+
+/** Texto nos idiomas do widget; a enquete vai no idioma padrão do cliente. */
+const localized = (locale: string | null, text: CosmosHighlightText): string =>
+  locale?.startsWith('es') ? text.es : locale?.startsWith('en') ? text.en : text['pt-BR'];
+
+/**
+ * Lança a enquete da Cosmos do momento do jogo em cada sala em que ela é anfitriã (as mesmas regras do destaque) e
+ * com as enquetes automáticas ligadas nas salas do cliente (`auto_polls`). Uma por lance e sala (`auto_kind`), e só
+ * uma da Cosmos aberta por sala de cada vez: a próxima espera a anterior fechar. Pergunta e opção extra no idioma
+ * padrão do cliente; os times entram pelo nome. Devolve as enquetes criadas (o aviso ao stream sai no commit).
+ */
+export async function postCosmosPolls(
+  db: Database,
+  input: {
+    eventId: string;
+    /** Tipo da mensagem do jogo (filtra pelos tipos que o cliente ligou nas salas). */
+    kind: string;
+    autoKind: string;
+    question: CosmosHighlightText;
+    home: { id: string; name: string };
+    away: { id: string; name: string };
+    extra: { position: 'middle' | 'last'; label: CosmosHighlightText };
+    closesAt: Date;
+  },
+): Promise<{ tenantId: string; pollId: string }[]> {
+  const rooms = await db.execute<{ id: string; default_locale: string | null }>(sql`
+    select t.id, t.default_locale
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and tc.auto_polls is distinct from false
+       and not exists (
+         select 1 from community.poll p
+          where p.tenant_id = t.id and p.event_id = ${input.eventId}::uuid and p.scope = 'room'
+            and p.created_by = ${COSMOS_HOST} and p.closed_at is null
+            and (p.closes_at is null or p.closes_at > now()))`);
+  const out: { tenantId: string; pollId: string }[] = [];
+  for (const room of rooms) {
+    const team = (t: { id: string; name: string }) => ({
+      label: t.name.slice(0, 120),
+      personId: null,
+      participantId: t.id,
+    });
+    const extra = {
+      label: localized(room.default_locale, input.extra.label),
+      personId: null,
+      participantId: null,
+    };
+    const options =
+      input.extra.position === 'middle'
+        ? [team(input.home), extra, team(input.away)]
+        : [team(input.home), team(input.away), extra];
+    const id = await createAutoPoll(db, {
+      tenantId: room.id,
+      scope: 'room',
+      communityId: null,
+      eventId: input.eventId,
+      kind: 'free',
+      autoKind: input.autoKind,
+      question: localized(room.default_locale, input.question),
+      closesAt: input.closesAt,
+      createdBy: COSMOS_HOST,
+      options,
+    });
+    if (id) out.push({ tenantId: room.id, pollId: id });
+  }
+  return out;
 }
