@@ -106,6 +106,7 @@ export function pickLeagueTable<R extends LeagueTableRow>(
 /**
  * A escolha com as divisões da tabela (`divisions` da fase): os grupos que casam e cujos times são, na maioria,
  * dela (só esses times entram). Um time em dois grupos de divisão (rótulo velho e novo) fica no de mais jogos.
+ * Só valem se cobrem todos os times da tabela; senão, nenhuma (o motor fica no limite seguro).
  */
 function withDivisions<R extends LeagueTableRow, P extends StandingsTableRule | null>(
   phase: P,
@@ -140,6 +141,8 @@ function divisionsOf<R extends LeagueTableRow>(
       if (!cur || total > cur.played) owner.set(r.participantId, { group, played: total });
     }
   }
+  // divisões incompletas (time da tabela sem divisão) dariam garantia contra um subconjunto: fica o limite seguro
+  if (!table.every((r) => owner.has(r.participantId))) return null;
   const byGroup = new Map<string, string[]>();
   for (const [id, { group }] of owner) byGroup.set(group, [...(byGroup.get(group) ?? []), id]);
   return byGroup.size ? [...byGroup.values()] : null;

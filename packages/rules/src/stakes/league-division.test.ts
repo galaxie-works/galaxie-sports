@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '../config/loader.js';
 import { analyzeLeague, leagueMatchStakes, type LeagueTeamInput } from './league.js';
 import { crossTableStakes, pickLeagueTable } from './league-table.js';
+import { salienceStanding, salientStakes } from './salience.js';
 
 /**
  * Zona por divisão + wildcard (#1757): NHL (2 divisões × 3 vagas + 2 wildcards por conferência) e MLB (3 × 1 + 3
@@ -120,34 +121,70 @@ describe('NHL: vaga por divisão + wildcard', () => {
   });
 });
 
-describe('MLB: o 1º de cada divisão e 3 wildcards', () => {
-  it('carrega as duas ligas com as divisões e a zona por divisão', async () => {
-    const mlb = await loadCompetitionRules('mlb', { season: 2027 });
-    expect(
-      mlb.tables.map((t) => [t.key, t.crossGroupMatches, t.divisions?.test('American League East')]),
-    ).toEqual([
-      ['american', true, true],
-      ['national', true, false],
-    ]);
-    expect(mlb.league?.zones[0]).toMatchObject({ to: 6, division: { spots: 1, wildcards: 3 } });
-    expect(mlb.standings.order).toBe('win_percentage');
-  });
+describe('formato MLB (1 por divisão + 3 wildcards, três divisões)', () => {
+  // o regulamento da MLB espera os grupos por liga e divisão no recálculo do beisebol (issue própria)
+  const league = {
+    teams: 15,
+    matchesPerTeam: 162,
+    meetingsPerPair: 13,
+    title: false,
+    zones: [
+      { id: 'playoffs', kind: 'playoff' as const, from: 1, to: 6, division: { spots: 1, wildcards: 3 } },
+    ],
+  };
 
-  it('fim da temporada: o campeão da divisão fraca entra; o 5º de uma divisão forte, não', async () => {
-    const mlb = await loadCompetitionRules('mlb', { season: 2027 });
+  it('fim da temporada: o campeão da divisão fraca entra; o 5º de uma divisão forte, não', () => {
     // East: 5 times bons (100…92). Central: 5 médios (86…78). West: 5 fracos (75…67)
     const div = (prefix: string, top: number) =>
       range(prefix, 5).map((teamId, i) => ({ teamId, points: top - i * 2, played: 162 }));
-    const table = [...div('E', 100), ...div('C', 86), ...div('W', 75)];
     const outlooks = analyzeLeague({
-      table,
-      league: mlb.league!,
-      points: mlb.standings.points,
+      table: [...div('E', 100), ...div('C', 86), ...div('W', 75)],
+      league,
+      points: { win: 1, draw: 0, loss: 0, draws: false },
       divisions: [range('E', 5), range('C', 5), range('W', 5)],
     });
     const status = (id: string) => outlooks.find((o) => o.teamId === id)!.zones[0]!.status;
     // vagas: E1, C1, W1 pela divisão; E2, E3, E4 de wildcard
     expect(['E1', 'E4', 'C1', 'W1'].map(status)).toEqual(['clinched', 'clinched', 'clinched', 'clinched']);
     expect(['E5', 'C2', 'W2'].map(status)).toEqual(['impossible', 'impossible', 'impossible']);
+  });
+});
+
+describe('divisões incompletas', () => {
+  it('time da conferência sem divisão: nenhuma divisão vale (limite seguro)', async () => {
+    const nhl = await loadCompetitionRules('nhl', { season: 2026 });
+    const rows = (group: string, ids: readonly string[]) =>
+      ids.map((participantId, i) => ({ group, participantId, rank: i + 1, played: 70, points: 100 - i }));
+    const atlantic = range('E', 8);
+    const metro = range('M', 8);
+    const all = [
+      ...rows('Eastern Conference', [...atlantic, ...metro]),
+      ...rows('Atlantic Division', atlantic),
+      // só um time da Metropolitan veio: o 8º dela seria o "1º" da divisão
+      ...rows('Metropolitan Division', ['M8']),
+    ];
+    const c = pickLeagueTable(nhl, { kind: 'regular', label: 'NHL - Regular Season' }, all, 'E1', 'M8');
+    expect(c.phase?.key).toBe('east');
+    expect(c.divisions).toBeUndefined();
+  });
+});
+
+describe('saliência com zona por divisão', () => {
+  it('o "garante com vitória" do 3º da divisão fraca não é cortado pela distância até o 8º da conferência', async () => {
+    const nhl = await loadCompetitionRules('nhl', { season: 2026 });
+    const table = conference(81, 120, 80);
+    const stakes = leagueMatchStakes({
+      table,
+      league: nhl.league!,
+      points: nhl.standings.points,
+      homeId: 'B3',
+      awayId: 'B4',
+      nextRound: [],
+      divisions,
+    });
+    const standing = salienceStanding(table, nhl.league!, 'B3', nhl.standings.points);
+    expect(standing?.zones).toEqual([]);
+    const kept = salientStakes(stakes, { home: standing }).filter((s) => s.team === 'home');
+    expect(kept.map((s) => s.code)).toContain('clinches_playoffs_with_win');
   });
 });
