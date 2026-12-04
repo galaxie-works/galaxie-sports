@@ -31,7 +31,7 @@
 import { writeFile } from 'node:fs/promises';
 import { closeDb, createDb, tryJobLock, type Database } from '@galaxie/db';
 import { startOpsServer, versionInfo, type Logger, type OpsServerOptions } from '@galaxie/observability';
-import { checkAiCredit } from './ai-credit.js';
+import { checkAiCreditAll } from './ai-credit.js';
 import { closeOrphans, lastJobStarts, missedSlots } from './catch-up.js';
 import { IdleGate } from './idle-gate.js';
 import { enqueueJob, queueMode } from './queue-mode.js';
@@ -130,7 +130,7 @@ export async function runScheduler(options: SchedulerCliOptions): Promise<void> 
     db,
     log,
     refreshMs: Number(process.env.SCHEDULER_REFRESH_SECONDS ?? 30) * 1000 || 30_000,
-    creditCheck: profile === 'agents' ? (env) => checkAiCredit(env) : undefined,
+    creditCheck: profile === 'agents' ? (env) => checkAiCreditAll(env) : undefined,
     maxJobs,
     run: async (job, { trigger, env, signal }) => {
       const idle = await idleGate?.check(job, trigger);

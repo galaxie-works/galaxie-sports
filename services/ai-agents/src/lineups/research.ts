@@ -107,6 +107,7 @@ import {
   type LineupPlanOutput,
   type LineupPlanPagesOutput,
 } from './schema.js';
+import { callOptions } from '../llm/call-options.js';
 
 const DAY = 86_400_000;
 
@@ -668,7 +669,7 @@ export class LineupResearcher {
           schema: LINEUP_DISCOVERY_SCHEMA,
           schemaName: LINEUP_DISCOVERY_SCHEMA_NAME,
           webSearch: true,
-          maxOutputTokens: 8_000,
+          ...callOptions('lineups.discovery'),
           purpose: discoveryPurpose(task.country),
         }),
       );
@@ -821,7 +822,7 @@ export class LineupResearcher {
         schemaName: LINEUP_PLAN_PAGES_SCHEMA_NAME,
         webSearch: true,
         ...(officialHosts.length ? { allowedDomains: officialHosts } : {}),
-        maxOutputTokens: 2_000,
+        ...callOptions('lineups.plan_pages'),
         purpose: planPagesPurpose(row.slug, task.country),
       }),
     );
@@ -985,7 +986,7 @@ export class LineupResearcher {
           schema: LINEUP_PAGE_EXTRACT_SCHEMA,
           schemaName: LINEUP_PAGE_EXTRACT_SCHEMA_NAME,
           webSearch: false,
-          maxOutputTokens: 16_000,
+          ...callOptions('lineups.extract'),
           purpose: extractPurpose(row.slug, task.country),
         }),
       );
@@ -1127,7 +1128,7 @@ export class LineupResearcher {
           schemaName,
           webSearch: true,
           ...(officialHosts.length ? { allowedDomains: officialHosts } : {}),
-          maxOutputTokens: 12_000,
+          ...callOptions('lineups.search'),
           purpose,
         }),
       );

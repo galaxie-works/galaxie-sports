@@ -6,7 +6,7 @@
  * Carregamento dos YAML: `@galaxie/rules/config`. Gravação em `core.standing`: `@galaxie/rules/db`.
  */
 export type * from './config/types.js';
-export { STANDINGS_TABLE_KINDS, TIE_BREAKER_IDS, ZONE_KINDS } from './config/types.js';
+export { STANDINGS_ORDERS, STANDINGS_TABLE_KINDS, TIE_BREAKER_IDS, ZONE_KINDS } from './config/types.js';
 export {
   parseCompetitionRules,
   standingsTableOf,
@@ -29,6 +29,7 @@ export {
   totalPoints,
 } from './standings/accumulate.js';
 export {
+  finishedTableBlocker,
   phaseResults,
   pickLeagueTable,
   roundWithin,

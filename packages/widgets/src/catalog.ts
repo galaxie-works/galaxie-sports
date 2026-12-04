@@ -33,6 +33,7 @@ import type { CountdownProps } from './widgets/countdown.js';
 import type { LiveChatProps } from './widgets/live-chat.js';
 import type { AchievementShelfProps } from './widgets/achievement-shelf.js';
 import type { CardAlbumProps } from './widgets/card-album.js';
+import type { CampaignBoardProps } from './widgets/campaign-board.js';
 import type { TeamSquadProps } from './widgets/team-squad.js';
 import type { PlayerProfileProps } from './widgets/player-profile.js';
 import type { LineupsProps } from './widgets/lineups.js';
@@ -95,6 +96,7 @@ export interface WidgetPropsByKind {
   live_chat: LiveChatProps;
   fan_achievements: AchievementShelfProps;
   fan_cards: CardAlbumProps;
+  fan_campaigns: CampaignBoardProps;
 }
 
 export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
@@ -146,7 +148,8 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'ShopTheGame'
     | 'LiveChat'
     | 'AchievementShelf'
-    | 'CardAlbum';
+    | 'CardAlbum'
+    | 'CampaignBoard';
   /** Componente que o arquivo instalado pelo registry exporta (com provider e tema embutidos). */
   registryComponent: string;
   name: Record<WidgetLocale, string>;
@@ -177,6 +180,11 @@ const EVENT_SPORTS = [...TEAM_SPORTS, 'formula-1', 'mma'] as const;
 
 /** Tipos ainda só do futebol (IA, "o que está em jogo" e vídeos dependem de dados que só o futebol tem). */
 const FOOTBALL_ONLY = ['football'] as const;
+/**
+ * Contexto de IA: os esportes com gerador de cenário e resumo (futebol; F1 e MMA pela #1492). Os de liga
+ * entram com a #1491 (#1493, épico #731).
+ */
+const AI_CONTEXT_SPORTS = ['football', 'formula-1', 'mma'] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
   match_card: {
@@ -350,15 +358,15 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     name: { 'pt-BR': 'Contexto de IA', es: 'Contexto con IA', en: 'AI match context' },
     description: {
       'pt-BR':
-        'O cenário antes do jogo e o resumo depois do apito, escritos com IA a partir dos dados da partida.',
-      es: 'El panorama antes del partido y el resumen después del pitazo, escritos con IA a partir de los datos.',
-      en: 'The pre-match outlook and the post-match recap, written with AI from the match data.',
+        'O cenário antes do jogo, da corrida ou da luta e o resumo depois, escritos com IA a partir dos dados do evento.',
+      es: 'El panorama antes del partido, la carrera o la pelea y el resumen después, escritos con IA a partir de los datos.',
+      en: 'The outlook before the match, race or fight and the recap afterwards, written with AI from the event data.',
     },
     requiredProps: ['eventId'],
     optionalProps: ['show', 'showHeader', 'showGeneratedAt'],
     exampleProps: { eventId: PREVIEW_IDS.scheduledEvent },
     polling: false,
-    sports: FOOTBALL_ONLY,
+    sports: AI_CONTEXT_SPORTS,
   },
   match_stakes: {
     kind: 'match_stakes',
@@ -1060,7 +1068,15 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       en: "The match room: fans chat live, with the match inside the chat and reactions. Reading needs no sign-in; writing needs the fan's sign-in.",
     },
     requiredProps: ['eventId'],
-    optionalProps: ['height', 'showGame', 'showReactions', 'inputPosition', 'readOnly'],
+    optionalProps: [
+      'height',
+      'showGame',
+      'showReactions',
+      'showPolls',
+      'inputPosition',
+      'readOnly',
+      'showSponsor',
+    ],
     exampleProps: { eventId: PREVIEW_IDS.liveEvent },
     // o stream da sala substitui a releitura
     polling: false,
@@ -1099,6 +1115,24 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     optionalProps: ['sport', 'show'],
     exampleProps: {},
     // não segue o ao vivo do jogo: relê as Cartas sozinho a cada 5 min (a Carta sai com o Degrau, no definitivo)
+    polling: false,
+    sports: [],
+  },
+  fan_campaigns: {
+    kind: 'fan_campaigns',
+    component: 'CampaignBoard',
+    registryComponent: 'GalaxieCampaignBoard',
+    name: { 'pt-BR': 'Campanhas e Prêmios', es: 'Campañas y premios', en: 'Campaigns and prizes' },
+    description: {
+      'pt-BR':
+        'As Campanhas do programa com os Prêmios, quando cada um sai e o regulamento, e os Prêmios que o torcedor ganhou, com o código quando há. Grátis, sem compra e sem sorteio. Prêmio é só para maiores de 18. Precisa do login do torcedor.',
+      es: 'Las campañas del programa con los premios, cuándo sale cada uno y el reglamento, y los premios que ganó el hincha, con el código cuando lo hay. Gratis, sin compra ni sorteo. Los premios son solo para mayores de 18. Requiere la sesión del hincha.',
+      en: "The program's campaigns with their prizes, when each one is won and the official rules, plus the prizes the fan has won, with the code when there is one. Free, no purchase and no draw. Prizes are for adults (18+) only. Needs the fan's sign-in.",
+    },
+    requiredProps: [],
+    optionalProps: ['view', 'showClosed'],
+    exampleProps: {},
+    // não segue o ao vivo do jogo: relê as Campanhas a cada 5 min e os Prêmios a cada 2 min
     polling: false,
     sports: [],
   },

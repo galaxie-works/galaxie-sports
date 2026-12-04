@@ -1,3 +1,4 @@
+import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
 import { randomBytes } from 'node:crypto';
 import { ledger, reservation, staffUsage, tenant, type Database } from '@galaxie/db';
 import type { CompletionClient, CompletionRequest } from '@galaxie/llm';
@@ -10,7 +11,6 @@ import {
   getWallet,
   parseModelJson,
   runCosmosTask,
-  TASK_LIMITS,
   upsertFunctionDef,
   type CosmosSettings,
   type TaskInput,
@@ -175,7 +175,7 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
 
   it('limite por pessoa por minuto na função', async () => {
     const t = await newTenant();
-    for (let i = 0; i < TASK_LIMITS.userPerMinute; i++)
+    for (let i = 0; i < COSMOS_LIMIT_DEFAULTS.taskUserPerMinute; i++)
       await runCosmosTask(db, input(t), { client: fakeClient('{"widgets":["x"]}'), env, settings });
     const r = await runCosmosTask(db, input(t), { client: fakeClient('{"widgets":["x"]}'), env, settings });
     expect(r).toEqual({ ok: false, error: 'rate_limited' });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '../config/loader.js';
-import { phaseResults, pickLeagueTable, roundWithin } from './league-table.js';
+import { finishedTableBlocker, phaseResults, pickLeagueTable, roundWithin } from './league-table.js';
 
 /** Linhas de `core.standing`: cada time com os jogos dados, em ordem. */
 const rows = (group: string, teams: readonly string[], played: number) =>
@@ -95,6 +95,27 @@ describe('pickLeagueTable: a tabela da fase do jogo, não a de mais jogos', () =
     const c = pickLeagueTable(pl, regular('Regular Season - 11'), all, 'A', 'B');
     expect([c.phase, c.table?.[0]?.group]).toEqual([null, 'Premier League']);
   });
+
+  it('NBA: a conferência dos dois times, sem divisão nem liga inteira; entre conferências, sem tabela', async () => {
+    const nba = await loadCompetitionRules('nba', { season: 2026 });
+    const east = Array.from({ length: 15 }, (_, i) => `E${i + 1}`);
+    const west = Array.from({ length: 15 }, (_, i) => `W${i + 1}`);
+    const all = [
+      ...rows('Eastern Conference', east, 40),
+      ...rows('Western Conference', west, 40),
+      // grupos de fora das tabelas (divisão, liga inteira) somam mais jogos e não podem ganhar
+      ...rows('Atlantic Division', ['E1', 'E2', 'E3', 'E4', 'E5'], 40),
+      ...rows('NBA', [...east, ...west], 40),
+    ];
+    const c = pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'E5');
+    expect([c.phase?.key, c.table?.length, c.rules.league?.teams]).toEqual(['east', 15, 15]);
+    expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'W5').reason).toBe(
+      'times em grupos diferentes',
+    );
+    expect(pickLeagueTable(nba, regular('Regular Season'), all, 'E2', 'X9').reason).toBe(
+      'times fora da tabela da temporada',
+    );
+  });
 });
 
 describe('roundWithin', () => {
@@ -148,5 +169,15 @@ describe('phaseResults: os jogos que o recálculo soma na fase', () => {
       { id: 'unk', homeId: 'A', awayId: 'B', roundLabel: 'Fecha 3', stageKind: 'group' },
     ];
     expect(phaseResults(ar, clausura, results, table).map((m) => m.id)).toEqual(['cl']);
+  });
+});
+
+describe('finishedTableBlocker: quando a tabela de antes de um jogo encerrado não sai do placar', () => {
+  it('futebol remonta; hóquei (prorrogação), rugby (bônus) e NBA (aproveitamento) não', async () => {
+    expect(finishedTableBlocker(await loadCompetitionRules('premier-league'))).toBeNull();
+    expect(finishedTableBlocker(await loadCompetitionRules('shl'))).toMatch(/prorrogação/);
+    expect(finishedTableBlocker(await loadCompetitionRules('top-14'))).toMatch(/bônus/);
+    for (const slug of ['nba'])
+      expect(finishedTableBlocker(await loadCompetitionRules(slug))).toMatch(/aproveitamento/);
   });
 });

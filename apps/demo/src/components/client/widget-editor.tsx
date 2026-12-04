@@ -3,6 +3,7 @@
 import {
   AchievementShelf,
   CardAlbum,
+  CampaignBoard,
   AiContext,
   ChannelGuide,
   GalaxieWidgetProvider,
@@ -245,7 +246,19 @@ function PreviewWidget({
       case 'score_ticker':
         return <ScoreTicker {...o} sport={sport ?? undefined} />;
       case 'ai_context':
-        return <AiContext {...o} {...WIDGET_CATALOG.ai_context.exampleProps} />;
+        // a corrida ou a luta de exemplo nas abas da F1 e do MMA (#1493)
+        return (
+          <AiContext
+            {...o}
+            eventId={
+              sport === 'formula-1'
+                ? PREVIEW_IDS.raceEvent
+                : sport === 'mma'
+                  ? PREVIEW_IDS.fightEvent
+                  : WIDGET_CATALOG.ai_context.exampleProps.eventId
+            }
+          />
+        );
       case 'match_stakes':
         return <MatchStakes {...o} {...WIDGET_CATALOG.match_stakes.exampleProps} />;
       case 'related_videos':
@@ -336,6 +349,8 @@ function PreviewWidget({
         return <FanShelfPreview o={o} sport={sport} />;
       case 'fan_cards':
         return <FanShelfPreview o={o} sport={sport} album />;
+      case 'fan_campaigns':
+        return <FanShelfPreview o={o} sport={sport} campaigns />;
     }
   }
   switch (kind) {
@@ -434,6 +449,8 @@ function PreviewWidget({
       return <FanShelfPreview o={o} sport={sport} />;
     case 'fan_cards':
       return <FanShelfPreview o={o} sport={sport} album />;
+    case 'fan_campaigns':
+      return <FanShelfPreview o={o} sport={sport} campaigns />;
   }
 }
 
@@ -448,10 +465,12 @@ function FanShelfPreview({
   o,
   sport,
   album = false,
+  campaigns = false,
 }: {
   o: Record<string, unknown>;
   sport: string | null;
   album?: boolean;
+  campaigns?: boolean;
 }) {
   const ctx = useGalaxieWidget();
   return (
@@ -464,7 +483,9 @@ function FanShelfPreview({
       market={ctx.market}
       fanToken={PREVIEW_FAN_TOKEN}
     >
-      {album ? (
+      {campaigns ? (
+        <CampaignBoard {...o} />
+      ) : album ? (
         <CardAlbum {...o} sport={sport ?? undefined} />
       ) : (
         <AchievementShelf {...o} sport={sport ?? undefined} />

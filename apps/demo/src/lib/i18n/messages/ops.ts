@@ -131,6 +131,7 @@ export default defineMessages(
       secondAppeal: 'Segunda apelação',
       terms: 'Termos e políticas',
       crests: 'Escudos e logos',
+      corrections: 'Correções de jogos',
       mirror: 'Espelho da api-sports',
       modules: 'Módulos por esporte',
       provider: 'Fornecedor e cota',
@@ -1112,6 +1113,47 @@ export default defineMessages(
     },
     schedulePrefix: 'Agenda: {job}',
     tasks: {
+      types: {
+        'example.echo': {
+          label: 'Exemplo da fila',
+          description: 'Devolve a mensagem em lotes e grava o checkpoint a cada um. Não muda dado nenhum.',
+        },
+        'assets.import': {
+          label: 'Importar acervo de escudos',
+          description:
+            'Importa o acervo de escudos de um pacote no S3: liga os escudos do manifesto aos times e competições e desliga os que saíram. Em lotes por país.',
+        },
+        'assets.mirror': {
+          label: 'Espelhar mídia',
+          description:
+            'Espelha no S3 os logos, bandeiras e fotos que faltam (CDN de mídia; não gasta cota da API), retomando do cursor por tipo de asset.',
+        },
+        'load.historical': {
+          label: 'Carga histórica',
+          description:
+            'Carga histórica do futebol: temporadas, detalhes, pessoas e perfis, em lotes por liga. Gasta cota; quando a cota do dia acaba, volta à fila para o dia seguinte.',
+        },
+        'backfill.normalize': {
+          label: 'Reprocessar o raw',
+          description:
+            'Reprocessa o raw do futebol para o core (normalização completa), um endpoint por lote. Não chama o fornecedor.',
+        },
+        'backfill.standings': {
+          label: 'Recalcular tabelas',
+          description:
+            'Recalcula as tabelas a partir dos resultados do core, em lotes de temporadas. Não chama o fornecedor.',
+        },
+        'tenant.verify_domain': {
+          label: 'Comprovar domínio',
+          description:
+            'Confere o registro TXT _galaxie-verify.<host> de um domínio da marca e marca o domínio como comprovado quando o valor bate.',
+        },
+        'tenant.lifecycle': {
+          label: 'Ciclo de vida dos clientes',
+          description:
+            'Trial vencido, inadimplência e suspensão dos clientes, e a reconferência diária dos domínios comprovados. Não apaga nada.',
+        },
+      },
       title: 'Tarefas',
       description:
         'Trabalho avulso e longo na fila (carga, backfill, acervo, espelho), retomado do checkpoint se o contêiner cair. O que apaga, troca ou religa dados roda primeiro em prévia; a execução de verdade sai da aprovação de um admin.',
@@ -1384,6 +1426,15 @@ export default defineMessages(
         budgetTitle: 'Orçamento da IA interna',
         today: 'Hoje, {day}',
         rulerMarks: 'Marcas de referência',
+        pricingTitle: 'Tabela de preços',
+        pricingChecked: 'Conferida em',
+        pricingOk: 'Nenhum aviso: preços conferidos há menos de 60 dias e sem mudança nos próximos 30.',
+        pricingStale:
+          'Preços de {provider} conferidos há {days} dias ({date}): confira a página oficial e atualize config/ai-pricing.yaml.',
+        pricingChange:
+          '{model} muda de preço em {date} (daqui a {days} dias): US$ {input}/{output} por 1 milhão de tokens. Entra sozinho no dia.',
+        pricingUnpriced:
+          '{model} está em uso sem preço próprio: o teto usa o preço mais caro do provedor. Inclua o preço em AI_MODEL_PRICES.',
         spendTitle: 'Gasto do dia',
         capBadge: 'teto US$ {cap}',
         noCap: 'sem teto',
@@ -1399,11 +1450,16 @@ export default defineMessages(
         modelsDescription: 'Provedor e modelo de cada agente. Vazio usa o padrão do provedor.',
         inUse: 'Em uso: {model}',
         agents: {
-          general: 'Contexto, resumo e demais agentes',
+          general: 'Geral: nível leve, padrão e pesquisa',
           review: 'Revisão de grades',
           channels: 'Onde Assistir: canais',
           matchChannel: 'Onde Assistir: canal do jogo',
           rights: 'Onde Assistir: direitos',
+          context: 'Contexto e resumo dos jogos',
+          curator: 'Curadoria',
+          f1: 'Fórmula 1: biografias e perfis',
+          wtw: 'Onde Assistir: alocação por rodada',
+          lineups: 'Grades e ofertas das operadoras',
         },
       },
     },
@@ -1620,6 +1676,47 @@ export default defineMessages(
         description: 'Usado pela API para alertar quando o dado ao vivo atrasa.',
         unit: 's',
       },
+      AI_JOB_WTW_RUN_LIMIT: {
+        label: 'Onde Assistir: jogos por execução',
+        description: 'Quantos jogos o Onde Assistir confere a cada rodada do job.',
+      },
+      AI_JOB_WTW_RUN_CALLS: {
+        label: 'Onde Assistir: pesquisas de IA por execução',
+        description: 'Teto de chamadas ao modelo em cada rodada do job do Onde Assistir.',
+      },
+      AI_JOB_WTW_CHANNEL_CALLS: {
+        label: 'Canal do jogo: pesquisas de IA por execução',
+        description: 'Teto de chamadas ao modelo em cada rodada da busca do canal pela escala.',
+      },
+      AI_JOB_WTW_RIGHTS_CALLS: {
+        label: 'Direitos de transmissão: pesquisas por execução',
+        description: 'Teto de pesquisas de direitos por competição em cada rodada (duas por dia).',
+      },
+      AI_JOB_REVIEW_MAX: {
+        label: 'Revisão semântica: sugestões por execução',
+        description: 'Quantas sugestões de edição a IA decide em cada rodada.',
+      },
+      AI_JOB_LINEUPS_REVISIT_DAYS: {
+        label: 'Grade de canais: revisitar depois de',
+        description: 'Idade mínima do que foi visto para entrar na revisita semanal.',
+        unit: 'dias',
+      },
+      AI_JOB_LINEUPS_REVISIT_MAX: {
+        label: 'Grade de canais: chamadas de IA na revisita',
+        description: 'Teto de chamadas ao modelo em cada revisita semanal.',
+      },
+      AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+        label: 'Grade de canais: páginas na revisita',
+        description: 'Páginas buscadas em cada revisita semanal; o resto fica para a semana seguinte.',
+      },
+      AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+        label: 'Página oficial do plano: páginas por execução',
+        description: 'Páginas de planos lidas em cada rodada diária (sem IA, com cache de 25 dias).',
+      },
+      AI_JOB_CHANNEL_LISTS_MAX: {
+        label: 'Listas de canais do cliente: listas por execução',
+        description: 'Quantas listas pendentes a IA confere em cada rodada.',
+      },
       CHANGE_FEED_RETENTION_DAYS: {
         label: 'Retenção do feed de mudanças',
         description: 'Por quantos dias as mudanças ficam no feed antes da limpeza.',
@@ -1738,6 +1835,53 @@ export default defineMessages(
       AI_CHANNELS_MODEL: {
         label: 'Modelo da lista de canais',
         description: 'Modelo da IA da lista de canais. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_CONTEXT_PROVIDER: {
+        label: 'IA do contexto e resumo',
+        description: 'IA que escreve o cenário pré-jogo e o resumo. Vazio segue a IA geral (AI_PROVIDER).',
+      },
+      AI_CONTEXT_MODEL: {
+        label: 'Modelo do contexto e resumo',
+        description:
+          'Modelo do nível padrão para o contexto e o resumo. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_CURATOR_PROVIDER: {
+        label: 'IA da curadoria',
+        description:
+          'IA que pesquisa com fontes na curadoria. Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_CURATOR_MODEL: {
+        label: 'Modelo da curadoria',
+        description: 'Modelo do nível de pesquisa da curadoria. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_F1_PROVIDER: {
+        label: 'IA da Fórmula 1',
+        description:
+          'IA das biografias e perfis dos pilotos (pesquisa com fontes). Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_F1_MODEL: {
+        label: 'Modelo da Fórmula 1',
+        description:
+          'Modelo do nível de pesquisa das biografias e perfis. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_WTW_PROVIDER: {
+        label: 'IA da alocação por rodada',
+        description:
+          'IA da alocação por rodada do Onde Assistir. Só provedores com busca na web. Vazio segue a IA geral.',
+      },
+      AI_WTW_MODEL: {
+        label: 'Modelo da alocação por rodada',
+        description: 'Modelo do nível de pesquisa da alocação. Vazio usa o padrão do provedor escolhido.',
+      },
+      AI_LINEUPS_PROVIDER: {
+        label: 'IA das grades e ofertas',
+        description:
+          'IA que pesquisa as grades e os planos das operadoras. Só provedores com busca na web. Vazio segue a IA dos direitos por temporada.',
+      },
+      AI_LINEUPS_MODEL: {
+        label: 'Modelo das grades e ofertas',
+        description:
+          'Modelo do nível de pesquisa das grades. Vazio segue o modelo dos direitos ou o padrão do provedor.',
       },
       WTW_MARKETS: {
         label: 'Mercados ativos',
@@ -2011,6 +2155,50 @@ export default defineMessages(
         description:
           'Provedor que lê o sentido da pergunta para achar o trecho certo da documentação. Automático usa o primeiro com chave da Cosmos (OpenAI, depois Gemini); desligado, o assistente busca só por palavras.',
       },
+      COSMOS_ASK_USER_PER_MINUTE: {
+        label: 'Perguntas ao assistente por pessoa por minuto',
+        description:
+          'Quantas perguntas cada pessoa faz à Cosmos AI em um minuto. Passou, o assistente pede para esperar.',
+      },
+      COSMOS_ASK_TENANT_PER_MINUTE: {
+        label: 'Perguntas ao assistente por cliente por minuto',
+        description: 'Soma de todas as pessoas de um cliente em um minuto.',
+      },
+      COSMOS_ASK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia no assistente (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho no assistente.',
+      },
+      COSMOS_BRANDBOOK_USER_PER_HOUR: {
+        label: 'Leituras de brandbook por pessoa por hora',
+        description: 'Quantos manuais de marca cada pessoa manda ler em uma hora.',
+      },
+      COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+        label: 'Leituras de brandbook por cliente por hora',
+        description: 'Soma de todas as pessoas de um cliente em uma hora.',
+      },
+      COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+        label: 'Leituras sem tema por cliente por dia',
+        description:
+          'Arquivos que não eram um manual de marca: a Galaxie paga a leitura, então o número fica baixo.',
+      },
+      COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+        label: 'Parte do teto do dia em brandbooks (%)',
+        description: 'Quanto do teto diário da Cosmos AI um cliente pode gastar sozinho lendo brandbooks.',
+      },
+      COSMOS_TASK_USER_PER_MINUTE: {
+        label: 'Tarefas da Cosmos por pessoa por minuto',
+        description:
+          'Pedidos de uma chamada (montar widget, ligar integração, perguntar sobre os dados…) por pessoa em um minuto, em cada função.',
+      },
+      COSMOS_ESTIMATES_PER_MINUTE: {
+        label: 'Estimativas de custo por pessoa por minuto',
+        description:
+          'O "cerca de N créditos" do assistente, recalculado a cada pausa na digitação. Não chama o provedor.',
+      },
+      COSMOS_PREVIEWS_PER_MINUTE: {
+        label: 'Testes da moderação por pessoa por minuto',
+        description: 'O "testar com uma mensagem" da moderação. Cada teste chama o modelo e gasta créditos.',
+      },
       COSMOS_TRIAL_DAYS: {
         label: 'Validade dos créditos de teste',
         description: 'Em quantos dias os créditos de teste da Cosmos AI vencem.',
@@ -2062,6 +2250,7 @@ export default defineMessages(
           'Os tenants do site e do app Galaxie, os únicos que recebem o código de afiliado da Galaxie. Vazio, nenhum tenant recebe. Ids separados por vírgula.',
       },
       FAN_TOKEN_SECRET: { label: 'Segredo do token do torcedor (.env)' },
+      GUARDIAN_CONTACT_KEY: { label: 'Chave do e-mail do responsável (.env)' },
       CHAT_ROOM_OPEN_BEFORE_MINUTES: {
         label: 'Chat: abertura da sala',
         description:
@@ -2245,6 +2434,7 @@ export default defineMessages(
         secondAppeal: 'Second appeal',
         terms: 'Terms and policies',
         crests: 'Crests and logos',
+        corrections: 'Match corrections',
         mirror: 'api-sports mirror',
         modules: 'Modules by sport',
         provider: 'Provider and quota',
@@ -3201,6 +3391,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Schedule: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Queue example',
+            description:
+              'Returns the message in batches and saves the checkpoint after each one. Changes no data.',
+          },
+          'assets.import': {
+            label: 'Import crest collection',
+            description:
+              'Imports the crest collection from a package in S3: links the manifest crests to teams and competitions and unlinks the ones that left. In batches per country.',
+          },
+          'assets.mirror': {
+            label: 'Mirror media',
+            description:
+              'Mirrors the missing logos, flags and photos to S3 (media CDN; uses no API quota), resuming from the cursor per asset type.',
+          },
+          'load.historical': {
+            label: 'Historical load',
+            description:
+              'Historical football load: seasons, details, people and profiles, in batches per league. Uses quota; when the daily quota runs out, it goes back to the queue for the next day.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocess raw data',
+            description:
+              'Reprocesses the football raw data into the core (full normalization), one endpoint per batch. Does not call the provider.',
+          },
+          'backfill.standings': {
+            label: 'Recompute standings',
+            description:
+              'Recomputes the standings from the core results, in batches of seasons. Does not call the provider.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verify domain',
+            description:
+              'Checks the _galaxie-verify.<host> TXT record of a brand domain and marks the domain as verified when the value matches.',
+          },
+          'tenant.lifecycle': {
+            label: 'Client lifecycle',
+            description:
+              'Expired trials, overdue payments and suspension of clients, plus the daily recheck of verified domains. Deletes nothing.',
+          },
+        },
         title: 'Tasks',
         description:
           'One-off, long-running work in the queue (loads, backfills, logo library, mirror), resumed from the checkpoint if the container dies. Anything that deletes, replaces or relinks data runs as a preview first; the real run only starts when an admin approves it.',
@@ -3479,6 +3711,15 @@ export default defineMessages(
           budgetTitle: 'Internal AI budget',
           today: 'Today, {day}',
           rulerMarks: 'Reference marks',
+          pricingTitle: 'Price table',
+          pricingChecked: 'Checked on',
+          pricingOk: 'No warnings: prices checked less than 60 days ago and no change in the next 30.',
+          pricingStale:
+            '{provider} prices checked {days} days ago ({date}): check the official page and update config/ai-pricing.yaml.',
+          pricingChange:
+            '{model} changes price on {date} (in {days} days): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
+          pricingUnpriced:
+            '{model} is in use without its own price: the cap uses the provider’s most expensive price. Add the price in AI_MODEL_PRICES.',
           spendTitle: 'Spend today',
           capBadge: 'cap US$ {cap}',
           noCap: 'no cap',
@@ -3494,11 +3735,16 @@ export default defineMessages(
           modelsDescription: 'Provider and model of each agent. Empty uses the provider default.',
           inUse: 'In use: {model}',
           agents: {
-            general: 'Context, summary and other agents',
+            general: 'General: light, standard and research tiers',
             review: 'Lineup review',
             channels: 'Where to Watch: channels',
             matchChannel: 'Where to Watch: match channel',
             rights: 'Where to Watch: rights',
+            context: 'Match context and recap',
+            curator: 'Curation',
+            f1: 'Formula 1: bios and profiles',
+            wtw: 'Where to Watch: round allocation',
+            lineups: 'Operator lineups and offers',
           },
         },
       },
@@ -3713,6 +3959,47 @@ export default defineMessages(
           description: 'Used by the API to alert when live data falls behind.',
           unit: 's',
         },
+        AI_JOB_WTW_RUN_LIMIT: {
+          label: 'Where to Watch: fixtures per run',
+          description: 'How many fixtures Where to Watch checks in each run of the job.',
+        },
+        AI_JOB_WTW_RUN_CALLS: {
+          label: 'Where to Watch: AI searches per run',
+          description: 'Cap on model calls in each run of the Where to Watch job.',
+        },
+        AI_JOB_WTW_CHANNEL_CALLS: {
+          label: 'Fixture channel: AI searches per run',
+          description: 'Cap on model calls in each run of the channel search from the round schedule.',
+        },
+        AI_JOB_WTW_RIGHTS_CALLS: {
+          label: 'Broadcast rights: searches per run',
+          description: 'Cap on rights searches per competition in each run (twice a day).',
+        },
+        AI_JOB_REVIEW_MAX: {
+          label: 'Semantic review: suggestions per run',
+          description: 'How many edit suggestions the AI decides in each run.',
+        },
+        AI_JOB_LINEUPS_REVISIT_DAYS: {
+          label: 'Channel lineup: revisit after',
+          description: 'Minimum age of what was seen to enter the weekly revisit.',
+          unit: 'days',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX: {
+          label: 'Channel lineup: AI calls in the revisit',
+          description: 'Cap on model calls in each weekly revisit.',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+          label: 'Channel lineup: pages in the revisit',
+          description: 'Pages fetched in each weekly revisit; the rest waits for the next week.',
+        },
+        AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+          label: 'Official plan page: pages per run',
+          description: 'Plan pages read in each daily run (no AI, 25-day cache).',
+        },
+        AI_JOB_CHANNEL_LISTS_MAX: {
+          label: 'Client channel lists: lists per run',
+          description: 'How many pending lists the AI checks in each run.',
+        },
         CHANGE_FEED_RETENTION_DAYS: {
           label: 'Change feed retention',
           description: 'How many days changes stay in the feed before cleanup.',
@@ -3835,6 +4122,52 @@ export default defineMessages(
         AI_CHANNELS_MODEL: {
           label: 'Channel list model',
           description: "Model of the channel list AI. Empty uses the chosen provider's default.",
+        },
+        AI_CONTEXT_PROVIDER: {
+          label: 'Context and recap AI',
+          description:
+            'AI that writes the pre-match scenario and the recap. Empty follows the general AI (AI_PROVIDER).',
+        },
+        AI_CONTEXT_MODEL: {
+          label: 'Context and recap model',
+          description: 'Standard-tier model for context and recap. Empty uses the chosen provider’s default.',
+        },
+        AI_CURATOR_PROVIDER: {
+          label: 'Curation AI',
+          description:
+            'AI that researches with sources for curation. Only providers with web search. Empty follows the general AI.',
+        },
+        AI_CURATOR_MODEL: {
+          label: 'Curation model',
+          description: 'Research-tier model for curation. Empty uses the chosen provider’s default.',
+        },
+        AI_F1_PROVIDER: {
+          label: 'Formula 1 AI',
+          description:
+            'AI for driver bios and profiles (research with sources). Only providers with web search. Empty follows the general AI.',
+        },
+        AI_F1_MODEL: {
+          label: 'Formula 1 model',
+          description: 'Research-tier model for bios and profiles. Empty uses the chosen provider’s default.',
+        },
+        AI_WTW_PROVIDER: {
+          label: 'Round allocation AI',
+          description:
+            'AI for Where to Watch round allocation. Only providers with web search. Empty follows the general AI.',
+        },
+        AI_WTW_MODEL: {
+          label: 'Round allocation model',
+          description: 'Research-tier model for allocation. Empty uses the chosen provider’s default.',
+        },
+        AI_LINEUPS_PROVIDER: {
+          label: 'Lineups and offers AI',
+          description:
+            'AI that researches operator lineups and plans. Only providers with web search. Empty follows the season rights AI.',
+        },
+        AI_LINEUPS_MODEL: {
+          label: 'Lineups and offers model',
+          description:
+            'Research-tier model for lineups. Empty follows the rights model or the provider’s default.',
         },
         WTW_MARKETS: {
           label: 'Active markets',
@@ -4108,6 +4441,51 @@ export default defineMessages(
           description:
             'Provider that reads the meaning of the question to find the right part of the docs. Automatic uses the first one with a Cosmos key (OpenAI, then Gemini); off, the assistant searches by words only.',
         },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Assistant questions per person per minute',
+          description:
+            'How many questions each person can ask Cosmos AI in a minute. Past that, the assistant asks them to wait.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Assistant questions per client per minute',
+          description: "All of a client's people combined, in a minute.",
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for the assistant (%)',
+          description: 'How much of the Cosmos AI daily ceiling one client can spend alone on the assistant.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Brandbook reads per person per hour',
+          description: 'How many brand manuals each person can have read in an hour.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Brandbook reads per client per hour',
+          description: "All of a client's people combined, in an hour.",
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Reads without a theme per client per day',
+          description:
+            'Files that were not a brand manual: Galaxie pays for the read, so the number stays low.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Share of the daily ceiling for brandbooks (%)',
+          description:
+            'How much of the Cosmos AI daily ceiling one client can spend alone reading brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Cosmos tasks per person per minute',
+          description:
+            'Single-call requests (build a widget, connect an integration, ask about the data…) per person in a minute, for each function.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Cost estimates per person per minute',
+          description:
+            'The assistant\'s "about N credits", recalculated at each typing pause. It does not call the provider.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Moderation tests per person per minute',
+          description: 'Moderation\'s "test with a message". Each test calls the model and spends credits.',
+        },
         COSMOS_TRIAL_DAYS: {
           label: 'Trial credits validity',
           description: 'How many days until the Cosmos AI trial credits expire.',
@@ -4159,6 +4537,7 @@ export default defineMessages(
             "The Galaxie site and app tenants, the only ones that get Galaxie's affiliate code. Empty, no tenant gets it. Ids separated by commas.",
         },
         FAN_TOKEN_SECRET: { label: 'Fan token secret (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Guardian email key (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: room opening',
           description:
@@ -4341,6 +4720,7 @@ export default defineMessages(
         secondAppeal: 'Segunda apelación',
         terms: 'Términos y políticas',
         crests: 'Escudos y logos',
+        corrections: 'Correcciones de partidos',
         mirror: 'Espejo de api-sports',
         modules: 'Módulos por deporte',
         provider: 'Proveedor y cuota',
@@ -5317,6 +5697,48 @@ export default defineMessages(
       },
       schedulePrefix: 'Agenda: {job}',
       tasks: {
+        types: {
+          'example.echo': {
+            label: 'Ejemplo de la cola',
+            description:
+              'Devuelve el mensaje en lotes y guarda el checkpoint en cada uno. No cambia ningún dato.',
+          },
+          'assets.import': {
+            label: 'Importar acervo de escudos',
+            description:
+              'Importa el acervo de escudos de un paquete en S3: vincula los escudos del manifiesto a los equipos y competencias y desvincula los que salieron. En lotes por país.',
+          },
+          'assets.mirror': {
+            label: 'Espejar medios',
+            description:
+              'Espeja en S3 los logos, banderas y fotos que faltan (CDN de medios; no gasta cuota de la API), retomando desde el cursor por tipo de asset.',
+          },
+          'load.historical': {
+            label: 'Carga histórica',
+            description:
+              'Carga histórica del fútbol: temporadas, detalles, personas y perfiles, en lotes por liga. Gasta cuota; cuando se agota la cuota del día, vuelve a la cola para el día siguiente.',
+          },
+          'backfill.normalize': {
+            label: 'Reprocesar el raw',
+            description:
+              'Reprocesa el raw del fútbol hacia el core (normalización completa), un endpoint por lote. No llama al proveedor.',
+          },
+          'backfill.standings': {
+            label: 'Recalcular tablas',
+            description:
+              'Recalcula las tablas a partir de los resultados del core, en lotes de temporadas. No llama al proveedor.',
+          },
+          'tenant.verify_domain': {
+            label: 'Verificar dominio',
+            description:
+              'Revisa el registro TXT _galaxie-verify.<host> de un dominio de la marca y lo marca como verificado cuando el valor coincide.',
+          },
+          'tenant.lifecycle': {
+            label: 'Ciclo de vida de los clientes',
+            description:
+              'Trials vencidos, morosidad y suspensión de los clientes, y la reverificación diaria de los dominios verificados. No borra nada.',
+          },
+        },
         title: 'Tareas',
         description:
           'Trabajo puntual y largo en la cola (cargas, backfill, acervo, espejo), retomado desde el checkpoint si el contenedor cae. Lo que borra, reemplaza o revincula datos corre primero como vista previa; la ejecución real sale de la aprobación de un admin.',
@@ -5595,6 +6017,15 @@ export default defineMessages(
           budgetTitle: 'Presupuesto de la IA interna',
           today: 'Hoy, {day}',
           rulerMarks: 'Marcas de referencia',
+          pricingTitle: 'Tabla de precios',
+          pricingChecked: 'Revisada el',
+          pricingOk: 'Sin avisos: precios revisados hace menos de 60 días y sin cambios en los próximos 30.',
+          pricingStale:
+            'Precios de {provider} revisados hace {days} días ({date}): revisa la página oficial y actualiza config/ai-pricing.yaml.',
+          pricingChange:
+            '{model} cambia de precio el {date} (en {days} días): US$ {input}/{output} por 1 millón de tokens. Entra solo ese día.',
+          pricingUnpriced:
+            '{model} está en uso sin precio propio: el tope usa el precio más caro del proveedor. Agrega el precio en AI_MODEL_PRICES.',
           spendTitle: 'Gasto del día',
           capBadge: 'tope US$ {cap}',
           noCap: 'sin tope',
@@ -5611,11 +6042,16 @@ export default defineMessages(
             'Proveedor y modelo de cada agente. Vacío usa el valor por defecto del proveedor.',
           inUse: 'En uso: {model}',
           agents: {
-            general: 'Contexto, resumen y demás agentes',
+            general: 'General: niveles ligero, estándar e investigación',
             review: 'Revisión de grillas',
             channels: 'Dónde ver: canales',
             matchChannel: 'Dónde ver: canal del partido',
             rights: 'Dónde ver: derechos',
+            context: 'Contexto y resumen de los partidos',
+            curator: 'Curaduría',
+            f1: 'Fórmula 1: biografías y perfiles',
+            wtw: 'Dónde ver: asignación por jornada',
+            lineups: 'Grillas y ofertas de las operadoras',
           },
         },
       },
@@ -5830,6 +6266,48 @@ export default defineMessages(
           description: 'La API lo usa para alertar cuando el dato en vivo se atrasa.',
           unit: 's',
         },
+        AI_JOB_WTW_RUN_LIMIT: {
+          label: 'Dónde ver: partidos por ejecución',
+          description: 'Cuántos partidos revisa Dónde ver en cada ejecución del job.',
+        },
+        AI_JOB_WTW_RUN_CALLS: {
+          label: 'Dónde ver: búsquedas de IA por ejecución',
+          description: 'Tope de llamadas al modelo en cada ejecución del job de Dónde ver.',
+        },
+        AI_JOB_WTW_CHANNEL_CALLS: {
+          label: 'Canal del partido: búsquedas de IA por ejecución',
+          description:
+            'Tope de llamadas al modelo en cada ejecución de la búsqueda del canal por la programación.',
+        },
+        AI_JOB_WTW_RIGHTS_CALLS: {
+          label: 'Derechos de transmisión: búsquedas por ejecución',
+          description: 'Tope de búsquedas de derechos por competición en cada ejecución (dos por día).',
+        },
+        AI_JOB_REVIEW_MAX: {
+          label: 'Revisión semántica: sugerencias por ejecución',
+          description: 'Cuántas sugerencias de edición decide la IA en cada ejecución.',
+        },
+        AI_JOB_LINEUPS_REVISIT_DAYS: {
+          label: 'Grilla de canales: revisitar después de',
+          description: 'Antigüedad mínima de lo visto para entrar en la revisita semanal.',
+          unit: 'días',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX: {
+          label: 'Grilla de canales: llamadas de IA en la revisita',
+          description: 'Tope de llamadas al modelo en cada revisita semanal.',
+        },
+        AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
+          label: 'Grilla de canales: páginas en la revisita',
+          description: 'Páginas buscadas en cada revisita semanal; el resto queda para la semana siguiente.',
+        },
+        AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
+          label: 'Página oficial del plan: páginas por ejecución',
+          description: 'Páginas de planes leídas en cada ejecución diaria (sin IA, con caché de 25 días).',
+        },
+        AI_JOB_CHANNEL_LISTS_MAX: {
+          label: 'Listas de canales del cliente: listas por ejecución',
+          description: 'Cuántas listas pendientes revisa la IA en cada ejecución.',
+        },
         CHANGE_FEED_RETENTION_DAYS: {
           label: 'Retención del feed de cambios',
           description: 'Cuántos días quedan los cambios en el feed antes de la limpieza.',
@@ -5953,6 +6431,56 @@ export default defineMessages(
           label: 'Modelo de la lista de canales',
           description:
             'Modelo de la IA de la lista de canales. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_CONTEXT_PROVIDER: {
+          label: 'IA del contexto y resumen',
+          description:
+            'IA que escribe el escenario previo y el resumen. Vacío sigue la IA general (AI_PROVIDER).',
+        },
+        AI_CONTEXT_MODEL: {
+          label: 'Modelo del contexto y resumen',
+          description:
+            'Modelo del nivel estándar para contexto y resumen. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_CURATOR_PROVIDER: {
+          label: 'IA de la curaduría',
+          description:
+            'IA que investiga con fuentes en la curaduría. Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_CURATOR_MODEL: {
+          label: 'Modelo de la curaduría',
+          description:
+            'Modelo del nivel de investigación de la curaduría. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_F1_PROVIDER: {
+          label: 'IA de Fórmula 1',
+          description:
+            'IA de biografías y perfiles de pilotos (investigación con fuentes). Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_F1_MODEL: {
+          label: 'Modelo de Fórmula 1',
+          description:
+            'Modelo del nivel de investigación de biografías y perfiles. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_WTW_PROVIDER: {
+          label: 'IA de la asignación por jornada',
+          description:
+            'IA de la asignación por jornada de Dónde ver. Solo proveedores con búsqueda web. Vacío sigue la IA general.',
+        },
+        AI_WTW_MODEL: {
+          label: 'Modelo de la asignación por jornada',
+          description:
+            'Modelo del nivel de investigación de la asignación. Vacío usa el predeterminado del proveedor elegido.',
+        },
+        AI_LINEUPS_PROVIDER: {
+          label: 'IA de grillas y ofertas',
+          description:
+            'IA que investiga las grillas y planes de las operadoras. Solo proveedores con búsqueda web. Vacío sigue la IA de derechos por temporada.',
+        },
+        AI_LINEUPS_MODEL: {
+          label: 'Modelo de grillas y ofertas',
+          description:
+            'Modelo del nivel de investigación de las grillas. Vacío sigue el modelo de derechos o el predeterminado del proveedor.',
         },
         WTW_MARKETS: {
           label: 'Mercados activos',
@@ -6229,6 +6757,51 @@ export default defineMessages(
           description:
             'Proveedor que lee el sentido de la pregunta para encontrar la parte correcta de la documentación. Automático usa el primero con clave de Cosmos (OpenAI, luego Gemini); apagado, el asistente busca solo por palabras.',
         },
+        COSMOS_ASK_USER_PER_MINUTE: {
+          label: 'Preguntas al asistente por persona por minuto',
+          description:
+            'Cuántas preguntas hace cada persona a Cosmos AI en un minuto. Pasado eso, el asistente pide esperar.',
+        },
+        COSMOS_ASK_TENANT_PER_MINUTE: {
+          label: 'Preguntas al asistente por cliente por minuto',
+          description: 'Suma de todas las personas de un cliente en un minuto.',
+        },
+        COSMOS_ASK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en el asistente (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente en el asistente.',
+        },
+        COSMOS_BRANDBOOK_USER_PER_HOUR: {
+          label: 'Lecturas de brandbook por persona por hora',
+          description: 'Cuántos manuales de marca manda leer cada persona en una hora.',
+        },
+        COSMOS_BRANDBOOK_TENANT_PER_HOUR: {
+          label: 'Lecturas de brandbook por cliente por hora',
+          description: 'Suma de todas las personas de un cliente en una hora.',
+        },
+        COSMOS_BRANDBOOK_WAIVED_PER_DAY: {
+          label: 'Lecturas sin tema por cliente por día',
+          description:
+            'Archivos que no eran un manual de marca: Galaxie paga la lectura, así que el número queda bajo.',
+        },
+        COSMOS_BRANDBOOK_TENANT_DAILY_PERCENT: {
+          label: 'Parte del tope del día en brandbooks (%)',
+          description: 'Cuánto del tope diario de Cosmos AI puede gastar solo un cliente leyendo brandbooks.',
+        },
+        COSMOS_TASK_USER_PER_MINUTE: {
+          label: 'Tareas de Cosmos por persona por minuto',
+          description:
+            'Pedidos de una llamada (armar widget, conectar integración, preguntar sobre los datos…) por persona en un minuto, en cada función.',
+        },
+        COSMOS_ESTIMATES_PER_MINUTE: {
+          label: 'Estimaciones de costo por persona por minuto',
+          description:
+            'El "cerca de N créditos" del asistente, recalculado en cada pausa al escribir. No llama al proveedor.',
+        },
+        COSMOS_PREVIEWS_PER_MINUTE: {
+          label: 'Pruebas de moderación por persona por minuto',
+          description:
+            'El "probar con un mensaje" de la moderación. Cada prueba llama al modelo y gasta créditos.',
+        },
         COSMOS_TRIAL_DAYS: {
           label: 'Vigencia de los créditos de prueba',
           description: 'En cuántos días vencen los créditos de prueba de Cosmos AI.',
@@ -6280,6 +6853,7 @@ export default defineMessages(
             'Los tenants del sitio y de la app Galaxie, los únicos que reciben el código de afiliado de Galaxie. Vacío, ningún tenant lo recibe. Ids separados por comas.',
         },
         FAN_TOKEN_SECRET: { label: 'Secreto del token del hincha (.env)' },
+        GUARDIAN_CONTACT_KEY: { label: 'Clave del correo del representante (.env)' },
         CHAT_ROOM_OPEN_BEFORE_MINUTES: {
           label: 'Chat: apertura de la sala',
           description:

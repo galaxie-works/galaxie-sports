@@ -24,16 +24,24 @@ import {
 } from './engage/presence-routes.js';
 import { moderationRoutes } from './engage/moderation-routes.js';
 import { chatRoutes } from './chat/routes.js';
+import { RedisChatRoomStats } from './chat/room-stats.js';
+import { chatSponsorRoutes } from './chat/sponsor-routes.js';
 import { communityFeedRoutes, startCommunityPurge } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
-import { ChatHub } from './chat/hub.js';
+import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
+import { startCampaignSweep } from './game/campaigns.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
+import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { glossarySlang } from './chat/cosmos-context.js';
+import { loadGlossary } from '@galaxie/knowledge';
+import { clocksFor } from './engage/moderation-routes.js';
 import { RedisBotGuard } from './chat/bot.js';
 import { MemoryReactionCounter, RedisReactionCounter } from './chat/reactions.js';
 import type { ChatStreamOptions } from './chat/stream.js';
@@ -96,6 +104,7 @@ import {
   ageVerificationWebhookRoutes,
   type AgeVerificationConfig,
 } from './age-verification/routes.js';
+import { guardianConfigFromEnv, guardianRoutes, type GuardianConfig } from './guardian/routes.js';
 import { internalShopRoutes } from './routes/internal/shop.js';
 import { galaxieShopTenants, shopRoutes } from './routes/v1/shop.js';
 import { ShopClickRecorder, shopClickRoutes } from './shop/clicks.js';
@@ -129,6 +138,12 @@ import {
 
 export interface ServerOptions {
   db?: Database;
+  /**
+   * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
+   * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
+   * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
+   */
+  backgroundSweeps?: boolean;
   /** Valkey/Redis: cache de respostas e rate limit compartilhados. Sem ele, usa memória. */
   redis?: Redis;
   /** Prefixo das chaves no Valkey (permite isolar ambientes/testes). Padrão `gs:`. */
@@ -251,6 +266,8 @@ export interface ServerOptions {
   billingStripe?: { webhookSecret?: string; secretKey?: string; fetchImpl?: typeof fetch };
   /** Verificação de idade da Galaxie (#1109); padrão: DIDIT_API_KEY, DIDIT_WORKFLOW_ID e DIDIT_WEBHOOK_SECRET. */
   ageVerification?: AgeVerificationConfig;
+  /** Autorização do responsável pelo fluxo da Galaxie (#1108); padrão: GUARDIAN_CONTACT_KEY, SMTP_* e GUARDIAN_PAGE_URL. */
+  guardian?: GuardianConfig;
 }
 
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
@@ -468,6 +485,19 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     : new MemoryReactionCounter();
   app.addHook('onReady', () => chatHub.start());
   app.addHook('onClose', () => chatHub.stop());
+  // enquete ao vivo na Sala do Jogo (#984): aviso do Postgres e resultado agregado por segundo
+  const roomPolls = options.db
+    ? new RoomPollFeed({
+        db: options.db,
+        hub: chatHub,
+        logger: app.log,
+        ...(options.now ? { now: options.now } : {}),
+      })
+    : undefined;
+  if (roomPolls) {
+    app.addHook('onReady', () => roomPolls.start());
+    app.addHook('onClose', () => roomPolls.stop());
+  }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
     publishable,
@@ -688,6 +718,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: ageVerificationConfig,
       now: options.now,
     });
+    await guardianRoutes(instance, {
+      db: options.db,
+      config: options.guardian ?? guardianConfigFromEnv(),
+      limiter,
+      invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      ageVerification: ageVerificationConfig,
+      now: options.now,
+    });
     await presenceRoutes(instance, {
       db: options.db,
       counter: options.redis ? new RedisPresenceCounter(options.redis, prefix) : new MemoryPresenceCounter(),
@@ -700,10 +738,34 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       const stopModerationPurge = startModerationPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopModerationPurge());
     }
-    await moderationRoutes(instance, { db: options.db, now: options.now, gate: fanAgeGate });
+    // Cosmos da sala do chat (#981): só age no cliente com a função de moderação ligada para o chat
+    const chatDb = options.db;
+    const chatCosmos = chatDb
+      ? new ChatCosmos(chatDb, {
+          clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at),
+          onRemoved: (t, fixtureId, id) => chatHub.broadcast(removedRoomKey(t, fixtureId), { id }),
+          // gírias de torcida do idioma (glossário da base semântica) no contexto da sala (#981, parte 2)
+          slang: glossarySlang(() =>
+            loadGlossary(...(options.semantic?.knowledgeDir ? [options.semantic.knowledgeDir] : [])).then(
+              (terms) =>
+                terms.map((t) => ({ term: t.entry.term, locale: t.locale, category: t.entry.category })),
+            ),
+          ),
+        })
+      : undefined;
+    if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    await moderationRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      gate: fanAgeGate,
+      ...(chatCosmos
+        ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+    });
     await chatRoutes(instance, {
       db: options.db,
       now: options.now,
+      cosmos: chatCosmos,
       hub: chatHub,
       peak: chatPeak,
       reactions: chatReactions,
@@ -712,12 +774,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // detecção de robô (#1290), no mesmo Valkey
       ...(options.redis ? { bot: new RedisBotGuard(options.redis, prefix) } : {}),
       stream: options.chat?.stream,
+      // pico por sala (#987) no mesmo Valkey; o pico do mês vai para a medição do módulo
+      ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
+      usage: () => app.moduleUsage,
+      polls: roomPolls,
     });
+    // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
+    await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
     await gameRoutes(instance, { db: options.db, now: options.now });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, { db: options.db, now: options.now });
-    await communityPollRoutes(instance, { db: options.db, now: options.now });
+    await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -841,12 +909,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (options.db) {
     const scorer = new GameScorer(options.db, { logger: app.log });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
-    const stopSweep = startGameSweep(scorer, app.log);
+    const sweeps = options.backgroundSweeps ?? process.env.BACKGROUND_SWEEPS !== 'off';
+    if (!sweeps) app.log.warn('gamificação: varreduras em segundo plano desligadas (BACKGROUND_SWEEPS=off)');
+    const off = () => {};
+    const stopSweep = sweeps ? startGameSweep(scorer, app.log) : off;
     // antifraude (#934): os alertas para revisão humana, a cada 15 min
-    const stopFraud = startFraudSweep(options.db, app.log);
+    const stopFraud = sweeps ? startFraudSweep(options.db, app.log) : off;
+    // Campanhas (#941, #945): fecha o Ranking e atribui os Prêmios no fim do período, a cada 10 min
+    const stopCampaigns = sweeps ? startCampaignSweep(options.db, app.log) : off;
     app.addHook('onClose', async () => {
       stopSweep();
       stopFraud();
+      stopCampaigns();
     });
   }
 
