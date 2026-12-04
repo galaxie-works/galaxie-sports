@@ -215,6 +215,7 @@ export const setPrivacyUrl = withStaffAudit(
     const t = await texts();
     const r = await tenantOrError('keys.manage');
     if ('error' in r) return { ok: false, error: r.error };
+    if (typeof url !== 'string') return { ok: false, error: t.errors.privacyUrl };
     const value = url.trim() ? normalizePrivacyUrl(url) : null;
     if (url.trim() && !value) return { ok: false, error: t.errors.privacyUrl };
     await setTenantPrivacyUrl(builderDb(), r.tenant.id, value);

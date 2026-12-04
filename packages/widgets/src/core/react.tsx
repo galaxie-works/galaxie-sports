@@ -778,7 +778,9 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
         <li>
           {t.noticeOptional}
           {/* a frase do documento só com o caminho do documento ligado (#1842) */}
-          {methods.includes('document') ? ` ${t.noticeDocument}` : ''} {t.noticeWithout}
+          {methods.includes('document') ? ` ${t.noticeDocument}` : ''}
+          {/* só é verdade quando o Perfil ainda lê sem verificar: o portão pode barrar até a leitura */}
+          {fan.can('read') ? ` ${t.noticeWithout}` : ''}
         </li>
         {privacyUrl ? (
           <li>
