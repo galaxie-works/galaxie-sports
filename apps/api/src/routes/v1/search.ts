@@ -1,3 +1,4 @@
+import { competitionScope, filterSearchHits } from '../../data-coverage/scope.js';
 import { sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -563,6 +564,8 @@ export async function searchRoutes(app: FastifyInstance, ctx: AppContext): Promi
     const locale = localeOf(request, query);
     const scope = sportScope(request, query.sport);
     const sports = query.sport ? [query.sport] : scope;
+    // cobertura por pacotes (#1763): o que está fora some do resultado
+    const covered = await competitionScope(request);
     const types: readonly SearchType[] = query.types?.length ? query.types : SEARCH_TYPES;
     const term = fold(query.q);
     reply.header('content-language', locale);
@@ -591,8 +594,9 @@ export async function searchRoutes(app: FastifyInstance, ctx: AppContext): Promi
             ...teamHits.filter((h): h is Hit => !!h).slice(0, query.limit),
           ];
           // nada dos dois lados: o termo segue como busca comum (um nome com " x " no meio, por exemplo)
-          if (ranked.length) {
-            const body: SearchResponse = { q: query.q, data: ranked.map((h) => h.result) };
+          const visible = await filterSearchHits(db, ranked, covered);
+          if (visible.length) {
+            const body: SearchResponse = { q: query.q, data: visible.map((h) => h.result) };
             return { body, tags: ['participant', 'team_profile', 'event'] };
           }
         }
@@ -606,10 +610,17 @@ export async function searchRoutes(app: FastifyInstance, ctx: AppContext): Promi
         const eventHits = want('event')
           ? await events(db, { teams: teamHits }, locale, sports, ctx.now())
           : [];
+        const [teamsIn, competitionsIn, eventsIn] = covered
+          ? await Promise.all([
+              filterSearchHits(db, want('team') ? teamHits : [], covered),
+              filterSearchHits(db, competitionHits, covered),
+              filterSearchHits(db, eventHits, covered),
+            ])
+          : [want('team') ? teamHits : [], competitionHits, eventHits];
         const byType: Record<SearchType, Hit[]> = {
-          team: want('team') ? teamHits : [],
-          competition: competitionHits,
-          event: eventHits,
+          team: teamsIn,
+          competition: competitionsIn,
+          event: eventsIn,
           person: personHits,
           venue: venueHits,
           country: countryHits,

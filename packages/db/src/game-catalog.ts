@@ -68,7 +68,9 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.competition.id': 'core.event.competition_id',
   'event.competition.type': 'core.competition.type (por core.event.competition_id)',
   'event.competition.country': 'core.competition.country_code (por core.event.competition_id)',
+  'event.competition.name': 'core.competition.name (where.gender e where.format, #1703)',
   'event.stage.kind': 'core.stage.kind (por core.event.stage_id)',
+  'event.stage.name': 'core.stage.name (por core.event.stage_id; no MMA, o nome do card, #1703)',
   'event.stage.round': 'core.stage.provider_label / football_fixture.round (número da rodada)',
   'event.season': 'core.season (por core.event.season_id)',
   'event.starts_at': 'core.event.starts_at',
@@ -111,9 +113,16 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'race.detail.results.grid': "core.sport_event_detail.detail -> results[].grid (kind = 'race')",
   'race.detail.results.pits': "core.sport_event_detail.detail -> results[].pits (kind = 'race')",
   'race.detail.startinggrid.grid': "core.sport_event_detail.detail -> startinggrid[].grid (kind = 'race')",
+  'race.summary.type': "core.sport_event_detail.summary -> type (kind = 'race'; sessão do GP, #1679)",
   'fight.detail.result.won_type': "core.sport_event_detail.detail -> result.won_type (kind = 'fight')",
   'fight.detail.result.round': "core.sport_event_detail.detail -> result.round (kind = 'fight')",
   'fight.detail.result.minute': "core.sport_event_detail.detail -> result.minute (kind = 'fight')",
+  'fight.summary.is_main':
+    "core.sport_event_detail.summary -> is_main (kind = 'fight'; card principal, #1703)",
+  'fight.summary.fighters':
+    "core.sport_event_detail.summary -> fighters.first/second.name (kind = 'fight'; luta principal, #1703)",
+  'fight.summary.category':
+    "core.sport_event_detail.summary -> category (kind = 'fight'; luta de cinturão, #1703)",
   'fan.presence': 'fan.presence_window (started_at..last_seen_at por jogo)',
   'fan.prediction': 'game.prediction (kind, final_points, full_hit no fechamento)',
   'fan.favorite_team_id': 'fan.profile.favorite_team_id',
@@ -165,7 +174,17 @@ const WHERE_KEYS: ReadonlySet<string> = new Set([
   'local_hour',
   'weekday',
   'competition',
+  'session',
+  'gender',
+  'format',
 ]);
+
+/** Valores de `where.session` (#1679), `where.gender` e `where.format` (#1703), como no `where.ts` do motor. */
+const WHERE_ENUMS: Readonly<Record<string, ReadonlySet<string>>> = {
+  session: new Set(['practice', 'qualifying', 'sprint_qualifying', 'sprint', 'race']),
+  gender: new Set(['women', 'men']),
+  format: new Set(['sevens', 'fifteens']),
+};
 
 const WHERE_WEEKDAYS: ReadonlySet<string> = new Set(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
 const WHERE_HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -178,6 +197,8 @@ const whereValueOk = (k: string, v: unknown): boolean => {
   if (k === 'competition') return whereStrings(v) && v.length > 0 && v.every((id) => WHERE_UUID.test(id));
   if (k === 'weekday') return whereStrings(v) && v.every((d) => WHERE_WEEKDAYS.has(d));
   if (k === 'derby' || k === 'favorite_playing') return v === true;
+  const allowed = WHERE_ENUMS[k];
+  if (allowed) return whereStrings(v) && v.length > 0 && v.every((x) => allowed.has(x));
   if (k === 'local_hour') {
     const h = v as { from?: unknown; to?: unknown } | null;
     return (

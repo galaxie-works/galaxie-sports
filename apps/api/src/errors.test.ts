@@ -21,6 +21,7 @@ const SAMPLES: Record<keyof typeof problems, ProblemError[]> = {
   moduleNotInPlan: [problems.moduleNotInPlan('core_data')],
   sportNotInPlan: [problems.sportNotInPlan('formula-1')],
   marketNotInPlan: [problems.marketNotInPlan('AR')],
+  competitionNotInPlan: [problems.competitionNotInPlan('primeira-liga')],
   originNotAllowed: [problems.originNotAllowed('https://example.com'), problems.originNotAllowed(undefined)],
   publishableKeyNotAllowed: [problems.publishableKeyNotAllowed()],
   fanAgeRestricted: [problems.fanAgeRestricted('detail')],

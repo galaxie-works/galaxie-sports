@@ -361,6 +361,25 @@ describe('chat ao vivo: enquete (#984)', () => {
   });
 });
 
+describe('chat ao vivo: destaque do anfitrião (#968)', () => {
+  const highlight = (id: string, body: string, minute: number | null = 63) => ({
+    id,
+    body,
+    host_label: 'Clube X',
+    minute,
+    created_at: '2026-06-14T20:03:12.000Z',
+  });
+
+  it('o mais novo fica no topo, com o selo, o nome da marca e o minuto do jogo', async () => {
+    const stream = `event: chat.highlights\ndata: ${JSON.stringify({ highlights: [highlight('h2', 'Gol! Quem foi o melhor?'), highlight('h1', 'Bem-vindos')], snapshot: true })}\n\n`;
+    const { fetchImpl } = api({ stream });
+    setup(fetchImpl, { token: null });
+    expect(await screen.findByText('Gol! Quem foi o melhor?')).toBeTruthy();
+    expect(screen.getByText(`${T.host} · Clube X · 63'`)).toBeTruthy();
+    expect(screen.queryByText('Bem-vindos')).toBeNull();
+  });
+});
+
 describe('chat ao vivo: enquete, recusas e voto anterior (#984)', () => {
   const opened = `event: chat.polls\ndata: ${JSON.stringify({ polls: [poll()], snapshot: true })}\n\n`;
   const clickVote = async (option: string) => {

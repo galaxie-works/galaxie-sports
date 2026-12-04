@@ -2829,6 +2829,8 @@ export interface WidgetTexts {
     sponsoredBy: string;
     /** Selo da mensagem fixada do patrocinador. */
     sponsorMessage: string;
+    /** Selo do destaque do anfitrião da sala (#968). */
+    host: string;
     /** Mensagem retida pela moderação: só o autor vê. */
     onlyYou: string;
     /** Denúncia de mensagem (#971, #957). */
@@ -3672,6 +3674,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       pinned: 'Fixada',
       sponsoredBy: 'Patrocínio',
       sponsorMessage: 'Mensagem do patrocinador',
+      host: 'Anfitrião',
       onlyYou: 'Só você vê esta mensagem',
       report: 'Denunciar',
       reportLabel: 'Denunciar a mensagem de {name}',
@@ -4521,6 +4524,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       pinned: 'Fijado',
       sponsoredBy: 'Patrocinio',
       sponsorMessage: 'Mensaje del patrocinador',
+      host: 'Anfitrión',
       onlyYou: 'Solo tú ves este mensaje',
       report: 'Denunciar',
       reportLabel: 'Denunciar el mensaje de {name}',
@@ -5363,6 +5367,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       pinned: 'Pinned',
       sponsoredBy: 'Sponsored by',
       sponsorMessage: 'Sponsor message',
+      host: 'Host',
       onlyYou: 'Only you can see this message',
       report: 'Report',
       reportLabel: 'Report the message from {name}',
@@ -6109,6 +6114,8 @@ export interface GsChatRoom {
   pinned?: GsChatMessage | null;
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
+  /** Destaques do anfitrião (#968), do mais novo ao mais antigo. */
+  highlights?: GsChatHighlight[];
   /** Feed cacheável da sala (#978): leitor sem login e TV releem por ele em vez do stream. */
   feed_url?: string;
 }
@@ -6129,8 +6136,19 @@ export interface GsChatFeed {
   removed?: string[];
   /** Enquetes da sala, sem o voto de ninguém: a lista troca (o `chat.polls` do stream). */
   polls?: GsChatPoll[];
+  /** Destaques do anfitrião (#968): a lista troca (o `chat.highlights` do stream). */
+  highlights?: GsChatHighlight[];
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
+}
+
+/** Destaque do anfitrião da sala (#968): recado da equipe do cliente, com o selo e o nome da marca. */
+export interface GsChatHighlight {
+  id: string;
+  body: string;
+  host_label: string;
+  minute: number | null;
+  created_at: string;
 }
 
 /** Onde o leitor do feed está: época e último lote aplicado. */

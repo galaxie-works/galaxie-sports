@@ -26,7 +26,7 @@ export function PricesTable({
   canEdit,
 }: {
   rows: PriceRowView[];
-  options: { plan: string[]; capacity: string[] };
+  options: { plan: string[]; capacity: string[]; addon: string[] };
   canEdit: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -34,7 +34,11 @@ export function PricesTable({
   const planName = (key: string) =>
     t.client.overview.plans[key as keyof typeof t.client.overview.plans] ?? key;
   const itemLabel = (kind: string, key: string) =>
-    kind === 'plan' ? `${T.plan} · ${planName(key)}` : `${T.capacity} · ${key}`;
+    kind === 'plan'
+      ? `${T.plan} · ${planName(key)}`
+      : kind === 'addon'
+        ? `${T.coverage} · ${key.replace(/^coverage\./, '')}`
+        : `${T.capacity} · ${key}`;
   const money = (minor: number, currency: string) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
       minor / 100,
@@ -43,6 +47,7 @@ export function PricesTable({
   const items = [
     ...options.plan.map((k) => ({ value: `plan:${k}`, label: itemLabel('plan', k) })),
     ...options.capacity.map((k) => ({ value: `capacity:${k}`, label: itemLabel('capacity', k) })),
+    ...options.addon.map((k) => ({ value: `addon:${k}`, label: itemLabel('addon', k) })),
   ];
   const currencies = PRICE_FORM_CURRENCIES.map((c) => ({ value: c, label: c.toUpperCase() }));
   const intervals = PRICE_FORM_INTERVALS.map((i) => ({ value: i, label: T[i] }));

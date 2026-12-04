@@ -54,6 +54,15 @@ export async function accountRoutes(app: FastifyInstance, opts: AccountRoutesOpt
         // os limites que valem (direitos, com os tetos do trial), não as colunas do tenant (F3, decisão 14)
         rateLimitPerMinute: ctx.rateLimitPerMinute,
         dailyRequestQuota: ctx.dailyRequestQuota ?? null,
+        // cobertura (#1763): null = vê todas as competições, como antes
+        coverage:
+          ctx.coverage && !ctx.coverage.all
+            ? {
+                packages: ctx.coverage.packages,
+                countries: ctx.coverage.countries,
+                competitions: ctx.coverage.competitions,
+              }
+            : null,
       },
       key: { ...key, effectiveModules: ctx.modules },
     };

@@ -208,6 +208,7 @@ Uma variável por imagem, sempre o `in-<hash>` da entrada dela no SHA publicado:
 | `TAG_API` | `api`, `webhooks`, `migrate`, `api-candidate` |
 | `TAG_DEMO` | `site`, `console`, `site-candidate`, `console-candidate` (antes da issue #546, `demo`) |
 | `TAG_INGESTOR` | `live`, `ingestor`, `agents`, `worker` |
+| `TAG_COMMUNITY` | `community` (App da Comunidade, #1780) |
 | `TAG_BACKUP` | `backup` (projeto `dados`; só por runbook) |
 | `TAG_PROMETHEUS` | `prometheus` (projeto `obs`) |
 | `TAG_GRAFANA` | `grafana` (projeto `obs`) |
@@ -272,6 +273,17 @@ Confira com `docker compose ps` que nenhum serviço ficou `Exited` e que as tags
 O deploy automático só conhece o `compose.yml` de apps. `gh workflow run deploy.yml -f project=obs` publica Prometheus e
 Grafana. Dados, só por runbook: [Dados e observabilidade](stack-dados-e-observabilidade.md). VPS ainda num projeto só: o deploy
 recusa ([transição](stack-em-tres-projetos.md)).
+
+### Site de docs (docs.galaxiesports.com)
+
+O site de docs não entra neste deploy: é o repositório `galaxie-works/galaxie-sports-docs`, com imagem própria
+(`ghcr.io/galaxie-works/galaxie-sports-docs:<sha>` e `:main`, a cada push na `main` de lá) e projeto Compose próprio na
+VPS, em `/docker/galaxie-docs/`. O `compose.yml` que roda na VPS está versionado em
+[`deploy/compose.yml`](https://github.com/galaxie-works/galaxie-sports-docs/blob/main/deploy/compose.yml) daquele
+repositório, com o modelo do `.env`; o README dele traz o passo a passo para atualizar a imagem com um login temporário
+no GHCR (até o CD automático, issue #2 de lá). Um deploy do monorepo não derruba as docs; só o `DOCS_SSO_SECRET` é
+compartilhado: trocou em `/docker/galaxie-sports/.env`, troque também em `/docker/galaxie-docs/.env` e recrie o
+contêiner das docs.
 
 ## Repositório público: o que não vaza
 

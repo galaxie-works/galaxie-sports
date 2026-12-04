@@ -28,6 +28,7 @@ import {
 export { CommunityPollError, createPoll } from './community-polls.js';
 // o Feed no console (#946)
 export {
+  contentUnderLegalHold,
   insertPost,
   listStaffFeed,
   pinPost,
