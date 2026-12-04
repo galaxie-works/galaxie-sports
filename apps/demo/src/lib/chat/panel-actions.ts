@@ -115,7 +115,9 @@ export const setMessageHiddenAction = withStaffAudit(
         ? await tx.execute(sql`
           update chat.message
              set visibility = 'hidden',
-                 flags = case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end
+                 -- tirada pela equipe: aprovar ou desfazer na fila não devolve (#1810)
+                 flags = case when visibility = 'shadow' then array_append(array_remove(flags, 'cosmos_hidden'), 'was_shadow')
+                              else array_remove(flags, 'cosmos_hidden') end
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility <> 'hidden'
           returning id`)
@@ -123,7 +125,9 @@ export const setMessageHiddenAction = withStaffAudit(
           update chat.message
              set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
                  -- devolvida pela equipe: a decisão atrasada da Cosmos (#981) não esconde de novo
-                 flags = array_append(array_remove(array_remove(flags, 'was_shadow'), 'restored'), 'restored')
+                 flags = array_append(
+                   array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'restored'),
+                   'restored')
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility = 'hidden'
              -- guarda legal (#1289): denunciada às autoridades não volta ao ar

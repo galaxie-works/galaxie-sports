@@ -211,7 +211,7 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
         author,
         open: true,
       });
-      await closeCase(db, {
+      const ok = await closeCase(db, {
         tenantId,
         caseId,
         status: 'dismissed',
@@ -220,6 +220,7 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
         note: null,
         clocks: clocks(),
       });
+      expect(ok).toBe(true);
     }
     expect((await chatRow(byStaff)).visibility).toBe('hidden');
     expect((await chatRow(held)).visibility).toBe('hidden');
@@ -313,7 +314,7 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
       author,
       open: true,
     });
-    await closeCase(db, {
+    const ok = await closeCase(db, {
       tenantId,
       caseId,
       status: 'dismissed',
@@ -322,10 +323,75 @@ describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () =>
       note: null,
       clocks: clocks(),
     });
+    expect(ok).toBe(true);
     expect(await contentRow('post', p.id)).toEqual({
       visibility: 'hidden',
       flags: [],
       moderated_by: 'user:outra',
+    });
+  });
+  it('abuso infantil: aprovar depois da denúncia às autoridades não devolve', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'hidden', ['cosmos_hidden']);
+    const caseId = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: true,
+    });
+    await pg`update engage.moderation_case set child_safety = true, authority_reported_at = now(), authority_reported_by = 'user:admin' where id = ${caseId}`;
+    const ok = await closeCase(db, {
+      tenantId,
+      caseId,
+      status: 'dismissed',
+      actor: mod,
+      reason: 'queue.approve',
+      note: null,
+      clocks: clocks(),
+    });
+    expect(ok).toBe(true);
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: ['cosmos_hidden'] });
+  });
+
+  it('aprovar antes de a Cosmos esconder marca o conteúdo como decisão da equipe', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'public', []);
+    const chatCase = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: true,
+    });
+    const p = await post(author, 'public', [], null);
+    const postCase = await cosmosCase({
+      module: 'communities',
+      targetType: 'post',
+      targetId: p.id,
+      author,
+      open: true,
+    });
+    for (const caseId of [chatCase, postCase])
+      expect(
+        await closeCase(db, {
+          tenantId,
+          caseId,
+          status: 'dismissed',
+          actor: mod,
+          reason: 'queue.approve',
+          note: null,
+          clocks: clocks(),
+        }),
+      ).toBe(true);
+    // a decisão atrasada da Cosmos olha restored (chat) e moderated_by (Comunidades) e não esconde
+    expect(await chatRow(id)).toEqual({ visibility: 'public', flags: ['restored'] });
+    expect(await contentRow('post', p.id)).toEqual({
+      visibility: 'public',
+      flags: [],
+      moderated_by: 'user:mod',
     });
   });
 });
