@@ -222,14 +222,7 @@ export function SportCard({
               {data.top_competitions.length ? <CompetitionLogos items={data.top_competitions} /> : null}
             </>
           )
-        ) : (
-          <div className="flex flex-col gap-1">
-            <span className="text-muted-foreground text-xs">{t.mirror}</span>
-            <code className="bg-muted text-muted-foreground w-fit rounded px-1.5 py-0.5 font-mono text-xs">
-              {`/mirror/${sport.slug}`}
-            </code>
-          </div>
-        )}
+        ) : null}
       </div>
     </Link>
   );

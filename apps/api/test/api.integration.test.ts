@@ -284,6 +284,8 @@ beforeAll(async () => {
     db,
     redis,
     keyPrefix,
+    // o espelho é só de uso interno (#1845); aqui ligado para testar a rota
+    mirrorRoute: true,
     assetsBaseUrl: ASSETS,
     cdnPurger: cdn,
     changeFeed: { pollIntervalMs: 250 },

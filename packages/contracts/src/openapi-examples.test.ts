@@ -10,7 +10,6 @@ import { buildOpenApiDocument, openApiPaths } from './openapi.js';
 const PENDING = new Set([
   'DELETE /v1/fans/me/guardian-consent',
   'DELETE /v1/posts/{postId}/like',
-  'GET /mirror/{sport}/{endpoint}',
   'GET /v1/achievements',
   'GET /v1/achievements/{achievementId}/earners',
   'GET /v1/campaigns',

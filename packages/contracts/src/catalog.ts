@@ -24,7 +24,7 @@ export const Sport = z
     mirror: z
       .string()
       .nullable()
-      .meta({ description: 'Compatibility mirror prefix, when available.', example: '/mirror/football' }),
+      .meta({ description: 'Deprecated: always null.', deprecated: true, example: null }),
   })
   .meta({ id: 'Sport' });
 export type Sport = z.infer<typeof Sport>;

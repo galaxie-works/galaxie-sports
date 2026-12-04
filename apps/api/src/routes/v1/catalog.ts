@@ -140,7 +140,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           slug: r.slug,
           name: pickText(r.name as Record<string, string>, locale, r.slug)!,
           competitions: Number(r.competitions),
-          mirror: MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
+          mirror: ctx.mirrorRoute && MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
         }));
         return { body: { data }, tags: ['sport', 'competition'] };
       },

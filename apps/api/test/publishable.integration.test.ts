@@ -97,6 +97,8 @@ beforeAll(async () => {
     redis,
     keyPrefix,
     usage: false,
+    // espelho ligado só para conferir que a chave publicável não entra nele (#1845)
+    mirrorRoute: true,
     // sem cache: revogação vale na hora (em produção, até 60 s); last_used_at a cada requisição
     authenticator: { cacheTtlMs: 0 },
     publishableAuthenticator: { cacheTtlMs: 0, touchIntervalMs: 0 },
