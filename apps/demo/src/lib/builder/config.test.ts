@@ -212,7 +212,7 @@ describe('widget salvo', () => {
     const stakes = parseWidgetInput({ ...base, kind: 'match_stakes', config: withSport('nba').config }, opts);
     expect(stakes.ok && stakes.value.config.defaults.sport).toBe('nba');
     expect(
-      parseWidgetInput({ ...base, kind: 'match_stakes', config: withSport('volleyball').config }, opts),
+      parseWidgetInput({ ...base, kind: 'match_stakes', config: withSport('afl').config }, opts),
     ).toEqual({
       ok: false,
       error: 'sport',
