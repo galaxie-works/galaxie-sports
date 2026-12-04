@@ -532,7 +532,8 @@ export async function communityFeedRoutes(
       const { c, post } = await memberPost(fan, postId);
       await requireModerator(fan, c.id, 'moderation.hide');
       // o post da equipe e o automático ficam com o console
-      if (post.author !== 'member' || !post.profileId) throw refuse('staff_target', 'This post is from the staff.');
+      if (post.author !== 'member' || !post.profileId)
+        throw refuse('staff_target', 'This post is from the staff.');
       await hideContent(fan, {
         kind: 'post',
         id: postId,
