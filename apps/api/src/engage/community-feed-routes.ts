@@ -519,7 +519,13 @@ export async function communityFeedRoutes(
       clocks,
       subjectProfileId: input.authorProfileId,
       reason: 'communities.volunteer_hide',
-      rules: { from: 'widget', kind: input.kind, id: input.id, community: input.communityId },
+      rules: {
+        from: 'widget',
+        module: 'communities',
+        kind: input.kind,
+        id: input.id,
+        community: input.communityId,
+      },
     });
   }
 
@@ -610,6 +616,7 @@ export async function communityFeedRoutes(
         clocks,
         rules: {
           from: 'widget',
+          module: 'communities',
           community: c.id,
           role: actor.kind === 'member' ? actor.role : 'galaxie',
           limitSec: actor.kind === 'member' ? (MUTE_LIMIT_SEC[actor.role] ?? null) : null,

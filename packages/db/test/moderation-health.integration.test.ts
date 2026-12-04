@@ -178,6 +178,13 @@ describe('saúde da moderação (#958)', () => {
       resolvedBy: 'fan:v',
     });
     await audit(k2, 'system', 'filter.hold', inside);
+    // Voluntário pelo widget (#951): sem caso; o registro novo leva o módulo, o antigo só a Comunidade
+    await audit(null, 'person', 'content.hide', inside, {
+      from: 'widget',
+      module: 'communities',
+      community: c1,
+    });
+    await audit(null, 'person', 'sanction.mute', inside, { from: 'widget', community: c1 });
     // fechado pela Cosmos não entra no tempo de resposta
     await kase({ room: r1, at: inside, resolvedAt: inside, resolvedBy: 'cosmos' });
 
@@ -223,6 +230,7 @@ describe('saúde da moderação (#958)', () => {
       items: 3,
       hidden: 2,
       byFilter: 1,
+      byPeople: 2,
       responded: 1,
       responseSeconds: 1200,
       credits: 1,

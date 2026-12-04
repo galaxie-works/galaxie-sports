@@ -175,7 +175,8 @@ export async function moderationHealth(
         left join engage.moderation_case c on c.tenant_id = a.tenant_id and c.id = a.case_id
        where a.tenant_id = ${tenantId} and a.created_at >= ${f} and a.created_at < ${t}
          and a.actor_kind <> 'fan' and a.action not in ('report', 'appeal', 'cosmos.skip')
-         and coalesce(c.module, a.rules->>'module') in ('chat', 'communities')
+         and coalesce(c.module, a.rules->>'module', case when a.rules ? 'community' then 'communities' end)
+             in ('chat', 'communities')
        group by 1, 2, 3`),
     // tempo de resposta: casos fechados por pessoas no período (as apelações têm prazo e conta própria)
     db.execute<{ room: string | null; community: string | null; n: Num; secs: Num }>(sql`
