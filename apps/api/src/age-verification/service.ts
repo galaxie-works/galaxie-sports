@@ -258,11 +258,9 @@ export async function applyDiditEvent(
   if (found.status !== 'pending' && found.status !== 'review') return { outcome: 'final' };
 
   // o workflow esperado é o do caminho que a sessão abriu (#1842): decisão de outro workflow não vale
-  const workflowId = client.workflowIdOf(found.workflow);
-  const outcome = diditOutcome(await client.decision(event.sessionId), {
-    ...(workflowId ? { workflowId } : {}),
-    now: opts.now,
-  });
+  // caminho que deixou de estar configurado: falha fechada (nenhum id confere, a aprovação vai para revisão)
+  const workflowId = client.workflowIdOf(found.workflow) ?? `unconfigured:${found.workflow}`;
+  const outcome = diditOutcome(await client.decision(event.sessionId), { workflowId, now: opts.now });
 
   const done = await db.transaction(async (tx) => {
     const [row] = await tx

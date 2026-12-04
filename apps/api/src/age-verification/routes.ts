@@ -72,7 +72,10 @@ export function diditClientOf(config: AgeVerificationConfig): DiditClient | null
     {
       apiKey: config.apiKey,
       workflowId: config.workflowId,
-      ...(config.documentWorkflowId ? { documentWorkflowId: config.documentWorkflowId } : {}),
+      // o mesmo id do rosto no caminho do documento abriria selfie sem consentimento: ignora (#1842)
+      ...(config.documentWorkflowId && config.documentWorkflowId !== config.workflowId
+        ? { documentWorkflowId: config.documentWorkflowId }
+        : {}),
       ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
     },
     config.fetch ?? fetch,

@@ -681,6 +681,8 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
           ),
         });
         if (res.status === 429) return settle('limit');
+        // o documento deixou de estar configurado: o rosto continua valendo, então erro, não esconder (#1842)
+        if (res.status === 503 && method === 'document') return settle('error');
         if (res.status === 403 || res.status === 503) return settle('hidden');
         if (!res.ok) return settle('error');
         const body = (await res.json()) as { data: GsAgeVerification };

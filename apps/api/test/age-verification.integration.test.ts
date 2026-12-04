@@ -20,6 +20,7 @@ import type { GuardianMail } from '../src/guardian/mailer.js';
 import { buildServer } from '../src/server.js';
 import { DiditClient } from '../src/age-verification/didit.js';
 import { meterPending, sweepAgeVerifications } from '../src/age-verification/service.js';
+import { diditClientOf } from '../src/age-verification/routes.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -436,6 +437,17 @@ describe('verificação de idade da Galaxie (#1109)', () => {
     };
     expect((await webhook(face)).statusCode).toBe(200);
     expect(await profileRow(other.profileId)).toMatchObject({ age_assurance: 'self' });
+  });
+
+  it('documento com o mesmo id do workflow do rosto não abre (#1842): seria selfie sem consentimento', () => {
+    expect(
+      diditClientOf({ apiKey: 'k', workflowId: 'wf', documentWorkflowId: 'wf', webhookSecrets: ['s'] })
+        ?.hasDocumentWorkflow,
+    ).toBe(false);
+    expect(
+      diditClientOf({ apiKey: 'k', workflowId: 'wf', documentWorkflowId: 'wf-doc', webhookSecrets: ['s'] })
+        ?.hasDocumentWorkflow,
+    ).toBe(true);
   });
 
   it('webhook sem assinatura válida, de sessão que não é nossa ou com a referência trocada não muda nada', async () => {

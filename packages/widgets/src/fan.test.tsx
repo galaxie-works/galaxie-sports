@@ -501,6 +501,23 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
     }
   });
 
+  it('documento que deixou de estar configurado (503): mostra erro, não esconde o rosto', async () => {
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign: vi.fn() });
+    try {
+      const fetchImpl = ageApi((init) =>
+        init?.method === 'POST'
+          ? new Response('{}', { status: 503 })
+          : new Response(JSON.stringify({ methods: ['face', 'document'], data: null }), { status: 200 }),
+      );
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      fireEvent.click(await screen.findByRole('button', { name: 'Verificar só com documento' }));
+      expect(await screen.findByText(/indisponível agora/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sem o caminho do documento configurado, só o rosto aparece', async () => {
     setup(
       <Chat />,
