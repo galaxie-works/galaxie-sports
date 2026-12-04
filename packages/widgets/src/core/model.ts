@@ -1778,6 +1778,7 @@ export const WIDGET_CSS = `
 .gs-row-tags{display:flex;flex-wrap:wrap;gap:4px}
 .gs-row-channels{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.72em;color:var(--gs-muted-foreground)}
 .gs-channel-logo{flex:none;width:44px;height:18px;object-fit:contain;object-position:left center}
+.gs-row-channels .gs-row-tag{font-size:1em}
 .gs-row-channels-note{font-style:italic}
 .gs-row-tag{padding:1px 7px;border:1px solid var(--gs-border);border-radius:999px;font-size:.72em;color:var(--gs-muted-foreground)}
 .gs-row-tag[data-tag=derby]{border-color:color-mix(in srgb,var(--gs-primary) 60%,transparent);color:var(--gs-primary);font-weight:700}
