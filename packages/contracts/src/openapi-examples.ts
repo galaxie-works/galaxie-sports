@@ -893,7 +893,7 @@ const shopEntity = {
           image_url: 'https://store.example.com/images/palmeiras-home-2026.jpg',
           fetched_at: '2026-11-28T09:00:00.000Z',
           source: 'live' as const,
-          buy_url: 'https://api.galaxiesports.com/v1/shop/click/01a17400-0000-7000-8000-000000000001',
+          buy_url: 'https://api.galaxiesports.com/go/shop/01a17400-0000-7000-8000-000000000001?origin=site&t=v1.k3J9xQ2mZ8',
         },
       ],
     },
