@@ -7,6 +7,13 @@ import { CompetitionLeaders } from './leaders.js';
 import { EventSidelined, TeamSidelined } from './sidelined.js';
 import { Competition, CompetitionSummary, Country, Sport, Standings, Venue } from './catalog.js';
 import { ChatFeed } from './chat.js';
+import { CommunityModerationMe, CommunityModerationResult } from './community-feed.js';
+import {
+  CommunityTrivia,
+  CommunityTriviaAnswerResult,
+  CommunityTriviaList,
+  CommunityTriviaResponse,
+} from './community-trivia.js';
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
@@ -316,6 +323,48 @@ const live = {
   momentum: 'live',
   participants: event.participants.map((p) => ({ ...p, winner: null })),
 } satisfies z.input<typeof Event>;
+
+const COMMUNITY_ID = '01a160a0-5b1c-7d2e-8f30-000000000001';
+const triviaCommunity = {
+  id: '01a160b0-6c2d-7e3f-8a40-000000000001',
+  scope: 'community',
+  community_id: COMMUNITY_ID,
+  fixture_id: null,
+  question: 'In which year did Palmeiras win its first Libertadores?',
+  options: ['1999', '2000', '2020', '2021'],
+  source: 'staff',
+  status: 'published',
+  open: true,
+  closes_at: '2026-05-31T23:59:00Z',
+  total_answers: 1240,
+  correct_answers: 812,
+  my_option_index: null,
+  correct_index: null,
+  explanation: null,
+  created_at: '2026-05-28T15:00:00Z',
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaRoom = {
+  ...triviaCommunity,
+  id: '01a160b0-6c2d-7e3f-8a40-000000000002',
+  scope: 'room',
+  community_id: null,
+  fixture_id: ID.event,
+  question: 'Who scored the first goal of the last Palmeiras × Flamengo match?',
+  options: ['Raphael Veiga', 'Pedro', 'Estêvão'],
+  closes_at: '2026-05-31T20:15:00Z',
+  total_answers: 318,
+  correct_answers: 140,
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaAnswered = {
+  ...triviaCommunity,
+  total_answers: 1241,
+  correct_answers: 813,
+  my_option_index: 0,
+  correct_index: 0,
+  explanation: 'Palmeiras beat Deportivo Cali on penalties in the 1999 final.',
+} satisfies z.input<typeof CommunityTrivia>;
+const triviaStaff = { ...triviaCommunity, correct_index: 0, explanation: triviaAnswered.explanation };
+const moderated = ex(CommunityModerationResult, { data: { ok: true } });
 
 export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/sports': ex(list(Sport), {
@@ -1323,6 +1372,45 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       ],
     },
   }),
+  'GET /v1/communities/{communityId}/moderation/me': ex(CommunityModerationMe, {
+    data: { role: 'volunteer', hide: true, mute_max_minutes: 60 },
+  }),
+  'POST /v1/posts/{postId}/hide': moderated,
+  'POST /v1/comments/{commentId}/hide': moderated,
+  'POST /v1/communities/{communityId}/members/{profileId}/mute': moderated,
+  'POST /v1/trivia': ex(CommunityTriviaResponse, { data: triviaStaff }),
+  'GET /v1/trivia': ex(CommunityTriviaList, {
+    data: [
+      triviaStaff,
+      {
+        ...triviaStaff,
+        id: '01a160b0-6c2d-7e3f-8a40-000000000003',
+        status: 'draft',
+        source: 'cosmos',
+        open: false,
+        total_answers: 0,
+        correct_answers: 0,
+      },
+    ],
+    next: null,
+  }),
+  'GET /v1/trivia/{questionId}': ex(CommunityTriviaResponse, { data: triviaCommunity }),
+  'PATCH /v1/trivia/{questionId}': ex(CommunityTriviaResponse, {
+    data: { ...triviaStaff, status: 'closed', open: false },
+  }),
+  'POST /v1/trivia/{questionId}/answers': ex(CommunityTriviaAnswerResult, {
+    data: {
+      correct: true,
+      correct_index: 0,
+      explanation: triviaAnswered.explanation,
+      question: triviaAnswered,
+    },
+  }),
+  'GET /v1/communities/{communityId}/trivia': ex(CommunityTriviaList, {
+    data: [triviaCommunity],
+    next: null,
+  }),
+  'GET /v1/chat/rooms/{fixtureId}/trivia': ex(CommunityTriviaList, { data: [triviaRoom], next: null }),
 };
 
 const METHODS = ['get', 'put', 'post', 'patch', 'delete'] as const;
