@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_MODULES, API_PLANS } from '@galaxie/db';
 import { AdminGuard, generateAdminKey, hashAdminKey, normalizeIp, parseIpAllowlist } from './guard.js';
 import { loadPlans, parsePlans, PlansConfigError } from './plans.js';
 import { invalidScopes, resolveTenantValues } from './tenants.js';
 
 describe('config/catalog/plans.yaml', () => {
-  it('tem um modelo válido para cada plano, coerente com os módulos padrão do schema', () => {
+  it('tem um modelo válido para cada plano do yaml', () => {
     const plans = loadPlans();
-    for (const p of API_PLANS) {
-      expect(plans[p].modules.sort()).toEqual([...PLAN_MODULES[p]].sort());
-      expect(plans[p].rateLimitPerMinute).toBeGreaterThan(0);
+    for (const t of Object.values(plans)) {
+      expect(t.modules.length).toBeGreaterThan(0);
+      expect(t.rateLimitPerMinute).toBeGreaterThan(0);
     }
-    expect(plans.core_data.name).toBe('Core Data');
-    expect(plans.enterprise.dailyRequestQuota).toBeNull();
+    expect(plans.core_data!.name).toBe('Core Data');
+    expect(plans.enterprise!.dailyRequestQuota).toBeNull();
   });
 
   it('rejeita plano ausente, módulo desconhecido e limite inválido', () => {
     expect(() => parsePlans({ plans: {} })).toThrow(PlansConfigError);
     const base = { name: 'x', modules: ['core_data'], rateLimitPerMinute: 10 };
-    const all = Object.fromEntries(API_PLANS.map((p) => [p, base]));
+    // o código só exige o `trial` e um plano de cadastro (#1447)
+    const all = { trial: { ...base, selfService: true, signup: true }, core_data: base };
     expect(() => parsePlans({ plans: { ...all, core_data: { ...base, modules: ['radar'] } } })).toThrow(
       /modules/,
     );
@@ -26,7 +26,7 @@ describe('config/catalog/plans.yaml', () => {
       /rateLimitPerMinute/,
     );
     expect(
-      parsePlans({ plans: { ...all, core_data: { ...base, markets: ['br'] } } }).core_data.markets,
+      parsePlans({ plans: { ...all, core_data: { ...base, markets: ['br'] } } }).core_data!.markets,
     ).toEqual(['BR']);
   });
 
@@ -34,7 +34,7 @@ describe('config/catalog/plans.yaml', () => {
     const plans = loadPlans();
     expect(resolveTenantValues(plans, { plan: 'fan_experience' })).toMatchObject({
       modules: ['core_data', 'where_to_watch', 'semantic'],
-      rateLimitPerMinute: plans.fan_experience.rateLimitPerMinute,
+      rateLimitPerMinute: plans.fan_experience!.rateLimitPerMinute,
     });
     expect(
       resolveTenantValues(plans, {

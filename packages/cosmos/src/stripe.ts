@@ -3,54 +3,29 @@
  * webhook. Os segredos (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET) ficam só no servidor, e o número do
  * cartão nunca passa por aqui: o cliente paga na página do Stripe.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  STRIPE_API,
+  STRIPE_API_VERSION,
+  STRIPE_SIGNATURE_TOLERANCE_SECONDS,
+  StripeApiError,
+  signStripeBody,
+  stripeCall,
+  verifyStripeSignature,
+} from '@galaxie/billing';
 import type { PackageCurrency } from '@galaxie/db/schema';
 
-export const STRIPE_API = 'https://api.stripe.com/v1';
-
 /**
- * Versão da API fixa em todas as chamadas deste cliente: sem ela, vale a versão padrão da conta, e uma troca no
- * painel do Stripe mudaria o comportamento (formas de pagamento automáticas, campos) sem passar pelo código.
+ * O cliente do Stripe é um só, o do `@galaxie/billing` (#1706): mesma versão fixa da API, mesma chamada
+ * form-encoded e mesma conferência da assinatura do webhook (que aceita mais de um segredo, para a troca).
+ * Os nomes antigos da Cosmos continuam valendo.
  */
-export const STRIPE_API_VERSION = '2025-03-31.basil';
-
-/** Cabeçalhos comuns: chave secreta e versão fixa da API. */
-function stripeHeaders(secretKey: string): Record<string, string> {
-  return { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_API_VERSION };
-}
-
-/** Janela aceita entre o carimbo da assinatura e agora (a mesma das bibliotecas do Stripe). */
-export const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
-
-/**
- * Confere o cabeçalho `Stripe-Signature` (`t=<unix>,v1=<hmac>`): HMAC-SHA256 de `<t>.<corpo cru>` com o
- * segredo do endpoint, dentro da janela de tempo. O corpo tem de ser o texto exato que chegou.
- */
-export function verifyStripeSignature(
-  rawBody: string,
-  header: string | undefined,
-  secret: string,
-  now: Date = new Date(),
-  toleranceSeconds = STRIPE_SIGNATURE_TOLERANCE_SECONDS,
-): boolean {
-  if (!header || !secret) return false;
-  const parts = header.split(',').map((p) => p.trim().split('=') as [string, string | undefined]);
-  const t = Number(parts.find(([k]) => k === 't')?.[1]);
-  const signatures = parts.filter(([k, v]) => k === 'v1' && v).map(([, v]) => v!);
-  if (!Number.isInteger(t) || signatures.length === 0) return false;
-  if (Math.abs(now.getTime() / 1000 - t) > toleranceSeconds) return false;
-  const expected = Buffer.from(createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex'), 'utf8');
-  return signatures.some((s) => {
-    const got = Buffer.from(s, 'utf8');
-    return got.length === expected.length && timingSafeEqual(got, expected);
-  });
-}
+export { STRIPE_API, STRIPE_API_VERSION, STRIPE_SIGNATURE_TOLERANCE_SECONDS, verifyStripeSignature };
 
 /** Assina um corpo como o Stripe assina (testes e ensaio local do webhook). */
-export function signStripePayload(rawBody: string, secret: string, now: Date = new Date()): string {
-  const t = Math.floor(now.getTime() / 1000);
-  return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex')}`;
-}
+export const signStripePayload = signStripeBody;
+
+/** Erro de uma chamada ao Stripe: o mesmo do billing (`status` e `code` do Stripe). */
+export { StripeApiError as StripeRequestError };
 
 /** Formas de pagamento por moeda: Pix e cartão no Brasil; cartão nos EUA e no Canadá. */
 export function paymentMethodsFor(currency: PackageCurrency): readonly string[] {
@@ -108,16 +83,6 @@ export function checkoutForm(input: CheckoutInput): URLSearchParams {
   return form;
 }
 
-export class StripeRequestError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'StripeRequestError';
-  }
-}
-
 /**
  * Abre a sessão do Checkout. A chave de idempotência é a intenção de compra: repetir o pedido (clique
  * duplo, nova tentativa) devolve a mesma sessão em vez de abrir outra.
@@ -127,23 +92,12 @@ export async function createCheckoutSession(
   input: CheckoutInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ id: string; url: string }> {
-  const res = await fetchImpl(`${STRIPE_API}/checkout/sessions`, {
-    method: 'POST',
-    headers: {
-      ...stripeHeaders(secretKey),
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Idempotency-Key': `cosmos-checkout-${input.purchaseIntentId}`,
-    },
+  const body = await stripeCall<{ id?: string; url?: string }>(secretKey, 'POST', '/checkout/sessions', {
     body: checkoutForm(input),
-    signal: AbortSignal.timeout(15_000),
+    idempotencyKey: `cosmos-checkout-${input.purchaseIntentId}`,
+    fetchImpl,
   });
-  const body = (await res.json().catch(() => null)) as {
-    id?: string;
-    url?: string;
-    error?: { message?: string };
-  } | null;
-  if (!res.ok || !body?.id || !body.url)
-    throw new StripeRequestError(res.status, body?.error?.message ?? `Stripe respondeu ${res.status}`);
+  if (!body.id || !body.url) throw new StripeApiError(200, 'Stripe respondeu sem a sessão do Checkout');
   return { id: body.id, url: body.url };
 }
 
@@ -158,6 +112,8 @@ export interface StripeCheckoutSession {
   id: string;
   object?: string;
   client_reference_id?: string | null;
+  /** `payment` (compra de créditos) ou `subscription` (assinatura dos planos, outro webhook: @galaxie/billing). */
+  mode?: string | null;
   metadata?: Record<string, string> | null;
   payment_status?: 'paid' | 'unpaid' | 'no_payment_required';
   amount_total?: number | null;
@@ -187,7 +143,7 @@ export function parseStripeEvent(rawBody: string): StripeEvent | null {
   }
 }
 
-async function stripeRequest<T>(
+function stripeRequest<T>(
   secretKey: string,
   method: 'GET' | 'POST',
   path: string,
@@ -195,24 +151,11 @@ async function stripeRequest<T>(
   body?: URLSearchParams,
   idempotencyKey?: string,
 ): Promise<T> {
-  const res = await fetchImpl(`${STRIPE_API}${path}`, {
-    method,
-    headers: {
-      ...stripeHeaders(secretKey),
-      ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-    },
+  return stripeCall<T>(secretKey, method, path, {
     ...(body ? { body } : {}),
-    signal: AbortSignal.timeout(15_000),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    fetchImpl,
   });
-  const json = (await res.json().catch(() => null)) as
-    (T & { error?: { message?: string; code?: string } }) | null;
-  if (!res.ok || !json) {
-    const err = new StripeRequestError(res.status, json?.error?.message ?? `Stripe respondeu ${res.status}`);
-    (err as StripeRequestError & { code?: string | undefined }).code = json?.error?.code;
-    throw err;
-  }
-  return json;
 }
 
 export interface OffSessionChargeInput {
@@ -264,16 +207,16 @@ export async function getPaymentIntent(
  * volta para a fila e repete com a mesma chave (até o teto de tentativas).
  */
 export function isDefinitiveDecline(e: unknown): boolean {
-  if (!(e instanceof StripeRequestError)) return false;
-  const code = (e as StripeRequestError & { code?: string | undefined }).code;
+  if (!(e instanceof StripeApiError)) return false;
+  const code = e.code;
   if (e.status === 401 || e.status === 403 || (e.status === 404 && !code)) return false;
   return e.status >= 400 && e.status < 500 && e.status !== 409 && e.status !== 429;
 }
 
 /** Erro do Stripe que é da nossa configuração (chave ou endpoint), não do cliente: vai para o log como erro. */
 export function isOurStripeProblem(e: unknown): boolean {
-  if (!(e instanceof StripeRequestError)) return false;
-  const code = (e as StripeRequestError & { code?: string | undefined }).code;
+  if (!(e instanceof StripeApiError)) return false;
+  const code = e.code;
   return e.status === 401 || e.status === 403 || (e.status === 404 && !code);
 }
 

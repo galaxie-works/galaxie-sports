@@ -29,6 +29,8 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
   const [kinds, setKinds] = useState<string[]>(initial.eventKinds ?? [...KINDS]);
   const [floodMax, setFloodMax] = useState(initial.floodMaxPerMinute?.toString() ?? '');
   const [floodBlock, setFloodBlock] = useState(initial.floodBlockSeconds?.toString() ?? '');
+  const [autoPolls, setAutoPolls] = useState(initial.autoPolls !== false);
+  const [cosmosHost, setCosmosHost] = useState(initial.cosmosHost === true);
   const [handles, setHandles] = useState(initial.allowedHandles.map((h) => `@${h}`).join('\n'));
   const [pending, start] = useTransition();
 
@@ -43,6 +45,10 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
         eventKinds: kinds.length === KINDS.length ? null : kinds,
         floodMaxPerMinute: num(floodMax),
         floodBlockSeconds: num(floodBlock),
+        // ligadas = padrão (null)
+        autoPolls: autoPolls ? null : false,
+        // desligada = padrão (null)
+        cosmosHost: cosmosHost ? true : null,
         allowedHandles: handles.split('\n'),
       });
       if (!r.ok) return void toast.error(r.error ?? t.chatPanel.errors.generic);
@@ -136,6 +142,21 @@ export function ChatSettingsForm({ initial }: { initial: ChatTenantSettings }) {
             ))}
           </div>
         </fieldset>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <Checkbox checked={autoPolls} onCheckedChange={(on) => setAutoPolls(on === true)} />
+          {T.autoPolls}
+        </label>
+        <label className="mt-2 flex items-start gap-2 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            checked={cosmosHost}
+            onCheckedChange={(on) => setCosmosHost(on === true)}
+          />
+          <span className="flex flex-col gap-0.5">
+            {T.cosmosHost}
+            <span className="text-xs text-muted-foreground">{T.cosmosHostHint}</span>
+          </span>
+        </label>
         <Field className="mt-4">
           <FieldLabel htmlFor="chat-handles">{T.allowedHandles}</FieldLabel>
           <Textarea

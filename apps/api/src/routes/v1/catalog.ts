@@ -1,3 +1,4 @@
+import { competitionScope } from '../../data-coverage/scope.js';
 import { and, asc, count, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -15,7 +16,6 @@ import {
   type Sport,
   type Standings,
   type Venue,
-  sportHas,
 } from '@galaxie/contracts';
 import {
   asset,
@@ -38,7 +38,7 @@ import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL, STALE_SEC } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
 import { problems } from '../../errors.js';
-import { competitionName, formatInstant, pickList, pickText, resolveLocale } from '../../i18n.js';
+import { competitionName, formatInstant, pickList, pickText, requestLocale } from '../../i18n.js';
 import { competitionLogoId, teamLogoId } from '../../assets/custom-logos.js';
 import {
   assetUrl,
@@ -51,20 +51,15 @@ import {
   logoSource,
   parseInput,
   UUID_RE,
+  uuidArray,
 } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
 import { enrichRaceStandings } from '../../events/race-standings.js';
 import { loadLiveries, type LiveryEntry } from '@galaxie/knowledge';
-import {
-  defaultGroupLabel,
-  autoGroupRank,
-  currentPhaseKey,
-  isCurrentPhase,
-  standingsGroupLabel,
-  standingsTableOf,
-} from '@galaxie/rules';
+import { autoGroupRank, currentPhaseKey, isCurrentPhase, standingsTableOf } from '@galaxie/rules';
 import { effectiveMinReview, meetsReview } from './semantic.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
+import { standingGroupLabel } from '../../teams/standing-group.js';
 import {
   competitionProfileServed,
   competitionProfileServedSql,
@@ -81,7 +76,7 @@ type CountryRow = { code: string; name: I18nText } | null;
 
 /** Locale e fuso da requisição; registra Content-Language. */
 function localeOf(request: FastifyRequest, query: { locale?: z.infer<typeof LocaleQuery>['locale'] }) {
-  return resolveLocale(query.locale, request.headers['accept-language']);
+  return requestLocale(request, query.locale);
 }
 
 /** Rotas do catálogo (docs/05 §3.1). Todas exigem o módulo core_data. */
@@ -179,6 +174,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
     const query = parseInput(CompetitionsQuery, request.query);
     const locale = localeOf(request, query);
     const cursor = query.cursor ? decodeCursor(CompetitionCursor, query.cursor) : undefined;
+    // cobertura por pacotes (#1763): o que está fora some da lista, sem erro
+    const covered = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -186,6 +183,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       load: async () => {
         const db = requireDb(ctx);
         const conds: SQL[] = [];
+        if (covered) conds.push(sql`${competition.id} = any(${uuidArray(covered)})`);
         if (query.sport) conds.push(eq(competition.sport, query.sport));
         if (query.country) conds.push(eq(competition.countryCode, query.country));
         if (query.tier) conds.push(eq(competition.tier, query.tier));
@@ -344,8 +342,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           teamNameOptions(ctx, locale),
         );
         // tabelas da temporada pelo regulamento (Apertura/Clausura, anual, promedios): nome, papel e fase atual
-        // os regulamentos (config/rules) são do futebol
-        const rules = sportHas(row.c.sport, 'rules') ? await ctx.rules.get(row.c.slug, s.year) : null;
+        // o registro só carrega competições com regulamento próprio (futebol, NBA, NHL, NFL, MLB...)
+        const rules = await ctx.rules.get(row.c.slug, s.year);
         const tables = rules?.tables.length ? rules : null;
         const activity = new Map<string, number>();
         for (const r of rows) activity.set(r.st.group, Math.max(activity.get(r.st.group) ?? 0, r.st.played));
@@ -367,9 +365,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               name: r.st.group || null,
               // sem regulamento: os grupos reservados do recálculo por fases (Tabela anual, 1ª fase...) ou
               // o nome genérico do fornecedor traduzido ("Group A" → "Grupo A")
-              display_name: t
-                ? standingsGroupLabel(t, r.st.group, locale)
-                : defaultGroupLabel(r.st.group, locale),
+              // as divisões (MLB, NHL) pelo nome da tabela e a região: "Liga Americana · Leste" (#1787)
+              display_name: standingGroupLabel(r.st.group, tables, locale),
               table: t?.kind ?? null,
               table_key: t?.key ?? null,
               current: tables ? !!t && isCurrentPhase(tables, t, currentPhase) : null,

@@ -1,3 +1,4 @@
+import { competitionScope } from '../../data-coverage/scope.js';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { teamColors } from '../../teams/colors.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -42,7 +43,7 @@ import {
   type EventFilters,
   type EventOrder,
 } from '../../events/queries.js';
-import { formatInstant, pickText, resolveLocale } from '../../i18n.js';
+import { formatInstant, pickText, requestLocale } from '../../i18n.js';
 import { scheduleWindow } from '../../time.js';
 import { teamLogoId } from '../../assets/custom-logos.js';
 import { assetUrl, parseInput } from '../../util.js';
@@ -51,7 +52,7 @@ import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
 const MODULE = { module: 'core_data' } as const;
 
 export function localeOf(request: FastifyRequest, query: { locale?: SupportedLocale | undefined }) {
-  return resolveLocale(query.locale, request.headers['accept-language']);
+  return requestLocale(request, query.locale);
 }
 
 /** Garante que o esporte do recurso (guardado nos metadados do cache) está no plano do tenant. */
@@ -116,6 +117,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const sports = sportScope(request, query.sport);
+    const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
@@ -133,6 +135,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
             end: win.end,
             sport: query.sport,
             sports,
+            competitions,
             competition: query.competition,
             team: query.team,
             country: query.country,
@@ -153,6 +156,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const sports = sportScope(request, query.sport);
+    const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
@@ -169,6 +173,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
               ...filterConds({
                 sport: query.sport,
                 sports,
+                competitions,
                 competition: query.competition,
                 country: query.country,
                 status: IN_PLAY,

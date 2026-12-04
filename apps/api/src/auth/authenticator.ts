@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { isSupportedLocale, type SupportedLocale } from '@galaxie/contracts';
 import type { AccessErrorReason, ApiModule, ApiPlan } from '@galaxie/db';
+import type { CoverageScope } from '@galaxie/billing';
 import { problems, type ProblemError } from '../errors.js';
 import { parseApiKey, verifySecret } from './keys.js';
 import type { KeyRecord, TenantRecord, TenantStore } from './tenant-store.js';
@@ -35,10 +37,20 @@ export interface TenantContext {
   rateLimitPerMinute: number;
   /** Cota diária de produção que vale; null/ausente = sem cota (docs/politica-de-chaves.md §4). */
   dailyRequestQuota?: number | null;
+  /**
+   * Idioma das respostas quando o pedido não traz `?locale` nem `Accept-Language` compatível (#1445): o da chave
+   * publicável (o site dela), senão o do tenant. Ausente = o padrão da API.
+   */
+  defaultLocale?: SupportedLocale;
   /** Features ligadas pelos direitos do tenant (presente quando a API resolve os direitos). */
   features?: string[];
   /** Faixas dos direitos (`core_data.sse_connections` → 5 no trial); presente quando a API resolve os direitos. */
   tiers?: Record<string, number>;
+  /**
+   * Cobertura de dados por pacotes (#1763), dos direitos: null/ausente = todas as competições (tenant sem cobertura
+   * definida, ou direitos indisponíveis). A guarda mora em `coverage/scope.ts`.
+   */
+  coverage?: CoverageScope | null;
 }
 
 export interface AuthenticatorOptions {
@@ -370,7 +382,14 @@ function contextOf(record: KeyRecord, prefix: string): TenantContext {
     sports: record.tenant.sports,
     rateLimitPerMinute: record.tenant.rateLimitPerMinute,
     dailyRequestQuota: record.tenant.dailyRequestQuota ?? null,
+    ...localeOf(record.tenant.defaultLocale),
   };
+}
+
+/** Idioma padrão gravado → campo do contexto; valor fora dos locales da API é ignorado (cai no padrão). */
+export function localeOf(...candidates: (string | null | undefined)[]): { defaultLocale?: SupportedLocale } {
+  const locale = candidates.find((c): c is SupportedLocale => !!c && isSupportedLocale(c));
+  return locale ? { defaultLocale: locale } : {};
 }
 
 /**
@@ -385,6 +404,7 @@ export function withEntitlements(
     features: readonly string[];
     limits?: { rateLimitPerMinute: number; dailyRequestQuota: number | null };
     tiers?: Record<string, number>;
+    coverage?: CoverageScope | null;
   },
 ): TenantContext {
   const allows = ctx.keyAllows;
@@ -402,6 +422,7 @@ export function withEntitlements(
       ? { rateLimitPerMinute: ent.limits.rateLimitPerMinute, dailyRequestQuota: ent.limits.dailyRequestQuota }
       : {}),
     ...(ent.tiers ? { tiers: { ...ent.tiers } } : {}),
+    ...(ent.coverage !== undefined ? { coverage: ent.coverage } : {}),
   };
 }
 

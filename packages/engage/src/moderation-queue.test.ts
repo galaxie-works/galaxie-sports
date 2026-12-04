@@ -132,12 +132,13 @@ describe('apelação', () => {
 });
 
 describe('guarda legal', () => {
-  it('relógios da ficha: conteúdo removido e decisão', () => {
+  it('relógios da ficha: conteúdo removido, decisão e registro de acesso', () => {
     const d = retentionDeadlines(
       { retention: { accessLogDays: 183, removedContentDays: 90, moderationDecisionsDays: 730 } },
       now,
     );
     expect(d.contentPurgeAt - now).toBe(90 * 24 * H);
     expect(d.decisionPurgeAt - now).toBe(730 * 24 * H);
+    expect(d.accessPurgeAt - now).toBe(183 * 24 * H);
   });
 });

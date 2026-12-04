@@ -1,15 +1,34 @@
 import { CHAT_GUIDELINES_VERSION } from '@galaxie/engage';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
+import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applySanction, closeDb, createDb, event, runMigrations, sport, type Database } from '@galaxie/db';
+import {
+  applySanction,
+  chatGameMessage,
+  chatOverflowInMonth,
+  closeChatRoomReport,
+  closeDb,
+  createDb,
+  event,
+  readChatRoomStats,
+  pendingChatRoomReports,
+  runMigrations,
+  saveChatRoomStats,
+  sport,
+  notifyChatVisibility,
+  postRoomHighlight,
+  removeRoomHighlight,
+  type Database,
+} from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { buildServer } from '../src/server.js';
+import { RedisChatRoomStats } from '../src/chat/room-stats.js';
 import { openSse, type SseClient } from './sse-client.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -125,6 +144,8 @@ async function fan(key: string, n: number, ageBand = '18plus'): Promise<string> 
       country: 'br',
       // adulto do Brasil escreve com a estimativa (ficha do país, portão de idade #1106)
       ageAssurance: { method: 'estimated', at: '2026-11-01' },
+      // 13 a 17 no Brasil: autorização do responsável com conta ligada (#1103)
+      ...(ageBand === '13_17' ? { guardian: { status: 'granted', linkedAccount: true } } : {}),
       locale: 'pt-BR',
     },
   });
@@ -290,6 +311,157 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect((await send(baseB, veteran, fixture, 'sigo aqui')).status).toBe(201);
     // quem excedeu a faixa continua lendo
     await late.waitFor((m) => m.event === 'chat.batch', 3_000);
+
+    // pico da sala e estouro medidos no Valkey pelas duas instâncias, e gravados no banco (#987)
+    const tenantId = tenantIds.get(key)!;
+    const hash = `${keyPrefix}chat:stats:h:${tenantId}:${fixture}`;
+    let h: Record<string, string> = {};
+    for (let i = 0; i < 40 && h.peak !== '3'; i++) {
+      h = await redis.hgetall(hash);
+      if (h.peak !== '3') await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(h).toMatchObject({ peak: '3', overflow: '1' });
+    expect(Number(h.first_overflow_at)).toBeGreaterThan(0);
+    const stats = new RedisChatRoomStats(redis, keyPrefix);
+    const read = await stats.drain();
+    await saveChatRoomStats(db, read);
+    // sem a confirmação a sala continua no conjunto (a instância caiu entre ler e gravar); confirmada, sai
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(true);
+    await stats.ack(read);
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(false);
+    const saved = await readChatRoomStats(db, tenantId, fixture);
+    expect(saved).toMatchObject({ peakConnections: 3, overflowConnections: 1 });
+    expect(saved!.firstOverflowAt).toBeInstanceOf(Date);
+    // leitura velha (outra instância, gravação repetida) não volta o número para trás
+    await saveChatRoomStats(db, [
+      { ...saved!, peakConnections: 1, overflowConnections: 0, firstOverflowAt: null, peakAt: new Date() },
+    ]);
+    expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({
+      peakConnections: 3,
+      overflowConnections: 1,
+      peakAt: saved!.peakAt,
+      firstOverflowAt: saved!.firstOverflowAt,
+    });
+    const month = saved!.firstOverflowAt!.toISOString().slice(0, 7);
+    expect(await chatOverflowInMonth(db, tenantId, month)).toEqual({ rooms: 1, connections: 1 });
+    // cliente apagado com a leitura ainda no Valkey: a linha dele sai e o resto do lote grava
+    const ghost = '00000000-0000-4000-8000-0000000009ee';
+    await saveChatRoomStats(db, [
+      { ...saved!, tenantId: ghost, peakConnections: 9 },
+      { ...saved!, peakConnections: 4, peakAt: new Date() },
+    ]);
+    expect(await readChatRoomStats(db, ghost, fixture)).toBeNull();
+    expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({ peakConnections: 4 });
+
+    // relatório de fim de jogo (#987 parte 2): só contagem, o lance mais perto do minuto de mais conversa, uma vez
+    const pendingIds = async () =>
+      (await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 500)).rows.map(
+        (r) => `${r.tenantId}:${r.eventId}`,
+      );
+    expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
+    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner
+    const [last] = await db.execute<{ at: string }>(sql`
+      select max(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
+       where r.tenant_id = ${tenantId} and r.event_id = ${fixture}`);
+    const playedAt = new Date(last!.at);
+    await db.insert(chatGameMessage).values([
+      {
+        eventId: fixture,
+        sourceKey: 'incident:gol',
+        createdAt: playedAt,
+        kind: 'goal',
+        data: {
+          minute: 23,
+          extra: null,
+          detail: 'Normal Goal',
+          team: { id: 't', name: 'Casa', crest_url: null },
+          player: null,
+          score: { home: 1, away: 0 },
+        },
+      },
+      {
+        eventId: fixture,
+        sourceKey: 'incident:anulado',
+        createdAt: playedAt,
+        kind: 'goal',
+        data: {
+          minute: 24,
+          extra: null,
+          detail: 'Goal cancelled',
+          team: null,
+          player: null,
+          score: null,
+          cancelled: true,
+        },
+      },
+    ]);
+    // duas instâncias ao mesmo tempo: só uma conta e grava
+    const closed = await Promise.all([
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+    ]);
+    expect(closed.filter(Boolean)).toHaveLength(1);
+    const [report] = await db.execute<{
+      messages: number;
+      held_messages: number;
+      writers: number;
+      reactions: Record<string, number>;
+      moments: { messages: number; play: { kind: string; minute: number; team: string } | null }[];
+    }>(sql`select messages, held_messages, writers, reactions, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${fixture}`);
+    expect(report).toMatchObject({
+      messages: 2,
+      held_messages: 0,
+      writers: 1,
+      reactions: { fire: 2, clap: 1 },
+    });
+    const total = report!.moments.reduce((n, m) => n + m.messages, 0);
+    expect(total).toBe(2);
+    expect(report!.moments[0]!.play).toEqual({ kind: 'goal', minute: 23, extra: null, team: 'Casa' });
+    // fechado uma vez: a segunda rodada (outra instância) não reescreve, e a sala sai da lista
+    expect(await closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: null })).toBe(false);
+    expect(await pendingIds()).not.toContain(`${tenantId}:${fixture}`);
+
+    // a fila anda em páginas: sala que não pode fechar não segura as mais novas; jogo adiado fica de fora
+    const extra = [randomUUID(), randomUUID(), randomUUID()];
+    await saveChatRoomStats(
+      db,
+      extra.map((eventId) => ({ ...saved!, eventId, peakAt: new Date() })),
+    );
+    const postponed = await game();
+    await saveChatRoomStats(db, [{ ...saved!, eventId: postponed, peakAt: new Date() }]);
+    await db.execute(sql`update core.event set status = 'postponed' where id = ${postponed}`);
+    const seen: string[] = [];
+    let after: Awaited<ReturnType<typeof pendingChatRoomReports>>['next'] = null;
+    for (let i = 0; i < 50; i++) {
+      const page = await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 2, after);
+      expect(page.rows.length).toBeLessThanOrEqual(2);
+      seen.push(...page.rows.map((r) => `${r.tenantId}:${r.eventId}`));
+      if (!page.next) break;
+      after = page.next;
+    }
+    expect(seen).toEqual(expect.arrayContaining(extra.map((e) => `${tenantId}:${e}`)));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).not.toContain(`${tenantId}:${postponed}`);
+
+    // o apagamento pelo prazo já pode ter levado mensagens: o relatório fecha sem contagem, não com número parcial
+    expect(
+      await closeChatRoomReport(db, {
+        tenantId,
+        eventId: extra[0]!,
+        reactions: null,
+        messagesComplete: false,
+      }),
+    ).toBe(true);
+    const [unknown] = await db.execute<{
+      report_at: Date | null;
+      messages: number | null;
+      writers: number | null;
+      moments: unknown;
+    }>(sql`select report_at, messages, writers, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${extra[0]!}`);
+    expect(unknown).toMatchObject({ messages: null, writers: null, moments: null });
+    expect(unknown!.report_at).not.toBeNull();
   });
 });
 
@@ -379,5 +551,256 @@ describe('Chat ao vivo: reações (#967)', () => {
     expect(((await refused.json()) as { errors: { message: string }[] }).errors[0]!.message).toBe(
       'sanctioned',
     );
+  });
+});
+
+describe('Chat ao vivo: enquete na sala (#984)', () => {
+  const secret = (key: string, method: 'POST' | 'PATCH', url: string, payload: object) =>
+    appA.inject({ method, url, headers: { 'x-galaxie-key': key }, payload });
+  const vote = (base: string, token: string, pollId: string, optionId: string) =>
+    fetch(`${base}/v1/polls/${pollId}/votes`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ option_id: optionId }),
+    });
+  type StreamPoll = { id: string; open: boolean; total_votes: number; my_option_id: string | null };
+  const polls = (c: SseClient) =>
+    c.messages.filter((m) => m.event === 'chat.poll').map((m) => JSON.parse(m.data).poll as StreamPoll);
+
+  it('enquete lançada e resultado do voto chegam à outra instância em até 2 s, só no cliente dela', async () => {
+    const key = await tenantKey('enquete-a');
+    const other = await tenantKey('enquete-b');
+    const fixture = await game();
+    const reader = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    await reader.waitFor((m) => m.event === 'ready');
+    await outside.waitFor((m) => m.event === 'ready');
+    const opening = reader.messages.find((m) => m.event === 'chat.polls')!;
+    expect(JSON.parse(opening.data)).toEqual({ polls: [], snapshot: true });
+
+    const launchedAt = Date.now();
+    const created = await secret(key, 'POST', '/v1/polls', {
+      fixture_id: fixture,
+      question: 'Quem marca primeiro?',
+      options: ['Time X', 'Time Y', 'Ninguém'],
+    });
+    expect(created.statusCode).toBe(201);
+    const poll = created.json().data as { id: string; options: { id: string }[] };
+    const launched = await reader.waitFor((m) => m.event === 'chat.poll', 4_000);
+    expect(launched.receivedAt - launchedAt).toBeLessThanOrEqual(2_000);
+    expect(JSON.parse(launched.data).poll).toMatchObject({ id: poll.id, open: true, total_votes: 0 });
+
+    // 13 a 17 vota (portão `react`); o resultado sai agregado, sem o voto de ninguém
+    const teen = await fan(key, 31, '13_17');
+    const votedAt = Date.now();
+    expect((await vote(baseA, teen, poll.id, poll.options[1]!.id)).status).toBe(201);
+    const counted = await reader.waitFor(() => polls(reader).some((p) => p.total_votes === 1), 4_000);
+    expect(counted.receivedAt - votedAt).toBeLessThanOrEqual(2_000);
+    expect(polls(reader).every((p) => p.my_option_id === null)).toBe(true);
+
+    // fechar também chega ao vivo
+    expect((await secret(key, 'PATCH', `/v1/polls/${poll.id}`, { closed: true })).statusCode).toBe(200);
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 4_000);
+
+    // quem entra depois recebe a enquete na abertura
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    const snap = JSON.parse(late.messages.find((m) => m.event === 'chat.polls')!.data);
+    expect(snap.polls).toHaveLength(1);
+    expect(snap.polls[0]).toMatchObject({ id: poll.id, open: false, total_votes: 1, my_option_id: null });
+
+    // o outro cliente no mesmo jogo não vê a enquete deste
+    expect(polls(outside)).toEqual([]);
+  });
+
+  it('enquete que fecha pelo prazo chega fechada sem ninguém avisar', async () => {
+    const key = await tenantKey('enquete-prazo');
+    const fixture = await game();
+    const created = await secret(key, 'POST', '/v1/polls', {
+      fixture_id: fixture,
+      question: 'Nota do juiz?',
+      options: ['Boa', 'Ruim'],
+      closes_at: new Date(Date.now() + 2_500).toISOString(),
+    });
+    expect(created.statusCode).toBe(201);
+    const reader = await stream(baseB, key, fixture);
+    await reader.waitFor((m) => m.event === 'ready');
+    expect(JSON.parse(reader.messages.find((m) => m.event === 'chat.polls')!.data).polls[0].open).toBe(true);
+    await reader.waitFor(() => polls(reader).some((p) => !p.open), 5_000);
+  });
+});
+
+describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () => {
+  it('tirada sai da tela nas duas instâncias; devolvida entra uma vez só no lote, marcada', async () => {
+    const key = await tenantKey('liberada');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    await onA.waitFor((m) => m.event === 'ready');
+    await onB.waitFor((m) => m.event === 'ready');
+    expect((await send(baseA, token, fixture, 'volta já')).status).toBe(201);
+    await onB.waitFor((m) => m.event === 'chat.batch', 3_000);
+    const [row] = await db.execute<{ id: string; room_id: string }>(
+      sql`select id, room_id from chat.message where tenant_id = ${tenantId} and body = 'volta já'`,
+    );
+    // o painel (fora da API): muda e avisa na mesma transação
+    const panel = (hidden: boolean) =>
+      db.transaction(async (tx) => {
+        await tx.execute(
+          sql`update chat.message set visibility = ${hidden ? 'hidden' : 'public'} where id = ${row!.id}`,
+        );
+        await notifyChatVisibility(tx, {
+          tenantId,
+          roomId: row!.room_id,
+          fixtureId: fixture,
+          messageId: row!.id,
+          hidden,
+        });
+      });
+
+    await panel(true);
+    for (const c of [onA, onB]) {
+      const removed = await c.waitFor((m) => m.event === 'chat.removed', 3_000);
+      expect(JSON.parse(removed.data)).toEqual({ ids: [row!.id] });
+    }
+
+    await panel(false);
+    const released = (c: SseClient) =>
+      batches(c)
+        .flatMap((b) => b.messages as Array<{ id?: string; body: string; released?: boolean }>)
+        .filter((m) => m.released);
+    for (const c of [onA, onB]) await c.waitFor(() => released(c).length > 0, 4_000);
+    // as duas instâncias ouviram o aviso; só uma pôs na fila
+    await new Promise((r) => setTimeout(r, 1_500));
+    for (const c of [onA, onB]) {
+      expect(released(c)).toEqual([
+        expect.objectContaining({ id: row!.id, body: 'volta já', released: true }),
+      ]);
+      expect(c.messages.filter((m) => m.event === 'chat.removed')).toHaveLength(1);
+    }
+
+    // devolvida e tirada de novo logo em seguida (antes do lote): a devolução não sai
+    await panel(false);
+    await panel(true);
+    for (const c of [onA, onB])
+      await c.waitFor(() => c.messages.filter((m) => m.event === 'chat.removed').length === 2, 3_000);
+    await new Promise((r) => setTimeout(r, 2_000));
+    for (const c of [onA, onB]) expect(released(c)).toHaveLength(1);
+  });
+});
+
+describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
+  type Highlight = { id: string; body: string; host_label: string; minute: number | null };
+  const lists = (c: SseClient) =>
+    c.messages
+      .filter((m) => m.event === 'chat.highlights')
+      .map((m) => JSON.parse(m.data) as { highlights: Highlight[]; snapshot?: true });
+
+  it('publicado e tirado do ar no painel chegam às duas instâncias, só no cliente dele, e vão no GET', async () => {
+    const key = await tenantKey('anfitriao-a');
+    const other = await tenantKey('anfitriao-b');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    for (const c of [onA, onB, outside]) await c.waitFor((m) => m.event === 'ready');
+    expect(lists(onA)).toEqual([{ highlights: [], snapshot: true }]);
+
+    // o painel (fora da API): grava e avisa na mesma transação
+    const posted = await db.transaction((tx) =>
+      postRoomHighlight(tx as unknown as Database, {
+        tenantId,
+        eventId: fixture,
+        body: 'Gol! Quem foi o melhor em campo?',
+        hostLabel: 'Clube',
+        minute: 63,
+        by: 'tenant:u1',
+      }),
+    );
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 2, 3_000);
+      expect(lists(c)[1]).toEqual({
+        highlights: [
+          expect.objectContaining({
+            id: posted.id,
+            body: 'Gol! Quem foi o melhor em campo?',
+            host_label: 'Clube',
+            minute: 63,
+          }),
+        ],
+      });
+    }
+
+    // sem esperar o retrato curto vencer: o aviso já trocou o retrato da sala
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([
+      expect.objectContaining({ id: posted.id, host_label: 'Clube' }),
+    ]);
+
+    await removeRoomHighlight(db, { tenantId, eventId: fixture, highlightId: posted.id, by: 'tenant:u1' });
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 3, 3_000);
+      expect(lists(c)[2]).toEqual({ highlights: [] });
+    }
+    // quem entra logo depois abre sem ele (o retrato de antes da remoção saiu com o aviso); o outro cliente nunca
+    // recebeu nada além da lista vazia da abertura
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);
+    expect(lists(outside)).toEqual([{ highlights: [], snapshot: true }]);
+  });
+
+  it('antes da abertura o stream não manda destaque; quando a sala abre, manda', async () => {
+    const key = await tenantKey('anfitriao-c');
+    const tenantId = tenantIds.get(key)!;
+    const now = Date.now();
+    const [row] = await db
+      .insert(event)
+      .values({
+        sport: 'football',
+        startsAt: new Date(now + 6 * 3_600_000),
+        endsAtExpected: new Date(now + 8 * 3_600_000),
+        status: 'scheduled',
+      })
+      .returning({ id: event.id });
+    const fixture = row!.id;
+    const post = (body: string) =>
+      db.transaction((tx) =>
+        postRoomHighlight(tx as unknown as Database, {
+          tenantId,
+          eventId: fixture,
+          body,
+          hostLabel: 'Clube',
+          minute: null,
+          by: 'tenant:u1',
+        }),
+      );
+    const early = await post('Daqui a pouco começa');
+    const c = await stream(baseA, key, fixture);
+    await c.waitFor((m) => m.event === 'ready');
+    await new Promise((r) => setTimeout(r, 800));
+    expect(lists(c)).toEqual([]);
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([]);
+
+    // a sala abre: a próxima mudança chega com a lista inteira
+    await db
+      .update(event)
+      .set({ startsAt: new Date(now - 60_000), status: 'live' })
+      .where(sql`${event.id} = ${fixture}`);
+    const later = await post('Começou!');
+    await c.waitFor(() => lists(c).length === 1, 3_000);
+    expect(lists(c)[0]!.highlights.map((h) => h.id)).toEqual([later.id, early.id]);
   });
 });

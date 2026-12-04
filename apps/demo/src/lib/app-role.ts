@@ -52,6 +52,10 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   // cadastro em autoatendimento (F2): mesmo host do login; o assistente só fala com o banco por ações do servidor
   { path: '/signup', owner: 'comum' },
   { path: '/api/auth', owner: 'comum' },
+  // login das docs (galaxie-sports-docs, #1484): exige a sessão e devolve um passe curto ao site de docs
+  { path: '/docs-handoff', owner: 'comum' },
+  // App da Comunidade (#1026): exige a sessão e manda o torcedor ao app com um código de uso único
+  { path: '/community-handoff', owner: 'comum' },
   // telas do login antigo: redirecionam para o login
   { path: '/definir-senha', owner: 'comum' },
   { path: '/esqueci-senha', owner: 'comum' },
@@ -77,6 +81,9 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/about', owner: 'site' },
   { path: '/terms', owner: 'site' },
   { path: '/privacy', owner: 'site' },
+  // página do responsável legal (#1108) e o proxy dela para a API, sem sessão
+  { path: '/guardian', owner: 'site' },
+  { path: '/api/guardian', owner: 'site' },
   { path: '/sitemap.xml', owner: 'site' },
   { path: '/example', owner: 'site' },
   { path: '/docs', owner: 'site' },

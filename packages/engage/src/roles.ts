@@ -104,6 +104,13 @@ export const ACTIONS = {
   'moderation.ban': 'admin',
   'moderation.word_list.manage': 'admin',
 
+  // Chat ao vivo
+  /**
+   * Conduzir a Sala do Jogo como anfitrião (#968, watch party): publicar destaques com o selo de anfitrião e lançar e
+   * fechar enquetes na sala. Por cargo (decisão do Wagner, 04/12), no escopo do membro; o Dono sobe ou desce o piso.
+   */
+  'chat.host': 'moderator',
+
   // Cosmos AI (#996)
   /** Ver a área da Cosmos AI: menu, tela, saldo, extrato e CSV. */
   'cosmos.view': 'admin',

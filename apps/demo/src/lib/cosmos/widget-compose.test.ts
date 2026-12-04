@@ -191,10 +191,27 @@ describe('widget por frase (#1005)', () => {
     }
   });
 
-  it('esporte fora do plano do tenant não entra', () => {
+  it('esporte fora do plano do tenant não entra: fica o padrão do tipo', () => {
     const [spec] = parseComposeAnswer({ widgets: [CASES[19]!.answer] }, 1);
     const r = toInput(spec!, { sports: ['football'] });
-    expect(r.ok && r.value.config.defaults.sport).toBeFalsy();
+    expect(r.ok && r.value.config.defaults.sport).toBe('football');
+  });
+
+  it('sem esporte, plano sem futebol: o primeiro esporte do plano que o tipo aceita (#1493)', () => {
+    const [stakes] = parseComposeAnswer(
+      {
+        widgets: [
+          { kind: 'match_stakes', entity: { type: 'event', query: 'Lakers x Celtics' }, sport: null },
+        ],
+      },
+      1,
+    );
+    const r = toInput(stakes!, { sports: ['basketball', 'nba'] });
+    expect(r.ok && r.value.config.defaults.sport).toBe('basketball');
+    // nos tipos de todos os esportes, continua sem esporte
+    const [live] = parseComposeAnswer({ widgets: [{ kind: 'live_list' }] }, 1);
+    const l = toInput(live!, { sports: ['basketball', 'nba'] });
+    expect(l.ok && l.value.config.defaults.sport).toBeFalsy();
   });
 
   it('sem a entidade obrigatória (busca sem resultado), a validação recusa', () => {

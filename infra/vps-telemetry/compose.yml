@@ -7,7 +7,7 @@
 # Validar: docker compose -f infra/vps-telemetry/compose.yml --env-file infra/vps-telemetry/env.example config -q
 #
 # Cada imagem tem a própria tag no .env (TAG_API: api, webhooks, migrate e candidato; TAG_DEMO: site, console e candidatos;
-# TAG_INGESTOR: live, ingestor e agents; TAG_BACKUP; TAG_PROMETHEUS; TAG_GRAFANA), para um deploy trocar só o que mudou
+# TAG_INGESTOR: live, ingestor e agents; TAG_COMMUNITY: community; TAG_BACKUP; TAG_PROMETHEUS; TAG_GRAFANA), para um deploy trocar só o que mudou
 # (deploy-gh.sh). O SHA publicado fica em DEPLOY_SHA, que não pode entrar no env de nenhum serviço: env novo recria o
 # contêiner.
 
@@ -96,11 +96,24 @@ services:
       # Cosmos AI (#993): segredo do endpoint do webhook do Stripe (whsec_…). Vazio, POST /webhooks/stripe/cosmos
       # responde 503 e o Stripe tenta de novo depois
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Assinatura dos planos (F4 #1638): segredo do endpoint POST /webhooks/stripe (na troca, o novo e o antigo
+      # separados por vírgula) e a chave secreta, que lê a assinatura no Stripe. Faltando qualquer um, a rota responde 503
+      STRIPE_BILLING_WEBHOOK_SECRET: ${STRIPE_BILLING_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       # Verificação de idade da Galaxie (#1109): conta no Didit (também trocáveis no painel). Faltando qualquer uma,
       # POST /v1/fans/me/age-verification e POST /webhooks/didit/age-verification respondem 503
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}
+      # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
+      # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503
+      GUARDIAN_CONTACT_KEY: ${GUARDIAN_CONTACT_KEY:-}
+      GUARDIAN_PAGE_URL: ${GUARDIAN_PAGE_URL:-https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/guardian}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       API_PUBLIC_URL: https://${API_DOMAIN:?defina API_DOMAIN}
       # base do `type` dos erros (RFC 9457): as docs da plataforma (#1431); DOCS_DOMAIN no .env troca
       DOCS_PUBLIC_URL: https://${DOCS_DOMAIN:-docs.galaxiesports.com}
@@ -111,6 +124,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       ADMIN_KEY_HASHES: ${ADMIN_KEY_HASHES:-}
       ADMIN_IP_ALLOWLIST: ${ADMIN_IP_ALLOWLIST:-}
+      COMMUNITY_APP_DOMAIN: ${COMMUNITY_APP_DOMAIN:-}
+      COMMUNITY_APP_KEY_HASHES: ${COMMUNITY_APP_KEY_HASHES:-}
+      COMMUNITY_APP_IP_ALLOWLIST: ${COMMUNITY_APP_IP_ALLOWLIST:-}
       TRUST_PROXY: ${TRUST_PROXY:?defina TRUST_PROXY (gateway da rede da stack)}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
       # purge por tag na Cloudflare (#1257): sem as duas, o change feed não purga a CDN (a borda vence em 15 min)
@@ -196,6 +212,9 @@ services:
       DEMO_DATABASE_URL: ${DB_URL_DEMO:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET (openssl rand -hex 32)}
       BETTER_AUTH_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
+      # Login das docs (galaxie-sports-docs, #1484): o mesmo segredo vai no contêiner das docs; vazio = /docs-handoff responde 503
+      DOCS_SSO_SECRET: ${DOCS_SSO_SECRET:-}
+      DOCS_DOMAIN: ${DOCS_DOMAIN:-docs.galaxiesports.com}
       # Primeiro admin: criado na subida se ainda não houver nenhum; recebe o convite por e-mail
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
       DEMO_ADMIN_NAME: ${DEMO_ADMIN_NAME:-}
@@ -304,6 +323,53 @@ services:
       - traefik.http.routers.gsports-console.priority=2000
       - traefik.http.routers.gsports-console.service=gsports-console
       - traefik.http.services.gsports-console.loadbalancer.server.port=3000
+
+  # App da Comunidade (#1029, #1780): as Comunidades de cada cliente em <slug>.<COMMUNITY_APP_DOMAIN> (em produção,
+  # clube.community.galaxiesports.com). Um contêiner atende todos os clientes: o host do pedido escolhe o site. Fala com a
+  # API pela rede interna com a chave gs_app_ (só no servidor); o navegador chama a API pública. A API aceita a chave só
+  # com COMMUNITY_APP_KEY_HASHES e, com COMMUNITY_APP_IP_ALLOWLIST, só da sub-rede da stack (172.30.50.0/24: o IP do
+  # contêiner muda a cada troca). O app confia no X-Forwarded-Host: só o Traefik chega a ele (sem porta publicada).
+  #
+  # Traefik: um router curinga, DNS only na Cloudflare (nuvem cinza) e TLS na origem com um certificado
+  # *.COMMUNITY_APP_DOMAIN pelo resolver DNS-01 (infra/traefik: letsencrypt-dns). Inerte até a operação ligar: sem
+  # COMMUNITY_APP_ROUTER=true no .env o contêiner sobe sem router, e sem COMMUNITY_APP_DOMAIN o host é .invalid (o
+  # HTTP-01 não emite curinga; não pedir certificado antes do resolver). O ponto do domínio no HostRegexp casa qualquer
+  # caractere: só o DNS curinga leva até aqui. Passo a passo: docs/runbooks/app-da-comunidade.md › 4.
+  # Healthcheck: o da imagem (/robots.txt, sem a API), com a partida curta para a troca lado a lado (rolling-swap.sh).
+  # Memória: README › Memória dos jobs (320m, heap 192).
+  community:
+    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-community:${TAG_COMMUNITY:?defina TAG_COMMUNITY}
+    pull_policy: ${PULL_POLICY:-always}
+    restart: unless-stopped
+    mem_limit: 320m
+    command: ['node', '--max-old-space-size=192', '--max-semi-space-size=16', 'apps/community/server.js']
+    environment:
+      GALAXIE_API_URL: http://api:8080
+      GALAXIE_PUBLIC_API_URL: https://${API_DOMAIN:?defina API_DOMAIN}
+      # gs_app_… de `pnpm --filter @galaxie/api community-app:key`; vazia = o app responde, mas a API recusa
+      GALAXIE_APP_KEY: ${COMMUNITY_APP_KEY:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - '3100'
+    healthcheck:
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    labels:
+      - traefik.enable=${COMMUNITY_APP_ROUTER:-false}
+      - traefik.http.routers.gsports-community.rule=HostRegexp(`^[a-z0-9-]+\.${COMMUNITY_APP_DOMAIN:-community.invalid}$$`)
+      - traefik.http.routers.gsports-community.entrypoints=websecure
+      - traefik.http.routers.gsports-community.tls.certresolver=${COMMUNITY_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-community.tls.domains[0].main=${COMMUNITY_APP_DOMAIN:-community.invalid}
+      - traefik.http.routers.gsports-community.tls.domains[0].sans=*.${COMMUNITY_APP_DOMAIN:-community.invalid}
+      - traefik.http.routers.gsports-community.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-community.service=gsports-community
+      - traefik.http.services.gsports-community.loadbalancer.server.port=3100
+    logging: *logging
 
   # Worker dos webhooks (docs/05 §5.2): enfileira a partir do ops.change_feed e entrega as notificações assinadas.
   # Mesma imagem da API, sem router: a 8080 só tem /health, /version e /metrics (servidor de operação). Na primeira subida
@@ -530,7 +596,7 @@ services:
       # própria no .env (como a dos agents): um SCHEDULER_MAX_JOBS=2 antigo no .env não passa do mem_limit acima
       SCHEDULER_MAX_JOBS: ${INGESTOR_MAX_JOBS:-1}
       SCHEDULER_JOB_HEAP_MB: ${SCHEDULER_JOB_HEAP_MB:-160}
-      # enqueue: o job com tarefa equivalente (assets-mirror → assets.espelhar) só enfileira, e o worker executa
+      # enqueue: o job com tarefa equivalente (assets-mirror → assets.mirror) só enfileira, e o worker executa
       # (docs/runbooks/tarefas.md › O scheduler e a fila). `run` volta a rodar no ingestor, sem worker
       QUEUE_MODE: ${QUEUE_MODE:-enqueue}
       # Qualidade dos dados (job data-quality): as regras da F1 leem a API do próprio stack; sem a chave, saem "puladas"
@@ -593,7 +659,7 @@ services:
       WORKER_MAX_TASKS: ${WORKER_TASK_SLOTS:-1}
       WORKER_TASK_HEAP_MB: ${WORKER_TASK_HEAP_MB:-160}
       WORKER_DRAIN_S: ${WORKER_DRAIN_S:-60}
-      WORKER_CONCURRENCY_ASSETS_ESPELHAR: ${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}
+      WORKER_CONCURRENCY_ASSETS_MIRROR: ${WORKER_CONCURRENCY_ASSETS_MIRROR:-${WORKER_CONCURRENCY_ASSETS_ESPELHAR:-2}}
       # E-mails do ciclo de vida do tenant (tenant.lifecycle, plataforma F3): o mesmo SMTP do console; sem SMTP, o
       # registro fica sem entrega e o log avisa. Os links: o console e Planos e módulos (a loja, como na API)
       SMTP_HOST: ${SMTP_HOST:-}
@@ -603,11 +669,11 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       CONSOLE_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client
       UPGRADE_URL_BASE: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client/plans
-      WORKER_CONCURRENCY_CARGA_HISTORICA: ${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}
-      WORKER_CONCURRENCY_ACERVO_IMPORTAR: ${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_NORMALIZAR: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}
-      WORKER_CONCURRENCY_BACKFILL_TABELAS: ${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}
-      WORKER_CONCURRENCY_EXEMPLO_ECO: ${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}
+      WORKER_CONCURRENCY_LOAD_HISTORICAL: ${WORKER_CONCURRENCY_LOAD_HISTORICAL:-${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}}
+      WORKER_CONCURRENCY_ASSETS_IMPORT: ${WORKER_CONCURRENCY_ASSETS_IMPORT:-${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_NORMALIZE: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZE:-${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}}
+      WORKER_CONCURRENCY_BACKFILL_STANDINGS: ${WORKER_CONCURRENCY_BACKFILL_STANDINGS:-${WORKER_CONCURRENCY_BACKFILL_TABELAS:-1}}
+      WORKER_CONCURRENCY_EXAMPLE_ECHO: ${WORKER_CONCURRENCY_EXAMPLE_ECHO:-${WORKER_CONCURRENCY_EXEMPLO_ECO:-1}}
     healthcheck:
       test:
         [
@@ -661,10 +727,10 @@ services:
       AI_RIGHTS_PROVIDER: ${AI_RIGHTS_PROVIDER:-}
       AI_RIGHTS_MODEL: ${AI_RIGHTS_MODEL:-}
       # revisão das sugestões de edição da base semântica (padrão gemini, com GEMINI_API_KEY)
-      AI_REVIEW_PROVIDER: ${AI_REVIEW_PROVIDER:-gemini}
+      AI_REVIEW_PROVIDER: ${AI_REVIEW_PROVIDER:-}
       AI_REVIEW_MODEL: ${AI_REVIEW_MODEL:-}
       # sobras do casamento da lista de canais do cliente (padrão gemini, com GEMINI_API_KEY)
-      AI_CHANNELS_PROVIDER: ${AI_CHANNELS_PROVIDER:-gemini}
+      AI_CHANNELS_PROVIDER: ${AI_CHANNELS_PROVIDER:-}
       AI_CHANNELS_MODEL: ${AI_CHANNELS_MODEL:-}
       AI_MODEL_LIGHT: ${AI_MODEL_LIGHT:-}
       AI_MODEL_STANDARD: ${AI_MODEL_STANDARD:-}
@@ -693,18 +759,20 @@ services:
       # texto das páginas de planos no prompt da extração da grade (o painel sobrescreve; vazio = padrão)
       LINEUP_PROMPT_MAX_CHARS: ${LINEUP_PROMPT_MAX_CHARS:-}
       LINEUP_PAGE_MAX_CHARS: ${LINEUP_PAGE_MAX_CHARS:-}
-      SCHEDULE_RECAP_RUN: ${SCHEDULE_RECAP_RUN:-*/5 * * * *}
-      SCHEDULE_CONTEXT_RUN: ${SCHEDULE_CONTEXT_RUN:-10 * * * *}
-      SCHEDULE_WTW_RUN: ${SCHEDULE_WTW_RUN:-*/5 * * * *}
+      # agenda dos agentes: vazio = a do registro (SCHEDULED_JOBS, editável em Ajustes → Agenda), sem repetir o cron
+      # aqui (#1443); o volume de cada execução também fica no painel (AI_JOB_*)
+      SCHEDULE_RECAP_RUN: ${SCHEDULE_RECAP_RUN:-}
+      SCHEDULE_CONTEXT_RUN: ${SCHEDULE_CONTEXT_RUN:-}
+      SCHEDULE_WTW_RUN: ${SCHEDULE_WTW_RUN:-}
       # Conteúdo relacionado: sem chave, o job falha rápido e nada é gravado
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
-      SCHEDULE_RELATED_RUN: ${SCHEDULE_RELATED_RUN:-*/10 * * * *}
-      SCHEDULE_WTW_RIGHTS: ${SCHEDULE_WTW_RIGHTS:-40 5,17 * * *}
+      SCHEDULE_RELATED_RUN: ${SCHEDULE_RELATED_RUN:-}
+      SCHEDULE_WTW_RIGHTS: ${SCHEDULE_WTW_RIGHTS:-}
       # revisita semanal da grade de canais e ofertas pela página oficial (até 4 chamadas ao modelo por execução,
       # extração sem busca só se a página mudou; AI_RIGHTS_PROVIDER vale aqui)
-      SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-50 4 * * 1}
+      SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-}
       # página oficial do plano lida do nosso lado (sem LLM; cache de 25 dias por URL)
-      SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-20 5 * * *}
+      SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-}
       # navegador headless para página que só mostra a grade com JavaScript (vazio = só HTML estático);
       # ex.: ws://lineup-render:3000/ com o serviço do perfil "render" no ar
       LINEUP_RENDER_WS: ${LINEUP_RENDER_WS:-}

@@ -51,6 +51,22 @@ export const APP_SCHEMAS = [
  */
 const PERSONAL_SCHEMAS: readonly string[] = ['fan', 'chat', 'game', 'community'];
 
+/**
+ * Tabelas que o GRANT do schema inteiro não alcança: só o papel que cita a tabela pelo nome (`schema.tabela`) tem
+ * acesso, e só o que a lista dele diz. O registro de acesso do chat (#975: IP e navegador de cada torcedor, obrigação
+ * do Marco Civil) não pode ser mudado pela API (ela acrescenta e poda pelo relógio); a demo lê e põe a guarda só para a
+ * exportação judicial, e os agentes nem chegam ao schema.
+ */
+export const PRIVATE_TABLES: readonly string[] = ['chat.access_log'];
+
+/**
+ * Colunas que o UPDATE alcança numa tabela privada (o resto fica intocável para todo papel): na do registro de acesso,
+ * só a guarda da exportação judicial; IP, navegador, hora e prazo de expurgo nunca mudam depois de gravados.
+ */
+export const PRIVATE_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'chat.access_log': ['legal_hold_until'],
+};
+
 /** Tabelas do schema `game` que a API escreve; `game.audit_log` fica fora (só acréscimo). */
 const GAME_API_WRITE = [
   'game.program',
@@ -65,6 +81,21 @@ const GAME_API_WRITE = [
   'game.fraud_signal',
   // antifraude (#934): a API lê o congelamento e a varredura grava o alerta
   'game.profile_freeze',
+  // Campanha e Prêmios (#941, #945): o fechamento grava o Ranking congelado, os Prêmios e liga os códigos
+  'game.campaign',
+  'game.prize',
+  'game.prize_code',
+  'game.ranking_snapshot',
+  'game.prize_award',
+  'game.regulation_version',
+  // Conquistas de momento (#1277): a varredura marca o Perfil e o jogo avaliados
+  'game.moment_counted',
+  // contagem distinct (#1280): as chaves vistas de cada Conquista
+  'game.achievement_progress_key',
+  // Coleções (#1281): a concessão da Carta fecha a Coleção e grava o cosmético destravado
+  'game.collection_completed',
+  // Cosméticos (#1282): o torcedor equipa e tira, e o apagamento do torcedor leva a escolha
+  'game.cosmetic_equip',
 ] as const;
 
 /** Schema do login da demo (fora das migrations: a demo cria as tabelas na subida). */
@@ -100,29 +131,59 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   api: {
     read: [...APP_SCHEMAS, `${DEMO_AUTH_SCHEMA}.${DEMO_FEED_CURSOR}`],
     // Gamificação (#905): tabela por tabela, para o registro de auditoria ficar só de acréscimo (abaixo)
-    write: ['api', 'enrich', 'ops', 'fan', 'engage', 'chat', 'community', ...GAME_API_WRITE],
+    // F4 #1638: os itens da assinatura espelham o Stripe (item removido lá sai daqui)
+    write: [
+      'api',
+      'enrich',
+      'ops',
+      'fan',
+      'engage',
+      'chat',
+      'community',
+      ...GAME_API_WRITE,
+      'billing.subscription_item',
+    ],
     // Cosmos AI: só o webhook do Stripe (applyStripeEvent: crédito da compra e da recarga automática, #993/#994)
-    modify: ['cosmos.stripe_event', 'cosmos.wallet', 'cosmos.recharge_attempt'],
-    // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado
-    update: ['cosmos.purchase_intent', 'cosmos.auto_recharge'],
+    // Assinatura no Stripe (F4 #1638, applyBillingStripeEvent): o espelho da assinatura e dos itens e o registro dos
+    // eventos aplicados
+    modify: [
+      'cosmos.stripe_event',
+      'cosmos.wallet',
+      'cosmos.recharge_attempt',
+      'billing.subscription',
+      'billing.stripe_event',
+    ],
+    // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado. F4: o webhook
+    // grava a faixa de capacidade assinada e o cliente do Stripe na organização
+    update: ['cosmos.purchase_intent', 'cosmos.auto_recharge', 'billing.organization'],
     // lançamento negativo (estorno) passa por evaluateBalance, que grava alerta e abre tentativa de recarga
     append: [
       'cosmos.ledger',
       'cosmos.balance_alert',
       // plataforma comercial (#1137): a API grava a versão do catálogo que carregou ao subir
       'billing.catalog_version',
+      // F4: o pagamento muda o estado do tenant (transitionTenantState grava o evento)
+      'billing.tenant_state_event',
       // Gamificação (#905): o registro de auditoria só recebe linha nova; o resto do schema `game` é da API
       'game.audit_log',
+      // registro de acesso do chat (#975): o envio grava, ninguém muda
+      'chat.access_log',
     ],
+    // o apagamento automático (moderation-purge) tira o registro de acesso vencido
+    prune: ['chat.access_log'],
   },
   // demo (painel de Ajustes): revisão semântica, grades e logos, escudos de time e competição, vídeos,
   // operação, widgets e chaves
   demo: {
-    read: APP_SCHEMAS.filter((s) => s !== 'raw'),
+    // o registro de acesso do chat é privado: a demo lê só para a exportação judicial da equipe Galaxie (#975)
+    read: [...APP_SCHEMAS.filter((s) => s !== 'raw'), 'chat.access_log'],
     write: [
       'ops',
       // antifraude da Gamificação (#934): congelar e liberar Perfil no painel do cliente
       'game.profile_freeze',
+      // Campanha e Prêmios no painel do cliente (#941, #945): Prêmio e código saem enquanto a Campanha é rascunho
+      'game.prize',
+      'game.prize_code',
       'semantic',
       'enrich',
       'api',
@@ -139,6 +200,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'billing.organization',
       'billing.organization_member',
       'billing.domain',
+      // patrocínio do Chat ao vivo no painel (#985): criar, mudar e apagar o lugar do patrocinador (o cadastro fica)
+      'chat.sponsorship',
     ],
     // Cosmos AI (#1064): tabela por tabela e operação por operação, pelo que as funções de @galaxie/cosmos que a
     // demo chama gravam. Sem DELETE em nada da Cosmos (exceto apagar a exceção de moderação de uma sala e a cota de uma
@@ -167,6 +230,10 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // painel do Chat ao vivo do cliente (#973): congelar, modo lento e o padrão das salas (sem apagar sala)
       'chat.room',
       'chat.tenant_config',
+      // exportação judicial (#975): o Dono pede, a equipe Galaxie entrega ou recusa; o pedido nunca é apagado aqui
+      'chat.legal_export',
+      // destaques do anfitrião (#968): publicar e tirar do ar (removed_at); nada é apagado
+      'chat.room_highlight',
       // painel da Gamificação do cliente (#917): ligar ou desligar Conquistas no programa
       'game.program_achievement',
       // Comunidades no painel do cliente (#939): escopo, configuração, convites e a fila de aprovação. A Comunidade
@@ -176,15 +243,26 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'community.invite',
       'community.join_request',
       'community.membership',
+      // correção manual de evento (#1690): grava a correção e trava a linha para desfazer; nunca apaga
+      'core.event_override',
     ],
-    // painel do Chat ao vivo (#973): tirar do ar e devolver mensagem (a visibilidade); a mensagem nunca é apagada aqui
+    // painel do Chat ao vivo (#973): tirar do ar e devolver mensagem (a visibilidade); a mensagem nunca é apagada aqui.
+    // Exportação judicial (#975): o pedido preserva o registro de acesso (guarda), sem apagar nem criar linha
     update: [
+      'chat.access_log',
       // antifraude da Gamificação (#934): revisar o alerta (confirmar ou descartar); o alerta nunca é apagado
       'game.fraud_signal',
+      // Prêmio atribuído (#945): o cliente marca a entrega; a atribuição é do fechamento, na API
+      'game.prize_award',
       'chat.message',
       // Feed das Comunidades (#946): fixar, tirar do ar e devolver post e comentário; nada é apagado aqui
       'community.post',
       'community.comment',
+      // correção manual de evento (#1690): aplica o status ou o placar corrigido na hora; nunca cria nem apaga jogo
+      'core.event',
+      // curadoria do Catálogo em Ajustes (#910): texto, ligar ou desligar e o limite do Degrau; nada é criado aqui
+      'game.catalog_achievement',
+      'game.catalog_step',
     ],
     // o que foi escrito não muda: extrato, alertas de saldo, ações da equipe e o histórico da moderação
     append: [
@@ -207,6 +285,12 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.program',
       'game.rule_version',
       'game.audit_log',
+      // regulamento por versão e idioma (#945): versão nova é linha nova
+      'game.regulation_version',
+      // correção manual de evento (#1690): a transição registrada como `correction`
+      'core.event_state_log',
+      // histórico da curadoria do Catálogo em Ajustes (#910)
+      'game.catalog_revision',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é
@@ -372,6 +456,19 @@ export function rolePasswordsFromEnv(
   return out;
 }
 
+/** O que um papel tem numa tabela privada: só o que as listas dele citam pelo nome. */
+export function privateTablePrivileges(grants: RoleGrants, scope: string): string[] {
+  const has = (list: readonly string[] | undefined) => (list ?? []).includes(scope);
+  const out = new Set<string>();
+  if (has(grants.read)) out.add('select');
+  if (has(grants.write)) for (const p of ['select', 'insert', 'update', 'delete']) out.add(p);
+  if (has(grants.append)) for (const p of ['select', 'insert']) out.add(p);
+  if (has(grants.modify)) for (const p of ['select', 'insert', 'update']) out.add(p);
+  if (has(grants.update)) for (const p of ['select', 'update']) out.add(p);
+  if (has(grants.prune)) for (const p of ['select', 'delete']) out.add(p);
+  return ['select', 'insert', 'update', 'delete'].filter((p) => out.has(p));
+}
+
 const splitScope = (scope: string): { schema: string; table: string | null } => {
   const [schema, table] = scope.split('.');
   return { schema: schema!, table: table ?? null };
@@ -527,6 +624,19 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
           const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
           if (!exists[0]!.ok) continue;
           await tx`grant select, delete on ${tx(schema)}.${tx(table)} to ${r}`;
+        }
+        // tabela privada: tira o que veio pelo schema inteiro e devolve só o que a lista do papel cita pelo nome
+        for (const scope of PRIVATE_TABLES) {
+          const { schema, table } = splitScope(scope);
+          const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
+          if (!exists[0]!.ok) continue;
+          await tx`revoke all on ${tx(schema)}.${tx(table!)} from ${r}`;
+          const privileges = privateTablePrivileges(ROLE_GRANTS[service], scope);
+          const columns = PRIVATE_UPDATE_COLUMNS[scope];
+          const tableWide = columns ? privileges.filter((p) => p !== 'update') : privileges;
+          if (tableWide.length) await grantTable(schema, table!, tableWide.join(', '));
+          if (columns && privileges.includes('update'))
+            await tx`grant update (${tx(columns as string[])}) on ${tx(schema)}.${tx(table!)} to ${r}`;
         }
       }
       // tabela que a demo criar depois no demo_auth: o cursor do change feed já foi criado acima

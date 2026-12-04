@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
+  PRIVATE_TABLES,
+  PRIVATE_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -108,8 +110,10 @@ describe('papéis por serviço', () => {
       if (service === 'backup') continue; // pg_read_all_data: conferido no teste do backup
       const { read, write, prune = [], append = [], modify = [], update = [] } = ROLE_GRANTS[service];
       const role = roleName(service, prefix);
+      // tabela privada (#975): o schema inteiro não alcança, só o nome
       const covers = (scopes: readonly string[], t: { schema: string; name: string }) =>
-        scopes.includes(t.schema) || scopes.includes(`${t.schema}.${t.name}`);
+        (scopes.includes(t.schema) && !PRIVATE_TABLES.includes(`${t.schema}.${t.name}`)) ||
+        scopes.includes(`${t.schema}.${t.name}`);
       const wrong: string[] = [];
       for (const t of tables) {
         const [p] = await owner<{ sel: boolean; ins: boolean; upd: boolean; del: boolean; trunc: boolean }[]>`
@@ -120,7 +124,8 @@ describe('papéis por serviço', () => {
                  has_table_privilege(${role}, ${`${t.schema}.${t.name}`}, 'truncate') as trunc`;
         const name = `${t.schema}.${t.name}`;
         const w = covers(write, t);
-        const u = w || modify.includes(name) || update.includes(name);
+        // UPDATE só de coluna (PRIVATE_UPDATE_COLUMNS) não aparece como UPDATE da tabela: conferido no teste dela
+        const u = (w || modify.includes(name) || update.includes(name)) && !PRIVATE_UPDATE_COLUMNS[name];
         const i = w || modify.includes(name) || append.includes(name);
         const d = w || prune.includes(name);
         const r = i || d || covers(read, t);
@@ -129,6 +134,44 @@ describe('papéis por serviço', () => {
       }
       expect(wrong).toEqual([]);
     }
+  });
+
+  it('api: grava as tabelas da Gamificação que o torcedor e a varredura escrevem (Coleções e Cosméticos)', async () => {
+    // a matriz só confere o que está nela: tabela nova que a API escreve e ficou de fora quebra o equipar e o apagamento
+    const role = roleName('api', prefix);
+    for (const table of ['game.collection_completed', 'game.cosmetic_equip']) {
+      const [p] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${role}, ${table}, 'insert')
+           and has_table_privilege(${role}, ${table}, 'update')
+           and has_table_privilege(${role}, ${table}, 'delete') as ok`;
+      expect({ table, ok: p!.ok }).toEqual({ table, ok: true });
+    }
+  });
+
+  it('registro de acesso do chat (#975): a API acrescenta e poda, ninguém muda; o painel só lê e guarda; os agentes não leem', async () => {
+    const priv = async (service: (typeof ROLE_SERVICES)[number], p: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${roleName(service, prefix)}, 'chat.access_log', ${p}) as ok`;
+      return row!.ok;
+    };
+    expect(await priv('api', 'insert')).toBe(true);
+    expect(await priv('api', 'delete')).toBe(true);
+    expect(await priv('api', 'update')).toBe(false);
+    // a demo lê e põe a guarda da exportação judicial, sem criar nem apagar linha
+    expect(await priv('demo', 'select')).toBe(true);
+    // UPDATE só na coluna da guarda: IP, navegador, hora e prazo de expurgo ficam como gravados
+    expect(await priv('demo', 'update')).toBe(false);
+    const col = async (column: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_column_privilege(${roleName('demo', prefix)}, 'chat.access_log', ${column}, 'update') as ok`;
+      return row!.ok;
+    };
+    expect(await col('legal_hold_until')).toBe(true);
+    for (const column of ['ip', 'user_agent', 'at', 'purge_at']) expect(await col(column)).toBe(false);
+    expect(await priv('demo', 'insert')).toBe(false);
+    expect(await priv('demo', 'delete')).toBe(false);
+    for (const service of ['agents', 'ingestor', 'live'] as const)
+      expect(await priv(service, 'select')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {
@@ -249,6 +292,30 @@ describe('papéis por serviço', () => {
     expect(await ing`delete from api.webhook_delivery where id = ${d!.id} returning 1`).toHaveLength(1);
     await denied(ing`delete from api.webhook_endpoint`);
     await owner`delete from api.tenant where slug = 'teste-poda'`;
+  });
+
+  it('demo: correção manual de evento (#1690) muda status e placar, sem criar nem apagar jogo ou correção', async () => {
+    const demo = conn('demo');
+    await owner`insert into core.sport (slug, name) values ('papel-correcao', '{"pt-BR":"Teste"}')`;
+    const [e] = await owner<{ id: string }[]>`
+      insert into core.event (sport, starts_at, ends_at_expected, status)
+      values ('papel-correcao', now(), now() + interval '2 hours', 'finished') returning id`;
+    await demo`select id from core.event where id = ${e!.id} for update`;
+    await demo`update core.event set status = 'cancelled' where id = ${e!.id}`;
+    await demo`insert into core.event_state_log (event_id, from_status, to_status, reason)
+      values (${e!.id}, 'finished', 'cancelled', 'correction')`;
+    const [o] = await demo<{ id: string }[]>`
+      insert into core.event_override (event_id, field, value, reason, created_by)
+      values (${e!.id}, 'status', '"cancelled"', 'teste', 'teste') returning id`;
+    await demo`select id from core.event_override where id = ${o!.id} for update`;
+    await denied(demo`delete from core.event_override where id = ${o!.id}`);
+    await denied(demo`delete from core.event where id = ${e!.id}`);
+    await denied(
+      demo`insert into core.event (sport, starts_at, ends_at_expected) values ('papel-correcao', now(), now())`,
+    );
+    await denied(demo`update core.event_state_log set reason = 'x' where event_id = ${e!.id}`);
+    await owner`delete from core.event where id = ${e!.id}`;
+    await owner`delete from core.sport where slug = 'papel-correcao'`;
   });
 
   it('agents e demo: grade (enrich.platform) dispara o change feed sem erro de permissão', async () => {

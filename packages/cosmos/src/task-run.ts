@@ -24,18 +24,17 @@ import { and, count, eq, gte } from 'drizzle-orm';
 import { creditsFor } from './credits.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey } from './models.js';
-import type { CosmosSettings } from './settings.js';
+import { cosmosLimits, type CosmosSettings } from './settings.js';
 import { BRANDBOOK_PROVIDERS } from './brandbook.js';
 import { activeFunction, getWallet, release, reserve, settle } from './wallet.js';
 
-/** Limites das tarefas de uma chamada. Fora daqui, nada; ajustar é mudar estes números. */
+/**
+ * Limites das tarefas de uma chamada. Os pedidos por pessoa por minuto, em cada função, vêm de Ajustes → Cosmos
+ * (#1442, `settings.limits.taskUserPerMinute`). A contagem vem antes da reserva, então pedidos simultâneos podem passar
+ * juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito).
+ */
 export const TASK_LIMITS = {
-  /**
-   * Pedidos por pessoa por minuto, em cada função. A contagem vem antes da reserva, então pedidos simultâneos podem
-   * passar juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito).
-   */
-  userPerMinute: 6,
-  /** Tempo máximo da chamada ao provedor (ms). */
+  /** Tempo máximo da chamada ao provedor (ms): fica no código, coerente com o prazo da reserva. */
   timeoutMs: 45_000,
 } as const;
 
@@ -134,6 +133,7 @@ async function overLimit(
   db: Database,
   input: { tenantId: string; userId: string; functionName: string; staff?: { route: string } },
   at: Date,
+  perMinute: number,
 ): Promise<boolean> {
   const since = new Date(at.getTime() - 60_000);
   const [row] = input.staff
@@ -158,7 +158,7 @@ async function overLimit(
             gte(reservation.createdAt, since),
           ),
         );
-  return (row?.n ?? 0) >= TASK_LIMITS.userPerMinute;
+  return (row?.n ?? 0) >= perMinute;
 }
 
 /** Tokens de entrada por imagem na reserva (para mais: uma imagem grande custa perto de 1,6 mil nos provedores). */
@@ -263,13 +263,14 @@ export async function runCosmosTask<T>(
   const env = deps.env ?? process.env;
   const timeoutMs = deps.timeoutMs ?? TASK_LIMITS.timeoutMs;
 
-  const fn = await activeFunction(db, input.functionName);
+  const fn = await activeFunction(db, input.functionName, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : null;
   if (!fn || (!deps.client && !apiKey)) return { ok: false, error: 'unavailable' };
   // arquivo para um provedor que não lê arquivo (DeepSeek) falharia no envio: recusa antes de reservar
   if (input.attachments?.length && !(BRANDBOOK_PROVIDERS as readonly string[]).includes(fn.provider))
     return { ok: false, error: 'unavailable' };
-  if (await overLimit(db, input, now())) return { ok: false, error: 'rate_limited' };
+  if (await overLimit(db, input, now(), cosmosLimits(deps.settings).taskUserPerMinute))
+    return { ok: false, error: 'rate_limited' };
 
   const call = (req: { system: string; message: string; maxOutputTokens: number }) => {
     const client =

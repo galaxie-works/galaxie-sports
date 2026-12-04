@@ -5,6 +5,7 @@
  */
 import {
   APISPORTS_APIS,
+  aiFunction,
   POSTGAME_APIS,
   planKey,
   postgameIntervalKey,
@@ -205,6 +206,7 @@ const GROUP_OF: Readonly<Record<string, CredentialGroup>> = {
   COSMOS_DEEPSEEK_API_KEY: 'ai',
   STRIPE_SECRET_KEY: 'payments',
   STRIPE_WEBHOOK_SECRET: 'payments',
+  STRIPE_BILLING_WEBHOOK_SECRET: 'payments',
   DIDIT_API_KEY: 'age',
   DIDIT_WORKFLOW_ID: 'age',
   DIDIT_WEBHOOK_SECRET: 'age',
@@ -267,15 +269,29 @@ export function spendParts(
   return { parts: sorted.slice(0, top), others: Math.round(others * 10_000) / 10_000 };
 }
 
-/** Agentes com provedor e modelo próprios (as chaves de cada um, na ordem em que aparecem no cartão). */
+/**
+ * Funções com provedor e modelo próprios (#1439): o geral (AI_PROVIDER e os níveis) e cada função do catálogo
+ * `AI_FUNCTIONS` (@galaxie/runtime-config), na ordem do cartão.
+ */
+const AI_MODEL_ORDER = [
+  'context',
+  'curator',
+  'f1',
+  'wtw',
+  'matchChannel',
+  'rights',
+  'lineups',
+  'review',
+  'channels',
+] as const;
 export const AI_MODEL_AGENTS = [
   { id: 'general', keys: ['AI_PROVIDER', 'AI_MODEL_LIGHT', 'AI_MODEL_STANDARD', 'AI_MODEL_RESEARCH'] },
-  { id: 'review', keys: ['AI_REVIEW_PROVIDER', 'AI_REVIEW_MODEL'] },
-  { id: 'channels', keys: ['AI_CHANNELS_PROVIDER', 'AI_CHANNELS_MODEL'] },
-  { id: 'matchChannel', keys: ['AI_MATCH_CHANNEL_PROVIDER', 'AI_MATCH_CHANNEL_MODEL'] },
-  { id: 'rights', keys: ['AI_RIGHTS_PROVIDER', 'AI_RIGHTS_MODEL'] },
+  ...AI_MODEL_ORDER.map((id) => {
+    const fn = aiFunction(id);
+    return { id, keys: [fn.providerKey, fn.modelKey] };
+  }),
 ] as const;
-export type AiModelAgent = (typeof AI_MODEL_AGENTS)[number]['id'];
+export type AiModelAgent = 'general' | (typeof AI_MODEL_ORDER)[number];
 
 export const AI_MODEL_KEYS: ReadonlySet<string> = new Set(AI_MODEL_AGENTS.flatMap((a) => [...a.keys]));
 

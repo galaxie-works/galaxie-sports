@@ -13,17 +13,22 @@ const Instant = z.string().meta({ description: 'ISO 8601 (UTC).', example: '2026
 export const AccountKey = z
   .object({
     id: z.string(),
-    prefix: z.string().meta({ description: 'Parte pública da chave (12 hex).', example: '3f9a0c1b2d4e' }),
+    prefix: z
+      .string()
+      .meta({ description: 'Public part of the key (12 hex characters).', example: '3f9a0c1b2d4e' }),
     env: z.enum(['live', 'test']),
     label: z.string().nullable(),
-    scopes: z.array(z.string()).nullable().meta({ description: 'null = herda todos os módulos do tenant.' }),
+    scopes: z
+      .array(z.string())
+      .nullable()
+      .meta({ description: "null = inherits all of the account's modules." }),
     createdAt: Instant,
     expiresAt: Instant.nullable(),
     revokedAt: Instant.nullable(),
-    lastUsedAt: Instant.nullable().meta({ description: 'Atualizado no máximo a cada 5 min.' }),
+    lastUsedAt: Instant.nullable().meta({ description: 'Updated at most every 5 minutes.' }),
     status: z.enum(['active', 'expiring', 'expired', 'revoked']),
   })
-  .meta({ id: 'AccountKey', description: 'Metadados da chave (nunca o segredo).' });
+  .meta({ id: 'AccountKey', description: 'Key metadata (never the secret).' });
 
 export const Account = z
   .object({
@@ -32,14 +37,30 @@ export const Account = z
       slug: z.string(),
       name: z.string(),
       plan: z.string().meta({ example: 'fan_experience' }),
-      modules: z.array(z.string()).meta({ description: 'Módulos contratados pelo tenant.' }),
-      markets: z.array(z.string()).meta({ description: 'Países ISO2; vazio = todos.' }),
-      sports: z.array(z.string()).meta({ description: 'Esportes; vazio = todos.' }),
+      modules: z.array(z.string()).meta({ description: 'Modules included in your plan.' }),
+      markets: z.array(z.string()).meta({ description: 'ISO2 countries; empty = all.' }),
+      sports: z.array(z.string()).meta({ description: 'Sports; empty = all.' }),
       rateLimitPerMinute: z.number().int(),
       dailyRequestQuota: z.number().int().nullable(),
+      coverage: z
+        .object({
+          packages: z.array(z.string()).meta({ description: 'Coverage packages added on top of the plan.' }),
+          countries: z
+            .array(z.string())
+            .meta({ description: 'League countries chosen (ISO2 or subdivision, such as GB-ENG).' }),
+          competitions: z
+            .array(z.string())
+            .meta({ description: 'Leagues by contract, as `<sport>/<competition slug>`.' }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Competitions this key reaches. null = all (the plan covers everything or coverage is not set). ' +
+            'Outside it, lists are filtered and item routes answer 403 COMPETITION_NOT_IN_PLAN.',
+        }),
     }),
     key: AccountKey.extend({
-      effectiveModules: z.array(z.string()).meta({ description: 'Módulos do tenant ∩ escopos da chave.' }),
+      effectiveModules: z.array(z.string()).meta({ description: "Your plan's modules ∩ the key's scopes." }),
     }),
   })
   .meta({ id: 'Account' });
@@ -47,7 +68,7 @@ export const Account = z
 export const RotateKeyBody = z
   .object({
     graceSeconds: z.number().int().min(0).max(604_800).default(86_400).meta({
-      description: 'Por quanto tempo a chave atual continua válida (0 = revoga já; máx. 7 dias).',
+      description: 'How long the current key stays valid (0 = revoke now; max 7 days).',
     }),
   })
   .meta({ id: 'RotateKeyBody' });
@@ -57,7 +78,7 @@ export const RotatedKey = z
     key: z.object({
       id: z.string(),
       prefix: z.string(),
-      key: z.string().meta({ description: 'Chave completa — exibida uma única vez.' }),
+      key: z.string().meta({ description: 'Full key, shown only once.' }),
       notice: z.string(),
     }),
     previous: AccountKey,
@@ -65,9 +86,9 @@ export const RotatedKey = z
   .meta({ id: 'RotatedKey' });
 
 export const UsageRangeQuery = z.object({
-  from: Day.optional().meta({ description: 'Dia inicial (UTC, inclusivo). Padrão: 6 dias antes de `to`.' }),
+  from: Day.optional().meta({ description: 'Start day (UTC, inclusive). Default: 6 days before `to`.' }),
   to: Day.optional().meta({
-    description: 'Dia final (UTC, inclusivo). Padrão: hoje. Intervalo máx. 92 dias.',
+    description: 'End day (UTC, inclusive). Default: today. Maximum range: 92 days.',
   }),
 });
 
@@ -92,7 +113,7 @@ export const UsageReport = z
   })
   .meta({
     id: 'UsageReport',
-    description: 'Requisições por dia e rota (contadores com atraso de até ~1 s).',
+    description: 'Requests per day and route (counters lag by up to ~1 s).',
   });
 
 const problem = (description: string) => ({
@@ -100,8 +121,8 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const common = {
-  '401': problem('Chave ausente ou inválida (INVALID_KEY)'),
-  '429': problem('Limite do tenant atingido (RATE_LIMITED)'),
+  '401': problem('Missing or invalid key (INVALID_KEY)'),
+  '429': problem('Account rate limit reached (RATE_LIMITED)'),
 };
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 
@@ -109,15 +130,15 @@ const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 export const accountPaths: ZodOpenApiPathsObject = {
   '/v1/account': {
     get: {
-      summary: 'Plano, módulos, limites e a chave em uso',
-      tags: ['Conta'],
+      summary: 'Plan, modules, limits and the key in use',
+      tags: ['Account'],
       responses: { '200': { description: 'OK', content: json(Account) }, ...common },
     },
   },
   '/v1/account/keys': {
     get: {
-      summary: 'Chaves do tenant (metadados, sem segredos)',
-      tags: ['Conta'],
+      summary: 'Account keys (metadata, no secrets)',
+      tags: ['Account'],
       responses: {
         '200': { description: 'OK', content: json(z.object({ data: z.array(AccountKey) })) },
         ...common,
@@ -126,30 +147,31 @@ export const accountPaths: ZodOpenApiPathsObject = {
   },
   '/v1/account/keys/rotate': {
     post: {
-      summary: 'Rotaciona a chave usada na requisição',
+      summary: 'Rotate the key used in the request',
       description:
-        'Cria uma chave nova (mesmo rótulo, escopos, ambiente e validade) e mantém a atual válida por ' +
-        '`graceSeconds`. A chave nova aparece só nesta resposta. Uma chave já rotacionada (no período de ' +
-        'graça) não pode ser rotacionada de novo, e a rotação respeita o teto de 5 chaves válidas por ambiente ' +
-        '(contando as em graça; com `graceSeconds: 0` a antiga não conta).',
-      tags: ['Conta'],
+        'Creates a new key (same label, scopes, environment and expiry) and keeps the current one valid ' +
+        'for `graceSeconds`. The new key is returned only in this response. A key that has already been ' +
+        'rotated (still in its grace period) cannot be rotated again, and rotation respects the limit of ' +
+        '5 valid keys per environment (keys in their grace period count; with `graceSeconds: 0` the old ' +
+        'key does not).',
+      tags: ['Account'],
       requestBody: { content: json(RotateKeyBody) },
       responses: {
-        '201': { description: 'Chave criada', content: json(RotatedKey) },
-        '400': problem('Parâmetro inválido (INVALID_PARAMS)'),
-        '409': problem('Chave já rotacionada ou teto de chaves válidas do tenant atingido (CONFLICT)'),
+        '201': { description: 'Key created', content: json(RotatedKey) },
+        '400': problem('Invalid parameter (INVALID_PARAMS)'),
+        '409': problem('Key already rotated or valid key limit reached (CONFLICT)'),
         ...common,
       },
     },
   },
   '/v1/account/usage': {
     get: {
-      summary: 'Uso por dia e rota',
-      tags: ['Conta'],
+      summary: 'Usage per day and route',
+      tags: ['Account'],
       requestParams: { query: UsageRangeQuery },
       responses: {
         '200': { description: 'OK', content: json(UsageReport) },
-        '400': problem('Parâmetro inválido (INVALID_PARAMS)'),
+        '400': problem('Invalid parameter (INVALID_PARAMS)'),
         ...common,
       },
     },

@@ -5,6 +5,7 @@ import {
   newSteps,
   parseAchievementInput,
   ruleMatches,
+  ruleSupported,
   seasonSteps,
   validateSteps,
 } from './index.js';
@@ -40,6 +41,58 @@ describe('motor de Conquistas', () => {
     expect(ruleMatches(byId('predictions.winner'), hit)).toBe(false);
     expect(ruleMatches(byId('predictions.placed'), miss)).toBe(true);
     expect(ruleMatches(byId('loyalty.watched'), hit)).toBe(false);
+  });
+
+  it('filtro do placar palpitado (#1284): 0 x 0 na mosca', () => {
+    const nil = {
+      input: 'prediction',
+      kind: 'exact_score',
+      correct: true,
+      predicted: { home: 0, away: 0 },
+    } as const;
+    const base = {
+      type: 'prediction',
+      kind: 'exact_score',
+      correct: true,
+      fullHit: true,
+      sport: 'football',
+    } as const;
+    expect(ruleSupported(nil)).toBe(true);
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 0, away: 0 } })).toBe(true);
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 1, away: 0 } })).toBe(false);
+    // sem o valor palpitado, não conta
+    expect(ruleMatches(nil, base)).toBe(false);
+    expect(ruleSupported({ ...nil, kind: 'winner' })).toBe(false);
+    expect(ruleSupported({ ...nil, predicted: { home: 0 } })).toBe(false);
+    expect(ruleSupported({ ...nil, predicted: { home: -1, away: 0 } })).toBe(false);
+    expect(ruleSupported({ input: 'prediction', predicted: { home: 0, away: 0 } })).toBe(true);
+  });
+
+  it('regra com parte que o motor ainda não lê nunca conta (count, where desconhecido); where sem contexto não conta', () => {
+    const hit = {
+      type: 'prediction',
+      kind: 'winner',
+      correct: true,
+      fullHit: false,
+      sport: 'football',
+    } as const;
+    const watched = { type: 'participation', action: 'watched', sport: 'football' } as const;
+    const withWhere = { input: 'prediction', kind: 'winner', correct: true, where: { derby: true } };
+    const withCount = {
+      input: 'participation',
+      action: 'watched',
+      count: { distinct: 'event.competition.id' },
+    };
+    const moment = { input: 'moment', fact: 'goal.stoppage_time', params: {}, presence: 'at_moment' };
+    expect(ruleSupported(withWhere)).toBe(true);
+    expect(ruleSupported({ ...withWhere, where: { altitude: 3000 } })).toBe(false);
+    expect(ruleSupported(withCount)).toBe(false);
+    expect(ruleSupported(moment)).toBe(false);
+    // sem contexto do jogo, regra com where não conta (na dúvida, nada)
+    expect(ruleMatches(withWhere as never, hit)).toBe(false);
+    expect(ruleMatches(withCount as never, watched)).toBe(false);
+    expect(ruleSupported({ input: 'prediction', correct: true, fullHit: true })).toBe(true);
+    expect(ruleMatches({ input: 'participation', action: 'watched' }, watched)).toBe(true);
   });
 
   it('Catálogo: ids únicos, Degraus válidos, Carta por Degrau, textos nos três idiomas', () => {

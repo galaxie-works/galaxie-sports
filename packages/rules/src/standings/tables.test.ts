@@ -10,6 +10,8 @@ import {
   isCurrentPhase,
   knockoutSeed,
   providerGroupLabel,
+  divisionGroupLabel,
+  standingsDivisionTableOf,
   standingsGroupLabel,
   standingsGroupPriority,
   unknownRoundPhase,
@@ -159,6 +161,34 @@ describe('nome exibido, fase em andamento e prioridade', () => {
     expect(standingsGroupLabel(apertura, 'Apertura - Group A', 'en')).toBe('Apertura · Group A');
     expect(standingsGroupLabel(rules.tables[2]!, 'Tabla Anual', 'es')).toBe('Tabla anual');
     expect(standingsGroupLabel(rules.tables[2]!, 'Tabla Anual', 'pt-BR')).toBe('Tabela anual');
+  });
+
+  it('ligas com divisões (#1787): liga/conferência primeiro e a divisão com nome localizado', async () => {
+    const mlb = await loadCompetitionRules('mlb', { season: 2026 });
+    expect(standingsGroupPriority(mlb, 'American League', null)).toBeLessThan(
+      standingsGroupPriority(mlb, 'American League East', null),
+    );
+    const al = standingsDivisionTableOf(mlb, 'American League East')!;
+    expect(al.key).toBe('al');
+    expect(divisionGroupLabel(al, 'American League East', 'pt-BR')).toBe('Liga Americana · Leste');
+    expect(divisionGroupLabel(al, 'American League East', 'es')).toBe('Liga Americana · Este');
+    expect(standingsDivisionTableOf(mlb, 'American League')).toBeNull();
+    // as duas ligas correm juntas: as duas são da fase em andamento
+    const current = currentPhaseKey(mlb, [
+      { group: 'American League', played: 150 },
+      { group: 'National League', played: 150 },
+    ]);
+    for (const t of mlb.tables) expect(isCurrentPhase(mlb, t, current)).toBe(true);
+
+    const nhl = await loadCompetitionRules('nhl', { season: 2026 });
+    const east = standingsDivisionTableOf(nhl, 'Atlantic Division')!;
+    expect(divisionGroupLabel(east, 'Atlantic Division', 'pt-BR')).toBe('Conferência Leste · Atlântico');
+
+    // NFL: a conferência é a soma das divisões, e cada grupo leva o nome da divisão
+    const nfl = await loadCompetitionRules('nfl', { season: 2026 });
+    const afc = standingsTableOf(nfl, 'AFC East')!;
+    expect(standingsGroupLabel(afc, 'AFC East', 'pt-BR')).toBe('AFC · Leste');
+    expect(standingsGroupLabel(afc, 'AFC North', 'en')).toBe('AFC · North');
   });
 
   it('Leagues Cup: as tabelas da MLS e da Liga MX correm juntas e as duas são da fase em andamento', async () => {

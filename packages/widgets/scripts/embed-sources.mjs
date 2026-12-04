@@ -60,6 +60,8 @@ const WIDGETS = {
   live_chat: { file: 'src/widgets/live-chat.tsx', component: 'LiveChat' },
   fan_achievements: { file: 'src/widgets/achievement-shelf.tsx', component: 'AchievementShelf' },
   fan_cards: { file: 'src/widgets/card-album.tsx', component: 'CardAlbum' },
+  community_feed: { file: 'src/widgets/community-feed.tsx', component: 'CommunityFeed' },
+  fan_campaigns: { file: 'src/widgets/campaign-board.tsx', component: 'CampaignBoard' },
 };
 
 const IMPORT_RE = /^import\s+(type\s+)?\{([^}]*)\}\s+from\s+'([^']+)';\n/gm;

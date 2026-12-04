@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { PublicFrameField, PublicTitleField } from './cosmetic-badge.js';
 
 /**
  * Gamificação (#904): Palpite individual e Ranking único por cliente e país (#942). O relógio é o do servidor: o
@@ -21,12 +22,18 @@ export const PredictionInput = z
     z.strictObject({
       kind: z.literal('quantity'),
       subject: z.string().min(1).max(40).meta({
-        description: 'Assunto do Palpite de quantidade (`total_score`: total de pontos do jogo).',
+        description: 'Subject of the quantity Prediction (`total_score`: total points in the match).',
       }),
-      atLeast: z.number().int().min(1).max(999).meta({
-        description:
-          '"Pelo menos N". Precisa ser maior ou igual ao Piso do esporte (`floors` do Palpite aberto).',
-      }),
+      atLeast: z
+        .number()
+        .int()
+        .min(1)
+        .max(999)
+        .meta({
+          description:
+            '"At least N". Must be greater than or equal to the sport\'s Floor (`floors` of the open ' +
+            'Prediction).',
+        }),
     }),
   ])
   .meta({ id: 'PredictionInput' });
@@ -34,10 +41,15 @@ export type PredictionInput = z.infer<typeof PredictionInput>;
 
 export const PredictionsBody = z
   .strictObject({
-    predictions: z.array(PredictionInput).min(1).max(10).meta({
-      description:
-        'Um Palpite por tipo (e por assunto, no de quantidade). Mandar de novo antes do prazo troca.',
-    }),
+    predictions: z
+      .array(PredictionInput)
+      .min(1)
+      .max(10)
+      .meta({
+        description:
+          'One Prediction per type (and per subject, for quantity). Sending again before the deadline ' +
+          'replaces it.',
+      }),
   })
   .meta({ id: 'PredictionsBody' });
 export type PredictionsBody = z.infer<typeof PredictionsBody>;
@@ -51,10 +63,11 @@ export const PredictionView = z
     value: PredictionInput,
     state: z.enum(['open', 'locked', 'final', 'void']).meta({
       description:
-        '`open` aceita troca; `locked` o jogo começou; `final` Pontos definitivos; `void` jogo cancelado.',
+        '`open` accepts changes; `locked` the match has started; `final` Points are final; `void` ' +
+        'match cancelled.',
     }),
-    points: z.number().int().meta({ description: 'Provisório durante o jogo; definitivo em `final`.' }),
-    full_hit: z.boolean().meta({ description: 'Acerto em cheio (placar exato ou o total exato).' }),
+    points: z.number().int().meta({ description: 'Provisional during the match; final in `final`.' }),
+    full_hit: z.boolean().meta({ description: 'Perfect hit (exact score or exact total).' }),
   })
   .meta({ id: 'PredictionView' });
 export type PredictionView = z.infer<typeof PredictionView>;
@@ -64,12 +77,12 @@ export const OpenPredictions = z
     data: z.object({
       event_id: z.uuid(),
       sport: z.string(),
-      lock_at: z.string().meta({ description: 'Prazo do Palpite (ISO 8601), pelo relógio do servidor.' }),
+      lock_at: z.string().meta({ description: 'Prediction deadline (ISO 8601), by the server clock.' }),
       open: z.boolean(),
       kinds: z.array(z.enum(['exact_score', 'winner', 'quantity'])),
       floors: z
         .record(z.string(), z.number().int())
-        .meta({ description: 'Piso por assunto do Palpite de quantidade.' }),
+        .meta({ description: 'Floor per subject for the quantity Prediction.' }),
       predictions: z.array(PredictionView),
       server_time: z.string(),
     }),
@@ -88,8 +101,8 @@ export const RankingParams = z.object({
     .regex(/^(\d{4}(-(0[1-9]|1[0-2]))?|current-month|current-year)$/)
     .meta({
       description:
-        'Mês (`2026-11`) ou ano (`2026`), no fuso do país do programa; `current-month` e `current-year` usam o ' +
-        'período corrente nesse fuso.',
+        "Month (`2026-11`) or year (`2026`), in the program country's time zone; `current-month` and " +
+        '`current-year` use the current period in that time zone.',
     }),
 });
 export const RankingQuery = z.object({
@@ -103,10 +116,12 @@ export const RankingEntryView = z
     nickname: z.string().nullable(),
     points: z.number().int(),
     full_hits: z.number().int(),
+    frame: PublicFrameField,
+    title: PublicTitleField,
     is_me: z
       .boolean()
       .optional()
-      .meta({ description: 'A linha é do torcedor do token (só nas rotas do torcedor).' }),
+      .meta({ description: "The row belongs to the token's fan (fan routes only)." }),
   })
   .meta({ id: 'RankingEntry' });
 
@@ -131,7 +146,7 @@ export const MyRanking = z
         .int()
         .positive()
         .nullable()
-        .meta({ description: 'null = ainda sem Pontos no período.' }),
+        .meta({ description: 'null = no Points in the period yet.' }),
       points: z.number().int(),
       full_hits: z.number().int(),
     }),
@@ -141,14 +156,18 @@ export type MyRanking = z.infer<typeof MyRanking>;
 
 const FanAchievementView = z.object({
   achievement_id: z.string(),
-  season: z.string().meta({ description: '`all` (vitalícia) ou o ano da temporada.' }),
+  season: z.string().meta({ description: '`all` (lifetime) or the season year.' }),
   count: z.number().int(),
-  steps: z.number().int().meta({ description: 'Degraus alcançados (0 a 5).' }),
-  next_threshold: z.number().int().nullable().meta({ description: 'Quanto falta contar para o próximo.' }),
+  steps: z.number().int().meta({ description: 'Steps reached (0 to 5).' }),
+  next_threshold: z
+    .number()
+    .int()
+    .nullable()
+    .meta({ description: 'How much is left to count for the next one.' }),
   rarity: z
     .number()
     .nullable()
-    .meta({ description: 'Fração dos torcedores do programa com o primeiro Degrau (0 a 1).' }),
+    .meta({ description: "Share of the program's fans with the first Step (0 to 1)." }),
 });
 
 export const FanAchievements = z
@@ -161,12 +180,24 @@ export const FanAchievements = z
   .meta({ id: 'FanAchievements' });
 export type FanAchievements = z.infer<typeof FanAchievements>;
 
+const CardRarity = z
+  .enum(['common', 'special', 'rare', 'historic', 'legendary'])
+  .meta({ description: 'Card rarity in the Catalog: Common, Special, Rare, Historic or Legendary.' });
+
 const FanCardView = z.object({
   card_key: z.string(),
   achievement_id: z.string(),
   season: z.string(),
   step: z.number().int(),
   granted_at: z.string(),
+  rarity: CardRarity.nullable().optional().meta({
+    description: 'Catalog rarity. Null on a Card for one of your own Achievements, outside the Collections.',
+  }),
+  collection_id: z
+    .string()
+    .nullable()
+    .optional()
+    .meta({ description: "The Card's Collection in the Catalog." }),
 });
 
 export const FanCards = z
@@ -179,17 +210,225 @@ export const FanCards = z
   .meta({ id: 'FanCards' });
 export type FanCards = z.infer<typeof FanCards>;
 
+const I18nText = z.object({
+  pt: z.string().optional(),
+  es: z.string().optional(),
+  en: z.string().optional(),
+});
+
+const FanCollectionView = z.object({
+  collection_id: z.string().meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+  sport: z.string().nullable().meta({ description: 'Null = a Collection shared by every sport.' }),
+  name: I18nText,
+  description: I18nText,
+  unlock: z
+    .object({ kind: z.enum(['frame', 'background', 'title']), id: z.string() })
+    .meta({ description: 'The cosmetic that completing the Collection unlocks, once.' }),
+  cards_total: z.number().int(),
+  cards_owned: z.number().int(),
+  completable: z.boolean().meta({
+    description:
+      'Every Achievement behind the Cards is on in the program. While one is off, the Collection does not ' +
+      'complete until it comes back.',
+  }),
+  completed_at: z.string().nullable(),
+  cards: z.array(
+    z.object({
+      card_key: z.string(),
+      rarity: CardRarity,
+      owned: z.boolean(),
+      available: z.boolean().meta({
+        description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+      }),
+    }),
+  ),
+});
+
+export const FanCollectionsQuery = z.object({
+  sport: z.string().min(1).max(40).optional().meta({
+    description: "Only the sport's Collections, plus the ones shared by every sport.",
+  }),
+});
+export type FanCollectionsQuery = z.infer<typeof FanCollectionsQuery>;
+
+export const FanCollections = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      collections: z.array(FanCollectionView),
+    }),
+  })
+  .meta({ id: 'FanCollections' });
+export type FanCollections = z.infer<typeof FanCollections>;
+
+const COSMETIC_KINDS = ['frame', 'background', 'title'] as const;
+const CosmeticId = z.string().min(3).max(80);
+
+const FanCosmeticView = z.object({
+  id: z.string().meta({ description: 'Stable cosmetic ID (`frame.cageside`, `title.a_game_a_day`).' }),
+  kind: z.enum(COSMETIC_KINDS).meta({ description: 'Avatar frame, Profile background or title.' }),
+  name: I18nText,
+  animated: z.boolean().meta({
+    description:
+      'Animated frame on the Profile. Chat, Ranking and `prefers-reduced-motion` show the static version.',
+  }),
+  unlock: z
+    .object({
+      kind: z.enum(['level', 'collection', 'achievement']),
+      ref: z.string().meta({ description: 'The Level (as text), the Collection ID or the Achievement ID.' }),
+      step: z
+        .number()
+        .int()
+        .min(1)
+        .max(5)
+        .nullable()
+        .meta({ description: 'Achievement Step; null for the others.' }),
+    })
+    .meta({ description: 'What unlocks it. Nothing is for sale.' }),
+  owned: z.boolean(),
+  equipped: z.boolean(),
+});
+
+const FanEquippedView = z
+  .object({
+    frame: z.string().nullable(),
+    background: z.string().nullable(),
+    title: z.string().nullable(),
+  })
+  .meta({ id: 'FanEquippedCosmetics' });
+
+export const FanCosmeticsQuery = z.object({
+  kind: z.enum(COSMETIC_KINDS).optional().meta({ description: 'Only one kind of cosmetic.' }),
+});
+export type FanCosmeticsQuery = z.infer<typeof FanCosmeticsQuery>;
+
+export const FanCosmetics = z
+  .object({
+    data: z.object({
+      program_country: z.string(),
+      equipped: FanEquippedView,
+      cosmetics: z.array(FanCosmeticView),
+    }),
+  })
+  .meta({ id: 'FanCosmetics' });
+export type FanCosmetics = z.infer<typeof FanCosmetics>;
+
+export const FanEquipCosmeticsBody = z
+  .object({
+    frame: CosmeticId.nullable().optional(),
+    background: CosmeticId.nullable().optional(),
+    title: CosmeticId.nullable().optional(),
+  })
+  .refine(
+    (b) => b.frame !== undefined || b.background !== undefined || b.title !== undefined,
+    'nada para mudar',
+  )
+  .meta({
+    id: 'FanEquipCosmeticsBody',
+    description: 'ID to equip, null to remove; a missing field stays as it is.',
+  });
+export type FanEquipCosmeticsBody = z.infer<typeof FanEquipCosmeticsBody>;
+
+export const FanEquippedCosmetics = z
+  .object({ data: z.object({ program_country: z.string(), equipped: FanEquippedView }) })
+  .meta({ id: 'FanEquippedCosmeticsResponse' });
+export type FanEquippedCosmetics = z.infer<typeof FanEquippedCosmetics>;
+
+const SHOWCASE_REF = /^(achievement|collection):[a-z0-9_.]{3,80}$/;
+
+const ShowcaseItemView = z.object({
+  kind: z.enum(['achievement', 'collection']).meta({
+    description:
+      'An Achievement (its highest Step) or a completed Collection, which counts as a single piece.',
+  }),
+  id: z.string(),
+  ref: z.string().meta({
+    description: 'What to send in the `PUT` to arrange it (`achievement:<id>`, `collection:<id>`).',
+  }),
+  name: I18nText,
+  step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null for a Collection.' }),
+  at: z.string().meta({ description: 'When the Step was reached or the Collection completed.' }),
+});
+
+const ShowcaseView = z
+  .object({
+    level: z.number().int().positive(),
+    slots: z
+      .number()
+      .int()
+      .min(3)
+      .max(9)
+      .meta({ description: 'Slots by Level: 3 at Level 1 up to 9 at Level 10.' }),
+    custom: z.boolean().meta({
+      description: 'Has the fan arranged it? If not, the slots take the most recent pieces.',
+    }),
+    items: z.array(ShowcaseItemView),
+  })
+  .meta({ id: 'FanShowcase' });
+
+export const FanShowcase = z
+  .object({ data: ShowcaseView.extend({ program_country: z.string() }) })
+  .meta({ id: 'FanShowcaseResponse' });
+export type FanShowcase = z.infer<typeof FanShowcase>;
+
+export const FanShowcaseBody = z
+  .object({
+    showcase: z
+      .array(z.string().regex(SHOWCASE_REF))
+      .max(9)
+      .nullable()
+      .meta({
+        description:
+          "The pieces in drag order (`achievement:<id>` or `collection:<id>`), up to the Level's slots. " +
+          'null goes back to filling itself with the most recent.',
+      }),
+  })
+  .meta({ id: 'FanShowcaseBody' });
+export type FanShowcaseBody = z.infer<typeof FanShowcaseBody>;
+
+export const PublicProfileParams = z.object({ profileId: z.uuid() });
+
+export const FanPublicProfile = z
+  .object({
+    data: z.object({
+      profile_id: z.uuid(),
+      nickname: z.string().nullable(),
+      frame: z.string().nullable(),
+      background: z.string().nullable(),
+      title: PublicTitleField.unwrap(),
+      showcase: ShowcaseView.extend({
+        level: z.number().int().positive().nullable().meta({ description: 'Null when the Level is hidden.' }),
+        slots: z
+          .number()
+          .int()
+          .min(3)
+          .max(9)
+          .nullable()
+          .meta({ description: 'Null when the Level is hidden.' }),
+      })
+        .meta({ id: 'FanPublicShowcase' })
+        .nullable()
+        .meta({ description: 'Null when the showcase is hidden.' }),
+    }),
+  })
+  .meta({
+    id: 'FanPublicProfile',
+    description:
+      "Public Profile with the equipped cosmetics. A hidden field, and everything on a minor's Profile, is null for others.",
+  });
+export type FanPublicProfile = z.infer<typeof FanPublicProfile>;
+
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
   .object({
     level: z.number().int().positive(),
-    min_points: z.number().int().nonnegative().meta({ description: 'Mínimo de Pontos do Nível atual.' }),
+    min_points: z.number().int().nonnegative().meta({ description: 'Minimum Points of the current Level.' }),
     next_min_points: z
       .number()
       .int()
       .positive()
       .nullable()
-      .meta({ description: 'Mínimo do próximo Nível; null no último.' }),
+      .meta({ description: 'Minimum of the next Level; null at the top level.' }),
   })
   .meta({ id: 'FanLevel' });
 
@@ -201,17 +440,21 @@ export const GameFanParams = z.object({ externalAccountId: ExternalId, externalP
 const ProgramCountry = z
   .string()
   .regex(/^[A-Z]{2}$/)
-  .meta({ description: 'País do programa (ISO 3166-1 alfa-2, maiúsculo).' });
+  .meta({ description: 'Program country (ISO 3166-1 alpha-2, uppercase).' });
 
 export const GameRankingServerQuery = RankingQuery.extend({ country: ProgramCountry });
 
 export const FanGameSummary = z
   .object({
     data: z.object({
-      profile_id: z.uuid().meta({ description: 'Id opaco do Perfil na Galaxie (o mesmo dos webhooks).' }),
+      profile_id: z.uuid().meta({ description: 'Opaque Profile ID in Galaxie (the same as in webhooks).' }),
       program_country: z.string(),
-      points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-      balance: z.number().int().meta({ description: 'Saldo que se pode gastar no resgate (só 18+).' }),
+      points: z.number().int().meta({ description: 'Points: only go up; they determine Level and Ranking.' }),
+      balance: z.number().int().meta({
+        deprecated: true,
+        description:
+          '**Deprecated**: redemption was removed from the product and the Balance only repeats the Points. Use `points`; the field will be removed in a future version.',
+      }),
       level: FanLevelView,
       achievements: z.array(FanAchievementView),
       cards: z.array(FanCardView),
@@ -239,7 +482,7 @@ export const AchievementEarners = z
     data: z.object({
       achievement_id: z.string(),
       season: z.string(),
-      total: z.number().int().meta({ description: 'Torcedores do programa com o primeiro Degrau.' }),
+      total: z.number().int().meta({ description: 'Program fans with the first Step.' }),
       earners: z
         .array(
           z.object({
@@ -247,12 +490,13 @@ export const AchievementEarners = z
             nickname: z.string().nullable(),
             avatar_url: z.string().nullable(),
             step: z.number().int().min(1).max(5),
-            is_me: z.boolean().optional().meta({ description: 'É o torcedor do token.' }),
+            is_me: z.boolean().optional().meta({ description: "This is the token's fan." }),
           }),
         )
         .meta({
           description:
-            'Alguns que já ganharam, do Degrau mais alto. Só aparece quem é adulto e deixou as Conquistas visíveis no Perfil.',
+            'Some fans who have already earned it, at the highest Step. Only adults who made their ' +
+            'Achievements visible on their Profile are shown.',
         }),
     }),
   })
@@ -270,7 +514,7 @@ export const AchievementCatalogQuery = z.object({
 
 const GameI18nView = z
   .object({ pt: z.string().optional(), es: z.string().optional(), en: z.string().optional() })
-  .meta({ description: 'Texto por idioma (`pt`, `es`, `en`); o widget escolhe o do leitor.' });
+  .meta({ description: "Text per language (`pt`, `es`, `en`); the widget picks the reader's." });
 
 export const AchievementCatalog = z
   .object({
@@ -279,12 +523,10 @@ export const AchievementCatalog = z
       achievements: z.array(
         z.object({
           id: z.string(),
-          sport: z.string().nullable().meta({ description: 'null = comum a todos os esportes.' }),
+          sport: z.string().nullable().meta({ description: 'null = common to all sports.' }),
           category: z.enum(['participation', 'hit', 'moment', 'consumption']),
-          family: z
-            .string()
-            .meta({ description: 'Grupo da estante (`loyalty`, `predictions`, `moments`...).' }),
-          stepped: z.boolean().meta({ description: 'false = Conquista de momento, única (um Degrau só).' }),
+          family: z.string().meta({ description: 'Shelf group (`loyalty`, `predictions`, `moments`...).' }),
+          stepped: z.boolean().meta({ description: 'false = one-off moment Achievement (a single Step).' }),
           seasonal: z.boolean(),
           name: GameI18nView,
           description: GameI18nView,
@@ -302,49 +544,156 @@ export const AchievementCatalog = z
   .meta({ id: 'AchievementCatalog' });
 export type AchievementCatalog = z.infer<typeof AchievementCatalog>;
 
+// ─── Campanha e Prêmios (#941, #945) ───
+
+const PrizeKind = z.enum(['physical', 'coupon', 'ticket', 'experience', 'badge']).meta({
+  description: '`badge` is only a badge, with no value. The client delivers the other kinds.',
+});
+const PrizeTrigger = z.enum(['rank', 'level', 'achievement_step']);
+
+const CampaignPrizeView = z.object({
+  id: z.uuid(),
+  kind: PrizeKind,
+  name: GameI18nView,
+  description: GameI18nView,
+  unit_value: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .meta({ description: 'Reference value per unit, in the currency.' }),
+  trigger: PrizeTrigger,
+  rank_from: z.number().int().positive().nullable(),
+  rank_to: z.number().int().positive().nullable(),
+  level: z.number().int().positive().nullable(),
+  achievement_id: z.string().nullable(),
+  step: z.number().int().min(1).max(5).nullable(),
+  quantity: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .meta({ description: 'Units, first come first served; `null` = unlimited.' }),
+});
+
+export const Campaigns = z
+  .object({
+    data: z.object({
+      program_country: z.string().length(2),
+      time_zone: z.string().meta({
+        description:
+          "Time zone of the program's country (IANA): the Campaign dates and the period are in it.",
+      }),
+      campaigns: z.array(
+        z.object({
+          id: z.uuid(),
+          status: z.enum(['published', 'closed']),
+          basis: z.enum(['ranking_month', 'ranking_year', 'achievements']),
+          period: z.string().nullable().meta({ description: 'Month (`YYYY-MM`) or year of the Ranking.' }),
+          starts_at: z.iso.datetime().nullable(),
+          ends_at: z.iso.datetime().nullable(),
+          title: GameI18nView,
+          description: GameI18nView,
+          currency: z.string().length(3),
+          sponsor_id: z.uuid().nullable(),
+          prizes: z.array(CampaignPrizeView),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'Campaigns' });
+export type Campaigns = z.infer<typeof Campaigns>;
+
+export const CampaignParams = z.object({ campaignId: z.uuid() });
+export const CampaignRegulationQuery = z.object({
+  locale: z.enum(['pt', 'es', 'en']).default('pt'),
+});
+
+export const CampaignRegulation = z
+  .object({
+    data: z.object({
+      campaign_id: z.uuid(),
+      version: z.number().int().positive(),
+      locale: z.enum(['pt', 'es', 'en']).meta({
+        description: 'The language delivered (falls back to pt when the requested one is missing).',
+      }),
+      body: z.string(),
+    }),
+  })
+  .meta({ id: 'CampaignRegulation' });
+export type CampaignRegulation = z.infer<typeof CampaignRegulation>;
+
+export const FanPrizes = z
+  .object({
+    data: z.object({
+      program_country: z.string().length(2),
+      prizes: z.array(
+        z.object({
+          award_id: z.uuid(),
+          campaign_id: z.uuid(),
+          campaign_title: GameI18nView,
+          prize_id: z.uuid(),
+          kind: PrizeKind,
+          name: GameI18nView,
+          status: z.enum(['awarded', 'pending_client', 'delivered']).meta({
+            description:
+              '`pending_client`: the account holder was not reported as an adult; the client resolves it.',
+          }),
+          position: z.number().int().positive().nullable(),
+          awarded_at: z.iso.datetime(),
+          code: z.string().nullable().meta({
+            description:
+              'Batch code (coupon, ticket). Only for 18+ Profiles, with the Prize awarded or delivered.',
+          }),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'FanPrizes' });
+export type FanPrizes = z.infer<typeof FanPrizes>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Gamificação';
+const TAG = 'Gamification';
 const fanAuth = [{ galaxieFanToken: [] }];
 const common = {
-  '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-  '403': problem('Módulo Gamificação desligado ou faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+  '403': problem('Gamification module off or age band not allowed (FAN_AGE_RESTRICTED)'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 const serverAuth = [{ galaxieKey: [] }];
 const serverCommon = {
-  '401': problem('Chave ausente, inválida ou que não é a secreta (INVALID_KEY)'),
-  '403': problem('Módulo Gamificação desligado (MODULE_NOT_IN_PLAN)'),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '401': problem('Missing or invalid key, or not the secret key (INVALID_KEY)'),
+  '403': problem('Gamification module off (MODULE_NOT_IN_PLAN)'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 export const gamePaths: ZodOpenApiPathsObject = {
   '/v1/fans/{externalAccountId}/profiles/{externalProfileId}/game': {
     get: {
-      summary: 'Gamificação de um torcedor (servidor)',
+      summary: "A fan's gamification (server)",
       description:
-        'Para o servidor do cliente, com a chave secreta: Pontos, Saldo, Nível, Conquistas e Cartas de um Perfil ' +
-        'pelos ids do seu sistema, no país do programa do Perfil. Use para apps próprios, sem os widgets. Perfil ' +
-        'que não existe (ou foi excluído) dá 404.',
+        'For your server, with the secret key: Points, Balance, Level, Achievements and Cards of a ' +
+        "Profile by your system's IDs, in the Profile's program country. Use it for your own apps, " +
+        'without the widgets. A Profile that does not exist (or was deleted) returns 404.',
       tags: [TAG],
       security: serverAuth,
       requestParams: { path: GameFanParams },
       responses: {
         '200': { description: 'OK', content: json(FanGameSummary) },
-        '404': problem('Perfil não encontrado (NOT_FOUND)'),
+        '404': problem('Profile not found (NOT_FOUND)'),
         ...serverCommon,
       },
     },
   },
   '/v1/game/rankings/{period}': {
     get: {
-      summary: 'Ranking do período (servidor)',
+      summary: 'Ranking for the period (server)',
       description:
-        'O mesmo Ranking que o torcedor vê, para o servidor do cliente, com a chave secreta e o país do programa.',
+        'The same Ranking the fan sees, for your server, with the secret key and the program country.',
       tags: [TAG],
       security: serverAuth,
       requestParams: { path: RankingParams, query: GameRankingServerQuery },
@@ -353,45 +702,45 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/predictions/open': {
     get: {
-      summary: 'Palpite de um jogo',
+      summary: 'Predictions for a match',
       description:
-        'Prazo, tipos aceitos, Piso do Palpite de quantidade e os Palpites do torcedor no jogo, com a pontuação ' +
-        'provisória ou definitiva.',
+        "Deadline, accepted types, Floor for the quantity Prediction and the fan's Predictions for the " +
+        'match, with provisional or final scoring.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: PredictionOpenQuery },
       responses: {
         '200': { description: 'OK', content: json(OpenPredictions) },
-        '404': problem('Jogo não encontrado ou esporte sem Palpite (NOT_FOUND)'),
+        '404': problem('Match not found or sport without Predictions (NOT_FOUND)'),
         ...common,
       },
     },
   },
   '/v1/predictions/{eventId}': {
     put: {
-      summary: 'Palpitar',
+      summary: 'Make predictions',
       description:
-        'Grava ou troca os Palpites do torcedor no jogo até o prazo. Palpitar é sempre grátis e nunca depende de ' +
-        'compra. Depois do prazo, recusa com 409.',
+        "Saves or replaces the fan's Predictions for the match until the deadline. Predicting is always " +
+        'free and never depends on a purchase. After the deadline, rejected with 409.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: PredictionEventParams },
       requestBody: { content: json(PredictionsBody) },
       responses: {
-        '200': { description: 'Palpites gravados', content: json(SavedPredictions) },
-        '400': problem('Palpite inválido, abaixo do Piso ou assunto sem Piso (INVALID_PARAMS)'),
-        '404': problem('Jogo não encontrado ou esporte sem Palpite (NOT_FOUND)'),
-        '409': problem('Prazo encerrado (CONFLICT)'),
+        '200': { description: 'Predictions saved', content: json(SavedPredictions) },
+        '400': problem('Invalid Prediction, below the Floor, or subject without a Floor (INVALID_PARAMS)'),
+        '404': problem('Match not found or sport without Predictions (NOT_FOUND)'),
+        '409': problem('Deadline passed (CONFLICT)'),
         ...common,
       },
     },
   },
   '/v1/rankings/{period}': {
     get: {
-      summary: 'Ranking do período',
+      summary: 'Ranking for the period',
       description:
-        'Ranking único do cliente no país do torcedor, pelos Pontos definitivos do período. Desempate: mais ' +
-        'Acertos em cheio, depois quem chegou primeiro ao total. Nunca por sorte.',
+        "Your single Ranking in the fan's country, by final Points in the period. Tiebreak: more Perfect " +
+        'hits, then who reached the total first. Never by chance.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: RankingParams, query: RankingQuery },
@@ -400,10 +749,10 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/achievements': {
     get: {
-      summary: 'Minhas Conquistas',
+      summary: 'My Achievements',
       description:
-        'Progresso do torcedor em cada Conquista (vitalícia e da temporada), Degraus alcançados e a raridade. ' +
-        'Nenhuma Conquista vem de compra.',
+        "The fan's progress on each Achievement (lifetime and season), Steps reached and rarity. No " +
+        'Achievement comes from a purchase.',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanAchievements) }, ...common },
@@ -411,10 +760,11 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/achievements': {
     get: {
-      summary: 'Catálogo de Conquistas do programa',
+      summary: 'Program Achievement catalog',
       description:
-        'As Conquistas que valem no programa do torcedor (cliente e país): nome e descrição por idioma, a família ' +
-        'da estante e os Degraus com o limite e a Carta de cada um. As que o cliente desligou não aparecem.',
+        "The Achievements that apply in the fan's program (client and country): name and description per " +
+        "language, the shelf family and the Steps with each one's threshold and Card. Those you turned " +
+        'off are not listed.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: AchievementCatalogQuery },
@@ -423,10 +773,10 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/achievements/{achievementId}/earners': {
     get: {
-      summary: 'Quem já ganhou',
+      summary: 'Who has earned it',
       description:
-        'Torcedores do mesmo cliente e país que já ganharam a Conquista. Mostra só quem é adulto e deixou as ' +
-        'Conquistas visíveis; o total conta todos.',
+        'Fans of the same client and country who have earned the Achievement. Shows only adults who made ' +
+        'their Achievements visible; the total counts everyone.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: AchievementEarnersParams, query: AchievementEarnersQuery },
@@ -435,20 +785,145 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/cards': {
     get: {
-      summary: 'Minhas Cartas',
-      description: 'Cartas ganhas, uma certa por Degrau de Conquista. Sem sorteio, sem compra e sem troca.',
+      summary: 'My Cards',
+      description:
+        'Cards earned, one guaranteed per Achievement Step. No draws, no purchases and no trading.',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanCards) }, ...common },
     },
   },
+  '/v1/fans/me/collections': {
+    get: {
+      summary: 'My Collections',
+      description:
+        "The Catalog's Card Collections with the Cards the fan holds. Completing a Collection unlocks a cosmetic " +
+        '(frame, background or title) once; there is no trading or buying. A Card whose Achievement is off in the ' +
+        'program comes with `available: false`, and its Collection does not complete.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCollectionsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCollections) }, ...common },
+    },
+  },
+  '/v1/fans/me/cosmetics': {
+    get: {
+      summary: 'My cosmetics',
+      description:
+        "The fan's locker: Catalog frames, backgrounds and titles, with what is unlocked, what unlocks each one " +
+        '(Level, completed Collection or Achievement Step) and what is equipped. Everything is earned; nothing is for sale.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { query: FanCosmeticsQuery },
+      responses: { '200': { description: 'OK', content: json(FanCosmetics) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/cosmetics': {
+    put: {
+      summary: 'Equip cosmetics',
+      description:
+        'Equips a frame, a background and a title (one of each), or removes one with null. Only accepts an unlocked ' +
+        "cosmetic of the field's kind. Changing is free.",
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanEquipCosmeticsBody) },
+      responses: {
+        '200': { description: 'Equipped cosmetics', content: json(FanEquippedCosmetics) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem('Unknown cosmetic, of another kind or not unlocked yet (CONFLICT)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/me/showcase': {
+    get: {
+      summary: 'My showcase',
+      description:
+        'The Profile showcase: 3 slots at Level 1 up to 9 at Level 10. Until the fan arranges it, the slots take the ' +
+        'most recent Achievements and completed Collections. A completed Collection is a single piece: its Achievements do not show on their own.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(FanShowcase) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/showcase': {
+    put: {
+      summary: 'Arrange the showcase',
+      description:
+        "Saves the drag order. Only accepts pieces the Profile holds, without repeats, up to the Level's slots. " +
+        '`showcase: null` goes back to filling itself.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanShowcaseBody) },
+      responses: {
+        '200': { description: 'Showcase arranged', content: json(FanShowcase) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem(
+          "A piece the Profile does not hold, a repeat, or more than the Level's slots (CONFLICT)",
+        ),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/profiles/{profileId}': {
+    get: {
+      summary: 'Public Profile',
+      description:
+        'A fan Profile from the same client, with the frame, background, title and showcase, for the widgets. ' +
+        "What the fan hid, and everything on a minor's Profile, comes back null for others; the fan sees everything.",
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PublicProfileParams },
+      responses: {
+        '200': { description: 'OK', content: json(FanPublicProfile) },
+        '404': problem('Profile does not exist for this client (NOT_FOUND)'),
+        ...common,
+      },
+    },
+  },
   '/v1/rankings/{period}/me': {
     get: {
-      summary: 'Minha posição no Ranking',
+      summary: 'My position in the Ranking',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: RankingParams },
       responses: { '200': { description: 'OK', content: json(MyRanking) }, ...common },
+    },
+  },
+  '/v1/campaigns': {
+    get: {
+      summary: 'Program Campaigns',
+      description:
+        "Published Campaigns (and those closed in the last 60 days) of the fan's program, with the Prizes. Always " +
+        'free: no purchase, no entry fee and no draw.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(Campaigns) }, ...common },
+    },
+  },
+  '/v1/campaigns/{campaignId}/regulation': {
+    get: {
+      summary: 'Campaign rules',
+      description: 'The rules in force, in the requested language (falls back to pt when it is missing).',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CampaignParams, query: CampaignRegulationQuery },
+      responses: {
+        '200': { description: 'OK', content: json(CampaignRegulation) },
+        '404': problem('Campaign not found (NOT_FOUND)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/me/prizes': {
+    get: {
+      summary: 'My Prizes',
+      description:
+        "Prizes of the fan's account in the program. The Profile scores; the account holder receives. The batch " +
+        'code only appears for 18+ Profiles.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(FanPrizes) }, ...common },
     },
   },
 };

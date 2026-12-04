@@ -185,6 +185,28 @@ describe('decideTie', () => {
     // a final em jogo único no regulamento decide com o jogo que há
     expect(decideTie(PAL, s, ida, rules({ legs: 1 }))!.state).toBe('won');
   });
+
+  it('série melhor de 7 (Finais da NBA, #1680): vence quem ganhou mais jogos, não quem somou mais pontos', () => {
+    const s = stage('f', 'final', 13000);
+    // PAL perde a série por 3–4 mas soma mais pontos (vitórias largas, derrotas apertadas)
+    const games = [
+      match('f', '2026-06-01', [PAL, 'okc'], [130, 90]),
+      match('f', '2026-06-03', [PAL, 'okc'], [99, 100]),
+      match('f', '2026-06-06', ['okc', PAL], [101, 100]),
+      match('f', '2026-06-08', ['okc', PAL], [90, 125]),
+      match('f', '2026-06-11', [PAL, 'okc'], [98, 99]),
+      match('f', '2026-06-13', ['okc', PAL], [80, 120]),
+      match('f', '2026-06-16', [PAL, 'okc'], [100, 102]),
+    ];
+    expect(decideTie(PAL, s, games, null)!.state).toBe('lost');
+    expect(computeCampaign(input({ stages: [s], tieMatches: games, seasonOpen: true }))!.status).toBe(
+      'runner_up',
+    );
+    // 3–1 depois do 4º jogo, com o 5º ainda não carregado: segue em disputa
+    const four = [games[0]!, games[3]!, games[5]!, games[1]!];
+    expect(decideTie(PAL, s, four, null, true)!.state).toBe('pending');
+    expect(decideTie(PAL, s, four, null, false)!.state).toBe('won');
+  });
 });
 
 describe('computeCampaign', () => {

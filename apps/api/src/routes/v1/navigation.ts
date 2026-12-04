@@ -1,3 +1,4 @@
+import { competitionScope, hasCoverageLimit } from '../../data-coverage/scope.js';
 import { and, count, desc, eq, inArray, lte, notInArray, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -29,7 +30,7 @@ import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
 import { problems } from '../../errors.js';
-import { competitionName, pickList, pickText, resolveLocale, type Tri } from '../../i18n.js';
+import { competitionName, pickList, pickText, requestLocale, type Tri } from '../../i18n.js';
 import { competitionLogoId } from '../../assets/custom-logos.js';
 import { assetUrl, parseInput } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
@@ -90,7 +91,11 @@ export async function navigationRoutes(
   // ─── /v1/navigation ──────────────────────────────────────────────────────────────────────────
   app.get('/v1/navigation', { config: MODULE }, async (request, reply) => {
     const query = parseInput(LocaleQuery, request.query);
-    const locale = resolveLocale(query.locale, request.headers['accept-language']);
+    const locale = requestLocale(request, query.locale);
+    // cobertura por pacotes (#1763): o menu mostra só esportes e países com competição coberta
+    const covered = hasCoverageLimit(request)
+      ? ((await request.server.competitionCoverage?.coveredMap(request.tenant!.coverage)) ?? null)
+      : null;
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -130,18 +135,20 @@ export async function navigationRoutes(
             .filter((s) => !g.navigationSports.some((n) => n.slug === s.slug))
             .map((s) => ({ slug: s.slug, name: s.name as I18n })),
         ];
-        const sports: Navigation['sports'] = navSports.map((s) => {
-          const competitions = comps.get(s.slug) ?? 0;
-          const eventsN = events.get(s.slug) ?? 0;
-          return {
-            slug: s.slug,
-            name: pickText({ ...(s.name as I18n), ...sportName.get(s.slug) }, locale, s.slug)!,
-            competitions,
-            events: eventsN,
-            has_data: competitions > 0 || eventsN > 0,
-            mirror: MIRRORED.has(s.slug) ? `/mirror/${s.slug}` : null,
-          };
-        });
+        const sports: Navigation['sports'] = navSports
+          .filter((s) => !covered || covered.sports.has(s.slug))
+          .map((s) => {
+            const competitions = comps.get(s.slug) ?? 0;
+            const eventsN = events.get(s.slug) ?? 0;
+            return {
+              slug: s.slug,
+              name: pickText({ ...(s.name as I18n), ...sportName.get(s.slug) }, locale, s.slug)!,
+              competitions,
+              events: eventsN,
+              has_data: competitions > 0 || eventsN > 0,
+              mirror: MIRRORED.has(s.slug) ? `/mirror/${s.slug}` : null,
+            };
+          });
 
         const dbCountry = new Map(countryRows.map((r) => [r.code, r]));
         const order = compareCountries(
@@ -149,6 +156,7 @@ export async function navigationRoutes(
           locale,
         );
         const countries: Navigation['countries'] = navCountries
+          .filter((nav) => !covered || covered.countries.has(nav.code))
           .map((nav) => {
             const cfg = g.country(nav.code)!;
             const row = dbCountry.get(nav.code);
@@ -190,7 +198,7 @@ export async function navigationRoutes(
   app.get('/v1/countries/:code', { config: MODULE }, async (request, reply) => {
     const params = parseInput(CountryParams, request.params);
     const query = parseInput(LocaleQuery, request.query);
-    const locale = resolveLocale(query.locale, request.headers['accept-language']);
+    const locale = requestLocale(request, query.locale);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -206,7 +214,10 @@ export async function navigationRoutes(
   app.get('/v1/countries/:code/competitions', { config: MODULE }, async (request, reply) => {
     const params = parseInput(CountryParams, request.params);
     const query = parseInput(CountryCompetitionsQuery, request.query);
-    const locale = resolveLocale(query.locale, request.headers['accept-language']);
+    const locale = requestLocale(request, query.locale);
+    // cobertura por pacotes (#1763): só as competições cobertas
+    const scope = await competitionScope(request);
+    const covered = scope ? new Set(scope) : null;
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -215,7 +226,9 @@ export async function navigationRoutes(
         const db = requireDb(ctx);
         const g = geoConfig();
         const detail = await countryDetail(db, g, params.code, locale);
-        const items = await countryCompetitions(db, g, params.code, query.sport, query.max_tier, locale);
+        const items = (
+          await countryCompetitions(db, g, params.code, query.sport, query.max_tier, locale)
+        ).filter((c) => !covered || covered.has(c.id));
         const sportRows = await db
           .select({ slug: sport.slug, name: sport.name })
           .from(sport)

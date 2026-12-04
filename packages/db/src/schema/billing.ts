@@ -134,6 +134,36 @@ export const tenantOverride = billing.table(
   ],
 );
 
+/**
+ * Liga avulsa somada à cobertura do tenant por contrato (#1763): fora dos pacotes de `config/catalog/coverage.yaml`, só
+ * a Galaxie concede (Enterprise). Mesmas regras de uma exceção: motivo, autor e validade; revogar deixa a linha.
+ */
+export const tenantCompetitionGrant = billing.table(
+  'tenant_competition_grant',
+  {
+    id: pkUuidV7(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Esporte da competição (`core.sport.slug`). */
+    sport: text('sport').notNull(),
+    /** Slug da competição (`core.competition.slug`, único no esporte). */
+    competitionSlug: text('competition_slug').notNull(),
+    reason: text('reason').notNull(),
+    /** Quem deu: `panel:<id do usuário>`, `cli:<comando>`. */
+    grantedBy: text('granted_by').notNull(),
+    validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('tenant_competition_grant_reason', sql`length(trim(${t.reason})) > 0`),
+    check('tenant_competition_grant_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
+    index('tenant_competition_grant_tenant_idx').on(t.tenantId, t.validUntil),
+  ],
+);
+
 // ─── organização, membros, domínios e ações da equipe (F2 #1136, docs 02 e 03 da plataforma) ─────────────────────
 
 /** Moeda em que a organização é faturada; `CAD` depois (doc 03). */
@@ -457,4 +487,118 @@ export const tenantNotification = billing.table(
     uniqueIndex('tenant_notification_tenant_kind_ref_uq').on(t.tenantId, t.kind, t.ref),
     index('tenant_notification_tenant_idx').on(t.tenantId, t.createdAt),
   ],
+);
+
+// ─── assinatura no Stripe por organização (F4 #1638, doc 04 da plataforma) ────────────────────────────────────────
+
+/** Situações de uma assinatura no Stripe (`subscription.status`), gravadas como o Stripe manda. */
+export const SUBSCRIPTION_STATUSES = [
+  'incomplete',
+  'incomplete_expired',
+  'trialing',
+  'active',
+  'past_due',
+  'canceled',
+  'unpaid',
+  'paused',
+] as const;
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+
+/** Situações em que a assinatura ainda conta como a da organização (uma só por vez). */
+export const LIVE_SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
+  'incomplete',
+  'trialing',
+  'active',
+  'past_due',
+  'unpaid',
+  'paused',
+];
+
+/** Ciclo de cobrança da assinatura (o mesmo `interval` dos preços recorrentes). */
+export const SUBSCRIPTION_INTERVALS = ['month', 'year'] as const;
+export type SubscriptionInterval = (typeof SUBSCRIPTION_INTERVALS)[number];
+
+/**
+ * Espelho da assinatura da organização no Stripe. Quem escreve é o webhook (`applyBillingStripeEvent`), sempre a
+ * partir da assinatura lida do Stripe na hora (a ordem dos eventos não importa). Uma organização tem no máximo uma
+ * assinatura viva; as encerradas ficam para o histórico.
+ */
+export const subscription = billing.table(
+  'subscription',
+  {
+    id: pkUuidV7(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'restrict' }),
+    stripeSubscriptionId: text('stripe_subscription_id').notNull().unique(),
+    stripeCustomerId: text('stripe_customer_id').notNull(),
+    status: text('status').$type<SubscriptionStatus>().notNull(),
+    currency: text('currency').$type<OrganizationCurrency>().notNull(),
+    interval: text('interval').$type<SubscriptionInterval>().notNull(),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+    /** O cliente pediu o cancelamento: a assinatura acaba no fim do ciclo (PL12). */
+    cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
+    canceledAt: timestamp('canceled_at', { withTimezone: true }),
+    /** Último evento do Stripe que mexeu nesta linha. */
+    lastEventId: text('last_event_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      'subscription_status',
+      sql`${t.status} in ('incomplete', 'incomplete_expired', 'trialing', 'active', 'past_due', 'canceled', 'unpaid', 'paused')`,
+    ),
+    check('subscription_currency', sql`${t.currency} in ('usd', 'brl')`),
+    check('subscription_interval', sql`${t.interval} in ('month', 'year')`),
+    // uma assinatura viva por organização
+    uniqueIndex('subscription_live_organization_uq')
+      .on(t.organizationId)
+      .where(sql`${t.status} not in ('canceled', 'incomplete_expired')`),
+    index('subscription_customer_idx').on(t.stripeCustomerId),
+  ],
+);
+
+/**
+ * Item da assinatura: um preço de `billing.price` (plano de uma marca ou faixa de capacidade da organização). `tenant_id`
+ * diz de qual marca é o item; null = item da organização (faixa de capacidade).
+ */
+export const subscriptionItem = billing.table(
+  'subscription_item',
+  {
+    id: pkUuidV7(),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => subscription.id, { onDelete: 'cascade' }),
+    stripeSubscriptionItemId: text('stripe_subscription_item_id').notNull().unique(),
+    priceId: uuid('price_id')
+      .notNull()
+      .references(() => price.id, { onDelete: 'restrict' }),
+    tenantId: uuid('tenant_id').references(() => tenant.id, { onDelete: 'restrict' }),
+    quantity: integer('quantity').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('subscription_item_quantity', sql`${t.quantity} > 0`),
+    index('subscription_item_subscription_idx').on(t.subscriptionId),
+    index('subscription_item_tenant_idx').on(t.tenantId),
+  ],
+);
+
+/**
+ * Eventos do webhook do Stripe da assinatura já aplicados (idempotência: o mesmo `evt_…` duas vezes não faz nada na
+ * segunda). Só cresce.
+ */
+export const billingStripeEvent = billing.table(
+  'stripe_event',
+  {
+    id: text('id').primaryKey(),
+    type: text('type').notNull(),
+    organizationId: uuid('organization_id').references(() => organization.id, { onDelete: 'set null' }),
+    /** `applied`, `ignored`, `unknown_organization`… */
+    outcome: text('outcome').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('stripe_event_organization_idx').on(t.organizationId, t.receivedAt)],
 );

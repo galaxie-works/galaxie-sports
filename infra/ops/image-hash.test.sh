@@ -22,7 +22,7 @@ for pair in backup:infra/backup prometheus:infra/observability/prometheus grafan
   check "${pair%%:*}: hash git da pasta" "$(bash "$HASH" "${pair%%:*}" 2>/dev/null)" "$(git -C "$ROOT" rev-parse "HEAD:${pair#*:}")"
 done
 
-for image in api demo ingestor; do
+for image in api demo ingestor community; do
   read -ra paths <<< "$(node "$ROOT/infra/ops/image-inputs.mjs" "$image")"
   check "$image: sha256 da listagem git" "$(bash "$HASH" "$image" 2>/dev/null)" \
     "$(git -C "$ROOT" ls-tree HEAD -- "${paths[@]}" | sha256sum | cut -c1-40)"

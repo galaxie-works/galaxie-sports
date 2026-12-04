@@ -31,6 +31,30 @@
       "types": "./dist/community.d.ts",
       "default": "./dist/community.js"
     },
+    "./community-bracket": {
+      "types": "./dist/community-bracket.d.ts",
+      "default": "./dist/community-bracket.js"
+    },
+    "./community-app": {
+      "types": "./dist/community-app.d.ts",
+      "default": "./dist/community-app.js"
+    },
+    "./community-polls": {
+      "types": "./dist/community-polls.d.ts",
+      "default": "./dist/community-polls.js"
+    },
+    "./community-trivia": {
+      "types": "./dist/community-trivia.d.ts",
+      "default": "./dist/community-trivia.js"
+    },
+    "./chat-highlight": {
+      "types": "./dist/chat-highlight.d.ts",
+      "default": "./dist/chat-highlight.js"
+    },
+    "./chat-visibility": {
+      "types": "./dist/chat-visibility.d.ts",
+      "default": "./dist/chat-visibility.js"
+    },
     "./webhooks": {
       "types": "./dist/webhooks.d.ts",
       "default": "./dist/webhooks.js"
@@ -66,6 +90,10 @@
     "./moderation-queue": {
       "types": "./dist/moderation-queue.d.ts",
       "default": "./dist/moderation-queue.js"
+    },
+    "./moderation-health": {
+      "types": "./dist/moderation-health.d.ts",
+      "default": "./dist/moderation-health.js"
     },
     "./schema": {
       "types": "./dist/schema/index.d.ts",
@@ -112,7 +140,7 @@
   "dependencies": {
     "@galaxie/contracts": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

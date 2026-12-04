@@ -3,6 +3,8 @@
 import {
   AchievementShelf,
   CardAlbum,
+  CommunityFeed,
+  CampaignBoard,
   AiContext,
   ChannelGuide,
   GalaxieWidgetProvider,
@@ -109,6 +111,7 @@ import type {
 import { useI18n } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/config';
 import { fill, rich } from '@/lib/i18n/text';
+import { countryName } from '@/lib/navigation';
 
 import { BrandThemePicker } from './brand-theme-picker';
 import { CodeSnippet } from './code-snippet';
@@ -244,7 +247,19 @@ function PreviewWidget({
       case 'score_ticker':
         return <ScoreTicker {...o} sport={sport ?? undefined} />;
       case 'ai_context':
-        return <AiContext {...o} {...WIDGET_CATALOG.ai_context.exampleProps} />;
+        // a corrida ou a luta de exemplo nas abas da F1 e do MMA (#1493)
+        return (
+          <AiContext
+            {...o}
+            eventId={
+              sport === 'formula-1'
+                ? PREVIEW_IDS.raceEvent
+                : sport === 'mma'
+                  ? PREVIEW_IDS.fightEvent
+                  : WIDGET_CATALOG.ai_context.exampleProps.eventId
+            }
+          />
+        );
       case 'match_stakes':
         return <MatchStakes {...o} {...WIDGET_CATALOG.match_stakes.exampleProps} />;
       case 'related_videos':
@@ -335,6 +350,10 @@ function PreviewWidget({
         return <FanShelfPreview o={o} sport={sport} />;
       case 'fan_cards':
         return <FanShelfPreview o={o} sport={sport} album />;
+      case 'community_feed':
+        return <FanShelfPreview o={o} sport={sport} community />;
+      case 'fan_campaigns':
+        return <FanShelfPreview o={o} sport={sport} campaigns />;
     }
   }
   switch (kind) {
@@ -433,6 +452,10 @@ function PreviewWidget({
       return <FanShelfPreview o={o} sport={sport} />;
     case 'fan_cards':
       return <FanShelfPreview o={o} sport={sport} album />;
+    case 'community_feed':
+      return <FanShelfPreview o={o} sport={sport} community />;
+    case 'fan_campaigns':
+      return <FanShelfPreview o={o} sport={sport} campaigns />;
   }
 }
 
@@ -447,10 +470,15 @@ function FanShelfPreview({
   o,
   sport,
   album = false,
+  community = false,
+  campaigns = false,
 }: {
   o: Record<string, unknown>;
   sport: string | null;
   album?: boolean;
+  /** Feed da Comunidade (#939): a Comunidade de exemplo, só leitura. */
+  community?: boolean;
+  campaigns?: boolean;
 }) {
   const ctx = useGalaxieWidget();
   return (
@@ -463,7 +491,11 @@ function FanShelfPreview({
       market={ctx.market}
       fanToken={PREVIEW_FAN_TOKEN}
     >
-      {album ? (
+      {community ? (
+        <CommunityFeed {...o} {...WIDGET_CATALOG.community_feed.exampleProps} />
+      ) : campaigns ? (
+        <CampaignBoard {...o} />
+      ) : album ? (
         <CardAlbum {...o} sport={sport ?? undefined} />
       ) : (
         <AchievementShelf {...o} sport={sport ?? undefined} />
@@ -550,7 +582,7 @@ export function WidgetEditor({
   cosmosInstall?: { minCredits: number | null } | null;
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale: uiLocale } = useI18n();
   const e = t.client.editor;
   const b = t.client.builder;
   const [draft, setDraft] = useState(initial);
@@ -584,7 +616,7 @@ export function WidgetEditor({
   }));
   const marketItems = markets.map((m) => ({
     value: m,
-    label: t.nav.countries[m as keyof typeof t.nav.countries] ?? m,
+    label: countryName(t, uiLocale, m),
   }));
   const localeItems = WIDGET_LOCALES.map((l) => ({ value: l, label: l }));
   // esporte: nos tipos de vários esportes ("Todos os esportes" só nos que valem para todos); nos de um

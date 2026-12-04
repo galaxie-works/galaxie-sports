@@ -40,6 +40,11 @@ anômalo (§5).
   - a criação recusa origens fora de `localhost`;
   - a publicável de produção recusa `localhost` na criação (`originsOutsideEnv`).
 
+- **Cobertura de dados vale para todas as chaves** do tenant (secretas e publicáveis, produção e teste): a chave não
+  amplia nem estreita a cobertura, só os módulos (escopos). Competição fora dela some das listas e responde 403
+  `COMPETITION_NOT_IN_PLAN` nas rotas de item; SSE e webhooks entregam só o que ela alcança, mesmo que o filtro do
+  endpoint peça mais ([05 §1.1](05-api-publica.md#11-implementação-schema-api), Cobertura).
+
 ## 2. Emissão e teto
 
 - **Secreta:** a operação emite.
@@ -67,7 +72,7 @@ anômalo (§5).
 - **Revogação:** pela operação (`.../keys/{keyId}/revoke`) ou pelo painel (publicável). Vale em até 60 s, inclusive em
   stream SSE aberto.
 - **Trial e estado do tenant** ([ciclo de vida](runbooks/ciclo-de-vida-do-tenant.md)): o cadastro nasce em `trial` com
-  `api.tenant.trial_ends_at = agora + TRIAL_DAYS` (o plano `trial` legado de `config/catalog/plans.yaml`, `trialDays: 30`,
+  `api.tenant.trial_ends_at = agora + TRIAL_DAYS` (o plano `trial` legado de `config/catalog/plans.yaml`, `trial: true`, com os mesmos dias,
   só `core_data`, segue até os tenants que o têm migrarem).
   - Depois do prazo, nenhuma chave do tenant autentica: 401 `TRIAL_EXPIRED` com `upgrade_url` (secreta ou publicável),
     já antes do job `tenant.lifecycle` gravar `trial_expired`. Em `pending_review`, `rejected`, `suspended` (402

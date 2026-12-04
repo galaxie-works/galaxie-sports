@@ -380,6 +380,9 @@ describe('perfil live com duas cópias do scheduler', () => {
       jobs: jobsForProfile('live', {}),
       env: { SCHEDULE_LIVE_RUN: 'off' },
       db: liveDb,
+      // O padrão relê a cada 30 s, o mesmo prazo do waitFor: se a primeira leitura dos pedidos falha (o papel recém-
+      // criado às vezes ainda não conecta no PG18), a segunda vinha tarde demais e o teste caía por tempo (#1496).
+      refreshMs: 250,
       log: logger,
       run: async (job, { trigger }) => {
         ran.push(`${job.name}:${trigger}`);
@@ -400,6 +403,9 @@ describe('perfil live com duas cópias do scheduler', () => {
       await service.start();
       await waitFor('o pedido do painel', async () => {
         const [r] = await db.select().from(jobRequest).where(eq(jobRequest.id, req!.id));
+        // pedido encerrado de outro jeito não vira 'done': falha já, com o motivo, em vez de esperar o prazo
+        if (r?.status === 'skipped' || r?.status === 'error')
+          throw new Error(`pedido do painel terminou como ${r.status} (${r.detail ?? '-'})`);
         return r?.status === 'done';
       });
       expect(ran).toContain('events-clock:panel');

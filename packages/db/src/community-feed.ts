@@ -9,6 +9,7 @@
 import { and, desc, eq, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { SQLWrapper } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { postPhotoForStaff, postPhotoUrlFor } from './community-post-photo.js';
 import { fanAvatarPublicUrl } from './fan-avatar-public.js';
 import {
   communityAcceptance,
@@ -66,6 +67,7 @@ export interface CommunityPostRow {
   data: Record<string, unknown> | null;
   attachmentType: CommunityPostAttachment | null;
   attachmentId: string | null;
+  /** Foto da equipe, ou a foto do membro que quem lê pode ver (#946). */
   photoUrl: string | null;
   visibility: CommunityContentVisibility;
   pinned: boolean;
@@ -105,6 +107,7 @@ const postCols = (viewer: string) => ({
   attachmentType: communityPost.attachmentType,
   attachmentId: communityPost.attachmentId,
   photoUrl: communityPost.photoUrl,
+  memberPhotoUrl: postPhotoUrlFor(viewer),
   visibility: communityPost.visibility,
   pinnedAt: communityPost.pinnedAt,
   createdAt: communityPost.createdAt,
@@ -144,7 +147,7 @@ const toPost = (r: RawPost): CommunityPostRow => ({
   data: r.data,
   attachmentType: r.attachmentType,
   attachmentId: r.attachmentId,
-  photoUrl: r.photoUrl,
+  photoUrl: r.photoUrl ?? r.memberPhotoUrl,
   visibility: r.visibility,
   pinned: r.pinnedAt !== null,
   likes: r.likes,
@@ -231,6 +234,36 @@ export async function readPost(
     )
     .limit(1);
   return row ? toPost(row) : null;
+}
+
+/** Ninguém: a equipe vê o Feed sem curtida própria e sem bloqueio entre torcedores. */
+const NO_VIEWER = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * O Feed como a equipe vê no console (#946): todas as visibilidades (pública, retida e tirada do ar), fixados
+ * primeiro, do mais novo para o mais velho. Fora só o que o relógio da ficha já venceu.
+ */
+export async function listStaffFeed(
+  db: Database,
+  input: { tenantId: string; communityId: string; limit: number; now: Date },
+): Promise<(CommunityPostRow & { memberPhoto: { url: string; status: string } | null })[]> {
+  const rows = await db
+    .select({ ...postCols(NO_VIEWER), memberPhoto: postPhotoForStaff() })
+    .from(communityPost)
+    .leftJoin(
+      fanProfile,
+      and(eq(fanProfile.tenantId, communityPost.tenantId), eq(fanProfile.id, communityPost.profileId)),
+    )
+    .where(
+      and(
+        eq(communityPost.tenantId, input.tenantId),
+        eq(communityPost.communityId, input.communityId),
+        notExpired(input.now),
+      ),
+    )
+    .orderBy(sql`${communityPost.pinnedAt} desc nulls last`, desc(communityPost.id))
+    .limit(Math.min(Math.max(input.limit, 1), 100));
+  return rows.map((r) => ({ ...toPost(r), memberPhoto: r.memberPhoto }));
 }
 
 export async function insertPost(
@@ -461,7 +494,11 @@ export async function pinPost(
   });
 }
 
-/** Tira do ar (`hidden`) ou devolve (`public`) um post ou comentário. Nada é apagado. */
+/**
+ * Tira do ar (`hidden`) ou devolve um post ou comentário. Nada é apagado. Devolver respeita o silêncio invisível
+ * (#1818): o que era `shadow` quando saiu do ar (`was_shadow`) volta `shadow`, visto só pelo autor. O que está sob
+ * guarda legal (#1289) não volta (false, como o que não existe).
+ */
 export async function setContentVisibility(
   db: Database,
   input: {
@@ -473,12 +510,49 @@ export async function setContentVisibility(
   },
 ): Promise<boolean> {
   const table = input.kind === 'post' ? communityPost : communityComment;
+  const hide = input.visibility === 'hidden';
   const rows = await db
     .update(table)
-    .set({ visibility: input.visibility, moderatedBy: input.actor })
-    .where(and(eq(table.tenantId, input.tenantId), eq(table.id, input.id)))
+    .set(
+      hide
+        ? {
+            // em silêncio invisível: a marca diz como devolver
+            flags: sql`case when ${table.visibility} = 'shadow' and not ('was_shadow' = any(${table.flags}))
+                            then array_append(${table.flags}, 'was_shadow') else ${table.flags} end`,
+            visibility: 'hidden',
+            moderatedBy: input.actor,
+          }
+        : {
+            visibility: sql`case when 'was_shadow' = any(${table.flags}) then 'shadow' else 'public' end`,
+            flags: sql`array_remove(${table.flags}, 'was_shadow')`,
+            moderatedBy: input.actor,
+          },
+    )
+    .where(
+      and(
+        eq(table.tenantId, input.tenantId),
+        eq(table.id, input.id),
+        hide ? undefined : sql`(${table.legalHoldUntil} is null or ${table.legalHoldUntil} <= now())`,
+      ),
+    )
     .returning({ id: table.id });
   return rows.length > 0;
+}
+
+/** O post ou comentário está sob guarda legal agora (#1820): o painel diz por que não volta ao ar. */
+export async function contentUnderLegalHold(
+  db: Database,
+  input: { tenantId: string; kind: 'post' | 'comment'; id: string },
+): Promise<boolean> {
+  const table = input.kind === 'post' ? communityPost : communityComment;
+  const [row] = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(
+      and(eq(table.tenantId, input.tenantId), eq(table.id, input.id), sql`${table.legalHoldUntil} > now()`),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 /**
@@ -540,4 +614,29 @@ export async function communityOfPost(
     .where(and(eq(communityPost.tenantId, tenantId), eq(communityPost.id, postId)))
     .limit(1);
   return row?.id ?? null;
+}
+
+/** O comentário, com o post, a Comunidade e o autor dele (para moderar pelo widget, #951). */
+export async function commentTarget(
+  db: Database,
+  tenantId: string,
+  commentId: string,
+): Promise<{ postId: string; communityId: string; profileId: string } | null> {
+  const [row] = await db
+    .select({
+      postId: communityComment.postId,
+      communityId: communityPost.communityId,
+      profileId: communityComment.profileId,
+    })
+    .from(communityComment)
+    .innerJoin(
+      communityPost,
+      and(
+        eq(communityPost.tenantId, communityComment.tenantId),
+        eq(communityPost.id, communityComment.postId),
+      ),
+    )
+    .where(and(eq(communityComment.tenantId, tenantId), eq(communityComment.id, commentId)))
+    .limit(1);
+  return row ?? null;
 }

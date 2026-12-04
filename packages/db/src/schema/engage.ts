@@ -98,6 +98,20 @@ const MODERATION_LIST_NAMES = [
   // perfis oficiais liberados no filtro de contato (#1373): `@clube`, `@emissora`
   'allowed_handles',
 ];
+/** Idiomas das listas (`LIST_LOCALES` de @galaxie/engage): o espanhol por país entrou com #986. */
+const MODERATION_LIST_LOCALES = [
+  'all',
+  'pt',
+  'es',
+  'en',
+  'es-AR',
+  'es-MX',
+  'es-CO',
+  'es-CL',
+  'es-PE',
+  'es-UY',
+  'es-EC',
+];
 const inList = (col: string, list: readonly string[]) =>
   sql.raw(`${col} in (${list.map((v) => `'${v}'`).join(', ')})`);
 
@@ -112,7 +126,10 @@ export const moderationList = engage.table(
     id: pkUuidV7(),
     tenantId: uuid('tenant_id').references(() => tenant.id, { onDelete: 'cascade' }),
     list: text('list').notNull(),
-    /** `all`, `pt`, `es` ou `en`. Listas de domínio e exceções usam `all`. */
+    /**
+     * `all`, `pt`, `es`, `en` ou espanhol por país (`es-AR`, `es-MX`... #986). Listas de domínio e de perfis usam
+     * `all`; exceções, `all` ou um país.
+     */
     locale: text('locale').notNull(),
     terms: text('terms')
       .array()
@@ -131,10 +148,10 @@ export const moderationList = engage.table(
       .on(t.tenantId, t.list, t.locale)
       .where(sql`${t.tenantId} is not null`),
     check('moderation_list_name', inList('list', MODERATION_LIST_NAMES)),
-    check('moderation_list_locale', sql`${t.locale} in ('all', 'pt', 'es', 'en')`),
+    check('moderation_list_locale', inList('locale', MODERATION_LIST_LOCALES)),
     check(
       'moderation_list_domain_locale',
-      sql`${t.list} not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or ${t.locale} = 'all'`,
+      sql`${t.list} not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or ${t.locale} = 'all' or (${t.list} = 'exceptions' and ${t.locale} like 'es-%')`,
     ),
     check('moderation_list_tenant_exceptions', sql`${t.tenantId} is null or ${t.list} <> 'exceptions'`),
     check('moderation_list_size', sql`cardinality(${t.terms}) <= 5000`),

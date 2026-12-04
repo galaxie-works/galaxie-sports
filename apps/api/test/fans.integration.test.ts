@@ -9,7 +9,6 @@ import {
   closeDb,
   createDb,
   creditPoints,
-  debitBalance,
   fanProfile,
   moderationList,
   revertPoints,
@@ -124,7 +123,7 @@ describe('identidade do torcedor (#937)', () => {
       country: 'BR',
       age_band: '18plus',
       holder_adult: 'yes',
-      capabilities: ['read', 'predict', 'write', 'redeem'],
+      capabilities: ['read', 'predict', 'write'],
     });
     // o mesmo Perfil, com Apelido novo e outra faixa: atualiza, não cria outro
     const again = await issue(t.key, { ...base, nickname: 'Tricolor_78', ageBand: '13_17' });
@@ -251,7 +250,7 @@ describe('identidade do torcedor (#937)', () => {
     ).toBe(400);
   });
 
-  it('as listas iniciais gravadas pela migration 0093 são as de DEFAULT_MODERATION_LISTS', async () => {
+  it('as listas iniciais gravadas pelas migrations 0093 e 0245 são as de DEFAULT_MODERATION_LISTS', async () => {
     const rows = await db.select().from(moderationList).where(isNull(moderationList.tenantId));
     const got = Object.fromEntries(rows.map((r) => [`${r.list}:${r.locale}`, r.terms]));
     const d = DEFAULT_MODERATION_LISTS;
@@ -261,6 +260,8 @@ describe('identidade do torcedor (#937)', () => {
       'bet_domains:all': uniq(d.betDomains!.map(normalizeDomain)),
       'exceptions:all': uniq(d.exceptions!.map(normalizeTerm)),
     };
+    for (const [loc, terms] of Object.entries(d.regionalExceptions ?? {}))
+      want[`exceptions:${loc}`] = uniq(terms!.map(normalizeTerm));
     for (const [cat, byLocale] of Object.entries(d.terms))
       for (const [loc, terms] of Object.entries(byLocale ?? {}))
         want[`${cat}:${loc}`] = uniq(terms!.map(normalizeTerm));
@@ -287,9 +288,92 @@ describe('identidade do torcedor (#937)', () => {
       favorite_team_id: team,
       visibility: { avatar: 'private', badges: 'private' },
     });
+    // a data da escolha do time (Gamificação, #1277) só muda quando o time muda
+    const since = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<{ since: Date | null }[]>`
+        select favorite_team_since as since from fan.profile where favorite_team_id = ${team}`;
+      await sql.end();
+      return row?.since ?? null;
+    };
+    const first = await since();
+    expect(first).not.toBeNull();
+    await me(token, 'PATCH', { favoriteTeamId: team });
+    expect(await since()).toEqual(first);
+    // trocar de time guarda o anterior com a data dele; tirar o time também é troca
+    const other = '0190f1c0-0000-7000-8000-00000000beef';
+    const prev = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<
+        { fav: string | null; since: Date | null; prev: string | null; prevSince: Date | null }[]
+      >`
+        select favorite_team_id as fav, favorite_team_since as since, favorite_team_prev_id as prev,
+               favorite_team_prev_since as "prevSince"
+          from fan.profile where favorite_team_prev_id in (${team}, ${other})`;
+      await sql.end();
+      return row;
+    };
+    await me(token, 'PATCH', { favoriteTeamId: other });
+    expect(await prev()).toMatchObject({ fav: other, prev: team, prevSince: first });
+    await me(token, 'PATCH', { favoriteTeamId: null });
+    const cleared = await prev();
+    expect(cleared).toMatchObject({ fav: null, prev: other });
+    expect(cleared?.since).not.toBeNull();
     // o torcedor não troca Apelido nem faixa
     const bad = await me(token, 'PATCH', { nickname: 'outro' });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('piloto ou lutador do coração e fuso do torcedor (#1286): do token e do PATCH; sem eles, null', async () => {
+    const t = await tenantKey('fans-pessoa', ['core_data', 'communities']);
+    const person = '0190f1c0-0000-7000-8000-0000000d71e7';
+    const plain = (await issue(t.key, { ...base, externalProfileId: 'prof_plain' })).json().data.token;
+    expect((await me(plain)).json().data).toMatchObject({ favorite_person_id: null, time_zone: null });
+    // fuso que o runtime não conhece ou fora do formato IANA: 400, nada gravado
+    expect(
+      (await issue(t.key, { ...base, externalProfileId: 'prof_tz', timeZone: 'America/Atlantida' }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await issue(t.key, { ...base, externalProfileId: 'prof_tz', timeZone: "x'; drop" })).statusCode,
+    ).toBe(400);
+    const issued = await issue(t.key, {
+      ...base,
+      externalProfileId: 'prof_tz',
+      timeZone: 'America/Mexico_City',
+      favoritePersonId: person,
+    });
+    expect(issued.statusCode).toBe(201);
+    const token = issued.json().data.token;
+    expect((await me(token)).json().data).toMatchObject({
+      favorite_person_id: person,
+      time_zone: 'America/Mexico_City',
+    });
+    const since = async () => {
+      const sql = postgres(testUrl, { max: 1 });
+      const [row] = await sql<{ since: Date | null }[]>`
+        select favorite_person_since as since from fan.profile where external_profile_id = 'prof_tz'`;
+      await sql.end();
+      return row?.since ?? null;
+    };
+    const first = await since();
+    expect(first).not.toBeNull();
+    // o token de novo sem os campos não apaga; o mesmo piloto não muda a data
+    await issue(t.key, { ...base, externalProfileId: 'prof_tz', favoritePersonId: person });
+    expect(await since()).toEqual(first);
+    expect((await me(token)).json().data.time_zone).toBe('America/Mexico_City');
+    // o torcedor troca o fuso e tira o piloto
+    const patched = await me(token, 'PATCH', { timeZone: 'Asia/Tokyo', favoritePersonId: null });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json().data).toMatchObject({ favorite_person_id: null, time_zone: 'Asia/Tokyo' });
+    expect((await me(token, 'PATCH', { timeZone: 'Marte/Olimpo' })).statusCode).toBe(400);
+    expect((await me(token, 'PATCH', { timeZone: null })).json().data.time_zone).toBeNull();
+    // o banco também recusa formato fora do IANA
+    const sql = postgres(testUrl, { max: 1 });
+    await expect(
+      sql`update fan.profile set time_zone = 'UTC+3 ' where external_profile_id = 'prof_tz'`,
+    ).rejects.toThrow(/profile_time_zone/);
+    await sql.end();
   });
 
   it('exclusão anonimiza o Perfil, derruba o token na hora e é idempotente', async () => {
@@ -355,7 +439,7 @@ describe('carteira de pontos (#938)', () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  it('mostra Pontos, Saldo e o extrato do programa, com estorno e resgate', async () => {
+  it('mostra Pontos, Saldo e o extrato do programa, com estorno', async () => {
     const t = await tenantKey('wallet-a', ['core_data', 'gamification']);
     const { token, profile_id } = (await issue(t.key, { ...base, externalProfileId: 'prof_w1' })).json().data;
     expect((await wallet(token)).json()).toEqual({ data: [] });
@@ -369,7 +453,6 @@ describe('carteira de pontos (#938)', () => {
         sourceEvent: `p${i}`,
       });
     await revertPoints(db, { ...k, reason: 'prediction', source: 'gamification', sourceEvent: 'p1' });
-    await debitBalance(db, { ...k, amount: 5, source: 'gamification', sourceEvent: 'r1' });
     const w = await wallet(token);
     expect(w.statusCode).toBe(200);
     expect(w.headers['cache-control']).toBe('no-store');
@@ -378,7 +461,7 @@ describe('carteira de pontos (#938)', () => {
         {
           program_country: 'BR',
           points: 20,
-          balance: 15,
+          balance: 20,
           level: { level: 1, min_points: 0, next_min_points: 100 },
         },
       ],
@@ -387,10 +470,14 @@ describe('carteira de pontos (#938)', () => {
     expect(page1.statusCode).toBe(200);
     const body = page1.json();
     expect(body.program_country).toBe('BR');
-    expect(body.data.map((e: { reason: string }) => e.reason)).toEqual(['redeem', 'revert', 'prediction']);
-    expect(body.data[1].reverts_id).not.toBeNull();
+    expect(body.data.map((e: { reason: string }) => e.reason)).toEqual([
+      'revert',
+      'prediction',
+      'prediction',
+    ]);
+    expect(body.data[0].reverts_id).not.toBeNull();
     const page2 = (await wallet(token, '/ledger', `?limit=3&before=${body.next_before}`)).json();
-    expect(page2.data).toHaveLength(2);
+    expect(page2.data).toHaveLength(1);
     expect(page2.next_before).toBeNull();
     expect((await wallet(token, '/ledger', '?limit=0')).statusCode).toBe(400);
   });
@@ -522,6 +609,11 @@ describe('padrão protetivo para menores (#1107)', () => {
       favorite_team: 'private',
       level: 'private',
       badges: 'private',
+      // cosméticos do Perfil público (#1747) também ficam privados para os outros
+      frame: 'private',
+      background: 'private',
+      title: 'private',
+      showcase: 'private',
     });
     expect(read.minor_protections.map((p: { id: string }) => p.id)).toContain('no_marketing');
     expect(read.minor_protections[0].title).toMatch(/apodo/);
@@ -582,10 +674,11 @@ describe('mudança de faixa (#1110)', () => {
     const t16 = (await issue(t.key, { ...who, ageBand: '16_17' })).json().data.token as string;
     expect((await wallet(t16)).statusCode).toBe(200);
     expect((await me(t16)).json().data.capabilities).not.toContain('write');
-    // 18: escreve e resgata, mas o Perfil continua fechado até o torcedor escolher (#1107)
+    // 18: escreve (o resgate saiu com o Saldo, #1632), mas o Perfil continua fechado até o torcedor escolher (#1107)
     const t18 = (await issue(t.key, { ...who, ageBand: '18plus' })).json().data.token as string;
     const adult = (await me(t18)).json().data;
-    expect(adult.capabilities).toEqual(expect.arrayContaining(['write', 'redeem']));
+    expect(adult.capabilities).toContain('write');
+    expect(adult.capabilities).not.toContain('redeem');
     expect(adult.visibility).toEqual({});
     expect(adult.minor_protections).toEqual([]);
     // a auditoria guarda só a troca de faixa, nunca uma data

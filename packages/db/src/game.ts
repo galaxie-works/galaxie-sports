@@ -16,6 +16,10 @@ import {
   gameRuleVersion,
   gameStepGrant,
   type GameAuditKind,
+  gameCollectionCompleted,
+  gameCosmeticEquip,
+  gameMomentCounted,
+  gameAchievementProgressKey,
 } from './schema/game.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -124,7 +128,7 @@ export async function appendGameAudit(
 }
 
 /**
- * Exclusão do torcedor (#937): Palpites, soma do Ranking, progresso, Degraus, Cartas e participação saem na mesma
+ * Exclusão do torcedor (#937): Palpites, soma do Ranking, progresso, Degraus, Cartas, participação e as avaliações de momento saem na mesma
  * transação do `eraseFan`. O registro de auditoria fica, com o id interno do Perfil, que já não liga a ninguém.
  */
 export async function eraseGame(tx: Executor, tenantId: string, profileId: string): Promise<void> {
@@ -132,9 +136,13 @@ export async function eraseGame(tx: Executor, tenantId: string, profileId: strin
     gamePrediction,
     gamePeriodPoints,
     gameAchievementProgress,
+    gameAchievementProgressKey,
     gameStepGrant,
     gameCardGrant,
     gameParticipationDaily,
+    gameMomentCounted,
+    gameCollectionCompleted,
+    gameCosmeticEquip,
   ] as const) {
     await tx.delete(table).where(and(eq(table.tenantId, tenantId), eq(table.profileId, profileId)));
   }

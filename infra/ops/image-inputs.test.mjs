@@ -15,6 +15,7 @@ const DOCKERFILES = {
   api: 'apps/api/Dockerfile',
   demo: 'apps/demo/Dockerfile',
   ingestor: 'services/ingestor/Dockerfile',
+  community: 'apps/community/Dockerfile',
 };
 
 describe('quais imagens mudam com cada caminho', () => {
@@ -33,19 +34,31 @@ describe('quais imagens mudam com cada caminho', () => {
     ['services/ingestor: só o ingestor', ['services/ingestor/src/x.ts'], ['ingestor']],
     ['tests/integration: nenhuma (nenhuma imagem depende dele)', ['tests/integration/test/x.ts'], []],
     ['tests/e2e: nenhuma (nenhuma imagem depende dele)', ['tests/e2e/tests/ui/smoke.spec.ts'], []],
-    ['packages/widgets: só a demo', ['packages/widgets/src/index.ts'], ['demo']],
     [
-      'o selfheal copiado pelos Dockerfiles: as três',
-      ['infra/healthcheck/selfheal.mjs'],
+      'packages/widgets: a demo e o app da comunidade',
+      ['packages/widgets/src/index.ts'],
+      ['demo', 'community'],
+    ],
+    // #1780: o App da Comunidade não leva nada do config/ nem a base semântica
+    ['só apps/community: só o app da comunidade', ['apps/community/src/app/page.tsx'], ['community']],
+    ['o Dockerfile do app da comunidade: só ele', ['apps/community/Dockerfile'], ['community']],
+    [
+      'config/catalog não muda o app da comunidade',
+      ['config/catalog/plans.yaml'],
       ['api', 'demo', 'ingestor'],
     ],
     [
-      'o caminho rápido do selfheal (selfheal.sh): as três',
+      'o selfheal copiado pelos Dockerfiles: as quatro',
+      ['infra/healthcheck/selfheal.mjs'],
+      ['api', 'demo', 'ingestor', 'community'],
+    ],
+    [
+      'o caminho rápido do selfheal (selfheal.sh): as quatro',
       ['infra/healthcheck/selfheal.sh'],
-      ['api', 'demo', 'ingestor'],
+      ['api', 'demo', 'ingestor', 'community'],
     ],
     ['o teste do selfheal: nenhuma', ['infra/healthcheck/selfheal.test.sh'], []],
-    ['lockfile: as três', ['pnpm-lock.yaml'], ['api', 'demo', 'ingestor']],
+    ['lockfile: as quatro', ['pnpm-lock.yaml'], ['api', 'demo', 'ingestor', 'community']],
     ['o Dockerfile da demo: só a demo', ['apps/demo/Dockerfile'], ['demo']],
     ['docs: nenhuma', ['docs/runbooks/deploy-pelo-github.md'], []],
     ['outra pasta de infra: nenhuma', ['infra/backup/Dockerfile'], []],

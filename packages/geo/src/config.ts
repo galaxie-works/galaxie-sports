@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import type * as z from 'zod';
@@ -48,7 +48,12 @@ export interface ScopeEntry {
 
 /** Pasta `config/geo` do monorepo (mesma profundidade em src/ e dist/); `GEO_CONFIG_DIR` sobrescreve. */
 export function defaultGeoDir(): string {
-  return process.env.GEO_CONFIG_DIR ?? fileURLToPath(new URL('../../../config/geo/', import.meta.url));
+  // sem `new URL('<relativo>', import.meta.url)`: o empacotador do Next (a demo usa o geo desde o #1763) trata isso
+  // como asset e tenta resolver a pasta no build
+  return (
+    process.env.GEO_CONFIG_DIR ??
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'config', 'geo')
+  );
 }
 
 function check<T extends z.ZodType>(schema: T, raw: unknown, file: string): z.output<T> {
@@ -74,6 +79,16 @@ export class GeoConfig {
   readonly latamCountries: string[];
   /** Os mesmos países pelo código do COI (quadro de medalhas, hipismo), na mesma ordem. */
   readonly latamNocs: string[];
+  /** Países em destaque na home do Explorar. */
+  readonly featuredCountries: string[];
+  /** Mercados com tabela própria de pacotes da Cosmos; o primeiro é o padrão. */
+  readonly packageMarkets: string[];
+  /** Mercados da pesquisa de escalações nos portais. */
+  readonly lineupMarkets: string[];
+  /** Países do perfil do torcedor: os mercados e, depois, os de `fan_extra_countries`. */
+  readonly fanCountries: string[];
+  /** Peso de cada mercado na prioridade dos vídeos relacionados (market-audience.yaml `market_weights`). */
+  readonly marketWeights: Readonly<Record<string, number>>;
   readonly navigationSports: { slug: string; name: I18nName }[];
   readonly regions: Record<string, string>;
   /** Audiência das competições por mercado (config/geo/market-audience.yaml). */
@@ -128,6 +143,20 @@ export class GeoConfig {
       return c.ioc;
     });
     this.latamCountries = geo.latam;
+    const subset = (field: string, codes: string[]): string[] => {
+      for (const code of codes)
+        if (!marketSet.has(code)) throw new GeoConfigError(`${field}: ${code} não está em markets.`);
+      if (new Set(codes).size !== codes.length) throw new GeoConfigError(`${field}: país repetido.`);
+      return codes;
+    };
+    this.featuredCountries = subset('featured_countries', geo.featured_countries);
+    this.packageMarkets = subset('package_markets', geo.package_markets);
+    this.lineupMarkets = subset('lineup_markets', geo.lineup_markets);
+    for (const code of geo.fan_extra_countries)
+      if (marketSet.has(code)) throw new GeoConfigError(`fan_extra_countries: ${code} já está em markets.`);
+    if (new Set(geo.fan_extra_countries).size !== geo.fan_extra_countries.length)
+      throw new GeoConfigError('fan_extra_countries: país repetido.');
+    this.fanCountries = [...geo.markets, ...geo.fan_extra_countries];
     if (new Set(geo.navigation.sports.map((s) => s.slug)).size !== geo.navigation.sports.length)
       throw new GeoConfigError('navegação: esporte repetido.');
     this.navigationSports = geo.navigation.sports;
@@ -175,6 +204,10 @@ export class GeoConfig {
       if (!this.countries.has(market) && !this.allCountries().some((c) => c.code.startsWith(`${market}-`)))
         throw new GeoConfigError(`market-audience.yaml: mercado ${market} desconhecido.`);
     this.audience = new MarketAudience(audience);
+    for (const market of Object.keys(audience?.market_weights ?? {}))
+      if (!marketSet.has(market))
+        throw new GeoConfigError(`market-audience.yaml: market_weights.${market} não está em markets.`);
+    this.marketWeights = Object.freeze({ ...(audience?.market_weights ?? {}) });
   }
 
   /** Posição de uma competição doméstica na lista `featured` do esporte; null fora dela. */

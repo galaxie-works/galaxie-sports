@@ -58,6 +58,7 @@ import { upsertTeamSeasonStats } from './team-season-stats.js';
 import { logger } from './logger.js';
 import { matchProvisional, PROVISIONAL_MATCH_MS, type ProvisionalCandidate } from './match.js';
 import { insertLogs, logRows, stateColumns, stateFromRow } from './event-state.js';
+import { forceState, loadOverrides, recordDivergences } from './event-overrides.js';
 import {
   competitionRules,
   derbyIntensityOf,
@@ -1428,6 +1429,8 @@ async function upsertEvents(
     const rows = await tx.select().from(event).where(inArray(event.id, chunk)).for('update');
     for (const r of rows) existing.set(r.id, r);
   }
+  // correções manuais (#1372): ficam por cima do que o fornecedor mandar
+  const overrides = await loadOverrides(tx, [...existing.keys()]);
 
   const competitionUuids = [
     ...new Set(events.flatMap((e) => refs.competitionIds.get(e.competitionId ?? '') ?? [])),
@@ -1586,7 +1589,11 @@ async function upsertEvents(
       });
       continue;
     }
-    const step = applyObservation(prevState, e.observation, options.machine);
+    const observed = applyObservation(prevState, e.observation, options.machine);
+    const forced = forceState(observed.state, observed.transitions, overrides.get(id));
+    const step = { ...observed, state: forced.state, transitions: forced.transitions };
+    if ((forced.divergent.length || forced.agreed.length) && step.ignored !== 'out_of_order')
+      await recordDivergences(tx, forced.divergent, forced.agreed);
     if (step.ignored) stats.events.ignored[step.ignored] = (stats.events.ignored[step.ignored] ?? 0) + 1;
     // observação antiga: o estado fica, mas o detalhe (timeline, escalações) ainda pode ser o melhor conhecido
     allowed.push({

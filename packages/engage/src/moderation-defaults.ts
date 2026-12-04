@@ -43,6 +43,12 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
         'villero de mierda',
         'judio de mierda',
       ],
+      'es-AR': ['boliviano de mierda', 'peruano de mierda', 'paraguayo de mierda'],
+      'es-MX': ['joto*'],
+      'es-CO': ['veneco*'],
+      'es-CL': ['veneco*', 'peruano de mierda', 'boliviano de mierda'],
+      'es-PE': ['veneco*', 'cholo de mierda'],
+      'es-EC': ['veneco*', 'longo de mierda'],
       en: ['monkey boy', 'go back to africa', 'faggot*', 'tranny*', 'white power', 'heil hitler'],
       all: ['nigger*', 'nigga*', 'sieg heil', '1488'],
     },
@@ -76,6 +82,12 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
         'vas a morir',
         'te espero a la salida',
       ],
+      'es-AR': ['te voy a cagar a trompadas', 'te voy a cagar a palos', 'te vamos a cagar a palos'],
+      'es-MX': ['te voy a partir la madre', 'te voy a romper la madre', 'te voy a dar en la madre'],
+      // `quebrar` fica de fora: `te voy a quebrar la cintura` é drible
+      'es-CO': ['te voy a dar plomo', 'te vamos a dar plomo'],
+      'es-CL': ['te voy a sacar la chucha', 'te vamos a sacar la chucha'],
+      'es-PE': ['te voy a sacar la mierda', 'te voy a sacar la chucha'],
       en: ['i will kill you', 'ill kill you', 'gonna kill you', 'i know where you live', 'you will die'],
     },
     harassment: {
@@ -113,6 +125,24 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
         'pendejo*',
         'chinga tu madre',
       ],
+      'es-AR': ['la puta que te pario', 'forro*', 'conchud*', 'pajer*', 'sorete*'],
+      // o grito homofóbico ao goleiro fica no palavrão do México: `eh puto` em português é outra coisa
+      'es-MX': [
+        'pinche*',
+        'chingad*',
+        'chingues',
+        'cabron*',
+        'pendejad*',
+        'culero*',
+        'verga',
+        'mamon*',
+        'eh puto',
+      ],
+      'es-CO': ['gonorrea', 'malparid*', 'hijueputa*', 'carechimba', 'guevon*'],
+      'es-CL': ['conchetumare', 'ctm', 'culiao*', 'aweonao*', 'maraco*'],
+      'es-PE': ['conchatumadre', 'csm', 'cojud*'],
+      'es-UY': ['bichicome*', 'pichi', 'pichis', 'la concha de tu hermana'],
+      'es-EC': ['hijueputa*', 'verga', 'chucha de tu madre', 'mamaverga*'],
       en: ['fuck*', 'motherfucker*', 'shit', 'bullshit', 'asshole*', 'bitch*', 'cunt*'],
     },
     betting: {
@@ -154,7 +184,7 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
       ],
     },
   },
-  allowedDomains: ['galaxie.sports', 'galaxie.works'],
+  allowedDomains: ['galaxiesports.com', 'galaxie.works'],
   betDomains: [
     'bet',
     'bet365.com',
@@ -182,4 +212,9 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
   // falso positivo comum que casa com termo da lista: roupa (macacão). `macaca` (Ponte Preta) é ambígua e fica no
   // filtro: publica, mas vai para a Cosmos
   exceptions: ['macacao', 'macacoes'],
+  // palavra do palavrão em espanhol (`pendejo*`) que no país quer dizer outra coisa: só vale para o torcedor de lá
+  regionalExceptions: {
+    'es-AR': ['pendejo', 'pendeja', 'pendejos', 'pendejas'],
+    'es-UY': ['pendejo', 'pendeja', 'pendejos', 'pendejas'],
+  },
 };

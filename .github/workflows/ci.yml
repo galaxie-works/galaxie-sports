@@ -31,11 +31,16 @@ jobs:
       pull-requests: read
     strategy:
       fail-fast: false
-      # 17/8 é o que roda em produção; 18/9 é o alvo do upgrade (issue #201). Ao migrar, sai a linha 17/8.
+      # 17/8 é o que roda em produção; 18/9 é o alvo do upgrade (issue #201). Ao migrar, sai a linha 17/8 e o `full`
+      # passa para a 18/9.
+      # `full`: só uma perna roda o que não depende da versão do banco (formatação, lint, regras, typecheck, testes
+      # unitários e as checagens de migration, que leem arquivos). A outra perna roda só o build e a integração, que é
+      # o que muda entre as versões. Antes as duas repetiam tudo: ~5 min de runner a mais por PR e ~7 min por push na
+      # main, numa fila que espera até 20 min por runner (medição no #1378).
       matrix:
         include:
-          - { postgres: 17, valkey: 8 }
-          - { postgres: 18, valkey: 9 }
+          - { postgres: 17, valkey: 8, full: true }
+          - { postgres: 18, valkey: 9, full: false }
     services:
       postgres:
         image: postgres:${{ matrix.postgres }}-alpine
@@ -124,9 +129,11 @@ jobs:
           ' "$RUNNER_TEMP/affected.json"
 
       - name: Formatação
+        if: matrix.full
         run: pnpm format:check
 
       - name: Lint
+        if: matrix.full
         run: pnpm lint
 
       # As fronteiras de docs/15 (scripts/deps): app não importa app nem serviço, serviço não importa serviço, pacote
@@ -135,13 +142,21 @@ jobs:
       # mapa de docs/15 sai da mesma ferramenta (`pnpm deps:map`): desatualizado reprova no PR e só avisa na fila e no
       # push, para dois PRs que somam arestas diferentes não se derrubarem na fila.
       - name: Regra de dependência
+        if: matrix.full
         run: pnpm lint:deps --map=${{ github.event_name == 'pull_request' && 'error' || 'warn' }}
 
       - name: Testes da regra de dependência
+        if: matrix.full
         run: pnpm test:deps
 
       - name: Testes do status dos PRs
+        if: matrix.full
         run: pnpm test:status-prs
+
+      # Catálogo de Conquistas (#1275): formato, ids, Degraus, raridade, caminhos do contrato de dados e três idiomas.
+      # Roda sempre (menos de 1 s); o importador (`pnpm game:catalog:import`) roda o mesmo validador antes de gerar SQL.
+      - name: Catálogo da Gamificação
+        run: node docs/gamificacao/catalogo/_validar.mjs
 
       - name: Build
         run: pnpm exec turbo run build $AFFECTED $BUILD_FILTER
@@ -149,15 +164,19 @@ jobs:
       # A base semântica e as checagens de migration abaixo rodam o dist do knowledge e do db, mesmo no PR que não chega
       # a esses pacotes (o build acima só constrói o que o PR alcança); o turbo reaproveita o que já construiu.
       - name: Build do db e do knowledge (checagens de migration e da base semântica)
+        if: matrix.full
         run: pnpm exec turbo run build --filter=@galaxie/db --filter=@galaxie/knowledge
 
       - name: Base semântica (JSON Schema + referências em data/knowledge)
+        if: matrix.full
         run: pnpm --filter @galaxie/knowledge knowledge:validate
 
       - name: Typecheck
+        if: matrix.full
         run: pnpm typecheck $AFFECTED
 
       - name: Testes unitários
+        if: matrix.full
         run: pnpm test $AFFECTED
 
       # O migrator só aplica a migration com `when` maior que o da última aplicada: renumerada no merge e com
@@ -165,6 +184,7 @@ jobs:
       # 1º pai do commit testado: no PR e na fila, a main em que ele entra; no push, o commit anterior da main.
       # Sem a base, o PR e a fila falham (é ali que a renumeração se confere); no push, só avisa.
       - name: Migrations em ordem (when crescente e base preservada)
+        if: matrix.full
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -187,6 +207,7 @@ jobs:
       # testado, como no passo acima). Só no PR o rótulo decide; na fila e no push o PR já passou por aqui, então só
       # avisa. O rótulo é lido da API na hora (o payload do evento fica velho ao reexecutar o job depois de rotular).
       - name: Migration destrutiva sem o rótulo contrair
+        if: matrix.full
         env:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
@@ -217,6 +238,7 @@ jobs:
           node packages/db/dist/destructive-migrations-cli.js $mode "${files[@]}"
 
       - name: Migrations sem drift (schema TS ⇄ SQL versionado)
+        if: matrix.full
         working-directory: packages/db
         run: |
           pnpm exec drizzle-kit generate --name=ci_drift_check
@@ -228,13 +250,21 @@ jobs:
 
       # Cada suíte cria um banco descartável e aplica todas as migrations numa transação só, e as suítes rodam em
       # paralelo: com o padrão (64), a tabela de locks compartilhada estoura ("out of shared memory").
-      - name: Postgres com mais locks por transação
+      # Banco descartável sem espera de disco (fsync, synchronous_commit, full_page_writes). O commit de toda
+      # transação com NOTIFY (o change feed) segura uma trava única do cluster até o WAL ir para o disco. Com as
+      # suítes em paralelo no disco do runner, a fila dessa trava passava do lock_timeout de 3 s do perfil api
+      # ("canceling statement due to lock timeout" no COMMIT, review-route da demo no #1694).
+      - name: Postgres com mais locks por transação e sem espera de disco
         run: |
           id="${{ job.services.postgres.id }}" # vale para todas as versões da matriz
           docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET fsync = off"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET synchronous_commit = off"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -c "ALTER SYSTEM SET full_page_writes = off"
           docker restart "$id"
           until docker exec "$id" pg_isready -U galaxie -d galaxie_sports; do sleep 1; done
           docker exec "$id" psql -U galaxie -d galaxie_sports -tAc "SHOW max_locks_per_transaction"
+          docker exec "$id" psql -U galaxie -d galaxie_sports -tAc "SHOW fsync"
 
       - name: Testes de integração (Postgres)
         run: pnpm test:integration $AFFECTED
@@ -275,7 +305,7 @@ jobs:
       # SMTP falso (opção A do brief): a demo manda o código de acesso por ele; o teste lê pela API HTTP (porta 8025).
       # Aceita qualquer usuário e senha, sem TLS: a demo só envia com SMTP_USER e SMTP_PASSWORD preenchidos.
       mailpit:
-        image: axllent/mailpit:v1.33.1
+        image: axllent/mailpit:v1.34.0
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1

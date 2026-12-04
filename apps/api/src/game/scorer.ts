@@ -18,7 +18,14 @@ import {
   addPeriodPoints,
   recordParticipation,
   pollVoteCandidates,
+  triviaAnswerCandidates,
   watchedCandidates,
+  momentCandidates,
+  momentMatch,
+  momentPresence,
+  markMomentCounted,
+  profileEventContext,
+  whereEvent,
   applyAchievementProgress,
   creditPoints,
   event,
@@ -33,6 +40,15 @@ import {
   type Database,
   type GameActiveAchievement,
   type GamePendingPrediction,
+  type GameWhereEvent,
+  type GameMomentMatch,
+  type GameMatchedAchievement,
+  type GameProgressStep,
+  breakAchievementStreak,
+  reconcileCollections,
+  teamGamesBetween,
+  finishedEventsBetween,
+  EVENTS_BETWEEN_CAP,
 } from '@galaxie/db';
 import {
   DEFAULT_POINTS_SCALE,
@@ -42,12 +58,24 @@ import {
   WATCHED_MIN_FRACTION,
   outcomeFromScore,
   ruleMatches,
+  MOMENT_SPORTS,
+  momentMatches,
+  type FootballMatch,
+  type MomentRule,
   periodKeys,
   scorePrediction,
   type AchievementRule,
   type MatchOutcome,
   type PointsScale,
   type PredictionValue,
+  type CountContext,
+  distinctKeys,
+  parseCount,
+  streakAdvance,
+  streakMark,
+  streakScopeMatches,
+  whereMatches,
+  footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveProgram } from './program.js';
@@ -56,6 +84,160 @@ const TOPICS = new Set(['event.score_changed', 'event.status_changed', 'event.in
 const NOT_STARTED = new Set(['scheduled', 'postponed']);
 const FINISHED = new Set(['finished']);
 const VOIDED = new Set(['cancelled', 'abandoned']);
+
+/**
+ * Alguma Conquista candidata tem filtro `where` (#1279) ou contagem distinct/streak (#1280)? Só então o contexto do
+ * jogo e do torcedor é lido.
+ */
+const needsWhere = (list: readonly GameActiveAchievement[]) =>
+  list.some((a) => {
+    const rule = a.rule as { where?: unknown; count?: unknown };
+    return rule.where !== undefined || rule.count !== undefined;
+  });
+
+/** Só as Conquistas desta entrada: regra de outra entrada nunca casa, então não deve pedir contexto. */
+const ofInput = (list: readonly GameActiveAchievement[], input: string) =>
+  list.filter((a) => (a.rule as { input?: unknown }).input === input);
+
+/** Alguma regra filtra pelo time do coração? Só então o favorito do torcedor é lido. */
+const needsFavorite = (list: readonly GameActiveAchievement[]) =>
+  list.some((a) => {
+    const where = (a.rule as { where?: unknown }).where;
+    return !!where && typeof where === 'object' && 'favorite_playing' in where;
+  });
+
+/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso (do torcedor, #1286, ou do programa). */
+async function whereContext(
+  db: Pick<Database, 'execute'>,
+  cache: Map<string, GameWhereEvent | null>,
+  eventId: string,
+  favoriteTeamId: string | null,
+  timeZone: string,
+): Promise<CountContext | undefined> {
+  if (!cache.has(eventId)) cache.set(eventId, await whereEvent(db, eventId));
+  const ev = cache.get(eventId);
+  return ev ? { ...ev, eventId, favoriteTeamId, timeZone } : undefined;
+}
+
+/**
+ * Como a Conquista anda nesta entrada (#1280), ou null quando o jogo não serve à contagem dela (sem a chave do
+ * `distinct`, sem rodada numerada para a sequência de rodadas, sem contexto do jogo): aí a Conquista não conta.
+ */
+function progressStep(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext | undefined,
+  closedAt?: Date,
+): GameProgressStep | null {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (!count) return null;
+  if (count.mode === 'each') return { mode: 'each' };
+  if (!ctx) return null;
+  if (count.mode === 'distinct') {
+    const keys = distinctKeys(count.key, ctx);
+    return keys.length ? { mode: 'distinct', keys } : null;
+  }
+  const mark = streakMark(count.unit, ctx, closedAt);
+  if (!mark) return null;
+  return {
+    mode: 'streak',
+    advance: async (prev) => {
+      // jogos seguidos do time do coração: jogo encerrado no meio que não contou zera a sequência
+      const missed =
+        count.unit === 'game' && prev.len > 0 && prev.last !== null && ctx.favoriteTeamId !== null
+          ? (await teamGamesBetween(db, {
+              teamId: ctx.favoriteTeamId,
+              sport: ctx.sport,
+              after: new Date(prev.last),
+              before: ctx.startsAt,
+            })) > 0
+          : false;
+      return streakAdvance(count.unit, prev, mark, missed || (await eventMissed(db, a, ctx, prev)));
+    },
+  };
+}
+
+/**
+ * Sequência de eventos (`unit: event`, #1284): algum evento já começado do mesmo esporte entre a marca anterior e
+ * este, no alcance do `where` da regra, ficou sem contar? Intervalo com mais eventos que o teto conta como quebra.
+ */
+async function eventMissed(
+  db: Pick<Database, 'execute'>,
+  a: GameActiveAchievement,
+  ctx: CountContext,
+  prev: { len: number; last: string | null },
+): Promise<boolean> {
+  const count = parseCount((a.rule as { count?: unknown }).count);
+  if (count?.mode !== 'streak' || count.unit !== 'event' || prev.len === 0 || prev.last === null)
+    return false;
+  const where = (a.rule as { where?: Record<string, unknown> }).where;
+  const competitionIds = Array.isArray(where?.competition) ? (where.competition as string[]) : undefined;
+  // marca `ISO|id` (streakMark): só os eventos estritamente entre o contado por último e este, na ordem (início, id);
+  // os do mesmo horário que vêm antes do último já foram contados (ou ficaram para trás antes dele)
+  const [lastAt, lastId] = prev.last.split('|');
+  const between = await finishedEventsBetween(db, {
+    sport: ctx.sport,
+    after: new Date(lastAt!),
+    before: ctx.startsAt,
+    ...(lastId ? { afterId: lastId } : {}),
+    ...(ctx.eventId ? { beforeId: ctx.eventId } : {}),
+    ...(competitionIds ? { competitionIds } : {}),
+  });
+  if (between.length > EVENTS_BETWEEN_CAP) return true;
+  return between.some((ev) =>
+    whereMatches(where, { ...ev, favoriteTeamId: ctx.favoriteTeamId, timeZone: ctx.timeZone }),
+  );
+}
+
+/** Alguma Conquista de momento lê um complemento do fornecedor que o jogo ainda não tem? */
+export function waitsForComplement(
+  candidates: readonly GameActiveAchievement[],
+  match: FootballMatch,
+): boolean {
+  return candidates.some((a) => {
+    switch ((a.rule as { fact?: string }).fact) {
+      case 'fight.result':
+        return !match.fight?.wonType;
+      case 'race.result':
+        return !match.participants.some((x) => typeof x.position === 'number');
+      case 'football.team_stat':
+      case 'football.player_stat':
+        return !match.footballStats;
+      default:
+        return false;
+    }
+  });
+}
+
+/** O jogo do banco com a estatística do futebol já em números por lado (#1284). */
+function withFootballStats(m: GameMomentMatch | null): FootballMatch | null {
+  if (!m) return null;
+  const { footballDetail, ...rest } = m;
+  return {
+    ...rest,
+    footballStats: footballDetail
+      ? footballStatsFromDetail(footballDetail.detail, {
+          home: footballDetail.home,
+          away: footballDetail.away,
+        })
+      : null,
+  };
+}
+
+/** As Conquistas que casaram, cada uma com o jeito de andar o progresso; tira as que o jogo não serve. */
+function withProgress(
+  db: Pick<Database, 'execute'>,
+  matched: readonly GameActiveAchievement[],
+  ctx: CountContext | undefined,
+  closedAt?: Date,
+): GameMatchedAchievement[] {
+  const out: GameMatchedAchievement[] = [];
+  for (const a of matched) {
+    const progress = progressStep(db, a, ctx, closedAt);
+    if (progress) out.push({ ...a, progress });
+  }
+  return out;
+}
 
 type Logger = { warn(obj: object, msg?: string): void; info?(obj: object, msg?: string): void };
 
@@ -224,7 +406,15 @@ export class GameScorer {
   }
 
   /** Varredura: prazos vencidos, provisório dos jogos em andamento e definitivo dos encerrados. */
-  async sweep(): Promise<{ finalized: number; voided: number; watched: number; polls: number }> {
+  async sweep(): Promise<{
+    finalized: number;
+    voided: number;
+    watched: number;
+    polls: number;
+    trivia: number;
+    moments: number;
+    collections: number;
+  }> {
     await lockPredictions(this.db);
     let finalized = 0;
     let voided = 0;
@@ -243,7 +433,11 @@ export class GameScorer {
     }
     const watched = await this.sweepWatched();
     const polls = await this.sweepPolls();
-    return { finalized, voided, watched, polls };
+    const trivia = await this.sweepTrivia();
+    const moments = await this.sweepMoments();
+    // Coleções completas que não fecharam (Conquista religada depois, Cartas de antes da 0247) (#1281)
+    const collections = await reconcileCollections(this.db);
+    return { finalized, voided, watched, polls, trivia, moments, collections };
   }
 
   /**
@@ -255,6 +449,7 @@ export class GameScorer {
     const until = new Date(this.now() - this.windowMs);
     const since = new Date(until.getTime() - 48 * 3_600_000);
     let counted = 0;
+    const events = new Map<string, GameWhereEvent | null>();
     for (const c of await watchedCandidates(this.db, { since, until, minFraction: WATCHED_MIN_FRACTION })) {
       // o corte já vem do SQL; a regra pura confere de novo
       if (!watchedEnough(c.presentMs, c.eventMs)) continue;
@@ -303,9 +498,23 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'watched' as const, sport: c.sport };
-          const matched = (await activeAchievements(tx, key)).filter(
-            (a) => entryAppliesTo(a, c.sport) && ruleMatches(a.rule as AchievementRule, input),
+          const active = ofInput(
+            (await activeAchievements(tx, key)).filter((a) => entryAppliesTo(a, c.sport)),
+            'participation',
+          );
+          const context = needsWhere(active)
+            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
+            : undefined;
+          const input = {
+            type: 'participation' as const,
+            action: 'watched' as const,
+            sport: c.sport,
+            ...(context ? { context } : {}),
+          };
+          const matched = withProgress(
+            tx,
+            active.filter((a) => ruleMatches(a.rule as AchievementRule, input)),
+            context,
           );
           if (matched.length)
             await applyAchievementProgress(tx, {
@@ -328,28 +537,142 @@ export class GameScorer {
   }
 
   /**
+   * Conquistas de momento (#1277 no futebol, #1278 nos outros esportes): depois da janela de correção, cada Perfil com presença num jogo
+   * encerrado é avaliado uma vez (`game.moment_counted`). A regra pura (`momentMatches`) confere o fato pelos lances,
+   * o time do coração e a presença (no instante do lance ou 2/3 do jogo). Cada Conquista que conta soma 1, uma vez por
+   * jogo, com o Degrau, a Carta e o bônus de sempre, na mesma transação da marca.
+   */
+  async sweepMoments(): Promise<number> {
+    const until = new Date(this.now() - this.windowMs);
+    const since = new Date(until.getTime() - 48 * 3_600_000);
+    const matches = new Map<string, FootballMatch | null>();
+    const events = new Map<string, GameWhereEvent | null>();
+    let counted = 0;
+    for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
+      try {
+        if (!matches.has(c.eventId))
+          matches.set(c.eventId, withFootballStats(await momentMatch(this.db, c.eventId)));
+        const match = matches.get(c.eventId);
+        if (!match) continue;
+        const program = await resolveProgram(this.db, c.tenantId, c.profileCountry);
+        const key = { tenantId: c.tenantId, programCountry: program.programCountry };
+        const candidates = (await activeAchievements(this.db, key)).filter(
+          (a) => (a.rule as { input?: string }).input === 'moment' && entryAppliesTo(a, c.sport),
+        );
+        // o complemento do fornecedor chega depois (o resultado da luta e a classificação da F1 pelo espelho diário,
+        // a estatística do futebol pelo espelho baixado depois do apito): sem ele o jogo não é marcado e volta na
+        // varredura seguinte, dentro das 48 h
+        if (waitsForComplement(candidates, match)) continue;
+        const presence = candidates.length
+          ? await momentPresence(this.db, {
+              tenantId: c.tenantId,
+              profileId: c.profileId,
+              eventId: c.eventId,
+            })
+          : [];
+        const fan = {
+          favoriteTeamId: c.favoriteTeamId,
+          favoritePersonId: c.favoritePersonId,
+          presence,
+          presentMs: c.presentMs,
+          eventMs: c.eventMs,
+        };
+        const context = needsWhere(candidates)
+          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
+          : undefined;
+        const matched = candidates.filter((a) =>
+          momentMatches(a.rule as unknown as MomentRule, match, fan, context),
+        );
+        const keys = periodKeys(c.startsAt, program.timeZone);
+        const done = await this.db.transaction(async (tx) => {
+          const [alive] = await tx.execute<{ ok: number }>(
+            sql`select 1 as ok from fan.profile where tenant_id = ${c.tenantId} and id = ${c.profileId} and deleted_at is null for share`,
+          );
+          if (!alive) return false;
+          const marked = await markMomentCounted(tx, {
+            ...key,
+            profileId: c.profileId,
+            eventId: c.eventId,
+            ruleVersion: program.ruleVersion,
+            achievementIds: matched.map((a) => a.id),
+          });
+          if (!marked) return false;
+          if (matched.length)
+            await applyAchievementProgress(tx, {
+              ...key,
+              profileId: c.profileId,
+              ruleVersion: program.ruleVersion,
+              season: keys.year,
+              periods: [keys.month, keys.year],
+              sourceEvent: `moment:${c.eventId}`,
+              matched,
+            });
+          return matched.length > 0;
+        });
+        if (done) counted++;
+      } catch (err) {
+        this.options.logger?.warn({ err, event: c.eventId }, 'gamificação: Conquistas de momento falharam');
+      }
+    }
+    return counted;
+  }
+
+  /**
    * Voto em enquete (#947): conta uma vez por Perfil e enquete, com os Pontos de participação (teto diário), o Ranking
    * do período e a Conquista de enquetes. Olha os votos das últimas 48 h; a enquete das Comunidades não depende da
    * Gamificação, então nada aqui bloqueia o voto.
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await pollVoteCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'poll',
+      rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
+    );
+  }
+
+  /**
+   * Acerto na trivia (#960): conta uma vez por Perfil e pergunta, com os Pontos de participação (teto diário), o
+   * Ranking do período e a Conquista "Conhecedor". Olha os acertos das últimas 48 h; a trivia não depende da
+   * Gamificação, então nada aqui bloqueia a resposta.
+   */
+  async sweepTrivia(): Promise<number> {
+    const since = new Date(this.now() - 48 * 3_600_000);
+    const rows = await triviaAnswerCandidates(this.db, { since });
+    return this.sweepParticipation(
+      'trivia',
+      rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
+    );
+  }
+
+  /** Sinal de participação das Comunidades (enquete, trivia): Pontos com o teto diário, Ranking e Conquista. */
+  private async sweepParticipation(
+    action: 'poll' | 'trivia',
+    candidates: {
+      tenantId: string;
+      profileId: string;
+      profileCountry: string;
+      at: Date;
+      ref: string;
+      note: string;
+    }[],
+  ): Promise<number> {
     let counted = 0;
-    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de votos)
+    // um programa e uma escala por cliente e país na varredura (o mesmo jogo traz milhares de sinais)
     const programs = new Map<string, ReturnType<typeof resolveProgram>>();
     const scales = new Map<string, Promise<PointsScale>>();
-    for (const c of await pollVoteCandidates(this.db, { since })) {
+    for (const c of candidates) {
       try {
         const pk = `${c.tenantId}:${c.profileCountry}`;
         if (!programs.has(pk)) programs.set(pk, resolveProgram(this.db, c.tenantId, c.profileCountry));
         const program = await programs.get(pk)!;
-        const keys = periodKeys(c.votedAt, program.timeZone);
+        const keys = periodKeys(c.at, program.timeZone);
         const day = new Intl.DateTimeFormat('en-CA', {
           timeZone: program.timeZone,
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',
-        }).format(c.votedAt);
+        }).format(c.at);
         const sk = `${c.tenantId}:${program.programCountry}:${program.ruleVersion}`;
         if (!scales.has(sk))
           scales.set(sk, this.programScale(c.tenantId, program.programCountry, program.ruleVersion));
@@ -364,9 +687,9 @@ export class GameScorer {
             ...key,
             profileId: c.profileId,
             day,
-            action: 'poll',
-            ref: `poll:${c.pollId}`,
-            points: cappedParticipationPoints('poll', 0, scale),
+            action,
+            ref: c.ref,
+            points: cappedParticipationPoints(action, 0, scale),
             dailyCap: scale.dailyParticipationCap,
           });
           if (!rec) return false;
@@ -375,10 +698,10 @@ export class GameScorer {
               ...key,
               profileId: c.profileId,
               amount: rec.points,
-              reason: 'poll',
+              reason: action,
               source: 'communities',
-              sourceEvent: `poll:${c.pollId}`,
-              note: 'Voto em enquete',
+              sourceEvent: c.ref,
+              note: c.note,
             });
             if (credit.ok)
               await addPeriodPoints(tx, {
@@ -388,8 +711,8 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action: 'poll' as const, sport: null };
-          const matched = (await activeAchievements(tx, key)).filter(
+          const input = { type: 'participation' as const, action, sport: null };
+          const matched = ofInput(await activeAchievements(tx, key), 'participation').filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
           if (matched.length)
@@ -399,14 +722,14 @@ export class GameScorer {
               ruleVersion: program.ruleVersion,
               season: keys.year,
               periods: [keys.month, keys.year],
-              sourceEvent: `poll:${c.pollId}`,
+              sourceEvent: c.ref,
               matched,
             });
           return true;
         });
         if (done) counted++;
       } catch (err) {
-        this.options.logger?.warn({ err, poll: c.pollId }, 'gamificação: voto em enquete falhou');
+        this.options.logger?.warn({ err, ref: c.ref }, `gamificação: ${action} falhou`);
       }
     }
     return counted;
@@ -418,6 +741,7 @@ export class GameScorer {
     if (rows.length === 0) return 0;
     const scales = outcome ? await this.scales(rows) : new Map<string, PointsScale>();
     const zones = await this.timeZones(rows);
+    const events = new Map<string, GameWhereEvent | null>();
     const cache = new Map<string, Promise<GameActiveAchievement[]>>();
     const achievements = (tenantId: string, programCountry: string) => {
       const k = `${tenantId}|${programCountry}`;
@@ -471,16 +795,58 @@ export class GameScorer {
               );
           }
           // Conquistas da família Palpites (#912): contam só o definitivo
+          const active = ofInput(
+            (await achievements(r.tenantId, r.programCountry)).filter((a) => entryAppliesTo(a, ev.sport)),
+            'prediction',
+          );
+          // o fuso do torcedor (#1286) vale para a hora e o dia da semana; sem ele, o do programa
+          const profileCtx = needsWhere(active)
+            ? await profileEventContext(tx, {
+                tenantId: r.tenantId,
+                profileId: r.profileId,
+                startsAt: ev.startsAt,
+              })
+            : null;
+          const context = profileCtx
+            ? await whereContext(
+                tx,
+                events,
+                ev.id,
+                needsFavorite(active) ? profileCtx.favoriteTeamId : null,
+                profileCtx.timeZone ?? zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
+              )
+            : undefined;
           const input = {
             type: 'prediction' as const,
             kind: r.kind,
             correct: result.correct,
             fullHit: result.fullHit,
             sport: ev.sport,
+            value: predictionValue(r.value),
+            ...(context ? { context } : {}),
           };
-          const matched = (await achievements(r.tenantId, r.programCountry)).filter(
-            (a) => entryAppliesTo(a, ev.sport) && ruleMatches(a.rule as AchievementRule, input),
-          );
+          const closedAt = new Date(this.now());
+          const hits = active.filter((a) => ruleMatches(a.rule as AchievementRule, input));
+          const matched = withProgress(tx, hits, context, closedAt);
+          // sequência de acertos (#1280): Palpite no alcance da Conquista que errou zera a sequência
+          const broken = active.filter((a) => {
+            const count = parseCount((a.rule as { count?: unknown }).count);
+            return (
+              count?.mode === 'streak' &&
+              count.unit === 'prediction' &&
+              !hits.includes(a) &&
+              streakScopeMatches(a.rule as AchievementRule, input)
+            );
+          });
+          if (broken.length)
+            await breakAchievementStreak(tx, {
+              tenantId: r.tenantId,
+              programCountry: r.programCountry,
+              profileId: r.profileId,
+              achievementIds: broken.map((a) => a.id),
+              mark: closedAt.toISOString(),
+              season: keys.year,
+            });
           if (matched.length)
             await applyAchievementProgress(tx, {
               tenantId: r.tenantId,
@@ -557,8 +923,8 @@ export function startGameSweep(scorer: GameScorer, log: Logger, everyMs = 60_000
     scorer
       .sweep()
       .then((r) => {
-        if (r.finalized || r.voided || r.watched)
-          log.info?.(r, 'gamificação: Palpites fechados e jogos assistidos contados');
+        if (r.finalized || r.voided || r.watched || r.moments)
+          log.info?.(r, 'gamificação: Palpites fechados, jogos assistidos e momentos contados');
       })
       .catch((err: unknown) => log.warn({ err }, 'gamificação: varredura do Palpite falhou'))
       .finally(() => {

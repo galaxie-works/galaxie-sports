@@ -64,8 +64,8 @@ export const PARTICIPANT_KINDS = [
 const SidePair = z.object({ home: z.number().int().nullable(), away: z.number().int().nullable() });
 
 const GoalsBehinds = z.object({
-  goals: z.number().int().nullable().meta({ description: 'Gols (6 pontos cada).' }),
-  behinds: z.number().int().nullable().meta({ description: 'Behinds (1 ponto cada).' }),
+  goals: z.number().int().nullable().meta({ description: 'Goals (6 points each).' }),
+  behinds: z.number().int().nullable().meta({ description: 'Behinds (1 point each).' }),
 });
 
 /** Placar da AFL por lado: gols e behinds (pontos = 6 × gols + behinds; escrito "12.14 (86)"). */
@@ -76,8 +76,8 @@ export const SideGoalsBehinds = z.object({ home: GoalsBehinds, away: GoalsBehind
 export type SideGoalsBehinds = z.infer<typeof SideGoalsBehinds>;
 
 const HitsErrors = z.object({
-  hits: z.number().int().nullable().meta({ description: 'Rebatidas válidas (H).' }),
-  errors: z.number().int().nullable().meta({ description: 'Erros da defesa (E).' }),
+  hits: z.number().int().nullable().meta({ description: 'Hits (H).' }),
+  errors: z.number().int().nullable().meta({ description: 'Fielding errors (E).' }),
 });
 
 /** Beisebol: rebatidas e erros de cada time (o R/H/E do placar; R são as corridas, `home`/`away`). */
@@ -91,13 +91,14 @@ export type SideHitsErrors = z.infer<typeof SideHitsErrors>;
 export const ScorePeriod = SidePair.extend({
   code: z.string().meta({
     description:
-      'Período: sets do vôlei `s1`–`s5`; quartos `q1`–`q4`; tempos `h1`/`h2`; períodos do hóquei `p1`–`p3`; ' +
-      'entradas do beisebol `i1`–`i9` e `extra`; prorrogações `ot`/`ot2`; shootout `so`.',
+      'Period: volleyball sets `s1`–`s5`; quarters `q1`–`q4`; halves `h1`/`h2`; hockey periods ' +
+      '`p1`–`p3`; baseball innings `i1`–`i9` and `extra`; overtime `ot`/`ot2`; shootout `so`.',
     example: 's1',
   }),
   goals_behinds: SideGoalsBehinds.optional().meta({
     description:
-      'Futebol australiano (AFL): gols e behinds de cada time no quarto. Ausente nos outros esportes.',
+      "Australian football (AFL): each team's goals and behinds in the quarter. Absent for other " +
+      'sports.',
   }),
 }).meta({ id: 'ScorePeriod' });
 export type ScorePeriod = z.infer<typeof ScorePeriod>;
@@ -113,11 +114,11 @@ export const TeamSummary = z
     provider_name: ProviderName,
     short_name: z.string().nullable(),
     code: z.string().nullable().meta({ example: 'PAL' }),
-    country: z.string().nullable().meta({ description: 'Código do país.', example: 'BR' }),
+    country: z.string().nullable().meta({ description: 'Country code.', example: 'BR' }),
     logo: AssetUrl,
     nicknames: z
       .array(z.string())
-      .meta({ description: 'Apelidos da base semântica (vazio se o time não tem perfil).' }),
+      .meta({ description: 'Nicknames from the semantic database (empty if the team has no profile).' }),
   })
   .meta({ id: 'TeamSummary' });
 export type TeamSummary = z.infer<typeof TeamSummary>;
@@ -127,21 +128,23 @@ export type TeamSummary = z.infer<typeof TeamSummary>;
 export const FanTag = z
   .object({
     code: z.string().meta({
-      description: 'Código do stake de origem (o mais relevante, quando vários geram a mesma tag).',
+      description:
+        'Code of the originating stake (the most relevant one, when several produce the same tag).',
       example: 'in_title_race',
     }),
     priority: z
       .number()
       .int()
-      .meta({ description: 'Relevância: menor = mais importante (título < rebaixamento < …).', example: 15 }),
+      .meta({ description: 'Relevance: lower = more important (title < relegation < …).', example: 15 }),
     text: z.record(z.string(), z.string()).meta({
-      description: 'Rótulo curto (até ~30 caracteres), do ponto de vista do torcedor, no locale da resposta.',
+      description:
+        "Short label (up to ~30 characters), from the fan's point of view, in the response locale.",
       example: { 'pt-BR': 'Na briga pelo título' },
     }),
   })
   .meta({
     id: 'FanTag',
-    description: 'Tag do torcedor derivada dos stakes por tabela fixa (docs/rules/tags-torcedor.md).',
+    description: 'Fan tag derived from the stakes through a fixed mapping.',
   });
 export type FanTag = z.infer<typeof FanTag>;
 
@@ -149,12 +152,13 @@ export const FanCheer = z
   .object({
     text: z.string().meta({ example: 'Avanti, Palestra!' }),
     source_url: z.url().optional().meta({
-      description: 'Primeira fonte consultada do perfil semântico do time (o perfil todo, não só o grito).',
+      description:
+        "First source consulted for the team's semantic profile (the whole profile, not just the chant).",
     }),
   })
   .meta({
     id: 'FanCheer',
-    description: 'Grito curto da torcida, da base semântica. Nunca letra de hino ou canção.',
+    description: 'Short fan chant, from the semantic database. Never anthem or song lyrics.',
   });
 export type FanCheer = z.infer<typeof FanCheer>;
 
@@ -164,18 +168,18 @@ export const ParticipantResult = z
     time: z
       .string()
       .nullable()
-      .meta({ description: 'Tempo total (vencedor) ou volta de referência.', example: '1:31:44.742' }),
+      .meta({ description: 'Total time (winner) or reference lap.', example: '1:31:44.742' }),
     gap: z
       .string()
       .nullable()
-      .meta({ description: 'Diferença para o líder, como o fornecedor manda.', example: '+22.457' }),
+      .meta({ description: 'Gap to the leader, as sent by the source.', example: '+22.457' }),
     laps: z.number().int().nullable().meta({ example: 57 }),
-    grid: z.number().int().nullable().meta({ description: 'Posição de largada.', example: 1 }),
-    pits: z.number().int().nullable().meta({ description: 'Paradas nos boxes.', example: 2 }),
+    grid: z.number().int().nullable().meta({ description: 'Grid position.', example: 1 }),
+    pits: z.number().int().nullable().meta({ description: 'Pit stops.', example: 2 }),
     team: z
       .object({ id: z.uuid().nullable(), name: z.string(), logo: AssetUrl })
       .nullable()
-      .meta({ description: 'Equipe do piloto na sessão (construtor); `id` é o participante da equipe.' }),
+      .meta({ description: "Driver's team in the session (constructor); `id` is the team's participant." }),
   })
   .meta({ id: 'ParticipantResult' });
 export type ParticipantResult = z.infer<typeof ParticipantResult>;
@@ -190,14 +194,14 @@ export const EventSession = z
       .number()
       .int()
       .nullable()
-      .meta({ description: 'Treino 1/2/3 ou Q1/Q2/Q3; null em sessão única.' }),
-    name: z.string().meta({ description: 'Nome da sessão no locale da resposta.', example: 'Corrida' }),
+      .meta({ description: 'Practice 1/2/3 or Q1/Q2/Q3; null for a single session.' }),
+    name: z.string().meta({ description: 'Session name in the response locale.', example: 'Corrida' }),
     laps: z.number().int().nullable().meta({ example: 57 }),
     distance: z.string().nullable().meta({ example: '308.5 Kms' }),
     fastest_lap: z
       .object({ participant_id: z.uuid().nullable(), time: z.string().nullable() })
       .nullable()
-      .meta({ description: 'Volta mais rápida da sessão (piloto e tempo).' }),
+      .meta({ description: 'Fastest lap of the session (driver and time).' }),
   })
   .meta({ id: 'EventSession' });
 export type EventSession = z.infer<typeof EventSession>;
@@ -210,14 +214,13 @@ export const EventParticipant = z
     provider_name: ProviderName,
     short_name: z.string().nullable(),
     logo: AssetUrl,
-    nickname: z.string().nullable().meta({ description: 'Primeiro apelido da base semântica.' }),
+    nickname: z.string().nullable().meta({ description: 'First nickname from the semantic database.' }),
     colors: TeamColors.nullable().optional().meta({
-      description: 'Cores do escudo (mesmo `colors` do time); null enquanto o escudo não foi espelhado.',
+      description: 'Crest colors (same `colors` as the team); null until the crest has been processed.',
     }),
-    winner: z.boolean().nullable().meta({ description: 'Vencedor da partida, quando encerrada.' }),
+    winner: z.boolean().nullable().meta({ description: 'Match winner, once finished.' }),
     fan_tags: z.array(FanTag).meta({
-      description:
-        'Até 3 tags do torcedor, por relevância, para cards personalizados pelo clube (vazio sem stakes).',
+      description: 'Up to 3 fan tags, by relevance, for club-personalized cards (empty without stakes).',
       example: [
         { code: 'in_title_race', priority: 15, text: { 'pt-BR': 'Na briga pelo título' } },
         {
@@ -229,17 +232,21 @@ export const EventParticipant = z
     }),
     cheer: FanCheer.nullable()
       .optional()
-      .meta({ description: 'Grito curto da torcida no mercado da resposta; null se a base não tem.' }),
+      .meta({ description: 'Short fan chant in the response market; null if there is none.' }),
     position: z.number().int().nullable().optional().meta({
       description:
-        'Posição final em eventos de vários participantes (lado `grid`, ex.: F1); ausente em mandante × visitante.',
+        'Final position in multi-participant events (`grid` side, e.g. F1); absent in home × away.',
       example: 1,
     }),
     result: ParticipantResult.nullable().optional(),
-    photo: Photo.nullable().optional().meta({
-      description:
-        'Corridas (F1, lado `grid`): retrato do piloto no acervo de licenças livres, com o crédito (o mesmo de `/v1/teams/{id}/photos`); null sem retrato. Ausente em mandante × visitante.',
-    }),
+    photo: Photo.nullable()
+      .optional()
+      .meta({
+        description:
+          'Racing (F1, `grid` side): driver portrait from the freely licensed collection, with its ' +
+          'credit (the same as `/v1/teams/{id}/photos`); null when there is no portrait. Absent in home ' +
+          '× away.',
+      }),
   })
   .meta({ id: 'EventParticipant' });
 export type EventParticipant = z.infer<typeof EventParticipant>;
@@ -248,20 +255,24 @@ export const EventStake = z
   .object({
     team: z.enum(['home', 'away', 'both']),
     team_id: z.uuid().nullable().meta({
-      description: 'Participante a que o stake se refere (`participants[].id`); null quando `team` é `both`.',
+      description: 'Participant the stake refers to (`participants[].id`); null when `team` is `both`.',
     }),
     code: z.string().meta({ example: 'needs_win_by_2' }),
-    text: z
-      .record(z.string(), z.string())
-      .meta({ description: 'Rótulo fixo no locale da resposta.', example: { 'pt-BR': 'Avança com empate' } }),
+    text: z.record(z.string(), z.string()).meta({
+      description: 'Fixed label in the response locale.',
+      example: { 'pt-BR': 'Avança com empate' },
+    }),
     phase: z.enum(['pre_match', 'result']).meta({
       description:
-        '`pre_match`: o que está (ou estava) em jogo, com a tabela de antes do jogo. `result`: o que o placar mudou (jogo encerrado de pontos corridos: posição, zona, garantias e distância para as zonas).',
+        '`pre_match`: what is (or was) at stake, with the table as it stood before the match. ' +
+        '`result`: what the score changed (finished league match: position, zone, clinched outcomes ' +
+        'and distance to the zones).',
       example: 'pre_match',
     }),
     salient: z.boolean().meta({
       description:
-        'Está entre os até 3 códigos mais relevantes do time nesta fase (saliência, docs/rules §3.5). Sempre `true` sem `?stakes=all`.',
+        "Is among the team's up to 3 most relevant codes in this phase (salience). Always `true` without " +
+        '`?stakes=all`.',
       example: true,
     }),
     titles: z
@@ -269,33 +280,33 @@ export const EventStake = z
         won: z
           .number()
           .int()
-          .meta({ description: 'Títulos da competição decididos antes da partida.', example: 3 }),
+          .meta({ description: 'Competition titles decided before the match.', example: 3 }),
         seasons: z
           .array(z.string())
-          .meta({ description: 'Edições vencidas, em ordem.', example: ['1999', '2020', '2021'] }),
+          .meta({ description: 'Editions won, in order.', example: ['1999', '2020', '2021'] }),
         source: z.enum(['wikidata']).meta({
-          description:
-            'Campeões por edição do Wikidata (P1346), com correções curadas documentadas em docs/rules.',
+          description: 'Champions per edition from Wikidata, with documented curated corrections.',
         }),
       })
       .optional()
       .meta({
         description:
-          'Só em `seeks_title_{n}` ("Busca o tetracampeonato"): títulos anteriores do time naquela competição. Ausente nos demais códigos.',
+          'Only for `seeks_title_{n}` ("Chasing a fourth title"): the team\'s previous titles in that ' +
+          'competition. Absent for other codes.',
       }),
   })
-  .meta({ id: 'EventStake', description: 'Código do motor de regras (docs/rules).' });
+  .meta({ id: 'EventStake', description: 'Rules engine code.' });
 export type EventStake = z.infer<typeof EventStake>;
 
 export const EventReferee = z
   .object({
     name: z.string().meta({ example: 'Wilton Pereira Sampaio' }),
     country: z.string().nullable().meta({
-      description: 'País como o fornecedor escreve (sufixo ", País"); null sem sufixo.',
+      description: 'Country as written by the source (suffix ", Country"); null without a suffix.',
       example: 'Brazil',
     }),
   })
-  .meta({ id: 'EventReferee', description: 'Árbitro da partida (`fixture.referee` do fornecedor).' });
+  .meta({ id: 'EventReferee', description: 'Match referee.' });
 export type EventReferee = z.infer<typeof EventReferee>;
 
 export const EventCompetitionRef = z
@@ -310,8 +321,9 @@ export const EventCompetitionRef = z
       .optional()
       .meta({
         description:
-          'País da competição, com a bandeira (para "Liga Leumit" e "First NL" dizerem de onde são). `WORLD` nas ' +
-          'internacionais (sem bandeira); null sem país no catálogo. Ausente nos blocos que não trazem o país.',
+          'Competition country, with its flag (so "Liga Leumit" and "First NL" show where they are ' +
+          'from). `WORLD` for international competitions (no flag); null when the catalog has no ' +
+          'country. Absent from blocks that do not include the country.',
         example: { code: 'BR', name: 'Brasil', flag: 'https://assets.galaxiesports.com/flags/br.svg' },
       }),
   })
@@ -320,7 +332,11 @@ export const EventCompetitionRef = z
 export const EventStage = z
   .object({
     kind: z.string().meta({ example: 'semi_final' }),
-    leg: z.number().int().nullable().meta({ description: '1 = ida, 2 = volta; null em jogo único.' }),
+    leg: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: '1 = first leg, 2 = second leg; null for a single match.' }),
     name: z.string().nullable().meta({ example: 'Semifinal · Volta' }),
   })
   .meta({ id: 'EventStage' });
@@ -330,26 +346,25 @@ export const IMPORTANCE_FLAGS = ['title', 'relegation', 'elimination', 'qualific
 
 export const ImportanceBreakdown = z
   .object({
-    tier: z.number().int().meta({ description: 'Tier da competição: 40 / 25 / 10 (5 se desconhecido).' }),
-    phase: z
-      .number()
-      .int()
-      .meta({ description: 'Fase (final 30 … rodada 4, +até 6 na reta final); jogo de ida × 0,75.' }),
-    derby: z.number().int().meta({ description: 'Clássico: 6 × intensidade (1–5).' }),
+    tier: z.number().int().meta({ description: 'Competition tier: 40 / 25 / 10 (5 if unknown).' }),
+    phase: z.number().int().meta({
+      description: 'Round (final 30 … round 4, plus up to 6 in the final stretch); first leg × 0.75.',
+    }),
+    derby: z.number().int().meta({ description: 'Derby: 6 × intensity (1–5).' }),
     decisive: z.number().int().meta({
-      description: 'Decisão: título 15, rebaixamento 10, eliminação 8, vaga 6 (teto 20).',
+      description: 'Decider: title 15, relegation 10, elimination 8, qualification 6 (cap 20).',
     }),
     prestige: z
       .number()
       .int()
-      .meta({ description: 'Prestígio da competição (0–10): copas continentais e seleções.' }),
+      .meta({ description: 'Competition prestige (0–10): continental cups and national teams.' }),
     flags: z
       .array(z.enum(IMPORTANCE_FLAGS))
-      .meta({ description: 'Sinais decisivos considerados (mata-mata e tabela).', example: ['elimination'] }),
+      .meta({ description: 'Decisive signals considered (knockout and table).', example: ['elimination'] }),
   })
   .meta({
     id: 'ImportanceBreakdown',
-    description: 'Componentes do `importance` (a soma, limitada a 0–100, é o score global).',
+    description: 'Components of `importance` (the sum, clamped to 0–100, is the global score).',
   });
 export type ImportanceBreakdown = z.infer<typeof ImportanceBreakdown>;
 
@@ -367,32 +382,44 @@ export type RelevanceReasonCode = (typeof RELEVANCE_REASONS)[number];
 export const RelevanceReason = z
   .object({
     code: z.enum(RELEVANCE_REASONS),
-    points: z.number().int().min(0).max(40).meta({
-      description:
-        'Pontos do motivo isolado. A soma dos motivos do país pode passar do teto de 10; a audiência soma por fora.',
-      example: 5,
-    }),
+    points: z
+      .number()
+      .int()
+      .min(0)
+      .max(40)
+      .meta({
+        description:
+          "Points for this reason alone. The sum of a country's reasons may exceed the cap of 10; " +
+          'audience is added separately.',
+        example: 5,
+      }),
     text: z.string().meta({
-      description: 'Motivo no idioma pedido (pt-BR, en, es).',
+      description: 'Reason in the requested language (pt-BR, en, es).',
       example: 'Define o adversário de Estudiantes L.P. na final',
     }),
-    participant: z.object({ id: z.uuid(), name: z.string() }).nullable().meta({
-      description: 'Time citado no motivo (`decides_*_opponent`): o da outra semifinal. null nos demais.',
-    }),
+    participant: z
+      .object({ id: z.uuid(), name: z.string() })
+      .nullable()
+      .meta({
+        description:
+          'Team mentioned in the reason (`decides_*_opponent`): the one from the other semifinal. null ' +
+          'otherwise.',
+      }),
   })
   .meta({
     id: 'RelevanceReason',
     description:
       '`team_from_market` +10; `domestic_competition` / `continental_competition` +5; ' +
-      '`decides_final_opponent` / `decides_third_place_opponent` +5 (semifinal: a outra semifinal tem um time do país); ' +
-      '`market_audience` 0–40, audiência da competição no país (liga nacional, grandes europeias).',
+      '`decides_final_opponent` / `decides_third_place_opponent` +5 (semifinal: the other semifinal has ' +
+      "a team from the country); `market_audience` 0–40, the competition's audience in the country " +
+      '(national league, big European leagues).',
   });
 export type RelevanceReason = z.infer<typeof RelevanceReason>;
 
 export const EventRelevance = z
   .object({
-    market: z.string().meta({ description: 'País (ISO 3166-1 alfa-2).', example: 'BR' }),
-    score: z.number().int().min(0).max(100).meta({ description: '`importance` + `bonus`, limitado a 100.' }),
+    market: z.string().meta({ description: 'Country (ISO 3166-1 alpha-2).', example: 'BR' }),
+    score: z.number().int().min(0).max(100).meta({ description: '`importance` + `bonus`, capped at 100.' }),
     bonus: z
       .number()
       .int()
@@ -400,45 +427,45 @@ export const EventRelevance = z
       .max(50)
       .meta({
         description:
-          '+10 participante do país; +5 competição do país ou continental da confederação; +5 semifinal que ' +
-          'define o adversário de um time do país (teto 10); mais a audiência da competição no país (0–40).',
+          '+10 participant from the country; +5 domestic competition or continental competition of the ' +
+          'confederation; +5 semifinal that sets the opponent of a team from the country (cap 10); plus ' +
+          "the competition's audience in the country (0–40).",
       }),
-    reasons: z.array(z.enum(RELEVANCE_REASONS)).meta({ description: 'Códigos dos motivos (ver `details`).' }),
+    reasons: z.array(z.enum(RELEVANCE_REASONS)).meta({ description: 'Reason codes (see `details`).' }),
     details: z.array(RelevanceReason).meta({
-      description: 'Os mesmos motivos, com pontos e texto localizado, na ordem de `reasons`.',
+      description: 'The same reasons, with points and localized text, in the order of `reasons`.',
     }),
   })
   .meta({
     id: 'EventRelevance',
-    description:
-      'Relevância por mercado, calculada na requisição a partir de `market` (ou do mercado do plano).',
+    description: "Relevance per market, computed at request time from `market` (or your plan's market).",
   });
 export type EventRelevance = z.infer<typeof EventRelevance>;
 
 export const EventProvisional = z
   .object({
     announced_by: z.string().nullable().meta({
-      description: 'Quem anunciou data e local (organizador, federação).',
+      description: 'Who announced the date and venue (organizer, federation).',
       example: 'Conmebol',
     }),
     time_confirmed: z.boolean().meta({
       description:
-        'false: só a data é oficial. `starts_at` traz o meio-dia no fuso do local (mesmo dia nas Américas) ' +
-        'e `status_detail` é `TBD`; mostre "horário a confirmar".',
+        "false: only the date is official. `starts_at` carries noon in the venue's time zone (same day " +
+        'across the Americas) and `status_detail` is `TBD`; display "time to be confirmed".',
     }),
     sources: z
       .array(z.object({ name: z.string(), url: z.string(), checked_at: z.string().nullable() }))
-      .meta({ description: 'Fontes conferidas pela curadoria (a oficial primeiro).' }),
+      .meta({ description: 'Sources checked by our editors (official source first).' }),
     note: z.string().nullable().meta({
-      description: 'Observação editorial no idioma pedido (ex.: regulamento do jogo único).',
+      description: 'Editorial note in the requested language (e.g. single-match regulations).',
       example: 'Jogo único; empate leva à prorrogação de 30 minutos e, depois, aos pênaltis.',
     }),
   })
   .meta({
     id: 'EventProvisional',
     description:
-      'Jogo anunciado oficialmente que o fornecedor de dados ainda não publicou. Quando ele publicar, o mesmo ' +
-      'evento (mesmo `id`) vira oficial e este campo passa a null.',
+      'Officially announced match not yet published by the data source. Once it is published, the same ' +
+      'event (same `id`) becomes official and this field becomes null.',
   });
 export type EventProvisional = z.infer<typeof EventProvisional>;
 
@@ -461,17 +488,17 @@ export const EventFight = z
   .object({
     card: z
       .object({
-        id: z
-          .uuid()
-          .meta({ description: 'Fase (`core.stage`, tipo `fight_card`) que agrupa a noite de lutas.' }),
+        id: z.uuid().meta({ description: 'Stage (of type `fight_card`) that groups the fight night.' }),
         name: z.string().meta({ example: 'UFC 300: Pereira vs. Hill' }),
       })
       .nullable(),
     segment: z.enum(FIGHT_CARD_SEGMENTS).meta({
       description:
-        '`main_card` (card principal), `prelims` (preliminares) ou `early_prelims` (preliminares iniciais).',
+        '`main_card` (main card), `prelims` (preliminaries) or `early_prelims` (early preliminaries).',
     }),
-    main_event: z.boolean().meta({ description: 'Luta principal da noite (a que dá nome ao card).' }),
+    main_event: z
+      .boolean()
+      .meta({ description: 'Main event of the night (the fight the card is named after).' }),
     weight_class: z
       .object({
         code: z.string().meta({ example: "Women's Strawweight" }),
@@ -482,17 +509,20 @@ export const EventFight = z
       .object({
         method: z.enum(FIGHT_METHODS),
         method_name: z.string().meta({ example: 'Nocaute' }),
-        detail: z.string().nullable().meta({ description: 'Golpe ou finalização.', example: 'Punches' }),
+        detail: z.string().nullable().meta({ description: 'Strike or submission.', example: 'Punches' }),
         round: z.number().int().nullable(),
-        time: z.string().nullable().meta({ description: 'Tempo no round em que acabou.', example: '3:29' }),
+        time: z
+          .string()
+          .nullable()
+          .meta({ description: 'Time in the round when it ended.', example: '3:29' }),
         scorecards: z
           .array(z.string())
-          .meta({ description: 'Cartões dos juízes (decisões).', example: ['29-28'] }),
+          .meta({ description: "Judges' scorecards (decisions).", example: ['29-28'] }),
       })
       .nullable()
-      .meta({ description: 'Desfecho; null antes da luta ou enquanto o desfecho não chegou do fornecedor.' }),
+      .meta({ description: 'Outcome; null before the fight or until the outcome arrives from the source.' }),
   })
-  .meta({ id: 'EventFight', description: 'Luta de MMA: card, segmento, categoria de peso e desfecho.' });
+  .meta({ id: 'EventFight', description: 'MMA fight: card, segment, weight class and outcome.' });
 export type EventFight = z.infer<typeof EventFight>;
 
 export const Event = z
@@ -501,9 +531,9 @@ export const Event = z
     sport: z.string().meta({ example: 'football' }),
     competition: EventCompetitionRef.nullable(),
     stage: EventStage.nullable(),
-    starts_at: z.string().meta({ description: 'ISO 8601 no fuso pedido (`tz`).' }),
+    starts_at: z.string().meta({ description: 'ISO 8601 in the requested time zone (`tz`).' }),
     status: z.enum(EVENT_STATUSES),
-    status_detail: z.string().nullable().meta({ description: 'Código do fornecedor (1H, HT, FT...).' }),
+    status_detail: z.string().nullable().meta({ description: 'Source status code (1H, HT, FT...).' }),
     clock: z
       .object({
         minute: z.number().int().nullable(),
@@ -514,33 +544,34 @@ export const Event = z
     momentum: z.enum(MOMENTUM_VALUES).nullable(),
     importance: z.number().int().min(0).max(100),
     importance_breakdown: ImportanceBreakdown.nullable().meta({
-      description: 'Componentes do score global; null em eventos ainda não recalculados.',
+      description: 'Components of the global score; null for events not yet recalculated.',
     }),
-    relevance: EventRelevance.nullable().meta({ description: 'null sem mercado (`market`).' }),
+    relevance: EventRelevance.nullable().meta({ description: 'null without a market (`market`).' }),
     relevance_by_market: z
       .array(EventRelevance)
       .nullable()
       .meta({
         description:
-          'Relevância em todos os mercados ativos (config/geo `markets` + mercados do plano), da maior nota ' +
-          'para a menor. Só no detalhe (`GET /v1/events/{id}`); null nas listas.',
+          "Relevance in all active markets (the platform's markets plus your plan's markets), from " +
+          'highest to lowest score. Only in the detail endpoint (`GET /v1/events/{id}`); null in lists.',
       }),
     participants: z.array(EventParticipant),
     session: EventSession.nullable()
       .optional()
-      .meta({ description: 'Sessão do fim de semana de corrida (F1); ausente nos outros esportes.' }),
+      .meta({ description: 'Session of the race weekend (F1); absent for other sports.' }),
     score: SidePair.extend({
       halftime: SidePair.nullable(),
       extratime: SidePair.nullable(),
       penalty: SidePair.nullable(),
-      aggregate: SidePair.nullable().meta({ description: 'Agregado do confronto (jogo de volta).' }),
+      aggregate: SidePair.nullable().meta({ description: 'Aggregate of the tie (second leg).' }),
       periods: z
         .array(ScorePeriod)
         .nullable()
         .meta({
           description:
-            'Parciais na ordem do jogo, nos esportes além do futebol. No vôlei, `home`/`away` do placar são os ' +
-            'sets vencidos e cada item de `periods` traz os pontos de um set. null sem parciais (e no futebol).',
+            "Period scores in match order, for sports other than football. In volleyball, the score's " +
+            '`home`/`away` are sets won and each item in `periods` carries the points of one set. null ' +
+            'without period scores (and in football).',
           example: [
             { code: 's1', home: 25, away: 21 },
             { code: 's2', home: 23, away: 25 },
@@ -548,12 +579,14 @@ export const Event = z
         }),
       goals_behinds: SideGoalsBehinds.optional().meta({
         description:
-          'Futebol australiano (AFL): gols e behinds do placar final (`home`/`away` são os pontos). Na AFL, ' +
-          '`periods` traz os pontos de cada quarto (`q1`–`q4`), não o placar acumulado. Ausente nos outros esportes.',
+          'Australian football (AFL): goals and behinds of the final score (`home`/`away` are points). ' +
+          'In the AFL, `periods` carries the points of each quarter (`q1`–`q4`), not the running score. ' +
+          'Absent for other sports.',
       }),
       hits_errors: SideHitsErrors.optional().meta({
         description:
-          'Beisebol: rebatidas (H) e erros (E) de cada time, com as corridas (`home`/`away`) formam o R/H/E. Ausente nos outros esportes.',
+          "Baseball: each team's hits (H) and errors (E), which together with runs (`home`/`away`) " +
+          'make up the R/H/E line. Absent for other sports.',
       }),
     }),
     venue: z
@@ -566,14 +599,14 @@ export const Event = z
           .nullable()
           .meta({
             description:
-              'Fuso IANA do local, quando conhecido (país e cidade do local ou, sem país, do mandante). ' +
-              'Só para exibição: os instantes da API não dependem dele.',
+              'IANA time zone of the venue, when known (country and city of the venue or, with no ' +
+              'country, of the home team). For display only: API timestamps do not depend on it.',
             example: 'America/Sao_Paulo',
           }),
       })
       .nullable()
       .meta({
-        description: 'Estádio/local (`core.venue`): nome, cidade e fuso.',
+        description: 'Stadium/venue: name, city and time zone.',
         example: {
           id: '01a15fba-ec17-7000-8000-000000000001',
           name: 'Allianz Parque',
@@ -582,7 +615,7 @@ export const Event = z
         },
       }),
     referee: EventReferee.nullable().meta({
-      description: 'Árbitro principal, quando o fornecedor informa (futebol). null sem escala.',
+      description: 'Main referee, when the source reports it (football). null when not assigned.',
     }),
     derby: z
       .object({ slug: z.string(), name: z.string(), intensity: z.number().int().min(1).max(5) })
@@ -590,18 +623,21 @@ export const Event = z
     competition_context: z.array(z.enum(COMPETITION_CONTEXTS)),
     stakes: z.array(EventStake).meta({
       description:
-        'Até 3 códigos por time e fase (os mais relevantes; `?stakes=all` traz a lista completa). Jogo encerrado de pontos corridos: o que estava em jogo (`phase: pre_match`) e o que o resultado mudou (`phase: result`). Vazio sem regulamento e em mata-mata encerrado.',
+        'Up to 3 codes per team and phase (the most relevant; `?stakes=all` returns the full list). ' +
+        'Finished league match: what was at stake (`phase: pre_match`) and what the result changed ' +
+        '(`phase: result`). Empty without regulations and for finished knockout matches.',
     }),
     data_freshness: z.object({ last_valid_at: z.string().nullable(), is_stale: z.boolean() }),
     provisional: EventProvisional.nullable().meta({
-      description: 'Preenchido só em jogo provisório (anunciado e ainda não publicado pelo fornecedor).',
+      description:
+        'Filled only for provisional matches (announced and not yet published by the data source).',
     }),
     context: EventContextSummary.optional(),
     fight: EventFight.nullable().optional().meta({
-      description: 'Só no MMA (`sport: mma`): card, segmento, categoria de peso e desfecho da luta.',
+      description: 'MMA only (`sport: mma`): card, segment, weight class and fight outcome.',
     }),
   })
-  .meta({ id: 'Event', description: 'Evento canônico (docs/05 §3.2).' });
+  .meta({ id: 'Event', description: 'Canonical event.' });
 export type Event = z.infer<typeof Event>;
 
 // ─── consultas ───────────────────────────────────────────────────────────────────────────────────
@@ -642,21 +678,25 @@ const statusList = z
     }
     return items as EventStatus[];
   })
-  .meta({ description: 'Lista separada por vírgulas.', example: 'scheduled,live' });
+  .meta({ description: 'Comma-separated list.', example: 'scheduled,live' });
 
 /** Lista de stakes: só os salientes (padrão) ou todos os códigos do motor. */
-export const StakesParam = z.enum(['salient', 'all']).default('salient').meta({
-  description:
-    '`salient` (padrão): até 3 códigos por time e fase, os mais relevantes. `all`: todos os códigos do motor, com `salient` marcando os escolhidos.',
-  example: 'all',
-});
+export const StakesParam = z
+  .enum(['salient', 'all'])
+  .default('salient')
+  .meta({
+    description:
+      '`salient` (default): up to 3 codes per team and phase, the most relevant. `all`: every code from ' +
+      'the rules engine, with `salient` marking the chosen ones.',
+    example: 'all',
+  });
 
 /** Mercado da relevância (ISO 3166-1 alfa-2, qualquer caixa). Sem ele vale o único mercado do plano. */
 export const MarketParam = z
   .string()
   .regex(/^[A-Za-z]{2}$/, 'use o código ISO de 2 letras do país')
   .transform((v) => v.toUpperCase())
-  .meta({ description: 'Mercado (país ISO2) da relevância: `relevance` no evento.', example: 'BR' });
+  .meta({ description: 'Market (ISO2 country) for relevance: `relevance` on the event.', example: 'BR' });
 
 export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   date: z
@@ -664,31 +704,34 @@ export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
     .regex(DATE_RE, 'use AAAA-MM-DD')
     .refine(isCalendarDate, 'data inexistente')
     .optional()
-    .meta({ description: 'Dia civil no fuso `tz` (tem precedência sobre from/to).', example: '2026-10-21' }),
+    .meta({
+      description: 'Calendar day in the `tz` time zone (takes precedence over from/to).',
+      example: '2026-10-21',
+    }),
   from: z
     .string()
     .refine(isDateOrInstant, 'use AAAA-MM-DD ou ISO 8601')
     .optional()
-    .meta({ description: 'Início (dia no fuso `tz` ou instante ISO 8601). Padrão: hoje.' }),
+    .meta({ description: 'Start (day in the `tz` time zone or ISO 8601 instant). Default: today.' }),
   to: z
     .string()
     .refine(isDateOrInstant, 'use AAAA-MM-DD ou ISO 8601')
     .optional()
-    .meta({ description: 'Fim inclusivo (dia no fuso `tz` ou instante ISO 8601).' }),
+    .meta({ description: 'Inclusive end (day in the `tz` time zone or ISO 8601 instant).' }),
   sport: z.string().max(40).optional().meta({ example: 'football' }),
   competition: z
     .string()
     .min(1)
     .max(120)
     .optional()
-    .meta({ description: 'UUID ou slug da competição.', example: 'brasileirao-serie-a' }),
-  team: z.uuid().optional().meta({ description: 'Participante (time/atleta).' }),
+    .meta({ description: 'Competition UUID or slug.', example: 'brasileirao-serie-a' }),
+  team: z.uuid().optional().meta({ description: 'Participant (team/athlete).' }),
   country: z
     .string()
     .max(20)
     .transform((v) => v.toUpperCase())
     .optional()
-    .meta({ description: 'País da competição ou de um participante.', example: 'BR' }),
+    .meta({ description: 'Country of the competition or of a participant.', example: 'BR' }),
   status: statusList.optional(),
   importance_min: z.coerce.number().int().min(0).max(100).optional(),
   market: MarketParam.optional(),
@@ -698,24 +741,31 @@ export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
     .min(0)
     .max(100)
     .optional()
-    .meta({ description: 'Relevância mínima no mercado (exige `market` ou mercado do plano).' }),
-  order: z.enum(['starts_at', 'importance', 'relevance']).default('starts_at').meta({
-    description:
-      '`starts_at` (crescente), `importance` ou `relevance` (decrescentes, depois horário; `relevance` exige mercado).',
-  }),
+    .meta({ description: "Minimum relevance in the market (requires `market` or your plan's market)." }),
+  order: z
+    .enum(['starts_at', 'importance', 'relevance'])
+    .default('starts_at')
+    .meta({
+      description:
+        '`starts_at` (ascending), `importance` or `relevance` (descending, then by time; `relevance` ' +
+        'requires a market).',
+    }),
   stakes: StakesParam,
 });
 export type EventsQuery = z.input<typeof EventsQuery>;
 
 export const LiveEventsQuery = LocaleQuery.extend({
   sport: z.string().max(40).optional(),
-  competition: z.string().min(1).max(120).optional().meta({ description: 'UUID ou slug da competição.' }),
+  competition: z.string().min(1).max(120).optional().meta({ description: 'Competition UUID or slug.' }),
   country: z
     .string()
     .max(20)
     .transform((v) => v.toUpperCase())
     .optional()
-    .meta({ description: 'País da competição ou de um participante (como em `/v1/events`).', example: 'BR' }),
+    .meta({
+      description: 'Country of the competition or of a participant (as in `/v1/events`).',
+      example: 'BR',
+    }),
   market: MarketParam.optional(),
   stakes: StakesParam,
 });
@@ -726,7 +776,7 @@ export const EventQuery = LocaleQuery.extend({ market: MarketParam.optional(), s
 export type EventQuery = z.input<typeof EventQuery>;
 
 export const EventParams = z.object({
-  id: z.uuid().meta({ description: 'ID do evento.' }),
+  id: z.uuid().meta({ description: 'Event ID.' }),
 });
 
 export const H2hQuery = LocaleQuery.extend({
@@ -737,7 +787,7 @@ export const H2hQuery = LocaleQuery.extend({
 
 export const PersonRef = z
   .object({
-    id: z.uuid().nullable().meta({ description: 'null quando a pessoa ainda não está no core.' }),
+    id: z.uuid().nullable().meta({ description: 'null when the person is not in the database yet.' }),
     name: z.string(),
     photo: AssetUrl.optional(),
   })
@@ -872,25 +922,25 @@ export type OccurredAtSource = (typeof OCCURRED_AT_SOURCES)[number];
 export const MatchClock = z
   .object({
     period: z.enum(MATCH_PERIODS).nullable(),
-    minute: z.number().int().nullable().meta({ description: 'Minuto do relógio de jogo (1–120).' }),
+    minute: z.number().int().nullable().meta({ description: 'Match clock minute (1–120).' }),
     extra_minute: z
       .number()
       .int()
       .nullable()
-      .meta({ description: 'Acréscimo (45+2 → minute 45, extra_minute 2).' }),
+      .meta({ description: 'Added time (45+2 → minute 45, extra_minute 2).' }),
     display: z.string().nullable().meta({ example: "45+2'" }),
   })
   .meta({
     id: 'MatchClock',
     description:
-      'Relógio de jogo, independente de fuso: período, minuto e acréscimo. A disputa de pênaltis não tem minuto.',
+      'Match clock, independent of time zone: period, minute and added time. A penalty shootout has no ' +
+      'minute.',
   });
 export type MatchClock = z.infer<typeof MatchClock>;
 
 const OccurredAt = {
   occurred_at: z.string().nullable().meta({
-    description:
-      'Instante em UTC (RFC 3339, sufixo `Z`), com precisão de minuto. null quando não dá para derivar.',
+    description: 'Instant in UTC (RFC 3339, `Z` suffix), to the minute. null when it cannot be derived.',
     example: '2026-10-22T01:53:00Z',
   }),
   occurred_at_source: z
@@ -898,14 +948,14 @@ const OccurredAt = {
     .nullable()
     .meta({
       description:
-        '`provider`: instante informado pelo fornecedor (início do período); `clock`: início do período + relógio ' +
-        'de jogo; `observed`: primeira observação da Galaxie (limite superior). null sem instante.',
+        '`provider`: instant reported by the source (start of the period); `clock`: start of the period ' +
+        '+ match clock; `observed`: first observation by Galaxie (upper bound). null without an instant.',
     }),
 };
 
 export const TimelinePerson = PersonRef.extend({
-  number: z.number().int().nullable().meta({ description: 'Número da camisa (da escalação).' }),
-  position: z.string().nullable().meta({ description: 'G, D, M ou F (da escalação).', example: 'F' }),
+  number: z.number().int().nullable().meta({ description: 'Shirt number (from the lineup).' }),
+  position: z.string().nullable().meta({ description: 'G, D, M or F (from the lineup).', example: 'F' }),
 }).meta({ id: 'TimelinePerson' });
 export type TimelinePerson = z.infer<typeof TimelinePerson>;
 
@@ -921,13 +971,17 @@ export const TimelineIncident = z
     comments: z.string().nullable(),
     team: TeamSideRef.nullable().meta({
       description:
-        'Time do lance como o fornecedor manda. No gol contra pode ser o do jogador ou o beneficiado; ' +
-        'o lado que somou o gol está em `scoring_team`.',
+        "Team of the play as sent by the source. For an own goal it may be the player's team or the team " +
+        'that benefited; the side credited with the goal is in `scoring_team`.',
     }),
     player: TimelinePerson.nullable().meta({
-      description: 'Autor do lance. Na substituição, quem sai (prefira `player_out`/`player_in`).',
+      description:
+        'Player who made the play. For a substitution, the player going off (prefer ' +
+        '`player_out`/`player_in`).',
     }),
-    assist: TimelinePerson.nullable().meta({ description: 'Assistência. Na substituição, quem entra.' }),
+    assist: TimelinePerson.nullable().meta({
+      description: 'Assist. For a substitution, the player coming on.',
+    }),
     kind: z.enum(TIMELINE_KINDS),
     clock: MatchClock,
     ...OccurredAt,
@@ -938,41 +992,42 @@ export const TimelineIncident = z
       .max(100)
       .meta({
         description:
-          'Peso do momento: decisivo 100 > pênalti 80 > vermelho 70 > VAR que muda ou confirma gol, pênalti ou ' +
-          'vermelho 65 > gol 60 > VAR em andamento ou de decisão trocada 50 > cobrança na disputa e vermelho ' +
-          'confirmado pelo VAR 45 > outro VAR (cartão revisado, aumento recusado, desconhecido) 40 > amarelo 30 > ' +
-          'substituição 10.',
+          'Weight of the moment: decisive 100 > penalty 80 > red card 70 > VAR that overturns or ' +
+          'confirms a goal, penalty or red card 65 > goal 60 > VAR in progress or decision changed 50 > ' +
+          'shootout kick and red card confirmed by VAR 45 > other VAR (card reviewed, upgrade rejected, ' +
+          'unknown) 40 > yellow card 30 > substitution 10.',
       }),
-    key_moment: z.boolean().meta({ description: 'Momento-chave (`weight` ≥ 60).' }),
+    key_moment: z.boolean().meta({ description: 'Key moment (`weight` ≥ 60).' }),
     flags: z.array(z.enum(TIMELINE_FLAGS)).meta({
       description:
-        '`opener` (1º gol), `go_ahead` (põe na frente o time de `scoring_team`), `equalizer` (empata), ' +
-        '`decisive` (gol da vitória ou cobrança que decide os pênaltis; só com o jogo encerrado). ' +
-        'O gol anulado (`disallowed`) não recebe nenhuma.',
+        '`opener` (first goal), `go_ahead` (puts the `scoring_team` ahead), `equalizer` (levels the ' +
+        'score), `decisive` (winning goal or the kick that decides the shootout; only once the match is ' +
+        'over). A disallowed goal (`disallowed`) gets none.',
     }),
     score_after: ScorePair.nullable().meta({
-      description: 'Placar depois do gol (na disputa de pênaltis, o placar da disputa).',
+      description: 'Score after the goal (in a penalty shootout, the shootout score).',
     }),
     scoring_team: TeamSideRef.nullable().meta({
       description:
-        'Time que somou o gol (no gol contra, o beneficiado; na disputa, quem converteu). ' +
-        'Null fora dos gols, no gol anulado ou com o lado desconhecido.',
+        'Team credited with the goal (for an own goal, the team that benefited; in a shootout, the team ' +
+        'that scored). Null outside goals, for a disallowed goal, or when the side is unknown.',
     }),
     var_outcome: z
       .enum(VAR_OUTCOMES)
       .nullable()
       .meta({
         description:
-          'Veredito canônico do VAR (só nos lances `var`; null nos demais). `detail` segue com o texto do ' +
-          'fornecedor. `goal_cancelled` junta "Goal cancelled", "Goal Disallowed" e "Goal Disallowed - video ' +
-          'review"; `decision_changed` é "Original decision changed"; `other`, texto novo ou ausente. A lista ' +
-          'pode crescer: trate valor desconhecido como `other`.',
+          "Canonical VAR verdict (only on `var` plays; null otherwise). `detail` keeps the source's " +
+          'text. `goal_cancelled` groups "Goal cancelled", "Goal Disallowed" and "Goal Disallowed - ' +
+          'video review"; `decision_changed` is "Original decision changed"; `other`, new or missing ' +
+          'text. The list may grow: treat unknown values as `other`.',
         example: 'goal_disallowed_offside',
       }),
     disallowed: z.boolean().meta({
       description:
-        'Gol anulado pelo VAR que continua na lista do fornecedor: não soma em `score_after` nem recebe bandeiras ' +
-        '(o VAR que o anulou está em `cancelled_by`). false nos demais lances.',
+        "Goal disallowed by VAR that remains in the source's list: it does not count toward " +
+        '`score_after` and gets no flags (the VAR play that disallowed it is in `cancelled_by`). false ' +
+        'for other plays.',
     }),
     cancelled_by: z
       .number()
@@ -980,51 +1035,55 @@ export const TimelineIncident = z
       .nullable()
       .meta({
         description:
-          'Gol anulado: `sequence` do lance de VAR que o anulou (`Goal cancelled`, `Goal Disallowed - ...`). ' +
-          'Null nos demais lances.',
+          'Disallowed goal: `sequence` of the VAR play that disallowed it (`Goal cancelled`, `Goal ' +
+          'Disallowed - ...`). Null for other plays.',
       }),
     narration: z
       .string()
       .nullable()
       .meta({
         description:
-          'Frase pronta do lance no idioma pedido (`locale`/`Accept-Language`: pt, es ou en), montada só com o ' +
-          'que o lance traz (tipo, autor, assistência, time, placar, VAR). Sem IA. Null quando não há o que dizer.',
+          'Ready-made sentence for the play in the requested language (`locale`/`Accept-Language`: pt, ' +
+          'es or en), built only from what the play carries (type, player, assist, team, score, VAR). No ' +
+          'AI. Null when there is nothing to say.',
         example: 'Palmeiras marca! Estêvão abre o placar. Palmeiras 1 x 0 Fluminense.',
       }),
-    player_in: TimelinePerson.nullable().meta({ description: 'Substituição: quem entra.' }),
-    player_out: TimelinePerson.nullable().meta({ description: 'Substituição: quem sai.' }),
+    player_in: TimelinePerson.nullable().meta({ description: 'Substitution: player coming on.' }),
+    player_out: TimelinePerson.nullable().meta({ description: 'Substitution: player going off.' }),
   })
   .meta({ id: 'TimelineIncident' });
 export type TimelineIncident = z.infer<typeof TimelineIncident>;
 
 export const TimelineMarker = z
   .object({ kind: z.enum(TIMELINE_MARKERS), clock: MatchClock, ...OccurredAt })
-  .meta({ id: 'TimelineMarker', description: 'Marco do jogo, derivado do estado e do log de estados.' });
+  .meta({
+    id: 'TimelineMarker',
+    description: 'Match milestone, derived from the status and the status log.',
+  });
 export type TimelineMarker = z.infer<typeof TimelineMarker>;
 
 export const ShootoutKick = z
   .object({
-    order: z.number().int().meta({ description: 'Ordem da cobrança na disputa (1 = primeira).' }),
-    round: z.number().int().meta({ description: 'Cobrança do time (1–5 e depois as alternadas).' }),
-    sequence: z.number().int().meta({ description: '`sequence` do lance em `incidents`.' }),
+    order: z.number().int().meta({ description: 'Order of the kick in the shootout (1 = first).' }),
+    round: z.number().int().meta({ description: "Team's kick number (1–5, then sudden death)." }),
+    sequence: z.number().int().meta({ description: '`sequence` of the play in `incidents`.' }),
     team: TeamSideRef.nullable(),
     player: TimelinePerson.nullable(),
     scored: z.boolean(),
     score_after: ScorePair,
-    decisive: z.boolean().meta({ description: 'A cobrança que decidiu a disputa (jogo encerrado).' }),
+    decisive: z.boolean().meta({ description: 'The kick that decided the shootout (finished match).' }),
   })
   .meta({ id: 'ShootoutKick' });
 export type ShootoutKick = z.infer<typeof ShootoutKick>;
 
 export const PenaltyShootout = z
   .object({
-    first_kicker: TeamSideRef.nullable().meta({ description: 'Time que bateu primeiro.' }),
+    first_kicker: TeamSideRef.nullable().meta({ description: 'Team that kicked first.' }),
     score: ScorePair,
     winner_side: z.enum(['home', 'away']).nullable(),
     kicks: z.array(ShootoutKick),
   })
-  .meta({ id: 'PenaltyShootout', description: 'Disputa de pênaltis, cobrança a cobrança.' });
+  .meta({ id: 'PenaltyShootout', description: 'Penalty shootout, kick by kick.' });
 export type PenaltyShootout = z.infer<typeof PenaltyShootout>;
 
 export const EventTimeline = z
@@ -1032,33 +1091,30 @@ export const EventTimeline = z
     event_id: z.uuid(),
     status: z.enum(EVENT_STATUSES),
     status_detail: z.string().nullable(),
-    live: z.boolean().meta({ description: 'Em andamento (inclui "começando", intervalo e interrompido).' }),
-    clock: MatchClock.nullable().meta({ description: 'Relógio atual do jogo (null antes do início).' }),
+    live: z.boolean().meta({ description: 'In progress (includes "starting", half-time and interrupted).' }),
+    clock: MatchClock.nullable().meta({ description: 'Current match clock (null before kickoff).' }),
     score: z.object({ home: z.number().int().nullable(), away: z.number().int().nullable() }),
     incidents: z.array(TimelineIncident).meta({
       description:
-        'Na ordem do jogo (`sequence` do fornecedor, crescente). Para "mais novo primeiro", inverta no cliente.',
+        'In match order (source `sequence`, ascending). For "newest first", reverse on the client.',
     }),
     markers: z.array(TimelineMarker),
     shootout: PenaltyShootout.nullable(),
     venue_timezone: z.string().nullable().meta({
-      description: 'Fuso IANA do local, quando conhecido. Só para exibição: os instantes vêm sempre em UTC.',
+      description: 'IANA time zone of the venue, when known. For display only: instants are always in UTC.',
       example: 'America/Sao_Paulo',
     }),
     data_freshness: z.object({
-      last_valid_at: z
-        .string()
-        .nullable()
-        .meta({ description: 'Última leitura válida do fornecedor (UTC).' }),
+      last_valid_at: z.string().nullable().meta({ description: 'Last valid read from the source (UTC).' }),
       is_stale: z.boolean(),
     }),
-    generated_at: z.string().meta({ description: 'Quando a resposta foi montada (UTC).' }),
+    generated_at: z.string().meta({ description: 'When the response was built (UTC).' }),
   })
   .meta({
     id: 'EventTimeline',
     description:
-      'Minuto a minuto: lances com peso de momento-chave, marcos do jogo e disputa de pênaltis. Instantes em ' +
-      'UTC; o relógio de jogo vem em campos separados (docs/05 §3.2.1).',
+      'Minute by minute: plays weighted as key moments, match milestones and the penalty shootout. ' +
+      'Instants in UTC; the match clock comes in separate fields.',
   });
 export type EventTimeline = z.infer<typeof EventTimeline>;
 
@@ -1072,7 +1128,7 @@ const LineupPlayer = z.object({
 export const EventLineups = z
   .object({
     event_id: z.uuid(),
-    available: z.boolean().meta({ description: 'false quando o detalhe ainda não foi sincronizado.' }),
+    available: z.boolean().meta({ description: 'false when the detail has not been synced yet.' }),
     lineups: z.array(
       z.object({
         team: TeamSideRef,
@@ -1114,27 +1170,29 @@ export const TeamStatistic = z
   .object({
     type: z.string().meta({
       description:
-        '`type` cru do fornecedor ("Ball Possession", "Shots insidebox"…). Nos derivados, repete o `code`.',
+        'Raw `type` from the source ("Ball Possession", "Shots insidebox"…). For derived stats, ' +
+        'repeats the `code`.',
       example: 'Ball Possession',
     }),
     value: z
       .union([z.number(), z.string(), z.null()])
-      .meta({ description: 'Valor como o fornecedor mandou.', example: '54%' }),
+      .meta({ description: 'Value as sent by the source.', example: '54%' }),
     code: z.enum(TEAM_STATISTIC_CODES).nullable().meta({
-      description: 'Código estável (null para tipos do fornecedor ainda não mapeados).',
+      description: 'Stable code (null for source types not mapped yet).',
       example: 'possession_pct',
     }),
     label: z.string().meta({
-      description: 'Rótulo no locale da resposta; sem código, o próprio `type`.',
+      description: 'Label in the response locale; without a code, the `type` itself.',
       example: 'Posse de bola',
     }),
     numeric: z.number().nullable().meta({
-      description: 'Valor numérico ("54%" → 54, "0.64" → 0.64); null quando não há número.',
+      description: 'Numeric value ("54%" → 54, "0.64" → 0.64); null when there is no number.',
       example: 54,
     }),
     source: z.enum(['provider', 'derived']).meta({
       description:
-        '`provider`: veio do fornecedor; `derived`: calculada pela Galaxie (ex.: `pass_accuracy_pct` = certos ÷ totais, quando o fornecedor não manda "Passes %").',
+        '`provider`: from the source; `derived`: computed by Galaxie (e.g. `pass_accuracy_pct` = ' +
+        'completed ÷ total, when the source does not send "Passes %").',
     }),
   })
   .meta({ id: 'TeamStatistic' });
@@ -1156,9 +1214,7 @@ export const EventStats = z
         players: z.array(
           z.object({
             person: PersonRef,
-            statistics: z
-              .record(z.string(), z.unknown())
-              .meta({ description: 'Estatísticas do fornecedor.' }),
+            statistics: z.record(z.string(), z.unknown()).meta({ description: 'Match statistics.' }),
           }),
         ),
       }),
@@ -1172,16 +1228,18 @@ export const EventFightCard = z
     card: z.object({
       id: z.uuid(),
       name: z.string().meta({ example: 'UFC 300: Pereira vs. Hill' }),
-      starts_at: z.string().meta({ description: 'Primeira luta da noite (ISO 8601 no fuso `tz`).' }),
-      ends_at: z.string().meta({ description: 'Última luta da noite (ISO 8601 no fuso `tz`).' }),
+      starts_at: z
+        .string()
+        .meta({ description: 'First fight of the night (ISO 8601 in the `tz` time zone).' }),
+      ends_at: z.string().meta({ description: 'Last fight of the night (ISO 8601 in the `tz` time zone).' }),
     }),
     fights: z.array(Event).meta({
       description:
-        'Todas as lutas do card: luta principal primeiro, depois o card principal, as preliminares e as ' +
-        'preliminares iniciais (cada uma com `fight.segment`). Inclui as canceladas.',
+        'All fights on the card: main event first, then the main card, the prelims and the early prelims ' +
+        '(each with `fight.segment`). Includes cancelled fights.',
     }),
   })
-  .meta({ id: 'EventFightCard', description: 'Card de MMA (a noite de lutas) de uma luta.' });
+  .meta({ id: 'EventFightCard', description: 'MMA card (the fight night) of a fight.' });
 export type EventFightCard = z.infer<typeof EventFightCard>;
 
 export const HeadToHead = z
@@ -1199,11 +1257,11 @@ export const HeadToHead = z
     summary: z.object({
       scope: z.literal('database').meta({
         description:
-          'Recorte: só os confrontos que estão na base Galaxie (em geral os últimos anos). Não é o histórico ' +
-          'geral; esse vem em `all_time` quando o par é um clássico com número curado.',
+          'Scope: only the meetings in the Galaxie database (usually the last few years). This is not ' +
+          'the overall history; that comes in `all_time` when the pair is a derby with a curated record.',
       }),
       since: z.number().int().nullable().meta({
-        description: 'Ano do confronto mais antigo do recorte; null sem confrontos.',
+        description: 'Year of the oldest meeting in scope; null without meetings.',
         example: 2013,
       }),
       played: z.number().int(),
@@ -1215,7 +1273,7 @@ export const HeadToHead = z
         derby: z
           .object({ slug: z.string(), name: z.string() })
           .nullable()
-          .meta({ description: 'Clássico de onde vem o número; null quando o par não é clássico.' }),
+          .meta({ description: 'Derby the record comes from; null when the pair is not a derby.' }),
         matches: z.number().int(),
         draws: z.number().int(),
         teams: z.array(
@@ -1226,26 +1284,25 @@ export const HeadToHead = z
               .number()
               .int()
               .nullable()
-              .meta({ description: 'null quando a fonte não publica os gols.' }),
+              .meta({ description: 'null when the source does not publish goals.' }),
           }),
         ),
         basis: z.enum(['all', 'official']).meta({
-          description: '`all` = todos os jogos (inclui amistosos); `official` = só jogos oficiais.',
+          description: '`all` = all matches (including friendlies); `official` = official matches only.',
         }),
-        as_of: z.iso.date().meta({ description: 'Data de referência dos números.' }),
+        as_of: z.iso.date().meta({ description: 'Reference date for the figures.' }),
         sources: z.array(z.string()),
         review_status: z.enum(['draft', 'reviewed', 'approved']),
       })
       .nullable()
       .meta({
         description:
-          'Retrospecto histórico geral curado (base semântica) do par: o `all_time` do clássico ' +
-          '(`/v1/derbies/{slug}`) ou de um confronto relevante que não é clássico. Times por participante; ' +
-          'null sem número confiável.',
+          "Curated overall head-to-head record (semantic database) of the pair: the derby's `all_time` " +
+          '(`/v1/derbies/{slug}`) or that of a relevant matchup that is not a derby. Teams by ' +
+          'participant; null without a reliable record.',
       }),
     events: z.array(Event).meta({
-      description:
-        'Confrontos encerrados, do mais recente ao mais antigo. Inclui o próprio evento quando ele já terminou.',
+      description: 'Finished meetings, most recent first. Includes the event itself once it has finished.',
     }),
   })
   .meta({ id: 'HeadToHead' });

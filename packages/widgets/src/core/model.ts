@@ -52,6 +52,8 @@ export const WIDGET_KINDS = [
   'live_chat',
   'fan_achievements',
   'fan_cards',
+  'community_feed',
+  'fan_campaigns',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -1265,6 +1267,7 @@ const ZONE_TONE_BY_CODE: Record<string, StandingsZoneTone> = {
   champions_league: 'direct',
   round_of_16: 'direct',
   round_of_32: 'direct',
+  semi_finals: 'direct',
   quarter_finals: 'direct',
   promotion: 'direct',
   playoffs: 'direct',
@@ -1992,12 +1995,28 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-author{font-weight:600;margin-right:6px}
 .gs-chat-game{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.85em}
 .gs-chat-game[data-gs-cancelled] .gs-chat-body{text-decoration:line-through}
+.gs-chat-sponsor{display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid var(--gs-chat-brand,var(--gs-primary));background:var(--gs-background);font-size:.85em}
+.gs-chat-sponsor a{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}
+.gs-chat-sponsor a:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
+.gs-chat-sponsor img{max-height:24px;max-width:96px;object-fit:contain}
+.gs-chat-sponsor-msg{border-left-color:var(--gs-chat-brand,var(--gs-primary))}
 .gs-chat-pinned{display:flex;gap:6px;padding:6px 8px;border-left:3px solid var(--gs-primary);background:var(--gs-background);font-size:.85em}
 .gs-chat-form{display:flex;gap:8px;align-items:flex-end}
 .gs-chat-input{flex:1;min-width:0;resize:none;padding:6px 10px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);color:var(--gs-foreground);font:inherit}
 .gs-chat-reactions{display:flex;flex-wrap:wrap;gap:4px}
 .gs-chat-reaction{appearance:none;display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;cursor:pointer}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
+.gs-chat-poll{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.9em}
+.gs-chat-poll-q{font-weight:600}
+.gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
+.gs-chat-poll-option{appearance:none;width:100%;text-align:start;padding:4px 10px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;cursor:pointer}
+.gs-chat-poll-option:focus-visible{outline:2px solid var(--gs-primary);outline-offset:1px}
+.gs-chat-poll-option:disabled{cursor:default;opacity:.6}
+.gs-chat-poll-result{display:flex;flex-direction:column;gap:2px}
+.gs-chat-poll-row{display:flex;justify-content:space-between;gap:8px}
+.gs-chat-poll-result[data-gs-mine] .gs-chat-poll-row{font-weight:600}
+.gs-chat-poll-bar{height:6px;border-radius:999px;background:var(--gs-border);overflow:hidden}
+.gs-chat-poll-fill{height:100%;background:var(--gs-primary)}
 .gs-chat-note{margin:0;font-size:.8em;color:var(--gs-muted-foreground)}
 .gs-chat-error{margin:0;font-size:.8em;color:var(--gs-danger,#d33)}
 .gs-chat-guidelines{margin:0;padding:.75em;border:1px solid var(--gs-border,#ddd);border-radius:.5em;font-size:.85em;max-height:18em;overflow:auto}
@@ -2005,6 +2024,14 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-report{margin-left:.4em;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75em;text-decoration:underline;opacity:.7;cursor:pointer}
 .gs-chat-report-form{display:flex;flex-wrap:wrap;gap:.4em;align-items:center;margin:.3em 0 0;font-size:.8em}
 .gs-chat-guidelines p{margin:.3em 0}
+.gs-com-post{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid var(--gs-border)}
+.gs-com-post[data-gs-held]{opacity:.7}
+.gs-com-text{display:block;white-space:pre-wrap}
+.gs-com-photo{display:block;max-width:100%;max-height:320px;margin-top:6px;border-radius:calc(var(--gs-radius)/1.5);object-fit:contain}
+.gs-com-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:32px}
+.gs-com-actions .gs-chat-reaction[aria-pressed=true]{border-color:var(--gs-primary);color:var(--gs-primary)}
+.gs-com-comments{display:flex;flex-direction:column;gap:6px;padding-left:32px}
+.gs-com-terms{white-space:pre-wrap}
 .gs-chat-guidelines ul{margin:.3em 0;padding-left:1.2em}
 .gs-ach-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .gs-ach-family{margin:calc(var(--gs-gap)*.6) 0 6px;font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gs-muted-foreground)}
@@ -2137,7 +2164,11 @@ export interface WidgetTexts {
     kind: Record<GsPlatformKind, string>;
   };
   /** Contexto de IA: cenário antes do jogo e resumo depois. */
-  context: { title: string; scenario: string; recap: string; empty: string; aiNote: string };
+  /**
+   * Contexto de IA: as palavras do jogo (coletivos) e, em `race` e `fight`, as da corrida (F1) e da luta
+   * (MMA). `contextTexts` escolhe pelo esporte.
+   */
+  context: ContextWords & { race: ContextWords; fight: ContextWords };
   /** O que está em jogo: stakes, tags do torcedor e o grito da torcida. */
   stakes: { title: string; empty: string; cheer: string; derby: string };
   /** Estatísticas do jogo (`/v1/events/{id}/stats`). */
@@ -2614,6 +2645,45 @@ export interface WidgetTexts {
     draws: string;
     scopes: Record<GsDerbyScope, string>;
   };
+  /** Campanhas e Prêmios do torcedor (#941, #945). */
+  campaigns: {
+    title: string;
+    tabCampaigns: string;
+    tabPrizes: string;
+    empty: string;
+    status: Record<'published' | 'closed', string>;
+    /** "De {from} a {to}". */
+    window: string;
+    /** "A partir de {from}". */
+    from: string;
+    /** "Ranking do ano {year}". */
+    year: string;
+    /** "Ranking de {month}". */
+    month: string;
+    /** Quando o Prêmio sai: "{n}º lugar", "{from}º ao {to}º lugar", "Nível {n}", "{step} de {name}". */
+    rank: string;
+    rankRange: string;
+    level: string;
+    step: string;
+    kinds: Record<GsPrizeKind, string>;
+    /** "{n} unidades". */
+    quantity: PluralText;
+    /** "Valor de referência {value}". */
+    value: string;
+    regulation: string;
+    hideRegulation: string;
+    prizesEmpty: string;
+    prizeStatus: Record<GsFanPrize['status'], string>;
+    /** "{n}º lugar". */
+    position: string;
+    code: string;
+    /** Sem Perfil 18+ na Conta: o organizador fala com o titular. */
+    pendingNote: string;
+    /** 13 a 17 anos: Prêmio é só para maiores. */
+    adultsOnly: string;
+    /** Grátis, sem compra e sem sorte; quem entrega é o organizador. */
+    note: string;
+  };
   /** Álbum de Cartas do torcedor (#926). */
   album: {
     title: string;
@@ -2686,6 +2756,57 @@ export interface WidgetTexts {
     rankingEmpty: string;
     anonymous: string;
   };
+  /** Feed da Comunidade (#939, #946 e #951). */
+  communityFeed: {
+    title: string;
+    notFound: string;
+    /** "{n} membros". */
+    members: string;
+    joinHint: string;
+    join: string;
+    request: string;
+    requested: string;
+    inviteOnly: string;
+    removed: string;
+    termsTitle: string;
+    acceptAndJoin: string;
+    accept: string;
+    readTerms: string;
+    termsRequired: string;
+    sanctioned: string;
+    slowDown: string;
+    placeholder: string;
+    publish: string;
+    feed: string;
+    empty: string;
+    more: string;
+    pinned: string;
+    onlyYou: string;
+    team: string;
+    unknownAuthor: string;
+    /** "Curtir, {n} curtidas". */
+    likeLabel: string;
+    /** "{n} comentários". */
+    comments: string;
+    commentPlaceholder: string;
+    comment: string;
+    report: string;
+    /** "Denunciar {name}". */
+    reportLabel: string;
+    reportReason: string;
+    reportSend: string;
+    reportSent: string;
+    reportError: string;
+    hide: string;
+    hidden: string;
+    mute: string;
+    muteFor: string;
+    /** "{n} min". */
+    minutes: string;
+    /** "Silenciado por {n} min nesta Comunidade." */
+    muted: string;
+    error: string;
+  };
   /** Chat ao vivo da sala do jogo (#976). */
   liveChat: {
     title: string;
@@ -2698,6 +2819,12 @@ export interface WidgetTexts {
     show: string;
     hidden: string;
     pinned: string;
+    /** Selo da faixa do patrocinador da sala (#985). */
+    sponsoredBy: string;
+    /** Selo da mensagem fixada do patrocinador. */
+    sponsorMessage: string;
+    /** Selo do destaque do anfitrião da sala (#968). */
+    host: string;
     /** Mensagem retida pela moderação: só o autor vê. */
     onlyYou: string;
     /** Denúncia de mensagem (#971, #957). */
@@ -2714,6 +2841,8 @@ export interface WidgetTexts {
     >;
     unknownAuthor: string;
     reconnecting: string;
+    /** Modo multidão (#979): o lote traz só uma seleção. */
+    crowd: string;
     cancelled: string;
     states: Record<GsChatRoomState, string>;
     /** Erro genérico ao enviar. */
@@ -2728,6 +2857,29 @@ export interface WidgetTexts {
     unavailable: string;
     /** Chave presa a um widget: lê a sala, mas o torcedor precisa da chave do site. */
     siteKey: string;
+    /** Enquete da sala (#984). */
+    poll: {
+      label: string;
+      /** Pergunta do craque do jogo (a enquete vem sem texto). */
+      manOfMatch: string;
+      closed: string;
+      /** "{n} votos" */
+      votes: string;
+      oneVote: string;
+      yourVote: string;
+      /** "Votar em {option}" (leitor de tela) */
+      voteFor: string;
+      /** "{option}: {share}" (leitor de tela) */
+      result: string;
+      error: string;
+      alreadyVoted: string;
+      /** A enquete fechou antes do voto chegar. */
+      closedNow: string;
+      /** Recusa por sanção, idade ou consentimento do responsável. */
+      notAllowed: string;
+      /** Aviso ao leitor de tela depois do voto. */
+      voted: string;
+    };
   };
 }
 
@@ -2811,6 +2963,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       conference_league: 'Conference League',
       round_of_16: 'Oitavas de final',
       round_of_32: '16 avos de final',
+      semi_finals: 'Semifinais',
       quarter_finals: 'Quartas de final',
       knockout_playoff: 'Playoffs do mata-mata',
       playoff: 'Playoffs',
@@ -2868,6 +3021,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Depois do jogo',
       empty: 'O contexto deste jogo sai mais perto da partida.',
       aiNote: 'Texto gerado com IA a partir dos dados do jogo.',
+      race: {
+        title: 'Contexto da corrida',
+        scenario: 'Antes da corrida',
+        recap: 'Depois da corrida',
+        empty: 'O contexto desta corrida sai mais perto da largada.',
+        aiNote: 'Texto gerado com IA a partir dos dados da corrida.',
+      },
+      fight: {
+        title: 'Contexto da luta',
+        scenario: 'Antes da luta',
+        recap: 'Depois da luta',
+        empty: 'O contexto desta luta sai mais perto do evento.',
+        aiNote: 'Texto gerado com IA a partir dos dados da luta.',
+      },
     },
     stakes: {
       title: 'O que está em jogo',
@@ -3346,6 +3513,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    campaigns: {
+      title: 'Campanhas e Prêmios',
+      tabCampaigns: 'Campanhas',
+      tabPrizes: 'Meus Prêmios',
+      empty: 'Nenhuma Campanha aberta agora.',
+      status: { published: 'Aberta', closed: 'Encerrada' },
+      window: 'De {from} a {to}',
+      from: 'A partir de {from}',
+      year: 'Ranking do ano {year}',
+      month: 'Ranking de {month}',
+      rank: '{n}º lugar',
+      rankRange: '{from}º ao {to}º lugar',
+      level: 'Ao chegar ao Nível {n}',
+      step: '{step} de {name}',
+      kinds: {
+        physical: 'Produto',
+        coupon: 'Cupom',
+        ticket: 'Ingresso',
+        experience: 'Experiência',
+        badge: 'Selo',
+      },
+      quantity: { one: '{n} unidade', other: '{n} unidades' },
+      value: 'Valor de referência {value}',
+      regulation: 'Ver regulamento',
+      hideRegulation: 'Fechar regulamento',
+      prizesEmpty: 'Você ainda não ganhou Prêmios. Palpite e suba no Ranking.',
+      prizeStatus: { awarded: 'Ganho', pending_client: 'Com o organizador', delivered: 'Entregue' },
+      position: '{n}º lugar',
+      code: 'Código',
+      pendingNote: 'O organizador entra em contato com o titular da conta para entregar.',
+      adultsOnly: 'Prêmios são só para maiores de 18 anos. Você continua ganhando Conquistas e Cartas.',
+      note: 'Participar é grátis: sem compra e sem sorteio. Quem entrega o Prêmio é o organizador.',
+    },
     album: {
       title: 'Álbum de Cartas',
       count: '{n} de {total} Cartas',
@@ -3406,6 +3606,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       rankingEmpty: 'Ninguém pontuou neste período ainda.',
       anonymous: 'Torcedor',
     },
+    communityFeed: {
+      title: 'Comunidade',
+      notFound: 'Esta página ainda não tem Comunidade.',
+      members: '{n} membros',
+      joinHint: 'Entre na Comunidade para ver o Feed e participar.',
+      join: 'Entrar',
+      request: 'Pedir para entrar',
+      requested: 'Pedido enviado. A equipe da Comunidade vai responder.',
+      inviteOnly: 'Esta Comunidade é só com convite.',
+      removed: 'Você foi tirado desta Comunidade. Para voltar, só com convite.',
+      termsTitle: 'Termos da Comunidade',
+      acceptAndJoin: 'Li e aceito. Entrar',
+      accept: 'Li e aceito',
+      readTerms: 'Ler os termos',
+      termsRequired: 'Os termos mudaram. Aceite a versão nova para escrever.',
+      sanctioned: 'Você não pode escrever agora. Veja suas punições no seu Perfil.',
+      slowDown: 'Espere um pouco antes de enviar de novo.',
+      placeholder: 'Escreva para a Comunidade',
+      publish: 'Publicar',
+      feed: 'Feed da Comunidade',
+      empty: 'Nada no Feed ainda. Comece a conversa!',
+      more: 'Ver mais',
+      pinned: 'Fixado',
+      onlyYou: 'Só você vê',
+      team: 'Equipe',
+      unknownAuthor: 'Torcedor',
+      likeLabel: 'Curtir, {n} curtidas',
+      comments: '{n} comentários',
+      commentPlaceholder: 'Escreva um comentário',
+      comment: 'Comentar',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denúncia',
+      reportSent: 'Denúncia enviada. A moderação vai olhar.',
+      reportError: 'Não deu para enviar a denúncia. Tente de novo.',
+      hide: 'Esconder',
+      hidden: 'Escondido. A moderação vê o que foi feito.',
+      mute: 'Silenciar',
+      muteFor: 'Silenciar por',
+      minutes: '{n} min',
+      muted: 'Silenciado por {n} min nesta Comunidade.',
+      error: 'Não deu certo agora. Tente de novo.',
+    },
     liveChat: {
       title: 'Chat do jogo',
       log: 'Mensagens do chat',
@@ -3416,6 +3660,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar o chat',
       hidden: 'Chat escondido.',
       pinned: 'Fixada',
+      sponsoredBy: 'Patrocínio',
+      sponsorMessage: 'Mensagem do patrocinador',
+      host: 'Anfitrião',
       onlyYou: 'Só você vê esta mensagem',
       report: 'Denunciar',
       reportLabel: 'Denunciar a mensagem de {name}',
@@ -3436,6 +3683,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
+      crowd: 'Muita gente falando: mostrando uma seleção das mensagens.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'A sala abre perto do início do jogo.',
@@ -3458,6 +3706,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'O chat não está disponível agora. As mensagens param de atualizar.',
       siteKey: 'Para participar do chat, o site precisa da chave publicável do site (sem widget).',
+      poll: {
+        label: 'Enquete',
+        manOfMatch: 'Quem foi o craque do jogo?',
+        closed: 'Votação encerrada',
+        votes: '{n} votos',
+        oneVote: '1 voto',
+        yourVote: 'seu voto',
+        voteFor: 'Votar em {option}',
+        result: '{option}: {share}',
+        error: 'Não deu para votar agora. Tente de novo.',
+        alreadyVoted: 'Você já votou nesta enquete.',
+        closedNow: 'A votação desta enquete já fechou.',
+        notAllowed: 'Você não pode votar nesta enquete agora.',
+        voted: 'Voto registrado.',
+      },
     },
   },
   es: {
@@ -3539,6 +3802,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       conference_league: 'Conference League',
       round_of_16: 'Octavos de final',
       round_of_32: 'Dieciseisavos de final',
+      semi_finals: 'Semifinales',
       quarter_finals: 'Cuartos de final',
       knockout_playoff: 'Repechaje de eliminación directa',
       playoff: 'Playoffs',
@@ -3596,6 +3860,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'Después del partido',
       empty: 'El contexto de este partido se publica más cerca del encuentro.',
       aiNote: 'Texto generado con IA a partir de los datos del partido.',
+      race: {
+        title: 'Contexto de la carrera',
+        scenario: 'Antes de la carrera',
+        recap: 'Después de la carrera',
+        empty: 'El contexto de esta carrera se publica más cerca de la largada.',
+        aiNote: 'Texto generado con IA a partir de los datos de la carrera.',
+      },
+      fight: {
+        title: 'Contexto de la pelea',
+        scenario: 'Antes de la pelea',
+        recap: 'Después de la pelea',
+        empty: 'El contexto de esta pelea se publica más cerca del evento.',
+        aiNote: 'Texto generado con IA a partir de los datos de la pelea.',
+      },
     },
     stakes: {
       title: 'Qué está en juego',
@@ -4079,6 +4357,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'Internacional',
       },
     },
+    campaigns: {
+      title: 'Campañas y premios',
+      tabCampaigns: 'Campañas',
+      tabPrizes: 'Mis premios',
+      empty: 'No hay campañas abiertas ahora.',
+      status: { published: 'Abierta', closed: 'Cerrada' },
+      window: 'Del {from} al {to}',
+      from: 'Desde el {from}',
+      year: 'Ranking del año {year}',
+      month: 'Ranking de {month}',
+      rank: '{n}.º puesto',
+      rankRange: 'Del {from}.º al {to}.º puesto',
+      level: 'Al llegar al nivel {n}',
+      step: '{step} de {name}',
+      kinds: {
+        physical: 'Producto',
+        coupon: 'Cupón',
+        ticket: 'Entrada',
+        experience: 'Experiencia',
+        badge: 'Insignia',
+      },
+      quantity: { one: '{n} unidad', other: '{n} unidades' },
+      value: 'Valor de referencia {value}',
+      regulation: 'Ver reglamento',
+      hideRegulation: 'Cerrar reglamento',
+      prizesEmpty: 'Todavía no ganaste premios. Pronosticá y subí en el ranking.',
+      prizeStatus: { awarded: 'Ganado', pending_client: 'Con el organizador', delivered: 'Entregado' },
+      position: '{n}.º puesto',
+      code: 'Código',
+      pendingNote: 'El organizador se comunica con el titular de la cuenta para la entrega.',
+      adultsOnly: 'Los premios son solo para mayores de 18 años. Seguís ganando logros y cartas.',
+      note: 'Participar es gratis: sin compra y sin sorteo. Quien entrega el premio es el organizador.',
+    },
     album: {
       title: 'Álbum de cartas',
       count: '{n} de {total} cartas',
@@ -4139,6 +4450,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       rankingEmpty: 'Nadie sumó puntos en este período todavía.',
       anonymous: 'Hincha',
     },
+    communityFeed: {
+      title: 'Comunidad',
+      notFound: 'Esta página todavía no tiene Comunidad.',
+      members: '{n} miembros',
+      joinHint: 'Únete a la Comunidad para ver el feed y participar.',
+      join: 'Unirme',
+      request: 'Pedir unirme',
+      requested: 'Solicitud enviada. El equipo de la Comunidad responderá.',
+      inviteOnly: 'Esta Comunidad es solo con invitación.',
+      removed: 'Te sacaron de esta Comunidad. Para volver, solo con invitación.',
+      termsTitle: 'Términos de la Comunidad',
+      acceptAndJoin: 'Leí y acepto. Unirme',
+      accept: 'Leí y acepto',
+      readTerms: 'Leer los términos',
+      termsRequired: 'Los términos cambiaron. Acepta la nueva versión para escribir.',
+      sanctioned: 'No puedes escribir ahora. Mira tus sanciones en tu perfil.',
+      slowDown: 'Espera un poco antes de enviar de nuevo.',
+      placeholder: 'Escribe para la Comunidad',
+      publish: 'Publicar',
+      feed: 'Feed de la Comunidad',
+      empty: 'Todavía no hay nada en el feed. ¡Empieza la conversación!',
+      more: 'Ver más',
+      pinned: 'Fijado',
+      onlyYou: 'Solo tú lo ves',
+      team: 'Equipo',
+      unknownAuthor: 'Hincha',
+      likeLabel: 'Me gusta, {n} me gusta',
+      comments: '{n} comentarios',
+      commentPlaceholder: 'Escribe un comentario',
+      comment: 'Comentar',
+      report: 'Denunciar',
+      reportLabel: 'Denunciar a {name}',
+      reportReason: 'Motivo',
+      reportSend: 'Enviar denuncia',
+      reportSent: 'Denuncia enviada. La moderación la revisará.',
+      reportError: 'No se pudo enviar la denuncia. Inténtalo de nuevo.',
+      hide: 'Ocultar',
+      hidden: 'Oculto. La moderación ve lo que se hizo.',
+      mute: 'Silenciar',
+      muteFor: 'Silenciar por',
+      minutes: '{n} min',
+      muted: 'Silenciado por {n} min en esta Comunidad.',
+      error: 'No funcionó ahora. Inténtalo de nuevo.',
+    },
     liveChat: {
       title: 'Chat del partido',
       log: 'Mensajes del chat',
@@ -4149,6 +4504,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Mostrar el chat',
       hidden: 'Chat oculto.',
       pinned: 'Fijado',
+      sponsoredBy: 'Patrocinio',
+      sponsorMessage: 'Mensaje del patrocinador',
+      host: 'Anfitrión',
       onlyYou: 'Solo tú ves este mensaje',
       report: 'Denunciar',
       reportLabel: 'Denunciar el mensaje de {name}',
@@ -4169,6 +4527,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
+      crowd: 'Mucha gente hablando: mostramos una selección de los mensajes.',
       cancelled: 'Anulado',
       states: {
         scheduled: 'La sala abre cerca del inicio del partido.',
@@ -4191,6 +4550,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'El chat no está disponible ahora. Los mensajes dejan de actualizarse.',
       siteKey: 'Para participar del chat, el sitio necesita la clave publicable del sitio (sin widget).',
+      poll: {
+        label: 'Encuesta',
+        manOfMatch: '¿Quién fue la figura del partido?',
+        closed: 'Votación cerrada',
+        votes: '{n} votos',
+        oneVote: '1 voto',
+        yourVote: 'tu voto',
+        voteFor: 'Votar por {option}',
+        result: '{option}: {share}',
+        error: 'No se pudo votar ahora. Inténtalo de nuevo.',
+        alreadyVoted: 'Ya votaste en esta encuesta.',
+        closedNow: 'La votación de esta encuesta ya cerró.',
+        notAllowed: 'No puedes votar en esta encuesta ahora.',
+        voted: 'Voto registrado.',
+      },
     },
   },
   en: {
@@ -4272,6 +4646,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       conference_league: 'Conference League',
       round_of_16: 'Round of 16',
       round_of_32: 'Round of 32',
+      semi_finals: 'Semi-finals',
       quarter_finals: 'Quarter-finals',
       knockout_playoff: 'Knockout play-offs',
       playoff: 'Play-offs',
@@ -4329,6 +4704,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       recap: 'After the match',
       empty: 'The context for this match is published closer to kick-off.',
       aiNote: 'Text generated with AI from the match data.',
+      race: {
+        title: 'Race context',
+        scenario: 'Before the race',
+        recap: 'After the race',
+        empty: 'The context for this race is published closer to the start.',
+        aiNote: 'Text generated with AI from the race data.',
+      },
+      fight: {
+        title: 'Fight context',
+        scenario: 'Before the fight',
+        recap: 'After the fight',
+        empty: 'The context for this fight is published closer to the event.',
+        aiNote: 'Text generated with AI from the fight data.',
+      },
     },
     stakes: {
       title: "What's at stake",
@@ -4799,6 +5188,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         international: 'International',
       },
     },
+    campaigns: {
+      title: 'Campaigns and prizes',
+      tabCampaigns: 'Campaigns',
+      tabPrizes: 'My prizes',
+      empty: 'No open campaigns right now.',
+      status: { published: 'Open', closed: 'Closed' },
+      window: 'From {from} to {to}',
+      from: 'From {from}',
+      year: '{year} leaderboard',
+      month: '{month} leaderboard',
+      rank: '{n}{ord} place',
+      rankRange: '{from}{ordFrom} to {to}{ordTo} place',
+      level: 'On reaching Level {n}',
+      step: '{step} in {name}',
+      kinds: {
+        physical: 'Product',
+        coupon: 'Coupon',
+        ticket: 'Ticket',
+        experience: 'Experience',
+        badge: 'Badge',
+      },
+      quantity: { one: '{n} unit', other: '{n} units' },
+      value: 'Reference value {value}',
+      regulation: 'Official rules',
+      hideRegulation: 'Close rules',
+      prizesEmpty: "You haven't won any prizes yet. Make predictions and climb the leaderboard.",
+      prizeStatus: { awarded: 'Won', pending_client: 'With the organizer', delivered: 'Delivered' },
+      position: '{n}{ord} place',
+      code: 'Code',
+      pendingNote: 'The organizer will contact the account holder to deliver it.',
+      adultsOnly: 'Prizes are for adults (18+) only. You still earn achievements and cards.',
+      note: 'Taking part is free: no purchase and no draw. The organizer delivers the prize.',
+    },
     album: {
       title: 'Card album',
       count: '{n} of {total} cards',
@@ -4865,6 +5287,50 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       rankingEmpty: 'Nobody has scored in this period yet.',
       anonymous: 'Fan',
     },
+    communityFeed: {
+      title: 'Community',
+      notFound: 'This page has no Community yet.',
+      members: '{n} members',
+      joinHint: 'Join the Community to see the feed and take part.',
+      join: 'Join',
+      request: 'Ask to join',
+      requested: 'Request sent. The Community team will reply.',
+      inviteOnly: 'This Community is invite-only.',
+      removed: 'You were removed from this Community. You can only come back with an invite.',
+      termsTitle: 'Community terms',
+      acceptAndJoin: 'I have read and accept. Join',
+      accept: 'I have read and accept',
+      readTerms: 'Read the terms',
+      termsRequired: 'The terms changed. Accept the new version to write.',
+      sanctioned: 'You cannot write right now. See your sanctions in your profile.',
+      slowDown: 'Wait a moment before sending again.',
+      placeholder: 'Write to the Community',
+      publish: 'Post',
+      feed: 'Community feed',
+      empty: 'Nothing in the feed yet. Start the conversation!',
+      more: 'Show more',
+      pinned: 'Pinned',
+      onlyYou: 'Only you can see this',
+      team: 'Team',
+      unknownAuthor: 'Fan',
+      likeLabel: 'Like, {n} likes',
+      comments: '{n} comments',
+      commentPlaceholder: 'Write a comment',
+      comment: 'Comment',
+      report: 'Report',
+      reportLabel: 'Report {name}',
+      reportReason: 'Reason',
+      reportSend: 'Send report',
+      reportSent: 'Report sent. Moderation will take a look.',
+      reportError: 'Could not send the report. Try again.',
+      hide: 'Hide',
+      hidden: 'Hidden. Moderation can see what was done.',
+      mute: 'Mute',
+      muteFor: 'Mute for',
+      minutes: '{n} min',
+      muted: 'Muted for {n} min in this Community.',
+      error: 'That did not work. Try again.',
+    },
     liveChat: {
       title: 'Match chat',
       log: 'Chat messages',
@@ -4875,6 +5341,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       show: 'Show the chat',
       hidden: 'Chat hidden.',
       pinned: 'Pinned',
+      sponsoredBy: 'Sponsored by',
+      sponsorMessage: 'Sponsor message',
+      host: 'Host',
       onlyYou: 'Only you can see this message',
       report: 'Report',
       reportLabel: 'Report the message from {name}',
@@ -4895,6 +5364,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
+      crowd: 'Lots of people talking: showing a selection of messages.',
       cancelled: 'Disallowed',
       states: {
         scheduled: 'The room opens close to kickoff.',
@@ -4917,6 +5387,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       reactionCount: '{reaction}, {n}',
       unavailable: 'The chat is not available right now. Messages stop updating.',
       siteKey: "To join the chat, the site needs the site's publishable key (not a widget key).",
+      poll: {
+        label: 'Poll',
+        manOfMatch: 'Who was the player of the match?',
+        closed: 'Voting closed',
+        votes: '{n} votes',
+        oneVote: '1 vote',
+        yourVote: 'your vote',
+        voteFor: 'Vote for {option}',
+        result: '{option}: {share}',
+        error: "Couldn't vote right now. Try again.",
+        alreadyVoted: 'You already voted in this poll.',
+        closedNow: 'Voting on this poll has already closed.',
+        notAllowed: "You can't vote in this poll right now.",
+        voted: 'Vote counted.',
+      },
     },
   },
 };
@@ -4994,6 +5479,25 @@ export function sidesOf(event: Pick<GsEvent, 'participants'>): {
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   return { home, away };
+}
+
+/** Palavras do contexto de IA: título, as duas abas, o vazio e a nota de IA. */
+export interface ContextWords {
+  title: string;
+  scenario: string;
+  recap: string;
+  empty: string;
+  aiNote: string;
+}
+
+/** As palavras do contexto de IA no esporte do evento: corrida na F1, luta no MMA, jogo nos demais. */
+export function contextTexts(
+  context: WidgetTexts['context'],
+  sport: string | null | undefined,
+): ContextWords {
+  if (sport === 'formula-1') return context.race;
+  if (sport === 'mma') return context.fight;
+  return context;
 }
 
 /** Minuto do jogo como o torcedor lê: 45+2'. */
@@ -5523,6 +6027,8 @@ export interface GsChatMessage {
   body: string;
   author: { profile_id: string; nickname: string | null; avatar_url: string | null };
   created_at: string;
+  /** Só no stream: a equipe devolveu ao ar depois (#1705); `created_at` segue a hora do envio. */
+  released?: true;
 }
 
 /** Diretrizes do chat (#957): o torcedor aceita antes da primeira mensagem. */
@@ -5553,6 +6059,25 @@ export interface GsChatGameMessage {
   updated_at: string;
 }
 
+/** Patrocínio da sala (#985): `GET /v1/chat/rooms/{jogo}/sponsor` (ou `/sponsor/me`). */
+export interface GsChatSponsor {
+  scope: 'room' | 'competition' | 'tenant';
+  sponsor: {
+    id: string;
+    name: string;
+    link_url: string | null;
+    logo_light_url: string | null;
+    logo_dark_url: string | null;
+  };
+  pinned_text: string | null;
+  brand_color: string | null;
+}
+
+/** Cor da marca só no formato `#rrggbb` (nada de CSS vindo da rede). */
+export function chatSponsorColor(color: string | null | undefined): string | null {
+  return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null;
+}
+
 /** `GET /v1/chat/rooms/{jogo}`. */
 export interface GsChatRoom {
   room_id: string | null;
@@ -5565,6 +6090,78 @@ export interface GsChatRoom {
   pinned?: GsChatMessage | null;
   reactions: Partial<Record<GsChatReaction, number>>;
   game_messages: GsChatGameMessage[];
+  /** Destaques do anfitrião (#968), do mais novo ao mais antigo. */
+  highlights?: GsChatHighlight[];
+  /** Feed cacheável da sala (#978): leitor sem login e TV releem por ele em vez do stream. */
+  feed_url?: string;
+}
+
+/** Um lote do feed cacheável (#978): `id` = `<época>-<lote>`, o mesmo do evento `chat.batch`. */
+export interface GsChatFeedBatch {
+  id: string;
+  crowd?: boolean;
+  omitted?: number;
+  messages: GsChatMessage[];
+}
+
+export interface GsChatFeed {
+  fixture_id: string;
+  state: GsChatRoomState;
+  batches: GsChatFeedBatch[];
+  /** Tiradas do ar entre as mais novas da sala: saem da tela (o `chat.removed` do stream). */
+  removed?: string[];
+  /** Enquetes da sala, sem o voto de ninguém: a lista troca (o `chat.polls` do stream). */
+  polls?: GsChatPoll[];
+  /** Destaques do anfitrião (#968): a lista troca (o `chat.highlights` do stream). */
+  highlights?: GsChatHighlight[];
+  reactions: Partial<Record<GsChatReaction, number>>;
+  game_messages: GsChatGameMessage[];
+}
+
+/** Destaque do anfitrião da sala (#968): recado da equipe do cliente, com o selo e o nome da marca. */
+export interface GsChatHighlight {
+  id: string;
+  body: string;
+  host_label: string;
+  minute: number | null;
+  created_at: string;
+}
+
+/** Onde o leitor do feed está: época e último lote aplicado. */
+export interface ChatFeedCursor {
+  epoch: string;
+  id: number;
+}
+
+/** Cursor `época-id` (o mesmo do `Last-Event-ID` do stream), ou null. */
+export function feedCursor(id: string): ChatFeedCursor | null {
+  const m = /^(\d{1,16})-(\d{1,12})$/.exec(id);
+  return m ? { epoch: m[1]!, id: Number(m[2]) } : null;
+}
+
+/**
+ * Os lotes do feed que o leitor ainda não viu, em ordem. `reread` quando não dá para emendar: a época mudou (a
+ * numeração recomeçou) ou falta lote entre o último visto e o primeiro do feed (o leitor ficou para trás mais que a
+ * janela do feed); aí o widget relê a sala e aplica tudo o que veio (a junção descarta repetidas).
+ */
+export function chatFeedStep(
+  last: ChatFeedCursor | null,
+  batches: readonly GsChatFeedBatch[],
+): { apply: GsChatFeedBatch[]; reread: boolean; last: ChatFeedCursor | null } {
+  const parsed = batches
+    .map((b) => ({ b, c: feedCursor(b.id) }))
+    .filter((x): x is { b: GsChatFeedBatch; c: ChatFeedCursor } => x.c !== null)
+    .sort((x, y) => x.c.id - y.c.id);
+  const newest = parsed.at(-1)?.c ?? null;
+  if (!newest) return { apply: [], reread: false, last };
+  if (!last) return { apply: parsed.map((x) => x.b), reread: false, last: newest };
+  const sameEpoch = parsed.filter((x) => x.c.epoch === last.epoch);
+  if (newest.epoch !== last.epoch || sameEpoch.length !== parsed.length)
+    return { apply: parsed.map((x) => x.b), reread: true, last: newest };
+  const fresh = parsed.filter((x) => x.c.id > last.id);
+  if (!fresh.length) return { apply: [], reread: false, last: newest.id >= last.id ? newest : last };
+  const reread = fresh[0]!.c.id > last.id + 1;
+  return { apply: fresh.map((x) => x.b), reread, last: newest };
 }
 
 /** Um evento do SSE (`event:`, `data:` e `id:`). */
@@ -5669,6 +6266,77 @@ export function maxReactionTotals(
     if (typeof v === 'number' && v > (out[k] ?? 0)) out[k] = v;
   }
   return out;
+}
+
+/** Enquete da Sala do Jogo (#984), como vem no stream (`chat.polls`, `chat.poll`) e no voto. */
+export interface GsChatPollOption {
+  id: string;
+  label: string | null;
+  person: { id: string; name: string | null } | null;
+  team: { id: string; name: string | null } | null;
+  votes: number;
+  share: number;
+}
+export interface GsChatPoll {
+  id: string;
+  kind: string;
+  question: string | null;
+  open: boolean;
+  closes_at: string | null;
+  total_votes: number;
+  /** No stream vem sempre null (o stream é igual para todos); o voto do torcedor vem na resposta do voto. */
+  my_option_id: string | null;
+  options: GsChatPollOption[];
+  created_at: string;
+}
+
+/** Enquetes guardadas na tela (as mais novas). */
+export const GS_CHAT_POLLS_MAX = 5;
+
+/** Leitura mais velha (outra instância, fora de ordem): fechada não reabre e aberta não perde voto. */
+export function isStaleChatPoll(prev: GsChatPoll | undefined, next: GsChatPoll): boolean {
+  if (!prev) return false;
+  if (!prev.open && next.open) return true;
+  return prev.open === next.open && next.total_votes < prev.total_votes;
+}
+
+/** Junta as enquetes que chegaram, pelo id, da mais nova para a mais velha. A abertura (`snapshot`) troca a lista. */
+export function mergeChatPolls(
+  current: GsChatPoll[],
+  incoming: GsChatPoll[],
+  snapshot = false,
+): GsChatPoll[] {
+  const byId = new Map((snapshot ? [] : current).map((p) => [p.id, p]));
+  for (const p of incoming) {
+    if (!p || typeof p.id !== 'string' || !Array.isArray(p.options)) continue;
+    if (isStaleChatPoll(byId.get(p.id), p)) continue;
+    byId.set(p.id, p);
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, GS_CHAT_POLLS_MAX);
+}
+
+/**
+ * Lista de enquetes do feed (#978): troca a lista (a que saiu da sala some), mas a cópia mais nova de cada enquete
+ * fica (a cópia do feed guardada na borda pode ser mais velha que a que o voto já mostrou).
+ */
+export function replaceChatPolls(current: GsChatPoll[], incoming: GsChatPoll[]): GsChatPoll[] {
+  const ids = new Set(incoming.flatMap((p) => (p && typeof p.id === 'string' ? [p.id] : [])));
+  return mergeChatPolls(
+    current.filter((p) => ids.has(p.id)),
+    incoming,
+  );
+}
+
+/** A enquete que a sala mostra: a aberta mais nova, senão a mais nova (com o resultado). */
+export function currentChatPoll(polls: GsChatPoll[]): GsChatPoll | null {
+  return polls.find((p) => p.open) ?? polls[0] ?? null;
+}
+
+/** Nome da opção: o texto, ou o jogador (craque do jogo), ou o time. */
+export function chatPollOptionLabel(o: GsChatPollOption): string {
+  return o.label ?? o.person?.name ?? o.team?.name ?? '?';
 }
 
 export const FAN_TOKEN_PREFIX = 'gft_';
@@ -6110,4 +6778,116 @@ export function albumTotals(
   );
   const owned = new Set(cards.map((c) => c.card_key).filter((k) => keys.has(k)));
   return { owned: owned.size, total: keys.size };
+}
+
+// ─── Gamificação: Campanhas e Prêmios (#941, #945) ───────────────────────────────────────────────
+
+export type GsPrizeKind = 'physical' | 'coupon' | 'ticket' | 'experience' | 'badge';
+
+/** Um Prêmio de `GET /v1/campaigns`. */
+export interface GsCampaignPrize {
+  id: string;
+  kind: GsPrizeKind;
+  name: GsGameI18n;
+  description: GsGameI18n;
+  unit_value: number | null;
+  trigger: 'rank' | 'level' | 'achievement_step';
+  rank_from: number | null;
+  rank_to: number | null;
+  level: number | null;
+  achievement_id: string | null;
+  step: number | null;
+  /** Unidades por ordem de chegada; `null` = sem fim. */
+  quantity: number | null;
+}
+
+/** Uma Campanha publicada ou encerrada (`GET /v1/campaigns`). */
+export interface GsCampaign {
+  id: string;
+  status: 'published' | 'closed';
+  basis: 'ranking_month' | 'ranking_year' | 'achievements';
+  /** Mês (`AAAA-MM`) ou ano do Ranking. */
+  period: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  title: GsGameI18n;
+  description: GsGameI18n;
+  currency: string;
+  sponsor_id: string | null;
+  prizes: GsCampaignPrize[];
+}
+
+export interface GsCampaigns {
+  program_country: string;
+  /** Fuso do país do programa (IANA): as datas da Campanha valem nele. */
+  time_zone: string;
+  campaigns: GsCampaign[];
+}
+
+/** Um Prêmio do torcedor (`GET /v1/fans/me/prizes`). */
+export interface GsFanPrize {
+  award_id: string;
+  campaign_id: string;
+  campaign_title: GsGameI18n;
+  prize_id: string;
+  kind: GsPrizeKind;
+  name: GsGameI18n;
+  status: 'awarded' | 'pending_client' | 'delivered';
+  position: number | null;
+  awarded_at: string;
+  /** Código do lote; só para Perfil 18+, com o Prêmio atribuído ou entregue. */
+  code: string | null;
+}
+
+/**
+ * Ordem das Campanhas no widget: as abertas primeiro, a que termina antes no topo; depois as encerradas, a mais
+ * recente no topo. `showClosed: false` deixa só as abertas.
+ */
+export function sortCampaigns(
+  campaigns: readonly GsCampaign[],
+  options: { showClosed?: boolean } = {},
+): GsCampaign[] {
+  const { showClosed = true } = options;
+  // sem fim gravado (Ranking do ano ou do mês), o fim do período; sem nada, por último entre as abertas
+  const end = (c: GsCampaign) =>
+    c.ends_at ??
+    (c.period && /^\d{4}$/.test(c.period)
+      ? `${Number(c.period) + 1}-01-01`
+      : c.period && /^\d{4}-\d{2}$/.test(c.period)
+        ? `${c.period}-32`
+        : '9999');
+  const open = campaigns.filter((c) => c.status === 'published').sort((a, b) => end(a).localeCompare(end(b)));
+  const closed = showClosed
+    ? campaigns.filter((c) => c.status === 'closed').sort((a, b) => end(b).localeCompare(end(a)))
+    : [];
+  return [...open, ...closed];
+}
+
+/** Sufixo ordinal em inglês (1st, 2nd, 3rd, 4th, 11th...). */
+export function englishOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  return n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+}
+
+/** Quando o Prêmio sai, no idioma do widget ("1º lugar", "2º ao 5º lugar", "Ouro de Palpiteiro"). */
+export function prizeWhen(
+  prize: GsCampaignPrize,
+  texts: Pick<WidgetTexts, 'campaigns' | 'achievements'>,
+  achievementName: string,
+): string {
+  const T = texts.campaigns;
+  if (prize.trigger === 'rank') {
+    const from = prize.rank_from ?? 1;
+    const to = prize.rank_to ?? from;
+    return from === to
+      ? fillText(T.rank, { n: from, ord: englishOrdinal(from) })
+      : fillText(T.rankRange, { from, to, ordFrom: englishOrdinal(from), ordTo: englishOrdinal(to) });
+  }
+  if (prize.trigger === 'level') return fillText(T.level, { n: prize.level ?? 1 });
+  const metal = stepName(prize.step ?? 1);
+  return fillText(T.step, {
+    step: metal ? texts.achievements.steps[metal] : String(prize.step ?? 1),
+    name: achievementName || (prize.achievement_id ?? ''),
+  });
 }

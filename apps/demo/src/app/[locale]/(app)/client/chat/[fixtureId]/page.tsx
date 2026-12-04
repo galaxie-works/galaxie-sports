@@ -6,18 +6,28 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ChatRoomPanel, type RoomPermissions } from '@/components/chat/chat-room-panel';
+import { RoomHighlightsPanel } from '@/components/chat/room-highlights-panel';
+import { RoomPollsPanel } from '@/components/chat/room-polls-panel';
+import { RoomReportPanel } from '@/components/chat/room-report';
+import { ChatSponsorshipPanel } from '@/components/chat/chat-sponsorship-panel';
 import { ClientArea } from '@/components/client/client-area';
 import { EmptyState } from '@/components/app-shell/empty-state';
-import { loadChatRoom, loadRoomMessages } from '@/lib/chat/panel-data';
+import { loadChatRoom, loadRoomMessages, loadRoomReportData, loadRoomStats } from '@/lib/chat/panel-data';
+import { roomCosmosHostAction, roomHighlightsAction } from '@/lib/chat/room-highlights';
+import { roomPollsAction } from '@/lib/chat/room-polls';
+import { buildRoomReport } from '@/lib/chat/room-report';
+import { RoomStatsSummary } from '@/components/chat/room-stats-summary';
 import {
   AUTHOR_ACTION_RULE,
   MUTE_MINUTES,
   ROOM_ACTION_RULE,
+  ROOM_HOST_RULE,
   SUSPEND_DAYS,
   roomTitle,
 } from '@/lib/chat/panel-utils';
+import { chatSponsorOptions, listChatSponsorships } from '@/lib/chat/sponsorship';
 import { allowed } from '@/lib/client/permissions';
-import { getT, getTimeZone } from '@/lib/i18n/server';
+import { getFormatters, getLocale, getT, getTimeZone } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -27,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Room({ fixtureId }: { fixtureId: string }) {
-  const [t, timeZone] = await Promise.all([getT(), getTimeZone()]);
+  const [t, timeZone, f, locale] = await Promise.all([getT(), getTimeZone(), getFormatters(), getLocale()]);
   const T = t.chatPanel;
   return (
     <ClientArea section="chat">
@@ -35,11 +45,45 @@ async function Room({ fixtureId }: { fixtureId: string }) {
         const place = { room: fixtureId };
         if (!UUID.test(fixtureId) || !allowed(ctx, 'moderation.queue.view', place).ok)
           return <EmptyState title={t.client.tenant.denyTitle} description={t.client.tenant.denyBody} />;
-        const room = await loadChatRoom(ctx.tenant.id, fixtureId);
-        const messages = room ? await loadRoomMessages(ctx.tenant.id, room.roomId) : [];
+        const [room, stats] = await Promise.all([
+          loadChatRoom(ctx.tenant.id, fixtureId),
+          loadRoomStats(ctx.tenant.id, fixtureId),
+        ]);
+        // o relatório e as enquetes não derrubam a sala: se a leitura falhar, a sala aparece sem eles
+        const [messages, reportData, polls, highlights, cosmos] = await Promise.all([
+          room ? loadRoomMessages(ctx.tenant.id, room.roomId) : [],
+          room
+            ? loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId, allowed(ctx, 'cosmos.view').ok).catch(
+                (err: unknown) => {
+                  console.error('[chat] relatório da sala indisponível', err);
+                  return null;
+                },
+              )
+            : null,
+          // enquetes da sala (#984)
+          roomPollsAction(fixtureId).catch(() => null),
+          // destaques do anfitrião (#968)
+          roomHighlightsAction(fixtureId).catch(() => null),
+          // a Cosmos como anfitriã nesta sala (#1828)
+          roomCosmosHostAction(fixtureId).catch(() => null),
+        ]);
+        const title = room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`;
+        // patrocínio só desta sala (#985): cadastro do cliente, como os patrocinadores
+        const sponsorship = allowed(ctx, 'settings.manage').ok
+          ? await Promise.all([
+              listChatSponsorships(ctx.tenant.id, locale, fixtureId),
+              chatSponsorOptions(ctx.tenant.id),
+            ]).catch((err: unknown) => {
+              // como o relatório e as enquetes, o patrocínio não derruba a sala
+              console.error('[chat] patrocínio da sala indisponível', err);
+              return null;
+            })
+          : null;
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>
           MUTE_MINUTES.filter((m) => allowed(ctx, rule, { ...place, durationSec: m * 60 }).ok);
+        // conduzir a sala como anfitrião (#968): destaques e enquetes, por cargo
+        const host = allowed(ctx, ROOM_HOST_RULE, place).ok;
         const can: RoomPermissions = {
           hide: allowed(ctx, 'moderation.hide', place).ok,
           pin: allowed(ctx, 'moderation.pin', place).ok,
@@ -60,15 +104,46 @@ async function Room({ fixtureId }: { fixtureId: string }) {
                 {T.room.queue}
               </Link>
             </div>
+            {stats ? <RoomStatsSummary stats={stats} locale={locale} timeZone={timeZone} t={t} /> : null}
             <ChatRoomPanel
               fixtureId={fixtureId}
-              title={room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`}
+              title={title}
               state={room?.state ?? null}
               slowModeSeconds={room?.slowModeSeconds ?? null}
               initial={messages}
               can={can}
               timeZone={timeZone}
             />
+            {highlights ? (
+              <RoomHighlightsPanel
+                fixtureId={fixtureId}
+                initial={highlights}
+                canHost={host}
+                timeZone={timeZone}
+                cosmos={cosmos}
+              />
+            ) : null}
+            {polls ? (
+              <RoomPollsPanel fixtureId={fixtureId} initial={polls} canLaunch={host} timeZone={timeZone} />
+            ) : null}
+            {/* relatório de fim de jogo (#981): motivos, reincidentes, picos colados num lance e gasto da Cosmos */}
+            {reportData ? (
+              <RoomReportPanel
+                report={buildRoomReport(reportData)}
+                T={T.report}
+                unknown={T.room.author.unknown}
+                f={f}
+              />
+            ) : null}
+            {sponsorship ? (
+              <ChatSponsorshipPanel
+                items={sponsorship[0]}
+                sponsors={sponsorship[1]}
+                competitions={[]}
+                room={{ eventId: fixtureId, title }}
+                timeZone={timeZone}
+              />
+            ) : null}
           </>
         );
       }}

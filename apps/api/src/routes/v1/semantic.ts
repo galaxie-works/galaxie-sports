@@ -1,3 +1,5 @@
+import { competitionScope } from '../../data-coverage/scope.js';
+import { competitionsCond } from '../../events/queries.js';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -63,7 +65,7 @@ import {
   hintLocales,
   pickList,
   pickText,
-  resolveLocale,
+  requestLocale,
 } from '../../i18n.js';
 import { teamLogoId } from '../../assets/custom-logos.js';
 import { assetUrl, parseInput, UUID_RE } from '../../util.js';
@@ -248,7 +250,7 @@ async function profilesBySlug(db: Database, slugs: string[]): Promise<Map<string
 }
 
 function localeOf(request: FastifyRequest, query: { locale?: SupportedLocale | undefined }) {
-  return resolveLocale(query.locale, request.headers['accept-language']);
+  return requestLocale(request, query.locale);
 }
 
 /** Item existe, mas abaixo do status editorial mínimo: 404 com o motivo. */
@@ -301,6 +303,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const min = effectiveMinReview(ctx, query.min_review_status);
+    const covered = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
@@ -325,6 +328,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           .where(
             and(
               sql`${event.derbyId} is not null`,
+              // cobertura por pacotes (#1763)
+              covered ? competitionsCond(covered) : undefined,
               // o clássico em andamento continua na lista até o apito final (o widget mostra o selo ao vivo)
               or(
                 gte(event.startsAt, now),

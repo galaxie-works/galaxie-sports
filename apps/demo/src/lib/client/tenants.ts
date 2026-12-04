@@ -144,6 +144,8 @@ export interface EngageModuleInfo {
   module: EngageModule;
   limits: EngageLimit[];
   usage: Partial<Record<ModuleUsageMetric, number>>;
+  /** Chat ao vivo (#987): salas do mês em que a faixa estourou e entradas que ficaram só leitura. */
+  overflow?: { rooms: number; connections: number };
 }
 
 /** Módulos de engajamento contratados, com faixas e uso do mês corrente (UTC). Vazio = nenhum contratado. */
@@ -153,7 +155,8 @@ export async function getEngageModules(
   const modules = ENGAGE_MODULES.filter((m) => tenant.modules.includes(m));
   if (!modules.length || !isUuid(tenant.id)) return [];
   const month = `${new Date().toISOString().slice(0, 7)}-01`;
-  const [saved, usage] = await Promise.all([
+  const monthStart = `${month}T00:00:00Z`;
+  const [saved, usage, overflow] = await Promise.all([
     rows<{ key: string; value: number }>(
       `select key, value from api.tenant_module_limit where tenant_id = $1`,
       [tenant.id],
@@ -162,6 +165,15 @@ export async function getEngageModules(
       `select module, metric, value::text from api.module_usage_monthly where tenant_id = $1 and month = $2::date`,
       [tenant.id, month],
     ),
+    modules.includes('live_chat')
+      ? rows<{ rooms: string; connections: string }>(
+          `select count(*)::text as rooms, coalesce(sum(overflow_connections), 0)::text as connections
+             from chat.room_stats
+            where tenant_id = $1 and first_overflow_at >= $2::timestamptz
+              and first_overflow_at < $2::timestamptz + interval '1 month'`,
+          [tenant.id, monthStart],
+        )
+      : Promise.resolve([]),
   ]);
   const byKey = new Map(saved.map((r) => [r.key, r.value]));
   const defs = moduleLimits();
@@ -175,5 +187,8 @@ export async function getEngageModules(
     usage: Object.fromEntries(
       usage.filter((u) => u.module === module).map((u) => [u.metric, Number(u.value)]),
     ) as EngageModuleInfo['usage'],
+    ...(module === 'live_chat' && overflow[0]
+      ? { overflow: { rooms: Number(overflow[0].rooms), connections: Number(overflow[0].connections) } }
+      : {}),
   }));
 }

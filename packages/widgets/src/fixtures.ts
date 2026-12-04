@@ -1,5 +1,6 @@
 // Dados de exemplo para o preview do Builder e para os testes. Os objetos seguem os contratos completos
 // da API (@galaxie/contracts): se um contrato mudar, o typecheck daqui acusa.
+import { COMMUNITY_PREVIEW_ID, communityPreviewBody } from './fixtures-community.js';
 import { channelGuidePreviewBody } from './fixtures-channel-guide.js';
 import { shopPreviewBody } from './fixtures-shop.js';
 import { gamePreviewBody } from './fixtures-game.js';
@@ -66,6 +67,8 @@ export const PREVIEW_IDS = {
   /** Grade nos canais: o id de um widget de exemplo (a prévia responde a qualquer id). */
   channelGuideWidget: '0199a5c0-0000-7000-8000-0000000000e1',
   shopWidget: '0199a5c0-0000-7000-8000-0000000000e2',
+  /** Comunidade do Clube Aurora (#939). */
+  community: COMMUNITY_PREVIEW_ID,
 } as const;
 
 const COMPETITION_ID = '0199a5c0-0000-7000-8000-0000000000c1';
@@ -260,7 +263,10 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   const f = footballFixtures(now);
   if (sport === 'football') return f;
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
-  const events = f.events.map((e, i) => sportifyEvent(e, sport, i));
+  const events = f.events.map((e, i) => {
+    const sportified = sportifyEvent(e, sport, i);
+    return e.id === PREVIEW_IDS.scheduledEvent ? leagueStakes(sportified) : sportified;
+  });
   const live = events[0]!;
   return {
     ...f,
@@ -273,6 +279,79 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
       events: f.h2h.events.map((e, i) => sportifyEvent(e, sport, i)),
     },
     teamEvents: f.teamEvents.map((e, i) => (e.id === live.id ? live : sportifyEvent(e, sport, i))),
+    contexts: { ...f.contexts, ...leagueContexts(now) },
+  };
+}
+
+/**
+ * Fora do futebol (#1790): o jogo mais tarde fala em playoffs e mando de quadra, sem G-4, Z-4 nem
+ * rebaixamento, que não existem na NBA, na NHL e na maioria das ligas dos outros coletivos.
+ */
+function leagueStakes<E extends GsEvent>(event: E): E {
+  const [home, away] = event.participants;
+  return {
+    ...event,
+    participants: [
+      {
+        ...home!,
+        fan_tags: [
+          { code: 'in_title_race', priority: 15, text: { 'pt-BR': 'Na briga pela liderança' } },
+          { code: 'can_reach_playoffs', priority: 40, text: { 'pt-BR': 'De olho no mando nos playoffs' } },
+        ],
+      },
+      {
+        ...away!,
+        fan_tags: [{ code: 'playoff_race', priority: 20, text: { 'pt-BR': 'Na briga pelos playoffs' } }],
+      },
+    ],
+    stakes: [
+      stake('home', TEAMS.serra.id, 'win_takes_lead', 'Com vitória, assume a liderança'),
+      stake('home', TEAMS.serra.id, 'unbeaten_home', 'Invicto em casa há 8 jogos'),
+      stake(
+        'away',
+        TEAMS.litoral.id,
+        'needs_win_playoffs',
+        'Precisa vencer para entrar na zona dos playoffs',
+      ),
+      stake('both', null, 'derby_bragging', 'Vale a melhor campanha no clássico do ano'),
+    ],
+  };
+}
+
+/** Cenário e resumo dos três jogos de exemplo sem empate, pênaltis nem rebaixamento (#1790). */
+function leagueContexts(now: Date): Record<string, EventContext> {
+  const ctx = (event_id: string, data: EventContext['data']): EventContext => ({
+    event_id,
+    locale: 'pt-BR',
+    data,
+  });
+  return {
+    [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
+      contextText(
+        'scenario',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul para abrir vantagem na briga pelo mando nos playoffs. O Estrela venceu os últimos cinco jogos e chega embalado.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.scheduledEvent]: ctx(PREVIEW_IDS.scheduledEvent, [
+      contextText(
+        'scenario',
+        'O Atlético Serra assume a liderança se vencer o clássico e o Aurora perder. Do outro lado, o União Litoral precisa da vitória para entrar na zona dos playoffs: perdeu três dos últimos quatro jogos fora de casa.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.finishedEvent]: ctx(PREVIEW_IDS.finishedEvent, [
+      contextText(
+        'scenario',
+        'Real Planalto e Sporting Vale decidem a vaga na final em jogo único. Quem vencer avança.',
+        new Date(now.getTime() - 6 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'O Real Planalto está na final. Num jogo equilibrado, com o Vale perto da virada no fim, o Planalto segurou a vantagem e garantiu a vaga.',
+        now,
+      ),
+    ]),
   };
 }
 
@@ -549,6 +628,31 @@ function previewContexts(now: Date): Record<string, EventContext> {
       contextText(
         'recap',
         'O Real Planalto está na final. Depois de um 0 a 0 truncado, com o Vale mais perigoso no segundo tempo, o goleiro do Planalto defendeu duas cobranças e garantiu a vitória por 4 a 3 nos pênaltis.',
+        now,
+      ),
+    ]),
+    // F1 e MMA (#1493): a corrida e a luta principal de exemplo, encerradas ontem
+    [PREVIEW_IDS.raceEvent]: ctx(PREVIEW_IDS.raceEvent, [
+      contextText(
+        'scenario',
+        'Lucas Andrade larga na frente no GP Exemplo e chega como líder do campeonato. A Equipe Aurora venceu duas das três últimas corridas.',
+        new Date(now.getTime() - 30 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'Lucas Andrade venceu o GP Exemplo de ponta a ponta, 3,4 segundos à frente do segundo colocado, e aumentou a vantagem na liderança do campeonato.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.fightEvent]: ctx(PREVIEW_IDS.fightEvent, [
+      contextText(
+        'scenario',
+        'Caio Ribeiro e Diego Navarro fazem a luta principal da Liga Exemplo 50, no peso-leve. Os dois chegam de vitória por nocaute na última luta.',
+        new Date(now.getTime() - 30 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'Caio Ribeiro venceu Diego Navarro por nocaute técnico no segundo round, aos 3:41, e soma a terceira vitória seguida no peso-leve.',
         now,
       ),
     ]),
@@ -845,6 +949,8 @@ function samplePreviewFetch(options: { now?: Date; sport?: string }): typeof fet
     // estante de Conquistas e Ranking (#919): só com o token de exemplo (PREVIEW_FAN_TOKEN)
     const game = gamePreviewBody(url, init);
     if (game) return json(game);
+    const community = communityPreviewBody(url, now, init);
+    if (community) return json(community);
     const racing = createRacingFixtures(now);
     const fights = createFightFixtures(now);
     const id = (re: RegExp) => {

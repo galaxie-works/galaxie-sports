@@ -188,6 +188,12 @@ function defaultProps(
     case 'fan_achievements':
     case 'fan_cards':
       return pick(['sport']);
+    // a Comunidade da Âncora da página
+    case 'community_feed':
+      return pick(['teamId', 'competitionId', 'personId', 'sport']);
+    // Campanhas e Prêmios: do programa do torcedor, sem entidade da página
+    case 'fan_campaigns':
+      return pick([]);
   }
 }
 

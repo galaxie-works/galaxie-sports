@@ -59,7 +59,7 @@ const LEGACY_IDS = new Set([
 const HIT_BONUS = [20, 40, 80, 150, 300];
 const MOMENT_STEP_BONUS = [10, 20, 40, 75, 150];
 const MOMENT_SINGLE_BONUS = { common: 10, special: 25, rare: 60, historic: 120, legendary: 200 };
-const DATA_PREFIXES = ['event.', 'football.detail.', 'race.detail.', 'fight.detail.', 'fan.', 'program.time_zone', 'proposed.'];
+const DATA_PREFIXES = ['event.', 'football.detail.', 'race.detail.', 'race.summary.', 'fight.detail.', 'fight.summary.', 'fan.', 'program.time_zone', 'proposed.'];
 const NEGATIVE_STD =
   'logos, crests, badges, brand names, sponsor marks, readable text, letters, numbers, jersey numbers, recognizable faces, real athletes, real stadiums, club colors, national flags, watermark, blurry, extra limbs, deformed hands';
 const FRAME = {
@@ -79,16 +79,20 @@ const FACTS = {
   'football.var_goal_disallowed': ['team'],
   'football.comeback': ['team', 'from_behind_by'],
   'football.result': ['team', 'side', 'outcome', 'extra_time', 'penalties', 'clean_sheet', 'margin_min', 'total_min', 'scoreless'],
+  'football.team_stat': ['team', 'stat', 'min', 'max', 'outcome', 'clean_sheet'],
+  'football.player_stat': ['team', 'stat', 'min', 'max', 'min_minutes'],
   'game.result': ['team', 'side', 'outcome', 'overtime', 'margin_min', 'margin_max', 'shutout', 'total_min'],
   'game.comeback': ['team', 'trailing_by_min'],
-  'score.result': ['team', 'side', 'outcome', 'overtime', 'shootout', 'margin_min', 'margin_max', 'total_min', 'shutout', 'sets', 'period_sweep'],
+  'score.result': ['team', 'side', 'outcome', 'overtime', 'shootout', 'margin_min', 'margin_max', 'total_min', 'shutout', 'sets', 'period_sweep', 'team_points_min', 'opponent_points_max', 'total_max', 'overtimes_min', 'walk_off'],
+  'score.breakdown': ['team', 'stat', 'min', 'max', 'of'],
   'score.comeback': ['team', 'trailing_by_min', 'at'],
   'score.period': ['team', 'period', 'points_min', 'margin_min', 'shutout'],
   'baseball.no_hitter': ['team'],
-  'race.result': ['position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max'],
-  'fight.result': ['won_type', 'round_max', 'minute_max'],
+  'race.result': ['driver', 'position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max', 'session'],
+  'fight.result': ['fighter', 'won_type', 'round_max', 'minute_max', 'round_min', 'finish', 'last_round', 'scheduled_rounds'],
 };
 const FACT_SPORTS = {
+  'score.breakdown': ['baseball', 'afl'],
   'football.': ['football'],
   'game.': ['football', 'basketball', 'nba', 'american-football', 'baseball', 'hockey', 'volleyball', 'handball', 'rugby', 'afl'],
   'score.': ['basketball', 'nba', 'american-football', 'baseball', 'hockey', 'volleyball', 'handball', 'rugby', 'afl'],
@@ -96,9 +100,17 @@ const FACT_SPORTS = {
   'race.': ['formula-1'],
   'fight.': ['mma'],
 };
-const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday'];
+const WHERE_KEYS = ['sport', 'competition_type', 'stage', 'derby', 'favorite_playing', 'local_hour', 'weekday', 'competition', 'session', 'gender', 'format'];
+// sessões de um fim de semana de corrida (`where.session` e `race.result.session`, #1679 e #1742)
+const RACE_SESSIONS = ['practice', 'qualifying', 'sprint_qualifying', 'sprint', 'race'];
 const COUNT_KEYS = ['competition', 'country', 'sport', 'team', 'stage', 'season', 'month', 'weekday'];
-const COUNT_UNITS = ['round', 'game', 'day', 'prediction'];
+const COUNT_UNITS = ['round', 'game', 'day', 'prediction', 'event'];
+// `stat` por fato (#1284): parcial do placar ou estatística do futebol (football.detail)
+const STATS = {
+  'score.breakdown': ['hits', 'errors', 'goals', 'behinds'],
+  'football.team_stat': ['possession_pct', 'shots_total', 'shots_on_goal', 'shots_off_goal', 'shots_blocked', 'shots_inside_box', 'shots_outside_box', 'xg', 'passes_total', 'passes_accurate', 'pass_accuracy_pct', 'corners', 'fouls', 'offsides', 'yellow_cards', 'red_cards', 'saves'],
+  'football.player_stat': ['rating', 'minutes', 'goals', 'assists', 'saves', 'shots_total', 'shots_on', 'passes_key', 'tackles', 'penalty_saved'],
+};
 
 // termos proibidos (aposta, sorte, compra) e alerta de entidade real; comparação sem acento e sem caixa
 const BET_WORDS = [
@@ -165,7 +177,7 @@ function checkRule(file, id, rule, sport) {
   const { input } = rule;
   if (!['prediction', 'participation', 'moment'].includes(input)) return err(file, `${id}: rule.input inválido "${input}"`);
   const allowedTop = {
-    prediction: ['input', 'kind', 'correct', 'fullHit', 'where', 'count'],
+    prediction: ['input', 'kind', 'correct', 'fullHit', 'predicted', 'where', 'count'],
     participation: ['input', 'action', 'where', 'count'],
     moment: ['input', 'fact', 'params', 'presence', 'where', 'count'],
   }[input];
@@ -174,6 +186,13 @@ function checkRule(file, id, rule, sport) {
     if (rule.kind !== undefined && !['exact_score', 'winner', 'quantity'].includes(rule.kind)) err(file, `${id}: rule.kind inválido`);
     if (rule.correct !== undefined && typeof rule.correct !== 'boolean') err(file, `${id}: rule.correct precisa ser bool`);
     if (rule.fullHit !== undefined && typeof rule.fullHit !== 'boolean') err(file, `${id}: rule.fullHit precisa ser bool`);
+    if (rule.predicted !== undefined) {
+      const p = rule.predicted;
+      const goals = (v) => Number.isInteger(v) && v >= 0 && v <= 99;
+      if (!p || typeof p !== 'object' || Object.keys(p).sort().join() !== 'away,home' || !goals(p.home) || !goals(p.away))
+        err(file, `${id}: rule.predicted precisa de home e away inteiros`);
+      if (rule.kind !== undefined && rule.kind !== 'exact_score') err(file, `${id}: rule.predicted só vale com kind exact_score`);
+    }
   }
   if (input === 'participation' && !['watched', 'poll', 'trivia', 'consumption'].includes(rule.action))
     err(file, `${id}: rule.action inválido "${rule.action}"`);
@@ -182,6 +201,11 @@ function checkRule(file, id, rule, sport) {
     if (!params) err(file, `${id}: rule.fact desconhecido "${rule.fact}"`);
     else {
       for (const k of Object.keys(rule.params ?? {})) if (!params.includes(k)) err(file, `${id}: rule.params.${k} não existe no fato ${rule.fact}`);
+      if (STATS[rule.fact]) {
+        const p = rule.params ?? {};
+        if (!STATS[rule.fact].includes(p.stat)) err(file, `${id}: rule.params.stat inválido para ${rule.fact}`);
+        if (p.min === undefined && p.max === undefined) err(file, `${id}: ${rule.fact} precisa de min ou max`);
+      }
       const prefix = Object.keys(FACT_SPORTS).find((p) => rule.fact.startsWith(p));
       if (prefix && sport && !FACT_SPORTS[prefix].includes(sport)) err(file, `${id}: o fato ${rule.fact} não vale para ${sport}`);
       if (sport === null && !(rule.where && Array.isArray(rule.where.sport))) warn(file, `${id}: momento comum sem where.sport (o fato limita os esportes)`);
@@ -193,6 +217,12 @@ function checkRule(file, id, rule, sport) {
     for (const k of Object.keys(rule.where)) if (!WHERE_KEYS.includes(k)) err(file, `${id}: where.${k} não existe`);
     if (rule.where.sport && !rule.where.sport.every((s) => SPORTS.includes(s))) err(file, `${id}: where.sport com slug desconhecido`);
     if (rule.where.derby !== undefined && rule.where.derby !== true) err(file, `${id}: where.derby só aceita true`);
+    if (rule.where.session !== undefined && !(Array.isArray(rule.where.session) && rule.where.session.length && rule.where.session.every((s) => RACE_SESSIONS.includes(s))))
+      err(file, `${id}: where.session precisa de uma lista de ${RACE_SESSIONS.join(', ')}`);
+    if (rule.where.gender !== undefined && !(Array.isArray(rule.where.gender) && rule.where.gender.length && rule.where.gender.every((g) => ['women', 'men'].includes(g))))
+      err(file, `${id}: where.gender precisa de uma lista de women, men`);
+    if (rule.where.format !== undefined && !(Array.isArray(rule.where.format) && rule.where.format.length && rule.where.format.every((f) => ['sevens', 'fifteens'].includes(f))))
+      err(file, `${id}: where.format precisa de uma lista de sevens, fifteens`);
     if (rule.where.local_hour && !(/^\d\d:\d\d$/.test(rule.where.local_hour.from) && /^\d\d:\d\d$/.test(rule.where.local_hour.to)))
       err(file, `${id}: where.local_hour precisa de from/to HH:MM`);
   }

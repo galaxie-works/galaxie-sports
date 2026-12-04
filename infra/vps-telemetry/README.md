@@ -29,7 +29,7 @@ Domínios (registro A → IP da VPS): `DEMO_DOMAIN` (demo), `API_DOMAIN` (API p�
 - Não tocar nas outras stacks em `/docker/` (nada de editar, parar, `down` ou `pull` nelas).
 - Proibido: `docker system prune`, `docker volume prune`, `docker network prune`, mexer no `ufw`, publicar portas.
 - Segredos só no `.env` da VPS (`chmod 600`), gerados lá com `openssl rand -hex 32`; nunca impressos.
-- Os internos (`FAN_TOKEN_SECRET`, `STREAM_TOKEN_SECRET`, `BETTER_AUTH_SECRET`, `SETTINGS_KEK`, `WEBHOOK_SIGNING_SECRET`) o deploy gera sozinho
+- Os internos (`FAN_TOKEN_SECRET`, `STREAM_TOKEN_SECRET`, `BETTER_AUTH_SECRET`, `SETTINGS_KEK`, `WEBHOOK_SIGNING_SECRET`, `GUARDIAN_CONTACT_KEY`) o deploy gera sozinho
   quando estão vazios ou com o valor de exemplo (`ensure-secrets.sh`); o que já existe nunca muda. O `BETTER_AUTH_SECRET` também
   assina os links dos anexos das sugestões e as referências `u_`/`t_` das issues: gerado no lugar do valor de exemplo,
   isso tudo muda junto com as sessões. `METRICS_TOKEN` só avisa, porque o Prometheus só lê o novo quando o obs sobe de
@@ -67,7 +67,7 @@ O workflow [`docker.yml`](../../.github/workflows/docker.yml) publica no GHCR `a
 
 Imagem cuja entrada não mudou (o hash vai na tag `in-<hash>` e no rótulo `works.galaxie.context-tree`) não é
 reconstruída: ganha as tags novas (como a entrada é calculada: `docs/runbooks/deploy-pelo-github.md` › Imagens
-reaproveitadas). O `.env` da VPS tem uma tag por imagem (`TAG_API`, `TAG_DEMO`, `TAG_INGESTOR`, `TAG_BACKUP`,
+reaproveitadas). O `.env` da VPS tem uma tag por imagem (`TAG_API`, `TAG_DEMO`, `TAG_INGESTOR`, `TAG_COMMUNITY`, `TAG_BACKUP`,
 `TAG_PROMETHEUS`, `TAG_GRAFANA`): o deploy pelo Actions grava nelas o `in-<hash>` de cada imagem e troca só o que mudou;
 à mão, vale o **SHA do commit** em todas. `DEPLOY_SHA` só registra o SHA publicado. Os pacotes são privados: o deploy pelo
 Actions faz `docker login` na VPS com o token do próprio job, num `DOCKER_CONFIG` temporário que sai no fim. A VPS não
@@ -621,6 +621,7 @@ heap (geração nova e o próprio Node):
 | `agents` (448m, `cpus: 0.4`) | scheduler 64 + `AGENTS_MAX_JOBS` 3 × 128, + 4 × 64 | 704 MB se todos enchessem o heap; pico medido 314 |
 | `api` e `site` (512m) | heap 320 + geração nova 3 × 16 + ~50 | ~420 MB |
 | `console` (320m) | heap 224 (`command` do compose) + geração nova 3 × 16 + ~50; sem o cache do explorador e sem o seguidor do change feed | ~322 MB |
+| `community` (320m) | heap 192 (`command` do compose) + geração nova 3 × 16 + ~50; o App da Comunidade (#1780), só páginas e proxy da API | ~290 MB |
 
 O ao vivo saiu do ingestor para o `live` (#535) e o trabalho longo (espelho de assets, carga histórica, acervo,
 backfills) para o `worker` (#542): o ingestor caiu de 1152m para 480m (512m desde o #533). Só de heap, o `live` soma 320 MB; com os 64 MB por
