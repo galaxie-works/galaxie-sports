@@ -15,8 +15,15 @@ vi.mock('@/lib/auth/db', () => ({ pool: { query: (...a: unknown[]) => query(...a
 vi.mock('@/lib/client/session', () => ({ readClientContext: () => readClientContext() }));
 vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: async () => 'pt-BR' }));
 
-const { auditPayload, needsStaffReason, recordStaffAction, StaffReasonError, withStaffAudit } =
-  await import('./staff');
+const {
+  auditPayload,
+  needsStaffReason,
+  recordStaffAction,
+  sectionOfAction,
+  stateBlocksWrite,
+  StaffReasonError,
+  withStaffAudit,
+} = await import('./staff');
 const { encodeStaffReason } = await import('./staff-reason');
 
 const T = '01a16029-0000-7000-8000-000000000001';
@@ -118,6 +125,86 @@ describe('withStaffAudit', () => {
     expect(auditPayload(undefined)).toEqual({});
     expect(auditPayload({ a: 1 })).toEqual({ input: { a: 1 } });
     expect(auditPayload('x'.repeat(5000))).toMatchObject({ truncated: true });
+  });
+});
+
+/** O estado da conta fecha a escrita do cliente como fecha a página (#1704). */
+describe('estado da conta nas ações de escrita', () => {
+  const inState = (state: string, over: Record<string, unknown> = {}) => ({
+    ...client(),
+    tenant: { ...tenant, state },
+    ...over,
+  });
+
+  it('suspensa ou com teste vencido: só Planos e Chaves gravam; a ação nem é chamada', async () => {
+    for (const state of ['suspended', 'trial_expired']) {
+      readClientContext.mockResolvedValue(inState(state));
+      const spy = vi.fn(async () => ({ ok: true }));
+      expect(await withStaffAudit('gamification.fraud.review', spy)()).toEqual({
+        ok: false,
+        error: 'Enquanto a conta está neste estado, só Planos e módulos e Chaves ficam abertos.',
+      });
+      expect(spy).not.toHaveBeenCalled();
+      expect((await withStaffAudit('keys.create', async () => ({ ok: true }))()).ok).toBe(true);
+      expect((await withStaffAudit('plans.subscribe', async () => ({ ok: true }))()).ok).toBe(true);
+    }
+  });
+
+  it('cancelada, recusada, em revisão ou rascunho: nada grava', async () => {
+    for (const state of ['cancelled', 'rejected', 'pending_review', 'draft']) {
+      readClientContext.mockResolvedValue(inState(state));
+      for (const name of [
+        'keys.create',
+        'plans.subscribe',
+        'gamification.campaign.create',
+        'members.invite',
+      ]) {
+        const spy = vi.fn(async () => ({ ok: true }));
+        expect((await withStaffAudit(name, spy)()).ok).toBe(false);
+        expect(spy).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('ativa, em teste ou em atraso: o estado não fecha nada', () => {
+    for (const state of ['active', 'trial', 'past_due'])
+      expect(stateBlocksWrite(inState(state) as never, 'gamification.fraud.review')).toBe(false);
+  });
+
+  it('a equipe Galaxie age em qualquer estado; sem contexto, a própria ação decide', () => {
+    expect(
+      stateBlocksWrite(staff({ tenant: { ...tenant, state: 'cancelled' } }) as never, 'keys.create'),
+    ).toBe(false);
+    expect(stateBlocksWrite(null, 'keys.create')).toBe(false);
+  });
+
+  it('prefixo desconhecido fica fechado quando o estado restringe', () => {
+    expect(sectionOfAction('x.y')).toBeNull();
+    expect(stateBlocksWrite(inState('suspended') as never, 'x.y')).toBe(true);
+  });
+
+  it('cada ação embrulhada no código cai numa área do menu', () => {
+    const SRC = join(__dirname, '..', '..');
+    const names: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+          for (const m of readFileSync(path, 'utf8').matchAll(
+            /withStaffAudit\(\s*'([a-z_]+(?:\.[a-z_]+)+)'/g,
+          ))
+            names.push(m[1]!);
+      }
+    };
+    walk(join(SRC, 'app', '[locale]', '(app)', 'client'));
+    walk(join(SRC, 'lib', 'chat'));
+    expect(names.length).toBeGreaterThan(40);
+    expect(names.filter((n) => sectionOfAction(n) === null)).toEqual([]);
+    expect(sectionOfAction('builder.theme.save')).toBe('themes');
+    expect(sectionOfAction('builder.widget.save')).toBe('builder');
+    expect(sectionOfAction('organization.invite')).toBe('members');
+    expect(sectionOfAction('permissions.change')).toBe('members');
   });
 });
 
