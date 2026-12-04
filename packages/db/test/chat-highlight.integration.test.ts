@@ -15,6 +15,7 @@ import {
   postCosmosHighlights,
   postCosmosPolls,
   postRoomHighlight,
+  refreshCosmosHighlights,
   removeCosmosHighlights,
   readRoomHighlight,
   removeRoomHighlight,
@@ -252,6 +253,86 @@ describe('destaques do anfitrião (#968)', () => {
       await settle();
       expect(notices.filter((n) => n.fixtureId === ev && n.removed)).toHaveLength(2);
       expect((await listRoomHighlights(db, on, ev)).map((h) => h.id)).toEqual([staff.id]);
+    });
+
+    it('gol já anulado quando a outra cópia vai publicar: nada de destaque', async () => {
+      const ev = randomUUID();
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12, cancelled: true })})`;
+      expect(await cosmos(ev)).toEqual([]);
+    });
+
+    it('publicar e anular o mesmo lance fazem fila: o destaque não volta depois do VAR', async () => {
+      const ev = randomUUID();
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12 })})`;
+      // a cópia B anula o gol e tenta tirar do ar antes de A confirmar
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      // a cópia A lê o lance (ainda vale), publica e demora no commit
+      const publishing = db.transaction(async (tx) => {
+        await postCosmosHighlights(tx as unknown as Database, {
+          eventId: ev,
+          cosmosKey: 'goal:a:p:12',
+          kind: 'goal',
+          minute: 12,
+          text,
+        });
+        await held;
+      });
+      await settle();
+      await pg`update chat.game_message set data = ${pg.json({ minute: 12, cancelled: true })} where event_id = ${ev}`;
+      const removing = db.transaction((tx) =>
+        removeCosmosHighlights(tx as unknown as Database, { eventId: ev, cosmosKey: 'goal:a:p:12' }),
+      );
+      await settle();
+      release();
+      await publishing;
+      await removing;
+      expect(await listRoomHighlights(db, on, ev)).toEqual([]);
+    });
+
+    it('lance corrigido regrava só o destaque da Cosmos e avisa', async () => {
+      const ev = randomUUID();
+      await cosmos(ev, 'status:finished', 'full_time');
+      await postRoomHighlight(db, {
+        tenantId: on,
+        eventId: ev,
+        body: 'Fim de jogo!',
+        hostLabel: 'Marca',
+        minute: null,
+        by: 'tenant:u1',
+      });
+      await settle();
+      notices.length = 0;
+      const fixed = { 'pt-BR': 'Fim: 2 x 1', es: 'Final: 2 x 1', en: 'Full time: 2 x 1' };
+      const n = await db.transaction((tx) =>
+        refreshCosmosHighlights(tx as unknown as Database, {
+          eventId: ev,
+          cosmosKey: 'status:finished',
+          minute: 90,
+          text: fixed,
+        }),
+      );
+      expect(n).toBe(2);
+      const bodies = (await listRoomHighlights(db, spanish, ev)).map((h) => h.body);
+      expect(bodies).toEqual([fixed.es]);
+      expect((await listRoomHighlights(db, on, ev)).map((h) => h.body).sort()).toEqual(
+        ['Fim de jogo!', fixed['pt-BR']].sort(),
+      );
+      // de novo, igual: nada muda
+      expect(
+        await db.transaction((tx) =>
+          refreshCosmosHighlights(tx as unknown as Database, {
+            eventId: ev,
+            cosmosKey: 'status:finished',
+            minute: 90,
+            text: fixed,
+          }),
+        ),
+      ).toBe(0);
+      await settle();
+      expect(notices.filter((x) => x.fixtureId === ev && !x.removed)).toHaveLength(2);
     });
 
     describe('enquetes nos momentos do jogo', () => {

@@ -8,7 +8,8 @@
  * - **Texto:** a frase pronta do lance (`gameText`, a mesma do lance a lance), no idioma padrão do cliente. Sem IA.
  * - **O humano manda:** a sala em que alguém da equipe publicou destaque ou lançou enquete nos últimos 10 min fica
  *   com ele; a Cosmos volta depois.
- * - **Gol anulado:** o destaque da Cosmos daquele gol sai do ar.
+ * - **Gol anulado:** o destaque da Cosmos daquele gol sai do ar. **Lance corrigido** (placar acertado): o destaque
+ *   dela é regravado. Publicar, regravar e tirar do ar o mesmo lance fazem fila entre as cópias da API.
  * - **Enquetes nos momentos do jogo:** no início, a cada gol que vale e no intervalo, a Cosmos lança uma enquete curta
  *   com frase pronta e os times do jogo (`cosmosMomentPoll`), onde as enquetes automáticas das salas estão ligadas.
  *   Uma da Cosmos aberta por sala de cada vez.
@@ -19,6 +20,7 @@ import {
   participant,
   postCosmosHighlights,
   postCosmosPolls,
+  refreshCosmosHighlights,
   removeCosmosHighlights,
 } from '@galaxie/db';
 import { cosmosMomentPoll, gameText } from '@galaxie/engage';
@@ -50,10 +52,23 @@ export class ChatCosmosHost {
     if (!HOST_KINDS.has(w.kind)) return;
     try {
       if (w.kind === 'goal' && w.data.cancelled === true) {
-        await removeCosmosHighlights(this.db, { eventId: w.eventId, cosmosKey: w.sourceKey });
+        await this.db.transaction((tx) =>
+          removeCosmosHighlights(tx as unknown as Database, { eventId: w.eventId, cosmosKey: w.sourceKey }),
+        );
         return;
       }
-      if (!w.created) return;
+      if (!w.created) {
+        // lance corrigido (placar acertado): o destaque dela acompanha
+        await this.db.transaction((tx) =>
+          refreshCosmosHighlights(tx as unknown as Database, {
+            eventId: w.eventId,
+            cosmosKey: w.sourceKey,
+            minute: w.data.minute,
+            text: gameText({ kind: w.kind, ...w.data }),
+          }),
+        );
+        return;
+      }
       await this.db.transaction((tx) =>
         postCosmosHighlights(tx as unknown as Database, {
           eventId: w.eventId,
