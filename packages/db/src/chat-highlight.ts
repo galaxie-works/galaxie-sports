@@ -447,6 +447,11 @@ export async function closeCosmosPolls(
        set closed_at = now(), closed_by = ${COSMOS_HOST}
      where event_id = ${input.eventId}::uuid and scope = 'room' and auto_kind = ${input.autoKind}
        and created_by = ${COSMOS_HOST} and closed_at is null
+       -- o lance segue anulado agora (o aviso atrasado do VAR não fecha a enquete do gol que voltou)
+       and exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey}
+            and gm.data->>'cancelled' = 'true')
     returning tenant_id, id`);
   const rows = [...result];
   for (const r of rows) await notifyRoomPoll(db, r.tenant_id, r.id);
