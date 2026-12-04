@@ -565,6 +565,33 @@ export const GuardianConsentView = z
           daily_minutes: z.number().int().nullable().meta({
             description: 'Daily usage limit chosen in the panel, in minutes; null = no limit.',
           }),
+          summary: z
+            .object({
+              points: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Points across every program of the client.' }),
+              achievements: z.number().int().min(0).meta({ description: 'Achievement steps earned.' }),
+              predictions_7d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Predictions made in the last 7 days.' }),
+              reports_made_30d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Reports the teen sent in the last 30 days.' }),
+              active_sanctions: z.number().int().min(0).meta({
+                description: 'Moderation sanctions in force now (chat or community restrictions).',
+              }),
+            })
+            .meta({
+              description:
+                "Activity summary for the parent or guardian. Counts only: never message text, reporters' " +
+                'identity or case content.',
+            }),
         })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),

@@ -285,6 +285,8 @@ export interface GuardianPageData {
   expiresAt: Date;
   /** Autorização em vigor dada por este link (#1112): a página vira a de revogar. `null` enquanto o pedido está aberto. */
   granted: {
+    /** O Perfil do adolescente, para o resumo do painel. Nunca sai na resposta. */
+    profileId: string;
     at: Date;
     features: GuardianFeature[];
     /** O que o responsável autorizou no texto aceito: o painel liga e desliga só dentro disso. */
@@ -334,6 +336,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     const active = await activeConsentByToken(db, token);
     if (!active) return { ok: false, reason: 'invalid_link' };
     granted = {
+      profileId: active.profileId,
       at: active.grantedAt,
       features: active.features,
       authorized: active.authorized,

@@ -33,6 +33,14 @@ interface Request {
     /** O que foi autorizado no texto aceito: o painel não passa disso. */
     authorized_features?: Feature[];
     daily_minutes: number | null;
+    /** Resumo da atividade (#1111): só números. Ausente na API antiga. */
+    summary?: {
+      points: number;
+      achievements: number;
+      predictions_7d: number;
+      reports_made_30d: number;
+      active_sanctions: number;
+    };
   } | null;
 }
 
@@ -259,6 +267,32 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
           {fill(t.manage.intro, { client: request.client, date: at })}
         </p>
+        {granted.summary ? (
+          <section className="mt-6 rounded-md border p-4" aria-labelledby={`${id}-summary`}>
+            <h2 id={`${id}-summary`} className="font-semibold">
+              {t.manage.summaryTitle}
+            </h2>
+            <p className="text-muted-foreground mt-1 text-sm">{t.manage.summaryHint}</p>
+            <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+              {(
+                [
+                  [t.manage.points, granted.summary.points],
+                  [t.manage.achievements, granted.summary.achievements],
+                  [t.manage.predictions, granted.summary.predictions_7d],
+                  [t.manage.reports, granted.summary.reports_made_30d],
+                  [t.manage.sanctions, granted.summary.active_sanctions],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {new Intl.NumberFormat(locale).format(value)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
         <p className="text-muted-foreground mt-4 text-sm">{t.manage.onlyAuthorized}</p>
         <ul className="mt-4 flex flex-col gap-4">
           {FEATURES.filter((f) => granted.authorized_features?.includes(f) ?? true).map((f) => (

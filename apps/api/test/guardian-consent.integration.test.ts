@@ -388,6 +388,31 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       features: ['read', 'predict'],
       daily_minutes: 120,
     });
+    // resumo para o responsável: só números
+    expect((await view(secret)).json().data.granted.summary).toEqual({
+      points: 0,
+      achievements: 0,
+      predictions_7d: 0,
+      reports_made_30d: 0,
+      active_sanctions: 0,
+    });
+    const startsAt = new Date(clock - 3_600_000);
+    await sql`insert into fan.wallet (tenant_id, profile_id, program_country, points, balance)
+      values (${t.id}, ${fan.profileId}, 'MX', 40, 40)`;
+    await sql`insert into engage.moderation_sanction
+      (tenant_id, profile_id, level, hidden, scope, reason, decided_by, decided_by_kind, starts_at, ends_at, purge_at)
+      values
+      (${t.id}, ${fan.profileId}, 'mute', false, 'tenant', 'ofensa', 'mod1', 'person', ${startsAt},
+        ${new Date(clock + 86_400_000)}, ${new Date(clock + 90 * 86_400_000)}),
+      (${t.id}, ${fan.profileId}, 'mute', true, 'tenant', 'flood', 'mod1', 'person', ${startsAt},
+        ${new Date(clock + 86_400_000)}, ${new Date(clock + 90 * 86_400_000)}),
+      (${t.id}, ${fan.profileId}, 'mute', false, 'tenant', 'antiga', 'mod1', 'person', ${new Date(clock - 3 * 86_400_000)},
+        ${new Date(clock - 86_400_000)}, ${new Date(clock + 90 * 86_400_000)})`;
+    // o silêncio oculto e a punição que já acabou não aparecem
+    expect((await view(secret)).json().data.granted.summary).toMatchObject({
+      points: 40,
+      active_sanctions: 1,
+    });
 
     // o link não tem prazo: recurso fora do que foi autorizado pede uma autorização nova
     const beyond = await settings({ token: secret, features: ['predict', 'ranking'], dailyMinutes: 60 });

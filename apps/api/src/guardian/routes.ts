@@ -12,6 +12,7 @@
  * da página vem do `.env` (o compose monta a partir do `DEMO_DOMAIN`), nunca do código (#626).
  */
 import type { FastifyInstance } from 'fastify';
+import { guardianSummary } from './summary.js';
 import {
   FanProfileParams,
   GuardianConsentDecideBody,
@@ -293,6 +294,20 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     },
   );
 
+  /** Resumo do painel (#1111), no formato do contrato. */
+  const grantedSummary = async (database: Database, tenantId: string, profileId: string) => {
+    const s = await guardianSummary(database, tenantId, profileId, now());
+    return {
+      summary: {
+        points: s.points,
+        achievements: s.achievements,
+        predictions_7d: s.predictions7d,
+        reports_made_30d: s.reportsMade30d,
+        active_sanctions: s.activeSanctions,
+      },
+    };
+  };
+
   const limitIp = async (ip: string) => {
     const r = await deps.limiter.hit(`guardian:${ip}`, PAGE_PER_MINUTE, 60_000);
     if (!r.allowed) throw problems.rateLimited(Math.ceil(r.resetMs / 1000));
@@ -330,6 +345,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           status: out.page.granted ? 'granted' : 'pending',
           granted: out.page.granted
             ? {
+                ...(await grantedSummary(database, out.page.tenantId, out.page.granted.profileId)),
                 at: out.page.granted.at.toISOString(),
                 features: out.page.granted.features,
                 authorized_features: out.page.granted.authorized,
