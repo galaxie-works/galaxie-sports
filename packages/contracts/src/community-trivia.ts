@@ -145,7 +145,10 @@ export const CommunityTriviaSuggestResult = z
       .number()
       .int()
       .meta({ description: 'Suggestions dropped by the checks (number or answer not in the data, rules).' }),
-    credits: z.number().int().meta({ description: 'Cosmos credits charged for this request.' }),
+    credits: z
+      .number()
+      .nonnegative()
+      .meta({ description: 'Cosmos credits charged for this request (up to 3 decimal places).' }),
   })
   .meta({ id: 'CommunityTriviaSuggestResult' });
 export type CommunityTriviaSuggestResult = z.infer<typeof CommunityTriviaSuggestResult>;
@@ -207,9 +210,9 @@ export const communityTriviaPaths: ZodOpenApiPathsObject = {
       summary: 'Suggest trivia questions with AI (client server)',
       description:
         "Secret key. The Cosmos writes questions about the Community's anchor (team, competition, athlete or sport) " +
-        'using only our sports data: profile and recent results. Each suggestion is checked (the correct answer and ' +
-        'every number must come from the data; content rules) and saved as a draft (`source: cosmos`) for staff to ' +
-        "review and publish with `PATCH`. Spends Cosmos credits from the Community's quota; a request with no usable " +
+        'using only our sports data: profile and recent results. Each suggestion is checked automatically (the correct ' +
+        'answer must be a value from the data, numbers must appear in it, content rules) and saved as a draft ' +
+        "(`source: cosmos`): staff confirm it answers the question before publishing with `PATCH`. Spends Cosmos credits from the Community's quota; a request with no usable " +
         `question is not charged. Refused with \`409\` and \`${COMMUNITY_TRIVIA_SUGGEST_REFUSALS.join('`, `')}\`.`,
       tags: [TAG],
       requestParams: { path: CommunityParams },

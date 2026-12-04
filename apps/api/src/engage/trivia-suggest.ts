@@ -11,7 +11,7 @@
  * - Link, código, aposta e palavra que o cliente pediu para evitar recusam a pergunta.
  */
 import type { BrandVoice, BrandVoiceTone, TextLanguage } from '@galaxie/cosmos';
-import { foldAccents, NUMBER_NEVER, numbersIn, UNSAFE_TEXT, wholeWord } from '@galaxie/cosmos/text-check';
+import { foldAccents, numbersIn, UNSAFE_TEXT, wholeWord } from '@galaxie/cosmos/text-check';
 import type { TriviaFacts } from '@galaxie/db';
 
 /** Função da Cosmos no catálogo (mínimo em créditos, provedor e modelo vêm de lá; migration 0271). */
@@ -83,23 +83,99 @@ export function suggestPrompt(input: {
   return { system, message };
 }
 
-/** Números que a pergunta, a resposta certa e a explicação podem citar: os dos fatos. */
-export function factNumbers(facts: TriviaFacts): Set<string> {
-  const set = new Set(numbersIn(JSON.stringify(facts), 'en'));
-  set.delete(NUMBER_NEVER);
-  return set;
+const clean = (v: unknown): string | null => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : null);
+const fold = (text: string) => foldAccents(text).toLocaleLowerCase();
+
+/**
+ * O que a resposta pode usar dos fatos:
+ * - `numbers`: os números que o enunciado, a certa e a explicação podem citar (das datas, só o ano: dia e mês deixariam
+ *   quase todo número de 1 a 31 passar);
+ * - `values`: os textos dos fatos (nomes, lugares, campeonatos), sem acento e em caixa baixa, nunca os nomes dos campos;
+ * - `singles` e `pairs`: a certa só de número tem de ser um valor dos fatos (ano, fundação, capacidade, gols de um lado)
+ *   ou um placar inteiro, na ordem mandante × visitante.
+ */
+export interface FactGround {
+  numbers: Set<string>;
+  values: string[];
+  singles: Set<string>;
+  pairs: Set<string>;
 }
+
+export function factGround(facts: TriviaFacts): FactGround {
+  const values: string[] = [];
+  const singles = new Set<string>();
+  const pairs = new Set<string>();
+  const text = (v: string | undefined) => {
+    if (v) values.push(fold(v));
+  };
+  const num = (v: number | undefined) => {
+    if (v !== undefined) singles.add(String(v));
+  };
+  const year = (v: string | undefined) => num(v ? Number(v.slice(0, 4)) : undefined);
+  const score = (s: { home: number; away: number } | undefined) => {
+    if (!s) return;
+    num(s.home);
+    num(s.away);
+    pairs.add(`${s.home}:${s.away}`);
+  };
+  const a = facts.anchor;
+  text(a.name);
+  text(a.country);
+  text(a.birthPlace);
+  text(a.nationality);
+  text(a.venue?.name);
+  text(a.venue?.city);
+  num(a.founded);
+  num(a.venue?.capacity);
+  year(a.birthDate);
+  for (const g of facts.games) {
+    year(g.date);
+    text(g.competition);
+    text(g.home);
+    text(g.away);
+    score(g.score);
+    score(g.penalties);
+  }
+  return { numbers: new Set(singles), values, singles, pairs };
+}
+
+/** Os números que o texto pode citar (compatível com quem só quer o conjunto). */
+export const factNumbers = (facts: TriviaFacts): Set<string> => factGround(facts).numbers;
+
+/** Tamanho mínimo do texto da certa conferido nos fatos ("a", "BR" casariam com qualquer coisa). */
+const GROUND_MIN = 3;
 
 /** Aposta e casa de apostas: nunca (decisão do Wagner, 07/11). */
 const BETTING = /\b(?:bet|bets|betting|aposta|apostas|apuesta|apuestas|odds|cuotas?)\b/i;
 
-const clean = (v: unknown): string | null => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : null);
-const fold = (text: string) => foldAccents(text).toLocaleLowerCase();
+/** Entre os números de um placar ou data: separadores e "x", "a", "e", "y", "to". */
+const NUMBER_GLUE = /[\s.,:;/×xX–—-]+|\b(?:a|e|y|to)\b/gu;
+
+/** A opção é só número (ano, placar, data), sem texto que precise estar nos fatos? */
+const onlyNumbers = (text: string, lang: TextLanguage) =>
+  numbersIn(text, lang).length > 0 && text.replace(/\d+/g, ' ').replace(NUMBER_GLUE, '').trim() === '';
+
+/**
+ * A certa sai dos fatos: é um texto dos fatos (igual, ou palavra inteira dentro de um nome, como "Allianz" em
+ * "Allianz Parque"), ou é só número e bate com um valor ou um placar inteiro dos fatos. Se ela responde mesmo à
+ * pergunta (quem venceu, por exemplo), a equipe confere ao aprovar o rascunho.
+ */
+function groundedAnswer(correct: string, ground: FactGround, lang: TextLanguage): boolean {
+  if (onlyNumbers(correct, lang)) {
+    const n = numbersIn(correct, lang);
+    if (n.length === 1) return ground.singles.has(n[0]!);
+    return n.length === 2 && ground.pairs.has(`${n[0]}:${n[1]}`);
+  }
+  const c = fold(correct);
+  if (c.length < GROUND_MIN) return false;
+  const word = wholeWord(c);
+  return ground.values.some((v) => v === c || word.test(v));
+}
 
 /** Uma pergunta da resposta → a sugestão conferida, ou o motivo da recusa. */
 export function checkSuggestion(
   raw: unknown,
-  ctx: { allowed: Set<string>; factsText: string; avoid: readonly string[]; lang: TextLanguage },
+  ctx: { ground: FactGround; avoid: readonly string[]; lang: TextLanguage },
 ): { ok: true; value: TriviaSuggestion } | { ok: false; reason: SuggestionRejection } {
   if (!raw || typeof raw !== 'object') return { ok: false, reason: 'shape' };
   const r = raw as Record<string, unknown>;
@@ -125,12 +201,9 @@ export function checkSuggestion(
     return { ok: false, reason: 'unsafe' };
   const correct = options[correctIndex]!;
   const grounded = [question, correct, ...(explanation ? [explanation] : [])];
-  if (grounded.some((t) => numbersIn(t, ctx.lang).some((n) => !ctx.allowed.has(n))))
+  if (grounded.some((t) => numbersIn(t, ctx.lang).some((n) => !ctx.ground.numbers.has(n))))
     return { ok: false, reason: 'number' };
-  // a resposta certa sai dos fatos: o texto dela está lá, ou ela é um número dos fatos
-  const numeric = numbersIn(correct, ctx.lang);
-  const inFacts = ctx.factsText.includes(fold(correct));
-  if (!inFacts && numeric.length === 0) return { ok: false, reason: 'grounding' };
+  if (!groundedAnswer(correct, ctx.ground, ctx.lang)) return { ok: false, reason: 'grounding' };
   const folded = texts.map(fold);
   if (ctx.avoid.some((w) => folded.some((t) => wholeWord(w).test(t)))) return { ok: false, reason: 'avoid' };
   return { ok: true, value: { question, options, correctIndex, explanation: explanation || null } };
@@ -147,8 +220,7 @@ export function parseSuggestions(
   const list = answer?.questions;
   if (!Array.isArray(list)) return null;
   const ctx = {
-    allowed: factNumbers(input.facts),
-    factsText: fold(JSON.stringify(input.facts)),
+    ground: factGround(input.facts),
     avoid: input.avoid,
     lang: input.lang,
   };

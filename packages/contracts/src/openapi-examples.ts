@@ -3754,7 +3754,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       },
     ],
     rejected: 1,
-    credits: 6,
+    credits: 5.312,
   }),
   'GET /v1/trivia': ex(CommunityTriviaList, {
     data: [

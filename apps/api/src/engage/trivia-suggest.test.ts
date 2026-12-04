@@ -76,6 +76,37 @@ describe('sugestões de trivia da Cosmos (#956)', () => {
     expect(r!.rejected).toEqual(['grounding']);
   });
 
+  it('a certa casa com um valor dos fatos, não com pedaço de palavra, nome de campo ou data', () => {
+    const r = parse(
+      [
+        q({ question: 'Qual o país do clube?', options: ['Brasil', 'Chile'], explanation: null }),
+        q({ question: 'Quem jogou em casa?', options: ['home', 'away'], explanation: null }),
+        q({ question: 'Letra?', options: ['a', 'b'], explanation: null }),
+        q({ question: 'Quantos gols fez o Flamengo?', options: ['30', '1'], explanation: null }),
+        q({ question: 'Qual foi o placar?', options: ['3 x 11', '3 x 1'], explanation: null }),
+        q({ question: 'Qual campeonato?', options: ['Brasileirão', 'Paulistão'], explanation: null }),
+        q({ question: 'Qual estádio?', options: ['Allianz', 'Morumbis'], explanation: null }),
+      ],
+      10,
+    );
+    expect(r!.rejected).toEqual(['grounding', 'grounding', 'grounding', 'number', 'number']);
+    expect(r!.questions.map((x) => x.options[0])).toEqual(['Brasileirão', 'Allianz']);
+  });
+
+  it('número só livra a resposta da conferência do texto quando é só número (placar, ano)', () => {
+    const r = parse([
+      q({ question: 'Quem fundou o Palmeiras?', options: ['Albert Einstein em 1914', 'Outro', 'Mais um'] }),
+      q({
+        question: 'Qual foi o placar de Palmeiras e Flamengo?',
+        options: ['3 x 1', '2 x 2', '0 x 1'],
+        explanation: null,
+      }),
+      q({ question: 'Qual foi o placar do último jogo?', options: ['3-1', '1-1'], explanation: null }),
+    ]);
+    expect(r!.rejected).toEqual(['grounding']);
+    expect(r!.questions.map((x) => x.options[0])).toEqual(['3 x 1', '3-1']);
+  });
+
   it('recusa formato errado, link, aposta, palavra evitada e enunciado repetido', () => {
     const r = parse(
       [

@@ -88,6 +88,9 @@ const refuse = (refusal: string, detail: string) =>
     errors: [{ path: 'refusal', message: refusal }],
   });
 
+/** Campos que toda Âncora tem (nome, tipo, esporte): sozinhos não dão pergunta que se confira. */
+const ANCHOR_BASICS = new Set(['type', 'name', 'sport', 'kind', 'competitionType']);
+
 const suggestRefusal = (refusal: string, detail: string) =>
   new ProblemError(409, 'CONFLICT', 'No suggestion', detail, {
     errors: [{ path: 'refusal', message: refusal }],
@@ -246,8 +249,7 @@ export async function communityTriviaRoutes(
       now: now(),
     });
     // só o nome (do esporte, por exemplo) não dá pergunta que se confira
-    const anchorDetails =
-      facts !== null && Object.keys(facts.anchor).some((k) => k !== 'type' && k !== 'name' && k !== 'sport');
+    const anchorDetails = facts !== null && Object.keys(facts.anchor).some((k) => !ANCHOR_BASICS.has(k));
     if (!facts || (!facts.games.length && !anchorDetails))
       throw suggestRefusal('no_facts', 'There is not enough data about this Community yet.');
     const stored = await readBrandVoice(database, tenant.tenantId);
@@ -304,24 +306,40 @@ export async function communityTriviaRoutes(
         throw problems.degraded('The Cosmos is unavailable right now. Nothing was charged.');
       throw suggestRefusal('cosmos_unavailable', 'The Cosmos is turned off or blocked for this account.');
     }
-    const created: string[] = [];
-    for (const q of r.value) {
-      const row = await createTrivia(database, {
-        tenantId: tenant.tenantId,
-        scope: 'community',
-        communityId: community.id,
-        eventId: null,
-        question: q.question,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanation: q.explanation,
-        source: 'cosmos',
-        draft: true,
-        closesAt: null,
-        createdBy: 'cosmos',
-        now: now(),
+    // os rascunhos entram juntos (a cobrança já foi feita): ou todos, ou nenhum e o log para conciliar
+    let created: string[];
+    try {
+      created = await database.transaction(async (raw) => {
+        const tx = raw as unknown as Database;
+        const ids: string[] = [];
+        for (const q of r.value)
+          ids.push(
+            (
+              await createTrivia(tx, {
+                tenantId: tenant.tenantId,
+                scope: 'community',
+                communityId: community.id,
+                eventId: null,
+                question: q.question,
+                options: q.options,
+                correctIndex: q.correctIndex,
+                explanation: q.explanation,
+                source: 'cosmos',
+                draft: true,
+                closesAt: null,
+                createdBy: 'cosmos',
+                now: now(),
+              })
+            ).id,
+          );
+        return ids;
       });
-      created.push(row.id);
+    } catch (err) {
+      request.log.error(
+        { err, tenant: tenant.tenantId, community: community.id, credits: r.charged },
+        'trivia: sugestões da Cosmos cobradas e não gravadas',
+      );
+      throw err;
     }
     const data = [];
     for (const id of created) {
