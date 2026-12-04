@@ -151,7 +151,7 @@ describe('ChatHub em memória', () => {
     const got: ChatBatch[] = [];
     hub.subscribe('r', (b) => got.push(b));
     const m = (id: string, author: string) => ({ id, body: 'x', author: { profile_id: author } });
-    await hub.enqueueReleased('r', { ...m('velha', 'z'), released: false });
+    await hub.enqueueReleased('r', { ...m('velha', 'z'), released: false }, 1);
     for (let i = 0; i < 5; i++) await hub.enqueue('r', m(`m${i}`, `a${i}`));
     await hub.tick();
     const batch = got[0]!;
@@ -178,10 +178,12 @@ describe('ChatHub em memória', () => {
     const got: ChatBatch[] = [];
     hub.subscribe('r', (b) => got.push(b));
     await hub.enqueue('r', msg('a'));
-    await hub.enqueueReleased('r', msg('b'));
-    await hub.enqueueReleased('r', msg('c'));
-    await hub.dropReleased('r', 'b');
-    await hub.dropReleased('r', 'a');
+    await hub.enqueueReleased('r', msg('b'), 10);
+    await hub.enqueueReleased('r', msg('c'), 30);
+    await hub.dropReleased('r', 'b', 20);
+    await hub.dropReleased('r', 'a', 20);
+    // tirada mais velha que a devolução (chegou atrasada noutra instância): a devolução fica
+    await hub.dropReleased('r', 'c', 20);
     await hub.tick();
     expect((got[0]!.messages as { id: string }[]).map((m) => m.id)).toEqual(['a', 'c']);
   });

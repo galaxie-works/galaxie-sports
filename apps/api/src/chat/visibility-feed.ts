@@ -74,13 +74,13 @@ export class ChatVisibilityFeed {
     if (n.hidden) {
       this.options.hub.deliverLocal(removedRoomKey(n.tenantId, n.fixtureId), { id: n.messageId });
       // devolvida e tirada de novo antes do próximo lote: a devolução que ainda está na fila não sai
-      await this.options.hub.dropReleased(room, n.messageId);
+      await this.options.hub.dropReleased(room, n.messageId, n.at);
       return;
     }
     if (!(await this.options.hub.claim(`released:${n.messageId}:${n.at}`, CLAIM_TTL_MS))) return;
     const row = await pinnedMessage(this.options.db, n.tenantId, n.roomId, n.messageId);
     if (!row) return;
-    await this.options.hub.enqueueReleased(room, messageView(row));
+    await this.options.hub.enqueueReleased(room, messageView(row), n.at);
   }
 
   private async listen(): Promise<void> {

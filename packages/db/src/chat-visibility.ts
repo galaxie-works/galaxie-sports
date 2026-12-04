@@ -17,24 +17,23 @@ export interface ChatVisibilityNotice {
   fixtureId: string;
   messageId: string;
   hidden: boolean;
-  /** Hora da decisão (ms): separa duas decisões seguidas sobre a mesma mensagem. */
+  /** Hora da decisão (µs, relógio do Postgres): ordena duas decisões seguidas sobre a mesma mensagem. */
   at: number;
 }
 
-/** Avisa o canal. Dentro da transação, sai no commit (e não sai se ela voltar atrás). */
+/**
+ * Avisa o canal. Dentro da transação, sai no commit (e não sai se ela voltar atrás). A hora da decisão vem do relógio
+ * do Postgres (`clock_timestamp`), o mesmo para todo painel: duas decisões sobre a mesma mensagem se ordenam por ela
+ * (a segunda espera a trava da linha da primeira).
+ */
 export async function notifyChatVisibility(
   db: Pick<Database, 'execute'>,
-  notice: ChatVisibilityNotice,
+  notice: Omit<ChatVisibilityNotice, 'at'>,
 ): Promise<void> {
-  const payload = JSON.stringify({
-    t: notice.tenantId,
-    r: notice.roomId,
-    f: notice.fixtureId,
-    m: notice.messageId,
-    h: notice.hidden,
-    at: notice.at,
-  });
-  await db.execute(sql`select pg_notify(${CHAT_VISIBILITY_CHANNEL}, ${payload})`);
+  await db.execute(sql`select pg_notify(${CHAT_VISIBILITY_CHANNEL}, json_build_object(
+    't', ${notice.tenantId}::text, 'r', ${notice.roomId}::text, 'f', ${notice.fixtureId}::text,
+    'm', ${notice.messageId}::text, 'h', ${notice.hidden}::boolean,
+    'at', (extract(epoch from clock_timestamp()) * 1000000)::bigint)::text)`);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

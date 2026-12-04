@@ -142,7 +142,6 @@ export const setMessageHiddenAction = withStaffAudit(
         fixtureId,
         messageId: input.messageId,
         hidden: input.hidden,
-        at: Date.now(),
       });
       await recordModerationDecision(tx as unknown as typeof db, {
         tenantId: ctx.tenant.id,

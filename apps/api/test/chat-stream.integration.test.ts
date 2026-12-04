@@ -648,7 +648,6 @@ describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () =>
           fixtureId: fixture,
           messageId: row!.id,
           hidden,
-          at: Date.now(),
         });
       });
 

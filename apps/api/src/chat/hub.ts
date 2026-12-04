@@ -187,7 +187,10 @@ redis.call('PUBLISH', KEYS[5], batch)
 return id`;
 
 // KEYS: fila da sala. ARGV: começo do JSON da devolução a tirar
+// KEYS: fila da sala, hora da última devolução. ARGV: começo do JSON da devolução a tirar, hora da tirada
 const DROP_RELEASED_SCRIPT = `
+local last = redis.call('GET', KEYS[2])
+if last and tonumber(last) > tonumber(ARGV[2]) then return 0 end
 local items = redis.call('LRANGE', KEYS[1], 0, -1)
 local n = 0
 for _, item in ipairs(items) do
@@ -196,6 +199,19 @@ for _, item in ipairs(items) do
   end
 end
 return n`;
+
+// KEYS: fila da sala, salas pendentes, hora da última devolução. ARGV: mensagem, teto da fila, ttl (ms), sala, hora
+// A fila e a hora mudam juntas: a tirada nunca vê a devolução nova na fila com a hora velha.
+const RELEASE_SCRIPT = `
+redis.call('RPUSH', KEYS[1], ARGV[1])
+redis.call('LTRIM', KEYS[1], -tonumber(ARGV[2]), -1)
+redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[3]))
+redis.call('SADD', KEYS[2], ARGV[4])
+local last = redis.call('GET', KEYS[3])
+if not last or tonumber(last) < tonumber(ARGV[5]) then
+  redis.call('SET', KEYS[3], ARGV[5], 'PX', tonumber(ARGV[3]))
+end
+return 1`;
 
 const HISTORY_TTL_MS = 6 * 3600_000;
 
@@ -253,6 +269,8 @@ export class ChatHub {
   private readonly now: () => number;
   private readonly memHistory = new Map<string, ChatBatch[]>();
   private readonly memCrowdUntil = new Map<string, number>();
+  /** Hora da última devolução por mensagem (#1705), sem Valkey. */
+  private readonly memReleasedAt = new Map<string, number>();
   private readonly crowdThreshold: number;
   private readonly crowdHoldMs: number;
   private readonly crowdMax: number;
@@ -328,20 +346,42 @@ export class ChatHub {
 
   /**
    * Põe na fila da sala a mensagem que a moderação liberou (#1705), marcada `released`: entra sempre no lote, mesmo no
-   * modo multidão. `released` vai como primeira chave (o script do Valkey reconhece pelo começo do JSON).
+   * modo multidão. `released` vai como primeira chave (o script do Valkey reconhece pelo começo do JSON). `at` é a hora
+   * da decisão de devolver (relógio do Postgres): junto com a fila fica a hora da última devolução da mensagem, para a
+   * tirada mais velha que chega atrasada noutra instância não apagar uma devolução mais nova.
    */
-  enqueueReleased(room: string, message: object): Promise<void> {
+  async enqueueReleased(room: string, message: object, at: number): Promise<void> {
     const { released: _drop, ...rest } = message as { released?: unknown };
-    return this.enqueue(room, { released: true, ...rest });
+    const item = { released: true, ...rest };
+    const id = String((rest as { id?: unknown }).id ?? '');
+    const { redis } = this.options;
+    if (!redis) {
+      this.memReleasedAt.set(id, Math.max(at, this.memReleasedAt.get(id) ?? 0));
+      return this.enqueue(room, item);
+    }
+    await redis.eval(
+      RELEASE_SCRIPT,
+      3,
+      this.k('q', room),
+      this.k('q:rooms'),
+      this.k('relat', id),
+      JSON.stringify(item),
+      this.maxQueue,
+      HISTORY_TTL_MS,
+      room,
+      at,
+    );
   }
 
   /**
-   * Tira da fila da sala a devolução ainda não entregue da mensagem (#1705): a equipe tirou do ar de novo antes do
-   * próximo lote. Só a marcada `released` com esse id sai (o JSON começa com `{"released":true,"id":"<id>",`).
+   * Tira da fila da sala a devolução ainda não entregue da mensagem (#1705): a equipe tirou do ar de novo (decisão de
+   * hora `at`) antes do próximo lote. Só a marcada `released` com esse id sai (o JSON começa com
+   * `{"released":true,"id":"<id>",`), e só se nenhuma devolução for mais nova que a tirada.
    */
-  async dropReleased(room: string, messageId: string): Promise<void> {
+  async dropReleased(room: string, messageId: string, at: number): Promise<void> {
     const { redis } = this.options;
     if (!redis) {
+      if ((this.memReleasedAt.get(messageId) ?? 0) > at) return;
       const q = this.memQueue.get(room);
       if (q)
         this.memQueue.set(
@@ -358,9 +398,11 @@ export class ChatHub {
     }
     await redis.eval(
       DROP_RELEASED_SCRIPT,
-      1,
+      2,
       this.k('q', room),
+      this.k('relat', messageId),
       `${RELEASED_PREFIX}"id":${JSON.stringify(messageId)},`,
+      at,
     );
   }
 
