@@ -14,6 +14,7 @@ import {
   listPolls,
   postCosmosHighlights,
   postCosmosPolls,
+  closeCosmosPolls,
   postRoomHighlight,
   refreshCosmosHighlights,
   removeCosmosHighlights,
@@ -381,6 +382,7 @@ describe('destaques do anfitrião (#968)', () => {
         postCosmosPolls(db, {
           eventId,
           kind: 'goal',
+          sourceKey: autoKind.replace(/^cosmos:next_goal:/, ''),
           autoKind,
           question,
           home,
@@ -437,11 +439,36 @@ describe('destaques do anfitrião (#968)', () => {
         expect(await polls(on, ev)).toHaveLength(1);
       });
 
+      it('gol anulado: a enquete do próximo gol não sai, e a já aberta fecha e libera a sala', async () => {
+        const ev = randomUUID();
+        const key = 'cosmos:next_goal:goal:a:p:12';
+        await pg`insert into chat.game_message (event_id, source_key, kind, data)
+          values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12 })})`;
+        expect(mine(await launch(ev, key), on)).toHaveLength(1);
+        await pg`update chat.game_message set data = ${pg.json({ minute: 12, cancelled: true })} where event_id = ${ev}`;
+        const closed = await db.transaction((tx) =>
+          closeCosmosPolls(tx as unknown as Database, {
+            eventId: ev,
+            sourceKey: 'goal:a:p:12',
+            autoKind: key,
+          }),
+        );
+        expect(closed).toBe(2);
+        expect((await polls(on, ev))[0]!.open).toBe(false);
+        // outro gol anulado antes de a cópia lenta lançar a enquete dele: nada
+        await pg`insert into chat.game_message (event_id, source_key, kind, data)
+          values (${ev}, 'goal:b:q:30', 'goal', ${pg.json({ minute: 30, cancelled: true })})`;
+        expect(await launch(ev, 'cosmos:next_goal:goal:b:q:30')).toEqual([]);
+        // a sala ficou livre: o próximo lance que vale ganha a enquete
+        expect(mine(await launch(ev, 'cosmos:after_break:status:break:1'), on)).toHaveLength(1);
+      });
+
       it('o empate vai no meio', async () => {
         const ev = randomUUID();
         await postCosmosPolls(db, {
           eventId: ev,
           kind: 'kickoff',
+          sourceKey: 'status:live',
           autoKind: 'cosmos:winner',
           question,
           home,

@@ -16,6 +16,7 @@
  */
 import type { ChatGameData, ChatGameKind, Database } from '@galaxie/db';
 import {
+  closeCosmosPolls,
   eventParticipant,
   participant,
   postCosmosHighlights,
@@ -52,9 +53,19 @@ export class ChatCosmosHost {
     if (!HOST_KINDS.has(w.kind)) return;
     try {
       if (w.kind === 'goal' && w.data.cancelled === true) {
-        await this.db.transaction((tx) =>
-          removeCosmosHighlights(tx as unknown as Database, { eventId: w.eventId, cosmosKey: w.sourceKey }),
-        );
+        // o destaque sai do ar e o "próximo gol" daquele gol fecha
+        const nextGoal = cosmosMomentPoll({ kind: 'goal', sourceKey: w.sourceKey })!;
+        await this.db.transaction(async (tx) => {
+          await removeCosmosHighlights(tx as unknown as Database, {
+            eventId: w.eventId,
+            cosmosKey: w.sourceKey,
+          });
+          await closeCosmosPolls(tx as unknown as Database, {
+            eventId: w.eventId,
+            sourceKey: w.sourceKey,
+            autoKind: nextGoal.autoKind,
+          });
+        });
         return;
       }
       if (!w.created) {
@@ -103,6 +114,7 @@ export class ChatCosmosHost {
       await postCosmosPolls(this.db, {
         eventId: w.eventId,
         kind: w.kind,
+        sourceKey: w.sourceKey,
         autoKind: moment.autoKind,
         question: moment.question,
         home,

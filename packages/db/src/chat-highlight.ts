@@ -6,7 +6,7 @@
  */
 import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { createAutoPoll } from './community-polls.js';
+import { createAutoPoll, notifyRoomPoll } from './community-polls.js';
 import { chatRoomHighlight } from './schema/chat.js';
 
 export const CHAT_HIGHLIGHT_CHANNEL = 'chat_room_highlight';
@@ -331,6 +331,8 @@ export async function postCosmosPolls(
     eventId: string;
     /** Tipo da mensagem do jogo (filtra pelos tipos que o cliente ligou nas salas). */
     kind: string;
+    /** Chave da mensagem do jogo: a enquete só sai se o lance ainda vale (gol não anulado). */
+    sourceKey: string;
     autoKind: string;
     question: CosmosHighlightText;
     home: { id: string; name: string };
@@ -367,6 +369,13 @@ export async function postCosmosPolls(
       );
       const [busy] = await tx.execute<{ one: number }>(sql`${openCosmosPoll(room.id, input.eventId)}`);
       if (busy) return null;
+      // fila com o VAR do mesmo lance (closeCosmosPolls): gol anulado antes daqui não ganha enquete
+      await lockCosmosKey(tx as unknown as Db, input.eventId, input.sourceKey);
+      const [gone] = await tx.execute<{ one: number }>(sql`
+        select 1 as one from chat.game_message gm
+         where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey}
+           and gm.data->>'cancelled' = 'true'`);
+      if (gone) return null;
       return createAutoPoll(tx as unknown as Database, {
         tenantId: room.id,
         scope: 'room',
@@ -416,5 +425,26 @@ export async function refreshCosmosHighlights(
   const rows = [...result];
   for (const r of rows)
     await notify(db, { tenantId: r.tenant_id, fixtureId: input.eventId, highlightId: r.id, removed: false });
+  return rows.length;
+}
+
+/**
+ * Fecha as enquetes da Cosmos de um lance que deixou de valer (o "próximo gol" de um gol anulado), na mesma fila do
+ * lance: a enquete criada antes do VAR fecha aqui; a que viria depois não sai (`postCosmosPolls` relê o lance). Só as
+ * dela. Rode numa transação; o aviso ao stream sai no commit.
+ */
+export async function closeCosmosPolls(
+  db: Db,
+  input: { eventId: string; sourceKey: string; autoKind: string },
+): Promise<number> {
+  await lockCosmosKey(db, input.eventId, input.sourceKey);
+  const result = await db.execute<{ tenant_id: string; id: string }>(sql`
+    update community.poll
+       set closed_at = now(), closed_by = ${COSMOS_HOST}
+     where event_id = ${input.eventId}::uuid and scope = 'room' and auto_kind = ${input.autoKind}
+       and created_by = ${COSMOS_HOST} and closed_at is null
+    returning tenant_id, id`);
+  const rows = [...result];
+  for (const r of rows) await notifyRoomPoll(db, r.tenant_id, r.id);
   return rows.length;
 }
