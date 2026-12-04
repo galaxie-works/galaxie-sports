@@ -156,6 +156,11 @@ export const fanProfile = fan.table(
      * moderação. Só a correção da faixa (#1110) libera.
      */
     ageFrozenAt: timestamp('age_frozen_at', { withTimezone: true }),
+    /**
+     * A equipe do cliente pediu comprovação de idade por denúncia (#1376): sem comprovação feita depois disso em 7 dias
+     * (`AGE_PROOF_DAYS`), a faixa congela. null = nada pedido.
+     */
+    ageProofRequestedAt: timestamp('age_proof_requested_at', { withTimezone: true }),
     /** ISO 3166-1 alfa-2, maiúsculo. */
     country: text('country').notNull(),
     locale: text('locale').notNull(),
@@ -173,6 +178,17 @@ export const fanProfile = fan.table(
      */
     favoriteTeamPrevId: uuid('favorite_team_prev_id'),
     favoriteTeamPrevSince: timestamp('favorite_team_prev_since', { withTimezone: true }),
+    /**
+     * Piloto ou lutador do coração (#1286), `core.participant.id` de `kind` `driver` ou `fighter`, sem chave
+     * estrangeira como o time. Escolhido depois do início da corrida ou da luta, não vale para ela.
+     */
+    favoritePersonId: uuid('favorite_person_id'),
+    favoritePersonSince: timestamp('favorite_person_since', { withTimezone: true }),
+    /**
+     * Fuso do torcedor (IANA, #1286), vindo do token do cliente ou do app. Quando presente, `where.local_hour` e
+     * `weekday` usam ele no lugar do fuso do programa.
+     */
+    timeZone: text('time_zone'),
     visibility: jsonb('visibility').$type<FanVisibility>().notNull().default({}),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -191,6 +207,10 @@ export const fanProfile = fan.table(
     index('profile_account_idx').on(t.tenantId, t.accountId),
     check('profile_age_band', sql`${t.ageBand} in ('under13', '13_17', '18plus')`),
     check('profile_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
+    check(
+      'profile_time_zone',
+      sql`${t.timeZone} is null or (${t.timeZone} ~ '^[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}$' and length(${t.timeZone}) <= 64)`,
+    ),
     check(
       'profile_avatar_status',
       sql`${t.avatarStatus} is null or ${t.avatarStatus} in ('pending', 'visible', 'held', 'removed')`,
@@ -436,6 +456,11 @@ export const fanAgeVerification = fan.table(
     tenantId: tenantRef(),
     id: fanId(),
     profileId: uuid('profile_id').notNull(),
+    /**
+     * Estimativa da idade do responsável legal (#1108), não do torcedor: o Perfil é o do adolescente (de quem é o
+     * pedido) e a decisão aprovada marca o pedido, nunca o Perfil. Cobrada do cliente como as outras (`age_verification`).
+     */
+    guardianRequestId: uuid('guardian_request_id'),
     provider: text('provider').$type<AgeVerificationProvider>().notNull(),
     /** Id da sessão no provedor. */
     providerSessionId: text('provider_session_id').notNull(),
@@ -461,7 +486,15 @@ export const fanAgeVerification = fan.table(
       columns: [t.tenantId, t.profileId],
       foreignColumns: [fanProfile.tenantId, fanProfile.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'age_verification_guardian_request_fk',
+      columns: [t.tenantId, t.guardianRequestId],
+      foreignColumns: [fanGuardianRequest.tenantId, fanGuardianRequest.id],
+    }).onDelete('cascade'),
     uniqueIndex('age_verification_provider_session_uq').on(t.provider, t.providerSessionId),
+    index('age_verification_guardian_request_idx')
+      .on(t.tenantId, t.guardianRequestId, t.createdAt)
+      .where(sql`${t.guardianRequestId} is not null`),
     index('age_verification_profile_idx').on(t.tenantId, t.profileId, t.createdAt),
     // fila do apagamento no provedor: decididas e ainda não apagadas
     index('age_verification_purge_idx')
@@ -532,6 +565,12 @@ export const fanGuardianRequest = fan.table(
     /** A prova, quando o responsável autorizou. */
     consentId: uuid('consent_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /**
+     * Idade do responsável confirmada pela estimativa da Galaxie (`galaxie:didit`) onde a ficha pede `estimated`. Só
+     * depois disso o link autoriza; o método confirmado vai para a prova.
+     */
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    verifiedMethod: text('verified_method').$type<'estimated' | 'verified'>(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -552,6 +591,10 @@ export const fanGuardianRequest = fan.table(
       .on(t.expiresAt)
       .where(sql`${t.status} = 'pending'`),
     check('guardian_request_status', inList('status', GUARDIAN_REQUEST_STATUSES)),
+    check(
+      'guardian_request_verified',
+      sql`(verified_at is null and verified_method is null) or (verified_at is not null and verified_method in ('estimated', 'verified'))`,
+    ),
     check('guardian_request_method', inList('method', GUARDIAN_CONSENT_METHODS)),
     check('guardian_request_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
     check('guardian_request_locale', sql`length(${t.locale}) between 2 and 16`),
@@ -617,5 +660,45 @@ export const fanGuardianConsent = fan.table(
       'guardian_consent_provider',
       sql`(method = 'self_declared' and method_provider is null) or (method <> 'self_declared' and method_provider is not null and length(method_provider) between 1 and 64)`,
     ),
+  ],
+);
+
+/** Quem revogou a autorização do responsável (#1112). */
+export const GUARDIAN_REVOKERS = ['guardian', 'client', 'fan'] as const;
+export type GuardianRevoker = (typeof GUARDIAN_REVOKERS)[number];
+
+/**
+ * Revogação da autorização do responsável dada pelo fluxo da Galaxie (#1112): um registro novo, nunca uma mudança na
+ * prova (`fan.guardian_consent`). Só inserção, como a prova; uma por autorização. O acesso cai na hora (o Perfil volta
+ * a `revoked`) e o histórico de concessão e revogação fica junto da prova pelo mesmo prazo.
+ */
+export const fanGuardianRevocation = fan.table(
+  'guardian_revocation',
+  {
+    tenantId: tenantRef(),
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    consentId: uuid('consent_id').notNull(),
+    /** `guardian` (link do e-mail), `client` (token com `guardian.status = revoked`) ou `fan` (já não precisa). */
+    revokedBy: text('revoked_by').$type<GuardianRevoker>().notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_revocation_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_revocation_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    // sem cascata, como a prova: só some com o Perfil ou o cliente
+    foreignKey({
+      name: 'guardian_revocation_consent_fk',
+      columns: [t.tenantId, t.consentId],
+      foreignColumns: [fanGuardianConsent.tenantId, fanGuardianConsent.id],
+    }),
+    uniqueIndex('guardian_revocation_consent_uq').on(t.tenantId, t.consentId),
+    index('guardian_revocation_profile_idx').on(t.tenantId, t.profileId, t.revokedAt),
+    check('guardian_revocation_by', inList('revoked_by', GUARDIAN_REVOKERS)),
   ],
 );

@@ -860,6 +860,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         event_kinds: eff.eventKinds ?? [...CHAT_GAME_KINDS],
         flood_max_per_minute: eff.flood.maxPerMinute,
         flood_block_seconds: eff.flood.blockSeconds,
+        auto_polls: cfg.autoPolls !== false,
         custom: Object.entries(cfg)
           .filter(([, v]) => v !== null)
           .map(([k]) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)),

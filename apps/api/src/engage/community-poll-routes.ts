@@ -38,7 +38,7 @@ import {
   type CommunityPollRow,
   type Database,
 } from '@galaxie/db';
-import { screen } from '@galaxie/engage';
+import { autoPollQuestion, screen } from '@galaxie/engage';
 import { eq } from 'drizzle-orm';
 import { requireModule, type TenantContext } from '../auth/authenticator.js';
 import { tenantHasLiveChat } from '../chat/rooms.js';
@@ -74,6 +74,8 @@ export function pollView(p: CommunityPollRow): CommunityPoll {
     fixture_id: p.eventId,
     kind: p.kind,
     question: p.question,
+    auto_kind: p.autoKind === 'first_scorer' || p.autoKind === 'man_of_match' ? p.autoKind : null,
+    question_i18n: autoPollQuestion(p.autoKind),
     open: p.open,
     closes_at: p.closesAt?.toISOString() ?? null,
     total_votes: p.totalVotes,

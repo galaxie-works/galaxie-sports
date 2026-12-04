@@ -126,6 +126,13 @@ export const tenant = api.table(
     markets: text('markets').array().notNull().default([]),
     /** Esportes contratados (slug); lista vazia = todos. */
     sports: text('sports').array().notNull().default([]),
+    /**
+     * Pacotes de cobertura que o tenant soma ao plano (`config/catalog/coverage.yaml`, #1763). null = sem cobertura
+     * definida: o tenant vê todas as competições (todo tenant anterior aos pacotes). Lista vazia = só o que o plano inclui.
+     */
+    coverage: text('coverage').array(),
+    /** Países a mais pagos no pacote de país, além dos que o plano inclui (quantidade do item na assinatura). */
+    coverageExtraCountries: integer('coverage_extra_countries').notNull().default(0),
     /** Requisições por minuto, por rota. */
     rateLimitPerMinute: integer('rate_limit_per_minute').notNull().default(120),
     /**
@@ -184,6 +191,7 @@ export const tenant = api.table(
       'tenant_capacity_tier',
       sql`${t.capacityTier} is null or ${t.capacityTier} in ('C1', 'C2', 'C3', 'C4')`,
     ),
+    check('tenant_coverage_extra_countries', sql`${t.coverageExtraCountries} >= 0`),
     check(
       'tenant_state',
       sql`${t.state} in ('draft', 'pending_review', 'rejected', 'trial', 'trial_expired', 'active', 'past_due', 'suspended', 'cancelled')`,
@@ -347,6 +355,31 @@ export const tenantModuleLimit = api.table(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.key] })],
+);
+
+/**
+ * Países de liga escolhidos no pacote de país da cobertura (`config/catalog/coverage.yaml`, #1763). Vale só para o
+ * tenant com cobertura definida (`api.tenant.coverage` não nulo); quantos valem é o que o plano inclui mais
+ * `coverage_extra_countries`, na ordem da escolha. `created_at` conta a troca por ciclo (uma sem custo).
+ */
+export const tenantCoverageCountry = api.table(
+  'tenant_coverage_country',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Esporte do pacote de país (hoje só `football`). */
+    sport: text('sport').notNull().default('football'),
+    /** País da liga (`core.country.code`, ISO2 ou extensão da api-sports como GB-ENG). Não é país do onde assistir. */
+    countryCode: text('country_code').notNull(),
+    /** Quem escolheu: `console:<id do usuário>`, `admin`, `stripe`. */
+    chosenBy: text('chosen_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.sport, t.countryCode] }),
+    check('tenant_coverage_country_code', sql`${t.countryCode} ~ '^[A-Z]{2}(-[A-Z]{3})?$'`),
+  ],
 );
 
 /**

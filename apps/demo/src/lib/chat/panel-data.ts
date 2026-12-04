@@ -181,6 +181,8 @@ export interface ChatTenantSettings {
   eventKinds: string[] | null;
   floodMaxPerMinute: number | null;
   floodBlockSeconds: number | null;
+  /** Enquetes automáticas do jogo nas salas (#947); null = ligadas. */
+  autoPolls: boolean | null;
   /** Perfis oficiais liberados no filtro de contato (#1373), sem o `@` (lista `allowed_handles` do cliente). */
   allowedHandles: string[];
 }
@@ -203,9 +205,10 @@ export async function loadChatSettings(tenantId: string): Promise<ChatTenantSett
     event_kinds: string[] | null;
     flood_max_per_minute: number | null;
     flood_block_seconds: number | null;
+    auto_polls: boolean | null;
   }>(
     `select open_before_minutes, close_after_minutes, slow_mode_seconds, strictness, event_kinds,
-            flood_max_per_minute, flood_block_seconds
+            flood_max_per_minute, flood_block_seconds, auto_polls
        from chat.tenant_config where tenant_id = $1`,
     [tenantId],
   );
@@ -218,6 +221,7 @@ export async function loadChatSettings(tenantId: string): Promise<ChatTenantSett
     eventKinds: r?.event_kinds ?? null,
     floodMaxPerMinute: r?.flood_max_per_minute ?? null,
     floodBlockSeconds: r?.flood_block_seconds ?? null,
+    autoPolls: r?.auto_polls ?? null,
     allowedHandles: await loadAllowedHandles(tenantId),
   };
 }

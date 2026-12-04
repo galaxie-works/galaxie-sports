@@ -67,14 +67,14 @@ export interface WebhookTopicDef {
 
 /** Id opaco do Perfil do torcedor: o `profile_id` do token. Nunca e-mail, documento, telefone ou nome. */
 const profileId = z.uuid().meta({
-  description: 'Id opaco do Perfil do torcedor (o `profile_id` do token). Nunca e-mail nem documento.',
+  description: "Opaque ID of the fan's Profile (the token's `profile_id`). Never an email or ID document.",
 });
 
 /** Corpo comum dos tópicos de engajamento. */
 function engageEnvelope<T extends z.ZodRawShape>(id: string, topic: string, data: T) {
   return z
     .object({
-      id: z.string().meta({ description: 'Id da entrega (monotônico).', example: '1042' }),
+      id: z.string().meta({ description: 'Delivery ID (monotonic).', example: '1042' }),
       topic: z.literal(topic),
       occurred_at: z.iso.datetime(),
       data: z.object(data),
@@ -88,10 +88,10 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     modules: WEBHOOK_TOPIC_PREFIXES.chat,
     status: 'planned',
     label: { pt: 'Sala do jogo aberta', es: 'Sala del partido abierta', en: 'Match room opened' },
-    description: 'A Sala do Jogo de um evento abriu para os torcedores.',
+    description: 'A match room opened for fans.',
     payload: engageEnvelope('WebhookChatRoomOpened', 'chat.room.opened', {
       room_id: z.uuid(),
-      event_id: z.uuid().nullable().meta({ description: 'Evento da sala; `null` em sala sem jogo.' }),
+      event_id: z.uuid().nullable().meta({ description: "Room's event; `null` for a room without a match." }),
     }),
   },
   {
@@ -100,11 +100,11 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'planned',
     label: { pt: 'Campanha encerrada', es: 'Campaña cerrada', en: 'Campaign closed' },
     description:
-      'Não será emitido: a Campanha é do módulo Gamificação e sai em `game.campaign.closed` (arquitetura de 08/11).',
+      'Not emitted: the Campaign belongs to the Gamification module and is published as `game.campaign.closed`.',
     payload: engageEnvelope('WebhookCommunityCampaignClosed', 'community.campaign.closed', {
       community_id: z.uuid(),
       campaign_id: z.uuid(),
-      participants: z.number().int().nonnegative().meta({ description: 'Perfis que participaram.' }),
+      participants: z.number().int().nonnegative().meta({ description: 'Profiles that took part.' }),
     }),
   },
   {
@@ -113,15 +113,15 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Palpite pontuado', es: 'Pronóstico puntuado', en: 'Prediction scored' },
     description:
-      'O jogo terminou e o Palpite de um torcedor recebeu os Pontos definitivos (zero se errou). Sai uma vez por ' +
-      'Palpite, depois da janela de correção do resultado.',
+      "The match ended and a fan's Prediction received its final Points (zero if wrong). Sent once per " +
+      'Prediction, after the result correction window.',
     payload: engageEnvelope('WebhookGamePredictionScored', 'game.prediction.scored', {
       profile_id: profileId,
-      program_country: z.string().length(2).meta({ description: 'País do programa (ISO 3166-1 alfa-2).' }),
+      program_country: z.string().length(2).meta({ description: 'Program country (ISO 3166-1 alpha-2).' }),
       event_id: z.uuid(),
       kind: z.enum(['exact_score', 'winner', 'quantity']),
       points: z.number().int().nonnegative(),
-      full_hit: z.boolean().meta({ description: 'Acerto em cheio.' }),
+      full_hit: z.boolean().meta({ description: 'Perfect hit.' }),
     }),
   },
   {
@@ -130,8 +130,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Palpite revertido', es: 'Pronóstico revertido', en: 'Prediction reverted' },
     description:
-      'Durante o jogo, um Palpite que estava certo deixou de estar (gol anulado pelo VAR, placar corrigido). A ' +
-      'pontuação era provisória: nenhum Ponto é estornado.',
+      'During the match, a Prediction that was correct stopped being correct (goal disallowed by VAR, ' +
+      'score corrected). The scoring was provisional: no Points are reversed.',
     payload: engageEnvelope('WebhookGamePredictionReverted', 'game.prediction.reverted', {
       profile_id: profileId,
       program_country: z.string().length(2),
@@ -149,29 +149,35 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
       en: 'Achievement step reached',
     },
     description:
-      'Um torcedor chegou a um Degrau de uma Conquista (vitalícia ou da temporada). Com `completed`, foi o último ' +
-      'Degrau. Use para entregar a recompensa que o seu programa prende àquele Degrau.',
+      'A fan reached a Step of an Achievement (lifetime or season). With `completed`, it was the last ' +
+      'Step. Use it to deliver the reward your program ties to that Step.',
     payload: engageEnvelope('WebhookGameAchievementStepReached', 'game.achievement.step_reached', {
       profile_id: profileId,
       program_country: z.string().length(2),
       achievement_id: z
         .string()
-        .meta({ description: 'Id estável da Conquista no Catálogo (`predictions.correct`).' }),
-      season: z.string().meta({ description: '`all` (vitalícia) ou o ano da temporada.' }),
+        .meta({ description: 'Stable ID of the Achievement in the catalog (`predictions.correct`).' }),
+      season: z.string().meta({ description: '`all` (lifetime) or the season year.' }),
       step: z.number().int().min(1).max(5),
       completed: z.boolean(),
-      card_key: z.string().nullable().meta({ description: 'Carta que o Degrau deu.' }),
-      rule_version: z.number().int().positive().optional().meta({
-        description:
-          'Versão das regras do programa que valia quando o fato foi contado. Sempre presente a partir de 19/11/2026.',
-      }),
+      card_key: z.string().nullable().meta({ description: 'Card awarded by the Step.' }),
+      rule_version: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .meta({
+          description:
+            'Version of the program rules in force when the fact was counted. Always present from ' +
+            '2026-11-19.',
+        }),
       source_event: z
         .string()
         .optional()
         .meta({
           description:
-            'Id do fato real que disparou (o Palpite fechado, o jogo assistido), opaco e estável: o mesmo fato nunca ' +
-            'dispara duas vezes.',
+            'ID of the real fact that triggered it (the settled Prediction, the match watched), opaque ' +
+            'and stable: the same fact never triggers twice.',
         }),
     }),
   },
@@ -181,26 +187,27 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Carta ganha', es: 'Carta ganada', en: 'Card granted' },
     description:
-      'Um torcedor ganhou uma Carta ao chegar a um Degrau de Conquista. A Carta é certa por Degrau: sem sorteio, ' +
-      'sem compra e sem troca. Sai junto com o `game.achievement.step_reached` do mesmo Degrau.',
+      'A fan earned a Card by reaching an Achievement Step. The Card is guaranteed per Step: no draws, ' +
+      'no purchases and no trading. Sent together with the `game.achievement.step_reached` for the same ' +
+      'Step.',
     payload: engageEnvelope('WebhookGameCardGranted', 'game.card.granted', {
       profile_id: profileId,
       program_country: z.string().length(2),
       card_key: z
         .string()
-        .meta({ description: 'Chave estável da Carta no Catálogo (`predictions.correct.1`).' }),
+        .meta({ description: 'Stable key of the Card in the catalog (`predictions.correct.1`).' }),
       achievement_id: z.string(),
-      season: z.string().meta({ description: '`all` (vitalícia) ou o ano da temporada.' }),
+      season: z.string().meta({ description: '`all` (lifetime) or the season year.' }),
       step: z.number().int().min(1).max(5),
       rule_version: z
         .number()
         .int()
         .positive()
-        .meta({ description: 'Versão das regras do programa que valia quando o fato foi contado.' }),
+        .meta({ description: 'Version of the program rules in force when the fact was counted.' }),
       source_event: z.string().meta({
         description:
-          'Id do fato real que disparou (o Palpite fechado, o jogo assistido), opaco e estável: o mesmo fato nunca ' +
-          'dispara duas vezes.',
+          'ID of the real fact that triggered it (the settled Prediction, the match watched), opaque and ' +
+          'stable: the same fact never triggers twice.',
       }),
     }),
   },
@@ -238,17 +245,19 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Nível alcançado', es: 'Nivel alcanzado', en: 'Level reached' },
     description:
-      'Os Pontos de um torcedor no programa passaram do mínimo de um Nível novo. O Nível vem do maior total de ' +
-      'Pontos que ele já teve: o estorno de um Palpite corrigido não tira Nível, e o mesmo Nível nunca é avisado ' +
-      'duas vezes. Use para entregar o que o seu programa prende ao Nível.',
+      "A fan's Points in the program passed the minimum of a new Level. The Level comes from the highest " +
+      'Points total the fan has ever had: reversing a corrected Prediction does not remove a Level, and ' +
+      'the same Level is never notified twice. Use it to deliver what your program ties to the Level.',
     payload: engageEnvelope('WebhookGameLevelReached', 'game.level.reached', {
       profile_id: profileId,
       program_country: z.string().length(2),
-      level: z.number().int().min(2).meta({ description: 'O Nível novo (o 1 é o de partida).' }),
+      level: z.number().int().min(2).meta({ description: 'The new Level (1 is the starting level).' }),
       previous_level: z.number().int().min(1),
-      points: z.number().int().nonnegative().meta({ description: 'Pontos do torcedor depois do crédito.' }),
-      min_points: z.number().int().nonnegative().meta({ description: 'Mínimo de Pontos do Nível novo.' }),
-      source_event: z.string().meta({ description: 'Id do crédito de Pontos que levou ao Nível, opaco.' }),
+      points: z.number().int().nonnegative().meta({ description: "Fan's Points after the credit." }),
+      min_points: z.number().int().nonnegative().meta({ description: 'Minimum Points of the new Level.' }),
+      source_event: z
+        .string()
+        .meta({ description: 'ID of the Points credit that led to the Level, opaque.' }),
     }),
   },
   {
@@ -261,7 +270,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
       en: 'Achievement level reached',
     },
     description:
-      'Planejado com o termo antigo; não é emitido. Use `game.achievement.step_reached`, que traz o Degrau.',
+      'Planned under the old term; not emitted. Use `game.achievement.step_reached`, which carries the ' +
+      'Step.',
     payload: engageEnvelope('WebhookGameAchievementLevelReached', 'game.achievement.level_reached', {
       profile_id: profileId,
       program_id: z.uuid(),
@@ -275,8 +285,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'planned',
     label: { pt: 'Pontos a vencer', es: 'Puntos por vencer', en: 'Points expiring' },
     description:
-      'Não será emitido: os Pontos do programa não vencem (regra do programa). Fica no registro para o cliente ' +
-      'saber que não precisa tratar vencimento.',
+      'Will not be emitted: program Points do not expire (program rule). Kept in the registry so you ' +
+      'know you do not need to handle expiry.',
     payload: engageEnvelope('WebhookGamePointsExpiring', 'game.points.expiring', {
       profile_id: profileId,
       program_id: z.uuid(),
@@ -290,16 +300,18 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Prêmio atribuído', es: 'Premio asignado', en: 'Prize awarded' },
     description:
-      'Uma Conta ganhou um Prêmio de uma Campanha (posição no Ranking, Nível ou Degrau de Conquista). Quem entrega é ' +
-      'você, ao Titular da Conta, pelo seu canal. Com `status` = `pending_client`, o Titular não foi informado como ' +
-      'adulto: resolva antes de entregar. Sai uma vez por Prêmio atribuído; Titular menor não gera aviso (o Prêmio ' +
-      'do Ranking passa ao próximo colocado).',
+      'An account won a Prize in a Campaign (Ranking position, Level or Achievement Step). You deliver it to the ' +
+      'account holder, through your own channel. With `status` = `pending_client`, the account holder was not ' +
+      'reported as an adult: resolve that before delivering. Sent once per Prize awarded; a minor account holder ' +
+      'triggers no notification (the Ranking Prize passes to the next in line).',
     payload: engageEnvelope('WebhookGamePrizeAwarded', 'game.prize.awarded', {
       award_id: z.uuid(),
       campaign_id: z.uuid(),
       prize_id: z.uuid(),
       program_country: z.string().length(2),
-      external_account_id: z.string().meta({ description: 'O id da Conta no seu sistema (o do token).' }),
+      external_account_id: z
+        .string()
+        .meta({ description: 'Account ID in your system (the one in the token).' }),
       profile_id: profileId,
       status: z.enum(['awarded', 'pending_client']),
       trigger: z.enum(['rank', 'level', 'achievement_step']),
@@ -308,10 +320,10 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
         .int()
         .positive()
         .nullable()
-        .meta({ description: 'Posição no Ranking; `null` nos gatilhos.' }),
+        .meta({ description: 'Ranking position; `null` for the other triggers.' }),
       has_code: z
         .boolean()
-        .meta({ description: 'Um código do lote foi ligado ao Prêmio (só aparece ao Perfil 18+).' }),
+        .meta({ description: 'A batch code was attached to the Prize (shown only to 18+ Profiles).' }),
     }),
   },
   {
@@ -320,8 +332,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Campanha encerrada', es: 'Campaña cerrada', en: 'Campaign closed' },
     description:
-      'O período de uma Campanha terminou: o Ranking foi congelado e os Prêmios atribuídos (cada um sai também em ' +
-      '`game.prize.awarded`). A lista completa de vencedores fica no painel e na exportação.',
+      "A Campaign's period ended: the Ranking was frozen and the Prizes awarded (each one is also sent in " +
+      '`game.prize.awarded`). The full list of winners is in the dashboard and the export.',
     payload: engageEnvelope('WebhookGameCampaignClosed', 'game.campaign.closed', {
       campaign_id: z.uuid(),
       program_country: z.string().length(2),
@@ -331,7 +343,7 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
         .number()
         .int()
         .nonnegative()
-        .meta({ description: 'Prêmios atribuídos (inclui os pendentes).' }),
+        .meta({ description: 'Prizes awarded (including pending ones).' }),
       pending_client: z.number().int().nonnegative(),
     }),
   },
@@ -340,7 +352,7 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     modules: WEBHOOK_TOPIC_PREFIXES.shop,
     status: 'planned',
     label: { pt: 'Clique de compra', es: 'Clic de compra', en: 'Shop click' },
-    description: 'Um clique de saída para uma oferta foi registrado. Não identifica o torcedor.',
+    description: 'An outbound click to an offer was recorded. Does not identify the fan.',
     payload: engageEnvelope('WebhookShopClickRegistered', 'shop.click.registered', {
       click_id: z.uuid(),
       offer_id: z.uuid(),
@@ -353,7 +365,7 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     modules: WEBHOOK_TOPIC_PREFIXES.cosmos,
     status: 'planned',
     label: { pt: 'Saldo da Cosmos AI baixo', es: 'Saldo de Cosmos AI bajo', en: 'Cosmos AI balance low' },
-    description: 'O saldo de créditos da Cosmos AI do tenant ficou abaixo do alerta configurado.',
+    description: 'Your Cosmos AI credit balance fell below the configured alert.',
     payload: engageEnvelope('WebhookCosmosBalanceLow', 'cosmos.balance.low', {
       balance_credits: z.number().int(),
       threshold_credits: z.number().int().nonnegative(),
@@ -365,7 +377,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'planned',
     label: { pt: 'Perfil excluído', es: 'Perfil eliminado', en: 'Profile deleted' },
     description:
-      'O Perfil de um torcedor foi excluído (anonimizado). Apague o que você guarda associado a este `profile_id`.',
+      "A fan's Profile was deleted (anonymized). Delete anything you store associated with this " +
+      '`profile_id`.',
     payload: engageEnvelope('WebhookFanProfileDeleted', 'fan.profile.deleted', { profile_id: profileId }),
   },
 ];
@@ -379,42 +392,42 @@ const DATA_LABELS: Record<
     pt: 'Status do jogo',
     es: 'Estado del partido',
     en: 'Match status',
-    when: 'O status do evento mudou (início, intervalo, fim, adiamento).',
+    when: 'The event status changed (kickoff, half-time, full time, postponement).',
   },
   'event.score_changed': {
     module: 'core_data',
     pt: 'Placar',
     es: 'Marcador',
     en: 'Score',
-    when: 'O placar do evento mudou.',
+    when: 'The event score changed.',
   },
   'event.incident_added': {
     module: 'core_data',
     pt: 'Lances',
     es: 'Jugadas',
     en: 'Incidents',
-    when: 'Lances novos na timeline do evento (gols, cartões, substituições).',
+    when: 'New plays in the event timeline (goals, cards, substitutions).',
   },
   'where_to_watch.changed': {
     module: 'where_to_watch',
     pt: 'Onde assistir',
     es: 'Dónde ver',
     en: 'Where to watch',
-    when: 'As opções de onde assistir do evento mudaram nos seus mercados.',
+    when: "The event's where-to-watch options changed in your markets.",
   },
   'event.context_published': {
     module: 'live_intelligence',
     pt: 'Cenário e resumo (IA)',
     es: 'Previa y resumen (IA)',
     en: 'Preview and recap (AI)',
-    when: 'Um texto de contexto do evento foi publicado.',
+    when: 'An event context text was published.',
   },
   'event.related_content_changed': {
     module: 'related_content',
     pt: 'Vídeos relacionados',
     es: 'Videos relacionados',
     en: 'Related videos',
-    when: 'Os vídeos relacionados ao evento mudaram.',
+    when: 'The related videos for the event changed.',
   },
 };
 
@@ -425,7 +438,7 @@ const DATA_TOPICS: WebhookTopicDef[] = CHANGE_TOPICS.map((topic) => {
     modules: [d.module],
     status: 'live',
     label: { pt: d.pt, es: d.es, en: d.en },
-    description: `${d.when} O corpo é uma \`RealtimeChange\`, o mesmo do SSE.`,
+    description: `${d.when} The body is a \`RealtimeChange\`, the same as in SSE.`,
     payload: RealtimeChange,
   };
 });

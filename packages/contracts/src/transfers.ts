@@ -19,27 +19,27 @@ export const TransfersQuery = LocaleQuery.extend({
   direction: z
     .enum(TRANSFER_DIRECTIONS)
     .default('all')
-    .meta({ description: 'Entradas (`in`), saídas (`out`) ou as duas (`all`, padrão).' }),
+    .meta({ description: 'Arrivals (`in`), departures (`out`) or both (`all`, default).' }),
   days: z.coerce
     .number()
     .int()
     .min(1)
     .max(3650)
     .default(180)
-    .meta({ description: 'Período: as transferências dos últimos N dias (1–3650, padrão 180).' }),
+    .meta({ description: 'Period: transfers from the last N days (1–3650, default 180).' }),
   limit: z.coerce
     .number()
     .int()
     .min(1)
     .max(100)
     .default(20)
-    .meta({ description: 'Máximo de transferências (1–100, padrão 20), das mais recentes para trás.' }),
+    .meta({ description: 'Maximum transfers (1–100, default 20), most recent first.' }),
 });
 export type TransfersQuery = z.input<typeof TransfersQuery>;
 
 const TransferClub = z
   .object({
-    id: z.uuid().nullable().meta({ description: 'null quando o clube não está no catálogo.' }),
+    id: z.uuid().nullable().meta({ description: 'null when the club is not in the catalog.' }),
     name: z.string(),
     logo: AssetUrl,
   })
@@ -51,15 +51,16 @@ export const Transfer = z
     date: z.iso.date().nullable(),
     direction: z.enum(['in', 'out']).meta({
       description:
-        'Do ponto de vista do recorte: `in` = chegou ao time (ou a um time do campeonato), `out` = saiu. ' +
-        'Uma troca entre dois times do mesmo campeonato conta como `in` (com `direction=out`, como `out`).',
+        'From the point of view of the scope: `in` = joined the team (or a team in the competition), ' +
+        '`out` = left. A move between two teams in the same competition counts as `in` (with ' +
+        '`direction=out`, as `out`).',
     }),
     kind: z.enum(TRANSFER_KINDS).nullable(),
     fee: z
       .string()
       .nullable()
-      .meta({ description: 'Valor como o fornecedor publica, quando `kind` = `fee`.', example: '€ 2.5M' }),
-    type: z.string().nullable().meta({ description: 'Texto original do fornecedor.', example: 'Loan' }),
+      .meta({ description: 'Value as published by the source, when `kind` = `fee`.', example: '€ 2.5M' }),
+    type: z.string().nullable().meta({ description: 'Original text from the source.', example: 'Loan' }),
     from: TransferClub,
     to: TransferClub,
   })
@@ -74,8 +75,8 @@ export const TransferList = z
       name: z.string(),
       logo: AssetUrl,
     }),
-    since: z.iso.date().meta({ description: 'Início do período pedido (`days`).' }),
-    data: z.array(Transfer).meta({ description: 'Da mais recente para a mais antiga.' }),
+    since: z.iso.date().meta({ description: 'Start of the requested period (`days`).' }),
+    data: z.array(Transfer).meta({ description: 'Most recent first.' }),
   })
   .meta({ id: 'TransferList' });
 export type TransferList = z.infer<typeof TransferList>;

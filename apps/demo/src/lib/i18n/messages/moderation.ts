@@ -3,7 +3,7 @@ import { defineMessages } from '../define';
 /** Fila de revisão, histórico de decisões e "testar com uma mensagem" (#999), sobre a fila única da base (#953). */
 export default defineMessages(
   {
-    tabs: { label: 'Áreas da moderação', queue: 'Fila', history: 'Histórico' },
+    tabs: { label: 'Áreas da moderação', queue: 'Fila', history: 'Histórico', transparency: 'Transparência' },
     queue: {
       title: 'Fila de revisão',
       description:
@@ -71,6 +71,8 @@ export default defineMessages(
         mute: 'Silenciar',
         suspend: 'Suspender',
         ban: 'Banir',
+        age_proof: 'Pedir comprovação de idade',
+        age_freeze: 'Congelar como menor',
       },
       decisionHelp: {
         approve:
@@ -80,6 +82,10 @@ export default defineMessages(
         mute: 'A pessoa não escreve neste lugar pelo tempo escolhido. O conteúdo sai do ar.',
         suspend: 'A pessoa fica fora de todas as Comunidades e Salas do Jogo pelo tempo escolhido.',
         ban: 'A pessoa fica fora de todas as Comunidades e Salas do Jogo, sem prazo. Ela pode apelar.',
+        age_proof:
+          'A conta segue igual e a pessoa tem 7 dias para comprovar a idade (estimativa pelo rosto ou documento). Sem comprovação no prazo, a conta passa a valer como de menor: só lê, reage e palpita.',
+        age_freeze:
+          'A conta passa a valer como de menor agora: só lê, reage e palpita. Volta a adulto quando a pessoa comprovar a idade.',
       },
       hours: '{count} h',
       days: '{count} dias',
@@ -120,6 +126,7 @@ export default defineMessages(
         appeal: 'Apelação se decide na tela de apelações.',
         notAutomatic: 'Só dá para desfazer decisão automática. Decisão de pessoa vai por apelação.',
         noAuthor: 'Este item não tem autor conhecido: dá para remover, mas não para punir.',
+        notAdult: 'Esta conta já não está como de adulto: não há o que decidir sobre a idade.',
         noPlace: 'Este item não tem sala nem comunidade: silenciar não se aplica.',
         noPolicy: 'Falta a ficha do país deste cliente em Ajustes. Sem ela, a decisão não é gravada.',
         generic: 'Não deu para registrar a decisão. Tente de novo.',
@@ -175,8 +182,62 @@ export default defineMessages(
         betting: 'Apostas',
         minors: 'Menores',
         other: 'Outro',
+        underage: 'Parece menor de idade',
         none: 'Nada',
       },
+    },
+    transparency: {
+      title: 'Relatório de transparência',
+      description:
+        'Os números da moderação no mês: o que entrou na fila, por quê, o que foi decidido e em quanto tempo, punições, denúncias e apelações. Só números, sem nenhum torcedor identificado.',
+      denied: 'Seu cargo não abre o relatório. Fale com o Admin ou o Dono.',
+      month: 'Mês',
+      current: '{month} (até agora)',
+      cases: {
+        title: 'Casos abertos',
+        total: '{count} casos no mês',
+        empty: 'Nenhum caso aberto neste mês.',
+        module: 'Módulo',
+        source: 'Origem',
+        count: 'Casos',
+      },
+      reasons: { title: 'Motivos', empty: 'Sem motivo registrado.' },
+      outcomes: {
+        title: 'Decisões',
+        resolved: 'Com ação',
+        dismissed: 'Dispensados',
+        median: 'Tempo mediano até a decisão: {time}',
+        noMedian: 'Sem decisão no mês.',
+        open: '{count} casos esperando decisão no fim do mês',
+      },
+      sanctions: {
+        title: 'Punições aplicadas',
+        empty: 'Nenhuma punição no mês.',
+        levels: {
+          warning: 'Aviso',
+          mute: 'Silêncio',
+          suspension: 'Suspensão',
+          expulsion: 'Expulsão',
+          ban: 'Banimento',
+        },
+      },
+      reports: {
+        title: 'Denúncias dos torcedores',
+        total: '{count} denúncias',
+        empty: 'Nenhuma denúncia no mês.',
+      },
+      appeals: {
+        title: 'Apelações julgadas pela equipe',
+        filed: 'Recebidas: {count}',
+        upheld: 'Punição mantida: {count}',
+        overturned: 'Punição revertida: {count}',
+        onTime: 'Decididas no prazo: {count}',
+        late: 'Decididas fora do prazo: {count}',
+        median: 'Tempo mediano até a decisão: {time}',
+        overdue: 'Pendentes com o prazo vencido agora: {count}',
+      },
+      duration: { minutes: '{value} min', hours: '{value} h', days: '{value} dias' },
+      note: 'Contado pelo fuso desta tela. Casos e decisões saem do banco pelo prazo de decisões da ficha do país, por isso o relatório mostra só os últimos 12 meses.',
     },
     preview: {
       title: 'Testar com uma mensagem',
@@ -221,7 +282,12 @@ export default defineMessages(
   },
   {
     en: {
-      tabs: { label: 'Moderation sections', queue: 'Queue', history: 'History' },
+      tabs: {
+        label: 'Moderation sections',
+        queue: 'Queue',
+        history: 'History',
+        transparency: 'Transparency',
+      },
       queue: {
         title: 'Review queue',
         description:
@@ -284,6 +350,8 @@ export default defineMessages(
           mute: 'Mute',
           suspend: 'Suspend',
           ban: 'Ban',
+          age_proof: 'Ask for age proof',
+          age_freeze: 'Freeze as a minor',
         },
         decisionHelp: {
           approve:
@@ -293,6 +361,10 @@ export default defineMessages(
           mute: 'The person cannot post here for the chosen time. The content goes offline.',
           suspend: 'The person is kept out of all Communities and Game Rooms for the chosen time.',
           ban: 'The person is kept out of all Communities and Game Rooms, with no end date. They can appeal.',
+          age_proof:
+            'The account stays as it is and the person has 7 days to prove their age (face estimate or ID). Without proof in time, the account counts as a minor: read, react and predict only.',
+          age_freeze:
+            'The account counts as a minor from now on: read, react and predict only. It goes back to adult when the person proves their age.',
         },
         hours: '{count} h',
         days: '{count} days',
@@ -333,6 +405,7 @@ export default defineMessages(
           appeal: 'Appeals are decided on the appeals screen.',
           notAutomatic: 'Only automatic decisions can be undone. A person’s decision goes through an appeal.',
           noAuthor: 'This item has no known author: it can be removed, but no one can be penalized.',
+          notAdult: 'This account is no longer an adult account: there is no age decision to make.',
           noPlace: 'This item has no room or community: muting does not apply.',
           noPolicy:
             'This client’s country policy is missing in Settings. Without it, the decision is not recorded.',
@@ -383,8 +456,58 @@ export default defineMessages(
           betting: 'Betting',
           minors: 'Minors',
           other: 'Other',
+          underage: 'Looks underage',
           none: 'Nothing',
         },
+      },
+      transparency: {
+        title: 'Transparency report',
+        description:
+          'The month’s moderation numbers: what entered the queue, why, what was decided and how fast, sanctions, reports and appeals. Numbers only, no fan identified.',
+        denied: 'Your role does not open the report. Ask an Admin or the Owner.',
+        month: 'Month',
+        current: '{month} (so far)',
+        cases: {
+          title: 'Cases opened',
+          total: '{count} cases this month',
+          empty: 'No cases opened this month.',
+          module: 'Module',
+          source: 'Source',
+          count: 'Cases',
+        },
+        reasons: { title: 'Reasons', empty: 'No reason recorded.' },
+        outcomes: {
+          title: 'Decisions',
+          resolved: 'Actioned',
+          dismissed: 'Dismissed',
+          median: 'Median time to decision: {time}',
+          noMedian: 'No decisions this month.',
+          open: '{count} cases awaiting a decision at the end of the month',
+        },
+        sanctions: {
+          title: 'Sanctions applied',
+          empty: 'No sanctions this month.',
+          levels: {
+            warning: 'Warning',
+            mute: 'Mute',
+            suspension: 'Suspension',
+            expulsion: 'Expulsion',
+            ban: 'Ban',
+          },
+        },
+        reports: { title: 'Fan reports', total: '{count} reports', empty: 'No reports this month.' },
+        appeals: {
+          title: 'Appeals decided by the team',
+          filed: 'Received: {count}',
+          upheld: 'Sanction upheld: {count}',
+          overturned: 'Sanction overturned: {count}',
+          onTime: 'Decided on time: {count}',
+          late: 'Decided late: {count}',
+          median: 'Median time to decision: {time}',
+          overdue: 'Pending past the deadline now: {count}',
+        },
+        duration: { minutes: '{value} min', hours: '{value} h', days: '{value} days' },
+        note: 'Counted in this screen’s time zone. Cases and decisions leave the database after the decision period of the country policy, so the report shows only the last 12 months.',
       },
       preview: {
         title: 'Test with a message',
@@ -428,7 +551,12 @@ export default defineMessages(
       },
     },
     'es-AR': {
-      tabs: { label: 'Áreas de la moderación', queue: 'Cola', history: 'Historial' },
+      tabs: {
+        label: 'Áreas de la moderación',
+        queue: 'Cola',
+        history: 'Historial',
+        transparency: 'Transparencia',
+      },
       queue: {
         title: 'Cola de revisión',
         description:
@@ -491,6 +619,8 @@ export default defineMessages(
           mute: 'Silenciar',
           suspend: 'Suspender',
           ban: 'Banear',
+          age_proof: 'Pedir comprobación de edad',
+          age_freeze: 'Congelar como menor',
         },
         decisionHelp: {
           approve:
@@ -501,6 +631,10 @@ export default defineMessages(
           suspend:
             'La persona queda afuera de todas las Comunidades y Salas del Partido durante el tiempo elegido.',
           ban: 'La persona queda afuera de todas las Comunidades y Salas del Partido, sin plazo. Puede apelar.',
+          age_proof:
+            'La cuenta sigue igual y la persona tiene 7 días para comprobar su edad (estimación por el rostro o documento). Sin comprobación en el plazo, la cuenta pasa a valer como de menor: solo lee, reacciona y pronostica.',
+          age_freeze:
+            'La cuenta pasa a valer como de menor desde ahora: solo lee, reacciona y pronostica. Vuelve a adulto cuando la persona compruebe su edad.',
         },
         hours: '{count} h',
         days: '{count} días',
@@ -543,6 +677,7 @@ export default defineMessages(
           notAutomatic:
             'Solo se puede deshacer una decisión automática. La decisión de una persona va por apelación.',
           noAuthor: 'Este ítem no tiene autor conocido: se puede quitar, pero no sancionar.',
+          notAdult: 'Esta cuenta ya no figura como de adulto: no hay decisión de edad que tomar.',
           noPlace: 'Este ítem no tiene sala ni comunidad: silenciar no aplica.',
           noPolicy: 'Falta la ficha del país de este cliente en Ajustes. Sin ella, la decisión no se guarda.',
           generic: 'No se pudo registrar la decisión. Probá de nuevo.',
@@ -598,8 +733,62 @@ export default defineMessages(
           betting: 'Apuestas',
           minors: 'Menores',
           other: 'Otro',
+          underage: 'Parece menor de edad',
           none: 'Nada',
         },
+      },
+      transparency: {
+        title: 'Informe de transparencia',
+        description:
+          'Los números de la moderación del mes: qué entró en la cola, por qué, qué se decidió y en cuánto tiempo, sanciones, denuncias y apelaciones. Solo números, sin ningún hincha identificado.',
+        denied: 'Tu cargo no abre el informe. Hablá con el Admin o el Dueño.',
+        month: 'Mes',
+        current: '{month} (hasta ahora)',
+        cases: {
+          title: 'Casos abiertos',
+          total: '{count} casos en el mes',
+          empty: 'Ningún caso abierto este mes.',
+          module: 'Módulo',
+          source: 'Origen',
+          count: 'Casos',
+        },
+        reasons: { title: 'Motivos', empty: 'Sin motivo registrado.' },
+        outcomes: {
+          title: 'Decisiones',
+          resolved: 'Con acción',
+          dismissed: 'Descartados',
+          median: 'Tiempo mediano hasta la decisión: {time}',
+          noMedian: 'Sin decisiones en el mes.',
+          open: '{count} casos esperando decisión al final del mes',
+        },
+        sanctions: {
+          title: 'Sanciones aplicadas',
+          empty: 'Ninguna sanción en el mes.',
+          levels: {
+            warning: 'Aviso',
+            mute: 'Silencio',
+            suspension: 'Suspensión',
+            expulsion: 'Expulsión',
+            ban: 'Bloqueo',
+          },
+        },
+        reports: {
+          title: 'Denuncias de los hinchas',
+          total: '{count} denuncias',
+          empty: 'Ninguna denuncia en el mes.',
+        },
+        appeals: {
+          title: 'Apelaciones que decide el equipo',
+          filed: 'Recibidas: {count}',
+          upheld: 'Sanción mantenida: {count}',
+          overturned: 'Sanción revertida: {count}',
+          onTime: 'Decididas en plazo: {count}',
+          late: 'Decididas fuera de plazo: {count}',
+          median: 'Tiempo mediano hasta la decisión: {time}',
+          overdue: 'Pendientes con el plazo vencido ahora: {count}',
+        },
+        duration: { minutes: '{value} min', hours: '{value} h', days: '{value} días' },
+        note: 'Contado en el huso de esta pantalla. Los casos y las decisiones salen de la base por el plazo de decisiones de la ficha del país, por eso el informe muestra solo los últimos 12 meses.',
       },
       preview: {
         title: 'Probar con un mensaje',

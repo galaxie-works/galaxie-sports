@@ -36,7 +36,8 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     why: 'Pela lei do país, menores de certa idade só podem participar com a autorização de quem é responsável por eles.',
     action:
       'Abra o link abaixo para ver o que ele poderá fazer, quais dados ficam guardados e por quanto tempo. Você escolhe recurso a recurso e pode negar tudo.',
-    expires: (d) => `O link é de uso único e vale ${d} dias.`,
+    expires: (d) =>
+      `Você tem ${d} dias para decidir. Se autorizar, guarde este e-mail: o mesmo link serve para revogar a autorização quando quiser.`,
     ignore:
       'Se você não é o responsável legal ou não reconhece o pedido, ignore este e-mail: nada será autorizado e este endereço não fica guardado.',
     features: {
@@ -53,7 +54,8 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     why: 'Según la ley del país, los menores de cierta edad solo pueden participar con la autorización de quien es responsable de ellos.',
     action:
       'Abra el enlace para ver qué podrá hacer, qué datos se guardan y por cuánto tiempo. Usted elige función por función y puede negarlo todo.',
-    expires: (d) => `El enlace es de un solo uso y vale ${d} días.`,
+    expires: (d) =>
+      `Tiene ${d} días para decidir. Si autoriza, guarde este correo: el mismo enlace sirve para revocar la autorización cuando quiera.`,
     ignore:
       'Si usted no es el representante legal o no reconoce la solicitud, ignore este correo: no se autoriza nada y esta dirección no queda guardada.',
     features: {
@@ -70,7 +72,8 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     why: 'Under the law of their country, minors below a certain age can only take part with permission from a parent or legal guardian.',
     action:
       'Open the link below to see what they will be able to do, what data is kept and for how long. You choose feature by feature and can refuse everything.',
-    expires: (d) => `The link can be used once and is valid for ${d} days.`,
+    expires: (d) =>
+      `You have ${d} days to decide. If you give permission, keep this email: the same link lets you withdraw it at any time.`,
     ignore:
       "If you are not the teen's parent or legal guardian, or don't recognize this request, ignore this email: nothing is authorized and this address is not stored.",
     features: {
