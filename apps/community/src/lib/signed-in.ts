@@ -4,7 +4,7 @@ import type { WidgetsConfig } from '@/components/app-widgets';
 
 import { appContext, type AppContext } from './context';
 import { galaxie, type AppProfile } from './galaxie';
-import { loginUrl } from './session';
+import { loginUrl, safeReturnTo } from './session';
 
 export interface SignedIn extends AppContext {
   profile: AppProfile;
@@ -30,7 +30,7 @@ export async function signedIn(path: string): Promise<SignedIn> {
   const profiles = await galaxie().profiles(ctx.host, ctx.session);
   if (!profiles) redirect(loginUrl(ctx.site.login_url, path));
   const profile = profiles.find((p) => p.profile_id === ctx.profileId);
-  if (!profile) redirect('/perfil');
+  if (!profile) redirect(`/perfil?return_to=${encodeURIComponent(safeReturnTo(path))}`);
   const widgets: WidgetsConfig | null = ctx.site.publishable_key
     ? {
         apiUrl: publicApiUrl(),

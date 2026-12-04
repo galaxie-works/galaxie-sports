@@ -188,10 +188,11 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
         [{ path: 'tokens', message: 'No Profile aged 13 or older.' }],
         'No Profile can enter the Community App.',
       );
+    const entering = profileIds.slice(0, APP_HANDOFF_MAX_PROFILES);
     const handoff = await createCommunityAppHandoff(db(), {
       tenantId: tenant.tenantId,
       accountId,
-      profileIds: profileIds.slice(0, APP_HANDOFF_MAX_PROFILES),
+      profileIds: entering,
       now: now(),
     });
     const url = new URL('/entrar', siteUrl(site, baseDomain()));
@@ -202,7 +203,7 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
         code: handoff.code,
         expires_at: handoff.expiresAt.toISOString(),
         url: url.toString(),
-        profiles: profileIds.length,
+        profiles: entering.length,
       },
     };
     return reply.code(201).headers(noStore).send(res);

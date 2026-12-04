@@ -4,6 +4,7 @@
  * pede o token `gft_`, troca por um código de uso único (`POST /v1/community-app/handoffs`, chave da demo, só no
  * servidor) e redireciona para o app. O token nunca passa pela URL.
  */
+import { isCommunityAppPath } from '@galaxie/contracts';
 import { API_URL, apiHeaders } from '@/lib/galaxie/server';
 
 export const COMMUNITY_HANDOFF_PATH = '/community-handoff';
@@ -12,7 +13,7 @@ export const FAN_PROFILE_PARAM = 'fan-profile';
 
 /** `return_to` que o app mandou: só um caminho dele (começa com uma barra só, sem espaços). */
 export function safeAppReturn(value: string | null): string | undefined {
-  if (!value || value.length > 500 || !/^\/(?!\/)[^\s\\]*$/.test(value)) return undefined;
+  if (!value || value.length > 500 || !isCommunityAppPath(value)) return undefined;
   return value;
 }
 

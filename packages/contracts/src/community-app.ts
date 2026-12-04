@@ -8,6 +8,17 @@ import { Problem } from './common.js';
  * código de uso único e manda o torcedor para `https://<site>/entrar?code=…`. O token nunca passa pela URL.
  */
 
+/**
+ * `return_to` seguro (#1806): um caminho do app, com uma barra só no começo, sem espaço, barra invertida, segmento
+ * `.`/`..` nem `%2e`/`%2f`/`%5c`. O navegador normaliza `/.//x` e `/a/..//x` para `//x`, que sai do app.
+ */
+export function isCommunityAppPath(value: string): boolean {
+  if (!/^\/(?!\/)[^\s\\]*$/.test(value)) return false;
+  if (/%(?:2e|2f|5c)/i.test(value)) return false;
+  const path = value.split(/[?#]/, 1)[0] ?? '';
+  return !path.split('/').some((seg) => seg === '.' || seg === '..');
+}
+
 export const COMMUNITY_APP_LOCALES = ['pt-BR', 'es', 'en'] as const;
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'use a cor em hexadecimal, como #0B5FFF');
@@ -93,8 +104,8 @@ export const CommunityAppHandoffBody = z
       }),
     return_to: z
       .string()
-      .regex(/^\/(?!\/)[^\s]*$/, 'use um caminho do app, começando com /')
       .max(500)
+      .refine(isCommunityAppPath, 'use um caminho do app, começando com /')
       .optional()
       .meta({ description: 'App path to open after sign-in (the `return_to` the app sent).' }),
   })

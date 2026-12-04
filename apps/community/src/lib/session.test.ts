@@ -10,6 +10,9 @@ describe('sessão e endereços', () => {
     expect(safeReturnTo('/comunidades/x?y=1#z')).toBe('/comunidades/x?y=1#z');
     for (const bad of [
       '//evil.com',
+      '/.//evil.com',
+      '/%2e//evil.com',
+      '/a/..//evil.com',
       '/\\evil.com',
       'https://evil.com',
       'evil',

@@ -26,7 +26,9 @@ export function safeReturnTo(value: string | null | undefined): string {
   try {
     const u = new URL(value, 'https://app.invalid');
     if (u.host !== 'app.invalid') return '/';
-    return `${u.pathname}${u.search}${u.hash}`;
+    const path = `${u.pathname}${u.search}${u.hash}`;
+    // `/.//x` e `/a/..//x` viram `//x` depois de normalizados: confere de novo o resultado
+    return path.startsWith('//') || path.includes('\\') ? '/' : path;
   } catch {
     return '/';
   }

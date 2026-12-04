@@ -168,6 +168,9 @@ describe('App da Comunidade', () => {
     expect(u.pathname).toBe('/entrar');
     expect(u.searchParams.get('code')).toBe(code);
     expect(u.searchParams.get('return_to')).toBe('/comunidades');
+    // `/.//x` vira `//x` no navegador: fora do app
+    for (const bad of ['/.//evil.test', '/%2e//evil.test', '/a/..//evil.test'])
+      expect((await handoff(a.key, [adult.token], bad)).statusCode, bad).toBe(400);
 
     const resolved = await internal('sites/resolve', { host: `CLUBE-A.${BASE}` });
     expect(resolved.statusCode).toBe(200);
