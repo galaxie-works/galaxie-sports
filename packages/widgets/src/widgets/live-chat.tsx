@@ -179,6 +179,8 @@ function LiveChatRoom({
   const [polls, setPolls] = useState<GsChatPoll[]>([]);
   // destaques do anfitrião (#968): a lista inteira troca a cada aviso
   const [highlights, setHighlights] = useState<GsChatHighlight[]>([]);
+  // com o stream entregando destaques, ele manda: a releitura da sala que estava a caminho não volta a lista atrás
+  const liveHighlights = useRef(false);
   /** Voto do torcedor por enquete (o stream não traz o voto de ninguém). */
   const [myVotes, setMyVotes] = useState<Readonly<Record<string, string>>>({});
   const [reconnecting, setReconnecting] = useState(false);
@@ -202,7 +204,7 @@ function LiveChatRoom({
     setReactions((cur) => maxReactionTotals(cur, room.reactions));
     setState(room.state);
     setPinned(room.pinned ?? null);
-    if (Array.isArray(room.highlights)) setHighlights(room.highlights);
+    if (!liveHighlights.current && Array.isArray(room.highlights)) setHighlights(room.highlights);
   }, [room]);
 
   // Quem não escreve (sem login, chave de site, TV em só leitura) lê pelo feed cacheável (#978); quem tem a sessão
@@ -345,6 +347,7 @@ function LiveChatRoom({
       } else if (event === 'chat.poll' && p && p.poll && typeof p.poll === 'object') {
         setPolls((cur) => mergeChatPolls(cur, [p.poll as GsChatPoll]));
       } else if (event === 'chat.highlights' && p && Array.isArray(p.highlights)) {
+        liveHighlights.current = true;
         setHighlights(p.highlights as GsChatHighlight[]);
       } else if (event === 'ready' && p && typeof p.last_event_id === 'string') {
         lastIdRef.current = p.last_event_id || lastIdRef.current;
@@ -403,9 +406,12 @@ function LiveChatRoom({
         }
         // a conexão rendeu: a próxima espera recomeça do mínimo
         if (gotEvent) failures = 0;
+        // sem stream, a releitura da sala volta a valer para os destaques até a próxima abertura
+        liveHighlights.current = false;
         schedule(null);
       } catch {
         if (controller.signal.aborted) return;
+        liveHighlights.current = false;
         schedule(null);
       }
     };
@@ -413,6 +419,7 @@ function LiveChatRoom({
     return () => {
       controller.abort();
       clearTimeout(timer);
+      liveHighlights.current = false;
     };
   }, [
     mounted,
