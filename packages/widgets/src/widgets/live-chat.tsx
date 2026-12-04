@@ -151,8 +151,9 @@ function roomRefreshMs(body: { data: GsChatRoom }): number | null {
  * renderizado no servidor (só depois de montar no navegador), e o torcedor pode esconder o chat.
  */
 export function LiveChat(props: LiveChatProps) {
-  // outro jogo, outra sala: o estado inteiro recomeça (nada da conversa anterior fica na tela)
-  return <LiveChatRoom key={props.eventId} {...props} />;
+  // outro jogo, outra sala: o estado inteiro recomeça (nada da conversa anterior fica na tela). Virar TV também
+  // recomeça: a TV mostra só o que foi ao ar (nem a retida do autor), segue o fim e nunca fica escondida
+  return <LiveChatRoom key={`${props.eventId}:${props.tv ? 'tv' : 'web'}`} {...props} />;
 }
 
 function LiveChatRoom({

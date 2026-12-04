@@ -873,6 +873,35 @@ describe('chat ao vivo: faixa da smart TV (#983)', () => {
     localStorage.removeItem('gs-live-chat-hidden');
   });
 
+  it('a retida do autor não vai para a TV ao trocar o modo', async () => {
+    const { fetchImpl } = api({
+      room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
+      feed: tvFeed,
+    });
+    const tree = (tv: boolean) => (
+      <GalaxieWidgetProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gs_pk_test_site"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={fetchImpl as unknown as typeof fetch}
+        fanToken={TOKEN}
+      >
+        <LiveChat eventId={FIXTURE} tv={tv} />
+      </GalaxieWidgetProvider>
+    );
+    const { rerender } = render(tree(false));
+    const box = await screen.findByLabelText(T.placeholder);
+    fireEvent.change(box, { target: { value: 'Bora!' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: T.send }));
+    });
+    expect(await screen.findByText('Bora!')).toBeTruthy();
+    rerender(tree(true));
+    await screen.findByText('pelo cache');
+    expect(screen.queryByText('Bora!')).toBeNull();
+  });
+
   it('sem joinUrl (ou fora da TV) não há QR', async () => {
     const { fetchImpl } = api({
       room: room({ feed_url: `/v1/chat/rooms/${FIXTURE}/feed?tenant=t1` }),
