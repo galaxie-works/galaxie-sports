@@ -1,0 +1,38 @@
+# SHL (Suécia, hóquei no gelo), temporada 2026/27.
+# 14 clubes, 52 rodadas: cada par se enfrenta quatro vezes (13 adversários × 4).
+# Pontos: 3 pela vitória no tempo normal, 2 pela vitória na prorrogação ou nos pênaltis, 1 pela derrota na
+# prorrogação ou nos pênaltis, 0 pela derrota no tempo normal. Não há empate no resultado final.
+# 1º–6º vão direto às quartas de final dos playoffs; 7º–10º jogam a pré-playoff (melhor de três) pelas duas
+# últimas vagas. O título sai dos playoffs, não da tabela. 13º e 14º disputam a série de permanência
+# (Kvalserien) contra a HockeyAllsvenskan.
+# Desempate: saldo de gols, gols pró, confronto direto.
+# A CONFERIR: regulamento oficial da SHL (shl.se) para 2026/27; as fontes abaixo são secundárias.
+# Revise a cada temporada.
+slug: shl
+name: SHL
+format: league
+
+standings:
+  points: { win: 3, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } }
+  tie_breakers:
+    - goal_difference
+    - goals_for
+    - h2h_points
+    - drawing_of_lots
+
+league:
+  teams: 14
+  matches_per_team: 52
+  meetings_per_pair: 4
+  title: false
+  zones:
+    - { id: quarter_finals, kind: playoff, from: 1, to: 6 }
+    - { id: play_in, kind: playoff, from: 7, to: 10 }
+    - { id: relegation_playoff, kind: relegation_playoff, from: 13, to: 14 }
+
+knockout: null
+
+sources:
+  - https://www.shl.se
+  - https://en.wikipedia.org/wiki/Svenska_hockeyligan
+  - https://www.svt.se/sport/ishockey/shl-20262027-alla-matcher

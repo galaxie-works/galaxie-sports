@@ -21,6 +21,10 @@ import {
   type ModerationReportResponse,
 } from '@galaxie/contracts';
 import {
+  auditFanEvent,
+  ageProofCutoff,
+  dropAgeProofOfMinor,
+  dueAgeProofs,
   appealJudges,
   appealsForSanctions,
   blockFan,
@@ -28,6 +32,7 @@ import {
   fanProfile,
   fileAppeal,
   fileReport,
+  freezeAgeByDecision,
   listBlocks,
   moderationSanction,
   readAppeal,
@@ -166,12 +171,86 @@ async function teamCanJudgeSecond(
   );
 }
 
+/**
+ * Congela quem não comprovou a idade no prazo depois do pedido da equipe (#1376) e deixa na auditoria, na mesma
+ * transação por Perfil. Sem a ficha do país não há como auditar: o pedido fica aberto e volta na próxima varredura,
+ * como o moderador, que também não decide sem ela. Exportada para os testes chamarem sem esperar o relógio.
+ */
+export async function settleAgeProofTimeouts(
+  db: Database,
+  at: Date,
+  gate: FanAgeGate | null,
+  log?: { warn: (obj: object, msg: string) => void },
+  page = 200,
+): Promise<{ frozen: number; dropped: number; skipped: number }> {
+  let frozen = 0;
+  let dropped = 0;
+  let skipped = 0;
+  // em páginas: o país sem ficha fica aberto e não pode tapar a vez dos pedidos depois dele (de outros clientes)
+  let after: { requestedAt: Date; profileId: string } | undefined;
+  for (let n = 0; n < 50; n++) {
+    const due = await dueAgeProofs(db, at, page, after);
+    for (const f of due) {
+      const r = await settleOne(f);
+      if (r === 'frozen') frozen++;
+      else if (r === 'dropped') dropped++;
+      else if (r === 'skipped') skipped++;
+    }
+    if (due.length < page) break;
+    after = due[due.length - 1];
+  }
+  return { frozen, dropped, skipped };
+
+  async function settleOne(f: { tenantId: string; profileId: string; country: string }) {
+    const policy = await policyForFan(db, f.tenantId, f.country);
+    if (!policy) {
+      log?.warn(
+        { tenantId: f.tenantId, country: f.country },
+        'denúncia de idade: país sem ficha, prazo não fecha',
+      );
+      return 'skipped' as const;
+    }
+    const outcome = await db.transaction(async (tx) => {
+      const ok = await freezeAgeByDecision(tx, {
+        tenantId: f.tenantId,
+        profileId: f.profileId,
+        now: at,
+        requestedBefore: ageProofCutoff(at),
+      });
+      if (!ok) return (await dropAgeProofOfMinor(tx, { ...f, now: at })) ? 'dropped' : 'none';
+      await auditFanEvent(tx, {
+        tenantId: f.tenantId,
+        actor: { id: 'galaxie:age-proof', kind: 'system' },
+        action: 'age.frozen',
+        clocks: clocksFrom(policy, at),
+        subjectProfileId: f.profileId,
+        reason: 'age.proof_missing',
+      });
+      return 'frozen';
+    });
+    if (outcome === 'frozen') gate?.invalidate(f.tenantId, f.profileId);
+    return outcome;
+  }
+}
+
 export async function moderationRoutes(app: FastifyInstance, deps: ModerationRoutesDeps): Promise<void> {
   const db = () => {
     if (!deps.db) throw problems.degraded('Database not configured.');
     return deps.db;
   };
   const now = () => deps.now?.() ?? new Date();
+
+  // pedidos de comprovação de idade vencidos (#1376): quem não comprovou em 7 dias congela, de hora em hora
+  if (deps.db) {
+    const database = deps.db;
+    const timer = setInterval(() => {
+      settleAgeProofTimeouts(database, new Date(), deps.gate ?? null, app.log).catch((err: unknown) =>
+        app.log.warn({ err }, 'denúncia de idade: varredura dos prazos falhou'),
+      );
+    }, 3_600_000);
+    timer.unref();
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
 
   /** Torcedor do token, com Perfil ativo (a idade, o portão já conferiu no hook do token, #1106). */
   async function activeFan(request: FastifyRequest) {
@@ -216,6 +295,9 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
     const targetId = body.targetType === 'profile' ? body.targetId.toLowerCase() : body.targetId;
     const targetProfileId =
       body.targetType === 'profile' ? targetId : (body.targetProfileId?.toLowerCase() ?? null);
+    // idade (#1376): a denúncia é sobre o Perfil, nunca sobre uma mensagem; nada muda até o moderador decidir
+    if (body.reason === 'underage' && body.targetType !== 'profile')
+      throw problems.invalidParams([{ path: 'targetType', message: 'underage: report the Profile' }]);
     if (body.targetType === 'profile' && !UUID.test(body.targetId))
       throw problems.invalidParams([{ path: 'targetId', message: 'Profile: use the profile_id' }]);
     if (targetProfileId && !(await profileExists(fan.tenantId, targetProfileId)))

@@ -3,7 +3,10 @@
 /**
  * Página do responsável legal (#1108): lê o segredo do fragmento da URL (nunca vai ao servidor no pedido da página nem
  * no `Referer`), mostra o pedido e manda a decisão. Recurso a recurso; `read` vem marcado e é obrigatório para
- * autorizar. Onde a ficha do país pede estimativa de idade do responsável (Brasil), só deixa negar por ora.
+ * autorizar. Onde a ficha do país pede estimativa de idade do responsável (Brasil), ela vem antes: o segredo fica na
+ * aba (`sessionStorage`) enquanto o responsável vai à tela do provedor, que nunca o recebe, e a página espera a decisão
+ * chegar pelo webhook. Sem o módulo do cliente, só deixa negar. Depois de autorizar, o mesmo link mostra o que vale e
+ * deixa revogar (#1112).
  */
 import { useEffect, useId, useState } from 'react';
 
@@ -20,19 +23,58 @@ type Feature = (typeof FEATURES)[number];
 interface Request {
   client: string;
   method: 'self_declared' | 'estimated';
+  verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   text_version: string;
   expires_at: string;
+  status?: 'pending' | 'granted';
+  granted?: { at: string; features: Feature[] } | null;
 }
 
 type State =
   | { step: 'loading' }
   | { step: 'invalid' }
-  | { step: 'form'; token: string; request: Request }
-  | { step: 'done'; decision: 'granted' | 'denied' };
+  | { step: 'form'; token: string; request: Request; returning: boolean }
+  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' };
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
+const STORE = 'galaxie:guardian-link';
+const store = {
+  get: () => {
+    try {
+      return window.sessionStorage.getItem(STORE);
+    } catch {
+      return null;
+    }
+  },
+  set: (token: string) => {
+    try {
+      window.sessionStorage.setItem(STORE, token);
+    } catch {
+      // sem armazenamento: a volta do provedor pede o link do e-mail de novo
+    }
+  },
+  clear: () => {
+    try {
+      window.sessionStorage.removeItem(STORE);
+    } catch {
+      // nada guardado
+    }
+  },
+};
+/** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
+const POLL_MS = 3_000;
+const POLL_TRIES = 20;
 
-async function post(action: 'view' | 'decide', body: object): Promise<{ status: number; json: unknown }> {
+const viewData = (status: number, json: unknown): Request | null =>
+  status === 200 && json && typeof json === 'object' && 'data' in json
+    ? (json as { data: Request }).data
+    : null;
+
+async function post(
+  action: 'view' | 'verify' | 'decide' | 'revoke',
+  body: object,
+): Promise<{ status: number; json: unknown }> {
   const res = await fetch(`/api/guardian/${action}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -51,22 +93,64 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
+  const [biometric, setBiometric] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [polls, setPolls] = useState(0);
+
   useEffect(() => {
-    const token = window.location.hash.slice(1);
+    const fromLink = window.location.hash.slice(1);
     // o segredo sai da barra de endereço (e do histórico) assim que lido
     window.history.replaceState(null, '', window.location.pathname);
-    if (!TOKEN.test(token)) {
+    // sem fragmento: a volta da tela do provedor, com o segredo guardado na aba
+    const token = TOKEN.test(fromLink) ? fromLink : store.get();
+    const returning = !TOKEN.test(fromLink) && token !== null;
+    if (!token || !TOKEN.test(token)) {
       setState({ step: 'invalid' });
       return;
     }
     post('view', { token })
       .then(({ status, json }) => {
-        if (status === 200 && json && typeof json === 'object' && 'data' in json)
-          setState({ step: 'form', token, request: (json as { data: Request }).data });
-        else setState({ step: 'invalid' });
+        const request = viewData(status, json);
+        if (request) setState({ step: 'form', token, request, returning });
+        else {
+          // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
+          if (status === 404) store.clear();
+          setState({ step: 'invalid' });
+        }
       })
       .catch(() => setState({ step: 'invalid' }));
   }, []);
+
+  // de volta do provedor e a decisão ainda não chegou: relê o pedido por um tempo
+  const waiting =
+    state.step === 'form' &&
+    state.returning &&
+    state.request.verification === 'required' &&
+    polls < POLL_TRIES;
+  useEffect(() => {
+    if (!waiting || state.step !== 'form') return;
+    const { token } = state;
+    const timer = window.setTimeout(() => {
+      post('view', { token })
+        .then(({ status, json }) => {
+          const request = viewData(status, json);
+          if (!request) {
+            // erro passageiro (limite por IP do proxy, 503): conta como tentativa e relê depois
+            if (status !== 404) {
+              setPolls((n) => n + 1);
+              return;
+            }
+            store.clear();
+            setState({ step: 'invalid' });
+            return;
+          }
+          setState((prev) => (prev.step === 'form' ? { ...prev, request } : prev));
+          setPolls((n) => n + 1);
+        })
+        .catch(() => setPolls((n) => n + 1));
+    }, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, polls, state]);
 
   if (state.step === 'loading')
     return (
@@ -82,7 +166,8 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
       </section>
     );
   if (state.step === 'done') {
-    const done = state.decision === 'granted' ? t.granted : t.denied;
+    const done =
+      state.decision === 'granted' ? t.granted : state.decision === 'revoked' ? t.revoked : t.denied;
     return (
       <section className="max-w-2xl py-12 sm:py-16" role="status">
         <h1 className="text-3xl font-semibold tracking-tight">{done.title}</h1>
@@ -92,7 +177,64 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   }
 
   const { token, request } = state;
-  const estimated = request.method === 'estimated';
+
+  if (request.status === 'granted' && request.granted) {
+    const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(request.granted.at));
+    const revoke = async () => {
+      setError(null);
+      setSending(true);
+      try {
+        const { status } = await post('revoke', { token });
+        if (status === 200) return setState({ step: 'done', decision: 'revoked' });
+        if (status === 404) return setState({ step: 'invalid' });
+        setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
+      } catch {
+        setError(t.errors.generic);
+      } finally {
+        setSending(false);
+      }
+    };
+    return (
+      <article className="max-w-2xl py-12 sm:py-16">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t.manage.title}</h1>
+        <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
+          {fill(t.manage.intro, { client: request.client, date: at })}
+        </p>
+        <ul className="mt-4 flex list-disc flex-col gap-2 pl-6">
+          {FEATURES.filter((f) => request.granted!.features.includes(f)).map((f) => (
+            <li key={f}>{t.features[f].label}</li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground mt-6 leading-relaxed">{t.manage.body}</p>
+        {error ? (
+          <p className="text-destructive mt-6" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          {confirming ? (
+            <>
+              <Button size="lg" variant="destructive" disabled={sending} onClick={() => void revoke()}>
+                {sending ? t.manage.sending : t.manage.confirm}
+              </Button>
+              <Button size="lg" variant="outline" disabled={sending} onClick={() => setConfirming(false)}>
+                {t.manage.cancel}
+              </Button>
+            </>
+          ) : (
+            <Button size="lg" variant="outline" onClick={() => setConfirming(true)}>
+              {t.manage.button}
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground mt-8 text-xs">
+          {fill(t.version, { version: request.text_version })}
+        </p>
+      </article>
+    );
+  }
+  // ainda sem poder autorizar: falta a estimativa, ou ela não existe para este pedido
+  const estimated = request.verification === 'required' || request.verification === 'unavailable';
   const client = { client: request.client };
   const expires = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
     new Date(request.expires_at),
@@ -114,6 +256,7 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         textVersion: request.text_version,
       });
       if (status === 200 && json && typeof json === 'object' && 'data' in json) {
+        store.clear();
         setState({
           step: 'done',
           decision: (json as { data: { decision: 'granted' | 'denied' } }).data.decision,
@@ -131,6 +274,30 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     } finally {
       setSending(false);
     }
+  };
+
+  const startVerification = async () => {
+    setError(null);
+    if (!biometric) return setError(t.verify.consentRequired);
+    setSending(true);
+    try {
+      const { status, json } = await post('verify', {
+        token,
+        consent: { givenAt: new Date().toISOString(), textVersion: request.text_version },
+      });
+      const url = (json as { data?: { url?: unknown } } | null)?.data?.url;
+      if (status === 201 && typeof url === 'string' && url.startsWith('https://')) {
+        store.set(token);
+        window.location.assign(url);
+        return;
+      }
+      if (status === 404) return setState({ step: 'invalid' });
+      if (status === 429) setError(t.verify.failed);
+      else setError(t.errors.generic);
+    } catch {
+      setError(t.errors.generic);
+    }
+    setSending(false);
   };
 
   const toggle = (f: Feature, on: boolean) =>
@@ -189,8 +356,46 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         <h2 id={`${id}-decl`} className="text-xl font-semibold">
           {t.declarationTitle}
         </h2>
-        {estimated ? (
-          <p className="mt-3 rounded-md border p-4 leading-relaxed">{t.estimated}</p>
+        {request.verification === 'done' ? (
+          <p role="status" className="mt-3">
+            {t.verify.done}
+          </p>
+        ) : null}
+        {request.verification === 'unavailable' ? (
+          <p className="mt-3 rounded-md border p-4 leading-relaxed">{fill(t.estimated, client)}</p>
+        ) : request.verification === 'required' ? (
+          <div className="mt-3 flex flex-col gap-4 rounded-md border p-4" aria-labelledby={`${id}-verify`}>
+            <h3 id={`${id}-verify`} className="font-semibold">
+              {t.verify.title}
+            </h3>
+            <p className="leading-relaxed">{t.verify.notice}</p>
+            {waiting ? (
+              <p role="status" className="text-muted-foreground">
+                {t.verify.waiting}
+              </p>
+            ) : (
+              <>
+                {state.returning ? <p role="status">{t.verify.failed}</p> : null}
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id={`${id}-biometric`}
+                    checked={biometric}
+                    onCheckedChange={(on) => setBiometric(on === true)}
+                    className="mt-1"
+                  />
+                  <label htmlFor={`${id}-biometric`}>{t.verify.consent}</label>
+                </div>
+                <Button
+                  size="lg"
+                  className="self-start"
+                  disabled={sending}
+                  onClick={() => void startVerification()}
+                >
+                  {sending ? t.verify.opening : t.verify.button}
+                </Button>
+              </>
+            )}
+          </div>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
             <div className="flex items-start gap-3">

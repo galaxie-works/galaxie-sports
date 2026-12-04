@@ -77,8 +77,9 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'winner_from_grid_min',
     'finishers_min',
     'pits_max',
+    'driver',
   ]),
-  'fight.result': new Set(['won_type', 'round_max', 'minute_max']),
+  'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'fighter']),
 };
 
 /** Esportes em que o fato existe. */
@@ -299,14 +300,20 @@ function noHitter(match: FootballMatch, b: Board): Occurrence[] {
 const UNCLASSIFIED: ReadonlySet<string> = new Set(['DNF', 'NC', 'DSQ', 'EX']);
 
 interface Driver {
+  id: string;
   position: number | null;
   grid: number | null;
   pits: number | null;
 }
 
-function raceResult(p: Record<string, unknown>, match: FootballMatch): Occurrence[] {
+function raceResult(
+  p: Record<string, unknown>,
+  match: FootballMatch,
+  favoritePersonId: string | null,
+): Occurrence[] {
   // DNF, NC, DSQ e EX chegam com posição (a ordem de exibição do F1DB), mas não terminaram classificados
   const drivers: Driver[] = match.participants.map((x) => ({
+    id: x.participantId,
     position:
       isNum(x.position) && !UNCLASSIFIED.has(String(x.result?.position_text ?? '').toUpperCase())
         ? x.position
@@ -317,6 +324,15 @@ function raceResult(p: Record<string, unknown>, match: FootballMatch): Occurrenc
   const winners = drivers.filter((d) => d.position === 1);
   if (winners.length !== 1) return [];
   const winner = winners[0]!;
+  // `driver: favorite` (#1286): o piloto do coração correu e é dele a posição; os parâmetros do vencedor pedem que ele
+  // tenha vencido
+  const favorite = p.driver === 'favorite' ? drivers.find((d) => d.id === favoritePersonId) : undefined;
+  if (p.driver === 'favorite') {
+    if (!favorite || favorite.position === null) return [];
+    const winnerParams =
+      p.pole_to_win !== undefined || p.winner_from_grid_min !== undefined || p.pits_max !== undefined;
+    if (winnerParams && favorite !== winner) return [];
+  }
   if (p.pole_to_win !== undefined && p.pole_to_win !== (winner.grid === 1)) return [];
   if (
     p.winner_from_grid_min !== undefined &&
@@ -330,7 +346,7 @@ function raceResult(p: Record<string, unknown>, match: FootballMatch): Occurrenc
   )
     return [];
   if (p.position_max !== undefined || p.places_gained_min !== undefined) {
-    const someone = drivers.some(
+    const someone = (favorite ? [favorite] : drivers).some(
       (d) =>
         d.position !== null &&
         (p.position_max === undefined || d.position <= num(p.position_max, 0)) &&
@@ -357,9 +373,19 @@ const clock = (mss: string): number | null => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
-function fightResult(p: Record<string, unknown>, match: FootballMatch): Occurrence[] {
+function fightResult(
+  p: Record<string, unknown>,
+  match: FootballMatch,
+  favoritePersonId: string | null,
+): Occurrence[] {
   const f = match.fight;
   if (!f) return [];
+  // `fighter: favorite` (#1286): o lutador do coração venceu a luta (`result.winner` do participante)
+  if (
+    p.fighter === 'favorite' &&
+    !match.participants.some((x) => x.participantId === favoritePersonId && x.result?.winner === true)
+  )
+    return [];
   const type = fightWonType(f.wonType);
   if (!type) return [];
   if (p.won_type !== undefined && p.won_type !== type) return [];
@@ -373,10 +399,14 @@ function fightResult(p: Record<string, unknown>, match: FootballMatch): Occurren
 }
 
 /** Ocorrências dos fatos fora do futebol. O `game.*` do futebol é resolvido em `moments.ts`. */
-export function otherOccurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
+export function otherOccurrences(
+  rule: MomentRule,
+  match: FootballMatch,
+  favoritePersonId: string | null = null,
+): Occurrence[] {
   const p = rule.params ?? {};
-  if (rule.fact === 'race.result') return raceResult(p, match);
-  if (rule.fact === 'fight.result') return fightResult(p, match);
+  if (rule.fact === 'race.result') return raceResult(p, match, favoritePersonId);
+  if (rule.fact === 'fight.result') return fightResult(p, match, favoritePersonId);
   const b = board(match);
   if (!b) return [];
   switch (rule.fact) {

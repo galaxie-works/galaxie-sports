@@ -65,7 +65,21 @@ export interface StandingsRules {
   h2hReapply: boolean;
   /** Pontos disciplinares por cartão para o critério `fair_play` (menor é melhor). */
   fairPlay: { yellow: number; red: number };
+  /**
+   * Como a tabela do fornecedor ordena: pela soma de pontos (padrão) ou pelo aproveitamento (NBA, com times
+   * em números diferentes de jogos). Com aproveitamento, a tabela de antes de um jogo não sai da soma.
+   */
+  order: StandingsOrder;
+  /**
+   * Os pontos da tabela saem da campanha (vitórias, empates e derrotas × `points`), não da coluna de pontos do
+   * fornecedor. NFL: o fornecedor guarda vitórias e ignora o empate, que vale meia vitória; com `points` 2/1/0 a
+   * soma fica exata (#1490).
+   */
+  pointsFromRecord?: boolean;
 }
+
+export const STANDINGS_ORDERS = ['points', 'win_percentage'] as const;
+export type StandingsOrder = (typeof STANDINGS_ORDERS)[number];
 
 export const ZONE_KINDS = [
   'qualification',
@@ -83,6 +97,17 @@ export interface Zone {
   kind: ZoneKind;
   from: number;
   to: number;
+  /**
+   * Vaga por divisão + wildcard (NHL, MLB): os `spots` primeiros de cada divisão da tabela e os `wildcards`
+   * melhores dos demais. A faixa `from`–`to` é a da tabela toda (divisões × spots + wildcards); a divisão de
+   * cada time vem dos grupos de `divisions` da tabela.
+   */
+  division?: ZoneDivision;
+}
+
+export interface ZoneDivision {
+  spots: number;
+  wildcards: number;
 }
 
 export interface LeagueRules {
@@ -174,6 +199,16 @@ export interface StandingsTableRule {
    * falso: só jogos dentro do grupo entram.
    */
   crossGroupMatches: boolean;
+  /**
+   * Grupos de `core.standing` que são as divisões desta tabela (NHL: "Atlantic Division"): os times de cada um
+   * têm de estar todos nela. Usados pelas zonas com `division`.
+   */
+  divisions: RegExp | null;
+  /**
+   * A tabela é a soma de todos os grupos que casam com `groups` (NFL: o fornecedor só manda as divisões, e a
+   * conferência é a união delas). A ordem sai dos pontos, e o empate em pontos fica sem desempate.
+   */
+  mergeGroups?: boolean;
   /**
    * Times da tabela pelo país do clube (`core.participant.country_code`), sem depender dos grupos do
    * fornecedor: Leagues Cup, uma tabela da MLS (US, CA) e outra da Liga MX (MX), com jogos só entre as duas

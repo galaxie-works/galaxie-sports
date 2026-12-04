@@ -29,12 +29,12 @@ export const ChatGameMessage = z
     team: z
       .object({ id: z.uuid(), name: z.string(), crest_url: z.string().nullable() })
       .nullable()
-      .meta({ description: 'Time do lance, com o escudo.' }),
+      .meta({ description: 'Team involved in the play, with its crest.' }),
     player: z.string().nullable(),
     score: z.object({ home: z.number().int(), away: z.number().int() }).nullable(),
     cancelled: z
       .boolean()
-      .meta({ description: 'Gol anulado pelo VAR: a mensagem fica, marcada como anulada.' }),
+      .meta({ description: 'Goal disallowed by VAR: the message stays, marked as disallowed.' }),
     text: z.object({ 'pt-BR': z.string(), es: z.string(), en: z.string() }),
     created_at: z.string(),
     updated_at: z.string(),
@@ -55,15 +55,15 @@ export const CHAT_SEND_REFUSALS = [
 ] as const;
 
 export const ChatRoomParams = z.object({
-  fixtureId: z.uuid().meta({ description: 'ID do jogo (o mesmo de /v1/events/{id}).' }),
+  fixtureId: z.uuid().meta({ description: 'Match ID (the same as in /v1/events/{id}).' }),
 });
 export type ChatRoomParams = z.infer<typeof ChatRoomParams>;
 
 export const ChatAuthor = z
   .object({
-    profile_id: z.uuid().meta({ description: 'Id opaco do Perfil (nunca o id do cliente).' }),
+    profile_id: z.uuid().meta({ description: 'Opaque Profile ID (never your own user ID).' }),
     nickname: z.string().nullable(),
-    avatar_url: z.string().nullable().meta({ description: 'null quando o torcedor esconde o avatar.' }),
+    avatar_url: z.string().nullable().meta({ description: 'null when the fan hides their avatar.' }),
   })
   .meta({ id: 'ChatAuthor' });
 
@@ -82,7 +82,7 @@ export const ChatRoomSettings = z
     slow_mode_seconds: z
       .number()
       .int()
-      .meta({ description: 'Segundos entre mensagens do mesmo torcedor; 0 = livre.' }),
+      .meta({ description: 'Seconds between messages from the same fan; 0 = no limit.' }),
     strictness: z.enum(CHAT_STRICTNESS_VALUES),
     max_chars: z.number().int(),
   })
@@ -106,8 +106,8 @@ export const ChatReactionResponse = z
     data: z.object({
       accepted: z.boolean().meta({
         description:
-          '`false`: a reação foi descartada sem erro (passou do limite por segundo, ou o contador está ' +
-          'indisponível no momento).',
+          '`false`: the reaction was discarded without an error (over the per-second limit, or the ' +
+          'counter is temporarily unavailable).',
       }),
     }),
   })
@@ -120,26 +120,26 @@ export const ChatSponsor = z
       .object({
         scope: z.enum(['room', 'competition', 'tenant']).meta({
           description:
-            'Onde o patrocínio foi configurado: a sala do jogo, a competição ou todas as salas do cliente.',
+            "Where the sponsorship was set up: the match room, the competition or all of the client's rooms.",
         }),
         sponsor: z.object({
           id: z.uuid(),
           name: z.string(),
           link_url: z.string().nullable(),
-          logo_light_url: z.string().nullable().meta({ description: 'Logo para fundo claro.' }),
-          logo_dark_url: z.string().nullable().meta({ description: 'Logo para fundo escuro.' }),
+          logo_light_url: z.string().nullable().meta({ description: 'Logo for light backgrounds.' }),
+          logo_dark_url: z.string().nullable().meta({ description: 'Logo for dark backgrounds.' }),
         }),
         pinned_text: z
           .string()
           .nullable()
-          .meta({ description: 'Mensagem fixada do patrocinador no topo da sala (até 200 caracteres).' }),
+          .meta({ description: "Sponsor's pinned message at the top of the room (up to 200 characters)." }),
         brand_color: z
           .string()
           .nullable()
-          .meta({ description: 'Cor da marca, `#rrggbb`, para a faixa do patrocinador.' }),
+          .meta({ description: "Brand color, `#rrggbb`, for the sponsor's banner." }),
       })
       .nullable()
-      .meta({ description: '`null`: nenhum patrocínio que este torcedor possa ver nesta sala agora.' }),
+      .meta({ description: '`null`: no sponsorship this fan can see in this room right now.' }),
   })
   .meta({ id: 'ChatSponsor' });
 export type ChatSponsor = z.infer<typeof ChatSponsor>;
@@ -148,28 +148,25 @@ export const ChatRoom = z
   .object({
     data: z.object({
       room_id: z.uuid().nullable().meta({
-        description:
-          'null enquanto ninguém escreveu nem o cliente ajustou a sala (a leitura não cria a sala).',
+        description: 'null until someone writes or you adjust the room (reading does not create the room).',
       }),
       fixture_id: z.uuid(),
       state: z.enum(CHAT_ROOM_STATES).meta({
         description:
-          '`scheduled`: ainda não abriu; `open`: aberta; `frozen`: congelada pela moderação (só leitura); ' +
-          '`read_only_peak`: só leitura para quem entra, pico do plano estourado; `closed`: encerrada (só leitura).',
+          '`scheduled`: not open yet; `open`: open; `frozen`: frozen by moderation (read-only); ' +
+          '`read_only_peak`: read-only for new arrivals, plan peak exceeded; `closed`: closed ' +
+          '(read-only).',
       }),
       opens_at: z.string(),
       closes_at: z.string(),
       settings: ChatRoomSettings,
-      messages: z
-        .array(ChatMessage)
-        .meta({ description: 'Últimas mensagens, da mais antiga para a mais nova.' }),
+      messages: z.array(ChatMessage).meta({ description: 'Latest messages, oldest first.' }),
       pinned: ChatMessage.nullable().meta({
-        description: 'Mensagem fixada no topo pela moderação do cliente; null quando não há.',
+        description: 'Message pinned at the top by your moderators; null when there is none.',
       }),
-      reactions: ChatReactionCounts.meta({ description: 'Total de reações do jogo nesta sala.' }),
+      reactions: ChatReactionCounts.meta({ description: 'Total reactions to the match in this room.' }),
       game_messages: z.array(ChatGameMessage).meta({
-        description:
-          'O jogo dentro do chat, só com os tipos que o cliente ligou, da mais antiga para a mais nova.',
+        description: 'The match inside the chat, only with the types you enabled, oldest first.',
       }),
     }),
   })
@@ -182,9 +179,9 @@ export const ChatGuidelines = z
       version: z
         .number()
         .int()
-        .meta({ description: 'Versão das Diretrizes; versão nova pede aceite de novo.' }),
+        .meta({ description: 'Guidelines version; a new version requires acceptance again.' }),
       accepted_version: z.number().int().nullable().meta({
-        description: 'Última versão que o torcedor aceitou; null se nunca aceitou.',
+        description: 'Latest version the fan accepted; null if never accepted.',
       }),
       title: z.string(),
       intro: z.string(),
@@ -193,7 +190,7 @@ export const ChatGuidelines = z
       who_writes: z.string(),
       consequences: z.string(),
       report: z.string(),
-      accept: z.string().meta({ description: 'Texto do botão de aceite.' }),
+      accept: z.string().meta({ description: 'Text of the accept button.' }),
     }),
   })
   .meta({ id: 'ChatGuidelines' });
@@ -205,14 +202,16 @@ export const ChatGuidelinesAcceptBody = z
       .number()
       .int()
       .min(1)
-      .meta({ description: 'A versão que o torcedor leu (a de `GET /v1/chat/guidelines`).' }),
+      .meta({ description: 'The version the fan read (the one from `GET /v1/chat/guidelines`).' }),
   })
   .meta({ id: 'ChatGuidelinesAcceptBody' });
 export type ChatGuidelinesAcceptBody = z.infer<typeof ChatGuidelinesAcceptBody>;
 
 export const ChatMessageBody = z
   .strictObject({
-    body: z.string().meta({ description: 'Texto e emoji. O tamanho máximo vem de `settings.max_chars`.' }),
+    body: z
+      .string()
+      .meta({ description: 'Text and emoji. The maximum length comes from `settings.max_chars`.' }),
   })
   .meta({ id: 'ChatMessageBody' });
 export type ChatMessageBody = z.infer<typeof ChatMessageBody>;
@@ -222,8 +221,8 @@ export const ChatMessageResponse = z
     data: ChatMessage.extend({
       status: z.enum(['published', 'held']).meta({
         description:
-          '`published`: entra no próximo lote da sala. `held`: só o autor vê (a moderação decide). O autor não ' +
-          'precisa tratar diferente: a mensagem aparece para ele nos dois casos.',
+          "`published`: goes into the room's next batch. `held`: only the author sees it (moderation " +
+          'decides). The author needs no special handling: the message appears to them in both cases.',
       }),
     }),
   })
@@ -254,16 +253,25 @@ export const ChatConfigBody = z
       .optional()
       .meta({
         description:
-          'Tipos de mensagem do jogo nas salas; `null` = todos. Lista vazia desliga o jogo no chat.',
+          'Match message types in the rooms; `null` = all. An empty list turns the match feed off in ' +
+          'the chat.',
       }),
     floodMaxPerMinute: z.number().int().min(3).max(60).nullable().optional().meta({
-      description:
-        'Anti-flood: mensagens por torcedor em 60 s antes do bloqueio; `null` = padrão da Galaxie (10).',
+      description: 'Anti-flood: messages per fan within 60 s before blocking; `null` = Galaxie default (10).',
     }),
     floodBlockSeconds: z.number().int().min(30).max(1800).nullable().optional().meta({
       description:
-        'Anti-flood: segundos sem enviar depois de passar do limite; `null` = padrão da Galaxie (180).',
+        'Anti-flood: seconds without sending after exceeding the limit; `null` = Galaxie default (180).',
     }),
+    autoPolls: z
+      .boolean()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Automatic match polls in the rooms ("who scores first?" before the match and the player of the match ' +
+          'at the end); `false` turns them off, `null` restores the default (on).',
+      }),
   })
   .meta({ id: 'ChatConfigBody' });
 export type ChatConfigBody = z.infer<typeof ChatConfigBody>;
@@ -278,9 +286,10 @@ export const ChatConfig = z
       event_kinds: z.array(z.enum(CHAT_GAME_KIND_VALUES)),
       flood_max_per_minute: z.number().int(),
       flood_block_seconds: z.number().int(),
+      auto_polls: z.boolean().meta({ description: 'Automatic match polls in the rooms.' }),
       custom: z
         .array(z.string())
-        .meta({ description: 'Campos com valor próprio do cliente (o resto é padrão).' }),
+        .meta({ description: 'Fields with your own value (the rest use the defaults).' }),
     }),
   })
   .meta({ id: 'ChatConfig' });
@@ -291,222 +300,236 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Chat ao vivo';
+const TAG = 'Live chat';
 const fanAuth = [{ galaxieFanToken: [] }];
 const keyErrors = {
-  '401': problem('Chave ausente ou inválida (INVALID_KEY)'),
+  '401': problem('Missing or invalid key (INVALID_KEY)'),
   '403': problem(
-    'Módulo live_chat fora do plano (MODULE_NOT_IN_PLAN) ou chave publicável fora da leitura (PUBLISHABLE_KEY_NOT_ALLOWED)',
+    '`live_chat` module not in your plan (MODULE_NOT_IN_PLAN) or publishable key used outside reads ' +
+      '(PUBLISHABLE_KEY_NOT_ALLOWED)',
   ),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 /** Paths do Chat ao vivo para o documento OpenAPI. */
 export const chatPaths: ZodOpenApiPathsObject = {
   '/v1/chat/rooms/{fixtureId}': {
     get: {
-      summary: 'Estado da Sala do Jogo e últimas mensagens',
+      summary: 'Match room state and latest messages',
       description:
-        'Cria a sala no primeiro acesso ao jogo. Ler não exige login: no navegador use a chave publicável. A sala ' +
-        'abre antes do início e fecha depois do fim, pela janela do cliente. Mensagens de Perfis excluídos e as ' +
-        'retidas pela moderação não aparecem. Exige o módulo `live_chat`.',
+        'Creates the room on the first access to the match. Reading does not require login: in the ' +
+        'browser, use the publishable key. The room opens before kickoff and closes after the final ' +
+        'whistle, according to your window. Messages from deleted Profiles and messages held by ' +
+        'moderation are not shown. Requires the `live_chat` module.',
       tags: [TAG],
       requestParams: { path: ChatRoomParams },
       responses: {
         '200': { description: 'OK', content: json(ChatRoom) },
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
       },
     },
     patch: {
-      summary: 'Congela, reabre ou ajusta uma sala',
+      summary: 'Freeze, reopen or adjust a room',
       description:
-        'Chamado pelo servidor do cliente, com a chave secreta. Congelar deixa a sala só leitura até reabrir. ' +
-        'Modo lento e rigor valem só para esta sala; `null` volta ao padrão do cliente.',
+        'Called by your server, with the secret key. Freezing makes the room read-only until it is ' +
+        'reopened. Slow mode and strictness apply only to this room; `null` reverts to your default.',
       tags: [TAG],
       requestParams: { path: ChatRoomParams },
       requestBody: { content: json(ChatRoomPatchBody) },
       responses: {
-        '200': { description: 'Sala ajustada', content: json(ChatRoom) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '200': { description: 'Room adjusted', content: json(ChatRoom) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/sponsor': {
     get: {
-      summary: 'Patrocínio da sala para quem não entrou',
+      summary: 'Room sponsorship for signed-out visitors',
       description:
-        'Faixa do patrocinador, mensagem fixada e cor da marca (#985). Vale o patrocínio mais específico: a sala, ' +
-        'depois a competição, depois todas as salas do cliente. Sem login, a peça segue a regra mais restrita: ' +
-        'como menor de idade, no país principal do cliente (bebida alcoólica não aparece; publicidade a menor só ' +
-        'onde a ficha do país permite). Com login, use `/sponsor/me`. Exige o módulo `live_chat`.',
+        "Sponsor's banner, pinned message and brand color. The most specific sponsorship applies: the room, " +
+        "then the competition, then all of the client's rooms. Without sign-in, the ad follows the strictest rule: " +
+        "as a minor, in the client's main country (alcoholic drinks are not shown; advertising to minors only " +
+        'where the country policy allows it). With sign-in, use `/sponsor/me`. Requires the `live_chat` module.',
       tags: [TAG],
       requestParams: { path: ChatRoomParams },
       responses: {
         '200': { description: 'OK', content: json(ChatSponsor) },
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/sponsor/me': {
     get: {
-      summary: 'Patrocínio da sala para o torcedor',
+      summary: 'Room sponsorship for the fan',
       description:
-        'O mesmo de `/sponsor`, pela faixa etária e pelo país do torcedor do token. Bebida alcoólica só para ' +
-        'maiores de 18; menores só onde a ficha do país permite publicidade a menor.',
+        "Same as `/sponsor`, based on the age band and country of the token's fan. Alcoholic drinks only for " +
+        'those 18 and over; minors only where the country policy allows advertising to minors.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: ChatRoomParams },
       responses: {
         '200': { description: 'OK', content: json(ChatSponsor) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Match not found (NOT_FOUND)'),
       },
     },
   },
   '/v1/chat/guidelines': {
     get: {
-      summary: 'Diretrizes do chat',
+      summary: 'Chat guidelines',
       description:
-        'As regras que o torcedor aceita antes da primeira mensagem (#957), no idioma do token, com a versão atual ' +
-        'e a última que ele aceitou. Sem o aceite da versão atual, o envio volta 409 com o motivo `guidelines`.',
+        "The rules the fan accepts before their first message, in the token's language, with the current " +
+        'version and the last one they accepted. Without acceptance of the current version, sending ' +
+        'returns 409 with reason `guidelines`.',
       tags: [TAG],
       security: fanAuth,
       responses: {
-        '200': { description: 'Diretrizes', content: json(ChatGuidelines) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
+        '200': { description: 'Guidelines', content: json(ChatGuidelines) },
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
       },
     },
   },
   '/v1/chat/guidelines/accept': {
     post: {
-      summary: 'Aceita as Diretrizes do chat',
+      summary: 'Accept the chat guidelines',
       description:
-        'Registra o aceite da versão lida, com data. Versão diferente da atual: 409 (releia e aceite).',
+        'Records acceptance of the version read, with a timestamp. A version other than the current ' +
+        'one: 409 (read again and accept).',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(ChatGuidelinesAcceptBody) },
       responses: {
-        '204': { description: 'Aceite registrado' },
-        '400': problem('Corpo inválido (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
+        '204': { description: 'Acceptance recorded' },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
         '409': problem(
-          'A versão mudou; releia as Diretrizes (CONFLICT). `errors[path=version]` traz a versão atual',
+          'The version changed; read the guidelines again (CONFLICT). `errors[path=version]` carries ' +
+            'the current version',
         ),
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/reactions': {
     post: {
-      summary: 'Reage ao jogo',
+      summary: 'React to the match',
       description:
-        'Seis reações fixas. A reação não vira mensagem: soma num contador e sai agregada a cada segundo no SSE ' +
-        '(`chat.reactions` com `delta` do segundo e `total` do jogo). Não é texto, então 13 a 17 anos também ' +
-        'reagem (portão de idade, `react`). Acima de 5 por segundo por torcedor, a reação é descartada sem erro ' +
-        '(`accepted: false`). Sala ainda fechada ou encerrada, ou torcedor banido ou suspenso no cliente: 409 ' +
-        '(sala congelada continua aceitando).',
+        'Six fixed reactions. A reaction is not a message: it adds to a counter and is sent aggregated ' +
+        "every second over SSE (`chat.reactions` with the second's `delta` and the match `total`). Since " +
+        'it is not text, fans aged 13 to 17 can react too (age gate `react`). Above 5 per second per ' +
+        'fan, the reaction is discarded without an error (`accepted: false`). Room not open yet or ' +
+        'closed, or fan banned or suspended on your platform: 409 (a frozen room still accepts ' +
+        'reactions).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: ChatRoomParams },
       requestBody: { content: json(ChatReactionBody) },
       responses: {
-        '202': { description: 'Recebida', content: json(ChatReactionResponse) },
-        '400': problem('Reação desconhecida (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
-        '409': problem(
-          'Sala ainda fechada ou encerrada, ou torcedor banido ou suspenso no cliente (CONFLICT)',
-        ),
+        '202': { description: 'Received', content: json(ChatReactionResponse) },
+        '400': problem('Unknown reaction (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Match not found (NOT_FOUND)'),
+        '409': problem('Room not open yet or closed, or fan banned or suspended on your platform (CONFLICT)'),
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/messages': {
     post: {
-      summary: 'Envia uma mensagem',
+      summary: 'Send a message',
       description:
-        'Só torcedor `18plus` escreve; `13_17` lê e reage (403 FAN_AGE_RESTRICTED). A mensagem passa pela base de ' +
-        'regras de moderação antes de entrar no lote da sala. Sala congelada, encerrada, ainda fechada ou só ' +
-        'leitura por pico responde 409; o motivo vai em `errors` (`path: refusal`, um de CHAT_SEND_REFUSALS). Modo lento: 429 com Retry-After. Anti-flood (muitas mensagens em 60 s, ou a mesma repetida): 429 com Retry-After e `refusal: flood`.',
+        'Only `18plus` fans can write; `13_17` fans can read and react (403 FAN_AGE_RESTRICTED). The ' +
+        "message goes through the moderation rules before entering the room's batch. A frozen, closed, " +
+        'not yet open, or peak read-only room returns 409; the reason is in `errors` (`path: refusal`, ' +
+        'with the refusal code). Slow mode: 429 with Retry-After. Anti-flood (too many messages within ' +
+        '60 s, or the same message repeated): 429 with Retry-After and `refusal: flood`.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: ChatRoomParams },
       requestBody: { content: json(ChatMessageBody) },
       responses: {
-        '201': { description: 'Mensagem aceita', content: json(ChatMessageResponse) },
-        '400': problem('Mensagem vazia, longa demais ou recusada pelas regras (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '201': { description: 'Message accepted', content: json(ChatMessageResponse) },
+        '400': problem('Empty message, too long, or rejected by the rules (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         '409': problem(
-          'Sala fechada para envio ou punição ativa (CONFLICT; motivo em `errors`) Também `refusal: guidelines`: Diretrizes não aceitas; integração própria chama `GET /v1/chat/guidelines` e `POST /v1/chat/guidelines/accept`',
+          'Room closed for sending or active sanction (CONFLICT; reason in `errors`). Also `refusal: ' +
+            'guidelines`: guidelines not accepted; custom integrations call `GET /v1/chat/guidelines` ' +
+            'and `POST /v1/chat/guidelines/accept`',
         ),
-        '429': problem('Modo lento, anti-flood ou limite do torcedor (RATE_LIMITED)'),
-        '503': problem('Ficha do país não configurada para o cliente (DEGRADED)'),
+        '429': problem('Slow mode, anti-flood or per-fan limit (RATE_LIMITED)'),
+        '503': problem('Country policy not configured for your account (DEGRADED)'),
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/stream': {
     get: {
-      summary: 'Mensagens da sala em lotes (SSE)',
+      summary: 'Room messages in batches (SSE)',
       description:
-        'Server-Sent Events. Um evento `chat.batch` por lote, com `id:` = `<época>-<lote>` e ' +
-        '`data: {"batch_id", "messages": [ChatMessage]}`; nunca uma mensagem por vez. Ao abrir vem `chat.state` ' +
-        '(`{state, reason?}`; `read_only_peak` com `reason: peak` quando a faixa de conexões do cliente estourou) e ' +
-        '`ready` com `last_event_id`. Reconexão: header `Last-Event-ID` (ou `?last_event_id=`) reenvia os lotes ' +
-        'perdidos do histórico curto; se não dá para emendar (buraco fora do histórico, numeração recomeçada), vem ' +
-        '`chat.reset` e o cliente relê a sala pelo GET. Reações (#967): `chat.reactions` uma vez por segundo, ' +
-        '`{delta, total}` (na abertura, o total com `snapshot: true`); use o maior `total` visto por reação. Enquetes ' +
-        'da sala (#984): `chat.polls` na abertura (`{polls: [CommunityPoll], snapshot: true}`, as 5 mais novas) e ' +
-        '`chat.poll` (`{poll: CommunityPoll}`) quando uma enquete é lançada, fechada ou recebe voto (resultado ' +
-        'agregado, no máximo uma vez por segundo; também quando fecha pelo prazo); troque a enquete pelo `id` (o ' +
-        'stream já descarta leitura mais velha: fechada não reabre, aberta não perde voto). No stream `my_option_id` vem sempre ' +
-        '`null`: o voto do torcedor vem na resposta do voto e em `GET /v1/polls/{id}`. `access_revoked` antes de fechar quando a chave ou o módulo ' +
-        'deixam de valer. No navegador use um cliente SSE sobre `fetch` com a chave publicável no header (a chave ' +
-        'nunca vai na URL); máximo de 20 streams por chave publicável e IP (429). Exige o módulo `live_chat`.',
+        'Server-Sent Events. One `chat.batch` event per batch, with `id:` = `<epoch>-<batch>` and `data: ' +
+        '{"batch_id", "messages": [ChatMessage]}`; never one message at a time. On open you get ' +
+        '`chat.state` (`{state, reason?}`; `read_only_peak` with `reason: peak` when your connection ' +
+        'tier is exceeded) and `ready` with `last_event_id`. Reconnection: the `Last-Event-ID` header ' +
+        '(or `?last_event_id=`) resends the batches missed from the short history; if they cannot be ' +
+        'stitched together (gap beyond the history, numbering restarted), you get `chat.reset` and the ' +
+        'client reloads the room with the GET. Reactions: `chat.reactions` once per second, `{delta, ' +
+        'total}` (on open, the total with `snapshot: true`); use the highest `total` seen per reaction. ' +
+        'Room polls: `chat.polls` on open (`{polls: [CommunityPoll], snapshot: true}`, the 5 newest) and ' +
+        '`chat.poll` (`{poll: CommunityPoll}`) when a poll is launched, closed or receives a vote ' +
+        '(aggregated result, at most once per second; also when it closes at its deadline); replace the ' +
+        'poll by `id` (the stream already drops stale reads: a closed poll never reopens, an open one ' +
+        "never loses votes). In the stream `my_option_id` is always `null`: the fan's own vote comes in " +
+        'the vote response and in `GET /v1/polls/{id}`. `access_revoked` before closing when the key or ' +
+        'module stops being valid. In the browser, use an SSE client over `fetch` with the publishable ' +
+        'key in the header (the key never goes in the URL); at most 20 streams per publishable key and ' +
+        'IP (429). Requires the `live_chat` module.',
       tags: [TAG],
       requestParams: {
         path: ChatRoomParams,
         query: z.object({
-          last_event_id: z.string().optional().meta({ description: 'Mesmo valor do header Last-Event-ID.' }),
+          last_event_id: z
+            .string()
+            .optional()
+            .meta({ description: 'Same value as the Last-Event-ID header.' }),
         }),
         header: z.object({ 'last-event-id': z.string().optional() }),
       },
       responses: {
         '200': {
-          description: 'Stream SSE (text/event-stream)',
+          description: 'SSE stream (text/event-stream)',
           content: { 'text/event-stream': { schema: z.string() } },
         },
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
-        '429': problem('Limite de streams por chave publicável e IP (RATE_LIMITED)'),
-        '503': problem('Limite de conexões da instância (DEGRADED), com Retry-After'),
+        '429': problem('Stream limit per publishable key and IP (RATE_LIMITED)'),
+        '503': problem('Instance connection limit (DEGRADED), with Retry-After'),
       },
     },
   },
   '/v1/chat/config': {
     get: {
-      summary: 'Padrão do cliente para as salas',
+      summary: 'Your default room settings',
       tags: [TAG],
       security: [{ galaxieKey: [] }],
       responses: { '200': { description: 'OK', content: json(ChatConfig) }, ...keyErrors },
     },
     put: {
-      summary: 'Muda o padrão do cliente para as salas',
+      summary: 'Change your default room settings',
       description:
-        'Janela de abertura e encerramento, modo lento e rigor, dentro do teto da Galaxie. `null` volta ao padrão ' +
-        'da Galaxie. Chave secreta.',
+        'Opening and closing window, slow mode and strictness, within the Galaxie limits. `null` reverts ' +
+        'to the Galaxie default. Secret key.',
       tags: [TAG],
       requestBody: { content: json(ChatConfigBody) },
       responses: {
         '200': { description: 'OK', content: json(ChatConfig) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '400': problem('Invalid field (INVALID_PARAMS)'),
         ...keyErrors,
       },
     },

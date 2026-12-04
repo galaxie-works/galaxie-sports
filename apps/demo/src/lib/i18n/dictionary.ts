@@ -16,6 +16,7 @@ import crests from './messages/crests';
 import docs from './messages/docs';
 import docsUi from './messages/docs-ui';
 import email from './messages/email';
+import eventCorrections from './messages/event-corrections';
 import landing from './messages/landing';
 import chatPanel from './messages/chat-panel';
 import chatPolls from './messages/chat-polls';
@@ -28,6 +29,7 @@ import signup from './messages/signup';
 import communities from './messages/communities';
 import campaigns from './messages/campaigns';
 import gamification from './messages/gamification';
+import catalogCuration from './messages/catalog-curation';
 import sponsors from './messages/sponsors';
 import equestrian from './messages/equestrian';
 import media from './messages/media';
@@ -70,6 +72,7 @@ export const NAMESPACES = {
   docsUi,
   email,
   equestrian,
+  eventCorrections,
   event,
   feedback,
   landing,
@@ -81,6 +84,7 @@ export const NAMESPACES = {
   signup,
   communities,
   gamification,
+  catalogCuration,
   campaigns,
   sponsors,
   lineup,
@@ -136,12 +140,14 @@ export const CLIENT_NAMESPACES = [
   'cosmosStaff',
   'crests',
   'docsUi',
+  'eventCorrections',
   'feedback',
   'lineup',
   'live',
   'media',
   'moderation',
   'moderationLists',
+  'catalogCuration',
   'narrationAdmin',
   'shopping',
   'signup',

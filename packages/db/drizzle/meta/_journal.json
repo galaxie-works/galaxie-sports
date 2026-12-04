@@ -1062,15 +1062,113 @@
     {
       "idx": 151,
       "version": "7",
-      "when": 1796332745024,
-      "tag": "0236_game_colecoes",
+      "when": 1796331477367,
+      "tag": "0214_indice_var_detail",
       "breakpoints": true
     },
     {
       "idx": 152,
       "version": "7",
-      "when": 1796332885487,
-      "tag": "0237_game_cosmeticos",
+      "when": 1796332881032,
+      "tag": "0215_correcao_manual_evento",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796334320351,
+      "tag": "0216_fan_pessoa_fuso",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796335804461,
+      "tag": "0217_indices_relatorio_sala",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796337239817,
+      "tag": "0218_guardiao_estimativa",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796338673445,
+      "tag": "0219_guardiao_revogacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796338733445,
+      "tag": "0220_game_curadoria_catalogo",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796342354283,
+      "tag": "0222_idade_denuncia",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796343794716,
+      "tag": "0223_moderacao_dominio_galaxiesports",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796345754735,
+      "tag": "0225_assinatura_stripe",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796345755735,
+      "tag": "0229_comunidades_enquetes_automaticas",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796345756735,
+      "tag": "0230_comunidades_foto_de_membro",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796345816735,
+      "tag": "0232_game_step_grant_conquista",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796351217698,
+      "tag": "0239_cobertura_pacotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796358966925,
+      "tag": "0247_game_colecoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796359122222,
+      "tag": "0248_game_cosmeticos",
       "breakpoints": true
     }
   ]
