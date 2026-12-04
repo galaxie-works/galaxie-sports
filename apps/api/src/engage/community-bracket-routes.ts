@@ -179,7 +179,7 @@ export async function communityBracketRoutes(
         throw problems.invalidParams([
           {
             path: 'slots',
-            message: 'required: the next round is not set yet, so send the official bracket order (the draw)',
+            message: 'required: send the official bracket order (the draw)',
           },
         ]);
     }

@@ -90,6 +90,8 @@ type BracketTieRef = Bracket['rounds'][number]['ties'][number];
 /**
  * A ordem do `/bracket` só segue o chaveamento quando a fase seguinte já tem, no confronto `i`, um time de cada um
  * dos confrontos `2i` e `2i+1`; antes disso ela é por data (#1803). Com um confronto só, não há ordem a seguir.
+ * Na rota, a fase aberta ainda não tem fase seguinte montada (senão os confrontos já contam como decididos), então na
+ * prática `slots` é obrigatório com mais de um confronto; a checagem fica como guarda.
  */
 export function bracketOrderKnown(ties: BracketTieRef[], next: BracketTieRef[] | undefined): boolean {
   if (ties.length <= 1) return true;
