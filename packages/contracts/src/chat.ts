@@ -168,10 +168,69 @@ export const ChatRoom = z
       game_messages: z.array(ChatGameMessage).meta({
         description: 'The match inside the chat, only with the types you enabled, oldest first.',
       }),
+      feed_url: z
+        .string()
+        .optional()
+        .meta({
+          description:
+            "Path of the room's cacheable feed, with the tenant in the URL: signed-out readers and TVs read it " +
+            'every 2 s instead of the stream.',
+        }),
     }),
   })
   .meta({ id: 'ChatRoom' });
 export type ChatRoom = z.infer<typeof ChatRoom>;
+
+export const ChatFeedQuery = z
+  .strictObject({
+    tenant: z.uuid().meta({
+      description: "The room's tenant: the same as the key's (the room's feed_url already includes it).",
+    }),
+  })
+  .meta({ id: 'ChatFeedQuery' });
+export type ChatFeedQuery = z.infer<typeof ChatFeedQuery>;
+
+export const ChatFeedBatch = z
+  .object({
+    id: z
+      .string()
+      .meta({ description: "`<epoch>-<batch>`, the same `id:` as the stream's `chat.batch` event." }),
+    crowd: z.boolean().optional().meta({ description: 'Crowd mode: the batch is a selection.' }),
+    omitted: z.number().int().optional().meta({ description: 'In crowd mode: how many were left out.' }),
+    messages: z.array(ChatMessage),
+  })
+  .meta({ id: 'ChatFeedBatch' });
+export type ChatFeedBatch = z.infer<typeof ChatFeedBatch>;
+
+export const ChatFeed = z
+  .object({
+    data: z.object({
+      fixture_id: z.uuid(),
+      state: z.enum(CHAT_ROOM_STATES),
+      batches: z.array(ChatFeedBatch).meta({
+        description:
+          'The latest batches of the room (up to 8 s), oldest first. The client applies those numbered higher ' +
+          'than the last one it saw; a different epoch or a gap before the first one: reload the room with the GET.',
+      }),
+      removed: z.array(z.uuid()).meta({
+        description:
+          'Room messages taken down (moderation or deleted profile) among the newest: the client removes them from ' +
+          "the screen, as with the stream's `chat.removed`. The batches already come without them.",
+      }),
+      // CommunityPoll (community-polls.ts) importa communities.ts, que importa este arquivo: o ciclo fica de fora
+      polls: z.array(z.looseObject({ id: z.uuid() })).meta({
+        description:
+          "Room polls in the `CommunityPoll` format, the 5 newest, without anyone's vote " +
+          '(`my_option_id` null): replace the list, like the `chat.polls` sent when the stream opens.',
+      }),
+      reactions: ChatReactionCounts,
+      game_messages: z
+        .array(ChatGameMessage)
+        .meta({ description: 'The whole list of the match in the chat (replace it).' }),
+    }),
+  })
+  .meta({ id: 'ChatFeed' });
+export type ChatFeed = z.infer<typeof ChatFeed>;
 
 export const ChatGuidelines = z
   .object({
@@ -469,12 +528,31 @@ export const chatPaths: ZodOpenApiPathsObject = {
       },
     },
   },
+  '/v1/chat/rooms/{fixtureId}/feed': {
+    get: {
+      summary: 'Cacheable room feed (signed-out readers and TV)',
+      description:
+        'The latest batches of the room, its state, reactions and the match in the chat, in a public response ' +
+        'cached for 2 s (`cache-control: public, max-age=2`) and open to any origin (only what the room already ' +
+        'shows everyone; nothing about the reader). The tenant goes in the URL so the cache key is per client; the ' +
+        "room's `feed_url` comes ready to use. Writers stay on the stream. Requires the `live_chat` module.",
+      tags: [TAG],
+      requestParams: { path: ChatRoomParams, query: ChatFeedQuery },
+      responses: {
+        '200': { description: 'OK', content: json(ChatFeed) },
+        '404': problem('Match not found (NOT_FOUND)'),
+        ...keyErrors,
+      },
+    },
+  },
   '/v1/chat/rooms/{fixtureId}/stream': {
     get: {
       summary: 'Room messages in batches (SSE)',
       description:
         'Server-Sent Events. One `chat.batch` event per batch, with `id:` = `<epoch>-<batch>` and `data: ' +
-        '{"batch_id", "messages": [ChatMessage]}`; never one message at a time. On open you get ' +
+        '{"batch_id", "messages": [ChatMessage]}`; never one message at a time. Crowd mode: when the room is very busy, the batch carries ' +
+        '`crowd: true`, `omitted` (how many were left out) and only a selection (up to ~15 messages, from a ' +
+        'variety of authors); the rest stays in the GET, and the screen should say it shows a selection. On open you get ' +
         '`chat.state` (`{state, reason?}`; `read_only_peak` with `reason: peak` when your connection ' +
         'tier is exceeded) and `ready` with `last_event_id`. Reconnection: the `Last-Event-ID` header ' +
         '(or `?last_event_id=`) resends the batches missed from the short history; if they cannot be ' +

@@ -27,6 +27,8 @@ const REGULAR: Readonly<Record<string, readonly string[]>> = {
   volleyball: ['s1', 's2', 's3', 's4', 's5'],
 };
 export const PERIOD_SPORTS: ReadonlySet<string> = new Set(Object.keys(REGULAR));
+/** Esportes com `score.breakdown`: beisebol (`hits`, `errors`) e AFL (`goals`, `behinds`). */
+const BREAKDOWN_SPORTS: ReadonlySet<string> = new Set(['baseball', 'afl']);
 const TEAM_SPORTS: ReadonlySet<string> = new Set(['football', ...PERIOD_SPORTS]);
 /** Esportes com algum fato de momento: a varredura de momento só olha jogos deles. */
 export const MOMENT_SPORTS: readonly string[] = [...TEAM_SPORTS, 'formula-1', 'mma'].sort();
@@ -55,7 +57,14 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'shutout',
     'sets',
     'period_sweep',
+    // #1284
+    'team_points_min',
+    'opponent_points_max',
+    'total_max',
+    'overtimes_min',
+    'walk_off',
   ]),
+  'score.breakdown': new Set(['team', 'stat', 'min', 'max', 'of']),
   'score.comeback': new Set(['team', 'trailing_by_min', 'at']),
   'score.period': new Set(['team', 'period', 'points_min', 'margin_min', 'shutout']),
   'game.result': new Set([
@@ -79,12 +88,13 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'pits_max',
     'driver',
   ]),
-  'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'fighter']),
+  'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'round_min', 'fighter']),
 };
 
 /** Esportes em que o fato existe. */
 export function factSports(fact: string): ReadonlySet<string> {
   if (fact.startsWith('football.')) return new Set(['football']);
+  if (fact === 'score.breakdown') return BREAKDOWN_SPORTS;
   if (fact.startsWith('score.')) return PERIOD_SPORTS;
   if (fact.startsWith('game.')) return TEAM_SPORTS;
   if (fact === 'baseball.no_hitter') return new Set(['baseball']);
@@ -234,6 +244,45 @@ function scoreResult(p: Record<string, unknown>, b: Board, overtime: boolean): O
       const swept = regular.length > 0 && regular.every((x) => (x.home - x.away) * s > 0);
       if (p.period_sweep !== swept) continue;
     }
+    if (p.team_points_min !== undefined && own < num(p.team_points_min, 0)) continue;
+    if (p.opponent_points_max !== undefined && against > num(p.opponent_points_max, Infinity)) continue;
+    if (p.total_max !== undefined && own + against > num(p.total_max, Infinity)) continue;
+    if (p.overtimes_min !== undefined) {
+      const overtimes = b.periods.filter((x) => !x.regular).length;
+      if (overtimes < num(p.overtimes_min, 0)) continue;
+    }
+    if (p.walk_off !== undefined && p.walk_off !== walkOff(b, side)) continue;
+    out.push({ team, minute: null, extra: null });
+  }
+  return out;
+}
+
+/**
+ * Walk-off (beisebol): o mandante venceu marcando na última entrada jogada sem estar na frente quando entrou para rebater. Só com o
+ * placar por entrada consistente; o visitante nunca tem walk-off.
+ */
+function walkOff(b: Board, side: 'home' | 'away'): boolean {
+  if (b.sport !== 'baseball' || side !== 'home' || !b.consistent) return false;
+  if (b.final.home <= b.final.away) return false;
+  const last = b.periods[b.periods.length - 1];
+  if (!last || last.home <= 0 || b.periods.length < 2) return false;
+  // a casa rebate depois do visitante: o que conta é o placar quando ela entra para rebater na última entrada (o dela
+  // até a anterior contra o final do visitante, que já pode ter virado ou empatado no começo da entrada)
+  return b.final.home - last.home <= b.final.away;
+}
+
+/** `score.breakdown`: estatística do time no `breakdown` do placar (beisebol `hits`/`errors`, AFL `goals`/`behinds`). */
+function scoreBreakdown(p: Record<string, unknown>, match: FootballMatch, b: Board): Occurrence[] {
+  const bd = match.score?.breakdown;
+  if (!bd || typeof p.stat !== 'string') return [];
+  const out: Occurrence[] = [];
+  for (const [team, side, s] of sides(b)) {
+    // `of`: de quem é a estatística, do time (`team`, padrão) ou do adversário (`opponent`)
+    const whose = p.of === 'opponent' ? (s > 0 ? 'away' : 'home') : side;
+    const v = bd[whose]?.[p.stat];
+    if (!isNum(v)) continue;
+    if (p.min !== undefined && v < num(p.min, 0)) continue;
+    if (p.max !== undefined && v > num(p.max, Infinity)) continue;
     out.push({ team, minute: null, extra: null });
   }
   return out;
@@ -252,6 +301,10 @@ function scoreComeback(p: Record<string, unknown>, b: Board): Occurrence[] {
     if (p.at === 'last_regular') {
       // ao entrar no último período regular: o fim do penúltimo
       const before = regular[regular.length - 2];
+      deficits = before ? [before.diff * s] : [];
+    } else if (p.at === 'before_last') {
+      // ao entrar no último período jogado (a 10ª entrada, a prorrogação...): o fim do anterior
+      const before = cum[cum.length - 2];
       deficits = before ? [before.diff * s] : [];
     } else {
       // ao fim de qualquer período antes do último
@@ -358,10 +411,13 @@ function raceResult(
   return [{ team: null, minute: null, extra: null }];
 }
 
-/** `won_type` do fornecedor (`KO`, `TKO`, `KO/TKO`, `SUB`, `Points`, `S Dec`...) na regra. */
+/**
+ * `won_type` do fornecedor na regra. Valores reais da base (03/12, #1276): `KO`, `TKO - Dr` (interrupção médica),
+ * `SUB`, `S Dec`, `M Dec`, `Points`.
+ */
 export function fightWonType(raw: string | null): 'ko_tko' | 'submission' | 'decision' | null {
   const t = (raw ?? '').trim().toLowerCase();
-  if (['ko', 'tko', 'ko/tko'].includes(t)) return 'ko_tko';
+  if (['ko', 'tko', 'ko/tko'].includes(t) || /^t?ko\b/.test(t)) return 'ko_tko';
   if (['sub', 'submission'].includes(t)) return 'submission';
   if (['points', 'dec', 'u dec', 's dec', 'm dec', 'decision'].includes(t) || t.includes('decision'))
     return 'decision';
@@ -390,6 +446,7 @@ function fightResult(
   if (!type) return [];
   if (p.won_type !== undefined && p.won_type !== type) return [];
   if (p.round_max !== undefined && (f.round === null || f.round > num(p.round_max, 0))) return [];
+  if (p.round_min !== undefined && (f.round === null || f.round < num(p.round_min, 0))) return [];
   if (p.minute_max !== undefined) {
     const limit = typeof p.minute_max === 'string' ? clock(p.minute_max) : null;
     const at = f.minute ? clock(f.minute) : null;
@@ -422,6 +479,8 @@ export function otherOccurrences(
       return scoreComeback({ ...p, at: 'any' }, b);
     case 'score.period':
       return b.consistent ? scorePeriod(p, b) : [];
+    case 'score.breakdown':
+      return scoreBreakdown(p, match, b);
     case 'baseball.no_hitter':
       return noHitter(match, b);
   }

@@ -96,6 +96,8 @@ describe('importador do Catálogo (#1275)', () => {
       { weekday: ['sab'] },
       { local_hour: { from: '25:00', to: '23:00' } },
       { sport: 'football' },
+      { competition: ['brasileirao'] },
+      { competition: [] },
     ];
     const plans = planCatalogImport(
       bad.map((where, i) => ({

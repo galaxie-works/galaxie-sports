@@ -4,8 +4,10 @@
  * quem entrou só leitura porque a faixa estourou (D6), soma o estouro e a hora do primeiro. O total do cliente
  * alimenta o pico do mês (`peak_connections`, #1018), que o painel compara com a faixa.
  *
- * O gravador tira as salas mudadas do conjunto `chat:stats:dirty` (SPOP: cada sala sai por uma instância só) e grava
- * em `chat.room_stats`; falhou, a sala volta ao conjunto. Os valores só crescem, então gravar duas vezes não estraga.
+ * O gravador lê as salas mudadas do conjunto `chat:stats:dirty` sem tirá-las, grava em `chat.room_stats` e só então
+ * confirma (`ack`): a sala sai do conjunto se ninguém entrou depois da leitura (a versão do hash não mudou). Se a
+ * instância cair entre a leitura e a gravação, a sala continua no conjunto e a próxima rodada grava. Os valores só
+ * crescem, então duas instâncias gravando a mesma sala não estragam nada.
  */
 import type { Redis } from 'ioredis';
 import type { ChatRoomStatsReading } from '@galaxie/db';
@@ -24,10 +26,15 @@ export interface ChatRoomStats {
   ): Promise<{ room: number; tenant: number }>;
   renew(tenantId: string, fixtureId: string, connectionId: string): Promise<void>;
   leave(tenantId: string, fixtureId: string, connectionId: string): Promise<void>;
-  /** Salas mudadas desde a última vez (até `max`), para gravar. */
-  drain(max?: number): Promise<ChatRoomStatsReading[]>;
-  /** Devolve salas que não foram gravadas. */
-  requeue(rows: Pick<ChatRoomStatsReading, 'tenantId' | 'eventId'>[]): Promise<void>;
+  /** Salas mudadas e ainda não confirmadas (até `max`), para gravar. Não tira do conjunto. */
+  drain(max?: number): Promise<ChatRoomStatsDrained[]>;
+  /** Gravou: tira do conjunto as salas que não mudaram desde a leitura. */
+  ack(rows: ChatRoomStatsDrained[]): Promise<void>;
+}
+
+/** Leitura da sala com a versão do hash (cada entrada soma 1), para a confirmação saber se mudou. */
+export interface ChatRoomStatsDrained extends ChatRoomStatsReading {
+  version: string;
 }
 
 const JOIN_SCRIPT = `
@@ -40,14 +47,28 @@ redis.call('PEXPIRE', KEYS[2], ARGV[5])
 local r = redis.call('ZCARD', KEYS[1])
 local t = redis.call('ZCARD', KEYS[2])
 local p = tonumber(redis.call('HGET', KEYS[3], 'peak') or '0')
-if r > p then redis.call('HSET', KEYS[3], 'peak', r, 'peak_at', ARGV[1]) end
+local changed = false
+if r > p then redis.call('HSET', KEYS[3], 'peak', r, 'peak_at', ARGV[1]); changed = true end
 if ARGV[4] == '1' then
   redis.call('HINCRBY', KEYS[3], 'overflow', 1)
   redis.call('HSETNX', KEYS[3], 'first_overflow_at', ARGV[1])
+  changed = true
 end
 redis.call('PEXPIRE', KEYS[3], ARGV[7])
-redis.call('SADD', KEYS[4], ARGV[6])
+-- só marca para gravar (e sobe a versão) quando o pico ou o estouro mudaram: entrada sem novidade não regrava
+if changed then
+  redis.call('HINCRBY', KEYS[3], 'v', 1)
+  redis.call('SADD', KEYS[4], ARGV[6])
+end
 return {r, t}`;
+
+// KEYS[1]: salas mudadas. ARGV: prefixo do hash e, aos pares, sala e versão lida
+const ACK_SCRIPT = `
+for i = 2, #ARGV, 2 do
+  local v = redis.call('HGET', ARGV[1] .. ARGV[i], 'v')
+  if (v or '') == ARGV[i + 1] then redis.call('SREM', KEYS[1], ARGV[i]) end
+end
+return 1`;
 
 const RENEW_SCRIPT = `
 redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2])
@@ -56,11 +77,12 @@ redis.call('PEXPIRE', KEYS[1], ARGV[3])
 redis.call('PEXPIRE', KEYS[2], ARGV[3])
 return 1`;
 
-function reading(member: string, h: Record<string, string>): ChatRoomStatsReading | null {
+function reading(member: string, h: Record<string, string>): ChatRoomStatsDrained | null {
   const [tenantId, eventId] = member.split(':');
   if (!tenantId || !eventId || !h.peak) return null;
   const at = (v: string | undefined) => (v ? new Date(Number(v)) : null);
   return {
+    version: h.v ?? '',
     tenantId,
     eventId,
     peakConnections: Number(h.peak),
@@ -127,22 +149,33 @@ export class RedisChatRoomStats implements ChatRoomStats {
   }
 
   async drain(max = 500) {
-    const members = (await this.redis.spop(`${this.prefix}chat:stats:dirty`, max)) as string[];
+    const dirty = `${this.prefix}chat:stats:dirty`;
+    const members = (await this.redis.srandmember(dirty, max)) as string[];
     if (!members.length) return [];
     const pipe = this.redis.pipeline();
     for (const m of members) pipe.hgetall(`${this.prefix}chat:stats:h:${m}`);
     const res = (await pipe.exec()) ?? [];
-    const out: ChatRoomStatsReading[] = [];
+    const out: ChatRoomStatsDrained[] = [];
+    const gone: string[] = [];
     members.forEach((m, i) => {
       const r = reading(m, (res[i]?.[1] as Record<string, string> | undefined) ?? {});
       if (r) out.push(r);
+      else gone.push(m);
     });
+    // hash expirado (ou lixo): não tem o que gravar, sai do conjunto
+    if (gone.length) await this.redis.srem(dirty, ...gone);
     return out;
   }
 
-  async requeue(rows: Pick<ChatRoomStatsReading, 'tenantId' | 'eventId'>[]) {
+  async ack(rows: ChatRoomStatsDrained[]) {
     if (!rows.length) return;
-    await this.redis.sadd(`${this.prefix}chat:stats:dirty`, ...rows.map((r) => `${r.tenantId}:${r.eventId}`));
+    await this.redis.eval(
+      ACK_SCRIPT,
+      1,
+      `${this.prefix}chat:stats:dirty`,
+      `${this.prefix}chat:stats:h:`,
+      ...rows.flatMap((r) => [`${r.tenantId}:${r.eventId}`, r.version]),
+    );
   }
 }
 
@@ -177,14 +210,22 @@ export class MemoryChatRoomStats implements ChatRoomStats {
     room.set(connectionId, t + ROOM_LEASE_MS);
     tenant.set(connectionId, t + ROOM_LEASE_MS);
     const h = this.hashes.get(member) ?? {};
-    if (room.size > Number(h.peak ?? 0)) Object.assign(h, { peak: String(room.size), peak_at: String(t) });
+    let changed = false;
+    if (room.size > Number(h.peak ?? 0)) {
+      Object.assign(h, { peak: String(room.size), peak_at: String(t) });
+      changed = true;
+    }
     if (overflow) {
       h.overflow = String(Number(h.overflow ?? 0) + 1);
       h.first_overflow_at ??= String(t);
+      changed = true;
     }
     h.touched = String(t);
     this.hashes.set(member, h);
-    this.dirty.add(member);
+    if (changed) {
+      h.v = String(Number(h.v ?? 0) + 1);
+      this.dirty.add(member);
+    }
     return { room: room.size, tenant: tenant.size };
   }
 
@@ -201,11 +242,11 @@ export class MemoryChatRoomStats implements ChatRoomStats {
   }
 
   async drain(max = 500) {
-    const out: ChatRoomStatsReading[] = [];
+    const out: ChatRoomStatsDrained[] = [];
     for (const m of [...this.dirty].slice(0, max)) {
-      this.dirty.delete(m);
       const r = reading(m, this.hashes.get(m) ?? {});
       if (r) out.push(r);
+      else this.dirty.delete(m);
       if (!this.live(this.rooms, m).size) this.rooms.delete(m);
     }
     // como o PEXPIRE do Valkey: sala sem entrada há 2 dias sai da memória (o banco já tem a leitura)
@@ -216,7 +257,22 @@ export class MemoryChatRoomStats implements ChatRoomStats {
     return out;
   }
 
-  async requeue(rows: Pick<ChatRoomStatsReading, 'tenantId' | 'eventId'>[]) {
-    for (const r of rows) this.dirty.add(`${r.tenantId}:${r.eventId}`);
+  async ack(rows: ChatRoomStatsDrained[]) {
+    for (const r of rows) {
+      const m = `${r.tenantId}:${r.eventId}`;
+      if ((this.hashes.get(m)?.v ?? '') === r.version) this.dirty.delete(m);
+    }
   }
+}
+
+/** O relógio de conteúdo mais curto que a ficha do país aceita (`retention.removedContentDays` ≥ 1). */
+export const MIN_CONTENT_RETENTION_MS = 24 * 3_600_000;
+
+/**
+ * O relatório de fim de jogo só grava a contagem de mensagens quando nenhuma mensagem da sala pode ter saído pelo
+ * apagamento do prazo: a mais velha nasceu na abertura da sala e vive pelo menos `MIN_CONTENT_RETENTION_MS`.
+ * Depois disso a contagem seria parcial e fica sem número (null), em vez de um número falso para sempre.
+ */
+export function reportMessagesComplete(opensAt: number, now: number): boolean {
+  return now < opensAt + MIN_CONTENT_RETENTION_MS;
 }

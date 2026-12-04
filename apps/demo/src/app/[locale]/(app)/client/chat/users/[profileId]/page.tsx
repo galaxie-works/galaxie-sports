@@ -5,10 +5,13 @@ import { EmptyState } from '@/components/app-shell/empty-state';
 import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
+import { LegalExportPanel } from '@/components/chat/legal-export-panel';
 import { UserNotesForm } from '@/components/chat/user-notes-form';
 import { ClientArea } from '@/components/client/client-area';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
+import { listLegalExports } from '@/lib/chat/legal-export';
+import { LEGAL_EXPORT_HOLD_DAYS } from '@/lib/chat/legal-export-utils';
 import { loadUserFile } from '@/lib/chat/user-file';
 import { allowed } from '@/lib/client/permissions';
 import { createFormatters } from '@/lib/i18n/format';
@@ -22,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function UserFileView({ profileId }: { profileId: string }) {
+async function UserFileView({ profileId, tenant }: { profileId: string; tenant: string | null }) {
   const [t, locale, timeZone] = await Promise.all([getT(), getLocale(), getTimeZone()]);
   const T = t.chatPanel.userFile;
   const f = createFormatters(locale, timeZone);
@@ -32,9 +35,25 @@ async function UserFileView({ profileId }: { profileId: string }) {
         // a ficha é do tenant inteiro: cargo com escopo de sala não a abre
         const deny = <EmptyState title={t.client.tenant.denyTitle} description={t.client.tenant.denyBody} />;
         if (!UUID.test(profileId) || !allowed(ctx, 'moderation.queue.view').ok) return deny;
+        // link da fila de pedidos (#975): a ficha é de outro tenant; a troca passa pelo seletor (com o motivo)
+        if (tenant && tenant !== ctx.tenant.id) {
+          const other = ctx.tenants.find((x) => x.id === tenant);
+          return (
+            <EmptyState
+              title={t.chatPanel.errors.notFound}
+              description={fill(t.chatPanel.legalExport.otherTenant, { tenant: other?.name ?? tenant })}
+            />
+          );
+        }
         const file = await loadUserFile(ctx.tenant.id, profileId);
         if (!file) return <EmptyState title={t.chatPanel.errors.notFound} />;
         const canNote = allowed(ctx, 'moderation.hide').ok;
+        // exportação judicial (#975): o Dono pede; a equipe Galaxie gera e decide. Os outros cargos nem veem
+        const galaxie = ctx.actor?.kind === 'galaxie_staff';
+        const canExport = allowed(ctx, 'legal.export').ok;
+        const exports = canExport || galaxie ? await listLegalExports(ctx.tenant.id, file.profileId) : [];
+        const now = Date.now();
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(now));
         return (
           <>
             <Frame>
@@ -113,6 +132,30 @@ async function UserFileView({ profileId }: { profileId: string }) {
                 )}
               </FramePanel>
             </Frame>
+
+            {canExport || galaxie ? (
+              <LegalExportPanel
+                profileId={file.profileId}
+                canRequest={canExport}
+                galaxie={galaxie}
+                holdDays={LEGAL_EXPORT_HOLD_DAYS}
+                today={today}
+                requests={exports.map((e) => ({
+                  id: e.id,
+                  caseRef: e.caseRef,
+                  authority: e.authority,
+                  status: e.status,
+                  requested: f.dateTime(e.requestedAt),
+                  from: f.date(e.periodFrom),
+                  // o fim gravado é o começo do dia seguinte: mostra o último dia do período
+                  to: f.date(new Date(Date.parse(e.periodTo) - 1).toISOString()),
+                  holdUntil: f.date(e.holdUntil),
+                  holdActive: Date.parse(e.holdUntil) > now,
+                  exportedRows: e.exportedRows,
+                  decisionNote: e.decisionNote,
+                }))}
+              />
+            ) : null}
           </>
         );
       }}
@@ -121,8 +164,16 @@ async function UserFileView({ profileId }: { profileId: string }) {
 }
 
 // Os params só são lidos dentro do Suspense (o Next recusa dado de requisição no shell do prerender)
-async function UserFilePage({ params }: { params: Promise<{ profileId: string }> }) {
-  const [t, { profileId: raw }] = await Promise.all([getT(), params]);
+async function UserFilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ profileId: string }>;
+  searchParams: Promise<{ tenant?: string | string[] }>;
+}) {
+  const [t, { profileId: raw }, query] = await Promise.all([getT(), params, searchParams]);
+  const tenant =
+    typeof query.tenant === 'string' && UUID.test(query.tenant) ? query.tenant.toLowerCase() : null;
   return (
     <>
       <PageHeader
@@ -134,13 +185,19 @@ async function UserFilePage({ params }: { params: Promise<{ profileId: string }>
         ]}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
-        <UserFileView profileId={raw.toLowerCase()} />
+        <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
       </div>
     </>
   );
 }
 
-export default function ClientChatUserFilePage({ params }: { params: Promise<{ profileId: string }> }) {
+export default function ClientChatUserFilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ profileId: string }>;
+  searchParams: Promise<{ tenant?: string | string[] }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -149,7 +206,7 @@ export default function ClientChatUserFilePage({ params }: { params: Promise<{ p
         </LoadingStatus>
       }
     >
-      <UserFilePage params={params} />
+      <UserFilePage params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -221,18 +221,31 @@ describe('schema game', () => {
     const [counts] = await pg<{ total: number; active: number }[]>`
       select count(*)::int as total, count(*) filter (where active)::int as active from game.catalog_achievement`;
     expect(counts?.total).toBe(360);
-    // nenhuma regra ativa tem parte que o motor ainda não lê (moment); where desde a #1279 (0210), count desde a #1280
-    // (0211)
-    const unsupported = await pg`select id from game.catalog_achievement
+    // where desde a #1279 (0210), count desde a #1280 (0211), moment desde a conferência na produção (#1276, 0246): liga
+    // só o fato conferido; o resto fica inativo com o motivo de cada um e nenhum sobra com o motivo genérico da importação
+    const [moment] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule->>'input' = 'moment'`;
-    expect(unsupported).toEqual([]);
+    expect(moment?.n).toBe(119);
+    const pending = await pg<{ reason: string; n: number }[]>`
+      select inactive_reason as reason, count(*)::int as n from game.catalog_achievement
+       where inactive_reason like '%(#1276)%' group by 1 order by 1`;
+    expect(
+      pending.map((p) => `${p.reason.replace(/^Importada inativa: | \(#1276\)\.$/g, '')}:${p.n}`),
+    ).toEqual([
+      'a base ainda não tem jogo de AFL que confirme o fato:15',
+      'a base ainda não tem jogo de rugby que confirme o fato:12',
+      'a base não tem o grid de largada da F1:8',
+      'falta jogo de vôlei na base que confirme a virada:2',
+      'falta o par de corridas que confirme o fato na base:2',
+      'o basquete fora da NBA soma as prorrogações numa parcial só (ot), sem a segunda prorrogação:1',
+    ]);
     const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'where'`;
     expect(where?.n).toBeGreaterThanOrEqual(46);
     const [counted] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
       where active and rule ? 'count'`;
     expect(counted?.n).toBe(45);
-    expect(counts?.active).toBeGreaterThanOrEqual(99);
+    expect(counts?.active).toBeGreaterThanOrEqual(99 + 119);
     // as que o where ou a contagem sozinhos contariam errado ficaram inativas com o motivo de cada uma
     const held = await pg<{ reason: string; n: number }[]>`
       select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
@@ -551,6 +564,46 @@ describe('Coleções (#1281)', () => {
       await pg`delete from game.achievement_progress where achievement_id like 'test.colecao.%'`;
       await pg`delete from game.program_achievement where achievement_id like 'test.colecao.%'`;
       await pg`delete from game.catalog_achievement where id like 'test.colecao.%'`;
+    }
+  });
+});
+
+describe('trava com a curadoria (#1719)', () => {
+  it('o motor espera a curadoria e concede pelo limite novo, não pelo lido antes', async () => {
+    const key = { tenantId: tenantA, programCountry: 'BR' };
+    const p = await profile(tenantA);
+    const target = (await activeAchievements(db, key)).find(
+      (a) => a.thresholds[0] === 1 && (a.rule as { count?: unknown }).count === undefined,
+    );
+    expect(target).toBeDefined();
+    const apply = () =>
+      db.transaction((tx) =>
+        applyAchievementProgress(tx, {
+          ...key,
+          profileId: p,
+          ruleVersion: 1,
+          season: '2026',
+          periods: ['2026-11', '2026'],
+          sourceEvent: `trava:${p}`,
+          matched: [target!],
+        }),
+      );
+    let engine: Promise<unknown> | undefined;
+    try {
+      await pg.begin(async (cur) => {
+        await cur`select pg_advisory_xact_lock(hashtext('game.achievement'), hashtext(${target!.id}))`;
+        engine = apply();
+        // o motor fica esperando a trava enquanto a curadoria sobe o limite do 1º Degrau
+        await new Promise((r) => setTimeout(r, 300));
+        await cur`update game.catalog_step set threshold = 3 where achievement_id = ${target!.id} and step = 1`;
+      });
+      expect(await engine).toEqual([]);
+      const [row] = await pg<{ n: number }[]>`select count(*)::int as n from game.step_grant
+        where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${target!.id}`;
+      expect(row?.n).toBe(0);
+    } finally {
+      await engine?.catch(() => undefined);
+      await pg`update game.catalog_step set threshold = 1 where achievement_id = ${target!.id} and step = 1`;
     }
   });
 });

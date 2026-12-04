@@ -9,7 +9,7 @@
 import { momentRuleSupported } from './moments.js';
 import { countSupported } from './count.js';
 import { whereMatches, whereSupported, type WhereContext } from './where.js';
-import type { PredictionKind } from './prediction.js';
+import type { PredictionKind, PredictionValue } from './prediction.js';
 
 export type AchievementInput =
   | {
@@ -18,6 +18,8 @@ export type AchievementInput =
       correct: boolean;
       fullHit: boolean;
       sport: string;
+      /** O que o torcedor palpitou, para o filtro `predicted` (#1284). Sem ele, regra com `predicted` não conta. */
+      value?: PredictionValue;
       /** Jogo e torcedor, para o `where` (#1279). Sem ele, regra com `where` não conta. */
       context?: WhereContext;
     }
@@ -34,6 +36,8 @@ export type AchievementRule =
       correct?: boolean;
       fullHit?: boolean;
       kind?: PredictionKind;
+      /** Placar palpitado (#1284): só Palpite de placar exato com este placar ("0 x 0 na mosca"). */
+      predicted?: { home: number; away: number };
       where?: Record<string, unknown>;
       count?: Record<string, unknown>;
     }
@@ -76,7 +80,7 @@ export function parseAchievementInput(raw: unknown): AchievementInput | null {
 
 /** Chaves que o motor sabe ler em cada entrada. O importador do Catálogo (#1275) usa a mesma lista. */
 const RULE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'where', 'count']),
+  prediction: new Set(['input', 'correct', 'kind', 'fullHit', 'predicted', 'where', 'count']),
   participation: new Set(['input', 'action', 'where', 'count']),
 };
 
@@ -88,8 +92,22 @@ export function ruleSupported(rule: Record<string, unknown>): boolean {
   if (rule.input === 'moment') return momentRuleSupported(rule);
   const keys = RULE_KEYS[String(rule.input)];
   if (rule.where !== undefined && !whereSupported(rule.where)) return false;
+  if (rule.predicted !== undefined && !predictedSupported(rule)) return false;
   if (!countSupported(rule.count)) return false;
   return !!keys && Object.keys(rule).every((k) => keys.has(k));
+}
+
+const isGoals = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 99;
+
+/** `predicted` só com `home` e `away` inteiros, e só em Palpite de placar exato (`kind` ausente ou `exact_score`). */
+function predictedSupported(rule: Record<string, unknown>): boolean {
+  const p = rule.predicted as Record<string, unknown> | null;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+  if (rule.kind !== undefined && rule.kind !== 'exact_score') return false;
+  const keys = Object.keys(p);
+  return (
+    keys.length === 2 && keys.includes('home') && keys.includes('away') && isGoals(p.home) && isGoals(p.away)
+  );
 }
 
 /** A regra da Conquista conta esta entrada? */
@@ -102,6 +120,11 @@ export function ruleMatches(rule: AchievementRule, input: AchievementInput): boo
     if (rule.kind && rule.kind !== input.kind) return false;
     if (rule.correct !== undefined && rule.correct !== input.correct) return false;
     if (rule.fullHit !== undefined && rule.fullHit !== input.fullHit) return false;
+    if (rule.predicted) {
+      const v = input.value;
+      if (v?.kind !== 'exact_score' || v.home !== rule.predicted.home || v.away !== rule.predicted.away)
+        return false;
+    }
     return whereMatches(rule.where, input.context);
   }
   return (
