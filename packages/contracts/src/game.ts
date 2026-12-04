@@ -234,11 +234,9 @@ const FanCollectionView = z.object({
       card_key: z.string(),
       rarity: CardRarity,
       owned: z.boolean(),
-      available: z
-        .boolean()
-        .meta({
-          description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
-        }),
+      available: z.boolean().meta({
+        description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
+      }),
     }),
   ),
 });
@@ -264,26 +262,26 @@ const COSMETIC_KINDS = ['frame', 'background', 'title'] as const;
 const CosmeticId = z.string().min(3).max(80);
 
 const FanCosmeticView = z.object({
-  id: z.string().meta({ description: 'Id estável do cosmético (`frame.cageside`, `title.a_game_a_day`).' }),
-  kind: z.enum(COSMETIC_KINDS).meta({ description: 'Moldura do avatar, fundo do Perfil ou título.' }),
+  id: z.string().meta({ description: 'Stable cosmetic ID (`frame.cageside`, `title.a_game_a_day`).' }),
+  kind: z.enum(COSMETIC_KINDS).meta({ description: 'Avatar frame, Profile background or title.' }),
   name: I18nText,
   animated: z.boolean().meta({
     description:
-      'Moldura animada no Perfil. Chat, Ranking e `prefers-reduced-motion` mostram a versão estática.',
+      'Animated frame on the Profile. Chat, Ranking and `prefers-reduced-motion` show the static version.',
   }),
   unlock: z
     .object({
       kind: z.enum(['level', 'collection', 'achievement']),
-      ref: z.string().meta({ description: 'O Nível (em texto), o id da Coleção ou o id da Conquista.' }),
+      ref: z.string().meta({ description: 'The Level (as text), the Collection ID or the Achievement ID.' }),
       step: z
         .number()
         .int()
         .min(1)
         .max(5)
         .nullable()
-        .meta({ description: 'Degrau da Conquista; null nos outros.' }),
+        .meta({ description: 'Achievement Step; null for the others.' }),
     })
-    .meta({ description: 'O que destrava. Nada se compra.' }),
+    .meta({ description: 'What unlocks it. Nothing is for sale.' }),
   owned: z.boolean(),
   equipped: z.boolean(),
 });
@@ -297,7 +295,7 @@ const FanEquippedView = z
   .meta({ id: 'FanEquippedCosmetics' });
 
 export const FanCosmeticsQuery = z.object({
-  kind: z.enum(COSMETIC_KINDS).optional().meta({ description: 'Só um tipo de cosmético.' }),
+  kind: z.enum(COSMETIC_KINDS).optional().meta({ description: 'Only one kind of cosmetic.' }),
 });
 export type FanCosmeticsQuery = z.infer<typeof FanCosmeticsQuery>;
 
@@ -324,7 +322,7 @@ export const FanEquipCosmeticsBody = z
   )
   .meta({
     id: 'FanEquipCosmeticsBody',
-    description: 'Id para equipar, null para tirar; campo ausente fica como está.',
+    description: 'ID to equip, null to remove; a missing field stays as it is.',
   });
 export type FanEquipCosmeticsBody = z.infer<typeof FanEquipCosmeticsBody>;
 
@@ -723,10 +721,10 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/cosmetics': {
     get: {
-      summary: 'Meus cosméticos',
+      summary: 'My cosmetics',
       description:
-        'O armário do torcedor: molduras, fundos e títulos do Catálogo, com o que está destravado, o que destrava ' +
-        'cada um (Nível, Coleção completa ou Degrau de Conquista) e o que está equipado. Tudo se ganha; nada se compra.',
+        "The fan's locker: Catalog frames, backgrounds and titles, with what is unlocked, what unlocks each one " +
+        '(Level, completed Collection or Achievement Step) and what is equipped. Everything is earned; nothing is for sale.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanCosmeticsQuery },
@@ -735,17 +733,17 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/profile/cosmetics': {
     put: {
-      summary: 'Equipar cosméticos',
+      summary: 'Equip cosmetics',
       description:
-        'Equipa uma moldura, um fundo e um título (um de cada), ou tira com null. Só aceita cosmético destravado ' +
-        'e do tipo do campo. Trocar é livre e sem custo.',
+        'Equips a frame, a background and a title (one of each), or removes one with null. Only accepts an unlocked ' +
+        "cosmetic of the field's kind. Changing is free.",
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(FanEquipCosmeticsBody) },
       responses: {
-        '200': { description: 'Cosméticos equipados', content: json(FanEquippedCosmetics) },
-        '400': problem('Corpo inválido (INVALID_PARAMS)'),
-        '409': problem('Cosmético desconhecido, de outro tipo ou ainda não destravado (CONFLICT)'),
+        '200': { description: 'Equipped cosmetics', content: json(FanEquippedCosmetics) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem('Unknown cosmetic, of another kind or not unlocked yet (CONFLICT)'),
         ...common,
       },
     },
