@@ -376,7 +376,24 @@ export const FanPublicProfile = z
       frame: z.string().nullable(),
       background: z.string().nullable(),
       title: PublicTitleField.unwrap(),
-      showcase: ShowcaseView.nullable().meta({ description: 'Null quando a Vitrine está escondida.' }),
+      showcase: ShowcaseView.extend({
+        level: z
+          .number()
+          .int()
+          .positive()
+          .nullable()
+          .meta({ description: 'Null quando o Nível está escondido.' }),
+        slots: z
+          .number()
+          .int()
+          .min(3)
+          .max(9)
+          .nullable()
+          .meta({ description: 'Null quando o Nível está escondido.' }),
+      })
+        .meta({ id: 'FanPublicShowcase' })
+        .nullable()
+        .meta({ description: 'Null quando a Vitrine está escondida.' }),
     }),
   })
   .meta({

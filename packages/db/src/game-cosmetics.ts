@@ -354,7 +354,7 @@ export async function setShowcase(
 }
 
 /** O campo do Perfil aparece para os outros: adulto, faixa não congelada e o campo não `private` (#1107). */
-const SHOWN = (field: 'frame' | 'background' | 'title' | 'showcase') => sql`
+const SHOWN = (field: 'frame' | 'background' | 'title' | 'showcase' | 'level') => sql`
   (p.age_band = '18plus' and p.age_frozen_at is null
    and coalesce(p.visibility->>${field}, 'public') <> 'private')`;
 
@@ -416,8 +416,14 @@ export interface GamePublicProfile {
   frame: string | null;
   background: string | null;
   title: { id: string; name: GameI18n } | null;
-  showcase: GameShowcase | null;
+  /** Com o Nível `private`, `level` e `slots` saem null para os outros (as vagas entregam o Nível). */
+  showcase: GamePublicShowcase | null;
 }
+
+export type GamePublicShowcase = Omit<GameShowcase, 'level' | 'slots'> & {
+  level: number | null;
+  slots: number | null;
+};
 
 /**
  * O Perfil público com os cosméticos equipados, para os widgets (#919, #926). O próprio torcedor (`self`) vê tudo o
@@ -433,12 +439,14 @@ export async function readPublicProfile(
     background: boolean;
     title: boolean;
     showcase: boolean;
+    level: boolean;
   }>(sql`
     select p.nickname,
            ${key.self ? sql`true` : SHOWN('frame')} as frame,
            ${key.self ? sql`true` : SHOWN('background')} as background,
            ${key.self ? sql`true` : SHOWN('title')} as title,
-           ${key.self ? sql`true` : SHOWN('showcase')} as showcase
+           ${key.self ? sql`true` : SHOWN('showcase')} as showcase,
+           ${key.self ? sql`true` : SHOWN('level')} as level
       from fan.profile p
      where p.tenant_id = ${key.tenantId} and p.id = ${key.profileId} and p.deleted_at is null`);
   if (!p) return null;
@@ -461,6 +469,9 @@ export async function readPublicProfile(
       out.title = { id: equipped.title, name: t?.name ?? {} };
     }
   }
-  if (p.showcase) out.showcase = await readShowcase(db, key);
+  if (p.showcase) {
+    const showcase = await readShowcase(db, key);
+    out.showcase = p.level ? showcase : { ...showcase, level: null, slots: null };
+  }
   return out;
 }

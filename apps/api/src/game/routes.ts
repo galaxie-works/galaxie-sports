@@ -74,6 +74,7 @@ import {
   showcaseRef,
   ShowcaseError,
   type GameShowcase,
+  type GamePublicShowcase,
   levelForPoints,
   peakPoints,
   readWallets,
@@ -717,10 +718,16 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   });
 }
 
-function showcaseView(s: GameShowcase) {
+function showcaseView(s: GameShowcase): ReturnType<typeof showcaseItems> & { level: number; slots: number };
+function showcaseView(
+  s: GamePublicShowcase,
+): ReturnType<typeof showcaseItems> & { level: number | null; slots: number | null };
+function showcaseView(s: GamePublicShowcase) {
+  return { level: s.level, slots: s.slots, ...showcaseItems(s) };
+}
+
+function showcaseItems(s: GamePublicShowcase) {
   return {
-    level: s.level,
-    slots: s.slots,
     custom: s.custom,
     items: s.items.map((i) => ({
       kind: i.kind,

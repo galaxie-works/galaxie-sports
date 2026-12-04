@@ -458,7 +458,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(vitrine).toMatchObject({ program_country: 'BR', custom: false });
     expect(vitrine.slots).toBeGreaterThanOrEqual(3);
     expect(vitrine.items.length).toBeGreaterThan(0);
-    const arrange = (payload: unknown) =>
+    const arrange = (payload: { showcase: string[] | null }) =>
       app.inject({ method: 'PUT', url: '/v1/fans/me/profile/showcase', headers: auth(a.token), payload });
     expect((await arrange({ showcase: ['qualquer'] })).statusCode).toBe(400);
     expect((await arrange({ showcase: ['achievement:loyalty.nao_tem'] })).statusCode).toBe(409);
@@ -487,11 +487,16 @@ describe('Palpite e Ranking (#942)', () => {
       method: 'PATCH',
       url: '/v1/fans/me',
       headers: auth(a.token),
-      payload: { visibility: { frame: 'private' } },
+      payload: { visibility: { frame: 'private', level: 'private' } },
     });
     expect(hideFrame.statusCode).toBe(200);
-    expect((await publicOf(aId, c.token)).json().data.frame).toBeNull();
-    expect((await publicOf(aId, a.token)).json().data.frame).toBe('frame.level_1_2');
+    // o Nível escondido some da Vitrine pública (as vagas entregariam o Nível); a Vitrine continua
+    const hiddenLevel = (await publicOf(aId, c.token)).json().data;
+    expect(hiddenLevel.frame).toBeNull();
+    expect(hiddenLevel.showcase).toMatchObject({ level: null, slots: null, custom: true });
+    const ownView = (await publicOf(aId, a.token)).json().data;
+    expect(ownView.frame).toBe('frame.level_1_2');
+    expect(ownView.showcase.level).toBe(vitrine.level);
     const noFrame = await app.inject({
       method: 'GET',
       url: `/v1/rankings/${period}`,
