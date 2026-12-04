@@ -477,8 +477,13 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
         url: '/v1/predictions/open',
         headers: { authorization: `Bearer ${fan.token}` },
       });
+    const me = () =>
+      app.inject({ method: 'GET', url: '/v1/fans/me', headers: { authorization: `Bearer ${fan.token}` } });
     const before = await predictions();
     expect(before.json().age_gate?.reason).not.toBe('daily_limit');
+    const meBefore = (await me()).json().data;
+    expect(meBefore.daily_limit).toEqual({ minutes: 30, used_minutes: 1, reached: false });
+    expect(meBefore.capabilities).toContain('predict');
     // 31 minutos com atividade hoje, no fuso do México
     const { day } = localDayMinute(clock, 'America/Mexico_City');
     const key = `${keyPrefix}fan-usage:${t.id}:${fan.profileId}:${day}`;
@@ -486,11 +491,17 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     const after = await predictions();
     expect(after.statusCode).toBe(403);
     expect(after.json().age_gate).toEqual({ reason: 'daily_limit' });
+    // o /me mostra o limite e esconde o que não dá mais, sem gastar minuto
+    const meAfter = (await me()).json().data;
+    expect(meAfter.daily_limit).toEqual({ minutes: 30, used_minutes: 32, reached: true });
+    expect(meAfter.capabilities).toEqual(['read']);
+    expect(await redis.scard(key)).toBe(32);
     // ler continua
     expect((await wallet(fan.token)).statusCode).toBe(200);
     // sem limite, volta na hora
     await settings({ token: secret, features: ['read', 'predict'], dailyMinutes: null });
     expect((await predictions()).json().age_gate?.reason).not.toBe('daily_limit');
+    expect((await me()).json().data.daily_limit).toBeNull();
     await redis.del(key);
   });
 

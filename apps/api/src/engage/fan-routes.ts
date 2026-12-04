@@ -87,7 +87,9 @@ function engageTenant(request: FastifyRequest): TenantContext {
   return tenant;
 }
 
-function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
+type DailyLimit = Awaited<ReturnType<FanAgeGate['dailyLimit']>>;
+
+function meBody(p: FanProfileView, policy: CountryPolicy | null, daily: DailyLimit = null): FanMe {
   const facts = profileAgeFacts(p);
   return {
     data: {
@@ -125,9 +127,15 @@ function meBody(p: FanProfileView, policy: CountryPolicy | null): FanMe {
         : [],
       // o que o portão (#1106) libera hoje, para o widget esconder botões
       capabilities: FAN_CAPABILITIES.filter(
-        (capability) => ageGate({ policy, fan: facts, capability }).allowed,
+        (capability) =>
+          ageGate({ policy, fan: facts, capability }).allowed &&
+          // limite do dia acabou: o portão só deixa ler (#1111)
+          (!daily?.reached || capability === 'read'),
       ),
       holder_adult: p.holderAdult,
+      daily_limit: daily
+        ? { minutes: daily.minutes, used_minutes: daily.used, reached: daily.reached }
+        : null,
     },
   };
 }
@@ -314,7 +322,11 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
     if (!profile) throw problems.invalidFanToken('Profile deleted.');
     // a ficha do país do token, a mesma do portão
-    return meBody(profile, await policyForFan(db(), fan.tenantId, fan.country));
+    const [policy, daily] = await Promise.all([
+      policyForFan(db(), fan.tenantId, fan.country),
+      deps.gate ? deps.gate.dailyLimit(fan) : null,
+    ]);
+    return meBody(profile, policy, daily);
   });
 
   app.patch('/v1/fans/me', { config: { fan: true, age: 'read' } }, async (request) => {

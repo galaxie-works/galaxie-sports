@@ -254,6 +254,32 @@ export const FanMe = z
           'redemption was removed from the product and the API no longer returns this value.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
+      daily_limit: z
+        .object({
+          minutes: z.number().int().positive().meta({
+            description: 'Minutes of use per day the parent or guardian chose.',
+          }),
+          used_minutes: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .meta({
+              description:
+                'Minutes with activity so far today, in the time zone of the country rules. `null` when the count ' +
+                'is temporarily unavailable (the limit is then not enforced).',
+            }),
+          reached: z.boolean().meta({
+            description:
+              'The limit is used up: until the next day only reading works, and other actions return 403 ' +
+              '`FAN_AGE_RESTRICTED` with `age_gate.reason` `daily_limit`. `capabilities` already reflects it.',
+          }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Daily usage limit set by the parent or guardian from their panel. `null` when the Profile has none.',
+        }),
     }),
   })
   .meta({ id: 'FanMe' });

@@ -9,6 +9,8 @@ import type { Redis } from 'ioredis';
 export interface DailyUsage {
   /** Marca o minuto e devolve quantos minutos o Perfil já usou no dia. */
   touch(tenantId: string, profileId: string, day: string, minute: number): Promise<number>;
+  /** Minutos já usados no dia, sem marcar o minuto de agora (o `/me` não gasta tempo). */
+  used(tenantId: string, profileId: string, day: string): Promise<number>;
 }
 
 const TTL_S = 2 * 86_400;
@@ -25,6 +27,10 @@ export class RedisDailyUsage implements DailyUsage {
     const count = res?.[2]?.[1];
     return typeof count === 'number' ? count : 0;
   }
+
+  async used(tenantId: string, profileId: string, day: string): Promise<number> {
+    return this.redis.scard(`${this.prefix}fan-usage:${tenantId}:${profileId}:${day}`);
+  }
 }
 
 export class MemoryDailyUsage implements DailyUsage {
@@ -40,6 +46,10 @@ export class MemoryDailyUsage implements DailyUsage {
     }
     set.add(minute);
     return set.size;
+  }
+
+  async used(tenantId: string, profileId: string, day: string): Promise<number> {
+    return this.days.get(`${tenantId}:${profileId}:${day}`)?.size ?? 0;
   }
 }
 

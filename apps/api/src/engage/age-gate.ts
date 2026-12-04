@@ -113,6 +113,35 @@ export class FanAgeGate {
     return result;
   }
 
+  /**
+   * O limite do dia para o `/me` (#1111): os minutos que o responsável escolheu, os já usados (null se o Valkey falhar)
+   * e se acabou. Não marca o minuto de agora. null quando o Perfil não tem limite.
+   */
+  async dailyLimit(
+    fan: Pick<FanTokenClaims, 'tenantId' | 'profileId' | 'country'>,
+  ): Promise<{ minutes: number; used: number | null; reached: boolean } | null> {
+    const [profile, policy] = await Promise.all([
+      this.cached(this.profiles, `${fan.tenantId}:${fan.profileId}`, () =>
+        this.readFacts(fan.tenantId, fan.profileId),
+      ),
+      this.cached(this.policies, `${fan.tenantId}:${fan.country}`, () =>
+        policyForFan(this.db, fan.tenantId, fan.country),
+      ),
+    ]);
+    if (!profile || profile.dailyMinutes === null) return null;
+    let used: number | null = null;
+    if (this.options.usage) {
+      const { day } = localDayMinute(this.now(), policy?.timeZone ?? 'UTC');
+      try {
+        used = await this.options.usage.used(fan.tenantId, fan.profileId, day);
+      } catch (err) {
+        this.options.onUsageError?.(err);
+      }
+    }
+    // a mesma regra do portão: passa a recusar quando os minutos usados superam o limite
+    return { minutes: profile.dailyMinutes, used, reached: used !== null && used > profile.dailyMinutes };
+  }
+
   /** Marca o minuto de agora e devolve os minutos usados hoje; null se o Valkey falhar. */
   private async usedToday(
     fan: Pick<FanTokenClaims, 'tenantId' | 'profileId'>,
