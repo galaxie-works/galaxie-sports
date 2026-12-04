@@ -71,7 +71,8 @@ middlewares vazio deixa o router como está; o mesmo middleware declarado igual 
 
 O middleware `gsports-compress` é declarado por labels na `api`, no `site`, no `console`, no `s3` e na `maintenance` (igual nos
 quatro: some só se os quatro caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
-imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte).
+imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte; a API
+manda as respostas do cache acima de 1 KB já comprimidas em `br` ou `gzip`, feitas uma vez por cálculo, #1832).
 Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio (o padrão), nada muda.
 
 Ligar (precisa do OK do Wagner; não reinicia o Traefik):

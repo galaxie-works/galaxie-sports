@@ -40,6 +40,11 @@ anômalo (§5).
   - a criação recusa origens fora de `localhost`;
   - a publicável de produção recusa `localhost` na criação (`originsOutsideEnv`).
 
+- **Cobertura de dados vale para todas as chaves** do tenant (secretas e publicáveis, produção e teste): a chave não
+  amplia nem estreita a cobertura, só os módulos (escopos). Competição fora dela some das listas e responde 403
+  `COMPETITION_NOT_IN_PLAN` nas rotas de item; SSE e webhooks entregam só o que ela alcança, mesmo que o filtro do
+  endpoint peça mais ([05 §1.1](05-api-publica.md#11-implementação-schema-api), Cobertura).
+
 ## 2. Emissão e teto
 
 - **Secreta:** a operação emite.

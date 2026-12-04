@@ -104,7 +104,7 @@ export interface ChatHubOptions {
  * (`react:`), jogo (`game:`), mensagens tiradas do ar (`removed:`) e enquetes (`poll:`); cada conexão ouve várias
  * delas e contaria duas ou três vezes.
  */
-export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test(room);
+export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll|highlight):/.test(room);
 
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
@@ -318,6 +318,11 @@ export class ChatHub {
     for (const [room, set] of this.listeners)
       if (set.size && isFanRoom(room))
         yield { tenant: room.slice(0, room.indexOf(':')), listeners: set.size };
+  }
+
+  /** Salas com alguém ouvindo neste processo cujo nome começa com o prefixo (releitura na reconexão de um canal). */
+  *localRooms(prefix: string): Iterable<string> {
+    for (const [room, set] of this.listeners) if (set.size && room.startsWith(prefix)) yield room;
   }
 
   /** Ouvintes locais (conexões nesta instância) da sala. */

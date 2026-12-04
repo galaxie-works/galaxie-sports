@@ -242,6 +242,8 @@ export default defineMessages(
           'Conta cancelada: os dados ficam guardados pelo prazo de retenção, as chaves não autenticam.',
         moduleNotInPlan: 'A rota (ou o esporte) não está no seu contrato.',
         marketNotInPlan: 'O país pedido não está nos seus mercados.',
+        competitionNotInPlan:
+          'A competição (ou o evento dela) está fora da cobertura de dados do seu plano e pacotes. Listas não dão erro: só filtram.',
         notFound: 'Entidade ou rota inexistente.',
         rateLimited: 'Limite da janela atingido; veja retry-after.',
         quotaExceeded:
@@ -747,6 +749,8 @@ export default defineMessages(
             'Account cancelled: data is kept for the retention period, keys no longer authenticate.',
           moduleNotInPlan: 'The route (or the sport) is not in your contract.',
           marketNotInPlan: 'The requested country is not among your markets.',
+          competitionNotInPlan:
+            'The competition (or its event) is outside your plan and packages data coverage. Lists do not error: they just filter.',
           notFound: 'Entity or route does not exist.',
           rateLimited: 'Window limit reached; see retry-after.',
           quotaExceeded:
@@ -1257,6 +1261,8 @@ export default defineMessages(
             'Cuenta cancelada: los datos se conservan durante el plazo de retención, las claves ya no autentican.',
           moduleNotInPlan: 'La ruta (o el deporte) no está en tu contrato.',
           marketNotInPlan: 'El país pedido no está en tus mercados.',
+          competitionNotInPlan:
+            'La competición (o su evento) está fuera de la cobertura de datos de tu plan y paquetes. Las listas no dan error: solo filtran.',
           notFound: 'Entidad o ruta inexistente.',
           rateLimited: 'Se alcanzó el límite de la ventana; mirá retry-after.',
           quotaExceeded:

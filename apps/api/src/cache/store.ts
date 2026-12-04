@@ -18,6 +18,23 @@ export interface CachedResponse {
    * Cache-Control usa o que resta dele. Ausente em entradas gravadas antes deste campo.
    */
   ttl?: number;
+  /**
+   * Purgada por uma mudança (#1831). Rota com `staleSec` trata como vencida: uma requisição recalcula e as que
+   * chegam durante o recálculo levam esta, como STALE (`no-cache`). Só entrada com `swr` fica marcada: as
+   * outras o purge apaga na hora.
+   */
+  purged?: boolean;
+  /**
+   * Gravada por rota com `staleSec` (pode servir STALE depois de purgada). Vai como o primeiro campo do JSON
+   * (`{"swr":true,...`): o script do purge decide pelo começo da string, sem decodificar o corpo.
+   */
+  swr?: boolean;
+  /**
+   * Corpo já comprimido (base64), feito uma vez no load (#1832): o HIT manda `br` ou `gzip` conforme o
+   * `Accept-Encoding`, sem comprimir de novo a cada requisição. Ausente em corpo pequeno e em entrada antiga.
+   */
+  br?: string;
+  gzip?: string;
 }
 
 /** Cache de respostas por chave, com invalidação por tag (purge). */
@@ -29,7 +46,10 @@ export interface ResponseCache {
    * motivou o purge. Retorna se gravou.
    */
   set(key: string, value: CachedResponse, ttlSec: number, since?: number): Promise<boolean>;
-  /** Remove todas as entradas marcadas com qualquer uma das tags. Retorna quantas chaves caíram. */
+  /**
+   * Invalida as entradas com qualquer uma das tags: a com `swr` fica marcada como `purged` (servida como STALE só
+   * durante o recálculo, #1831), as outras são apagadas. Retorna quantas foram invalidadas.
+   */
   purgeTags(tags: string[]): Promise<number>;
   /** Marca d'água dos purges (cresce a cada `purgeTags`); leia antes do load e passe a `set`. */
   purgeMark(): Promise<number>;
@@ -67,6 +87,40 @@ end
 return 1
 `;
 
+/**
+ * Invalida as entradas. KEYS = entradas. Com `swr` (`{"swr":true,` no começo do JSON): marca como purgada
+ * (`{"purged":true,` na frente), mantendo o TTL. Sem `swr`: apaga. Entrada que já sumiu ou já está marcada fica
+ * como está. Retorna quantas invalidou. Só o começo da string é lido; a regravação copia o corpo, por isso o
+ * chamador manda as chaves em lotes (PURGE_BATCH) para não segurar o Valkey numa tag larga.
+ */
+const PURGE_SCRIPT = `
+local n = 0
+for i = 1, #KEYS do
+  local v = redis.call('GET', KEYS[i])
+  if v then
+    if string.sub(v, 1, 12) == '{"swr":true,' then
+      redis.call('SET', KEYS[i], '{"purged":true,' .. string.sub(v, 2), 'KEEPTTL')
+      n = n + 1
+    elseif string.sub(v, 1, 15) ~= '{"purged":true,' then
+      redis.call('DEL', KEYS[i])
+      n = n + 1
+    end
+  end
+end
+return n
+`;
+/** Chaves por chamada do script do purge (cada regravação copia a entrada inteira: corpo de até ~100 KB mais as versões br e gzip em base64). */
+const PURGE_BATCH = 50;
+const PURGE_COMMAND = 'galaxieCachePurge';
+type CachePurgeCommand = (numKeys: number, ...keys: string[]) => Promise<number>;
+
+/** JSON da entrada com `swr` como primeiro campo (o script do purge lê só o começo). Sem `swr`, igual ao de sempre. */
+export function serializeEntry(value: CachedResponse): string {
+  if (!value.swr) return JSON.stringify(value);
+  const { swr: _swr, purged: _purged, ...rest } = value;
+  return JSON.stringify({ swr: true, ...rest });
+}
+
 /** Nome do comando do script no cliente (defineCommand: EVALSHA, com EVAL só quando o Valkey não tem o script). */
 const SET_COMMAND = 'galaxieCacheSet';
 type CacheSetCommand = (numKeys: number, ...args: (string | number)[]) => Promise<number>;
@@ -85,6 +139,8 @@ export class RedisResponseCache implements ResponseCache {
   ) {
     if (typeof (redis as unknown as Record<string, unknown>)[SET_COMMAND] !== 'function')
       redis.defineCommand(SET_COMMAND, { lua: SET_SCRIPT });
+    if (typeof (redis as unknown as Record<string, unknown>)[PURGE_COMMAND] !== 'function')
+      redis.defineCommand(PURGE_COMMAND, { lua: PURGE_SCRIPT });
   }
 
   private key(k: string) {
@@ -115,7 +171,7 @@ export class RedisResponseCache implements ResponseCache {
       this.key(key),
       ...tags.map((t) => this.markKey(t)),
       ...tags.map((t) => this.tagKey(t)),
-      JSON.stringify(value),
+      serializeEntry(value),
       Math.ceil(ttlSec),
       since == null ? '' : String(since),
       tags.length,
@@ -132,11 +188,16 @@ export class RedisResponseCache implements ResponseCache {
     const marks = this.redis.multi();
     for (const tag of unique) marks.set(this.markKey(tag), seq, 'EX', PURGE_MARK_TTL_SEC);
     await marks.exec();
+    // marca em vez de apagar (#1831): a rota com staleSec serve a anterior só enquanto um recálculo roda
+    const command = (this.redis as unknown as Record<string, CachePurgeCommand>)[PURGE_COMMAND]!;
     let purged = 0;
     for (const tag of unique) {
       const tk = this.tagKey(tag);
       const members = await this.redis.smembers(tk);
-      if (members.length) purged += await this.redis.del(...members);
+      for (let i = 0; i < members.length; i += PURGE_BATCH) {
+        const batch = members.slice(i, i + PURGE_BATCH);
+        purged += await command.call(this.redis, batch.length, ...batch);
+      }
       await this.redis.del(tk);
     }
     return purged;
@@ -181,11 +242,11 @@ export class MemoryResponseCache implements ResponseCache {
     if (this.purgedAt.size > 5_000) this.purgedAt.clear();
     for (const t of wanted) this.purgedAt.set(t, this.seq);
     let purged = 0;
-    for (const [k, e] of this.entries) {
-      if (e.value.tags.some((t) => wanted.has(t))) {
-        this.entries.delete(k);
-        purged += 1;
-      }
+    for (const [key, e] of this.entries) {
+      if (e.value.purged || !e.value.tags.some((t) => wanted.has(t))) continue;
+      if (e.value.swr) e.value = { ...e.value, purged: true };
+      else this.entries.delete(key);
+      purged += 1;
     }
     return purged;
   }
