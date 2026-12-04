@@ -80,6 +80,13 @@ describe('dado pessoal fora da DeepSeek (#1854)', () => {
         const fn = await activeFunction(dbWith({ minCredits: '1', provider, model: null }), name);
         expect(fn?.provider, `${name} ${provider}`).not.toBe('deepseek');
       }
+    // a troca olha as chaves do ambiente de quem chama, não as do processo
+    const onlyOpenAi = await activeFunction(
+      dbWith({ minCredits: '1', provider: 'deepseek', model: null }),
+      MODERATION_FUNCTION,
+      { COSMOS_OPENAI_API_KEY: 'o' },
+    );
+    expect(onlyOpenAi?.provider).toBe('openai');
     const ok = await activeFunction(
       dbWith({ minCredits: '1', provider: 'deepseek', model: null }),
       'match.text',

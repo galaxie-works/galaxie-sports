@@ -191,17 +191,21 @@ export async function upsertFunctionDef(db: Db, def: FunctionDefInput): Promise<
     });
 }
 
-/** Função ativa do catálogo: o mínimo em créditos e o provedor e modelo efetivos; null fora dele ou desativada. */
+/**
+ * Função ativa do catálogo: o mínimo em créditos e o provedor e modelo efetivos; null fora dele ou desativada. `env` é
+ * o mesmo de onde quem chama lê as chaves: a troca da DeepSeek (#1854) escolhe o provedor que tem chave nele.
+ */
 export async function activeFunction(
   db: Db,
   name: string,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<({ minCredits: number } & FunctionModel) | null> {
   const [fn] = await db
     .select({ minCredits: functionDef.minCredits, provider: functionDef.provider, model: functionDef.model })
     .from(functionDef)
     .where(and(eq(functionDef.name, name), eq(functionDef.active, true)));
   if (!fn) return null;
-  const { replaced, ...model } = functionModelFor({ name, ...fn });
+  const { replaced, ...model } = functionModelFor({ name, ...fn }, env);
   if (replaced)
     console.warn(
       `[cosmos] ${name} tem dado pessoal e não usa ${replaced} (#1854); a chamada vai para ${model.provider}`,
