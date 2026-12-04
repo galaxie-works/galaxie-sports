@@ -75,6 +75,10 @@
       "types": "./dist/moderation-queue.d.ts",
       "default": "./dist/moderation-queue.js"
     },
+    "./moderation-health": {
+      "types": "./dist/moderation-health.d.ts",
+      "default": "./dist/moderation-health.js"
+    },
     "./schema": {
       "types": "./dist/schema/index.d.ts",
       "default": "./dist/schema/index.js"

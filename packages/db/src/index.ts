@@ -276,6 +276,7 @@ export * from './sponsors.js';
 export * from './chat-room-stats.js';
 export * from './chat-sponsorship.js';
 export * from './moderation-queue.js';
+export * from './moderation-health.js';
 export {
   listTenantAccessErrors,
   listTenantSecretKeyStates,
