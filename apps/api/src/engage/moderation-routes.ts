@@ -79,6 +79,9 @@ export interface ModerationRoutesDeps {
   gate?: FanAgeGate | null;
   /** Denúncia de mensagem do chat vai também à Cosmos da sala (#981), quando o cliente a ligou. */
   onChatReport?: ((input: { tenantId: string; messageId: string }) => Promise<void>) | undefined;
+  /** Post ou comentário de Comunidade denunciado: a Cosmos das Comunidades olha também (#1665). */
+  onCommunityReport?:
+    ((input: { tenantId: string; kind: 'post' | 'comment'; contentId: string }) => Promise<void>) | undefined;
 }
 
 /** Ficha que vale para o torcedor do cliente (com o que o cliente endureceu); null se não há ficha que sirva. */
@@ -335,6 +338,15 @@ export async function moderationRoutes(app: FastifyInstance, deps: ModerationRou
       void deps
         .onChatReport({ tenantId: fan.tenantId, messageId: targetId })
         .catch((err: unknown) => request.log.warn({ err }, 'chat: denúncia não foi à Cosmos'));
+    if (
+      deps.onCommunityReport &&
+      body.module === 'communities' &&
+      (body.targetType === 'post' || body.targetType === 'comment') &&
+      !res.duplicate
+    )
+      void deps
+        .onCommunityReport({ tenantId: fan.tenantId, kind: body.targetType, contentId: targetId })
+        .catch((err: unknown) => request.log.warn({ err }, 'comunidades: denúncia não foi à Cosmos'));
     reply.header('cache-control', 'no-store');
     const out: ModerationReportResponse = {
       data: { case_id: res.caseId, hidden: res.hidden, duplicate: res.duplicate },
