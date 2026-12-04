@@ -10,7 +10,7 @@ export * from './tenant-state/state.js';
 export * from './tenant-state/transition.js';
 export * from './entitlements/resolve.js';
 export * from './entitlements/load.js';
-export * from './coverage/coverage.js';
+export * from './data-coverage/coverage.js';
 export * from './usage/assess.js';
 export * from './store/store.js';
 export * from './module-trial/start.js';

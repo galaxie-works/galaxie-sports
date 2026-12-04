@@ -354,9 +354,12 @@ function checkCoverage(catalog: Omit<Catalog, 'version'>): string[] {
   for (const [p, plan] of Object.entries(catalog.plans)) {
     const c = plan.coverage;
     if (!c) continue;
-    for (const k of c.packages)
+    for (const k of c.packages) {
       if (!catalog.coverage[k])
         problems.push(`plano ${p}: pacote de cobertura ${k} não existe em coverage.yaml`);
+      else if (catalog.coverage[k].kind === 'country')
+        problems.push(`plano ${p}: o pacote de país ${k} entra por countries, não por packages`);
+    }
     if (c.countries > 0 && !countryPackages.length)
       problems.push(`plano ${p}: inclui países, mas coverage.yaml não tem pacote de país`);
     if (c.all && (c.countries || c.packages.length))

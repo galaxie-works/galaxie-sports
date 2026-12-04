@@ -1,5 +1,5 @@
 {
-  "id": "f6546cc0-31cd-4b41-a7ef-54761b19fdd4",
+  "id": "7f7b5005-52f0-47b2-9181-04ba1c75df49",
   "prevId": "77ec0240-92d4-451a-b70f-76cfe9e6edb6",
   "version": "7",
   "dialect": "postgresql",
@@ -27441,6 +27441,127 @@
       },
       "isRLSEnabled": false
     },
+    "billing.tenant_competition_grant": {
+      "name": "tenant_competition_grant",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport": {
+          "name": "sport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competition_slug": {
+          "name": "competition_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tenant_competition_grant_tenant_idx": {
+          "name": "tenant_competition_grant_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "valid_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tenant_competition_grant_tenant_id_tenant_id_fk": {
+          "name": "tenant_competition_grant_tenant_id_tenant_id_fk",
+          "tableFrom": "tenant_competition_grant",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tenant_competition_grant_reason": {
+          "name": "tenant_competition_grant_reason",
+          "value": "length(trim(\"billing\".\"tenant_competition_grant\".\"reason\")) > 0"
+        },
+        "tenant_competition_grant_revoked": {
+          "name": "tenant_competition_grant_revoked",
+          "value": "(\"billing\".\"tenant_competition_grant\".\"revoked_at\" is null) = (\"billing\".\"tenant_competition_grant\".\"revoked_by\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "billing.tenant_notification": {
       "name": "tenant_notification",
       "schema": "billing",
@@ -27682,7 +27803,7 @@
       "checkConstraints": {
         "tenant_override_kind": {
           "name": "tenant_override_kind",
-          "value": "\"billing\".\"tenant_override\".\"kind\" in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant', 'competition_grant')"
+          "value": "\"billing\".\"tenant_override\".\"kind\" in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant')"
         },
         "tenant_override_value": {
           "name": "tenant_override_value",

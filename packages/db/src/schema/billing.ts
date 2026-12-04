@@ -91,18 +91,10 @@ export const price = billing.table(
 );
 
 /**
- * Tipos de exceção: liga um módulo fora do plano, tira um módulo, fixa uma faixa, soma unidades de um add-on, liga
- * uma feature ou soma uma liga avulsa à cobertura (`competition_grant`, chave `<esporte>/<slug>`, só por contrato,
- * #1763). Toda exceção tem motivo, autor e validade (para não virar "o normal").
+ * Tipos de exceção: liga um módulo fora do plano, tira um módulo, fixa uma faixa, soma unidades de um add-on ou liga
+ * uma feature. Toda exceção tem motivo, autor e validade (para não virar "o normal").
  */
-export const OVERRIDE_KINDS = [
-  'module_grant',
-  'module_revoke',
-  'tier',
-  'addon',
-  'feature_grant',
-  'competition_grant',
-] as const;
+export const OVERRIDE_KINDS = ['module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant'] as const;
 export type OverrideKind = (typeof OVERRIDE_KINDS)[number];
 
 /** O que um tenant tem a mais ou a menos que o catálogo, por acordo. */
@@ -114,7 +106,7 @@ export const tenantOverride = billing.table(
       .notNull()
       .references(() => tenant.id, { onDelete: 'cascade' }),
     kind: text('kind').$type<OverrideKind>().notNull(),
-    /** Módulo, faixa (`modulo.faixa`), add-on, feature ou competição (`<esporte>/<slug>`), conforme `kind`. */
+    /** Módulo, faixa (`modulo.faixa`), add-on ou feature, conforme `kind`. */
     key: text('key').notNull(),
     /** Valor da faixa (`tier`) ou unidades do add-on (`addon`); null nos outros tipos. */
     value: integer('value'),
@@ -130,7 +122,7 @@ export const tenantOverride = billing.table(
   (t) => [
     check(
       'tenant_override_kind',
-      sql`${t.kind} in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant', 'competition_grant')`,
+      sql`${t.kind} in ('module_grant', 'module_revoke', 'tier', 'addon', 'feature_grant')`,
     ),
     check(
       'tenant_override_value',
@@ -139,6 +131,36 @@ export const tenantOverride = billing.table(
     check('tenant_override_reason', sql`length(trim(${t.reason})) > 0`),
     check('tenant_override_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
     index('tenant_override_tenant_idx').on(t.tenantId, t.validUntil),
+  ],
+);
+
+/**
+ * Liga avulsa somada à cobertura do tenant por contrato (#1763): fora dos pacotes de `config/catalog/coverage.yaml`, só
+ * a Galaxie concede (Enterprise). Mesmas regras de uma exceção: motivo, autor e validade; revogar deixa a linha.
+ */
+export const tenantCompetitionGrant = billing.table(
+  'tenant_competition_grant',
+  {
+    id: pkUuidV7(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Esporte da competição (`core.sport.slug`). */
+    sport: text('sport').notNull(),
+    /** Slug da competição (`core.competition.slug`, único no esporte). */
+    competitionSlug: text('competition_slug').notNull(),
+    reason: text('reason').notNull(),
+    /** Quem deu: `panel:<id do usuário>`, `cli:<comando>`. */
+    grantedBy: text('granted_by').notNull(),
+    validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('tenant_competition_grant_reason', sql`length(trim(${t.reason})) > 0`),
+    check('tenant_competition_grant_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
+    index('tenant_competition_grant_tenant_idx').on(t.tenantId, t.validUntil),
   ],
 );
 

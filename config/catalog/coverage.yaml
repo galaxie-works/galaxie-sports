@@ -1,7 +1,7 @@
 # Pacotes de cobertura do catálogo comercial (#1763, épico #1136): de ONDE vêm os dados que o cliente recebe (esporte,
 # país da liga, região). O plano diz O QUE ele recebe (módulos, faixas); a cobertura diz de onde. O assinante escolhe o
-# plano e soma pacotes como itens à parte da assinatura. Liga avulsa não é pacote: só por contrato, com a exceção
-# `competition_grant` (billing.tenant_override).
+# plano e soma pacotes como itens à parte da assinatura. Liga avulsa não é pacote: só por contrato
+# (billing.tenant_competition_grant).
 #
 # Preço não mora aqui: o repositório é público. Os valores ficam em Ajustes > Planos e preços (billing.price, item_kind
 # `addon`, chave `coverage.<pacote>`).

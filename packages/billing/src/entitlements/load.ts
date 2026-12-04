@@ -5,6 +5,7 @@ import {
   moduleTrial,
   organization,
   tenant,
+  tenantCompetitionGrant,
   tenantCoverageCountry,
   tenantModuleLimit,
   tenantOverride,
@@ -51,51 +52,70 @@ export async function loadEntitlementInputs(
     .limit(1);
   if (!t) return null;
   const { coverage, coverageExtraCountries, ...tenantRow } = t;
-  const [moduleLimits, overrides, wallets, moduleTrials, coverageCountries] = await Promise.all([
-    db
-      .select({ key: tenantModuleLimit.key, value: tenantModuleLimit.value })
-      .from(tenantModuleLimit)
-      .where(eq(tenantModuleLimit.tenantId, tenantId)),
-    db
-      .select({
-        id: tenantOverride.id,
-        kind: tenantOverride.kind,
-        key: tenantOverride.key,
-        value: tenantOverride.value,
-        validUntil: tenantOverride.validUntil,
-        revokedAt: tenantOverride.revokedAt,
-        createdAt: tenantOverride.createdAt,
-      })
-      .from(tenantOverride)
-      .where(
-        and(
-          eq(tenantOverride.tenantId, tenantId),
-          isNull(tenantOverride.revokedAt),
-          gt(tenantOverride.validUntil, now),
+  const [moduleLimits, overrides, wallets, moduleTrials, coverageCountries, competitionGrants] =
+    await Promise.all([
+      db
+        .select({ key: tenantModuleLimit.key, value: tenantModuleLimit.value })
+        .from(tenantModuleLimit)
+        .where(eq(tenantModuleLimit.tenantId, tenantId)),
+      db
+        .select({
+          id: tenantOverride.id,
+          kind: tenantOverride.kind,
+          key: tenantOverride.key,
+          value: tenantOverride.value,
+          validUntil: tenantOverride.validUntil,
+          revokedAt: tenantOverride.revokedAt,
+          createdAt: tenantOverride.createdAt,
+        })
+        .from(tenantOverride)
+        .where(
+          and(
+            eq(tenantOverride.tenantId, tenantId),
+            isNull(tenantOverride.revokedAt),
+            gt(tenantOverride.validUntil, now),
+          ),
         ),
-      ),
-    db
-      .select({ available: wallet.available, status: wallet.status })
-      .from(wallet)
-      .where(eq(wallet.tenantId, tenantId))
-      .limit(1),
-    // testes de módulo em curso (F3, decisão 9): o prazo que a loja mostra e que o cache respeita
-    db
-      .select({ module: moduleTrial.module, endsAt: moduleTrial.endsAt })
-      .from(moduleTrial)
-      .where(and(eq(moduleTrial.tenantId, tenantId), gt(moduleTrial.endsAt, now))),
-    // países do pacote de país (#1763): só interessam ao tenant com cobertura definida
-    coverage === null
-      ? Promise.resolve([])
-      : db
-          .select({
-            sport: tenantCoverageCountry.sport,
-            countryCode: tenantCoverageCountry.countryCode,
-            createdAt: tenantCoverageCountry.createdAt,
-          })
-          .from(tenantCoverageCountry)
-          .where(eq(tenantCoverageCountry.tenantId, tenantId)),
-  ]);
+      db
+        .select({ available: wallet.available, status: wallet.status })
+        .from(wallet)
+        .where(eq(wallet.tenantId, tenantId))
+        .limit(1),
+      // testes de módulo em curso (F3, decisão 9): o prazo que a loja mostra e que o cache respeita
+      db
+        .select({ module: moduleTrial.module, endsAt: moduleTrial.endsAt })
+        .from(moduleTrial)
+        .where(and(eq(moduleTrial.tenantId, tenantId), gt(moduleTrial.endsAt, now))),
+      // países do pacote de país (#1763): só interessam ao tenant com cobertura definida
+      coverage === null
+        ? Promise.resolve([])
+        : db
+            .select({
+              sport: tenantCoverageCountry.sport,
+              countryCode: tenantCoverageCountry.countryCode,
+              createdAt: tenantCoverageCountry.createdAt,
+            })
+            .from(tenantCoverageCountry)
+            .where(eq(tenantCoverageCountry.tenantId, tenantId)),
+      // ligas avulsas por contrato vigentes (#1763)
+      coverage === null
+        ? Promise.resolve([])
+        : db
+            .select({
+              sport: tenantCompetitionGrant.sport,
+              competitionSlug: tenantCompetitionGrant.competitionSlug,
+              validUntil: tenantCompetitionGrant.validUntil,
+              revokedAt: tenantCompetitionGrant.revokedAt,
+            })
+            .from(tenantCompetitionGrant)
+            .where(
+              and(
+                eq(tenantCompetitionGrant.tenantId, tenantId),
+                isNull(tenantCompetitionGrant.revokedAt),
+                gt(tenantCompetitionGrant.validUntil, now),
+              ),
+            ),
+    ]);
   return {
     tenant: { ...tenantRow, capacityTier: (tenantRow.capacityTier ?? null) as CapacityTier | null },
     moduleLimits,
@@ -103,6 +123,7 @@ export async function loadEntitlementInputs(
     wallet: wallets[0] ?? null,
     moduleTrials,
     coverage: { packages: coverage, extraCountries: coverageExtraCountries, countries: coverageCountries },
+    competitionGrants,
   };
 }
 
@@ -159,6 +180,7 @@ export async function entitlements(deps: EntitlementsDeps, tenantId: string): Pr
         inputs.tenant.trialEndsAt,
         ...inputs.overrides.map((o) => o.validUntil),
         ...(inputs.moduleTrials ?? []).map((m) => m.endsAt),
+        ...(inputs.competitionGrants ?? []).map((g) => g.validUntil),
       ],
       now,
     );
