@@ -60,6 +60,17 @@ export const SAMPLE_TEXTS: Record<string, [string, string]> = {
     'Necesita sumar para salir de la zona de descenso',
     'Needs points to climb out of the relegation zone',
   ],
+  // fora do futebol (#1790)
+  'Na briga pela liderança': ['En la pelea por el liderato', 'In the race for first place'],
+  'De olho na fase final': ['Con la mira en la fase final', 'Eyeing the postseason'],
+  'Na luta por vaga na fase final': [
+    'En la lucha por un lugar en la fase final',
+    'Fighting for a postseason spot',
+  ],
+  'Precisa vencer para seguir na briga pela fase final': [
+    'Necesita ganar para seguir en la pelea por la fase final',
+    'Needs a win to stay in the postseason race',
+  ],
   'Com vitória, assume a liderança': ['Con una victoria, pasa a ser líder', 'A win puts them top'],
   'Invicto em casa há 8 jogos': ['Invicto de local hace 8 partidos', 'Unbeaten in 8 home games'],
   'Vale a melhor campanha no clássico do ano': [
@@ -130,6 +141,24 @@ export const SAMPLE_TEXTS: Record<string, [string, string]> = {
       'Real Planalto y Sporting Vale definen el pase a la final en partido único. Si empatan, se define por penales.',
       'Real Planalto and Sporting Vale meet in a one-off tie for a place in the final. A draw goes to penalties.',
     ],
+  'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul precisando vencer para se isolar na ponta. O Estrela vem de boa sequência e chega embalado.':
+    [
+      'Líder de la Liga Ejemplo, Aurora recibe a Estrella del Sur con la necesidad de ganar para quedar solo en la cima. Estrella viene de una buena racha y llega entonado.',
+      'Sample League leaders Aurora host Estrela do Sul needing a win to stand alone at the top. Estrela come in on a good run.',
+    ],
+  'O Atlético Serra assume a liderança se vencer o clássico e o Aurora tropeçar. Do outro lado, o União Litoral precisa vencer para seguir na briga por vaga na fase final: perdeu três dos últimos quatro jogos fora de casa.':
+    [
+      'Atlético Serra pasa a ser líder si gana el clásico y Aurora tropieza. Del otro lado, União Litoral necesita ganar para seguir en la pelea por un lugar en la fase final: perdió tres de sus últimos cuatro partidos de visitante.',
+      'Atlético Serra go top if they win the derby and Aurora slip. União Litoral need a win to stay in the race for a postseason spot: they have lost three of their last four on the road.',
+    ],
+  'Real Planalto e Sporting Vale decidem a vaga na final da Liga Exemplo.': [
+    'Real Planalto y Sporting Vale definen el pase a la final de la Liga Ejemplo.',
+    'Real Planalto and Sporting Vale meet for a place in the Sample League final.',
+  ],
+  'O Real Planalto está na final depois de eliminar o Sporting Vale na semifinal.': [
+    'Real Planalto está en la final tras eliminar a Sporting Vale en la semifinal.',
+    'Real Planalto are into the final after knocking out Sporting Vale in the semifinal.',
+  ],
   // Jogos (quadro de medalhas, agenda, atletas do país)
   Alemanha: ['Alemania', 'Germany'],
   Espanha: ['España', 'Spain'],

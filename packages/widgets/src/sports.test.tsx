@@ -14,6 +14,7 @@ import {
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch, createPreviewFixtures } from './fixtures.js';
+import { SAMPLE_TEXTS } from './fixtures-locale.js';
 import { HeadToHead } from './widgets/head-to-head.js';
 import { MatchCard } from './widgets/match-card.js';
 import { StandingsTable } from './widgets/standings-table.js';
@@ -149,10 +150,14 @@ describe('tabela nos outros esportes', () => {
       ];
       expect(texts.length).toBeGreaterThan(0);
       for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
+      // e todos têm tradução: senão a prévia em en/es sai em português
+      for (const t of texts) expect(SAMPLE_TEXTS[t ?? ''], `sem tradução: ${t}`).toBeDefined();
     }
-    // o futebol segue com o roteiro original
-    const later = createPreviewFixtures(new Date(), 'football').events[1]!;
-    expect((later.stakes ?? []).map((s) => s.text['pt-BR'])).toContain('Precisa pontuar para sair do Z-4');
+    // o futebol e os esportes sem placar de exemplo (F1, MMA) seguem com o roteiro original
+    for (const sport of ['football', 'formula-1', 'mma']) {
+      const later = createPreviewFixtures(new Date(), sport).events[1]!;
+      expect((later.stakes ?? []).map((s) => s.text['pt-BR'])).toContain('Precisa pontuar para sair do Z-4');
+    }
   });
 });
 

@@ -29,7 +29,7 @@ import { OLYMPIC_IDS, olympicPreviewBody } from './fixtures-olympic.js';
 import { championsPreviewBody } from './fixtures-champions.js';
 import { PLAYER_IDS, playerPreviewBody } from './fixtures-player.js';
 import { transfersPreviewBody } from './fixtures-transfers.js';
-import { sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
+import { SAMPLE_SPORTS, sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
 import { previewEventSidelined, previewTeamSidelined } from './fixtures-sidelined.js';
 import { previewLeaders } from './fixtures-leaders.js';
 import { LEADER_CATEGORIES, type GsLeaderCategory } from './core/model.js';
@@ -265,11 +265,13 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
   const events = f.events.map((e, i) => sportifyEvent(e, sport, i));
   const live = events[0]!;
-  neutralStakes(events[1]!);
+  // só nos esportes com placar de exemplo: F1, MMA e desconhecidos seguem com o jogo de futebol coerente
+  const neutral = SAMPLE_SPORTS.includes(sport);
+  if (neutral) neutralStakes(events[1]!);
   return {
     ...f,
     events,
-    contexts: { ...f.contexts, ...neutralContexts(now) },
+    contexts: neutral ? { ...f.contexts, ...neutralContexts(now) } : f.contexts,
     standings: sportifyStandings(f.standings, sport),
     h2h: {
       ...f.h2h,
@@ -541,7 +543,7 @@ function neutralContexts(now: Date): Record<string, EventContext> {
     [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
       contextText(
         'scenario',
-        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul precisando vencer para se isolar na ponta. O Estrela venceu os últimos cinco jogos e chega embalado.',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul precisando vencer para se isolar na ponta. O Estrela vem de boa sequência e chega embalado.',
         now,
       ),
     ]),
