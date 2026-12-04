@@ -15,7 +15,7 @@
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
 # healthy. A chave SSH e o known_hosts vêm do workflow.
 #
-# Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_BACKUP,
+# Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_COMMUNITY, TAG_BACKUP,
 # TAG_PROMETHEUS, TAG_GRAFANA), sempre o in-<hash> da entrada dela no SHA (infra/ops/image-hash.sh, a mesma fórmula do
 # docker.yml). DEPLOY_SHA, no mesmo .env, só registra o SHA publicado: não vai para o env de nenhum serviço (env novo
 # recriaria o contêiner). Um SHA anterior aos três projetos continua publicável, para voltar versão: o compose dele tem o
@@ -594,7 +594,7 @@ up_wait() {
 }
 
 # Troca lado a lado (rolling-swap.sh): o antigo só sai com o novo healthy. O worker da fila drena antes de sair.
-side_by_side() { case "$1" in api | webhooks | site | console | demo | worker) return 0 ;; esac; return 1; }
+side_by_side() { case "$1" in api | webhooks | site | console | demo | community | worker) return 0 ;; esac; return 1; }
 
 # Troca um grupo (os serviços da mesma tag), nesta ordem: o live primeiro e sozinho, cópia a cópia (a líder primeiro; a
 # reserva assume enquanto a nova sobe); depois os de recriação simples (ingestor, agents), juntos; por último os lado a
@@ -681,7 +681,7 @@ rollback_group() {
       continue
     fi
     case "$s" in
-      live | api | webhooks | site | console | demo | worker)
+      live | api | webhooks | site | console | demo | community | worker)
         ssh "$VPS" "cd $DIR && export $COMPOSE_BAK && if docker compose config --services </dev/null | grep -qx $s; then \
           bash -s -- $s; else bash -s -- --retire $s; fi" < "$HERE/rolling-swap.sh" ||
           echo "FAIL  $s: a volta para a configuração anterior falhou"
@@ -704,8 +704,8 @@ mark_not_published() {
 }
 
 # live → ingestor/agents → worker (o mesmo grupo: a TAG_INGESTOR, nesta ordem dentro dele) → api/webhooks →
-# site/console (ou demo) → cada imagem do resto → o que não tem imagem nossa
-GROUPS_ORDER=("live ingestor agents worker" "api webhooks" "site console demo" "backup" "prometheus" "grafana")
+# site/console (ou demo) → o App da Comunidade → cada imagem do resto → o que não tem imagem nossa
+GROUPS_ORDER=("live ingestor agents worker" "api webhooks" "site console demo" "community" "backup" "prometheus" "grafana")
 others=""
 for s in $TROCA; do
   case " ${GROUPS_ORDER[*]} " in *" $s "*) ;; *) others+=" $s" ;; esac

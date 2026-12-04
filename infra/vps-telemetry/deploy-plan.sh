@@ -25,7 +25,7 @@ export PULL_POLICY=missing
 scale="${1:?informe a escala do ingestor}"
 shift
 C=(docker compose -f "${PLAN_FILE:-compose.yml.new}" --env-file .env.next)
-TAG_VARS=(TAG_API TAG_DEMO TAG_INGESTOR TAG_BACKUP TAG_PROMETHEUS TAG_GRAFANA IMAGE_TAG)
+TAG_VARS=(TAG_API TAG_DEMO TAG_INGESTOR TAG_COMMUNITY TAG_BACKUP TAG_PROMETHEUS TAG_GRAFANA IMAGE_TAG)
 declare -A REFS=()
 for arg in "$@"; do REFS["${arg%%=*}"]="${arg#*=}"; done
 
