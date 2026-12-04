@@ -440,6 +440,65 @@ describe('Palpite e Ranking (#942)', () => {
     const entries = ranking.json().data.entries as { position: number; nickname: string; points: number }[];
     expect(entries.map((e) => e.points)).toEqual([380, 40]);
     expect(ranking.json().data.program_country).toBe('BR');
+    // moldura e título ao lado do Apelido (#1747): o adulto que equipou mostra; o menor nunca
+    const aId = (ranking.json().data.entries as { profile_id: string }[])[0]!.profile_id;
+    const bProfileId = (ranking.json().data.entries as { profile_id: string }[])[1]!.profile_id;
+    expect(ranking.json().data.entries[0]).toMatchObject({ frame: 'frame.level_1_2', title: null });
+    expect(ranking.json().data.entries[1]).toMatchObject({ frame: null, title: null });
+
+    // Vitrine (#1747): sem arrumação, as peças mais recentes; arrumar só com o que tem
+    const showcase = await app.inject({ method: 'GET', url: '/v1/fans/me/showcase', headers: auth(a.token) });
+    expect(showcase.statusCode).toBe(200);
+    const vitrine = showcase.json().data as {
+      level: number;
+      slots: number;
+      custom: boolean;
+      items: { ref: string; kind: string }[];
+    };
+    expect(vitrine).toMatchObject({ program_country: 'BR', custom: false });
+    expect(vitrine.slots).toBeGreaterThanOrEqual(3);
+    expect(vitrine.items.length).toBeGreaterThan(0);
+    const arrange = (payload: unknown) =>
+      app.inject({ method: 'PUT', url: '/v1/fans/me/profile/showcase', headers: auth(a.token), payload });
+    expect((await arrange({ showcase: ['qualquer'] })).statusCode).toBe(400);
+    expect((await arrange({ showcase: ['achievement:loyalty.nao_tem'] })).statusCode).toBe(409);
+    expect((await arrange({ showcase: [vitrine.items[0]!.ref, vitrine.items[0]!.ref] })).statusCode).toBe(
+      409,
+    );
+    const arranged = await arrange({ showcase: [vitrine.items[0]!.ref] });
+    expect(arranged.statusCode).toBe(200);
+    expect(arranged.json().data).toMatchObject({ custom: true, items: [{ ref: vitrine.items[0]!.ref }] });
+
+    // Perfil público: o outro torcedor vê a moldura e a Vitrine; do menor, só o Apelido
+    const publicOf = (id: string, token: string) =>
+      app.inject({ method: 'GET', url: `/v1/fans/profiles/${id}`, headers: auth(token) });
+    const seen = await publicOf(aId, c.token);
+    expect(seen.statusCode).toBe(200);
+    expect(seen.json().data).toMatchObject({
+      profile_id: aId,
+      frame: 'frame.level_1_2',
+      background: null,
+      showcase: { custom: true, items: [{ ref: vitrine.items[0]!.ref }] },
+    });
+    expect((await publicOf(bProfileId, c.token)).json().data).toMatchObject({ frame: null, showcase: null });
+    expect((await publicOf('00000000-0000-7000-8000-000000000000', c.token)).statusCode).toBe(404);
+    // escondeu a moldura: some do Perfil público e do Ranking para os outros, o próprio ainda vê
+    const hideFrame = await app.inject({
+      method: 'PATCH',
+      url: '/v1/fans/me',
+      headers: auth(a.token),
+      payload: { visibility: { frame: 'private' } },
+    });
+    expect(hideFrame.statusCode).toBe(200);
+    expect((await publicOf(aId, c.token)).json().data.frame).toBeNull();
+    expect((await publicOf(aId, a.token)).json().data.frame).toBe('frame.level_1_2');
+    const noFrame = await app.inject({
+      method: 'GET',
+      url: `/v1/rankings/${period}`,
+      headers: auth(c.token),
+    });
+    expect(noFrame.json().data.entries[0].frame).toBeNull();
+
     const me = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(b.token) });
     expect(me.json().data).toMatchObject({ position: 2, points: 40 });
     const meC = await app.inject({ method: 'GET', url: `/v1/rankings/${period}/me`, headers: auth(c.token) });

@@ -4,7 +4,15 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applySanction, closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
+import {
+  applySanction,
+  closeDb,
+  createDb,
+  ensureGameProgram,
+  equipCosmetics,
+  runMigrations,
+  type Database,
+} from '@galaxie/db';
 import { sql } from 'drizzle-orm';
 import { moderationPurgeOn, purgeChatMessages } from '../src/engage/moderation-purge.js';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -202,7 +210,12 @@ describe('Chat ao vivo: salas (#959)', () => {
     const sent = await send(fa.token, fixture, 'Vamos, time!');
     expect(sent.statusCode).toBe(201);
     expect(sent.json().data).toMatchObject({ body: 'Vamos, time!', status: 'published' });
-    expect(sent.json().data.author).toMatchObject({ profile_id: fa.profileId, nickname: 'Torcedor1' });
+    expect(sent.json().data.author).toMatchObject({
+      profile_id: fa.profileId,
+      nickname: 'Torcedor1',
+      frame: null,
+      title: null,
+    });
 
     const again = await room(a.key, fixture);
     // a leitura não cria a sala; o primeiro envio cria
@@ -210,6 +223,29 @@ describe('Chat ao vivo: salas (#959)', () => {
     const roomA = again.json().data.room_id as string;
     expect(roomA).toMatch(/^[0-9a-f-]{36}$/);
     expect(again.json().data.messages.map((m: { body: string }) => m.body)).toEqual(['Vamos, time!']);
+
+    // moldura equipada (#1747) aparece ao lado do Apelido no envio e na leitura da sala
+    await ensureGameProgram(db, {
+      tenantId: a.id,
+      programCountry: 'BR',
+      timeZone: 'America/Sao_Paulo',
+      rules: {},
+      changedBy: 'system',
+    });
+    await equipCosmetics(
+      db,
+      { tenantId: a.id, programCountry: 'BR', profileId: fa.profileId },
+      {
+        frame: 'frame.level_1_2',
+      },
+    );
+    clock += 2 * MIN; // passa o modo lento
+    const framed = await send(fa.token, fixture, 'De moldura nova');
+    expect(framed.json().data.author).toMatchObject({ frame: 'frame.level_1_2', title: null });
+    const withFrame = await room(a.key, fixture);
+    expect(
+      withFrame.json().data.messages.map((m: { author: { frame: string | null } }) => m.author.frame),
+    ).toEqual(['frame.level_1_2', 'frame.level_1_2']);
 
     const rb = await room(b.key, fixture);
     expect(rb.statusCode).toBe(200);

@@ -60,8 +60,21 @@ export type FanGuardianStatus = (typeof FAN_GUARDIAN_STATUS)[number];
 export const FAN_HOLDER_ADULT = ['yes', 'no', 'unknown'] as const;
 export type FanHolderAdult = (typeof FAN_HOLDER_ADULT)[number];
 
-/** Campos do Perfil que o torcedor escolhe mostrar ou esconder dos outros torcedores. */
-export const FAN_VISIBLE_FIELDS = ['avatar', 'favorite_team', 'level', 'badges'] as const;
+/**
+ * Campos do Perfil que o torcedor escolhe mostrar ou esconder dos outros torcedores. Os cosméticos (`frame`,
+ * `background`, `title`, `showcase`, #1747) aparecem para os outros quando não estão `private`; Perfil de menor fica
+ * privado para os outros em tudo (#1107).
+ */
+export const FAN_VISIBLE_FIELDS = [
+  'avatar',
+  'favorite_team',
+  'level',
+  'badges',
+  'frame',
+  'background',
+  'title',
+  'showcase',
+] as const;
 export type FanVisibleField = (typeof FAN_VISIBLE_FIELDS)[number];
 export type FanVisibility = Partial<Record<FanVisibleField, 'public' | 'private'>>;
 

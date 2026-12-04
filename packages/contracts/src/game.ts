@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { PublicFrameField, PublicTitleField } from './cosmetic-badge.js';
 
 /**
  * Gamificação (#904): Palpite individual e Ranking único por cliente e país (#942). O relógio é o do servidor: o
@@ -103,6 +104,8 @@ export const RankingEntryView = z
     nickname: z.string().nullable(),
     points: z.number().int(),
     full_hits: z.number().int(),
+    frame: PublicFrameField,
+    title: PublicTitleField,
     is_me: z
       .boolean()
       .optional()
@@ -311,6 +314,77 @@ export const FanEquippedCosmetics = z
   .object({ data: z.object({ program_country: z.string(), equipped: FanEquippedView }) })
   .meta({ id: 'FanEquippedCosmeticsResponse' });
 export type FanEquippedCosmetics = z.infer<typeof FanEquippedCosmetics>;
+
+const SHOWCASE_REF = /^(achievement|collection):[a-z0-9_.]{3,80}$/;
+
+const ShowcaseItemView = z.object({
+  kind: z.enum(['achievement', 'collection']).meta({
+    description: 'Conquista (o maior Degrau) ou Coleção completa, que entra como peça única.',
+  }),
+  id: z.string(),
+  ref: z
+    .string()
+    .meta({ description: 'O que vai no `PUT` para arrumar (`achievement:<id>`, `collection:<id>`).' }),
+  name: I18nText,
+  step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null na Coleção.' }),
+  at: z.string().meta({ description: 'Quando o Degrau saiu ou a Coleção fechou.' }),
+});
+
+const ShowcaseView = z
+  .object({
+    level: z.number().int().positive(),
+    slots: z
+      .number()
+      .int()
+      .min(3)
+      .max(9)
+      .meta({ description: 'Vagas pelo Nível: 3 no Nível 1 até 9 no Nível 10.' }),
+    custom: z.boolean().meta({
+      description: 'O torcedor já arrumou? Sem isso, as vagas pegam as peças mais recentes.',
+    }),
+    items: z.array(ShowcaseItemView),
+  })
+  .meta({ id: 'FanShowcase' });
+
+export const FanShowcase = z
+  .object({ data: ShowcaseView.extend({ program_country: z.string() }) })
+  .meta({ id: 'FanShowcaseResponse' });
+export type FanShowcase = z.infer<typeof FanShowcase>;
+
+export const FanShowcaseBody = z
+  .object({
+    showcase: z
+      .array(z.string().regex(SHOWCASE_REF))
+      .max(9)
+      .nullable()
+      .meta({
+        description:
+          'As peças na ordem do arrasto (`achievement:<id>` ou `collection:<id>`), até as vagas do Nível. ' +
+          'null volta a encher sozinha com o mais recente.',
+      }),
+  })
+  .meta({ id: 'FanShowcaseBody' });
+export type FanShowcaseBody = z.infer<typeof FanShowcaseBody>;
+
+export const PublicProfileParams = z.object({ profileId: z.uuid() });
+
+export const FanPublicProfile = z
+  .object({
+    data: z.object({
+      profile_id: z.uuid(),
+      nickname: z.string().nullable(),
+      frame: z.string().nullable(),
+      background: z.string().nullable(),
+      title: PublicTitleField.unwrap(),
+      showcase: ShowcaseView.nullable().meta({ description: 'Null quando a Vitrine está escondida.' }),
+    }),
+  })
+  .meta({
+    id: 'FanPublicProfile',
+    description:
+      'Perfil público com os cosméticos equipados (#1747). Campo escondido e Perfil de menor saem null para os outros.',
+  });
+export type FanPublicProfile = z.infer<typeof FanPublicProfile>;
 
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
@@ -723,6 +797,50 @@ export const gamePaths: ZodOpenApiPathsObject = {
         '200': { description: 'Cosméticos equipados', content: json(FanEquippedCosmetics) },
         '400': problem('Corpo inválido (INVALID_PARAMS)'),
         '409': problem('Cosmético desconhecido, de outro tipo ou ainda não destravado (CONFLICT)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/me/showcase': {
+    get: {
+      summary: 'Minha Vitrine',
+      description:
+        'A Vitrine do Perfil: 3 vagas no Nível 1 até 9 no Nível 10. Sem arrumação, as vagas pegam as Conquistas e ' +
+        'Coleções completas mais recentes. Coleção completa é peça única: as Conquistas dela não aparecem soltas.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(FanShowcase) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/showcase': {
+    put: {
+      summary: 'Arrumar a Vitrine',
+      description:
+        'Grava a ordem do arrasto. Só aceita peças que o Perfil tem, sem repetir, até as vagas do Nível. ' +
+        '`showcase: null` volta a encher sozinha.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanShowcaseBody) },
+      responses: {
+        '200': { description: 'Vitrine arrumada', content: json(FanShowcase) },
+        '400': problem('Corpo inválido (INVALID_PARAMS)'),
+        '409': problem('Peça que o Perfil não tem, repetida ou além das vagas do Nível (CONFLICT)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/profiles/{profileId}': {
+    get: {
+      summary: 'Perfil público',
+      description:
+        'O Perfil de um torcedor do mesmo cliente, com a moldura, o fundo, o título e a Vitrine, para os widgets. ' +
+        'O que o torcedor escondeu, e tudo de um Perfil de menor, vem null para os outros; o próprio vê tudo.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PublicProfileParams },
+      responses: {
+        '200': { description: 'OK', content: json(FanPublicProfile) },
+        '404': problem('Perfil não existe neste cliente (NOT_FOUND)'),
         ...common,
       },
     },

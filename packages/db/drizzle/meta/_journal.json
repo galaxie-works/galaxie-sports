@@ -1072,6 +1072,13 @@
       "when": 1796332885487,
       "tag": "0237_game_cosmeticos",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796350423991,
+      "tag": "0244_game_vitrine",
+      "breakpoints": true
     }
   ]
 }

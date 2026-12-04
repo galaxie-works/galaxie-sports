@@ -7,6 +7,8 @@
  * - Para o servidor do cliente (chave secreta, #913): `GET /v1/fans/{conta}/profiles/{perfil}/game` (Pontos, Nível,
  *   Conquistas e Cartas de um Perfil pelos ids do sistema dele) e `GET /v1/game/rankings/{period}?country=`.
  * - `GET /v1/achievements`: o Catálogo ativo do programa, para a estante mostrar também as bloqueadas (#919).
+ * - Vitrine e Perfil público (#1747): `GET /v1/fans/me/showcase`, `PUT /v1/fans/me/profile/showcase` e
+ *   `GET /v1/fans/profiles/{id}` (cosméticos equipados, com a privacidade campo a campo).
  *
  * Esportes do MVP: futebol, basquete (e NBA) e futebol americano. Menor de 13 fica fora (portão de idade da rota,
  * capacidade `predict`); 13 a 17 palpita e pontua.
@@ -29,6 +31,10 @@ import {
   FanCollectionsQuery,
   FanCosmeticsQuery,
   FanEquipCosmeticsBody,
+  FanShowcaseBody,
+  PublicProfileParams,
+  type FanPublicProfile,
+  type FanShowcase,
   type FanCosmetics,
   type FanEquippedCosmetics,
   type AchievementCatalog,
@@ -61,6 +67,13 @@ import {
   readFanCosmetics,
   equipCosmetics,
   CosmeticNotOwnedError,
+  readPublicBadges,
+  readPublicProfile,
+  readShowcase,
+  setShowcase,
+  showcaseRef,
+  ShowcaseError,
+  type GameShowcase,
   levelForPoints,
   peakPoints,
   readWallets,
@@ -285,6 +298,11 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const period = resolveRankingPeriod(params.period, program.timeZone, now());
     const rows = await readRanking(db(), { ...program, period, limit, viewerProfileId: fan.profileId });
+    const badges = await readPublicBadges(
+      db(),
+      fan.tenantId,
+      rows.filter((r) => r.nickname !== null).map((r) => r.profileId),
+    );
     reply.header('cache-control', 'private, max-age=30');
     const out: Ranking = {
       data: {
@@ -296,6 +314,8 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           nickname: r.nickname,
           points: r.points,
           full_hits: r.fullHits,
+          frame: badges.get(r.profileId)?.frame ?? null,
+          title: badges.get(r.profileId)?.title ?? null,
           is_me: r.profileId === fan.profileId,
         })),
       },
@@ -424,6 +444,66 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     return out;
   });
 
+  app.get('/v1/fans/me/showcase', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const showcase = await readShowcase(db(), { ...program, profileId: fan.profileId });
+    reply.header('cache-control', 'no-store');
+    const out: FanShowcase = { data: { program_country: program.programCountry, ...showcaseView(showcase) } };
+    return out;
+  });
+
+  // arrumar a Vitrine não publica nada novo: 13 a 17 anos arrumam, e os outros não veem (#1107)
+  app.put('/v1/fans/me/profile/showcase', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const body = parseInput(FanShowcaseBody, request.body);
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    let showcase;
+    try {
+      showcase = await setShowcase(db(), { ...program, profileId: fan.profileId }, body.showcase);
+    } catch (err) {
+      if (err instanceof ShowcaseError)
+        throw problems.conflict(
+          err.reason === 'too_many'
+            ? 'More pieces than the showcase slots of this Level.'
+            : err.reason === 'duplicate'
+              ? `The piece ${err.ref} is repeated.`
+              : `The piece ${err.ref} is not owned by this Profile.`,
+        );
+      throw err;
+    }
+    reply.header('cache-control', 'no-store');
+    const out: FanShowcase = { data: { program_country: program.programCountry, ...showcaseView(showcase) } };
+    return out;
+  });
+
+  app.get('/v1/fans/profiles/:profileId', { config: { fan: true, age: 'read' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const { profileId } = parseInput(PublicProfileParams, request.params);
+    if (!(await tenantHasGamification(db(), fan.tenantId))) throw problems.moduleNotInPlan('gamification');
+    const target = await readFan(db(), fan.tenantId, profileId);
+    if (!target) throw problems.notFound('Profile');
+    const program = await resolveProgram(db(), fan.tenantId, target.country);
+    const profile = await readPublicProfile(db(), {
+      ...program,
+      profileId,
+      self: profileId === fan.profileId,
+    });
+    if (!profile) throw problems.notFound('Profile');
+    reply.header('cache-control', 'private, max-age=30');
+    const out: FanPublicProfile = {
+      data: {
+        profile_id: profile.profileId,
+        nickname: profile.nickname,
+        frame: profile.frame,
+        background: profile.background,
+        title: profile.title,
+        showcase: profile.showcase ? showcaseView(profile.showcase) : null,
+      },
+    };
+    return out;
+  });
+
   // ─── servidor do cliente (chave secreta) ───
 
   app.get(
@@ -474,6 +554,11 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     if ((await programCountryFor(db(), tenantId, country)) !== country)
       throw problems.notFound('Program in the country');
     const rows = await readRanking(db(), { tenantId, programCountry: country, period, limit });
+    const badges = await readPublicBadges(
+      db(),
+      tenantId,
+      rows.filter((r) => r.nickname !== null).map((r) => r.profileId),
+    );
     reply.header('cache-control', 'private, max-age=30');
     const out: Ranking = {
       data: {
@@ -485,6 +570,8 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           nickname: r.nickname,
           points: r.points,
           full_hits: r.fullHits,
+          frame: badges.get(r.profileId)?.frame ?? null,
+          title: badges.get(r.profileId)?.title ?? null,
         })),
       },
     };
@@ -628,4 +715,20 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     };
     return out;
   });
+}
+
+function showcaseView(s: GameShowcase) {
+  return {
+    level: s.level,
+    slots: s.slots,
+    custom: s.custom,
+    items: s.items.map((i) => ({
+      kind: i.kind,
+      id: i.id,
+      ref: showcaseRef(i.kind, i.id),
+      name: i.name,
+      step: i.step,
+      at: i.at.toISOString(),
+    })),
+  };
 }

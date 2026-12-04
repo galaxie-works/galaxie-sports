@@ -150,6 +150,13 @@ export const FanVisibilityBody = z.strictObject({
   favorite_team: Visibility.optional(),
   level: Visibility.optional(),
   badges: Visibility.optional(),
+  frame: Visibility.optional().meta({
+    description:
+      'Moldura do Perfil para os outros torcedores (#1747). Ausente = mostra; Perfil de menor nunca mostra.',
+  }),
+  background: Visibility.optional().meta({ description: 'Fundo do Perfil público. Ausente = mostra.' }),
+  title: Visibility.optional().meta({ description: 'Título do Perfil. Ausente = mostra.' }),
+  showcase: Visibility.optional().meta({ description: 'Vitrine do Perfil público. Ausente = mostra.' }),
 });
 
 export const FanMe = z

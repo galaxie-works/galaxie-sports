@@ -202,7 +202,8 @@ export function minorDefaultsApply(fan: Pick<FanAgeFacts, 'band' | 'frozen'>): b
 export const isMinorBand = (band: AgeBand): boolean => ageBandFloor(band) < 18;
 
 export type PublicVisibility = 'public' | 'private';
-export type VisibilityFields = 'avatar' | 'favorite_team' | 'level' | 'badges';
+export type VisibilityFields =
+  'avatar' | 'favorite_team' | 'level' | 'badges' | 'frame' | 'background' | 'title' | 'showcase';
 export type FanVisibilityMap = Partial<Record<VisibilityFields, PublicVisibility>>;
 
 const ALL_PRIVATE: Readonly<Required<FanVisibilityMap>> = {
@@ -210,6 +211,10 @@ const ALL_PRIVATE: Readonly<Required<FanVisibilityMap>> = {
   favorite_team: 'private',
   level: 'private',
   badges: 'private',
+  frame: 'private',
+  background: 'private',
+  title: 'private',
+  showcase: 'private',
 };
 
 /**
