@@ -104,7 +104,7 @@ Cada sessão do GP é um jogo de F1. O tipo dela vem em `race.summary.type` (`co
 
 `won_type`: `KO/TKO`, `Submission`, `Decision` (unânime/dividida conforme o fornecedor). Na regra: `ko_tko`, `submission`, `decision`. Dá: nocaute ou finalização no 1º round, luta que foi para a decisão, fim até o minuto X do round Y. O lutador do coração está no Perfil (`fan.favorite_person_id`, #1286).
 
-O fornecedor não manda os rounds programados. Eles saem do `summary` da luta (`fight.summary.is_main`, `fight.summary.category`): no UFC, a luta principal da noite e a de cinturão têm 5 rounds, as outras 3. Sem `is_main`, os parâmetros `scheduled_rounds` e `last_round` não contam (#1703). Luta de cinturão fora da principal só sai certa se a categoria trouxer "Title".
+O fornecedor não manda os rounds programados. No UFC, a luta principal da noite e a de cinturão têm 5 rounds, as outras 3. `fight.summary.is_main` marca o card principal inteiro, não a luta principal: a principal é a do card principal cujos dois sobrenomes (`fight.summary.fighters`) estão no nome do card (`event.stage.name`, "UFC 300: Pereira vs. Hill"), a mesma regra do bloco `fight.main_event` da API. Sem `is_main`, sem o nome do card ou sem os nomes dos lutadores, os parâmetros `scheduled_rounds` e `last_round` não contam, salvo luta de cinturão (#1703). Luta de cinturão fora da principal só sai certa se a categoria (`fight.summary.category`) trouxer "Title".
 
 ## 6. O que vem do torcedor e do programa
 

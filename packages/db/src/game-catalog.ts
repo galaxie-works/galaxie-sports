@@ -70,6 +70,7 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'event.competition.country': 'core.competition.country_code (por core.event.competition_id)',
   'event.competition.name': 'core.competition.name (where.gender e where.format, #1703)',
   'event.stage.kind': 'core.stage.kind (por core.event.stage_id)',
+  'event.stage.name': 'core.stage.name (por core.event.stage_id; no MMA, o nome do card, #1703)',
   'event.stage.round': 'core.stage.provider_label / football_fixture.round (número da rodada)',
   'event.season': 'core.season (por core.event.season_id)',
   'event.starts_at': 'core.event.starts_at',
@@ -116,8 +117,12 @@ export const DATA_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'fight.detail.result.won_type': "core.sport_event_detail.detail -> result.won_type (kind = 'fight')",
   'fight.detail.result.round': "core.sport_event_detail.detail -> result.round (kind = 'fight')",
   'fight.detail.result.minute': "core.sport_event_detail.detail -> result.minute (kind = 'fight')",
-  'fight.summary.is_main': "core.sport_event_detail.summary -> is_main (kind = 'fight'; rounds programados, #1703)",
-  'fight.summary.category': "core.sport_event_detail.summary -> category (kind = 'fight'; luta de cinturão, #1703)",
+  'fight.summary.is_main':
+    "core.sport_event_detail.summary -> is_main (kind = 'fight'; card principal, #1703)",
+  'fight.summary.fighters':
+    "core.sport_event_detail.summary -> fighters.first/second.name (kind = 'fight'; luta principal, #1703)",
+  'fight.summary.category':
+    "core.sport_event_detail.summary -> category (kind = 'fight'; luta de cinturão, #1703)",
   'fan.presence': 'fan.presence_window (started_at..last_seen_at por jogo)',
   'fan.prediction': 'game.prediction (kind, final_points, full_hit no fechamento)',
   'fan.favorite_team_id': 'fan.profile.favorite_team_id',

@@ -59,14 +59,14 @@ UPDATE "game"."catalog_achievement"
 --> statement-breakpoint
 UPDATE "game"."catalog_achievement"
    SET "rule" = '{"input":"moment","fact":"fight.result","params":{"finish":true,"last_round":true},"presence":"game"}'::jsonb,
-       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.category', 'event.status=finished', 'fan.presence']::text[],
+       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.fighters', 'fight.summary.category', 'event.stage.name', 'event.status=finished', 'fan.presence']::text[],
        "inactive_reason" = 'Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).'
  WHERE "id" = 'mma.moments.final_round_finish' AND "active" = false AND "curated_at" IS NULL
    AND "inactive_reason" LIKE 'a linguagem só tem round_max no fato fight.result%';
 --> statement-breakpoint
 UPDATE "game"."catalog_achievement"
    SET "rule" = '{"input":"moment","fact":"fight.result","params":{"finish":true,"scheduled_rounds":5,"round_min":5},"presence":"game"}'::jsonb,
-       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.category', 'event.status=finished', 'fan.presence']::text[],
+       "requires_data" = ARRAY['fight.detail.result.won_type', 'fight.detail.result.round', 'fight.summary.is_main', 'fight.summary.fighters', 'fight.summary.category', 'event.stage.name', 'event.status=finished', 'fan.presence']::text[],
        "inactive_reason" = 'Importada inativa: os rounds programados (luta principal ou de cinturão = 5) ainda não foram conferidos contra lutas reais da base (#1703, #1276).'
  WHERE "id" = 'mma.moments.fifth_round_finish' AND "active" = false AND "curated_at" IS NULL
    AND "inactive_reason" LIKE 'precisa de round_min 5%';

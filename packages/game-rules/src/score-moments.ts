@@ -444,16 +444,46 @@ const clock = (mss: string): number | null => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
+const foldName = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Luta principal da noite (#1703): `is_main` só diz que a luta está no card principal; a principal é a dele cujos
+ * dois sobrenomes estão no nome do card ("UFC Fight Night: Ankalaev vs. Walker"), a mesma regra de
+ * `mmaCardPlacement` nos provedores. Sem o nome do card ou dos lutadores, null.
+ */
+export function mmaIsMainEvent(
+  isMain: boolean | null | undefined,
+  cardName: string | null | undefined,
+  fighters: readonly (string | null | undefined)[] | null | undefined,
+): boolean | null {
+  if (isMain == null) return null;
+  if (!isMain) return false;
+  const card = foldName((cardName ?? '').split(':').slice(1).join(':'));
+  const surnames = (fighters ?? []).map((n) =>
+    foldName(n ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .at(-1),
+  );
+  if (!card || surnames.length !== 2 || surnames.some((s) => !s)) return null;
+  return surnames.every((s) => card.includes(s!));
+}
+
 /**
  * Rounds programados de uma luta de MMA (#1703). O fornecedor não manda o número: no UFC, a luta principal da noite
- * (`is_main`) e a de cinturão têm 5 rounds; as outras, 3. Sem a marca de luta principal, null (na dúvida, nada).
+ * e a de cinturão têm 5 rounds; as outras, 3. Sem saber se é a principal (e sem cinturão na categoria), null.
  */
 export function mmaScheduledRounds(
-  isMain: boolean | null | undefined,
+  mainEvent: boolean | null | undefined,
   category: string | null | undefined,
 ): number | null {
-  if (isMain == null) return null;
-  return isMain || /\btitle\b/i.test(category ?? '') ? 5 : 3;
+  if (/\btitle\b/i.test(category ?? '')) return 5;
+  if (mainEvent == null) return null;
+  return mainEvent ? 5 : 3;
 }
 
 function fightResult(
@@ -477,7 +507,7 @@ function fightResult(
   // `finish` (#1703): terminou antes do limite (KO/TKO ou finalização), não na decisão dos juízes
   if (p.finish === true && type === 'decision') return [];
   if (p.scheduled_rounds !== undefined || p.last_round === true) {
-    const scheduled = mmaScheduledRounds(f.isMain, f.category);
+    const scheduled = mmaScheduledRounds(mmaIsMainEvent(f.isMain, f.cardName, f.fighters), f.category);
     if (scheduled === null) return [];
     if (p.scheduled_rounds !== undefined && scheduled !== num(p.scheduled_rounds, 0)) return [];
     if (p.last_round === true && f.round !== scheduled) return [];

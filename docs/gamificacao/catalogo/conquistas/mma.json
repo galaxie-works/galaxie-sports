@@ -628,7 +628,9 @@
       "fight.detail.result.won_type",
       "fight.detail.result.round",
       "fight.summary.is_main",
+      "fight.summary.fighters",
       "fight.summary.category",
+      "event.stage.name",
       "event.status=finished",
       "fan.presence"
     ],
@@ -675,7 +677,9 @@
       "fight.detail.result.won_type",
       "fight.detail.result.round",
       "fight.summary.is_main",
+      "fight.summary.fighters",
       "fight.summary.category",
+      "event.stage.name",
       "event.status=finished",
       "fan.presence"
     ],

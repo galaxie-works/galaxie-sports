@@ -96,8 +96,9 @@ export interface FootballMatch {
   incidents: MatchIncident[];
   stateLog: MatchStateChange[];
   /**
-   * MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`) e, do `summary`, `is_main` e `category`, de
-   * onde saem os rounds programados (#1703).
+   * MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`) e, do `summary`, `is_main` (card
+   * principal), `category` e os nomes dos lutadores, mais o nome do card (`core.stage.name`): de onde saem a luta
+   * principal e os rounds programados (#1703).
    */
   fight?: {
     wonType: string | null;
@@ -105,6 +106,8 @@ export interface FootballMatch {
     minute: string | null;
     isMain?: boolean | null;
     category?: string | null;
+    cardName?: string | null;
+    fighters?: (string | null)[] | null;
   } | null;
   /** F1: sessão como o fornecedor manda (`sport_event_detail.summary.type`: "1st Practice", "Sprint", "Race"). */
   raceSession?: string | null;

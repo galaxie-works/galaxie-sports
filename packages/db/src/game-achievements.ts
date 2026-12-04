@@ -1204,9 +1204,14 @@ export interface GameMomentMatch {
     wonType: string | null;
     round: number | null;
     minute: string | null;
-    /** `summary.is_main` e `summary.category`: de onde saem os rounds programados (#1703). */
+    /**
+     * `summary.is_main` (card principal), `summary.category`, os nomes dos lutadores e o nome do card
+     * (`core.stage.name`): de onde saem a luta principal e os rounds programados (#1703).
+     */
     isMain: boolean | null;
     category: string | null;
+    cardName: string | null;
+    fighters: (string | null)[];
   } | null;
   /** F1: `sport_event_detail.summary.type` do kind `race` ("1st Practice", "Sprint", "Race"), para `race.result` (#1742). */
   raceSession: string | null;
@@ -1255,12 +1260,18 @@ export async function momentMatch(
           minute: string | null;
           is_main: boolean | null;
           category: string | null;
+          card_name: string | null;
+          first: string | null;
+          second: string | null;
         }>(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
                      detail->'result'->>'minute' as minute,
                      case jsonb_typeof(summary->'is_main') when 'boolean' then (summary->>'is_main')::boolean end as is_main,
-                     summary->>'category' as category
-                from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+                     summary->>'category' as category,
+                     summary->'fighters'->'first'->>'name' as first, summary->'fighters'->'second'->>'name' as second,
+                     (select coalesce(s.name->>'en', (select v from jsonb_each_text(s.name) as t(k, v) limit 1))
+                        from core.event e join core.stage s on s.id = e.stage_id where e.id = d.event_id) as card_name
+                from core.sport_event_detail d where d.event_id = ${eventId} and d.kind = 'fight'`,
         )
       : [];
   const [race] =
@@ -1339,6 +1350,8 @@ export async function momentMatch(
           minute: fight.minute,
           isMain: fight.is_main,
           category: fight.category,
+          cardName: fight.card_name,
+          fighters: [fight.first, fight.second],
         }
       : null,
     raceSession: race?.type ?? null,
