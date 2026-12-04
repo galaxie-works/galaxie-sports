@@ -44,19 +44,19 @@ export const Account = z
       dailyRequestQuota: z.number().int().nullable(),
       coverage: z
         .object({
-          packages: z.array(z.string()).meta({ description: 'Pacotes de cobertura somados ao plano.' }),
+          packages: z.array(z.string()).meta({ description: 'Coverage packages added on top of the plan.' }),
           countries: z
             .array(z.string())
-            .meta({ description: 'Países de liga escolhidos (ISO2 ou extensão, como GB-ENG).' }),
+            .meta({ description: 'League countries chosen (ISO2 or subdivision, such as GB-ENG).' }),
           competitions: z
             .array(z.string())
-            .meta({ description: 'Ligas por contrato, `<esporte>/<slug da competição>`.' }),
+            .meta({ description: 'Leagues by contract, as `<sport>/<competition slug>`.' }),
         })
         .nullable()
         .meta({
           description:
-            'Competições que a chave alcança. null = todas (o plano cobre tudo ou a cobertura não foi definida). ' +
-            'Fora dela, listas vêm filtradas e rotas de item respondem 403 COMPETITION_NOT_IN_PLAN.',
+            'Competitions this key reaches. null = all (the plan covers everything or coverage is not set). ' +
+            'Outside it, lists are filtered and item routes answer 403 COMPETITION_NOT_IN_PLAN.',
         }),
     }),
     key: AccountKey.extend({

@@ -75,7 +75,7 @@ export function CoverageCountries({
           </Select>
         ))}
         {canEdit ? (
-          <Button size="sm" disabled={pending} onClick={save}>
+          <Button size="sm" disabled={pending || slots.every((s) => s === NONE)} onClick={save}>
             {pending ? <Spinner /> : null}
             {c.save}
           </Button>

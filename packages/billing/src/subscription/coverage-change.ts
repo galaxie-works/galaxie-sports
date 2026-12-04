@@ -21,6 +21,7 @@ import {
   coverageFromItems,
   coverageItemKey,
 } from './coverage-items.js';
+import type { SchedulePhase } from './change.js';
 import { pickPrice } from './quote.js';
 import { getSubscription, stripeCall, type FetchLike, type StripeSubscription } from './stripe.js';
 
@@ -45,12 +46,13 @@ export interface CoverageChangeResult {
 interface ScheduleItem {
   price: string | { id: string };
   quantity?: number;
+  tax_rates?: (string | { id: string })[] | null;
 }
 interface StripeSchedule {
   id: string;
   metadata?: Record<string, string> | null;
   current_phase?: { start_date: number; end_date: number } | null;
-  phases: { start_date: number; end_date: number; items: ScheduleItem[] }[];
+  phases: (Omit<SchedulePhase, 'items' | 'end_date'> & { end_date: number; items: ScheduleItem[] })[];
 }
 
 const priceIdOf = (p: ScheduleItem['price']) => (typeof p === 'string' ? p : p.id);
@@ -161,6 +163,12 @@ export async function changeCoveragePackage(
     const org = await readOrganization(tx, input.organizationId);
 
     const sub = await getSubscription(secretKey, live.stripeSubscriptionId, options.fetchImpl);
+    const subTenant = sub.metadata?.tenant_id;
+    if (subTenant && subTenant !== input.tenantId)
+      throw new CoverageChangeError('other_brand', 'A assinatura da organização é de outra marca.');
+    // compra anterior ainda esperando o pagamento: outra tentativa criaria uma segunda compra pendente
+    if (input.action === 'add' && sub.pending_update)
+      throw new CoverageChangeError('payment_pending', 'Há uma compra de pacote esperando o pagamento.');
     const pending = (await settleSchedule(secretKey, sub, now, options.fetchImpl)) === 'pending';
     const items = await subscriptionItems(tx, sub);
     const current = coverageFromItems(catalog, items) ?? { packages: [], extraCountries: 0 };
@@ -205,8 +213,10 @@ export async function changeCoveragePackage(
             'no_price',
             `Sem preço do pacote ${input.pkg} em ${live.currency}/${live.interval} para ${org.country}.`,
           );
+        // o vínculo do preço vai fora da transação: se algo falhar depois do item criado no Stripe, o webhook ainda
+        // reconhece o preço do pacote
         const stripePriceId = await ensureStripePrice(
-          tx,
+          db,
           secretKey,
           row,
           `Cobertura ${input.pkg}`,
@@ -249,10 +259,24 @@ export async function changeCoveragePackage(
       }
       form.set('phases[0][start_date]', String(phase.start_date));
       form.set('phases[0][end_date]', String(phase.end_date));
+      // reenviar a fase sem desconto e imposto os tiraria da assinatura (campo omitido sai no update da agenda)
+      const taxOf = (it: ScheduleItem) => it.tax_rates ?? [];
       phase.items.forEach((it, i) => {
         form.set(`phases[0][items][${i}][price]`, priceIdOf(it.price));
         form.set(`phases[0][items][${i}][quantity]`, String(it.quantity ?? 1));
+        taxOf(it).forEach((t, j) => form.set(`phases[0][items][${i}][tax_rates][${j}]`, priceIdOf(t)));
       });
+      for (const ph of [0, 1]) {
+        (phase.discounts ?? []).forEach((d, i) => {
+          if (d.discount) form.set(`phases[${ph}][discounts][${i}][discount]`, priceIdOf(d.discount));
+          else if (d.coupon) form.set(`phases[${ph}][discounts][${i}][coupon]`, priceIdOf(d.coupon));
+          else if (d.promotion_code)
+            form.set(`phases[${ph}][discounts][${i}][promotion_code]`, priceIdOf(d.promotion_code));
+        });
+        (phase.default_tax_rates ?? []).forEach((t, j) =>
+          form.set(`phases[${ph}][default_tax_rates][${j}]`, priceIdOf(t)),
+        );
+      }
       const existingPrice = sub.items.data.find((i) => i.id === existing.id)?.price.id;
       let n = 0;
       for (const it of phase.items) {
@@ -261,6 +285,7 @@ export async function changeCoveragePackage(
         if (quantity <= 0) continue;
         form.set(`phases[1][items][${n}][price]`, priceIdOf(it.price));
         form.set(`phases[1][items][${n}][quantity]`, String(quantity));
+        taxOf(it).forEach((t, j) => form.set(`phases[1][items][${n}][tax_rates][${j}]`, priceIdOf(t)));
         n++;
       }
       form.set('phases[1][iterations]', '1');

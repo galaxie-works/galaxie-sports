@@ -205,6 +205,8 @@ export default defineMessages(
             not_paying: 'Regularize o pagamento em Gerenciar cobrança antes de trocar.',
             payment_failed:
               'O cartão recusou a cobrança. Nada mudou: atualize o cartão em Gerenciar cobrança.',
+            coverage_pending:
+              'Um pacote de cobertura sai no fim do ciclo. Troque de plano depois que ele sair.',
           },
         },
         status: {
@@ -257,6 +259,10 @@ export default defineMessages(
           no_price: 'Sem preço cadastrado para este pacote. Fale com o time da Galaxie.',
           choose_country_first:
             'Escolha o país da cobertura antes de comprar pacotes: até lá a marca vê todas as competições.',
+          empty: 'Escolha ao menos um país para ligar a cobertura.',
+          other_brand: 'A assinatura da organização é de outra marca. Fale com o time da Galaxie.',
+          payment_pending:
+            'Há uma compra de pacote esperando o pagamento. Confira o cartão em Gerenciar cobrança.',
         },
       },
     },
@@ -1440,6 +1446,8 @@ export default defineMessages(
                 "The organization's subscription belongs to another brand. Talk to the Galaxie team.",
               unchanged: 'The subscription is already on this plan, tier and cycle.',
               not_paying: 'Settle the payment in Manage billing before changing.',
+              coverage_pending:
+                'A coverage package leaves at the end of the cycle. Change plans after it leaves.',
               payment_failed:
                 'The card declined the charge. Nothing changed: update the card in Manage billing.',
             },
@@ -1495,6 +1503,10 @@ export default defineMessages(
             no_price: 'No price set for this package. Contact the Galaxie team.',
             choose_country_first:
               'Pick the coverage country before buying packages: until then your brand sees every competition.',
+            empty: 'Pick at least one country to turn coverage on.',
+            other_brand:
+              "The organization's subscription belongs to another brand. Contact the Galaxie team.",
+            payment_pending: 'A package purchase is waiting for payment. Check the card in Manage billing.',
           },
         },
       },
@@ -2685,6 +2697,8 @@ export default defineMessages(
                 'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
               unchanged: 'La suscripción ya está en ese plan, franja y ciclo.',
               not_paying: 'Regularizá el pago en Gestionar cobro antes de cambiar.',
+              coverage_pending:
+                'Un paquete de cobertura sale al fin del ciclo. Cambiá de plan después de que salga.',
               payment_failed:
                 'La tarjeta rechazó el cobro. No cambió nada: actualizá la tarjeta en Gestionar cobro.',
             },
@@ -2741,6 +2755,11 @@ export default defineMessages(
             no_price: 'Sin precio cargado para este paquete. Hablá con el equipo de Galaxie.',
             choose_country_first:
               'Elegí el país de la cobertura antes de comprar paquetes: hasta entonces la marca ve todas las competiciones.',
+            empty: 'Elegí al menos un país para activar la cobertura.',
+            other_brand:
+              'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
+            payment_pending:
+              'Hay una compra de paquete esperando el pago. Revisá la tarjeta en Gestionar cobro.',
           },
         },
       },

@@ -377,14 +377,17 @@ export async function applyBillingStripeEvent(
       // (pacote ou país dado à mão) fica. A marca sem cobertura definida (null, vê tudo) não muda por assinatura sem
       // pacote; a venda de pacote exige o país escolhido antes (coverage-change.ts). Item de cobertura que chegue por
       // outro caminho (painel do Stripe) também não liga o recorte de quem vê tudo: só a escolha do país liga.
-      if (paying && t.coverage !== null && (subscribed || previous)) {
+      // Fora do pagamento (past_due) só a saída vale: o espelho dos itens já muda agora, então a diferença tem de ser
+      // aplicada agora ou se perde (o pacote ficaria de graça); a entrada espera o pagamento.
+      if (t.coverage !== null && (subscribed || previous)) {
         const now_ = subscribed ?? { packages: [], extraCountries: 0 };
         const before = previous ?? { packages: [], extraCountries: 0 };
         const gone = new Set(before.packages.filter((p) => !now_.packages.includes(p)));
         const packages = [
-          ...new Set([...(t.coverage ?? []).filter((p) => !gone.has(p)), ...now_.packages]),
+          ...new Set([...(t.coverage ?? []).filter((p) => !gone.has(p)), ...(paying ? now_.packages : [])]),
         ].sort();
-        const extra = Math.max(0, t.coverageExtraCountries - before.extraCountries + now_.extraCountries);
+        const delta = now_.extraCountries - before.extraCountries;
+        const extra = Math.max(0, t.coverageExtraCountries + (paying ? delta : Math.min(0, delta)));
         const same =
           t.coverage !== null &&
           packages.join() === [...t.coverage].sort().join() &&

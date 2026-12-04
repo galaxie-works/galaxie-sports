@@ -26,7 +26,7 @@ import {
 } from './stripe.js';
 
 export type SubscriptionChangeErrorCode =
-  'no_subscription' | 'other_brand' | 'unchanged' | 'not_paying' | 'payment_failed';
+  'no_subscription' | 'other_brand' | 'unchanged' | 'not_paying' | 'payment_failed' | 'coverage_pending';
 
 export class SubscriptionChangeError extends Error {
   constructor(
@@ -250,7 +250,14 @@ async function planChange(
   }
   let direction = changeDirection(current, quote);
   if ([...items.keys()].length === 0) direction = 'same';
-  const pending = sub.schedule ? await readScheduledChange(secretKey, sub.schedule, options.fetchImpl) : null;
+  const read = sub.schedule ? await readSchedule(secretKey, sub.schedule, options.fetchImpl) : null;
+  // saída de pacote de cobertura agendada (#1763): soltar a agenda apagaria a saída e o pacote seguiria cobrado
+  if (read?.coveragePending)
+    throw new SubscriptionChangeError(
+      'coverage_pending',
+      'Há um pacote de cobertura saindo no fim do ciclo: a troca de plano fica para depois.',
+    );
+  const pending = read?.change ?? null;
   // voltar ao que já está assinado só faz sentido para desfazer uma descida agendada
   if (direction === 'same' && !pending)
     throw new SubscriptionChangeError('unchanged', 'A assinatura já está nesse plano, faixa e ciclo.');
@@ -495,29 +502,41 @@ export async function scheduledChangeOf(
   fetchImpl?: FetchLike,
 ): Promise<ScheduledChange | null> {
   const sub = await getSubscription(secretKey, stripeSubscriptionId, fetchImpl);
-  return sub.schedule ? readScheduledChange(secretKey, sub.schedule, fetchImpl) : null;
+  return sub.schedule ? (await readSchedule(secretKey, sub.schedule, fetchImpl)).change : null;
 }
 
-async function readScheduledChange(
+/**
+ * A agenda presa à assinatura: a descida agendada (#1737) ou a saída de pacote de cobertura (#1763, marcada com
+ * `galaxie_coverage`). A de cobertura copia o metadata da assinatura (plan, capacity_tier) e não pode ser lida como
+ * descida.
+ */
+async function readSchedule(
   secretKey: string,
   scheduleId: string,
   fetchImpl?: FetchLike,
-): Promise<ScheduledChange | null> {
+): Promise<{ change: ScheduledChange | null; coveragePending: boolean }> {
   const schedule = await stripeCall<{
     status?: string;
+    metadata?: Record<string, string> | null;
     phases?: { start_date: number; metadata?: Record<string, string> | null }[];
   }>(secretKey, 'GET', `/subscription_schedules/${encodeURIComponent(scheduleId)}`, {
     ...(fetchImpl ? { fetchImpl } : {}),
   });
-  if (schedule.status && !['not_started', 'active'].includes(schedule.status)) return null;
+  const none = { change: null, coveragePending: false };
+  if (schedule.status && !['not_started', 'active'].includes(schedule.status)) return none;
   const next = schedule.phases?.[1];
+  // a fase nova já começou: a mudança valeu, não está mais agendada
+  const ahead = Boolean(next && next.start_date * 1000 > Date.now());
+  if (schedule.metadata?.galaxie_coverage === '1') return { change: null, coveragePending: ahead };
   const m = next?.metadata;
-  // a fase nova já começou: a descida valeu, não está mais agendada
-  if (!next || !m?.plan || !m.capacity_tier || next.start_date * 1000 <= Date.now()) return null;
+  if (!next || !m?.plan || !m.capacity_tier || !ahead) return none;
   return {
-    plan: m.plan,
-    capacityTier: m.capacity_tier,
-    interval: m.interval === 'year' ? 'year' : 'month',
-    effectiveAt: new Date(next.start_date * 1000).toISOString(),
+    change: {
+      plan: m.plan,
+      capacityTier: m.capacity_tier,
+      interval: m.interval === 'year' ? 'year' : 'month',
+      effectiveAt: new Date(next.start_date * 1000).toISOString(),
+    },
+    coveragePending: false,
   };
 }

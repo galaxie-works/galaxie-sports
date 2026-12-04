@@ -65,7 +65,9 @@ export type CoverageChangeErrorCode =
   | 'one_change_per_cycle'
   | 'no_subscription'
   | 'no_price'
-  | 'choose_country_first';
+  | 'choose_country_first'
+  | 'other_brand'
+  | 'payment_pending';
 
 export class CoverageChangeError extends Error {
   constructor(

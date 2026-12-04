@@ -11,7 +11,7 @@ import type { Catalog } from '../catalog/catalog.js';
 import { countryPackage } from './coverage.js';
 
 export type ChooseCountriesErrorCode =
-  'no_country_package' | 'too_many' | 'invalid_code' | 'one_swap_per_cycle';
+  'no_country_package' | 'too_many' | 'invalid_code' | 'one_swap_per_cycle' | 'empty';
 
 export class ChooseCountriesError extends Error {
   constructor(
@@ -58,11 +58,14 @@ export async function chooseCoverageCountries(
 
   return db.transaction(async (tx) => {
     const [t] = await tx
-      .select({ plan: tenant.plan, extra: tenant.coverageExtraCountries })
+      .select({ plan: tenant.plan, extra: tenant.coverageExtraCountries, coverage: tenant.coverage })
       .from(tenant)
       .where(eq(tenant.id, input.tenantId))
       .for('update');
     if (!t) throw new Error(`tenant ${input.tenantId} não existe`);
+    // lista vazia para quem vê tudo ligaria o recorte sem país nenhum e cortaria as ligas
+    if (!wanted.length && t.coverage === null)
+      throw new ChooseCountriesError('empty', 'Escolha ao menos um país para ligar a cobertura.');
     const allowed = allowedCountries(catalog, t.plan, t.extra);
     if (allowed !== null && wanted.length > allowed)
       throw new ChooseCountriesError(
