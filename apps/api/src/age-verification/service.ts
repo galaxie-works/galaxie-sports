@@ -18,6 +18,7 @@ import {
   fanAgeVerification,
   fanGuardianRequest,
   fanProfile,
+  type AgeVerificationStatus,
   type Database,
   type FanAgeAssurance,
 } from '@galaxie/db';
@@ -162,6 +163,25 @@ export async function startGuardianVerification(
     });
     return { id, url: session.url, expiresAt: session.expiresAt };
   });
+}
+
+/**
+ * Como vai a estimativa do responsável num pedido (#1751): quantas sessões abriu e como terminou a última. A página
+ * mostra o botão só com tentativa sobrando, e espera a decisão enquanto a última está `pending` ou em `review`.
+ */
+export async function guardianVerificationAttempts(
+  db: Database,
+  tenantId: string,
+  requestId: string,
+): Promise<{ used: number; last: AgeVerificationStatus | null }> {
+  const rows = await db
+    .select({ status: fanAgeVerification.status })
+    .from(fanAgeVerification)
+    .where(
+      and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.guardianRequestId, requestId)),
+    )
+    .orderBy(desc(fanAgeVerification.createdAt), desc(fanAgeVerification.id));
+  return { used: rows.length, last: rows[0]?.status ?? null };
 }
 
 /** Última verificação do Perfil (null sem nenhuma). */

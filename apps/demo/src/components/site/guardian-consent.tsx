@@ -28,6 +28,11 @@ interface Request {
   expires_at: string;
   status?: 'pending' | 'granted';
   granted?: { at: string; features: Feature[] } | null;
+  /** #1751: como terminou a última estimativa e quantas sobram (ausente em API antiga). */
+  estimation?: {
+    last: 'pending' | 'review' | 'approved' | 'declined' | 'abandoned' | 'expired' | null;
+    attempts_left: number;
+  } | null;
 }
 
 type State =
@@ -62,9 +67,13 @@ const store = {
     }
   },
 };
-/** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
+/**
+ * Espera a decisão da estimativa enquanto a última está sem decisão (`pending`, ao voltar do provedor) ou com o
+ * documento em análise (`review`): leituras a cada 3 s por até 5 minutos. Depois disso a página avisa que a decisão
+ * ainda vai chegar, em vez de dizer que deu errado (#1751).
+ */
 const POLL_MS = 3_000;
-const POLL_TRIES = 20;
+const POLL_TRIES = 100;
 
 const viewData = (status: number, json: unknown): Request | null =>
   status === 200 && json && typeof json === 'object' && 'data' in json
@@ -122,11 +131,14 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   }, []);
 
   // de volta do provedor e a decisão ainda não chegou: relê o pedido por um tempo
-  const waiting =
+  const last = state.step === 'form' ? (state.request.estimation?.last ?? null) : null;
+  const deciding =
     state.step === 'form' &&
-    state.returning &&
     state.request.verification === 'required' &&
-    polls < POLL_TRIES;
+    // sem `estimation` (API antiga): espera como antes, ao voltar do provedor
+    (last === 'review' ||
+      (state.returning && (last === 'pending' || state.request.estimation === undefined)));
+  const waiting = deciding && polls < POLL_TRIES;
   useEffect(() => {
     if (!waiting || state.step !== 'form') return;
     const { token } = state;
@@ -292,7 +304,8 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         return;
       }
       if (status === 404) return setState({ step: 'invalid' });
-      if (status === 429) setError(t.verify.failed);
+      if (status === 409) setError(t.verify.noAttempts);
+      else if (status === 429) setError(t.errors.generic);
       else setError(t.errors.generic);
     } catch {
       setError(t.errors.generic);
@@ -362,7 +375,9 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
           </p>
         ) : null}
         {request.verification === 'unavailable' ? (
-          <p className="mt-3 rounded-md border p-4 leading-relaxed">{fill(t.estimated, client)}</p>
+          <p className="mt-3 rounded-md border p-4 leading-relaxed">
+            {request.estimation?.attempts_left === 0 ? t.verify.noAttempts : fill(t.estimated, client)}
+          </p>
         ) : request.verification === 'required' ? (
           <div className="mt-3 flex flex-col gap-4 rounded-md border p-4" aria-labelledby={`${id}-verify`}>
             <h3 id={`${id}-verify`} className="font-semibold">
@@ -371,11 +386,21 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
             <p className="leading-relaxed">{t.verify.notice}</p>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
-                {t.verify.waiting}
+                {last === 'review' ? t.verify.review : t.verify.waiting}
               </p>
+            ) : deciding || (last === 'pending' && request.estimation?.attempts_left === 0) ? (
+              // a decisão ainda vai chegar: sem botão (não gasta tentativa) e sem dizer que deu errado
+              <p role="status">{t.verify.slow}</p>
             ) : (
               <>
-                {state.returning ? <p role="status">{t.verify.failed}</p> : null}
+                {last === 'declined' || last === 'abandoned' || last === 'expired' ? (
+                  <p role="status">
+                    {t.verify.failed}{' '}
+                    {fill(t.verify.left, { left: String(request.estimation?.attempts_left ?? 0) })}
+                  </p>
+                ) : state.returning && request.estimation === undefined ? (
+                  <p role="status">{t.verify.failed}</p>
+                ) : null}
                 <div className="flex items-start gap-3">
                   <Checkbox
                     id={`${id}-biometric`}

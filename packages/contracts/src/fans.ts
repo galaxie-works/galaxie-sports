@@ -522,8 +522,8 @@ export const GuardianConsentView = z
         description:
           "Guardian's age estimation where `method` is `estimated`: `required` (still to do), `done` " +
           '(approved, consent can now be given), `unavailable` (the client does not have the `age_verification` ' +
-          'module or the provider is not configured: the request can only be refused). `not_needed` where the ' +
-          'declaration is enough.',
+          'module, the provider is not configured, or `estimation.attempts_left` is 0: the request can only be ' +
+          'refused). `not_needed` where the declaration is enough.',
       }),
       features: z.array(z.enum(GUARDIAN_FEATURES)),
       text_version: z.string(),
@@ -537,6 +537,27 @@ export const GuardianConsentView = z
         .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),
+      estimation: z
+        .object({
+          last: z
+            .enum(['pending', 'review', 'approved', 'declined', 'abandoned', 'expired'])
+            .nullable()
+            .meta({
+              description:
+                'Outcome of the latest age estimation for this request: `pending` (no decision yet), `review` ' +
+                '(the provider is checking an ID document), `declined`, `abandoned` or `expired`. `null` before ' +
+                'the first one.',
+            }),
+          attempts_left: z.number().int().min(0).meta({
+            description: 'Estimations still allowed for this request. At 0 the request can only be refused.',
+          }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Where `verification` is `required` or the attempts ran out: how the estimation is going. `null` ' +
+            'otherwise.',
+        }),
     }),
   })
   .meta({ id: 'GuardianConsentView' });
@@ -723,8 +744,10 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '403': problem('Client without the `age_verification` module (MODULE_NOT_IN_PLAN)'),
         '404': problem('Invalid, already used or expired link (NOT_FOUND)'),
-        '409': problem('This request does not need an estimation, or it was already approved (CONFLICT)'),
-        '429': problem('Per-IP or per-request estimation limit reached (RATE_LIMITED)'),
+        '409': problem(
+          'This request does not need an estimation, it was already approved, or it has no attempts left (CONFLICT)',
+        ),
+        '429': problem('Per-IP limit reached (RATE_LIMITED)'),
         '503': problem('Provider not configured or unavailable (DEGRADED)'),
       },
     },

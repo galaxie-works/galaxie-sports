@@ -272,6 +272,7 @@ export async function latestGuardianRequest(
 
 export interface GuardianPageData {
   tenantId: string;
+  requestId: string;
   client: string;
   country: string;
   locale: string;
@@ -330,6 +331,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     ok: true,
     page: {
       tenantId: row.tenantId,
+      requestId: row.id,
       client: row.client,
       country: row.country,
       locale: row.locale,

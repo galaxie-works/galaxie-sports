@@ -53,8 +53,13 @@ export default defineMessages(
       button: 'Confirmar minha idade',
       opening: 'Abrindo…',
       waiting: 'Recebendo a confirmação da sua idade…',
-      failed:
-        'Não deu para confirmar a sua idade. Você pode tentar de novo (até 3 vezes por pedido) ou não autorizar.',
+      failed: 'Não deu para confirmar a sua idade. Você pode tentar de novo ou não autorizar.',
+      left: 'Tentativas que ainda restam neste pedido: {left}.',
+      review:
+        'O fornecedor está conferindo o seu documento. Isso pode levar alguns minutos; você pode deixar esta página aberta ou voltar depois pelo link do e-mail.',
+      slow: 'A confirmação da sua idade ainda não chegou. Volte daqui a pouco pelo link do e-mail para ver o resultado.',
+      noAttempts:
+        'Este pedido já usou as 3 tentativas de confirmar a idade. Você pode não autorizar agora; o adolescente pode fazer um pedido novo.',
       done: 'Idade confirmada. Agora escolha o que autorizar.',
     },
     grant: 'Autorizar o que marquei',
@@ -140,7 +145,13 @@ export default defineMessages(
         button: 'Confirm my age',
         opening: 'Opening…',
         waiting: 'Receiving your age confirmation…',
-        failed: 'We could not confirm your age. You can try again (up to 3 times per request) or refuse.',
+        failed: 'We could not confirm your age. You can try again or refuse.',
+        left: 'Attempts left for this request: {left}.',
+        review:
+          'Our provider is checking your ID document. This can take a few minutes; you can keep this page open or come back later with the link in the e-mail.',
+        slow: 'Your age confirmation has not arrived yet. Come back shortly with the link in the e-mail to see the result.',
+        noAttempts:
+          'This request has used all 3 attempts to confirm your age. You can refuse now; the teenager can make a new request.',
         done: 'Age confirmed. Now choose what to allow.',
       },
       grant: 'Allow what I ticked',
@@ -225,8 +236,13 @@ export default defineMessages(
         button: 'Confirmar mi edad',
         opening: 'Abriendo…',
         waiting: 'Recibiendo la confirmación de su edad…',
-        failed:
-          'No pudimos confirmar su edad. Puede intentar de nuevo (hasta 3 veces por solicitud) o no autorizar.',
+        failed: 'No pudimos confirmar su edad. Puede intentar de nuevo o no autorizar.',
+        left: 'Intentos que quedan en esta solicitud: {left}.',
+        review:
+          'Nuestro proveedor está revisando su documento. Puede tardar unos minutos; puede dejar esta página abierta o volver después con el enlace del correo.',
+        slow: 'La confirmación de su edad todavía no llegó. Vuelva en un rato con el enlace del correo para ver el resultado.',
+        noAttempts:
+          'Esta solicitud ya usó los 3 intentos para confirmar la edad. Puede no autorizar ahora; el adolescente puede hacer una nueva solicitud.',
         done: 'Edad confirmada. Ahora elija qué autorizar.',
       },
       grant: 'Autorizar lo que marqué',
