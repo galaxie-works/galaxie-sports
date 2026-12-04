@@ -76,7 +76,7 @@ describe('startOpsServer', () => {
       service: 'worker',
       port: 0,
       env: {},
-      health: () => ({ idle: false, task: { id: 't1', type: 'exemplo.eco' } }),
+      health: () => ({ idle: false, task: { id: 't1', type: 'example.echo' } }),
     });
     const running = server;
     await new Promise((resolve) => running.once('listening', resolve));
@@ -85,7 +85,7 @@ describe('startOpsServer', () => {
       status: 'ok',
       service: 'worker',
       idle: false,
-      task: { id: 't1', type: 'exemplo.eco' },
+      task: { id: 't1', type: 'example.echo' },
     });
   });
 

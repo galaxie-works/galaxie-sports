@@ -11,6 +11,8 @@ import {
   type Database,
   type I18nText,
 } from '@galaxie/db';
+import { SPORTS } from '@galaxie/contracts/sports';
+import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
 import { DETACHED_WHEN_MISSING_KINDS, MISSING_ASSET, uniqueCompetitionSlug } from '@galaxie/core-writer';
 import { canonicalCountryName } from './countries.js';
 
@@ -87,23 +89,22 @@ export interface UpsertStats {
 
 // ─── persistência ────────────────────────────────────────────────────────────────────────────────
 
-export const SPORTS: { slug: string; name: I18nText }[] = [
-  { slug: 'football', name: { 'pt-BR': 'Futebol', es: 'Fútbol', en: 'Football' } },
-  { slug: 'afl', name: { 'pt-BR': 'Futebol australiano', es: 'Fútbol australiano', en: 'AFL' } },
-  { slug: 'baseball', name: { 'pt-BR': 'Beisebol', es: 'Béisbol', en: 'Baseball' } },
-  { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Básquetbol', en: 'Basketball' } },
-  { slug: 'formula-1', name: { 'pt-BR': 'Fórmula 1', es: 'Fórmula 1', en: 'Formula 1' } },
-  { slug: 'handball', name: { 'pt-BR': 'Handebol', es: 'Balonmano', en: 'Handball' } },
-  { slug: 'hockey', name: { 'pt-BR': 'Hóquei', es: 'Hockey', en: 'Hockey' } },
-  { slug: 'mma', name: { 'pt-BR': 'MMA', es: 'MMA', en: 'MMA' } },
-  { slug: 'nba', name: { 'pt-BR': 'NBA', es: 'NBA', en: 'NBA' } },
-  {
-    slug: 'american-football',
-    name: { 'pt-BR': 'Futebol americano', es: 'Fútbol americano', en: 'American football' },
-  },
-  { slug: 'rugby', name: { 'pt-BR': 'Rúgbi', es: 'Rugby', en: 'Rugby' } },
-  { slug: 'volleyball', name: { 'pt-BR': 'Vôlei', es: 'Vóleibol', en: 'Volleyball' } },
-];
+/**
+ * Linhas de `core.sport`: a lista única dos esportes (@galaxie/contracts/sports) com o nome localizado de
+ * `navigation.sports` em config/geo/confederations.yaml. Lido uma vez por processo.
+ */
+let sportRowsCache: { slug: string; name: I18nText }[] | undefined;
+export function sportRows(geo?: Pick<GeoConfig, 'navigationSports'>): { slug: string; name: I18nText }[] {
+  if (!geo && sportRowsCache) return sportRowsCache;
+  const names = new Map((geo ?? loadGeoConfig()).navigationSports.map((s) => [s.slug, s.name]));
+  const rows = SPORTS.map((slug) => {
+    const name = names.get(slug);
+    if (!name) throw new Error(`config/geo: navigation.sports sem o esporte ${slug}`);
+    return { slug, name: { ...name } as I18nText };
+  });
+  if (!geo) sportRowsCache = rows;
+  return rows;
+}
 
 function chunks<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -174,7 +175,7 @@ export async function upsertCatalog(
   rows: CatalogRows,
 ): Promise<UpsertStats> {
   return db.transaction(async (tx) => {
-    await tx.insert(sport).values(SPORTS).onConflictDoNothing();
+    await tx.insert(sport).values(sportRows()).onConflictDoNothing();
 
     const assetRows = [
       ...rows.countries

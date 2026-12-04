@@ -91,7 +91,7 @@ A linguagem de regras de hoje ([linguagem.md](linguagem.md)) **não** tem fato s
 }
 ```
 
-Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`), corrida com muitos classificados, número de pit stops do vencedor. **Volta mais rápida não chega ao motor** (`proposed.race.detail.fastest_lap`). Não há piloto do coração no Perfil (`proposed.fan.favorite_person_id`).
+Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`), corrida com muitos classificados, número de pit stops do vencedor. **Volta mais rápida não chega ao motor** (`proposed.race.detail.fastest_lap`). O piloto do coração está no Perfil (`fan.favorite_person_id`, #1286).
 
 ## 5. MMA: `fight.detail.result`
 
@@ -99,7 +99,7 @@ Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`
 { "won_type": "KO/TKO", "round": 1, "minute": "2:31", "winner_participant_id": "<lutador>" }
 ```
 
-`won_type`: `KO/TKO`, `Submission`, `Decision` (unânime/dividida conforme o fornecedor). Na regra: `ko_tko`, `submission`, `decision`. Dá: nocaute ou finalização no 1º round, luta que foi para a decisão, fim até o minuto X do round Y. Não há lutador do coração no Perfil (`proposed.fan.favorite_person_id`).
+`won_type`: `KO/TKO`, `Submission`, `Decision` (unânime/dividida conforme o fornecedor). Na regra: `ko_tko`, `submission`, `decision`. Dá: nocaute ou finalização no 1º round, luta que foi para a decisão, fim até o minuto X do round Y. O lutador do coração está no Perfil (`fan.favorite_person_id`, #1286).
 
 ## 6. O que vem do torcedor e do programa
 
@@ -108,9 +108,11 @@ Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`
 | `fan.presence` | presença verificada: janelas `started_at..last_seen_at` por jogo (`fan.presence_window`). "Estava lá no momento X" = existe janela cobrindo o instante do lance; "assistiu" = presença ≥ 2/3 da duração real do jogo |
 | `fan.prediction` | `kind` (`exact_score`, `winner`, `quantity`), `correct`, `full_hit`, no fechamento definitivo |
 | `fan.favorite_team_id` | time do coração (`event.participants[].participant_id` igual a ele = "do seu time") |
+| `fan.favorite_person_id` | piloto ou lutador do coração (#1286): o `participant_id` do piloto na corrida ou do lutador na luta; escolhido depois do início do evento, não vale para ele |
+| `fan.time_zone` | fuso IANA do torcedor (#1286), do token do cliente ou do app; quando existe, vale no lugar de `program.time_zone` para a hora e o dia locais |
 | `fan.country` | país do Perfil (ISO 2) |
 | `fan.participation` | `watched`, `poll`, `trivia`, `consumption` (os três últimos ainda sem sinal) |
-| `program.time_zone` | **(correção)** fuso do programa, o do país do torcedor no cliente. Não existe `fan.time_zone` no Perfil: a hora local do jogo sai daqui (`proposed.fan.time_zone` para o fuso individual) |
+| `program.time_zone` | **(correção)** fuso do programa, o do país do torcedor no cliente. Sem `fan.time_zone` no Perfil, a hora local do jogo sai daqui |
 
 ## 7. Como escrever `requires_data`
 

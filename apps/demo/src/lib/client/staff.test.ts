@@ -128,6 +128,7 @@ describe('cobertura das ações do painel', () => {
     selectTenant: 'guarda o motivo',
     // só leitura
     listWebhookDeliveries: 'leitura',
+    loadCommunityFeedAction: 'leitura',
   };
   const ROOT = join(__dirname, '..', '..', 'app', '[locale]', '(app)', 'client');
   const files = (dir: string): string[] =>

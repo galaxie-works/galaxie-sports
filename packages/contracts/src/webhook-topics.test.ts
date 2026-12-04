@@ -91,6 +91,8 @@ describe('registro de tópicos de webhook', () => {
       'game.achievement.step_reached',
       'game.card.granted',
       'game.level.reached',
+      'game.prize.awarded',
+      'game.campaign.closed',
     ]);
     expect(topics(['live_chat', 'cosmos_ai'])).toEqual([]);
   });

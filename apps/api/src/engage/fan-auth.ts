@@ -11,7 +11,7 @@ import { readRuntimeOverrides, type Database } from '@galaxie/db';
 import { resolveSetting, settingDef } from '@galaxie/runtime-config';
 import { problems, ProblemError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
-import { isAgeCapability, type AgeGateReason } from '@galaxie/engage';
+import { AGE_ADULT, isAgeCapability, type AgeGateReason } from '@galaxie/engage';
 import { AgeGateProfileGone, type FanAgeGate } from './age-gate.js';
 import { FAN_TOKEN_PREFIX, FAN_TOKEN_TTL_S, type FanTokenSigner } from './fan-token.js';
 
@@ -109,14 +109,14 @@ export interface FanAuthDeps {
 
 /** Texto da recusa do portão, para o detail do 403. */
 const AGE_DENIAL_DETAIL: Record<Exclude<AgeGateReason, 'ok'>, string> = {
-  no_policy: 'O país do torcedor não tem ficha de regras: só adultos leem, e nada mais.',
-  under_min_age: 'O Perfil está abaixo da idade mínima para os recursos sociais no país.',
-  adult_only: 'Este recurso é só para maiores de 18 anos.',
-  frozen: 'A faixa etária desceu e o Perfil vale como menor até comprovar a idade.',
-  guardian_consent: 'Falta a autorização do responsável para esta idade no país.',
-  guardian_link: 'Falta vincular a conta do torcedor à do responsável.',
-  age_assurance: 'A comprovação de idade está abaixo da que o país pede para este recurso.',
-  not_in_country: 'A ficha do país não libera este recurso.',
+  no_policy: `The fan's country has no rules sheet: only adults (${AGE_ADULT}+) can read, and nothing else.`,
+  under_min_age: "The Profile is below the country's minimum age for social features.",
+  adult_only: `This feature is only for people aged ${AGE_ADULT} or over.`,
+  frozen: 'The age band went down and the Profile counts as a minor until the age is verified.',
+  guardian_consent: "Parental consent is required for this age in the fan's country.",
+  guardian_link: "The fan's account must be linked to the parent's or guardian's account.",
+  age_assurance: 'The age assurance level is below what the country requires for this feature.',
+  not_in_country: "The country's rules sheet does not allow this feature.",
 };
 
 /**
@@ -142,29 +142,28 @@ export function registerFanAuth(app: FastifyInstance, deps: FanAuthDeps): void {
     const pk = publishableKeyFrom(request);
     let siteTenant: string | undefined;
     if (pk) {
-      if (!deps.publishable)
-        throw problems.degraded('Autenticação indisponível: banco de dados não configurado.');
+      if (!deps.publishable) throw problems.degraded('Authentication unavailable: database not configured.');
       const origin = requestOrigin(request);
       const site = await deps.publishable.authenticate(pk, origin, { ip: request.ip });
       if (origin) request.publishableOrigin = origin;
       // chave presa a um widget de dados não leva sessão de torcedor (escrita, chat): só a chave do site
       if (site.widgetId)
         throw problems.publishableKeyNotAllowed(
-          'Chave presa a um widget não leva o token do torcedor. Use uma chave publicável do site, sem widget.',
+          'A key bound to a widget cannot carry a fan token. Use a site publishable key without a widget.',
         );
       siteTenant = site.tenantId;
     }
     const token = bearer(request);
     if (!token) throw problems.invalidFanToken();
-    if (!deps.signer) throw problems.degraded('Tokens do torcedor não configurados (FAN_TOKEN_SECRET).');
+    if (!deps.signer) throw problems.degraded('Fan tokens not configured (FAN_TOKEN_SECRET).');
     const claims = deps.signer.verify(token);
     if (!claims) throw problems.invalidFanToken();
     // token de outro cliente na página deste: recusado
     if (siteTenant && siteTenant !== claims.tenantId)
-      throw problems.invalidFanToken('Token de outro cliente.');
+      throw problems.invalidFanToken("Another client's token.");
     try {
       if (await deps.revocations.isRevoked(claims.tenantId, claims.profileId))
-        throw problems.invalidFanToken('Perfil excluído.');
+        throw problems.invalidFanToken('Profile deleted.');
     } catch (err) {
       if (err instanceof ProblemError) throw err;
       request.log.warn({ err }, 'marca de exclusão do torcedor indisponível');
@@ -190,12 +189,12 @@ export function registerFanAuth(app: FastifyInstance, deps: FanAuthDeps): void {
         deps.gate?.denied({ reason: 'under_min_age', capability, country: claims.country });
         throw problems.fanAgeRestricted(AGE_DENIAL_DETAIL.under_min_age, { reason: 'under_min_age' });
       }
-      if (!deps.gate) throw problems.degraded('Banco de dados não configurado.');
+      if (!deps.gate) throw problems.degraded('Database not configured.');
       let r;
       try {
         r = await deps.gate.check(claims, capability);
       } catch (err) {
-        if (err instanceof AgeGateProfileGone) throw problems.invalidFanToken('Perfil excluído.');
+        if (err instanceof AgeGateProfileGone) throw problems.invalidFanToken('Profile deleted.');
         throw err;
       }
       if (!r.allowed && r.reason !== 'ok')

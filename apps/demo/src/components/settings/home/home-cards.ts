@@ -3,7 +3,7 @@
  * da Revisão, pedidos das operadoras, jobs, status, credenciais e gasto de IA). Puro: o servidor busca as fontes
  * (`data.ts`) e o teste confere as contas. As mesmas contagens alimentam os `Badge` do menu (#1068).
  */
-import { AI_PROVIDER_KEY_ENV, AI_PROVIDERS, SETTINGS, settingDef } from '@galaxie/runtime-config';
+import { AI_FUNCTIONS, AI_PROVIDER_KEY_ENV, aiProvidersInUse, settingDef } from '@galaxie/runtime-config';
 
 import { settingsHref } from '@/lib/ops/settings-items';
 import type { OpsSnapshot } from '@/lib/ops/types';
@@ -92,7 +92,8 @@ export const openAlerts = (ops: Pick<OpsSnapshot, 'services' | 'credit'>) =>
  * no "Credencial faltando":
  * - `FEEDBACK_GITHUB_TOKEN`: as sugestões do app abrem issue no GitHub só se alguém configurar (e o token pode estar
  *   no painel, não no env);
- * - `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`: sem eles a compra da Cosmos AI fica indisponível, o resto segue;
+ * - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_BILLING_WEBHOOK_SECRET`: sem eles a compra da Cosmos AI e
+ *   a assinatura dos planos ficam indisponíveis, o resto segue;
  * - `DIDIT_*`: sem eles a verificação de idade da Galaxie (#1109) responde 503, o resto segue;
  * - `METRICS_TOKEN`: só protege o `/metrics`; sem ele as métricas ficam abertas na rede interna;
  * - `QUALITY_API_KEY`: a qualidade dos dados cai na `GALAXIE_DEMO_KEY`.
@@ -101,6 +102,7 @@ export const OPTIONAL_SECRETS: ReadonlySet<string> = new Set([
   'FEEDBACK_GITHUB_TOKEN',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_BILLING_WEBHOOK_SECRET',
   'DIDIT_API_KEY',
   'DIDIT_WORKFLOW_ID',
   'DIDIT_WEBHOOK_SECRET',
@@ -110,11 +112,6 @@ export const OPTIONAL_SECRETS: ReadonlySet<string> = new Set([
 
 /** Chave de cada provedor de IA (a mesma tabela que o servidor usa ao salvar AI_PROVIDER). */
 const AI_PROVIDER_KEY = AI_PROVIDER_KEY_ENV;
-
-/** Ajustes que escolhem um provedor de IA (`AI_PROVIDER`, `AI_REVIEW_PROVIDER`…), lidos do registro. */
-const PROVIDER_SETTINGS = SETTINGS.filter(
-  (d) => d.type === 'enum' && d.key.endsWith('_PROVIDER') && d.options === AI_PROVIDERS,
-).map((d) => d.key);
 
 /** Valor efetivo no retrato; sem a linha (ou vazia), o padrão do registro. */
 function effectiveValue(ops: Pick<OpsSnapshot, 'settings'>, key: string): string | null {
@@ -136,7 +133,14 @@ export function requiredSecret(ops: Pick<OpsSnapshot, 'settings'>, key: string):
   );
   if (!provider) return true;
   if (effectiveValue(ops, 'AI_STATUS') === 'off') return false;
-  return PROVIDER_SETTINGS.some((k) => effectiveValue(ops, k) === provider);
+  // o AI_PROVIDER e o provedor efetivo de cada função (#1439), com o padrão e o fallback de cada uma
+  const env = Object.fromEntries(
+    ['AI_PROVIDER', ...AI_FUNCTIONS.map((f) => f.providerKey)].map((k) => [
+      k,
+      effectiveValue(ops, k) ?? undefined,
+    ]),
+  );
+  return aiProvidersInUse(env).includes(provider);
 }
 
 /** Segredos obrigatórios (`requiredSecret`) que o contêiner de referência não tem. */

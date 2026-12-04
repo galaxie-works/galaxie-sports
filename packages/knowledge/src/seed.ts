@@ -17,6 +17,7 @@ import {
   type TeamRival,
 } from '@galaxie/db';
 import { toCopyTemplate } from './copy/library.js';
+import { sourceFileSport } from './sport-sql.js';
 import { assignEventDerbies, type Executor } from './derby.js';
 import type { KnowledgeBase } from './load.js';
 import { applyReviewOverrides, type AppliedOverrides, type ReviewOverrideRef } from './overrides.js';
@@ -559,13 +560,13 @@ export async function linkParticipants(tx: Tx | Database): Promise<number> {
     with target as (
       select tp.slug,
              (select pm.entity_id from core.provider_map pm
-               where pm.provider = 'api-sports' and pm.sport = 'football' and pm.entity_type = 'participant'
+               where pm.provider = 'api-sports' and pm.entity_type = 'participant'
+                 -- o esporte é a pasta do arquivo do perfil: o mesmo team_id existe em vários esportes
+                 and pm.sport = ${sourceFileSport(sql`tp.source_file`)}
                  and pm.provider_id = tp.api_sports_team_id::text
                limit 1) as participant_id
         from semantic.team_profile tp
        where tp.api_sports_team_id is not null
-         -- só o futebol tem vinculação por ID; os demais esportes (team_id null) ficam para depois
-         and tp.source_file like 'data/knowledge/football/%'
     )
     update semantic.team_profile tp
        set participant_id = target.participant_id, updated_at = now()
@@ -595,16 +596,21 @@ export async function linkParticipants(tx: Tx | Database): Promise<number> {
 /** Liga competition_profile.competition_id pela liga da api-sports (provider_map) ou, sem ID, pelo slug do catálogo. */
 export async function linkCompetitions(tx: Tx | Database): Promise<number> {
   const rows = await tx.execute<{ slug: string }>(sql`
-    with target as (
-      select cp.slug,
+    with profile as (
+      -- o esporte vem do nome do arquivo (competitions/<esporte>[-...].yaml): a liga 71 do futebol não é a do basquete
+      select cp.slug, cp.api_sports_league_id, ${sourceFileSport(sql`cp.source_file`)} as sport
+        from semantic.competition_profile cp
+    ),
+    target as (
+      select p.slug,
              coalesce(
                (select pm.entity_id from core.provider_map pm
-                 where pm.provider = 'api-sports' and pm.sport = 'football' and pm.entity_type = 'competition'
-                   and pm.provider_id = cp.api_sports_league_id::text
+                 where pm.provider = 'api-sports' and pm.sport = p.sport and pm.entity_type = 'competition'
+                   and pm.provider_id = p.api_sports_league_id::text
                  limit 1),
-               (select c.id from core.competition c where c.sport = 'football' and c.slug = cp.slug limit 1)
+               (select c.id from core.competition c where c.sport = p.sport and c.slug = p.slug limit 1)
              ) as competition_id
-        from semantic.competition_profile cp
+        from profile p
     )
     update semantic.competition_profile cp
        set competition_id = target.competition_id, updated_at = now()

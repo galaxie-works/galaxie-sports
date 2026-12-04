@@ -148,8 +148,8 @@ describe('busca de ajustes', () => {
     });
   });
 
-  it('Páginas traz os 46 itens do menu, os "Em breve" com o selo', () => {
-    expect(pages.filter((p) => !p.parent)).toHaveLength(46);
+  it('Páginas traz os 47 itens do menu, os "Em breve" com o selo', () => {
+    expect(pages.filter((p) => !p.parent)).toHaveLength(47);
     const soon = pages.find((p) => p.id === 'tvApps')!;
     expect(soon).toMatchObject({ href: '/settings/tv-apps', soon: true });
     expect(pages.find((p) => p.id === 'live')!.soon).toBeUndefined();

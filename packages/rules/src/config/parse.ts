@@ -1,4 +1,5 @@
 import {
+  STANDINGS_ORDERS,
   STANDINGS_TABLE_KINDS,
   TIE_BREAKER_IDS,
   ZONE_KINDS,
@@ -7,6 +8,7 @@ import {
   type KnockoutRules,
   type KnockoutStageRules,
   type LeagueRules,
+  type StandingsOrder,
   type StandingsRules,
   type StandingsTableKind,
   type StandingsTableRule,
@@ -89,6 +91,19 @@ function parseTieBreaker(slug: string, value: unknown): TieBreaker {
   return tb;
 }
 
+/** Bloco opcional de inteiros (`{ win, loss }`, `{ win, draw, loss }`); ausente ou null, nada. */
+function pair<K extends string, T>(
+  slug: string,
+  path: string,
+  raw: unknown,
+  keys: readonly K[],
+  wrap: (v: Record<K, number>) => T,
+): T | Record<string, never> {
+  if (raw === undefined || raw === null) return {};
+  const o = isObject(raw) ? raw : {};
+  return wrap(Object.fromEntries(keys.map((k) => [k, int(slug, `${path}.${k}`, o[k])])) as Record<K, number>);
+}
+
 function parseStandings(slug: string, raw: unknown): StandingsRules {
   const s = isObject(raw) ? raw : {};
   const points = isObject(s.points) ? s.points : {};
@@ -117,6 +132,11 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
               ),
             },
           }),
+      ...(points.draws === undefined || points.draws === null
+        ? {}
+        : { draws: bool(slug, 'standings.points.draws', points.draws, true) }),
+      ...pair(slug, 'standings.points.overtime', points.overtime, ['win', 'loss'], (v) => ({ overtime: v })),
+      ...pair(slug, 'standings.points.bonus', points.bonus, ['win', 'draw', 'loss'], (v) => ({ bonus: v })),
     },
     tieBreakers,
     h2hReapply: bool(slug, 'standings.h2h_reapply', s.h2h_reapply, true),
@@ -124,7 +144,15 @@ function parseStandings(slug: string, raw: unknown): StandingsRules {
       yellow: int(slug, 'standings.fair_play.yellow', fairPlay.yellow, 1),
       red: int(slug, 'standings.fair_play.red', fairPlay.red, 3),
     },
+    order: standingsOrder(slug, s.order),
   };
+}
+
+function standingsOrder(slug: string, raw: unknown): StandingsOrder {
+  if (raw === undefined || raw === null) return 'points';
+  if (typeof raw !== 'string' || !(STANDINGS_ORDERS as readonly string[]).includes(raw))
+    fail(slug, `standings.order inválido: ${String(raw)}`);
+  return raw as StandingsOrder;
 }
 
 function parseZone(slug: string, raw: unknown): Zone {
