@@ -270,7 +270,14 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       });
       return true;
     } catch (err) {
-      request.log.warn({ err }, 'chat: registro de acesso falhou');
+      // a mensagem do erro do driver traz os parâmetros (IP, Perfil, navegador): só a classe e o código vão ao log
+      const e = err as { name?: unknown; code?: unknown; cause?: { code?: unknown } };
+      const code =
+        typeof e.code === 'string' ? e.code : typeof e.cause?.code === 'string' ? e.cause.code : null;
+      request.log.warn(
+        { errName: typeof e.name === 'string' ? e.name : 'Error', errCode: code },
+        'chat: registro de acesso falhou',
+      );
       return false;
     }
   }
