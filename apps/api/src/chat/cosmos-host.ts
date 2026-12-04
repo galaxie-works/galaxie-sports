@@ -34,6 +34,7 @@ import type { ChatGameData, ChatGameKind, Database } from '@galaxie/db';
 import {
   chatGameMessage,
   claimCosmosSummary,
+  cosmosSummaryClaimed,
   closeCosmosPolls,
   cosmosSummaryMoments,
   cosmosSummaryRooms,
@@ -109,6 +110,8 @@ export class ChatCosmosHost {
       task?: Omit<TaskDeps, 'settings'>;
       /** Espera depois da última gravação do jogo antes de escrever os resumos (ms). */
       summarySettleMs?: number;
+      /** Resumos escritos ao mesmo tempo (testes). */
+      summaryConcurrency?: number;
     } = {},
   ) {}
 
@@ -333,7 +336,12 @@ export class ChatCosmosHost {
             }
           }
         };
-        await Promise.all(Array.from({ length: Math.min(SUMMARY_CONCURRENCY, queue.length) }, worker));
+        await Promise.all(
+          Array.from(
+            { length: Math.min(this.options.summaryConcurrency ?? SUMMARY_CONCURRENCY, queue.length) },
+            worker,
+          ),
+        );
       } catch (err) {
         this.options.logger?.warn({ err, event: eventId }, 'chat: resumo da Cosmos anfitriã falhou');
       }
@@ -352,6 +360,16 @@ export class ChatCosmosHost {
     m: { kind: ChatGameKind; data: ChatGameData; facts: SummaryFacts; hash: string },
     settings: CosmosSettings,
   ): Promise<void> {
+    // na fila desde a vez: uma correção pode ter tomado a vez com fatos novos (o resumo velho não sairia, e seria cobrado)
+    if (
+      !(await cosmosSummaryClaimed(this.db, {
+        tenantId: room.tenantId,
+        eventId,
+        sourceKey,
+        factsHash: m.hash,
+      }))
+    )
+      return;
     const stored = await readBrandVoice(this.db, room.tenantId);
     const voice = stored
       ? { tone: stored.tone, avoid: stored.avoid, length: stored.length }

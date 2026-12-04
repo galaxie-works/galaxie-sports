@@ -661,5 +661,44 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     };
     expect(last.score).toEqual({ home: 2, away: 0 });
     expect(last.plays.map((p) => p.minute)).toEqual([12, 30]);
+
+    // muitas salas na fila: a correção que tomou a vez de uma sala com fatos novos enquanto ela esperava não deixa essa
+    // sala pagar o resumo velho
+    await tenantKey('jogo-cosmos-resumo-2');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-resumo-2'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const [{ id: tenant2 }] = [
+      ...(await db.execute<{ id: string }>(
+        sql`select id from api.tenant where slug = 'jogo-cosmos-resumo-2'`,
+      )),
+    ] as [{ id: string }];
+    await ensureWallet(db, tenant2);
+    await addEntry(db, {
+      tenantId: tenant2,
+      kind: 'purchase',
+      credits: 1000,
+      idempotencyKey: `k-${randomBytes(6).toString('hex')}`,
+    });
+    const queued = await seed();
+    const one: string[] = [];
+    const serial = new ChatCosmosHost(db, {
+      summaryConcurrency: 1,
+      task: {
+        env,
+        client: fake(JSON.stringify({ text }), one, async () => {
+          // a outra sala já foi tomada por um resumo com fatos novos
+          await db.execute(sql`update chat.cosmos_summary set facts_hash = 'fatos-novos'
+            where event_id = ${queued}::uuid and source_key = 'status:break:1'
+              and tenant_id <> (select tenant_id from chat.cosmos_summary
+                                 where event_id = ${queued}::uuid and source_key = 'status:break:1'
+                                 order by tenant_id limit 1)`);
+        }),
+      },
+    });
+    await serial.handle(write(queued));
+    await serial.drain();
+    expect(one).toHaveLength(1);
   });
 });

@@ -538,6 +538,21 @@ export async function claimCosmosSummary(
   return [...result].length > 0;
 }
 
+/**
+ * A vez da sala ainda é destes fatos? Conferido logo antes de cada chamada ao modelo: com muitas salas na fila, uma
+ * correção que chegou no meio já tomou a vez com os fatos novos, e a sala que ainda esperava não paga um resumo velho.
+ */
+export async function cosmosSummaryClaimed(
+  db: Db,
+  input: { tenantId: string; eventId: string; sourceKey: string; factsHash: string },
+): Promise<boolean> {
+  const result = await db.execute(sql`
+    select 1 from chat.cosmos_summary
+     where tenant_id = ${input.tenantId}::uuid and event_id = ${input.eventId}::uuid
+       and source_key = ${input.sourceKey} and facts_hash = ${input.factsHash}`);
+  return [...result].length > 0;
+}
+
 /** Fila do resumo de um momento (até o fim da transação): tomar a vez, tirar do ar e publicar não se cruzam. */
 export const lockCosmosSummary = (db: Db, eventId: string, sourceKey: string) =>
   lockCosmosKey(db, eventId, cosmosSummaryKey(sourceKey));
