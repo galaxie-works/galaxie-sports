@@ -509,6 +509,12 @@ export async function cosmosSummaryRooms(
          select 1 from chat.cosmos_summary s
           where s.tenant_id = t.id and s.event_id = ${input.eventId}::uuid and s.source_key = ${input.sourceKey}
             and s.facts_hash = ${input.factsHash})
+       -- o resumo que a equipe tirou do ar não volta: nem chama o modelo (não cobra um resumo que não sai)
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid
+            and h.cosmos_key = ${cosmosSummaryKey(input.sourceKey)}
+            and h.removed_at is not null and h.removed_by <> ${COSMOS_HOST})
      order by t.id`);
   return [...result].map((r) => ({ tenantId: r.tenant_id, locale: r.default_locale }));
 }

@@ -71,6 +71,17 @@ export const cosmosHostUser = (eventId: string) => `cosmos:host:${eventId}`;
 /** Resumos escritos ao mesmo tempo (um por cliente): o resto espera na fila deste processo. */
 const SUMMARY_CONCURRENCY = 4;
 
+/**
+ * Último minuto do tempo que o intervalo fecha, pelo número do intervalo (`status:break:<n>`): 45 no primeiro, 90 antes
+ * da prorrogação, 105 no meio dela. A mensagem do intervalo não guarda minuto, e os lances do resumo (gol, vermelho,
+ * VAR) só vêm do futebol. Lance com minuto até este, gravado depois do intervalo, é atraso do tempo que acabou.
+ */
+const BREAK_END_MINUTES = [45, 90, 105];
+export const breakEndMinute = (sourceKey: string): number | null => {
+  const n = Number(/^status:break:(\d+)$/.exec(sourceKey)?.[1]);
+  return BREAK_END_MINUTES[n - 1] ?? null;
+};
+
 /** Mensagem do jogo que acabou de ser gravada. */
 export interface GameMessageWrite {
   eventId: string;
@@ -211,6 +222,7 @@ export class ChatCosmosHost {
       .from(chatGameMessage)
       .where(and(eq(chatGameMessage.eventId, eventId), eq(chatGameMessage.sourceKey, sourceKey)));
     if (!moment || !COSMOS_SUMMARY_KINDS.has(moment.kind)) return null;
+    const breakEnd = moment.data.minute ?? breakEndMinute(sourceKey);
     const [{ home, away }, messages] = await Promise.all([
       this.teams(db, eventId),
       db
@@ -220,14 +232,14 @@ export class ChatCosmosHost {
           and(
             eq(chatGameMessage.eventId, eventId),
             // o fim leva o jogo todo, mesmo o lance que o provedor entregou depois. O intervalo leva o que foi gravado
-            // até ele e o lance atrasado do primeiro tempo (minuto até o do intervalo); o segundo tempo fica fora.
+            // até ele e o lance atrasado do tempo que acabou (minuto até o fim dele); o tempo seguinte fica fora.
             // Comparado no banco: a data em JS perde os microssegundos e tiraria os lances gravados junto com o momento
             moment.kind === 'full_time'
               ? undefined
               : sql`(${chatGameMessage.createdAt} <= (select m.created_at from chat.game_message m
                       where m.event_id = ${eventId}::uuid and m.source_key = ${sourceKey})
-                     or (${moment.data.minute}::int is not null
-                         and (${chatGameMessage.data}->>'minute')::int <= ${moment.data.minute}::int))`,
+                     or (${breakEnd}::int is not null
+                         and (${chatGameMessage.data}->>'minute')::int <= ${breakEnd}::int))`,
           ),
         )
         // na ordem do jogo (o lance atrasado entra no minuto dele)

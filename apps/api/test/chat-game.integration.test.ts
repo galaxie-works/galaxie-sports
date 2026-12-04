@@ -440,8 +440,9 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       player: 'Estêvão',
       score: { home: 1, away: 0 },
     };
+    // como o feed grava o intervalo: sem minuto
     const half = {
-      minute: 45,
+      minute: null,
       extra: null,
       detail: null,
       team: null,
@@ -450,7 +451,7 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     };
     const write = (fixture: string, data = half, created = true) => ({
       eventId: fixture,
-      sourceKey: 'status:half_time',
+      sourceKey: 'status:break:1',
       kind: 'half_time' as const,
       data,
       created,
@@ -459,7 +460,7 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       const fixture = await game();
       await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data) values
         (${fixture}::uuid, 'goal:a:b:12', 'goal', ${JSON.stringify(goal)}::jsonb),
-        (${fixture}::uuid, 'status:half_time', 'half_time', ${JSON.stringify(half)}::jsonb)`);
+        (${fixture}::uuid, 'status:break:1', 'half_time', ${JSON.stringify(half)}::jsonb)`);
       return fixture;
     };
     const bodies = async (fixture: string) => [
@@ -483,7 +484,7 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     const text = 'Intervalo: Palmeiras 1 x 0 Botafogo, gol de Estêvão aos 12.';
     const ok = await interval(fake(JSON.stringify({ text }), seen));
     expect(ok.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR'], text]);
-    expect(ok[1]!.cosmos_key).toBe('summary:status:half_time');
+    expect(ok[1]!.cosmos_key).toBe('summary:status:break:1');
     // só o cliente com saldo chamou o modelo (as outras salas da Cosmos não têm carteira)
     expect(seen).toHaveLength(1);
     expect(seen[0]).toContain('<facts>');
@@ -520,15 +521,17 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
         client: fake(
           (facts) =>
             JSON.stringify({
-              text: /\\"home\\":2/.test(facts)
-                ? 'Intervalo: Palmeiras 2 x 0.'
-                : 'Intervalo: Palmeiras 1 x 0.',
+              text: /full_time/.test(facts)
+                ? 'Fim: Palmeiras 3 x 0.'
+                : /\\"home\\":2/.test(facts)
+                  ? 'Intervalo: Palmeiras 2 x 0.'
+                  : 'Intervalo: Palmeiras 1 x 0.',
             }),
           asked,
           async () => {
             if (asked.length > 1) return;
             await db.execute(sql`update chat.game_message set data = ${JSON.stringify(fixed)}::jsonb
-              where event_id = ${late}::uuid and source_key = 'status:half_time'`);
+              where event_id = ${late}::uuid and source_key = 'status:break:1'`);
           },
         ),
       },
@@ -575,26 +578,54 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await host.drain();
     expect(asked).toHaveLength(3);
 
+    // vermelho do primeiro tempo que o provedor entrega depois do intervalo: entra no resumo do intervalo
+    const red40 = { ...goal, minute: 40, detail: 'Red Card', player: 'Costa', score: null };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'red:a:b:40', 'red_card', ${JSON.stringify(red40)}::jsonb)`);
+    await host.handle({
+      eventId: late,
+      sourceKey: 'red:a:b:40',
+      kind: 'red_card',
+      data: red40,
+      created: true,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(4);
+    expect(asked[3]).toMatch(/red_card/);
+
     // fim de jogo: o vermelho que o provedor entrega depois do fim entra no resumo do fim (o de antes sai do ar)
     const full = { ...half, minute: 90, score: { home: 3, away: 0 } };
     await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
-      values (${late}::uuid, 'status:full_time', 'full_time', ${JSON.stringify(full)}::jsonb)`);
+      values (${late}::uuid, 'status:finished', 'full_time', ${JSON.stringify(full)}::jsonb)`);
     await host.handle({
       eventId: late,
-      sourceKey: 'status:full_time',
+      sourceKey: 'status:finished',
       kind: 'full_time',
       data: full,
       created: true,
     });
     await host.drain();
-    expect(asked).toHaveLength(4);
-    expect(asked[3]).not.toMatch(/red_card/);
+    expect(asked).toHaveLength(5);
+    expect(asked[4]).not.toMatch(/Red Card.*80|\\"minute\\":80/);
     const red = { ...goal, minute: 80, detail: 'Red Card', player: 'Costa', score: null };
     await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
       values (${late}::uuid, 'red:a:b:80', 'red_card', ${JSON.stringify(red)}::jsonb)`);
     await host.handle({ eventId: late, sourceKey: 'red:a:b:80', kind: 'red_card', data: red, created: true });
     await host.drain();
-    expect(asked).toHaveLength(5);
-    expect(asked[4]).toMatch(/red_card/);
+    expect(asked).toHaveLength(6);
+    expect(asked[5]).toMatch(/\\"minute\\":80/);
+    expect((await bodies(late)).find((h) => h.cosmos_key === 'summary:status:finished')?.body).toBe(
+      'Fim: Palmeiras 3 x 0.',
+    );
+
+    // a equipe tirou o resumo do fim do ar: a correção seguinte nem chama o modelo (não cobra um resumo que não sai)
+    await db.execute(sql`update chat.room_highlight set removed_at = now(), removed_by = 'user:equipe'
+      where tenant_id = ${tenantId}::uuid and event_id = ${late}::uuid and cosmos_key = 'summary:status:finished'`);
+    const var85 = { ...goal, minute: 85, detail: 'Penalty confirmed', player: null, score: null };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${late}::uuid, 'var:a:b:85', 'var', ${JSON.stringify(var85)}::jsonb)`);
+    await host.handle({ eventId: late, sourceKey: 'var:a:b:85', kind: 'var', data: var85, created: true });
+    await host.drain();
+    expect(asked).toHaveLength(6);
   });
 });
