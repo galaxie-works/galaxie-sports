@@ -405,7 +405,14 @@ export async function postCosmosPolls(
  */
 export async function refreshCosmosHighlights(
   db: Db,
-  input: { eventId: string; cosmosKey: string; minute: number | null; text: CosmosHighlightText },
+  input: {
+    eventId: string;
+    cosmosKey: string;
+    minute: number | null;
+    text: CosmosHighlightText;
+    /** Os dados do lance que geraram o texto: só regrava se ainda são os de `chat.game_message` (aviso atrasado não volta atrás). */
+    data: unknown;
+  },
 ): Promise<number> {
   await lockCosmosKey(db, input.eventId, input.cosmosKey);
   const body = cosmosBody(input.text);
@@ -420,11 +427,12 @@ export async function refreshCosmosHighlights(
        -- no ar, ou tirado pela própria Cosmos (gol anulado que voltou); o que a equipe tirou fica fora
        and (h.removed_at is null or h.removed_by = ${COSMOS_HOST})
        and (h.removed_at is not null or h.body is distinct from ${body} or h.minute is distinct from ${minute})
-       -- o lance vale agora
-       and not exists (
+       -- o lance vale agora e é este mesmo (o aviso de uma correção mais velha, atrasado noutra cópia, não volta atrás)
+       and exists (
          select 1 from chat.game_message gm
           where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.cosmosKey}
-            and gm.data->>'cancelled' = 'true')
+            and gm.data is not distinct from ${JSON.stringify(input.data)}::jsonb
+            and gm.data->>'cancelled' is distinct from 'true')
     returning h.tenant_id, h.id`);
   const rows = [...result];
   for (const r of rows)

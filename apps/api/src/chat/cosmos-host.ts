@@ -80,6 +80,7 @@ export class ChatCosmosHost {
             cosmosKey: w.sourceKey,
             minute: w.data.minute,
             text: gameText({ kind: w.kind, ...w.data }),
+            data: w.data,
           }),
         );
         return;
