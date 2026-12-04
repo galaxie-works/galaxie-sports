@@ -93,6 +93,8 @@ export interface CommunityConfigInput {
   joinMode?: unknown;
   memberPosts?: unknown;
   chatEnabled?: unknown;
+  autoPolls?: unknown;
+  memberPhotos?: unknown;
   historyDays?: unknown;
 }
 
@@ -102,6 +104,10 @@ export interface CommunityConfigPatch {
   joinMode?: CommunityJoinMode;
   memberPosts?: boolean;
   chatEnabled?: boolean;
+  /** Enquetes automáticas do jogo (#947). */
+  autoPolls?: boolean;
+  /** Foto no post de membro (#946): padrão desligada; só adulto publica e a foto passa pela moderação de imagem. */
+  memberPhotos?: boolean;
   /** null = volta ao padrão da Galaxie. */
   historyDays?: number | null;
 }
@@ -117,7 +123,7 @@ export function validateCommunityConfig(
       patch.joinMode = input.joinMode as CommunityJoinMode;
     else issues.push({ field: 'joinMode', code: 'invalid' });
   }
-  for (const field of ['memberPosts', 'chatEnabled'] as const) {
+  for (const field of ['memberPosts', 'chatEnabled', 'autoPolls', 'memberPhotos'] as const) {
     const v = input[field];
     if (v === undefined) continue;
     if (typeof v === 'boolean') patch[field] = v;

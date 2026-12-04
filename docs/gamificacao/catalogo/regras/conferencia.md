@@ -69,7 +69,7 @@ O que a base mostrou e o motor já trata:
 
 ## O que liga e o que fica inativo
 
-A migration `0233_game_momentos_conferidos` liga as 117 Conquistas de momento cujo fato foi conferido (só as que ainda
+A migration `0246_game_momentos_conferidos` liga as 119 Conquistas de momento cujo fato foi conferido (só as que ainda
 tinham o motivo exato da importação) e troca o motivo das outras 40 pelo de cada caso:
 
 - AFL (15) e rugby (12): a base ainda não tem jogo que confirme o fato.

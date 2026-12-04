@@ -141,7 +141,7 @@ describe('referência (OpenAPI → árvore e busca)', () => {
     expect(anchors).toHaveLength(total);
     expect(new Set(anchors).size).toBe(anchors.length);
     expect(tags[0]?.name).toBe('Catálogo');
-    expect(tagId('Times e pessoas')).toBe('tag-times-e-pessoas');
+    expect(tagId('Teams and people')).toBe('tag-teams-and-people');
   });
 
   it('curl com os parâmetros obrigatórios e link do Scalar por operação', () => {
@@ -150,8 +150,8 @@ describe('referência (OpenAPI → árvore e busca)', () => {
     expect(search?.tag).toBe('Busca');
     expect(search?.curl).toContain('/v1/search?q=verdao');
     expect(search?.curl).toContain('x-galaxie-key: SUA_CHAVE');
-    expect(scalarUrl('Times e pessoas', 'get', '/v1/teams')).toMatch(
-      /\/docs#tag\/times-e-pessoas\/GET\/v1\/teams$/,
+    expect(scalarUrl('Teams and people', 'get', '/v1/teams')).toMatch(
+      /\/docs#tag\/teams-and-people\/GET\/v1\/teams$/,
     );
     expect(ops.find((o) => o.route === '/v1/account/keys/rotate')?.curl.startsWith('curl -X POST ')).toBe(
       true,

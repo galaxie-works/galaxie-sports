@@ -67,7 +67,7 @@ anômalo (§5).
 - **Revogação:** pela operação (`.../keys/{keyId}/revoke`) ou pelo painel (publicável). Vale em até 60 s, inclusive em
   stream SSE aberto.
 - **Trial e estado do tenant** ([ciclo de vida](runbooks/ciclo-de-vida-do-tenant.md)): o cadastro nasce em `trial` com
-  `api.tenant.trial_ends_at = agora + TRIAL_DAYS` (o plano `trial` legado de `config/catalog/plans.yaml`, `trialDays: 30`,
+  `api.tenant.trial_ends_at = agora + TRIAL_DAYS` (o plano `trial` legado de `config/catalog/plans.yaml`, `trial: true`, com os mesmos dias,
   só `core_data`, segue até os tenants que o têm migrarem).
   - Depois do prazo, nenhuma chave do tenant autentica: 401 `TRIAL_EXPIRED` com `upgrade_url` (secreta ou publicável),
     já antes do job `tenant.lifecycle` gravar `trial_expired`. Em `pending_review`, `rejected`, `suspended` (402

@@ -151,6 +151,8 @@ export type MomentMatch = FootballMatch;
 
 export interface MomentFan {
   favoriteTeamId: string | null;
+  /** Piloto ou lutador do coração (#1286), para `driver: favorite` e `fighter: favorite`. */
+  favoritePersonId?: string | null;
   presence: { startedAt: Date; lastSeenAt: Date }[];
   /** Presença recortada ao jogo e duração real, para `presence: game`. */
   presentMs: number;
@@ -254,6 +256,8 @@ const PARAM_VALUE: Readonly<Record<string, (v: unknown) => boolean>> = {
   won_type: oneOf('ko_tko', 'submission', 'decision'),
   round_max: isNum,
   minute_max: (v) => typeof v === 'string' && /^\d{1,2}:[0-5]\d$/.test(v),
+  driver: oneOf('any', 'favorite'),
+  fighter: oneOf('any', 'favorite'),
 };
 /** `period` muda de sentido por fato: tempo do futebol ou período do placar (`q4`, `p3`, `h2`, `i9`, `s5`...). */
 const periodValue = (fact: string) =>
@@ -453,7 +457,11 @@ function timeline(match: FootballMatch): Timeline | null {
 const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
+function occurrences(
+  rule: MomentRule,
+  match: FootballMatch,
+  favoritePersonId: string | null = null,
+): Occurrence[] {
   // os fatos comuns de time, no futebol, são os do futebol (a virada pela sequência dos gols, o resultado com AET/PEN)
   if (match.sport === 'football' && rule.fact === 'game.result') {
     const { overtime, shutout, ...rest } = rule.params ?? {};
@@ -469,7 +477,7 @@ function occurrences(rule: MomentRule, match: FootballMatch): Occurrence[] {
       match,
     );
   }
-  if (!rule.fact.startsWith('football.')) return otherOccurrences(rule, match);
+  if (!rule.fact.startsWith('football.')) return otherOccurrences(rule, match, favoritePersonId);
   const p = rule.params ?? {};
   const inc = match.incidents;
   const at = (i: MatchIncident): Occurrence => ({ team: i.participantId!, minute: i.minute, extra: i.extra });
@@ -739,7 +747,7 @@ export function momentMatches(
   }
   const watched = watchedEnough(fan.presentMs, fan.eventMs);
   const presence = rule.presence ?? 'game';
-  return occurrences(rule, match).some((o) => {
+  return occurrences(rule, match, fan.favoritePersonId ?? null).some((o) => {
     if (o.team === null ? team !== 'any' : !allowed.has(o.team)) return false;
     if (presence === 'game' || o.minute == null) return watched;
     const instant = minuteToInstant(match, o.minute, o.extra);

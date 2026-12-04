@@ -14,7 +14,9 @@
 import { AGE_CHECK_MIN_AGE, diditOutcome, type AgeCheckOutcome, type AgeCheckPath } from '@galaxie/engage';
 import {
   auditFanEvent,
+  closeAgeDowngradeCases,
   fanAgeVerification,
+  fanGuardianRequest,
   fanProfile,
   type Database,
   type FanAgeAssurance,
@@ -69,6 +71,7 @@ export async function startAgeVerification(
         and(
           eq(fanAgeVerification.tenantId, input.tenantId),
           eq(fanAgeVerification.profileId, input.profileId),
+          isNull(fanAgeVerification.guardianRequestId),
           gte(fanAgeVerification.createdAt, new Date(input.now.getTime() - 86_400_000)),
         ),
       );
@@ -94,6 +97,73 @@ export async function startAgeVerification(
   });
 }
 
+/** Estimativas abertas por pedido do responsável (cada uma é cobrada do cliente). */
+export const GUARDIAN_VERIFICATION_LIMIT = 3;
+
+/**
+ * Abre a estimativa de idade do responsável legal (#1108) para um pedido ainda aberto e sem idade confirmada. A sessão
+ * fica no Perfil do adolescente, marcada com o pedido; a referência ao provedor é o id da linha. Passou do limite do
+ * pedido: `'limit'`. O pedido deixou de estar aberto ou já tem a idade confirmada (conferido dentro da trava): `'closed'`.
+ */
+export async function startGuardianVerification(
+  db: Database,
+  client: DiditClient,
+  input: {
+    tenantId: string;
+    requestId: string;
+    profileId: string;
+    language: string;
+    returnUrl: string;
+    consent: { givenAt: Date; textVersion: string };
+    now: Date;
+  },
+): Promise<{ id: string; url: string; expiresAt: Date } | 'limit' | 'closed'> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`fan.age_verification:guardian:${input.tenantId}:${input.requestId}`}, 0))`,
+    );
+    // o webhook ou a decisão podem ter chegado entre a leitura do link e a trava: não abre sessão paga à toa
+    const [open] = await tx
+      .select({ id: fanGuardianRequest.id })
+      .from(fanGuardianRequest)
+      .where(
+        and(
+          eq(fanGuardianRequest.tenantId, input.tenantId),
+          eq(fanGuardianRequest.id, input.requestId),
+          eq(fanGuardianRequest.status, 'pending'),
+          isNull(fanGuardianRequest.verifiedAt),
+        ),
+      )
+      .for('share');
+    if (!open) return 'closed';
+    const [opened] = await tx
+      .select({ n: count() })
+      .from(fanAgeVerification)
+      .where(
+        and(
+          eq(fanAgeVerification.tenantId, input.tenantId),
+          eq(fanAgeVerification.guardianRequestId, input.requestId),
+        ),
+      );
+    if ((opened?.n ?? 0) >= GUARDIAN_VERIFICATION_LIMIT) return 'limit';
+    const id = randomUUID();
+    const session = await client.createSession(
+      { ref: id, language: input.language, returnUrl: input.returnUrl, consent: input.consent },
+      input.now,
+    );
+    await tx.insert(fanAgeVerification).values({
+      tenantId: input.tenantId,
+      id,
+      profileId: input.profileId,
+      guardianRequestId: input.requestId,
+      provider: 'didit',
+      providerSessionId: session.sessionId,
+      expiresAt: session.expiresAt,
+    });
+    return { id, url: session.url, expiresAt: session.expiresAt };
+  });
+}
+
 /** Última verificação do Perfil (null sem nenhuma). */
 export async function latestAgeVerification(
   db: Database,
@@ -110,7 +180,14 @@ export async function latestAgeVerification(
       createdAt: fanAgeVerification.createdAt,
     })
     .from(fanAgeVerification)
-    .where(and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.profileId, profileId)))
+    .where(
+      and(
+        eq(fanAgeVerification.tenantId, tenantId),
+        eq(fanAgeVerification.profileId, profileId),
+        // a estimativa do responsável (#1108) não é a do torcedor
+        isNull(fanAgeVerification.guardianRequestId),
+      ),
+    )
     .orderBy(desc(fanAgeVerification.createdAt))
     .limit(1);
   if (!row) return null;
@@ -124,6 +201,8 @@ export type ApplyResult =
       outcome: 'applied';
       status: AgeCheckOutcome['status'];
       profileUpdated: boolean;
+      /** Estimativa do responsável aprovada e marcada no pedido (#1108). */
+      guardianVerified: boolean;
       purge: boolean;
       meterFailed: boolean;
     };
@@ -170,6 +249,8 @@ export async function applyDiditEvent(
         lastEventId: fanAgeVerification.lastEventId,
         meteredAt: fanAgeVerification.meteredAt,
         profileId: fanAgeVerification.profileId,
+        guardianRequestId: fanAgeVerification.guardianRequestId,
+        createdAt: fanAgeVerification.createdAt,
       })
       .from(fanAgeVerification)
       .where(and(eq(fanAgeVerification.tenantId, found.tenantId), eq(fanAgeVerification.id, found.id)))
@@ -195,12 +276,49 @@ export async function applyDiditEvent(
       .where(and(eq(fanAgeVerification.tenantId, found.tenantId), eq(fanAgeVerification.id, found.id)));
 
     let profileUpdated = false;
-    if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
+    let guardianVerified = false;
+    if (row.guardianRequestId !== null) {
+      // estimativa do responsável (#1108): aprovada confirma a idade dele no pedido ainda aberto; o Perfil do
+      // adolescente não muda
+      if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
+        const marked = await tx
+          .update(fanGuardianRequest)
+          .set({ verifiedAt: opts.now, verifiedMethod: outcome.method, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(fanGuardianRequest.tenantId, found.tenantId),
+              eq(fanGuardianRequest.id, row.guardianRequestId),
+              eq(fanGuardianRequest.status, 'pending'),
+              isNull(fanGuardianRequest.verifiedAt),
+            ),
+          )
+          .returning({ country: fanGuardianRequest.country });
+        guardianVerified = marked.length > 0;
+        const policy = marked[0] ? await policyForFan(db, found.tenantId, marked[0].country) : null;
+        if (policy)
+          await auditFanEvent(tx, {
+            tenantId: found.tenantId,
+            actor: { id: 'galaxie:guardian-consent', kind: 'system' },
+            action: 'guardian.verified',
+            clocks: clocksFrom(policy, opts.now),
+            subjectProfileId: row.profileId,
+            reason: 'idade do responsável confirmada (fluxo da Galaxie)',
+            rules: {
+              requestId: row.guardianRequestId,
+              method: outcome.method,
+              provider: GALAXIE_DIDIT_PROVIDER,
+              minAge: AGE_CHECK_MIN_AGE,
+            },
+          });
+      }
+    } else if (outcome.status === 'approved' && outcome.method && outcome.band === '18plus') {
       const [profile] = await tx
         .select({
           ageBand: fanProfile.ageBand,
+          ageBandDetail: fanProfile.ageBandDetail,
           ageFrozenAt: fanProfile.ageFrozenAt,
           ageAssurance: fanProfile.ageAssurance,
+          ageProofRequestedAt: fanProfile.ageProofRequestedAt,
           country: fanProfile.country,
         })
         .from(fanProfile)
@@ -212,37 +330,64 @@ export async function applyDiditEvent(
           ),
         )
         .for('update');
-      // só confirma adulto declarado e solto; nunca rebaixa a comprovação que o Perfil já tem
-      if (
-        profile &&
-        profile.ageBand === '18plus' &&
-        profile.ageFrozenAt === null &&
-        RANK[outcome.method] > RANK[profile.ageAssurance]
-      ) {
+      // só a sessão aberta depois da decisão da equipe responde a ela (#1376): a aprovada antes, com o webhook atrasado,
+      // é comprovação de antes, como no `unfreezesWith` e no `provesAgeSince` do token do cliente
+      const after = (at: Date | null | undefined) => at != null && row.createdAt.getTime() > at.getTime();
+      // o cliente declara adulto e a faixa está presa (decisão da equipe no #1376, ou adulto declarado de novo depois
+      // da descida do #1110): a verificação feita agora é a comprovação que solta
+      const unfreeze =
+        profile?.ageFrozenAt != null && profile.ageBandDetail === '18plus' && after(profile.ageFrozenAt);
+      const adult = profile?.ageFrozenAt === null && profile.ageBand === '18plus';
+      // a verificação aberta depois do pedido da equipe responde a ele, mesmo quando o Perfil já tem um documento
+      // (que fica, por valer mais)
+      const answers = adult && after(profile.ageProofRequestedAt);
+      // adulto solto: nunca rebaixa a comprovação que o Perfil já tem; respondendo ao pedido, o mesmo nível também vale
+      const assure =
+        adult &&
+        (RANK[outcome.method] > RANK[profile.ageAssurance] ||
+          (answers && RANK[outcome.method] >= RANK[profile.ageAssurance]));
+      if (profile && (unfreeze || assure || answers)) {
         await tx
           .update(fanProfile)
           .set({
-            ageAssurance: outcome.method,
-            ageAssuranceAt: opts.now,
-            ageAssuranceProvider: GALAXIE_DIDIT_PROVIDER,
+            ...(unfreeze ? { ageBand: '18plus' as const, ageFrozenAt: null } : {}),
+            ...(unfreeze || assure
+              ? {
+                  ageAssurance: outcome.method,
+                  ageAssuranceAt: opts.now,
+                  ageAssuranceProvider: GALAXIE_DIDIT_PROVIDER,
+                }
+              : {}),
+            ...(unfreeze || answers ? { ageProofRequestedAt: null } : {}),
             updatedAt: sql`now()`,
           })
           .where(and(eq(fanProfile.tenantId, found.tenantId), eq(fanProfile.id, row.profileId)));
         profileUpdated = true;
         const policy = await policyForFan(db, found.tenantId, profile.country);
-        if (policy)
+        if (policy) {
+          const actor = { id: 'galaxie:age-verification', kind: 'system' } as const;
+          const clocks = clocksFrom(policy, opts.now);
           await auditFanEvent(tx, {
             tenantId: found.tenantId,
-            actor: { id: 'galaxie:age-verification', kind: 'system' },
-            action: 'age.assured',
-            clocks: clocksFrom(policy, opts.now),
+            actor,
+            action: unfreeze ? 'age.unfrozen' : 'age.assured',
+            clocks,
             subjectProfileId: row.profileId,
-            reason: 'verificação de idade da Galaxie',
+            reason: unfreeze ? 'age.reassured' : 'verificação de idade da Galaxie',
             rules: { method: outcome.method, provider: GALAXIE_DIDIT_PROVIDER, minAge: AGE_CHECK_MIN_AGE },
           });
+          if (unfreeze)
+            await closeAgeDowngradeCases(tx, {
+              tenantId: found.tenantId,
+              profileId: row.profileId,
+              actor,
+              clocks,
+              now: opts.now,
+            });
+        }
       }
     }
-    return { meter, profileUpdated };
+    return { meter, profileUpdated, guardianVerified };
   });
   if (!done) return { outcome: 'duplicate' };
 
@@ -257,6 +402,7 @@ export async function applyDiditEvent(
     outcome: 'applied',
     status: outcome.status,
     profileUpdated: done.profileUpdated,
+    guardianVerified: done.guardianVerified,
     purge,
     meterFailed,
   };

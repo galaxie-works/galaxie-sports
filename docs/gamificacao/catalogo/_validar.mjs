@@ -88,8 +88,8 @@ const FACTS = {
   'score.comeback': ['team', 'trailing_by_min', 'at'],
   'score.period': ['team', 'period', 'points_min', 'margin_min', 'shutout'],
   'baseball.no_hitter': ['team'],
-  'race.result': ['position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max'],
-  'fight.result': ['won_type', 'round_max', 'minute_max', 'round_min'],
+  'race.result': ['driver', 'position_max', 'places_gained_min', 'pole_to_win', 'winner_from_grid_min', 'finishers_min', 'pits_max'],
+  'fight.result': ['fighter', 'won_type', 'round_max', 'minute_max', 'round_min'],
 };
 const FACT_SPORTS = {
   'score.breakdown': ['baseball', 'afl'],

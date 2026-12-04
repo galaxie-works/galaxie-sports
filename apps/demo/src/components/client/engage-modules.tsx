@@ -6,6 +6,10 @@ import { UsageMeter } from '@/components/settings';
 import type { EngageModuleInfo } from '@/lib/client/tenants';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { fill } from '@/lib/i18n/text';
+
+/** A partir de quanto da faixa o painel avisa que o pico está perto (#987). */
+const PEAK_NEAR = 0.8;
 
 /** O que cada módulo mede no mês (o pico do chat aparece no medidor da faixa). */
 const METRICS: Record<
@@ -62,6 +66,18 @@ export function EngageModules({
                     used={m.usage.peak_connections ?? 0}
                     total={peak.value}
                   />
+                ) : null}
+                {peak && m.overflow?.rooms ? (
+                  <p className="text-destructive text-sm" role="status">
+                    {fill(e.peakOverflow, {
+                      rooms: num.format(m.overflow.rooms),
+                      n: num.format(m.overflow.connections),
+                    })}
+                  </p>
+                ) : peak && (m.usage.peak_connections ?? 0) >= peak.value * PEAK_NEAR ? (
+                  <p className="text-warning-foreground text-sm" role="status">
+                    {fill(e.peakNear, { pct: Math.round(PEAK_NEAR * 100) })}
+                  </p>
                 ) : null}
                 {others.map((l) => (
                   <div key={l.key} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">

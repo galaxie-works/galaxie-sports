@@ -2,7 +2,13 @@ import { parseArgs } from 'node:util';
 import { closeDb, createDb, type ApiModule } from '@galaxie/db';
 import { isPlan } from '@galaxie/billing';
 import { loadPlans } from '../admin/plans.js';
-import { KeyPolicyError, resolveTenantValues, trialEndsFor, upsertTenantWithKey } from '../admin/tenants.js';
+import {
+  KeyPolicyError,
+  readTrialDays,
+  resolveTenantValues,
+  trialEndsFor,
+  upsertTenantWithKey,
+} from '../admin/tenants.js';
 import { isModule } from '../auth/admin.js';
 import type { KeyEnv } from '../auth/keys.js';
 
@@ -117,7 +123,7 @@ try {
       name: values.name ?? values.slug,
       ...resolved,
       // plano trial: prazo a partir de agora (rodar de novo reinicia o prazo, como reaplica o modelo)
-      trialEndsAt: trialEndsFor(plans, resolved.plan),
+      trialEndsAt: trialEndsFor(plans, resolved.plan, await readTrialDays(db)),
     },
     {
       env: values.env as KeyEnv,

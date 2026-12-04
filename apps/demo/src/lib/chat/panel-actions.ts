@@ -434,6 +434,8 @@ export const saveChatSettingsAction = withStaffAudit(
     eventKinds: string[] | null;
     floodMaxPerMinute: number | null;
     floodBlockSeconds: number | null;
+    /** Enquetes automáticas do jogo nas salas (#947); ausente não muda, null volta ao padrão (ligadas). */
+    autoPolls?: boolean | null;
     /** Perfis oficiais liberados (`@clube`); ausente não muda a lista. */
     allowedHandles?: string[];
   }): Promise<ChatActionResult> {
@@ -458,7 +460,8 @@ export const saveChatSettingsAction = withStaffAudit(
       !okStrict ||
       !okKinds ||
       !within(input.floodMaxPerMinute, 3, 60) ||
-      !within(input.floodBlockSeconds, 30, 1800)
+      !within(input.floodBlockSeconds, 30, 1800) ||
+      (input.autoPolls !== undefined && input.autoPolls !== null && typeof input.autoPolls !== 'boolean')
     )
       return { ok: false, error: T.invalid };
     if (
@@ -476,13 +479,14 @@ export const saveChatSettingsAction = withStaffAudit(
     await pool.query(
       `insert into chat.tenant_config
        (tenant_id, open_before_minutes, close_after_minutes, slow_mode_seconds, strictness, event_kinds,
-        flood_max_per_minute, flood_block_seconds, updated_by)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        flood_max_per_minute, flood_block_seconds, updated_by, auto_polls)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      on conflict (tenant_id) do update set
        open_before_minutes = excluded.open_before_minutes, close_after_minutes = excluded.close_after_minutes,
        slow_mode_seconds = excluded.slow_mode_seconds, strictness = excluded.strictness,
        event_kinds = excluded.event_kinds, flood_max_per_minute = excluded.flood_max_per_minute,
-       flood_block_seconds = excluded.flood_block_seconds, updated_by = excluded.updated_by, updated_at = now()`,
+       flood_block_seconds = excluded.flood_block_seconds, updated_by = excluded.updated_by, updated_at = now(),
+       auto_polls = case when $11 then excluded.auto_polls else chat.tenant_config.auto_polls end`,
       [
         ctx.tenant.id,
         input.openBeforeMinutes,
@@ -493,6 +497,8 @@ export const saveChatSettingsAction = withStaffAudit(
         input.floodMaxPerMinute,
         input.floodBlockSeconds,
         by,
+        input.autoPolls ?? null,
+        input.autoPolls !== undefined,
       ],
     );
     if (handles && !(await saveTenantHandles(ctx.tenant.id, handles, by)))

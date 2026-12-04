@@ -9,12 +9,12 @@ import { Problem } from './common.js';
 
 export const FanPresenceBody = z
   .strictObject({
-    eventId: z.uuid().meta({ description: 'Jogo (id do evento da API).' }),
+    eventId: z.uuid().meta({ description: 'Match (API event ID).' }),
     visible: z.boolean().meta({
-      description: 'A aba ou a tela do jogo está visível (`document.visibilityState === "visible"`).',
+      description: 'The match tab or screen is visible (`document.visibilityState === "visible"`).',
     }),
     interacted: z.boolean().optional().meta({
-      description: 'O torcedor tocou ou clicou desde o último sinal (responde ao `interaction_due`).',
+      description: 'The fan tapped or clicked since the last signal (answers `interaction_due`).',
     }),
   })
   .meta({ id: 'FanPresenceBody' });
@@ -23,21 +23,21 @@ export type FanPresenceBody = z.infer<typeof FanPresenceBody>;
 export const FanPresenceResponse = z
   .object({
     data: z.object({
-      counted: z.boolean().meta({ description: 'O sinal contou como presença.' }),
+      counted: z.boolean().meta({ description: 'The signal counted as attendance.' }),
       reason: z
         .enum(['hidden', 'interaction_needed', 'too_many_games'])
         .nullable()
         .meta({
           description:
-            '`hidden`: aba oculta; `interaction_needed`: peça um toque do torcedor; `too_many_games`: o Perfil já ' +
-            'está no limite de jogos ao mesmo tempo.',
+            '`hidden`: tab hidden; `interaction_needed`: ask the fan for a tap; `too_many_games`: the ' +
+            'Profile is already at the limit of simultaneous matches.',
         }),
       interaction_due: z
         .boolean()
-        .meta({ description: 'Peça um toque ao torcedor e mande `interacted: true`.' }),
-      heartbeat_s: z.number().int().meta({ description: 'Intervalo até o próximo sinal.' }),
-      present: z.number().int().meta({ description: 'Torcedores do cliente no jogo agora.' }),
-      server_time: z.string().meta({ description: 'Relógio do servidor (ISO 8601), o único que vale.' }),
+        .meta({ description: 'Ask the fan for a tap and send `interacted: true`.' }),
+      heartbeat_s: z.number().int().meta({ description: 'Interval until the next signal.' }),
+      present: z.number().int().meta({ description: 'Your fans at the match right now.' }),
+      server_time: z.string().meta({ description: 'Server clock (ISO 8601), the only one that counts.' }),
     }),
   })
   .meta({ id: 'FanPresenceResponse' });
@@ -55,44 +55,44 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Torcedor';
+const TAG = 'Fan';
 const fanAuth = [{ galaxieFanToken: [] }];
 
 export const presencePaths: ZodOpenApiPathsObject = {
   '/v1/fans/me/presence': {
     post: {
-      summary: 'Sinal de presença ao vivo',
+      summary: 'Live attendance signal',
       description:
-        'Mande a cada `heartbeat_s` (30 s) enquanto o jogo está na tela. Só conta com a aba visível; de tempos em ' +
-        'tempos peça um toque (`interaction_due`). Há limite de jogos ao mesmo tempo por Perfil. Quem abre depois de ' +
-        'um lance não ganha o lance: a presença vale do primeiro sinal em diante, pelo relógio do servidor.',
+        'Send every `heartbeat_s` (30 s) while the match is on screen. Only counts with the tab visible; ' +
+        'from time to time, ask for a tap (`interaction_due`). There is a limit of simultaneous matches ' +
+        'per Profile. Opening after a play does not earn that play: attendance counts from the first ' +
+        'signal onward, by the server clock.',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(FanPresenceBody) },
       responses: {
-        '200': { description: 'Sinal recebido (veja `counted`)', content: json(FanPresenceResponse) },
-        '400': problem('Campo inválido (INVALID_PARAMS)'),
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
-        '409': problem('Jogo fora do ao vivo (CONFLICT)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '200': { description: 'Signal received (see `counted`)', content: json(FanPresenceResponse) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+        '404': problem('Match not found (NOT_FOUND)'),
+        '409': problem('Match not live (CONFLICT)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
   },
   '/v1/events/{eventId}/presence': {
     get: {
-      summary: 'Torcedores no jogo agora',
-      description:
-        'Quantos torcedores do cliente mandaram sinal de presença no jogo nos últimos 90 segundos.',
+      summary: 'Fans at the match right now',
+      description: 'How many of your fans sent an attendance signal for the match in the last 90 seconds.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: PresenceEventParams },
       responses: {
         '200': { description: 'OK', content: json(EventPresence) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária sem permissão (FAN_AGE_RESTRICTED)'),
-        '429': problem('Limite atingido (RATE_LIMITED)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band not allowed (FAN_AGE_RESTRICTED)'),
+        '429': problem('Rate limit reached (RATE_LIMITED)'),
       },
     },
   },

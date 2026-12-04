@@ -4,11 +4,11 @@ import { getOp } from './openapi-ops.js';
 import { TeamParams } from './teams.js';
 import { TransferList, TransfersQuery } from './transfers.js';
 
-const TAG = 'Times e pessoas';
+const TAG = 'Teams and people';
 const e404 = [400, 401, 403, 404, 429] as (400 | 401 | 403 | 404 | 429)[];
 const RULES =
-  ' Transferências normalizadas do fornecedor (`transfers`), da mais recente para trás, com o clube de origem e o ' +
-  'de destino (clube fora do catálogo vem com `id` nulo e o nome como o fornecedor escreve). Cache de 1 hora.';
+  ' Transfers, most recent first, with the origin and destination clubs (a club outside the catalog ' +
+  'comes with a null `id` and its name as written by the source). Cached for 1 hour.';
 
 /** Vai e vem do mercado (#832) — módulo `core_data`. */
 export function transferPaths(): ZodOpenApiPathsObject {
@@ -16,27 +16,27 @@ export function transferPaths(): ZodOpenApiPathsObject {
     '/v1/teams/{id}/transfers': {
       get: {
         ...getOp(
-          'Contratações e saídas do time',
+          'Team signings and departures',
           TAG,
           TransferList,
           { path: TeamParams, query: TransfersQuery },
           e404,
         ),
-        description: 'Quem chegou e quem saiu do time no período.' + RULES,
+        description: 'Who joined and who left the team in the period.' + RULES,
       },
     },
     '/v1/competitions/{id}/transfers': {
       get: {
         ...getOp(
-          'Contratações e saídas dos times de um campeonato',
+          "Signings and departures of a competition's teams",
           TAG,
           TransferList,
           { path: CompetitionParams, query: TransfersQuery },
           e404,
         ),
         description:
-          'As transferências que envolvem os times da temporada atual do campeonato (ou da mais recente). ' +
-          '`direction` é do ponto de vista do campeonato.' +
+          "Transfers involving the teams of the competition's current season (or the most recent one). " +
+          "`direction` is from the competition's point of view." +
           RULES,
       },
     },

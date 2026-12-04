@@ -251,6 +251,30 @@ describe('papéis por serviço', () => {
     await owner`delete from api.tenant where slug = 'teste-poda'`;
   });
 
+  it('demo: correção manual de evento (#1690) muda status e placar, sem criar nem apagar jogo ou correção', async () => {
+    const demo = conn('demo');
+    await owner`insert into core.sport (slug, name) values ('papel-correcao', '{"pt-BR":"Teste"}')`;
+    const [e] = await owner<{ id: string }[]>`
+      insert into core.event (sport, starts_at, ends_at_expected, status)
+      values ('papel-correcao', now(), now() + interval '2 hours', 'finished') returning id`;
+    await demo`select id from core.event where id = ${e!.id} for update`;
+    await demo`update core.event set status = 'cancelled' where id = ${e!.id}`;
+    await demo`insert into core.event_state_log (event_id, from_status, to_status, reason)
+      values (${e!.id}, 'finished', 'cancelled', 'correction')`;
+    const [o] = await demo<{ id: string }[]>`
+      insert into core.event_override (event_id, field, value, reason, created_by)
+      values (${e!.id}, 'status', '"cancelled"', 'teste', 'teste') returning id`;
+    await demo`select id from core.event_override where id = ${o!.id} for update`;
+    await denied(demo`delete from core.event_override where id = ${o!.id}`);
+    await denied(demo`delete from core.event where id = ${e!.id}`);
+    await denied(
+      demo`insert into core.event (sport, starts_at, ends_at_expected) values ('papel-correcao', now(), now())`,
+    );
+    await denied(demo`update core.event_state_log set reason = 'x' where event_id = ${e!.id}`);
+    await owner`delete from core.event where id = ${e!.id}`;
+    await owner`delete from core.sport where slug = 'papel-correcao'`;
+  });
+
   it('agents e demo: grade (enrich.platform) dispara o change feed sem erro de permissão', async () => {
     for (const s of ['agents', 'demo'] as const) {
       const slug = `br-teste-${s}`;

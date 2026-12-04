@@ -23,7 +23,7 @@ import {
   momentMatch,
   momentPresence,
   markMomentCounted,
-  profileFavoriteTeam,
+  profileEventContext,
   whereEvent,
   applyAchievementProgress,
   creditPoints,
@@ -104,7 +104,7 @@ const needsFavorite = (list: readonly GameActiveAchievement[]) =>
     return !!where && typeof where === 'object' && 'favorite_playing' in where;
   });
 
-/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso do programa. */
+/** Contexto do `where` e da contagem: o jogo (lido uma vez por varredura), o time do coração e o fuso (do torcedor, #1286, ou do programa). */
 async function whereContext(
   db: Pick<Database, 'execute'>,
   cache: Map<string, GameWhereEvent | null>,
@@ -496,7 +496,7 @@ export class GameScorer {
             'participation',
           );
           const context = needsWhere(active)
-            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, program.timeZone)
+            ? await whereContext(tx, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
             : undefined;
           const input = {
             type: 'participation' as const,
@@ -565,12 +565,13 @@ export class GameScorer {
           : [];
         const fan = {
           favoriteTeamId: c.favoriteTeamId,
+          favoritePersonId: c.favoritePersonId,
           presence,
           presentMs: c.presentMs,
           eventMs: c.eventMs,
         };
         const context = needsWhere(candidates)
-          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, program.timeZone)
+          ? await whereContext(this.db, events, c.eventId, c.favoriteTeamId, c.timeZone ?? program.timeZone)
           : undefined;
         const matched = candidates.filter((a) =>
           momentMatches(a.rule as unknown as MomentRule, match, fan, context),
@@ -758,19 +759,21 @@ export class GameScorer {
             (await achievements(r.tenantId, r.programCountry)).filter((a) => entryAppliesTo(a, ev.sport)),
             'prediction',
           );
-          const context = needsWhere(active)
+          // o fuso do torcedor (#1286) vale para a hora e o dia da semana; sem ele, o do programa
+          const profileCtx = needsWhere(active)
+            ? await profileEventContext(tx, {
+                tenantId: r.tenantId,
+                profileId: r.profileId,
+                startsAt: ev.startsAt,
+              })
+            : null;
+          const context = profileCtx
             ? await whereContext(
                 tx,
                 events,
                 ev.id,
-                needsFavorite(active)
-                  ? await profileFavoriteTeam(tx, {
-                      tenantId: r.tenantId,
-                      profileId: r.profileId,
-                      startsAt: ev.startsAt,
-                    })
-                  : null,
-                zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
+                needsFavorite(active) ? profileCtx.favoriteTeamId : null,
+                profileCtx.timeZone ?? zones.get(`${r.tenantId}|${r.programCountry}`) ?? 'UTC',
               )
             : undefined;
           const input = {

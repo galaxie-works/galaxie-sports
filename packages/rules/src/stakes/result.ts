@@ -197,11 +197,18 @@ export interface LeagueResultInput {
 const goodZones = (league: LeagueRules): Zone[] =>
   league.zones.filter((z) => !isBadZone(z)).sort((a, b) => a.to - b.to || a.from - b.from);
 
+/**
+ * Zona boa em que a posição está. A zona por divisão + wildcard fica de fora: a posição na tabela da conferência
+ * não diz se o time está na vaga (o líder de uma divisão fraca entra lá de baixo).
+ */
 const goodZoneAt = (zones: readonly Zone[], rank: number) =>
-  zones.find((z) => rank >= z.from && rank <= z.to);
+  zones.find((z) => !z.division && rank >= z.from && rank <= z.to);
+
+const statusOf = (o: TeamOutlook, z: Zone) => o.zones.find((s) => s.zone === z.id)?.status;
 
 /** Melhor zona boa garantida (mesma regra de `qualifies_for_zone`). */
-const guaranteedZone = (zones: readonly Zone[], o: TeamOutlook) => zones.find((z) => o.worstRank <= z.to);
+const guaranteedZone = (zones: readonly Zone[], o: TeamOutlook) =>
+  zones.find((z) => statusOf(o, z) === 'clinched');
 
 function sideResult(
   side: Exclude<StakeSide, 'both'>,
@@ -256,7 +263,9 @@ function sideResult(
   const ga = guaranteedZone(zones, oa);
   if (ga && (!gb || ga.to < gb.to)) out.push(makeStake(side, 'clinched_zone', { zone: ga.id }));
   // perdeu o alcance: a pior zona que deixou de ser alcançável (implica as melhores)
-  const lost = zones.filter((z) => ob.bestRank <= z.to && oa.bestRank > z.to).at(-1);
+  const lost = zones
+    .filter((z) => statusOf(ob, z) !== 'impossible' && statusOf(oa, z) === 'impossible')
+    .at(-1);
   if (lost) out.push(makeStake(side, 'lost_zone_chance', { zone: lost.id }));
   for (const zone of league.zones) {
     if (zone.kind !== 'relegation' && zone.kind !== 'elimination') continue;
@@ -276,8 +285,8 @@ function sideResult(
   // próxima zona boa acima: a imediatamente melhor que a atual; fora de zona, a pior acima da posição
   const current = goodZoneAt(zones, ra);
   const target = current
-    ? zones.filter((z) => z.to < current.from).at(-1)
-    : zones.filter((z) => z.to < ra).at(-1);
+    ? zones.filter((z) => !z.division && z.to < current.from).at(-1)
+    : zones.filter((z) => !z.division && z.to < ra).at(-1);
   if (inRelegation) {
     const safe = pointsAt(relegation.from - 1);
     if (safe !== undefined)

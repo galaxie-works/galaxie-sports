@@ -5,22 +5,38 @@
  * - `GET /v1/fans/me/guardian-consent`: o último pedido do Perfil;
  * - `POST /v1/guardian-consent/view` e `/decide` (públicas): a página do responsável lê o pedido e decide. O segredo
  *   do link vai no corpo, nunca na URL (não cai em log de acesso nem em `Referer`). Limite por IP.
+ * - `POST /v1/guardian-consent/revoke` (pública) e `DELETE /v1/fans/me/guardian-consent`: revogação (#1112), pelo
+ *   mesmo link enquanto a autorização vale, ou pelo próprio adolescente. Só tira acesso e fica registrada como prova.
  *
  * Sem SMTP, sem `GUARDIAN_CONTACT_KEY` ou sem `GUARDIAN_PAGE_URL`, o pedido responde 503 e nada é aberto. O endereço
  * da página vem do `.env` (o compose monta a partir do `DEMO_DOMAIN`), nunca do código (#626).
  */
 import type { FastifyInstance } from 'fastify';
 import {
+  FanProfileParams,
   GuardianConsentDecideBody,
   GuardianConsentRequestBody,
+  GuardianConsentRevokeBody,
+  GuardianConsentVerifyBody,
   GuardianConsentViewBody,
   type GuardianConsentDecision,
+  type GuardianConsentProof,
+  type GuardianConsentVerifyStart,
   type GuardianConsentLatest,
   type GuardianConsentRequestResponse,
+  type GuardianConsentRevoked,
   type GuardianConsentView,
 } from '@galaxie/contracts';
 import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from '@galaxie/engage';
-import type { Database } from '@galaxie/db';
+import { isEngageModule, type Database } from '@galaxie/db';
+import {
+  diditClientOf,
+  tenantHasAgeVerification,
+  type AgeVerificationConfig,
+} from '../age-verification/routes.js';
+import { DiditError } from '../age-verification/didit.js';
+import { findFanByExternal } from '../engage/fans.js';
+import { startGuardianVerification } from '../age-verification/service.js';
 import { problems } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { parseInput } from '../util.js';
@@ -30,8 +46,12 @@ import {
   abandonGuardianRequest,
   decideGuardianRequest,
   expireGuardianRequests,
+  guardianProof,
+  guardianVerificationTarget,
   latestGuardianRequest,
+  activeConsentByToken,
   openGuardianRequest,
+  revokeGuardianConsent,
   viewGuardianRequest,
   type GuardianRequestState,
 } from './service.js';
@@ -67,6 +87,8 @@ export interface GuardianDeps {
   limiter: RateLimiter;
   /** Esquece o cache do portão de idade do Perfil (a autorização vale na hora). */
   invalidate?: ((tenantId: string, profileId: string) => void) | undefined;
+  /** Provedor da estimativa de idade (o mesmo do módulo `age_verification`, #1109). */
+  ageVerification?: AgeVerificationConfig | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -94,6 +116,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     }
   }
   const pageUrl = deps.config.pageUrl?.replace(/\/+$/, '');
+  const didit = deps.ageVerification ? diditClientOf(deps.ageVerification) : null;
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
@@ -191,6 +214,77 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     },
   );
 
+  // fora do portão: revogar só tira acesso, e o adolescente pode fazê-lo a qualquer hora (#1112)
+  app.delete(
+    '/v1/fans/me/guardian-consent',
+    { config: { fan: true, age: 'exempt' } },
+    async (request, reply) => {
+      const fan = request.fan!;
+      const at = now();
+      const revoked = await revokeGuardianConsent(db(), {
+        tenantId: fan.tenantId,
+        profileId: fan.profileId,
+        by: 'fan',
+        now: at,
+      });
+      if (!revoked) throw problems.notFound('Guardian consent');
+      deps.invalidate?.(fan.tenantId, fan.profileId);
+      request.log.info(
+        { profile: fan.profileId, by: 'fan' },
+        'autorização do responsável: fan.guardian.revoked',
+      );
+      reply.header('cache-control', 'no-store');
+      const res: GuardianConsentRevoked = { data: { revoked: true, revoked_at: at.toISOString() } };
+      return res;
+    },
+  );
+
+  // a prova para o servidor do cliente (#1112): chave secreta, nunca o e-mail do responsável
+  app.get(
+    '/v1/fans/:externalAccountId/profiles/:externalProfileId/guardian-consent',
+    { config: { authenticated: true } },
+    async (request, reply) => {
+      const t = request.tenant;
+      if (!t || t.keyKind !== 'secret' || !t.keyPrefix)
+        throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
+      // como as outras rotas do torcedor: chave de um módulo sem engajamento não lê a prova
+      if (!t.modules.some(isEngageModule)) throw problems.moduleNotInPlan('engagement');
+      const params = parseInput(FanProfileParams, request.params);
+      const database = db();
+      const fan = await findFanByExternal(database, { tenantId: t.tenantId, ...params });
+      if (!fan) throw problems.notFound('Profile');
+      const proof = await guardianProof(database, t.tenantId, fan.profileId);
+      reply.header('cache-control', 'no-store');
+      const res: GuardianConsentProof = {
+        data: {
+          consents: proof.consents.map((c) => ({
+            consent_id: c.id,
+            request_id: c.requestId,
+            country: c.country,
+            locale: c.locale,
+            text_version: c.textVersion,
+            features: c.features as GuardianConsentProof['data']['consents'][number]['features'],
+            method: c.method,
+            method_provider: c.methodProvider,
+            age_confirmed_at: c.verifiedAt?.toISOString() ?? null,
+            minor_voice: c.minorVoice ? { wants: c.minorVoice.wants, note: c.minorVoice.note ?? null } : null,
+            requested_at: c.requestedAt.toISOString(),
+            granted_at: c.grantedAt.toISOString(),
+            revoked: c.revokedAt && c.revokedBy ? { at: c.revokedAt.toISOString(), by: c.revokedBy } : null,
+            active: c.active,
+          })),
+          denials: proof.denials.map((d) => ({
+            request_id: d.requestId,
+            country: d.country,
+            requested_at: d.requestedAt.toISOString(),
+            decided_at: d.decidedAt?.toISOString() ?? null,
+          })),
+        },
+      };
+      return res;
+    },
+  );
+
   const limitIp = async (ip: string) => {
     const r = await deps.limiter.hit(`guardian:${ip}`, PAGE_PER_MINUTE, 60_000);
     if (!r.allowed) throw problems.rateLimited(Math.ceil(r.resetMs / 1000));
@@ -203,8 +297,17 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     async (request, reply) => {
       await limitIp(request.ip);
       const body = parseInput(GuardianConsentViewBody, request.body);
-      const out = await viewGuardianRequest(db(), body.token, now());
+      const database = db();
+      const out = await viewGuardianRequest(database, body.token, now());
       if (!out.ok) throw problems.notFound('Link');
+      const verification =
+        out.page.method !== 'estimated' || out.page.granted
+          ? ('not_needed' as const)
+          : out.page.verified
+            ? ('done' as const)
+            : didit && pageUrl && (await tenantHasAgeVerification(database, out.page.tenantId))
+              ? ('required' as const)
+              : ('unavailable' as const);
       reply.header('cache-control', 'no-store');
       const res: GuardianConsentView = {
         data: {
@@ -212,14 +315,90 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           country: out.page.country,
           locale: out.page.locale,
           method: out.page.method,
+          verification,
           features: [...GUARDIAN_FEATURES],
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
+          status: out.page.granted ? 'granted' : 'pending',
+          granted: out.page.granted
+            ? { at: out.page.granted.at.toISOString(), features: out.page.granted.features }
+            : null,
         },
       };
       return res;
     },
   );
+
+  app.post('/v1/guardian-consent/verify', { config: { public: true } }, async (request, reply) => {
+    await limitIp(request.ip);
+    const body = parseInput(GuardianConsentVerifyBody, request.body);
+    const database = db();
+    const at = now();
+    const target = await guardianVerificationTarget(database, body.token, at);
+    if (!target.ok) {
+      if (target.reason === 'invalid_link') throw problems.notFound('Link');
+      throw problems.conflict('This request does not need the age estimate, or it was already approved.');
+    }
+    // cobrada do cliente como as outras verificações (decisão do Wagner, 02/12)
+    if (!(await tenantHasAgeVerification(database, target.tenantId)))
+      throw problems.moduleNotInPlan('age_verification');
+    if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    let started;
+    try {
+      started = await startGuardianVerification(database, didit, {
+        tenantId: target.tenantId,
+        requestId: target.requestId,
+        profileId: target.profileId,
+        language: target.locale.slice(0, 2).toLowerCase(),
+        // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
+        returnUrl: pageUrl,
+        consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+        now: at,
+      });
+    } catch (err) {
+      if (err instanceof DiditError) {
+        request.log.warn(
+          { err: err.message, status: err.status },
+          'responsável: provedor recusou a estimativa',
+        );
+        throw problems.degraded('Age estimate provider unavailable. Try again shortly.');
+      }
+      throw err;
+    }
+    if (started === 'closed')
+      throw problems.conflict('This request does not need the age estimate, or it was already approved.');
+    if (started === 'limit') throw problems.rateLimited(86_400);
+    reply.header('cache-control', 'no-store');
+    const res: GuardianConsentVerifyStart = {
+      data: { url: started.url, expires_at: started.expiresAt.toISOString() },
+    };
+    return reply.code(201).send(res);
+  });
+
+  app.post('/v1/guardian-consent/revoke', { config: { public: true } }, async (request, reply) => {
+    await limitIp(request.ip);
+    const body = parseInput(GuardianConsentRevokeBody, request.body);
+    const database = db();
+    const active = await activeConsentByToken(database, body.token);
+    if (!active) throw problems.notFound('Link');
+    const at = now();
+    const revoked = await revokeGuardianConsent(database, {
+      tenantId: active.tenantId,
+      profileId: active.profileId,
+      consentId: active.consentId,
+      by: 'guardian',
+      now: at,
+    });
+    if (!revoked) throw problems.notFound('Link');
+    deps.invalidate?.(active.tenantId, active.profileId);
+    request.log.info(
+      { profile: active.profileId, by: 'guardian' },
+      'autorização do responsável: fan.guardian.revoked',
+    );
+    reply.header('cache-control', 'no-store');
+    const res: GuardianConsentRevoked = { data: { revoked: true, revoked_at: at.toISOString() } };
+    return res;
+  });
 
   app.post('/v1/guardian-consent/decide', { config: { public: true } }, async (request, reply) => {
     await limitIp(request.ip);

@@ -265,6 +265,71 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     expect(momentMatches(rule('race.result', { finishers_min: 1 }), dnf, fan)).toBe(true);
   });
 
+  it('F1 e MMA do coração (#1286): o pódio e a vitória são do piloto ou do lutador do Perfil', () => {
+    const f1 = {
+      ...game('formula-1', 0, 0, {}),
+      score: null,
+      participants: [
+        { participantId: 'd1', side: 'grid', position: 1, result: { grid: 1, pits: 1 } },
+        { participantId: 'd2', side: 'grid', position: 3, result: { grid: 14, pits: 2 } },
+        { participantId: 'd3', side: 'grid', position: 9, result: { grid: 4, pits: 2 } },
+        {
+          participantId: 'd4',
+          side: 'grid',
+          position: 2,
+          result: { grid: 2, pits: 2, position_text: 'DSQ' },
+        },
+      ],
+    } as FootballMatch;
+    const podium = rule('race.result', { driver: 'favorite', position_max: 3 });
+    expect(momentRuleSupported(podium as never)).toBe(true);
+    expect(momentRuleSupported(rule('race.result', { driver: 'mine' }) as never)).toBe(false);
+    const by = (favoritePersonId: string | null) => ({ ...fan, favoritePersonId });
+    expect(momentMatches(podium, f1, by('d2'))).toBe(true);
+    expect(momentMatches(podium, f1, by('d3'))).toBe(false);
+    // desclassificado não sobe ao pódio; sem piloto do coração, ou piloto fora da corrida, não conta
+    expect(momentMatches(podium, f1, by('d4'))).toBe(false);
+    expect(momentMatches(podium, f1, by(null))).toBe(false);
+    expect(momentMatches(podium, f1, by('d9'))).toBe(false);
+    // ganhou posições: só as do piloto do coração
+    expect(
+      momentMatches(rule('race.result', { driver: 'favorite', places_gained_min: 10 }), f1, by('d2')),
+    ).toBe(true);
+    expect(
+      momentMatches(rule('race.result', { driver: 'favorite', places_gained_min: 10 }), f1, by('d1')),
+    ).toBe(false);
+    // parâmetro do vencedor: o piloto do coração precisa ter vencido
+    expect(momentMatches(rule('race.result', { driver: 'favorite', pole_to_win: true }), f1, by('d1'))).toBe(
+      true,
+    );
+    expect(momentMatches(rule('race.result', { driver: 'favorite', pole_to_win: true }), f1, by('d2'))).toBe(
+      false,
+    );
+    // `driver: any` é o comportamento de antes
+    expect(momentMatches(rule('race.result', { driver: 'any', position_max: 3 }), f1, by(null))).toBe(true);
+
+    const fight = {
+      ...game('mma', 0, 0, {}),
+      score: null,
+      participants: [
+        { participantId: 'f1', side: 'home', position: null, result: { winner: false } },
+        { participantId: 'f2', side: 'away', position: null, result: { winner: true } },
+      ],
+      fight: { wonType: 'SUB', round: 2, minute: '3:10' },
+    } as FootballMatch;
+    const win = rule('fight.result', { fighter: 'favorite' });
+    expect(momentRuleSupported(win as never)).toBe(true);
+    expect(momentMatches(win, fight, by('f2'))).toBe(true);
+    expect(momentMatches(win, fight, by('f1'))).toBe(false);
+    expect(momentMatches(win, fight, by(null))).toBe(false);
+    expect(
+      momentMatches(rule('fight.result', { fighter: 'favorite', won_type: 'submission' }), fight, by('f2')),
+    ).toBe(true);
+    expect(
+      momentMatches(rule('fight.result', { fighter: 'favorite', won_type: 'ko_tko' }), fight, by('f2')),
+    ).toBe(false);
+  });
+
   it('MMA: tipo de vitória normalizado, round e tempo', () => {
     expect(['KO', 'TKO', 'SUB', 'Points', 'S Dec', 'NC'].map(fightWonType)).toEqual([
       'ko_tko',

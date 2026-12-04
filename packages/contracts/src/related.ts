@@ -201,17 +201,17 @@ export const relatedPaths: ZodOpenApiPathsObject = {
         'tocou); com 3 vídeos recusados, o canal inteiro sai. O tópico `event.related_content_changed` avisa a mudança. ' +
         'O seu player deve pular para o próximo vídeo sem esperar a resposta. Exige o módulo `related_content` e a ' +
         'chave secreta (o backend do cliente repassa o aviso).',
-      tags: ['Conteúdo relacionado'],
+      tags: ['Related content'],
       requestBody: { content: json(RelatedPlaybackErrorBody) },
       responses: {
         '200': { description: 'Aviso registrado', content: json(RelatedPlaybackErrorResult) },
         '400': problem('Código fora de 100, 101 e 150, ou item inválido (INVALID_PARAMS)'),
-        '401': problem('Chave ausente ou inválida (INVALID_KEY)'),
+        '401': problem('Missing or invalid key (INVALID_KEY)'),
         '403': problem(
           'Módulo related_content fora do plano, ou chave publicável (MODULE_NOT_IN_PLAN / FORBIDDEN)',
         ),
         '404': problem('Item não encontrado (NOT_FOUND)'),
-        '429': problem('Limite do tenant atingido (RATE_LIMITED)'),
+        '429': problem('Account rate limit reached (RATE_LIMITED)'),
       },
     },
   },

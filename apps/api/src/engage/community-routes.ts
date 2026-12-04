@@ -4,7 +4,8 @@
  * - `GET /v1/communities`: as Comunidades ativas do cliente, com o vínculo do torcedor em cada uma;
  * - `GET /v1/communities/{id}`: a vitrine (nome, Âncora, membros, Modo de entrada, termos em vigor);
  * - `GET /v1/communities/{id}/terms/{versão}`: o texto dos termos no idioma do torcedor;
- * - `POST /v1/communities/{id}/join`, `.../leave` e `.../accept`: entrar, sair e aceitar a versão nova dos termos.
+ * - `POST /v1/communities/{id}/join`, `.../leave` e `.../accept`: entrar, sair e aceitar a versão nova dos termos;
+ * - `GET /v1/communities/{id}/games`: os jogos da Âncora com o acesso à Sala do Jogo de cada um (#949), só membros.
  *
  * Nada é público (sem token, nada aparece) e tudo exige o módulo `communities`. A Comunidade arquivada ou suspensa
  * não aparece. Quem decide a entrada é `decideJoin` de `@galaxie/engage`; o banco só lê os fatos e grava.
@@ -12,10 +13,12 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
   CommunityAcceptBody,
+  CommunityGamesQuery,
   CommunityJoinBody,
   CommunityParams,
   CommunityTermsParams,
   type CommunityDetail,
+  type CommunityGameList,
   type CommunityJoinResponse,
   type CommunityList,
   type CommunitySummary,
@@ -23,25 +26,32 @@ import {
 } from '@galaxie/contracts';
 import {
   acceptTerms,
+  anchorGames,
   fanCommunityViews,
   joinCommunity,
   leaveCommunity,
   listCommunities,
   readCommunity,
+  memberStanding,
   readTerms,
+  storedRoomStates,
   tenant,
   type CommunityFanView,
   type CommunityRow,
   type Database,
 } from '@galaxie/db';
-import { decideJoin, inviteUsable, needsNewAcceptance } from '@galaxie/engage';
+import { decideJoin, inviteUsable, needsNewAcceptance, roomWindow } from '@galaxie/engage';
 import { eq, sql } from 'drizzle-orm';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
+import { readTenantConfig, tenantHasLiveChat } from '../chat/rooms.js';
+import { ChatSettings } from '../chat/settings.js';
 
 export interface CommunityRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Padrão da Galaxie para a janela das Salas do Jogo; sem ele, lido do painel como no chat. */
+  chatSettings?: ChatSettings | undefined;
 }
 
 /** Ler e entrar: 13 a 17 lê e reage, sem escrever. O portão de idade decide pela ficha do país. */
@@ -117,6 +127,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
   };
 
   const gate = new CommunityGate(deps.db);
+  const chatSettings = deps.chatSettings ?? new ChatSettings(deps.db);
   const requireCommunities = (tenantId: string) => gate.requireModule(tenantId);
   const activeCommunity = (tenantId: string, id: string, locale: string) =>
     gate.activeCommunity(tenantId, id, locale);
@@ -150,7 +161,7 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
       return {
         data: {
           ...communitySummary(c, view),
-          features: { member_posts: c.memberPosts, chat: c.chatEnabled },
+          features: { member_posts: c.memberPosts, chat: c.chatEnabled, member_photos: c.memberPhotos },
         },
       };
     },
@@ -173,6 +184,80 @@ export async function communityRoutes(app: FastifyInstance, deps: CommunityRoute
           text: terms.body[termsLang(fan.locale)],
           published_at: terms.publishedAt.toISOString(),
         },
+      };
+    },
+  );
+
+  app.get(
+    '/v1/communities/:communityId/games',
+    { config: READ },
+    async (request, reply): Promise<CommunityGameList> => {
+      const fan = request.fan!;
+      const { communityId } = parseInput(CommunityParams, request.params);
+      const q = parseInput(CommunityGamesQuery, request.query);
+      await requireCommunities(fan.tenantId);
+      const c = await activeCommunity(fan.tenantId, communityId, fan.locale);
+      const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
+      if (!standing.member)
+        throw new ProblemError(409, 'CONFLICT', 'Members only', 'Join the Community to see the games.', {
+          errors: [{ path: 'refusal', message: 'not_member' }],
+        });
+      const at = now();
+      const games = await anchorGames(db(), {
+        anchorType: c.anchorType,
+        anchorId: c.anchorId,
+        now: at,
+        days: q.days,
+        limit: q.limit,
+      });
+      // sem o Chat ao vivo no cliente, o acesso à sala não aparece (#1018)
+      const chat = games.length > 0 && (await tenantHasLiveChat(db(), fan.tenantId));
+      const [stored, cfg, g] = chat
+        ? await Promise.all([
+            storedRoomStates(
+              db(),
+              fan.tenantId,
+              games.map((e) => e.id),
+            ),
+            readTenantConfig(db(), fan.tenantId),
+            chatSettings.get(),
+          ])
+        : [null, null, null];
+      noIndex(reply);
+      return {
+        data: games.map((e) => {
+          let room: CommunityGameList['data'][number]['room'] = null;
+          if (stored && cfg && g) {
+            // a mesma janela da leitura da sala (GET /v1/chat/rooms/{jogo}): sem sala ainda, ela nasceria aberta
+            const w = roomWindow({
+              storedState: stored.get(e.id) ?? 'open',
+              event: {
+                startsAt: e.startsAt.getTime(),
+                endsAtExpected: e.endsAtExpected.getTime(),
+                status: e.status,
+                updatedAt: e.updatedAt.getTime(),
+              },
+              openBeforeMinutes: cfg.openBeforeMinutes ?? g.openBeforeMinutes,
+              closeAfterMinutes: cfg.closeAfterMinutes ?? g.closeAfterMinutes,
+              now: at.getTime(),
+            });
+            room = {
+              state: w.state,
+              opens_at: new Date(w.opensAt).toISOString(),
+              closes_at: new Date(w.closesAt).toISOString(),
+              href: `/v1/chat/rooms/${e.id}`,
+            };
+          }
+          return {
+            fixture_id: e.id,
+            sport: e.sport,
+            competition: e.competitionId ? { id: e.competitionId, name: e.competitionName } : null,
+            starts_at: e.startsAt.toISOString(),
+            status: e.status,
+            participants: e.participants,
+            room,
+          };
+        }),
       };
     },
   );
