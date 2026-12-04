@@ -21,7 +21,7 @@ export const COMMUNITY_TRIVIA_REFUSALS = [
   'sanctioned',
 ] as const;
 
-export const TriviaParams = z.object({ questionId: z.uuid().meta({ description: 'ID da pergunta.' }) });
+export const TriviaParams = z.object({ questionId: z.uuid().meta({ description: 'Question ID.' }) });
 export type TriviaParams = z.infer<typeof TriviaParams>;
 
 export const CommunityTrivia = z
@@ -31,10 +31,12 @@ export const CommunityTrivia = z
     community_id: z.uuid().nullable(),
     fixture_id: z.uuid().nullable(),
     question: z.string(),
-    options: z.array(z.string()).meta({ description: 'De 2 a 4 opções; a resposta é a posição (0 a 3).' }),
+    options: z
+      .array(z.string())
+      .meta({ description: '2 to 4 options; the answer is the position (0 to 3).' }),
     source: z
       .enum(COMMUNITY_TRIVIA_SOURCE_VALUES)
-      .meta({ description: '`cosmos`: sugerida pela Cosmos e aprovada pela equipe antes de ir ao ar.' }),
+      .meta({ description: '`cosmos`: suggested by AI and approved by staff before going live.' }),
     status: z.enum(COMMUNITY_TRIVIA_STATUS_VALUES),
     open: z.boolean(),
     closes_at: z.string().nullable(),
@@ -44,10 +46,10 @@ export const CommunityTrivia = z
       .number()
       .int()
       .nullable()
-      .meta({ description: 'Opção que o torcedor escolheu; null se ainda não respondeu.' }),
+      .meta({ description: 'Option the fan picked; null if they have not answered yet.' }),
     correct_index: z.number().int().nullable().meta({
       description:
-        'Opção certa: null enquanto o torcedor ainda pode responder (sai depois da resposta ou ao fechar).',
+        'Correct option: null while the fan can still answer (shown after they answer or once closed).',
     }),
     explanation: z.string().nullable(),
     created_at: z.string(),
@@ -69,9 +71,9 @@ export const CommunityTriviaCreateBody = z
   .strictObject({
     community_id: z.uuid().optional().meta({
       description:
-        'Pergunta da Comunidade. Sem ele, a pergunta é da Sala do Jogo (`fixture_id` obrigatório).',
+        'Community question. Without it, the question belongs to the match room (`fixture_id` required).',
     }),
-    fixture_id: z.uuid().optional().meta({ description: 'Jogo: obrigatório na Sala do Jogo.' }),
+    fixture_id: z.uuid().optional().meta({ description: 'Match: required in the match room.' }),
     question: z.string().min(1).max(300),
     options: z.array(z.string().min(1).max(120)).min(2).max(4),
     correct_index: z.number().int().min(0).max(3),
@@ -79,7 +81,7 @@ export const CommunityTriviaCreateBody = z
     draft: z
       .boolean()
       .default(false)
-      .meta({ description: 'Guarda sem ir ao ar; publique depois com `PATCH` `{ "published": true }`.' }),
+      .meta({ description: 'Saves without going live; publish later with `PATCH` `{ "published": true }`.' }),
     closes_at: z.iso.datetime({ offset: true }).optional(),
   })
   .meta({ id: 'CommunityTriviaCreateBody' });
@@ -118,99 +120,99 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Comunidades';
+const TAG = 'Communities';
 const fanAuth = [{ galaxieFanToken: [] }];
 const errors = {
-  '401': problem('Chave ou token ausente, vencido ou inválido'),
-  '403': problem('Módulo fora do plano (MODULE_NOT_IN_PLAN) ou faixa etária sem acesso'),
-  '429': problem('Limite atingido (RATE_LIMITED)'),
+  '401': problem('Key or token missing, expired or invalid'),
+  '403': problem('Module not in your plan (MODULE_NOT_IN_PLAN) or age band without access'),
+  '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
 
 /** Paths da trivia para o documento OpenAPI. */
 export const communityTriviaPaths: ZodOpenApiPathsObject = {
   '/v1/trivia': {
     post: {
-      summary: 'Criar pergunta de trivia (servidor do cliente)',
+      summary: 'Create trivia question (client server)',
       description:
-        'Chave secreta. Com `community_id`, a pergunta é da Comunidade (módulo `communities`); sem ele, da Sala do Jogo ' +
-        '(módulo `live_chat`, `fixture_id` obrigatório), a trivia relâmpago do intervalo. Pergunta, opções e explicação ' +
-        'passam pela base de regras. Com `draft`, fica guardada sem ir ao ar.',
+        'Secret key. With `community_id`, the question belongs to the Community (`communities` module); without it, to the ' +
+        'match room (`live_chat` module, `fixture_id` required), as half-time flash trivia. Question, options and ' +
+        'explanation go through content rules. With `draft`, it is saved without going live.',
       tags: [TAG],
       requestBody: { content: json(CommunityTriviaCreateBody) },
       responses: {
-        '201': { description: 'Criada', content: json(CommunityTriviaResponse) },
-        '400': problem('Texto recusado ou opção certa fora das opções (INVALID_PARAMS)'),
-        '404': problem('Comunidade não encontrada (NOT_FOUND)'),
+        '201': { description: 'Created', content: json(CommunityTriviaResponse) },
+        '400': problem('Text refused or correct option outside the options (INVALID_PARAMS)'),
+        '404': problem('Community not found (NOT_FOUND)'),
         ...errors,
       },
     },
     get: {
-      summary: 'Banco de perguntas (servidor do cliente)',
+      summary: 'Question bank (client server)',
       description:
-        'Chave secreta. As perguntas da Comunidade (`community_id`) ou da Sala do Jogo (`fixture_id`), com os rascunhos ' +
-        'e a resposta certa, da mais nova para a mais velha.',
+        'Secret key. Questions of the Community (`community_id`) or the match room (`fixture_id`), including drafts ' +
+        'and the correct answer, newest first.',
       tags: [TAG],
       security: [{ galaxieKey: [] }],
       requestParams: { query: TriviaStaffQuery },
       responses: {
         '200': { description: 'OK', content: json(CommunityTriviaList) },
-        '400': problem('Informe `community_id` ou `fixture_id` (INVALID_PARAMS)'),
+        '400': problem('Send `community_id` or `fixture_id` (INVALID_PARAMS)'),
         ...errors,
       },
     },
   },
   '/v1/trivia/{questionId}': {
     get: {
-      summary: 'Pergunta de trivia',
+      summary: 'Trivia question',
       description:
-        'Token do torcedor (membro, na Comunidade). A resposta certa só vem depois que ele respondeu ou com a pergunta fechada.',
+        'Fan token (a member, for a Community question). The correct answer only comes after the fan answers or once the question is closed.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: TriviaParams },
       responses: {
         '200': { description: 'OK', content: json(CommunityTriviaResponse) },
-        '404': problem('Não encontrada'),
+        '404': problem('Not found (NOT_FOUND)'),
         ...errors,
       },
     },
     patch: {
-      summary: 'Publicar o rascunho ou fechar (servidor do cliente)',
+      summary: 'Publish the draft or close (client server)',
       description:
-        '`{ "published": true }` põe no ar o rascunho (a sugestão da Cosmos aprovada); `{ "closed": true }` encerra as ' +
-        'respostas e mostra a certa para todos (no rascunho, descarta).',
+        '`{ "published": true }` puts the draft live (an approved AI suggestion); `{ "closed": true }` stops answers ' +
+        'and shows the correct one to everyone (on a draft, discards it).',
       tags: [TAG],
       requestParams: { path: TriviaParams },
       requestBody: { content: json(CommunityTriviaPatchBody) },
       responses: {
         '200': { description: 'OK', content: json(CommunityTriviaResponse) },
-        '404': problem('Não encontrada'),
-        '409': problem('Já publicada ou já fechada (CONFLICT)'),
+        '404': problem('Not found (NOT_FOUND)'),
+        '409': problem('Already published or already closed (CONFLICT)'),
         ...errors,
       },
     },
   },
   '/v1/trivia/{questionId}/answers': {
     post: {
-      summary: 'Responder',
+      summary: 'Answer',
       description:
-        `Uma resposta por torcedor, sem troca. 13 a 17 também joga. Acertar vale Pontos pela Gamificação. Recusa em ` +
-        `\`409\` com \`${COMMUNITY_TRIVIA_REFUSALS.join('`, `')}\`.`,
+        `One answer per fan, no changes. Ages 13 to 17 can play. A correct answer earns Points through Gamification. ` +
+        `Refused with \`409\` and \`${COMMUNITY_TRIVIA_REFUSALS.join('`, `')}\`.`,
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: TriviaParams },
       requestBody: { content: json(CommunityTriviaAnswerBody) },
       responses: {
-        '201': { description: 'Resposta contada', content: json(CommunityTriviaAnswerResult) },
-        '404': problem('Não encontrada'),
-        '409': problem('Resposta recusada (CONFLICT)'),
+        '201': { description: 'Answer counted', content: json(CommunityTriviaAnswerResult) },
+        '404': problem('Not found (NOT_FOUND)'),
+        '409': problem('Answer refused (CONFLICT)'),
         ...errors,
       },
     },
   },
   '/v1/communities/{communityId}/trivia': {
     get: {
-      summary: 'Trivia da Comunidade',
-      description: 'Só para membros, da mais nova para a mais velha. Rascunhos não aparecem.',
+      summary: 'Community trivia',
+      description: 'Members only, newest first. Drafts are not listed.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityParams, query: PollsQuery },
@@ -219,9 +221,8 @@ export const communityTriviaPaths: ZodOpenApiPathsObject = {
   },
   '/v1/chat/rooms/{fixtureId}/trivia': {
     get: {
-      summary: 'Trivia da Sala do Jogo',
-      description:
-        'Token do torcedor. A trivia relâmpago do intervalo, da mais nova para a mais velha. Exige o módulo `live_chat`.',
+      summary: 'Match room trivia',
+      description: 'Fan token. Half-time flash trivia, newest first. Requires the `live_chat` module.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: RoomPollsParams, query: PollsQuery },
