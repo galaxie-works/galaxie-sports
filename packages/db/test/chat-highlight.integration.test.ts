@@ -258,6 +258,45 @@ describe('destaques do anfitrião (#968)', () => {
       expect((await listRoomHighlights(db, on, ev)).map((h) => h.id)).toEqual([staff.id]);
     });
 
+    it('correção que chegou antes do destaque: publica o lance como está gravado agora', async () => {
+      const ev = randomUUID();
+      // a outra cópia já acertou o placar (e a regravação não achou destaque para acertar)
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 13, score: { home: 2, away: 0 } })})`;
+      const render = (data: { minute: number | null; score: { home: number; away: number } | null }) => ({
+        minute: data.minute,
+        text: {
+          'pt-BR': `${data.minute}' GOL! ${data.score?.home}x${data.score?.away}`,
+          es: `${data.minute}' ¡GOL! ${data.score?.home}x${data.score?.away}`,
+          en: `${data.minute}' GOAL! ${data.score?.home}x${data.score?.away}`,
+        },
+      });
+      // esta cópia ainda carrega o lance velho (12', 1x0)
+      await postCosmosHighlights(db, {
+        eventId: ev,
+        cosmosKey: 'goal:a:p:12',
+        kind: 'goal',
+        minute: 12,
+        text: render({ minute: 12, score: { home: 1, away: 0 } }).text,
+        render,
+      });
+      expect(await listRoomHighlights(db, on, ev)).toMatchObject([{ body: "13' GOL! 2x0", minute: 13 }]);
+      // anulado nesse meio-tempo: nada
+      const ev2 = randomUUID();
+      await pg`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${ev2}, 'goal:a:p:12', 'goal', ${pg.json({ minute: 12, cancelled: true })})`;
+      expect(
+        await postCosmosHighlights(db, {
+          eventId: ev2,
+          cosmosKey: 'goal:a:p:12',
+          kind: 'goal',
+          minute: 12,
+          text,
+          render,
+        }),
+      ).toEqual([]);
+    });
+
     it('gol já anulado quando a outra cópia vai publicar: nada de destaque', async () => {
       const ev = randomUUID();
       await pg`insert into chat.game_message (event_id, source_key, kind, data)
