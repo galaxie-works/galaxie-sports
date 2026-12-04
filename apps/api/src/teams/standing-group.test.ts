@@ -26,5 +26,13 @@ describe('linha do time em liga e divisão (#1787)', () => {
     expect(pickStandingGroup(rows, null)?.group).toBe('Group A');
     expect(pickStandingGroup([...rows].reverse(), null)?.group).toBe('Group A');
     expect(pickStandingGroup([], null)).toBeNull();
+    // anual e promedios têm mais jogos, mas não são a fase
+    const latam = [
+      row('annual', 22, 3),
+      row('Promedios', 60, 9),
+      row('Tabla Anual', 22, 3),
+      row('Clausura', 5, 1),
+    ];
+    expect(pickStandingGroup(latam, null)?.group).toBe('Clausura');
   });
 });

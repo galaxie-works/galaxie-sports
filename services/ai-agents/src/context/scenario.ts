@@ -95,10 +95,10 @@ export interface ScenarioFacts {
   history?: ScenarioHistory;
   league?: {
     /**
-     * `points`: tabela de pontos (futebol, NHL). `record`: tabela por campanha (NFL, MLB, NBA), sem pontos para o
-     * torcedor; `rank` é a posição na tabela, não a seed dos playoffs (#1776).
+     * `record`: tabela por campanha (NFL, MLB, NBA), sem pontos para o torcedor; `rank` é a posição na tabela,
+     * não a seed dos playoffs (#1776). Fora na tabela de pontos, para não mudar o hash dos fatos do futebol.
      */
-    ranking: 'points' | 'record';
+    ranking?: 'record';
     teams_in_table: number;
     home: ScenarioLeagueRow;
     away: ScenarioLeagueRow;
@@ -257,7 +257,7 @@ export function buildScenarioFacts(
       };
     };
     facts.league = {
-      ranking,
+      ...(ranking === 'record' ? { ranking } : {}),
       teams_in_table: lg.teams,
       home: row('home', core.home.id, lg.remaining.home),
       away: row('away', core.away.id, lg.remaining.away),

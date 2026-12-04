@@ -702,8 +702,11 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       const leagueRules = choice?.rules ?? rules;
       const crossGroup = phase?.crossGroupMatches === true;
       // líder: quem está em 1º; na tabela somada sem desempate (NFL), os empatados no topo dividem o 1º (#1776)
-      const leads = (t: readonly { participantId: string; rank: number }[], ids: unknown[]) =>
-        t.some((r) => r.rank === t[0]!.rank && ids.includes(r.participantId));
+      // antes de qualquer jogo todos empatam no topo: aí só o primeiro da lista, como antes
+      const leads = (t: readonly { participantId: string; rank: number; played: number }[], ids: unknown[]) =>
+        t.some(
+          (r, i) => (i === 0 || (r.rank === t[0]!.rank && r.played > 0)) && ids.includes(r.participantId),
+        );
       if (table?.length && leads(table, [homeId, awayId])) contexts.add('lead');
       // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela
       // líder da própria conferência num jogo entre conferências
