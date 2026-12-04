@@ -514,6 +514,7 @@ async function leagueContext(
     points: rules.standings.points,
     homeId: core.home.id,
     awayId: core.away.id,
+    ...(choice.divisions ? { divisions: choice.divisions } : {}),
   };
   try {
     return {

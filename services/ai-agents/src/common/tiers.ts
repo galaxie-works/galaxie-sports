@@ -57,7 +57,8 @@ export function moduleTiers(
 
 /**
  * Esportes fora do futebol com o cenário e o resumo de IA ligados no painel (`ai-context` de cada API), com os tiers
- * ligados. Os agentes ainda só geram para o futebol (#1490, #1491): a lista vai para o relatório da execução.
+ * ligados. F1 e MMA têm gerador próprio (`context/individual-run.ts`, #1492); os esportes de liga, o
+ * `context/league-run.ts` (#1491).
  */
 export function aiContentSports(env: Record<string, string | undefined>): Record<string, ModuleTier[]> {
   const config = moduleConfig((key) => env[key]);
