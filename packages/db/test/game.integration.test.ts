@@ -250,8 +250,8 @@ describe('schema game', () => {
     const held = await pg<{ reason: string; n: number }[]>`
       select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
        where inactive_reason ~ '#(904|1679|1680|1681)[)]' group by 1 order by 1`;
-    // a 0259 ligou as da sessão da F1 (#1679) e das Finais da NBA (#1680)
-    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#1681:1', '#904:33']);
+    // a 0259 ligou as da sessão da F1 (#1679), das Finais da NBA (#1680) e dos torneios de seleções do handebol (#1681)
+    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#904:33']);
     const sessions = await pg<{ id: string; session: string[] }[]>`
       select id, array(select jsonb_array_elements_text(rule->'where'->'session')) as session
         from game.catalog_achievement
