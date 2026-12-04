@@ -297,8 +297,21 @@ describe('triggers de captura → ops.change_feed', () => {
     expect(await after('3s')).toBe('30s');
     expect(await after('1min')).toBe('1min');
     expect(await after('0')).toBe('0');
-    // vale só na transação: a sessão volta ao teto dela
-    const [row] = await db.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`);
-    expect(row!.lt).not.toBe('30s');
+    // vale só na transação: na mesma conexão, a transação seguinte volta ao teto da sessão
+    const single = createDb(testUrl, { max: 1 });
+    const lt = async () =>
+      (await single.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`))[0]!.lt;
+    try {
+      const before = await lt();
+      await single.transaction(async (tx) => {
+        await tx.execute(sql`set local lock_timeout = '3s'`);
+        await publishChange(tx, { topic: 'catalog', entityType: 'competition', entityId: competitionId });
+        const [row] = await tx.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`);
+        expect(row!.lt).toBe('30s');
+      });
+      expect(await lt()).toBe(before);
+    } finally {
+      await closeDb(single);
+    }
   });
 });

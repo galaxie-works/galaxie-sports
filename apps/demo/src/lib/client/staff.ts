@@ -14,7 +14,12 @@ import { isStaffRole } from '@/lib/auth/roles';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 
-import { CLIENT_NAV, sectionsForState, type ClientSection } from '@/components/client/client-nav-shared';
+import {
+  CLIENT_NAV,
+  sectionsForState,
+  STATES_WITH_NOTICE_ONLY,
+  type ClientSection,
+} from '@/components/client/client-nav-shared';
 
 import { readClientContext, type ClientContext } from './session';
 import { decodeStaffReason, STAFF_REASON_COOKIE, type StaffReason } from './staff-reason';
@@ -122,7 +127,9 @@ export function withStaffAudit<A extends unknown[], R extends AuditedResult>(
     const ctx = await readClientContext();
     if (stateBlocksWrite(ctx, name)) {
       const t = getDictionary(await getRequestLocale()).client.tenant;
-      return { ok: false, error: t.stateDenyBody } as R;
+      // em suspensa e teste vencido Planos e Chaves seguem abertos; nos estados só de aviso nada abre
+      const onlyNotice = STATES_WITH_NOTICE_ONLY.includes(ctx!.tenant!.state);
+      return { ok: false, error: onlyNotice ? t.stateDenyTitle : t.stateDenyBody } as R;
     }
     const audited = needsStaffReason(ctx);
     if (audited && !(await readStaffReason(ctx.tenant.id))) {

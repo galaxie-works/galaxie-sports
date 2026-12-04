@@ -46,7 +46,8 @@ export const NOTIFY_LOCK_TIMEOUT = '30s';
  * de commits que notificam, o perfil `api` (3 s) estourava no próprio `commit` (`canceling statement due to lock
  * timeout`, SQLSTATE 55P03) e a transação inteira caía. `set_config(..., true)` vale até o fim da transação (ou da
  * instrução, em autocommit); quem já tem teto maior, ou nenhum (`0`), fica como está. O `statement_timeout` do perfil
- * continua limitando o commit. Vai na mesma instrução de `ops.publish_change`, para quem chama a função direto.
+ * continua limitando o commit. Vai na mesma instrução de `ops.publish_change`, para quem chama a função direto. O
+ * piso vale para o resto da transação (toda espera por trava depois dele): publique por último na transação.
  */
 export const NOTIFY_LOCK_TIMEOUT_SQL = `set_config('lock_timeout', case when current_setting('lock_timeout')::interval = interval '0' or current_setting('lock_timeout')::interval >= interval '${NOTIFY_LOCK_TIMEOUT}' then current_setting('lock_timeout') else '${NOTIFY_LOCK_TIMEOUT}' end, true)`;
 

@@ -160,7 +160,10 @@ describe('estado da conta nas ações de escrita', () => {
         'members.invite',
       ]) {
         const spy = vi.fn(async () => ({ ok: true }));
-        expect((await withStaffAudit(name, spy)()).ok).toBe(false);
+        expect(await withStaffAudit(name, spy)()).toEqual({
+          ok: false,
+          error: 'Área fechada pelo estado da conta',
+        });
         expect(spy).not.toHaveBeenCalled();
       }
     }
@@ -192,7 +195,7 @@ describe('estado da conta nas ações de escrita', () => {
         if (statSync(path).isDirectory()) walk(path);
         else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
           for (const m of readFileSync(path, 'utf8').matchAll(
-            /withStaffAudit\(\s*'([a-z_]+(?:\.[a-z_]+)+)'/g,
+            /withStaffAudit\(\s*'([a-z0-9_-]+(?:\.[a-z0-9_-]+)+)'/g,
           ))
             names.push(m[1]!);
       }
@@ -235,7 +238,9 @@ describe('cobertura das ações do painel', () => {
       const rel = relative(ROOT, file).replace(/\\/g, '/');
       for (const m of code.matchAll(/^export async function (\w+)/gm))
         if (!EXCEPTIONS[m[1]!]) bare.push(`${rel}: ${m[1]}`);
-      for (const m of code.matchAll(/^export const (\w+) = withStaffAudit\(\s*'([a-z_]+(?:\.[a-z_]+)+)'/gm))
+      for (const m of code.matchAll(
+        /^export const (\w+) = withStaffAudit\(\s*'([a-z0-9_-]+(?:\.[a-z0-9_-]+)+)'/gm,
+      ))
         wrapped.push(m[2]!);
     }
     expect(bare).toEqual([]);
