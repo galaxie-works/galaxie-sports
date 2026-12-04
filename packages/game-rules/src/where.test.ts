@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   KNOCKOUT_STAGES,
+  competitionFormat,
+  competitionGender,
   inLocalWindow,
+  raceSessionOf,
   localClock,
   momentMatches,
   ruleMatches,
@@ -146,5 +149,66 @@ describe('filtros where (#1279)', () => {
     expect(momentMatches(r, match, fan)).toBe(true);
     expect(momentMatches({ ...r, where: { derby: true } }, match, fan)).toBe(false);
     expect(momentMatches({ ...r, where: { derby: true } }, match, fan, ctx({ derby: true }))).toBe(true);
+  });
+
+  it('session (#1679): só a sessão pedida da F1 conta; sem o dado, nada', () => {
+    const races = { session: ['race', 'sprint'] };
+    const f1 = (session: string | null) => ctx({ sport: 'formula-1', session });
+    expect(whereSupported(races)).toBe(true);
+    expect(whereSupported({ session: [] })).toBe(false);
+    expect(whereSupported({ session: ['warmup'] })).toBe(false);
+    expect(whereMatches(races, f1('Race'))).toBe(true);
+    expect(whereMatches(races, f1('Sprint'))).toBe(true);
+    for (const s of [
+      '1st Practice',
+      '2nd Practice',
+      '3rd Practice',
+      'Qualifying',
+      '1st Qualifying',
+      'Sprint Shootout',
+    ])
+      expect(whereMatches(races, f1(s))).toBe(false);
+    expect(whereMatches(races, f1(null))).toBe(false);
+    expect(whereMatches(races, ctx({ sport: 'football' }))).toBe(false);
+    expect(raceSessionOf('1st Sprint Shootout')).toBe('sprint_qualifying');
+    expect(raceSessionOf('Sprint Qualifying')).toBe('sprint_qualifying');
+    expect(raceSessionOf('Warm Up')).toBeNull();
+  });
+
+  it('gender e format (#1703): pelo nome da competição no fornecedor', () => {
+    for (const n of [
+      'World Championship Women',
+      'LBF W',
+      'FA WSL',
+      'Frauen Bundesliga',
+      'Copa America Femenina',
+      'Liga MX Femenil',
+      'AFLW',
+    ])
+      expect(competitionGender(n)).toBe('women');
+    for (const n of ['World Championship', 'NBA', 'Bundesliga', "Pan American Games 7's"])
+      expect(competitionGender(n)).toBe('men');
+    expect(competitionGender(null)).toBeNull();
+    expect(competitionFormat('rugby', "Olympic Games 7's Women")).toBe('sevens');
+    expect(competitionFormat('rugby', 'Sevens World Cup')).toBe('sevens');
+    expect(competitionFormat('rugby', "Seven's World Series - USA")).toBe('sevens');
+    expect(competitionFormat('rugby', 'SVNS - Dubai')).toBe('sevens');
+    expect(competitionFormat('rugby', 'Top 14')).toBe('fifteens');
+    expect(competitionFormat('football', 'Sevens Cup')).toBeNull();
+    const women = { gender: ['women'] };
+    expect(whereSupported(women)).toBe(true);
+    expect(whereSupported({ gender: ['mixed'] })).toBe(false);
+    expect(whereSupported({ format: ['sevens'] })).toBe(true);
+    expect(whereSupported({ format: ['tens'] })).toBe(false);
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: 'World Championship Women' }))).toBe(
+      true,
+    );
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: 'World Championship' }))).toBe(
+      false,
+    );
+    expect(whereMatches(women, ctx({ sport: 'handball', competitionName: null }))).toBe(false);
+    const sevens = { sport: ['rugby'], format: ['sevens'] };
+    expect(whereMatches(sevens, ctx({ sport: 'rugby', competitionName: 'Sevens World Cup' }))).toBe(true);
+    expect(whereMatches(sevens, ctx({ sport: 'rugby', competitionName: 'Six Nations' }))).toBe(false);
   });
 });

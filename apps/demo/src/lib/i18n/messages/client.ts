@@ -205,6 +205,8 @@ export default defineMessages(
             not_paying: 'Regularize o pagamento em Gerenciar cobrança antes de trocar.',
             payment_failed:
               'O cartão recusou a cobrança. Nada mudou: atualize o cartão em Gerenciar cobrança.',
+            coverage_pending:
+              'Um pacote de cobertura sai no fim do ciclo. Troque de plano depois que ele sair.',
           },
         },
         status: {
@@ -216,6 +218,51 @@ export default defineMessages(
           canceled: 'Cancelada',
           unpaid: 'Não paga',
           paused: 'Pausada',
+        },
+      },
+      coverage: {
+        title: 'Cobertura de dados',
+        description:
+          'De onde vêm os dados que a marca recebe: o país da liga e os pacotes por região ou esporte, somados ao plano.',
+        all: 'O plano da marca cobre todas as competições.',
+        countriesTitle: 'Países de liga',
+        countriesHint:
+          'O plano inclui {included}; a marca escolhe até {allowed}. Trocar um país vale uma vez por ciclo.',
+        notDefined: 'A marca ainda não escolheu o país: até lá, a API entrega todas as competições.',
+        save: 'Salvar países',
+        saved: 'Países salvos. A API passa a filtrar em até um minuto.',
+        packagesTitle: 'Pacotes',
+        add: 'Comprar',
+        remove: 'Tirar no fim do ciclo',
+        subscribed: 'Na assinatura',
+        addCountry: 'Comprar mais um país',
+        removeCountry: 'Tirar um país no fim do ciclo',
+        noPrice: 'Sem preço cadastrado',
+        needsSubscription: 'Assine o plano para comprar pacotes.',
+        confirmBuy: 'Comprar {name}? A cobrança proporcional do ciclo sai agora no cartão da assinatura.',
+        added:
+          'Pacote comprado. A cobrança proporcional sai agora e a cobertura muda quando o Stripe confirmar.',
+        removed: 'O pacote sai em {date}, no fim do ciclo.',
+        pendingPayment:
+          'O pagamento do pacote não passou e ele não entrou. Confira o cartão da assinatura e tente de novo.',
+        errors: {
+          no_country_package: 'O catálogo não tem pacote de país.',
+          too_many: 'Mais países do que o plano e os pacotes cobrem.',
+          invalid_code: 'Código de país inválido.',
+          one_swap_per_cycle: 'O país da cobertura troca uma vez por ciclo.',
+          not_purchasable: 'Este pacote não está à venda no seu plano.',
+          already_subscribed: 'Este pacote já está na assinatura.',
+          not_subscribed: 'Este pacote não está na assinatura.',
+          change_pending: 'Já há uma mudança de cobertura marcada para o fim do ciclo.',
+          one_change_per_cycle: 'A cobertura muda uma vez por ciclo.',
+          no_subscription: 'A organização não tem assinatura ativa.',
+          no_price: 'Sem preço cadastrado para este pacote. Fale com o time da Galaxie.',
+          choose_country_first:
+            'Escolha o país da cobertura antes de comprar pacotes: até lá a marca vê todas as competições.',
+          empty: 'Escolha ao menos um país para ligar a cobertura.',
+          other_brand: 'A assinatura da organização é de outra marca. Fale com o time da Galaxie.',
+          payment_pending:
+            'Há uma compra de pacote esperando o pagamento. Confira o cartão em Gerenciar cobrança.',
         },
       },
     },
@@ -1400,6 +1447,8 @@ export default defineMessages(
                 "The organization's subscription belongs to another brand. Talk to the Galaxie team.",
               unchanged: 'The subscription is already on this plan, tier and cycle.',
               not_paying: 'Settle the payment in Manage billing before changing.',
+              coverage_pending:
+                'A coverage package leaves at the end of the cycle. Change plans after it leaves.',
               payment_failed:
                 'The card declined the charge. Nothing changed: update the card in Manage billing.',
             },
@@ -1413,6 +1462,52 @@ export default defineMessages(
             canceled: 'Cancelled',
             unpaid: 'Unpaid',
             paused: 'Paused',
+          },
+        },
+        coverage: {
+          title: 'Data coverage',
+          description:
+            'Where the data your brand gets comes from: the league country and the region or sport packages added to the plan.',
+          all: "Your brand's plan covers every competition.",
+          countriesTitle: 'League countries',
+          countriesHint:
+            'The plan includes {included}; your brand picks up to {allowed}. Swapping a country is allowed once per cycle.',
+          notDefined:
+            'Your brand has not picked its country yet: until then, the API delivers every competition.',
+          save: 'Save countries',
+          saved: 'Countries saved. The API starts filtering within a minute.',
+          packagesTitle: 'Packages',
+          add: 'Buy',
+          remove: 'Remove at end of cycle',
+          subscribed: 'In subscription',
+          addCountry: 'Buy one more country',
+          removeCountry: 'Remove one country at end of cycle',
+          noPrice: 'No price set',
+          needsSubscription: 'Subscribe to the plan to buy packages.',
+          confirmBuy: 'Buy {name}? The prorated charge for this cycle goes to the subscription card now.',
+          added:
+            'Package bought. The prorated charge goes out now and coverage changes once Stripe confirms.',
+          removed: 'The package leaves on {date}, at the end of the cycle.',
+          pendingPayment:
+            "The package payment didn't go through, so it wasn't added. Check the subscription card and try again.",
+          errors: {
+            no_country_package: 'The catalog has no country package.',
+            too_many: 'More countries than the plan and packages cover.',
+            invalid_code: 'Invalid country code.',
+            one_swap_per_cycle: 'The coverage country can be swapped once per cycle.',
+            not_purchasable: 'This package is not for sale on your plan.',
+            already_subscribed: 'This package is already in the subscription.',
+            not_subscribed: 'This package is not in the subscription.',
+            change_pending: 'A coverage change is already scheduled for the end of the cycle.',
+            one_change_per_cycle: 'Coverage changes once per cycle.',
+            no_subscription: 'The organization has no active subscription.',
+            no_price: 'No price set for this package. Contact the Galaxie team.',
+            choose_country_first:
+              'Pick the coverage country before buying packages: until then your brand sees every competition.',
+            empty: 'Pick at least one country to turn coverage on.',
+            other_brand:
+              "The organization's subscription belongs to another brand. Contact the Galaxie team.",
+            payment_pending: 'A package purchase is waiting for payment. Check the card in Manage billing.',
           },
         },
       },
@@ -2604,6 +2699,8 @@ export default defineMessages(
                 'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
               unchanged: 'La suscripción ya está en ese plan, franja y ciclo.',
               not_paying: 'Regularizá el pago en Gestionar cobro antes de cambiar.',
+              coverage_pending:
+                'Un paquete de cobertura sale al fin del ciclo. Cambiá de plan después de que salga.',
               payment_failed:
                 'La tarjeta rechazó el cobro. No cambió nada: actualizá la tarjeta en Gestionar cobro.',
             },
@@ -2617,6 +2714,54 @@ export default defineMessages(
             canceled: 'Cancelada',
             unpaid: 'Impaga',
             paused: 'Pausada',
+          },
+        },
+        coverage: {
+          title: 'Cobertura de datos',
+          description:
+            'De dónde vienen los datos que recibe la marca: el país de la liga y los paquetes por región o deporte, sumados al plan.',
+          all: 'El plan de la marca cubre todas las competiciones.',
+          countriesTitle: 'Países de liga',
+          countriesHint:
+            'El plan incluye {included}; la marca elige hasta {allowed}. Cambiar un país vale una vez por ciclo.',
+          notDefined:
+            'La marca todavía no eligió el país: hasta entonces, la API entrega todas las competiciones.',
+          save: 'Guardar países',
+          saved: 'Países guardados. La API empieza a filtrar en hasta un minuto.',
+          packagesTitle: 'Paquetes',
+          add: 'Comprar',
+          remove: 'Quitar al fin del ciclo',
+          subscribed: 'En la suscripción',
+          addCountry: 'Comprar un país más',
+          removeCountry: 'Quitar un país al fin del ciclo',
+          noPrice: 'Sin precio cargado',
+          needsSubscription: 'Suscribí el plan para comprar paquetes.',
+          confirmBuy:
+            '¿Comprar {name}? El cobro proporcional del ciclo sale ahora en la tarjeta de la suscripción.',
+          added:
+            'Paquete comprado. El cobro proporcional sale ahora y la cobertura cambia cuando Stripe confirme.',
+          removed: 'El paquete sale el {date}, al fin del ciclo.',
+          pendingPayment:
+            'El pago del paquete no pasó y no se agregó. Revisá la tarjeta de la suscripción y probá de nuevo.',
+          errors: {
+            no_country_package: 'El catálogo no tiene paquete de país.',
+            too_many: 'Más países de los que cubren el plan y los paquetes.',
+            invalid_code: 'Código de país inválido.',
+            one_swap_per_cycle: 'El país de la cobertura cambia una vez por ciclo.',
+            not_purchasable: 'Este paquete no está a la venta en tu plan.',
+            already_subscribed: 'Este paquete ya está en la suscripción.',
+            not_subscribed: 'Este paquete no está en la suscripción.',
+            change_pending: 'Ya hay un cambio de cobertura programado para el fin del ciclo.',
+            one_change_per_cycle: 'La cobertura cambia una vez por ciclo.',
+            no_subscription: 'La organización no tiene suscripción activa.',
+            no_price: 'Sin precio cargado para este paquete. Hablá con el equipo de Galaxie.',
+            choose_country_first:
+              'Elegí el país de la cobertura antes de comprar paquetes: hasta entonces la marca ve todas las competiciones.',
+            empty: 'Elegí al menos un país para activar la cobertura.',
+            other_brand:
+              'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
+            payment_pending:
+              'Hay una compra de paquete esperando el pago. Revisá la tarjeta en Gestionar cobro.',
           },
         },
       },

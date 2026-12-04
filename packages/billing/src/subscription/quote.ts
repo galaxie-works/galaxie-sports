@@ -5,6 +5,8 @@
  */
 import type { CapacityTier, OrganizationCurrency, SubscriptionInterval } from '@galaxie/db/schema';
 import type { Catalog } from '../catalog/catalog.js';
+import { countryPackage } from '../data-coverage/coverage.js';
+import { coverageItemKey } from './coverage-items.js';
 
 /** Linha de `billing.price` com o que a cotação usa. */
 export interface PriceRow {
@@ -25,6 +27,8 @@ export interface QuoteInput {
   market: string;
   currency: OrganizationCurrency;
   interval: SubscriptionInterval;
+  /** Pacotes de cobertura (#1763) a somar: o de país com a quantidade de países a mais. */
+  coverage?: { packages: readonly string[]; extraCountries: number };
 }
 
 export type QuoteErrorCode = 'plan_not_self_service' | 'capacity_not_self_service' | 'no_price';
@@ -40,9 +44,11 @@ export class QuoteError extends Error {
 }
 
 export interface QuoteLine {
-  kind: 'plan' | 'capacity';
+  kind: 'plan' | 'capacity' | 'addon';
   key: string;
   price: PriceRow;
+  /** Unidades do item (o pacote de país conta países); 1 quando falta. */
+  quantity?: number;
 }
 
 export interface Quote {
@@ -77,7 +83,7 @@ export function pickPrice(
  * `selfService`; sem preço, ou com preço zero, é a incluída no plano e não vira item).
  */
 export function buildQuote(
-  catalog: Pick<Catalog, 'plans' | 'capacity'>,
+  catalog: Pick<Catalog, 'plans' | 'capacity'> & Partial<Pick<Catalog, 'coverage'>>,
   rows: readonly PriceRow[],
   input: QuoteInput,
 ): Quote {
@@ -90,13 +96,31 @@ export function buildQuote(
     const capacityOnlyInUsd =
       !pickPrice(rows, 'capacity', input.capacityTier, input) &&
       (pickPrice(rows, 'capacity', input.capacityTier, usd)?.amountMinor ?? 0) > 0;
-    if (!plan || plan.amountMinor <= 0 || capacityOnlyInUsd) return buildQuoteIn(catalog, rows, usd);
+    // pacote de cobertura só com preço em dólar: idem
+    const coverageOnlyInUsd = coverageKeys(input, catalog).some(
+      ([key]) => !pickPrice(rows, 'addon', key, input) && pickPrice(rows, 'addon', key, usd),
+    );
+    if (!plan || plan.amountMinor <= 0 || capacityOnlyInUsd || coverageOnlyInUsd)
+      return buildQuoteIn(catalog, rows, usd);
   }
   return buildQuoteIn(catalog, rows, input);
 }
 
+/** Itens de cobertura do pedido: `[chave do item, quantidade]` (o de país só com país a mais). */
+function coverageKeys(
+  input: Pick<QuoteInput, 'coverage'>,
+  catalog: Partial<Pick<Catalog, 'coverage'>>,
+): [string, number][] {
+  if (!input.coverage) return [];
+  const keys: [string, number][] = input.coverage.packages.map((p) => [coverageItemKey(p), 1]);
+  const country = catalog.coverage ? countryPackage({ coverage: catalog.coverage })?.[0] : undefined;
+  if (country && input.coverage.extraCountries > 0)
+    keys.push([coverageItemKey(country), input.coverage.extraCountries]);
+  return keys;
+}
+
 function buildQuoteIn(
-  catalog: Pick<Catalog, 'plans' | 'capacity'>,
+  catalog: Pick<Catalog, 'plans' | 'capacity'> & Partial<Pick<Catalog, 'coverage'>>,
   rows: readonly PriceRow[],
   input: QuoteInput,
 ): Quote {
@@ -119,10 +143,22 @@ function buildQuoteIn(
   const capacityPrice = pickPrice(rows, 'capacity', input.capacityTier, input);
   if (capacityPrice && capacityPrice.amountMinor > 0)
     lines.push({ kind: 'capacity', key: input.capacityTier, price: capacityPrice });
+  if (input.coverage && catalog.coverage) {
+    const wanted = coverageKeys(input, catalog);
+    for (const [key, quantity] of wanted) {
+      const row = pickPrice(rows, 'addon', key, input);
+      if (!row || row.amountMinor <= 0)
+        throw new QuoteError(
+          'no_price',
+          `Sem preço do pacote ${key} em ${input.currency}/${input.interval} para ${input.market}.`,
+        );
+      lines.push({ kind: 'addon', key, price: row, quantity });
+    }
+  }
   return {
     lines,
     currency: input.currency,
     interval: input.interval,
-    totalMinor: lines.reduce((s, l) => s + l.price.amountMinor, 0),
+    totalMinor: lines.reduce((s, l) => s + l.price.amountMinor * (l.quantity ?? 1), 0),
   };
 }

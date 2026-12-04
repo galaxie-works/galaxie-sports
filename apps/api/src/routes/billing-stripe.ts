@@ -33,7 +33,7 @@ export interface BillingStripeOptions {
   /** Chave secreta do Stripe (lê a assinatura); ausente = 503. */
   secretKey?: string | undefined;
   /** Catálogo; padrão: `config/catalog`, carregado no primeiro evento. */
-  catalog?: Pick<Catalog, 'plans' | 'capacity'> | undefined;
+  catalog?: Pick<Catalog, 'plans' | 'capacity' | 'coverage'> | undefined;
   /** Invalida os direitos da marca no cache da API. */
   invalidate?: ((tenantId: string) => Promise<void>) | undefined;
   now?: (() => Date) | undefined;

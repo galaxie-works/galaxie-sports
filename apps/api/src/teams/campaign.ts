@@ -223,6 +223,24 @@ export function decideTie(
   // ida e volta): decide com o que há, para não ficar em disputa para sempre
   if (seasonOpen && finished.length < requiredLegs) return base;
 
+  // Série melhor-de-N (NBA, NHL, MLB: mais de dois jogos contra o mesmo adversário): vence quem ganhou mais jogos,
+  // não quem somou mais pontos. A final (Finais da NBA, #1680) é melhor de 7: com a temporada aberta, só se decide
+  // quando um dos dois chega a 4 vitórias, para não dar o título com o jogo seguinte ainda não carregado.
+  if (legsList.length > 2) {
+    let wins = 0;
+    let losses = 0;
+    for (const m of finished) {
+      const g = goalsOf(m);
+      if (!g) continue;
+      const a = g.get(teamId) ?? 0;
+      const b = g.get(opponentId) ?? 0;
+      if (a > b) wins++;
+      else if (b > a) losses++;
+    }
+    if (seasonOpen && stage.kind === 'final' && Math.max(wins, losses) < 4) return base;
+    return { ...base, state: wins > losses ? 'won' : losses > wins ? 'lost' : 'unknown' };
+  }
+
   const won = (winnerId: string | null): TieSummary => ({
     ...base,
     state: winnerId === teamId ? 'won' : winnerId === opponentId ? 'lost' : 'unknown',

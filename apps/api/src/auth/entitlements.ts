@@ -16,7 +16,7 @@ import {
  * F3 decisão 14) e `tiers` (a faixa de conexões SSE) quando o resolvedor os traz.
  */
 export type Rights = Pick<Entitlements, 'modules' | 'features'> &
-  Partial<Pick<Entitlements, 'limits' | 'tiers'>>;
+  Partial<Pick<Entitlements, 'limits' | 'tiers' | 'coverage'>>;
 export type ResolveRights = (tenantId: string) => Promise<Rights | null>;
 
 /** Quem resolve os direitos na API e apaga o cache depois de uma mudança do tenant. */

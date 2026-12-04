@@ -655,7 +655,14 @@ async function baseEventStakes(
     };
   const kind = core.stage?.kind ?? null;
   try {
-    if (kind && KNOCKOUT_STAGE_KINDS.has(kind)) return await knockoutContext(db, core, rules);
+    if (kind && KNOCKOUT_STAGE_KINDS.has(kind)) {
+      // sem mata-mata no regulamento (séries melhor-de-N da NBA, NHL, Top 14…), o padrão do futebol (ida e volta,
+      // prorrogação, pênaltis) daria stakes falsos (#1786). No futebol o padrão vale (repescagem de rebaixamento
+      // da Bundesliga e da Ligue 1, cujas ligas não descrevem o mata-mata)
+      if (!rules.knockout && core.sport !== 'football')
+        return { stakes: [], rules, reason: `regulamento sem mata-mata (fase ${kind})` };
+      return await knockoutContext(db, core, rules);
+    }
     if (rules.league && (kind === null || LEAGUE_STAGE_KINDS.has(kind)))
       return await leagueContext(db, core, rules, options);
   } catch (err) {
