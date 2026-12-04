@@ -16,12 +16,23 @@
  *
  * A sala é a chave `<tenant>:<jogo>` (uma sala por jogo e cliente): o lote de um cliente nunca chega à conexão de
  * outro.
+ *
+ * **Modo multidão (#979):** em jogo grande ninguém lê mais que ~15 mensagens por segundo. Quando a fila da sala passa
+ * de `crowdThreshold` num ciclo, a sala entra no modo por `crowdHoldMs` (renovado enquanto a fila seguir cheia). No
+ * modo, o lote leva uma seleção da fila inteira: até `crowdMax` mensagens e `crowdBytes` bytes, primeiro uma por
+ * autor (variedade), das mais novas para as mais velhas, e só depois a segunda do mesmo autor. O resto sai do stream
+ * (continua no banco e no GET) e o lote vem marcado (`crowd`), para a tela avisar que mostra uma seleção. Mensagem do
+ * jogo vai pela sala `game:<jogo>` e nunca entra na seleção; o autor vê a própria mensagem pela resposta do envio.
  */
 import type { Redis } from 'ioredis';
 
 export interface ChatBatch {
   /** `<tenant>:<jogo>`. */
   room: string;
+  /** Modo multidão (#979): o lote é uma seleção da fila, não a fila inteira. */
+  crowd?: boolean;
+  /** No modo multidão: quantas mensagens da fila ficaram de fora do lote (estão no banco e no GET). */
+  omitted?: number;
   /**
    * Época da sequência: muda se o Valkey perder a sequência (reinício sem persistência, expiração). Com ela o cliente
    * sabe que o número recomeçou e relê a sala, em vez de descartar os lotes novos por número "velho".
@@ -69,16 +80,79 @@ export interface ChatHubOptions {
    * nem atrasa a sala em minutos. Padrão 2000 (10 lotes cheios).
    */
   maxQueue?: number;
+  /** Modo multidão (#979): fila com isto ou mais mensagens num ciclo liga o modo. Padrão 30. */
+  crowdThreshold?: number;
+  /** Quanto o modo fica ligado depois do último ciclo cheio. Padrão 60 s (não pisca a cada segundo). */
+  crowdHoldMs?: number;
+  /** Mensagens por lote no modo. Padrão 15. */
+  crowdMax?: number;
+  /** Bytes das mensagens por lote no modo (uma mensagem real, com ids e avatar, tem ~350 bytes). Padrão 6 KB. */
+  crowdBytes?: number;
   now?: () => number;
   logger?: { warn(obj: object, msg?: string): void };
+  /**
+   * Métricas (#980): chamado quando um lote de sala do torcedor chega a este processo e alguém ouve. `at` é a hora da
+   * entrega (ms). Lotes de reação (`react:`) e do jogo (`game:`) não passam aqui.
+   */
+  onDelivered?: (batch: ChatBatch, listeners: number, at: number) => void;
 }
 
-// KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época
-// ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora)
+/**
+ * Sala de mensagens dos torcedores (`<tenant>:<jogo>`). As salas auxiliares têm prefixo e ficam de fora: reações
+ * (`react:`), jogo (`game:`), mensagens tiradas do ar (`removed:`) e enquetes (`poll:`); cada conexão ouve várias
+ * delas e contaria duas ou três vezes.
+ */
+export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test(room);
+
+// KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
+// ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
+// multidão, tempo do modo (ms), mensagens no modo, bytes no modo
 const TAKE_SCRIPT = `
-local items = redis.call('LRANGE', KEYS[1], 0, tonumber(ARGV[2]) - 1)
-if #items == 0 then redis.call('SREM', KEYS[2], ARGV[1]) return 0 end
-redis.call('LTRIM', KEYS[1], #items, -1)
+local n = redis.call('LLEN', KEYS[1])
+if n == 0 then redis.call('SREM', KEYS[2], ARGV[1]) return 0 end
+if n >= tonumber(ARGV[6]) then redis.call('SET', KEYS[7], '1', 'PX', tonumber(ARGV[7])) end
+local crowd = redis.call('EXISTS', KEYS[7]) == 1
+local items
+local omitted = 0
+if crowd then
+  -- a fila inteira sai; o lote leva a seleção (o resto já está no banco e no GET)
+  local all = redis.call('LRANGE', KEYS[1], 0, -1)
+  redis.call('DEL', KEYS[1])
+  local max, budget = tonumber(ARGV[8]), tonumber(ARGV[9])
+  local picked, authors, count, bytes = {}, {}, 0, 0
+  local function author(i)
+    local ok, m = pcall(cjson.decode, all[i])
+    if ok and type(m) == 'table' and type(m.author) == 'table' and m.author.profile_id
+      and m.author.profile_id ~= cjson.null then
+      return tostring(m.author.profile_id)
+    end
+    return '#' .. i
+  end
+  local function take(i)
+    picked[i] = true
+    count = count + 1
+    bytes = bytes + #all[i] + 1
+  end
+  -- para cedo: com 2000 na fila, decodificar tudo a cada segundo seguraria o Valkey
+  for i = #all, 1, -1 do
+    if count >= max or budget - bytes < 64 then break end
+    if bytes + #all[i] <= budget then
+      local a = author(i)
+      if not authors[a] then authors[a] = true take(i) end
+    end
+  end
+  for i = #all, 1, -1 do
+    if count >= max or budget - bytes < 64 then break end
+    if not picked[i] and bytes + #all[i] <= budget then take(i) end
+  end
+  if count == 0 then take(#all) end
+  omitted = #all - count
+  items = {}
+  for i = 1, #all do if picked[i] then items[#items + 1] = all[i] end end
+else
+  items = redis.call('LRANGE', KEYS[1], 0, tonumber(ARGV[2]) - 1)
+  redis.call('LTRIM', KEYS[1], #items, -1)
+end
 if redis.call('LLEN', KEYS[1]) == 0 then redis.call('SREM', KEYS[2], ARGV[1]) end
 local id = redis.call('INCR', KEYS[3])
 local epoch = redis.call('GET', KEYS[6])
@@ -90,7 +164,7 @@ if id == 1 or not epoch then
 end
 redis.call('PEXPIRE', KEYS[3], tonumber(ARGV[4]) * 10)
 redis.call('PEXPIRE', KEYS[6], tonumber(ARGV[4]) * 10)
-local batch = '{"room":' .. cjson.encode(ARGV[1]) .. ',"epoch":' .. cjson.encode(epoch) .. ',"id":' .. id .. ',"messages":[' .. table.concat(items, ',') .. ']}'
+local batch = '{"room":' .. cjson.encode(ARGV[1]) .. ',"epoch":' .. cjson.encode(epoch) .. ',"id":' .. id .. (crowd and (',"crowd":true,"omitted":' .. omitted) or '') .. ',"messages":[' .. table.concat(items, ',') .. ']}'
 redis.call('ZADD', KEYS[4], id, batch)
 redis.call('ZREMRANGEBYRANK', KEYS[4], 0, -1 - tonumber(ARGV[3]))
 redis.call('PEXPIRE', KEYS[4], tonumber(ARGV[4]))
@@ -98,6 +172,39 @@ redis.call('PUBLISH', KEYS[5], batch)
 return id`;
 
 const HISTORY_TTL_MS = 6 * 3600_000;
+
+/**
+ * A seleção do modo multidão (a mesma regra do script do Valkey): até `max` mensagens e `budget` bytes, primeiro uma
+ * por autor, das mais novas para as mais velhas, depois as outras; sai na ordem em que chegaram. Uma mensagem maior
+ * que o orçamento ainda sai sozinha (a sala nunca fica sem nada).
+ */
+export function selectCrowd<T extends object>(queue: readonly T[], max: number, budget: number): T[] {
+  const size = queue.map((m) => Buffer.byteLength(JSON.stringify(m)));
+  const picked = new Set<number>();
+  const authors = new Set<string>();
+  let bytes = 0;
+  const take = (i: number) => {
+    picked.add(i);
+    bytes += size[i]! + 1;
+  };
+  const authorOf = (m: T, i: number) => {
+    const a = (m as { author?: { profile_id?: unknown } }).author?.profile_id;
+    return a == null ? `#${i}` : String(a);
+  };
+  const full = () => picked.size >= max || budget - bytes < 64;
+  for (let i = queue.length - 1; i >= 0 && !full(); i--) {
+    if (bytes + size[i]! > budget) continue;
+    const a = authorOf(queue[i]!, i);
+    if (!authors.has(a)) {
+      authors.add(a);
+      take(i);
+    }
+  }
+  for (let i = queue.length - 1; i >= 0 && !full(); i--)
+    if (!picked.has(i) && bytes + size[i]! <= budget) take(i);
+  if (!picked.size && queue.length) take(queue.length - 1);
+  return queue.filter((_, i) => picked.has(i));
+}
 
 export class ChatHub {
   private readonly listeners = new Map<string, Set<ChatBatchListener>>();
@@ -114,6 +221,11 @@ export class ChatHub {
   private readonly maxQueue: number;
   private readonly now: () => number;
   private readonly memHistory = new Map<string, ChatBatch[]>();
+  private readonly memCrowdUntil = new Map<string, number>();
+  private readonly crowdThreshold: number;
+  private readonly crowdHoldMs: number;
+  private readonly crowdMax: number;
+  private readonly crowdBytes: number;
 
   constructor(private readonly options: ChatHubOptions = {}) {
     this.prefix = options.keyPrefix ?? 'gs:';
@@ -121,11 +233,20 @@ export class ChatHub {
     this.historySize = options.historySize ?? 120;
     this.maxPerBatch = options.maxPerBatch ?? 200;
     this.maxQueue = options.maxQueue ?? 2_000;
+    this.crowdThreshold = options.crowdThreshold ?? 30;
+    this.crowdHoldMs = options.crowdHoldMs ?? 60_000;
+    this.crowdMax = options.crowdMax ?? 15;
+    this.crowdBytes = options.crowdBytes ?? 6_144;
     this.now = options.now ?? Date.now;
   }
 
   static roomKey(tenantId: string, fixtureId: string): string {
     return `${tenantId}:${fixtureId}`;
+  }
+
+  /** A sala do jogo (`game:<jogo>`) nunca entra no modo multidão: mensagem do jogo sempre sai. */
+  private crowdThresholdFor(room: string): number {
+    return room.startsWith('game:') ? Number.MAX_SAFE_INTEGER : this.crowdThreshold;
   }
 
   private k(name: string, room?: string): string {
@@ -141,6 +262,13 @@ export class ChatHub {
       set.delete(listener);
       if (!set.size) this.listeners.delete(room);
     };
+  }
+
+  /** Salas dos torcedores com alguém ouvindo neste processo (métricas, #980). */
+  *rooms(): Iterable<{ tenant: string; listeners: number }> {
+    for (const [room, set] of this.listeners)
+      if (set.size && isFanRoom(room))
+        yield { tenant: room.slice(0, room.indexOf(':')), listeners: set.size };
   }
 
   /** Ouvintes locais (conexões nesta instância) da sala. */
@@ -276,13 +404,31 @@ export class ChatHub {
     const { redis } = this.options;
     if (!redis) {
       for (const [room, queue] of this.memQueue) {
-        const messages = queue.splice(0, this.maxPerBatch);
+        if (!queue.length) {
+          this.memQueue.delete(room);
+          continue;
+        }
+        const t = this.now();
+        for (const [r, until] of this.memCrowdUntil)
+          if (until <= t && !this.memQueue.get(r)?.length) this.memCrowdUntil.delete(r);
+        if (queue.length >= this.crowdThresholdFor(room)) this.memCrowdUntil.set(room, t + this.crowdHoldMs);
+        const crowd = (this.memCrowdUntil.get(room) ?? 0) > t;
+        if (!crowd) this.memCrowdUntil.delete(room);
+        const taken = crowd ? queue.splice(0) : [];
+        const messages = crowd
+          ? selectCrowd(taken, this.crowdMax, this.crowdBytes)
+          : queue.splice(0, this.maxPerBatch);
         if (!queue.length) this.memQueue.delete(room);
-        if (!messages.length) continue;
         const prev = this.memSeq.get(room);
         const cur = prev ? { epoch: prev.epoch, id: prev.id + 1 } : { epoch: String(this.now()), id: 1 };
         this.memSeq.set(room, cur);
-        const batch: ChatBatch = { room, epoch: cur.epoch, id: cur.id, messages };
+        const batch: ChatBatch = {
+          room,
+          epoch: cur.epoch,
+          id: cur.id,
+          ...(crowd ? { crowd, omitted: taken.length - messages.length } : {}),
+          messages,
+        };
         const h = this.memHistory.get(room) ?? [];
         h.push(batch);
         if (h.length > this.historySize) h.splice(0, h.length - this.historySize);
@@ -295,24 +441,35 @@ export class ChatHub {
     for (const room of rooms)
       await redis.eval(
         TAKE_SCRIPT,
-        6,
+        7,
         this.k('q', room),
         this.k('q:rooms'),
         this.k('seq', room),
         this.k('h', room),
         this.k('batches'),
         this.k('epoch', room),
+        this.k('crowd', room),
         room,
         this.maxPerBatch,
         this.historySize,
         HISTORY_TTL_MS,
         this.now(),
+        this.crowdThresholdFor(room),
+        this.crowdHoldMs,
+        this.crowdMax,
+        this.crowdBytes,
       );
   }
 
   private dispatch(batch: ChatBatch): void {
     const set = this.listeners.get(batch.room);
-    if (!set) return;
+    if (!set?.size) return;
+    if (this.options.onDelivered && isFanRoom(batch.room))
+      try {
+        this.options.onDelivered(batch, set.size, this.now());
+      } catch (err) {
+        this.options.logger?.warn({ err }, 'chat: métricas do lote falharam');
+      }
     for (const listener of set) {
       try {
         listener(batch);
