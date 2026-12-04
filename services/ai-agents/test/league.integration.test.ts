@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   competition,
@@ -32,6 +32,7 @@ const ids = {} as {
   volleyDone: string;
   football: string;
   crossConf: string;
+  nbaSeason: string;
 };
 const SPORTS = { nba: [1], volleyball: [1] };
 
@@ -95,6 +96,7 @@ beforeAll(async () => {
     .insert(season)
     .values({ competitionId: nba!.id, label: '2023-2024', year: 2023 })
     .returning();
+  ids.nbaSeason = s24!.id;
   const boston = await team('nba', 'Boston Celtics', 'Celtics');
   const milwaukee = await team('nba', 'Milwaukee Bucks', 'Bucks');
   const others = [await team('nba', 'Miami Heat', 'Heat'), await team('nba', 'Denver Nuggets', 'Nuggets')];
@@ -364,6 +366,40 @@ describe('cenário e resumo dos esportes de liga (#1491)', () => {
       'NBA: Boston Celtics recebe Milwaukee Bucks. Na tabela, Boston Celtics é 1º, com 52 vitórias e 14 derrotas; ' +
         'Milwaukee Bucks é 2º, com 43 vitórias e 24 derrotas. Boston Celtics: ainda briga pelo título.',
     );
+
+    // série de playoff com `knockout: null`: nada de ida e volta, gols ou pênaltis do padrão do futebol
+    const [po] = await db
+      .insert(stage)
+      .values({
+        seasonId: ids.nbaSeason,
+        kind: 'playoff',
+        name: { 'pt-BR': 'Playoffs' },
+        providerLabel: 'playoffs',
+      })
+      .returning();
+    // o jogo de ontem (Milwaukee x Boston, 118 a 122) vira o "jogo 1" da série
+    await db
+      .update(event)
+      .set({ stageId: po!.id })
+      .where(inArray(event.id, [ids.nbaNext, ids.nbaDone]));
+    try {
+      const playoff = await runLeagueAgent(db, {
+        kind: 'scenario',
+        sports: SPORTS,
+        llm: null,
+        plan: true,
+        now,
+        hours: 72,
+        eventId: ids.nbaNext,
+        rulesDir: dir,
+      });
+      expect(playoff.items[0]?.summary).not.toContain('·');
+    } finally {
+      await db
+        .update(event)
+        .set({ stageId: null })
+        .where(inArray(event.id, [ids.nbaNext, ids.nbaDone]));
+    }
     rmSync(dir, { recursive: true, force: true });
   });
 

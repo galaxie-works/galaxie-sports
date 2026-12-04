@@ -30,7 +30,7 @@ import {
   type LeagueTeamInput,
 } from './league.js';
 import { scenarioStakes } from './scenario.js';
-import { computeEventStakes } from './stakes.js';
+import { computeEventStakes, KNOCKOUT_STAGE_KINDS } from './stakes.js';
 import {
   byPriority,
   countWritten,
@@ -280,6 +280,10 @@ async function leagueStakes(db: Database, g: LoadedGame, rulesDir: string | unde
     },
     rulesDir ? { rulesDir } : {},
   );
+  // fase eliminatória sem mata-mata no regulamento (séries de playoff da NBA, NHL…): o motor cai no padrão do
+  // futebol (ida e volta, gols, pênaltis), que não vale aqui; sem stakes, como no /v1/events
+  const kind = g.stage?.kind ?? null;
+  if (kind && KNOCKOUT_STAGE_KINDS.has(kind) && !result.rules?.knockout) return [];
   return result.stakes.length ? scenarioStakes(result) : [];
 }
 
