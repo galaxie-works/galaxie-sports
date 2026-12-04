@@ -66,21 +66,23 @@ const PURGE_MARK_TTL_SEC = 300;
 
 /**
  * Grava a entrada e a indexa nas tags numa operação atômica com a checagem das marcas de purge (um purge
- * nunca cai entre a checagem e a gravação). KEYS = [entrada, ...marcas das tags, ...índices das tags];
- * ARGV = [valor, ttl, since ('' = sem checagem), nº de tags, ttl dos índices].
+ * nunca cai entre a checagem e a gravação). Grava junto a versão da entrada (#1847), uma chave curta que o `get`
+ * lê antes de decidir se a cópia já decodificada na memória ainda vale. KEYS = [entrada, versão, ...marcas das
+ * tags, ...índices das tags]; ARGV = [valor, ttl, since ('' = sem checagem), nº de tags, ttl dos índices, versão].
  */
 const SET_SCRIPT = `
 local n = tonumber(ARGV[4])
 if ARGV[3] ~= '' then
   local since = tonumber(ARGV[3])
   for i = 1, n do
-    local mark = redis.call('GET', KEYS[1 + i])
+    local mark = redis.call('GET', KEYS[2 + i])
     if mark and tonumber(mark) > since then return 0 end
   end
 end
 redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+redis.call('SET', KEYS[2], ARGV[6], 'EX', ARGV[2])
 for i = 1, n do
-  local idx = KEYS[1 + n + i]
+  local idx = KEYS[2 + n + i]
   redis.call('SADD', idx, KEYS[1])
   redis.call('EXPIRE', idx, ARGV[5])
 end
@@ -88,21 +90,26 @@ return 1
 `;
 
 /**
- * Invalida as entradas. KEYS = entradas. Com `swr` (`{"swr":true,` no começo do JSON): marca como purgada
+ * Invalida as entradas. KEYS = entradas seguidas das versões delas (mesma ordem). Com `swr` (`{"swr":true,` no começo do JSON): marca como purgada
  * (`{"purged":true,` na frente), mantendo o TTL. Sem `swr`: apaga. Entrada que já sumiu ou já está marcada fica
- * como está. Retorna quantas invalidou. Só o começo da string é lido; a regravação copia o corpo, por isso o
+ * como está. A versão acompanha: ganha um `p` na frente quando a entrada é marcada e some quando ela é
+ * apagada, para nenhuma cópia em memória (#1847) sobreviver ao purge. Retorna quantas invalidou. Só o começo da string é lido; a regravação copia o corpo, por isso o
  * chamador manda as chaves em lotes (PURGE_BATCH) para não segurar o Valkey numa tag larga.
  */
 const PURGE_SCRIPT = `
 local n = 0
-for i = 1, #KEYS do
+local half = #KEYS / 2
+for i = 1, half do
   local v = redis.call('GET', KEYS[i])
+  local vk = KEYS[half + i]
   if v then
     if string.sub(v, 1, 12) == '{"swr":true,' then
       redis.call('SET', KEYS[i], '{"purged":true,' .. string.sub(v, 2), 'KEEPTTL')
+      local ver = redis.call('GET', vk)
+      if ver then redis.call('SET', vk, 'p' .. ver, 'KEEPTTL') end
       n = n + 1
     elseif string.sub(v, 1, 15) ~= '{"purged":true,' then
-      redis.call('DEL', KEYS[i])
+      redis.call('DEL', KEYS[i], vk)
       n = n + 1
     end
   end
@@ -121,6 +128,78 @@ export function serializeEntry(value: CachedResponse): string {
   return JSON.stringify({ swr: true, ...rest });
 }
 
+/**
+ * Versão da entrada (#1847): muda a cada gravação (`storedAt` e ETag) e ganha um `p` quando um purge a marca. O
+ * script do purge faz a mesma conta no Valkey, então a versão lida e a calculada da entrada decodificada batem.
+ */
+export function entryVersion(value: Pick<CachedResponse, 'storedAt' | 'etag' | 'purged'>): string {
+  return `${value.purged ? 'p' : ''}${value.storedAt}.${value.etag}`;
+}
+
+/** Cópia em memória das entradas já decodificadas (#1847): teto de bytes e de idade. */
+export interface DecodedCacheOptions {
+  /** Soma dos tamanhos (JSON no Valkey) guardada na memória. 0 desliga. Padrão 32 MB. */
+  maxBytes?: number;
+  /**
+   * Idade máxima da cópia, em ms. A versão no Valkey já invalida a cópia a cada gravação e purge; o teto cobre a
+   * troca de versão da API, quando a cópia antiga (que não grava versão) ainda purga. Padrão 1 s.
+   */
+  maxAgeMs?: number;
+  now?: () => number;
+}
+
+/**
+ * LRU por bytes das entradas decodificadas. Cada HIT na lista ao vivo decodificava ~100 KB de JSON (corpo e
+ * versões comprimidas): ~10% da CPU e boa parte do GC no pico. Com a cópia, o HIT lê só a versão (poucos bytes).
+ */
+class DecodedEntries {
+  private readonly map = new Map<
+    string,
+    { version: string; value: CachedResponse; bytes: number; at: number }
+  >();
+  private bytes = 0;
+  readonly maxBytes: number;
+  private readonly maxAgeMs: number;
+  private readonly now: () => number;
+
+  constructor(options: DecodedCacheOptions = {}) {
+    this.maxBytes = options.maxBytes ?? 32 * 1024 * 1024;
+    this.maxAgeMs = options.maxAgeMs ?? 1_000;
+    this.now = options.now ?? Date.now;
+  }
+
+  get(key: string, version: string): CachedResponse | undefined {
+    const e = this.map.get(key);
+    if (!e) return undefined;
+    if (e.version !== version || this.now() - e.at >= this.maxAgeMs) {
+      this.delete(key);
+      return undefined;
+    }
+    // mais recente no fim (ordem de inserção do Map)
+    this.map.delete(key);
+    this.map.set(key, e);
+    return e.value;
+  }
+
+  set(key: string, version: string, value: CachedResponse, bytes: number): void {
+    if (bytes > this.maxBytes / 4) return;
+    this.delete(key);
+    this.map.set(key, { version, value: Object.freeze(value), bytes, at: this.now() });
+    this.bytes += bytes;
+    for (const [k] of this.map) {
+      if (this.bytes <= this.maxBytes) break;
+      this.delete(k);
+    }
+  }
+
+  delete(key: string): void {
+    const e = this.map.get(key);
+    if (!e) return;
+    this.map.delete(key);
+    this.bytes -= e.bytes;
+  }
+}
+
 /** Nome do comando do script no cliente (defineCommand: EVALSHA, com EVAL só quando o Valkey não tem o script). */
 const SET_COMMAND = 'galaxieCacheSet';
 type CacheSetCommand = (numKeys: number, ...args: (string | number)[]) => Promise<number>;
@@ -133,10 +212,14 @@ type CacheSetCommand = (numKeys: number, ...args: (string | number)[]) => Promis
  * uma gravação que devia ser recusada: volta, por uma janela de load, ao comportamento sem a checagem.
  */
 export class RedisResponseCache implements ResponseCache {
+  private readonly decoded: DecodedEntries;
+
   constructor(
     private readonly redis: Redis,
     private readonly prefix = 'gs:',
+    decoded: DecodedCacheOptions = {},
   ) {
+    this.decoded = new DecodedEntries(decoded);
     if (typeof (redis as unknown as Record<string, unknown>)[SET_COMMAND] !== 'function')
       redis.defineCommand(SET_COMMAND, { lua: SET_SCRIPT });
     if (typeof (redis as unknown as Record<string, unknown>)[PURGE_COMMAND] !== 'function')
@@ -145,6 +228,13 @@ export class RedisResponseCache implements ResponseCache {
 
   private key(k: string) {
     return `${this.prefix}cache:${k}`;
+  }
+  private versionKey(k: string) {
+    return `${this.prefix}cver:${k}`;
+  }
+  /** Versão a partir da chave da entrada como está no índice da tag (`<prefixo>cache:<k>`). */
+  private versionKeyOfEntry(entryKey: string) {
+    return this.versionKey(entryKey.slice(`${this.prefix}cache:`.length));
   }
   private tagKey(tag: string) {
     return `${this.prefix}tag:${tag}`;
@@ -157,6 +247,24 @@ export class RedisResponseCache implements ResponseCache {
   }
 
   async get(key: string): Promise<CachedResponse | undefined> {
+    if (!this.decoded.maxBytes) return this.fetch(key);
+    // só a versão (poucos bytes); a entrada inteira vem do Valkey e é decodificada só quando ela mudou
+    const version = await this.redis.get(this.versionKey(key));
+    if (version) {
+      const hit = this.decoded.get(key, version);
+      if (hit) return hit;
+    } else {
+      this.decoded.delete(key);
+    }
+    const raw = await this.redis.get(this.key(key));
+    if (!raw) return undefined;
+    const value = JSON.parse(raw) as CachedResponse;
+    // guarda só se a entrada lida é a da versão lida (uma gravação ou purge entre as duas leituras fica de fora)
+    if (version && entryVersion(value) === version) this.decoded.set(key, version, value, raw.length);
+    return value;
+  }
+
+  private async fetch(key: string): Promise<CachedResponse | undefined> {
     const raw = await this.redis.get(this.key(key));
     return raw ? (JSON.parse(raw) as CachedResponse) : undefined;
   }
@@ -167,8 +275,9 @@ export class RedisResponseCache implements ResponseCache {
     const command = (this.redis as unknown as Record<string, CacheSetCommand>)[SET_COMMAND]!;
     const ok = await command.call(
       this.redis,
-      1 + 2 * tags.length,
+      2 + 2 * tags.length,
       this.key(key),
+      this.versionKey(key),
       ...tags.map((t) => this.markKey(t)),
       ...tags.map((t) => this.tagKey(t)),
       serializeEntry(value),
@@ -176,6 +285,7 @@ export class RedisResponseCache implements ResponseCache {
       since == null ? '' : String(since),
       tags.length,
       TAG_TTL_SEC,
+      entryVersion(value),
     );
     return ok === 1;
   }
@@ -196,7 +306,8 @@ export class RedisResponseCache implements ResponseCache {
       const members = await this.redis.smembers(tk);
       for (let i = 0; i < members.length; i += PURGE_BATCH) {
         const batch = members.slice(i, i + PURGE_BATCH);
-        purged += await command.call(this.redis, batch.length, ...batch);
+        const keys = [...batch, ...batch.map((m) => this.versionKeyOfEntry(m))];
+        purged += await command.call(this.redis, keys.length, ...keys);
       }
       await this.redis.del(tk);
     }

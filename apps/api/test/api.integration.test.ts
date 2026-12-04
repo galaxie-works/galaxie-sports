@@ -588,6 +588,52 @@ describe('cache, ETag e change feed', () => {
     expect((await cache.get('k3'))?.purged).toBeUndefined();
   });
 
+  it('Valkey: cópia decodificada em memória só vale enquanto a versão não muda (#1847)', async () => {
+    let now = 1_000_000;
+    const cache = new RedisResponseCache(redis, `${keyPrefix}l1:`, { maxAgeMs: 1_000, now: () => now });
+    const other = new RedisResponseCache(redis, `${keyPrefix}l1:`); // outra cópia da API, mesmo Valkey
+    const entry = (body: string, swr = true) => ({
+      status: 200,
+      body,
+      etag: `"${body}"`,
+      tags: ['event:1'],
+      storedAt: Date.now(),
+      ...(swr ? { swr } : {}),
+    });
+    expect(await cache.set('k', entry('v1'), 60)).toBe(true);
+    const first = await cache.get('k');
+    expect(first?.body).toBe('v1');
+    // mesma versão: devolve a mesma cópia, sem decodificar de novo
+    expect(await cache.get('k')).toBe(first);
+    // outra cópia grava: a versão muda e a cópia velha cai
+    expect(await other.set('k', entry('v2'), 60)).toBe(true);
+    expect((await cache.get('k'))?.body).toBe('v2');
+    // purge de rota com swr: versão ganha o p, a cópia em memória não passa por fresca
+    const beforePurge = await cache.get('k');
+    expect(await other.purgeTags(['event:1'])).toBe(1);
+    expect(await redis.get(`${keyPrefix}l1:cver:k`)).toMatch(/^p/);
+    const purged = await cache.get('k');
+    expect(purged).not.toBe(beforePurge);
+    expect(purged).toMatchObject({ purged: true, body: 'v2' });
+    // sem swr o purge apaga entrada e versão
+    expect(await cache.set('n', entry('x', false), 60)).toBe(true);
+    expect((await cache.get('n'))?.body).toBe('x');
+    expect(await other.purgeTags(['event:1'])).toBe(1);
+    expect(await redis.exists(`${keyPrefix}l1:cver:n`)).toBe(0);
+    expect(await cache.get('n')).toBeUndefined();
+    // teto de idade: a versão antiga sem atualização (cópia da API anterior purgando) dura no máximo maxAgeMs
+    expect(await cache.set('a', entry('a1'), 60)).toBe(true);
+    const a = await cache.get('a');
+    await redis.set(
+      `${keyPrefix}l1:cache:a`,
+      JSON.stringify({ ...entry('a2'), storedAt: a!.storedAt }),
+      'KEEPTTL',
+    );
+    expect(await cache.get('a')).toBe(a);
+    now += 1_000;
+    expect((await cache.get('a'))?.body).toBe('a2');
+  });
+
   it('parâmetro de query desconhecido não fura o cache (chave pela query validada)', async () => {
     const url = '/v1/competitions?country=AR&locale=es-AR';
     expect((await get(url)).headers['x-galaxie-cache']).toBe('MISS');

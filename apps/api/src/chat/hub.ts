@@ -491,6 +491,8 @@ export class ChatHub {
   private async listenBatches(redis: Redis): Promise<void> {
     try {
       this.subscriber = redis.duplicate({
+        // conexão do SUBSCRIBE: sem juntar comandos (#1847)
+        enableAutoPipelining: false,
         enableOfflineQueue: true,
         maxRetriesPerRequest: null,
         commandTimeout: undefined,

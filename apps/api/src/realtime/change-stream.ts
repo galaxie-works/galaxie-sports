@@ -115,6 +115,8 @@ export class ChangeStream {
       // conexão dedicada ao SUBSCRIBE (no modo assinante ela não aceita outros comandos); sem o commandTimeout
       // da conexão principal: o SUBSCRIBE fica na fila enquanto o Valkey está fora e sai quando ele volta
       this.subscriber = redis.duplicate({
+        // conexão do SUBSCRIBE: sem juntar comandos (#1847)
+        enableAutoPipelining: false,
         enableOfflineQueue: true,
         maxRetriesPerRequest: null,
         commandTimeout: undefined,

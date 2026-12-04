@@ -74,6 +74,9 @@ const redis = process.env.REDIS_URL
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
       commandTimeout: redisCommandTimeoutMs,
+      // junta os comandos do mesmo ciclo numa escrita só no socket (#1847): no pico, uma escrita por comando
+      // (rate limit, versão do cache) custava ~10% da CPU da API. REDIS_AUTO_PIPELINING=off volta ao de antes
+      enableAutoPipelining: process.env.REDIS_AUTO_PIPELINING !== 'off',
     })
   : undefined;
 redis?.on('error', () => {}); // reconexão automática; falhas de cache/rate limit são registradas por requisição
