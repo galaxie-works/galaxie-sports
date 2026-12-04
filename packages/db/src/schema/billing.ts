@@ -134,6 +134,36 @@ export const tenantOverride = billing.table(
   ],
 );
 
+/**
+ * Liga avulsa somada à cobertura do tenant por contrato (#1763): fora dos pacotes de `config/catalog/coverage.yaml`, só
+ * a Galaxie concede (Enterprise). Mesmas regras de uma exceção: motivo, autor e validade; revogar deixa a linha.
+ */
+export const tenantCompetitionGrant = billing.table(
+  'tenant_competition_grant',
+  {
+    id: pkUuidV7(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Esporte da competição (`core.sport.slug`). */
+    sport: text('sport').notNull(),
+    /** Slug da competição (`core.competition.slug`, único no esporte). */
+    competitionSlug: text('competition_slug').notNull(),
+    reason: text('reason').notNull(),
+    /** Quem deu: `panel:<id do usuário>`, `cli:<comando>`. */
+    grantedBy: text('granted_by').notNull(),
+    validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('tenant_competition_grant_reason', sql`length(trim(${t.reason})) > 0`),
+    check('tenant_competition_grant_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
+    index('tenant_competition_grant_tenant_idx').on(t.tenantId, t.validUntil),
+  ],
+);
+
 // ─── organização, membros, domínios e ações da equipe (F2 #1136, docs 02 e 03 da plataforma) ─────────────────────
 
 /** Moeda em que a organização é faturada; `CAD` depois (doc 03). */

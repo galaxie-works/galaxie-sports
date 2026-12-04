@@ -52,7 +52,7 @@ const userId = async (email: string) =>
 function catalogWithLiveChatAvailable(): string {
   const src = join(process.cwd(), '..', '..', 'config', 'catalog');
   const dir = mkdtempSync(join(tmpdir(), 'galaxie-catalog-'));
-  for (const f of ['modules.yaml', 'plans.yaml', 'capacity.yaml', 'addons.yaml']) {
+  for (const f of ['modules.yaml', 'plans.yaml', 'capacity.yaml', 'addons.yaml', 'coverage.yaml']) {
     let text = readFileSync(join(src, f), 'utf8');
     if (f === 'modules.yaml') {
       const before = text;

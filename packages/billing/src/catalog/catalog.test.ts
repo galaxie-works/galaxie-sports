@@ -201,8 +201,8 @@ describe('consistência do catálogo', () => {
         s
           .replace('      where_to_watch.markets: 3', '      where_to_watch.markets: 0')
           .replace(
-            '    selfService: true\n\n  fan_experience',
-            '    selfService: true\n    tiers:\n      where_to_watch.markets: 2\n\n  fan_experience',
+            '    selfService: true\n    # futebol de 1 país',
+            '    selfService: true\n    tiers:\n      where_to_watch.markets: 2\n    # futebol de 1 país',
           ),
       ),
     );
@@ -242,7 +242,10 @@ describe('consistência do catálogo', () => {
   it('campo desconhecido em plans.yaml reprova', () => {
     const p = problemsOf(
       withFile('plans.yaml', (s) =>
-        s.replace('    selfService: true\n\n  fan_experience', '    selfservice: true\n\n  fan_experience'),
+        s.replace(
+          '    selfService: true\n    # futebol de 1 país',
+          '    selfservice: true\n    # futebol de 1 país',
+        ),
       ),
     );
     expect(p.some((x) => x.includes('plans.yaml'))).toBe(true);
