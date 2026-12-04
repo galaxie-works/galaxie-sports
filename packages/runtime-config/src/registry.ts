@@ -927,7 +927,8 @@ export const SETTINGS: readonly SettingDef[] = [
       api: 'restart',
     },
   ),
-  panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhook, 'restart'),
+  // #1706: aceita o novo e o antigo separados por vírgula na troca, como o da assinatura
+  panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhookList, 'restart'),
   // F4 #1638: segredo do endpoint da assinatura (POST /webhooks/stripe), separado do da Cosmos; na troca, o novo e o
   // antigo separados por vírgula
   panelSecret(
