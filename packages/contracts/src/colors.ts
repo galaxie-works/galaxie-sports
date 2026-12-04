@@ -10,24 +10,25 @@ export function teamGradient(primary: string): string {
 
 export const TeamColors = z
   .object({
-    primary: HexColor.meta({ description: 'Cor predominante do escudo.', example: '#006937' }),
+    primary: HexColor.meta({ description: 'Dominant color of the crest.', example: '#006937' }),
     secondary: HexColor.nullable().meta({
-      description: 'Segunda cor do escudo, com matiz distinto da primária; null quando não há.',
+      description:
+        'Second color of the crest, with a hue distinct from the primary; null when there is none.',
       example: null,
     }),
     monochrome: z.boolean().meta({
       description:
-        'Escudo preto/branco/cinza: `primary` é um cinza-escuro neutro (#3a3a3a) para o gradiente continuar legível.',
+        'Black/white/gray crest: `primary` is a neutral dark gray (#3a3a3a) so the gradient stays ' +
+        'readable.',
       example: false,
     }),
     gradient: z.string().meta({
-      description: 'CSS pronto para fundos: `linear-gradient(9deg, #000 0%, <primary> 100%)`.',
+      description: 'Ready-to-use CSS for backgrounds: `linear-gradient(9deg, #000 0%, <primary> 100%)`.',
       example: 'linear-gradient(9deg, #000 0%, #006937 100%)',
     }),
   })
   .meta({
     id: 'TeamColors',
-    description:
-      'Cores do time extraídas do escudo espelhado (sem chamada externa) e o gradiente sugerido para a identidade visual.',
+    description: 'Team colors extracted from the crest and the suggested gradient for the visual identity.',
   });
 export type TeamColors = z.infer<typeof TeamColors>;

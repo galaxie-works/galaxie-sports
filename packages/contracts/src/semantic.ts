@@ -20,8 +20,8 @@ export const ReviewQuery = LocaleQuery.extend({
     .optional()
     .meta({
       description:
-        'Status editorial mínimo aceito (draft < reviewed < approved). Só pode endurecer o piso do servidor ' +
-        '(`SEMANTIC_MIN_REVIEW_STATUS`, padrão approved); nunca afrouxar.',
+        "Minimum editorial status accepted (draft < reviewed < approved). Can only raise the server's " +
+        'minimum (default approved); never lower it.',
       example: 'approved',
     }),
 });
@@ -29,13 +29,13 @@ export type ReviewQuery = z.input<typeof ReviewQuery>;
 
 const ReviewStatusField = z
   .enum(REVIEW_STATUSES)
-  .meta({ description: 'Status editorial do item (draft, reviewed, approved).' });
+  .meta({ description: 'Editorial status of the item (draft, reviewed, approved).' });
 
 const TeamKey = z
   .string()
   .min(1)
   .max(120)
-  .meta({ description: 'UUID do participante (core) ou slug do perfil semântico.', example: 'palmeiras' });
+  .meta({ description: 'Participant UUID or semantic profile slug.', example: 'palmeiras' });
 
 // ─── referências ─────────────────────────────────────────────────────────────────────────────────
 
@@ -45,8 +45,8 @@ export const SemanticTeamRef = z
     participant_id: z
       .uuid()
       .nullable()
-      .meta({ description: 'core.participant.id quando o perfil já foi ligado a um time do provedor.' }),
-    name: z.string().meta({ description: 'Nome localizado (ou o curto).', example: 'Palmeiras' }),
+      .meta({ description: 'Participant ID once the profile has been linked to a team.' }),
+    name: z.string().meta({ description: 'Localized name (or the short one).', example: 'Palmeiras' }),
     country: z.string().meta({ example: 'BR' }),
     kind: z.enum(['club', 'national_team']),
   })
@@ -68,10 +68,15 @@ export const DERBY_SCOPES = ['city', 'state', 'national', 'continental', 'intern
 export const DerbySummary = z
   .object({
     slug: z.string().meta({ example: 'choque-rei' }),
-    name: z.string().meta({ description: 'Nome localizado.', example: 'Choque-Rei' }),
+    name: z.string().meta({ description: 'Localized name.', example: 'Choque-Rei' }),
     aliases: z.array(z.string()).meta({ example: ['San-Pal'] }),
     scope: z.enum(DERBY_SCOPES),
-    intensity: z.number().int().min(1).max(5).meta({ description: '1–5 (5 = maior rivalidade do país).' }),
+    intensity: z
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .meta({ description: "1–5 (5 = the country's biggest rivalry)." }),
     teams: z.array(SemanticTeamRef).length(2),
     review_status: ReviewStatusField,
   })
@@ -84,7 +89,7 @@ export const DerbiesQuery = ReviewQuery.extend({
     .max(20)
     .transform((v) => v.toUpperCase())
     .optional()
-    .meta({ description: 'País de um dos times (ISO2; Inglaterra = GB-ENG).', example: 'BR' }),
+    .meta({ description: 'Country of one of the teams (ISO2; England = GB-ENG).', example: 'BR' }),
   team: TeamKey.optional(),
 });
 export type DerbiesQuery = z.input<typeof DerbiesQuery>;
@@ -99,15 +104,15 @@ export const DerbySideScore = z.object({
 export const DerbyMatch = z
   .object({
     event_id: z.uuid(),
-    starts_at: z.string().meta({ description: 'ISO 8601 no fuso pedido (`tz`).' }),
+    starts_at: z.string().meta({ description: 'ISO 8601 in the requested time zone (`tz`).' }),
     competition: z.object({ id: z.uuid(), slug: z.string(), name: z.string() }).nullable(),
     home: DerbySideScore,
     away: DerbySideScore,
-    winner: z.string().nullable().meta({ description: 'Slug do vencedor; null = empate.' }),
+    winner: z.string().nullable().meta({ description: 'Winner slug; null = draw.' }),
     penalties: z
       .object({ home: z.number().int(), away: z.number().int() })
       .nullable()
-      .meta({ description: 'Disputa de pênaltis (não muda o resultado no retrospecto).' }),
+      .meta({ description: 'Penalty shootout (does not change the result in the head-to-head record).' }),
   })
   .meta({ id: 'DerbyMatch' });
 export type DerbyMatch = z.infer<typeof DerbyMatch>;
@@ -116,18 +121,18 @@ export const DerbyRetrospect = z
   .object({
     available: z
       .boolean()
-      .meta({ description: 'false quando os dois times ainda não estão ligados a participantes do core.' }),
-    source: z.literal('core').meta({ description: 'Calculado dos eventos encerrados em core.event.' }),
+      .meta({ description: 'false when the two teams are not yet linked to participants in our database.' }),
+    source: z.literal('core').meta({ description: 'Computed from finished events in our database.' }),
     scope: z.literal('database').meta({
       description:
-        'Recorte: só os jogos que estão na base Galaxie (cobertura do fornecedor, em geral os últimos anos). ' +
-        'Não é o histórico geral do confronto; esse vem em `all_time`.',
+        'Scope: only matches in the Galaxie database (usually the last few years). This is not the ' +
+        'overall head-to-head history; that comes in `all_time`.',
     }),
     since: z
       .number()
       .int()
       .nullable()
-      .meta({ description: 'Ano do primeiro jogo do recorte; null sem jogos.', example: 2013 }),
+      .meta({ description: 'Year of the first match in scope; null without matches.', example: 2013 }),
     matches: z.number().int(),
     draws: z.number().int(),
     teams: z.array(
@@ -139,10 +144,8 @@ export const DerbyRetrospect = z
     ),
     biggest_wins: z
       .array(DerbyMatch)
-      .meta({ description: 'Até 3 maiores goleadas (maior saldo; desempate: mais gols, mais recente).' }),
-    last_5: z
-      .array(DerbyMatch)
-      .meta({ description: 'Últimos 5 confrontos, do mais recente ao mais antigo.' }),
+      .meta({ description: 'Up to 3 biggest wins (largest margin; tiebreak: more goals, most recent).' }),
+    last_5: z.array(DerbyMatch).meta({ description: 'Last 5 meetings, most recent first.' }),
     first_match_at: z.string().nullable(),
     last_match_at: z.string().nullable(),
   })
@@ -157,23 +160,27 @@ export const DerbyAllTime = z
       z.object({
         slug: z.string(),
         wins: z.number().int(),
-        goals: z.number().int().nullable().meta({ description: 'null quando a fonte não publica os gols.' }),
+        goals: z
+          .number()
+          .int()
+          .nullable()
+          .meta({ description: 'null when the source does not publish goals.' }),
       }),
     ),
-    basis: z
-      .enum(['all', 'official'])
-      .meta({ description: '`all` = todos os jogos (inclui amistosos); `official` = só jogos oficiais.' }),
+    basis: z.enum(['all', 'official']).meta({
+      description: '`all` = all matches (including friendlies); `official` = official matches only.',
+    }),
     as_of: z.iso
       .date()
-      .meta({ description: 'Data de referência dos números (último jogo contado pela fonte).' }),
+      .meta({ description: 'Reference date for the figures (last match counted by the source).' }),
     sources: z.array(z.string()).min(1),
     review_status: ReviewStatusField,
   })
   .meta({
     id: 'DerbyAllTime',
     description:
-      'Retrospecto histórico geral, curado de fontes públicas e revisado na base semântica. Não é ' +
-      'calculado dos jogos da base: para isso, veja `retrospect`.',
+      'Overall head-to-head record, curated from public sources and reviewed in the semantic database. ' +
+      "Not computed from the database's matches: for that, see `retrospect`.",
   });
 export type DerbyAllTime = z.infer<typeof DerbyAllTime>;
 
@@ -192,12 +199,14 @@ export const DerbyUpcomingEvent = z
 /** Locale dos textos livres servidos (docs/06 §3.3). */
 const TextLocaleField = z.string().meta({
   description:
-    'Locale de onde vieram os textos livres (identity, mascote, torcida, cores; origin e trivia no clássico): o pedido, o idioma (es-AR → es) ou o original da base quando ainda não há tradução publicada para o mercado.',
+    'Locale the free texts came from (identity, mascot, fans, colors; origin and trivia for derbies): ' +
+    'the requested one, the language (es-AR → es), or the database original when no translation has ' +
+    'been published for the market yet.',
   example: 'es',
 });
 
 export const Derby = DerbySummary.extend({
-  labels: z.record(z.string(), z.string()).meta({ description: 'Nome por mercado.' }),
+  labels: z.record(z.string(), z.string()).meta({ description: 'Name per market.' }),
   first_match: z.iso.date().nullable(),
   origin: z.string().nullable(),
   trivia: z.array(z.string()),
@@ -206,7 +215,8 @@ export const Derby = DerbySummary.extend({
   next_event: DerbyUpcomingEvent.nullable(),
   all_time: DerbyAllTime.nullable().meta({
     description:
-      'Histórico geral curado; null quando não há número confiável ou está abaixo do status pedido.',
+      'Curated overall record; null when there is no reliable figure or it is below the requested ' +
+      'status.',
   }),
   retrospect: DerbyRetrospect,
 }).meta({ id: 'Derby' });
@@ -221,7 +231,7 @@ export const DerbyParams = z.object({
 });
 
 export const UpcomingDerbiesQuery = ReviewQuery.extend({
-  days: z.coerce.number().int().min(1).max(30).default(7).meta({ description: 'Janela em dias (1–30).' }),
+  days: z.coerce.number().int().min(1).max(30).default(7).meta({ description: 'Window in days (1–30).' }),
   country: DerbiesQuery.shape.country,
 });
 export type UpcomingDerbiesQuery = z.input<typeof UpcomingDerbiesQuery>;
@@ -241,7 +251,7 @@ export const TeamRival = z
     team: SemanticTeamRef,
     derby: DerbyRef.nullable(),
     intensity: z.number().int().min(1).max(5).nullable(),
-    mutual: z.boolean().meta({ description: 'Os dois times se listam como rivais.' }),
+    mutual: z.boolean().meta({ description: 'Both teams list each other as rivals.' }),
   })
   .meta({ id: 'TeamRival' });
 export type TeamRival = z.infer<typeof TeamRival>;
@@ -252,7 +262,7 @@ export const TeamSemantic = z
     participant_id: z.uuid().nullable(),
     kind: z.enum(['club', 'national_team']),
     country: z.string().meta({ example: 'BR' }),
-    name: z.string().meta({ description: 'Nome localizado.', example: 'Palmeiras' }),
+    name: z.string().meta({ description: 'Localized name.', example: 'Palmeiras' }),
     official_name: z.string(),
     short_name: z.string(),
     abbreviation: z.string().nullable(),
@@ -263,7 +273,7 @@ export const TeamSemantic = z
     colors: z.array(z.string()),
     nicknames: z
       .array(z.string())
-      .meta({ description: 'Apelidos preferidos no mercado primeiro.', example: ['Verdão'] }),
+      .meta({ description: 'Preferred nicknames in the market first.', example: ['Verdão'] }),
     mascot: z.string().nullable(),
     fans: z.object({ demonym: z.string().nullable(), group_nicknames: z.array(z.string()) }),
     rallying_cries: z.array(z.string()).meta({ example: ['Avanti, Palestra!'] }),
@@ -282,11 +292,11 @@ export const TeamSemantic = z
     text_locale: TextLocaleField,
     copy_hints: z
       .object({
-        locale: z.string().nullable().meta({ description: 'Locale de onde vieram as dicas (com fallback).' }),
+        locale: z.string().nullable().meta({ description: 'Locale the tips came from (with fallback).' }),
         cheer: z.array(z.string()),
         nicknames: z.array(z.string()),
       })
-      .meta({ description: 'Sugestões de microcopy para o mercado pedido (tom torcedor, sem ofensa).' }),
+      .meta({ description: 'Microcopy suggestions for the requested market (fan tone, never offensive).' }),
     world_cup_titles: z.number().int().nullable(),
     sources: z.array(z.string()),
     review_status: ReviewStatusField,
@@ -320,7 +330,7 @@ export const GlossaryTerm = z
     requires: z
       .enum(['declared_rival', 'declared_affinity'])
       .nullable()
-      .meta({ description: 'Restrição do copy_permission (docs/06 §4.2).' }),
+      .meta({ description: 'copy_permission restriction.' }),
     note: z.string().nullable(),
     sources: z.array(z.string()),
     review_status: ReviewStatusField,
@@ -330,11 +340,10 @@ export type GlossaryTerm = z.infer<typeof GlossaryTerm>;
 
 export const Glossary = z
   .object({
-    locale: z.string().meta({ description: 'Locale pedido.', example: 'es-AR' }),
-    source_locale: z
-      .string()
-      .nullable()
-      .meta({ description: 'Locale de onde vieram os termos (difere do pedido quando houve fallback).' }),
+    locale: z.string().meta({ description: 'Requested locale.', example: 'es-AR' }),
+    source_locale: z.string().nullable().meta({
+      description: 'Locale the terms came from (differs from the requested one when there was a fallback).',
+    }),
     data: z.array(GlossaryTerm),
   })
   .meta({ id: 'Glossary' });
@@ -354,22 +363,24 @@ export const CopyQuery = ReviewQuery.extend({
     .min(1)
     .max(4)
     .default(2)
-    .meta({ description: '1 informativo · 2 próximo · 3 torcedor · 4 alta energia (teto pedido).' }),
+    .meta({ description: '1 informative · 2 friendly · 3 fan · 4 high energy (requested ceiling).' }),
   affinity_type: z.enum(AFFINITY_TYPES).optional(),
   affinity_source: z
     .enum(AFFINITY_SOURCES)
     .optional()
-    .meta({ description: 'explicit = declarada pelo usuário; inferred = deduzida (só copy informativa).' }),
+    .meta({ description: 'explicit = declared by the user; inferred = deduced (informative copy only).' }),
   momentum: z.enum(MOMENTUM_VALUES).optional(),
   context: z.enum(COMPETITION_CONTEXTS).optional(),
-  team: TeamKey.optional().meta({ description: 'Time citado (UUID ou slug): preenche {team} e {nickname}.' }),
-  rival: TeamKey.optional().meta({ description: 'Rival citado (UUID ou slug): preenche {rival}.' }),
-  minutes: z.coerce.number().int().min(0).max(10_000).optional().meta({ description: 'Preenche {minutes}.' }),
+  team: TeamKey.optional().meta({
+    description: 'Team mentioned (UUID or slug): fills {team} and {nickname}.',
+  }),
+  rival: TeamKey.optional().meta({ description: 'Rival mentioned (UUID or slug): fills {rival}.' }),
+  minutes: z.coerce.number().int().min(0).max(10_000).optional().meta({ description: 'Fills {minutes}.' }),
   variant: z
     .string()
     .max(80)
     .optional()
-    .meta({ description: 'Semente opaca para variar entre templates equivalentes (nunca dado pessoal).' }),
+    .meta({ description: 'Opaque seed to vary between equivalent templates (never personal data).' }),
 });
 export type CopyQuery = z.input<typeof CopyQuery>;
 
@@ -377,7 +388,7 @@ export const CopyPermission = z
   .object({
     allowed_intents: z.array(z.enum(COPY_INTENTS)),
     max_tone: z.number().int().min(1).max(4),
-    rule: z.string().meta({ description: 'Regra aplicada (pt-BR).' }),
+    rule: z.string().meta({ description: 'Rule applied (pt-BR text).' }),
   })
   .meta({ id: 'CopyPermission' });
 
@@ -392,16 +403,16 @@ export const CopySuggestion = z
         text: z
           .string()
           .nullable()
-          .meta({ description: 'Texto pronto quando `team`/`rival`/`minutes` cobrem os placeholders.' }),
-        intent: z.enum(COPY_INTENTS).meta({ description: 'Intenção usada (pode cair para inform).' }),
-        tone: z.number().int().min(1).max(4).meta({ description: 'Tom do template escolhido.' }),
+          .meta({ description: 'Ready-made text when `team`/`rival`/`minutes` cover the placeholders.' }),
+        intent: z.enum(COPY_INTENTS).meta({ description: 'Intent used (may fall back to inform).' }),
+        tone: z.number().int().min(1).max(4).meta({ description: 'Tone of the chosen template.' }),
         max_tone: z.number().int().min(1).max(4),
-        downgraded: z.boolean().meta({ description: 'Intenção ou tom rebaixados pelo copy_permission.' }),
+        downgraded: z.boolean().meta({ description: 'Intent or tone lowered by copy_permission.' }),
         confidence: z.enum(['HIGH', 'MEDIUM', 'EXPERIMENTAL']),
         review_status: ReviewStatusField,
       })
       .nullable()
-      .meta({ description: 'null quando nenhum template do mercado atende ao pedido.' }),
+      .meta({ description: 'null when no template in the market matches the request.' }),
   })
   .meta({ id: 'CopySuggestion' });
 export type CopySuggestion = z.infer<typeof CopySuggestion>;

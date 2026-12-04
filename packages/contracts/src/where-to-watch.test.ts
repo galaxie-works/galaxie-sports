@@ -204,7 +204,7 @@ describe('contrato do onde assistir com a grade (availability)', () => {
     expect(doc.components?.schemas?.Platform).toMatchObject({
       properties: { kind: { enum: ['pay_tv_operator', 'vmvpd', 'telco_bundle', 'streaming'] } },
     });
-    expect(doc.paths?.['/v1/platforms']?.get?.tags).toEqual(['Onde assistir']);
+    expect(doc.paths?.['/v1/platforms']?.get?.tags).toEqual(['Where to watch']);
     expect(doc.paths?.['/v1/platforms/{id}/lineup']?.get?.responses).toHaveProperty('404');
   });
 });

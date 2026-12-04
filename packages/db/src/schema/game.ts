@@ -555,6 +555,8 @@ export const gameStepGrant = game.table(
       foreignColumns: [gameRuleVersion.tenantId, gameRuleVersion.programCountry, gameRuleVersion.version],
     }).onDelete('cascade'),
     index('step_grant_recent_idx').on(t.tenantId, t.programCountry, t.profileId, t.grantedAt),
+    // contagem por Degrau da curadoria do Catálogo e trava com o motor (#1719)
+    index('step_grant_achievement_step_idx').on(t.achievementId, t.step),
     check('step_grant_step', sql`${t.step} between 1 and 5`),
     check('step_grant_source_len', sql`length(${t.sourceEvent}) between 1 and 200`),
   ],
