@@ -119,15 +119,24 @@ describe('teamGroupTables (MLB, #1762)', () => {
     expect(r.tables[1]!.rows[0]!.group).toBe('American League East');
   });
 
-  it('expressão que não casa (time renomeado) ou casa com dois: fica a tabela única, com o motivo', () => {
+  it('time renomeado (com campanha) ou expressão que casa com dois: fica a tabela única, com o motivo', () => {
     const renamed = new Map(names).set('D', 'Detroit Motors');
     expect(teamGroupTables(tables(), renamed, groups)).toEqual({
-      reason: 'American League: \\btigers$ casa com 0 times',
+      reason: 'times fora de team_groups: Detroit Motors',
     });
     const loose = [{ group: 'AL', teams: [/sox$/i, /\byankees$/i] }];
     expect(teamGroupTables(tables(), names, loose)).toMatchObject({
       reason: expect.stringMatching(/casa com 2 times/),
     });
+  });
+
+  it('abertura da temporada: time que ainda não jogou fica de fora, os grupos saem com os que jogaram', () => {
+    const r = teamGroupTables(winPctTables([game('A', 'B', 3, 2, 1)]), names, groups);
+    if (!('tables' in r)) throw new Error(r.reason);
+    expect(r.tables.map((t) => [t.group, t.rows.map((x) => x.teamId)])).toEqual([
+      ['American League', ['A', 'B']],
+      ['American League East', ['A', 'B']],
+    ]);
   });
 
   it('time com campanha fora dos grupos: fica a tabela única', () => {

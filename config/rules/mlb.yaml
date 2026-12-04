@@ -10,8 +10,9 @@
 # Desempate: confronto direto, campanha na divisão... (regra oficial da MLB, sem jogo extra desde 2022); o motor
 # não tem esses critérios, então fica só o sorteio, que ele trata como empate sem resolver.
 # Jogo entre ligas: cada lado na sua tabela, com o adversário de fora (cross_group_matches).
-# Times pelo apelido, que não se repete na MLB (cada expressão tem de casar com exatamente um time da temporada;
-# senão o recálculo grava a tabela única e avisa). A seleção do All-Star (poucos jogos) fica de fora.
+# Times pelo apelido, que não se repete na MLB (expressão que casa com dois times, ou time com mais de 3 jogos
+# fora dos grupos, faz o recálculo gravar a tabela única e avisar). Quem ainda não jogou e a seleção do All-Star
+# ficam de fora.
 # A CONFERIR: regulamento oficial da MLB de 2026 e os nomes dos times na api-sports. Revise a cada temporada.
 slug: mlb
 name: MLB

@@ -1139,11 +1139,11 @@ describe('beisebol com ligas e divisões pelo nome dos times (team_groups, #1762
     ]);
     expect(rows.every((r) => r.played === 2)).toBe(true);
 
-    // time renomeado: a expressão não casa, fica a tabela única e os grupos saem
-    await db.update(participant).set({ name: 'Detroit Motors' }).where(eq(participant.id, det!));
+    // nome que casa com duas expressões: fica a tabela única e os grupos saem
+    await db.update(participant).set({ name: 'Detroit Red Sox' }).where(eq(participant.id, det!));
     const single = await recomputeSeasonStandings(db, s.seasonId, { publish: false, rulesDir: dir });
     expect(single).toMatchObject({ outcome: 'written', rows: 4 });
-    expect(single.skipped?.[0]?.reason).toMatch(/tigers\$ casa com 0 times/);
+    expect(single.skipped?.[0]?.reason).toMatch(/red sox\$ casa com 2 times/);
     expect([...new Set((await tableOf(s.seasonId)).map((r) => r.group))]).toEqual(['']);
   });
 });

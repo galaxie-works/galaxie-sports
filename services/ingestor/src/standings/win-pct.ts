@@ -123,9 +123,10 @@ const STRAY_MAX_PLAYED = 3;
 
 /**
  * Tabelas pelos grupos do regulamento (`team_groups`, MLB: ligas e divisões, #1762): cada time leva a sua
- * campanha inteira (todos os jogos, também contra os de fora do grupo) para cada grupo em que está. Só vale se
- * cada expressão casa com exatamente um time e todo time com campanha de verdade está em algum grupo; senão,
- * devolve o motivo e o recálculo fica com a tabela única.
+ * campanha inteira (todos os jogos, também contra os de fora do grupo) para cada grupo em que está. Expressão
+ * sem time é time que ainda não jogou (fica de fora). Só vale se nenhuma expressão casa com dois times e todo
+ * time com campanha de verdade está em algum grupo; senão, devolve o motivo e o recálculo fica com a tabela
+ * única.
  */
 export function teamGroupTables(
   tables: readonly StandingsTable[],
@@ -144,6 +145,9 @@ export function teamGroupTables(
     const ids: string[] = [];
     for (const re of g.teams) {
       const hits = [...rows.keys()].filter((id) => re.test(names.get(id) ?? ''));
+      // time que ainda não jogou (abertura da temporada) fica de fora até estrear; o time renomeado, que joga
+      // com outro nome, cai em "fora de team_groups" quando passar de STRAY_MAX_PLAYED jogos
+      if (!hits.length) continue;
       if (hits.length !== 1)
         return {
           reason: `${g.group}: ${re.source} casa com ${hits.length} times${hits.length ? ` (${hits.map((id) => names.get(id)).join(', ')})` : ''}`,
@@ -152,6 +156,7 @@ export function teamGroupTables(
     }
     if (new Set(ids).size !== ids.length) return { reason: `${g.group}: o mesmo time em duas expressões` };
     for (const id of ids) grouped.add(id);
+    if (!ids.length) continue;
     out.push({
       group: g.group,
       rows: ranked(ids.map((id) => ({ ...rows.get(id)!, group: g.group, form: [...rows.get(id)!.form] }))),

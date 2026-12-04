@@ -30,7 +30,7 @@ import {
   type StandingsTable,
   type TeamGroup,
 } from '@galaxie/rules';
-import { loadCompetitionRules } from '@galaxie/rules/config';
+import { hasCompetitionRules, loadCompetitionRules } from '@galaxie/rules/config';
 import { loadSeasonResults, writeComputedStandings } from '@galaxie/rules/db';
 import { computeTablesByRule, crossGroupTables, type TableRow } from './phases.js';
 import {
@@ -190,14 +190,17 @@ export async function recomputeSeasonStandings(
     // super-rodada que o fornecedor não divide, então não dá para montar a tabela
     if (info.type !== 'league' || !/^[A-Z]{2}$/.test(info.countryCode ?? '')) return report('no_groups');
     // ligas e divisões pelo nome dos times (`team_groups`, MLB); sem regulamento próprio, a tabela única
-    let teamGroups: readonly TeamGroup[];
+    // só o regulamento próprio: o genérico é do futebol
+    let teamGroups: readonly TeamGroup[] = [];
     try {
-      const rules = await loadCompetitionRules(info.slug, {
-        season: info.year,
-        fallbackToDefault: true,
-        ...(options.rulesDir ? { dir: options.rulesDir } : {}),
-      });
-      teamGroups = rules.teamGroups ?? [];
+      if (hasCompetitionRules(info.slug, ...(options.rulesDir ? [options.rulesDir] : [])))
+        teamGroups =
+          (
+            await loadCompetitionRules(info.slug, {
+              season: info.year,
+              ...(options.rulesDir ? { dir: options.rulesDir } : {}),
+            })
+          ).teamGroups ?? [];
     } catch (err) {
       return report('rules_error', { detail: err instanceof Error ? err.message : String(err) });
     }
@@ -663,10 +666,10 @@ async function dropStaleComputedRows(
 }
 
 /**
- * Beisebol: tabela única por aproveitamento com os jogos da fase regular (sem fase ou fase de tabela; os
- * playoffs ficam de fora). Fica fora do #880: a calculada é uma tabela única, e a do fornecedor vem por liga
- * e divisão, então a do fornecedor mais nova que o último resultado continua prevalecendo (gravar a calculada
- * por cima criaria uma tabela paralela de 30 times ao lado das divisões).
+ * Beisebol: tabela por aproveitamento com os jogos da fase regular (sem fase ou fase de tabela; os playoffs
+ * ficam de fora). Tabela única, ou as ligas e divisões do regulamento (`team_groups`, MLB, #1762). Fica fora do
+ * #880: a do fornecedor mais nova que o último resultado continua prevalecendo. As calculadas que este
+ * recálculo não regravou saem (troca entre a tabela única e os grupos).
  */
 async function recomputeWinPct(
   db: Database,
