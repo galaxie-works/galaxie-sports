@@ -17,6 +17,8 @@ export interface EventFilters {
   /** Restrição de esportes do plano do tenant. */
   sports?: string[] | null;
   competition?: string | undefined;
+  /** Competições da cobertura do tenant (#1763, `competitionScope`); null/ausente = todas. */
+  competitions?: string[] | null;
   team?: string | undefined;
   country?: string | undefined;
   status?: EventStatus[] | undefined;
@@ -53,6 +55,11 @@ export function competitionCond(idOrSlug: string): SQL {
     : sql`${event.competitionId} in (select c.id from ${competition} c where c.slug = ${idOrSlug})`;
 }
 
+/** Eventos das competições da cobertura (#1763): um parâmetro só (array), nunca uma lista de ids no SQL. */
+export function competitionsCond(ids: readonly string[]): SQL {
+  return sql`${event.competitionId} = any(${ids as string[]}::uuid[])`;
+}
+
 export function filterConds(f: EventFilters): SQL[] {
   const conds: SQL[] = [];
   if (f.start) conds.push(gte(event.startsAt, f.start));
@@ -60,6 +67,7 @@ export function filterConds(f: EventFilters): SQL[] {
   if (f.sport) conds.push(eq(event.sport, f.sport));
   if (f.sports?.length) conds.push(inArray(event.sport, f.sports));
   if (f.competition) conds.push(competitionCond(f.competition));
+  if (f.competitions) conds.push(competitionsCond(f.competitions));
   if (f.team)
     conds.push(
       sql`exists (select 1 from core.event_participant ep where ep.event_id = ${event.id} and ep.participant_id = ${f.team}::uuid)`,

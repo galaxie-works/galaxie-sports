@@ -20,7 +20,7 @@ export const errorResponses = (
       'Missing or invalid key (INVALID_KEY), or account without access due to its status ' +
       '(TENANT_PENDING_REVIEW, TENANT_REJECTED, TRIAL_EXPIRED with upgrade_url, TENANT_CANCELLED)',
     402: 'Subscription suspended (SUBSCRIPTION_SUSPENDED, with upgrade_url)',
-    403: 'Resource not in your plan (MODULE_NOT_IN_PLAN / MARKET_NOT_IN_PLAN)',
+    403: 'Resource not in your plan (MODULE_NOT_IN_PLAN / MARKET_NOT_IN_PLAN / COMPETITION_NOT_IN_PLAN)',
     404: 'Entity not found (NOT_FOUND)',
     429: 'Account rate limit reached (RATE_LIMITED) or daily quota exhausted (QUOTA_EXCEEDED)',
     503: 'Service degraded (DEGRADED) or under maintenance (MAINTENANCE)',

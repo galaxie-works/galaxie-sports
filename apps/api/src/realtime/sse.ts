@@ -1,3 +1,4 @@
+import { coveredSetFor } from '../data-coverage/scope.js';
 import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
@@ -208,6 +209,8 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
         for (const s of q.sports) assertSport(ctx, s);
       };
       assertAccess(tenant);
+      // cobertura por pacotes (#1763): mudança de competição fora do recorte não sai
+      let covered = await coveredSetFor(app, tenant);
 
       const header = request.headers['last-event-id'];
       const headerId = Array.isArray(header) ? header[0] : header;
@@ -309,7 +312,7 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
       let replaying = true;
       const backlog: RealtimeChange[] = [];
       const deliver = (change: RealtimeChange) => {
-        const scoped = scopeChange(change, filter, tenant);
+        const scoped = scopeChange(change, filter, tenant, covered);
         if (!scoped) return;
         if (replaying) backlog.push(scoped);
         else conn.send(scoped);
@@ -327,7 +330,10 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
         try {
           const ctx = await request.reauthenticate(maxAgeMs);
           assertAccess(ctx);
-          if (ctx.tenantId === tenant.tenantId) tenant = ctx;
+          if (ctx.tenantId === tenant.tenantId) {
+            tenant = ctx;
+            covered = await coveredSetFor(app, ctx);
+          }
         } catch (err) {
           if (!(err instanceof ProblemError) || err.status >= 500 || err.status === 429) return;
           request.log.info({ tenant: tenant.slug, code: err.code }, 'SSE: acesso revogado, encerrando');
@@ -361,7 +367,7 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
         let truncated: 'max_replay' | 'retention' | null = null;
         if (lastEventId != null) {
           const r = await replay(deps.db, lastEventId, filter, maxReplay, (c) => {
-            const scoped = scopeChange(c, filter, tenant);
+            const scoped = scopeChange(c, filter, tenant, covered);
             if (scoped) conn.send(scoped);
           });
           truncated = r.truncated;

@@ -5,6 +5,7 @@ import { cacheControl } from './policy.js';
 import type { CachedResponse, ResponseCache } from './store.js';
 import { ProblemError } from '../errors.js';
 import { validatedInput } from '../util.js';
+import { coverageVary } from '../data-coverage/scope.js';
 
 export interface Loaded {
   body: unknown;
@@ -128,6 +129,10 @@ export function matchesEtag(header: string | undefined, etag: string): boolean {
  * que não valida a query cai na query bruta (nunca junta respostas diferentes numa chave só).
  */
 export function cacheKeyFor(request: FastifyRequest, vary: string[] = []): string {
+  // cobertura por pacotes (#1763): quem tem recorte ganha a combinação de pacotes e países na chave (nunca a lista de
+  // ligas). Quem vê tudo fica com a chave de sempre
+  const cov = coverageVary(request);
+  if (cov) vary = [...vary, cov];
   const [path] = request.url.split('?');
   const parsed = validatedInput(request.query);
   const query = Object.entries((parsed ?? request.query ?? {}) as Record<string, unknown>)
