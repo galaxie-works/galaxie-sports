@@ -1,6 +1,6 @@
 {
-  "id": "88e5046e-9e09-4d74-a5f0-413f4a62add6",
-  "prevId": "f1baaff8-a833-4310-925d-af777c41d3b5",
+  "id": "1ea0538a-421c-4b86-9832-0bf9ddc1d501",
+  "prevId": "eba74729-76b7-416f-afc6-e564f3bbede3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23057,6 +23057,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "profile_age_proof_idx": {
+          "name": "profile_age_proof_idx",
+          "columns": [
+            {
+              "expression": "age_proof_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"fan\".\"profile\".\"age_proof_requested_at\" is not null and \"fan\".\"profile\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -24370,6 +24392,28 @@
           "method": "btree",
           "with": {}
         },
+        "moderation_case_target_profile_idx": {
+          "name": "moderation_case_target_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"engage\".\"moderation_case\".\"target_profile_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "moderation_case_purge_idx": {
           "name": "moderation_case_purge_idx",
           "columns": [
@@ -25315,6 +25359,74 @@
       },
       "isRLSEnabled": false
     },
+    "chat.cosmos_summary": {
+      "name": "cosmos_summary",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facts_hash": {
+          "name": "facts_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cosmos_summary_tenant_id_tenant_id_fk": {
+          "name": "cosmos_summary_tenant_id_tenant_id_fk",
+          "tableFrom": "cosmos_summary",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cosmos_summary_pkey": {
+          "name": "cosmos_summary_pkey",
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "source_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "chat.game_message": {
       "name": "game_message",
       "schema": "chat",
@@ -26053,6 +26165,12 @@
           "notNull": true,
           "default": false
         },
+        "cosmos_host": {
+          "name": "cosmos_host",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -26130,6 +26248,184 @@
         "room_slow_mode": {
           "name": "room_slow_mode",
           "value": "\"chat\".\"room\".\"slow_mode_seconds\" is null or \"chat\".\"room\".\"slow_mode_seconds\" between 0 and 600"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "chat.room_highlight": {
+      "name": "room_highlight",
+      "schema": "chat",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host_label": {
+          "name": "host_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minute": {
+          "name": "minute",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_by": {
+          "name": "posted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cosmos_key": {
+          "name": "cosmos_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "room_highlight_event_idx": {
+          "name": "room_highlight_event_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"chat\".\"room_highlight\".\"removed_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "room_highlight_cosmos_uq": {
+          "name": "room_highlight_cosmos_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cosmos_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"chat\".\"room_highlight\".\"cosmos_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "room_highlight_tenant_id_tenant_id_fk": {
+          "name": "room_highlight_tenant_id_tenant_id_fk",
+          "tableFrom": "room_highlight",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "room_highlight_pkey": {
+          "name": "room_highlight_pkey",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "room_highlight_body_len": {
+          "name": "room_highlight_body_len",
+          "value": "length(\"chat\".\"room_highlight\".\"body\") between 1 and 280"
+        },
+        "room_highlight_label_len": {
+          "name": "room_highlight_label_len",
+          "value": "length(\"chat\".\"room_highlight\".\"host_label\") between 1 and 40"
+        },
+        "room_highlight_minute": {
+          "name": "room_highlight_minute",
+          "value": "\"chat\".\"room_highlight\".\"minute\" is null or \"chat\".\"room_highlight\".\"minute\" between 0 and 200"
+        },
+        "room_highlight_removed": {
+          "name": "room_highlight_removed",
+          "value": "(\"chat\".\"room_highlight\".\"removed_at\" is null) = (\"chat\".\"room_highlight\".\"removed_by\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -26533,6 +26829,12 @@
         },
         "auto_polls": {
           "name": "auto_polls",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cosmos_host": {
+          "name": "cosmos_host",
           "type": "boolean",
           "primaryKey": false,
           "notNull": false

@@ -63,7 +63,8 @@ export function reviewUserPrompt(item: SuggestionItem): string {
   lines.push(
     '',
     'Comentário do admin:',
-    wrapUntrusted(`comentário de ${item.suggestedBy ?? 'admin'}`, item.suggestion.comment, 2_000),
+    // sem o e-mail de quem sugeriu: o modelo não recebe dado pessoal (#1854)
+    wrapUntrusted('comentário do admin', item.suggestion.comment, 2_000),
     '',
     item.suggestion.fields
       ? `Edição proposta (valores novos por campo, JSON):\n${wrapUntrusted('edição proposta', json(item.suggestion.fields), 20_000)}`

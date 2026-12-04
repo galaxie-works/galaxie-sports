@@ -16,7 +16,7 @@ import type { Database } from '@galaxie/db/client';
 import { organization, price, type CapacityTier, type SubscriptionInterval } from '@galaxie/db/schema';
 import type { Catalog } from '../catalog/catalog.js';
 import { ensureStripePrice, liveSubscriptionOf, loadActivePrices } from './checkout.js';
-import { buildQuote, type Quote } from './quote.js';
+import { buildQuote, pickPrice, QuoteError, type Quote } from './quote.js';
 import {
   getSubscription,
   StripeApiError,
@@ -26,7 +26,7 @@ import {
 } from './stripe.js';
 
 export type SubscriptionChangeErrorCode =
-  'no_subscription' | 'other_brand' | 'unchanged' | 'not_paying' | 'payment_failed';
+  'no_subscription' | 'other_brand' | 'unchanged' | 'not_paying' | 'payment_failed' | 'coverage_pending';
 
 export class SubscriptionChangeError extends Error {
   constructor(
@@ -202,21 +202,70 @@ async function planChange(
     options.productName ??
     ((l) => (l.kind === 'plan' ? (catalog.plans[l.key]?.name ?? l.key) : `Capacidade ${l.key}`));
   const next: { kind: 'plan' | 'capacity'; stripePriceId: string }[] = [];
-  for (const line of quote.lines)
+  for (const line of quote.lines) {
+    if (line.kind === 'addon') continue;
     next.push({
       kind: line.kind,
       stripePriceId: await ensureStripePrice(db, secretKey, line.price, name(line), options.fetchImpl),
     });
+  }
   const items = subscriptionChangeItems(current, next);
+  // pacotes de cobertura (#1763) ficam na troca; mudando o ciclo, vão para o preço do pacote no ciclo novo (os itens
+  // de uma assinatura têm o mesmo ciclo)
+  const addonSwap = new Map<string, string>();
+  const addonIds = current
+    .filter((c) => !c.kind && c.interval !== input.interval)
+    .map((c) => c.stripePriceId);
+  if (addonIds.length) {
+    const rows = await db
+      .select({ stripePriceId: price.stripePriceId, itemKind: price.itemKind, itemKey: price.itemKey })
+      .from(price)
+      .where(inArray(price.stripePriceId, addonIds));
+    const active = await loadActivePrices(db);
+    let n = new Set([...items.keys()].map((k) => k.match(/^items\[(\d+)\]/)?.[1])).size;
+    for (const r of rows) {
+      if (r.itemKind !== 'addon') continue;
+      const target = pickPrice(active, 'addon', r.itemKey, {
+        market: org?.country ?? 'ZZ',
+        currency: sub.currency as Quote['currency'],
+        interval: input.interval,
+      });
+      if (!target || target.amountMinor <= 0)
+        throw new QuoteError('no_price', `Sem preço do pacote ${r.itemKey} no ciclo ${input.interval}.`);
+      const priceId = await ensureStripePrice(
+        db,
+        secretKey,
+        target,
+        `Cobertura ${r.itemKey.replace(/^coverage\./, '')}`,
+        options.fetchImpl,
+      );
+      addonSwap.set(r.stripePriceId!, priceId);
+      const item = current.find((c) => c.stripePriceId === r.stripePriceId)!;
+      items.set(`items[${n}][id]`, item.stripeItemId);
+      items.set(`items[${n}][price]`, priceId);
+      // trocar o preço volta a quantidade a 1 no Stripe: o pacote de país leva a que já tem
+      items.set(`items[${n}][quantity]`, String(item.quantity ?? 1));
+      n++;
+    }
+  }
   let direction = changeDirection(current, quote);
   if ([...items.keys()].length === 0) direction = 'same';
-  const pending = sub.schedule ? await readScheduledChange(secretKey, sub.schedule, options.fetchImpl) : null;
+  const read = sub.schedule ? await readSchedule(secretKey, sub.schedule, options.fetchImpl) : null;
+  // saída de pacote de cobertura agendada (#1763): soltar a agenda apagaria a saída e o pacote seguiria cobrado
+  if (read?.coveragePending)
+    throw new SubscriptionChangeError(
+      'coverage_pending',
+      'Há um pacote de cobertura saindo no fim do ciclo: a troca de plano fica para depois.',
+    );
+  const pending = read?.change ?? null;
   // voltar ao que já está assinado só faz sentido para desfazer uma descida agendada
   if (direction === 'same' && !pending)
     throw new SubscriptionChangeError('unchanged', 'A assinatura já está nesse plano, faixa e ciclo.');
   const nextItems = [
     ...next.map((n) => ({ price: n.stripePriceId, quantity: 1 })),
-    ...current.filter((c) => !c.kind).map((c) => ({ price: c.stripePriceId, quantity: c.quantity ?? 1 })),
+    ...current
+      .filter((c) => !c.kind)
+      .map((c) => ({ price: addonSwap.get(c.stripePriceId) ?? c.stripePriceId, quantity: c.quantity ?? 1 })),
   ];
   const ends = sub.items.data.map((i) => i.current_period_end).filter((n): n is number => Boolean(n));
   const periodEnd = ends.length ? Math.min(...ends) : null;
@@ -453,29 +502,41 @@ export async function scheduledChangeOf(
   fetchImpl?: FetchLike,
 ): Promise<ScheduledChange | null> {
   const sub = await getSubscription(secretKey, stripeSubscriptionId, fetchImpl);
-  return sub.schedule ? readScheduledChange(secretKey, sub.schedule, fetchImpl) : null;
+  return sub.schedule ? (await readSchedule(secretKey, sub.schedule, fetchImpl)).change : null;
 }
 
-async function readScheduledChange(
+/**
+ * A agenda presa à assinatura: a descida agendada (#1737) ou a saída de pacote de cobertura (#1763, marcada com
+ * `galaxie_coverage`). A de cobertura copia o metadata da assinatura (plan, capacity_tier) e não pode ser lida como
+ * descida.
+ */
+async function readSchedule(
   secretKey: string,
   scheduleId: string,
   fetchImpl?: FetchLike,
-): Promise<ScheduledChange | null> {
+): Promise<{ change: ScheduledChange | null; coveragePending: boolean }> {
   const schedule = await stripeCall<{
     status?: string;
+    metadata?: Record<string, string> | null;
     phases?: { start_date: number; metadata?: Record<string, string> | null }[];
   }>(secretKey, 'GET', `/subscription_schedules/${encodeURIComponent(scheduleId)}`, {
     ...(fetchImpl ? { fetchImpl } : {}),
   });
-  if (schedule.status && !['not_started', 'active'].includes(schedule.status)) return null;
+  const none = { change: null, coveragePending: false };
+  if (schedule.status && !['not_started', 'active'].includes(schedule.status)) return none;
   const next = schedule.phases?.[1];
+  // a fase nova já começou: a mudança valeu, não está mais agendada
+  const ahead = Boolean(next && next.start_date * 1000 > Date.now());
+  if (schedule.metadata?.galaxie_coverage === '1') return { change: null, coveragePending: ahead };
   const m = next?.metadata;
-  // a fase nova já começou: a descida valeu, não está mais agendada
-  if (!next || !m?.plan || !m.capacity_tier || next.start_date * 1000 <= Date.now()) return null;
+  if (!next || !m?.plan || !m.capacity_tier || !ahead) return none;
   return {
-    plan: m.plan,
-    capacityTier: m.capacity_tier,
-    interval: m.interval === 'year' ? 'year' : 'month',
-    effectiveAt: new Date(next.start_date * 1000).toISOString(),
+    change: {
+      plan: m.plan,
+      capacityTier: m.capacity_tier,
+      interval: m.interval === 'year' ? 'year' : 'month',
+      effectiveAt: new Date(next.start_date * 1000).toISOString(),
+    },
+    coveragePending: false,
   };
 }

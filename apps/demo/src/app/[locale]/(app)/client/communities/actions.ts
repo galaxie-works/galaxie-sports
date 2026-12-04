@@ -13,6 +13,7 @@ import {
   insertPost,
   listStaffFeed,
   pinPost,
+  contentUnderLegalHold,
   setContentVisibility,
   type CommunityPostRow,
   readCommunity,
@@ -515,7 +516,16 @@ export const hideCommunityPostAction = withStaffAudit(
         visibility: input.hidden ? 'hidden' : 'public',
         actor: c.actor,
       });
-      return ok ? { ok: true } : { ok: false, error: c.t.errors.not_found };
+      if (ok) return { ok: true };
+      // devolver sob guarda legal (#1820): o post existe, só não pode voltar ao ar até a guarda vencer
+      const held =
+        !input.hidden &&
+        (await contentUnderLegalHold(communityDb(), {
+          tenantId: c.tenantId,
+          kind: 'post',
+          id: input.postId,
+        }));
+      return { ok: false, error: held ? c.t.errors.legal_hold : c.t.errors.post_not_found };
     } catch (err) {
       return failure(err, c.t);
     }

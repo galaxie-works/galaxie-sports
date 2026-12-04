@@ -1,3 +1,4 @@
+import { competitionScope } from '../../data-coverage/scope.js';
 import { and, asc, count, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -51,6 +52,7 @@ import {
   logoSource,
   parseInput,
   UUID_RE,
+  uuidArray,
 } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
 import { enrichRaceStandings } from '../../events/race-standings.js';
@@ -179,6 +181,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
     const query = parseInput(CompetitionsQuery, request.query);
     const locale = localeOf(request, query);
     const cursor = query.cursor ? decodeCursor(CompetitionCursor, query.cursor) : undefined;
+    // cobertura por pacotes (#1763): o que está fora some da lista, sem erro
+    const covered = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -186,6 +190,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       load: async () => {
         const db = requireDb(ctx);
         const conds: SQL[] = [];
+        if (covered) conds.push(sql`${competition.id} = any(${uuidArray(covered)})`);
         if (query.sport) conds.push(eq(competition.sport, query.sport));
         if (query.country) conds.push(eq(competition.countryCode, query.country));
         if (query.tier) conds.push(eq(competition.tier, query.tier));

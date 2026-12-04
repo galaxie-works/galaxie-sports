@@ -6,12 +6,18 @@
  * `POST /v1/polls`: o banco avisa a API no commit e a enquete chega ao stream da sala em até 2 s. Sem dinheiro, odds
  * nem prêmio: o voto só dá Pontos de participação quando o cliente tem a Gamificação.
  *
- * O tenant e o cargo saem da sessão; lançar e fechar pedem o cargo que controla a sala (modo lento, congelar), e cada
+ * O tenant e o cargo saem da sessão; lançar e fechar pedem o cargo de anfitrião da sala (`chat.host`, #968), e cada
  * ação entra na auditoria da base (#953).
  */
 import { closePoll, CommunityPollError, createPoll, listPolls, readPoll } from '@galaxie/db/community-polls';
 import { recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
-import { roomPollTemplates, screen, STAFF_SCREEN_LOCALES, type RoomPollTemplate } from '@galaxie/engage';
+import {
+  COSMOS_POLL_PREFIX,
+  roomPollTemplates,
+  screen,
+  STAFF_SCREEN_LOCALES,
+  type RoomPollTemplate,
+} from '@galaxie/engage';
 
 import { pool } from '@/lib/auth/db';
 import { builderDb } from '@/lib/builder/store';
@@ -24,7 +30,7 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { clocksFor, NoPolicyError } from '@/lib/moderation/clocks';
 
 import { hasLiveChat } from './access';
-import { ROOM_ACTION_RULE } from './panel-utils';
+import { ROOM_HOST_RULE } from './panel-utils';
 import { isRoomPollDuration, ROOM_POLL_MAX_OPTIONS, type RoomPollDuration } from './room-poll-utils';
 
 export interface RoomPollOption {
@@ -40,6 +46,8 @@ export interface RoomPollView {
   closesAt: string | null;
   totalVotes: number;
   createdAt: string;
+  /** Lançada pela Cosmos anfitriã (#1828). */
+  byCosmos: boolean;
   options: RoomPollOption[];
 }
 
@@ -93,6 +101,7 @@ const view = (p: Awaited<ReturnType<typeof listPolls>>[number], manOfMatch: stri
   closesAt: p.closesAt?.toISOString() ?? null,
   totalVotes: p.totalVotes,
   createdAt: p.createdAt.toISOString(),
+  byCosmos: p.autoKind?.startsWith(COSMOS_POLL_PREFIX) ?? false,
   options: p.options.map((o) => ({
     id: o.id,
     label: o.label ?? o.personName ?? o.participantName ?? '?',
@@ -153,7 +162,7 @@ export const launchRoomPollAction = withStaffAudit(
     const { ctx, actor, T } = s;
     const fixtureId = fixtureOf(input.fixtureId);
     if (!fixtureId) return { ok: false, error: T.invalid };
-    if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_ACTION_RULE, { room: fixtureId }).ok)
+    if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_HOST_RULE, { room: fixtureId }).ok)
       return { ok: false, error: T.role };
     // a ação do servidor recebe o que o navegador mandar: confere o formato antes de usar
     if (typeof input.question !== 'string' || !Array.isArray(input.options))
@@ -230,7 +239,7 @@ export const closeRoomPollAction = withStaffAudit(
     const fixtureId = fixtureOf(input.fixtureId);
     if (!fixtureId || typeof input.pollId !== 'string' || !UUID.test(input.pollId))
       return { ok: false, error: T.invalid };
-    if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_ACTION_RULE, { room: fixtureId }).ok)
+    if (!hasLiveChat(ctx) || !allowed(ctx, ROOM_HOST_RULE, { room: fixtureId }).ok)
       return { ok: false, error: T.role };
     const db = builderDb();
     const poll = await readPoll(db, ctx.tenant.id, input.pollId, null, new Date());

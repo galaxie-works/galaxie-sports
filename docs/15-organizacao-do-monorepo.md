@@ -49,6 +49,10 @@ e do que depende.
 | [`tests/load`](../tests/load/README.md) | testes | — | Cenários k6 | — |
 | `docs/` | docs | — | Documentação de produto, arquitetura, runbooks e pesquisas | — |
 
+Regra da IA (#1854, decisão de 04/12/2026): função de IA que manda dado pessoal nunca usa a DeepSeek. A lista única
+de funções com e sem dado pessoal fica em `packages/runtime-config/src/ai-catalog.ts`; a trava está no servidor
+(`resolveAiFunction` nos agentes, `functionModelFor` na Cosmos), e Ajustes não oferece a DeepSeek nessas funções.
+
 ## 3. Quem depende de quem
 
 O mapa abaixo **é gerado** pela mesma ferramenta que cobra as regras no CI ([dependency-cruiser](https://github.com/sverweij/dependency-cruiser),

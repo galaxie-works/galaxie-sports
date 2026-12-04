@@ -53,3 +53,9 @@ description = "Token fictício do exemplo de POST /v1/stream/token no OpenAPI (c
 # Só o valor exato, que decodifica para {"v":1,"t":"01a15f"} e não é um token emitido.
 regexTarget = "match"
 regexes = ['''gst_eyJ2IjoxLCJ0IjoiMDFhMTVmIn0\.Zm9vYmFy''']
+
+[[allowlists]]
+description = "Chave de campeonato do hipismo (athens_2004_jumping): <sede>_<ano>_<modalidade>, não segredo"
+# Só o slug no formato cidade_ano_modalidade (exemplos do OpenAPI e contrato do hipismo).
+regexTarget = "match"
+regexes = ['''key:\s*'[a-z]+_(19|20)\d{2}_[a-z]+''']

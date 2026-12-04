@@ -95,6 +95,9 @@ export default defineMessages(
       standard: 'Normal',
       eventKinds: 'O jogo dentro do chat',
       autoPolls: 'Enquetes automáticas do jogo (quem marca primeiro e craque)',
+      cosmosHost: 'Cosmos como anfitriã das salas',
+      cosmosHostHint:
+        'Publica o destaque do anfitrião nos lances (início, gol, vermelho, VAR, intervalo e fim) e, com as enquetes automáticas ligadas, lança uma enquete curta no início, a cada gol e no intervalo. No intervalo e no fim, escreve um resumo curto do jogo no tom da sua marca, só com os lances do jogo; o resumo usa créditos da Cosmos e, sem saldo, a sala fica só com o destaque do lance. Quando alguém da equipe publica um destaque ou lança uma enquete na sala, a Cosmos espera 10 minutos.',
       kinds: {
         kickoff: 'Início',
         goal: 'Gol',
@@ -397,6 +400,9 @@ export default defineMessages(
         standard: 'Standard',
         eventKinds: 'The match inside the chat',
         autoPolls: 'Automatic match polls (first scorer and player of the match)',
+        cosmosHost: 'Cosmos as room host',
+        cosmosHostHint:
+          'Posts the host highlight on key moments (kickoff, goal, red card, VAR, half time and full time) and, with automatic polls on, launches a short poll at kickoff, after each goal and at half time. At half time and full time, it writes a short match summary in your brand voice, using only the match events; the summary uses Cosmos credits and, without credits, the room keeps only the key-moment highlight. When someone on your team posts a highlight or launches a poll in the room, Cosmos waits 10 minutes.',
         kinds: {
           kickoff: 'Kickoff',
           goal: 'Goal',
@@ -700,6 +706,9 @@ export default defineMessages(
         standard: 'Normal',
         eventKinds: 'El partido dentro del chat',
         autoPolls: 'Encuestas automáticas del partido (quién anota primero y figura)',
+        cosmosHost: 'Cosmos como anfitriona de las salas',
+        cosmosHostHint:
+          'Publica el destacado del anfitrión en las jugadas (inicio, gol, roja, VAR, entretiempo y final) y, con las encuestas automáticas activadas, lanza una encuesta corta al inicio, en cada gol y en el entretiempo. En el entretiempo y al final, escribe un resumen corto del partido en el tono de tu marca, solo con las jugadas del partido; el resumen usa créditos de Cosmos y, sin saldo, la sala queda solo con el destacado de la jugada. Cuando alguien del equipo publica un destacado o lanza una encuesta en la sala, Cosmos espera 10 minutos.',
         kinds: {
           kickoff: 'Inicio',
           goal: 'Gol',

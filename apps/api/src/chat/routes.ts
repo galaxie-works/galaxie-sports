@@ -91,6 +91,7 @@ import { BOT_BLOCK_MS, botLinks, MemoryBotGuard, SIGNAL_WINDOW_MS, type BotGuard
 import { MemoryReactionCounter, type ReactionCounter } from './reactions.js';
 import { gameMessages } from './game.js';
 import { MemoryChatPeak, type ChatPeak } from './peak.js';
+import { highlightRoomKey, roomHighlights, type ChatHighlightFeed } from './highlight-feed.js';
 import { registerChatStream, type ChatStreamOptions } from './stream.js';
 import { MemoryChatRoomStats, reportMessagesComplete, type ChatRoomStats } from './room-stats.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
@@ -123,6 +124,8 @@ export interface ChatRoutesDeps {
   statsFlushMs?: number | undefined;
   /** Enquetes ao vivo da sala (#984); sem ele, o stream não manda enquete. */
   polls?: RoomPollFeed | undefined;
+  /** Destaques do anfitrião (#968): o retrato da sala vem do feed, que o troca a cada aviso do canal. */
+  highlights?: Pick<ChatHighlightFeed, 'snapshot'> | undefined;
 }
 
 const MODULE = { module: 'live_chat' as const };
@@ -408,6 +411,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         pinned: pinned ? messageView(pinned, badges.get(pinned.profileId)) : null,
         game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         reactions: await reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
+        // destaques do anfitrião (#968): fora do ar, a sala abre sem eles
+        // (a sala pode não existir ainda: o anfitrião fala antes do primeiro torcedor)
+        highlights: visible.includes(window.state)
+          ? await cachedHighlights(`${tenantId}:${fixtureId}`).catch(() => [])
+          : [],
         feed_url: feedPath(tenantId, fixtureId),
       },
     };
@@ -468,13 +476,17 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       const batchIds = batches.flatMap((b) =>
         (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
       );
-      const [game, totals, removed, polls] = await Promise.all([
+      const [game, totals, removed, polls, highlights] = await Promise.all([
         gameMessages(db(), fixtureId),
         reactions.totals(`${tenantId}:${fixtureId}`).catch(() => ({})),
         // sem a conferência o feed falha (sem cache) em vez de mandar o que pode ter saído do ar
         room ? hiddenMessageIds(db(), tenantId, room.id, batchIds, FEED_REMOVED_WINDOW) : Promise.resolve([]),
         // enquetes da sala (#984), sem o voto de ninguém: a mesma lista da abertura do stream
         show ? cachedPolls(`${tenantId}:${fixtureId}`).catch(() => []) : Promise.resolve([]),
+        // destaques do anfitrião (#968): a mesma lista do stream
+        visible.includes(window.state)
+          ? cachedHighlights(`${tenantId}:${fixtureId}`).catch(() => [])
+          : Promise.resolve([]),
       ]);
       const gone = new Set(removed);
       reply
@@ -498,6 +510,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           removed,
           polls: polls as ChatFeed['data']['polls'],
           reactions: totals,
+          highlights,
           game_messages: game.filter((m) => gameKindEnabled(eff.eventKinds, m.kind)),
         },
       };
@@ -1013,6 +1026,13 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     const [tenantId, fixtureId] = room.split(':') as [string, string];
     return deps.polls ? deps.polls.snapshot(tenantId, fixtureId) : Promise.resolve([]);
   });
+  // destaques do anfitrião (#968): o retrato curto fica no feed, que o troca a cada aviso (sem lista velha na
+  // abertura logo depois de uma mudança); sem o feed, lê direto do banco
+  const cachedHighlights = (room: string) => {
+    const [tenantId, fixtureId] = room.split(':') as [string, string];
+    if (deps.highlights) return deps.highlights.snapshot(tenantId, fixtureId);
+    return deps.db ? roomHighlights(deps.db, tenantId, fixtureId) : Promise.resolve([]);
+  };
   const cachedKinds = shortCache(
     30_000,
     async (tenantId) => (await readTenantConfig(db(), tenantId)).eventKinds,
@@ -1038,6 +1058,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           },
         }
       : {}),
+    highlights: {
+      roomKey: highlightRoomKey,
+      snapshot: (tenantId: string, fixtureId: string) => cachedHighlights(`${tenantId}:${fixtureId}`),
+    },
   });
 
   // pico das salas (#987): o que o Valkey mediu vai para chat.room_stats e só então sai do conjunto (confirmação);

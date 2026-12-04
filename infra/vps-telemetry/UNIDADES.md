@@ -12,6 +12,7 @@ operacional; o mapa do código está em [docs/15](../../docs/15-organizacao-do-m
 | [Observabilidade](#observabilidade) | `prometheus`, `grafana`, `node-exporter` | `compose.obs.yml` | `TAG_PROMETHEUS`, `TAG_GRAFANA` · `node-exporter`, upstream | `deploy.yml -f project=obs` |
 | [API](#api) | `api` (+ `api-candidate`), `webhooks`, `migrate` | `compose.yml` | `TAG_API` | deploy de apps |
 | [Web](#web) | `demo` (+ `demo-candidate`); site e console em breve | `compose.yml` | `TAG_DEMO` | deploy de apps |
+| App da Comunidade | `community` | `compose.yml` | `TAG_COMMUNITY` | deploy de apps ([runbook](../../docs/runbooks/app-da-comunidade.md)) |
 | [Ao vivo](#ao-vivo) | `live` (em breve) | `compose.yml` | `TAG_INGESTOR` (hoje) | deploy de apps |
 | [Processamento](#processamento) | `ingestor`, `agents`, `worker`, `lineup-render` | `compose.yml` | `TAG_INGESTOR` · `lineup-render`, tag fixa no compose | deploy de apps |
 
