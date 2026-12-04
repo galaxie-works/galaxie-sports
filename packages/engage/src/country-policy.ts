@@ -109,6 +109,12 @@ export interface CountryPolicy {
   /** Prazo para pedir a autorização de novo, em dias (null = sem prazo). */
   consentRenewalDays: number | null;
   /**
+   * A verificação de idade da Galaxie (módulo `age_verification`, Didit) pode ser aberta para Perfil deste país
+   * (#1857). `false` = o cliente comprova a idade por conta própria e manda o resultado no token (`ageAssurance`).
+   * Ficha sem o campo segue a entidade: desligada na LLC (EUA, Canadá e a `DEFAULT`) até o aval jurídico.
+   */
+  galaxieAgeVerification: boolean;
+  /**
    * O país aceita odds, anúncio ou link de casa de apostas (#1115). Mesmo com `true`, o torcedor só vê esse
    * conteúdo se o cliente tiver licença de operador para o país aprovada pela Galaxie (`bettingContentAllowed`).
    * `false` = proibido no país (Brasil, MP 1.394/2026), ou fechado até a Galaxie liberar.
@@ -191,6 +197,7 @@ const latam = (
   ...structuredClone(BASE),
   parentalConsentUnder,
   entity: 'ltda',
+  galaxieAgeVerification: true,
   currency,
   dateFormat: 'dd/MM/yyyy',
   timeZone,
@@ -241,6 +248,8 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     ...structuredClone(BASE),
     parentalConsentUnder: 13,
     entity: 'llc',
+    // #1857: desligada até o aval jurídico; o cliente manda a verificação própria no token
+    galaxieAgeVerification: false,
     currency: 'USD',
     dateFormat: 'MM/dd/yyyy',
     timeZone: 'America/New_York',
@@ -255,6 +264,7 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     ...structuredClone(BASE),
     parentalConsentUnder: 14,
     entity: 'llc',
+    galaxieAgeVerification: false,
     currency: 'CAD',
     dateFormat: 'yyyy-MM-dd',
     timeZone: 'America/Toronto',
@@ -268,6 +278,7 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     ...structuredClone(STRICT_LEGAL_RULES),
     punishmentNoticeRequired: true,
     entity: 'llc',
+    galaxieAgeVerification: false,
     currency: 'USD',
     dateFormat: 'yyyy-MM-dd',
     timeZone: 'UTC',
@@ -275,6 +286,19 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     laws: ['GDPR (UE) e leis locais de proteção de dados (a confirmar por país)'],
   },
 };
+
+/**
+ * Verificação de idade da Galaxie na ficha sem o campo (#1857): desligada na LLC até o aval jurídico, ligada na Ltda.
+ * Religar é mudar a ficha em Ajustes, sem deploy.
+ */
+export const galaxieAgeVerificationDefault = (entity: PolicyEntity): boolean => entity !== 'llc';
+
+/** Completa uma ficha gravada antes do #1857 com a verificação de idade da Galaxie pela entidade. */
+export function withAgeVerificationRule(p: CountryPolicy): CountryPolicy {
+  const v = (p as Partial<CountryPolicy>).galaxieAgeVerification;
+  if (typeof v === 'boolean') return p;
+  return { ...p, galaxieAgeVerification: galaxieAgeVerificationDefault(p.entity) };
+}
 
 /** Completa uma ficha gravada antes do #1104 com as regras de idade mais protetivas (campo ausente nunca afrouxa). */
 export function withAgeRules(p: CountryPolicy): CountryPolicy {
@@ -331,7 +355,8 @@ export function withLegalRules(p: CountryPolicy): CountryPolicy {
 }
 
 /** Ficha completa: regras de idade (#1104) e jurídicas (#1115) que faltarem entram no mais protetivo. */
-export const completePolicy = (p: CountryPolicy): CountryPolicy => withLegalRules(withAgeRules(p));
+export const completePolicy = (p: CountryPolicy): CountryPolicy =>
+  withAgeVerificationRule(withLegalRules(withAgeRules(p)));
 
 export type PolicyIssue = { path: string; message: string };
 
@@ -400,6 +425,7 @@ export function validatePolicy(p: CountryPolicy): PolicyIssue[] {
       issues.push({ path: `ageAssuranceMin.${f}`, message: AGE_ASSURANCE_LEVELS.join(', ') });
   bool('hearMinor', p.hearMinor);
   if (p.consentRenewalDays !== null) int('consentRenewalDays', p.consentRenewalDays, 30, 3650);
+  bool('galaxieAgeVerification', p.galaxieAgeVerification);
   // apostas, marketing e guarda legal (#1115)
   bool('bettingContent', p.bettingContent);
   for (const c of MARKETING_CHANNELS)
@@ -448,6 +474,7 @@ export function normalizePolicy(p: CountryPolicy): CountryPolicy {
     },
     hearMinor: p.hearMinor,
     consentRenewalDays: p.consentRenewalDays,
+    galaxieAgeVerification: p.galaxieAgeVerification,
     bettingContent: p.bettingContent,
     marketingConsent: {
       email: p.marketingConsent.email,
@@ -495,6 +522,8 @@ export interface PolicyHardening {
   hearMinor?: true;
   /** Prazo de renovação da autorização, só mais curto. */
   consentRenewalDays?: number;
+  /** Desliga a verificação de idade da Galaxie no país (#1857): o cliente manda a própria no token. */
+  galaxieAgeVerification?: false;
   /** Desliga o conteúdo de apostas no país, mesmo com licença. */
   bettingContent?: false;
   /** Canal que passa a exigir consentimento prévio. */
@@ -579,6 +608,10 @@ export function hardenPolicy(
     const cur = out.consentRenewalDays;
     if (Number.isInteger(v) && v >= 30 && v <= 3650 && (cur === null || v <= cur)) out.consentRenewalDays = v;
     else rejected.push('consentRenewalDays');
+  }
+  if (h.galaxieAgeVerification !== undefined) {
+    if (h.galaxieAgeVerification === false) out.galaxieAgeVerification = false;
+    else rejected.push('galaxieAgeVerification');
   }
   // apostas e marketing (#1115): apostas só desligam, canal só passa a opt-in. A guarda legal não é do cliente:
   // mais curta descumpre a lei, mais longa recusa a exclusão do titular sem base legal
@@ -748,6 +781,7 @@ export function strictestOf(a: CountryPolicy, b: CountryPolicy): CountryPolicy {
     out.ageAssuranceMin[f] = strongest(a.ageAssuranceMin[f], b.ageAssuranceMin[f]);
   out.hearMinor = a.hearMinor || b.hearMinor;
   out.consentRenewalDays = minNullable(a.consentRenewalDays, b.consentRenewalDays);
+  out.galaxieAgeVerification = a.galaxieAgeVerification && b.galaxieAgeVerification;
   out.bettingContent = a.bettingContent && b.bettingContent;
   for (const c of MARKETING_CHANNELS)
     out.marketingConsent[c] =

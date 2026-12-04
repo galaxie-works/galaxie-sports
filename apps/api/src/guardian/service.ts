@@ -351,7 +351,7 @@ export async function guardianVerificationTarget(
   token: string,
   now: Date,
 ): Promise<
-  | { ok: true; tenantId: string; requestId: string; profileId: string; locale: string }
+  | { ok: true; tenantId: string; requestId: string; profileId: string; locale: string; country: string }
   | { ok: false; reason: 'invalid_link' | 'not_needed' }
 > {
   if (!isGuardianToken(token)) return { ok: false, reason: 'invalid_link' };
@@ -364,6 +364,7 @@ export async function guardianVerificationTarget(
     requestId: row.id,
     profileId: row.profileId,
     locale: row.locale,
+    country: row.country,
   };
 }
 

@@ -2100,6 +2100,8 @@ export interface WidgetTexts {
       documentTitle: string;
       documentNotice: string;
       documentStart: string;
+      /** Desligada no país do torcedor (#1857): a comprovação é a do site. */
+      notInCountry: string;
     };
   };
   retry: string;
@@ -2929,6 +2931,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentNotice:
           'Você pode confirmar a idade só com um documento com foto, sem selfie nem prova de vida. A Didit lê a data de nascimento e confere se o documento é válido. Guardamos só o resultado e a Didit apaga o documento depois.',
         documentStart: 'Verificar só com documento',
+        notInCountry:
+          'A verificação de idade não está disponível no seu país. Para confirmar a sua idade, use o caminho do próprio site.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3771,6 +3775,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentNotice:
           'Puedes confirmar tu edad solo con un documento con foto, sin selfie ni prueba de vida. Didit lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos el resultado y Didit borra el documento después.',
         documentStart: 'Verificar solo con documento',
+        notInCountry:
+          'La verificación de edad no está disponible en tu país. Para confirmar tu edad, usa el camino del propio sitio.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4618,6 +4624,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentNotice:
           'You can confirm your age with a photo ID only, without a selfie or liveness check. Didit reads the date of birth and checks that the document is valid. We keep only the result, and Didit deletes the document afterwards.',
         documentStart: 'Verify with ID only',
+        notInCountry:
+          'Age verification is not available in your country. To confirm your age, use the site’s own process.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",

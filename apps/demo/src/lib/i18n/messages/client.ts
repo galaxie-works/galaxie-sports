@@ -305,6 +305,8 @@ export default defineMessages(
           'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
         peakOverflow:
           'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
+        ageVerificationUnavailable:
+          'Indisponível para torcedores de {countries}: lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -1503,6 +1505,8 @@ export default defineMessages(
             'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
           peakOverflow:
             'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
+          ageVerificationUnavailable:
+            'Unavailable for fans from {countries}: there, check age in your own system and send the result in the token (ageAssurance).',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -2705,6 +2709,8 @@ export default defineMessages(
             'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
           peakOverflow:
             'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
+          ageVerificationUnavailable:
+            'No disponible para hinchas de {countries}: allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',

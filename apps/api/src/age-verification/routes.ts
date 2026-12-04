@@ -20,6 +20,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { problems } from '../errors.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
 import { readFan } from '../engage/fans.js';
+import { policyForFan } from '../engage/moderation-routes.js';
 import { parseInput } from '../util.js';
 import { DiditClient, DiditError, verifyDiditWebhook, type DiditFetch } from './didit.js';
 import {
@@ -82,6 +83,26 @@ export function diditClientOf(config: AgeVerificationConfig): DiditClient | null
   );
 }
 
+/**
+ * A ficha do país do Perfil deixa abrir a verificação da Galaxie (#1857)? Desligada nos EUA e no Canadá até o aval
+ * jurídico: lá o cliente comprova a idade e manda o resultado no token. Sem ficha que sirva, também não abre.
+ */
+export async function galaxieVerificationAllowed(
+  db: Database,
+  tenantId: string,
+  country: string,
+): Promise<boolean> {
+  const policy = await policyForFan(db, tenantId, country);
+  return policy?.galaxieAgeVerification === true;
+}
+
+/** 403 da verificação desligada no país (#1857): o cliente usa a própria e manda o resultado no token. */
+export const verificationNotInCountry = () =>
+  problems.fanAgeRestricted(
+    "Age verification by Galaxie is not available in the fan's country: send your own result in the token (ageAssurance).",
+    { reason: 'not_in_country' },
+  );
+
 export async function tenantHasAgeVerification(db: Database, tenantId: string): Promise<boolean> {
   const [row] = await db
     .select({
@@ -125,6 +146,9 @@ export async function ageVerificationFanRoutes(
       if ((fan.ageBand !== '18plus' || profile.ageBand !== '18plus') && !frozenAdult)
         throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       const body = parseInput(AgeVerificationStartBody, request.body);
+      // antes do provedor: nada é aberto nem cobrado no país sem a verificação da Galaxie (#1857)
+      if (!(await galaxieVerificationAllowed(database, fan.tenantId, fan.country)))
+        throw verificationNotInCountry();
       if (!client) throw problems.degraded('Age verification not configured.');
       const workflow = body.method === 'document' ? 'document' : 'adaptive';
       if (workflow === 'document' && !client.hasDocumentWorkflow)
@@ -184,10 +208,15 @@ export async function ageVerificationFanRoutes(
       const database = db();
       if (!(await tenantHasAgeVerification(database, fan.tenantId)))
         throw problems.moduleNotInPlan('age_verification');
-      const row = await latestAgeVerification(database, fan.tenantId, fan.profileId);
+      const [row, allowed] = await Promise.all([
+        latestAgeVerification(database, fan.tenantId, fan.profileId),
+        galaxieVerificationAllowed(database, fan.tenantId, fan.country),
+      ]);
       reply.header('cache-control', 'no-store');
       const res: AgeVerificationLatest = {
-        methods: client ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
+        // vazio no país sem a verificação da Galaxie (#1857): o widget mostra o caminho do cliente
+        methods: client && allowed ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
+        available_in_country: allowed,
         data: row
           ? {
               verification_id: row.id,

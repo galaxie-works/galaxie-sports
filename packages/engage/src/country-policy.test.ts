@@ -11,7 +11,9 @@ import {
   policyAllows,
   policyChangeIssues,
   resolvePolicy,
+  strictestOf,
   validatePolicy,
+  completePolicy,
   type CountryPolicy,
 } from './country-policy.js';
 
@@ -187,6 +189,37 @@ describe('ficha usada pelo torcedor', () => {
   it('LATAM e DEFAULT não são país de torcedor', () => {
     expect(resolvePolicy('LATAM', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
     expect(resolvePolicy('DEFAULT', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
+  });
+});
+
+describe('verificação de idade da Galaxie por país (#1857)', () => {
+  it('desligada nos EUA, no Canadá e na DEFAULT (LLC); ligada na Ltda', () => {
+    for (const [key, p] of Object.entries(INITIAL_COUNTRY_POLICIES))
+      expect(p.galaxieAgeVerification, key).toBe(p.entity === 'ltda');
+  });
+
+  it('ficha gravada sem o campo segue a entidade; com o campo, vale o campo (religar sem deploy)', () => {
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    expect(completePolicy(oldUs as CountryPolicy).galaxieAgeVerification).toBe(false);
+    expect(completePolicy(oldBr as CountryPolicy).galaxieAgeVerification).toBe(true);
+    const on = { ...INITIAL_COUNTRY_POLICIES.US!, galaxieAgeVerification: true };
+    expect(completePolicy(on).galaxieAgeVerification).toBe(true);
+    expect(validatePolicy({ ...on, galaxieAgeVerification: 'sim' as unknown as boolean })).toEqual([
+      { path: 'galaxieAgeVerification', message: 'sim ou não' },
+    ]);
+    expect(normalizePolicy(on).galaxieAgeVerification).toBe(true);
+  });
+
+  it('o cliente só desliga; a mais protetiva de duas fichas desliga se uma desliga', () => {
+    expect(hardenPolicy(BR, { galaxieAgeVerification: false }).policy.galaxieAgeVerification).toBe(false);
+    const loosen = hardenPolicy(INITIAL_COUNTRY_POLICIES.US!, {
+      galaxieAgeVerification: true as unknown as false,
+    });
+    expect(loosen.rejected).toEqual(['galaxieAgeVerification']);
+    expect(loosen.policy.galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.US!).galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.AR!).galaxieAgeVerification).toBe(true);
   });
 });
 

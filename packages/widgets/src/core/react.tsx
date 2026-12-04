@@ -510,10 +510,14 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
   );
 }
 
-/** Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão. */
+/**
+ * Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão.
+ * `unavailable`: desligada no país do torcedor (#1857); a comprovação é a do site.
+ */
 type AgeCheckState =
   | 'loading'
   | 'hidden'
+  | 'unavailable'
   | 'idle'
   | 'starting'
   | 'pending'
@@ -536,7 +540,9 @@ const AGE_CHECK_REFRESHED = new Set<string>();
 export function ageCheckStateOf(
   v: GsAgeVerification | null,
   now = Date.now(),
-): Exclude<AgeCheckState, 'loading' | 'hidden' | 'starting' | 'waiting' | 'limit' | 'error'> | 'approved' {
+):
+  | Exclude<AgeCheckState, 'loading' | 'hidden' | 'unavailable' | 'starting' | 'waiting' | 'limit' | 'error'>
+  | 'approved' {
   if (!v) return 'idle';
   if (v.status === 'approved') return 'approved';
   if (v.status === 'pending') return 'pending';
@@ -585,10 +591,13 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       const body = (await res.json()) as {
         data: GsAgeVerification | null;
         methods?: ('face' | 'document')[];
+        available_in_country?: boolean;
       };
       // API antiga, sem `methods`: só o rosto
       if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
+      // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil
+      if (body.available_in_country === false && next !== 'approved') return 'unavailable';
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
       // falta comprovar (faixa congelada, ficha que pede documento), oferece outra verificação em vez de reler sem parar
@@ -681,6 +690,10 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
           ),
         });
         if (res.status === 429) return settle('limit');
+        if (res.status === 403) {
+          const problem = (await res.json().catch(() => null)) as { age_gate?: { reason?: string } } | null;
+          if (problem?.age_gate?.reason === 'not_in_country') return settle('unavailable');
+        }
         // o documento deixou de estar configurado: o rosto continua valendo, então erro, não esconder (#1842)
         if (res.status === 503 && method === 'document') return settle('error');
         if (res.status === 403 || res.status === 503) return settle('hidden');
@@ -702,6 +715,12 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
   };
 
   if (state === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state === 'unavailable')
+    return (
+      <div className="gs-state" data-gs-age-check="unavailable" role="status">
+        <p>{t.notInCountry}</p>
+      </div>
+    );
   if (state === 'loading') return <div className="gs-state">{texts.loading}</div>;
   const again = (
     <button type="button" className="gs-button" onClick={toIdle}>

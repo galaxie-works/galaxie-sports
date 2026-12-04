@@ -404,7 +404,11 @@ describe('verificação de idade da Galaxie (#1109)', () => {
   it('só documento (#1842): sem consentimento do rosto, workflow próprio, vale como documento', async () => {
     const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification']);
     const fan = await fanToken(t.key);
-    expect((await latest(fan.token)).json()).toEqual({ methods: ['face', 'document'], data: null });
+    expect((await latest(fan.token)).json()).toEqual({
+      methods: ['face', 'document'],
+      available_in_country: true,
+      data: null,
+    });
     // o caminho do rosto continua pedindo o consentimento biométrico
     expect(
       (await start(fan.token, { returnUrl: 'https://cliente.test/volta', method: 'face' })).statusCode,
@@ -448,6 +452,45 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       diditClientOf({ apiKey: 'k', workflowId: 'wf', documentWorkflowId: 'wf-doc', webhookSecrets: ['s'] })
         ?.hasDocumentWorkflow,
     ).toBe(true);
+  });
+
+  it('EUA e Canadá (#1857): nada abre nem cobra; religar é mudar a ficha, sem deploy', async () => {
+    const t = await tenantKey('idade-llc', ['core_data', 'live_chat', 'age_verification']);
+    const before = didit.sessions.size;
+    for (const country of ['US', 'CA']) {
+      const fan = await fanToken(t.key, { country, locale: 'en' });
+      // o widget não oferece: nenhum caminho
+      expect((await latest(fan.token)).json()).toEqual({
+        methods: [],
+        available_in_country: false,
+        data: null,
+      });
+      for (const payload of [
+        { returnUrl: 'https://cliente.test/volta', consent },
+        { returnUrl: 'https://cliente.test/volta', method: 'document' },
+      ]) {
+        const res = await start(fan.token, payload);
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toMatchObject({
+          code: 'FAN_AGE_RESTRICTED',
+          age_gate: { reason: 'not_in_country' },
+        });
+      }
+    }
+    // nenhuma sessão no provedor, nada medido
+    expect(didit.sessions.size).toBe(before);
+    expect(
+      (await sql`select count(*)::int as n from fan.age_verification where tenant_id = ${t.id}`)[0]!.n,
+    ).toBe(0);
+    // a Galaxie religa na ficha dos EUA: vale na hora
+    await sql`update engage.country_policy set policy = policy || '{"galaxieAgeVerification": true}'::jsonb where country = 'US'`;
+    try {
+      const fan = await fanToken(t.key, { country: 'US', locale: 'en' });
+      expect((await latest(fan.token)).json().methods).toEqual(['face', 'document']);
+      expect((await start(fan.token)).statusCode).toBe(201);
+    } finally {
+      await sql`update engage.country_policy set policy = policy - 'galaxieAgeVerification' where country = 'US'`;
+    }
   });
 
   it('webhook sem assinatura válida, de sessão que não é nossa ou com a referência trocada não muda nada', async () => {
@@ -730,6 +773,27 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       await sql`select status, verified_at from fan.guardian_request where profile_id = ${fan.profileId}`;
     expect(req).toEqual({ status: 'denied', verified_at: null });
     expect((await verify(fan.secret)).statusCode).not.toBe(201);
+  });
+
+  it('país sem a verificação da Galaxie (#1857): a página diz indisponível e nada abre', async () => {
+    const t = await tenantKey('guardiao-br-off', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    const before = didit.sessions.size;
+    await sql`update engage.country_policy set policy = policy || '{"galaxieAgeVerification": false}'::jsonb where country = 'BR'`;
+    try {
+      expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+        verification: 'unavailable',
+        verification_methods: [],
+      });
+      const res = await verify(fan.secret);
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ age_gate: { reason: 'not_in_country' } });
+      expect(didit.sessions.size).toBe(before);
+    } finally {
+      await sql`update engage.country_policy set policy = policy - 'galaxieAgeVerification' where country = 'BR'`;
+    }
+    // religada (ficha sem o campo, Ltda): volta a pedir a estimativa
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
   });
 
   it('cliente sem o módulo: só negar', async () => {

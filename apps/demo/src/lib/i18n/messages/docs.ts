@@ -329,7 +329,7 @@ export default defineMessages(
           },
           age_verification: {
             name: 'Verificação de idade',
-            what: 'Comprovação da idade do torcedor feita pela Galaxie (rosto e, na dúvida, documento), cobrada por verificação.',
+            what: 'Comprovação da idade do torcedor feita pela Galaxie (rosto e, na dúvida, documento), cobrada por verificação. Indisponível nos EUA e no Canadá: lá o cliente manda a própria no token.',
           },
         },
       },
@@ -832,7 +832,7 @@ export default defineMessages(
             },
             age_verification: {
               name: 'Age verification',
-              what: 'Fan age assurance run by Galaxie (face, with an ID document when in doubt), billed per check.',
+              what: 'Fan age assurance run by Galaxie (face, with an ID document when in doubt), billed per check. Not available in the US or Canada: there, the client sends its own in the token.',
             },
           },
         },
@@ -1344,7 +1344,7 @@ export default defineMessages(
             },
             age_verification: {
               name: 'Verificación de edad',
-              what: 'Comprobación de la edad del hincha hecha por Galaxie (rostro y, en la duda, documento), cobrada por verificación.',
+              what: 'Comprobación de la edad del hincha hecha por Galaxie (rostro y, en la duda, documento), cobrada por verificación. No disponible en EE. UU. ni en Canadá: allí el cliente envía la suya en el token.',
             },
           },
         },

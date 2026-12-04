@@ -518,6 +518,49 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
     }
   });
 
+  it('EUA e Canadá (#1857): não oferece a verificação e aponta o caminho do site', async () => {
+    const posts: unknown[] = [];
+    const fetchImpl = ageApi((init) => {
+      if (init?.method === 'POST') posts.push(init.body);
+      return new Response(JSON.stringify({ methods: [], available_in_country: false, data: null }), {
+        status: 200,
+      });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+    expect(await screen.findByText(/não está disponível no seu país/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it('403 not_in_country ao abrir (ficha mudou no meio): mostra o caminho do site', async () => {
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign: vi.fn() });
+    try {
+      const fetchImpl = ageApi((init) =>
+        init?.method === 'POST'
+          ? new Response(
+              JSON.stringify({
+                status: 403,
+                code: 'FAN_AGE_RESTRICTED',
+                age_gate: { reason: 'not_in_country' },
+              }),
+              { status: 403 },
+            )
+          : new Response(
+              JSON.stringify({ methods: ['face', 'document'], available_in_country: true, data: null }),
+              {
+                status: 200,
+              },
+            ),
+      );
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      fireEvent.click(await screen.findByRole('button', { name: 'Verificar só com documento' }));
+      expect(await screen.findByText(/não está disponível no seu país/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sem o caminho do documento configurado, só o rosto aparece', async () => {
     setup(
       <Chat />,

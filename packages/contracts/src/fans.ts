@@ -465,7 +465,12 @@ export const AgeVerificationLatest = z
     methods: z.array(z.enum(['face', 'document'])).meta({
       description:
         'Verification paths available now: `face` (estimate from the face) and `document` (ID document only, ' +
-        'without face biometrics). Empty when verification is not configured.',
+        "without face biometrics). Empty when verification is not configured or not available in the fan's country.",
+    }),
+    available_in_country: z.boolean().meta({
+      description:
+        "false when Galaxie age verification is off in the fan's country (United States and Canada for now): " +
+        'check age in your own system and send the result in the token (`ageAssurance`).',
     }),
     data: AgeVerificationItem.nullable(),
   })
