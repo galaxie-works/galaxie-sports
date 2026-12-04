@@ -125,6 +125,8 @@ export interface StripeSubscription {
   status: string;
   currency: string;
   cancel_at_period_end?: boolean;
+  /** Agenda presa à assinatura (descida para o fim do ciclo, #1737). */
+  schedule?: string | null;
   canceled_at?: number | null;
   cancellation_details?: { reason?: string | null } | null;
   metadata?: Record<string, string> | null;

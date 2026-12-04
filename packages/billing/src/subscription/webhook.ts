@@ -315,6 +315,16 @@ export async function applyBillingStripeEvent(
       : [];
 
     const paying = status === 'active' || status === 'trialing';
+    // sem item de faixa (a incluída no plano), a faixa vem do metadata da troca (#1737); faixa por contrato (fora do
+    // autoatendimento) não cai por aqui
+    const metaTier = sub.metadata?.capacity_tier as CapacityTier | undefined;
+    if (paying && !capacityKey && metaTier && options.catalog.capacity.tiers[metaTier]?.selfService) {
+      const [org] = await tx
+        .select({ tier: organization.capacityTier })
+        .from(organization)
+        .where(eq(organization.id, organizationId));
+      if (org && options.catalog.capacity.tiers[org.tier]?.selfService) capacityKey = metaTier;
+    }
     if (paying && capacityKey && options.catalog.capacity.tiers[capacityKey])
       await tx
         .update(organization)

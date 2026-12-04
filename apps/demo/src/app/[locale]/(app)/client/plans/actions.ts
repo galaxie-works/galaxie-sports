@@ -12,7 +12,10 @@
 import { revalidatePath } from 'next/cache';
 
 import {
+  applySubscriptionChange,
   canStartModuleTrial,
+  previewSubscriptionChange,
+  SubscriptionChangeError,
   ModuleTrialError,
   openBillingPortal,
   QuoteError,
@@ -22,6 +25,7 @@ import {
   SubscriptionCheckoutError,
   suspendedForPayment,
 } from '@galaxie/billing';
+import type { CapacityTier } from '@galaxie/db/schema';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { builderDb } from '@/lib/builder/store';
@@ -169,4 +173,102 @@ export const openBillingPortalAction = withStaffAudit(
       return fail(s.unavailable);
     }
   },
+);
+
+export interface SubscriptionChangeActionResult {
+  ok: boolean;
+  error?: string;
+  /** Prévia: novo total do ciclo e o que se cobra (ou credita, negativo) agora, na menor unidade da moeda. */
+  totalMinor?: number;
+  dueNowMinor?: number;
+  currency?: string;
+  interval?: 'month' | 'year';
+  direction?: 'up' | 'down' | 'same';
+  /** Quando vale: ausente/null = agora; ISO 8601 = fim do ciclo (descida agendada). */
+  effectiveAt?: string | null;
+  /** A troca só desfaz uma descida agendada. */
+  cancelsScheduled?: boolean;
+}
+
+interface ChangeRequest {
+  plan: string;
+  capacityTier: string;
+  interval: string;
+}
+
+/**
+ * Troca de plano, faixa ou ciclo da assinatura viva (#1737). Mesmas regras de quem assina (Dono e Financeiro ou a
+ * equipe com motivo); o plano e a faixa precisam ser de autoatendimento no catálogo, e o preço vem de `billing.price`.
+ * Os direitos mudam pelo webhook, como na assinatura.
+ */
+async function runChange(
+  input: ChangeRequest,
+  mode: 'preview' | 'apply',
+): Promise<SubscriptionChangeActionResult> {
+  const [ctx, locale] = await Promise.all([readClientContext(), getRequestLocale()]);
+  const dict = getDictionary(locale).client;
+  const s = dict.planStore.subscription;
+  const fail = (error: string): SubscriptionChangeActionResult => ({ ok: false, error });
+  if (!ctx) return fail(dict.errors.forbidden);
+  if (!ctx.tenant) return fail(dict.errors.noTenant);
+  if (!canManageBilling(ctx)) return fail(s.notAllowed);
+  const tenant = ctx.tenant;
+  if (!tenant.organizationId) return fail(dict.planStore.errors.noOrganization);
+  const c = catalog();
+  const plan = String(input?.plan ?? '');
+  const capacityTier = String(input?.capacityTier ?? '') as CapacityTier;
+  if (!c.plans[plan]?.selfService || !c.capacity.tiers[capacityTier]?.selfService)
+    return fail(s.contractOnly);
+  const interval = input?.interval === 'year' ? 'year' : 'month';
+  const secret = stripeSecretKey();
+  if (!secret) return fail(s.unavailable);
+  const target = {
+    tenantId: tenant.id,
+    organizationId: tenant.organizationId,
+    plan,
+    capacityTier,
+    interval,
+  } as const;
+  try {
+    if (mode === 'preview') {
+      const p = await previewSubscriptionChange(builderDb(), secret, c, target);
+      return {
+        ok: true,
+        totalMinor: p.quote.totalMinor,
+        dueNowMinor: p.dueNowMinor,
+        currency: p.currency,
+        interval: p.quote.interval,
+        direction: p.direction,
+        effectiveAt: p.effectiveAt,
+        cancelsScheduled: p.cancelsScheduled,
+      };
+    }
+    const done = await applySubscriptionChange(builderDb(), secret, c, {
+      ...target,
+      requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
+    });
+    for (const path of PATHS) revalidatePath(path);
+    return {
+      ok: true,
+      direction: done.direction,
+      totalMinor: done.quote.totalMinor,
+      effectiveAt: done.effectiveAt,
+    };
+  } catch (err) {
+    if (err instanceof SubscriptionChangeError) return fail(s.change.errors[err.code]);
+    if (err instanceof QuoteError) return fail(err.code === 'no_price' ? s.noPrice : s.contractOnly);
+    console.error('[assinatura] troca de plano falhou', err);
+    return fail(s.unavailable);
+  }
+}
+
+/** Prévia da troca: o novo total e o que se cobra agora, sem mudar nada. */
+export const previewSubscriptionChangeAction = withStaffAudit(
+  'plans.change_preview',
+  async (input: ChangeRequest) => runChange(input, 'preview'),
+);
+
+/** Confirma a troca no Stripe. */
+export const changeSubscriptionAction = withStaffAudit('plans.change', async (input: ChangeRequest) =>
+  runChange(input, 'apply'),
 );

@@ -10,6 +10,7 @@ import { fill } from '@/lib/i18n/text';
 
 import type { ClientAreaContext } from './client-area';
 import { SubscriptionButtons } from './subscription-buttons';
+import { SubscriptionChange } from './subscription-change';
 
 type BadgeVariant = 'success-light' | 'info-light' | 'warning-light' | 'destructive-light' | 'secondary';
 
@@ -99,6 +100,9 @@ export async function SubscriptionPanel({ ctx, t }: { ctx: ClientAreaContext; t:
           <p className="text-muted-foreground text-xs">{s.notAllowed}</p>
         ) : null}
         {canManage && sub ? <p className="text-muted-foreground text-xs">{s.manageHint}</p> : null}
+        {canManage && sub && summary.change && ['active', 'trialing'].includes(sub.status) ? (
+          <SubscriptionChange options={summary.change} />
+        ) : null}
       </FramePanel>
     </Frame>
   );

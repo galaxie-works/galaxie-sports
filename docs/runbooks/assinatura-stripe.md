@@ -29,7 +29,13 @@ doc 04 da plataforma (§Telas) e a decisão do Wagner de 03/12/2026 (tabela em d
 
    Pagando, o plano da marca, os módulos e os limites seguem o modelo do plano no catálogo, e a faixa de capacidade da
    organização é a assinada. Evento repetido é ignorado (`billing.stripe_event`).
-5. **Portal.** "Gerenciar cobrança" abre o portal do Stripe (cartão, notas, cancelamento).
+5. **Troca de plano, faixa ou ciclo (#1737).** Em Planos e módulos, quem assina escolhe outro plano, outra faixa
+   (só as de autoatendimento) ou outro ciclo, vê os valores e confirma. Decisão do Wagner de 04/12/2026: **subir vale
+   na hora**, com a diferença proporcional cobrada no cartão (se o cartão recusar, nada muda); **descer vale no fim do
+   ciclo pago**, por uma agenda (subscription schedule) no Stripe. Mensal → anual conta como subir. A tela mostra a
+   troca agendada; escolher de novo o que está assinado desfaz a agenda. Faixa abaixo do uso: só o aviso de excedente
+   (o widget nunca desliga). Os direitos mudam pelo webhook, como na assinatura.
+6. **Portal.** "Gerenciar cobrança" abre o portal do Stripe (cartão, notas, cancelamento).
 
 ## Configurar (uma vez)
 
@@ -46,7 +52,8 @@ doc 04 da plataforma (§Telas) e a decisão do Wagner de 03/12/2026 (tabela em d
    separado do `STRIPE_WEBHOOK_SECRET` da Cosmos. Vale quando a API reiniciar. Na troca do segredo, cadastre os dois
    separados por vírgula até o Stripe parar de usar o antigo.
 4. **Portal do cliente.** Em Settings › Billing › Customer portal, salve a configuração padrão (sem ela o Stripe recusa
-   abrir o portal).
+   abrir o portal) com **trocar plano desligado** (a assinatura tem dois itens e a troca é pelo app), cancelamento no
+   fim do período, cartão, faturas e endereço/Tax ID ligados e pausa desligada.
 5. **Preços.** Cadastre os valores em Ajustes › Comercial › Planos e preços (a tela começa vazia; sem preço, ninguém
    assina).
 

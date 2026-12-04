@@ -12,7 +12,10 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applyBillingStripeEvent,
+  applySubscriptionChange,
   loadCatalog,
+  previewSubscriptionChange,
+  SubscriptionChangeError,
   startSubscriptionCheckout,
   SubscriptionCheckoutError,
   type StripeSubscription,
@@ -63,6 +66,10 @@ function fakeStripe(subscriptions: Map<string, StripeSubscription>) {
     if (path === '/prices') return json({ id: `price_${++n}` });
     if (path === '/customers') return json({ id: 'cus_org' });
     if (path === '/checkout/sessions') return json({ id: 'cs_1', url: 'https://checkout.stripe.com/c/cs_1' });
+    if (path === '/invoices/create_preview') return json({ total: 1_000_000, currency: 'brl' });
+    if (path === '/subscription_schedules')
+      return json({ id: 'sub_sched_1', phases: [{ start_date: 1_796_000_000 }] });
+    if (path.startsWith('/subscription_schedules/')) return json({ id: 'sub_sched_1' });
     const sub = path.startsWith('/subscriptions/') ? subscriptions.get(path.split('/')[2]!) : undefined;
     if (sub) return json(sub);
     return json({ error: { message: 'não achei' } }, 404);
@@ -400,5 +407,175 @@ describe('webhook da assinatura', () => {
     expect(stale.outcome).toBe('stale');
     const [s1] = await db.select().from(subscription).where(eq(subscription.stripeSubscriptionId, 'sub_d1'));
     expect(s1!.status).toBe('canceled');
+  });
+});
+
+describe('troca de plano e faixa pelo app (#1737)', () => {
+  it('prévia e troca no Stripe; faixa incluída volta pelo metadata no webhook; recusas', async () => {
+    await seedPrices();
+    const { organizationId, tenantId } = await setup('troca-a', 'active');
+    await db
+      .update(organization)
+      .set({ stripeCustomerId: 'cus_t', capacityTier: 'C2' })
+      .where(eq(organization.id, organizationId));
+    for (const [key, id] of [
+      ['fan_experience', 'price_fe'],
+      ['live_intelligence', 'price_li'],
+      ['C2', 'price_c2'],
+    ] as const)
+      await db.update(price).set({ stripePriceId: id }).where(eq(price.itemKey, key));
+
+    const item = (id: string, priceId: string) => ({
+      id,
+      quantity: 1,
+      current_period_end: 1_799_000_000,
+      price: { id: priceId, recurring: { interval: 'month' } },
+    });
+    const sub: StripeSubscription = {
+      id: 'sub_t',
+      customer: 'cus_t',
+      status: 'active',
+      currency: 'brl',
+      metadata: { organization_id: organizationId, tenant_id: tenantId, kind: 'subscription' },
+      items: { data: [item('si_fe', 'price_fe'), item('si_c2', 'price_c2')] },
+    };
+    const subs = new Map([['sub_t', sub]]);
+    const stripe = fakeStripe(subs);
+    const opts = { secretKey: 'sk_test_x', catalog, now, fetchImpl: stripe.fetchImpl };
+    await applyBillingStripeEvent(
+      db,
+      event('evt_t1', 'customer.subscription.created', { id: 'sub_t' }),
+      opts,
+    );
+
+    const base = { tenantId, organizationId, interval: 'month' as const };
+    const preview = await previewSubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'live_intelligence', capacityTier: 'C2' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(preview.direction).toBe('up');
+    expect(preview.dueNowMinor).toBe(1_000_000);
+    const previewCall = stripe.calls.find((c) => c.path === '/invoices/create_preview')!;
+    expect(previewCall.body!.get('subscription_details[items][0][id]')).toBe('si_fe');
+    expect(previewCall.body!.get('subscription_details[items][0][price]')).toBe('price_li');
+    expect(previewCall.body!.get('subscription_details[proration_behavior]')).toBe('always_invoice');
+
+    // sobe na hora: troca o item do plano e cobra a diferença
+    const up = await applySubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'live_intelligence', capacityTier: 'C2', requestedBy: 'panel:u1' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(up).toMatchObject({ direction: 'up', effectiveAt: null });
+    const update = stripe.calls.findLast((c) => c.method === 'POST' && c.path === '/subscriptions/sub_t')!;
+    expect(Object.fromEntries(update.body!)).toMatchObject({
+      'items[0][id]': 'si_fe',
+      'items[0][price]': 'price_li',
+      proration_behavior: 'always_invoice',
+      payment_behavior: 'error_if_incomplete',
+      'metadata[capacity_tier]': 'C2',
+    });
+    expect(update.idempotencyKey).toMatch(/^galaxie-sub-change-/);
+
+    // desce para a faixa incluída: fica agendado para o fim do ciclo, sem mexer na assinatura agora
+    const before = stripe.calls.filter(
+      (c) => c.path === '/subscriptions/sub_t' && c.method === 'POST',
+    ).length;
+    const preDown = await previewSubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'fan_experience', capacityTier: 'C1' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(preDown).toMatchObject({
+      direction: 'down',
+      dueNowMinor: 0,
+      effectiveAt: new Date(1_799_000_000_000).toISOString(),
+    });
+    const down = await applySubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(down).toMatchObject({ direction: 'down', effectiveAt: new Date(1_799_000_000_000).toISOString() });
+    expect(stripe.calls.filter((c) => c.path === '/subscriptions/sub_t' && c.method === 'POST')).toHaveLength(
+      before,
+    );
+    const created = stripe.calls.find((c) => c.path === '/subscription_schedules')!;
+    expect(created.body!.get('from_subscription')).toBe('sub_t');
+    const phases = stripe.calls.find((c) => c.path === '/subscription_schedules/sub_sched_1')!;
+    expect(Object.fromEntries(phases.body!)).toMatchObject({
+      end_behavior: 'release',
+      'phases[0][items][0][price]': 'price_fe',
+      'phases[0][items][1][price]': 'price_c2',
+      'phases[0][end_date]': '1799000000',
+      'phases[1][items][0][price]': 'price_fe',
+      'phases[1][metadata][capacity_tier]': 'C1',
+    });
+    expect(phases.body!.get('phases[1][items][1][price]')).toBeNull();
+
+    // com a descida agendada, voltar ao que está assinado desfaz a agenda
+    subs.set('sub_t', { ...sub, schedule: 'sub_sched_1' });
+    const undo = await applySubscriptionChange(
+      db,
+      'sk_test_x',
+      catalog,
+      { ...base, plan: 'fan_experience', capacityTier: 'C2', requestedBy: 'panel:u1' },
+      { fetchImpl: stripe.fetchImpl },
+    );
+    expect(undo.direction).toBe('same');
+    expect(stripe.calls.at(-1)!.path).toBe('/subscription_schedules/sub_sched_1/release');
+
+    // o Stripe avisa: sem item de faixa, a faixa vem do metadata
+    subs.set('sub_t', {
+      ...sub,
+      metadata: { ...sub.metadata, capacity_tier: 'C1' },
+      items: { data: [item('si_fe', 'price_fe')] },
+    });
+    await applyBillingStripeEvent(
+      db,
+      event('evt_t2', 'customer.subscription.updated', { id: 'sub_t' }),
+      opts,
+    );
+    const [o] = await db.select().from(organization).where(eq(organization.id, organizationId));
+    expect(o!.capacityTier).toBe('C1');
+
+    // já está assim; outra marca; inadimplente
+    await expect(
+      applySubscriptionChange(
+        db,
+        'sk_test_x',
+        catalog,
+        { ...base, plan: 'fan_experience', capacityTier: 'C1', requestedBy: 'panel:u1' },
+        { fetchImpl: stripe.fetchImpl },
+      ),
+    ).rejects.toMatchObject({ code: 'unchanged' });
+    await expect(
+      previewSubscriptionChange(
+        db,
+        'sk_test_x',
+        catalog,
+        { ...base, tenantId: organizationId, plan: 'live_intelligence', capacityTier: 'C1' },
+        { fetchImpl: stripe.fetchImpl },
+      ),
+    ).rejects.toBeInstanceOf(SubscriptionChangeError);
+    subs.set('sub_t', { ...sub, status: 'past_due' });
+    await expect(
+      previewSubscriptionChange(
+        db,
+        'sk_test_x',
+        catalog,
+        { ...base, plan: 'live_intelligence', capacityTier: 'C1' },
+        { fetchImpl: stripe.fetchImpl },
+      ),
+    ).rejects.toMatchObject({ code: 'not_paying' });
   });
 });
