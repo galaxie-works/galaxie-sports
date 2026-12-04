@@ -90,7 +90,7 @@ export const CommunityPostBody = z
       .nullish()
       .meta({
         description:
-          'Foto do membro (HTTPS), só com `features.member_photos` ligado na Comunidade. A foto passa pela moderação de imagem: até a decisão, só o autor vê (#946).',
+          "Member's photo (HTTPS), only with `features.member_photos` turned on in the Community. The photo goes through image moderation: until the decision, only the author sees it.",
       }),
   })
   .meta({ id: 'CommunityPostBody' });

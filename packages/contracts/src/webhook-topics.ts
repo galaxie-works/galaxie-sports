@@ -272,16 +272,18 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Prêmio atribuído', es: 'Premio asignado', en: 'Prize awarded' },
     description:
-      'Uma Conta ganhou um Prêmio de uma Campanha (posição no Ranking, Nível ou Degrau de Conquista). Quem entrega é ' +
-      'você, ao Titular da Conta, pelo seu canal. Com `status` = `pending_client`, o Titular não foi informado como ' +
-      'adulto: resolva antes de entregar. Sai uma vez por Prêmio atribuído; Titular menor não gera aviso (o Prêmio ' +
-      'do Ranking passa ao próximo colocado).',
+      'An account won a Prize in a Campaign (Ranking position, Level or Achievement Step). You deliver it to the ' +
+      'account holder, through your own channel. With `status` = `pending_client`, the account holder was not ' +
+      'reported as an adult: resolve that before delivering. Sent once per Prize awarded; a minor account holder ' +
+      'triggers no notification (the Ranking Prize passes to the next in line).',
     payload: engageEnvelope('WebhookGamePrizeAwarded', 'game.prize.awarded', {
       award_id: z.uuid(),
       campaign_id: z.uuid(),
       prize_id: z.uuid(),
       program_country: z.string().length(2),
-      external_account_id: z.string().meta({ description: 'O id da Conta no seu sistema (o do token).' }),
+      external_account_id: z
+        .string()
+        .meta({ description: 'Account ID in your system (the one in the token).' }),
       profile_id: profileId,
       status: z.enum(['awarded', 'pending_client']),
       trigger: z.enum(['rank', 'level', 'achievement_step']),
@@ -290,10 +292,10 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
         .int()
         .positive()
         .nullable()
-        .meta({ description: 'Posição no Ranking; `null` nos gatilhos.' }),
+        .meta({ description: 'Ranking position; `null` for the other triggers.' }),
       has_code: z
         .boolean()
-        .meta({ description: 'Um código do lote foi ligado ao Prêmio (só aparece ao Perfil 18+).' }),
+        .meta({ description: 'A batch code was attached to the Prize (shown only to 18+ Profiles).' }),
     }),
   },
   {
@@ -302,8 +304,8 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     status: 'live',
     label: { pt: 'Campanha encerrada', es: 'Campaña cerrada', en: 'Campaign closed' },
     description:
-      'O período de uma Campanha terminou: o Ranking foi congelado e os Prêmios atribuídos (cada um sai também em ' +
-      '`game.prize.awarded`). A lista completa de vencedores fica no painel e na exportação.',
+      "A Campaign's period ended: the Ranking was frozen and the Prizes awarded (each one is also sent in " +
+      '`game.prize.awarded`). The full list of winners is in the dashboard and the export.',
     payload: engageEnvelope('WebhookGameCampaignClosed', 'game.campaign.closed', {
       campaign_id: z.uuid(),
       program_country: z.string().length(2),
@@ -313,7 +315,7 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
         .number()
         .int()
         .nonnegative()
-        .meta({ description: 'Prêmios atribuídos (inclui os pendentes).' }),
+        .meta({ description: 'Prizes awarded (including pending ones).' }),
       pending_client: z.number().int().nonnegative(),
     }),
   },

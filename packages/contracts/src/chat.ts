@@ -120,26 +120,26 @@ export const ChatSponsor = z
       .object({
         scope: z.enum(['room', 'competition', 'tenant']).meta({
           description:
-            'Onde o patrocínio foi configurado: a sala do jogo, a competição ou todas as salas do cliente.',
+            "Where the sponsorship was set up: the match room, the competition or all of the client's rooms.",
         }),
         sponsor: z.object({
           id: z.uuid(),
           name: z.string(),
           link_url: z.string().nullable(),
-          logo_light_url: z.string().nullable().meta({ description: 'Logo para fundo claro.' }),
-          logo_dark_url: z.string().nullable().meta({ description: 'Logo para fundo escuro.' }),
+          logo_light_url: z.string().nullable().meta({ description: 'Logo for light backgrounds.' }),
+          logo_dark_url: z.string().nullable().meta({ description: 'Logo for dark backgrounds.' }),
         }),
         pinned_text: z
           .string()
           .nullable()
-          .meta({ description: 'Mensagem fixada do patrocinador no topo da sala (até 200 caracteres).' }),
+          .meta({ description: "Sponsor's pinned message at the top of the room (up to 200 characters)." }),
         brand_color: z
           .string()
           .nullable()
-          .meta({ description: 'Cor da marca, `#rrggbb`, para a faixa do patrocinador.' }),
+          .meta({ description: "Brand color, `#rrggbb`, for the sponsor's banner." }),
       })
       .nullable()
-      .meta({ description: '`null`: nenhum patrocínio que este torcedor possa ver nesta sala agora.' }),
+      .meta({ description: '`null`: no sponsorship this fan can see in this room right now.' }),
   })
   .meta({ id: 'ChatSponsor' });
 export type ChatSponsor = z.infer<typeof ChatSponsor>;
@@ -269,8 +269,8 @@ export const ChatConfigBody = z
       .optional()
       .meta({
         description:
-          'Enquetes automáticas do jogo nas salas ("quem marca primeiro?" antes do jogo e o craque no fim); ' +
-          '`false` desliga, `null` volta ao padrão (ligadas).',
+          'Automatic match polls in the rooms ("who scores first?" before the match and the player of the match ' +
+          'at the end); `false` turns them off, `null` restores the default (on).',
       }),
   })
   .meta({ id: 'ChatConfigBody' });
@@ -286,7 +286,7 @@ export const ChatConfig = z
       event_kinds: z.array(z.enum(CHAT_GAME_KIND_VALUES)),
       flood_max_per_minute: z.number().int(),
       flood_block_seconds: z.number().int(),
-      auto_polls: z.boolean().meta({ description: 'Enquetes automáticas do jogo nas salas (#947).' }),
+      auto_polls: z.boolean().meta({ description: 'Automatic match polls in the rooms.' }),
       custom: z
         .array(z.string())
         .meta({ description: 'Fields with your own value (the rest use the defaults).' }),
@@ -347,35 +347,35 @@ export const chatPaths: ZodOpenApiPathsObject = {
   },
   '/v1/chat/rooms/{fixtureId}/sponsor': {
     get: {
-      summary: 'Patrocínio da sala para quem não entrou',
+      summary: 'Room sponsorship for signed-out visitors',
       description:
-        'Faixa do patrocinador, mensagem fixada e cor da marca (#985). Vale o patrocínio mais específico: a sala, ' +
-        'depois a competição, depois todas as salas do cliente. Sem login, a peça segue a regra mais restrita: ' +
-        'como menor de idade, no país principal do cliente (bebida alcoólica não aparece; publicidade a menor só ' +
-        'onde a ficha do país permite). Com login, use `/sponsor/me`. Exige o módulo `live_chat`.',
+        "Sponsor's banner, pinned message and brand color. The most specific sponsorship applies: the room, " +
+        "then the competition, then all of the client's rooms. Without sign-in, the ad follows the strictest rule: " +
+        "as a minor, in the client's main country (alcoholic drinks are not shown; advertising to minors only " +
+        'where the country policy allows it). With sign-in, use `/sponsor/me`. Requires the `live_chat` module.',
       tags: [TAG],
       requestParams: { path: ChatRoomParams },
       responses: {
         '200': { description: 'OK', content: json(ChatSponsor) },
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '404': problem('Match not found (NOT_FOUND)'),
         ...keyErrors,
       },
     },
   },
   '/v1/chat/rooms/{fixtureId}/sponsor/me': {
     get: {
-      summary: 'Patrocínio da sala para o torcedor',
+      summary: 'Room sponsorship for the fan',
       description:
-        'O mesmo de `/sponsor`, pela faixa etária e pelo país do torcedor do token. Bebida alcoólica só para ' +
-        'maiores de 18; menores só onde a ficha do país permite publicidade a menor.',
+        "Same as `/sponsor`, based on the age band and country of the token's fan. Alcoholic drinks only for " +
+        'those 18 and over; minors only where the country policy allows advertising to minors.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: ChatRoomParams },
       responses: {
         '200': { description: 'OK', content: json(ChatSponsor) },
-        '401': problem('Token ausente, inválido, vencido ou de Perfil excluído (INVALID_KEY)'),
-        '403': problem('Faixa etária (FAN_AGE_RESTRICTED) ou módulo fora do plano (MODULE_NOT_IN_PLAN)'),
-        '404': problem('Jogo não encontrado (NOT_FOUND)'),
+        '401': problem('Missing, invalid or expired token, or token of a deleted Profile (INVALID_KEY)'),
+        '403': problem('Age band (FAN_AGE_RESTRICTED) or module not in your plan (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Match not found (NOT_FOUND)'),
       },
     },
   },
