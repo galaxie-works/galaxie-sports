@@ -130,6 +130,10 @@ export default defineMessages(
       providers: { anthropic: 'Anthropic', deepseek: 'DeepSeek', gemini: 'Gemini', openai: 'OpenAI' },
       unavailable: 'indisponível',
       unavailableHint: 'O provedor escolhido ainda não tem chamador nesta função: ela responde indisponível.',
+      personalDataHint: 'Função com dado pessoal: a DeepSeek não entra (decisão de 04/12/2026).',
+      personalDataReplaced: 'DeepSeek bloqueada',
+      personalDataReplacedHint:
+        'Esta função manda dado pessoal e estava gravada na DeepSeek: a chamada vai para a Anthropic ou a OpenAI. Salve de novo com outro provedor.',
     },
     packages: {
       title: 'Pacotes de créditos',
@@ -281,6 +285,11 @@ export default defineMessages(
         providers: { anthropic: 'Anthropic', deepseek: 'DeepSeek', gemini: 'Gemini', openai: 'OpenAI' },
         unavailable: 'unavailable',
         unavailableHint: 'The chosen provider has no caller in this function yet: it answers unavailable.',
+        personalDataHint:
+          'This function sends personal data: DeepSeek is not offered (decision of 2026-12-04).',
+        personalDataReplaced: 'DeepSeek blocked',
+        personalDataReplacedHint:
+          'This function sends personal data and was saved on DeepSeek: calls go to Anthropic or OpenAI. Save it again with another provider.',
       },
       packages: {
         title: 'Credit packages',
@@ -432,6 +441,10 @@ export default defineMessages(
         unavailable: 'no disponible',
         unavailableHint:
           'El proveedor elegido todavía no tiene llamador en esta función: responde no disponible.',
+        personalDataHint: 'Función con dato personal: DeepSeek no entra (decisión del 04/12/2026).',
+        personalDataReplaced: 'DeepSeek bloqueada',
+        personalDataReplacedHint:
+          'Esta función envía datos personales y estaba guardada en DeepSeek: la llamada va a Anthropic u OpenAI. Guárdala de nuevo con otro proveedor.',
       },
       packages: {
         title: 'Paquetes de créditos',

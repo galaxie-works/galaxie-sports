@@ -208,6 +208,7 @@ Uma variável por imagem, sempre o `in-<hash>` da entrada dela no SHA publicado:
 | `TAG_API` | `api`, `webhooks`, `migrate`, `api-candidate` |
 | `TAG_DEMO` | `site`, `console`, `site-candidate`, `console-candidate` (antes da issue #546, `demo`) |
 | `TAG_INGESTOR` | `live`, `ingestor`, `agents`, `worker` |
+| `TAG_COMMUNITY` | `community` (App da Comunidade, #1780) |
 | `TAG_BACKUP` | `backup` (projeto `dados`; só por runbook) |
 | `TAG_PROMETHEUS` | `prometheus` (projeto `obs`) |
 | `TAG_GRAFANA` | `grafana` (projeto `obs`) |

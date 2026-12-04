@@ -22,6 +22,13 @@ e o custo estimado pela tabela de preços do `@galaxie/ai-ledger`; erros saem co
   deploy (`modelo=entrada/cache/saída[/gravação]`, US$ por 1 milhão de tokens). Processo de vida longa que resolve a
   flag pelo banco chama `setModelPriceOverrides(valor)`.
 
+## Dado pessoal fora da DeepSeek
+
+Função de IA que manda dado pessoal (moderação, assistente da Cosmos com contexto ou arquivo do cliente, diagnósticos
+com dados do cliente) nunca usa a DeepSeek (#1854, decisão de 04/12/2026): ela fica só para texto esportivo e pesquisa
+sem dado pessoal. A classificação e a ordem da troca (Anthropic, depois OpenAI) ficam em
+`@galaxie/runtime-config` (`ai-catalog.ts`); este pacote não decide provedor, quem escolhe o cliente aplica a trava.
+
 ## Depende de
 
 `@galaxie/ai-ledger` (erros base e preços), SDKs da OpenAI e da Anthropic (agentes internos) e `ajv`.
