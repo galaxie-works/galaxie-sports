@@ -100,3 +100,15 @@ export async function purgeChatAccessLog(db: Database, now: Date, batchSize = 50
     if (deleted < batchSize) return total;
   }
 }
+
+/**
+ * Pedidos de exportação judicial (#975) com o relógio de decisões vencido e a guarda já terminada. Poucos por tenant:
+ * um DELETE só.
+ */
+export async function purgeChatLegalExports(db: Database, now: Date): Promise<number> {
+  const rows = await db.execute<{ id: string }>(sql`
+    delete from chat.legal_export
+     where purge_at <= ${now.toISOString()}::timestamptz and hold_until <= ${now.toISOString()}::timestamptz
+    returning id`);
+  return rows.length;
+}
