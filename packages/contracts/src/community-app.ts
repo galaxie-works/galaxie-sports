@@ -18,7 +18,7 @@ export const CommunityAppSiteBody = z
       .string()
       .regex(/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/, 'use de 3 a 40 letras minúsculas, dígitos e hífen')
       .meta({
-        description: 'Subdomínio do app: `<slug>.<domínio do App da Comunidade>`.',
+        description: 'App subdomain: `<slug>.community.galaxiesports.com`.',
         example: 'meuclube',
       }),
     brand_name: z.string().trim().min(1).max(60).meta({ example: 'Meu Clube' }),
@@ -34,8 +34,8 @@ export const CommunityAppSiteBody = z
       .max(500)
       .meta({
         description:
-          'Página de login do cliente. O app manda para cá quem não tem sessão, com `return_to` (o caminho do app); ' +
-          'depois do login, o servidor do cliente pede o código e redireciona para o app.',
+          'Your login page. The app sends signed-out fans here with `return_to` (the app path); after login, ' +
+          'your server requests a code and redirects the fan to the app.',
       }),
     publishable_key: z
       .string()
@@ -44,12 +44,12 @@ export const CommunityAppSiteBody = z
       .default(null)
       .meta({
         description:
-          'Chave publicável de produção do cliente, sem widget, com a origem do app (`url`) na lista de origens. O ' +
-          'navegador do torcedor usa esta chave para ler a API. Sem ela, o app só mostra a entrada.',
+          'Your live publishable key, with no widget and with the app origin (`url`) in its allowed origins. The ' +
+          "fan's browser reads the API with it. Without it, the app shows only the sign-in page.",
       }),
     shop_widget_id: z.uuid().nullable().default(null).meta({
       description:
-        'Widget "Shopping" (`shop_the_game`) salvo no Builder, para a aba Shopping do app (módulo `shopping`).',
+        'Shopping widget (`shop_the_game`) saved in the Builder, for the app Shopping tab (`shopping` module).',
     }),
     default_locale: z.enum(COMMUNITY_APP_LOCALES).default('pt-BR'),
     enabled: z.boolean().default(true),
@@ -60,7 +60,7 @@ export type CommunityAppSiteBody = z.infer<typeof CommunityAppSiteBody>;
 export const CommunityAppSite = z
   .object({
     slug: z.string(),
-    url: z.string().meta({ description: 'Endereço do app no subdomínio da Galaxie.' }),
+    url: z.string().meta({ description: 'App address on its Galaxie subdomain.' }),
     brand_name: z.string(),
     logo_url: z.string().nullable(),
     primary_color: z.string(),
@@ -88,25 +88,28 @@ export const CommunityAppHandoffBody = z
       .max(8)
       .meta({
         description:
-          'Os tokens `gft_` da Conta, um por Perfil (pedidos em `POST /v1/fans/tokens`). Com mais de um, o app ' +
-          'pergunta qual Perfil usar. Perfil menor de 13 não entra no app.',
+          'The Account `gft_` tokens, one per Profile (from `POST /v1/fans/tokens`). With more than one, the app ' +
+          'asks which Profile to use. Profiles under 13 cannot enter the app.',
       }),
     return_to: z
       .string()
       .regex(/^\/(?!\/)[^\s]*$/, 'use um caminho do app, começando com /')
       .max(500)
       .optional()
-      .meta({ description: 'Caminho do app para abrir depois da entrada (o `return_to` que o app mandou).' }),
+      .meta({ description: 'App path to open after sign-in (the `return_to` the app sent).' }),
   })
   .meta({ id: 'CommunityAppHandoffBody' });
 export type CommunityAppHandoffBody = z.infer<typeof CommunityAppHandoffBody>;
 
 export const CommunityAppHandoff = z
   .object({
-    code: z.string().meta({ description: 'Código de uso único (`gch_…`).' }),
-    expires_at: z.string().meta({ description: 'O código vale 60 segundos.' }),
-    url: z.string().meta({ description: 'Para onde redirecionar o torcedor (subdomínio da Galaxie).' }),
-    profiles: z.number().int().meta({ description: 'Perfis que entram (menores de 13 ficam de fora).' }),
+    code: z.string().meta({ description: 'Single-use code (`gch_…`).' }),
+    expires_at: z.string().meta({ description: 'The code is valid for 60 seconds.' }),
+    url: z.string().meta({ description: 'Where to redirect the fan (Galaxie subdomain).' }),
+    profiles: z
+      .number()
+      .int()
+      .meta({ description: 'Profiles that can enter (under-13 Profiles are left out).' }),
   })
   .meta({ id: 'CommunityAppHandoff' });
 
@@ -120,52 +123,52 @@ const problem = (description: string) => ({
   content: { 'application/problem+json': { schema: Problem } },
 });
 const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
-const TAG = 'Comunidades';
+const TAG = 'Communities';
 const secret = [{ galaxieKey: [] }];
 const errors = {
-  '401': problem('Chave ausente ou inválida; use a chave secreta'),
-  '403': problem('Módulo fora do plano (MODULE_NOT_IN_PLAN)'),
+  '401': problem('Missing or invalid key; use the secret key'),
+  '403': problem('Module not in plan (MODULE_NOT_IN_PLAN)'),
 };
 
 /** Paths do App da Comunidade para o documento OpenAPI. */
 export const communityAppPaths: ZodOpenApiPathsObject = {
   '/v1/community-app/site': {
     get: {
-      summary: 'Ler o site do App da Comunidade',
-      description: 'Chave secreta, módulo `communities`. `data` é null enquanto o site não foi configurado.',
+      summary: 'Get the Community App site',
+      description: 'Secret key, `communities` module. `data` is null until the site is configured.',
       tags: [TAG],
       security: secret,
       responses: { '200': { description: 'Site', content: json(CommunityAppSiteResponse) }, ...errors },
     },
     put: {
-      summary: 'Configurar o site do App da Comunidade',
+      summary: 'Configure the Community App site',
       description:
-        'Chave secreta, módulo `communities`. Grava o subdomínio, a marca e a página de login do cliente. O domínio ' +
-        'do próprio cliente é ligado pela Galaxie.',
+        'Secret key, `communities` module. Saves the subdomain, branding and your login page. The app is served ' +
+        'only at `<slug>.community.galaxiesports.com`.',
       tags: [TAG],
       security: secret,
       requestBody: { content: json(CommunityAppSiteBody) },
       responses: {
-        '200': { description: 'Site gravado', content: json(CommunityAppSiteResponse) },
-        '400': problem('Campo inválido, ou chave publicável que não serve ao app'),
-        '409': problem('Subdomínio em uso por outro cliente'),
+        '200': { description: 'Site saved', content: json(CommunityAppSiteResponse) },
+        '400': problem('Invalid field, or a publishable key the app cannot use'),
+        '409': problem('Subdomain already taken'),
         ...errors,
       },
     },
   },
   '/v1/community-app/handoffs': {
     post: {
-      summary: 'Mandar o torcedor ao App da Comunidade',
+      summary: 'Send a fan to the Community App',
       description:
-        'Chave secreta, módulo `communities`, servidor do cliente. Troca os tokens `gft_` da Conta por um código de ' +
-        'uso único (60 s). Redirecione o torcedor para `url` (ou `https://<seu domínio do app>/entrar?code=<code>`).',
+        'Secret key, `communities` module, from your server. Exchanges the Account `gft_` tokens for a single-use ' +
+        'code (60 s). Redirect the fan to `url`.',
       tags: [TAG],
       security: secret,
       requestBody: { content: json(CommunityAppHandoffBody) },
       responses: {
-        '201': { description: 'Código emitido', content: json(CommunityAppHandoffResponse) },
-        '400': problem('Token inválido, de outra Conta, ou nenhum Perfil com 13 anos ou mais'),
-        '409': problem('Site do App da Comunidade não configurado ou desligado'),
+        '201': { description: 'Code issued', content: json(CommunityAppHandoffResponse) },
+        '400': problem('Invalid token, token from another Account, or no Profile aged 13 or over'),
+        '409': problem('Community App site not configured or disabled'),
         ...errors,
       },
     },

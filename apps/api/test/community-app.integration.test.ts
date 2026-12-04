@@ -344,5 +344,4 @@ describe('App da Comunidade', () => {
     expect((await internal('sites/resolve', { host: `clube-e.${BASE}` })).statusCode).toBe(404);
     expect((await internal('sites/resolve', { host: 'outro.example.net' })).statusCode).toBe(404);
   });
-
 });

@@ -13,6 +13,8 @@ import {
   CommunityBracketContestResponse,
   CommunityBracketResponse,
 } from './community-bracket.js';
+import { CommunityAppHandoffResponse, CommunityAppSiteResponse } from './community-app.js';
+import { CommunityMemberList } from './communities.js';
 import { CommunityModerationMe, CommunityModerationResult } from './community-feed.js';
 import {
   CommunityTrivia,
@@ -371,6 +373,21 @@ const triviaAnswered = {
 } satisfies z.input<typeof CommunityTrivia>;
 const triviaStaff = { ...triviaCommunity, correct_index: 0, explanation: triviaAnswered.explanation };
 const moderated = ex(CommunityModerationResult, { data: { ok: true } });
+
+const communityAppSite = {
+  slug: 'meuclube',
+  url: 'https://meuclube.community.galaxiesports.com',
+  brand_name: 'Meu Clube',
+  logo_url: `${ASSETS}/clients/meuclube/logo.png`,
+  primary_color: '#0B5FFF',
+  accent_color: null,
+  login_url: 'https://www.meuclube.com/login',
+  publishable_key: 'gs_pk_live_Xq3fV9a1c7e2b8d4a60kLmN0pR5sT7uW9yZ2bC4dE6f',
+  shop_widget_id: null,
+  default_locale: 'pt-BR',
+  enabled: true,
+  updated_at: '2026-08-01T12:00:00Z',
+} satisfies z.input<typeof CommunityAppSiteResponse>['data'];
 
 const bracketContest = {
   id: '01a160c0-7d3e-7f40-8b50-000000000001',
@@ -1569,6 +1586,28 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         hits: [],
         updated_at: '2026-08-06T10:15:00Z',
       },
+    },
+  }),
+  'GET /v1/communities/{communityId}/members': ex(CommunityMemberList, {
+    total: 1284,
+    data: [
+      {
+        profile_id: '01a160c0-7d3e-7f40-8b50-000000000c01',
+        nickname: 'verdao_1914',
+        avatar_url: null,
+        joined_at: '2026-08-04T21:12:00Z',
+      },
+    ],
+    next: 'eyJqIjoiMjAyNi0wOC0wNFQyMToxMjowMFoifQ',
+  }),
+  'GET /v1/community-app/site': ex(CommunityAppSiteResponse, { data: communityAppSite }),
+  'PUT /v1/community-app/site': ex(CommunityAppSiteResponse, { data: communityAppSite }),
+  'POST /v1/community-app/handoffs': ex(CommunityAppHandoffResponse, {
+    data: {
+      code: 'gch_4Q2xV9mK7pL3sT8wZ1rY6nB5',
+      expires_at: '2026-08-05T19:41:00Z',
+      url: 'https://meuclube.community.galaxiesports.com/entrar?code=gch_4Q2xV9mK7pL3sT8wZ1rY6nB5',
+      profiles: 1,
     },
   }),
 };

@@ -159,7 +159,7 @@ export type CommunityGameList = z.infer<typeof CommunityGameList>;
 
 export const CommunityMembersQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  cursor: z.string().max(200).optional().meta({ description: 'O `next` da página anterior.' }),
+  cursor: z.string().max(200).optional().meta({ description: 'The `next` value from the previous page.' }),
 });
 export type CommunityMembersQuery = z.infer<typeof CommunityMembersQuery>;
 
@@ -170,17 +170,16 @@ export const CommunityMember = z
     avatar_url: z
       .string()
       .nullable()
-      .meta({ description: 'Só a foto liberada pela moderação e que o torcedor deixou pública.' }),
+      .meta({ description: 'Only a photo cleared by moderation that the fan made public.' }),
     joined_at: z.string(),
   })
   .meta({ id: 'CommunityMember' });
 
 export const CommunityMemberList = z
   .object({
-    total: z.number().int().meta({ description: 'Membros ativos, de todas as idades.' }),
+    total: z.number().int().meta({ description: 'Active members of all ages.' }),
     data: z.array(CommunityMember).meta({
-      description:
-        'Membros adultos, do mais novo na Comunidade ao mais antigo. Menores de 18 não aparecem na lista (#1107).',
+      description: 'Adult members, newest in the Community first. Members under 18 are not listed.',
     }),
     next: z.string().nullable(),
   })
@@ -263,18 +262,18 @@ export const communityPaths: ZodOpenApiPathsObject = {
   },
   '/v1/communities/{communityId}/members': {
     get: {
-      summary: 'Lista de membros',
+      summary: 'List members',
       description:
-        'Total de membros ativos e a lista dos membros adultos (Apelido, foto liberada e pública, data de entrada), ' +
-        'do mais novo ao mais antigo. Menores de 18 contam no total, mas não aparecem. Só para membros (`409` ' +
+        'Total of active members and the list of adult members (nickname, cleared public photo, join date), ' +
+        'newest first. Members under 18 count in the total but are not listed. Members only (`409` ' +
         '`not_member`).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: CommunityParams, query: CommunityMembersQuery },
       responses: {
         '200': { description: 'OK', content: json(CommunityMemberList) },
-        '404': problem('Comunidade não encontrada ou fora do ar (NOT_FOUND)'),
-        '409': problem('Só para membros (CONFLICT, `not_member`)'),
+        '404': problem('Community not found or offline (NOT_FOUND)'),
+        '409': problem('Members only (CONFLICT, `not_member`)'),
         ...fanErrors,
       },
     },
