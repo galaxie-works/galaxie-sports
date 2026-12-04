@@ -7,9 +7,7 @@
 import { isCommunityAppPath } from '@galaxie/contracts';
 import { API_URL, apiHeaders } from '@/lib/galaxie/server';
 
-export const COMMUNITY_HANDOFF_PATH = '/community-handoff';
-/** Volta à demo com o diálogo do perfil de torcedor aberto. */
-export const FAN_PROFILE_PARAM = 'fan-profile';
+export { COMMUNITY_HANDOFF_PATH, FAN_PROFILE_PARAM } from './community-app-paths';
 
 /** `return_to` que o app mandou: só um caminho dele (começa com uma barra só, sem espaços). */
 export function safeAppReturn(value: string | null): string | undefined {

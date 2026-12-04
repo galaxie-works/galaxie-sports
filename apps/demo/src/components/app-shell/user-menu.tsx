@@ -35,7 +35,7 @@ import { useI18n } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/config';
 import { clearTrail, topLevelClick } from '@/lib/trail';
 
-import { COMMUNITY_HANDOFF_PATH, FAN_PROFILE_PARAM } from '@/lib/fan/community-app';
+import { COMMUNITY_HANDOFF_PATH, FAN_PROFILE_PARAM } from '@/lib/fan/community-app-paths';
 
 import { FanProfileDialog } from './fan-profile-dialog';
 import { FAN_TOKEN_CHANGED_EVENT } from '@galaxie/widgets';
