@@ -213,9 +213,13 @@ export async function getPublicWhereToWatch(
   const promoted = await promoteMatchChannels(db, rows, toPromote, config?.has(country) ? config : null);
   const confirmed = [...published, ...promoted].sort(order);
   // "a confirmar" só aparece enquanto nenhuma opção estiver confirmada
-  const probable = confirmed.length
+  const allProbable = confirmed.length
     ? []
     : rows.filter((r) => r.status === 'probable' && inRegion(r)).sort(order);
+  // Detentor com o jogo garantido pela tabela, mas sem fonte do jogo (`rights_only`, #1723), basta: os
+  // de jogos escolhidos só entram quando ninguém o tem, senão o Disney+ viria com ESPN e CazéTV (#1400).
+  const certain = allProbable.filter((r) => r.flags.includes('rights_only'));
+  const probable = certain.length ? certain : allProbable;
 
   const fallback =
     config && !confirmed.length && !probable.length

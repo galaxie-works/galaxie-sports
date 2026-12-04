@@ -10,7 +10,7 @@ import {
   type MatchFacts,
 } from './rights.js';
 import { rowToRightsEntry, validateRightsResearch, type BroadcastRightsRow } from './rights-research.js';
-import { validateCandidates } from './validator.js';
+import { validateCandidates, type Candidate } from './validator.js';
 
 const empty = {
   organizers: ['organizador.example'],
@@ -228,15 +228,16 @@ describe('validador — candidatas da tabela de direitos', () => {
     match,
   });
 
-  it('determinística publica sem LLM (0,8 + 0,1); detentor sem o jogo garantido fica "a confirmar"', () => {
+  it('determinística sem fonte do jogo fica probable (0,8 + 0,1, rights_only); sem o jogo garantido, "a confirmar"', () => {
     const dir = directory([
       row({ holders: ['emissora_a', 'streaming_c'], distribution: 'split', all_matches: ['streaming_c'] }),
     ]);
     const answer = rightsAnswer(dir.rightsFor('liga-x', KICKOFF), match);
     const report = validateCandidates(rightsCandidates(answer, dir), ctx(dir));
     const by = Object.fromEntries(report.options.map((o) => [o.broadcasterId, o]));
-    expect(by.streaming_c).toMatchObject({ status: 'confirmed', confidence: 0.9, sourceKind: 'rights' });
-    expect(by.streaming_c!.flags).toContain('from_rights');
+    expect(by.streaming_c).toMatchObject({ status: 'probable', confidence: 0.9, sourceKind: 'rights' });
+    expect(by.streaming_c!.flags).toEqual(expect.arrayContaining(['from_rights', 'rights_only']));
+    expect(by.streaming_c!.flags).not.toContain('to_confirm');
     expect(by.emissora_a).toMatchObject({ status: 'probable' });
     expect(by.emissora_a!.flags).toContain('to_confirm');
   });
@@ -324,8 +325,63 @@ describe('validador — candidatas da tabela de direitos', () => {
     const report = validateCandidates(rightsCandidates(answer, dir), { ...ctx(dir), rights: researched });
     expect(report.options[0]).toMatchObject({
       broadcasterId: 'streaming_c',
-      status: 'confirmed',
+      status: 'probable',
       confidence: 0.8,
+    });
+  });
+
+  describe('direitos da temporada não confirmam o jogo (#1723)', () => {
+    const exclusive = () => directory([row({ holders: ['emissora_a'], distribution: 'exclusive' })]);
+    const gameSource = (over: Record<string, unknown> = {}): Candidate => ({
+      broadcaster: 'Emissora A',
+      evidence: [
+        {
+          url: 'https://imprensa.example/rodada',
+          excerpt: 'Time Um x Time Dois na Emissora A',
+          accessible: true,
+          mentionsBroadcaster: true,
+          ...over,
+        },
+      ],
+    });
+    const run = (extra: Candidate[]) => {
+      const dir = exclusive();
+      const answer = rightsAnswer(dir.rightsFor('liga-x', KICKOFF), match);
+      return validateCandidates([...rightsCandidates(answer, dir), ...extra], ctx(dir));
+    };
+
+    it('direito exclusivo sem fonte do jogo dá probable', () => {
+      const [o] = run([]).options;
+      expect(o).toMatchObject({ broadcasterId: 'emissora_a', status: 'probable' });
+      expect(o!.flags).toEqual(['from_rights', 'rights_only']);
+    });
+
+    it('direito exclusivo com fonte do jogo de trecho verificado dá confirmed', () => {
+      const [o] = run([gameSource({ excerptFound: true })]).options;
+      expect(o).toMatchObject({ status: 'confirmed', confidence: 0.9 });
+      expect(o!.flags).toContain('from_rights');
+      expect(o!.flags).not.toContain('rights_only');
+      // a marca de uma verificação anterior também vale
+      expect(run([gameSource({ excerptVerified: true })]).options[0]!.status).toBe('confirmed');
+    });
+
+    it('fonte sem trecho verificado, que perdeu o trecho ou que não cita a emissora não basta', () => {
+      for (const over of [
+        {},
+        { excerptFound: false },
+        { excerptVerified: true, excerptFound: false },
+        { excerptFound: true, mentionsBroadcaster: false },
+        { excerptFound: true, accessible: false },
+      ])
+        expect(run([gameSource(over)]).options[0]).toMatchObject({ status: 'probable' });
+    });
+
+    it('direito não exclusivo continua como hoje: fonte do jogo confirma sem trecho verificado', () => {
+      const dir = directory([row({ holders: ['emissora_a'], distribution: 'split' })]);
+      const answer = rightsAnswer(dir.rightsFor('liga-x', KICKOFF), match);
+      const [o] = validateCandidates([...rightsCandidates(answer, dir), gameSource()], ctx(dir)).options;
+      expect(o).toMatchObject({ status: 'confirmed', confidence: 0.8 });
+      expect(o!.flags).not.toContain('from_rights');
     });
   });
 });

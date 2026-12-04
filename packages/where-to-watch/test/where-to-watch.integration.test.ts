@@ -512,6 +512,27 @@ describe('biblioteca de emissoras e "canal a confirmar" na API', () => {
     expect(pub!.fromRights.map((o) => o.broadcasterId)).toEqual(['disney_plus']);
   });
 
+  it('só direitos da temporada não confirmam: Disney+ "a confirmar" sozinho, sem ESPN e CazéTV (#1723)', async () => {
+    const startsAt = new Date('2026-11-21T15:00:00Z');
+    const { eventId } = await seedEvent(db, { startsAt, slug: 'premier-league' });
+    const rights = br.rightsFor('premier-league', startsAt);
+    const answer = rightsAnswer(rights, { home: null, away: null, participants: [], round: null });
+    const options = validateCandidates(rightsCandidates(answer, br), {
+      directory: br,
+      competitionSlug: 'premier-league',
+      eventStartsAt: startsAt,
+      now: new Date('2026-11-20T12:00:00Z'),
+    }).options;
+    const by = Object.fromEntries(options.map((o) => [o.broadcasterId, o]));
+    expect(by.disney_plus).toMatchObject({ status: 'probable' });
+    expect(by.disney_plus!.flags).toContain('rights_only');
+    expect(by.espn!.flags).toContain('to_confirm');
+    await applyAgentResult(db, { eventId, country: 'BR', options, retractMissing: true, now: NOW });
+    const pub = await getPublicWhereToWatch(db, { eventId, country: 'BR' }, config);
+    expect(pub).toMatchObject({ status: 'unknown', options: [], fromRights: [] });
+    expect(pub!.toConfirm.map((o) => o.row.broadcasterId)).toEqual(['disney_plus']);
+  });
+
   it('acervo oficial: logo já no storage vence o da Commons, com versão escura e logo do canal', async () => {
     const official = officialLogosByBroadcaster(config.officialLogos).get('espn')!;
     const espn2 = official.channels.find((c) => c.channel === 'ESPN 2')!;
