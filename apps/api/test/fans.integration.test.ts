@@ -250,7 +250,7 @@ describe('identidade do torcedor (#937)', () => {
     ).toBe(400);
   });
 
-  it('as listas iniciais gravadas pela migration 0093 são as de DEFAULT_MODERATION_LISTS', async () => {
+  it('as listas iniciais gravadas pelas migrations 0093 e 0245 são as de DEFAULT_MODERATION_LISTS', async () => {
     const rows = await db.select().from(moderationList).where(isNull(moderationList.tenantId));
     const got = Object.fromEntries(rows.map((r) => [`${r.list}:${r.locale}`, r.terms]));
     const d = DEFAULT_MODERATION_LISTS;
@@ -260,6 +260,8 @@ describe('identidade do torcedor (#937)', () => {
       'bet_domains:all': uniq(d.betDomains!.map(normalizeDomain)),
       'exceptions:all': uniq(d.exceptions!.map(normalizeTerm)),
     };
+    for (const [loc, terms] of Object.entries(d.regionalExceptions ?? {}))
+      want[`exceptions:${loc}`] = uniq(terms!.map(normalizeTerm));
     for (const [cat, byLocale] of Object.entries(d.terms))
       for (const [loc, terms] of Object.entries(byLocale ?? {}))
         want[`${cat}:${loc}`] = uniq(terms!.map(normalizeTerm));
