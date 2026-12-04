@@ -627,5 +627,39 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await host.handle({ eventId: late, sourceKey: 'var:a:b:85', kind: 'var', data: var85, created: true });
     await host.drain();
     expect(asked).toHaveLength(6);
+
+    // uma correção do provedor grava o gol atrasado e depois o placar do intervalo: uma chamada só, com o estado final
+    const batch = await seed();
+    const calls: string[] = [];
+    const batcher = new ChatCosmosHost(db, {
+      summarySettleMs: 200,
+      task: { env, client: fake(JSON.stringify({ text: 'Intervalo: Palmeiras 2 x 0.' }), calls) },
+    });
+    await batcher.handle(write(batch));
+    await batcher.drain();
+    expect(calls).toHaveLength(1);
+    const goal30 = { ...goal, minute: 30, score: { home: 2, away: 0 } };
+    const half2 = { ...half, score: { home: 2, away: 0 } };
+    await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+      values (${batch}::uuid, 'goal:a:b:30', 'goal', ${JSON.stringify(goal30)}::jsonb)`);
+    await batcher.handle({
+      eventId: batch,
+      sourceKey: 'goal:a:b:30',
+      kind: 'goal',
+      data: goal30,
+      created: true,
+    });
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify(half2)}::jsonb
+      where event_id = ${batch}::uuid and source_key = 'status:break:1'`);
+    await batcher.handle(write(batch, half2, false));
+    await new Promise((r) => setTimeout(r, 600));
+    await batcher.drain();
+    expect(calls).toHaveLength(2);
+    const last = JSON.parse((JSON.parse(calls[1]!) as string).replace(/<\/?facts>/g, '')) as {
+      score: unknown;
+      plays: { minute: number }[];
+    };
+    expect(last.score).toEqual({ home: 2, away: 0 });
+    expect(last.plays.map((p) => p.minute)).toEqual([12, 30]);
   });
 });

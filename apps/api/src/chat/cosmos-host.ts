@@ -68,6 +68,8 @@ import {
  * valer por jogo (dez jogos no intervalo ao mesmo tempo não se barram).
  */
 export const cosmosHostUser = (eventId: string) => `cosmos:host:${eventId}`;
+/** Espera, depois da última gravação do jogo, antes de escrever os resumos (o lote de uma correção acaba antes). */
+const SUMMARY_SETTLE_MS = 3_000;
 /** Resumos escritos ao mesmo tempo (um por cliente): o resto espera na fila deste processo. */
 const SUMMARY_CONCURRENCY = 4;
 
@@ -105,14 +107,25 @@ export class ChatCosmosHost {
       now?: () => number;
       /** Cliente do modelo e ambiente das tarefas (testes); o resto vem de Ajustes → Cosmos. */
       task?: Omit<TaskDeps, 'settings'>;
+      /** Espera depois da última gravação do jogo antes de escrever os resumos (ms). */
+      summarySettleMs?: number;
     } = {},
   ) {}
 
   private readonly pending = new Set<Promise<void>>();
 
-  /** Espera os resumos em andamento (testes e desligamento). */
+  /** Resumos por jogo esperando o lote de gravações acabar: momentos novos e se confere os já escritos. */
+  private readonly queued = new Map<
+    string,
+    { moments: Set<string>; recheck: boolean; timer: ReturnType<typeof setTimeout> }
+  >();
+
+  /** Solta os resumos que esperam o lote e espera os em andamento (testes e desligamento). */
   async drain(): Promise<void> {
-    while (this.pending.size) await Promise.allSettled([...this.pending]);
+    while (this.queued.size || this.pending.size) {
+      for (const eventId of [...this.queued.keys()]) this.flush(eventId);
+      await Promise.allSettled([...this.pending]);
+    }
   }
 
   private track(p: Promise<void>): void {
@@ -126,8 +139,28 @@ export class ChatCosmosHost {
     await this.highlight(w);
     // resumos, fora do reconcile (o modelo demora): o momento novo ganha o dele; qualquer outra gravação confere se os
     // resumos já escritos seguem valendo (placar acertado, gol anulado depois)
-    if (w.created && COSMOS_SUMMARY_KINDS.has(w.kind)) this.track(this.summarize(w.eventId, [w.sourceKey]));
-    else this.track(this.recheckSummaries(w.eventId));
+    // Uma correção do provedor grava várias mensagens em seguida (o lance e depois o placar do fim): o resumo espera o
+    // lote acabar, para não pagar uma chamada por estado intermediário.
+    this.schedule(w.eventId, w.created && COSMOS_SUMMARY_KINDS.has(w.kind) ? w.sourceKey : null);
+  }
+
+  private schedule(eventId: string, moment: string | null): void {
+    const entry = this.queued.get(eventId);
+    if (entry) clearTimeout(entry.timer);
+    const next = entry ?? { moments: new Set<string>(), recheck: false, timer: undefined as never };
+    if (moment) next.moments.add(moment);
+    else next.recheck = true;
+    next.timer = setTimeout(() => this.flush(eventId), this.options.summarySettleMs ?? SUMMARY_SETTLE_MS);
+    next.timer.unref?.();
+    this.queued.set(eventId, next);
+  }
+
+  private flush(eventId: string): void {
+    const entry = this.queued.get(eventId);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    this.queued.delete(eventId);
+    this.track(this.runSummaries(eventId, entry.moments, entry.recheck));
   }
 
   private async highlight(w: GameMessageWrite): Promise<void> {
@@ -198,11 +231,12 @@ export class ChatCosmosHost {
     return { home: rows.find((t) => t.side === 'home'), away: rows.find((t) => t.side === 'away') };
   }
 
-  /** Os resumos já escritos no jogo que um lance corrigido deixou velhos. Nunca lança. */
-  private async recheckSummaries(eventId: string): Promise<void> {
+  /** Os momentos novos e os resumos já escritos que um lance corrigido deixou velhos. Nunca lança. */
+  private async runSummaries(eventId: string, fresh: Set<string>, recheck: boolean): Promise<void> {
     try {
-      const moments = await cosmosSummaryMoments(this.db, eventId);
-      if (moments.length) await this.summarize(eventId, moments);
+      const moments = new Set(fresh);
+      if (recheck) for (const m of await cosmosSummaryMoments(this.db, eventId)) moments.add(m);
+      if (moments.size) await this.summarize(eventId, [...moments]);
     } catch (err) {
       this.options.logger?.warn({ err, event: eventId }, 'chat: resumo da Cosmos anfitriã falhou');
     }
