@@ -92,6 +92,18 @@ function fakeApi(opts: { volunteer?: boolean } = {}) {
         },
         201,
       );
+    if (path === `/v1/posts/${post.id}/comments` && method === 'GET') {
+      // duas páginas: a segunda só com o `after` da primeira
+      const after = url.searchParams.get('after');
+      const c = (n: number) => ({
+        id: `0199a5c0-0000-7000-8000-0000000c000${n}`,
+        author: { profile_id: OTHER, nickname: 'Outro', avatar_url: null },
+        body: `Comentário ${n}`,
+        status: 'published',
+        created_at: '2026-12-01T12:00:00Z',
+      });
+      return after === c(1).id ? json({ data: [c(2)], next: null }) : json({ data: [c(1)], next: c(1).id });
+    }
     if (path === `/v1/posts/${post.id}/like`) return json({ data: { liked: method === 'PUT', likes: 2 } });
     if (path === `/v1/posts/${post.id}/hide`) return json({ data: { ok: true } });
     if (path === `/v1/communities/${CID}/members/${OTHER}/mute`) return json({ data: { ok: true } }, 201);
@@ -162,6 +174,21 @@ describe('<CommunityFeed>', () => {
     fireEvent.click(screen.getByRole('button', { name: T.hide }));
     await waitFor(() => expect(screen.queryByText('Post de outro torcedor')).toBeNull());
     expect(screen.getByText(T.hidden)).toBeTruthy();
+  });
+
+  it('comentários seguem o cursor da API em "Ver mais"', async () => {
+    const api = fakeApi();
+    renderFeed({ teamId: TEAM }, api.impl);
+    fireEvent.click(await screen.findByRole('button', { name: T.join }));
+    fireEvent.click(await screen.findByRole('button', { name: T.acceptAndJoin }));
+    await screen.findByText('Post de outro torcedor');
+    fireEvent.click(screen.getByRole('button', { expanded: false, name: /0/ }));
+    expect(await screen.findByText('Comentário 1')).toBeTruthy();
+    expect(screen.queryByText('Comentário 2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: T.more }));
+    expect(await screen.findByText('Comentário 2')).toBeTruthy();
+    expect(screen.getByText('Comentário 1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: T.more })).toBeNull();
   });
 
   it('página sem Comunidade avisa', async () => {

@@ -99,6 +99,7 @@ async function Moderation({
                 })),
             }
           : null;
+        const showCredits = can(ctx, 'cosmos.view');
         return (
           <ModerationArea
             tab={tab}
@@ -120,12 +121,15 @@ async function Moderation({
             health={
               health ? (
                 <HealthPanel
-                  rows={health.rows.filter((r) => allowed(ctx, 'moderation.queue.view', healthPlaceOf(r)).ok)}
+                  // sem cosmos.view, os créditos nem chegam ao navegador (a prop vai serializada no HTML)
+                  rows={health.rows
+                    .filter((r) => allowed(ctx, 'moderation.queue.view', healthPlaceOf(r)).ok)
+                    .map((r) => (showCredits ? r : { ...r, credits: 0 }))}
                   from={health.from}
                   to={health.to}
                   period={period}
                   module={healthModule}
-                  showCredits={can(ctx, 'cosmos.view')}
+                  showCredits={showCredits}
                 />
               ) : (
                 <span />

@@ -726,6 +726,8 @@ function PostItem(p: PostItemProps) {
   const { post } = p;
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<Comment[] | null>(null);
+  const [commentsNext, setCommentsNext] = useState<string | null>(null);
+  const [loadingComments, setLoadingComments] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -733,16 +735,33 @@ function PostItem(p: PostItemProps) {
   const text = post.body ?? autoText(post, p.locale) ?? '';
   const photo = safeImageUrl(post.photo_url);
 
-  const loadComments = useCallback(async () => {
-    try {
-      const res = await fan.fetch(`/v1/posts/${enc(post.id)}/comments?limit=100`);
-      const json = (await res.json().catch(() => null)) as { data?: Comment[] } | null;
-      if (res.ok && json?.data) setComments(json.data);
-      else setError(T.error);
-    } catch {
-      setError(T.error);
-    }
-  }, [fan, post.id, T]);
+  // os comentários vêm do mais antigo para o mais novo, 100 por página; `after` segue o `next` da página anterior
+  const loadComments = useCallback(
+    async (after?: string) => {
+      setLoadingComments(true);
+      try {
+        const res = await fan.fetch(
+          `/v1/posts/${enc(post.id)}/comments?limit=100${after ? `&after=${enc(after)}` : ''}`,
+        );
+        const json = (await res.json().catch(() => null)) as {
+          data?: Comment[];
+          next?: string | null;
+        } | null;
+        if (res.ok && json?.data) {
+          const page = json.data;
+          setComments((prev) =>
+            after && prev ? [...prev, ...page.filter((c) => !prev.some((x) => x.id === c.id))] : page,
+          );
+          setCommentsNext(json.next ?? null);
+        } else setError(T.error);
+      } catch {
+        setError(T.error);
+      } finally {
+        setLoadingComments(false);
+      }
+    },
+    [fan, post.id, T],
+  );
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -858,6 +877,16 @@ function PostItem(p: PostItemProps) {
               </li>
             ))}
           </ul>
+          {commentsNext ? (
+            <button
+              type="button"
+              className="gs-button"
+              disabled={loadingComments}
+              onClick={() => void loadComments(commentsNext)}
+            >
+              {T.more}
+            </button>
+          ) : null}
           {p.canComment && post.status === 'published' ? (
             <form className="gs-chat-form" onSubmit={send}>
               <textarea
