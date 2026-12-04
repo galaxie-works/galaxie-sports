@@ -13,11 +13,11 @@ export const SCALAR_URL = `https://cdn.jsdelivr.net/npm/@scalar/api-reference@${
 export const SCALAR_INTEGRITY = 'sha384-kYDGzV91Jnn3TbHINV3nt54riK2uMJDfN5Al8dAkz4FssELTBWbD8rgw32sTKfOi';
 
 const html = `<!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Galaxie Sports API · Referência</title>
+    <title>Galaxie Sports API · Reference</title>
   </head>
   <body>
     <script id="api-reference" data-url="/openapi.json"></script>

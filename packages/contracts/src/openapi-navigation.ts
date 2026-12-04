@@ -23,38 +23,40 @@ export function navigationPaths(): ZodOpenApiPathsObject {
   return {
     '/v1/navigation': {
       get: withDescription(
-        getOp('Menu da navegação: esportes e países', 'Catálogo', Navigation, { query: LocaleQuery }),
-        'Modelo do menu lateral em uma chamada: os 12 esportes (competições, eventos e `has_data`) e os países ' +
-          'da navegação com bandeira e confederação (config/geo/confederations.yaml).',
+        getOp('Navigation menu: sports and countries', 'Catalog', Navigation, { query: LocaleQuery }),
+        'Side menu model in a single call: the 12 sports (competitions, events and `has_data`) and the ' +
+          'navigation countries with flag and confederation.',
       ),
     },
     '/v1/explore/summary': {
       get: withDescription(
-        getOp('Resumo da home: esportes e países com contadores', 'Catálogo', ExploreSummary, {
+        getOp('Home summary: sports and countries with counters', 'Catalog', ExploreSummary, {
           query: ExploreSummaryQuery,
         }),
-        'Tudo o que a vitrine inicial precisa em uma chamada, sem N+1: por esporte, competições do catálogo, ' +
-          `participantes, jogos nos próximos ${EXPLORE_WINDOW_DAYS} dias, ao vivo agora e as 4 competições em ` +
-          'destaque; por país (os da navegação, agrupados por confederação), competições domésticas, liga ' +
-          'principal, os 5 clubes mais importantes, jogos e ao vivo (competição do país ou participante do país, ' +
-          'como `/v1/events?country=`) e o próximo jogo de maior relevância no mercado do país. Cache de 60 s.',
+        'Everything the home page needs in a single call, with no N+1: per sport, catalog competitions, ' +
+          `participants, matches in the next ${EXPLORE_WINDOW_DAYS} days, live now and the 4 featured ` +
+          'competitions; per country (the navigation countries, grouped by confederation), domestic ' +
+          'competitions, main league, the 5 most important clubs, matches and live (competition of the country ' +
+          'or participant from the country, as in `/v1/events?country=`) and the next match with the highest ' +
+          "relevance in the country's market. Cached for 60 s.",
       ),
     },
     '/v1/explore/agenda': {
       get: withDescription(
-        getOp('Agenda dos próximos dias: os jogos que o resumo conta', 'Catálogo', ExploreAgenda, {
+        getOp('Upcoming schedule: the matches the summary counts', 'Catalog', ExploreAgenda, {
           query: ExploreAgendaQuery,
         }),
-        `Os jogos dos próximos ${EXPLORE_WINDOW_DAYS} dias com a mesma consulta e as mesmas regras do resumo ` +
-          '(`/v1/explore/summary`): sem filtro, `total` é a soma de `upcoming` dos esportes, e `country` conta como ' +
-          'o `upcoming` do país. Traz a contagem por dia no fuso `tz`, as contagens para os filtros (esporte, país ' +
-          'e competição), os destaques por relevância no mercado e os jogos de um dia, por horário. Cache de 60 s.',
+        `Matches in the next ${EXPLORE_WINDOW_DAYS} days, with the same query and rules as the summary ` +
+          '(`/v1/explore/summary`): without filters, `total` is the sum of `upcoming` across sports, and `country` ' +
+          "counts like the country's `upcoming`. Includes the count per day in the `tz` time zone, counts for the " +
+          'filters (sport, country and competition), highlights by relevance in the market and the matches of one ' +
+          'day, by time. Cached for 60 s.',
       ),
     },
     '/v1/countries/{code}': {
       get: getOp(
-        'País com confederação e bandeira',
-        'Catálogo',
+        'Country with confederation and flag',
+        'Catalog',
         CountryDetail,
         { path: CountryParams, query: LocaleQuery },
         [400, 401, 403, 404, 429],
@@ -63,16 +65,17 @@ export function navigationPaths(): ZodOpenApiPathsObject {
     '/v1/countries/{code}/competitions': {
       get: withDescription(
         getOp(
-          'Competições do país por esporte e escopo',
-          'Catálogo',
+          "A country's competitions by sport and scope",
+          'Catalog',
           CountryCompetitions,
           { path: CountryParams, query: CountryCompetitionsQuery },
           [400, 401, 403, 404, 429],
         ),
-        'Por esporte (futebol primeiro), em grupos: domésticas (ligas, copas, estaduais), copas continentais de ' +
-          'clubes, seleções e mundiais de clubes. As internacionais vêm de config/geo/competition-scope.yaml: o ' +
-          'país aparece quando é membro de uma confederação participante (Libertadores e Sul-Americana para os ' +
-          'dez da CONMEBOL) ou está listado como participante. Ordem: tier, posição editorial e nome.',
+        'By sport (football first), in groups: domestic (leagues, cups, state championships), ' +
+          'continental club cups, national teams and club world cups. A country appears in an ' +
+          'international competition when it is a member of a participating confederation (Libertadores ' +
+          'and Sudamericana for the ten CONMEBOL countries) or is listed as a participant. Order: tier, ' +
+          'editorial position and name.',
       ),
     },
   };

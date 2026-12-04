@@ -24,6 +24,25 @@ import {
   type CommunityState,
   type CommunityTermsBody,
 } from './schema/community.js';
+// a enquete criada pelo console (#947): o demo só importa este subcaminho
+export { CommunityPollError, createPoll } from './community-polls.js';
+// o Feed no console (#946)
+export {
+  insertPost,
+  listStaffFeed,
+  pinPost,
+  setContentVisibility,
+  type CommunityPostRow,
+} from './community-feed.js';
+export { insertPostPhoto } from './community-post-photo.js';
+// membros e Voluntário no console (#951)
+export {
+  VolunteerError,
+  demoteVolunteer,
+  listCommunityMembers,
+  promoteVolunteer,
+  type CommunityMemberRow,
+} from './community-staff.js';
 import { competition, event, eventParticipant, participant, person, season, sport } from './schema/core.js';
 import { isValidModuleLimit, type ModuleLimitDef } from './engage-modules.js';
 
@@ -308,6 +327,10 @@ export interface CommunityRow {
   joinMode: CommunityJoinMode;
   memberPosts: boolean;
   chatEnabled: boolean;
+  /** Enquetes automáticas do jogo (#947). */
+  autoPolls: boolean;
+  /** Foto no post de membro (#946). */
+  memberPhotos: boolean;
   historyDays: number | null;
   state: CommunityState;
   termsVersion: number | null;
@@ -330,6 +353,8 @@ const communityCols = {
   joinMode: communityCommunity.joinMode,
   memberPosts: communityCommunity.memberPosts,
   chatEnabled: communityCommunity.chatEnabled,
+  autoPolls: communityCommunity.autoPolls,
+  memberPhotos: communityCommunity.memberPhotos,
   historyDays: communityCommunity.historyDays,
   state: communityCommunity.state,
   termsVersion: communityCommunity.termsVersion,
@@ -561,6 +586,8 @@ export interface CommunityConfigPatch {
   joinMode?: CommunityJoinMode;
   memberPosts?: boolean;
   chatEnabled?: boolean;
+  autoPolls?: boolean;
+  memberPhotos?: boolean;
   historyDays?: number | null;
 }
 

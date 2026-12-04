@@ -132,6 +132,10 @@ export const chatMessage = chat.table(
     }).onDelete('cascade'),
     // últimas mensagens da sala (histórico ao entrar) e a última do torcedor (modo lento)
     index('message_room_idx').on(t.tenantId, t.roomId, t.id),
+    // relatório de fim de jogo no painel da sala (#1655): só as seguradas/ocultas, sem percorrer a sala inteira
+    index('message_room_held_idx')
+      .on(t.tenantId, t.roomId, t.id)
+      .where(sql`${t.visibility} <> 'public'`),
     index('message_author_idx').on(t.tenantId, t.roomId, t.profileId, t.createdAt),
     index('message_purge_idx').on(t.purgeAt),
     check('message_visibility', inList('visibility', CHAT_MESSAGE_VISIBILITY)),
@@ -157,6 +161,8 @@ export const chatTenantConfig = chat.table(
     floodMaxPerMinute: integer('flood_max_per_minute'),
     /** Anti-flood: segundos sem poder enviar depois de passar do limite; null = padrão da Galaxie. */
     floodBlockSeconds: integer('flood_block_seconds'),
+    /** Enquetes automáticas do jogo nas salas (#947); null = ligadas (padrão). */
+    autoPolls: boolean('auto_polls'),
     updatedBy: text('updated_by').notNull(),
     updatedAt: updatedAt(),
   },

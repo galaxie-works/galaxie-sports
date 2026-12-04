@@ -12,6 +12,7 @@ import { CONTACT_EMAIL } from '@/lib/site';
 
 import type { ClientAreaContext } from './client-area';
 import { ModuleTrialButton } from './module-trial-button';
+import { SubscriptionPanel } from './subscription-panel';
 
 type BadgeVariant =
   'success-light' | 'info-light' | 'primary-light' | 'warning-light' | 'outline' | 'secondary';
@@ -77,6 +78,7 @@ export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictio
           ) : null}
         </FramePanel>
       </Frame>
+      <SubscriptionPanel ctx={ctx} t={t} />
       {groups.map((g) => (
         <Frame key={g.id}>
           <FramePanel className="flex flex-col gap-3">

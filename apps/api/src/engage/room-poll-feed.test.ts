@@ -9,6 +9,8 @@ const poll = (over: Partial<CommunityPoll>): CommunityPoll => ({
   fixture_id: 'f1',
   kind: 'free',
   question: 'Quem marca primeiro?',
+  auto_kind: null,
+  question_i18n: null,
   open: true,
   closes_at: null,
   total_votes: 0,

@@ -9,15 +9,27 @@ export const LEADER_CATEGORIES = ['goals', 'assists', 'cards'] as const;
 export type LeaderCategory = (typeof LEADER_CATEGORIES)[number];
 
 export const LeadersQuery = LocaleQuery.extend({
-  category: z.enum(LEADER_CATEGORIES).default('goals').meta({
-    description:
-      '`goals` = artilharia; `assists` = assistências; `cards` = cartões (amarelos + vermelhos; na mesma posição, mais vermelhos vêm antes).',
-    example: 'goals',
-  }),
-  limit: z.coerce.number().int().min(1).max(50).default(10).meta({
-    description:
-      'Até que posição (1–50). Quem empata com o último também entra, então a lista pode passar do `limit`; o teto é 50 linhas, sem partir uma posição (só a 1ª, se sozinha passar de 50, vem cortada em 50).',
-  }),
+  category: z
+    .enum(LEADER_CATEGORIES)
+    .default('goals')
+    .meta({
+      description:
+        '`goals` = top scorers; `assists` = assists; `cards` = cards (yellow + red; at the same rank, ' +
+        'more reds come first).',
+      example: 'goals',
+    }),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .default(10)
+    .meta({
+      description:
+        'Down to which rank (1–50). Anyone tied with the last one is also included, so the list can ' +
+        'exceed `limit`; the cap is 50 rows without splitting a rank (only rank 1, if it alone exceeds ' +
+        '50, is cut at 50).',
+    }),
 });
 export type LeadersQuery = z.input<typeof LeadersQuery>;
 
@@ -26,7 +38,7 @@ export const LeaderRow = z
     rank: z
       .number()
       .int()
-      .meta({ description: 'Posição; empatados no valor dividem a mesma posição (1, 2, 2, 4).' }),
+      .meta({ description: 'Rank; players tied on value share the same rank (1, 2, 2, 4).' }),
     person: z.object({
       id: z.uuid(),
       name: z.string(),
@@ -34,15 +46,16 @@ export const LeaderRow = z
     }),
     team: ParticipantRef.nullable().meta({
       description:
-        'Time pelo qual o jogador mais jogou no campeonato (quem trocou de clube no meio da temporada soma os dois). Empate em jogos e minutos tem desempate estável.',
+        'Team the player played most for in the competition (players who changed clubs mid-season have ' +
+        'both summed). Ties in matches and minutes have a stable tiebreak.',
     }),
-    value: z.number().int().meta({ description: 'O número da categoria (gols, assistências ou cartões).' }),
+    value: z.number().int().meta({ description: 'The category figure (goals, assists or cards).' }),
     appearances: z.number().int(),
     minutes: z.number().int(),
     goals: z.number().int(),
     assists: z.number().int(),
     yellow_cards: z.number().int(),
-    red_cards: z.number().int().meta({ description: 'Vermelhos: o direto mais o do segundo amarelo.' }),
+    red_cards: z.number().int().meta({ description: 'Red cards: straight reds plus second yellows.' }),
   })
   .meta({ id: 'LeaderRow' });
 export type LeaderRow = z.infer<typeof LeaderRow>;
@@ -55,10 +68,11 @@ export const CompetitionLeaders = z
     category: z.enum(LEADER_CATEGORIES),
     data: z.array(LeaderRow).meta({
       description:
-        'Do maior para o menor. Na mesma posição: nos cartões, mais vermelhos primeiro; depois menos jogos e menos minutos. Só quem tem valor maior que zero.',
+        'Highest first. At the same rank: for cards, more reds first; then fewer matches and fewer ' +
+        'minutes. Only players with a value greater than zero.',
     }),
     updated_at: z.string().nullable().meta({
-      description: 'Última atualização dos números da temporada (ISO 8601 no fuso pedido, `tz`).',
+      description: 'Last update of the season figures (ISO 8601 in the requested time zone, `tz`).',
     }),
   })
   .meta({ id: 'CompetitionLeaders' });

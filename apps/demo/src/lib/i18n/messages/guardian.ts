@@ -1,7 +1,7 @@
 import { defineMessages } from '../define';
 
 /**
- * Página do responsável legal (#1108, épico #1103): o link de uso único que o e-mail manda. Pública e sem sessão.
+ * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
  * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-1` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
@@ -37,12 +37,26 @@ export default defineMessages(
     data: 'A faixa de idade (nunca a data de nascimento), esta autorização com a data, os recursos que você marcou, a versão deste texto e um código gerado a partir do seu e-mail. O seu e-mail em si não fica guardado.',
     retention:
       'A prova da autorização fica guardada enquanto ela valer e pelo prazo legal depois, só para demonstrar que ela existiu.',
-    revoke: 'Para revogar, fale com {client}. A revogação vale em até 1 minuto.',
+    revoke:
+      'Você pode revogar quando quiser pelo mesmo link do e-mail, ou falando com {client}. A revogação vale em até 1 minuto.',
     declarationTitle: 'Sua declaração',
     legalGuardian: 'Declaro que sou o responsável legal por este adolescente.',
     adult: 'Declaro que tenho 18 anos ou mais.',
     estimated:
-      'Neste país, a lei pede que o responsável confirme a idade por uma estimativa facial antes de autorizar. Esse passo ainda não está disponível neste link. Você pode negar agora ou voltar mais tarde, enquanto o link valer.',
+      'Neste país, a lei pede que o responsável confirme a idade por uma estimativa facial antes de autorizar, e esse passo não está disponível para este pedido. Você pode não autorizar agora; o adolescente pode pedir a {client} outro caminho.',
+    verify: {
+      title: 'Confirme a sua idade',
+      notice:
+        'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar. A confirmação é uma estimativa de idade pelo rosto, com prova de vida, feita pelo nosso fornecedor (Didit). Se a estimativa ficar em dúvida, ele pode pedir um documento. Nenhuma imagem, documento ou data de nascimento fica guardada: guardamos só que a idade foi confirmada.',
+      consent: 'Concordo com o uso do meu rosto só para estimar a minha idade.',
+      consentRequired: 'Marque a concordância para continuar.',
+      button: 'Confirmar minha idade',
+      opening: 'Abrindo…',
+      waiting: 'Recebendo a confirmação da sua idade…',
+      failed:
+        'Não deu para confirmar a sua idade. Você pode tentar de novo (até 3 vezes por pedido) ou não autorizar.',
+      done: 'Idade confirmada. Agora escolha o que autorizar.',
+    },
     grant: 'Autorizar o que marquei',
     deny: 'Não autorizar',
     sending: 'Enviando…',
@@ -51,6 +65,19 @@ export default defineMessages(
     granted: {
       title: 'Autorização registrada',
       body: 'Obrigado. O adolescente já pode usar os recursos que você marcou.',
+    },
+    manage: {
+      title: 'Autorização em vigor',
+      intro: 'Você autorizou {client} em {date}. Hoje o adolescente pode:',
+      body: 'Revogar tira esses recursos do adolescente em até 1 minuto. Ele pode pedir a sua autorização de novo depois.',
+      confirm: 'Sim, revogar',
+      cancel: 'Voltar',
+      button: 'Revogar a autorização',
+      sending: 'Revogando…',
+    },
+    revoked: {
+      title: 'Autorização revogada',
+      body: 'Pronto. O adolescente perde os recursos que você tinha autorizado em até 1 minuto. A revogação fica registrada como prova.',
     },
     denied: {
       title: 'Pedido não autorizado',
@@ -97,12 +124,25 @@ export default defineMessages(
       data: 'The age band (never the date of birth), this permission with its date, the features you ticked, the version of this text and a code derived from your email. Your email itself is not stored.',
       retention:
         'The record of this permission is kept while it is valid and for the legal period afterwards, only to show that it existed.',
-      revoke: 'To withdraw it, contact {client}. Withdrawal takes effect within 1 minute.',
+      revoke:
+        'You can withdraw it at any time through the same link in the email, or by contacting {client}. Withdrawal takes effect within 1 minute.',
       declarationTitle: 'Your declaration',
       legalGuardian: 'I declare that I am the parent or legal guardian of this teenager.',
       adult: 'I declare that I am 18 or older.',
       estimated:
-        'In this country the law requires the parent or guardian to confirm their age with a facial age estimate before giving permission. That step is not available on this link yet. You can refuse now or come back later while the link is valid.',
+        'In this country the law requires the parent or guardian to confirm their age with a facial age estimate before giving permission, and that step is not available for this request. You can refuse now; the teen can ask {client} for another way.',
+      verify: {
+        title: 'Confirm your age',
+        notice:
+          'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission. This is done with a facial age estimate, with a liveness check, run by our provider (Didit). If the estimate is unclear, it may ask for an ID document. No image, document or date of birth is kept: we only keep that your age was confirmed.',
+        consent: 'I agree to the use of my face only to estimate my age.',
+        consentRequired: 'Tick the agreement to continue.',
+        button: 'Confirm my age',
+        opening: 'Opening…',
+        waiting: 'Receiving your age confirmation…',
+        failed: 'We could not confirm your age. You can try again (up to 3 times per request) or refuse.',
+        done: 'Age confirmed. Now choose what to allow.',
+      },
       grant: 'Allow what I ticked',
       deny: 'Do not allow',
       sending: 'Sending…',
@@ -112,6 +152,19 @@ export default defineMessages(
         title: 'Permission recorded',
         body: 'Thank you. The teen can now use the features you ticked.',
       },
+      manage: {
+        title: 'Permission in effect',
+        intro: 'You gave {client} permission on {date}. Today the teen can:',
+        body: 'Withdrawing removes these features from the teen within 1 minute. They can ask for your permission again later.',
+        confirm: 'Yes, withdraw',
+        cancel: 'Back',
+        button: 'Withdraw permission',
+        sending: 'Withdrawing…',
+      },
+      revoked: {
+        title: 'Permission withdrawn',
+        body: 'Done. The teen loses the features you had allowed within 1 minute. The withdrawal is kept on record as proof.',
+      },
       denied: {
         title: 'Request not allowed',
         body: 'The teen will only see that the request was not allowed, without the reason. They can only ask again in 30 days.',
@@ -120,7 +173,7 @@ export default defineMessages(
         declaration: 'Tick both declarations to give permission.',
         features: 'Tick at least "Read and react".',
         textChanged: 'The text on this page changed. Reload to read the new version.',
-        verification: 'In this country, giving permission requires the guardian age estimate.',
+        verification: 'In this country, giving permission requires confirming the guardian age first.',
         rateLimited: 'Too many attempts. Wait a minute and try again.',
         generic: 'Could not record it right now. Try again in a moment.',
       },
@@ -156,12 +209,26 @@ export default defineMessages(
       data: 'La franja de edad (nunca la fecha de nacimiento), esta autorización con la fecha, las funciones que marcó, la versión de este texto y un código generado a partir de su correo. Su correo en sí no se guarda.',
       retention:
         'La prueba de la autorización se guarda mientras esté vigente y por el plazo legal después, solo para demostrar que existió.',
-      revoke: 'Para revocarla, comuníquese con {client}. La revocación vale en hasta 1 minuto.',
+      revoke:
+        'Puede revocarla cuando quiera con el mismo enlace del correo, o comunicándose con {client}. La revocación vale en hasta 1 minuto.',
       declarationTitle: 'Su declaración',
       legalGuardian: 'Declaro que soy el representante legal de este adolescente.',
       adult: 'Declaro que tengo 18 años o más.',
       estimated:
-        'En este país la ley pide que el representante confirme su edad con una estimación facial antes de autorizar. Ese paso todavía no está disponible en este enlace. Puede negar ahora o volver más tarde mientras el enlace esté vigente.',
+        'En este país la ley pide que el representante confirme su edad con una estimación facial antes de autorizar, y ese paso no está disponible para esta solicitud. Puede no autorizar ahora; el adolescente puede pedirle a {client} otro camino.',
+      verify: {
+        title: 'Confirme su edad',
+        notice:
+          'En este país la ley pide que el representante confirme tener 18 años o más antes de autorizar. La confirmación es una estimación de edad por el rostro, con prueba de vida, hecha por nuestro proveedor (Didit). Si la estimación queda en duda, puede pedir un documento. No se guarda ninguna imagen, documento ni fecha de nacimiento: solo guardamos que la edad fue confirmada.',
+        consent: 'Acepto el uso de mi rostro solo para estimar mi edad.',
+        consentRequired: 'Marque la aceptación para continuar.',
+        button: 'Confirmar mi edad',
+        opening: 'Abriendo…',
+        waiting: 'Recibiendo la confirmación de su edad…',
+        failed:
+          'No pudimos confirmar su edad. Puede intentar de nuevo (hasta 3 veces por solicitud) o no autorizar.',
+        done: 'Edad confirmada. Ahora elija qué autorizar.',
+      },
       grant: 'Autorizar lo que marqué',
       deny: 'No autorizar',
       sending: 'Enviando…',
@@ -170,6 +237,19 @@ export default defineMessages(
       granted: {
         title: 'Autorización registrada',
         body: 'Gracias. El adolescente ya puede usar las funciones que marcó.',
+      },
+      manage: {
+        title: 'Autorización vigente',
+        intro: 'Usted autorizó a {client} el {date}. Hoy el adolescente puede:',
+        body: 'Revocar le quita estas funciones al adolescente en hasta 1 minuto. Él puede volver a pedir su autorización después.',
+        confirm: 'Sí, revocar',
+        cancel: 'Volver',
+        button: 'Revocar la autorización',
+        sending: 'Revocando…',
+      },
+      revoked: {
+        title: 'Autorización revocada',
+        body: 'Listo. El adolescente pierde las funciones que usted había autorizado en hasta 1 minuto. La revocación queda registrada como prueba.',
       },
       denied: {
         title: 'Solicitud no autorizada',

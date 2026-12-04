@@ -7,8 +7,11 @@
  */
 import {
   applySanction,
+  auditFanEvent,
   automaticSanctionsOf,
   closeCase,
+  freezeAgeByDecision,
+  requestAgeProof,
   flagChildSafety,
   readCase,
   reportToAuthorities,
@@ -46,6 +49,8 @@ export interface QueueActionResult {
   ok: boolean;
   error?: string;
 }
+
+class NotAdultError extends Error {}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOTE_MAX = 500;
@@ -147,6 +152,49 @@ export async function decideCase(input: {
         now,
       });
       return done ? { ok: true } : { ok: false, error: T.closed };
+    }
+    if (input.decision === 'age_proof' || input.decision === 'age_freeze') {
+      // denúncia de idade (#1376): só a pessoa da equipe decide; nada mudou na conta até aqui
+      if (!c.targetProfileId || !c.reasons.includes('underage')) return { ok: false, error: T.invalid };
+      const profileId = c.targetProfileId;
+      const decision = input.decision;
+      const result = await db
+        .transaction(async (tx) => {
+          const ok = await closeCase(tx, {
+            tenantId: ctx.tenant.id,
+            caseId: c.id,
+            status: 'resolved',
+            actor,
+            reason: `queue.${decision}`,
+            note,
+            clocks,
+            now,
+          });
+          if (!ok) return 'closed' as const;
+          const changed =
+            decision === 'age_freeze'
+              ? await freezeAgeByDecision(tx, { tenantId: ctx.tenant.id, profileId, now })
+              : await requestAgeProof(tx, { tenantId: ctx.tenant.id, profileId, now });
+          // já não é adulto: a decisão não vale (a transação volta e o caso segue aberto)
+          if (!changed) throw new NotAdultError();
+          await auditFanEvent(tx, {
+            tenantId: ctx.tenant.id,
+            actor,
+            action: decision === 'age_freeze' ? 'age.frozen' : 'age.proof_requested',
+            clocks,
+            subjectProfileId: profileId,
+            reason: 'age.reported',
+            rules: { caseId: c.id },
+          });
+          return 'ok' as const;
+        })
+        .catch((err: unknown) => {
+          if (err instanceof NotAdultError) return 'not_adult' as const;
+          throw err;
+        });
+      if (result === 'closed') return { ok: false, error: T.closed };
+      if (result === 'not_adult') return { ok: false, error: T.notAdult };
+      return { ok: true };
     }
     let sanction: Parameters<typeof applySanction>[1] | null = null;
     if (input.decision !== 'remove') {
