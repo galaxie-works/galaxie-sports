@@ -5,7 +5,8 @@ import { loadCatalog, type CoverageScope } from '@galaxie/billing';
 import { loadGeoConfig } from '@galaxie/geo';
 import { cacheKeyFor } from '../cache/http.js';
 import { ProblemError } from '../errors.js';
-import { scopeChange, type RealtimeChange } from '../realtime/changes.js';
+import type { RealtimeChange } from '@galaxie/contracts';
+import { scopeChange } from '../realtime/changes.js';
 import {
   assertCompetition,
   competitionCoverageIndex,
