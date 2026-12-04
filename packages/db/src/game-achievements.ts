@@ -1201,6 +1201,8 @@ export interface GameMomentMatch {
   startsAt: Date | null;
   /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
   fight: { wonType: string | null; round: number | null; minute: string | null } | null;
+  /** F1: `sport_event_detail.summary.type` do kind `race` ("1st Practice", "Sprint", "Race"), para `race.result` (#1742). */
+  raceSession: string | null;
   /**
    * Futebol (#1284): blocos `statistics` e `players` do espelho (`core.football_fixture.detail`) e os ids dos times
    * no fornecedor (`summary.teams`), crus; o motor converte com `footballStatsFromDetail`. Null sem espelho ou com
@@ -1244,6 +1246,12 @@ export async function momentMatch(
           sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
                      detail->'result'->>'minute' as minute
                 from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
+  const [race] =
+    ev.sport === 'formula-1'
+      ? await db.execute<{ type: string | null }>(
+          sql`select summary->>'type' as type from core.sport_event_detail where event_id = ${eventId} and kind = 'race'`,
         )
       : [];
   const [fixture] =
@@ -1316,6 +1324,7 @@ export async function momentMatch(
           minute: fight.minute,
         }
       : null,
+    raceSession: race?.type ?? null,
     footballDetail: fixture
       ? {
           detail: { statistics: fixture.statistics, players: fixture.players },
@@ -1378,6 +1387,8 @@ export interface GameWhereEvent {
   derby: boolean;
   participants: string[];
   startsAt: Date;
+  /** F1: `sport_event_detail.summary.type` do kind `race` ("1st Practice", "Race"), para `where.session` (#1679). */
+  session: string | null;
 }
 
 export async function whereEvent(
@@ -1395,15 +1406,18 @@ export async function whereEvent(
     derby: boolean;
     starts_at: string | Date;
     participants: string[] | null;
+    session: string | null;
   }>(sql`
     select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
            c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
            e.starts_at,
            (select array_agg(ep.participant_id::text order by ep.participant_id)
-              from core.event_participant ep where ep.event_id = e.id) as participants
+              from core.event_participant ep where ep.event_id = e.id) as participants,
+           d.summary->>'type' as session
       from core.event e
       left join core.competition c on c.id = e.competition_id
       left join core.stage s on s.id = e.stage_id
+      left join core.sport_event_detail d on d.event_id = e.id and d.kind = 'race'
      where e.id = ${eventId}`);
   if (!ev) return null;
   return {
@@ -1417,6 +1431,7 @@ export async function whereEvent(
     derby: ev.derby,
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
+    session: ev.session,
   };
 }
 
@@ -1468,15 +1483,18 @@ export async function finishedEventsBetween(
     derby: boolean;
     starts_at: string | Date;
     participants: string[] | null;
+    session: string | null;
   }>(sql`
     select e.sport, e.competition_id, c.country_code as competition_country, s.season_id, s."order" as stage_order,
            c.type::text as competition_type, s.kind as stage_kind, e.derby_id is not null as derby,
            e.starts_at,
            (select array_agg(ep.participant_id::text order by ep.participant_id)
-              from core.event_participant ep where ep.event_id = e.id) as participants
+              from core.event_participant ep where ep.event_id = e.id) as participants,
+           d.summary->>'type' as session
       from core.event e
       left join core.competition c on c.id = e.competition_id
       left join core.stage s on s.id = e.stage_id
+      left join core.sport_event_detail d on d.event_id = e.id and d.kind = 'race'
      where e.sport = ${input.sport}
        and e.status not in ('scheduled', 'postponed', 'cancelled', 'abandoned')
        and ${lower}
@@ -1495,6 +1513,7 @@ export async function finishedEventsBetween(
     derby: ev.derby,
     participants: ev.participants ?? [],
     startsAt: new Date(ev.starts_at),
+    session: ev.session,
   }));
 }
 

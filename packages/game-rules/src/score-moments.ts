@@ -13,6 +13,7 @@
  * - **`period_sweep`**: venceu cada período regular; período empatado não é varrido.
  */
 import type { FootballMatch, MomentRule, Occurrence } from './moments.js';
+import { raceSessionOf } from './where.js';
 
 /** Esportes de placar por período e os períodos regulares de cada um, na ordem. */
 const REGULAR: Readonly<Record<string, readonly string[]>> = {
@@ -87,6 +88,7 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'finishers_min',
     'pits_max',
     'driver',
+    'session',
   ]),
   'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'round_min', 'fighter']),
 };
@@ -364,6 +366,10 @@ function raceResult(
   match: FootballMatch,
   favoritePersonId: string | null,
 ): Occurrence[] {
+  // só a sessão pedida conta (padrão: a corrida); treino, classificação e sprint têm classificação própria (#1742)
+  const sessions = Array.isArray(p.session) ? p.session : [p.session ?? 'race'];
+  const session = raceSessionOf(match.raceSession);
+  if (!session || !sessions.includes(session)) return [];
   // DNF, NC, DSQ e EX chegam com posição (a ordem de exibição do F1DB), mas não terminaram classificados
   const drivers: Driver[] = match.participants.map((x) => ({
     id: x.participantId,

@@ -93,6 +93,8 @@ A linguagem de regras de hoje ([linguagem.md](linguagem.md)) **não** tem fato s
 
 Dá: vitória, pódio, pole, vitória saindo de trás no grid (`grid - position`), corrida com muitos classificados, número de pit stops do vencedor. **Volta mais rápida não chega ao motor** (`proposed.race.detail.fastest_lap`). O piloto do coração está no Perfil (`fan.favorite_person_id`, #1286).
 
+Cada sessão do GP é um jogo de F1. O tipo dela vem em `race.summary.type` (`core.sport_event_detail.summary.type` do kind `race`: "1st Practice", "Qualifying", "Sprint Shootout", "Sprint", "Race"), normalizado para `practice`, `qualifying`, `sprint_qualifying`, `sprint` e `race`. É o que lê `where.session` (#1679) e o `session` do `race.result`, que sem o parâmetro conta só a corrida (#1742).
+
 ## 5. MMA: `fight.detail.result`
 
 ```json
@@ -122,4 +124,4 @@ Use exatamente os caminhos acima, por exemplo:
 "requires_data": ["event.incidents.type=goal", "event.incidents.minute", "event.incidents.extra", "fan.presence", "fan.favorite_team_id"]
 ```
 
-Prefixos aceitos pelo validador: `event.`, `football.detail.`, `race.detail.`, `fight.detail.`, `fan.`, `program.time_zone`, `proposed.`. Qualquer `proposed.` obriga `active: false`. Antes de importar em produção, cada caminho é mapeado para a base e conferido contra jogos reais; o que não bater volta para ajuste.
+Prefixos aceitos pelo validador: `event.`, `football.detail.`, `race.detail.`, `race.summary.`, `fight.detail.`, `fan.`, `program.time_zone`, `proposed.`. Qualquer `proposed.` obriga `active: false`. Antes de importar em produção, cada caminho é mapeado para a base e conferido contra jogos reais; o que não bater volta para ajuste.

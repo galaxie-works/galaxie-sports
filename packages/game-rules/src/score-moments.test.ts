@@ -232,6 +232,7 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     const f1 = {
       ...game('formula-1', 0, 0, {}),
       score: null,
+      raceSession: 'Race',
       participants: [
         { participantId: 'd1', side: 'grid', position: 1, result: { grid: 12, pits: 1 } },
         { participantId: 'd2', side: 'grid', position: 2, result: { grid: 1, pits: 2 } },
@@ -265,10 +266,42 @@ describe('fatos de placar por período, F1 e MMA (#1278)', () => {
     expect(momentMatches(rule('race.result', { finishers_min: 1 }), dnf, fan)).toBe(true);
   });
 
+  it('F1 (#1742): treino, classificação e sprint nunca contam em race.result sem pedido explícito', () => {
+    const field = Array.from({ length: 20 }, (_, i) => ({
+      participantId: `d${i + 1}`,
+      side: 'grid',
+      position: i + 1,
+      result: { grid: i + 1, pits: 1 },
+    }));
+    const at = (raceSession: string | null) =>
+      ({ ...game('formula-1', 0, 0, {}), score: null, raceSession, participants: field }) as FootballMatch;
+    const full = rule('race.result', { finishers_min: 18 });
+    expect(momentMatches(full, at('Race'), fan)).toBe(true);
+    for (const s of [
+      '1st Practice',
+      '3rd Practice',
+      'Qualifying',
+      '2nd Qualifying',
+      'Sprint Shootout',
+      'Sprint',
+    ])
+      expect(momentMatches(full, at(s), fan)).toBe(false);
+    // sem o tipo da sessão: na dúvida, nada
+    expect(momentMatches(full, at(null), fan)).toBe(false);
+    // a sprint só conta quando a regra pede
+    const sprint = rule('race.result', { finishers_min: 18, session: ['sprint'] });
+    expect(momentMatches(sprint, at('Sprint'), fan)).toBe(true);
+    expect(momentMatches(sprint, at('Race'), fan)).toBe(false);
+    expect(momentRuleSupported(rule('race.result', { session: ['race', 'sprint'] }) as never)).toBe(true);
+    expect(momentRuleSupported(rule('race.result', { session: ['warmup'] }) as never)).toBe(false);
+    expect(momentRuleSupported(rule('race.result', { session: 'race' }) as never)).toBe(false);
+  });
+
   it('F1 e MMA do coração (#1286): o pódio e a vitória são do piloto ou do lutador do Perfil', () => {
     const f1 = {
       ...game('formula-1', 0, 0, {}),
       score: null,
+      raceSession: 'Race',
       participants: [
         { participantId: 'd1', side: 'grid', position: 1, result: { grid: 1, pits: 1 } },
         { participantId: 'd2', side: 'grid', position: 3, result: { grid: 14, pits: 2 } },

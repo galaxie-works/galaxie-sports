@@ -250,7 +250,20 @@ describe('schema game', () => {
     const held = await pg<{ reason: string; n: number }[]>`
       select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
        where inactive_reason ~ '#(904|1679|1680|1681)[)]' group by 1 order by 1`;
-    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#1679:3', '#1680:1', '#1681:1', '#904:33']);
+    // a 0259 ligou as da sessão da F1 (#1679) e das Finais da NBA (#1680)
+    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#1681:1', '#904:33']);
+    const sessions = await pg<{ id: string; session: string[] }[]>`
+      select id, array(select jsonb_array_elements_text(rule->'where'->'session')) as session
+        from game.catalog_achievement
+       where active and id in ('formula_1.loyalty.races_watched', 'formula_1.rhythm.early_bird',
+                               'formula_1.rhythm.night_owl', 'nba.predictions.final_winner')
+       order by id`;
+    expect(sessions.map((r) => `${r.id}:${r.session.join('+')}`)).toEqual([
+      'formula_1.loyalty.races_watched:race',
+      'formula_1.rhythm.early_bird:race+sprint',
+      'formula_1.rhythm.night_owl:race+sprint',
+      'nba.predictions.final_winner:',
+    ]);
     // Palpite ativo só em esporte que tem Palpite no app
     const noPrediction = await pg`select id from game.catalog_achievement
       where active and rule->>'input' = 'prediction'

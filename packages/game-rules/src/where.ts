@@ -20,6 +20,33 @@ export interface WhereContext {
   timeZone: string;
   /** `core.event.competition_id`, para `where.competition` (#1284); ausente quando a varredura não leu. */
   competitionId?: string | null;
+  /**
+   * Sessão da F1 como o fornecedor manda (`sport_event_detail.summary.type` do kind `race`: "1st Practice", "Qualifying",
+   * "Sprint", "Race"), para `where.session` (#1679); null fora da F1 ou sem o dado.
+   */
+  session?: string | null;
+}
+
+/** Tipos de sessão de um fim de semana de corrida (os mesmos de `parseRaceSession` em `@galaxie/providers`). */
+export const RACE_SESSIONS = Object.freeze([
+  'practice',
+  'qualifying',
+  'sprint_qualifying',
+  'sprint',
+  'race',
+] as const);
+export type RaceSession = (typeof RACE_SESSIONS)[number];
+
+/** "2nd Practice" → `practice`; "Sprint Shootout" → `sprint_qualifying`; "Race" → `race`; texto desconhecido → null. */
+export function raceSessionOf(raw: string | null | undefined): RaceSession | null {
+  const t = (raw ?? '').trim().toLowerCase();
+  if (!t) return null;
+  if (t === 'race') return 'race';
+  if (/sprint (shootout|qualifying)/.test(t)) return 'sprint_qualifying';
+  if (t === 'sprint') return 'sprint';
+  if (/qualifying/.test(t)) return 'qualifying';
+  if (/practice/.test(t)) return 'practice';
+  return null;
 }
 
 /**
@@ -50,6 +77,7 @@ const WHERE_KEYS = new Set([
   'local_hour',
   'weekday',
   'competition',
+  'session',
 ]);
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,6 +95,11 @@ export function whereSupported(where: unknown): boolean {
     // o id da competição vai ao banco (`finishedEventsBetween`): só uuid
     if (k === 'competition' && !(strings(v) && v.length > 0 && v.every((id) => UUID.test(id)))) return false;
     if (k === 'weekday' && !(strings(v) && v.every((d) => (WEEKDAYS as readonly string[]).includes(d))))
+      return false;
+    if (
+      k === 'session' &&
+      !(strings(v) && v.length > 0 && v.every((x) => (RACE_SESSIONS as readonly string[]).includes(x)))
+    )
       return false;
     if ((k === 'derby' || k === 'favorite_playing') && v !== true) return false;
     if (k === 'local_hour') {
@@ -127,6 +160,7 @@ export function whereMatches(
     local_hour?: { from: string; to: string };
     weekday?: string[];
     competition?: string[];
+    session?: string[];
   };
   if (w.sport && !w.sport.includes(ctx.sport)) return false;
   if (w.competition && (!ctx.competitionId || !w.competition.includes(ctx.competitionId))) return false;
@@ -135,6 +169,11 @@ export function whereMatches(
   if (w.stage) {
     const stages = new Set(w.stage.flatMap((s) => (s === 'knockout' ? KNOCKOUT_STAGES : [s])));
     if (!ctx.stageKind || !stages.has(ctx.stageKind)) return false;
+  }
+  if (w.session) {
+    // sem o tipo da sessão (fora da F1, dado faltando), não conta: na dúvida, nada
+    const session = raceSessionOf(ctx.session);
+    if (!session || !w.session.includes(session)) return false;
   }
   if (w.derby && !ctx.derby) return false;
   if (w.favorite_playing && (!ctx.favoriteTeamId || !ctx.participants.includes(ctx.favoriteTeamId)))

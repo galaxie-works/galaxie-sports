@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   KNOCKOUT_STAGES,
   inLocalWindow,
+  raceSessionOf,
   localClock,
   momentMatches,
   ruleMatches,
@@ -146,5 +147,29 @@ describe('filtros where (#1279)', () => {
     expect(momentMatches(r, match, fan)).toBe(true);
     expect(momentMatches({ ...r, where: { derby: true } }, match, fan)).toBe(false);
     expect(momentMatches({ ...r, where: { derby: true } }, match, fan, ctx({ derby: true }))).toBe(true);
+  });
+
+  it('session (#1679): só a sessão pedida da F1 conta; sem o dado, nada', () => {
+    const races = { session: ['race', 'sprint'] };
+    const f1 = (session: string | null) => ctx({ sport: 'formula-1', session });
+    expect(whereSupported(races)).toBe(true);
+    expect(whereSupported({ session: [] })).toBe(false);
+    expect(whereSupported({ session: ['warmup'] })).toBe(false);
+    expect(whereMatches(races, f1('Race'))).toBe(true);
+    expect(whereMatches(races, f1('Sprint'))).toBe(true);
+    for (const s of [
+      '1st Practice',
+      '2nd Practice',
+      '3rd Practice',
+      'Qualifying',
+      '1st Qualifying',
+      'Sprint Shootout',
+    ])
+      expect(whereMatches(races, f1(s))).toBe(false);
+    expect(whereMatches(races, f1(null))).toBe(false);
+    expect(whereMatches(races, ctx({ sport: 'football' }))).toBe(false);
+    expect(raceSessionOf('1st Sprint Shootout')).toBe('sprint_qualifying');
+    expect(raceSessionOf('Sprint Qualifying')).toBe('sprint_qualifying');
+    expect(raceSessionOf('Warm Up')).toBeNull();
   });
 });
