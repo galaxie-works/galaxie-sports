@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { PublicFrameField, PublicTitleField } from './cosmetic-badge.js';
 
 /**
  * Chat ao vivo (Sala do Jogo, épico #915, #959): uma sala por jogo e por cliente. Ler a sala usa a chave do cliente
@@ -64,6 +65,8 @@ export const ChatAuthor = z
     profile_id: z.uuid().meta({ description: 'Opaque Profile ID (never your own user ID).' }),
     nickname: z.string().nullable(),
     avatar_url: z.string().nullable().meta({ description: 'null when the fan hides their avatar.' }),
+    frame: PublicFrameField,
+    title: PublicTitleField,
   })
   .meta({ id: 'ChatAuthor' });
 

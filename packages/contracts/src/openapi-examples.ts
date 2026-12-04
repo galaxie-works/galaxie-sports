@@ -17,7 +17,7 @@ import {
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
-import { FanCollections, FanCosmetics, FanEquippedCosmetics } from './game.js';
+import { FanCollections, FanCosmetics, FanEquippedCosmetics, FanPublicProfile, FanShowcase } from './game.js';
 import { CountryCompetitions, CountryDetail } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
@@ -1289,6 +1289,117 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         },
       },
     ],
+  }),
+  'GET /v1/fans/me/showcase': ex(FanShowcase, {
+    data: {
+      program_country: 'BR',
+      level: 4,
+      slots: 5,
+      custom: true,
+      items: [
+        {
+          kind: 'collection',
+          id: 'football.comebacks',
+          ref: 'collection:football.comebacks',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          step: null,
+          at: '2026-11-30T23:41:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'predictions.exact_score',
+          ref: 'achievement:predictions.exact_score',
+          name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+          step: 3,
+          at: '2026-11-22T21:58:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'loyalty.watched',
+          ref: 'achievement:loyalty.watched',
+          name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+          step: 2,
+          at: '2026-11-09T22:05:00Z',
+        },
+      ],
+    },
+  }),
+  'PUT /v1/fans/me/profile/showcase': ex(FanShowcase, {
+    data: {
+      program_country: 'BR',
+      level: 4,
+      slots: 5,
+      custom: true,
+      items: [
+        {
+          kind: 'collection',
+          id: 'football.comebacks',
+          ref: 'collection:football.comebacks',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          step: null,
+          at: '2026-11-30T23:41:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'predictions.exact_score',
+          ref: 'achievement:predictions.exact_score',
+          name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+          step: 3,
+          at: '2026-11-22T21:58:00Z',
+        },
+        {
+          kind: 'achievement',
+          id: 'loyalty.watched',
+          ref: 'achievement:loyalty.watched',
+          name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+          step: 2,
+          at: '2026-11-09T22:05:00Z',
+        },
+      ],
+    },
+  }),
+  'GET /v1/fans/profiles/{profileId}': ex(FanPublicProfile, {
+    data: {
+      profile_id: '0193a4c1-5e2f-7b10-9c3d-4a5b6c7d8e9f',
+      nickname: 'verdao_1914',
+      frame: 'frame.derby',
+      background: 'background.common.level_3',
+      title: {
+        id: 'title.never_give_up',
+        name: { pt: 'Nunca se entrega', es: 'Nunca se entrega', en: 'Never Give Up' },
+      },
+      showcase: {
+        level: null,
+        slots: null,
+        custom: true,
+        items: [
+          {
+            kind: 'collection',
+            id: 'football.comebacks',
+            ref: 'collection:football.comebacks',
+            name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+            step: null,
+            at: '2026-11-30T23:41:00Z',
+          },
+          {
+            kind: 'achievement',
+            id: 'predictions.exact_score',
+            ref: 'achievement:predictions.exact_score',
+            name: { pt: 'Na mosca', es: 'En el blanco', en: 'Spot on' },
+            step: 3,
+            at: '2026-11-22T21:58:00Z',
+          },
+          {
+            kind: 'achievement',
+            id: 'loyalty.watched',
+            ref: 'achievement:loyalty.watched',
+            name: { pt: 'Fiel', es: 'Fiel', en: 'Loyal' },
+            step: 2,
+            at: '2026-11-09T22:05:00Z',
+          },
+        ],
+      },
+    },
   }),
   'GET /v1/fans/me/cosmetics': ex(FanCosmetics, {
     data: {

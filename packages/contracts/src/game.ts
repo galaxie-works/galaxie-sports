@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
+import { PublicFrameField, PublicTitleField } from './cosmetic-badge.js';
 
 /**
  * Gamificação (#904): Palpite individual e Ranking único por cliente e país (#942). O relógio é o do servidor: o
@@ -115,6 +116,8 @@ export const RankingEntryView = z
     nickname: z.string().nullable(),
     points: z.number().int(),
     full_hits: z.number().int(),
+    frame: PublicFrameField,
+    title: PublicTitleField,
     is_me: z
       .boolean()
       .optional()
@@ -330,6 +333,90 @@ export const FanEquippedCosmetics = z
   .object({ data: z.object({ program_country: z.string(), equipped: FanEquippedView }) })
   .meta({ id: 'FanEquippedCosmeticsResponse' });
 export type FanEquippedCosmetics = z.infer<typeof FanEquippedCosmetics>;
+
+const SHOWCASE_REF = /^(achievement|collection):[a-z0-9_.]{3,80}$/;
+
+const ShowcaseItemView = z.object({
+  kind: z.enum(['achievement', 'collection']).meta({
+    description:
+      'An Achievement (its highest Step) or a completed Collection, which counts as a single piece.',
+  }),
+  id: z.string(),
+  ref: z.string().meta({
+    description: 'What to send in the `PUT` to arrange it (`achievement:<id>`, `collection:<id>`).',
+  }),
+  name: I18nText,
+  step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null for a Collection.' }),
+  at: z.string().meta({ description: 'When the Step was reached or the Collection completed.' }),
+});
+
+const ShowcaseView = z
+  .object({
+    level: z.number().int().positive(),
+    slots: z
+      .number()
+      .int()
+      .min(3)
+      .max(9)
+      .meta({ description: 'Slots by Level: 3 at Level 1 up to 9 at Level 10.' }),
+    custom: z.boolean().meta({
+      description: 'Has the fan arranged it? If not, the slots take the most recent pieces.',
+    }),
+    items: z.array(ShowcaseItemView),
+  })
+  .meta({ id: 'FanShowcase' });
+
+export const FanShowcase = z
+  .object({ data: ShowcaseView.extend({ program_country: z.string() }) })
+  .meta({ id: 'FanShowcaseResponse' });
+export type FanShowcase = z.infer<typeof FanShowcase>;
+
+export const FanShowcaseBody = z
+  .object({
+    showcase: z
+      .array(z.string().regex(SHOWCASE_REF))
+      .max(9)
+      .nullable()
+      .meta({
+        description:
+          "The pieces in drag order (`achievement:<id>` or `collection:<id>`), up to the Level's slots. " +
+          'null goes back to filling itself with the most recent.',
+      }),
+  })
+  .meta({ id: 'FanShowcaseBody' });
+export type FanShowcaseBody = z.infer<typeof FanShowcaseBody>;
+
+export const PublicProfileParams = z.object({ profileId: z.uuid() });
+
+export const FanPublicProfile = z
+  .object({
+    data: z.object({
+      profile_id: z.uuid(),
+      nickname: z.string().nullable(),
+      frame: z.string().nullable(),
+      background: z.string().nullable(),
+      title: PublicTitleField.unwrap(),
+      showcase: ShowcaseView.extend({
+        level: z.number().int().positive().nullable().meta({ description: 'Null when the Level is hidden.' }),
+        slots: z
+          .number()
+          .int()
+          .min(3)
+          .max(9)
+          .nullable()
+          .meta({ description: 'Null when the Level is hidden.' }),
+      })
+        .meta({ id: 'FanPublicShowcase' })
+        .nullable()
+        .meta({ description: 'Null when the showcase is hidden.' }),
+    }),
+  })
+  .meta({
+    id: 'FanPublicProfile',
+    description:
+      "Public Profile with the equipped cosmetics. A hidden field, and everything on a minor's Profile, is null for others.",
+  });
+export type FanPublicProfile = z.infer<typeof FanPublicProfile>;
 
 /** Nível do torcedor pelos Pontos (`game.level_def`, igual para todos os clientes). */
 export const FanLevelView = z
@@ -744,6 +831,52 @@ export const gamePaths: ZodOpenApiPathsObject = {
         '200': { description: 'Equipped cosmetics', content: json(FanEquippedCosmetics) },
         '400': problem('Invalid body (INVALID_PARAMS)'),
         '409': problem('Unknown cosmetic, of another kind or not unlocked yet (CONFLICT)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/me/showcase': {
+    get: {
+      summary: 'My showcase',
+      description:
+        'The Profile showcase: 3 slots at Level 1 up to 9 at Level 10. Until the fan arranges it, the slots take the ' +
+        'most recent Achievements and completed Collections. A completed Collection is a single piece: its Achievements do not show on their own.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: { '200': { description: 'OK', content: json(FanShowcase) }, ...common },
+    },
+  },
+  '/v1/fans/me/profile/showcase': {
+    put: {
+      summary: 'Arrange the showcase',
+      description:
+        "Saves the drag order. Only accepts pieces the Profile holds, without repeats, up to the Level's slots. " +
+        '`showcase: null` goes back to filling itself.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(FanShowcaseBody) },
+      responses: {
+        '200': { description: 'Showcase arranged', content: json(FanShowcase) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem(
+          "A piece the Profile does not hold, a repeat, or more than the Level's slots (CONFLICT)",
+        ),
+        ...common,
+      },
+    },
+  },
+  '/v1/fans/profiles/{profileId}': {
+    get: {
+      summary: 'Public Profile',
+      description:
+        'A fan Profile from the same client, with the frame, background, title and showcase, for the widgets. ' +
+        "What the fan hid, and everything on a minor's Profile, comes back null for others; the fan sees everything.",
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PublicProfileParams },
+      responses: {
+        '200': { description: 'OK', content: json(FanPublicProfile) },
+        '404': problem('Profile does not exist for this client (NOT_FOUND)'),
         ...common,
       },
     },

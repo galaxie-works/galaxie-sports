@@ -740,9 +740,15 @@ export const gameCatalogCosmetic = game.table(
   ],
 );
 
+/** Até quantas peças a Vitrine do Perfil mostra (#1747): 3 no Nível 1, 9 no Nível 10. */
+export const GAME_SHOWCASE_MAX = 9;
+
 /**
  * O que o torcedor equipou no Perfil (#1282): uma moldura, um fundo e um título, cada um opcional. Só se equipa o que
  * o Perfil destravou no programa; quem confere é quem grava (`equipCosmetics`).
+ *
+ * `showcase` é a Vitrine na ordem que o torcedor arrumou (#1747): `achievement:<id>` ou `collection:<id>`. Null quer
+ * dizer que ele nunca mexeu, e a Vitrine se enche sozinha com o mais recente.
  */
 export const gameCosmeticEquip = game.table(
   'cosmetic_equip',
@@ -753,6 +759,7 @@ export const gameCosmeticEquip = game.table(
     frameId: text('frame_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
     backgroundId: text('background_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
     titleId: text('title_id').references(() => gameCatalogCosmetic.id, { onDelete: 'set null' }),
+    showcase: text('showcase').array(),
     updatedAt: updatedAt(),
   },
   (t) => [
@@ -773,6 +780,11 @@ export const gameCosmeticEquip = game.table(
       sql`${t.backgroundId} is null or ${t.backgroundId} like 'background.%'`,
     ),
     check('cosmetic_equip_title', sql`${t.titleId} is null or ${t.titleId} like 'title.%'`),
+    check(
+      'cosmetic_equip_showcase',
+      sql`${t.showcase} is null or (cardinality(${t.showcase}) <= ${sql.raw(String(GAME_SHOWCASE_MAX))}
+        and array_position(${t.showcase}, null) is null)`,
+    ),
   ],
 );
 
