@@ -6,9 +6,14 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ChatRoomPanel, type RoomPermissions } from '@/components/chat/chat-room-panel';
+import { RoomPollsPanel } from '@/components/chat/room-polls-panel';
+import { RoomReportPanel } from '@/components/chat/room-report';
 import { ClientArea } from '@/components/client/client-area';
 import { EmptyState } from '@/components/app-shell/empty-state';
-import { loadChatRoom, loadRoomMessages } from '@/lib/chat/panel-data';
+import { loadChatRoom, loadRoomMessages, loadRoomReportData, loadRoomStats } from '@/lib/chat/panel-data';
+import { roomPollsAction } from '@/lib/chat/room-polls';
+import { buildRoomReport } from '@/lib/chat/room-report';
+import { fill } from '@/lib/i18n/text';
 import {
   AUTHOR_ACTION_RULE,
   MUTE_MINUTES,
@@ -17,7 +22,7 @@ import {
   roomTitle,
 } from '@/lib/chat/panel-utils';
 import { allowed } from '@/lib/client/permissions';
-import { getT, getTimeZone } from '@/lib/i18n/server';
+import { getFormatters, getLocale, getT, getTimeZone } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -27,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Room({ fixtureId }: { fixtureId: string }) {
-  const [t, timeZone] = await Promise.all([getT(), getTimeZone()]);
+  const [t, timeZone, f, locale] = await Promise.all([getT(), getTimeZone(), getFormatters(), getLocale()]);
   const T = t.chatPanel;
   return (
     <ClientArea section="chat">
@@ -35,8 +40,26 @@ async function Room({ fixtureId }: { fixtureId: string }) {
         const place = { room: fixtureId };
         if (!UUID.test(fixtureId) || !allowed(ctx, 'moderation.queue.view', place).ok)
           return <EmptyState title={t.client.tenant.denyTitle} description={t.client.tenant.denyBody} />;
-        const room = await loadChatRoom(ctx.tenant.id, fixtureId);
-        const messages = room ? await loadRoomMessages(ctx.tenant.id, room.roomId) : [];
+        const [room, stats] = await Promise.all([
+          loadChatRoom(ctx.tenant.id, fixtureId),
+          loadRoomStats(ctx.tenant.id, fixtureId),
+        ]);
+        // o relatório e as enquetes não derrubam a sala: se a leitura falhar, a sala aparece sem eles
+        const [messages, reportData, polls] = await Promise.all([
+          room ? loadRoomMessages(ctx.tenant.id, room.roomId) : [],
+          room
+            ? loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId, allowed(ctx, 'cosmos.view').ok).catch(
+                (err: unknown) => {
+                  console.error('[chat] relatório da sala indisponível', err);
+                  return null;
+                },
+              )
+            : null,
+          // enquetes da sala (#984)
+          roomPollsAction(fixtureId).catch(() => null),
+        ]);
+        const clock = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
+        const num = new Intl.NumberFormat(locale);
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>
           MUTE_MINUTES.filter((m) => allowed(ctx, rule, { ...place, durationSec: m * 60 }).ok);
@@ -60,6 +83,24 @@ async function Room({ fixtureId }: { fixtureId: string }) {
                 {T.room.queue}
               </Link>
             </div>
+            {stats ? (
+              <div className="flex flex-col gap-1 text-sm">
+                <p className="text-muted-foreground">
+                  {fill(T.room.peak, {
+                    n: num.format(stats.peak),
+                    time: stats.peakAt ? clock.format(new Date(stats.peakAt)) : '–',
+                  })}
+                </p>
+                {stats.overflow > 0 ? (
+                  <p className="text-destructive" role="status">
+                    {fill(T.room.overflow, {
+                      n: num.format(stats.overflow),
+                      time: stats.firstOverflowAt ? clock.format(new Date(stats.firstOverflowAt)) : '–',
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <ChatRoomPanel
               fixtureId={fixtureId}
               title={room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`}
@@ -69,6 +110,23 @@ async function Room({ fixtureId }: { fixtureId: string }) {
               can={can}
               timeZone={timeZone}
             />
+            {polls ? (
+              <RoomPollsPanel
+                fixtureId={fixtureId}
+                initial={polls}
+                canLaunch={can.room}
+                timeZone={timeZone}
+              />
+            ) : null}
+            {/* relatório de fim de jogo (#981): motivos, reincidentes, picos colados num lance e gasto da Cosmos */}
+            {reportData ? (
+              <RoomReportPanel
+                report={buildRoomReport(reportData)}
+                T={T.report}
+                unknown={T.room.author.unknown}
+                f={f}
+              />
+            ) : null}
           </>
         );
       }}

@@ -16,6 +16,7 @@ import {
 } from '../guardrails/index.js';
 import type { LlmClient, LlmUsage } from '../llm/types.js';
 import type { MissingTeamGap, UnresolvedIdGap, VenueMismatchGap } from './gaps.js';
+import { callOptions } from '../llm/call-options.js';
 
 /**
  * Propostas do Agente Curador Semântico (issue #59, docs/06 §2): o LLM (tier `research`, com busca
@@ -253,7 +254,7 @@ export async function proposeNewTeam(
       schema: TEAM_SCHEMA as unknown as Record<string, unknown>,
       schemaName: 'team_profile_proposal',
       purpose: `curator:team:${gap.participantId}`,
-      maxOutputTokens: 1500,
+      ...callOptions('curator.team'),
     });
   } catch (err) {
     proposal.reasons.push(`LLM falhou: ${err instanceof Error ? err.message : String(err)}`);
@@ -357,7 +358,7 @@ export async function proposeStadiumUpdate(
       schema: STADIUM_SCHEMA as unknown as Record<string, unknown>,
       schemaName: 'stadium_name_check',
       purpose: `curator:stadium:${gap.slug}`,
-      maxOutputTokens: 600,
+      ...callOptions('curator.stadium'),
     });
   } catch (err) {
     proposal.reasons.push(`LLM falhou: ${err instanceof Error ? err.message : String(err)}`);

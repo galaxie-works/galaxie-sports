@@ -60,6 +60,7 @@ export const MODERATION_REASONS = [
   'betting',
   'personal_data',
   'other',
+  'underage',
 ] as const;
 export const MODERATION_SOURCES = ['report', 'filter', 'cosmos', 'appeal'] as const;
 export const MODERATION_CASE_STATUSES = ['open', 'resolved', 'dismissed'] as const;
@@ -136,6 +137,10 @@ export const moderationCase = engage.table(
       .on(t.tenantId, t.targetType, t.targetId)
       .where(sql`${t.status} = 'open' and ${t.source} <> 'appeal'`),
     index('moderation_case_queue_idx').on(t.tenantId, t.status, t.severity.desc(), t.createdAt),
+    // casos de uma sala (relatório de fim de jogo do chat, filtro da fila por sala) sem varrer os do cliente (#1655)
+    index('moderation_case_room_idx')
+      .on(t.tenantId, t.room)
+      .where(sql`${t.room} is not null`),
     index('moderation_case_purge_idx').on(t.purgeAt),
     check('moderation_case_source', inList(t.source, MODERATION_SOURCES)),
     check('moderation_case_target', inList(t.targetType, MODERATION_TARGETS)),

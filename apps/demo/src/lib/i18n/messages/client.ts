@@ -150,6 +150,44 @@ export default defineMessages(
       unavailable: 'Não foi possível ler os direitos do tenant agora. Tente de novo em instantes.',
       blockedNotice:
         'Este tenant está sem acesso no momento (suspenso ou com o teste encerrado). Fale com o time da Galaxie para regularizar.',
+      subscription: {
+        title: 'Assinatura',
+        description:
+          'Assine o plano da marca para continuar depois do teste. A cobrança é no cartão, renova sozinha e pode ser cancelada para terminar no fim do ciclo.',
+        monthly: 'Mensal',
+        yearly: 'Anual',
+        perMonth: '{price} por mês',
+        perYear: '{price} por ano',
+        subscribeMonthly: 'Assinar mensal',
+        subscribeYearly: 'Assinar anual',
+        manage: 'Gerenciar cobrança',
+        manageHint: 'Cartão, faturas, recibos e cancelamento ficam no portal do Stripe.',
+        redirecting: 'Abrindo o Stripe…',
+        includes: '{plan} com a faixa de capacidade {tier}',
+        noPrice:
+          'Os preços deste plano ainda não foram cadastrados para o seu país. Fale com o time da Galaxie para contratar.',
+        contractOnly:
+          'Este plano ou esta faixa de capacidade é por contrato com a Galaxie. Fale com o time para contratar.',
+        unavailable:
+          'A assinatura está indisponível no momento. Tente de novo mais tarde ou fale com o time da Galaxie.',
+        notAllowed: 'Só o Dono e o Financeiro da organização assinam e gerenciam a cobrança.',
+        success: 'Pagamento recebido. A conta fica ativa assim que o Stripe confirmar, em alguns segundos.',
+        canceled: 'Assinatura não concluída. Nada foi cobrado.',
+        since: 'Renova em {date}',
+        endsAt: 'Cancelada: termina em {date}',
+        galaxie: 'A organização da Galaxie não assina planos.',
+        alreadySubscribed: 'A organização já tem assinatura. Use Gerenciar cobrança.',
+        status: {
+          incomplete: 'Aguardando pagamento',
+          incomplete_expired: 'Pagamento não concluído',
+          trialing: 'Em teste',
+          active: 'Ativa',
+          past_due: 'Pagamento pendente',
+          canceled: 'Cancelada',
+          unpaid: 'Não paga',
+          paused: 'Pausada',
+        },
+      },
     },
     checklist: {
       title: 'Primeira sessão',
@@ -233,6 +271,10 @@ export default defineMessages(
         description:
           'Módulos de torcedor do seu contrato, com a faixa contratada e o uso deste mês (atualizado a cada 5 minutos).',
         on: 'Contratado',
+        peakNear:
+          'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
+        peakOverflow:
+          'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -295,6 +337,18 @@ export default defineMessages(
         'Os widgets que usam esta chave param de carregar na hora. Não dá para desfazer: crie outra chave se precisar.',
       cancel: 'Cancelar',
       revokedToast: 'Chave revogada',
+      language: 'Idioma padrão da chave',
+      languageInherit: 'O do tenant',
+      languageHint:
+        'Idioma das respostas quando o site não manda ?locale nem Accept-Language. Use para um site de outro país.',
+      languageColumn: 'Idioma',
+      tenantLanguageTitle: 'Idioma padrão da API',
+      tenantLanguageDescription:
+        'Idioma das respostas de todas as chaves deste tenant quando o pedido não diz o idioma (?locale ou Accept-Language). A chave pode ter o próprio idioma, que vale antes deste.',
+      tenantLanguageApi: 'Padrão da API (português)',
+      tenantLanguageSaved: 'Idioma padrão salvo. Vale para as respostas novas em até 1 minuto.',
+      keyLanguageLabel: 'Idioma da chave {name}',
+      keyLanguageSaved: 'Idioma da chave salvo. Vale para as respostas novas em até 1 minuto.',
     },
     themes: {
       title: 'Temas da marca',
@@ -330,7 +384,17 @@ export default defineMessages(
         open: 'Criar com a Cosmos',
         title: 'Criar o tema a partir do brandbook',
         description:
-          'Envie o PDF do manual da marca ou do design system. A Cosmos lê cores, fontes, cantos e espaçamento e monta as versões clara e escura, com o contraste conferido. Você revisa e salva.',
+          'Envie o PDF do manual da marca ou do design system, ou o endereço do site da marca. A Cosmos lê cores, fontes, cantos e espaçamento e monta as versões clara e escura, com o contraste conferido. Você revisa e salva.',
+        sourcePdf: 'PDF do manual',
+        sourceSite: 'Site da marca',
+        site: 'Endereço do site da marca',
+        sitePlaceholder: 'www.suamarca.com.br',
+        sitePrivacy:
+          'A Cosmos lê só as cores, fontes e cantos do site (o CSS público), nunca o conteúdo das páginas. Endereços internos ou privados são recusados.',
+        costSite: 'Isto deve gastar cerca de {credits} créditos (site: {host}).',
+        staffCostSite:
+          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} créditos; site: {host}).',
+        creatingSite: 'A Cosmos está lendo o site. Pode levar um minuto.',
         file: 'PDF do brandbook (até 20 MB)',
         privacy:
           'A Galaxie não guarda o PDF: ele é lido na hora e descartado. O provedor de IA pode mantê-lo por um tempo curto, conforme a política dele.',
@@ -362,6 +426,10 @@ export default defineMessages(
           no_wallet: 'A Cosmos AI ainda não foi ligada neste cliente.',
           unreadable: 'A Cosmos não achou a identidade visual nesse PDF. Nada foi cobrado.',
           failed: 'A leitura falhou. Nada foi cobrado; tente de novo.',
+          bad_url: 'Esse endereço não parece um site. Use algo como www.suamarca.com.br.',
+          site_blocked: 'Esse endereço não é público. A Cosmos só lê sites abertos na internet.',
+          site_unreachable: 'Não deu para abrir o site agora. Confira o endereço e tente de novo.',
+          site_not_html: 'Esse endereço não é uma página de site.',
           quote_changed: 'O custo mudou. Veja o novo valor antes de confirmar.',
           staff: 'A equipe Galaxie não usa os créditos do cliente para criar temas.',
           module: 'O módulo Cosmos AI não está no contrato.',
@@ -1074,6 +1142,7 @@ export default defineMessages(
       originsTestOnly: 'Chave de teste só aceita localhost, 127.0.0.1 ou [::1]: {list}',
       keyLimit: 'O tenant já tem {max} chaves publicáveis ativas. Revogue as que não usa.',
       keyNotFound: 'Chave não encontrada ou já revogada.',
+      language: 'Idioma inválido.',
       widgetNotFound: 'Widget não encontrado.',
       generic: 'Não deu certo. Tente de novo.',
       brandThemes: {
@@ -1245,6 +1314,45 @@ export default defineMessages(
         unavailable: "We could not read this tenant's entitlements right now. Try again in a moment.",
         blockedNotice:
           'This tenant has no access right now (suspended or trial ended). Talk to the Galaxie team to sort it out.',
+        subscription: {
+          title: 'Subscription',
+          description:
+            "Subscribe to the brand's plan to keep going after the trial. Billed to a card, renews automatically and can be cancelled to end at the end of the cycle.",
+          monthly: 'Monthly',
+          yearly: 'Yearly',
+          perMonth: '{price} per month',
+          perYear: '{price} per year',
+          subscribeMonthly: 'Subscribe monthly',
+          subscribeYearly: 'Subscribe yearly',
+          manage: 'Manage billing',
+          manageHint: 'Card, invoices, receipts and cancellation live in the Stripe portal.',
+          redirecting: 'Opening Stripe…',
+          includes: '{plan} with capacity tier {tier}',
+          noPrice:
+            'Prices for this plan have not been set for your country yet. Contact the Galaxie team to subscribe.',
+          contractOnly:
+            'This plan or capacity tier is by contract with Galaxie. Contact the team to subscribe.',
+          unavailable:
+            'Subscriptions are unavailable right now. Try again later or contact the Galaxie team.',
+          notAllowed: "Only the organization's Owner and Billing roles subscribe and manage billing.",
+          success:
+            'Payment received. The account becomes active as soon as Stripe confirms, in a few seconds.',
+          canceled: 'Subscription not completed. Nothing was charged.',
+          since: 'Renews on {date}',
+          endsAt: 'Cancelled: ends on {date}',
+          galaxie: 'The Galaxie organization does not subscribe to plans.',
+          alreadySubscribed: 'The organization already has a subscription. Use Manage billing.',
+          status: {
+            incomplete: 'Awaiting payment',
+            incomplete_expired: 'Payment not completed',
+            trialing: 'Trialing',
+            active: 'Active',
+            past_due: 'Payment due',
+            canceled: 'Cancelled',
+            unpaid: 'Unpaid',
+            paused: 'Paused',
+          },
+        },
       },
       checklist: {
         title: 'First session',
@@ -1330,6 +1438,10 @@ export default defineMessages(
           description:
             'Fan modules in your contract, with the contracted tier and this month’s usage (updated every 5 minutes).',
           on: 'Contracted',
+          peakNear:
+            'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
+          peakOverflow:
+            'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -1393,6 +1505,18 @@ export default defineMessages(
           "Widgets using this key stop loading right away. This can't be undone: create another key if you need one.",
         cancel: 'Cancel',
         revokedToast: 'Key revoked',
+        language: 'Key default language',
+        languageInherit: "The tenant's",
+        languageHint:
+          'Response language when the site sends neither ?locale nor Accept-Language. Use it for a site in another country.',
+        languageColumn: 'Language',
+        tenantLanguageTitle: 'API default language',
+        tenantLanguageDescription:
+          "Response language for all of this tenant's keys when the request does not state one (?locale or Accept-Language). A key can have its own language, which takes precedence.",
+        tenantLanguageApi: 'API default (Portuguese)',
+        tenantLanguageSaved: 'Default language saved. It applies to new responses within 1 minute.',
+        keyLanguageLabel: 'Language of key {name}',
+        keyLanguageSaved: 'Key language saved. It applies to new responses within 1 minute.',
       },
       themes: {
         title: 'Brand themes',
@@ -1428,7 +1552,17 @@ export default defineMessages(
           open: 'Create with Cosmos',
           title: 'Create the theme from your brandbook',
           description:
-            'Upload the PDF of your brand guidelines or design system. Cosmos reads colors, fonts, corners and spacing and builds light and dark versions with contrast checked. You review and save.',
+            'Upload the PDF of your brand guidelines or design system, or give your brand website address. Cosmos reads colors, fonts, corners and spacing and builds light and dark versions with contrast checked. You review and save.',
+          sourcePdf: 'Guidelines PDF',
+          sourceSite: 'Brand website',
+          site: 'Brand website address',
+          sitePlaceholder: 'www.yourbrand.com',
+          sitePrivacy:
+            'Cosmos reads only the colors, fonts and corners of the site (its public CSS), never the page content. Internal or private addresses are refused.',
+          costSite: 'This should use about {credits} credits (site: {host}).',
+          staffCostSite:
+            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} credits; site: {host}).",
+          creatingSite: 'Cosmos is reading the site. This can take a minute.',
           file: 'Brandbook PDF (up to 20 MB)',
           privacy:
             'Galaxie does not keep the PDF: it is read on the spot and discarded. The AI provider may keep it for a short time, under its own policy.',
@@ -1460,6 +1594,10 @@ export default defineMessages(
             no_wallet: 'Cosmos AI has not been turned on for this client yet.',
             unreadable: 'Cosmos could not find a visual identity in this PDF. Nothing was charged.',
             failed: 'Reading failed. Nothing was charged; try again.',
+            bad_url: "That address doesn't look like a website. Use something like www.yourbrand.com.",
+            site_blocked: 'That address is not public. Cosmos only reads sites open on the internet.',
+            site_unreachable: "Couldn't open the site right now. Check the address and try again.",
+            site_not_html: 'That address is not a web page.',
             quote_changed: 'The cost changed. Check the new amount before confirming.',
             staff: 'The Galaxie team does not use client credits to create themes.',
             module: 'The Cosmos AI module is not in the contract.',
@@ -2177,6 +2315,7 @@ export default defineMessages(
         originsTestOnly: 'A test key only accepts localhost, 127.0.0.1 or [::1]: {list}',
         keyLimit: 'The tenant already has {max} active publishable keys. Revoke the ones you do not use.',
         keyNotFound: 'Key not found or already revoked.',
+        language: 'Invalid language.',
         widgetNotFound: 'Widget not found.',
         generic: "That didn't work. Try again.",
         brandThemes: {
@@ -2348,6 +2487,44 @@ export default defineMessages(
         unavailable: 'No pudimos leer los derechos del tenant ahora. Probá de nuevo en un momento.',
         blockedNotice:
           'Este tenant no tiene acceso por ahora (suspendido o con la prueba terminada). Hablá con el equipo de Galaxie para regularizarlo.',
+        subscription: {
+          title: 'Suscripción',
+          description:
+            'Suscribí el plan de la marca para seguir después de la prueba. Se cobra con tarjeta, se renueva sola y se puede cancelar para que termine al final del ciclo.',
+          monthly: 'Mensual',
+          yearly: 'Anual',
+          perMonth: '{price} por mes',
+          perYear: '{price} por año',
+          subscribeMonthly: 'Suscribir mensual',
+          subscribeYearly: 'Suscribir anual',
+          manage: 'Gestionar cobro',
+          manageHint: 'Tarjeta, facturas, recibos y cancelación están en el portal de Stripe.',
+          redirecting: 'Abriendo Stripe…',
+          includes: '{plan} con la franja de capacidad {tier}',
+          noPrice:
+            'Los precios de este plan todavía no están cargados para tu país. Hablá con el equipo de Galaxie para contratar.',
+          contractOnly:
+            'Este plan o esta franja de capacidad es por contrato con Galaxie. Hablá con el equipo para contratar.',
+          unavailable:
+            'La suscripción no está disponible por ahora. Probá de nuevo más tarde o hablá con el equipo de Galaxie.',
+          notAllowed: 'Solo el Dueño y Finanzas de la organización suscriben y gestionan el cobro.',
+          success: 'Pago recibido. La cuenta queda activa apenas Stripe lo confirme, en unos segundos.',
+          canceled: 'Suscripción no completada. No se cobró nada.',
+          since: 'Se renueva el {date}',
+          endsAt: 'Cancelada: termina el {date}',
+          galaxie: 'La organización de Galaxie no suscribe planes.',
+          alreadySubscribed: 'La organización ya tiene suscripción. Usá Gestionar cobro.',
+          status: {
+            incomplete: 'Esperando el pago',
+            incomplete_expired: 'Pago no completado',
+            trialing: 'En prueba',
+            active: 'Activa',
+            past_due: 'Pago pendiente',
+            canceled: 'Cancelada',
+            unpaid: 'Impaga',
+            paused: 'Pausada',
+          },
+        },
       },
       checklist: {
         title: 'Primera sesión',
@@ -2432,6 +2609,10 @@ export default defineMessages(
           description:
             'Módulos de hinchas de tu contrato, con el rango contratado y el uso de este mes (se actualiza cada 5 minutos).',
           on: 'Contratado',
+          peakNear:
+            'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
+          peakOverflow:
+            'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',
@@ -2494,6 +2675,19 @@ export default defineMessages(
           'Los widgets que usan esta clave dejan de cargar en el momento. No se puede deshacer: creá otra clave si la necesitás.',
         cancel: 'Cancelar',
         revokedToast: 'Clave revocada',
+        language: 'Idioma predeterminado de la clave',
+        languageInherit: 'El del tenant',
+        languageHint:
+          'Idioma de las respuestas cuando el sitio no envía ?locale ni Accept-Language. Úselo para un sitio de otro país.',
+        languageColumn: 'Idioma',
+        tenantLanguageTitle: 'Idioma predeterminado de la API',
+        tenantLanguageDescription:
+          'Idioma de las respuestas de todas las claves de este tenant cuando el pedido no indica el idioma (?locale o Accept-Language). Cada clave puede tener su propio idioma, que tiene prioridad.',
+        tenantLanguageApi: 'Predeterminado de la API (portugués)',
+        tenantLanguageSaved:
+          'Idioma predeterminado guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
+        keyLanguageLabel: 'Idioma de la clave {name}',
+        keyLanguageSaved: 'Idioma de la clave guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
       },
       themes: {
         title: 'Temas de marca',
@@ -2529,7 +2723,17 @@ export default defineMessages(
           open: 'Crear con Cosmos',
           title: 'Crear el tema a partir del brandbook',
           description:
-            'Subí el PDF del manual de marca o del design system. Cosmos lee colores, fuentes, bordes y espaciado y arma las versiones clara y oscura, con el contraste verificado. Vos revisás y guardás.',
+            'Subí el PDF del manual de marca o del design system, o la dirección del sitio de la marca. Cosmos lee colores, fuentes, bordes y espaciado y arma las versiones clara y oscura, con el contraste verificado. Vos revisás y guardás.',
+          sourcePdf: 'PDF del manual',
+          sourceSite: 'Sitio de la marca',
+          site: 'Dirección del sitio de la marca',
+          sitePlaceholder: 'www.tumarca.com',
+          sitePrivacy:
+            'Cosmos lee solo los colores, fuentes y esquinas del sitio (el CSS público), nunca el contenido de las páginas. Las direcciones internas o privadas se rechazan.',
+          costSite: 'Esto debería gastar cerca de {credits} créditos (sitio: {host}).',
+          staffCostSite:
+            'Equipo Galaxie: la lectura sale de la cuenta de Galaxie, no de los créditos del cliente (equivale a cerca de {credits} créditos; sitio: {host}).',
+          creatingSite: 'Cosmos está leyendo el sitio. Puede tardar un minuto.',
           file: 'PDF del brandbook (hasta 20 MB)',
           privacy:
             'Galaxie no guarda el PDF: se lee en el momento y se descarta. El proveedor de IA puede conservarlo por poco tiempo, según su política.',
@@ -2561,6 +2765,10 @@ export default defineMessages(
             no_wallet: 'Cosmos AI todavía no se activó para este cliente.',
             unreadable: 'Cosmos no encontró la identidad visual en ese PDF. No se cobró nada.',
             failed: 'La lectura falló. No se cobró nada; probá de nuevo.',
+            bad_url: 'Esa dirección no parece un sitio. Usá algo como www.tumarca.com.',
+            site_blocked: 'Esa dirección no es pública. Cosmos solo lee sitios abiertos en internet.',
+            site_unreachable: 'No se pudo abrir el sitio ahora. Revisá la dirección y probá de nuevo.',
+            site_not_html: 'Esa dirección no es una página web.',
             quote_changed: 'El costo cambió. Mirá el nuevo valor antes de confirmar.',
             staff: 'El equipo de Galaxie no usa los créditos del cliente para crear temas.',
             module: 'El módulo Cosmos AI no está en el contrato.',
@@ -3295,6 +3503,7 @@ export default defineMessages(
         originsTestOnly: 'Una clave de prueba solo acepta localhost, 127.0.0.1 o [::1]: {list}',
         keyLimit: 'El tenant ya tiene {max} claves publicables activas. Revocá las que no usás.',
         keyNotFound: 'Clave no encontrada o ya revocada.',
+        language: 'Idioma inválido.',
         widgetNotFound: 'Widget no encontrado.',
         generic: 'No funcionó. Probá de nuevo.',
         brandThemes: {

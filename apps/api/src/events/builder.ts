@@ -35,6 +35,8 @@ import {
   localizeStake,
   pickGroupTable,
   phaseResults,
+  crossTableStakes,
+  finishedTableBlocker,
   pickLeagueTable,
   prepareFinishedLeagueMatch,
   roundWithin,
@@ -701,6 +703,38 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       const crossGroup = phase?.crossGroupMatches === true;
       if (table?.[0] && (table[0].participantId === homeId || table[0].participantId === awayId))
         contexts.add('lead');
+      // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela
+      // líder da própria conferência num jogo entre conferências
+      if (
+        !table &&
+        choice?.sides &&
+        (choice.sides.home.table[0]?.participantId === homeId ||
+          choice.sides.away.table[0]?.participantId === awayId)
+      )
+        contexts.add('lead');
+      if (!table && choice?.sides && open(e.status) && homeId && awayId) {
+        for (const [side, teamId] of [
+          ['home', homeId],
+          ['away', awayId],
+        ] as const) {
+          const own = choice.sides[side];
+          if (!own.rules.league) continue;
+          const ownTable = own.table.map((s) => ({
+            teamId: s.participantId,
+            points: s.points,
+            played: s.played,
+          }));
+          standings[side] = fanTagStanding(ownTable, own.rules.league, teamId);
+          // a mesma régua de distância dos jogos dentro da conferência, cada lado na sua tabela
+          salienceBefore[side] = salienceStanding(
+            ownTable,
+            own.rules.league,
+            teamId,
+            own.rules.standings.points,
+          );
+        }
+        stakes.push(...crossTableStakes(choice.sides, homeId, awayId));
+      }
       if (table && leagueRules?.league && open(e.status) && homeId && awayId && r.st?.id) {
         const inTable = new Set(table.map((s) => s.participantId));
         const nextRound = roundWithin(
@@ -727,6 +761,7 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
               homeId,
               awayId,
               ...(nextRound ? { nextRound } : {}),
+              ...(choice?.divisions ? { divisions: choice.divisions } : {}),
             }),
           );
         } catch {
@@ -741,7 +776,8 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
         homeId &&
         awayId &&
         r.st?.id &&
-        e.seasonId
+        e.seasonId &&
+        !finishedTableBlocker(leagueRules)
       ) {
         // encerrado: o que estava em jogo (tabela de antes) e o que o resultado mudou (tabela de depois)
         const inTable = new Set(table.map((s) => s.participantId));

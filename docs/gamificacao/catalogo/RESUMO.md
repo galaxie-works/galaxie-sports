@@ -6,7 +6,7 @@ Entregável da missão de 16/11/2026. Tudo gerado e validado em `docs/gamificaca
 
 | Pacote | Conquistas | Ativas | Inativas | Cartas | Comum | Especial | Rara | Histórica | Lendária |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `common` | 34 | 26 | 8 | 158 | 31 | 63 | 33 | 23 | 8 |
+| `common` | 34 | 27 | 7 | 158 | 31 | 63 | 33 | 23 | 8 |
 | `football` | 29 | 24 | 5 | 89 | 15 | 32 | 21 | 10 | 11 |
 | `basketball` | 29 | 25 | 4 | 89 | 15 | 34 | 18 | 12 | 10 |
 | `nba` | 28 | 24 | 4 | 100 | 18 | 40 | 21 | 9 | 12 |
@@ -19,12 +19,12 @@ Entregável da missão de 16/11/2026. Tudo gerado e validado em `docs/gamificaca
 | `afl` | 28 | 23 | 5 | 64 | 9 | 22 | 16 | 11 | 6 |
 | `formula-1` | 23 | 17 | 6 | 87 | 16 | 35 | 19 | 7 | 10 |
 | `mma` | 25 | 19 | 6 | 105 | 20 | 41 | 23 | 10 | 11 |
-| **Total** | **360** | **293** | **67** | **1.172** | 203 | 452 | 261 | 138 | 118 |
+| **Total** | **360** | **294** | **66** | **1.172** | 203 | 452 | 261 | 138 | 118 |
 
 - As 9 Conquistas que já existem no banco mantêm id, nome, descrição, Degraus e bônus (`predictions.*`, `loyalty.watched`, `knowledge.trivia`, `community.poll`, `consumption.recap`).
 - 109 Coleções ([cartas/colecoes.json](cartas/colecoes.json)); cada Carta está em exatamente uma.
 - Cosméticos ([cosmeticos/](cosmeticos/README.md)): 10 Níveis, 32 molduras (6 por Nível, 18 por Coleção, 8 por Degrau Lendário; 7 animadas), 59 fundos (54 por Coleção, 5 por Nível), 52 títulos (37 por Coleção, 15 por Degrau Lendário). Nenhum destrave por compra.
-- Das 67 inativas, 43 esperam estatística de jogador por partida ou lance a lance fora do futebol (`proposed.player_game_stats.*`, `proposed.event.play_by_play`); o resto espera um parâmetro novo na linguagem ou um campo do Perfil (piloto/lutador do coração, fuso individual).
+- Das 66 inativas, 43 esperam estatística de jogador por partida ou lance a lance fora do futebol (`proposed.player_game_stats.*`, `proposed.event.play_by_play`); o resto espera um parâmetro novo na linguagem ou um campo do Perfil (piloto/lutador do coração, fuso individual).
 - Linguagem de regras: [regras/linguagem.md](regras/linguagem.md) (3 entradas, 15 fatos, filtros `where`, contagem `each`/`distinct`/`streak`, com [JSON Schema](regras/regra.schema.json)). Pesquisa por esporte em [pesquisa/](pesquisa/), com fonte (URL) para cada frequência ou a marca "estimativa própria".
 
 Os 24 avisos do validador são Degraus que crescem menos de 2x de propósito: sequências (um acerto a mais é exponencialmente mais difícil), exploradores com teto real (12 esportes, 18 clubes, 7 meses, ~9 países) e as Platinas longas da NBA (82) e do beisebol (81). Cada um está justificado na pesquisa do pacote.
@@ -38,7 +38,7 @@ Os 24 avisos do validador são Degraus que crescem menos de 2x de propósito: se
 5. **Conquista inativa carrega uma regra válida de aproximação** e `proposed.*` em `requires_data`; o importador nunca liga uma Conquista com `proposed.`. Assim o Catálogo mostra o que quer existir, sem prometer o que o motor não lê.
 6. **Basquete e NBA são dois pacotes com o mesmo conteúdo e limiares diferentes** (ligas sul-americanas fazem 80 a 85 pontos por jogo, a NBA 114): quarto 30+ contra 40+, Platina de fidelidade 38 contra 82. Um limiar só esvaziaria um dos dois.
 7. **Id sem hífen.** A restrição `catalog_achievement_id` do banco rejeita hífen; os prefixos são `american_football.` e `formula_1.` em todo id derivado, e o campo `sport` mantém o slug (`american-football`, `formula-1`).
-8. **Três correções no contrato de dados** em relação ao que foi ao Codex ([regras/contrato-dados.md](regras/contrato-dados.md)): os tipos de lance do futebol são minúsculos e já separam `goal`, `own_goal`, `penalty_missed`; a fase é `event.stage.kind` (canônico), não o nome traduzido; não existe `fan.time_zone`, a hora local sai de `program.time_zone` (o país do programa), aproximação declarada nas Conquistas de madrugada e coruja.
+8. **Três correções no contrato de dados** em relação ao que foi ao Codex ([regras/contrato-dados.md](regras/contrato-dados.md)): os tipos de lance do futebol são minúsculos e já separam `goal`, `own_goal`, `penalty_missed`; a fase é `event.stage.kind` (canônico), não o nome traduzido; não existia `fan.time_zone`, a hora local saía de `program.time_zone` (o país do programa); desde o #1286 o Perfil tem o fuso do torcedor e o piloto ou lutador do coração (`fan.favorite_person_id`).
 9. **Dois fatos transversais na linguagem** (`game.result`, `game.comeback`) para as Conquistas comuns "eu estava lá" valerem no futebol e nos esportes de período com uma regra só; nos pacotes de esporte vale o fato do esporte, com mais parâmetros.
 10. **Espanhol latino-americano neutro, com duas escolhas lexicais declaradas:** "arquero" (não "portero") e "sobre la chicharra" (não "sobre la bocina"). Nenhum voseo, nenhum "vosotros". Se o mercado mexicano pesar mais, as duas trocas são buscar-e-substituir.
 
@@ -78,3 +78,5 @@ O Codex ficou sem cota, então um revisor de leitura percorreu as 1.172 Cartas, 
 2. Mapear cada caminho de `requires_data` para a base e conferir as regras de momento contra jogos reais (um jogo por fato, no mínimo).
 3. Gerar o seed de `game.catalog_achievement` e `game.catalog_step` a partir de `conquistas/*.json` (as 9 existentes entram como `UPDATE`, as outras como `INSERT ... ON CONFLICT DO NOTHING`), e os nomes dos 10 Níveis em `game.level_def`.
 4. Gerar a arte (1.172 Cartas, 32 molduras, 59 fundos, 10 selos) com os prompts, em lote por Coleção com seed fixa, e passar pela revisão humana do checklist do [guia de arte](arte/guia.md).
+
+**No banco (#1275):** `pnpm game:catalog:import` gera o SQL da migration de dados (a 0202 levou o Catálogo inteiro). Conquista ativa aqui só entra ativa no banco quando o motor já conta a regra dela; a de momento espera também a conferência contra jogos reais (#1276). As outras entram inativas com o motivo e são ligadas por migration própria quando a peça do motor entra (#1277 a #1280). `community.poll` está ativa desde a 0194 (a enquete emite o voto, #947). A 0210 ligou 46 das 69 que só esperavam o filtro `where` (#1279); as outras 23 ficaram inativas com o motivo (esporte sem Palpite no app, sessão da F1, fase da NBA, torneio de handebol: #1679 a #1681). A 0211 ligou 45 das 60 que esperavam a contagem distinct/streak (#1280); as outras 15 são de Palpite em esporte que ainda não tem Palpite no app (#904).

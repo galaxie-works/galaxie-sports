@@ -1,3 +1,4 @@
+import { aiJobVolume, scheduledJob } from '@galaxie/runtime-config';
 import { MINUTE, type ScheduledJob } from '@galaxie/scheduler';
 import { hasPendingChannelLists } from '../channels/pending.js';
 import { hasPendingSuggestions } from '../review/pending.js';
@@ -7,11 +8,29 @@ import { hasPendingSuggestions } from '../review/pending.js';
  * que roda mesmo com o ingestor parado. Sem LLM configurado, resumo e cenário gravam o texto
  * determinístico e o Onde Assistir só revalida o que já existe.
  */
+/** Agenda padrão do job: a do registro (`SCHEDULED_JOBS`, a que o painel edita), sem repetir aqui (#1443). */
+function cronOf(name: string): string {
+  const def = scheduledJob(name);
+  if (!def || def.service !== 'agents') throw new Error(`${name} fora de SCHEDULED_JOBS (agents)`);
+  return def.cron;
+}
+
+/**
+ * Argumentos com o volume do painel (#1443): `n(chave)` dá o número efetivo de `AI_JOB_*` (ai-jobs.ts). `args` fica com
+ * os padrões; o scheduler monta de novo com o env de cada execução (`argsFor`).
+ */
+function volumeArgs(build: (n: (key: string) => string) => string[]): Pick<ScheduledJob, 'args' | 'argsFor'> {
+  return {
+    args: build((key) => String(aiJobVolume(key))),
+    argsFor: (env) => build((key) => String(aiJobVolume(key, env))),
+  };
+}
+
 export const AGENT_JOBS: readonly ScheduledJob[] = [
   {
     name: 'recap-run',
     description: 'Resumo pós-jogo (IA) dos encerrados nas últimas 36 h; ≤ 10 min depois do apito final',
-    cron: '*/5 * * * *',
+    cron: cronOf('recap-run'),
     script: 'dist/cli/recap-run.js',
     args: [],
     timeoutMs: 15 * MINUTE,
@@ -19,7 +38,7 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
   {
     name: 'context-run',
     description: 'Cenário pré-jogo (motor de regras + IA) dos jogos das próximas 72 h',
-    cron: '10 * * * *',
+    cron: cronOf('context-run'),
     script: 'dist/cli/context-run.js',
     args: [],
     timeoutMs: 30 * MINUTE,
@@ -28,9 +47,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     name: 'wtw-run',
     description:
       'Onde Assistir: direitos (T-7d), alocação por rodada (T-48h, só com WTW_ROUND_ALLOCATION=on) e revalidações (T-3h, T-30min)',
-    cron: '*/5 * * * *',
+    cron: cronOf('wtw-run'),
     script: 'dist/cli/wtw-run.js',
-    args: ['--limite', '100', '--chamadas', '2'],
+    ...volumeArgs((n) => ['--limite', n('AI_JOB_WTW_RUN_LIMIT'), '--chamadas', n('AI_JOB_WTW_RUN_CALLS')]),
     timeoutMs: 20 * MINUTE,
   },
   {
@@ -40,9 +59,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     // a cada 10 min só para achar o momento devido (WTW_CHANNEL_WEEKLY_CRON, WTW_CHANNEL_RETRY_OFFSETS,
     // WTW_CHANNEL_POST): um grupo (competição × rodada × momento) é pesquisado uma vez; execução sem
     // grupo devido só consulta o banco. Até 2 chamadas por execução, dentro do teto por mercado
-    cron: '*/10 * * * *',
+    cron: cronOf('wtw-channel'),
     script: 'dist/cli/wtw-channel.js',
-    args: ['--chamadas', '2'],
+    ...volumeArgs((n) => ['--chamadas', n('AI_JOB_WTW_CHANNEL_CALLS')]),
     timeoutMs: 20 * MINUTE,
   },
   {
@@ -52,7 +71,7 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     // a cada 10 min o dia todo (decisão do dono em 17/11/2026, antes a cada 3: vídeos relacionados até 10 min depois do
     // fim do jogo). O jogo que acabou entra na fila na frente; execução sem jogo novo não chama o YouTube. A agenda do
     // painel (SCHEDULE_RELATED_RUN) vale por cima
-    cron: '*/10 * * * *',
+    cron: cronOf('related-run'),
     script: 'dist/cli/related-run.js',
     args: [],
     timeoutMs: 20 * MINUTE,
@@ -63,9 +82,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
       'Onde Assistir: biblioteca de emissoras, direitos por temporada (uma pesquisa por competição para a América Latina) e reconfirmação mensal',
     // duas vezes por dia, até 4 pesquisas cada (~45 mil tokens e US$ 0,15 em média; até 120 mil e
     // US$ 0,40 com os 8 mercados): uma fila de ~20 competições zera em 2–3 dias; sem fila, custo zero
-    cron: '40 5,17 * * *',
+    cron: cronOf('wtw-rights'),
     script: 'dist/cli/wtw-rights.js',
-    args: ['--chamadas', '4'],
+    ...volumeArgs((n) => ['--chamadas', n('AI_JOB_WTW_RIGHTS_CALLS')]),
     timeoutMs: 30 * MINUTE,
   },
   {
@@ -74,9 +93,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
       'Revisão semântica: o Gemini decide as sugestões de edição em aberto; a aprovada entra no ar como edição no banco (sem deploy), a recusada fica com o motivo no painel',
     // sem sugestão em aberto, o scheduler nem sobe o processo: a mesma consulta da CLI (review/pending.ts) roda antes
     // no processo dele (idleCheck); a cada 6 h roda completo mesmo assim
-    cron: '*/15 * * * *',
+    cron: cronOf('review-suggestions'),
     script: 'dist/cli/review-suggestions.js',
-    args: ['--max', '10'],
+    ...volumeArgs((n) => ['--max', n('AI_JOB_REVIEW_MAX')]),
     timeoutMs: 15 * MINUTE,
     idleCheck: { hasWork: (db) => hasPendingSuggestions(db) },
   },
@@ -89,9 +108,17 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     // só acha a URL da página de planos de plataforma que ainda não tem (até 3 buscas, uma vez) e
     // descobre as plataformas do país na revisita. Até 10 páginas buscadas por execução (o navegador
     // leva ~90 s por página); o resto fica para a semana seguinte.
-    cron: '50 4 * * 1',
+    cron: cronOf('lineups-revisit'),
     script: 'dist/cli/lineups-research.js',
-    args: ['--revisitar', '--dias', '30', '--max', '4', '--max-paginas', '10'],
+    ...volumeArgs((n) => [
+      '--revisitar',
+      '--dias',
+      n('AI_JOB_LINEUPS_REVISIT_DAYS'),
+      '--max',
+      n('AI_JOB_LINEUPS_REVISIT_MAX'),
+      '--max-paginas',
+      n('AI_JOB_LINEUPS_REVISIT_MAX_PAGES'),
+    ]),
     timeoutMs: 30 * MINUTE,
   },
   {
@@ -99,9 +126,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     description:
       'Grade de canais e ofertas: confirma a grade, os inclusos e o preço de cada plano pela página oficial, lida do nosso lado (robots.txt, cache de 25 dias, sem LLM); página que mudou vira mudança para revisar',
     // depois da revisita; o cache por URL faz a maior parte das execuções não buscar nada
-    cron: '20 5 * * *',
+    cron: cronOf('lineups-pages'),
     script: 'dist/cli/lineups-pages.js',
-    args: ['--max-paginas', '20'],
+    ...volumeArgs((n) => ['--max-paginas', n('AI_JOB_LINEUPS_PAGES_MAX_PAGES')]),
     timeoutMs: 30 * MINUTE,
   },
   {
@@ -110,9 +137,9 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
       'Lista de canais do cliente: a IA confere só as sobras do casamento por código (índices e enums, com validador depois); falha volta na próxima rodada',
     // sem lista pendente, o scheduler nem sobe o processo: a mesma consulta da CLI (channels/pending.ts, com
     // --repetir-falhas) roda antes no processo dele (idleCheck); a cada 6 h roda completo mesmo assim
-    cron: '*/10 * * * *',
+    cron: cronOf('channel-lists'),
     script: 'dist/cli/channel-lists.js',
-    args: ['--max', '10', '--repetir-falhas'],
+    ...volumeArgs((n) => ['--max', n('AI_JOB_CHANNEL_LISTS_MAX'), '--repetir-falhas']),
     timeoutMs: 15 * MINUTE,
     idleCheck: { hasWork: (db) => hasPendingChannelLists(db) },
   },

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import * as z from 'zod';
+import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 import {
   API_MODULES,
   PLAN_ID_RE,
@@ -38,7 +39,7 @@ import {
   revokeTenantKey,
   rotateKey,
   TenantConflictError,
-  trialEndsFor,
+  planHasTrial,
   updateTenant,
   type TenantView,
 } from './tenants.js';
@@ -102,6 +103,8 @@ const PatchTenantBody = z
     sports: Sports.optional(),
     rateLimitPerMinute: RateLimit.optional(),
     dailyRequestQuota: Quota.optional(),
+    /** Idioma padrão das respostas das chaves do tenant (#1445); null volta ao padrão da API. */
+    defaultLocale: z.enum(SUPPORTED_LOCALES).nullable().optional(),
     status: z.enum(['active', 'suspended']).optional(),
   })
   .strict()
@@ -185,7 +188,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
     if (
       patch.plan !== undefined &&
       patch.plan !== current.plan &&
-      !trialEndsFor(plans, patch.plan) &&
+      !planHasTrial(plans, patch.plan) &&
       (current.state === 'trial' || current.state === 'trial_expired')
     )
       return apply('active', `PATCH /internal/admin/tenants (plan: ${patch.plan})`);
@@ -263,7 +266,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
     if (
       body.plan !== undefined &&
       body.plan !== current.plan &&
-      trialEndsFor(plans, body.plan) &&
+      planHasTrial(plans, body.plan) &&
       current.state !== 'trial' &&
       current.state !== 'draft'
     )

@@ -5,6 +5,8 @@
  */
 import { pool } from '@/lib/auth/db';
 
+import { REPORT_FLAGGED_MAX, type ReportMessage, type RoomReportInput } from './room-report';
+
 export interface ChatRoomRow {
   roomId: string;
   fixtureId: string;
@@ -85,6 +87,35 @@ export async function loadChatRoom(tenantId: string, fixtureId: string): Promise
   return rows[0] ? roomRow(rows[0]) : null;
 }
 
+export interface RoomStats {
+  peak: number;
+  peakAt: string | null;
+  overflow: number;
+  firstOverflowAt: string | null;
+}
+
+/** Pico da sala e estouro da faixa (#987); null se ninguém abriu a sala ainda. */
+export async function loadRoomStats(tenantId: string, fixtureId: string): Promise<RoomStats | null> {
+  const { rows } = await pool.query<{
+    peak: number;
+    peak_at: Date | null;
+    overflow: number;
+    first_overflow_at: Date | null;
+  }>(
+    `select peak_connections as peak, peak_at, overflow_connections as overflow, first_overflow_at
+       from chat.room_stats where tenant_id = $1 and event_id = $2`,
+    [tenantId, fixtureId],
+  );
+  const r = rows[0];
+  if (!r || r.peak <= 0) return null;
+  return {
+    peak: r.peak,
+    peakAt: r.peak_at?.toISOString() ?? null,
+    overflow: r.overflow,
+    firstOverflowAt: r.first_overflow_at?.toISOString() ?? null,
+  };
+}
+
 export interface PanelMessage {
   id: string;
   body: string;
@@ -150,6 +181,8 @@ export interface ChatTenantSettings {
   eventKinds: string[] | null;
   floodMaxPerMinute: number | null;
   floodBlockSeconds: number | null;
+  /** Enquetes automáticas do jogo nas salas (#947); null = ligadas. */
+  autoPolls: boolean | null;
   /** Perfis oficiais liberados no filtro de contato (#1373), sem o `@` (lista `allowed_handles` do cliente). */
   allowedHandles: string[];
 }
@@ -172,9 +205,10 @@ export async function loadChatSettings(tenantId: string): Promise<ChatTenantSett
     event_kinds: string[] | null;
     flood_max_per_minute: number | null;
     flood_block_seconds: number | null;
+    auto_polls: boolean | null;
   }>(
     `select open_before_minutes, close_after_minutes, slow_mode_seconds, strictness, event_kinds,
-            flood_max_per_minute, flood_block_seconds
+            flood_max_per_minute, flood_block_seconds, auto_polls
        from chat.tenant_config where tenant_id = $1`,
     [tenantId],
   );
@@ -187,6 +221,7 @@ export async function loadChatSettings(tenantId: string): Promise<ChatTenantSett
     eventKinds: r?.event_kinds ?? null,
     floodMaxPerMinute: r?.flood_max_per_minute ?? null,
     floodBlockSeconds: r?.flood_block_seconds ?? null,
+    autoPolls: r?.auto_polls ?? null,
     allowedHandles: await loadAllowedHandles(tenantId),
   };
 }
@@ -198,4 +233,91 @@ export async function profileInRoom(tenantId: string, roomId: string, profileId:
     [tenantId, roomId, profileId],
   );
   return rows.length > 0;
+}
+
+/**
+ * Dados do relatório de fim de jogo da sala (#981, parte 2): contagens por visibilidade, as mensagens retidas ou fora
+ * do ar (sem o texto), os motivos dos casos da fila desta sala, os lances do jogo e o gasto da Cosmos na sala (escopo
+ * `chat:<sala>` do extrato). O caso guarda a sala pelo id da sala (Cosmos e filtro) ou do jogo (denúncia do widget).
+ */
+export async function loadRoomReportData(
+  tenantId: string,
+  roomId: string,
+  fixtureId: string,
+  /** Só com `cosmos.view`: o extrato é dinheiro do cliente (admin), não da moderação. */
+  withSpend: boolean,
+): Promise<RoomReportInput> {
+  const [counts, flagged, cases, plays, spend] = await Promise.all([
+    pool.query<{ visibility: string; n: string }>(
+      `select visibility, count(*) as n from chat.message
+        where tenant_id = $1 and room_id = $2 group by visibility`,
+      [tenantId, roomId],
+    ),
+    pool.query<{
+      visibility: ReportMessage['visibility'];
+      flags: string[];
+      profile_id: string;
+      nickname: string | null;
+      created_at: Date;
+    }>(
+      // as últimas barradas (o fim do jogo é o que mais importa); Perfil excluído não aparece, como no histórico
+      `select m.visibility, m.flags, m.profile_id, p.nickname, m.created_at
+         from chat.message m
+         join fan.profile p on p.tenant_id = m.tenant_id and p.id = m.profile_id
+        where m.tenant_id = $1 and m.room_id = $2 and m.visibility <> 'public' and p.deleted_at is null
+        order by m.id desc
+        limit $3`,
+      [tenantId, roomId, REPORT_FLAGGED_MAX],
+    ),
+    pool.query<{ reason: string; n: string }>(
+      `select r.reason, count(*) as n
+         from engage.moderation_case c, unnest(c.reasons) as r(reason)
+        where c.tenant_id = $1 and c.module = 'chat' and c.room in ($2, $3) and c.source <> 'appeal'
+          and c.status <> 'dismissed'
+        group by r.reason`,
+      [tenantId, roomId, fixtureId],
+    ),
+    pool.query<{
+      kind: string;
+      data: { minute?: number | null; extra?: number | null; team?: { name?: string } | null };
+      created_at: Date;
+    }>(
+      // gol anulado pelo VAR fica gravado com data.cancelled: não é lance de pico
+      `select kind, data, created_at from chat.game_message
+        where event_id = $1 and coalesce((data->>'cancelled')::boolean, false) = false
+        order by created_at`,
+      [fixtureId],
+    ),
+    withSpend
+      ? pool.query<{ credits: string | null; batches: string }>(
+          // lote sem cobrança (crédito 0) não conta
+          `select -sum(credits) as credits, count(*) filter (where credits <> 0) as batches from cosmos.ledger
+            where tenant_id = $1 and scope = $2 and kind = 'usage'`,
+          [tenantId, `chat:${roomId}`],
+        )
+      : null,
+  ]);
+  const count = (v: string) => Number(counts.rows.find((r) => r.visibility === v)?.n ?? 0);
+  return {
+    counts: { public: count('public'), shadow: count('shadow'), hidden: count('hidden') },
+    flagged: flagged.rows.map((r) => ({
+      visibility: r.visibility,
+      flags: r.flags,
+      profileId: r.profile_id,
+      nickname: r.nickname,
+      at: r.created_at,
+    })),
+    caseReasons: cases.rows.map((r) => ({ reason: r.reason, count: Number(r.n) })),
+    plays: plays.rows.map((r) => ({
+      kind: r.kind,
+      minute: r.data.minute ?? null,
+      extra: r.data.extra ?? null,
+      team: r.data.team?.name ?? null,
+      at: r.created_at,
+    })),
+    spend: spend
+      ? { credits: Number(spend.rows[0]?.credits ?? 0), batches: Number(spend.rows[0]?.batches ?? 0) }
+      : null,
+    truncated: flagged.rows.length >= REPORT_FLAGGED_MAX,
+  };
 }

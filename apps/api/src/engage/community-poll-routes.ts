@@ -38,7 +38,7 @@ import {
   type CommunityPollRow,
   type Database,
 } from '@galaxie/db';
-import { screen } from '@galaxie/engage';
+import { autoPollQuestion, screen } from '@galaxie/engage';
 import { eq } from 'drizzle-orm';
 import { requireModule, type TenantContext } from '../auth/authenticator.js';
 import { tenantHasLiveChat } from '../chat/rooms.js';
@@ -47,10 +47,13 @@ import { buildLineups } from '../events/detail.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { ModerationLists } from './moderation.js';
+import type { RoomPollFeed } from './room-poll-feed.js';
 
 export interface CommunityPollRoutesDeps {
   db: Database | undefined;
   now?: (() => Date) | undefined;
+  /** Resultado ao vivo na Sala do Jogo (#984): o voto marca a enquete, que sai no stream no próximo segundo. */
+  roomPolls?: Pick<RoomPollFeed, 'changed'> | undefined;
 }
 
 /** Servidor do cliente: chave do tenant (a rota confere que é a secreta). */
@@ -59,7 +62,7 @@ const FAN_READ = { fan: true, age: 'read' } as const;
 const FAN_VOTE = { fan: true, age: 'react', fanBucket: { name: 'vote', perMinute: 120 } } as const;
 
 const refuse = (refusal: string, detail: string) =>
-  new ProblemError(409, 'CONFLICT', 'Voto recusado', detail, {
+  new ProblemError(409, 'CONFLICT', 'Vote refused', detail, {
     errors: [{ path: 'refusal', message: refusal }],
   });
 
@@ -71,6 +74,8 @@ export function pollView(p: CommunityPollRow): CommunityPoll {
     fixture_id: p.eventId,
     kind: p.kind,
     question: p.question,
+    auto_kind: p.autoKind === 'first_scorer' || p.autoKind === 'man_of_match' ? p.autoKind : null,
+    question_i18n: autoPollQuestion(p.autoKind),
     open: p.open,
     closes_at: p.closesAt?.toISOString() ?? null,
     total_votes: p.totalVotes,
@@ -91,7 +96,7 @@ export function pollView(p: CommunityPollRow): CommunityPoll {
 function secretTenant(request: FastifyRequest): TenantContext {
   const t = request.tenant!;
   if (t.keyKind !== 'secret' || !t.keyPrefix)
-    throw problems.invalidKey('Use a chave secreta no header x-galaxie-key, no seu servidor.');
+    throw problems.invalidKey('Use the secret key in the x-galaxie-key header, on your server.');
   return t;
 }
 
@@ -113,19 +118,19 @@ export async function communityPollRoutes(
       (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
     );
     if (refused || !text)
-      throw problems.invalidParams([{ path, message: 'texto recusado pelas regras da plataforma' }]);
+      throw problems.invalidParams([{ path, message: 'text refused by the platform rules' }]);
     return text;
   }
 
   /** Enquete que o torcedor pode ler e votar: na Comunidade, membro ativo; na Sala, cliente com o Chat ao vivo. */
   async function fanPoll(fan: { tenantId: string; profileId: string; locale: string }, pollId: string) {
     const poll = await readPoll(db(), fan.tenantId, pollId, fan.profileId, now());
-    if (!poll) throw problems.notFound('Enquete');
+    if (!poll) throw problems.notFound('Poll');
     if (poll.scope === 'community') {
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, poll.communityId!, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, poll.communityId!, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para votar.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to vote.');
     } else if (!(await tenantHasLiveChat(db(), fan.tenantId))) throw problems.moduleNotInPlan('live_chat');
     return poll;
   }
@@ -137,17 +142,15 @@ export async function communityPollRoutes(
     if (body.community_id) {
       await gate.requireModule(tenant.tenantId);
       const c = await readCommunity(database, tenant.tenantId, body.community_id);
-      if (!c || c.state !== 'active') throw problems.notFound('Comunidade');
+      if (!c || c.state !== 'active') throw problems.notFound('Community');
     } else {
       requireModule(tenant, 'live_chat');
       if (!body.fixture_id)
-        throw problems.invalidParams([
-          { path: 'fixture_id', message: 'obrigatório na enquete da Sala do Jogo' },
-        ]);
+        throw problems.invalidParams([{ path: 'fixture_id', message: 'required for a Game Room poll' }]);
     }
     const closesAt = body.closes_at ? new Date(body.closes_at) : null;
     if (closesAt && closesAt.getTime() <= now().getTime())
-      throw problems.invalidParams([{ path: 'closes_at', message: 'precisa ser no futuro' }]);
+      throw problems.invalidParams([{ path: 'closes_at', message: 'must be in the future' }]);
     let ev: { id: string; sport: string; endsAtExpected: Date } | null = null;
     if (body.fixture_id) {
       const [row] = await database
@@ -155,14 +158,16 @@ export async function communityPollRoutes(
         .from(event)
         .where(eq(event.id, body.fixture_id))
         .limit(1);
-      if (!row) throw problems.notFound('Jogo');
+      if (!row) throw problems.notFound('Game');
       ev = row;
     }
     let options: { label: string | null; personId: string | null; participantId: string | null }[];
     let question: string | null = null;
     if (body.kind === 'man_of_match') {
       if (!ev)
-        throw problems.invalidParams([{ path: 'fixture_id', message: 'obrigatório no craque do jogo' }]);
+        throw problems.invalidParams([
+          { path: 'fixture_id', message: 'required for the player of the match' },
+        ]);
       const lineups = await buildLineups(database, ev, undefined);
       options = lineups.lineups.flatMap((l) =>
         [...l.start_xi, ...l.substitutes]
@@ -170,11 +175,11 @@ export async function communityPollRoutes(
           .map((p) => ({ label: null, personId: p.person.id!, participantId: l.team.id ?? null })),
       );
       if (options.length < 2)
-        throw problems.invalidParams([{ path: 'kind', message: 'a escalação do jogo ainda não saiu' }]);
+        throw problems.invalidParams([{ path: 'kind', message: 'the game lineup is not out yet' }]);
       options = options.slice(0, 60);
     } else {
       if (!body.question || !body.options)
-        throw problems.invalidParams([{ path: 'question', message: 'pergunta e opções são obrigatórias' }]);
+        throw problems.invalidParams([{ path: 'question', message: 'question and options are required' }]);
       question = await cleanText(tenant.tenantId, 'question', body.question);
       options = [];
       for (const [i, o] of body.options.entries())
@@ -203,7 +208,7 @@ export async function communityPollRoutes(
       return reply.code(res.created ? 201 : 200).send(out);
     } catch (err) {
       if (err instanceof CommunityPollError && err.code === 'no_options')
-        throw problems.invalidParams([{ path: 'options', message: 'de 2 a 60 opções' }]);
+        throw problems.invalidParams([{ path: 'options', message: 'from 2 to 60 options' }]);
       throw err;
     }
   });
@@ -213,7 +218,7 @@ export async function communityPollRoutes(
     const { pollId } = parseInput(PollParams, request.params);
     parseInput(CommunityPollPatchBody, request.body);
     const before = await readPoll(db(), tenant.tenantId, pollId, null, now());
-    if (!before) throw problems.notFound('Enquete');
+    if (!before) throw problems.notFound('Poll');
     await closePoll(db(), {
       tenantId: tenant.tenantId,
       pollId,
@@ -248,7 +253,7 @@ export async function communityPollRoutes(
       now: now(),
     });
     if (sanctions.some((x) => x.scope === 'tenant' && (x.level === 'ban' || x.level === 'suspension')))
-      throw refuse('sanctioned', 'Você não pode participar agora. Veja suas punições no seu Perfil.');
+      throw refuse('sanctioned', 'You cannot take part right now. See your sanctions in your Profile.');
     try {
       await castVote(db(), {
         tenantId: fan.tenantId,
@@ -259,16 +264,16 @@ export async function communityPollRoutes(
       });
     } catch (err) {
       if (err instanceof CommunityPollError) {
-        if (err.code === 'closed') throw refuse('closed', 'A votação desta enquete já fechou.');
-        if (err.code === 'duplicate') throw refuse('already_voted', 'Você já votou nesta enquete.');
-        if (err.code === 'bad_option') throw refuse('bad_option', 'Essa opção não é desta enquete.');
-        if (err.code === 'not_found') throw problems.notFound('Enquete');
+        if (err.code === 'closed') throw refuse('closed', 'Voting on this poll is closed.');
+        if (err.code === 'duplicate') throw refuse('already_voted', 'You already voted on this poll.');
+        if (err.code === 'bad_option') throw refuse('bad_option', 'That option is not from this poll.');
+        if (err.code === 'not_found') throw problems.notFound('Poll');
       }
       throw err;
     }
-    const out: CommunityPollResponse = {
-      data: pollView((await readPoll(db(), fan.tenantId, pollId, fan.profileId, now()))!),
-    };
+    const after = (await readPoll(db(), fan.tenantId, pollId, fan.profileId, now()))!;
+    if (after.scope === 'room') deps.roomPolls?.changed(fan.tenantId, pollId);
+    const out: CommunityPollResponse = { data: pollView(after) };
     return reply.code(201).send(out);
   });
 
@@ -282,7 +287,7 @@ export async function communityPollRoutes(
       await gate.requireModule(fan.tenantId);
       await gate.activeCommunity(fan.tenantId, communityId, fan.locale);
       const standing = await memberStanding(db(), fan.tenantId, communityId, fan.profileId);
-      if (!standing.member) throw refuse('not_member', 'Entre na Comunidade para ver as enquetes.');
+      if (!standing.member) throw refuse('not_member', 'Join the Community to see the polls.');
       const rows = await listPolls(db(), {
         tenantId: fan.tenantId,
         where: { communityId },
