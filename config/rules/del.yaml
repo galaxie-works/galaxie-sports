@@ -1,0 +1,35 @@
+# DEL (Alemanha, hóquei no gelo), temporada 2026/27.
+# 14 clubes, 52 rodadas: cada par se enfrenta quatro vezes (13 adversários × 4).
+# Pontos: 3 pela vitória no tempo normal, 2 pela vitória na prorrogação ou nos pênaltis, 1 pela derrota na
+# prorrogação ou nos pênaltis, 0 pela derrota no tempo normal. Não há empate no resultado final.
+# 1º–6º vão direto às quartas de final; 7º–10º jogam as pré-playoffs pelas duas últimas vagas. O título sai
+# dos playoffs. O último colocado cai se o campeão da DEL2 cumprir as exigências de licença (desde 2021/22);
+# o motor trata como rebaixamento.
+# Desempate: o regulamento da DEL não foi encontrado em fonte aberta; fica só o sorteio, que o motor
+# trata como empate sem resolver (não afirma posição).
+# A CONFERIR: regulamento da DEL (penny-del.org) para 2026/27; as fontes abaixo são secundárias.
+# Revise a cada temporada.
+slug: del
+name: DEL
+format: league
+
+standings:
+  points: { win: 3, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } }
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 14
+  matches_per_team: 52
+  meetings_per_pair: 4
+  title: false
+  zones:
+    - { id: quarter_finals, kind: playoff, from: 1, to: 6 }
+    - { id: play_in, kind: playoff, from: 7, to: 10 }
+    - { id: relegation, kind: relegation, from: 14, to: 14 }
+
+knockout: null
+
+sources:
+  - https://www.penny-del.org
+  - https://en.wikipedia.org/wiki/Deutsche_Eishockey_Liga

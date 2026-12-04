@@ -105,6 +105,7 @@ describe('parseCompetitionRules — validação', () => {
       { slug: 'x', knockout: { default: { legs: 1, extra_time: false, penalties: false } } },
       /não há como decidir/,
     ],
+    ['ordem desconhecida', { slug: 'x', standings: { order: 'goals' } }, /standings.order/],
     ['override sem seasons', { slug: 'x', overrides: [{ league: null }] }, /seasons/],
   ];
   it.each(cases)('%s', (_name, raw, message) => {

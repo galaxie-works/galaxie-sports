@@ -591,6 +591,10 @@ export interface GameWatchedCandidate {
   eventMs: number;
   /** Time do coração para este jogo: null se não há, ou se foi escolhido depois do início dele (#1277). */
   favoriteTeamId: string | null;
+  /** Piloto ou lutador do coração para este jogo: null se não há, ou se foi escolhido depois do início (#1286). */
+  favoritePersonId: string | null;
+  /** Fuso do Perfil (#1286): null usa o do programa. */
+  timeZone: string | null;
 }
 
 /**
@@ -602,6 +606,11 @@ const FAVORITE_FOR_EVENT = (startsAt: SQL) =>
            then p.favorite_team_id
            when p.favorite_team_prev_since is null or p.favorite_team_prev_since <= ${startsAt}
            then p.favorite_team_prev_id end`;
+
+/** Piloto ou lutador do coração que vale para um evento que começou em `startsAt` (escolhido depois não vale, #1286). */
+const FAVORITE_PERSON_FOR_EVENT = (startsAt: SQL) =>
+  sql`case when p.favorite_person_since is null or p.favorite_person_since <= ${startsAt}
+           then p.favorite_person_id end`;
 
 /**
  * Perfis que assistiram a jogos encerrados entre `since` e `until` (a janela de correção), nos clientes com a
@@ -629,6 +638,8 @@ export async function watchedCandidates(
     present_ms: string;
     event_ms: string;
     favorite_team_id: string | null;
+    favorite_person_id: string | null;
+    time_zone: string | null;
   }>(sql`
     with recent as (
       select distinct w.event_id from fan.presence_window w
@@ -649,6 +660,7 @@ export async function watchedCandidates(
     )
     select w.tenant_id, w.profile_id, p.country, d.id as event_id, d.sport, d.starts_at,
            ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
+           ${FAVORITE_PERSON_FOR_EVENT(sql`d.starts_at`)} as favorite_person_id, p.time_zone,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -661,7 +673,7 @@ export async function watchedCandidates(
           where pd.tenant_id = w.tenant_id and pd.profile_id = w.profile_id
             and pd.action = 'watched' and pd.ref = 'event:' || d.id::text)
      group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
-              p.favorite_team_prev_since, d.id, d.sport,
+              p.favorite_team_prev_since, p.favorite_person_id, p.favorite_person_since, p.time_zone, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end
     having sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start)))))
            >= ${window.minFraction} * extract(epoch from (d.real_end - d.real_start))
@@ -677,6 +689,8 @@ export async function watchedCandidates(
     presentMs: Number(r.present_ms),
     eventMs: Number(r.event_ms),
     favoriteTeamId: r.favorite_team_id,
+    favoritePersonId: r.favorite_person_id,
+    timeZone: r.time_zone,
   }));
 }
 
@@ -827,6 +841,8 @@ export async function momentCandidates(
     profile_id: string;
     country: string;
     favorite_team_id: string | null;
+    favorite_person_id: string | null;
+    time_zone: string | null;
     event_id: string;
     sport: string;
     starts_at: string | Date;
@@ -858,6 +874,7 @@ export async function momentCandidates(
            -- time do coração escolhido depois do início do jogo não vale para ele (nada de trocar e ganhar o lance);
            -- quem trocou depois do início conta pelo time anterior, se ele já valia no início
            ${FAVORITE_FOR_EVENT(sql`d.starts_at`)} as favorite_team_id,
+           ${FAVORITE_PERSON_FOR_EVENT(sql`d.starts_at`)} as favorite_person_id, p.time_zone,
            sum(greatest(0, extract(epoch from (least(w.last_seen_at, d.real_end) - greatest(w.started_at, d.real_start))) * 1000))::bigint as present_ms,
            (extract(epoch from (d.real_end - d.real_start)) * 1000)::bigint as event_ms
       from done d
@@ -869,13 +886,15 @@ export async function momentCandidates(
          select 1 from game.moment_counted mc
           where mc.tenant_id = w.tenant_id and mc.profile_id = w.profile_id and mc.event_id = d.id)
      group by w.tenant_id, w.profile_id, p.country, p.favorite_team_id, p.favorite_team_since, p.favorite_team_prev_id,
-              p.favorite_team_prev_since, d.id, d.sport,
+              p.favorite_team_prev_since, p.favorite_person_id, p.favorite_person_since, p.time_zone, d.id, d.sport,
               d.starts_at, d.real_start, d.real_end`);
   return rows.map((r) => ({
     tenantId: r.tenant_id,
     profileId: r.profile_id,
     profileCountry: r.country,
     favoriteTeamId: r.favorite_team_id,
+    favoritePersonId: r.favorite_person_id,
+    timeZone: r.time_zone,
     eventId: r.event_id,
     sport: r.sport,
     startsAt: new Date(r.starts_at),
@@ -894,7 +913,12 @@ export interface GameMomentMatch {
     away: number | null;
     penalty?: { home: number | null; away: number | null } | null;
   } | null;
-  participants: { participantId: string; side: string }[];
+  participants: {
+    participantId: string;
+    side: string;
+    position: number | null;
+    result: Record<string, unknown> | null;
+  }[];
   incidents: {
     sequence: number;
     minute: number | null;
@@ -913,8 +937,15 @@ export interface GameMomentMatch {
     occurredAt: Date;
   }[];
   startsAt: Date | null;
+  /** MMA: `sport_event_detail.detail.result` (`won_type`, `round`, `minute`), como o fornecedor manda. */
+  fight: { wonType: string | null; round: number | null; minute: string | null } | null;
 }
 
+/**
+ * O jogo encerrado como o motor de momento lê (#1277, #1278): placar com parciais e `breakdown`, participantes com a
+ * classificação e o resultado da F1 (`position`, `result.grid`, `result.pits`), lances, log de estados e, no MMA, o
+ * desfecho da luta.
+ */
 export async function momentMatch(
   db: Pick<Database, 'execute'>,
   eventId: string,
@@ -927,9 +958,22 @@ export async function momentMatch(
     starts_at: string | Date | null;
   }>(sql`select sport, status, status_detail, score, starts_at from core.event where id = ${eventId}`);
   if (!ev) return null;
-  const participants = await db.execute<{ participant_id: string; side: string }>(
-    sql`select participant_id, side from core.event_participant where event_id = ${eventId}`,
+  const participants = await db.execute<{
+    participant_id: string;
+    side: string;
+    position: number | null;
+    result: Record<string, unknown> | null;
+  }>(
+    sql`select participant_id, side, position, result from core.event_participant where event_id = ${eventId}`,
   );
+  const [fight] =
+    ev.sport === 'mma'
+      ? await db.execute<{ won_type: string | null; round: string | null; minute: string | null }>(
+          sql`select detail->'result'->>'won_type' as won_type, detail->'result'->>'round' as round,
+                     detail->'result'->>'minute' as minute
+                from core.sport_event_detail where event_id = ${eventId} and kind = 'fight'`,
+        )
+      : [];
   const incidents = await db.execute<{
     sequence: number;
     minute: number | null;
@@ -957,7 +1001,12 @@ export async function momentMatch(
     status: ev.status,
     statusDetail: ev.status_detail,
     score: ev.score,
-    participants: participants.map((p) => ({ participantId: p.participant_id, side: p.side })),
+    participants: participants.map((p) => ({
+      participantId: p.participant_id,
+      side: p.side,
+      position: p.position,
+      result: p.result,
+    })),
     incidents: incidents.map((i) => ({
       sequence: i.sequence,
       minute: i.minute,
@@ -976,6 +1025,13 @@ export async function momentMatch(
       occurredAt: new Date(l.occurred_at),
     })),
     startsAt: ev.starts_at ? new Date(ev.starts_at) : null,
+    fight: fight
+      ? {
+          wonType: fight.won_type,
+          round: fight.round != null && /^\d+$/.test(fight.round) ? Number(fight.round) : null,
+          minute: fight.minute,
+        }
+      : null,
   };
 }
 
@@ -1073,16 +1129,19 @@ export async function whereEvent(
   };
 }
 
-/** Time do coração do Perfil (null sem time ou sem Perfil). */
-export async function profileFavoriteTeam(
+/**
+ * O que o Perfil leva ao contexto de um jogo que começou em `startsAt`: o time do coração que valia (null sem time ou sem
+ * Perfil) e o fuso do torcedor (#1286; null usa o do programa).
+ */
+export async function profileEventContext(
   db: Pick<Database, 'execute'>,
   key: { tenantId: string; profileId: string; startsAt: Date },
-): Promise<string | null> {
-  const [row] = await db.execute<{ favorite_team_id: string | null }>(
-    sql`select ${FAVORITE_FOR_EVENT(sql`${key.startsAt.toISOString()}::timestamptz`)} as favorite_team_id
+): Promise<{ favoriteTeamId: string | null; timeZone: string | null }> {
+  const [row] = await db.execute<{ favorite_team_id: string | null; time_zone: string | null }>(
+    sql`select ${FAVORITE_FOR_EVENT(sql`${key.startsAt.toISOString()}::timestamptz`)} as favorite_team_id, p.time_zone
           from fan.profile p where p.tenant_id = ${key.tenantId} and p.id = ${key.profileId}`,
   );
-  return row?.favorite_team_id ?? null;
+  return { favoriteTeamId: row?.favorite_team_id ?? null, timeZone: row?.time_zone ?? null };
 }
 
 /**
