@@ -175,11 +175,24 @@ describe('Palpite de chaveamento (#961)', () => {
     const s1 = await k.game(k.semi, A, B, kickoff);
     const s2 = await k.game(k.semi, C, D, new Date(kickoff.getTime() + 3 * HOUR));
 
-    const open = await app.inject({
+    // a final ainda não existe: a ordem do /bracket é por data, então o bolão pede a ordem oficial (#1803)
+    const noSlots = await app.inject({
       method: 'POST',
       url: '/v1/brackets',
       headers: { 'x-galaxie-key': t.key },
       payload: { competition_id: k.competitionId },
+    });
+    expect(noSlots.statusCode).toBe(400);
+    expect(JSON.stringify(noSlots.json())).toContain('slots');
+    const draw = [
+      { home_id: A, away_id: B },
+      { home_id: C, away_id: D },
+    ];
+    const open = await app.inject({
+      method: 'POST',
+      url: '/v1/brackets',
+      headers: { 'x-galaxie-key': t.key },
+      payload: { competition_id: k.competitionId, slots: draw },
     });
     expect(open.statusCode).toBe(201);
     const contest = open.json().data;
@@ -193,7 +206,7 @@ describe('Palpite de chaveamento (#961)', () => {
       method: 'POST',
       url: '/v1/brackets',
       headers: { 'x-galaxie-key': t.key },
-      payload: { competition_id: k.competitionId },
+      payload: { competition_id: k.competitionId, slots: draw },
     });
     expect(again.statusCode).toBe(409);
 
