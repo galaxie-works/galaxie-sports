@@ -9,6 +9,7 @@
  */
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
+import { settlePostPhotosBeforePurge } from './community-post-photo.js';
 import { settleAvatarsBeforePurge } from './fan-avatar-public.js';
 import { fanProfile } from './schema/fan.js';
 import {
@@ -1724,6 +1725,13 @@ export async function purgeModeration(
     // foto de perfil (#1025): o caso que sai levava a decisão da equipe; ela fica gravada no Perfil
     await tx.execute(
       settleAvatarsBeforePurge(
+        sql`${moderationCase.status} in ('resolved', 'dismissed') and ${moderationCase.sanctionId} is null
+          and ${moderationCase.purgeAt} <= now()`,
+      ),
+    );
+    // foto do post de membro (#946): a mesma coisa, gravada na foto
+    await tx.execute(
+      settlePostPhotosBeforePurge(
         sql`${moderationCase.status} in ('resolved', 'dismissed') and ${moderationCase.sanctionId} is null
           and ${moderationCase.purgeAt} <= now()`,
       ),

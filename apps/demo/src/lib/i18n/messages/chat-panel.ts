@@ -68,6 +68,7 @@ export default defineMessages(
       strict: 'Rigoroso (palavrão leve também volta)',
       standard: 'Normal',
       eventKinds: 'O jogo dentro do chat',
+      autoPolls: 'Enquetes automáticas do jogo (quem marca primeiro e craque)',
       kinds: {
         kickoff: 'Início',
         goal: 'Gol',
@@ -241,6 +242,7 @@ export default defineMessages(
         strict: 'Strict (mild profanity is also sent back)',
         standard: 'Standard',
         eventKinds: 'The match inside the chat',
+        autoPolls: 'Automatic match polls (first scorer and player of the match)',
         kinds: {
           kickoff: 'Kickoff',
           goal: 'Goal',
@@ -414,6 +416,7 @@ export default defineMessages(
         strict: 'Riguroso (la grosería leve también vuelve)',
         standard: 'Normal',
         eventKinds: 'El partido dentro del chat',
+        autoPolls: 'Encuestas automáticas del partido (quién anota primero y figura)',
         kinds: {
           kickoff: 'Inicio',
           goal: 'Gol',
