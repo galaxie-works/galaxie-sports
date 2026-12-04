@@ -1,10 +1,12 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  answerTrivia,
   closeDb,
   competition,
+  createTrivia,
   createDb,
   creditPoints,
   detectFraudSignals,
@@ -581,6 +583,65 @@ describe('Palpite e Ranking (#942)', () => {
       headers: auth(half.token),
     });
     expect(halfShelf.json().data.achievements).toEqual([]);
+  });
+
+  it('trivia: cada acerto dá Pontos uma vez, erro não conta, e o terceiro acerto sobe a Conquista "Conhecedor"', async () => {
+    const t = await tenantKey('game-trivia', ['core_data', 'gamification']);
+    const player = await fan(t.key);
+    const [p] = await db.execute<{ id: string }>(
+      sql`select id from fan.profile where tenant_id = ${t.id} and external_profile_id = ${player.profile}`,
+    );
+    const at = new Date(Date.now() - 60_000);
+    const ask = async (correct: boolean) => {
+      const q = await createTrivia(db, {
+        tenantId: t.id,
+        scope: 'room',
+        communityId: null,
+        eventId: randomUUID(),
+        question: 'Pergunta?',
+        options: ['A', 'B'],
+        correctIndex: 0,
+        explanation: null,
+        source: 'staff',
+        draft: false,
+        closesAt: null,
+        createdBy: 'tenant:x',
+        now: at,
+      });
+      await answerTrivia(db, {
+        tenantId: t.id,
+        questionId: q.id,
+        profileId: p!.id,
+        optionIndex: correct ? 0 : 1,
+        now: at,
+      });
+    };
+    await ask(true);
+    await ask(true);
+    await ask(false);
+    clock = Date.now() + 1_000;
+    expect((await scorer.sweep()).trivia).toBe(2);
+    expect((await scorer.sweep()).trivia).toBe(0);
+    const points = async () =>
+      Number(
+        (
+          await db.execute<{ points: string }>(
+            sql`select points from fan.wallet where tenant_id = ${t.id} and profile_id = ${p!.id}`,
+          )
+        )[0]!.points,
+      );
+    expect(await points()).toBe(20);
+    const shelf = async () =>
+      (
+        (
+          await app.inject({ method: 'GET', url: '/v1/fans/me/achievements', headers: auth(player.token) })
+        ).json().data.achievements as { achievement_id: string; season: string; steps: number }[]
+      ).find((a) => a.achievement_id === 'knowledge.trivia');
+    expect((await shelf())?.steps ?? 0).toBe(0);
+    await ask(true);
+    expect((await scorer.sweep()).trivia).toBe(1);
+    expect(await points()).toBe(30);
+    expect(await shelf()).toMatchObject({ steps: 1 });
   });
 
   it('jogo cancelado anula os Palpites, sem Pontos', async () => {

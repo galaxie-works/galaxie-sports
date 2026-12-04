@@ -1205,6 +1205,13 @@
       "when": 1796372166666,
       "tag": "0248_game_cosmeticos",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796372167666,
+      "tag": "0249_comunidades_trivia",
+      "breakpoints": true
     }
   ]
 }
