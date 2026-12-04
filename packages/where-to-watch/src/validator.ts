@@ -16,9 +16,11 @@
  *    com URLs que estão na própria linha (conferidas aqui, não pelo LLM). Curada = 0,8; pesquisada =
  *    a confiança validada da pesquisa. Detentor sem o jogo garantido pela regra vira `probable`
  *    ("canal a confirmar", flag `to_confirm`) — a menos que outra fonte confirme o jogo.
- * 7. Direitos da temporada não confirmam jogo (#1723): opção com `from_rights` (só a tabela, ou detentor
- *    com o jogo garantido pela regra) só sai `confirmed` com fonte do jogo ou da rodada com trecho
- *    verificado. Sem ela fica no máximo `probable`, com a flag `rights_only`, mesmo com exclusividade.
+ * 7. Direitos pesquisados não confirmam jogo (#1723): opção com `from_rights` (só a tabela, ou detentor
+ *    com o jogo garantido pela regra) vinda de uma linha pesquisada (origem `research`) só sai
+ *    `confirmed` com fonte do jogo ou da rodada com trecho verificado. Sem ela fica no máximo
+ *    `probable`, com a flag `rights_only`, mesmo com exclusividade. A linha curada à mão continua
+ *    confirmando sozinha (decisão do Wagner, 04/12).
  */
 import type { AccessModel, BroadcastMedium, BroadcastStatus, Evidence, SourceKind } from '@galaxie/db';
 import type { CountryDirectory } from './config/directory.js';
@@ -501,9 +503,9 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
       discarded.push({ broadcaster: g.providerName, reason: 'low_confidence', confidence });
       continue;
     } else if (!g.entry || confidence < publish) status = 'pending';
-    else if (fromRights && !g.gameSource) {
-      // só os direitos da temporada: a tabela pode estar errada, ou o detentor manda o jogo para outra
-      // plataforma dele — `confirmed` exige fonte do jogo ou da rodada (#1723)
+    else if (fromRights && rights?.origin === 'research' && !g.gameSource) {
+      // só os direitos pesquisados: a pesquisa pode ter lido "exclusivo" onde o detentor escolhe jogos
+      // e manda o resto para outra plataforma dele — `confirmed` exige fonte do jogo ou da rodada (#1723)
       status = 'probable';
       g.flags.add('rights_only');
     } else status = 'confirmed';

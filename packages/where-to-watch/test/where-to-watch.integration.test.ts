@@ -512,16 +512,18 @@ describe('biblioteca de emissoras e "canal a confirmar" na API', () => {
     expect(pub!.fromRights.map((o) => o.broadcasterId)).toEqual(['disney_plus']);
   });
 
-  it('só direitos da temporada não confirmam: Disney+ "a confirmar" sozinho, sem ESPN e CazéTV (#1723)', async () => {
+  it('direitos pesquisados não confirmam: Disney+ "a confirmar" sozinho, sem ESPN e CazéTV (#1723)', async () => {
     const startsAt = new Date('2026-11-21T15:00:00Z');
     const { eventId } = await seedEvent(db, { startsAt, slug: 'premier-league' });
-    const rights = br.rightsFor('premier-league', startsAt);
+    // a mesma linha da curadoria, como se viesse da pesquisa por temporada
+    const rights = { ...br.rightsFor('premier-league', startsAt)!, origin: 'research' as const };
     const answer = rightsAnswer(rights, { home: null, away: null, participants: [], round: null });
     const options = validateCandidates(rightsCandidates(answer, br), {
       directory: br,
       competitionSlug: 'premier-league',
       eventStartsAt: startsAt,
       now: new Date('2026-11-20T12:00:00Z'),
+      rights,
     }).options;
     const by = Object.fromEntries(options.map((o) => [o.broadcasterId, o]));
     expect(by.disney_plus).toMatchObject({ status: 'probable' });

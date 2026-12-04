@@ -228,16 +228,16 @@ describe('validador — candidatas da tabela de direitos', () => {
     match,
   });
 
-  it('determinística sem fonte do jogo fica probable (0,8 + 0,1, rights_only); sem o jogo garantido, "a confirmar"', () => {
+  it('determinística curada publica sem LLM (0,8 + 0,1); detentor sem o jogo garantido fica "a confirmar"', () => {
     const dir = directory([
       row({ holders: ['emissora_a', 'streaming_c'], distribution: 'split', all_matches: ['streaming_c'] }),
     ]);
     const answer = rightsAnswer(dir.rightsFor('liga-x', KICKOFF), match);
     const report = validateCandidates(rightsCandidates(answer, dir), ctx(dir));
     const by = Object.fromEntries(report.options.map((o) => [o.broadcasterId, o]));
-    expect(by.streaming_c).toMatchObject({ status: 'probable', confidence: 0.9, sourceKind: 'rights' });
-    expect(by.streaming_c!.flags).toEqual(expect.arrayContaining(['from_rights', 'rights_only']));
-    expect(by.streaming_c!.flags).not.toContain('to_confirm');
+    expect(by.streaming_c).toMatchObject({ status: 'confirmed', confidence: 0.9, sourceKind: 'rights' });
+    expect(by.streaming_c!.flags).toContain('from_rights');
+    expect(by.streaming_c!.flags).not.toContain('rights_only');
     expect(by.emissora_a).toMatchObject({ status: 'probable' });
     expect(by.emissora_a!.flags).toContain('to_confirm');
   });
@@ -294,7 +294,7 @@ describe('validador — candidatas da tabela de direitos', () => {
     });
   });
 
-  it('linha pesquisada usa a confiança validada da pesquisa', () => {
+  it('linha pesquisada usa a confiança validada da pesquisa (e, sem fonte do jogo, fica probable)', () => {
     const dir = directory([]);
     const researched = rowToRightsEntry({
       competitionSlug: 'liga-x',
@@ -328,9 +328,10 @@ describe('validador — candidatas da tabela de direitos', () => {
       status: 'probable',
       confidence: 0.8,
     });
+    expect(report.options[0]!.flags).toEqual(['from_rights', 'rights_only']);
   });
 
-  describe('direitos da temporada não confirmam o jogo (#1723)', () => {
+  describe('direitos pesquisados não confirmam o jogo; os curados sim (#1723)', () => {
     const exclusive = () => directory([row({ holders: ['emissora_a'], distribution: 'exclusive' })]);
     const gameSource = (over: Record<string, unknown> = {}): Candidate => ({
       broadcaster: 'Emissora A',
@@ -344,21 +345,28 @@ describe('validador — candidatas da tabela de direitos', () => {
         },
       ],
     });
-    const run = (extra: Candidate[]) => {
+    const run = (extra: Candidate[], origin: 'research' | 'curated' = 'research') => {
       const dir = exclusive();
-      const answer = rightsAnswer(dir.rightsFor('liga-x', KICKOFF), match);
-      return validateCandidates([...rightsCandidates(answer, dir), ...extra], ctx(dir));
+      const rights = { ...dir.rightsFor('liga-x', KICKOFF)!, origin };
+      const answer = rightsAnswer(rights, match);
+      return validateCandidates([...rightsCandidates(answer, dir), ...extra], { ...ctx(dir), rights });
     };
 
-    it('direito exclusivo sem fonte do jogo dá probable', () => {
+    it('direito exclusivo curado à mão continua confirmando sem fonte do jogo', () => {
+      const [o] = run([], 'curated').options;
+      expect(o).toMatchObject({ broadcasterId: 'emissora_a', status: 'confirmed', confidence: 0.9 });
+      expect(o!.flags).toEqual(['from_rights']);
+    });
+
+    it('direito exclusivo pesquisado sem fonte do jogo dá probable', () => {
       const [o] = run([]).options;
       expect(o).toMatchObject({ broadcasterId: 'emissora_a', status: 'probable' });
       expect(o!.flags).toEqual(['from_rights', 'rights_only']);
     });
 
-    it('direito exclusivo com fonte do jogo de trecho verificado dá confirmed', () => {
+    it('direito exclusivo pesquisado com fonte do jogo de trecho verificado dá confirmed', () => {
       const [o] = run([gameSource({ excerptFound: true })]).options;
-      expect(o).toMatchObject({ status: 'confirmed', confidence: 0.9 });
+      expect(o).toMatchObject({ status: 'confirmed', confidence: 0.8 });
       expect(o!.flags).toContain('from_rights');
       expect(o!.flags).not.toContain('rights_only');
       // a marca de uma verificação anterior também vale
