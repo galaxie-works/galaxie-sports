@@ -52,7 +52,8 @@ doc 04 da plataforma (§Telas) e a decisão do Wagner de 03/12/2026 (tabela em d
    - `invoice.payment_failed`
 3. **Segredo do webhook.** O `whsec_…` desse endpoint vai em `STRIPE_BILLING_WEBHOOK_SECRET` (Ajustes › Credenciais),
    separado do `STRIPE_WEBHOOK_SECRET` da Cosmos. Vale quando a API reiniciar. Na troca do segredo, cadastre os dois
-   separados por vírgula até o Stripe parar de usar o antigo.
+   separados por vírgula até o Stripe parar de usar o antigo. Desde o #1706 o da Cosmos aceita a mesma lista: os dois
+   webhooks usam o mesmo cliente do Stripe (`@galaxie/billing`), com a mesma versão fixa da API.
 4. **Portal do cliente.** Em Settings › Billing › Customer portal, salve a configuração padrão (sem ela o Stripe recusa
    abrir o portal) com **trocar plano desligado** (a assinatura tem dois itens e a troca é pelo app), cancelamento no
    fim do período, cartão, faturas e endereço/Tax ID ligados e pausa desligada.

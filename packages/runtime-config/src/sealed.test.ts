@@ -147,6 +147,8 @@ describe('formato por provedor', () => {
     expect(v('YOUTUBE_API_KEY', `AIza${'y'.repeat(35)}`).ok).toBe(true);
     expect(v('STRIPE_SECRET_KEY', 'sk_' + 'test_51abcdefghijklmno').ok).toBe(true);
     expect(v('STRIPE_WEBHOOK_SECRET', 'whsec_abcdefghijklmnop').ok).toBe(true);
+    expect(v('STRIPE_WEBHOOK_SECRET', 'whsec_novoabcdefghijk, whsec_abcdefghijklmnop').ok).toBe(true);
+    expect(v('STRIPE_WEBHOOK_SECRET', 'whsec_abcdefghijklmnop, sk_errado').ok).toBe(false);
     expect(v('APISPORTS_KEY', API_KEY).ok).toBe(true);
   });
 

@@ -419,6 +419,9 @@ importers:
       '@galaxie/ai-ledger':
         specifier: workspace:*
         version: link:../ai-ledger
+      '@galaxie/billing':
+        specifier: workspace:*
+        version: link:../billing
       '@galaxie/db':
         specifier: workspace:*
         version: link:../db
