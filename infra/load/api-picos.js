@@ -44,7 +44,6 @@ const streamFull = new Counter('stream_full');
 const liveCacheHit = new Rate('live_cache_hit');
 
 export const options = {
-  discardResponseBodies: false,
   scenarios: {
     live: {
       executor: 'ramping-arrival-rate',
@@ -95,7 +94,8 @@ function liveUrl() {
 }
 
 export function live() {
-  const res = http.get(liveUrl(), { headers: keyHeaders, tags: { name: 'live' } });
+  // corpo descartado (88 KB com 120 jogos): só o status e os headers interessam, e o gerador poupa CPU e memória
+  const res = http.get(liveUrl(), { headers: keyHeaders, tags: { name: 'live' }, responseType: 'none' });
   check(res, { 'live 200': (r) => r.status === 200 });
   const cache = String(res.headers['X-Galaxie-Cache'] || '').toUpperCase();
   liveCacheHit.add(cache === 'HIT' || cache === 'STALE');

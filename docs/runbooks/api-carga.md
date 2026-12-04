@@ -42,21 +42,26 @@ Valkey e o mesmo Postgres da produção.
      --rate-limit 2000000 --daily-quota none --label carga
    ```
 
-2. Teto do SSE. Cada tenant abre até 100 conexões por padrão (faixa `core_data.sse_connections`, até 1.000 por
-   exceção). Acima disso o stream responde 429. Cada cópia da API abre até `SSE_MAX_CONNECTIONS` (1.000), e acima disso
-   responde 503. Para mais de 100 conexões, dê ao tenant de teste uma exceção de faixa com validade curta e, se
-   precisar, suba o `SSE_MAX_CONNECTIONS_PER_TENANT` da cópia:
+2. Teto do SSE. Cada tenant abre até `min(SSE_MAX_CONNECTIONS_PER_TENANT, faixa core_data.sse_connections)`
+   conexões: 100 por padrão, e acima disso o stream responde 429. Cada cópia da API abre até `SSE_MAX_CONNECTIONS`
+   (1.000) somando todos os tenants, e acima disso responde 503. Para mais de 100 conexões são precisos **os dois**: uma
+   exceção de faixa para o tenant de teste, com validade curta, e o `SSE_MAX_CONNECTIONS_PER_TENANT` da cópia acima do
+   alvo (só a exceção não basta, porque vale o menor dos dois):
 
    ```sql
    insert into billing.tenant_override (tenant_id, kind, key, value, reason, granted_by, valid_until)
    values ('<tenant>', 'tier', 'core_data.sse_connections', 1000, 'teste de carga #85', '<você>', now() + interval '1 day');
    ```
 
+   **Na produção**, as conexões do teste dividem o teto da cópia com os clientes reais. Use `STREAMS` bem abaixo de
+   `SSE_MAX_CONNECTIONS` menos as conexões abertas na hora (`galaxie_sse_connections_open` no Prometheus, somado entre as cópias), ou rode contra
+   uma cópia separada. Com uma cópia só e `STREAMS=1000`, os clientes reais levam 503 durante o teste.
+
 3. Monte o k6 com SSE (o k6 puro não lê SSE):
 
    ```bash
    go install go.k6.io/xk6/cmd/xk6@latest
-   xk6 build --with github.com/phymbert/xk6-sse
+   xk6 build --with github.com/phymbert/xk6-sse@v0.2.0
    ```
 
 4. Ensaio pequeno, depois a carga cheia. Uma máquina de carga com 4 vCPU gera por volta de 2 mil req/s desse endpoint.
@@ -66,7 +71,7 @@ Valkey e o mesmo Postgres da produção.
    API_URL=https://api.galaxiesports.com GALAXIE_KEY=<chave live do tenant de teste> \
      RATE=300 STREAMS=100 RAMP=30s HOLD=2m ./k6 run infra/load/api-picos.js
 
-   API_URL=https://api.galaxiesports.com GALAXIE_KEY=<chave> RATE=10000 STREAMS=1000 \
+   API_URL=https://api.galaxiesports.com GALAXIE_KEY=<chave> RATE=10000 STREAMS=200 \
      ./k6 run --execution-segment "0:1/5" --execution-segment-sequence "0,1/5,2/5,3/5,4/5,1" infra/load/api-picos.js
    ```
 
@@ -97,7 +102,8 @@ com a API, os números são um piso.
 1. **Uma cópia da API serve por volta de 1 mil req/s da lista ao vivo.** Acima disso a fila cresce e a latência vai
    a segundos, com cache ou sem. A produção tem uma cópia. A meta de 10 mil req/s pede micro-cache na borda ou várias
    cópias: **#1832**. O Traefik ainda comprime cada resposta de 88 KB a cada requisição, porque o cache guarda o
-   corpo sem compressão (no mesmo issue).
+   corpo sem compressão (no mesmo issue). Isso vale quando o `EDGE_MIDDLEWARES` da produção inclui o
+   `gsports-compress`; a medição local não teve Traefik, então esse custo ainda não foi medido.
 2. **Cada mudança de placar apaga a lista ao vivo inteira do cache.** As requisições esperam o recálculo em vez de
    levar a versão anterior: com uma mudança por segundo, o p95 sobe de 8 ms para ~200 ms a 1.000 req/s. Num jogo
    grande a lista muda o tempo todo. A proposta é servir STALE no purge, como já acontece no vencimento pelo TTL:
