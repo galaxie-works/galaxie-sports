@@ -56,6 +56,10 @@ export default defineMessages(
       failed:
         'Não deu para confirmar a sua idade. Você pode tentar de novo (até 3 vezes por pedido) ou não autorizar.',
       done: 'Idade confirmada. Agora escolha o que autorizar.',
+      documentTitle: 'Prefere não usar o rosto?',
+      documentNotice:
+        'Você pode confirmar a idade só com um documento com foto, sem estimativa pelo rosto nem prova de vida. O fornecedor lê a data de nascimento e confere se o documento é válido. Guardamos só que a idade foi confirmada.',
+      documentButton: 'Confirmar só com documento',
     },
     grant: 'Autorizar o que marquei',
     deny: 'Não autorizar',
@@ -142,6 +146,10 @@ export default defineMessages(
         waiting: 'Receiving your age confirmation…',
         failed: 'We could not confirm your age. You can try again (up to 3 times per request) or refuse.',
         done: 'Age confirmed. Now choose what to allow.',
+        documentTitle: 'Prefer not to use your face?',
+        documentNotice:
+          'You can confirm your age with a photo ID only, without a face estimate or liveness check. The provider reads the date of birth and checks that the document is valid. We keep only that your age was confirmed.',
+        documentButton: 'Confirm with ID only',
       },
       grant: 'Allow what I ticked',
       deny: 'Do not allow',
@@ -228,6 +236,10 @@ export default defineMessages(
         failed:
           'No pudimos confirmar su edad. Puede intentar de nuevo (hasta 3 veces por solicitud) o no autorizar.',
         done: 'Edad confirmada. Ahora elija qué autorizar.',
+        documentTitle: '¿Prefiere no usar su rostro?',
+        documentNotice:
+          'Puede confirmar su edad solo con un documento con foto, sin estimación por el rostro ni prueba de vida. El proveedor lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos que la edad fue confirmada.',
+        documentButton: 'Confirmar solo con documento',
       },
       grant: 'Autorizar lo que marqué',
       deny: 'No autorizar',

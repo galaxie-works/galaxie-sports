@@ -24,6 +24,8 @@ interface Request {
   client: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
+  /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
+  verification_methods?: ('face' | 'document')[];
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
@@ -276,15 +278,18 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     }
   };
 
-  const startVerification = async () => {
+  const startVerification = async (method: 'face' | 'document' = 'face') => {
     setError(null);
-    if (!biometric) return setError(t.verify.consentRequired);
+    // o documento não usa biometria: não pede a concordância do rosto (#1842)
+    if (method === 'face' && !biometric) return setError(t.verify.consentRequired);
     setSending(true);
     try {
-      const { status, json } = await post('verify', {
-        token,
-        consent: { givenAt: new Date().toISOString(), textVersion: request.text_version },
-      });
+      const { status, json } = await post(
+        'verify',
+        method === 'document'
+          ? { token, method: 'document' }
+          : { token, consent: { givenAt: new Date().toISOString(), textVersion: request.text_version } },
+      );
       const url = (json as { data?: { url?: unknown } } | null)?.data?.url;
       if (status === 201 && typeof url === 'string' && url.startsWith('https://')) {
         store.set(token);
@@ -393,6 +398,21 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                 >
                   {sending ? t.verify.opening : t.verify.button}
                 </Button>
+                {request.verification_methods?.includes('document') ? (
+                  <div className="flex flex-col gap-2 border-t pt-4">
+                    <p className="font-semibold">{t.verify.documentTitle}</p>
+                    <p className="leading-relaxed">{t.verify.documentNotice}</p>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="self-start"
+                      disabled={sending}
+                      onClick={() => void startVerification('document')}
+                    >
+                      {t.verify.documentButton}
+                    </Button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>

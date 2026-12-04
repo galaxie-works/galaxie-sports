@@ -316,6 +316,12 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           locale: out.page.locale,
           method: out.page.method,
           verification,
+          verification_methods:
+            verification === 'required' && didit
+              ? didit.hasDocumentWorkflow
+                ? ['face', 'document']
+                : ['face']
+              : [],
           features: [...GUARDIAN_FEATURES],
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
@@ -343,6 +349,9 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     if (!(await tenantHasAgeVerification(database, target.tenantId)))
       throw problems.moduleNotInPlan('age_verification');
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    const workflow = body.method === 'document' ? 'document' : 'adaptive';
+    if (workflow === 'document' && !didit.hasDocumentWorkflow)
+      throw problems.degraded('Document-only age check not configured.');
     let started;
     try {
       started = await startGuardianVerification(database, didit, {
@@ -352,7 +361,12 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         language: target.locale.slice(0, 2).toLowerCase(),
         // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
         returnUrl: pageUrl,
-        consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+        workflow,
+        // o caminho do documento não coleta biometria (#1842)
+        consent:
+          workflow === 'adaptive' && body.consent
+            ? { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion }
+            : undefined,
         now: at,
       });
     } catch (err) {

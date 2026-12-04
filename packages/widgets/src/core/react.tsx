@@ -566,6 +566,8 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
   const t = texts.fan.ageCheck;
   const [state, setState] = useState<AgeCheckState>('loading');
   const [consent, setConsent] = useState(false);
+  // caminhos que a API oferece agora (#1842): `document` é o de quem recusa o rosto
+  const [methods, setMethods] = useState<readonly ('face' | 'document')[]>(['face']);
   const [polls, setPolls] = useState(0);
   // sobe a cada conferência manual: reagenda a automática (o timer anterior foi invalidado pela geração)
   const [round, setRound] = useState(0);
@@ -580,7 +582,12 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     try {
       const res = await fetchRef.current('/v1/fans/me/age-verification');
       if (!res.ok) return res.status === 403 || res.status === 404 || res.status === 503 ? 'hidden' : 'error';
-      const body = (await res.json()) as { data: GsAgeVerification | null };
+      const body = (await res.json()) as {
+        data: GsAgeVerification | null;
+        methods?: ('face' | 'document')[];
+      };
+      // API antiga, sem `methods`: só o rosto
+      if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
@@ -648,36 +655,44 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state, polls, round, load]);
 
-  const start = useCallback(async () => {
-    const loc = (globalThis as { location?: Location }).location;
-    const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
-    if (!consent || !loc) return;
-    if (!returnUrl) return setState('hidden');
-    const generation = ++generationRef.current;
-    setState('starting');
-    const settle = (next: AgeCheckState) => {
-      if (generation === generationRef.current) setState(next);
-    };
-    try {
-      const res = await fetchRef.current('/v1/fans/me/age-verification', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          returnUrl,
-          consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
-        }),
-      });
-      if (res.status === 429) return settle('limit');
-      if (res.status === 403 || res.status === 503) return settle('hidden');
-      if (!res.ok) return settle('error');
-      const body = (await res.json()) as { data: GsAgeVerification };
-      if (!body.data.url) return settle('error');
-      if (generation !== generationRef.current) return;
-      loc.assign(body.data.url);
-    } catch {
-      settle('error');
-    }
-  }, [consent]);
+  const start = useCallback(
+    async (method: 'face' | 'document' = 'face') => {
+      const loc = (globalThis as { location?: Location }).location;
+      const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
+      // o rosto pede o consentimento biométrico; o documento não usa biometria (#1842)
+      if ((method === 'face' && !consent) || !loc) return;
+      if (!returnUrl) return setState('hidden');
+      const generation = ++generationRef.current;
+      setState('starting');
+      const settle = (next: AgeCheckState) => {
+        if (generation === generationRef.current) setState(next);
+      };
+      try {
+        const res = await fetchRef.current('/v1/fans/me/age-verification', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            method === 'document'
+              ? { returnUrl, method: 'document' }
+              : {
+                  returnUrl,
+                  consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
+                },
+          ),
+        });
+        if (res.status === 429) return settle('limit');
+        if (res.status === 403 || res.status === 503) return settle('hidden');
+        if (!res.ok) return settle('error');
+        const body = (await res.json()) as { data: GsAgeVerification };
+        if (!body.data.url) return settle('error');
+        if (generation !== generationRef.current) return;
+        loc.assign(body.data.url);
+      } catch {
+        settle('error');
+      }
+    },
+    [consent],
+  );
 
   const toIdle = () => {
     generationRef.current += 1;
@@ -732,6 +747,22 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       >
         {state === 'starting' ? t.starting : t.start}
       </button>
+      {methods.includes('document') && (
+        <div data-gs-age-check-method="document">
+          <p>
+            <strong>{t.documentTitle}</strong>
+          </p>
+          <p>{t.documentNotice}</p>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={state === 'starting'}
+            onClick={() => void start('document')}
+          >
+            {t.documentStart}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

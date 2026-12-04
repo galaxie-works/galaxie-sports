@@ -36,6 +36,7 @@ const ADMIN_KEY = generateAdminKey();
 // segredo fictício montado na hora (o gitleaks lê literal com cara de chave como segredo)
 const SECRET = ['segredo', 'webhook', 'teste'].join('-');
 const WORKFLOW = 'wf-idade';
+const DOC_WORKFLOW = 'wf-idade-documento';
 const GUARDIAN_PAGE = 'https://plataforma.test/guardian';
 const outbox: GuardianMail[] = [];
 
@@ -49,7 +50,16 @@ const meter = new MemoryModuleUsageMeter();
 /** O Didit de mentira: sessões criadas, a decisão que cada uma devolve e os apagamentos. */
 const didit = {
   seq: 0,
-  sessions: new Map<string, { vendorData: string; callback?: string; decision: Record<string, unknown> }>(),
+  sessions: new Map<
+    string,
+    {
+      vendorData: string;
+      callback?: string;
+      workflowId?: string;
+      biometric?: boolean;
+      decision: Record<string, unknown>;
+    }
+  >(),
   deleted: [] as string[],
   decisionCalls: 0,
 };
@@ -61,6 +71,8 @@ const fakeFetch = async (url: string, init: RequestInit): Promise<Response> => {
     didit.sessions.set(id, {
       vendorData: body.vendor_data,
       callback: body.callback,
+      workflowId: body.workflow_id,
+      biometric: 'biometric_consent' in body,
       decision: { status: 'Not Started' },
     });
     return Response.json(
@@ -73,7 +85,7 @@ const fakeFetch = async (url: string, init: RequestInit): Promise<Response> => {
   if (!m || !s) return new Response(null, { status: 404 });
   if (m[2] === 'decision') {
     didit.decisionCalls += 1;
-    return Response.json({ session_id: m[1], workflow_id: WORKFLOW, ...s.decision });
+    return Response.json({ session_id: m[1], workflow_id: s.workflowId ?? WORKFLOW, ...s.decision });
   }
   didit.deleted.push(m[1]!);
   return Response.json({ session_id: m[1], face_retention_outcome: 'deleted' });
@@ -98,6 +110,7 @@ beforeAll(async () => {
     ageVerification: {
       apiKey: 'chave-didit',
       workflowId: WORKFLOW,
+      documentWorkflowId: DOC_WORKFLOW,
       webhookSecrets: [SECRET],
       baseUrl: 'https://didit.test',
       fetch: fakeFetch,
@@ -387,6 +400,44 @@ describe('verificação de idade da Galaxie (#1109)', () => {
     expect(usage.find((u) => u.tenantId === t.id && u.metric === 'age_checks_estimate')?.value).toBe(1);
   });
 
+  it('só documento (#1842): sem consentimento do rosto, workflow próprio, vale como documento', async () => {
+    const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await fanToken(t.key);
+    expect((await latest(fan.token)).json()).toEqual({ methods: ['face', 'document'], data: null });
+    // o caminho do rosto continua pedindo o consentimento biométrico
+    expect(
+      (await start(fan.token, { returnUrl: 'https://cliente.test/volta', method: 'face' })).statusCode,
+    ).toBe(400);
+    const res = await start(fan.token, { returnUrl: 'https://cliente.test/volta', method: 'document' });
+    expect(res.statusCode).toBe(201);
+    const sid = await sessionOf(res.json().data.verification_id);
+    const session = didit.sessions.get(sid)!;
+    // nada de biometria: outro workflow e sem consentimento do rosto
+    expect(session.workflowId).toBe(DOC_WORKFLOW);
+    expect(session.biometric).toBe(false);
+    const [row] = await sql`select workflow from fan.age_verification where provider_session_id = ${sid}`;
+    expect(row!.workflow).toBe('document');
+    session.decision = {
+      status: 'Approved',
+      id_verifications: [{ status: 'Approved', date_of_birth: '1990-05-01' }],
+    };
+    expect((await webhook(sid)).json()).toMatchObject({ outcome: 'applied' });
+    expect(await profileRow(fan.profileId)).toMatchObject({ age_assurance: 'verified' });
+    expect((await latest(fan.token)).json().data).toMatchObject({ status: 'approved', method: 'verified' });
+    // o caminho do rosto manda o consentimento e usa o workflow adaptativo
+    const other = await fanToken(t.key);
+    const face = await sessionOf((await start(other.token)).json().data.verification_id);
+    expect(didit.sessions.get(face)).toMatchObject({ workflowId: WORKFLOW, biometric: true });
+    // decisão de outro workflow que o da sessão não comprova
+    didit.sessions.get(face)!.workflowId = DOC_WORKFLOW;
+    didit.sessions.get(face)!.decision = {
+      status: 'Approved',
+      liveness_checks: [{ status: 'Approved', age_estimation: 40 }],
+    };
+    expect((await webhook(face)).statusCode).toBe(200);
+    expect(await profileRow(other.profileId)).toMatchObject({ age_assurance: 'self' });
+  });
+
   it('webhook sem assinatura válida, de sessão que não é nossa ou com a referência trocada não muda nada', async () => {
     const t = await tenantKey('idade-c', ['core_data', 'live_chat', 'age_verification']);
     const fan = await fanToken(t.key);
@@ -582,6 +633,36 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
     expect((await latest(fan.token)).json().data).toBeNull();
     await waitPurge(row!.provider_session_id);
     expect(didit.deleted).toContain(row!.provider_session_id);
+  });
+
+  it('só documento (#1842): o responsável que recusa o rosto também confirma a idade', async () => {
+    const t = await tenantKey('guardiao-br-doc', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await pagePost('view', { token: fan.secret })).json().data.verification_methods).toEqual([
+      'face',
+      'document',
+    ]);
+    // o rosto sem consentimento não abre
+    expect((await pagePost('verify', { token: fan.secret, method: 'face' })).statusCode).toBe(400);
+    const res = await pagePost('verify', { token: fan.secret, method: 'document' });
+    expect(res.statusCode).toBe(201);
+    const [row] = await sql`select provider_session_id, workflow from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}`;
+    expect(row!.workflow).toBe('document');
+    const session = didit.sessions.get(row!.provider_session_id)!;
+    expect(session).toMatchObject({ workflowId: DOC_WORKFLOW, biometric: false });
+    session.decision = {
+      status: 'Approved',
+      id_verifications: [{ status: 'Approved', date_of_birth: '1980-02-02' }],
+    };
+    expect((await webhook(row!.provider_session_id)).json()).toMatchObject({ outcome: 'applied' });
+    const view = (await pagePost('view', { token: fan.secret })).json().data;
+    expect(view).toMatchObject({ verification: 'done', verification_methods: [] });
+    expect((await grant(fan.secret)).json().data.decision).toBe('granted');
+    // o pedido guarda que a idade veio do documento (a prova ainda diz o método da ficha; fica com o advogado, #1113)
+    const [request] =
+      await sql`select verified_method from fan.guardian_request where profile_id = ${fan.profileId}`;
+    expect(request!.verified_method).toBe('verified');
   });
 
   it('recusada não libera; até 3 estimativas por pedido', async () => {

@@ -2116,6 +2116,7 @@ export default defineMessages(
       STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: segredo do webhook da assinatura' },
       DIDIT_API_KEY: { label: 'Didit: chave da API' },
       DIDIT_WORKFLOW_ID: { label: 'Didit: id do workflow de idade' },
+      DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: id do workflow só de documento (sem rosto)' },
       DIDIT_WEBHOOK_SECRET: { label: 'Didit: segredo do webhook' },
       WTW_ROUND_ALLOCATION: {
         label: 'Alocação por rodada (desenho anterior)',
@@ -4402,6 +4403,7 @@ export default defineMessages(
         STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: subscription webhook secret' },
         DIDIT_API_KEY: { label: 'Didit: API key' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: age workflow id' },
+        DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: document-only workflow id (no face)' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: webhook secret' },
         WTW_ROUND_ALLOCATION: {
           label: 'Per-round allocation (previous design)',
@@ -6717,6 +6719,7 @@ export default defineMessages(
         STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: secreto del webhook de la suscripción' },
         DIDIT_API_KEY: { label: 'Didit: clave de la API' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: id del workflow de edad' },
+        DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: id del workflow solo de documento (sin rostro)' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: secreto del webhook' },
         WTW_ROUND_ALLOCATION: {
           label: 'Asignación por fecha (diseño anterior)',

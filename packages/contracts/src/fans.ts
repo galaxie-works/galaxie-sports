@@ -380,28 +380,46 @@ const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 const TAG = 'Fan';
 const fanAuth = [{ galaxieFanToken: [] }];
 
+/** Consentimento biométrico colhido antes de abrir o caminho do rosto. */
+const BiometricConsent = z.strictObject({
+  givenAt: z.iso
+    .datetime({ offset: true })
+    .refine((v) => Date.parse(v) <= Date.now() + 300_000, 'data no futuro')
+    .meta({ description: 'When the fan consented to the use of their face to estimate their age.' }),
+  textVersion: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .regex(/^[\w.-]+$/)
+    .meta({ description: 'Version of the consent text shown.', example: 'v1' }),
+});
+
 /** `POST /v1/fans/me/age-verification` (#1109): abre a verificação de idade feita pela Galaxie. */
 export const AgeVerificationStartBody = z
   .strictObject({
+    method: z
+      .enum(['face', 'document'])
+      .optional()
+      .meta({
+        description:
+          '`face` (default): age estimate from the face, with an ID document when unsure; needs `consent`. ' +
+          '`document`: ID document only, without face biometrics, for whoever refuses the face. Available when ' +
+          '`methods` of `GET /v1/fans/me/age-verification` lists it.',
+      }),
     returnUrl: z
       .url({ protocol: /^https$/ })
       .max(2048)
       .meta({ description: 'Where the fan returns when finished (https).' }),
-    consent: z
-      .strictObject({
-        givenAt: z.iso
-          .datetime({ offset: true })
-          .refine((v) => Date.parse(v) <= Date.now() + 300_000, 'data no futuro')
-          .meta({ description: 'When the fan consented to the use of their face to estimate their age.' }),
-        textVersion: z
-          .string()
-          .trim()
-          .min(1)
-          .max(32)
-          .regex(/^[\w.-]+$/)
-          .meta({ description: 'Version of the consent text shown.', example: 'v1' }),
-      })
-      .meta({ description: 'Biometric consent collected by the widget before opening the verification.' }),
+    consent: BiometricConsent.optional().meta({
+      description:
+        'Biometric consent collected by the widget before opening the verification. Required with `method` ' +
+        '`face`; not sent with `document`.',
+    }),
+  })
+  .refine((b) => b.method === 'document' || b.consent !== undefined, {
+    message: 'consent é obrigatório no caminho do rosto',
+    path: ['consent'],
   })
   .meta({ id: 'AgeVerificationStartBody' });
 export type AgeVerificationStartBody = z.infer<typeof AgeVerificationStartBody>;
@@ -443,7 +461,14 @@ export const AgeVerificationStart = z
 export type AgeVerificationStart = z.infer<typeof AgeVerificationStart>;
 
 export const AgeVerificationLatest = z
-  .object({ data: AgeVerificationItem.nullable() })
+  .object({
+    methods: z.array(z.enum(['face', 'document'])).meta({
+      description:
+        'Verification paths available now: `face` (estimate from the face) and `document` (ID document only, ' +
+        'without face biometrics). Empty when verification is not configured.',
+    }),
+    data: AgeVerificationItem.nullable(),
+  })
   .meta({ id: 'AgeVerificationLatest' });
 export type AgeVerificationLatest = z.infer<typeof AgeVerificationLatest>;
 
@@ -525,6 +550,11 @@ export const GuardianConsentView = z
           'module or the provider is not configured: the request can only be refused). `not_needed` where the ' +
           'declaration is enough.',
       }),
+      verification_methods: z.array(z.enum(['face', 'document'])).meta({
+        description:
+          'Paths for the age check while `verification` is `required`: `face` (estimate from the face) and ' +
+          '`document` (ID document only, without face biometrics). Empty otherwise.',
+      }),
       features: z.array(z.enum(GUARDIAN_FEATURES)),
       text_version: z.string(),
       expires_at: z.iso.datetime(),
@@ -546,9 +576,23 @@ export type GuardianConsentView = z.infer<typeof GuardianConsentView>;
 export const GuardianConsentVerifyBody = z
   .strictObject({
     token: GuardianToken,
-    consent: AgeVerificationStartBody.shape.consent.meta({
-      description: "The guardian's biometric consent, collected by the page before starting the estimation.",
+    method: z
+      .enum(['face', 'document'])
+      .optional()
+      .meta({
+        description:
+          '`face` (default): estimate from the face, needs `consent`. `document`: ID document only, without face ' +
+          'biometrics. Available when `verification_methods` of the view lists it.',
+      }),
+    consent: BiometricConsent.optional().meta({
+      description:
+        "The guardian's biometric consent, collected by the page before starting the estimation. Required with " +
+        '`method` `face`.',
     }),
+  })
+  .refine((b) => b.method === 'document' || b.consent !== undefined, {
+    message: 'consent é obrigatório no caminho do rosto',
+    path: ['consent'],
   })
   .meta({ id: 'GuardianConsentVerifyBody' });
 export type GuardianConsentVerifyBody = z.infer<typeof GuardianConsentVerifyBody>;

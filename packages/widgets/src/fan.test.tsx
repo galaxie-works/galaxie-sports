@@ -467,6 +467,50 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
     }
   });
 
+  it('só documento (#1842): quem recusa o rosto vai ao provedor sem consentimento biométrico', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign });
+    try {
+      const posts: unknown[] = [];
+      const fetchImpl = ageApi((init) => {
+        if (init?.method === 'POST') {
+          posts.push(JSON.parse(String(init.body)));
+          return new Response(
+            JSON.stringify({
+              data: item('pending', {
+                url: 'https://verify.provedor.test/s/2',
+                expires_at: '2026-11-16T11:00:00.000Z',
+              }),
+            }),
+            { status: 201 },
+          );
+        }
+        return new Response(JSON.stringify({ methods: ['face', 'document'], data: null }), { status: 200 });
+      });
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      const doc = (await screen.findByRole('button', {
+        name: 'Verificar só com documento',
+      })) as HTMLButtonElement;
+      // sem marcar o consentimento do rosto
+      expect(doc.disabled).toBe(false);
+      fireEvent.click(doc);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('https://verify.provedor.test/s/2'));
+      expect(posts).toEqual([{ returnUrl: 'https://site.exemplo/jogo', method: 'document' }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sem o caminho do documento configurado, só o rosto aparece', async () => {
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(JSON.stringify({ methods: ['face'], data: null }), { status: 200 })),
+    );
+    expect(await screen.findByRole('button', { name: 'Verificar idade' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
+  });
+
   it('na volta: confere até aprovar e relê o Perfil (libera escrever)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let calls = 0;

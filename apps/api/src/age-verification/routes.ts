@@ -37,6 +37,8 @@ const BODY_LIMIT = 512 * 1024;
 export interface AgeVerificationConfig {
   apiKey?: string | undefined;
   workflowId?: string | undefined;
+  /** Workflow só de documento, sem biometria facial (#1842). Opcional: sem ele, só o caminho do rosto. */
+  documentWorkflowId?: string | undefined;
   /** Segredos do destino do webhook; vários separados por vírgula na troca (o primeiro é o atual). */
   webhookSecrets?: readonly string[] | undefined;
   baseUrl?: string | undefined;
@@ -55,6 +57,7 @@ export function ageVerificationConfigFromEnv(env: NodeJS.ProcessEnv = process.en
   return {
     apiKey: env.DIDIT_API_KEY?.trim() || undefined,
     workflowId: env.DIDIT_WORKFLOW_ID?.trim() || undefined,
+    documentWorkflowId: env.DIDIT_DOCUMENT_WORKFLOW_ID?.trim() || undefined,
     webhookSecrets: (env.DIDIT_WEBHOOK_SECRET ?? '')
       .split(',')
       .map((s) => s.trim())
@@ -69,6 +72,7 @@ export function diditClientOf(config: AgeVerificationConfig): DiditClient | null
     {
       apiKey: config.apiKey,
       workflowId: config.workflowId,
+      ...(config.documentWorkflowId ? { documentWorkflowId: config.documentWorkflowId } : {}),
       ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
     },
     config.fetch ?? fetch,
@@ -119,6 +123,9 @@ export async function ageVerificationFanRoutes(
         throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       const body = parseInput(AgeVerificationStartBody, request.body);
       if (!client) throw problems.degraded('Age verification not configured.');
+      const workflow = body.method === 'document' ? 'document' : 'adaptive';
+      if (workflow === 'document' && !client.hasDocumentWorkflow)
+        throw problems.degraded('Document-only age verification not configured.');
       // só origem e caminho vão ao provedor: query e fragmento podem levar dado do torcedor
       const back = new URL(body.returnUrl);
       back.search = '';
@@ -131,7 +138,12 @@ export async function ageVerificationFanRoutes(
           profileId: fan.profileId,
           language: profile.locale.slice(0, 2).toLowerCase(),
           returnUrl: back.toString(),
-          consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+          workflow,
+          // o caminho do documento não coleta biometria: o consentimento do rosto não vai
+          consent:
+            workflow === 'adaptive' && body.consent
+              ? { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion }
+              : undefined,
           now: at,
         });
       } catch (err) {
@@ -172,6 +184,7 @@ export async function ageVerificationFanRoutes(
       const row = await latestAgeVerification(database, fan.tenantId, fan.profileId);
       reply.header('cache-control', 'no-store');
       const res: AgeVerificationLatest = {
+        methods: client ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
         data: row
           ? {
               verification_id: row.id,
@@ -221,7 +234,6 @@ export async function ageVerificationWebhookRoutes(
       let result;
       try {
         result = await applyDiditEvent(deps.db, client, event, {
-          workflowId: deps.config.workflowId,
           meter: deps.meter?.(),
           now,
         });

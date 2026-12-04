@@ -2096,6 +2096,10 @@ export interface WidgetTexts {
       retry: string;
       limit: string;
       error: string;
+      /** Caminho só por documento, sem rosto (#1842). */
+      documentTitle: string;
+      documentNotice: string;
+      documentStart: string;
     };
   };
   retry: string;
@@ -2921,6 +2925,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Tentar de novo',
         limit: 'Você atingiu o limite de tentativas. Tente de novo mais tarde.',
         error: 'A verificação está indisponível agora. Tente de novo em instantes.',
+        documentTitle: 'Prefere não usar o rosto?',
+        documentNotice:
+          'Você pode confirmar a idade só com um documento com foto, sem selfie nem prova de vida. A Didit lê a data de nascimento e confere se o documento é válido. Guardamos só o resultado e a Didit apaga o documento depois.',
+        documentStart: 'Verificar só com documento',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3759,6 +3767,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Reintentar',
         limit: 'Alcanzaste el límite de intentos. Inténtalo de nuevo más tarde.',
         error: 'La verificación no está disponible ahora. Inténtalo de nuevo en unos instantes.',
+        documentTitle: '¿Prefieres no usar tu rostro?',
+        documentNotice:
+          'Puedes confirmar tu edad solo con un documento con foto, sin selfie ni prueba de vida. Didit lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos el resultado y Didit borra el documento después.',
+        documentStart: 'Verificar solo con documento',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4602,6 +4614,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Try again',
         limit: "You've reached the attempt limit. Try again later.",
         error: 'Verification is unavailable right now. Try again in a moment.',
+        documentTitle: 'Prefer not to use your face?',
+        documentNotice:
+          'You can confirm your age with a photo ID only, without a selfie or liveness check. Didit reads the date of birth and checks that the document is valid. We keep only the result, and Didit deletes the document afterwards.',
+        documentStart: 'Verify with ID only',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
