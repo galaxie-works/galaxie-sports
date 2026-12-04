@@ -29,6 +29,11 @@ export interface LeagueOutlookInput {
   points?: PointsRule;
   /** Calendário restante; sem ele, usa `league.matchesPerTeam − played`. */
   remainingFixtures?: readonly Fixture[];
+  /**
+   * Times de cada divisão da tabela, para as zonas com `division` (NHL, MLB). Sem elas, essas zonas ficam no
+   * limite seguro: garantida só entre os `spots + wildcards` primeiros da tabela, e nunca impossível.
+   */
+  divisions?: readonly (readonly TeamId[])[];
 }
 
 export type ZoneStatus = 'clinched' | 'possible' | 'impossible';
@@ -73,8 +78,42 @@ interface TeamState {
   maxPoints: number;
 }
 
+type Result = 'W' | 'D' | 'L';
+const RESULTS: readonly Result[] = ['W', 'D', 'L'];
+const INVERSE: Record<Result, Result> = { W: 'L', D: 'D', L: 'W' };
+
+/**
+ * Pontos possíveis de um jogo por resultado (#1490). No futebol cada resultado vale um número só; fora dele a
+ * vitória pode valer menos (prorrogação do hóquei, 3 a 2 do vôlei), a derrota mais, e o rúgbi soma bônus. Os
+ * limites continuam seguros: a vitória de X conta o mínimo dela, e o adversário que ameaça conta o máximo.
+ */
+interface PointsModel {
+  results: readonly Result[];
+  range: Record<Result, { min: number; max: number }>;
+  /** O máximo que um time soma num jogo. */
+  max: number;
+}
+
+export function pointsModel(pr: PointsRule): PointsModel {
+  const bonus = pr.bonus ?? { win: 0, draw: 0, loss: 0 };
+  const ot = pr.overtime;
+  const range: Record<Result, { min: number; max: number }> = {
+    W: { min: Math.min(pr.win, ot?.win ?? pr.win), max: Math.max(pr.win, ot?.win ?? pr.win) + bonus.win },
+    // empate decidido nos pênaltis (Leagues Cup): vale shootout.loss ou shootout.win no lugar de `draw`
+    D: pr.shootout
+      ? { min: pr.shootout.loss, max: pr.shootout.win + bonus.draw }
+      : { min: pr.draw, max: pr.draw + bonus.draw },
+    L: {
+      min: Math.min(pr.loss, ot?.loss ?? pr.loss),
+      max: Math.max(pr.loss, ot?.loss ?? pr.loss) + bonus.loss,
+    },
+  };
+  const results = pr.draws === false ? RESULTS.filter((r) => r !== 'D') : RESULTS;
+  return { results, range, max: Math.max(...results.map((r) => range[r].max)) };
+}
+
 function buildStates(input: LeagueOutlookInput): Map<TeamId, TeamState> {
-  const pr = input.points ?? DEFAULT_POINTS;
+  const pm = pointsModel(input.points ?? DEFAULT_POINTS);
   const remainingByTeam = new Map<TeamId, number>();
   if (input.remainingFixtures) {
     for (const f of input.remainingFixtures) {
@@ -101,7 +140,7 @@ function buildStates(input: LeagueOutlookInput): Map<TeamId, TeamState> {
       points: t.points,
       played: t.played,
       remaining,
-      maxPoints: t.points + remaining * pr.win,
+      maxPoints: t.points + remaining * pm.max,
     });
   });
   for (const id of remainingByTeam.keys()) {
@@ -122,12 +161,12 @@ function possiblyAbove(o: TeamState, x: TeamState): boolean {
   return o.maxPoints >= x.points;
 }
 
-function zoneStatus(zone: Zone, best: number, worst: number): ZoneStatus {
-  if (isBadZone(zone)) return best >= zone.from ? 'clinched' : worst >= zone.from ? 'possible' : 'impossible';
-  return worst <= zone.to ? 'clinched' : best <= zone.to ? 'possible' : 'impossible';
+interface RankBounds {
+  best: number;
+  worst: number;
 }
 
-function outlookOf(x: TeamState, states: Map<TeamId, TeamState>, league: LeagueRules): TeamOutlook {
+function rankBounds(x: TeamState, states: Map<TeamId, TeamState>): RankBounds {
   let above = 0;
   let threats = 0;
   for (const o of states.values()) {
@@ -135,8 +174,59 @@ function outlookOf(x: TeamState, states: Map<TeamId, TeamState>, league: LeagueR
     if (certainlyAbove(o, x)) above++;
     if (possiblyAbove(o, x)) threats++;
   }
-  const bestRank = 1 + above;
-  const worstRank = 1 + threats;
+  return { best: 1 + above, worst: 1 + threats };
+}
+
+/**
+ * Os times da divisão de X (zonas com `division`), com os estados da tabela; null sem divisões ou com X fora
+ * de todas.
+ */
+function divisionOf(
+  x: TeamState,
+  states: Map<TeamId, TeamState>,
+  divisions: LeagueOutlookInput['divisions'],
+): Map<TeamId, TeamState> | null {
+  const ids = divisions?.find((d) => d.includes(x.teamId));
+  if (!ids) return null;
+  const out = new Map<TeamId, TeamState>();
+  for (const id of ids) {
+    const s = states.get(id);
+    if (s) out.set(id, s);
+  }
+  return out;
+}
+
+/**
+ * Zona por divisão + wildcard.
+ * - Garantida: entre os `spots` primeiros da divisão, ou entre os `spots + wildcards` primeiros da tabela (fora
+ *   das vagas da divisão, há `spots` da própria divisão à frente, que já são vagas de divisão, e no máximo
+ *   `wildcards − 1` dos demais).
+ * - Impossível: fora dos `spots` da divisão e, além disso, abaixo da faixa da tabela (à frente, mais que as vagas
+ *   de divisão e os wildcards) ou abaixo dos `spots + wildcards` da própria divisão (os `wildcards` da divisão
+ *   logo acima, sem vaga de divisão, já ocupam todos os wildcards à frente dele).
+ * - Sem a divisão, nunca impossível: o líder de uma divisão fraca entra de qualquer posição da tabela.
+ */
+function divisionZoneStatus(zone: Zone, conf: RankBounds, div: RankBounds | null): ZoneStatus {
+  const { spots, wildcards } = zone.division!;
+  if ((div && div.worst <= spots) || conf.worst <= spots + wildcards) return 'clinched';
+  if (!div || div.best <= spots || (conf.best <= zone.to && div.best <= spots + wildcards)) return 'possible';
+  return 'impossible';
+}
+
+function zoneStatus(zone: Zone, best: number, worst: number, div: RankBounds | null = null): ZoneStatus {
+  if (isBadZone(zone)) return best >= zone.from ? 'clinched' : worst >= zone.from ? 'possible' : 'impossible';
+  if (zone.division) return divisionZoneStatus(zone, { best, worst }, div);
+  return worst <= zone.to ? 'clinched' : best <= zone.to ? 'possible' : 'impossible';
+}
+
+function outlookOf(
+  x: TeamState,
+  states: Map<TeamId, TeamState>,
+  league: LeagueRules,
+  division: Map<TeamId, TeamState> | null = null,
+): TeamOutlook {
+  const { best: bestRank, worst: worstRank } = rankBounds(x, states);
+  const div = division ? rankBounds(x, division) : null;
   return {
     teamId: x.teamId,
     rank: x.rank,
@@ -151,7 +241,7 @@ function outlookOf(x: TeamState, states: Map<TeamId, TeamState>, league: LeagueR
     zones: league.zones.map((z) => ({
       zone: z.id,
       kind: z.kind,
-      status: zoneStatus(z, bestRank, worstRank),
+      status: zoneStatus(z, bestRank, worstRank, div),
     })),
   };
 }
@@ -159,23 +249,21 @@ function outlookOf(x: TeamState, states: Map<TeamId, TeamState>, league: LeagueR
 /** Situação matemática de cada time: pontos máximos, posições alcançáveis, título e zonas. */
 export function analyzeLeague(input: LeagueOutlookInput): TeamOutlook[] {
   const states = buildStates(input);
-  return [...states.values()].map((x) => outlookOf(x, states, input.league));
+  return [...states.values()].map((x) =>
+    outlookOf(x, states, input.league, divisionOf(x, states, input.divisions)),
+  );
 }
 
 // ─── projeção de uma rodada ──────────────────────────────────────────────────────────────────────
 
-type Result = 'W' | 'D' | 'L';
-const RESULTS: readonly Result[] = ['W', 'D', 'L'];
-const INVERSE: Record<Result, Result> = { W: 'L', D: 'D', L: 'W' };
-
+/** O que um resultado soma: no mínimo `dpMin`, e quanto o teto de pontos do time cai (`dmax` ≤ 0). */
 interface Delta {
-  dp: number;
+  dpMin: number;
   dmax: number;
 }
 
-function delta(r: Result, pr: PointsRule): Delta {
-  const dp = r === 'W' ? pr.win : r === 'D' ? pr.draw : pr.loss;
-  return { dp, dmax: dp - pr.win };
+function delta(r: Result, pm: PointsModel): Delta {
+  return { dpMin: pm.range[r].min, dmax: pm.range[r].max - pm.max };
 }
 
 /** Unidade independente da rodada: um jogo (dois times) ou um time de rodada desconhecida. */
@@ -191,12 +279,12 @@ type Indicator = 'threat' | 'above';
 interface RoundModel {
   states: Map<TeamId, TeamState>;
   units: Unit[];
-  pr: PointsRule;
+  pm: PointsModel;
 }
 
 function indicator(kind: Indicator, o: TeamState, d: Delta, xp: number, xmax: number): number {
   if (kind === 'threat') return o.maxPoints + d.dmax >= xp ? 1 : 0;
-  return o.points + d.dp > xmax ? 1 : 0;
+  return o.points + d.dpMin > xmax ? 1 : 0;
 }
 
 /** Contagem extrema (máxima ou mínima) do indicador sobre todos os resultados da rodada, com X fixo. */
@@ -207,11 +295,11 @@ function extremeCount(
   kind: Indicator,
   mode: 'max' | 'min',
 ): number {
-  const xd = delta(xResult, model.pr);
-  const xp = x.points + xd.dp;
+  const xd = delta(xResult, model.pm);
+  const xp = x.points + xd.dpMin;
   const xmax = x.maxPoints + xd.dmax;
   const pick = mode === 'max' ? Math.max : Math.min;
-  const zero: Delta = { dp: 0, dmax: 0 };
+  const zero: Delta = { dpMin: 0, dmax: 0 };
   const covered = new Set<TeamId>([x.teamId]);
   let total = 0;
   for (const u of model.units) {
@@ -220,23 +308,23 @@ function extremeCount(
       covered.add(u.awayId);
       if (u.homeId === x.teamId || u.awayId === x.teamId) {
         const opp = model.states.get(u.homeId === x.teamId ? u.awayId : u.homeId)!;
-        total += indicator(kind, opp, delta(INVERSE[xResult], model.pr), xp, xmax);
+        total += indicator(kind, opp, delta(INVERSE[xResult], model.pm), xp, xmax);
         continue;
       }
       const h = model.states.get(u.homeId)!;
       const a = model.states.get(u.awayId)!;
       total += pick(
-        ...RESULTS.map(
+        ...model.pm.results.map(
           (r) =>
-            indicator(kind, h, delta(r, model.pr), xp, xmax) +
-            indicator(kind, a, delta(INVERSE[r], model.pr), xp, xmax),
+            indicator(kind, h, delta(r, model.pm), xp, xmax) +
+            indicator(kind, a, delta(INVERSE[r], model.pm), xp, xmax),
         ),
       );
     } else {
       if (u.teamId === x.teamId) continue;
       covered.add(u.teamId);
       const o = model.states.get(u.teamId)!;
-      total += pick(...RESULTS.map((r) => indicator(kind, o, delta(r, model.pr), xp, xmax)));
+      total += pick(...model.pm.results.map((r) => indicator(kind, o, delta(r, model.pm), xp, xmax)));
     }
   }
   for (const o of model.states.values()) {
@@ -263,7 +351,7 @@ function atOrBelow(
 
 function buildRoundModel(
   states: Map<TeamId, TeamState>,
-  pr: PointsRule,
+  pm: PointsModel,
   match: Fixture,
   nextRound: readonly Fixture[] | undefined,
 ): RoundModel {
@@ -291,7 +379,27 @@ function buildRoundModel(
       if (!seen.has(s.teamId) && s.remaining > 0) units.push({ kind: 'single', teamId: s.teamId });
     }
   }
-  return { states, units, pr };
+  return { states, units, pm };
+}
+
+/**
+ * A rodada vista de dentro de uma divisão: só os times dela; jogo contra time de fora vira time de rodada
+ * desconhecida (o adversário não está na conta), jogo entre dois de fora some.
+ */
+function divisionRoundModel(model: RoundModel, division: Map<TeamId, TeamState>): RoundModel {
+  const units: Unit[] = [];
+  for (const u of model.units) {
+    if (u.kind === 'single') {
+      if (division.has(u.teamId)) units.push(u);
+      continue;
+    }
+    const home = division.has(u.homeId);
+    const away = division.has(u.awayId);
+    if (home && away) units.push(u);
+    else if (home) units.push({ kind: 'single', teamId: u.homeId });
+    else if (away) units.push({ kind: 'single', teamId: u.awayId });
+  }
+  return { states: division, units, pm: model.pm };
 }
 
 // ─── stakes de uma partida de liga ───────────────────────────────────────────────────────────────
@@ -316,37 +424,49 @@ function possibilityWindow(league: LeagueRules, remaining: number): boolean {
 function sideStakes(
   side: StakeSide,
   x: TeamState,
-  outlook: TeamOutlook,
   model: RoundModel,
-  input: LeagueMatchInput,
+  input: Pick<LeagueMatchInput, 'league' | 'includePossibilities' | 'divisions'>,
 ): Stake[] {
   const { league } = input;
+  const division = divisionOf(x, model.states, input.divisions);
+  const outlook = outlookOf(x, model.states, league, division);
+  const divModel = division ? divisionRoundModel(model, division) : null;
   const teams = model.states.size;
   const out: Stake[] = [];
   const showPossible = input.includePossibilities ?? possibilityWindow(league, x.remaining);
+  // sem empate no esporte, não há "com o empate"; "a menos que vença" e "se perder" viram a mesma coisa
+  const draws = model.pm.results.includes('D');
+  const anyResult = (k: number) => model.pm.results.some((r) => topK(model, x, r, k, 'exists'));
+  // X garante a zona com o resultado `r`. Na zona por divisão, basta uma das duas portas: os `spots` da divisão
+  // ou os `spots + wildcards` primeiros da tabela (para todo resultado, cada porta sozinha é condição suficiente)
+  const reaches = (z: Zone, r: Result, q: 'forall' | 'exists') =>
+    z.division
+      ? (divModel !== null && topK(divModel, x, r, z.division.spots, q)) ||
+        topK(model, x, r, z.division.spots + z.division.wildcards, q)
+      : topK(model, x, r, z.to, q);
+  const status = (z: Zone) => outlook.zones.find((o) => o.zone === z.id)!.status;
 
   // Título.
   if (league.title) {
     if (outlook.champion) out.push(makeStake(side, 'mathematically_champion'));
     else if (outlook.titlePossible) {
-      if (topK(model, x, 'D', 1, 'forall')) out.push(makeStake(side, 'clinches_title_with_draw'));
+      if (draws && topK(model, x, 'D', 1, 'forall')) out.push(makeStake(side, 'clinches_title_with_draw'));
       else if (topK(model, x, 'W', 1, 'forall')) out.push(makeStake(side, 'clinches_title_with_win'));
-      else if (RESULTS.some((r) => topK(model, x, r, 1, 'exists')))
-        out.push(makeStake(side, 'can_clinch_title'));
+      else if (anyResult(1)) out.push(makeStake(side, 'can_clinch_title'));
       else if (showPossible) out.push(makeStake(side, 'in_title_race'));
     }
   }
 
   // Zonas boas: a melhor garantida e a melhor ainda em disputa.
   const good = league.zones.filter((z) => !isBadZone(z)).sort((a, b) => a.to - b.to);
-  const guaranteed = good.find((z) => outlook.worstRank <= z.to);
+  const guaranteed = good.find((z) => status(z) === 'clinched');
   if (guaranteed) out.push(makeStake(side, 'qualifies_for_zone', { zone: guaranteed.id }));
-  const better = good.filter((z) => (guaranteed ? z.to < guaranteed.to : true) && outlook.bestRank <= z.to);
-  const clinchable = better.find((z) => RESULTS.some((r) => topK(model, x, r, z.to, 'exists')));
+  const better = good.filter((z) => (guaranteed ? z.to < guaranteed.to : true) && status(z) !== 'impossible');
+  const clinchable = better.find((z) => model.pm.results.some((r) => reaches(z, r, 'exists')));
   if (clinchable) {
-    if (topK(model, x, 'D', clinchable.to, 'forall'))
+    if (draws && reaches(clinchable, 'D', 'forall'))
       out.push(makeStake(side, 'clinches_zone_with_draw', { zone: clinchable.id }));
-    else if (topK(model, x, 'W', clinchable.to, 'forall'))
+    else if (reaches(clinchable, 'W', 'forall'))
       out.push(makeStake(side, 'clinches_zone_with_win', { zone: clinchable.id }));
     else out.push(makeStake(side, 'can_clinch_zone', { zone: clinchable.id }));
   }
@@ -368,7 +488,7 @@ function sideStakes(
       if (rel && showPossible && x.rank > teams / 2) out.push(makeStake(side, 'safe_from_relegation'));
       continue;
     }
-    if (atOrBelow(model, x, 'D', zone.from, 'forall')) {
+    if (draws && atOrBelow(model, x, 'D', zone.from, 'forall')) {
       out.push(makeStake(side, rel ? 'relegated_unless_wins' : 'eliminated_unless_wins'));
     } else if (atOrBelow(model, x, 'L', zone.from, 'forall')) {
       out.push(makeStake(side, rel ? 'relegated_if_loses' : 'eliminated_if_loses'));
@@ -378,11 +498,14 @@ function sideStakes(
       out.push(makeStake(side, rel ? 'at_risk_of_relegation' : 'at_risk_of_elimination'));
     }
     if (rel) {
-      const safeTop = zone.from - 1;
-      if (topK(model, x, 'D', safeTop, 'forall')) out.push(makeStake(side, 'secures_safety_with_draw'));
+      // Permanência é ficar acima da repescagem de rebaixamento também, quando o regulamento tem uma
+      // (Top 14: o 13º joga o barrage; Bundesliga: o 16º joga contra o 3º da 2. Bundesliga).
+      const barrage = league.zones.filter((z) => z.kind === 'relegation_playoff' && z.from < zone.from);
+      const safeTop = Math.min(zone.from, ...barrage.map((z) => z.from)) - 1;
+      if (draws && topK(model, x, 'D', safeTop, 'forall'))
+        out.push(makeStake(side, 'secures_safety_with_draw'));
       else if (topK(model, x, 'W', safeTop, 'forall')) out.push(makeStake(side, 'secures_safety_with_win'));
-      else if (RESULTS.some((r) => topK(model, x, r, safeTop, 'exists')))
-        out.push(makeStake(side, 'can_secure_safety'));
+      else if (anyResult(safeTop)) out.push(makeStake(side, 'can_secure_safety'));
     }
   }
   return out;
@@ -395,15 +518,38 @@ function sideStakes(
 export function leagueMatchStakes(input: LeagueMatchInput): Stake[] {
   if (input.homeId === input.awayId) throw new LeagueInputError('Mandante e visitante devem ser diferentes.');
   const states = buildStates(input);
-  const pr = input.points ?? DEFAULT_POINTS;
-  const model = buildRoundModel(states, pr, { homeId: input.homeId, awayId: input.awayId }, input.nextRound);
+  const pm = pointsModel(input.points ?? DEFAULT_POINTS);
+  const model = buildRoundModel(states, pm, { homeId: input.homeId, awayId: input.awayId }, input.nextRound);
   const out: Stake[] = [];
   for (const [side, id] of [
     ['home', input.homeId],
     ['away', input.awayId],
   ] as const) {
-    const x = states.get(id)!;
-    out.push(...sideStakes(side, x, outlookOf(x, states, input.league), model, input));
+    out.push(...sideStakes(side, states.get(id)!, model, input));
   }
   return out;
+}
+
+export interface LeagueSideInput extends LeagueOutlookInput {
+  /** O lado do time na partida. */
+  side: StakeSide;
+  teamId: TeamId;
+  includePossibilities?: boolean;
+}
+
+/**
+ * Stakes de um lado só, quando o adversário é de outra tabela que conta o jogo (partida entre conferências da
+ * NBA, `cross_group_matches`): o resultado muda só os pontos deste time aqui. A rodada fica desconhecida (os
+ * outros jogos dela também podem ser entre tabelas), que é o limite seguro.
+ */
+export function leagueSideStakes(input: LeagueSideInput): Stake[] {
+  const states = buildStates(input);
+  const x = states.get(input.teamId);
+  if (!x) throw new LeagueInputError(`Time ${input.teamId} fora da tabela.`);
+  if (x.remaining < 1) throw new LeagueInputError(`Time ${input.teamId} não tem jogos restantes.`);
+  const pm = pointsModel(input.points ?? DEFAULT_POINTS);
+  const units: Unit[] = [...states.values()]
+    .filter((s) => s.remaining > 0)
+    .map((s) => ({ kind: 'single', teamId: s.teamId }));
+  return sideStakes(input.side, x, { states, units, pm }, input);
 }

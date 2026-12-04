@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   activeAchievements,
   appendGameAudit,
+  applyAchievementProgress,
   applyRoles,
+  breakAchievementStreak,
   changeGameRules,
   closeDb,
   createDb,
@@ -185,6 +187,68 @@ describe('schema game', () => {
     expect(ar!.rule_version).toBe(1);
   });
 
+  it('Catálogo importado (#1275): as 9 antigas mantêm Degraus e bônus; o motor só vê o que sabe contar', async () => {
+    const legacy = await pg<{ id: string; steps: string }[]>`
+      select a.id, string_agg(s.step || ':' || s.threshold || ':' || s.bonus_points || ':' || s.card_key, ',' order by s.step) as steps
+        from game.catalog_achievement a join game.catalog_step s on s.achievement_id = a.id
+       where a.id in ('predictions.correct', 'predictions.exact_score', 'predictions.placed', 'loyalty.watched')
+       group by a.id order by a.id`;
+    expect(legacy).toEqual([
+      {
+        id: 'loyalty.watched',
+        steps:
+          '1:1:0:loyalty.watched.1,2:5:0:loyalty.watched.2,3:15:0:loyalty.watched.3,4:38:0:loyalty.watched.4,5:100:0:loyalty.watched.5',
+      },
+      {
+        id: 'predictions.correct',
+        steps:
+          '1:3:20:predictions.correct.1,2:10:40:predictions.correct.2,3:30:80:predictions.correct.3,4:75:150:predictions.correct.4,5:200:300:predictions.correct.5',
+      },
+      {
+        id: 'predictions.exact_score',
+        steps:
+          '1:1:20:predictions.exact_score.1,2:3:40:predictions.exact_score.2,3:10:80:predictions.exact_score.3,4:25:150:predictions.exact_score.4,5:60:300:predictions.exact_score.5',
+      },
+      {
+        id: 'predictions.placed',
+        steps:
+          '1:5:0:predictions.placed.1,2:15:0:predictions.placed.2,3:40:0:predictions.placed.3,4:100:0:predictions.placed.4,5:250:0:predictions.placed.5',
+      },
+    ]);
+    const [counts] = await pg<{ total: number; active: number }[]>`
+      select count(*)::int as total, count(*) filter (where active)::int as active from game.catalog_achievement`;
+    expect(counts?.total).toBe(360);
+    // nenhuma regra ativa tem parte que o motor ainda não lê (moment); where desde a #1279 (0210), count desde a #1280
+    // (0211)
+    const unsupported = await pg`select id from game.catalog_achievement
+      where active and rule->>'input' = 'moment'`;
+    expect(unsupported).toEqual([]);
+    const [where] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
+      where active and rule ? 'where'`;
+    expect(where?.n).toBeGreaterThanOrEqual(46);
+    const [counted] = await pg<{ n: number }[]>`select count(*)::int as n from game.catalog_achievement
+      where active and rule ? 'count'`;
+    expect(counted?.n).toBe(45);
+    expect(counts?.active).toBeGreaterThanOrEqual(99);
+    // as que o where ou a contagem sozinhos contariam errado ficaram inativas com o motivo de cada uma
+    const held = await pg<{ reason: string; n: number }[]>`
+      select substring(inactive_reason from '#[0-9]+') as reason, count(*)::int as n from game.catalog_achievement
+       where inactive_reason ~ '#(904|1679|1680|1681)[)]' group by 1 order by 1`;
+    expect(held.map((h) => `${h.reason}:${h.n}`)).toEqual(['#1679:3', '#1680:1', '#1681:1', '#904:33']);
+    // Palpite ativo só em esporte que tem Palpite no app
+    const noPrediction = await pg`select id from game.catalog_achievement
+      where active and rule->>'input' = 'prediction'
+        and sport is not null and sport not in ('football', 'basketball', 'nba', 'american-football')`;
+    expect(noPrediction).toEqual([]);
+    const mixed = await pg`select id from game.catalog_achievement
+      where inactive_reason like 'Importada inativa:%filtro where%' or inactive_reason like 'Importada inativa:%contagem%'`;
+    expect(mixed).toEqual([]);
+    const [lvl] = await pg<
+      { name: string }[]
+    >`select name->>'pt' as name from game.level_def where level = 10`;
+    expect(lvl?.name).toBe('Lenda da arquibancada');
+  });
+
   it('nenhuma tabela tem coluna de compra ou pagamento', async () => {
     const cols = await pg`select table_name, column_name from information_schema.columns
       where table_schema = 'game' and column_name ~ '(purchase|order|payment|price|shop|checkout)'`;
@@ -286,5 +350,78 @@ describe('papéis', () => {
         await pg.unsafe(`DROP OWNED BY "${r.rolname}"; DROP ROLE "${r.rolname}"`);
       }
     }
+  });
+});
+
+describe('sequência de acertos (#1280)', () => {
+  it('5 acertos com um erro no meio: volta a 1 e o Bronze fica', async () => {
+    const key = { tenantId: tenantA, programCountry: 'BR' };
+    const p = await profile(tenantA);
+    const [streak] = (await activeAchievements(db, key)).filter(
+      (a) => a.id === 'football.predictions.hit_streak',
+    );
+    expect(streak?.thresholds[0]).toBe(2);
+    let at = Date.parse('2026-11-01T00:00:00Z');
+    const outcome = async (hit: boolean) => {
+      at += 3_600_000;
+      const mark = new Date(at).toISOString();
+      await db.transaction(async (tx) => {
+        if (!hit) {
+          await breakAchievementStreak(tx, {
+            ...key,
+            profileId: p,
+            achievementIds: [streak!.id],
+            mark,
+            season: '2026',
+          });
+          return;
+        }
+        await applyAchievementProgress(tx, {
+          ...key,
+          profileId: p,
+          ruleVersion: 1,
+          season: '2026',
+          periods: ['2026-11', '2026'],
+          sourceEvent: `prediction:${mark}`,
+          matched: [
+            {
+              ...streak!,
+              progress: {
+                mode: 'streak',
+                advance: (prev) =>
+                  prev.len > 0 && prev.last !== null && mark <= prev.last
+                    ? null
+                    : { len: prev.len + 1, last: mark },
+              },
+            },
+          ],
+        });
+      });
+      const [row] = await pg<{ count: number }[]>`select count from game.achievement_progress
+        where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} and season = 'all'`;
+      return row?.count;
+    };
+    const counts = [];
+    for (const hit of [true, true, false, true, true]) counts.push(await outcome(hit));
+    expect(counts).toEqual([1, 2, 0, 1, 2]);
+    const steps = await pg<{ season: string; step: number }[]>`select season, step from game.step_grant
+      where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} order by 1, 2`;
+    // Bronze aos 2, vitalício e da temporada; voltar a 2 depois do erro não concede de novo
+    expect(steps.map((s) => `${s.season}:${s.step}`)).toEqual(['2026:1', 'all:1']);
+    // erro na temporada seguinte zera a vitalícia e a 2027, mas a 2026 fica como terminou
+    await db.transaction((tx) =>
+      breakAchievementStreak(tx, {
+        ...key,
+        profileId: p,
+        achievementIds: [streak!.id],
+        mark: '2027-01-02T00:00:00.000Z',
+        season: '2027',
+      }),
+    );
+    const seasons = await pg<
+      { season: string; count: number }[]
+    >`select season, count from game.achievement_progress
+      where tenant_id = ${tenantA} and profile_id = ${p} and achievement_id = ${streak!.id} order by 1`;
+    expect(seasons.map((r) => `${r.season}:${r.count}`)).toEqual(['2026:2', 'all:0']);
   });
 });

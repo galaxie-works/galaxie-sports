@@ -154,7 +154,7 @@ export const DEFAULT_MODERATION_LISTS: ModerationListSet = {
       ],
     },
   },
-  allowedDomains: ['galaxie.sports', 'galaxie.works'],
+  allowedDomains: ['galaxiesports.com', 'galaxie.works'],
   betDomains: [
     'bet',
     'bet365.com',

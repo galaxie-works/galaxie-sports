@@ -67,6 +67,14 @@ export const GeoFile = z.strictObject({
   wtw_markets: z.array(CountryCode).default([]),
   /** América Latina e Caribe hispânico, na ordem de prioridade regional; todo país com `ioc`. */
   latam: z.array(CountryCode).default([]),
+  /** Países em destaque na home do Explorar (subconjunto de `markets`). */
+  featured_countries: z.array(CountryCode).default([]),
+  /** Mercados com tabela própria de pacotes da Cosmos (subconjunto de `markets`); o primeiro é o padrão. */
+  package_markets: z.array(CountryCode).default([]),
+  /** Mercados da pesquisa de escalações nos portais (subconjunto de `markets`). */
+  lineup_markets: z.array(CountryCode).default([]),
+  /** Países do perfil do torcedor além dos mercados (ISO 3166-1 alfa-2, fora de `markets`). */
+  fan_extra_countries: z.array(z.string().regex(/^[A-Z]{2}$/, 'ISO2')).default([]),
   confederations: z.array(Confederation).min(1),
 });
 export type GeoFile = z.output<typeof GeoFile>;
@@ -119,5 +127,12 @@ export const AudienceFile = z.strictObject({
   common: AudienceBySport.default({}),
   /** Pontos por mercado (ISO2); substituem os de `common` para a mesma competição. */
   markets: z.record(z.string().regex(/^[A-Z]{2}$/, 'mercado ISO2'), AudienceBySport).default({}),
+  /**
+   * Peso de cada mercado (0 a 1) na prioridade das buscas de vídeos relacionados (services/ai-agents). Mercado
+   * ativo sem peso aqui usa o peso de reserva do agente.
+   */
+  market_weights: z
+    .record(z.string().regex(/^[A-Z]{2}$/, 'mercado ISO2'), z.number().min(0).max(1))
+    .optional(),
 });
 export type AudienceFile = z.output<typeof AudienceFile>;

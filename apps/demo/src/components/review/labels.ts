@@ -1,4 +1,5 @@
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { countryName } from '@/lib/navigation';
 
 /** Só os assuntos que vão ao navegador (nav e review). */
 type T = Pick<Dictionary, 'nav' | 'review'>;
@@ -16,7 +17,5 @@ export const STATE_BADGE = {
 export const sportLabel = (t: T, sport: string) => (t.nav.sports as Record<string, string>)[sport] ?? sport;
 
 /** Nome do país/mercado (`INT` = clássico entre países). */
-export const marketLabel = (t: T, market: string) =>
-  market === 'INT'
-    ? t.review.filters.international
-    : ((t.nav.countries as Record<string, string>)[market] ?? market);
+export const marketLabel = (t: T, locale: string, market: string) =>
+  market === 'INT' ? t.review.filters.international : countryName(t, locale, market);

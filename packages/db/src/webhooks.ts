@@ -39,7 +39,10 @@ export function webhookReactivation(active: boolean) {
 }
 const REACTIVATE = webhookReactivation;
 
-/** Endpoints por tenant (ativos ou não). Acima disso, fale com a Galaxie. */
+/**
+ * Endpoints por tenant (ativos ou não): o padrão da faixa `core_data.webhooks` do `modules.yaml` (#1449). O limite que
+ * vale é o dos direitos do tenant, que o chamador passa em `max`; sem ele, este padrão.
+ */
 export const MAX_WEBHOOKS_PER_TENANT = 5;
 
 /** Tópico e evento das entregas de teste (`x-galaxie-event: webhook.test`); nunca sai de uma mudança real. */
@@ -194,6 +197,7 @@ export async function createTenantWebhook(
   tenantId: string,
   input: TenantWebhookInput,
   secrets: WebhookSecretBox,
+  max = MAX_WEBHOOKS_PER_TENANT,
 ): Promise<{ id: string; secret: string }> {
   if (!secrets.configured) throw new WebhookPortalError('no_kek', 'WEBHOOK_SIGNING_SECRET não definida.');
   return db.transaction(async (tx) => {
@@ -210,8 +214,8 @@ export async function createTenantWebhook(
       .select({ n: sql<number>`count(*)::int` })
       .from(webhookEndpoint)
       .where(eq(webhookEndpoint.tenantId, tenantId));
-    if (Number(count?.n ?? 0) >= MAX_WEBHOOKS_PER_TENANT)
-      throw new WebhookPortalError('limit', `Limite de ${MAX_WEBHOOKS_PER_TENANT} webhooks por tenant.`);
+    if (Number(count?.n ?? 0) >= max)
+      throw new WebhookPortalError('limit', `Limite de ${max} webhooks por tenant.`);
     const secret = generateWebhookSecret();
     // id antes do insert: ele entra como dado autenticado (AAD) na cifra do segredo
     const [gen] = await tx.execute<{ id: string }>(sql`select public.uuid_generate_v7()::text as id`);

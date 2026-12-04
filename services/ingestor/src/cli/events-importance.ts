@@ -10,10 +10,11 @@
  */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { SPORTS } from '@galaxie/contracts/sports';
 import { closeDb, createDb } from '@galaxie/db';
 import { loadFootballCatalog, loadSportCatalog } from '../catalog/catalog-config.js';
 import { syncCompetitionPrestige } from '../catalog/prestige.js';
-import { OTHER_SPORTS } from '../catalog/sport-catalog.js';
+
 import { report } from '../logger.js';
 import { recomputeEventImportance } from '../normalize/importance.js';
 import { runCli } from './job-cli.js';
@@ -62,7 +63,7 @@ await runCli(async () => {
     const prestigeOverride = new Map<string, number>();
     let prestigeChanged = 0;
     if (!values['sem-catalogo']) {
-      const sports = values.esporte ? [values.esporte] : ['football', ...OTHER_SPORTS];
+      const sports = values.esporte ? [values.esporte] : [...SPORTS];
       for (const sport of sports) {
         const entries =
           sport === 'football'

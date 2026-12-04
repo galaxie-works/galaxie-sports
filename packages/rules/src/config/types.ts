@@ -42,6 +42,20 @@ export interface PointsRule {
    * Ausente: o empate vale `draw` mesmo com disputa de pênaltis.
    */
   shootout?: { win: number; loss: number } | undefined;
+  /**
+   * `false` nos esportes sem empate (basquete, vôlei, beisebol): o motor não projeta empate. Ausente: há empate.
+   */
+  draws?: boolean | undefined;
+  /**
+   * Vitória e derrota fora do tempo normal, que valem outros pontos (#1490): prorrogação ou pênaltis do hóquei
+   * (NHL: 2 e 1) e o 3 a 2 do vôlei (2 e 1). O motor conta a vitória com o mínimo e a derrota com o máximo.
+   */
+  overtime?: { win: number; loss: number } | undefined;
+  /**
+   * Bônus máximo por jogo além do resultado (#1490), como o do rúgbi (ponto por tries e derrota por pouco). Os
+   * pontos de um jogo deixam de sair só do placar: o motor usa o teto para saber até onde cada time chega.
+   */
+  bonus?: { win: number; draw: number; loss: number } | undefined;
 }
 
 export interface StandingsRules {
@@ -51,7 +65,15 @@ export interface StandingsRules {
   h2hReapply: boolean;
   /** Pontos disciplinares por cartão para o critério `fair_play` (menor é melhor). */
   fairPlay: { yellow: number; red: number };
+  /**
+   * Como a tabela do fornecedor ordena: pela soma de pontos (padrão) ou pelo aproveitamento (NBA, com times
+   * em números diferentes de jogos). Com aproveitamento, a tabela de antes de um jogo não sai da soma.
+   */
+  order: StandingsOrder;
 }
+
+export const STANDINGS_ORDERS = ['points', 'win_percentage'] as const;
+export type StandingsOrder = (typeof STANDINGS_ORDERS)[number];
 
 export const ZONE_KINDS = [
   'qualification',
@@ -69,6 +91,17 @@ export interface Zone {
   kind: ZoneKind;
   from: number;
   to: number;
+  /**
+   * Vaga por divisão + wildcard (NHL, MLB): os `spots` primeiros de cada divisão da tabela e os `wildcards`
+   * melhores dos demais. A faixa `from`–`to` é a da tabela toda (divisões × spots + wildcards); a divisão de
+   * cada time vem dos grupos de `divisions` da tabela.
+   */
+  division?: ZoneDivision;
+}
+
+export interface ZoneDivision {
+  spots: number;
+  wildcards: number;
 }
 
 export interface LeagueRules {
@@ -160,6 +193,11 @@ export interface StandingsTableRule {
    * falso: só jogos dentro do grupo entram.
    */
   crossGroupMatches: boolean;
+  /**
+   * Grupos de `core.standing` que são as divisões desta tabela (NHL: "Atlantic Division"): os times de cada um
+   * têm de estar todos nela. Usados pelas zonas com `division`.
+   */
+  divisions: RegExp | null;
   /**
    * Times da tabela pelo país do clube (`core.participant.country_code`), sem depender dos grupos do
    * fornecedor: Leagues Cup, uma tabela da MLS (US, CA) e outra da Liga MX (MX), com jogos só entre as duas
