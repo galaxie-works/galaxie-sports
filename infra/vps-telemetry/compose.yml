@@ -749,6 +749,31 @@ services:
     stop_grace_period: 40s
     logging: *logging
 
+  # Site de documentação (repo privada galaxie-sports-docs, épico #1483): docs.galaxiesports.com, todo atrás do login da
+  # plataforma. A imagem sai do workflow Imagem daquela repo (ghcr.io/galaxie-works/galaxie-sports-docs:<sha> e :main), não
+  # do docker.yml daqui: o deploy-gh.sh não troca este serviço (a tag não é a de zeros dos TAG_*). Para atualizar:
+  #   docker compose up -d --pull always docs   (DOCS_IMAGE_TAG no .env fixa um SHA; vazio = main)
+  # Lê DOCS_SSO_SECRET do mesmo .env do site, que assina o passe em /docs-handoff: o segredo não sai da VPS. Sem ele (ou
+  # com menos de 32 caracteres) as docs respondem 503. Healthcheck da imagem: GET /healthz, fora do login.
+  docs:
+    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-docs:${DOCS_IMAGE_TAG:-main}
+    pull_policy: ${PULL_POLICY:-always}
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      DOCS_SSO_SECRET: ${DOCS_SSO_SECRET:-}
+      DOCS_DOMAIN: ${DOCS_DOMAIN:-docs.galaxiesports.com}
+      CONSOLE_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.gsports-docs.rule=Host(`${DOCS_DOMAIN:-docs.galaxiesports.com}`)
+      - traefik.http.routers.gsports-docs.entrypoints=websecure
+      - traefik.http.routers.gsports-docs.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-docs.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-docs.service=gsports-docs
+      - traefik.http.services.gsports-docs.loadbalancer.server.port=3000
+    logging: *logging
+
   # Navegador headless para a leitura da página oficial do plano que só mostra a grade com JavaScript
   # (lineups:pages). Fora do padrão: sobe só com `--profile render`, durante a leitura, e cai depois.
   # Imagem própria (infra/lineup-render): a oficial do Playwright com o pacote npm já instalado, sem npx na partida.
