@@ -67,6 +67,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
+import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
 import {
@@ -375,6 +376,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   }
   const store = options.tenantStore ?? (options.db ? new PgTenantStore(options.db) : undefined);
   const resolveEntitlements = entitlementsResolver(options, prefix, app.log);
+  // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
+  // (competição, evento) respondem 403 COMPETITION_NOT_IN_PLAN fora da cobertura; as listas filtram
+  if (options.db && options.entitlements !== false) {
+    app.decorate('competitionCoverage', competitionCoverageIndex(options.db));
+    app.addHook('preHandler', guardCoverageItem);
+  }
   const authenticator = store
     ? new Authenticator(store, {
         ...(throttle ? { throttle } : {}),

@@ -1026,6 +1026,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       sports: ['football', 'basketball'],
       rateLimitPerMinute: 600,
       dailyRequestQuota: 200000,
+      coverage: { packages: ['sport.nba'], countries: ['AR', 'BR', 'GB-ENG'], competitions: [] },
     },
     key: { ...liveKey, effectiveModules: ['core_data', 'where_to_watch', 'engage'] },
   }),

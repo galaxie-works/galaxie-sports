@@ -33,6 +33,24 @@ Especificação formal: OpenAPI 3.1 gerada a partir dos schemas Zod de `packages
 
 Cada rota declara o módulo exigido (`/mirror` e o catálogo `/v1` exigem `core_data`). Chave sem o módulo → 403 `MODULE_NOT_IN_PLAN`; esporte fora de `sports` no espelho → 403 `MODULE_NOT_IN_PLAN`; país fora de `markets` (rotas por país, como onde assistir) → 403 `MARKET_NOT_IN_PLAN`.
 
+**Cobertura de dados (#1763).** O plano diz *o que* o cliente recebe (módulos, limites); a cobertura diz *de onde* (quais competições). Ela se compõe de pacotes do catálogo (`config/catalog/coverage.yaml`) somados ao plano:
+
+| Plano | Cobertura incluída |
+|---|---|
+| `core_data` | 1 país de liga (todas as ligas e copas nacionais dele) mais as copas continentais de clubes do continente dele |
+| `fan_experience` | 3 países, na mesma regra |
+| `live_intelligence`, `enterprise` | todas as competições |
+
+- **Pacotes** que se compram sozinhos em Planos e módulos: país a mais (`football.country`, um item por país), região (`football.south_america`, `football.europe_top5`, `football.north_central_america`), copas de confederação (`football.uefa`, `football.conmebol`), o futebol inteiro (`football.world`) e um pacote por esporte (`sport.nba`, `sport.basketball`, `sport.formula_1`…). Liga avulsa só por contrato (`billing.tenant_competition_grant`). Valores ficam em Ajustes › Planos e preços, nunca no código.
+- **País de cobertura é o país da liga** (`core.competition.country_code`), não o país do torcedor (`markets`, usado no onde assistir).
+- **Tenant sem cobertura definida** (`api.tenant.coverage` nulo; todo tenant anterior aos pacotes, ou que ainda não escolheu o país) **vê tudo, exatamente como antes**: mesmas respostas, mesma chave de cache. A cobertura passa a valer na primeira escolha de país ou compra de pacote.
+- **Listas filtram sem erro:** `/v1/competitions`, `/v1/events` (e ao vivo), `/v1/countries/{code}/competitions`, `/v1/navigation`, `/v1/teams` e os eventos de time, `/v1/explore/*`, `/v1/search` e os clássicos próximos trazem só o que a cobertura alcança.
+- **Rotas de item fora da cobertura respondem 403 `COMPETITION_NOT_IN_PLAN`:** `/v1/competitions/{id}/…` (por id ou slug) e `/v1/events/{id}/…` (inclusive `.ics`). Competição ou evento inexistente continua 404.
+- **Tempo real:** SSE e webhooks não entregam mudança de competição fora da cobertura (mudança sem competição segue saindo).
+- **`GET /v1/account`** devolve `tenant.coverage`: `null` = todas as competições; senão `{ packages, countries, competitions }`, onde `competitions` são as ligas por contrato (`<esporte>/<slug>`).
+- **Cache:** quem tem cobertura definida ganha a chave de cobertura no `vary` da resposta; quem vê tudo fica na chave de sempre. Na borda, uma mudança de cobertura pode levar até o TTL da cópia (máx. 15 min) para aparecer.
+- **Limites conhecidos:** as contagens por esporte da navegação e do Explorar seguem globais; ficha de time e de atleta não são restritas (são cadastro), só os eventos delas; o confronto direto pode trazer jogos passados de competição fora; hipismo e Olimpíadas ficam fora do recorte.
+
 **Rate limit.** Janela fixa de 60 s por **tenant × rota** (padrão da rota, ex.: `GET /v1/competitions/:id`), com contadores no Valkey (`<prefixo>rl:<tenant>:<rota>`), compartilhados entre instâncias. Headers `x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-reset` (segundos) em toda resposta autenticada; 429 inclui `retry-after`. Se o Valkey cair, o limite é ignorado (*fail-open*) e o evento é registrado em log.
 
 **Locale.** `?locale` (um dos 9 locales: os 8 mercados e `en`; outro valor → 400) tem precedência; senão `Accept-Language` (tag exata, ou só o idioma: `es-*` → `es-AR`, `pt-*` → `pt-BR`, `en-*` → `en`); depois o idioma padrão da chave publicável (o site dela) e, sem ele, o do tenant (`api.tenant.default_locale` e `ops.publishable_key.default_locale`, #1445, migration 0200); por fim `pt-BR`. Trocar o padrão de um tenant vale em até 60 s (cache do autenticador) para respostas novas; o que já está no cache da borda (por chave) sai até o TTL. Na borda, pedido sem `?locale` nem `Accept-Language` compatível fica numa cópia própria (`default`), separada da de quem pediu `pt-BR`. A resposta traz `Content-Language`. **`en`** serve nomes, fases (`stage.name`, "Semi-finals · 1st leg"), stakes, `fan_tags`, rótulos de estatística e textos fixos em inglês; o texto livre da base semântica sai no idioma do clube (gritos: `copy_hints` do `text_locale` do próprio clube, depois `rallying_cries`; fatos com `text_locale`), e o cenário e o resumo de IA (`/v1/events/{id}/context?locale=en`) também são gerados em inglês (inglês americano), como os 8 mercados; o cache é por locale (`vary` no locale e linhas por `(tipo, locale)` em `enrich.event_context`), sem fallback entre idiomas. Textos i18n do banco seguem a cadeia `es-XX → es → en` (`pt-BR → pt → en`); sem correspondência, cai no nome oficial. **Nome de competição não se traduz:** competição nacional sai com o nome no idioma do próprio país em qualquer locale (Copa do Brasil, Premier League, Primera División; país sem idioma mapeado usa o rótulo `en` e, sem ele, o nome do fornecedor), e só as continentais e mundiais seguem a cadeia acima (Copa Sul-Americana em pt-BR, Copa Sudamericana em es) — regra e mapa país → idioma em `packages/geo/src/language.ts`; o apelido continua localizado. Textos livres da base semântica (fatos, mascote, origem de clássico) seguem `es-XX → es → original`, com `text_locale` na resposta ([docs/06 §3.3](06-semantica-e-conteudo.md#33-textos-livres-por-idioma)). **Fuso:** `?tz` aceita qualquer fuso IANA (inválido → 400); instantes saem em ISO 8601 com o offset do fuso (padrão UTC, sufixo `Z`).
@@ -922,7 +940,7 @@ pnpm --filter @galaxie/api webhook replay --id <endpoint> | --deliveries <ids>
 pnpm --filter @galaxie/api webhook seal-secrets   # cifra segredos legados / recifra após rotacionar a KEK
 ```
 
-URL: `https://` (http só para `localhost`, ou com `--allow-http`), sem credenciais, sem IP privado/link-local/reservado. Na entrega, destino cujo DNS resolve para rede privada, loopback ou link-local (metadata) falha a tentativa (`BlockedTargetError`; `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` só em desenvolvimento). Sem `--topics`, o endpoint recebe todos os tópicos do plano; filtros e contrato do tenant valem como no SSE. Endpoint desativado ou tenant suspenso: as entregas pendentes vão para a DLQ sem envio (`endpoint desativado` / `tenant suspenso`).
+URL: `https://` (http só para `localhost`, ou com `--allow-http`), sem credenciais, sem IP privado/link-local/reservado. Na entrega, destino cujo DNS resolve para rede privada, loopback ou link-local (metadata) falha a tentativa (`BlockedTargetError`; `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` só em desenvolvimento). Sem `--topics`, o endpoint recebe todos os tópicos do plano; filtros e contrato do tenant valem como no SSE, inclusive a cobertura de dados: `--competitions` de fora da cobertura é aceito no cadastro, mas nada dele é entregue (§1.1, Cobertura). Endpoint desativado ou tenant suspenso: as entregas pendentes vão para a DLQ sem envio (`endpoint desativado` / `tenant suspenso`).
 
 **Requisição** — `POST` com o corpo `RealtimeChange` (acima) e os headers:
 
@@ -983,6 +1001,7 @@ Formato RFC 9457 (`application/problem+json`):
 | 402 `SUBSCRIPTION_SUSPENDED` | Assinatura suspensa (cobrança ou equipe); `upgrade_url` leva a Planos e módulos |
 | 401 `TENANT_CANCELLED` | Conta cancelada: os dados ficam pelo prazo de guarda, as chaves não autenticam |
 | 403 `MODULE_NOT_IN_PLAN` / `MARKET_NOT_IN_PLAN` | Recurso fora do contrato |
+| 403 `COMPETITION_NOT_IN_PLAN` | Competição (ou evento dela) fora da cobertura de dados do plano e dos pacotes (§1.1, Cobertura); listas não dão erro, só filtram |
 | 403 `ORIGIN_NOT_ALLOWED` | Chave publicável usada de uma origem fora da lista dela (ou sem `Origin`/`Referer`), §1.3 |
 | 403 `PUBLISHABLE_KEY_NOT_ALLOWED` | Chave publicável em rota que ela não alcança (escrita, `/v1/account`, SSE, espelho), §1.3 |
 | 403 `FAN_AGE_RESTRICTED` | O portão de idade recusou a ação (faixa, comprovação ou responsável contra a ficha do país); o motivo vem em `age_gate`, §9 |
