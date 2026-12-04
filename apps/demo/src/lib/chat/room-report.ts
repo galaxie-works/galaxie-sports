@@ -69,8 +69,8 @@ export const PEAK_LEAD_MS = 3 * 60_000;
 export const PEAK_MIN = 3;
 const PEAKS_MAX = 3;
 const REPEAT_MAX = 5;
-/** Marcas que não são motivo (o filtro marcou para a Cosmos; o autor estava em silêncio invisível). */
-const NOT_REASONS = new Set(['suspect', 'muted', 'restored', 'was_shadow']);
+/** Marcas que não são motivo (o filtro marcou para a Cosmos; o autor estava em silêncio invisível; a Cosmos tirou do ar). */
+const NOT_REASONS = new Set(['suspect', 'muted', 'restored', 'was_shadow', 'cosmos_hidden']);
 
 /** Janela deslizante: para cada barrada, quantas vêm nos 2 min seguintes; as maiores, sem se sobrepor. */
 function tensionPeaks(times: number[], plays: readonly ReportPlay[]): TensionPeak[] {

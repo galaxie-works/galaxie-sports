@@ -1,0 +1,331 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import postgres from 'postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  CHAT_VISIBILITY_CHANNEL,
+  closeCase,
+  closeDb,
+  createDb,
+  runMigrations,
+  undoDecision,
+  type Database,
+  type ModerationClocks,
+} from '../src/index.js';
+
+/** Aprovar ou desfazer na fila devolve o que a Cosmos tirou do ar (#1810), no chat e nas Comunidades. */
+
+const adminUrl = process.env.DATABASE_URL;
+if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
+
+const dbName = `galaxie_test_${randomBytes(4).toString('hex')}`;
+const testUrl = (() => {
+  const u = new URL(adminUrl);
+  u.pathname = `/${dbName}`;
+  return u.toString();
+})();
+
+let admin: postgres.Sql;
+let pg: postgres.Sql;
+let db: Database;
+let tenantId: string;
+
+beforeAll(async () => {
+  admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  await admin.unsafe(`CREATE DATABASE ${dbName}`);
+  await runMigrations(testUrl);
+  db = createDb(testUrl, { max: 5 });
+  pg = postgres(testUrl, { max: 2, onnotice: () => {} });
+  const [t] = await pg`insert into api.tenant (slug, name, plan, modules)
+    values ('devolver-a', 'devolver-a', 'enterprise', ${['chat', 'communities']}) returning id`;
+  tenantId = t!.id as string;
+}, 60_000);
+
+afterAll(async () => {
+  await pg?.end();
+  if (db) await closeDb(db);
+  await admin.unsafe(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  await admin.end();
+});
+
+let seq = 0;
+async function profile(): Promise<string> {
+  seq += 1;
+  const [acc] = await pg`insert into fan.account (tenant_id, external_account_id)
+    values (${tenantId}, ${`acc_${seq}`}) returning id`;
+  const [prof] = await pg`insert into fan.profile
+      (tenant_id, account_id, external_profile_id, nickname, age_band, country, locale)
+    values (${tenantId}, ${acc!.id}, ${`prof_${seq}`}, ${`Torcedor${seq}`}, '18plus', 'BR', 'pt-BR') returning id`;
+  return prof!.id as string;
+}
+
+const day = 24 * 3600_000;
+const later = new Date(Date.now() + 365 * day);
+const clocks = (at = Date.now()): ModerationClocks => ({
+  contentPurgeAt: new Date(at + 30 * day),
+  decisionPurgeAt: new Date(at + 365 * day),
+});
+const mod = { id: 'user:mod', kind: 'person' as const };
+
+async function room(): Promise<{ id: string; eventId: string }> {
+  const eventId = randomUUID();
+  const [r] =
+    await pg`insert into chat.room (tenant_id, event_id) values (${tenantId}, ${eventId}) returning id`;
+  return { id: r!.id as string, eventId };
+}
+
+async function message(roomId: string, author: string, visibility: string, flags: string[]): Promise<string> {
+  const [m] =
+    await pg`insert into chat.message (tenant_id, room_id, profile_id, body, visibility, flags, purge_at)
+    values (${tenantId}, ${roomId}, ${author}, 'oi', ${visibility}, ${flags}, ${later}) returning id`;
+  return m!.id as string;
+}
+
+async function post(author: string, visibility: string, flags: string[], moderatedBy: string | null) {
+  const [c] = await pg`insert into community.community (tenant_id, anchor_type, anchor_id)
+    values (${tenantId}, 'sport', ${`esporte-${randomUUID()}`}) returning id`;
+  const [p] = await pg`insert into community.post
+      (tenant_id, community_id, author, profile_id, body, visibility, flags, moderated_by, purge_at)
+    values (${tenantId}, ${c!.id}, 'member', ${author}, 'texto', ${visibility}, ${flags}, ${moderatedBy}, ${later})
+    returning id, community_id`;
+  return { id: p!.id as string, communityId: p!.community_id as string };
+}
+
+async function comment(postId: string, author: string, moderatedBy: string | null): Promise<string> {
+  const [c] = await pg`insert into community.comment
+      (tenant_id, post_id, profile_id, body, visibility, moderated_by, purge_at)
+    values (${tenantId}, ${postId}, ${author}, 'comentário', 'hidden', ${moderatedBy}, ${later}) returning id`;
+  return c!.id as string;
+}
+
+/** Caso da Cosmos: aberto (vai à fila) ou já fechado por ela (age sozinha, pode ser desfeito). */
+async function cosmosCase(input: {
+  module: 'chat' | 'communities';
+  targetType: string;
+  targetId: string;
+  author: string;
+  open: boolean;
+}): Promise<string> {
+  const [c] = await pg`insert into engage.moderation_case
+      (tenant_id, source, target_type, target_id, target_profile_id, module, severity, status,
+       resolved_at, resolved_by, detail, hidden_at)
+    values (${tenantId}, 'cosmos', ${input.targetType}, ${input.targetId}, ${input.author}, ${input.module}, 60,
+            ${input.open ? 'open' : 'resolved'}, ${input.open ? null : new Date()}, ${input.open ? null : 'cosmos'},
+            ${pg.json({ cosmos: { category: 'insult' } })}, now())
+    returning id`;
+  return c!.id as string;
+}
+
+const chatRow = async (id: string) =>
+  (await pg`select visibility, flags from chat.message where id = ${id}`)[0] as {
+    visibility: string;
+    flags: string[];
+  };
+const contentRow = async (table: 'post' | 'comment', id: string) =>
+  (
+    await pg.unsafe<{ visibility: string; flags: string[]; moderated_by: string | null }[]>(
+      `select visibility, flags, moderated_by from community.${table} where id = $1`,
+      [id],
+    )
+  )[0];
+
+describe('aprovar ou desfazer devolve o que a Cosmos tirou do ar (#1810)', () => {
+  it('chat: aprovar devolve a mensagem pública e avisa a sala aberta', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'hidden', ['cosmos_hidden']);
+    const caseId = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: true,
+    });
+
+    const heard: string[] = [];
+    const sub = await pg.listen(CHAT_VISIBILITY_CHANNEL, (payload) => heard.push(payload));
+    try {
+      const ok = await closeCase(db, {
+        tenantId,
+        caseId,
+        status: 'dismissed',
+        actor: mod,
+        reason: 'queue.approve',
+        note: null,
+        clocks: clocks(),
+      });
+      expect(ok).toBe(true);
+      await expect.poll(() => heard.length).toBe(1);
+    } finally {
+      await sub.unlisten();
+    }
+    const row = await chatRow(id);
+    expect(row.visibility).toBe('public');
+    // devolvida pela equipe: a decisão atrasada da Cosmos não esconde de novo
+    expect(row.flags).toEqual(['restored']);
+    const notice = JSON.parse(heard[0]!) as Record<string, unknown>;
+    expect(notice).toMatchObject({ t: tenantId, r: r.id, f: r.eventId, m: id, h: false });
+    const [audit] = await pg`select rules from engage.moderation_audit
+      where case_id = ${caseId} and action = 'case.dismiss'`;
+    expect(audit!.rules).toEqual({ restored: true });
+  });
+
+  it('chat: desfazer devolve em silêncio invisível o que estava assim, sem aviso à sala', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'hidden', ['suspect', 'was_shadow', 'cosmos_hidden']);
+    const caseId = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: false,
+    });
+
+    const heard: string[] = [];
+    const sub = await pg.listen(CHAT_VISIBILITY_CHANNEL, (payload) => heard.push(payload));
+    try {
+      const out = await undoDecision(db, { tenantId, caseId, actor: mod, note: null, clocks: clocks() });
+      expect(out).toEqual({ ok: true, revoked: 0 });
+      // dá tempo do aviso chegar, se tivesse saído
+      await pg`select pg_sleep(0.2)`;
+    } finally {
+      await sub.unlisten();
+    }
+    expect(heard).toEqual([]);
+    const row = await chatRow(id);
+    expect(row.visibility).toBe('shadow');
+    expect(row.flags).toEqual(['suspect', 'restored']);
+  });
+
+  it('chat: o que a equipe tirou à mão e o que está sob guarda legal não voltam', async () => {
+    const author = await profile();
+    const r = await room();
+    const byStaff = await message(r.id, author, 'hidden', []);
+    const held = await message(r.id, author, 'hidden', ['cosmos_hidden']);
+    await pg`update chat.message set legal_hold_until = now() + interval '30 days' where id = ${held}`;
+    for (const id of [byStaff, held]) {
+      const caseId = await cosmosCase({
+        module: 'chat',
+        targetType: 'message',
+        targetId: id,
+        author,
+        open: true,
+      });
+      await closeCase(db, {
+        tenantId,
+        caseId,
+        status: 'dismissed',
+        actor: mod,
+        reason: 'queue.approve',
+        note: null,
+        clocks: clocks(),
+      });
+    }
+    expect((await chatRow(byStaff)).visibility).toBe('hidden');
+    expect((await chatRow(held)).visibility).toBe('hidden');
+  });
+
+  it('chat: remover (resolver) não devolve', async () => {
+    const author = await profile();
+    const r = await room();
+    const id = await message(r.id, author, 'hidden', ['cosmos_hidden']);
+    const caseId = await cosmosCase({
+      module: 'chat',
+      targetType: 'message',
+      targetId: id,
+      author,
+      open: true,
+    });
+    await closeCase(db, {
+      tenantId,
+      caseId,
+      status: 'resolved',
+      actor: mod,
+      reason: 'queue.remove',
+      note: null,
+      clocks: clocks(),
+      hide: true,
+    });
+    expect(await chatRow(id)).toEqual({ visibility: 'hidden', flags: ['cosmos_hidden'] });
+  });
+
+  it('Comunidades: aprovar devolve o post, e desfazer devolve o comentário, como decisão da equipe', async () => {
+    const author = await profile();
+    const p = await post(author, 'hidden', ['was_shadow'], 'cosmos');
+    const postCase = await cosmosCase({
+      module: 'communities',
+      targetType: 'post',
+      targetId: p.id,
+      author,
+      open: true,
+    });
+    expect(
+      await closeCase(db, {
+        tenantId,
+        caseId: postCase,
+        status: 'dismissed',
+        actor: mod,
+        reason: 'queue.approve',
+        note: null,
+        clocks: clocks(),
+      }),
+    ).toBe(true);
+    expect(await contentRow('post', p.id)).toEqual({
+      visibility: 'shadow',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
+
+    const c = await comment(p.id, author, 'cosmos');
+    const commentCase = await cosmosCase({
+      module: 'communities',
+      targetType: 'comment',
+      // o id do caso pode vir em maiúsculas
+      targetId: c.toUpperCase(),
+      author,
+      open: false,
+    });
+    const out = await undoDecision(db, {
+      tenantId,
+      caseId: commentCase,
+      actor: mod,
+      note: null,
+      clocks: clocks(),
+    });
+    expect(out.ok).toBe(true);
+    expect(await contentRow('comment', c)).toEqual({
+      visibility: 'public',
+      flags: [],
+      moderated_by: 'user:mod',
+    });
+    const [audit] =
+      await pg`select rules from engage.moderation_audit where case_id = ${commentCase} and action = 'undo'`;
+    expect(audit!.rules).toMatchObject({ restored: true });
+  });
+
+  it('Comunidades: o que a equipe tirou do ar não volta pela fila', async () => {
+    const author = await profile();
+    const p = await post(author, 'hidden', [], 'user:outra');
+    const caseId = await cosmosCase({
+      module: 'communities',
+      targetType: 'post',
+      targetId: p.id,
+      author,
+      open: true,
+    });
+    await closeCase(db, {
+      tenantId,
+      caseId,
+      status: 'dismissed',
+      actor: mod,
+      reason: 'queue.approve',
+      note: null,
+      clocks: clocks(),
+    });
+    expect(await contentRow('post', p.id)).toEqual({
+      visibility: 'hidden',
+      flags: [],
+      moderated_by: 'user:outra',
+    });
+  });
+});
