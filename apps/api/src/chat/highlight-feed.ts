@@ -44,7 +44,14 @@ export interface ChatHighlightFeedOptions {
   /** Ouve o canal do Postgres. Padrão true. */
   listen?: boolean;
   logger?: { warn(obj: object, msg?: string): void };
+  /** Leitura da lista da sala (padrão: o banco); os testes trocam. */
+  read?: (tenantId: string, fixtureId: string) => Promise<ChatHighlight[]>;
+  /** Espera antes de tentar de novo a leitura que falhou (cresce a cada tentativa). Padrão 2 s. */
+  retryMs?: number;
 }
+
+/** Tentativas da releitura que falhou antes de desistir (a próxima mudança ou reconexão acerta a sala). */
+const RETRIES = 5;
 
 export class ChatHighlightFeed {
   private unlisten: (() => Promise<void>) | undefined;
@@ -59,6 +66,7 @@ export class ChatHighlightFeed {
    * conecta logo depois de uma mudança não recebe a lista de antes dela.
    */
   private readonly snapshots = new Map<string, { at: number; value: Promise<ChatHighlight[]> }>();
+  private readonly retries = new Set<NodeJS.Timeout>();
 
   constructor(private readonly options: ChatHighlightFeedOptions) {}
 
@@ -74,7 +82,7 @@ export class ChatHighlightFeed {
     const key = highlightRoomKey(tenantId, fixtureId);
     const hit = this.snapshots.get(key);
     if (hit && Date.now() - hit.at < SNAPSHOT_MS) return hit.value;
-    const value = roomHighlights(this.options.db, tenantId, fixtureId);
+    const value = this.read(tenantId, fixtureId);
     this.remember(key, value);
     return value;
   }
@@ -88,19 +96,35 @@ export class ChatHighlightFeed {
     });
   }
 
+  private read(tenantId: string, fixtureId: string): Promise<ChatHighlight[]> {
+    return this.options.read
+      ? this.options.read(tenantId, fixtureId)
+      : roomHighlights(this.options.db, tenantId, fixtureId);
+  }
+
   /** Relê a lista da sala e entrega às conexões desta instância. */
-  handle(n: ChatHighlightNotice): Promise<void> {
+  handle(n: ChatHighlightNotice, attempt = 0): Promise<void> {
     const key = highlightRoomKey(n.tenantId, n.fixtureId);
     // o retrato de antes da mudança sai já: quem abre a sala agora relê o banco
     this.snapshots.delete(key);
     const run = (this.chains.get(key) ?? Promise.resolve()).then(async () => {
       try {
-        const highlights = await roomHighlights(this.options.db, n.tenantId, n.fixtureId);
+        const highlights = await this.read(n.tenantId, n.fixtureId);
         this.remember(key, Promise.resolve(highlights));
         this.options.hub.deliverLocal(key, { highlights });
       } catch (err) {
-        // fora do ar: o torcedor vê a mudança ao reler a sala
+        // o stream conectado não relê a sala: tenta de novo, com espera crescente, até o banco voltar
         this.warn(err, 'chat: destaque do anfitrião não saiu no stream');
+        if (this.stopped || attempt + 1 >= RETRIES) return;
+        const timer = setTimeout(
+          () => {
+            this.retries.delete(timer);
+            if (!this.stopped) void this.handle(n, attempt + 1);
+          },
+          (this.options.retryMs ?? 2_000) * (attempt + 1),
+        );
+        timer.unref();
+        this.retries.add(timer);
       }
     });
     this.chains.set(key, run);
@@ -136,6 +160,8 @@ export class ChatHighlightFeed {
   async stop(): Promise<void> {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
+    for (const t of this.retries) clearTimeout(t);
+    this.retries.clear();
     this.timer = undefined;
     await this.unlisten?.().catch(() => {});
     this.unlisten = undefined;
