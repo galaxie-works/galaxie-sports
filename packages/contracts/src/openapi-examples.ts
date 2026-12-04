@@ -10,6 +10,7 @@ import { ChatFeed } from './chat.js';
 import { list, page } from './common.js';
 import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
 import { EventOdds, EventPredictions } from './markets.js';
+import { FanCollections } from './game.js';
 import { CountryCompetitions, CountryDetail } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
@@ -1239,6 +1240,38 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         },
       },
     ],
+  }),
+  'GET /v1/fans/me/collections': ex(FanCollections, {
+    data: {
+      program_country: 'BR',
+      collections: [
+        {
+          collection_id: 'football.comebacks',
+          sport: 'football',
+          name: { pt: 'Viradas', es: 'Remontadas', en: 'Comebacks' },
+          description: {
+            pt: 'Dois gols atrás, três gols atrás, decisão nos pênaltis: quem não desiste merece uma Carta.',
+            es: 'Dos goles abajo, tres goles abajo, definición por penales: quien no se rinde merece una Carta.',
+            en: 'Two down, three down, settled on penalties: those who never give up earn a Card.',
+          },
+          unlock: { kind: 'title', id: 'title.never_give_up' },
+          cards_total: 3,
+          cards_owned: 2,
+          completable: true,
+          completed_at: null,
+          cards: [
+            {
+              card_key: 'football.moments.comeback_three.1',
+              rarity: 'legendary',
+              owned: false,
+              available: true,
+            },
+            { card_key: 'football.moments.comeback_two.1', rarity: 'historic', owned: true, available: true },
+            { card_key: 'football.results.penalties_win.1', rarity: 'rare', owned: true, available: true },
+          ],
+        },
+      ],
+    },
   }),
 };
 
