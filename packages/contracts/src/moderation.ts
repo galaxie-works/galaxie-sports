@@ -25,6 +25,7 @@ export const MODERATION_REPORT_REASONS = [
   'betting',
   'personal_data',
   'other',
+  'underage',
 ] as const;
 export const MODERATION_MODULES = ['chat', 'communities', 'gamification', 'shopping', 'profile'] as const;
 

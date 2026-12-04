@@ -58,6 +58,21 @@ const HttpsUrl = z
   .refine((s) => s.startsWith('https://'), 'só https')
   .meta({ description: 'Avatar em https.' });
 
+/** Fuso IANA que o runtime conhece (o banco confere o formato; `UTC` vale). */
+const FanTimeZone = z
+  .string()
+  .max(64)
+  .regex(/^[A-Za-z]+(\/[A-Za-z0-9_+-]+){0,2}$/)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'fuso IANA desconhecido')
+  .meta({ example: 'America/Sao_Paulo' });
+
 /** Corpo de `POST /v1/fans/tokens`. Estrito: campo desconhecido é 400. */
 export const FanTokenBody = z
   .strictObject({
@@ -124,6 +139,15 @@ export const FanTokenBody = z
       description: '`store_app` = app de loja (Apple ou Google), onde bloquear torcedor é obrigatório.',
     }),
     favoriteTeamId: z.uuid().optional().meta({ description: 'Time do coração (id do Galaxie).' }),
+    favoritePersonId: z
+      .uuid()
+      .optional()
+      .meta({ description: 'Piloto ou lutador do coração (id do Galaxie do participante).' }),
+    timeZone: FanTimeZone.optional().meta({
+      description:
+        'Fuso IANA do torcedor (ex.: `America/Mexico_City`). Sem ele, a hora local e o dia da semana das Conquistas ' +
+        'usam o fuso do programa do país; com ele, o do torcedor (aproximação: o fuso de agora vale para jogos antigos).',
+    }),
   })
   .meta({ id: 'FanTokenBody' });
 export type FanTokenBody = z.infer<typeof FanTokenBody>;
@@ -184,9 +208,23 @@ export const FanMe = z
           'O que falta para o Perfil usar os recursos sociais no país dele: `blocked`, `needs_guardian`, ' +
           '`needs_verification`, `read_only` ou `can_write`.',
       }),
+      age_proof_due_at: z.iso
+        .datetime()
+        .nullable()
+        .meta({
+          description:
+            'A equipe pediu comprovação de idade depois de uma denúncia (#1376): até esta data a conta segue igual; ' +
+            'sem comprovação (estimativa ou documento) feita depois do pedido, a faixa congela como de menor. ' +
+            'null = nada pedido, ou já comprovado.',
+        }),
       country: z.string(),
       locale: z.string(),
       favorite_team_id: z.uuid().nullable(),
+      favorite_person_id: z.uuid().nullable().meta({ description: 'Piloto ou lutador do coração (#1286).' }),
+      time_zone: z
+        .string()
+        .nullable()
+        .meta({ description: 'Fuso IANA do torcedor; null usa o do programa.' }),
       visibility: FanVisibilityBody,
       minor_protections: z
         .array(
@@ -202,7 +240,9 @@ export const FanMe = z
             'Proteções do padrão para menores de 18 (#1107), com o texto no idioma do torcedor; vazio para adulto.',
         }),
       capabilities: z.array(z.enum(['read', 'predict', 'write', 'redeem'])).meta({
-        description: 'O que a faixa permite, para o widget esconder o que o Perfil não pode usar.',
+        description:
+          'O que a faixa permite, para o widget esconder o que o Perfil não pode usar. `redeem` é **obsoleto** (#1632): ' +
+          'o resgate de Saldo saiu do produto e a API não devolve mais esse valor.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
     }),
@@ -210,13 +250,22 @@ export const FanMe = z
   .meta({ id: 'FanMe' });
 export type FanMe = z.infer<typeof FanMe>;
 
-/** Corpo de `PATCH /v1/fans/me`: o torcedor muda só a visibilidade e o time do coração. */
+/** Corpo de `PATCH /v1/fans/me`: o torcedor muda a visibilidade, o time e o piloto ou lutador do coração e o fuso. */
 export const FanMePatchBody = z
   .strictObject({
     favoriteTeamId: z.uuid().nullable().optional(),
+    favoritePersonId: z.uuid().nullable().optional(),
+    timeZone: FanTimeZone.nullable().optional(),
     visibility: FanVisibilityBody.optional(),
   })
-  .refine((b) => b.favoriteTeamId !== undefined || b.visibility !== undefined, 'nada para mudar')
+  .refine(
+    (b) =>
+      b.favoriteTeamId !== undefined ||
+      b.favoritePersonId !== undefined ||
+      b.timeZone !== undefined ||
+      b.visibility !== undefined,
+    'nada para mudar',
+  )
   .meta({ id: 'FanMePatchBody' });
 export type FanMePatchBody = z.infer<typeof FanMePatchBody>;
 
@@ -229,7 +278,11 @@ export const FanWallet = z
           .string()
           .meta({ description: 'País do programa (Pontos e Ranking são por cliente e país).' }),
         points: z.number().int().meta({ description: 'Pontos: só sobem; definem Nível e Ranking.' }),
-        balance: z.number().int().meta({ description: 'Saldo: o que se pode gastar no resgate (só 18+).' }),
+        balance: z.number().int().meta({
+          deprecated: true,
+          description:
+            '**Obsoleto** (#1632): o resgate saiu do produto e o Saldo só repete os Pontos. Use `points`; o campo sai numa versão futura.',
+        }),
         level: z
           .object({
             level: z.number().int().positive(),
@@ -276,9 +329,15 @@ export const FanLedger = z
         id: z.uuid(),
         reason: z.enum(FAN_LEDGER_REASONS),
         points_delta: z.number().int(),
-        balance_delta: z.number().int(),
+        balance_delta: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_delta`; use ele.',
+        }),
         points_after: z.number().int(),
-        balance_after: z.number().int(),
+        balance_after: z.number().int().meta({
+          deprecated: true,
+          description: '**Obsoleto** (#1632): acompanha `points_after`; use ele.',
+        }),
         reverts_id: z.uuid().nullable(),
         note: z.string().nullable(),
         created_at: z.string().meta({ description: 'ISO 8601.' }),
@@ -368,8 +427,336 @@ export const AgeVerificationLatest = z
   .meta({ id: 'AgeVerificationLatest' });
 export type AgeVerificationLatest = z.infer<typeof AgeVerificationLatest>;
 
+/** Recursos que o responsável autoriza um a um no fluxo da Galaxie (#1108). */
+export const GUARDIAN_FEATURES = ['read', 'predict', 'earnPoints', 'ranking'] as const;
+export const GUARDIAN_REQUEST_STATUSES = ['pending', 'granted', 'denied', 'expired'] as const;
+
+/** `POST /v1/fans/me/guardian-consent` (#1108): o adolescente pede a autorização do responsável. */
+export const GuardianConsentRequestBody = z
+  .strictObject({
+    guardianEmail: z.string().trim().min(6).max(254).meta({
+      description: 'E-mail do responsável legal. Nunca é gravado em claro.',
+      example: 'mae@exemplo.com',
+    }),
+    minorVoice: z
+      .strictObject({
+        wants: z.enum(['yes', 'unsure']).meta({ description: 'O adolescente quer participar.' }),
+        note: z.string().trim().max(500).nullable().optional(),
+      })
+      .optional()
+      .meta({
+        description:
+          'O que o adolescente diz, com as próprias palavras. Obrigatório onde a ficha do país pede para ouvir o ' +
+          'menor (Colômbia e demais da América Latina); fica só na prova.',
+      }),
+  })
+  .meta({ id: 'GuardianConsentRequestBody' });
+export type GuardianConsentRequestBody = z.infer<typeof GuardianConsentRequestBody>;
+
+const GuardianRequestItem = z.object({
+  request_id: z.uuid(),
+  status: z.enum(GUARDIAN_REQUEST_STATUSES).meta({
+    description:
+      '`pending` até o responsável decidir; `granted` = autorizado; `denied` = negado (novo pedido só depois de ' +
+      '30 dias); `expired` = o link venceu (7 dias) ou foi trocado por um pedido mais novo.',
+  }),
+  expires_at: z.iso.datetime(),
+  decided_at: z.iso.datetime().nullable(),
+  created_at: z.iso.datetime(),
+});
+
+export const GuardianConsentRequestResponse = z
+  .object({ data: GuardianRequestItem })
+  .meta({ id: 'GuardianConsentRequestResponse' });
+export type GuardianConsentRequestResponse = z.infer<typeof GuardianConsentRequestResponse>;
+
+export const GuardianConsentLatest = z
+  .object({ data: GuardianRequestItem.nullable() })
+  .meta({ id: 'GuardianConsentLatest' });
+export type GuardianConsentLatest = z.infer<typeof GuardianConsentLatest>;
+
+const GuardianToken = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/)
+  .meta({
+    description: 'Segredo do link enviado ao responsável (vai no fragmento da URL, nunca no caminho).',
+  });
+
+/** `POST /v1/guardian-consent/view` (#1108): a página do responsável lê o pedido. */
+export const GuardianConsentViewBody = z
+  .strictObject({ token: GuardianToken })
+  .meta({ id: 'GuardianConsentViewBody' });
+export type GuardianConsentViewBody = z.infer<typeof GuardianConsentViewBody>;
+
+export const GuardianConsentView = z
+  .object({
+    data: z.object({
+      client: z.string().meta({ description: 'Nome do cliente que pede.' }),
+      country: z.string().length(2),
+      locale: z.string(),
+      method: z.enum(['self_declared', 'estimated']).meta({
+        description:
+          'Como o responsável confirma a maioridade: declaração, ou estimativa facial onde a ficha do país pede.',
+      }),
+      verification: z.enum(['not_needed', 'required', 'done', 'unavailable']).meta({
+        description:
+          'Estimativa de idade do responsável onde `method` é `estimated`: `required` (falta fazer), `done` ' +
+          '(aprovada, já pode autorizar), `unavailable` (o cliente não tem o módulo `age_verification` ou o ' +
+          'provedor não está configurado: só dá para negar). `not_needed` onde basta a declaração.',
+      }),
+      features: z.array(z.enum(GUARDIAN_FEATURES)),
+      text_version: z.string(),
+      expires_at: z.iso.datetime(),
+      status: z.enum(['pending', 'granted']).meta({
+        description:
+          '`pending`: falta decidir. `granted`: o responsável já autorizou e a autorização vale; o mesmo link ' +
+          'serve para revogar (#1112), sem prazo.',
+      }),
+      granted: z
+        .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
+        .nullable()
+        .meta({ description: 'A autorização em vigor, quando `status` é `granted`.' }),
+    }),
+  })
+  .meta({ id: 'GuardianConsentView' });
+export type GuardianConsentView = z.infer<typeof GuardianConsentView>;
+
+/** `POST /v1/guardian-consent/verify` (#1108): abre a estimativa de idade do responsável. */
+export const GuardianConsentVerifyBody = z
+  .strictObject({
+    token: GuardianToken,
+    consent: AgeVerificationStartBody.shape.consent.meta({
+      description:
+        'Consentimento biométrico do responsável, colhido pela página antes de abrir a estimativa.',
+    }),
+  })
+  .meta({ id: 'GuardianConsentVerifyBody' });
+export type GuardianConsentVerifyBody = z.infer<typeof GuardianConsentVerifyBody>;
+
+export const GuardianConsentVerifyStart = z
+  .object({
+    data: z.object({
+      url: z.url().meta({ description: 'Tela do provedor; ao terminar, o responsável volta à página.' }),
+      expires_at: z.iso.datetime(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentVerifyStart' });
+export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
+
+/** `POST /v1/guardian-consent/revoke` (#1112): o responsável revoga, pelo link do e-mail. */
+export const GuardianConsentRevokeBody = z
+  .strictObject({ token: GuardianToken })
+  .meta({ id: 'GuardianConsentRevokeBody' });
+export type GuardianConsentRevokeBody = z.infer<typeof GuardianConsentRevokeBody>;
+
+export const GuardianConsentRevoked = z
+  .object({ data: z.object({ revoked: z.literal(true), revoked_at: z.iso.datetime() }) })
+  .meta({ id: 'GuardianConsentRevoked' });
+export type GuardianConsentRevoked = z.infer<typeof GuardianConsentRevoked>;
+
+/** `GET /v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent` (#1112): a prova, para o cliente. */
+export const GuardianConsentProof = z
+  .object({
+    data: z.object({
+      consents: z.array(
+        z.object({
+          consent_id: z.uuid(),
+          request_id: z.uuid(),
+          country: z.string().length(2),
+          locale: z.string(),
+          text_version: z.string().meta({ description: 'Versão do texto que o responsável leu.' }),
+          features: z.array(z.enum(GUARDIAN_FEATURES)),
+          method: z.enum(['self_declared', 'estimated']).meta({
+            description:
+              'Como a maioridade do responsável foi confirmada: declaração ou estimativa de idade.',
+          }),
+          method_provider: z.string().nullable(),
+          age_confirmed_at: z.iso.datetime().nullable().meta({
+            description:
+              'Quando a estimativa aprovou a maioridade do responsável (só onde `method` é `estimated`).',
+          }),
+          minor_voice: z
+            .object({ wants: z.enum(['yes', 'unsure']), note: z.string().nullable() })
+            .nullable()
+            .meta({ description: 'O que o adolescente disse, onde a ficha do país pede para ouvi-lo.' }),
+          requested_at: z.iso.datetime(),
+          granted_at: z.iso.datetime(),
+          revoked: z.object({ at: z.iso.datetime(), by: z.enum(['guardian', 'client', 'fan']) }).nullable(),
+          active: z.boolean().meta({
+            description:
+              'Se é a autorização em vigor no Perfil. Revogada, substituída ou derrubada pela troca de país: `false`.',
+          }),
+        }),
+      ),
+      denials: z.array(
+        z.object({
+          request_id: z.uuid(),
+          country: z.string().length(2),
+          requested_at: z.iso.datetime(),
+          decided_at: z.iso.datetime().nullable(),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: 'GuardianConsentProof' });
+export type GuardianConsentProof = z.infer<typeof GuardianConsentProof>;
+
+/** `POST /v1/guardian-consent/decide` (#1108): o responsável autoriza ou nega. */
+export const GuardianConsentDecideBody = z
+  .strictObject({
+    token: GuardianToken,
+    decision: z.enum(['grant', 'deny']),
+    features: z.array(z.enum(GUARDIAN_FEATURES)).max(GUARDIAN_FEATURES.length).default([]),
+    declaration: z
+      .strictObject({ legalGuardian: z.boolean(), adult: z.boolean() })
+      .default({ legalGuardian: false, adult: false })
+      .meta({
+        description: 'Declara ser o responsável legal e maior de idade (obrigatório para autorizar).',
+      }),
+    textVersion: z.string().trim().min(1).max(64),
+  })
+  .meta({ id: 'GuardianConsentDecideBody' });
+export type GuardianConsentDecideBody = z.infer<typeof GuardianConsentDecideBody>;
+
+export const GuardianConsentDecision = z
+  .object({ data: z.object({ decision: z.enum(['granted', 'denied']) }) })
+  .meta({ id: 'GuardianConsentDecision' });
+export type GuardianConsentDecision = z.infer<typeof GuardianConsentDecision>;
+
 /** Paths da identidade do torcedor para o documento OpenAPI. */
 export const fanPaths: ZodOpenApiPathsObject = {
+  '/v1/fans/me/guardian-consent': {
+    post: {
+      summary: 'Pede a autorização do responsável',
+      description:
+        'Fluxo hospedado da Galaxie (#1108), para quem não tem o próprio. O adolescente informa o e-mail do ' +
+        'responsável; a Galaxie manda um link de uso único (7 dias) e guarda só um HMAC do e-mail. Quem tem fluxo ' +
+        'próprio continua mandando `guardian.status` no token. Um pedido aberto por Perfil: o novo invalida o ' +
+        'anterior.',
+      tags: [TAG],
+      security: fanAuth,
+      requestBody: { content: json(GuardianConsentRequestBody) },
+      responses: {
+        '201': {
+          description: 'Pedido aberto e e-mail enviado',
+          content: json(GuardianConsentRequestResponse),
+        },
+        '400': problem('Campo inválido, e-mail inválido ou falta a manifestação do menor (INVALID_PARAMS)'),
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+        '403': problem('A faixa não precisa ou não pode pedir autorização (FAN_AGE_RESTRICTED)'),
+        '409': problem('Já autorizado, ou negado há menos de 30 dias (CONFLICT)'),
+        '429': problem('Limite de pedidos do Perfil, do contato ou do cliente (RATE_LIMITED)'),
+        '503': problem('E-mail ou chave do contato não configurados (DEGRADED)'),
+      },
+    },
+    get: {
+      summary: 'Último pedido de autorização do torcedor',
+      tags: [TAG],
+      security: fanAuth,
+      responses: {
+        '200': { description: 'OK (`data` null sem pedido)', content: json(GuardianConsentLatest) },
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+      },
+    },
+    delete: {
+      summary: 'O torcedor revoga a autorização do responsável',
+      description:
+        'Revoga a autorização dada pelo fluxo da Galaxie (#1112). Só tira acesso: o Perfil volta a pedir a ' +
+        'autorização onde a ficha do país exige. A revogação fica registrada como prova.',
+      tags: [TAG],
+      security: fanAuth,
+      responses: {
+        '200': { description: 'Revogada', content: json(GuardianConsentRevoked) },
+        '401': problem('Token ausente, inválido ou vencido (INVALID_KEY)'),
+        '404': problem('Sem autorização da Galaxie em vigor (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/view': {
+    post: {
+      summary: 'Página do responsável: lê o pedido',
+      description:
+        'Sem chave: o segredo do link é a autorização. Link desconhecido, usado ou vencido dá 404, sem dizer qual.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentViewBody) },
+      responses: {
+        '200': { description: 'OK', content: json(GuardianConsentView) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/verify': {
+    post: {
+      summary: 'Página do responsável: abre a estimativa de idade',
+      description:
+        'Onde a ficha do país pede estimativa de idade do responsável (Brasil). Cobrada do cliente no módulo ' +
+        '`age_verification`, como as outras verificações; até 3 por pedido. A decisão chega pelo webhook do ' +
+        'provedor e libera a autorização no mesmo link. Nada de imagem ou documento fica guardado.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentVerifyBody) },
+      responses: {
+        '201': { description: 'Estimativa aberta', content: json(GuardianConsentVerifyStart) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '403': problem('Cliente sem o módulo `age_verification` (MODULE_NOT_IN_PLAN)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '409': problem('Este pedido não precisa de estimativa, ou ela já foi aprovada (CONFLICT)'),
+        '429': problem('Limite por IP ou de estimativas do pedido (RATE_LIMITED)'),
+        '503': problem('Provedor não configurado ou fora do ar (DEGRADED)'),
+      },
+    },
+  },
+  '/v1/fans/{externalAccountId}/profiles/{externalProfileId}/guardian-consent': {
+    get: {
+      summary: 'Prova da autorização do responsável (servidor do cliente)',
+      description:
+        'Chave secreta. As autorizações dadas pelo fluxo da Galaxie (#1108) com a versão do texto, os recursos, ' +
+        'como a maioridade do responsável foi confirmada e a revogação, e as negativas (#1112). Para atender o ' +
+        'titular, o responsável ou a autoridade. Nunca traz o e-mail do responsável.',
+      tags: [TAG],
+      security: [{ galaxieKey: [] }],
+      requestParams: { path: FanProfileParams },
+      responses: {
+        '200': { description: 'OK', content: json(GuardianConsentProof) },
+        '401': problem('Chave ausente, inválida ou publicável (INVALID_KEY)'),
+        '404': problem('Perfil não encontrado (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/revoke': {
+    post: {
+      summary: 'Página do responsável: revoga a autorização',
+      description:
+        'O mesmo link do e-mail, enquanto a autorização vale (#1112). O Perfil volta a precisar da autorização e ' +
+        'perde o que ela liberava em segundos. A revogação fica registrada como prova.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentRevokeBody) },
+      responses: {
+        '200': { description: 'Revogada', content: json(GuardianConsentRevoked) },
+        '400': problem('Campo inválido (INVALID_PARAMS)'),
+        '404': problem('Link inválido ou autorização que já não vale (NOT_FOUND)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/decide': {
+    post: {
+      summary: 'Página do responsável: autoriza ou nega',
+      description:
+        'Autorizar exige declarar ser o responsável legal e maior de idade, marcar ao menos `read` e confirmar a ' +
+        'versão do texto mostrado. Onde a ficha pede estimativa de idade do responsável, a autorização passa por ela.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentDecideBody) },
+      responses: {
+        '200': { description: 'Decisão gravada', content: json(GuardianConsentDecision) },
+        '400': problem('Campo inválido, sem declaração ou sem `read` (INVALID_PARAMS)'),
+        '404': problem('Link inválido, já usado ou vencido (NOT_FOUND)'),
+        '409': problem('O texto mudou, ou falta a estimativa de idade do responsável (CONFLICT)'),
+        '429': problem('Limite por IP (RATE_LIMITED)'),
+      },
+    },
+  },
   '/v1/fans/me/age-verification': {
     post: {
       summary: 'Abre a verificação de idade',
@@ -470,7 +857,7 @@ export const fanPaths: ZodOpenApiPathsObject = {
       summary: 'Extrato de pontos do torcedor',
       description:
         'Lançamentos do programa, do mais novo para o mais antigo, com o valor depois de cada um. Estornos ' +
-        '(`revert`) apontam o lançamento estornado; o resgate (`redeem`) gasta só o Saldo.',
+        '(`revert`) apontam o lançamento estornado. `redeem` só aparece em resgate antigo: o resgate saiu do produto (#1632).',
       tags: [TAG],
       security: fanAuth,
       requestParams: { query: FanLedgerQuery },
