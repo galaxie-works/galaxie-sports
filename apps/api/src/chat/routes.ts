@@ -10,6 +10,7 @@
  * Tudo exige o módulo `live_chat`. As regras (janela, quem envia) ficam em `@galaxie/engage`; o filtro de texto é a
  * base de moderação (#969), que nunca desliga.
  */
+import type { ChatSendOutcome } from '@galaxie/observability';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   ChatConfigBody,
@@ -163,6 +164,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
   const moderation = deps.db ? new ModerationLists(deps.db) : null;
   const now = () => deps.now?.() ?? new Date();
   const hub = deps.hub ?? new ChatHub();
+  // resultado de cada envio (#980): publicada, retida ou o motivo da recusa
+  const counted = <E>(outcome: ChatSendOutcome, err: E): E => {
+    app.metrics?.chat.messages.inc({ outcome });
+    return err;
+  };
   const reactions = deps.reactions ?? new MemoryReactionCounter();
   const flood = deps.flood ?? new MemoryFloodGuard();
   let floodErrorAt = 0;
@@ -494,20 +500,23 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         throw problems.fanAgeRestricted(`Profiles under ${AGE_MIN_PARTICIPATE} do not use social features.`);
       // o portão (config.age 'write') já conferiu a ficha do país; a faixa larga fica como segunda trava
       if (fan.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
       const loaded = await loadRoom(fan.tenantId, fixtureId);
       const room = loaded.room!;
       const { eff, window } = loaded;
       const refusal = sendRefusal(window.state, fan.ageBand);
       if (refusal)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Room closed for messages',
-          sendRefusalNotice(refusal, fan.locale),
-          {
-            errors: [{ path: 'refusal', message: refusal }],
-          },
+        throw counted(
+          'room_closed',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Room closed for messages',
+            sendRefusalNotice(refusal, fan.locale),
+            {
+              errors: [{ path: 'refusal', message: refusal }],
+            },
+          ),
         );
 
       // pico da faixa (D6): quem já estava escrevendo continua; quem chegou depois lê
@@ -519,12 +528,15 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         (await peak.inPeak(fan.tenantId).catch(peakFailOpen)) &&
         !(await peak.hasSeat(fan.tenantId, fan.profileId).catch(() => true))
       )
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Room closed for messages',
-          sendRefusalNotice('room_read_only_peak', fan.locale),
-          { errors: [{ path: 'refusal', message: 'room_read_only_peak' }] },
+        throw counted(
+          'peak',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Room closed for messages',
+            sendRefusalNotice('room_read_only_peak', fan.locale),
+            { errors: [{ path: 'refusal', message: 'room_read_only_peak' }] },
+          ),
         );
 
       const at = now();
@@ -542,10 +554,10 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         moderation!.forTenant(fan.tenantId),
         acceptedGuidelines(database, fan.tenantId, fan.profileId),
       ]);
-      if (!profile) throw problems.invalidFanToken('Profile deleted.');
+      if (!profile) throw counted('profile_gone', problems.invalidFanToken('Profile deleted.'));
       // a faixa do banco vale sobre a do token (mudou depois de o token sair)
       if (profile.ageBand !== '18plus')
-        throw problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale));
+        throw counted('age_band', problems.fanAgeRestricted(sendRefusalNotice('age_band', fan.locale)));
 
       // Suspensão e Banimento valem em todas as salas do cliente; Silenciar, só onde aconteceu (a sala é o id da
       // sala ou o do jogo, que o painel do cliente usa, #973). O Silêncio oculto não
@@ -557,34 +569,43 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           here(s) && (s.level === 'suspension' || s.level === 'ban' || (s.level === 'mute' && !s.hidden)),
       );
       if (blocking)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Message blocked by a sanction',
-          'You cannot send messages right now. See your sanctions in your Profile.',
-          {
-            errors: [{ path: 'refusal', message: 'sanctioned' }],
-          },
+        throw counted(
+          'sanctioned',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Message blocked by a sanction',
+            'You cannot send messages right now. See your sanctions in your Profile.',
+            {
+              errors: [{ path: 'refusal', message: 'sanctioned' }],
+            },
+          ),
         );
       const shadowMuted = sanctions.some((s) => here(s) && s.level === 'mute' && s.hidden);
       // Diretrizes (#957): depois da sala, do pico e da punição (não pede aceite para nada); o widget mostra as
       // regras e pede o aceite
       if (accepted !== CHAT_GUIDELINES_VERSION)
-        throw new ProblemError(
-          409,
-          'CONFLICT',
-          'Accept the Guidelines',
-          sendRefusalNotice('guidelines', fan.locale),
-          {
-            errors: [{ path: 'refusal', message: 'guidelines' }],
-          },
+        throw counted(
+          'guidelines',
+          new ProblemError(
+            409,
+            'CONFLICT',
+            'Accept the Guidelines',
+            sendRefusalNotice('guidelines', fan.locale),
+            {
+              errors: [{ path: 'refusal', message: 'guidelines' }],
+            },
+          ),
         );
 
       const text = body.body.trim();
       if ([...text].length > eff.maxChars)
-        throw problems.invalidParams(
-          [{ path: 'body', message: `up to ${eff.maxChars} characters` }],
-          'Message too long.',
+        throw counted(
+          'too_long',
+          problems.invalidParams(
+            [{ path: 'body', message: `up to ${eff.maxChars} characters` }],
+            'Message too long.',
+          ),
         );
       const screened = screen(
         text,
@@ -596,21 +617,27 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         lists,
       );
       if (screened.reasons.includes('slow_mode'))
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Slow mode',
-          screenNotice(screened, fan.locale) ?? undefined,
-          {
-            headers: { 'retry-after': String(screened.retryAfterS ?? eff.slowModeSeconds) },
-          },
+        throw counted(
+          'slow_mode',
+          new ProblemError(
+            429,
+            'RATE_LIMITED',
+            'Slow mode',
+            screenNotice(screened, fan.locale) ?? undefined,
+            {
+              headers: { 'retry-after': String(screened.retryAfterS ?? eff.slowModeSeconds) },
+            },
+          ),
         );
       // rigor `strict`: o palavrão leve também volta para o autor, com aviso
       const strictBlock = eff.strictness === 'strict' && screened.reasons.includes('profanity');
       if (screened.action === 'block' || strictBlock)
-        throw problems.invalidParams(
-          [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Message not allowed.' }],
-          'Message refused by the chat rules.',
+        throw counted(
+          'filtered',
+          problems.invalidParams(
+            [{ path: 'body', message: screenNotice(screened, fan.locale) ?? 'Message not allowed.' }],
+            'Message refused by the chat rules.',
+          ),
         );
 
       const visibility = screened.action === 'shadow' || shadowMuted ? 'shadow' : 'public';
@@ -633,15 +660,12 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           return 0;
         });
       if (floodLeft > 0)
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Too many messages',
-          sendRefusalNotice('flood', fan.locale),
-          {
+        throw counted(
+          'flood',
+          new ProblemError(429, 'RATE_LIMITED', 'Too many messages', sendRefusalNotice('flood', fan.locale), {
             headers: { 'retry-after': String(Math.ceil(floodLeft / 1000)) },
             errors: [{ path: 'refusal', message: 'flood' }],
-          },
+          }),
         );
       // robô (#1290): ritmo de máquina trava o envio e abre caso na fila; Conta com vários Perfis na sala e o mesmo
       // link entre Perfis só marcam a mensagem para a Cosmos e a fila. Valkey fora não barra ninguém
@@ -675,10 +699,13 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
           at,
         ).catch((err: unknown) => request.log.error({ err }, 'chat: caso de robô não aberto'));
       if (botVerdict.blockedMs > 0)
-        throw new ProblemError(429, 'RATE_LIMITED', 'Sending paused', sendRefusalNotice('bot', fan.locale), {
-          headers: { 'retry-after': String(Math.ceil(botVerdict.blockedMs / 1000)) },
-          errors: [{ path: 'refusal', message: 'bot' }],
-        });
+        throw counted(
+          'bot',
+          new ProblemError(429, 'RATE_LIMITED', 'Sending paused', sendRefusalNotice('bot', fan.locale), {
+            headers: { 'retry-after': String(Math.ceil(botVerdict.blockedMs / 1000)) },
+            errors: [{ path: 'refusal', message: 'bot' }],
+          }),
+        );
       if (botVerdict.signals.length > 0) {
         if (!flags.includes('suspect')) flags.push('suspect');
         flags.push(...botVerdict.signals);
@@ -709,12 +736,15 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
         { seconds: eff.slowModeSeconds, now: at },
       );
       if (!saved.ok)
-        throw new ProblemError(
-          429,
-          'RATE_LIMITED',
-          'Slow mode',
-          `Wait ${saved.retryAfterS} s to send another message.`,
-          { headers: { 'retry-after': String(saved.retryAfterS) } },
+        throw counted(
+          'slow_mode',
+          new ProblemError(
+            429,
+            'RATE_LIMITED',
+            'Slow mode',
+            `Wait ${saved.retryAfterS} s to send another message.`,
+            { headers: { 'retry-after': String(saved.retryAfterS) } },
+          ),
         );
       const view = messageView({
         id: saved.id,
@@ -750,6 +780,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       await peak.seat(fan.tenantId, fan.profileId).catch((err: unknown) => {
         request.log.warn({ err }, 'chat: lugar do torcedor indisponível');
       });
+      counted(visibility === 'public' ? 'published' : 'held', null);
       reply.header('cache-control', 'no-store');
       const res: ChatMessageResponse = {
         data: { ...view, status: visibility === 'public' ? 'published' : 'held' },

@@ -90,7 +90,19 @@ export interface ChatHubOptions {
   crowdBytes?: number;
   now?: () => number;
   logger?: { warn(obj: object, msg?: string): void };
+  /**
+   * Métricas (#980): chamado quando um lote de sala do torcedor chega a este processo e alguém ouve. `at` é a hora da
+   * entrega (ms). Lotes de reação (`react:`) e do jogo (`game:`) não passam aqui.
+   */
+  onDelivered?: (batch: ChatBatch, listeners: number, at: number) => void;
 }
+
+/**
+ * Sala de mensagens dos torcedores (`<tenant>:<jogo>`). As salas auxiliares têm prefixo e ficam de fora: reações
+ * (`react:`), jogo (`game:`), mensagens tiradas do ar (`removed:`) e enquetes (`poll:`); cada conexão ouve várias
+ * delas e contaria duas ou três vezes.
+ */
+export const isFanRoom = (room: string) => !/^(?:react|game|removed|poll):/.test(room);
 
 // KEYS: fila, conjunto de salas pendentes, sequência, histórico, canal, época, modo multidão
 // ARGV: sala, máximo por lote, tamanho do histórico, ttl do histórico (ms), época nova (ms agora), limiar da
@@ -250,6 +262,13 @@ export class ChatHub {
       set.delete(listener);
       if (!set.size) this.listeners.delete(room);
     };
+  }
+
+  /** Salas dos torcedores com alguém ouvindo neste processo (métricas, #980). */
+  *rooms(): Iterable<{ tenant: string; listeners: number }> {
+    for (const [room, set] of this.listeners)
+      if (set.size && isFanRoom(room))
+        yield { tenant: room.slice(0, room.indexOf(':')), listeners: set.size };
   }
 
   /** Ouvintes locais (conexões nesta instância) da sala. */
@@ -444,7 +463,13 @@ export class ChatHub {
 
   private dispatch(batch: ChatBatch): void {
     const set = this.listeners.get(batch.room);
-    if (!set) return;
+    if (!set?.size) return;
+    if (this.options.onDelivered && isFanRoom(batch.room))
+      try {
+        this.options.onDelivered(batch, set.size, this.now());
+      } catch (err) {
+        this.options.logger?.warn({ err }, 'chat: métricas do lote falharam');
+      }
     for (const listener of set) {
       try {
         listener(batch);

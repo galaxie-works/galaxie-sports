@@ -370,9 +370,19 @@ describe('Chat ao vivo: salas (#959)', () => {
     });
     expect(cfg.json().data).toMatchObject({ flood_max_per_minute: 3, flood_block_seconds: 60 });
     const f = await fan(t.key, 1);
+    // o /metrics conta cada envio pelo resultado (#980)
+    const counter = async (outcome: string) => {
+      const text = (await app.inject({ method: 'GET', url: '/metrics' })).body;
+      return Number(
+        new RegExp(`galaxie_chat_messages_total\\{outcome="${outcome}"\\} (\\d+)`).exec(text)?.[1],
+      );
+    };
+    const [published0, flood0] = [await counter('published'), await counter('flood')];
     for (const body of ['um', 'dois', 'três'])
       expect((await send(f.token, fixture, body)).statusCode).toBe(201);
     const blocked = await send(f.token, fixture, 'quatro');
+    expect(await counter('published')).toBe(published0 + 3);
+    expect(await counter('flood')).toBe(flood0 + 1);
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers['retry-after']).toBe('60');
     expect(blocked.json().errors[0].message).toBe('flood');
