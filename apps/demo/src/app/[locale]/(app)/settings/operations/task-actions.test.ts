@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('só admin', () => {
   it('nenhuma ação chega na fila sem a sessão de admin', async () => {
     requireAdmin.mockImplementation(redirected);
-    await expect(enqueueTask({ type: 'exemplo.eco', params: { mensagem: 'oi' } })).rejects.toThrow(
+    await expect(enqueueTask({ type: 'example.echo', params: { mensagem: 'oi' } })).rejects.toThrow(
       'NEXT_REDIRECT',
     );
     await expect(approveTaskAction(ID)).rejects.toThrow('NEXT_REDIRECT');
@@ -69,7 +69,7 @@ describe('enqueueTask', () => {
   it('converte os params pelo schema do tipo e grava quem pediu', async () => {
     requestTask.mockResolvedValue({ id: ID, previa: true });
     const res = await enqueueTask({
-      type: 'exemplo.eco',
+      type: 'example.echo',
       params: { mensagem: 'oi', repeticoes: '4' },
       priority: 7,
       previa: true,
@@ -78,7 +78,7 @@ describe('enqueueTask', () => {
     expect(requestTask).toHaveBeenCalledWith(
       {},
       {
-        type: 'exemplo.eco',
+        type: 'example.echo',
         params: { mensagem: 'oi', repeticoes: 4 },
         priority: 7,
         previa: true,
@@ -91,7 +91,7 @@ describe('enqueueTask', () => {
   it('entrada fora do formato não chega na fila', async () => {
     const res = await enqueueTask({ type: '', params: {} } as never);
     expect(res).toEqual({ ok: false, error: 'Pedido inválido.' });
-    const big = await enqueueTask({ type: 'exemplo.eco', priority: 1.5 } as never);
+    const big = await enqueueTask({ type: 'example.echo', priority: 1.5 } as never);
     expect(big.ok).toBe(false);
     expect(requestTask).not.toHaveBeenCalled();
   });
@@ -100,7 +100,7 @@ describe('enqueueTask', () => {
     requestTask.mockRejectedValueOnce(
       new TaskError('params_invalidos', 'x', ['mensagem: Too small: expected string to have >=1 characters']),
     );
-    expect(await enqueueTask({ type: 'exemplo.eco', params: {} })).toEqual({
+    expect(await enqueueTask({ type: 'example.echo', params: {} })).toEqual({
       ok: false,
       error: 'Parâmetros inválidos.',
       issues: ['mensagem: Too small: expected string to have >=1 characters'],

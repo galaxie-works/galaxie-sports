@@ -1,0 +1,36 @@
+# Top 14 (França, rúgbi), temporada 2026/27.
+# 14 clubes em turno e returno, 26 rodadas.
+# Pontos: 4 pela vitória, 2 pelo empate, 0 pela derrota. Bônus: +1 para quem vence marcando pelo menos três
+# tries a mais que o adversário; +1 para quem perde por 5 pontos ou menos. O empate não tem bônus.
+# 1º e 2º vão direto às semifinais; 3º–6º jogam as barrages (3º × 6º, 4º × 5º). O título sai da fase final.
+# 13º joga a barrage de acesso contra o perdedor da final da Pro D2; 14º cai direto.
+# Desempate: o regulamento da LNR não foi encontrado em fonte aberta para 2026/27; fica só o sorteio, que o motor
+# trata como empate sem resolver (não afirma posição).
+# A CONFERIR: regulamento da LNR (lnr.fr) para 2026/27.
+# Revise a cada temporada.
+slug: top-14
+name: Top 14
+format: league
+
+standings:
+  points: { win: 4, draw: 2, loss: 0, bonus: { win: 1, draw: 0, loss: 1 } }
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 14
+  matches_per_team: 26
+  meetings_per_pair: 2
+  title: false
+  zones:
+    - { id: semi_finals, kind: playoff, from: 1, to: 2 }
+    - { id: quarter_finals, kind: playoff, from: 3, to: 6 }
+    - { id: relegation_playoff, kind: relegation_playoff, from: 13, to: 13 }
+    - { id: relegation, kind: relegation, from: 14, to: 14 }
+
+knockout: null
+
+sources:
+  - https://www.lnr.fr
+  - https://sports.orange.fr/rugby/top-14/article/top-14-tout-savoir-sur-la-saison-2026-2027-exclu-CNT000002rHNYa.html
+  - https://en.wikipedia.org/wiki/2025%E2%80%9326_Top_14_season

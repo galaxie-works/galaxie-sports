@@ -1,15 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import * as z from 'zod';
+import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 import {
   API_MODULES,
-  API_PLANS,
+  PLAN_ID_RE,
   listKeyEvents,
   tenant,
   type ApiPlan,
   type Database,
   type TenantState,
 } from '@galaxie/db';
-import { stateHasAccess, TenantStateError, transitionTenantState } from '@galaxie/billing';
+import { isPlan, stateHasAccess, TenantStateError, transitionTenantState } from '@galaxie/billing';
 import { inArray } from 'drizzle-orm';
 import { problems } from '../errors.js';
 import {
@@ -38,7 +39,7 @@ import {
   revokeTenantKey,
   rotateKey,
   TenantConflictError,
-  trialEndsFor,
+  planHasTrial,
   updateTenant,
   type TenantView,
 } from './tenants.js';
@@ -75,11 +76,14 @@ const NewKey = z
   })
   .strict();
 
+/** Plano: chave do `plans.yaml` (#1447); que ele existe no catálogo carregado, a rota confere (`knownPlan`). */
+const PlanId = z.string().regex(PLAN_ID_RE, 'chave de plano em snake_case').max(80);
+
 const CreateTenantBody = z
   .object({
     slug: Slug,
     name: z.string().trim().min(1).max(200),
-    plan: z.enum(API_PLANS),
+    plan: PlanId,
     modules: Modules.optional(),
     markets: Markets.optional(),
     sports: Sports.optional(),
@@ -92,13 +96,15 @@ const CreateTenantBody = z
 const PatchTenantBody = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
-    plan: z.enum(API_PLANS).optional(),
+    plan: PlanId.optional(),
     applyTemplate: z.boolean().optional(),
     modules: Modules.optional(),
     markets: Markets.optional(),
     sports: Sports.optional(),
     rateLimitPerMinute: RateLimit.optional(),
     dailyRequestQuota: Quota.optional(),
+    /** Idioma padrão das respostas das chaves do tenant (#1445); null volta ao padrão da API. */
+    defaultLocale: z.enum(SUPPORTED_LOCALES).nullable().optional(),
     status: z.enum(['active', 'suspended']).optional(),
   })
   .strict()
@@ -106,7 +112,7 @@ const PatchTenantBody = z
 
 const ListTenantsQuery = z.object({
   status: z.enum(['active', 'suspended']).optional(),
-  plan: z.enum(API_PLANS).optional(),
+  plan: PlanId.optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
@@ -182,11 +188,19 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
     if (
       patch.plan !== undefined &&
       patch.plan !== current.plan &&
-      !trialEndsFor(plans, patch.plan) &&
+      !planHasTrial(plans, patch.plan) &&
       (current.state === 'trial' || current.state === 'trial_expired')
     )
       return apply('active', `PATCH /internal/admin/tenants (plan: ${patch.plan})`);
     return null;
+  };
+
+  /** Plano fora do catálogo carregado: 400 na mesma forma da validação, com os planos aceitos. */
+  const knownPlan = (plan: string | undefined): void => {
+    if (plan !== undefined && !isPlan(plans, plan))
+      throw problems.invalidParams([
+        { path: 'plan', message: `plano desconhecido; use ${Object.keys(plans).join(', ')}` },
+      ]);
   };
 
   const tenantOr404 = async (id: string) => {
@@ -199,7 +213,8 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
 
   app.post('/internal/admin/tenants', { config }, async (request, reply) => {
     const body = parseInput(CreateTenantBody, request.body ?? {});
-    const modules = body.modules ?? plans[body.plan].modules;
+    knownPlan(body.plan);
+    const modules = body.modules ?? plans[body.plan]!.modules;
     const bad = body.key ? invalidScopes(modules, body.key.scopes) : [];
     if (bad.length)
       throw problems.invalidParams([
@@ -224,6 +239,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
 
   app.get('/internal/admin/tenants', { config }, async (request) => {
     const q = parseInput(ListTenantsQuery, request.query);
+    knownPlan(q.plan);
     return {
       data: await listTenants(db, {
         limit: q.limit,
@@ -243,13 +259,14 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
   app.patch('/internal/admin/tenants/:id', { config }, async (request) => {
     const { id } = parseInput(TenantParams, request.params);
     const { status, ...body } = parseInput(PatchTenantBody, request.body ?? {});
+    knownPlan(body.plan);
     const current = await tenantOr404(id);
     // plano com prazo (o `trial` legado, decisão 13 do brief) só entra em draft ou trial: fora disso o prazo nunca
     // valeria (o fallback do autenticador e dos direitos só vale no estado trial)
     if (
       body.plan !== undefined &&
       body.plan !== current.plan &&
-      trialEndsFor(plans, body.plan) &&
+      planHasTrial(plans, body.plan) &&
       current.state !== 'trial' &&
       current.state !== 'draft'
     )

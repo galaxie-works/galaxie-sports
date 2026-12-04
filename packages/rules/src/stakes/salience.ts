@@ -69,8 +69,10 @@ export function salienceStanding(
     const p = Number.isFinite(from) ? pointsAt(from) : undefined;
     return p === undefined ? null : { from, points: p };
   };
+  // vaga por divisão + wildcard: a linha da vaga não é uma posição da tabela da conferência, então não há
+  // distância (o líder de uma divisão fraca está dentro mesmo lá embaixo); sem linha, o código não é cortado
   const zones = league.zones
-    .filter((z) => !isBadZone(z))
+    .filter((z) => !isBadZone(z) && !z.division)
     .sort((a, b) => a.to - b.to)
     .flatMap((z) => {
       const p = pointsAt(z.to);

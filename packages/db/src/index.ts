@@ -119,6 +119,7 @@ export {
   createPublishableKey,
   listPublishableKeys,
   revokePublishableKey,
+  setPublishableKeyLocale,
   verifyPublishableKey,
   touchPublishableKey,
   listActivePublishableOrigins,
@@ -255,7 +256,6 @@ export * from './webhooks-admin.js';
 export { publishWebhookEvent, webhookReactivation, type WebhookEventInput } from './webhooks.js';
 export {
   creditPoints,
-  debitBalance,
   readLedger,
   readWallets,
   levelForPoints,
@@ -273,7 +273,10 @@ export * from './game.js';
 export * from './game-predictions.js';
 export * from './game-achievements.js';
 export * from './game-fraud.js';
+export * from './game-campaigns.js';
 export * from './sponsors.js';
+export * from './chat-room-stats.js';
+export * from './chat-sponsorship.js';
 export * from './moderation-queue.js';
 export {
   listTenantAccessErrors,
@@ -290,5 +293,8 @@ export { fanAvatarPublic, fanAvatarPublicUrl } from './fan-avatar-public.js';
 export * from './shop.js';
 export * from './community.js';
 export * from './community-feed.js';
+export * from './community-games.js';
 export * from './tenant-notifications.js';
 export * from './community-polls.js';
+export * from './community-post-photo.js';
+export * from './community-staff.js';

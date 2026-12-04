@@ -7,6 +7,7 @@
  * do balde de busca fica reservada aos jogos que ainda vão acontecer no dia, pela agenda e pela prioridade.
  * Tudo em código, sem chamadas.
  */
+import { loadGeoConfig } from '@galaxie/geo';
 import { inMarket } from '../wtw/relevance.js';
 
 /** Consultas `search.list` por dia (cota padrão do projeto; acima disso, só com pedido ao Google). */
@@ -16,20 +17,26 @@ export const DEFAULT_YOUTUBE_DAILY_QUOTA = 10_000;
 /** Parte dos dois baldes que o agente nunca gasta (folga para execuções manuais). */
 export const DEFAULT_QUOTA_RESERVE_PERCENT = 10;
 
+let marketWeights: Readonly<Record<string, number>> | undefined;
+
 /**
- * Peso de cada mercado na prioridade: o Brasil é o mercado principal; os demais pesam menos. Um jogo das 21h
- * no Brasil (relevância 95 × 1) passa à frente da sobra da madrugada no México (91 × 0,6).
+ * Peso de cada mercado na prioridade (config/geo/market-audience.yaml, `market_weights`): o Brasil é o mercado
+ * principal; os demais pesam menos. Um jogo das 21h no Brasil (relevância 95 × 1) passa à frente da sobra da
+ * madrugada no México (91 × 0,6). Sem o yaml, nenhum peso (todo mercado usa o de reserva) e um aviso.
  */
-export const DEFAULT_MARKET_WEIGHTS: Readonly<Record<string, number>> = {
-  BR: 1,
-  AR: 0.6,
-  MX: 0.6,
-  CO: 0.45,
-  CL: 0.4,
-  PE: 0.35,
-  UY: 0.35,
-  EC: 0.35,
-};
+export function defaultMarketWeights(): Readonly<Record<string, number>> {
+  if (marketWeights === undefined) {
+    try {
+      marketWeights = loadGeoConfig().marketWeights;
+    } catch (err) {
+      console.warn(
+        `[relacionados] pesos de mercado indisponíveis (${err instanceof Error ? err.message : String(err)}): todo mercado usa o peso de reserva.`,
+      );
+      marketWeights = {};
+    }
+  }
+  return marketWeights;
+}
 /** Peso de um mercado ativo sem peso definido. */
 export const FALLBACK_MARKET_WEIGHT = 0.3;
 

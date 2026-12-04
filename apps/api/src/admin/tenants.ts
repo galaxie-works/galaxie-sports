@@ -1,6 +1,15 @@
 import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
-import { apiKey, recordKeyEvent, tenant, type ApiModule, type ApiPlan, type Database } from '@galaxie/db';
-import { recordTenantCreated, transitionTenantState } from '@galaxie/billing';
+import {
+  apiKey,
+  readRuntimeOverrides,
+  recordKeyEvent,
+  tenant,
+  type ApiModule,
+  type ApiPlan,
+  type Database,
+} from '@galaxie/db';
+import { planTemplate, recordTenantCreated, transitionTenantState } from '@galaxie/billing';
+import { resolveSetting, settingDef } from '@galaxie/runtime-config';
 import { createApiKey, upsertTenant, type CreatedKey, type TenantInput } from '../auth/admin.js';
 import type { KeyEnv } from '../auth/keys.js';
 import type { PlanCatalog } from './plans.js';
@@ -33,10 +42,26 @@ export interface NewKeyOptions {
 /** Quem fez a mudança, para a auditoria (`api.api_key_event`): `admin`, `tenant`, `cli:<comando>`. */
 export type KeyActor = string;
 
-/** Fim do trial para um plano com `trialDays` (null = plano sem prazo). */
-export function trialEndsFor(plans: PlanCatalog, plan: ApiPlan, now = new Date()): Date | null {
-  const days = plans[plan].trialDays;
-  return days ? new Date(now.getTime() + days * 86_400_000) : null;
+/** O plano tem prazo (o `trial` legado)? */
+export const planHasTrial = (plans: PlanCatalog, plan: ApiPlan): boolean => planTemplate(plans, plan).trial;
+
+/**
+ * Dias do teste grátis: `TRIAL_DAYS` de Ajustes (o painel manda, decisão do Wagner de 03/12), o mesmo prazo do
+ * cadastro em autoatendimento; sem banco ou valor inválido, o padrão do registro.
+ */
+export async function readTrialDays(
+  db: Database | undefined,
+  env: Record<string, string | undefined> = process.env,
+): Promise<number> {
+  const def = settingDef('TRIAL_DAYS')!;
+  const overrides = db ? await readRuntimeOverrides(db).catch(() => new Map<string, string>()) : new Map();
+  const n = Number(resolveSetting(def, { overrides, env: (k) => env[k] }).value);
+  return Number.isInteger(n) && n >= (def.min ?? 1) && n <= (def.max ?? 365) ? n : Number(def.default);
+}
+
+/** Fim do trial para um plano com prazo (null = plano sem prazo). */
+export function trialEndsFor(plans: PlanCatalog, plan: ApiPlan, days: number, now = new Date()): Date | null {
+  return planHasTrial(plans, plan) ? new Date(now.getTime() + days * 86_400_000) : null;
 }
 
 export interface OnboardingInput {
@@ -95,7 +120,7 @@ export function resolveTenantValues(
   plans: PlanCatalog,
   input: Omit<OnboardingInput, 'key' | 'slug' | 'name'>,
 ) {
-  const t = plans[input.plan];
+  const t = planTemplate(plans, input.plan);
   return {
     plan: input.plan,
     modules: [...new Set(input.modules ?? t.modules)] as ApiModule[],
@@ -121,7 +146,7 @@ export async function createTenantFromPlan(
 ): Promise<{ tenant: TenantView; key: CreatedKey | null }> {
   const values = resolveTenantValues(plans, input);
   return db.transaction(async (tx) => {
-    const trialEndsAt = trialEndsFor(plans, input.plan);
+    const trialEndsAt = trialEndsFor(plans, input.plan, await readTrialDays(db));
     const [created] = await tx
       .insert(tenant)
       .values({
@@ -147,7 +172,7 @@ export async function createTenantFromPlan(
     let key: CreatedKey | null = null;
     if (input.key !== false) {
       const k = input.key ?? {};
-      const env = k.env ?? plans[input.plan].defaultKeyEnv;
+      const env = k.env ?? planTemplate(plans, input.plan).defaultKeyEnv;
       key = await createApiKey(tx, row.id, {
         env,
         label: k.label ?? 'principal',
@@ -204,6 +229,7 @@ export interface TenantPatch {
   sports?: string[] | undefined;
   rateLimitPerMinute?: number | undefined;
   dailyRequestQuota?: number | null | undefined;
+  defaultLocale?: string | null | undefined;
   status?: 'active' | 'suspended' | undefined;
 }
 
@@ -219,7 +245,9 @@ export async function updateTenant(
   const base = patch.applyTemplate ? resolveTenantValues(plans, { plan }) : {};
   // troca de plano reinicia (ou encerra) o prazo: virar trial dá 30 dias; sair do trial tira o prazo
   const trial =
-    patch.plan !== undefined && patch.plan !== current.plan ? { trialEndsAt: trialEndsFor(plans, plan) } : {};
+    patch.plan !== undefined && patch.plan !== current.plan
+      ? { trialEndsAt: trialEndsFor(plans, plan, await readTrialDays(db)) }
+      : {};
   const set = {
     ...base,
     ...trial,
@@ -230,6 +258,7 @@ export async function updateTenant(
     ...(patch.sports !== undefined ? { sports: patch.sports } : {}),
     ...(patch.rateLimitPerMinute !== undefined ? { rateLimitPerMinute: patch.rateLimitPerMinute } : {}),
     ...(patch.dailyRequestQuota !== undefined ? { dailyRequestQuota: patch.dailyRequestQuota } : {}),
+    ...(patch.defaultLocale !== undefined ? { defaultLocale: patch.defaultLocale } : {}),
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     updatedAt: sql`now()`,
   };
