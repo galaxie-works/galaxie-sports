@@ -95,6 +95,7 @@ describe('abas de esporte do catálogo', () => {
     expect(catalogTabs(['match_stakes'], []).map((t) => t.family.id)).toEqual([
       'futebol',
       'basquete',
+      'futebol-americano',
       'hoquei',
       'handebol',
       'rugbi',

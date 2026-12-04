@@ -196,12 +196,12 @@ const AI_CONTEXT_SPORTS = EVENT_SPORTS;
  */
 export const STAKES_SPORTS = [
   'football',
-  'american-football',
   'basketball',
   'nba',
   'hockey',
   'handball',
   'rugby',
+  'american-football',
 ] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
