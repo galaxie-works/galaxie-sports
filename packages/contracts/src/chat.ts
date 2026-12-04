@@ -73,6 +73,10 @@ export const ChatMessage = z
     body: z.string(),
     author: ChatAuthor,
     created_at: z.string(),
+    released: z.literal(true).optional().meta({
+      description:
+        'Only in the room stream: the message was held and moderation released it later. `created_at` is still the original send time.',
+    }),
   })
   .meta({ id: 'ChatMessage' });
 export type ChatMessage = z.infer<typeof ChatMessage>;

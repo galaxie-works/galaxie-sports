@@ -151,7 +151,8 @@ function effective(room: ChatRoomRow | null, cfg: ChatTenantConfigRow, g: ChatSe
   };
 }
 
-function messageView(
+/** A mensagem como vai na sala (lote, GET e fixada). */
+export function messageView(
   m: Pick<
     ChatMessageRow,
     'id' | 'body' | 'profileId' | 'nickname' | 'avatarUrl' | 'avatarVisibility' | 'createdAt'

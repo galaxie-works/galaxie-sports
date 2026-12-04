@@ -5830,6 +5830,8 @@ export interface GsChatMessage {
   body: string;
   author: { profile_id: string; nickname: string | null; avatar_url: string | null };
   created_at: string;
+  /** Só no stream: a equipe devolveu ao ar depois (#1705); `created_at` segue a hora do envio. */
+  released?: true;
 }
 
 /** Diretrizes do chat (#957): o torcedor aceita antes da primeira mensagem. */

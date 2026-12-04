@@ -145,4 +145,48 @@ describe('ChatHub em memória', () => {
     expect(got[0]!.crowd).toBeUndefined();
     expect(got[0]!.messages).toHaveLength(3);
   });
+
+  it('liberada pela moderação (#1705): entra sempre no lote, mesmo no modo multidão', async () => {
+    const hub = new ChatHub({ crowdThreshold: 3, crowdMax: 2 });
+    const got: ChatBatch[] = [];
+    hub.subscribe('r', (b) => got.push(b));
+    const m = (id: string, author: string) => ({ id, body: 'x', author: { profile_id: author } });
+    await hub.enqueueReleased('r', { ...m('velha', 'z'), released: false }, 1);
+    for (let i = 0; i < 5; i++) await hub.enqueue('r', m(`m${i}`, `a${i}`));
+    await hub.tick();
+    const batch = got[0]!;
+    expect(batch.crowd).toBe(true);
+    const ids = (batch.messages as { id: string }[]).map((x) => x.id);
+    // a liberada mais as 2 do teto; a liberada não gasta o teto
+    expect(ids).toEqual(['velha', 'm3', 'm4']);
+    expect(batch.omitted).toBe(3);
+    // `released` vem primeiro no JSON (o script do Valkey reconhece pelo começo)
+    expect(JSON.stringify(batch.messages[0]).startsWith('{"released":true,')).toBe(true);
+    expect(
+      selectCrowd([{ ...m('k', 'a'), released: true as const }, m('x', 'b')], 0, 0).map((x) => x.id),
+    ).toEqual(['k']);
+  });
+
+  it('claim sem Valkey sempre deixa (uma instância só)', async () => {
+    const hub = new ChatHub();
+    expect(await hub.claim('x', 1_000)).toBe(true);
+    expect(await hub.claim('x', 1_000)).toBe(true);
+  });
+
+  it('dropReleased tira da fila só a devolução da mensagem (#1705)', async () => {
+    const hub = new ChatHub();
+    const got: ChatBatch[] = [];
+    hub.subscribe('r', (b) => got.push(b));
+    await hub.enqueue('r', msg('a'));
+    await hub.enqueueReleased('r', msg('b'), 10);
+    await hub.enqueueReleased('r', msg('c'), 30);
+    await hub.dropReleased('r', 'b', 20);
+    await hub.dropReleased('r', 'a', 20);
+    // tirada mais velha que a devolução (chegou atrasada noutra instância): a devolução fica
+    await hub.dropReleased('r', 'c', 20);
+    expect(await hub.lastReleasedAt('c')).toBe(30);
+    expect(await hub.lastReleasedAt('a')).toBe(0);
+    await hub.tick();
+    expect((got[0]!.messages as { id: string }[]).map((m) => m.id)).toEqual(['a', 'c']);
+  });
 });
