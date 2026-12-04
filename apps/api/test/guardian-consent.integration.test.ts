@@ -378,6 +378,7 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
   it('painel: o responsável ajusta recursos e limite diário pelo mesmo link (#1111)', async () => {
     const t = await tenantKey('guardiao-painel');
     const fan = await fanToken(t.key);
+    const childSeq = fanSeq;
     await ask(fan.token);
     const secret = linkSecret(outbox.at(-1));
     // pedido aberto: ajustar não vale
@@ -393,7 +394,6 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       points: 0,
       achievements: 0,
       predictions_7d: 0,
-      reports_made_30d: 0,
       active_sanctions: 0,
     });
     const startsAt = new Date(clock - 3_600_000);
@@ -413,6 +413,15 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       points: 40,
       active_sanctions: 1,
     });
+    // punição estendida à Conta, dada em outro Perfil dela, também vale para o adolescente
+    const sibling = await fanToken(t.key, { externalAccountId: `acc_${childSeq}` });
+    const [{ account_id: accountId }] =
+      await sql`select account_id from fan.profile where id = ${fan.profileId}`;
+    await sql`insert into engage.moderation_sanction
+      (tenant_id, profile_id, account_id, level, hidden, scope, reason, decided_by, decided_by_kind, starts_at, purge_at)
+      values (${t.id}, ${sibling.profileId}, ${accountId}, 'ban', false, 'tenant', 'abuso', 'mod1', 'person',
+        ${startsAt}, ${new Date(clock + 90 * 86_400_000)})`;
+    expect((await view(secret)).json().data.granted.summary.active_sanctions).toBe(2);
 
     // o link não tem prazo: recurso fora do que foi autorizado pede uma autorização nova
     const beyond = await settings({ token: secret, features: ['predict', 'ranking'], dailyMinutes: 60 });
@@ -445,7 +454,7 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       { features: ['read'], daily_minutes: 60 },
       { features: ['read', 'predict'], daily_minutes: 60 },
     ]);
-    const seq = fanSeq;
+    const seq = childSeq;
     const proof = await app.inject({
       method: 'GET',
       url: `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`,
@@ -510,8 +519,18 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     expect(meBefore.daily_limit).toEqual({ minutes: 30, used_minutes: 1, reached: false });
     expect(meBefore.capabilities).toContain('predict');
     // 31 minutos com atividade hoje, no fuso do México
-    const { day } = localDayMinute(clock, 'America/Mexico_City');
+    const { day, minute } = localDayMinute(clock, 'America/Mexico_City');
     const key = `${keyPrefix}fan-usage:${t.id}:${fan.profileId}:${day}`;
+    // na beira: 30 minutos contando o de agora, a próxima ação neste minuto ainda passa
+    const others = Array.from({ length: 40 }, (_, i) => String(minute - 100 - i));
+    await redis.sadd(key, ...others.slice(0, 29));
+    expect((await me()).json().data.daily_limit).toEqual({ minutes: 30, used_minutes: 30, reached: false });
+    expect((await predictions()).json().age_gate?.reason).not.toBe('daily_limit');
+    // 30 minutos antes, sem o de agora: a próxima ação marca o 31º e o portão recusa, o /me já avisa
+    await redis.del(key);
+    await redis.sadd(key, ...others.slice(0, 30));
+    expect((await me()).json().data.daily_limit).toEqual({ minutes: 30, used_minutes: 30, reached: true });
+    await redis.del(key);
     await redis.sadd(key, ...Array.from({ length: 31 }, (_, i) => String(i)));
     const after = await predictions();
     expect(after.statusCode).toBe(403);

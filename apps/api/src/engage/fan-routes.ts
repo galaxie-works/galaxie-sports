@@ -353,8 +353,12 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
     if (!changed) throw problems.invalidFanToken('Profile deleted.');
     const profile = await readFan(db(), fan.tenantId, fan.profileId);
     if (!profile) throw problems.invalidFanToken('Profile deleted.');
-    // a ficha do país do token, a mesma do portão
-    return meBody(profile, await policyForFan(db(), fan.tenantId, fan.country));
+    // a ficha do país do token, a mesma do portão; o limite do dia como no GET
+    const [policy, daily] = await Promise.all([
+      policyForFan(db(), fan.tenantId, fan.country),
+      deps.gate ? deps.gate.dailyLimit(fan) : null,
+    ]);
+    return meBody(profile, policy, daily);
   });
 
   /** Torcedor do token, com Perfil ativo (a idade, o portão já conferiu no hook do token, #1106). */

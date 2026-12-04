@@ -38,7 +38,6 @@ interface Request {
       points: number;
       achievements: number;
       predictions_7d: number;
-      reports_made_30d: number;
       active_sanctions: number;
     };
   } | null;
@@ -279,7 +278,6 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                   [t.manage.points, granted.summary.points],
                   [t.manage.achievements, granted.summary.achievements],
                   [t.manage.predictions, granted.summary.predictions_7d],
-                  [t.manage.reports, granted.summary.reports_made_30d],
                   [t.manage.sanctions, granted.summary.active_sanctions],
                 ] as const
               ).map(([label, value]) => (

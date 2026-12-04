@@ -578,14 +578,15 @@ export const GuardianConsentView = z
                 .int()
                 .min(0)
                 .meta({ description: 'Predictions made in the last 7 days.' }),
-              reports_made_30d: z
+              active_sanctions: z
                 .number()
                 .int()
                 .min(0)
-                .meta({ description: 'Reports the teen sent in the last 30 days.' }),
-              active_sanctions: z.number().int().min(0).meta({
-                description: 'Moderation sanctions in force now (chat or community restrictions).',
-              }),
+                .meta({
+                  description:
+                    'Moderation sanctions in force now (chat or community restrictions), including ones on the ' +
+                    'whole account.',
+                }),
             })
             .meta({
               description:

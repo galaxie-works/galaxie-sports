@@ -130,16 +130,17 @@ export class FanAgeGate {
     ]);
     if (!profile || profile.dailyMinutes === null) return null;
     let used: number | null = null;
+    let next: number | null = null;
     if (this.options.usage) {
-      const { day } = localDayMinute(this.now(), policy?.timeZone ?? 'UTC');
+      const { day, minute } = localDayMinute(this.now(), policy?.timeZone ?? 'UTC');
       try {
-        used = await this.options.usage.used(fan.tenantId, fan.profileId, day);
+        ({ used, next } = await this.options.usage.used(fan.tenantId, fan.profileId, day, minute));
       } catch (err) {
         this.options.onUsageError?.(err);
       }
     }
-    // a mesma regra do portão: passa a recusar quando os minutos usados superam o limite
-    return { minutes: profile.dailyMinutes, used, reached: used !== null && used > profile.dailyMinutes };
+    // a mesma regra do portão: a próxima ação (que marca este minuto) passa do limite
+    return { minutes: profile.dailyMinutes, used, reached: next !== null && next > profile.dailyMinutes };
   }
 
   /** Marca o minuto de agora e devolve os minutos usados hoje; null se o Valkey falhar. */

@@ -302,7 +302,6 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         points: s.points,
         achievements: s.achievements,
         predictions_7d: s.predictions7d,
-        reports_made_30d: s.reportsMade30d,
         active_sanctions: s.activeSanctions,
       },
     };
