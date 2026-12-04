@@ -13,6 +13,7 @@
  * - **`period_sweep`**: venceu cada período regular; período empatado não é varrido.
  */
 import type { FootballMatch, MomentRule, Occurrence } from './moments.js';
+import { raceSessionOf } from './where.js';
 
 /** Esportes de placar por período e os períodos regulares de cada um, na ordem. */
 const REGULAR: Readonly<Record<string, readonly string[]>> = {
@@ -87,8 +88,18 @@ export const OTHER_MOMENT_PARAMS: Readonly<Record<string, ReadonlySet<string>>> 
     'finishers_min',
     'pits_max',
     'driver',
+    'session',
   ]),
-  'fight.result': new Set(['won_type', 'round_max', 'minute_max', 'round_min', 'fighter']),
+  'fight.result': new Set([
+    'won_type',
+    'round_max',
+    'minute_max',
+    'round_min',
+    'fighter',
+    'finish',
+    'last_round',
+    'scheduled_rounds',
+  ]),
 };
 
 /** Esportes em que o fato existe. */
@@ -364,6 +375,10 @@ function raceResult(
   match: FootballMatch,
   favoritePersonId: string | null,
 ): Occurrence[] {
+  // só a sessão pedida conta (padrão: a corrida); treino, classificação e sprint têm classificação própria (#1742)
+  const sessions = Array.isArray(p.session) ? p.session : [p.session ?? 'race'];
+  const session = raceSessionOf(match.raceSession);
+  if (!session || !sessions.includes(session)) return [];
   // DNF, NC, DSQ e EX chegam com posição (a ordem de exibição do F1DB), mas não terminaram classificados
   const drivers: Driver[] = match.participants.map((x) => ({
     id: x.participantId,
@@ -429,6 +444,48 @@ const clock = (mss: string): number | null => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
+const foldName = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Luta principal da noite (#1703): `is_main` só diz que a luta está no card principal; a principal é a dele cujos
+ * dois sobrenomes estão no nome do card ("UFC Fight Night: Ankalaev vs. Walker"), a mesma regra de
+ * `mmaCardPlacement` nos provedores. Sem o nome do card ou dos lutadores, null.
+ */
+export function mmaIsMainEvent(
+  isMain: boolean | null | undefined,
+  cardName: string | null | undefined,
+  fighters: readonly (string | null | undefined)[] | null | undefined,
+): boolean | null {
+  if (isMain == null) return null;
+  if (!isMain) return false;
+  const card = foldName((cardName ?? '').split(':').slice(1).join(':'));
+  const surnames = (fighters ?? []).map((n) =>
+    foldName(n ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .at(-1),
+  );
+  if (!card || surnames.length !== 2 || surnames.some((s) => !s)) return null;
+  return surnames.every((s) => card.includes(s!));
+}
+
+/**
+ * Rounds programados de uma luta de MMA (#1703). O fornecedor não manda o número: no UFC, a luta principal da noite
+ * e a de cinturão têm 5 rounds; as outras, 3. Sem saber se é a principal (e sem cinturão na categoria), null.
+ */
+export function mmaScheduledRounds(
+  mainEvent: boolean | null | undefined,
+  category: string | null | undefined,
+): number | null {
+  if (/\btitle\b/i.test(category ?? '')) return 5;
+  if (mainEvent == null) return null;
+  return mainEvent ? 5 : 3;
+}
+
 function fightResult(
   p: Record<string, unknown>,
   match: FootballMatch,
@@ -447,6 +504,14 @@ function fightResult(
   if (p.won_type !== undefined && p.won_type !== type) return [];
   if (p.round_max !== undefined && (f.round === null || f.round > num(p.round_max, 0))) return [];
   if (p.round_min !== undefined && (f.round === null || f.round < num(p.round_min, 0))) return [];
+  // `finish` (#1703): terminou antes do limite (KO/TKO ou finalização), não na decisão dos juízes
+  if (p.finish === true && type === 'decision') return [];
+  if (p.scheduled_rounds !== undefined || p.last_round === true) {
+    const scheduled = mmaScheduledRounds(mmaIsMainEvent(f.isMain, f.cardName, f.fighters), f.category);
+    if (scheduled === null) return [];
+    if (p.scheduled_rounds !== undefined && scheduled !== num(p.scheduled_rounds, 0)) return [];
+    if (p.last_round === true && f.round !== scheduled) return [];
+  }
   if (p.minute_max !== undefined) {
     const limit = typeof p.minute_max === 'string' ? clock(p.minute_max) : null;
     const at = f.minute ? clock(f.minute) : null;
