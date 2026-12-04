@@ -16,8 +16,11 @@
  * - **Resumo no intervalo e no fim** (decisão do Wagner, 04/12): depois da frase pronta, a Cosmos escreve um resumo
  *   curto do jogo com o modelo (função `chat.host_summary`, paga pela carteira de cada cliente, no tom da marca) e
  *   publica como outro destaque. Sem saldo, com a Cosmos desligada no cliente ou com a resposta recusada, a sala fica
- *   só com a frase pronta. Roda fora do reconcile (o modelo demora): o lance a lance não espera.
+ *   só com a frase pronta. Roda fora do reconcile (o modelo demora): o lance a lance não espera. Cada sala toma a vez
+ *   antes da chamada (duas cópias da API não cobram duas vezes), e um lance corrigido depois (placar acertado, gol
+ *   anulado) tira do ar o resumo escrito com os fatos velhos e pede outro.
  */
+import { createHash } from 'node:crypto';
 import {
   DEFAULT_BRAND_VOICE,
   parseModelJson,
@@ -30,19 +33,23 @@ import {
 import type { ChatGameData, ChatGameKind, Database } from '@galaxie/db';
 import {
   chatGameMessage,
+  claimCosmosSummary,
   closeCosmosPolls,
+  cosmosSummaryMoments,
   cosmosSummaryRooms,
   event,
   eventParticipant,
   participant,
   postCosmosHighlights,
   postCosmosPolls,
+  lockCosmosSummary,
   postCosmosSummary,
   refreshCosmosHighlights,
   removeCosmosHighlights,
+  retireStaleCosmosSummaries,
 } from '@galaxie/db';
 import { cosmosMomentPoll, gameText } from '@galaxie/engage';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import {
   COSMOS_SUMMARY_FUNCTION,
@@ -53,6 +60,7 @@ import {
   summaryLanguage,
   summaryNumbers,
   summaryPrompt,
+  type SummaryFacts,
 } from './cosmos-summary.js';
 
 /**
@@ -104,6 +112,14 @@ export class ChatCosmosHost {
   /** Nunca lança: falha vira log (o lance a lance segue sem o destaque). */
   async handle(w: GameMessageWrite): Promise<void> {
     if (!HOST_KINDS.has(w.kind)) return;
+    await this.highlight(w);
+    // resumos, fora do reconcile (o modelo demora): o momento novo ganha o dele; qualquer outra gravação confere se os
+    // resumos já escritos seguem valendo (placar acertado, gol anulado depois)
+    if (w.created && COSMOS_SUMMARY_KINDS.has(w.kind)) this.track(this.summarize(w.eventId, [w.sourceKey]));
+    else this.track(this.recheckSummaries(w.eventId));
+  }
+
+  private async highlight(w: GameMessageWrite): Promise<void> {
     try {
       if (w.kind === 'goal' && w.data.cancelled === true) {
         // o destaque sai do ar e o "próximo gol" daquele gol fecha
@@ -159,12 +175,11 @@ export class ChatCosmosHost {
       this.options.logger?.warn({ err, event: w.eventId }, 'chat: destaque da Cosmos anfitriã falhou');
     }
     await this.poll(w);
-    if (w.created && COSMOS_SUMMARY_KINDS.has(w.kind)) this.track(this.summarize(w));
   }
 
   /** Os dois times do jogo (casa e fora), quando há. */
-  private async teams(eventId: string) {
-    const rows = await this.db
+  private async teams(db: Database, eventId: string) {
+    const rows = await db
       .select({ id: participant.id, name: participant.name, side: eventParticipant.side })
       .from(eventParticipant)
       .innerJoin(participant, eq(participant.id, eventParticipant.participantId))
@@ -172,58 +187,111 @@ export class ChatCosmosHost {
     return { home: rows.find((t) => t.side === 'home'), away: rows.find((t) => t.side === 'away') };
   }
 
-  /** O resumo do intervalo ou do fim em cada sala em que a Cosmos é anfitriã. Nunca lança. */
-  private async summarize(w: GameMessageWrite): Promise<void> {
+  /** Os resumos já escritos no jogo que um lance corrigido deixou velhos. Nunca lança. */
+  private async recheckSummaries(eventId: string): Promise<void> {
     try {
-      const rooms = await cosmosSummaryRooms(this.db, {
-        eventId: w.eventId,
-        kind: w.kind,
-        sourceKey: w.sourceKey,
-      });
-      if (!rooms.length) return;
-      const [{ home, away }, messages, settings] = await Promise.all([
-        this.teams(w.eventId),
-        this.db
-          .select({ kind: chatGameMessage.kind, data: chatGameMessage.data })
-          .from(chatGameMessage)
-          .where(eq(chatGameMessage.eventId, w.eventId))
-          .orderBy(asc(chatGameMessage.createdAt), asc(chatGameMessage.id)),
-        readCosmosSettings(this.db),
-      ]);
-      const facts = summaryFacts({
-        moment: w.kind as 'half_time' | 'full_time',
-        home: home?.name ?? null,
-        away: away?.name ?? null,
-        score: w.data.score,
-        messages: messages as { kind: ChatGameKind; data: ChatGameData }[],
-      });
-      const queue = [...rooms];
-      const worker = async () => {
-        for (let room = queue.shift(); room; room = queue.shift()) {
-          try {
-            await this.summarizeFor(w, room, facts, settings);
-          } catch (err) {
-            this.options.logger?.warn(
-              { err, event: w.eventId, tenant: room.tenantId },
-              'chat: resumo da Cosmos anfitriã falhou',
-            );
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(SUMMARY_CONCURRENCY, rooms.length) }, worker));
+      const moments = await cosmosSummaryMoments(this.db, eventId);
+      if (moments.length) await this.summarize(eventId, moments);
     } catch (err) {
-      this.options.logger?.warn({ err, event: w.eventId }, 'chat: resumo da Cosmos anfitriã falhou');
+      this.options.logger?.warn({ err, event: eventId }, 'chat: resumo da Cosmos anfitriã falhou');
+    }
+  }
+
+  /**
+   * Os fatos do resumo de um momento, como estão gravados agora: os lances gravados até o momento (o resumo do
+   * intervalo não muda com o segundo tempo), o placar do momento e os times. null se o momento não tem resumo.
+   */
+  private async momentFacts(
+    db: Database,
+    eventId: string,
+    sourceKey: string,
+  ): Promise<{ kind: ChatGameKind; data: ChatGameData; facts: SummaryFacts; hash: string } | null> {
+    const [moment] = await db
+      .select({ kind: chatGameMessage.kind, data: chatGameMessage.data })
+      .from(chatGameMessage)
+      .where(and(eq(chatGameMessage.eventId, eventId), eq(chatGameMessage.sourceKey, sourceKey)));
+    if (!moment || !COSMOS_SUMMARY_KINDS.has(moment.kind)) return null;
+    const [{ home, away }, messages] = await Promise.all([
+      this.teams(db, eventId),
+      db
+        .select({ kind: chatGameMessage.kind, data: chatGameMessage.data })
+        .from(chatGameMessage)
+        // comparado no banco: a data em JS perde os microssegundos e tiraria os lances gravados junto com o momento
+        .where(
+          and(
+            eq(chatGameMessage.eventId, eventId),
+            sql`${chatGameMessage.createdAt} <= (select m.created_at from chat.game_message m
+                  where m.event_id = ${eventId}::uuid and m.source_key = ${sourceKey})`,
+          ),
+        )
+        .orderBy(asc(chatGameMessage.createdAt), asc(chatGameMessage.id)),
+    ]);
+    const facts = summaryFacts({
+      moment: moment.kind as 'half_time' | 'full_time',
+      home: home?.name ?? null,
+      away: away?.name ?? null,
+      score: moment.data.score,
+      messages,
+    });
+    const hash = createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+    return { kind: moment.kind, data: moment.data, facts, hash };
+  }
+
+  /**
+   * O resumo de cada momento em cada sala em que a Cosmos é anfitriã. Na fila do momento, com os fatos relidos ali
+   * dentro: tira do ar o resumo de fatos velhos e toma a vez das salas ANTES de chamar o modelo (duas cópias da API não
+   * cobram duas vezes; a cópia que leu os fatos antes de uma correção não toma a vez de ninguém). Nunca lança.
+   */
+  private async summarize(eventId: string, sourceKeys: readonly string[]): Promise<void> {
+    for (const sourceKey of sourceKeys) {
+      try {
+        const claimed = await this.db.transaction(async (raw) => {
+          const tx = raw as unknown as Database;
+          await lockCosmosSummary(tx, eventId, sourceKey);
+          const m = await this.momentFacts(tx, eventId, sourceKey);
+          if (!m) return null;
+          await retireStaleCosmosSummaries(tx, { eventId, sourceKey, factsHash: m.hash });
+          const rooms = await cosmosSummaryRooms(tx, { eventId, kind: m.kind, sourceKey, factsHash: m.hash });
+          const mine = [];
+          for (const room of rooms)
+            if (
+              await claimCosmosSummary(tx, { tenantId: room.tenantId, eventId, sourceKey, factsHash: m.hash })
+            )
+              mine.push(room);
+          return { m, rooms: mine };
+        });
+        if (!claimed?.rooms.length) continue;
+        const settings = await readCosmosSettings(this.db);
+        const queue = [...claimed.rooms];
+        const worker = async () => {
+          for (let room = queue.shift(); room; room = queue.shift()) {
+            try {
+              await this.summarizeFor(eventId, sourceKey, room, claimed.m, settings);
+            } catch (err) {
+              this.options.logger?.warn(
+                { err, event: eventId, tenant: room.tenantId },
+                'chat: resumo da Cosmos anfitriã falhou',
+              );
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(SUMMARY_CONCURRENCY, queue.length) }, worker));
+      } catch (err) {
+        this.options.logger?.warn({ err, event: eventId }, 'chat: resumo da Cosmos anfitriã falhou');
+      }
     }
   }
 
   /**
    * Um cliente: o modelo escreve pela carteira dele (sem reserva, nenhuma chamada) e o resumo conferido vira destaque.
-   * Se a equipe agiu na sala enquanto o modelo escrevia, o resumo não sai (e o custo da chamada já foi para o extrato).
+   * Na publicação, os fatos são relidos na fila do momento: se um lance mudou enquanto o modelo escrevia, o resumo não
+   * sai (a releitura daquela correção escreve o novo), e o custo da chamada já foi para o extrato.
    */
   private async summarizeFor(
-    w: GameMessageWrite,
+    eventId: string,
+    sourceKey: string,
     room: { tenantId: string; locale: string | null },
-    facts: ReturnType<typeof summaryFacts>,
+    m: { kind: ChatGameKind; data: ChatGameData; facts: SummaryFacts; hash: string },
     settings: CosmosSettings,
   ): Promise<void> {
     const stored = await readBrandVoice(this.db, room.tenantId);
@@ -231,19 +299,19 @@ export class ChatCosmosHost {
       ? { tone: stored.tone, avoid: stored.avoid, length: stored.length }
       : DEFAULT_BRAND_VOICE;
     const lang = summaryLanguage(room.locale);
-    const allowed = summaryNumbers(facts);
-    const prompt = summaryPrompt({ facts, voice, language: lang });
+    const allowed = summaryNumbers(m.facts);
+    const prompt = summaryPrompt({ facts: m.facts, voice, language: lang });
     const r = await runCosmosTask(
       this.db,
       {
         tenantId: room.tenantId,
-        userId: cosmosHostUser(w.eventId),
+        userId: cosmosHostUser(eventId),
         functionName: COSMOS_SUMMARY_FUNCTION,
         scope: 'chat',
         system: prompt.system,
         message: prompt.message,
         maxOutputTokens: COSMOS_SUMMARY_MAX_OUTPUT_TOKENS,
-        metadata: { eventId: w.eventId, moment: w.kind, tone: voice.tone },
+        metadata: { eventId, moment: m.kind, tone: voice.tone },
         evaluate: async (text) => {
           const parsed = parseSummaryAnswer(parseModelJson(text), allowed, voice.avoid, lang);
           return { usable: parsed.ok, value: parsed.ok ? parsed.text : '' };
@@ -252,16 +320,21 @@ export class ChatCosmosHost {
       { ...this.options.task, settings },
     );
     if (!r.ok || !r.usable) return;
-    await this.db.transaction((tx) =>
-      postCosmosSummary(tx as unknown as Database, {
+    await this.db.transaction(async (raw) => {
+      const tx = raw as unknown as Database;
+      await lockCosmosSummary(tx, eventId, sourceKey);
+      const now = await this.momentFacts(tx, eventId, sourceKey);
+      if (now?.hash !== m.hash) return;
+      await postCosmosSummary(tx, {
         tenantId: room.tenantId,
-        eventId: w.eventId,
-        kind: w.kind,
-        sourceKey: w.sourceKey,
-        minute: w.data.minute,
+        eventId,
+        kind: m.kind,
+        sourceKey,
+        factsHash: m.hash,
+        minute: m.data.minute,
         body: r.value,
-      }),
-    );
+      });
+    });
   }
 
   /** A enquete do momento (início, gol que vale, intervalo). Nunca lança. */
@@ -273,7 +346,7 @@ export class ChatCosmosHost {
       // "próximo gol" com o jogo encerrado
       const [ev] = await this.db.select({ status: event.status }).from(event).where(eq(event.id, w.eventId));
       if (!ev || !LIVE_STATUSES.has(ev.status)) return;
-      const { home, away } = await this.teams(w.eventId);
+      const { home, away } = await this.teams(this.db, w.eventId);
       // sem os dois times não há opções (corrida, luta sem cantos)
       if (!home || !away) return;
       await postCosmosPolls(this.db, {

@@ -407,12 +407,19 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       idempotencyKey: `k-${randomBytes(6).toString('hex')}`,
     });
     type Client = NonNullable<TaskDeps['client']>;
-    const fake = (text: string, seen: string[]): Client => ({
+    /** Modelo de mentira: a resposta pode olhar o pedido (os fatos) e fazer algo durante a chamada. */
+    const fake = (
+      answer: string | ((facts: string) => string),
+      seen: string[],
+      during?: () => Promise<void>,
+    ): Client => ({
       provider: 'fake',
       async complete(req) {
-        seen.push(JSON.stringify(req));
+        const facts = req.messages.map((m) => JSON.stringify(m.content)).join('\n');
+        seen.push(facts);
+        await during?.();
         return {
-          text,
+          text: typeof answer === 'string' ? answer : answer(facts),
           usage: { inputTokens: 500, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 60 },
           final: true,
           finishReason: 'stop',
@@ -441,26 +448,32 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       player: null,
       score: { home: 1, away: 0 },
     };
-    const interval = async (client: Client) => {
+    const write = (fixture: string, data = half, created = true) => ({
+      eventId: fixture,
+      sourceKey: 'status:half_time',
+      kind: 'half_time' as const,
+      data,
+      created,
+    });
+    const seed = async () => {
       const fixture = await game();
       await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data) values
         (${fixture}::uuid, 'goal:a:b:12', 'goal', ${JSON.stringify(goal)}::jsonb),
         (${fixture}::uuid, 'status:half_time', 'half_time', ${JSON.stringify(half)}::jsonb)`);
-      const host = new ChatCosmosHost(db, { task: { client, env } });
-      await host.handle({
-        eventId: fixture,
-        sourceKey: 'status:half_time',
-        kind: 'half_time',
-        data: half,
-        created: true,
-      });
-      await host.drain();
-      return [
-        ...(await db.execute<{ body: string; cosmos_key: string }>(sql`
+      return fixture;
+    };
+    const bodies = async (fixture: string) => [
+      ...(await db.execute<{ body: string; cosmos_key: string }>(sql`
           select body, cosmos_key from chat.room_highlight
            where tenant_id = ${tenantId}::uuid and event_id = ${fixture}::uuid and removed_at is null
            order by created_at, id`)),
-      ];
+    ];
+    const interval = async (client: Client) => {
+      const fixture = await seed();
+      const host = new ChatCosmosHost(db, { task: { client, env } });
+      await host.handle(write(fixture));
+      await host.drain();
+      return bodies(fixture);
     };
     const available = async () => (await getWallet(db, tenantId))!.available;
 
@@ -482,5 +495,76 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     const bad = await interval(fake(JSON.stringify({ text: 'Palmeiras 3 x 0 no intervalo.' }), []));
     expect(bad.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR']]);
     expect(await available()).toBe(afterOk);
+
+    // duas cópias da API acham o intervalo novo ao mesmo tempo: só uma toma a vez da sala e chama o modelo
+    const twice: string[] = [];
+    const both = await seed();
+    const client = fake(JSON.stringify({ text }), twice);
+    const copies = [
+      new ChatCosmosHost(db, { task: { client, env } }),
+      new ChatCosmosHost(db, { task: { client, env } }),
+    ];
+    await Promise.all(copies.map((h) => h.handle(write(both))));
+    await Promise.all(copies.map((h) => h.drain()));
+    expect(twice).toHaveLength(1);
+    expect((await bodies(both)).filter((h) => h.cosmos_key.startsWith('summary:'))).toHaveLength(1);
+
+    // o placar do intervalo é acertado enquanto o modelo escreve: o resumo com o placar velho não sai, e a releitura
+    // da correção escreve o novo com os fatos acertados
+    const fixed = { ...half, score: { home: 2, away: 0 } };
+    const late = await seed();
+    const asked: string[] = [];
+    const host = new ChatCosmosHost(db, {
+      task: {
+        env,
+        client: fake(
+          (facts) =>
+            JSON.stringify({
+              text: /\\"home\\":2/.test(facts)
+                ? 'Intervalo: Palmeiras 2 x 0.'
+                : 'Intervalo: Palmeiras 1 x 0.',
+            }),
+          asked,
+          async () => {
+            if (asked.length > 1) return;
+            await db.execute(sql`update chat.game_message set data = ${JSON.stringify(fixed)}::jsonb
+              where event_id = ${late}::uuid and source_key = 'status:half_time'`);
+          },
+        ),
+      },
+    });
+    await host.handle(write(late));
+    await host.drain();
+    expect((await bodies(late)).some((h) => h.cosmos_key.startsWith('summary:'))).toBe(false);
+    await host.handle(write(late, fixed, false));
+    await host.drain();
+    expect((await bodies(late)).find((h) => h.cosmos_key.startsWith('summary:'))?.body).toBe(
+      'Intervalo: Palmeiras 2 x 0.',
+    );
+
+    // correção depois de publicado (o gol do intervalo foi anulado): o resumo velho sai do ar e entra o novo
+    await db.execute(sql`update chat.game_message set data = ${JSON.stringify({ ...goal, cancelled: true })}::jsonb
+      where event_id = ${late}::uuid and source_key = 'goal:a:b:12'`);
+    await host.handle({
+      eventId: late,
+      sourceKey: 'goal:a:b:12',
+      kind: 'goal',
+      data: { ...goal, cancelled: true },
+      created: false,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(3);
+    expect(asked[2]).toMatch(/cancelled/);
+    expect((await bodies(late)).filter((h) => h.cosmos_key.startsWith('summary:'))).toHaveLength(1);
+    // e a mesma correção de novo (outra cópia) não chama o modelo outra vez
+    await host.handle({
+      eventId: late,
+      sourceKey: 'goal:a:b:12',
+      kind: 'goal',
+      data: { ...goal, cancelled: true },
+      created: false,
+    });
+    await host.drain();
+    expect(asked).toHaveLength(3);
   });
 });
