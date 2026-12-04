@@ -23,7 +23,7 @@ const divisions = [range('A', 8), range('B', 8)];
 describe('NHL: vaga por divisão + wildcard', () => {
   it('temporada encerrada: o líder da divisão fraca (9º da conferência) entra; o 6º da divisão forte fica fora', async () => {
     const nhl = await loadCompetitionRules('nhl', { season: 2026 });
-    const base = { table: conference(82, 120, 80), league: nhl.league!, points: nhl.standings.points };
+    const base = { table: conference(84, 120, 80), league: nhl.league!, points: nhl.standings.points };
     const status = (outlooks: ReturnType<typeof analyzeLeague>, id: string) =>
       outlooks.find((o) => o.teamId === id)!.zones.find((z) => z.zone === 'playoffs')!.status;
     const withDiv = analyzeLeague({ ...base, divisions });
@@ -47,7 +47,7 @@ describe('NHL: vaga por divisão + wildcard', () => {
   it('última rodada: o 3º da divisão fraca garante a vaga se vencer o 4º, mesmo em 11º na conferência', async () => {
     const nhl = await loadCompetitionRules('nhl', { season: 2026 });
     const input = {
-      table: conference(81, 120, 80),
+      table: conference(83, 120, 80),
       league: nhl.league!,
       points: nhl.standings.points,
       homeId: 'B3',
@@ -93,7 +93,7 @@ describe('NHL: vaga por divisão + wildcard', () => {
   it('jogo entre conferências: o líder da divisão fraca garante a vaga pela divisão', async () => {
     const nhl = await loadCompetitionRules('nhl', { season: 2026 });
     const conf = (group: string, prefixA: string, prefixB: string) =>
-      [...conference(81, 120, 80)].map((r, i) => ({
+      [...conference(83, 120, 80)].map((r, i) => ({
         group,
         participantId: r.teamId.replace(/^A/, prefixA).replace(/^B/, prefixB),
         rank: i + 1,
@@ -172,7 +172,7 @@ describe('divisões incompletas', () => {
 describe('saliência com zona por divisão', () => {
   it('o "garante com vitória" do 3º da divisão fraca não é cortado pela distância até o 8º da conferência', async () => {
     const nhl = await loadCompetitionRules('nhl', { season: 2026 });
-    const table = conference(81, 120, 80);
+    const table = conference(83, 120, 80);
     const stakes = leagueMatchStakes({
       table,
       league: nhl.league!,
@@ -186,5 +186,12 @@ describe('saliência com zona por divisão', () => {
     expect(standing?.zones).toEqual([]);
     const kept = salientStakes(stakes, { home: standing }).filter((s) => s.team === 'home');
     expect(kept.map((s) => s.code)).toContain('clinches_playoffs_with_win');
+  });
+});
+
+describe('NHL: jogos por temporada', () => {
+  it('84 jogos desde 2026/27, 82 antes', async () => {
+    expect((await loadCompetitionRules('nhl', { season: 2026 })).league?.matchesPerTeam).toBe(84);
+    expect((await loadCompetitionRules('nhl', { season: 2025 })).league?.matchesPerTeam).toBe(82);
   });
 });

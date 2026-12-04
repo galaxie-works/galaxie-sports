@@ -1,8 +1,8 @@
 # NHL, temporada regular (2026/27). Fonte dos dados: api-sports Hockey (liga 57), grupos "Eastern Conference",
 # "Western Conference" e as divisões ("Atlantic Division", "Metropolitan Division", "Central Division",
 # "Pacific Division").
-# 32 times em duas conferências de 16, cada uma com duas divisões de 8; 82 jogos por time, contando os contra a
-# outra conferência.
+# 32 times em duas conferências de 16, cada uma com duas divisões de 8; 84 jogos por time desde 2026/27 (82 até
+# 2025/26), contando os contra a outra conferência.
 # Playoffs por conferência: os 3 primeiros de cada divisão e os 2 melhores dos demais (wildcards), 8 por
 # conferência. O título sai dos playoffs, não da tabela.
 # Pontos: 2 pela vitória (no tempo normal, na prorrogação ou nos pênaltis), 1 pela derrota na prorrogação ou nos
@@ -23,7 +23,7 @@ standings:
 
 league:
   teams: 16
-  matches_per_team: 82
+  matches_per_team: 84
   meetings_per_pair: 3
   title: false
   zones:
@@ -44,8 +44,14 @@ tables:
     divisions: '(^|· )(central|pacific) division$'
     cross_group_matches: true
 
+overrides:
+  - seasons: { to: 2025 }
+    league:
+      matches_per_team: 82
+
 knockout: null
 
 sources:
+  - https://www.nhl.com/news/nhl-announces-2026-27-regular-season-schedule
   - https://www.nhl.com/news/nhl-stanley-cup-playoff-format-tiebreaker-procedure
   - https://en.wikipedia.org/wiki/Stanley_Cup_playoffs
