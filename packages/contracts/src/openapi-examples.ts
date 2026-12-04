@@ -1,9 +1,16 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
-import { Competition, CompetitionSummary, Country, Sport, Standings } from './catalog.js';
+import { Account, AccountKey, UsageReport } from './account.js';
+import { Bracket } from './bracket.js';
+import { CompetitionChampions } from './champions.js';
+import { CompetitionLeaders } from './leaders.js';
+import { EventSidelined, TeamSidelined } from './sidelined.js';
+import { Competition, CompetitionSummary, Country, Sport, Standings, Venue } from './catalog.js';
 import { ChatFeed } from './chat.js';
 import { list, page } from './common.js';
-import { Event, EventLineups, EventStats, EventTimeline, TeamSummary } from './events.js';
+import { Event, EventLineups, EventStats, EventTimeline, HeadToHead, TeamSummary } from './events.js';
+import { EventOdds, EventPredictions } from './markets.js';
+import { CountryCompetitions, CountryDetail } from './navigation.js';
 import { SearchResponse } from './search.js';
 import { Person, Squad, Team } from './teams.js';
 import { Broadcaster, WhereToWatch } from './where-to-watch.js';
@@ -72,8 +79,8 @@ const weverton = {
   age: 38,
 };
 
-const homeSide = { id: ID.palmeiras, name: 'Palmeiras', side: 'home', logo: teamLogo(ID.palmeiras) };
-const awaySide = { id: ID.flamengo, name: 'Flamengo', side: 'away', logo: teamLogo(ID.flamengo) };
+const homeSide = { id: ID.palmeiras, name: 'Palmeiras', side: 'home' as const, logo: teamLogo(ID.palmeiras) };
+const awaySide = { id: ID.flamengo, name: 'Flamengo', side: 'away' as const, logo: teamLogo(ID.flamengo) };
 const player = (n: number, name: string, number: number, position: string) => ({
   id: `01a15fe0-7a8b-7c9d-8e0f-${String(n).padStart(12, '0')}`,
   name,
@@ -141,6 +148,40 @@ const espn = {
     { country: 'BR', name: 'Disney+', medium: 'streaming_svod', access_model: 'subscription', channels: [] },
   ],
 } satisfies z.input<typeof Broadcaster>;
+
+const brazil = {
+  code: 'BR',
+  name: 'Brazil',
+  ioc_code: 'BRA',
+  flag: `${ASSETS}/flags/br.svg`,
+  confederation: { code: 'CONMEBOL', name: 'CONMEBOL (South America)' },
+  in_navigation: true,
+};
+const liveKey = {
+  id: 'key_01a15f01',
+  prefix: '3f9a0c1b2d4e',
+  env: 'live',
+  label: 'Production',
+  scopes: null,
+  createdAt: '2026-10-21T12:00:00.000Z',
+  expiresAt: null,
+  revokedAt: null,
+  lastUsedAt: '2026-11-22T21:04:57.000Z',
+  status: 'active',
+} as const;
+
+const injured = {
+  person: { id: veigaP.id, name: veigaP.name, photo: `${ASSETS}/people/${veigaP.id}.webp` },
+  position: 'Midfielder',
+  number: 23,
+  status: 'doubtful',
+  category: 'injury',
+  reason: 'Hamstring Injury',
+  reason_label: 'Hamstring injury',
+  since: '2026-11-23',
+  until: null,
+  source: 'history',
+} as const;
 
 const palmeiras = { id: ID.palmeiras, name: 'Palmeiras', short_name: 'PAL', logo: teamLogo(ID.palmeiras) };
 const flamengo = { id: ID.flamengo, name: 'Flamengo', short_name: 'FLA', logo: teamLogo(ID.flamengo) };
@@ -741,6 +782,343 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         },
       ],
     },
+  }),
+  'GET /v1/events/{id}/h2h': ex(HeadToHead, {
+    event_id: ID.event2,
+    participants: [
+      { id: ID.palmeiras, name: 'Palmeiras', logo: palmeiras.logo, colors: event.participants[0]!.colors },
+      { id: ID.flamengo, name: 'Flamengo', logo: flamengo.logo, colors: event.participants[1]!.colors },
+    ],
+    summary: {
+      scope: 'database',
+      since: 2022,
+      played: 10,
+      draws: 3,
+      teams: [
+        { id: ID.palmeiras, wins: 4, goals: 13 },
+        { id: ID.flamengo, wins: 3, goals: 11 },
+      ],
+    },
+    all_time: null,
+    events: [event],
+  }),
+  'GET /v1/events/{id}/odds': ex(EventOdds, {
+    event_id: ID.event2,
+    sport: 'football',
+    home: palmeiras,
+    away: flamengo,
+    markets: [
+      {
+        key: 'match_winner',
+        selections: [
+          { key: 'home', line: null, average: 2.1, best: 2.25, bookmakers: 14 },
+          { key: 'draw', line: null, average: 3.3, best: 3.45, bookmakers: 14 },
+          { key: 'away', line: null, average: 3.4, best: 3.6, bookmakers: 14 },
+        ],
+      },
+      {
+        key: 'goals_over_under',
+        selections: [
+          { key: 'over', line: 2.5, average: 2.05, best: 2.15, bookmakers: 12 },
+          { key: 'under', line: 2.5, average: 1.75, best: 1.8, bookmakers: 12 },
+        ],
+      },
+    ],
+    bookmakers: 14,
+    updated_at: '2026-11-28T12:00:00.000Z',
+  }),
+  'GET /v1/events/{id}/predictions': ex(EventPredictions, {
+    event_id: ID.event2,
+    sport: 'football',
+    home: palmeiras,
+    away: flamengo,
+    prediction: {
+      winner: { side: 'home', participant_id: ID.palmeiras, win_or_draw: true },
+      probabilities: { home: 0.45, draw: 0.28, away: 0.27 },
+      goals: { total: { side: 'under', line: 2.5 }, home: null, away: null },
+      comparison: [
+        { key: 'form', home: 0.62, away: 0.38 },
+        { key: 'attack', home: 0.55, away: 0.45 },
+        { key: 'total', home: 0.56, away: 0.44 },
+      ],
+      recent_form: {
+        home: {
+          form: 0.8,
+          attack: 0.7,
+          defense: 0.75,
+          goals_for: 9,
+          goals_against: 3,
+          goals_for_average: 1.8,
+          goals_against_average: 0.6,
+        },
+        away: {
+          form: 0.6,
+          attack: 0.75,
+          defense: 0.55,
+          goals_for: 10,
+          goals_against: 6,
+          goals_for_average: 2,
+          goals_against_average: 1.2,
+        },
+      },
+    },
+    updated_at: '2026-11-28T12:00:00.000Z',
+  }),
+  'GET /v1/countries/{code}': ex(CountryDetail, brazil),
+  'GET /v1/countries/{code}/competitions': ex(CountryCompetitions, {
+    country: brazil,
+    sports: [
+      {
+        sport: { slug: 'football', name: 'Football' },
+        groups: [
+          {
+            scope: 'domestic',
+            label: 'Domestic competitions',
+            competitions: [{ ...serieA, scope: 'domestic', confederations: [] }],
+          },
+          {
+            scope: 'continental_clubs',
+            label: 'Continental club cups',
+            competitions: [
+              {
+                ...serieA,
+                id: ID.libertadores,
+                slug: 'libertadores',
+                name: 'Libertadores',
+                official_name: 'CONMEBOL Libertadores',
+                nicknames: ['Glória Eterna'],
+                type: 'cup',
+                country: null,
+                level: null,
+                order: null,
+                logo: `${ASSETS}/acervo/football/competitions/${ID.libertadores}.png`,
+                scope: 'continental_clubs',
+                confederations: ['CONMEBOL'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+  'GET /v1/venues/{id}': ex(Venue, {
+    id: ID.allianz,
+    name: 'Allianz Parque',
+    city: 'São Paulo',
+    country: BR,
+    capacity: 43713,
+    surface: 'artificial turf',
+    image: `${ASSETS}/venues/${ID.allianz}.webp`,
+    provider_name: 'Allianz Parque',
+    former_names: [
+      { name: 'Palestra Itália', from: null, until: '2010-07-09', origin: 'curated', confidence: 'high' },
+    ],
+  }),
+  'GET /v1/account': ex(Account, {
+    tenant: {
+      id: 'tn_01a15f',
+      slug: 'acme-sports',
+      name: 'Acme Sports',
+      plan: 'fan_experience',
+      modules: ['core_data', 'where_to_watch', 'engage'],
+      markets: ['BR', 'AR'],
+      sports: ['football', 'basketball'],
+      rateLimitPerMinute: 600,
+      dailyRequestQuota: 200000,
+    },
+    key: { ...liveKey, effectiveModules: ['core_data', 'where_to_watch', 'engage'] },
+  }),
+  'GET /v1/account/keys': ex(z.object({ data: z.array(AccountKey) }), {
+    data: [
+      liveKey,
+      {
+        ...liveKey,
+        id: 'key_01a15f02',
+        prefix: '7b21e04c9a3f',
+        env: 'test',
+        label: 'Staging',
+        lastUsedAt: null,
+      },
+    ],
+  }),
+  'GET /v1/account/usage': ex(UsageReport, {
+    from: '2026-11-21',
+    to: '2026-11-22',
+    dailyRequestQuota: 200000,
+    total: 48210,
+    days: [
+      {
+        day: '2026-11-21',
+        total: 21877,
+        routes: [
+          { route: 'GET /v1/events', requests: 12040 },
+          { route: 'GET /v1/events/:id', requests: 9837 },
+        ],
+      },
+      {
+        day: '2026-11-22',
+        total: 26333,
+        routes: [
+          { route: 'GET /v1/events/live', requests: 15112 },
+          { route: 'GET /v1/events/:id/timeline', requests: 11221 },
+        ],
+      },
+    ],
+  }),
+  'GET /v1/teams/{id}/events': ex(page(Event), { data: [upcoming, event], next_cursor: null }),
+  'GET /v1/events/{id}/sidelined': ex(EventSidelined, {
+    event_id: ID.event2,
+    available: true,
+    teams: [
+      { team: homeSide, available: true, players: [injured] },
+      { team: awaySide, available: true, players: [] },
+    ],
+  }),
+  'GET /v1/teams/{id}/sidelined': ex(TeamSidelined, {
+    team: homeSide,
+    as_of: '2026-11-28',
+    available: true,
+    next_event_id: ID.event2,
+    players: [injured],
+  }),
+  'GET /v1/competitions/{id}/champions': ex(CompetitionChampions, {
+    competition: {
+      id: ID.serieA,
+      slug: serieA.slug,
+      sport: 'football',
+      name: serieA.name,
+      logo: serieA.logo,
+    },
+    editions: [
+      {
+        season_year: 2025,
+        season_label: '2025',
+        decided_on: '2025-12-07',
+        champion: flamengo,
+        champion_name: 'Flamengo',
+        runner_up: palmeiras,
+      },
+      {
+        season_year: 2024,
+        season_label: '2024',
+        decided_on: '2024-12-08',
+        champion: { id: ID.botafogo, name: 'Botafogo', short_name: 'BOT', logo: teamLogo(ID.botafogo) },
+        champion_name: 'Botafogo',
+        runner_up: palmeiras,
+      },
+    ],
+    total_editions: 70,
+    unlisted_champions: 0,
+    ranking: [
+      {
+        rank: 1,
+        name: 'Palmeiras',
+        participant: palmeiras,
+        titles: 12,
+        seasons: ['2023', '2022', '2018', '2016'],
+      },
+      { rank: 2, name: 'Flamengo', participant: flamengo, titles: 9, seasons: ['2025', '2020', '2019'] },
+    ],
+    ranking_complete: true,
+    coverage: { first_year: 1959, complete_through: 2025 },
+  }),
+  'GET /v1/competitions/{id}/seasons/{season}/leaders': ex(CompetitionLeaders, {
+    competition_id: ID.serieA,
+    sport: 'football',
+    season: { year: 2026, label: '2026' },
+    category: 'goals',
+    data: [
+      {
+        rank: 1,
+        person: { id: pedroP.id, name: pedroP.name, photo: `${ASSETS}/people/${pedroP.id}.webp` },
+        team: flamengo,
+        value: 21,
+        appearances: 31,
+        minutes: 2510,
+        goals: 21,
+        assists: 4,
+        yellow_cards: 3,
+        red_cards: 0,
+      },
+      {
+        rank: 2,
+        person: { id: floresP.id, name: floresP.name, photo: `${ASSETS}/people/${floresP.id}.webp` },
+        team: palmeiras,
+        value: 17,
+        appearances: 32,
+        minutes: 2388,
+        goals: 17,
+        assists: 6,
+        yellow_cards: 5,
+        red_cards: 0,
+      },
+    ],
+    updated_at: '2026-11-22T21:05:00.000Z',
+  }),
+  'GET /v1/competitions/{id}/seasons/{season}/bracket': ex(Bracket, {
+    competition_id: ID.libertadores,
+    sport: 'football',
+    season: { year: 2026, label: '2026' },
+    rounds: [
+      {
+        stage_id: '01a16400-0000-7000-8000-000000000004',
+        kind: 'semi_final',
+        name: 'Semi-finals',
+        ties: [
+          {
+            id: 'sf-1',
+            home: palmeiras,
+            away: flamengo,
+            format: 'two_legs',
+            legs: [
+              {
+                event_id: '01a16500-0000-7000-8000-000000000001',
+                leg: 1,
+                starts_at: '2026-10-21T00:30:00.000Z',
+                status: 'finished',
+                home_id: ID.flamengo,
+                score: { home: 1, away: 1 },
+                penalty: null,
+              },
+              {
+                event_id: '01a16500-0000-7000-8000-000000000002',
+                leg: 2,
+                starts_at: '2026-10-28T00:30:00.000Z',
+                status: 'finished',
+                home_id: ID.palmeiras,
+                score: { home: 2, away: 0 },
+                penalty: null,
+              },
+            ],
+            aggregate: { home: 3, away: 1 },
+            wins: null,
+            penalties: null,
+            winner_id: ID.palmeiras,
+            status: 'decided',
+          },
+        ],
+      },
+      {
+        stage_id: '01a16400-0000-7000-8000-000000000005',
+        kind: 'final',
+        name: 'Final',
+        ties: [
+          {
+            id: 'final',
+            home: palmeiras,
+            away: null,
+            format: 'single',
+            legs: [],
+            aggregate: null,
+            wins: null,
+            penalties: null,
+            winner_id: null,
+            status: 'scheduled',
+          },
+        ],
+      },
+    ],
+    updated_at: '2026-10-28T02:40:00.000Z',
   }),
   'GET /v1/teams': ex(page(TeamSummary), { data: [palmeirasTeam], next_cursor: null }),
   'GET /v1/teams/{id}': ex(Team, {
