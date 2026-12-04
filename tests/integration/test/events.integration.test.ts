@@ -1289,7 +1289,7 @@ describe('/v1/teams e /v1/people', () => {
     expect(t).toMatchObject({
       name: 'Palmeiras',
       country_ref: { code: 'BR', name: 'Brasil' },
-      external_ids: { 'api-sports': '121' },
+      external_ids: {},
       venue: { name: 'Estádio 258' },
       former_names: [
         {
@@ -1455,7 +1455,8 @@ describe('/v1/teams e /v1/people', () => {
     const personId = squad.players[0].person.id as string;
     const person = (await get(`/v1/people/${personId}`)).json();
     expect(person.teams[0]).toMatchObject({ team: { id: ids.palmeiras }, role: 'player', season: null });
-    expect(person.external_ids['api-sports']).toBeTruthy();
+    // o fornecedor comercial de dados não sai na API pública (#1736)
+    expect(person.external_ids).not.toHaveProperty('api-sports');
     expect((await get('/v1/people/01a15f83-0f07-78a6-9de5-191d031f73d3')).statusCode).toBe(404);
     const past = (await get(`/v1/teams/${ids.palmeiras}/squad?season=1999`)).json();
     expect(past.players).toEqual([]);

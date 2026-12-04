@@ -60,7 +60,10 @@ export const Team = TeamSummary.extend({
   colors: TeamColors.nullable().meta({
     description: 'null when the crest has not been processed yet or is not a decodable PNG.',
   }),
-  external_ids: z.record(z.string(), z.string()).meta({ example: { 'api-sports': '121' } }),
+  external_ids: z.record(z.string(), z.string()).meta({
+    description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    example: { wikidata: 'Q80964' },
+  }),
   former_names: z.array(FormerName).meta({
     description:
       'Former team names derived from the source\'s matches (e.g. "Dinamo Moscow" → "Dynamo"; `origin: ' +

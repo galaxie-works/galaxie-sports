@@ -432,7 +432,8 @@ describe('/v1 catálogo', () => {
     const byId = (await get(`/v1/competitions/${ids['brasileirao-serie-a']}`)).json();
     const bySlug = (await get('/v1/competitions/brasileirao-serie-a')).json();
     expect(bySlug).toEqual(byId);
-    expect(byId.external_ids).toEqual({ 'api-sports': '71' });
+    // o fornecedor comercial de dados não sai na API pública (#1736): sem fonte aberta, vazio
+    expect(byId.external_ids).toEqual({});
     expect(byId.seasons.map((s: { year: number }) => s.year)).toEqual([2026, 2025, 2024]);
     expect(byId.seasons[2]).toMatchObject({
       start_date: '2024-04-13',

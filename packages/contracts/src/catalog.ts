@@ -114,9 +114,10 @@ export const Competition = CompetitionSummary.extend({
       'otherwise.',
   }),
   trophy_nickname: z.string().nullable(),
-  external_ids: z
-    .record(z.string(), z.string())
-    .meta({ description: 'IDs at the data sources.', example: { 'api-sports': '13' } }),
+  external_ids: z.record(z.string(), z.string()).meta({
+    description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    example: { wikidata: 'Q206813' },
+  }),
   seasons: z.array(Season),
 }).meta({ id: 'Competition' });
 export type Competition = z.infer<typeof Competition>;

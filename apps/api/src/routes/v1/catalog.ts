@@ -50,6 +50,7 @@ import {
   logoSizes,
   logoSource,
   parseInput,
+  publicExternalIds,
   UUID_RE,
 } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
@@ -279,7 +280,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               }
             : null,
           trophy_nickname: profile?.trophy ?? null,
-          external_ids: Object.fromEntries(ids.map((i) => [i.provider, i.providerId])),
+          external_ids: publicExternalIds(ids),
           seasons: seasons.map((s) => ({
             year: s.year,
             label: s.label,
