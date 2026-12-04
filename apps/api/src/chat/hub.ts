@@ -373,6 +373,13 @@ export class ChatHub {
     );
   }
 
+  /** Hora da última devolução da mensagem (#1705), 0 = nenhuma. */
+  async lastReleasedAt(messageId: string): Promise<number> {
+    const { redis } = this.options;
+    if (!redis) return this.memReleasedAt.get(messageId) ?? 0;
+    return Number((await redis.get(this.k('relat', messageId))) ?? 0);
+  }
+
   /**
    * Tira da fila da sala a devolução ainda não entregue da mensagem (#1705): a equipe tirou do ar de novo (decisão de
    * hora `at`) antes do próximo lote. Só a marcada `released` com esse id sai (o JSON começa com

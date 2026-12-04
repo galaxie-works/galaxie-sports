@@ -87,6 +87,7 @@ describe('Chat ao vivo: modo multidão no Valkey (#979)', () => {
       await hub.enqueueReleased('t1:j2', old, 300);
       // tirada mais velha que a devolução (chegou atrasada noutra instância): a devolução fica
       await hub.dropReleased('t1:j2', old.id, 200);
+      expect(await hub.lastReleasedAt(old.id)).toBe(300);
       // tirada de novo depois de devolvida, antes do lote: some da fila; a outra devolvida fica
       const again = msg(-2, 38);
       await hub.enqueueReleased('t1:j2', again, 100);

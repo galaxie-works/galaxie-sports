@@ -72,6 +72,8 @@ export class ChatVisibilityFeed {
   private async apply(n: ChatVisibilityNotice): Promise<void> {
     const room = ChatHub.roomKey(n.tenantId, n.fixtureId);
     if (n.hidden) {
+      // tirada atrasada nesta instância: já houve devolução mais nova (talvez já entregue pelo Valkey), não tira da tela
+      if ((await this.options.hub.lastReleasedAt(n.messageId)) > n.at) return;
       this.options.hub.deliverLocal(removedRoomKey(n.tenantId, n.fixtureId), { id: n.messageId });
       // devolvida e tirada de novo antes do próximo lote: a devolução que ainda está na fila não sai
       await this.options.hub.dropReleased(room, n.messageId, n.at);

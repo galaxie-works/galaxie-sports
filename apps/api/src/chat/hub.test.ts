@@ -184,6 +184,8 @@ describe('ChatHub em memória', () => {
     await hub.dropReleased('r', 'a', 20);
     // tirada mais velha que a devolução (chegou atrasada noutra instância): a devolução fica
     await hub.dropReleased('r', 'c', 20);
+    expect(await hub.lastReleasedAt('c')).toBe(30);
+    expect(await hub.lastReleasedAt('a')).toBe(0);
     await hub.tick();
     expect((got[0]!.messages as { id: string }[]).map((m) => m.id)).toEqual(['a', 'c']);
   });
