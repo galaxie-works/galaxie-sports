@@ -232,7 +232,11 @@ export function isCurrentPhase(
   if (table.kind !== 'phase' || currentPhase === null) return false;
   if (table.key === currentPhase) return true;
   const current = rules.tables.find((t) => t.key === currentPhase);
-  return !!current?.rounds && !!table.rounds && current.rounds.source === table.rounds.source;
+  if (!current) return false;
+  // conferências/ligas da mesma temporada regular (NBA, NHL, NFL, MLB): sem rodadas próprias e com jogos entre
+  // elas, correm juntas (#1787)
+  if (!current.rounds && !table.rounds) return current.crossGroupMatches && table.crossGroupMatches;
+  return !!current.rounds && !!table.rounds && current.rounds.source === table.rounds.source;
 }
 
 /** Prioridade da linha de um time para "a posição dele na competição" (menor = mais importante). */

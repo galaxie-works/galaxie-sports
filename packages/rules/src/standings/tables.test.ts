@@ -173,6 +173,12 @@ describe('nome exibido, fase em andamento e prioridade', () => {
     expect(divisionGroupLabel(al, 'American League East', 'pt-BR')).toBe('Liga Americana · Leste');
     expect(divisionGroupLabel(al, 'American League East', 'es')).toBe('Liga Americana · Este');
     expect(standingsDivisionTableOf(mlb, 'American League')).toBeNull();
+    // as duas ligas correm juntas: as duas são da fase em andamento
+    const current = currentPhaseKey(mlb, [
+      { group: 'American League', played: 150 },
+      { group: 'National League', played: 150 },
+    ]);
+    for (const t of mlb.tables) expect(isCurrentPhase(mlb, t, current)).toBe(true);
 
     const nhl = await loadCompetitionRules('nhl', { season: 2026 });
     const east = standingsDivisionTableOf(nhl, 'Atlantic Division')!;
