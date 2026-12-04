@@ -6,12 +6,14 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ChatRoomPanel, type RoomPermissions } from '@/components/chat/chat-room-panel';
+import { RoomHighlightsPanel } from '@/components/chat/room-highlights-panel';
 import { RoomPollsPanel } from '@/components/chat/room-polls-panel';
 import { RoomReportPanel } from '@/components/chat/room-report';
 import { ChatSponsorshipPanel } from '@/components/chat/chat-sponsorship-panel';
 import { ClientArea } from '@/components/client/client-area';
 import { EmptyState } from '@/components/app-shell/empty-state';
 import { loadChatRoom, loadRoomMessages, loadRoomReportData, loadRoomStats } from '@/lib/chat/panel-data';
+import { roomHighlightsAction } from '@/lib/chat/room-highlights';
 import { roomPollsAction } from '@/lib/chat/room-polls';
 import { buildRoomReport } from '@/lib/chat/room-report';
 import { RoomStatsSummary } from '@/components/chat/room-stats-summary';
@@ -19,6 +21,7 @@ import {
   AUTHOR_ACTION_RULE,
   MUTE_MINUTES,
   ROOM_ACTION_RULE,
+  ROOM_HOST_RULE,
   SUSPEND_DAYS,
   roomTitle,
 } from '@/lib/chat/panel-utils';
@@ -47,7 +50,7 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           loadRoomStats(ctx.tenant.id, fixtureId),
         ]);
         // o relatório e as enquetes não derrubam a sala: se a leitura falhar, a sala aparece sem eles
-        const [messages, reportData, polls] = await Promise.all([
+        const [messages, reportData, polls, highlights] = await Promise.all([
           room ? loadRoomMessages(ctx.tenant.id, room.roomId) : [],
           room
             ? loadRoomReportData(ctx.tenant.id, room.roomId, fixtureId, allowed(ctx, 'cosmos.view').ok).catch(
@@ -59,6 +62,8 @@ async function Room({ fixtureId }: { fixtureId: string }) {
             : null,
           // enquetes da sala (#984)
           roomPollsAction(fixtureId).catch(() => null),
+          // destaques do anfitrião (#968)
+          roomHighlightsAction(fixtureId).catch(() => null),
         ]);
         const title = room ? roomTitle(room, T.rooms.versus) : `#${fixtureId.slice(0, 8)}`;
         // patrocínio só desta sala (#985): cadastro do cliente, como os patrocinadores
@@ -75,6 +80,8 @@ async function Room({ fixtureId }: { fixtureId: string }) {
         // botões que o cargo abre nesta sala; o silêncio respeita o teto de duração do cargo
         const minutesFor = (rule: typeof AUTHOR_ACTION_RULE.mute) =>
           MUTE_MINUTES.filter((m) => allowed(ctx, rule, { ...place, durationSec: m * 60 }).ok);
+        // conduzir a sala como anfitrião (#968): destaques e enquetes, por cargo
+        const host = allowed(ctx, ROOM_HOST_RULE, place).ok;
         const can: RoomPermissions = {
           hide: allowed(ctx, 'moderation.hide', place).ok,
           pin: allowed(ctx, 'moderation.pin', place).ok,
@@ -105,13 +112,16 @@ async function Room({ fixtureId }: { fixtureId: string }) {
               can={can}
               timeZone={timeZone}
             />
-            {polls ? (
-              <RoomPollsPanel
+            {highlights ? (
+              <RoomHighlightsPanel
                 fixtureId={fixtureId}
-                initial={polls}
-                canLaunch={can.room}
+                initial={highlights}
+                canHost={host}
                 timeZone={timeZone}
               />
+            ) : null}
+            {polls ? (
+              <RoomPollsPanel fixtureId={fixtureId} initial={polls} canLaunch={host} timeZone={timeZone} />
             ) : null}
             {/* relatório de fim de jogo (#981): motivos, reincidentes, picos colados num lance e gasto da Cosmos */}
             {reportData ? (

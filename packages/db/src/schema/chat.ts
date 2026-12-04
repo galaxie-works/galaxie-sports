@@ -460,3 +460,39 @@ export const chatLegalExport = chat.table(
     index('legal_export_purge_idx').on(t.purgeAt),
   ],
 );
+
+/**
+ * Destaque do anfitrião na Sala do Jogo (#968, watch party): recado curto da equipe do cliente, mostrado no topo da
+ * sala com o selo de anfitrião e o nome da marca (o mais novo vale; os anteriores ficam na lista da sala). Quem conduz
+ * a sala é o cargo com `chat.host` (quadro de cargos); o torcedor nunca vê a pessoa. Tirar do ar marca `removed_at`;
+ * nada é apagado. O texto passa pela base de regras do cliente na gravação, como a enquete.
+ */
+export const chatRoomHighlight = chat.table(
+  'room_highlight',
+  {
+    tenantId: tenantRef(),
+    id: chatId(),
+    /** `core.event.id`, sem chave estrangeira. */
+    eventId: uuid('event_id').notNull(),
+    body: text('body').notNull(),
+    /** Como o torcedor vê o anfitrião (o nome da marca na hora da publicação). */
+    hostLabel: text('host_label').notNull(),
+    /** Minuto do jogo na publicação, quando há lance (sincroniza o destaque com o jogo). */
+    minute: integer('minute'),
+    /** `user:<id>` ou `galaxie:<id>`. */
+    postedBy: text('posted_by').notNull(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: text('removed_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'room_highlight_pkey', columns: [t.tenantId, t.id] }),
+    index('room_highlight_event_idx')
+      .on(t.tenantId, t.eventId, t.id.desc())
+      .where(sql`${t.removedAt} is null`),
+    check('room_highlight_body_len', sql`length(${t.body}) between 1 and 280`),
+    check('room_highlight_label_len', sql`length(${t.hostLabel}) between 1 and 40`),
+    check('room_highlight_minute', sql`${t.minute} is null or ${t.minute} between 0 and 200`),
+    check('room_highlight_removed', sql`(${t.removedAt} is null) = (${t.removedBy} is null)`),
+  ],
+);
