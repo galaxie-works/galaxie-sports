@@ -17,6 +17,7 @@ import {
   type Database,
 } from '@galaxie/db';
 import { eq, sql } from 'drizzle-orm';
+import { addEntry, ensureWallet, getWallet, type TaskDeps } from '@galaxie/cosmos';
 import { gameText } from '@galaxie/engage';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
@@ -388,5 +389,98 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
       where event_id = ${fixture}::uuid and source_key = ${key}`);
     await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v2, created: true });
     expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v2 })['pt-BR']]);
+  });
+  it('Cosmos anfitriã (#1828 parte 3): resumo do intervalo pelo LLM, conferido e cobrado de quem tem saldo', async () => {
+    await tenantKey('jogo-cosmos-resumo');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug = 'jogo-cosmos-resumo'
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    const [{ id: tenantId }] = [
+      ...(await db.execute<{ id: string }>(sql`select id from api.tenant where slug = 'jogo-cosmos-resumo'`)),
+    ] as [{ id: string }];
+    await ensureWallet(db, tenantId);
+    await addEntry(db, {
+      tenantId,
+      kind: 'purchase',
+      credits: 1000,
+      idempotencyKey: `k-${randomBytes(6).toString('hex')}`,
+    });
+    type Client = NonNullable<TaskDeps['client']>;
+    const fake = (text: string, seen: string[]): Client => ({
+      provider: 'fake',
+      async complete(req) {
+        seen.push(JSON.stringify(req));
+        return {
+          text,
+          usage: { inputTokens: 500, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 60 },
+          final: true,
+          finishReason: 'stop',
+          provider: 'fake',
+          model: req.model,
+        };
+      },
+      stream() {
+        throw new Error('não usado');
+      },
+    });
+    const env = { COSMOS_ANTHROPIC_API_KEY: 'k' };
+    const goal = {
+      minute: 12,
+      extra: null,
+      detail: 'Normal Goal',
+      team: { id: home, name: 'Palmeiras', crest_url: null },
+      player: 'Estêvão',
+      score: { home: 1, away: 0 },
+    };
+    const half = {
+      minute: 45,
+      extra: null,
+      detail: null,
+      team: null,
+      player: null,
+      score: { home: 1, away: 0 },
+    };
+    const interval = async (client: Client) => {
+      const fixture = await game();
+      await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data) values
+        (${fixture}::uuid, 'goal:a:b:12', 'goal', ${JSON.stringify(goal)}::jsonb),
+        (${fixture}::uuid, 'status:half_time', 'half_time', ${JSON.stringify(half)}::jsonb)`);
+      const host = new ChatCosmosHost(db, { task: { client, env } });
+      await host.handle({
+        eventId: fixture,
+        sourceKey: 'status:half_time',
+        kind: 'half_time',
+        data: half,
+        created: true,
+      });
+      await host.drain();
+      return [
+        ...(await db.execute<{ body: string; cosmos_key: string }>(sql`
+          select body, cosmos_key from chat.room_highlight
+           where tenant_id = ${tenantId}::uuid and event_id = ${fixture}::uuid and removed_at is null
+           order by created_at, id`)),
+      ];
+    };
+    const available = async () => (await getWallet(db, tenantId))!.available;
+
+    // o modelo escreve só com o que está nos fatos: vira destaque ao lado da frase pronta do intervalo
+    const start = await available();
+    const seen: string[] = [];
+    const text = 'Intervalo: Palmeiras 1 x 0 Botafogo, gol de Estêvão aos 12.';
+    const ok = await interval(fake(JSON.stringify({ text }), seen));
+    expect(ok.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR'], text]);
+    expect(ok[1]!.cosmos_key).toBe('summary:status:half_time');
+    // só o cliente com saldo chamou o modelo (as outras salas da Cosmos não têm carteira)
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('<facts>');
+    expect(seen[0]).not.toMatch(/torcedor|fan_profile/);
+    const afterOk = await available();
+    expect(afterOk).toBeLessThanOrEqual(start - 5);
+
+    // número inventado: recusa, fica só a frase pronta, e a resposta recusada não é cobrada
+    const bad = await interval(fake(JSON.stringify({ text: 'Palmeiras 3 x 0 no intervalo.' }), []));
+    expect(bad.map((h) => h.body)).toEqual([gameText({ kind: 'half_time', ...half })['pt-BR']]);
+    expect(await available()).toBe(afterOk);
   });
 });

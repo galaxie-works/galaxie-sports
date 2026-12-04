@@ -481,3 +481,75 @@ export async function closeCosmosPolls(
   for (const r of rows) await notifyRoomPoll(db, r.tenant_id, r.id);
   return rows.length;
 }
+
+// ---------------------------------------------------------------- resumo da Cosmos anfitriã (#1828 parte 3)
+
+/** Chave do resumo da Cosmos de um momento (intervalo, fim): um por sala, ao lado do destaque com a frase pronta. */
+export const cosmosSummaryKey = (sourceKey: string) => `summary:${sourceKey}`;
+
+/** Sala que pode receber o resumo: o cliente e o idioma padrão dele. */
+export interface CosmosSummaryRoom {
+  tenantId: string;
+  locale: string | null;
+}
+
+/**
+ * Salas do jogo em que a Cosmos é anfitriã agora (as regras do destaque) e que ainda não têm o resumo deste momento.
+ * É a lista de quem vai pagar uma chamada ao modelo: a conferência de novo, na hora de publicar, segura o resto.
+ */
+export async function cosmosSummaryRooms(
+  db: Db,
+  input: { eventId: string; kind: string; sourceKey: string },
+): Promise<CosmosSummaryRoom[]> {
+  const key = cosmosSummaryKey(input.sourceKey);
+  const result = await db.execute<{ tenant_id: string; default_locale: string | null }>(sql`
+    select t.id as tenant_id, t.default_locale
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and not exists (
+         select 1 from chat.room_highlight h
+          where h.tenant_id = t.id and h.event_id = ${input.eventId}::uuid and h.cosmos_key = ${key})
+     order by t.id`);
+  return [...result].map((r) => ({ tenantId: r.tenant_id, locale: r.default_locale }));
+}
+
+/**
+ * Publica o resumo que a Cosmos escreveu para um cliente (um por momento e sala). Confere de novo as regras da sala
+ * (a equipe pode ter agido enquanto o modelo escrevia) e que o momento ainda está gravado. Devolve o id do destaque,
+ * ou null se não publicou. Rode numa transação (o aviso ao stream sai no commit).
+ */
+export async function postCosmosSummary(
+  db: Db,
+  input: {
+    tenantId: string;
+    eventId: string;
+    kind: string;
+    sourceKey: string;
+    minute: number | null;
+    body: string;
+  },
+): Promise<string | null> {
+  const body = input.body.trim().slice(0, ROOM_HIGHLIGHT_MAX);
+  if (!body) return null;
+  const key = cosmosSummaryKey(input.sourceKey);
+  await lockCosmosKey(db, input.eventId, key);
+  const [row] = await db.execute<{ id: string }>(sql`
+    insert into chat.room_highlight (tenant_id, event_id, body, host_label, minute, posted_by, cosmos_key)
+    select t.id, ${input.eventId}::uuid, ${body},
+           coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
+           ${validMinute(input.minute)}, ${COSMOS_HOST}, ${key}
+      ${cosmosHostRooms(input.eventId, input.kind)}
+       and t.id = ${input.tenantId}::uuid
+       and exists (
+         select 1 from chat.game_message gm
+          where gm.event_id = ${input.eventId}::uuid and gm.source_key = ${input.sourceKey})
+    on conflict (tenant_id, event_id, cosmos_key) where cosmos_key is not null do nothing
+    returning id`);
+  if (!row) return null;
+  await notify(db, {
+    tenantId: input.tenantId,
+    fixtureId: input.eventId,
+    highlightId: row.id,
+    removed: false,
+  });
+  return row.id;
+}
