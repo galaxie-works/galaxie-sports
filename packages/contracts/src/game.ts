@@ -338,15 +338,18 @@ const SHOWCASE_REF = /^(achievement|collection):[a-z0-9_.]{3,80}$/;
 
 const ShowcaseItemView = z.object({
   kind: z.enum(['achievement', 'collection']).meta({
-    description: 'Conquista (o maior Degrau) ou Coleção completa, que entra como peça única.',
+    description:
+      'An Achievement (its highest Step) or a completed Collection, which counts as a single piece.',
   }),
   id: z.string(),
   ref: z
     .string()
-    .meta({ description: 'O que vai no `PUT` para arrumar (`achievement:<id>`, `collection:<id>`).' }),
+    .meta({
+      description: 'What to send in the `PUT` to arrange it (`achievement:<id>`, `collection:<id>`).',
+    }),
   name: I18nText,
-  step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null na Coleção.' }),
-  at: z.string().meta({ description: 'Quando o Degrau saiu ou a Coleção fechou.' }),
+  step: z.number().int().min(1).max(5).nullable().meta({ description: 'Null for a Collection.' }),
+  at: z.string().meta({ description: 'When the Step was reached or the Collection completed.' }),
 });
 
 const ShowcaseView = z
@@ -357,9 +360,9 @@ const ShowcaseView = z
       .int()
       .min(3)
       .max(9)
-      .meta({ description: 'Vagas pelo Nível: 3 no Nível 1 até 9 no Nível 10.' }),
+      .meta({ description: 'Slots by Level: 3 at Level 1 up to 9 at Level 10.' }),
     custom: z.boolean().meta({
-      description: 'O torcedor já arrumou? Sem isso, as vagas pegam as peças mais recentes.',
+      description: 'Has the fan arranged it? If not, the slots take the most recent pieces.',
     }),
     items: z.array(ShowcaseItemView),
   })
@@ -378,8 +381,8 @@ export const FanShowcaseBody = z
       .nullable()
       .meta({
         description:
-          'As peças na ordem do arrasto (`achievement:<id>` ou `collection:<id>`), até as vagas do Nível. ' +
-          'null volta a encher sozinha com o mais recente.',
+          "The pieces in drag order (`achievement:<id>` or `collection:<id>`), up to the Level's slots. " +
+          'null goes back to filling itself with the most recent.',
       }),
   })
   .meta({ id: 'FanShowcaseBody' });
@@ -396,29 +399,24 @@ export const FanPublicProfile = z
       background: z.string().nullable(),
       title: PublicTitleField.unwrap(),
       showcase: ShowcaseView.extend({
-        level: z
-          .number()
-          .int()
-          .positive()
-          .nullable()
-          .meta({ description: 'Null quando o Nível está escondido.' }),
+        level: z.number().int().positive().nullable().meta({ description: 'Null when the Level is hidden.' }),
         slots: z
           .number()
           .int()
           .min(3)
           .max(9)
           .nullable()
-          .meta({ description: 'Null quando o Nível está escondido.' }),
+          .meta({ description: 'Null when the Level is hidden.' }),
       })
         .meta({ id: 'FanPublicShowcase' })
         .nullable()
-        .meta({ description: 'Null quando a Vitrine está escondida.' }),
+        .meta({ description: 'Null when the showcase is hidden.' }),
     }),
   })
   .meta({
     id: 'FanPublicProfile',
     description:
-      'Perfil público com os cosméticos equipados (#1747). Campo escondido e Perfil de menor saem null para os outros.',
+      "Public Profile with the equipped cosmetics. A hidden field, and everything on a minor's Profile, is null for others.",
   });
 export type FanPublicProfile = z.infer<typeof FanPublicProfile>;
 
@@ -841,10 +839,10 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/showcase': {
     get: {
-      summary: 'Minha Vitrine',
+      summary: 'My showcase',
       description:
-        'A Vitrine do Perfil: 3 vagas no Nível 1 até 9 no Nível 10. Sem arrumação, as vagas pegam as Conquistas e ' +
-        'Coleções completas mais recentes. Coleção completa é peça única: as Conquistas dela não aparecem soltas.',
+        'The Profile showcase: 3 slots at Level 1 up to 9 at Level 10. Until the fan arranges it, the slots take the ' +
+        'most recent Achievements and completed Collections. A completed Collection is a single piece: its Achievements do not show on their own.',
       tags: [TAG],
       security: fanAuth,
       responses: { '200': { description: 'OK', content: json(FanShowcase) }, ...common },
@@ -852,33 +850,35 @@ export const gamePaths: ZodOpenApiPathsObject = {
   },
   '/v1/fans/me/profile/showcase': {
     put: {
-      summary: 'Arrumar a Vitrine',
+      summary: 'Arrange the showcase',
       description:
-        'Grava a ordem do arrasto. Só aceita peças que o Perfil tem, sem repetir, até as vagas do Nível. ' +
-        '`showcase: null` volta a encher sozinha.',
+        "Saves the drag order. Only accepts pieces the Profile holds, without repeats, up to the Level's slots. " +
+        '`showcase: null` goes back to filling itself.',
       tags: [TAG],
       security: fanAuth,
       requestBody: { content: json(FanShowcaseBody) },
       responses: {
-        '200': { description: 'Vitrine arrumada', content: json(FanShowcase) },
-        '400': problem('Corpo inválido (INVALID_PARAMS)'),
-        '409': problem('Peça que o Perfil não tem, repetida ou além das vagas do Nível (CONFLICT)'),
+        '200': { description: 'Showcase arranged', content: json(FanShowcase) },
+        '400': problem('Invalid body (INVALID_PARAMS)'),
+        '409': problem(
+          "A piece the Profile does not hold, a repeat, or more than the Level's slots (CONFLICT)",
+        ),
         ...common,
       },
     },
   },
   '/v1/fans/profiles/{profileId}': {
     get: {
-      summary: 'Perfil público',
+      summary: 'Public Profile',
       description:
-        'O Perfil de um torcedor do mesmo cliente, com a moldura, o fundo, o título e a Vitrine, para os widgets. ' +
-        'O que o torcedor escondeu, e tudo de um Perfil de menor, vem null para os outros; o próprio vê tudo.',
+        'A fan Profile from the same client, with the frame, background, title and showcase, for the widgets. ' +
+        "What the fan hid, and everything on a minor's Profile, comes back null for others; the fan sees everything.",
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: PublicProfileParams },
       responses: {
         '200': { description: 'OK', content: json(FanPublicProfile) },
-        '404': problem('Perfil não existe neste cliente (NOT_FOUND)'),
+        '404': problem('Profile does not exist for this client (NOT_FOUND)'),
         ...common,
       },
     },

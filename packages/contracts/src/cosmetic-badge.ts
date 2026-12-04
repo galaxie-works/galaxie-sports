@@ -6,14 +6,17 @@ import * as z from 'zod';
  */
 export const PublicFrameField = z.string().nullable().optional().meta({
   description:
-    'Moldura equipada (`frame.cageside`). No chat e no Ranking o cliente desenha sempre a versão estática.',
+    'Equipped frame (`frame.cageside`). Chat and Ranking always draw the static version. Null when the fan has none equipped, hid it or is a minor.',
 });
 
 export const PublicTitleField = z
   .object({
-    id: z.string().meta({ description: 'Id do título (`title.a_game_a_day`).' }),
+    id: z.string().meta({ description: 'Title ID (`title.a_game_a_day`).' }),
     name: z.object({ pt: z.string().optional(), es: z.string().optional(), en: z.string().optional() }),
   })
   .nullable()
   .optional()
-  .meta({ description: 'Título equipado, discreto ao lado do Apelido.' });
+  .meta({
+    description:
+      'Equipped title, shown discreetly next to the Nickname. Null when none is equipped, hidden or the fan is a minor.',
+  });
