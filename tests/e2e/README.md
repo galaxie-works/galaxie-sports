@@ -87,7 +87,9 @@ e o diff (com o deslizador entre os dois).
 **Aprovar uma mudança visual:** só o Wagner aprova (decisão de 02/12/2026 no #1325). Confira o diff, ponha as
 capturas de antes e depois na descrição do PR e peça a aprovação dele. Com o OK, ponha o rótulo `atualizar-capturas`
 no PR (ou rode `gh workflow run visual-atualizar.yml -f pr=<número>`): o workflow regrava só as capturas que mudaram,
-na mesma imagem, e commita no branch do PR; o CI roda de novo nesse commit.
+na mesma imagem, e commita no branch do PR. O commit é do bot, então o CI desse commit fica em `action_required`
+(não aparece na aba Checks): alguém com permissão aprova as execuções na aba Actions, ou o próximo push de uma pessoa
+no branch roda o CI normalmente.
 
 Para olhar na máquina (as capturas daqui diferem das do CI por fonte e renderização, então só servem para ver a
 tela): `E2E_VISUAL=1 pnpm e2e -- --project=visual-desktop --update-snapshots` grava em `visual/__screenshots__`; apague
