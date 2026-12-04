@@ -106,8 +106,8 @@ primeira requisição de cada host.
 ```bash
 mkdir -p /docker/galaxie-sports && cd /docker/galaxie-sports
 # compose.yml, compose.dados.yml e compose.obs.yml = os de infra/vps-telemetry do commit no ar (a tag deploy-* mais recente);
-# .env do cofre (chmod 600), com o SHA desse commit em cada TAG_* (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_BACKUP,
-# TAG_PROMETHEUS, TAG_GRAFANA) e em DEPLOY_SHA, e PULL_POLICY=missing
+# .env do cofre (chmod 600), com o SHA desse commit em cada TAG_* (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_COMMUNITY,
+# TAG_BACKUP, TAG_PROMETHEUS, TAG_GRAFANA) e em DEPLOY_SHA, e PULL_POLICY=missing
 # a rede e os volumes são externos aos três projetos: criados uma vez (sub-rede fixa: TRUST_PROXY=172.30.50.1)
 docker network create --subnet 172.30.50.0/24 --gateway 172.30.50.1 galaxie-sports_default
 for v in pgdata valkeydata s3data backups promdata grafanadata; do docker volume create galaxie-sports_$v; done
