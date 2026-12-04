@@ -303,7 +303,7 @@ describe('painel do cliente (#917)', () => {
       enabled: false,
       available: true,
     });
-    // a trivia emite o acerto desde a 0234 (#960); o resumo do consumo segue sem sinal
+    // a trivia emite o acerto desde a 0249 (#960); o resumo do consumo segue sem sinal
     expect(catalog.find((c) => c.id === 'knowledge.trivia')).toMatchObject({ available: true });
     expect(catalog.find((c) => c.id === 'consumption.recap')).toMatchObject({ available: false });
     // Conquista que não existe e programa de outro cliente: nada muda

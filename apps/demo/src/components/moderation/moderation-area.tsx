@@ -7,18 +7,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/lib/i18n/client';
 import type { ModerationTab } from '@/lib/moderation/queue-utils';
 
-/** Abas da moderação do cliente (#999): a fila de revisão, o histórico de decisões e a saúde (#958). A aba fica na URL. */
+/**
+ * Abas da moderação do cliente (#999): a fila de revisão, o histórico de decisões, a saúde (#958) e o relatório de
+ * transparência (#975). A aba fica na URL.
+ */
 export function ModerationArea({
   tab,
   queue,
   history,
   health,
+  transparency,
 }: {
   tab: ModerationTab;
   queue: ReactNode;
   history: ReactNode;
   /** Saúde da moderação (#958). */
   health?: ReactNode;
+  transparency: ReactNode;
 }) {
   const { t } = useI18n();
   const T = t.moderation.tabs;
@@ -37,6 +42,7 @@ export function ModerationArea({
         <TabsTrigger value="queue">{T.queue}</TabsTrigger>
         <TabsTrigger value="history">{T.history}</TabsTrigger>
         {health ? <TabsTrigger value="health">{T.health}</TabsTrigger> : null}
+        <TabsTrigger value="transparency">{T.transparency}</TabsTrigger>
       </TabsList>
       <TabsContent value="queue" className="mt-4">
         {queue}
@@ -49,6 +55,9 @@ export function ModerationArea({
           {health}
         </TabsContent>
       ) : null}
+      <TabsContent value="transparency" className="mt-4">
+        {transparency}
+      </TabsContent>
     </Tabs>
   );
 }

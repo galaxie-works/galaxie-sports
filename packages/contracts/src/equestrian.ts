@@ -36,7 +36,7 @@ const codeList = z
       .min(1)
       .max(20),
   )
-  .meta({ description: 'Códigos FEI/COI separados por vírgula.', example: 'BRA,ARG' });
+  .meta({ description: 'Comma-separated FEI/IOC codes.', example: 'BRA,ARG' });
 
 // ─── blocos comuns ───────────────────────────────────────────────────────────────────────────────
 
@@ -46,17 +46,17 @@ export const EqSource = z
     kind: z
       .string()
       .nullable()
-      .meta({ description: 'Tipo da observação na fonte.', example: 'athlete_performance_history' }),
+      .meta({ description: 'Type of observation in the source.', example: 'athlete_performance_history' }),
     url: z.string().nullable(),
-    observed_at: z.string().nullable().meta({ description: 'Quando a fonte foi lida (ISO 8601).' }),
+    observed_at: z.string().nullable().meta({ description: 'When the source was read (ISO 8601).' }),
     pdf_page: z.number().int().nullable().optional(),
   })
-  .meta({ id: 'EqSource', description: 'Proveniência da linha.' });
+  .meta({ id: 'EqSource', description: 'Provenance of the row.' });
 export type EqSource = z.infer<typeof EqSource>;
 
 export const EqCountry = z
   .object({
-    code: z.string().meta({ description: 'Código FEI/COI como publicado.', example: 'ARG' }),
+    code: z.string().meta({ description: 'FEI/IOC code as published.', example: 'ARG' }),
     iso2: z.string().nullable().meta({ example: 'AR' }),
     name: z.string().nullable(),
     flag_url: z.string().nullable(),
@@ -80,8 +80,10 @@ export const EqHorseRef = z
     name: z.string().meta({ example: 'WARREN' }),
     breed: z.string().nullable(),
     born_year: z.number().int().nullable(),
-    age: z.number().int().nullable().meta({ description: 'Idade pelo ano de nascimento publicado.' }),
-    profile: z.enum(['detailed', 'pending']).meta({ description: 'pending = sem ficha detalhada na base.' }),
+    age: z.number().int().nullable().meta({ description: 'Age from the published year of birth.' }),
+    profile: z
+      .enum(['detailed', 'pending'])
+      .meta({ description: 'pending = no detailed record in the database.' }),
   })
   .meta({ id: 'EqHorseRef' });
 
@@ -104,7 +106,7 @@ export const EqDataNotice = z
     license: z.string().meta({ example: 'fei_public_pages_unlicensed' }),
     commercial: z
       .boolean()
-      .meta({ description: 'false = categoria fora da oferta comercial (licenciamento em negociação).' }),
+      .meta({ description: 'false = category not commercially available yet (licensing in progress).' }),
     message: z.string(),
   })
   .meta({ id: 'EqDataNotice' });
@@ -120,8 +122,9 @@ export const EqScore = z
       .nullable()
       .meta({
         description:
-          'explicit_single_round = decomposto com segurança; raw_preserved_requires_article_specific_parser = ' +
-          'só o bruto (formato depende do artigo); missing/not_published = sem placar na fonte.',
+          'explicit_single_round = safely broken down; raw_preserved_requires_article_specific_parser = ' +
+          'raw value only (format depends on the competition article); missing/not_published = no score ' +
+          'in the source.',
       }),
     penalties: z.number().nullable(),
     penalties_jumping: z.number().nullable(),
@@ -137,7 +140,7 @@ export const EqScore = z
         }),
       )
       .nullable()
-      .meta({ description: 'Partes do placar como publicadas, sem semântica inventada.' }),
+      .meta({ description: 'Score parts as published, with no invented semantics.' }),
   })
   .meta({ id: 'EqScore' });
 
@@ -153,7 +156,8 @@ export const EqResult = z
     horse_name_as_published: z.string().nullable(),
     country: EqCountry.nullable(),
     country_basis: z.string().nullable().meta({
-      description: 'current_profile_representation (representação atual do perfil) ou published_in_result.',
+      description:
+        'current_profile_representation (current representation on the profile) or published_in_result.',
     }),
     position: z.number().int().nullable(),
     position_raw: z.string().nullable(),
@@ -162,7 +166,7 @@ export const EqResult = z
     rounds_raw: z
       .array(z.object({ header: z.string(), cells: z.unknown(), interpretation: z.string() }))
       .nullable()
-      .meta({ description: 'Células por rodada como renderizadas na lista completa da prova.' }),
+      .meta({ description: "Per-round cells as rendered in the competition's full results list." }),
     published_breakdown: z
       .array(
         z.object({
@@ -174,15 +178,15 @@ export const EqResult = z
         }),
       )
       .nullable()
-      .meta({ description: 'Subtotais publicados no documento oficial (ex.: Jerez 2002).' }),
+      .meta({ description: 'Subtotals published in the official document (e.g. Jerez 2002).' }),
     prize: z
       .object({ amount: z.number().nullable(), currency: z.string().nullable(), raw: z.string().nullable() })
       .nullable()
-      .meta({ description: 'Prêmio publicado na classificação; não comprova pagamento.' }),
+      .meta({ description: 'Prize money published in the results; does not prove payment.' }),
     quality_flags: z.array(z.string()).nullable(),
     source: EqSource,
   })
-  .meta({ id: 'EqResult', description: 'Classificação geral de um conjunto numa prova.' });
+  .meta({ id: 'EqResult', description: 'Overall result of a combination in a competition.' });
 export type EqResult = z.infer<typeof EqResult>;
 
 export const EqRound = z
@@ -199,7 +203,7 @@ export const EqRound = z
     country: EqCountry.nullable(),
     bib: z.string().nullable(),
     rank_raw: z.string().nullable(),
-    status: z.string().nullable().meta({ description: 'completed | EL | RET | NS... como publicado.' }),
+    status: z.string().nullable().meta({ description: 'completed | EL | RET | NS... as published.' }),
     penalties_jumping: z.number().nullable(),
     penalties_time: z.number().nullable(),
     score: z.number().nullable(),
@@ -208,7 +212,7 @@ export const EqRound = z
     time_seconds: z.number().nullable(),
     source: EqSource,
   })
-  .meta({ id: 'EqRound', description: 'Observação de rodada/etapa — nunca é classificação geral.' });
+  .meta({ id: 'EqRound', description: 'Round/leg observation; never an overall result.' });
 export type EqRound = z.infer<typeof EqRound>;
 
 export const EqDisagreement = z
@@ -229,7 +233,7 @@ export const EqDisagreement = z
   })
   .meta({
     id: 'EqDisagreement',
-    description: 'Divergência conhecida entre fontes, preservada sem correção.',
+    description: 'Known discrepancy between sources, preserved without correction.',
   });
 
 export const EqRankingObservation = z
@@ -242,7 +246,7 @@ export const EqRankingObservation = z
     rank: z.number().int().nullable(),
     rank_raw: z.string().nullable(),
     points: z.number().nullable(),
-    edition: z.string().nullable().meta({ description: 'null = a fonte não mostrou a edição.' }),
+    edition: z.string().nullable().meta({ description: 'null = the source did not show the edition.' }),
     coverage: z.string().nullable(),
     source: EqSource,
   })
@@ -255,8 +259,8 @@ export const EqCoverage = z
   .object({
     history: z.enum(EQ_HISTORY_COVERAGES).meta({
       description:
-        'complete = todas as páginas exibidas pela fonte foram lidas; partial = parte; not_collected = só aparece ' +
-        'como participante de provas.',
+        'complete = all pages shown by the source were read; partial = some; not_collected = only ' +
+        'appears as a participant in competitions.',
     }),
     displayed_total_raw: z.string().nullable().meta({ example: '2 Competition(s) / 1 Page(s)' }),
     collected_results: z.number().int().nullable(),
@@ -303,7 +307,7 @@ export const EqAthleteDetail = EqAthleteRef.extend({
   }),
   horses: z.array(EqAthleteHorse),
   rankings: z.array(EqRankingObservation),
-  rounds: z.number().int().meta({ description: 'Observações de rodadas documentadas (ver /championships).' }),
+  rounds: z.number().int().meta({ description: 'Documented round observations (see /championships).' }),
   championships: z.array(z.object({ key: z.string(), name: z.string(), rounds: z.number().int() })),
   disagreements: z.array(EqDisagreement),
   source: EqSource,
@@ -321,7 +325,7 @@ export const EqHorseDetail = EqHorseRef.extend({
   birth_name: z.string().nullable(),
   birth_date: isoDate
     .nullable()
-    .meta({ description: '01/01 costuma indicar só o ano: tratar como valor da fonte.' }),
+    .meta({ description: "01/01 usually means only the year is known: treat it as the source's value." }),
   gender: z.string().nullable().meta({ description: 'mare | stallion | gelding | male' }),
   color: z.string().nullable(),
   studbook: z.string().nullable(),
@@ -410,10 +414,7 @@ export const EqChampionship = z
     name: z.string(),
     start: isoDate.nullable(),
     end: isoDate.nullable(),
-    competition_id: z
-      .uuid()
-      .nullable()
-      .meta({ description: 'Classificação final (ver /competitions/{id}).' }),
+    competition_id: z.uuid().nullable().meta({ description: 'Final results (see /competitions/{id}).' }),
     stages: z.array(
       z.object({ stage: z.string(), date: isoDate.nullable(), observations: z.number().int() }),
     ),
@@ -422,7 +423,7 @@ export const EqChampionship = z
     disagreements: z.array(EqDisagreement),
     notice: EqDataNotice,
   })
-  .meta({ id: 'EqChampionship', description: 'Rodadas documentadas e equipes de um campeonato.' });
+  .meta({ id: 'EqChampionship', description: 'Documented rounds and teams of a championship.' });
 export type EqChampionship = z.infer<typeof EqChampionship>;
 
 export const EqOverview = z
@@ -464,7 +465,7 @@ export const EqOverview = z
   })
   .meta({
     id: 'EqOverview',
-    description: 'Resumo da página do esporte: cobertura, destaques e provas recentes.',
+    description: 'Sport page summary: coverage, highlights and recent competitions.',
   });
 export type EqOverview = z.infer<typeof EqOverview>;
 
@@ -482,14 +483,14 @@ export const EqChampionshipParams = z.object({
 
 export const EqAthletesQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   country: codeList.optional(),
-  q: z.string().trim().min(2).max(80).optional().meta({ description: 'Nome do atleta ou ID FEI.' }),
+  q: z.string().trim().min(2).max(80).optional().meta({ description: 'Athlete name or FEI ID.' }),
   coverage: z.enum(EQ_HISTORY_COVERAGES).optional(),
 });
 export type EqAthletesQuery = z.input<typeof EqAthletesQuery>;
 
 export const EqHorsesQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
-  q: z.string().trim().min(2).max(80).optional().meta({ description: 'Nome do cavalo ou ID FEI.' }),
-  detailed: z.enum(['true', 'false']).optional().meta({ description: 'Só cavalos com ficha detalhada.' }),
+  q: z.string().trim().min(2).max(80).optional().meta({ description: 'Horse name or FEI ID.' }),
+  detailed: z.enum(['true', 'false']).optional().meta({ description: 'Only horses with a detailed record.' }),
 });
 export type EqHorsesQuery = z.input<typeof EqHorsesQuery>;
 
@@ -497,8 +498,8 @@ export const EqResultsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   athlete: z.uuid().optional(),
   horse: z.uuid().optional(),
   competition: z.uuid().optional(),
-  country: codeList.optional().meta({ description: 'País do conjunto (representação publicada).' }),
-  event_country: codeList.optional().meta({ description: 'País do concurso.' }),
+  country: codeList.optional().meta({ description: 'Country of the combination (as published).' }),
+  event_country: codeList.optional().meta({ description: 'Country of the show.' }),
   from: isoDate.optional(),
   to: isoDate.optional(),
   level: z
@@ -506,24 +507,24 @@ export const EqResultsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
     .trim()
     .max(20)
     .optional()
-    .meta({ description: 'Prefixo do nível (ex.: CSI5, CSIO).', example: 'CSI5' }),
+    .meta({ description: 'Level prefix (e.g. CSI5, CSIO).', example: 'CSI5' }),
   status: z.enum(EQ_RESULT_STATUSES).optional(),
-  podium: z.enum(['true', 'false']).optional().meta({ description: 'Só posições 1–3.' }),
+  podium: z.enum(['true', 'false']).optional().meta({ description: 'Only positions 1–3.' }),
 });
 export type EqResultsQuery = z.input<typeof EqResultsQuery>;
 
 export const EqCompetitionsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   from: isoDate.optional(),
   to: isoDate.optional(),
-  country: codeList.optional().meta({ description: 'País do concurso.' }),
+  country: codeList.optional().meta({ description: 'Country of the show.' }),
   level: z.string().trim().max(20).optional(),
   full: z
     .enum(['true', 'false'])
     .optional()
-    .meta({ description: 'Só provas com classificação completa na base.' }),
+    .meta({ description: 'Only competitions with full results in the database.' }),
   latam: z
     .enum(['true', 'false'])
     .optional()
-    .meta({ description: 'Só provas com conjuntos da América Latina.' }),
+    .meta({ description: 'Only competitions with Latin American combinations.' }),
 });
 export type EqCompetitionsQuery = z.input<typeof EqCompetitionsQuery>;

@@ -1,3 +1,4 @@
+import type { Stake } from '@galaxie/rules';
 import { describe, expect, it } from 'vitest';
 import { AGENT_LOCALES, checkGeneratedText, joinSentences } from '../guardrails/index.js';
 import {
@@ -5,6 +6,7 @@ import {
   leagueFactSheet,
   leagueFallback,
   leagueSystemPrompt,
+  leagueUserPrompt,
   type LeagueFacts,
   type LeagueInput,
 } from './league.js';
@@ -46,6 +48,11 @@ const volley: LeagueInput = {
     form: [],
   },
 };
+
+const STAKES: Stake[] = [
+  { team: 'home', code: 'clinches_title_with_win', family: 'clinches_title_with_win' },
+  { team: 'away', code: 'in_title_race', family: 'in_title_race' },
+];
 
 function expectClean(facts: LeagueFacts, kind: 'scenario' | 'recap') {
   for (const locale of AGENT_LOCALES) {
@@ -92,6 +99,37 @@ describe('esportes de liga: cenário (#1491)', () => {
       'En la tabla, Sada Cruzeiro es 1º, con 40 puntos; Minas es 3º, con 31 puntos.',
     ]);
     expectClean(facts, 'scenario');
+  });
+
+  it('com stakes do motor de regras (#1490): a frase do que está em jogo entra no lugar da forma', () => {
+    const facts = buildLeagueFacts(
+      {
+        ...volley,
+        stakes: STAKES,
+      },
+      'scenario',
+    )!;
+    expect(facts.stakes?.map((s) => [s.team, s.code])).toEqual([
+      ['home', 'clinches_title_with_win'],
+      ['away', 'in_title_race'],
+    ]);
+    expect(leagueFallback(facts, 'scenario', 'pt-BR')).toEqual([
+      'Superliga: Sada Cruzeiro recebe Minas.',
+      'Na tabela, Sada Cruzeiro é 1º, com 40 pontos; Minas é 3º, com 31 pontos.',
+      'Sada Cruzeiro: vitória garante o título; Minas: ainda briga pelo título.',
+    ]);
+    expectClean(facts, 'scenario');
+    // o prompt leva só os rótulos dos locales pedidos
+    const prompt = leagueUserPrompt(facts, ['en']);
+    expect(prompt).toMatch(/"labels":\{"en":/);
+    expect(prompt).not.toMatch(/pt-BR/);
+    // o resumo não leva stakes
+    expect(
+      buildLeagueFacts(
+        { ...volley, stakes: facts.stakes as never, result: { home: 3, away: 0, periods: [] } },
+        'recap',
+      )?.stakes,
+    ).toBeNull();
   });
 
   it('sem tabela: só o confronto', () => {

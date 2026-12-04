@@ -92,27 +92,27 @@ import {
 } from './teams.js';
 
 const okHeaders = z.object({
-  etag: z.string().meta({ description: 'Validador para If-None-Match (304).' }),
-  'cache-control': z.string().meta({ description: 'TTL por tipo de recurso (docs/05 §9).' }),
-  'x-ratelimit-limit': z.string().meta({ description: 'Requisições por janela (por rota).' }),
+  etag: z.string().meta({ description: 'Validator for If-None-Match (304).' }),
+  'cache-control': z.string().meta({ description: 'TTL per resource type.' }),
+  'x-ratelimit-limit': z.string().meta({ description: 'Requests per window (per route).' }),
   'x-ratelimit-remaining': z.string(),
-  'x-ratelimit-reset': z.string().meta({ description: 'Segundos até a janela reiniciar.' }),
+  'x-ratelimit-reset': z.string().meta({ description: 'Seconds until the window resets.' }),
   'x-galaxie-quota-limit': z
     .string()
     .optional()
-    .meta({ description: 'Cota diária de produção do plano (ausente = sem cota ou chave de teste).' }),
+    .meta({ description: "Your plan's daily production quota (absent = no quota or test key)." }),
   'x-galaxie-quota-remaining': z
     .string()
     .optional()
-    .meta({ description: 'Requisições restantes no dia UTC.' }),
+    .meta({ description: 'Requests remaining in the UTC day.' }),
   'x-galaxie-quota-warning': z
     .string()
     .optional()
-    .meta({ description: 'Presente a partir de 80% da cota: quanto já foi usado (ex.: `85%`).' }),
+    .meta({ description: 'Present from 80% of the quota: how much has been used (e.g. `85%`).' }),
 });
 
 const acceptLanguage = z.object({
-  'accept-language': z.string().optional().meta({ description: 'Usado quando `?locale` não é informado.' }),
+  'accept-language': z.string().optional().meta({ description: 'Used when `?locale` is not provided.' }),
 });
 
 function getOp(
@@ -128,7 +128,7 @@ function getOp(
     requestParams: { ...params, header: acceptLanguage },
     responses: {
       '200': { description: 'OK', headers: okHeaders, content: { 'application/json': { schema } } },
-      '304': { description: 'Não modificado (If-None-Match)' },
+      '304': { description: 'Not modified (If-None-Match)' },
       ...errorResponses(...errors),
     },
   };
@@ -168,7 +168,7 @@ export interface OpenApiOptions {
  * no /openapi.json nem na referência.
  */
 const HIDDEN_PATHS = ['/v1/events/{id}/related', '/v1/related/playback-errors'];
-const HIDDEN_TAG = 'Conteúdo relacionado';
+const HIDDEN_TAG = 'Related content';
 const HIDDEN_ENUM_VALUES = new Set(['event.related_content_changed', 'related_content']);
 
 function withoutHiddenEnumValues(node: unknown): void {
@@ -189,66 +189,67 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       title: 'Galaxie Sports API',
       version: options.version ?? '0.1.0',
       description:
-        'API de dados esportivos para a América Latina: espelho compatível (`/mirror`) e API canônica (`/v1`). ' +
-        'Autentique com o header `x-galaxie-key`. Erros seguem a RFC 9457. ' +
-        'Widgets no navegador usam a chave publicável (`x-galaxie-publishable-key`): só GET em `/v1`, ' +
-        'só das origens cadastradas na chave e com rate limit próprio (docs/05 §1.3).\n\n' +
-        '**Fontes e atribuição.** Histórico da Fórmula 1 (temporadas, GPs, sessões, resultados, grid, pit stops e ' +
-        'campeonatos desde 1950): [F1DB](https://github.com/f1db/f1db), licenciado sob ' +
-        '[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); os dados foram adaptados ao modelo da Galaxie ' +
-        '(normalização, casamento com outras fontes e horários estimados antes de 2024). Ao redistribuir esses ' +
-        'dados, mantenha este crédito.',
+        'Sports data API for Latin America: a compatibility mirror (`/mirror`) and the canonical API ' +
+        '(`/v1`). Authenticate with the `x-galaxie-key` header. Errors follow RFC 9457. Browser widgets ' +
+        'use the publishable key (`x-galaxie-publishable-key`): GET on `/v1` only, only from the origins ' +
+        'registered on the key, and with its own rate limit.\n\n**Sources and attribution.** Formula 1 ' +
+        'history (seasons, Grands Prix, sessions, results, grid, pit stops and championships since ' +
+        '1950): [F1DB](https://github.com/f1db/f1db), licensed under [CC BY ' +
+        '4.0](https://creativecommons.org/licenses/by/4.0/); the data has been adapted to the Galaxie ' +
+        'model (normalization, matching with other sources, and estimated times before 2024). When ' +
+        'redistributing this data, keep this credit.',
     },
     ...(options.serverUrl ? { servers: [{ url: options.serverUrl }] } : {}),
     security: [{ galaxieKey: [] }],
     tags: [
-      { name: 'Catálogo', description: 'Esportes, países, competições, tabelas e venues (docs/05 §3.1).' },
+      { name: 'Catalog', description: 'Sports, countries, competitions, standings and venues.' },
       {
-        name: 'Eventos',
-        description: 'Agenda, ao vivo, detalhe, timeline, escalações, estatísticas (docs/05 §3.2).',
+        name: 'Events',
+        description: 'Schedule, live, detail, timeline, lineups, statistics.',
       },
-      { name: 'Times e pessoas', description: 'Times, elencos e pessoas (docs/05 §3.3).' },
+      { name: 'Teams and people', description: 'Teams, squads and people.' },
       {
-        name: 'Busca',
-        description: 'Busca global em times, competições, jogos, pessoas, estádios e países (docs/05 §3.6).',
+        name: 'Search',
+        description: 'Global search across teams, competitions, matches, people, stadiums and countries.',
       },
-      { name: 'Espelho', description: 'Espelho compatível com a api-sports (docs/05 §2).' },
-      { name: 'Onde assistir', description: 'Opções de transmissão por evento × país (docs/05 §4).' },
+      { name: 'Mirror', description: 'Compatibility mirror of a widely used sports data API format.' },
+      { name: 'Where to watch', description: 'Broadcast options per event × country.' },
       {
-        name: 'Conteúdo relacionado',
-        description: 'Vídeos diretos por evento, classificados por tipo e formato (docs/12).',
+        name: 'Related content',
+        description: 'Direct video links per event, classified by type and format.',
       },
-      { name: 'Tempo real', description: 'SSE e webhooks assinados (docs/05 §5).' },
-      { name: 'Conta', description: 'Autoatendimento do tenant: chaves e uso (docs/05 §1.2).' },
+      { name: 'Real time', description: 'SSE and signed webhooks.' },
+      { name: 'Account', description: 'Account self-service: keys and usage.' },
       {
-        name: 'Torcedor',
+        name: 'Fan',
         description:
-          'Identidade do torcedor nos módulos de engajamento: token curto emitido pelo seu servidor, Perfil e ' +
-          'exclusão (docs/05 §9).',
+          'Fan identity in the engagement modules: short-lived token issued by your server, Profile and ' +
+          'deletion.',
       },
       {
-        name: 'Chat ao vivo',
+        name: 'Live chat',
         description:
-          'Sala do Jogo: uma sala por jogo e por cliente. Ler não exige login; só torcedor 18plus escreve, com o ' +
-          'token do torcedor (docs/05 §10).',
+          'Match room: one room per match and per client. Reading does not require login; only 18plus ' +
+          'fans can write, with the fan token.',
       },
       {
-        name: 'Comunidades',
+        name: 'Communities',
         description:
-          'A rede social privada de torcedores do cliente: uma Comunidade por esporte, campeonato, time ou atleta, ' +
-          'criada pelo escopo que o cliente liga. Tudo com o token do torcedor; quem não é membro vê só a vitrine.',
+          'Your private social network for fans: one Community per sport, competition, team or athlete, ' +
+          'created by the scope you enable. Everything uses the fan token; non-members only see the ' +
+          'showcase.',
       },
       {
-        name: 'Gamificação',
+        name: 'Gamification',
         description:
-          'Palpite individual e Ranking único por cliente e país, com o token do torcedor. Palpitar é sempre grátis e ' +
-          'nunca depende de compra; nada é sorteado.',
+          'Individual Predictions and a single Ranking per client and country, with the fan token. ' +
+          'Predicting is always free and never depends on a purchase; nothing is left to chance.',
       },
       {
-        name: 'Hipismo',
+        name: 'Equestrian',
         description:
-          'Atletas, cavalos, provas, classificações, rodadas documentadas e rankings observados (docs/13). ' +
-          'Fora da oferta comercial enquanto o licenciamento com a FEI e as federações não é concluído.',
+          'Athletes, horses, competitions, results, documented rounds and observed rankings. ' +
+          'Not yet commercially available: licensing with the FEI and the national federations is in progress.',
       },
     ],
     webhooks: webhookPaths(),
@@ -261,28 +262,29 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       ...shopPaths(),
       ...transferPaths(),
       '/v1/sports': {
-        get: getOp('Esportes disponíveis e cobertura', 'Catálogo', list(Sport), { query: LocaleQuery }),
+        get: getOp('Available sports and coverage', 'Catalog', list(Sport), { query: LocaleQuery }),
       },
-      '/v1/countries': { get: getOp('Países', 'Catálogo', list(Country), { query: LocaleQuery }) },
+      '/v1/countries': { get: getOp('Countries', 'Catalog', list(Country), { query: LocaleQuery }) },
       '/v1/search': {
         get: {
-          ...getOp('Busca global', 'Busca', SearchResponse, { query: SearchQuery }),
+          ...getOp('Global search', 'Search', SearchResponse, { query: SearchQuery }),
           description:
-            'Uma chamada para a caixa de busca: times, competições, jogos (ao vivo e próximos 14 dias dos times ' +
-            'encontrados), pessoas, estádios e países. Casa nome, apelidos e nomes da base semântica, siglas e ' +
-            'nomes anteriores, sem diferença de caixa nem de acento ("verdao" acha o Palmeiras pelo apelido ' +
-            'Verdão). Resultados numa lista só, do casamento exato para o trecho.',
+            'One call for the search box: teams, competitions, matches (live and the next 14 days for ' +
+            'the teams found), people, stadiums and countries. Matches names, nicknames and semantic ' +
+            'database names, abbreviations and former names, ignoring case and accents ("verdao" finds ' +
+            'Palmeiras through the nickname "Verdão"). Results in a single list, from exact match to ' +
+            'partial match.',
         },
       },
       '/v1/competitions': {
-        get: getOp('Competições (paginado por cursor)', 'Catálogo', page(CompetitionSummary), {
+        get: getOp('Competitions (cursor-paginated)', 'Catalog', page(CompetitionSummary), {
           query: CompetitionsQuery,
         }),
       },
       '/v1/competitions/{id}': {
         get: getOp(
-          'Detalhe da competição com temporadas',
-          'Catálogo',
+          'Competition detail with seasons',
+          'Catalog',
           Competition,
           { path: CompetitionParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -290,8 +292,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/competitions/{id}/seasons/{season}/standings': {
         get: getOp(
-          'Tabela/grupos da temporada',
-          'Catálogo',
+          'Season standings/groups',
+          'Catalog',
           Standings,
           { path: StandingsParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -300,40 +302,41 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       '/v1/competitions/{id}/champions': {
         get: {
           ...getOp(
-            'Galeria de campeões: quem ganhou cada edição e quem tem mais títulos',
-            'Catálogo',
+            'Champions gallery: who won each edition and who has the most titles',
+            'Catalog',
             CompetitionChampions,
             { path: ChampionsParams, query: ChampionsQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Campeão de cada edição, da mais recente para trás, a partir da lista de campeões importada e ' +
-            'conferida (Wikidata, com correções curadas). `ranking` traz quem tem mais títulos e só vem quando a ' +
-            'lista está completa, sem ano faltando; o campeão sem time no catálogo (clube extinto) aparece pelo nome ' +
-            'do Wikidata. Com `runner_up=true`, o vice de cada edição sai da final da temporada ou do 2º lugar da ' +
-            'tabela única encerrada, quando o banco tem a temporada e o campeão bate com ela. ' +
-            'Competição sem lista de campeões devolve 200 com as listas vazias. Cache de 24 h.',
+            'Champion of each edition, most recent first, from the imported and verified list of ' +
+            'champions (Wikidata, with curated corrections). `ranking` lists who has the most titles and ' +
+            'is returned only when the list is complete, with no missing years; a champion with no team ' +
+            'in the catalog (defunct club) appears under its Wikidata name. With `runner_up=true`, each ' +
+            "edition's runner-up comes from the season's final or from second place in the finished " +
+            'single table, when the season is in our database and the champion matches it. A competition ' +
+            'without a list of champions returns 200 with empty lists. Cached for 24 h.',
         },
       },
       '/v1/competitions/{id}/seasons/{season}/leaders': {
         get: {
           ...getOp(
-            'Artilharia e líderes da temporada: gols, assistências ou cartões',
-            'Catálogo',
+            'Season top scorers and leaders: goals, assists or cards',
+            'Catalog',
             CompetitionLeaders,
             { path: StandingsParams, query: LeadersQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Soma dos números de cada jogador no campeonato e temporada (`players?league&season` do fornecedor), ' +
-            'com o time pelo qual ele mais jogou e o escudo. Por enquanto só o futebol tem esses números; nos outros ' +
-            'esportes `data` vem vazio. Cache de 1 h.',
+            "Each player's totals in the competition and season, with the team they played most for and " +
+            'its crest. For now only football has these figures; for other sports `data` is empty. ' +
+            'Cached for 1 h.',
         },
       },
       '/v1/competitions/{id}/seasons/{season}/bracket': {
         get: getOp(
-          'Chaveamento do mata-mata da temporada',
-          'Catálogo',
+          'Season knockout bracket',
+          'Catalog',
           Bracket,
           { path: BracketParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -341,25 +344,25 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/competitions/{id}/context': {
         get: getOp(
-          'O que está em jogo: líder, zonas, chaveamento e próximos jogos decisivos',
-          'Catálogo',
+          'What is at stake: leader, zones, bracket and upcoming decisive matches',
+          'Catalog',
           CompetitionContext,
           { path: ContextParams, query: ContextQuery },
           [400, 401, 403, 404, 429],
         ),
       },
       '/v1/events': {
-        get: getOp('Agenda multiesporte (paginada por cursor)', 'Eventos', page(Event), {
+        get: getOp('Multisport schedule (cursor-paginated)', 'Events', page(Event), {
           query: EventsQuery,
         }),
       },
       '/v1/events/live': {
-        get: getOp('Eventos ao vivo', 'Eventos', list(Event), { query: LiveEventsQuery }),
+        get: getOp('Live events', 'Events', list(Event), { query: LiveEventsQuery }),
       },
       '/v1/events/{id}': {
         get: getOp(
-          'Evento completo',
-          'Eventos',
+          'Full event',
+          'Events',
           Event,
           { path: EventParams, query: EventQuery },
           [400, 401, 403, 404, 429],
@@ -367,8 +370,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/events/{id}/timeline': {
         get: getOp(
-          'Momentos-chave (gols, cartões, VAR, substituições)',
-          'Eventos',
+          'Key moments (goals, cards, VAR, substitutions)',
+          'Events',
           EventTimeline,
           { path: EventParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -376,8 +379,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/events/{id}/lineups': {
         get: getOp(
-          'Escalações e formação',
-          'Eventos',
+          'Lineups and formation',
+          'Events',
           EventLineups,
           { path: EventParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -386,38 +389,39 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       '/v1/events/{id}/predictions': {
         get: {
           ...getOp(
-            'Palpite do jogo: chances de cada resultado, linha de gols e comparação dos times',
-            'Eventos',
+            'Match prediction: chance of each outcome, goal line and team comparison',
+            'Events',
             EventPredictions,
             { path: EventParams, query: LocaleQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Palpite estatístico do jogo (futebol): quem deve vencer (ou "vence ou empata"), a chance de cada ' +
-            'resultado, as linhas de gols e a comparação dos dois times (momento, ataque, defesa, confronto direto). ' +
-            'Atualizado uma vez por dia para os jogos das próximas 48 h; `prediction` vem `null` enquanto não houver. ' +
-            'Cache de 1 h.',
+            'Statistical match prediction (football): who should win (or "win or draw"), the chance of ' +
+            'each outcome, the goal lines and a comparison of the two teams (form, attack, defense, head ' +
+            'to head). Updated once a day for matches in the next 48 h; `prediction` is `null` until ' +
+            'available. Cached for 1 h.',
         },
       },
       '/v1/events/{id}/odds': {
         get: {
           ...getOp(
-            'Odds pré-jogo: consenso entre as casas por mercado',
-            'Eventos',
+            'Pre-match odds: bookmaker consensus per market',
+            'Events',
             EventOdds,
             { path: EventParams, query: OddsQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Odds decimais pré-jogo por mercado (vencedor, dupla chance, gols, ambos marcam, placar exato, ' +
-            'handicap), em consenso entre as casas: odd média, maior odd e quantas casas oferecem cada seleção. ' +
-            'As casas não são identificadas. Exige o módulo add-on `odds`. Cache de 1 h.',
+            'Pre-match decimal odds per market (winner, double chance, goals, both teams to score, exact ' +
+            'score, handicap), as a consensus across bookmakers: average odds, highest odds and how many ' +
+            'bookmakers offer each selection. Bookmakers are not identified. Requires the `odds` add-on ' +
+            'module. Cached for 1 h.',
         },
       },
       '/v1/events/{id}/stats': {
         get: getOp(
-          'Estatísticas por time e jogador',
-          'Eventos',
+          'Team and player statistics',
+          'Events',
           EventStats,
           { path: EventParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -426,22 +430,23 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       '/v1/events/{id}/context': {
         get: {
           ...getOp(
-            'Cenário pré-jogo / resumo pós-jogo gerado por IA, com fontes',
-            'Eventos',
+            'AI-generated pre-match scenario / post-match recap, with sources',
+            'Events',
             EventContext,
             { path: EventParams, query: EventContextQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Texto calculado a partir dos fatos (regulamento, tabela, timeline) e só redigido pela IA; todo texto ' +
-            'passa pelos guardrails e, se reprovado, vira o texto determinístico (`origin: fallback`). Exige o ' +
-            'módulo `live_intelligence`. Atualizações chegam pelo tópico `event.context_published` (SSE/webhook).',
+            'Text computed from the facts (regulations, standings, timeline) and only worded by AI; ' +
+            'every text goes through guardrails and, if rejected, is replaced by the deterministic text ' +
+            '(`origin: fallback`). Requires the `live_intelligence` module. Updates arrive through the ' +
+            '`event.context_published` topic (SSE/webhook).',
         },
       },
       '/v1/events/{id}/h2h': {
         get: getOp(
-          'Histórico do confronto (do core, sem chamada ao fornecedor)',
-          'Eventos',
+          'Head-to-head history',
+          'Events',
           HeadToHead,
           { path: EventParams, query: H2hQuery },
           [400, 401, 403, 404, 429],
@@ -450,42 +455,42 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       '/v1/events/{id}/card': {
         get: {
           ...getOp(
-            'Card de MMA da luta: card principal e preliminares',
-            'Eventos',
+            'MMA card of the fight: main card and prelims',
+            'Events',
             EventFightCard,
             { path: EventParams, query: LocaleQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'A noite de lutas (fase `fight_card`) a que a luta pertence, com todas as lutas em ordem de exibição. ' +
-            'Só para eventos de MMA; os demais esportes respondem 404.',
+            'The fight night (stage `fight_card`) the fight belongs to, with all fights in running ' +
+            'order. MMA events only; other sports return 404.',
         },
       },
       '/v1/events/{id}.ics': {
         get: {
-          summary: 'Arquivo de calendário (RFC 5545)',
-          tags: ['Eventos'],
+          summary: 'Calendar file (RFC 5545)',
+          tags: ['Events'],
           requestParams: { path: EventParams, query: LocaleQuery, header: acceptLanguage },
           responses: {
             '200': {
-              description: 'VCALENDAR com um VEVENT (horários em UTC)',
+              description: 'VCALENDAR with one VEVENT (times in UTC)',
               headers: okHeaders,
               content: { 'text/calendar': { schema: z.string() } },
             },
-            '304': { description: 'Não modificado (If-None-Match)' },
+            '304': { description: 'Not modified (If-None-Match)' },
             ...errorResponses(400, 401, 403, 404, 429),
           },
         },
       },
       '/v1/teams': {
-        get: getOp('Busca de times e seleções (paginada)', 'Times e pessoas', page(TeamSummary), {
+        get: getOp('Search teams and national teams (paginated)', 'Teams and people', page(TeamSummary), {
           query: TeamsQuery,
         }),
       },
       '/v1/teams/{id}': {
         get: getOp(
-          'Detalhe do time',
-          'Times e pessoas',
+          'Team detail',
+          'Teams and people',
           Team,
           { path: TeamParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -493,8 +498,9 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/overview': {
         get: getOp(
-          'Card do time: campanha nas competições, posição, forma, últimos resultados, ao vivo e próximo jogo — da temporada atual ou de um ano (`season`)',
-          'Times e pessoas',
+          'Team card: campaign in each competition, position, form, latest results, live and next ' +
+            'match, for the current season or a given year (`season`)',
+          'Teams and people',
           TeamOverview,
           { path: TeamParams, query: TeamOverviewQuery },
           [400, 401, 403, 404, 429],
@@ -502,8 +508,13 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/statistics': {
         get: getOp(
-          'Estatísticas do time numa competição e temporada: jogos, vitórias, empates e derrotas em casa e fora, gols pró e contra (com média, faixa de minuto e linhas de gols), forma, sequências, maiores placares, jogos sem sofrer gol e sem marcar, pênaltis, formações e cartões por faixa de minuto. Renovadas pelo espelho a cada 7 dias nas competições de tier 1 e a cada 14 no tier 2 (as de tier 3 ou mais não são buscadas) (`updated_at` diz a coleta); `data` nulo quando o esporte ainda não tem o dado',
-          'Times e pessoas',
+          'Team statistics in a competition and season: matches, wins, draws and losses at home and ' +
+            'away, goals for and against (with average, minute ranges and goal lines), form, streaks, ' +
+            'biggest scores, clean sheets and failures to score, penalties, formations and cards by ' +
+            'minute range. Refreshed every 7 days for tier 1 competitions and every 14 days for tier 2 ' +
+            '(tier 3 and below are not collected) (`updated_at` gives the collection time); `data` is ' +
+            'null when the sport does not have this data yet',
+          'Teams and people',
           TeamStatistics,
           { path: TeamParams, query: TeamStatisticsQuery },
           [400, 401, 403, 404, 429],
@@ -511,8 +522,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/events': {
         get: getOp(
-          'Jogos do time (paginado)',
-          'Times e pessoas',
+          'Team matches (paginated)',
+          'Teams and people',
           page(Event),
           { path: TeamParams, query: TeamEventsQuery },
           [400, 401, 403, 404, 429],
@@ -520,8 +531,9 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/photos': {
         get: getOp(
-          'Fotos do piloto ou da equipe (acervo de licenças livres da Wikimedia Commons), cada uma com o crédito obrigatório',
-          'Times e pessoas',
+          'Driver or team photos (freely licensed collection from Wikimedia Commons), each with its ' +
+            'required credit',
+          'Teams and people',
           TeamPhotos,
           { path: TeamParams, query: TeamPhotosQuery },
           [400, 401, 403, 404, 429],
@@ -529,8 +541,11 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/career': {
         get: getOp(
-          'Carreira na Fórmula 1 (piloto ou construtor): temporada a temporada (com top 10, abandonos, sprint, número do carro e a pintura da equipe na época), temporada atual, títulos, melhores resultados com a contagem, perfil do piloto (número permanente e nascimento), primeira e última corrida, equipes e companheiros',
-          'Times e pessoas',
+          'Formula 1 career (driver or constructor): season by season (with top 10s, retirements, ' +
+            "sprints, car number and the team's livery at the time), current season, titles, best " +
+            'results with counts, driver profile (permanent number and birth), first and last race, ' +
+            'teams and teammates',
+          'Teams and people',
           RaceCareer,
           { path: TeamParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -538,8 +553,11 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/traits': {
         get: getOp(
-          'Traços do piloto de F1, calculados do F1DB: pistas preferidas (com o critério), sábado × domingo (pole, largada média, posições ganhas e o rótulo), duelo com os companheiros por temporada e na carreira, consistência (abandonos, pontos por largada e sequências) e o nível do perfil',
-          'Times e pessoas',
+          'F1 driver traits, computed from F1DB: favorite tracks (with the criterion), Saturday × ' +
+            'Sunday (pole, average grid position, positions gained and the label), head-to-head with ' +
+            'teammates per season and over the career, consistency (retirements, points per start and ' +
+            'streaks) and the profile level',
+          'Teams and people',
           DriverTraits,
           { path: TeamParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -547,8 +565,10 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/sports/formula-1/legends': {
         get: getOp(
-          'Lendas da Fórmula 1: as 10 da lista editorial (Senna, Schumacher, Hamilton, Fangio, Prost, Lauda, Piquet, Clark, Alonso e Verstappen), nessa ordem, cada uma com a temporada marcante (equipe, pintura da época, número e o carro ao fundo) e o retrato',
-          'Times e pessoas',
+          'Formula 1 legends: the 10 on the editorial list (Senna, Schumacher, Hamilton, Fangio, ' +
+            'Prost, Lauda, Piquet, Clark, Alonso and Verstappen), in that order, each with their ' +
+            'defining season (team, period livery, number and the car in the background) and portrait',
+          'Teams and people',
           RaceLegends,
           { query: RaceLegendsQuery },
           [400, 401, 403, 429],
@@ -556,8 +576,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/teams/{id}/squad': {
         get: getOp(
-          'Elenco e comissão técnica (atual ou de uma temporada, com jogos e gols)',
-          'Times e pessoas',
+          'Squad and coaching staff (current or for a season, with appearances and goals)',
+          'Teams and people',
           Squad,
           { path: TeamParams, query: SquadQuery },
           [400, 401, 403, 404, 429],
@@ -565,8 +585,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/people/{id}': {
         get: getOp(
-          'Jogador, técnico ou piloto',
-          'Times e pessoas',
+          'Player, coach or driver',
+          'Teams and people',
           Person,
           { path: TeamParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -574,8 +594,9 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/people/{id}/overview': {
         get: getOp(
-          'Perfil do jogador: time atual, números da temporada por competição, carreira, transferências e últimos jogos',
-          'Times e pessoas',
+          'Player profile: current team, season figures per competition, career, transfers and latest ' +
+            'matches',
+          'Teams and people',
           PersonOverview,
           { path: TeamParams, query: PersonOverviewQuery },
           [400, 401, 403, 404, 429],
@@ -583,8 +604,8 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/venues/{id}': {
         get: getOp(
-          'Estádio/circuito/arena',
-          'Catálogo',
+          'Stadium/circuit/arena',
+          'Catalog',
           Venue,
           { path: IdParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -593,72 +614,76 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       '/v1/events/{id}/where-to-watch': {
         get: {
           ...getOp(
-            'Onde assistir o evento num país',
-            'Onde assistir',
+            'Where to watch the event in a country',
+            'Where to watch',
             WhereToWatch,
             { path: WhereToWatchParams, query: WhereToWatchQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Só opções publicadas (confiança ≥ 0,7, sem conflito). Sem informação confiável: `status: unknown`, ' +
-            '`options: []` e `message` localizada. Exige o módulo `where_to_watch` e o país nos mercados do tenant. ' +
-            'Correções editoriais propagam em ≤ 5 min (purge de cache + webhook `where_to_watch.changed`). ' +
-            '`availability` agrupa o mesmo jogo em TV aberta, canais pagos e plataformas (operadoras e streamings, ' +
-            'com o plano e os streamings inclusos); para o tenant com operadora própria e `show_other_operators` ' +
-            'desligado, `platforms` traz só a própria operadora e os streamings. Piso editorial da grade: ' +
-            '`LINEUP_MIN_REVIEW_STATUS` (padrão `approved`). Com a lista de canais do tenant confirmada ' +
-            '(`/v1/channel-list`), cada opção e cada item de `to_confirm` trazem `client_channels`: os canais da ' +
-            'lista que levam a emissora no país.',
+            'Only published options (confidence ≥ 0.7, no conflicts). Without reliable information: ' +
+            '`status: unknown`, `options: []` and a localized `message`. Requires the `where_to_watch` ' +
+            'module and the country among your markets. Editorial corrections propagate within 5 minutes ' +
+            '(with the `where_to_watch.changed` webhook). `availability` groups the same match into ' +
+            'free-to-air TV, pay TV channels and platforms (operators and streaming services, with the ' +
+            'plan and included streaming services); for accounts with their own operator and ' +
+            '`show_other_operators` off, `platforms` only lists your own operator and the streaming ' +
+            'services. With your channel list confirmed (`/v1/channel-list`), each option and each ' +
+            '`to_confirm` item carries `client_channels`: the channels from your list that carry the ' +
+            'broadcaster in the country.',
         },
       },
       '/v1/events/{id}/related': {
         get: {
           ...getOp(
-            'Conteúdo relacionado: vídeos diretos classificados por tipo',
-            'Conteúdo relacionado',
+            'Related content: direct videos classified by type',
+            'Related content',
             RelatedContent,
             { path: EventParams, query: RelatedQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'Links diretos e embed oficial de vídeos sobre o evento (melhores momentos, gols, pênaltis, coletiva, ' +
-            'bastidores, reação da torcida, análise…), com canal, selo de fonte oficial, formato (short/long), ' +
-            'proporção do quadro (filtro `aspect_ratio`: `16:9`, `9:16` ou os dois) e duração. Vídeos bloqueados no ' +
-            'país (`country`) ou recusados pelo player (`POST /v1/related/playback-errors`) ficam de fora. Só metadados: nada é rehospedado. Exige o módulo `related_content`. Atualizações chegam ' +
-            'pelo tópico `event.related_content_changed` (SSE/webhook).',
+            'Direct links and official embeds of videos about the event (highlights, goals, penalties, press ' +
+            'conference, behind the scenes, fan reactions, analysis…), with channel, official source badge, format ' +
+            '(short/long), aspect ratio (`aspect_ratio` filter: `16:9`, `9:16` or both) and duration. Videos ' +
+            'blocked in the country (`country`) or rejected by the player (`POST /v1/related/playback-errors`) are ' +
+            'left out. Metadata only: nothing is rehosted. Requires the `related_content` module. Updates arrive ' +
+            'through the `event.related_content_changed` topic (SSE/webhook).',
         },
       },
       '/v1/widgets/{id}/channel-guide': {
         get: {
           ...getOp(
-            'Grade de esportes nos canais do cliente (widget)',
-            'Onde assistir',
+            'Sports guide on your channels (widget)',
+            'Where to watch',
             ChannelGuide,
             { path: ChannelGuideParams, query: ChannelGuideQuery },
             [400, 401, 403, 404, 429],
           ),
           description:
-            'O que passa no dia, hora a hora, nos canais da lista confirmada do tenant (`/v1/channel-list`), ' +
-            'cruzada com o onde assistir (opções confirmadas e canal do jogo) no país do widget. Presa a um widget ' +
-            '"Grade nos canais" do próprio tenant: os canais escolhidos no Builder são aplicados aqui e a resposta ' +
-            'traz só os canais com jogo no dia, nunca a lista inteira. Aceita a chave publicável (embed); chave presa ' +
-            'a outro widget recebe 404. Exige o módulo `where_to_watch`.',
+            'What is on during the day, hour by hour, on the channels of your confirmed list ' +
+            '(`/v1/channel-list`), cross-referenced with where to watch (confirmed options and the match ' +
+            'channel) in the widget\'s country. Tied to a "Channel guide" widget of your own account: the ' +
+            'channels chosen in the Builder are applied here and the response includes only channels ' +
+            'with a match that day, never the whole list. Accepts the publishable key (embed); a key ' +
+            'tied to another widget gets 404. Requires the `where_to_watch` module.',
         },
       },
       '/v1/broadcasters': {
         get: {
-          ...getOp('Biblioteca de emissoras e plataformas', 'Onde assistir', list(Broadcaster), {
+          ...getOp('Broadcaster and platform library', 'Where to watch', list(Broadcaster), {
             query: BroadcastersQuery,
           }),
           description:
-            'Emissoras de TV aberta, TV paga e streaming usadas nas opções do onde assistir, com canais por país e ' +
-            'logo (origem e licença informadas). Exige o módulo `where_to_watch`.',
+            'Free-to-air TV, pay TV and streaming broadcasters used in where-to-watch options, with ' +
+            'channels per country and logo (source and license included). Requires the `where_to_watch` ' +
+            'module.',
         },
       },
       '/v1/broadcasters/{id}': {
         get: getOp(
-          'Emissora ou plataforma',
-          'Onde assistir',
+          'Broadcaster or platform',
+          'Where to watch',
           Broadcaster,
           { path: BroadcasterParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -666,19 +691,24 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/platforms': {
         get: {
-          ...getOp('Operadoras e streamings da grade', 'Onde assistir', list(Platform), {
-            query: PlatformsQuery,
-          }),
+          ...getOp(
+            'Operators and streaming services with channel lineups',
+            'Where to watch',
+            list(Platform),
+            {
+              query: PlatformsQuery,
+            },
+          ),
           description:
-            'Operadoras de TV paga, TV pela internet, pacotes de telefonia e streamings com grade de canais. ' +
-            'Tenant com operadora própria e `show_other_operators` desligado: só a própria operadora e os ' +
-            'streamings. Exige o módulo `where_to_watch`; piso editorial `LINEUP_MIN_REVIEW_STATUS`.',
+            'Pay TV operators, internet TV, telecom bundles and streaming services with a channel ' +
+            'lineup. Accounts with their own operator and `show_other_operators` off: only your own ' +
+            'operator and the streaming services. Requires the `where_to_watch` module.',
         },
       },
       '/v1/platforms/{id}/lineup': {
         get: getOp(
-          'Grade de canais e streamings de cada plano da plataforma',
-          'Onde assistir',
+          'Channel and streaming lineup of each plan on the platform',
+          'Where to watch',
           PlatformLineup,
           { path: PlatformParams, query: LocaleQuery },
           [400, 401, 403, 404, 429],
@@ -686,23 +716,23 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/stream': {
         get: {
-          summary: 'Mudanças em tempo real (Server-Sent Events)',
+          summary: 'Real-time changes (Server-Sent Events)',
           description:
-            'Stream `text/event-stream`: cada mensagem tem `id` (use no `Last-Event-ID` para retomar), ' +
-            '`event` (o tópico) e `data` (RealtimeChange). Heartbeat por comentário a cada 15 s. ' +
-            'Autentique com `x-galaxie-key` ou, no navegador (`EventSource` não envia headers), com o token curto ' +
-            'em `?token=` (`POST /v1/stream/token`). `?key=` é obsoleto: aceito até 27/12/2026 com os headers ' +
-            '`Deprecation` e `Sunset`. Detalhes em docs/05 §5.',
-          tags: ['Tempo real'],
+            '`text/event-stream` stream: each message has an `id` (use it in `Last-Event-ID` to resume), ' +
+            '`event` (the topic) and `data` (RealtimeChange). Heartbeat comment every 15 s. Authenticate ' +
+            'with `x-galaxie-key` or, in the browser (`EventSource` does not send headers), with the ' +
+            'short-lived token in `?token=` (`POST /v1/stream/token`). `?key=` is deprecated: accepted ' +
+            'until 2026-12-27 with the `Deprecation` and `Sunset` headers.',
+          tags: ['Real time'],
           requestParams: {
             query: StreamQuery,
             header: z.object({
-              'last-event-id': z.string().optional().meta({ description: 'Retoma após esta mudança.' }),
+              'last-event-id': z.string().optional().meta({ description: 'Resume after this change.' }),
             }),
           },
           responses: {
             '200': {
-              description: 'Stream SSE de RealtimeChange',
+              description: 'SSE stream of RealtimeChange',
               content: { 'text/event-stream': { schema: RealtimeChange } },
             },
             ...errorResponses(400, 401, 403, 429, 503),
@@ -711,16 +741,17 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/v1/stream/token': {
         post: {
-          summary: 'Token curto para abrir o stream no navegador',
+          summary: 'Short-lived token to open the stream in the browser',
           description:
-            'Troca a chave secreta (header `x-galaxie-key`, sempre no seu backend) por um token de 5 minutos para ' +
-            'o `EventSource` do navegador abrir `/v1/stream?token=…`. O token vale só para abrir o stream do seu ' +
-            'tenant; o stream aberto continua depois do prazo e encerra se a chave for revogada. Ao reconectar ' +
-            'depois de um erro, peça outro token. Sem corpo. Trial não tem tempo real (403).',
-          tags: ['Tempo real'],
+            'Exchanges the secret key (`x-galaxie-key` header, always on your backend) for a 5-minute ' +
+            "token that the browser's `EventSource` uses to open `/v1/stream?token=…`. The token is only " +
+            "valid to open your account's stream; an open stream continues past the expiry and closes if " +
+            'the key is revoked. When reconnecting after an error, request a new token. No body. Trials ' +
+            'do not include real time (403).',
+          tags: ['Real time'],
           responses: {
             '201': {
-              description: 'Token emitido (não guarde: peça um por conexão)',
+              description: 'Token issued (do not store it: request one per connection)',
               content: { 'application/json': { schema: StreamToken } },
             },
             ...errorResponses(401, 403, 429, 503),
@@ -729,29 +760,30 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       },
       '/mirror/{sport}/{endpoint}': {
         get: {
-          summary: 'Espelho compatível com a api-sports',
+          summary: 'Compatibility mirror',
           description:
-            'Mesma URL relativa, parâmetros e envelope do fornecedor (o endpoint pode conter barras, ex.: ' +
-            '`fixtures/headtohead`). Nunca chama o fornecedor em tempo real: sem dado, responde `results: 0` ' +
-            'com `x-galaxie-source: miss` e agenda o backfill (prioridade ADHOC).',
-          tags: ['Espelho'],
+            'Same relative URL, parameters and envelope as the mirrored sports data API format (the ' +
+            'endpoint may contain slashes, e.g. `fixtures/headtohead`). Served from our database: when ' +
+            'data is missing, it returns `results: 0` with `x-galaxie-source: miss` and schedules a ' +
+            'backfill.',
+          tags: ['Mirror'],
           requestParams: { path: MirrorParams },
           responses: {
             '200': {
-              description: 'Envelope da api-sports',
+              description: 'Mirrored envelope',
               headers: z.object({
                 'x-galaxie-source': z.enum(MIRROR_SOURCES),
                 'x-galaxie-fetched-at': z
                   .string()
                   .optional()
-                  .meta({ description: 'Quando o dado foi obtido do fornecedor.' }),
+                  .meta({ description: 'When the data was collected.' }),
                 'x-galaxie-asset-base': z.string().optional(),
                 etag: z.string(),
                 'cache-control': z.string(),
               }),
               content: { 'application/json': { schema: MirrorEnvelope } },
             },
-            '304': { description: 'Não modificado (If-None-Match)' },
+            '304': { description: 'Not modified (If-None-Match)' },
             ...errorResponses(400, 401, 403, 404, 429),
           },
         },
@@ -776,12 +808,12 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
           type: 'apiKey',
           in: 'header',
           name: 'x-galaxie-publishable-key',
-          description: 'Chave publicável (gs_pk_live_...): leitura de /v1 a partir das origens permitidas.',
+          description: 'Publishable key (gs_pk_live_...): read access to /v1 from the allowed origins.',
         },
         galaxieFanToken: {
           type: 'http',
           scheme: 'bearer',
-          description: 'Token do torcedor (gft_...), emitido por POST /v1/fans/tokens; vale 15 minutos.',
+          description: 'Fan token (gft_...), issued by POST /v1/fans/tokens; valid for 15 minutes.',
         },
       },
       schemas: { Event, EventContext, TeamSummary, Team, Person },

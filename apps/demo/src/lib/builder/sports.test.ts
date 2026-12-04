@@ -23,7 +23,7 @@ describe('abas de esporte do catálogo', () => {
       ),
     );
     const basquete = tabs.find((t) => t.family.id === 'basquete');
-    // IA, "o que está em jogo" e vídeos ainda são só do futebol
+    // contexto de IA e "o que está em jogo" (com regulamento) também no basquete (#1493); vídeos só no futebol
     expect(basquete?.kinds).toEqual([
       'match_card',
       'match_timeline',
@@ -31,6 +31,8 @@ describe('abas de esporte do catálogo', () => {
       'score_ticker',
       'standings',
       'where_to_watch',
+      'ai_context',
+      'match_stakes',
       'head_to_head',
       'team_schedule',
       'team_card',
@@ -89,12 +91,27 @@ describe('abas de esporte do catálogo', () => {
   });
 
   it('aba sem tipo de widget pronto não aparece', () => {
-    expect(catalogTabs(['match_stakes'], [])).toHaveLength(1);
-    // contexto de IA: futebol, F1 e MMA (#1493)
+    // "o que está em jogo": os esportes com regulamento no motor de regras (#1493)
+    expect(catalogTabs(['match_stakes'], []).map((t) => t.family.id)).toEqual([
+      'futebol',
+      'basquete',
+      'hoquei',
+      'handebol',
+      'rugbi',
+    ]);
+    // contexto de IA: todas as abas de esporte com evento (#1493)
     expect(catalogTabs(['ai_context'], []).map((t) => t.family.id)).toEqual([
       'futebol',
+      'basquete',
+      'volei',
       'automobilismo',
       'lutas',
+      'futebol-americano',
+      'beisebol',
+      'hoquei',
+      'handebol',
+      'rugbi',
+      'futebol-australiano',
     ]);
     expect(catalogTabs(['match_card'], []).map((t) => t.family.id)).not.toContain('automobilismo');
     expect(catalogTabs(['fight_card'], []).map((t) => t.family.id)).toEqual(['lutas']);
@@ -117,7 +134,9 @@ describe('esporte do widget', () => {
     expect(sportForNewWidget('live_list', undefined)).toBeNull();
     expect(sportForNewWidget('match_card', 'basketball')).toBe('basketball');
     expect(sportForNewWidget('match_card', undefined)).toBe('football');
-    expect(sportForNewWidget('match_stakes', 'football')).toBeNull();
+    expect(sportForNewWidget('match_stakes', 'football')).toBe('football');
+    expect(sportForNewWidget('match_stakes', 'basketball')).toBe('basketball');
+    expect(sportForNewWidget('ai_context', 'volleyball')).toBe('volleyball');
     expect(sportForNewWidget('ai_context', 'motorsport')).toBe('formula-1');
   });
 
@@ -127,7 +146,9 @@ describe('esporte do widget', () => {
     expect(sportOnKindChange('standings', null)).toBe('football');
     expect(sportOnKindChange('standings', 'mma')).toBe('football');
     expect(sportOnKindChange('athlete_profile', 'formula-1')).toBe('formula-1');
-    expect(sportOnKindChange('match_stakes', 'nba')).toBeNull();
+    expect(sportOnKindChange('match_stakes', 'nba')).toBe('nba');
+    expect(sportOnKindChange('match_stakes', 'volleyball')).toBe('football');
+    expect(sportOnKindChange('ai_context', 'nba')).toBe('nba');
     expect(sportOnKindChange('ai_context', 'mma')).toBe('mma');
     expect(defaultSport('live_list')).toBeNull();
   });
@@ -138,6 +159,7 @@ describe('esporte do widget', () => {
     expect(widgetFamily('standings', { competitionId: 'x' })?.id).toBe('futebol');
     expect(widgetFamily('standings', { sport: 'volleyball' })?.id).toBe('volei');
     expect(widgetFamily('match_stakes', {})?.id).toBe('futebol');
+    expect(widgetFamily('match_stakes', { sport: 'hockey' })?.id).toBe('hoquei');
     expect(widgetFamily('ai_context', { sport: 'mma' })?.id).toBe('lutas');
   });
 
@@ -157,7 +179,9 @@ describe('esporte do widget', () => {
     expect(searchSport('live_list', 'nba')).toBe('nba');
     expect(searchSport('live_list', null)).toBeNull();
     expect(searchSport('match_card', 'volleyball')).toBe('volleyball');
-    expect(searchSport('match_stakes', null)).toBe('football');
+    expect(searchSport('match_stakes', null)).toBeNull();
+    expect(searchSport('match_stakes', 'nba')).toBe('nba');
+    expect(searchSport('related_videos', null)).toBe('football');
   });
 
   it('seletor do tipo: só os esportes que ele aceita', () => {

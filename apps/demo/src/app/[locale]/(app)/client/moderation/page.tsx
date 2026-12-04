@@ -6,15 +6,18 @@ import { PageHeader } from '@/components/app-shell/page-header';
 import { ClientArea } from '@/components/client/client-area';
 import { DecisionHistory } from '@/components/moderation/decision-history';
 import { HealthPanel } from '@/components/moderation/health-panel';
+import { TransparencyReportView } from '@/components/moderation/transparency-report';
 import { ModerationArea } from '@/components/moderation/moderation-area';
 import { ReviewQueue } from '@/components/moderation/review-queue';
 import { SafetyNote } from '@/components/settings';
 import { Skeleton } from '@/components/ui/skeleton';
 import { allowed, can, canSomewhere, placeOf } from '@/lib/client/permissions';
-import { getRequestLocale, getT } from '@/lib/i18n/server';
+import { getLocale, getT, getTimeZone } from '@/lib/i18n/server';
 import { loadHealth } from '@/lib/moderation/health-data';
 import { healthPlaceOf, pickHealthModule, pickPeriod } from '@/lib/moderation/health-utils';
 import { loadDecisions, loadModerationQueue } from '@/lib/moderation/queue-data';
+import { loadTransparencyReport } from '@/lib/moderation/transparency';
+import { pickMonth, reportMonths } from '@/lib/moderation/transparency-utils';
 import {
   applicableDecisions,
   decisionAction,
@@ -38,7 +41,15 @@ async function Moderation({
 }: {
   searchParams: PageProps<'/[locale]/client/moderation'>['searchParams'];
 }) {
-  const [t, params] = await Promise.all([getT(), searchParams as Promise<Params>]);
+  const [t, params, locale, timeZone] = await Promise.all([
+    getT(),
+    searchParams as Promise<Params>,
+    getLocale(),
+    getTimeZone(),
+  ]);
+  const now = new Date();
+  const months = reportMonths(now, timeZone);
+  const month = pickMonth(one(params.month), now, timeZone);
   const tab: ModerationTab = (MODERATION_TABS as readonly string[]).includes(one(params.tab) ?? '')
     ? (one(params.tab) as ModerationTab)
     : 'queue';
@@ -53,15 +64,17 @@ async function Moderation({
   });
   const period = pickPeriod(one(params.period));
   const healthModule = pickHealthModule(one(params.module));
-  const locale = await getRequestLocale();
   return (
     <ClientArea section="moderation">
       {async (ctx) => {
         // o tenant vem da sessão (ClientArea já exigiu `moderation.queue.view` em algum lugar do escopo)
         const canAudit = canSomewhere(ctx, 'audit.view');
-        const [queue, history] = await Promise.all([
+        // relatório de transparência (#975): números do tenant inteiro, então só quem audita o tenant todo
+        const canReport = allowed(ctx, 'audit.view').ok;
+        const [queue, history, report] = await Promise.all([
           tab === 'queue' ? loadModerationQueue(ctx.tenant.id, module ? { module } : {}) : [],
           tab === 'history' && canAudit ? loadDecisions(ctx.tenant.id, filters) : null,
+          tab === 'transparency' && canReport ? loadTransparencyReport(ctx.tenant.id, month, timeZone) : null,
         ]);
         // saúde (#958): os números do período, só dos lugares que o cargo abre
         const health =
@@ -133,6 +146,19 @@ async function Moderation({
                 />
               ) : (
                 <span />
+              )
+            }
+            transparency={
+              report ? (
+                <TransparencyReportView
+                  report={report}
+                  months={months}
+                  current={months[0]!}
+                  locale={locale}
+                  t={t.moderation}
+                />
+              ) : (
+                <SafetyNote>{t.moderation.transparency.denied}</SafetyNote>
               )
             }
           />

@@ -1153,8 +1153,15 @@
     {
       "idx": 164,
       "version": "7",
-      "when": 1796345817735,
-      "tag": "0234_comunidades_trivia",
+      "when": 1796351217698,
+      "tag": "0239_cobertura_pacotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796351218698,
+      "tag": "0249_comunidades_trivia",
       "breakpoints": true
     }
   ]

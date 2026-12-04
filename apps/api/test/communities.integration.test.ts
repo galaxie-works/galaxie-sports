@@ -27,6 +27,7 @@ import {
   setCommunitySuspended,
   setContentVisibility,
   readCommunity,
+  ROOM_POLL_CHANNEL,
   updateCommunityConfig,
   type Database,
 } from '@galaxie/db';
@@ -1540,6 +1541,10 @@ describe('Enquetes automáticas do jogo (#947)', () => {
 
   it('"quem marca primeiro?" na Comunidade e na Sala do Jogo, fecha no início, sem repetir', async () => {
     const { t, c, eventId, startsAt } = await setup('autopoll-a');
+    // a enquete automática da Sala avisa o canal do stream da sala (#984)
+    const notices: string[] = [];
+    const listenPg = postgres(testUrl, { max: 1, onnotice: () => {} });
+    await listenPg.listen(ROOM_POLL_CHANNEL, (payload) => notices.push(payload));
     const feed = new CommunityAutoPosts(db, { now: () => startsAt - 3 * 3_600_000 });
     await feed.reconcile(eventId);
     // a varredura de novo não cria outra
@@ -1567,6 +1572,11 @@ describe('Enquetes automáticas do jogo (#947)', () => {
     });
     expect(room.json().data).toHaveLength(1);
     expect(room.json().data[0]).toMatchObject({ scope: 'room', auto_kind: 'first_scorer' });
+    const roomPollId = room.json().data[0].id as string;
+    await expect.poll(() => notices).toContain(`${t.id}:${roomPollId}`);
+    // a varredura repetida não cria outra enquete, então não avisa de novo
+    expect(notices.filter((n) => n.endsWith(roomPollId))).toHaveLength(1);
+    await listenPg.end();
   });
 
   it('o cliente desliga na Comunidade e nas salas; o jogo encerrado sem escalação não ganha craque', async () => {

@@ -181,13 +181,20 @@ const MULTISPORT_ONLY = ['multisport'] as const;
 /** Placar, onde assistir: os coletivos, a sessão da F1 (onde assistir) e a luta de MMA. */
 const EVENT_SPORTS = [...TEAM_SPORTS, 'formula-1', 'mma'] as const;
 
-/** Tipos ainda só do futebol (IA, "o que está em jogo" e vídeos dependem de dados que só o futebol tem). */
+/** Tipos só do futebol (dependem de dados que só o futebol tem). */
 const FOOTBALL_ONLY = ['football'] as const;
 /**
- * Contexto de IA: os esportes com gerador de cenário e resumo (futebol; F1 e MMA pela #1492). Os de liga
- * entram com a #1491 (#1493, épico #731).
+ * Contexto de IA: os esportes com gerador de cenário e resumo. Futebol, F1 e MMA (#1492) e os de liga (#1491):
+ * `LEAGUE_SPORTS` em services/ai-agents/src/context/league.ts. Os coletivos são todos de liga, então valem
+ * os mesmos do placar (#1493, épico #731).
  */
-const AI_CONTEXT_SPORTS = ['football', 'formula-1', 'mma'] as const;
+const AI_CONTEXT_SPORTS = EVENT_SPORTS;
+/**
+ * O que está em jogo: os esportes com regulamento no motor de regras (`config/rules/*.yaml`, #1490). Sem
+ * regulamento a API não calcula stakes, e o widget só mostraria o vazio. O teste `catalog.test.ts` confere
+ * esta lista contra os regulamentos.
+ */
+export const STAKES_SPORTS = ['football', 'basketball', 'nba', 'hockey', 'handball', 'rugby'] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
   match_card: {
@@ -393,7 +400,7 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     ],
     exampleProps: { eventId: PREVIEW_IDS.scheduledEvent },
     polling: true,
-    sports: FOOTBALL_ONLY,
+    sports: STAKES_SPORTS,
   },
   related_videos: {
     kind: 'related_videos',

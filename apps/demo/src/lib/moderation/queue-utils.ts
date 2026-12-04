@@ -140,7 +140,7 @@ export function applicableDecisions(item: {
 }
 
 /** Abas da tela de moderação do cliente. */
-export const MODERATION_TABS = ['queue', 'history', 'health'] as const;
+export const MODERATION_TABS = ['queue', 'history', 'health', 'transparency'] as const;
 export type ModerationTab = (typeof MODERATION_TABS)[number];
 
 export const QUEUE_MODULES = ['chat', 'communities', 'gamification', 'shopping', 'profile'] as const;

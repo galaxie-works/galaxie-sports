@@ -3,7 +3,13 @@ import { defineMessages } from '../define';
 /** Fila de revisão, histórico de decisões e "testar com uma mensagem" (#999), sobre a fila única da base (#953). */
 export default defineMessages(
   {
-    tabs: { label: 'Áreas da moderação', queue: 'Fila', history: 'Histórico', health: 'Saúde' },
+    tabs: {
+      label: 'Áreas da moderação',
+      queue: 'Fila',
+      history: 'Histórico',
+      health: 'Saúde',
+      transparency: 'Transparência',
+    },
     queue: {
       title: 'Fila de revisão',
       description:
@@ -250,6 +256,59 @@ export default defineMessages(
         none: 'Nada',
       },
     },
+    transparency: {
+      title: 'Relatório de transparência',
+      description:
+        'Os números da moderação no mês: o que entrou na fila, por quê, o que foi decidido e em quanto tempo, punições, denúncias e apelações. Só números, sem nenhum torcedor identificado.',
+      denied: 'Seu cargo não abre o relatório. Fale com o Admin ou o Dono.',
+      month: 'Mês',
+      current: '{month} (até agora)',
+      cases: {
+        title: 'Casos abertos',
+        total: '{count} casos no mês',
+        empty: 'Nenhum caso aberto neste mês.',
+        module: 'Módulo',
+        source: 'Origem',
+        count: 'Casos',
+      },
+      reasons: { title: 'Motivos', empty: 'Sem motivo registrado.' },
+      outcomes: {
+        title: 'Decisões',
+        resolved: 'Com ação',
+        dismissed: 'Dispensados',
+        median: 'Tempo mediano até a decisão: {time}',
+        noMedian: 'Sem decisão no mês.',
+        open: '{count} casos esperando decisão no fim do mês',
+      },
+      sanctions: {
+        title: 'Punições aplicadas',
+        empty: 'Nenhuma punição no mês.',
+        levels: {
+          warning: 'Aviso',
+          mute: 'Silêncio',
+          suspension: 'Suspensão',
+          expulsion: 'Expulsão',
+          ban: 'Banimento',
+        },
+      },
+      reports: {
+        title: 'Denúncias dos torcedores',
+        total: '{count} denúncias',
+        empty: 'Nenhuma denúncia no mês.',
+      },
+      appeals: {
+        title: 'Apelações julgadas pela equipe',
+        filed: 'Recebidas: {count}',
+        upheld: 'Punição mantida: {count}',
+        overturned: 'Punição revertida: {count}',
+        onTime: 'Decididas no prazo: {count}',
+        late: 'Decididas fora do prazo: {count}',
+        median: 'Tempo mediano até a decisão: {time}',
+        overdue: 'Pendentes com o prazo vencido agora: {count}',
+      },
+      duration: { minutes: '{value} min', hours: '{value} h', days: '{value} dias' },
+      note: 'Contado pelo fuso desta tela. Casos e decisões saem do banco pelo prazo de decisões da ficha do país, por isso o relatório mostra só os últimos 12 meses.',
+    },
     preview: {
       title: 'Testar com uma mensagem',
       description:
@@ -293,7 +352,13 @@ export default defineMessages(
   },
   {
     en: {
-      tabs: { label: 'Moderation sections', queue: 'Queue', history: 'History', health: 'Health' },
+      tabs: {
+        label: 'Moderation sections',
+        queue: 'Queue',
+        history: 'History',
+        health: 'Health',
+        transparency: 'Transparency',
+      },
       queue: {
         title: 'Review queue',
         description:
@@ -530,6 +595,55 @@ export default defineMessages(
           none: 'Nothing',
         },
       },
+      transparency: {
+        title: 'Transparency report',
+        description:
+          'The month’s moderation numbers: what entered the queue, why, what was decided and how fast, sanctions, reports and appeals. Numbers only, no fan identified.',
+        denied: 'Your role does not open the report. Ask an Admin or the Owner.',
+        month: 'Month',
+        current: '{month} (so far)',
+        cases: {
+          title: 'Cases opened',
+          total: '{count} cases this month',
+          empty: 'No cases opened this month.',
+          module: 'Module',
+          source: 'Source',
+          count: 'Cases',
+        },
+        reasons: { title: 'Reasons', empty: 'No reason recorded.' },
+        outcomes: {
+          title: 'Decisions',
+          resolved: 'Actioned',
+          dismissed: 'Dismissed',
+          median: 'Median time to decision: {time}',
+          noMedian: 'No decisions this month.',
+          open: '{count} cases awaiting a decision at the end of the month',
+        },
+        sanctions: {
+          title: 'Sanctions applied',
+          empty: 'No sanctions this month.',
+          levels: {
+            warning: 'Warning',
+            mute: 'Mute',
+            suspension: 'Suspension',
+            expulsion: 'Expulsion',
+            ban: 'Ban',
+          },
+        },
+        reports: { title: 'Fan reports', total: '{count} reports', empty: 'No reports this month.' },
+        appeals: {
+          title: 'Appeals decided by the team',
+          filed: 'Received: {count}',
+          upheld: 'Sanction upheld: {count}',
+          overturned: 'Sanction overturned: {count}',
+          onTime: 'Decided on time: {count}',
+          late: 'Decided late: {count}',
+          median: 'Median time to decision: {time}',
+          overdue: 'Pending past the deadline now: {count}',
+        },
+        duration: { minutes: '{value} min', hours: '{value} h', days: '{value} days' },
+        note: 'Counted in this screen’s time zone. Cases and decisions leave the database after the decision period of the country policy, so the report shows only the last 12 months.',
+      },
       preview: {
         title: 'Test with a message',
         description:
@@ -572,7 +686,13 @@ export default defineMessages(
       },
     },
     'es-AR': {
-      tabs: { label: 'Áreas de la moderación', queue: 'Cola', history: 'Historial', health: 'Salud' },
+      tabs: {
+        label: 'Áreas de la moderación',
+        queue: 'Cola',
+        history: 'Historial',
+        health: 'Salud',
+        transparency: 'Transparencia',
+      },
       queue: {
         title: 'Cola de revisión',
         description:
@@ -816,6 +936,59 @@ export default defineMessages(
           underage: 'Parece menor de edad',
           none: 'Nada',
         },
+      },
+      transparency: {
+        title: 'Informe de transparencia',
+        description:
+          'Los números de la moderación del mes: qué entró en la cola, por qué, qué se decidió y en cuánto tiempo, sanciones, denuncias y apelaciones. Solo números, sin ningún hincha identificado.',
+        denied: 'Tu cargo no abre el informe. Hablá con el Admin o el Dueño.',
+        month: 'Mes',
+        current: '{month} (hasta ahora)',
+        cases: {
+          title: 'Casos abiertos',
+          total: '{count} casos en el mes',
+          empty: 'Ningún caso abierto este mes.',
+          module: 'Módulo',
+          source: 'Origen',
+          count: 'Casos',
+        },
+        reasons: { title: 'Motivos', empty: 'Sin motivo registrado.' },
+        outcomes: {
+          title: 'Decisiones',
+          resolved: 'Con acción',
+          dismissed: 'Descartados',
+          median: 'Tiempo mediano hasta la decisión: {time}',
+          noMedian: 'Sin decisiones en el mes.',
+          open: '{count} casos esperando decisión al final del mes',
+        },
+        sanctions: {
+          title: 'Sanciones aplicadas',
+          empty: 'Ninguna sanción en el mes.',
+          levels: {
+            warning: 'Aviso',
+            mute: 'Silencio',
+            suspension: 'Suspensión',
+            expulsion: 'Expulsión',
+            ban: 'Bloqueo',
+          },
+        },
+        reports: {
+          title: 'Denuncias de los hinchas',
+          total: '{count} denuncias',
+          empty: 'Ninguna denuncia en el mes.',
+        },
+        appeals: {
+          title: 'Apelaciones que decide el equipo',
+          filed: 'Recibidas: {count}',
+          upheld: 'Sanción mantenida: {count}',
+          overturned: 'Sanción revertida: {count}',
+          onTime: 'Decididas en plazo: {count}',
+          late: 'Decididas fuera de plazo: {count}',
+          median: 'Tiempo mediano hasta la decisión: {time}',
+          overdue: 'Pendientes con el plazo vencido ahora: {count}',
+        },
+        duration: { minutes: '{value} min', hours: '{value} h', days: '{value} días' },
+        note: 'Contado en el huso de esta pantalla. Los casos y las decisiones salen de la base por el plazo de decisiones de la ficha del país, por eso el informe muestra solo los últimos 12 meses.',
       },
       preview: {
         title: 'Probar con un mensaje',
