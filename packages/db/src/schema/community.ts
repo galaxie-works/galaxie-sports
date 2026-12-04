@@ -636,6 +636,95 @@ export const communityPollVote = community.table(
   ],
 );
 
+/**
+ * App da Comunidade (#1029): a casa das Comunidades de cada cliente, hospedada pela Galaxie, com a marca dele.
+ *
+ * - `app_site`: um por cliente. O endereço é sempre `<slug>.<domínio base do app>` (subdomínio da Galaxie, como
+ *   `clube.community.galaxiesports.com`; sem domínio do cliente, decisão do Wagner em 04/12). A marca (nome, logo,
+ *   cores) e a URL de login do cliente ficam aqui;
+ * - `app_handoff`: o código de uso único (60 s) que o servidor do cliente pede para mandar o torcedor ao app. Guarda
+ *   só o hash do código, a Conta e os Perfis que o cliente já identificou (com o token `gft_` dele);
+ * - `app_session`: a sessão do torcedor no app, trocada pelo código. Guarda só o hash do segredo; o app pede um
+ *   `gft_` novo do Perfil escolhido enquanto a sessão vale, sem voltar ao cliente a cada 15 minutos.
+ */
+export const communityAppSite = community.table(
+  'app_site',
+  {
+    tenantId: uuid('tenant_id')
+      .primaryKey()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Subdomínio da Galaxie: minúsculas, dígitos e hífen. */
+    slug: text('slug').notNull(),
+    brandName: text('brand_name').notNull(),
+    logoUrl: text('logo_url'),
+    primaryColor: text('primary_color').notNull(),
+    accentColor: text('accent_color'),
+    /** Para onde o app manda quem não tem sessão: a página de login do cliente, que volta com o código. */
+    loginUrl: text('login_url').notNull(),
+    /**
+     * Chave publicável do cliente que o navegador usa no app (ela é pública por desenho). Conferida ao gravar: do
+     * cliente, ativa, de produção, sem widget e com a origem do app na lista.
+     */
+    publishableKey: text('publishable_key'),
+    /** Widget "Shopping" (`shop_the_game`) do cliente para a aba Shopping do app; null = sem a aba. */
+    shopWidgetId: uuid('shop_widget_id'),
+    defaultLocale: text('default_locale').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('app_site_slug_uq').on(t.slug),
+    check('app_site_slug_ck', sql`${t.slug} ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'`),
+    check(
+      'app_site_colors_ck',
+      sql`${t.primaryColor} ~ '^#[0-9A-Fa-f]{6}$' and (${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9A-Fa-f]{6}$')`,
+    ),
+    check('app_site_login_url_ck', sql`${t.loginUrl} like 'https://%'`),
+  ],
+);
+
+export const communityAppHandoff = community.table(
+  'app_handoff',
+  {
+    /** sha256 do código, em base64url. */
+    codeHash: text('code_hash').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    profileIds: uuid('profile_ids').array().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('app_handoff_expires_idx').on(t.expiresAt)],
+);
+
+export const communityAppSession = community.table(
+  'app_session',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`public.uuid_generate_v7()`),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** sha256 do segredo da sessão, em base64url. */
+    secretHash: text('secret_hash').notNull(),
+    accountId: uuid('account_id').notNull(),
+    profileIds: uuid('profile_ids').array().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('app_session_secret_uq').on(t.secretHash),
+    index('app_session_account_idx').on(t.tenantId, t.accountId),
+    index('app_session_expires_idx').on(t.expiresAt),
+  ],
+);
+
 /** Trivia (#960): na Comunidade (`community`) ou na Sala do Jogo (`room`, a relâmpago do intervalo). */
 export const COMMUNITY_TRIVIA_SCOPES = ['community', 'room'] as const;
 export type CommunityTriviaScope = (typeof COMMUNITY_TRIVIA_SCOPES)[number];

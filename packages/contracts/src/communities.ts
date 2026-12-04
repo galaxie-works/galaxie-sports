@@ -157,6 +157,36 @@ export type CommunityGame = z.infer<typeof CommunityGame>;
 export const CommunityGameList = z.object({ data: z.array(CommunityGame) }).meta({ id: 'CommunityGameList' });
 export type CommunityGameList = z.infer<typeof CommunityGameList>;
 
+export const CommunityMembersQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(200).optional().meta({ description: 'O `next` da página anterior.' }),
+});
+export type CommunityMembersQuery = z.infer<typeof CommunityMembersQuery>;
+
+export const CommunityMember = z
+  .object({
+    profile_id: z.uuid(),
+    nickname: z.string(),
+    avatar_url: z
+      .string()
+      .nullable()
+      .meta({ description: 'Só a foto liberada pela moderação e que o torcedor deixou pública.' }),
+    joined_at: z.string(),
+  })
+  .meta({ id: 'CommunityMember' });
+
+export const CommunityMemberList = z
+  .object({
+    total: z.number().int().meta({ description: 'Membros ativos, de todas as idades.' }),
+    data: z.array(CommunityMember).meta({
+      description:
+        'Membros adultos, do mais novo na Comunidade ao mais antigo. Menores de 18 não aparecem na lista (#1107).',
+    }),
+    next: z.string().nullable(),
+  })
+  .meta({ id: 'CommunityMemberList' });
+export type CommunityMemberList = z.infer<typeof CommunityMemberList>;
+
 const problem = (description: string) => ({
   description,
   content: { 'application/problem+json': { schema: Problem } },
@@ -227,6 +257,24 @@ export const communityPaths: ZodOpenApiPathsObject = {
         '200': { description: 'OK', content: json(CommunityGameList) },
         '404': problem('Community not found or offline (NOT_FOUND)'),
         '409': problem('Members only (CONFLICT, `not_member`)'),
+        ...fanErrors,
+      },
+    },
+  },
+  '/v1/communities/{communityId}/members': {
+    get: {
+      summary: 'Lista de membros',
+      description:
+        'Total de membros ativos e a lista dos membros adultos (Apelido, foto liberada e pública, data de entrada), ' +
+        'do mais novo ao mais antigo. Menores de 18 contam no total, mas não aparecem. Só para membros (`409` ' +
+        '`not_member`).',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: CommunityParams, query: CommunityMembersQuery },
+      responses: {
+        '200': { description: 'OK', content: json(CommunityMemberList) },
+        '404': problem('Comunidade não encontrada ou fora do ar (NOT_FOUND)'),
+        '409': problem('Só para membros (CONFLICT, `not_member`)'),
         ...fanErrors,
       },
     },

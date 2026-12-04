@@ -1226,6 +1226,13 @@
       "when": 1796375650623,
       "tag": "0252_comunidades_palpite_chaveamento",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796375651623,
+      "tag": "0253_comunidades_app",
+      "breakpoints": true
     }
   ]
 }

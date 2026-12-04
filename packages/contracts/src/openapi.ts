@@ -26,6 +26,7 @@ import { chatPaths } from './chat.js';
 import { communityPaths } from './communities.js';
 import { communityFeedPaths } from './community-feed.js';
 import { communityBracketPaths } from './community-bracket.js';
+import { communityAppPaths } from './community-app.js';
 import { communityPollPaths } from './community-polls.js';
 import { communityTriviaPaths } from './community-trivia.js';
 import { ChampionsParams, ChampionsQuery, CompetitionChampions } from './champions.js';
@@ -727,6 +728,7 @@ export function openApiPaths(): ZodOpenApiPathsObject {
     ...communityPollPaths,
     ...communityTriviaPaths,
     ...communityBracketPaths,
+    ...communityAppPaths,
     ...channelListPaths,
     ...relatedPaths,
   });

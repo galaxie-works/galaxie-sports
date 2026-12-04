@@ -48,5 +48,6 @@ export * from './shop.js';
 export * from './communities.js';
 export * from './community-feed.js';
 export * from './community-bracket.js';
+export * from './community-app.js';
 export * from './community-polls.js';
 export * from './community-trivia.js';
