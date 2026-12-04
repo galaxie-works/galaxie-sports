@@ -1,6 +1,6 @@
 {
   "id": "f2c9b5c3-3c04-493c-9c3b-8514d242a0cd",
-  "prevId": "77ec0240-92d4-451a-b70f-76cfe9e6edb6",
+  "prevId": "1b437320-8734-4966-b1e2-1ce8f5a22d27",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -32449,6 +32449,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "step_grant_achievement_step_idx": {
+          "name": "step_grant_achievement_step_idx",
+          "columns": [
+            {
+              "expression": "achievement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "step",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -35015,6 +35036,134 @@
       },
       "isRLSEnabled": false
     },
+    "community.trivia_answer": {
+      "name": "trivia_answer",
+      "schema": "community",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_index": {
+          "name": "option_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correct": {
+          "name": "correct",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "trivia_answer_created_idx": {
+          "name": "trivia_answer_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"community\".\"trivia_answer\".\"correct\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "trivia_answer_tenant_id_tenant_id_fk": {
+          "name": "trivia_answer_tenant_id_tenant_id_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trivia_answer_question_fk": {
+          "name": "trivia_answer_question_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "trivia_question",
+          "schemaTo": "community",
+          "columnsFrom": [
+            "tenant_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trivia_answer_profile_fk": {
+          "name": "trivia_answer_profile_fk",
+          "tableFrom": "trivia_answer",
+          "tableTo": "profile",
+          "schemaTo": "fan",
+          "columnsFrom": [
+            "tenant_id",
+            "profile_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "trivia_answer_pkey": {
+          "name": "trivia_answer_pkey",
+          "columns": [
+            "tenant_id",
+            "question_id",
+            "profile_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "trivia_answer_option": {
+          "name": "trivia_answer_option",
+          "value": "\"community\".\"trivia_answer\".\"option_index\" between 0 and 3"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "community.trivia_question": {
       "name": "trivia_question",
       "schema": "community",
@@ -35267,134 +35416,6 @@
         "trivia_question_published": {
           "name": "trivia_question_published",
           "value": "(\"community\".\"trivia_question\".\"status\" = 'draft') = (\"community\".\"trivia_question\".\"published_at\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "community.trivia_answer": {
-      "name": "trivia_answer",
-      "schema": "community",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "question_id": {
-          "name": "question_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile_id": {
-          "name": "profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "option_index": {
-          "name": "option_index",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "correct": {
-          "name": "correct",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "trivia_answer_created_idx": {
-          "name": "trivia_answer_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"community\".\"trivia_answer\".\"correct\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "trivia_answer_tenant_id_tenant_id_fk": {
-          "name": "trivia_answer_tenant_id_tenant_id_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "tenant",
-          "schemaTo": "api",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "trivia_answer_question_fk": {
-          "name": "trivia_answer_question_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "trivia_question",
-          "schemaTo": "community",
-          "columnsFrom": [
-            "tenant_id",
-            "question_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "trivia_answer_profile_fk": {
-          "name": "trivia_answer_profile_fk",
-          "tableFrom": "trivia_answer",
-          "tableTo": "profile",
-          "schemaTo": "fan",
-          "columnsFrom": [
-            "tenant_id",
-            "profile_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "trivia_answer_pkey": {
-          "name": "trivia_answer_pkey",
-          "columns": [
-            "tenant_id",
-            "question_id",
-            "profile_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "trivia_answer_option": {
-          "name": "trivia_answer_option",
-          "value": "\"community\".\"trivia_answer\".\"option_index\" between 0 and 3"
         }
       },
       "isRLSEnabled": false

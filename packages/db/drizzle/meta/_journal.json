@@ -1146,7 +1146,14 @@
     {
       "idx": 163,
       "version": "7",
-      "when": 1796345757735,
+      "when": 1796345816735,
+      "tag": "0232_game_step_grant_conquista",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796345817735,
       "tag": "0234_comunidades_trivia",
       "breakpoints": true
     }
