@@ -326,6 +326,18 @@ describe('Campanha de Ranking (#941, #945)', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: campaignId, status: 'published', period: '2026-10' });
     expect(list[0].prizes.map((p: { rank_from: number }) => p.rank_from)).toEqual([1, 2]);
+    const values = (rows: { unit_value: number | null }[]) => rows.map((p) => p.unit_value);
+    expect(values(list[0].prizes).some((v: number | null) => v !== null)).toBe(true);
+    // a ficha do país esconde o valor de referência na vitrine (#1884); o regulamento segue igual
+    await db.execute(sql`update engage.country_policy
+      set policy = jsonb_set(policy, '{prizeCampaign,showValueToFan}', 'false'::jsonb) where country = 'BR'`);
+    try {
+      const hidden = (await get(a1.token, '/v1/campaigns')).json().data.campaigns[0];
+      expect(values(hidden.prizes).every((v: number | null) => v === null)).toBe(true);
+    } finally {
+      await db.execute(sql`update engage.country_policy
+        set policy = policy #- '{prizeCampaign,showValueToFan}' where country = 'BR'`);
+    }
     const reg = await get(a1.token, `/v1/campaigns/${campaignId}/regulation?locale=en`);
     expect(reg.statusCode).toBe(200);
     expect(reg.json().data.locale).toBe('pt'); // sem inglês, cai no pt

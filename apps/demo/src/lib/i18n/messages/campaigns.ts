@@ -12,6 +12,7 @@ export default defineMessages(
     noProgram: 'Ative um programa na Gamificação para criar Campanhas.',
     noPolicy: 'A ficha do país não permite Campanha com Prêmio. Fale com a equipe Galaxie.',
     cap: 'Teto por unidade na ficha do país: {value}.',
+    valueHidden: 'Neste país o valor de referência não aparece ao torcedor; fica só no regulamento.',
     noCap: 'A ficha do país não fixa teto por unidade.',
     langs: { pt: 'Português', es: 'Espanhol', en: 'Inglês' },
     basis: {
@@ -34,6 +35,12 @@ export default defineMessages(
       title: 'Nova Campanha',
       description:
         'Comece pelo tipo e pelo período. Os Prêmios, o passo jurídico e o regulamento vêm depois.',
+      template: 'Modelo',
+      templateHint:
+        'Preenche tipo, mês e nome. O Ranking conta todos os Palpites do programa no país, não só os da liga.',
+      noTemplate: 'Começar do zero',
+      leagueTemplate: 'Desafio do mês: {league}',
+      yearTemplate: 'Ranking do ano',
       basis: 'Tipo',
       month: 'Mês do Ranking',
       year: 'Ano do Ranking',
@@ -197,6 +204,7 @@ export default defineMessages(
       noProgram: 'Activate a program in Gamification to create Campaigns.',
       noPolicy: 'The country policy does not allow Campaigns with Prizes. Contact the Galaxie team.',
       cap: 'Per-unit cap in the country policy: {value}.',
+      valueHidden: 'In this country fans do not see the reference value; it stays only in the rules.',
       noCap: 'The country policy sets no per-unit cap.',
       langs: { pt: 'Portuguese', es: 'Spanish', en: 'English' },
       basis: {
@@ -218,6 +226,12 @@ export default defineMessages(
       create: {
         title: 'New Campaign',
         description: 'Start with the type and period. Prizes, the legal step and the rules come next.',
+        template: 'Template',
+        templateHint:
+          "Fills in type, month and name. The Ranking counts every Prediction in the country's program, not only the league's.",
+        noTemplate: 'Start from scratch',
+        leagueTemplate: 'Monthly challenge: {league}',
+        yearTemplate: 'Ranking of the year',
         basis: 'Type',
         month: 'Ranking month',
         year: 'Ranking year',
@@ -376,6 +390,7 @@ export default defineMessages(
       noProgram: 'Activa un programa en Gamificación para crear Campañas.',
       noPolicy: 'La ficha del país no permite Campañas con Premio. Habla con el equipo de Galaxie.',
       cap: 'Tope por unidad en la ficha del país: {value}.',
+      valueHidden: 'En este país el aficionado no ve el valor de referencia; queda solo en el reglamento.',
       noCap: 'La ficha del país no fija tope por unidad.',
       langs: { pt: 'Portugués', es: 'Español', en: 'Inglés' },
       basis: {
@@ -398,6 +413,12 @@ export default defineMessages(
         title: 'Nueva Campaña',
         description:
           'Empieza por el tipo y el período. Los Premios, el paso jurídico y el reglamento vienen después.',
+        template: 'Plantilla',
+        templateHint:
+          'Completa tipo, mes y nombre. El Ranking cuenta todos los Pronósticos del programa en el país, no solo los de la liga.',
+        noTemplate: 'Empezar de cero',
+        leagueTemplate: 'Desafío del mes: {league}',
+        yearTemplate: 'Ranking del año',
         basis: 'Tipo',
         month: 'Mes del Ranking',
         year: 'Año del Ranking',

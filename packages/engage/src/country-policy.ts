@@ -92,8 +92,16 @@ export interface CountryPolicy {
   adsToMinors: boolean;
   /** Portão jurídico da Gamificação (#940, #917). */
   gamification: { materialExchange: boolean; marketplace: boolean; raffle: boolean };
-  /** Campanha com prêmio (#945): valor máximo na moeda do país (null = sem teto da ficha). */
-  prizeCampaign: { maxValue: number | null; excludedRegions: string[]; legalClassificationRequired: boolean };
+  /**
+   * Campanha com prêmio (#945): valor máximo na moeda do país (null = sem teto da ficha). `showValueToFan` = false
+   * esconde o valor de referência do Prêmio na vitrine do torcedor (#1884); o regulamento continua com ele.
+   */
+  prizeCampaign: {
+    maxValue: number | null;
+    excludedRegions: string[];
+    legalClassificationRequired: boolean;
+    showValueToFan: boolean;
+  };
   /** Aviso de punição obrigatório: desliga o Silêncio oculto no país. */
   punishmentNoticeRequired: boolean;
   /** Leis de referência (a confirmar com o advogado). */
@@ -176,7 +184,12 @@ const BASE = {
   retention: { accessLogDays: 183, removedContentDays: 90, moderationDecisionsDays: 730 },
   adsToMinors: false,
   gamification: { materialExchange: false, marketplace: false, raffle: false },
-  prizeCampaign: { maxValue: null, excludedRegions: [], legalClassificationRequired: true },
+  prizeCampaign: {
+    maxValue: null,
+    excludedRegions: [],
+    legalClassificationRequired: true,
+    showValueToFan: true,
+  },
   punishmentNoticeRequired: false,
   guardianLinkRequiredUnder: null,
   ageAssuranceMin: { social: 'self', restrictedContent: 'self' },
@@ -404,6 +417,9 @@ export function validatePolicy(p: CountryPolicy): PolicyIssue[] {
     if (typeof v !== 'boolean') issues.push({ path, message: 'sim ou não' });
   };
   bool('prizeCampaign.legalClassificationRequired', p.prizeCampaign?.legalClassificationRequired);
+  // ficha gravada antes do #1884 não tem o campo: vale mostrar, como antes
+  if (p.prizeCampaign?.showValueToFan !== undefined)
+    bool('prizeCampaign.showValueToFan', p.prizeCampaign.showValueToFan);
   bool('adsToMinors', p.adsToMinors);
   bool('punishmentNoticeRequired', p.punishmentNoticeRequired);
   bool('gamification.materialExchange', p.gamification?.materialExchange);
@@ -466,6 +482,7 @@ export function normalizePolicy(p: CountryPolicy): CountryPolicy {
       maxValue: p.prizeCampaign.maxValue,
       excludedRegions: [...p.prizeCampaign.excludedRegions],
       legalClassificationRequired: p.prizeCampaign.legalClassificationRequired,
+      showValueToFan: p.prizeCampaign.showValueToFan ?? true,
     },
     punishmentNoticeRequired: p.punishmentNoticeRequired,
     laws: [...p.laws],
@@ -798,6 +815,8 @@ export function strictestOf(a: CountryPolicy, b: CountryPolicy): CountryPolicy {
     excludedRegions: [...new Set([...a.prizeCampaign.excludedRegions, ...b.prizeCampaign.excludedRegions])],
     legalClassificationRequired:
       a.prizeCampaign.legalClassificationRequired || b.prizeCampaign.legalClassificationRequired,
+    // uma das fichas esconde o valor: fica escondido
+    showValueToFan: a.prizeCampaign.showValueToFan !== false && b.prizeCampaign.showValueToFan !== false,
   };
   out.punishmentNoticeRequired = a.punishmentNoticeRequired || b.punishmentNoticeRequired;
   out.parentalConsentUnder = Math.max(a.parentalConsentUnder, b.parentalConsentUnder);

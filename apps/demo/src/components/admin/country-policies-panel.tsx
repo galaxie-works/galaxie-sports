@@ -355,7 +355,12 @@ const EMPTY: CountryPolicy = {
   languages: ['es'],
   adsToMinors: false,
   gamification: { materialExchange: false, marketplace: false, raffle: false },
-  prizeCampaign: { maxValue: null, excludedRegions: [], legalClassificationRequired: true },
+  prizeCampaign: {
+    maxValue: null,
+    excludedRegions: [],
+    legalClassificationRequired: true,
+    showValueToFan: true,
+  },
   punishmentNoticeRequired: false,
   laws: [],
   // ficha nova começa sem a verificação da Galaxie (#1857): ligar é decisão de quem cria o país
@@ -793,6 +798,13 @@ function PolicyDialog({
               F.legalClassification,
               p.prizeCampaign.legalClassificationRequired,
               (v) => set({ prizeCampaign: { ...p.prizeCampaign, legalClassificationRequired: v } }),
+            )}
+            {switchField(
+              'policy-show-value',
+              F.showValueToFan,
+              p.prizeCampaign.showValueToFan !== false,
+              (v) => set({ prizeCampaign: { ...p.prizeCampaign, showValueToFan: v } }),
+              F.showValueToFanHint,
             )}
             <Field>
               <FieldLabel htmlFor="policy-laws">{F.laws}</FieldLabel>

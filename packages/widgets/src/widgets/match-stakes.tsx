@@ -1,14 +1,14 @@
 'use client';
 
 import {
+  STAKES_CONTEXT_REFRESH_MS,
   apiLocale,
+  derbyIntensityDots,
   eventRefreshMs,
   localized,
-  sidesOf,
+  matchStakesView,
   type GsCompetitionContext,
   type GsEvent,
-  type GsParticipant,
-  type GsStake,
 } from '../core/model.js';
 import {
   CompetitionSituation,
@@ -39,9 +39,6 @@ export interface MatchStakesProps {
   showCompetitionContext?: boolean | undefined;
 }
 
-/** A situação do campeonato muda com a rodada: 10 minutos. */
-const CONTEXT_REFRESH_MS = 10 * 60_000;
-
 /**
  * O que está em jogo, do ponto de vista de cada torcida: o que o time precisa (motor de regras), as tags
  * do torcedor ("Na briga pelo título") e o grito da torcida. Jogo encerrado mostra o que o resultado mudou.
@@ -68,7 +65,7 @@ export function MatchStakes({
       ? `/v1/competitions/${encodeURIComponent(competitionId)}/context`
       : null,
     {},
-    () => CONTEXT_REFRESH_MS,
+    () => STAKES_CONTEXT_REFRESH_MS,
   );
 
   if (!query.data) {
@@ -85,22 +82,13 @@ export function MatchStakes({
   }
 
   const event = query.data;
-  const { home, away } = sidesOf(event);
-  const stakes = event.stakes ?? [];
-  // encerrado: o que o placar mudou, quando a API traz; senão, o que estava em jogo
-  const phase = showResultStakes && stakes.some((s) => s.phase === 'result') ? 'result' : 'pre_match';
-  const all = list === 'all';
   const lang = apiLocale(locale, market);
-  const sides = [
-    { side: 'home' as const, p: home },
-    { side: 'away' as const, p: away },
-  ].filter((s): s is { side: 'home' | 'away'; p: GsParticipant } => Boolean(s.p));
-  const hasContent = sides.some(
-    ({ side, p }) =>
-      (showFanTags && (p.fan_tags?.length ?? 0) > 0) ||
-      (showCheer && p.cheer) ||
-      stakesOf(stakes, side, phase, all).length > 0,
-  );
+  const { sides, hasContent } = matchStakesView(event, {
+    all: list === 'all',
+    showResultStakes,
+    showFanTags,
+    showCheer,
+  });
 
   return (
     <WidgetFrame kind="match_stakes">
@@ -116,14 +104,13 @@ export function MatchStakes({
             <span
               className="gs-tag"
               data-gs-intensity={event.derby.intensity}
-            >{`${texts.extra.intensity} ${'●'.repeat(event.derby.intensity)}${'○'.repeat(Math.max(0, 5 - event.derby.intensity))}`}</span>
+            >{`${texts.extra.intensity} ${derbyIntensityDots(event.derby.intensity)}`}</span>
           ) : null}
         </div>
       ) : null}
       {hasContent ? (
         <div className="gs-sides">
-          {sides.map(({ side, p }) => {
-            const lines = stakesOf(stakes, side, phase, all);
+          {sides.map(({ side, p, lines }) => {
             return (
               <section key={p.id} className="gs-side" data-gs-side={side}>
                 <div className="gs-side-head">
@@ -160,16 +147,5 @@ export function MatchStakes({
       )}
       {showCompetitionContext && context.data ? <CompetitionSituation context={context.data} /> : null}
     </WidgetFrame>
-  );
-}
-
-function stakesOf(
-  stakes: GsStake[],
-  side: 'home' | 'away',
-  phase: GsStake['phase'],
-  all: boolean,
-): GsStake[] {
-  return stakes.filter(
-    (s) => s.phase === phase && (all || s.salient) && (s.team === side || s.team === 'both'),
   );
 }

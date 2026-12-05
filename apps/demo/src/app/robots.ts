@@ -29,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
         '/flags/',
         '/crests/',
         '/showcase/',
+        '/demo-seed/',
         '/_next/static/',
       ],
       disallow: '/',
