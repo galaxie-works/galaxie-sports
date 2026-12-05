@@ -128,8 +128,30 @@ export const MISSING_SCENES = new Set(['s-pe-2']);
 
 /** Prefixos dos apelidos (sem nome de pessoa). */
 export const NICK_PREFIX: Record<SeedLang, readonly string[]> = {
-  pt: ['torcedor', 'fiel', 'arquiba', 'raiz', 'doido', 'sofredor', 'camisa12', 'geral', 'eterno', 'apaixonado'],
-  es: ['hincha', 'barra', 'fanatico', 'tribuna', 'popular', 'aguante', 'eterno', 'corazon', 'tablon', 'hinchada'],
+  pt: [
+    'torcedor',
+    'fiel',
+    'arquiba',
+    'raiz',
+    'doido',
+    'sofredor',
+    'camisa12',
+    'geral',
+    'eterno',
+    'apaixonado',
+  ],
+  es: [
+    'hincha',
+    'barra',
+    'fanatico',
+    'tribuna',
+    'popular',
+    'aguante',
+    'eterno',
+    'corazon',
+    'tablon',
+    'hinchada',
+  ],
 };
 
 export const NICK_CITY: Record<SeedCountry, readonly string[]> = {
@@ -259,12 +281,24 @@ export interface SeedPoll {
 
 export const POLLS: Record<SeedLang, readonly SeedPoll[]> = {
   pt: [
-    { question: 'Onde você assiste os jogos do {club}?', options: ['No estádio', 'Em casa', 'No bar', 'Na casa de amigos'] },
-    { question: 'Qual setor o {club} precisa reforçar para 2027?', options: ['Goleiro', 'Defesa', 'Meio-campo', 'Ataque'] },
+    {
+      question: 'Onde você assiste os jogos do {club}?',
+      options: ['No estádio', 'Em casa', 'No bar', 'Na casa de amigos'],
+    },
+    {
+      question: 'Qual setor o {club} precisa reforçar para 2027?',
+      options: ['Goleiro', 'Defesa', 'Meio-campo', 'Ataque'],
+    },
   ],
   es: [
-    { question: '¿Dónde ves los partidos de {club}?', options: ['En la cancha', 'En casa', 'En el bar', 'Con amigos'] },
-    { question: '¿Qué línea tiene que reforzar {club} para 2027?', options: ['Arquero', 'Defensa', 'Mediocampo', 'Delantera'] },
+    {
+      question: '¿Dónde ves los partidos de {club}?',
+      options: ['En la cancha', 'En casa', 'En el bar', 'Con amigos'],
+    },
+    {
+      question: '¿Qué línea tiene que reforzar {club} para 2027?',
+      options: ['Arquero', 'Defensa', 'Mediocampo', 'Delantera'],
+    },
   ],
 };
 
@@ -334,7 +368,11 @@ export const TRIVIA: Record<SeedLang, readonly SeedTrivia[]> = {
 /** Conteúdo que vira denúncia na fila de moderação (leve, sem ódio real; nada de aposta). */
 export const REPORTED: Record<
   SeedLang,
-  readonly { kind: 'comment' | 'message' | 'post'; body: string; reason: 'spam' | 'harassment' | 'personal_data' }[]
+  readonly {
+    kind: 'comment' | 'message' | 'post';
+    body: string;
+    reason: 'spam' | 'harassment' | 'personal_data';
+  }[]
 > = {
   pt: [
     { kind: 'comment', body: 'Ganhe 10 mil seguidores hoje, me chama no privado!!!', reason: 'spam' },

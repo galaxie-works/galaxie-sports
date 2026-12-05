@@ -102,7 +102,8 @@ interface Anchor {
   teamId: string | null;
 }
 
-const fill = (s: string, club: string, rival: string) => s.replaceAll('{club}', club).replaceAll('{rival}', rival);
+const fill = (s: string, club: string, rival: string) =>
+  s.replaceAll('{club}', club).replaceAll('{rival}', rival);
 
 export async function seedGalaxie(db: Database, opts: SeedOptions) {
   const log = opts.log ?? (() => {});
@@ -164,7 +165,14 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
       continue;
     }
     const id = await ruleOf('participant', teamId);
-    if (id) anchors.push({ key: club.key, communityId: id, country: club.country as SeedCountry, name: club.name, teamId });
+    if (id)
+      anchors.push({
+        key: club.key,
+        communityId: id,
+        country: club.country as SeedCountry,
+        name: club.name,
+        teamId,
+      });
   }
   for (const comp of COMPETITIONS) {
     const compId = compIds.get(comp.apiId);
@@ -319,7 +327,8 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
   const clocksCache = new Map<string, Date>();
   const purgeAt = async (country: string, when: Date) => {
     const k = `${country}:${when.toISOString().slice(0, 10)}`;
-    if (!clocksCache.has(k)) clocksCache.set(k, (await clocksFor(db, tenantId, country, when)).contentPurgeAt);
+    if (!clocksCache.has(k))
+      clocksCache.set(k, (await clocksFor(db, tenantId, country, when)).contentPurgeAt);
     return clocksCache.get(k)!;
   };
   const scenes = (country: SeedCountry | null) =>
@@ -442,9 +451,8 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
       const author = pick(r, adults);
       const when = at(3, r);
       if (rep.kind === 'post' || rep.kind === 'comment') {
-        let postId: string | null = null;
         if (rep.kind === 'post') {
-          postId = seedId(k('reported:post'), when);
+          const postId = seedId(k('reported:post'), when);
           await db
             .insert(communityPost)
             .values({
@@ -459,7 +467,16 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
               updatedAt: when,
             })
             .onConflictDoNothing();
-          reportTargets.push({ kind: 'post', id: postId, author, community: a.communityId, room: null, body: rep.body, reason: rep.reason, when });
+          reportTargets.push({
+            kind: 'post',
+            id: postId,
+            author,
+            community: a.communityId,
+            room: null,
+            body: rep.body,
+            reason: rep.reason,
+            when,
+          });
         } else {
           const [last] = await db
             .select({ id: communityPost.id })
@@ -481,7 +498,16 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
                 createdAt: when,
               })
               .onConflictDoNothing();
-            reportTargets.push({ kind: 'comment', id, author, community: a.communityId, room: null, body: rep.body, reason: rep.reason, when });
+            reportTargets.push({
+              kind: 'comment',
+              id,
+              author,
+              community: a.communityId,
+              room: null,
+              body: rep.body,
+              reason: rep.reason,
+              when,
+            });
           }
         }
       }
@@ -510,9 +536,9 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
         .returning({ id: communityPoll.id });
       const optionIds = p.options.map((_, j) => seedId(k(`poll:${i}:opt:${j}`), when));
       if (poll)
-        await db.insert(communityPollOption).values(
-          p.options.map((label, j) => ({ tenantId, pollId, id: optionIds[j]!, position: j, label })),
-        );
+        await db
+          .insert(communityPollOption)
+          .values(p.options.map((label, j) => ({ tenantId, pollId, id: optionIds[j]!, position: j, label })));
       const weights = p.options.map(() => 0.5 + r());
       const total = weights.reduce((s, w) => s + w, 0);
       for (const fan of sample(r, members, Math.floor(members.length * 0.7))) {
@@ -645,7 +671,16 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
             createdAt: when,
           })
           .onConflictDoNothing();
-        reportTargets.push({ kind: 'message', id, author, community: null, room: roomId, body: rep.body, reason: rep.reason, when });
+        reportTargets.push({
+          kind: 'message',
+          id,
+          author,
+          community: null,
+          room: roomId,
+          body: rep.body,
+          reason: rep.reason,
+          when,
+        });
       }
     }
   }
@@ -658,7 +693,9 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
     const caseId = seedId(`case:${target.id}`, target.when);
     const reporters = sample(
       r,
-      fans.filter((f) => f.adult && f.profileId !== target.author.profileId && f.country === target.author.country),
+      fans.filter(
+        (f) => f.adult && f.profileId !== target.author.profileId && f.country === target.author.country,
+      ),
       i % 4 === 0 ? 3 : 1,
     );
     const hidden = reporters.length >= 3;
@@ -701,7 +738,8 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
         })
         .onConflictDoNothing();
     if (hidden) {
-      const table = target.kind === 'post' ? communityPost : target.kind === 'comment' ? communityComment : chatMessage;
+      const table =
+        target.kind === 'post' ? communityPost : target.kind === 'comment' ? communityComment : chatMessage;
       await db
         .update(table)
         .set({ visibility: 'hidden' })
@@ -712,7 +750,13 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
   log(`Moderação: ${cases} casos abertos`);
 
   // ------------------------------------------------ bolão de chaveamento (Libertadores da temporada encerrada)
-  await seedBracket(db, { tenantId, fans, compId: compIds.get(COMPETITIONS.find((c) => c.key === BRACKET.competitionKey)!.apiId) ?? null, log, created });
+  await seedBracket(db, {
+    tenantId,
+    fans,
+    compId: compIds.get(COMPETITIONS.find((c) => c.key === BRACKET.competitionKey)!.apiId) ?? null,
+    log,
+    created,
+  });
 }
 
 /**
@@ -725,7 +769,13 @@ async function seedBracket(
   input: { tenantId: string; fans: Fan[]; compId: string | null; log: (s: string) => void; created: Date },
 ) {
   if (!input.compId) return input.log('! bolão: Libertadores fora do banco');
-  const rows = await db.execute<{ season_id: string; stage: string; starts_at: Date; home: string; away: string }>(sql`
+  const rows = await db.execute<{
+    season_id: string;
+    stage: string;
+    starts_at: Date;
+    home: string;
+    away: string;
+  }>(sql`
     select e.season_id, st.name->>'en' as stage, e.starts_at,
       (select participant_id from core.event_participant where event_id = e.id and side = 'home') as home,
       (select participant_id from core.event_participant where event_id = e.id and side = 'away') as away
@@ -779,7 +829,12 @@ async function seedBracket(
   const [contest] = await db
     .select({ id: communityBracketContest.id })
     .from(communityBracketContest)
-    .where(and(eq(communityBracketContest.tenantId, input.tenantId), eq(communityBracketContest.seasonId, seasonId)));
+    .where(
+      and(
+        eq(communityBracketContest.tenantId, input.tenantId),
+        eq(communityBracketContest.seasonId, seasonId),
+      ),
+    );
   let entries = 0;
   for (const f of input.fans.filter((x) => x.adult)) {
     const r = rng(`bracket:${f.key}`);
@@ -795,7 +850,14 @@ async function seedBracket(
     }
     await db
       .insert(communityBracketEntry)
-      .values({ tenantId: input.tenantId, contestId: contest!.id, profileId: f.profileId, picks, createdAt: new Date(firstGame - 2 * DAY), updatedAt: new Date(firstGame - 2 * DAY) })
+      .values({
+        tenantId: input.tenantId,
+        contestId: contest!.id,
+        profileId: f.profileId,
+        picks,
+        createdAt: new Date(firstGame - 2 * DAY),
+        updatedAt: new Date(firstGame - 2 * DAY),
+      })
       .onConflictDoNothing();
     entries++;
   }
