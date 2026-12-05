@@ -47,3 +47,4 @@ export { MatchStakes, type MatchStakesProps } from './widgets/match-stakes.js';
 export { RelatedVideos, type RelatedVideoTarget, type RelatedVideosProps } from './widgets/related-videos.js';
 export { StandingsTable, type StandingsTableProps } from './widgets/standings-table.js';
 export { TeamSchedule, type TeamScheduleProps } from './widgets/team-schedule.js';
+export { WhereToWatch, type WatchChoice, type WhereToWatchProps } from './widgets/where-to-watch.js';

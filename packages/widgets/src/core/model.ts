@@ -9177,6 +9177,222 @@ export function relatedVideoMeta(
     .join(' · ');
 }
 
+// ─── Onde assistir (web e nativo) ────────────────────────────────────────────────────────────────
+
+/** Só links http(s) viram "assistir". */
+export function httpWatchUrl(url: string | null | undefined): string | null {
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}
+
+/** Logo da emissora no tema: a versão escura no tema escuro, quando há. */
+export function watchLogo(
+  o: { logo: string | null; logo_dark: string | null },
+  dark: boolean,
+): string | null {
+  return dark ? (o.logo_dark ?? o.logo) : o.logo;
+}
+
+/** Aplica as opções: sem link "assistir" (`watch_url` nulo) e sem preço dos complementos (`price_from` nulo). */
+export function whereToWatchData(
+  data: GsWhereToWatch,
+  opts: { showWatchLinks: boolean; showAddonPrices: boolean },
+): GsWhereToWatch {
+  let out = data;
+  if (!opts.showWatchLinks) out = { ...out, options: out.options.map((o) => ({ ...o, watch_url: null })) };
+  const a = out.availability;
+  if (!opts.showAddonPrices && a) {
+    const strip = (p: GsPlatformAvailability): GsPlatformAvailability => ({
+      ...p,
+      addons: p.addons?.map((x) => ({ ...x, price_from: null })),
+    });
+    out = {
+      ...out,
+      availability: {
+        ...a,
+        platforms: a.platforms.map(strip),
+        your_operator: a.your_operator ? strip(a.your_operator) : null,
+      },
+    };
+  }
+  return out;
+}
+
+/** Logo solto (TV aberta, canal pago ou outro meio), com o link e a praça da opção quando há. */
+export interface WatchTile {
+  key: string;
+  /** Id da emissora ou do canal na biblioteca (o que o mapa de canais da operadora usa); null sem id. */
+  id: string | null;
+  name: string;
+  logo: string | null;
+  logo_dark: string | null;
+  href: string | null;
+  region: string | null;
+  medium: GsBroadcastMedium | null;
+}
+
+export interface WatchGroups {
+  toConfirm: boolean;
+  /** Canal deste jogo por momento (ausente nas respostas antigas). */
+  matchChannel: GsMatchChannel | null;
+  freeTv: WatchTile[];
+  payTv: WatchTile[];
+  /** Cartões "disponível também em", a operadora do tenant primeiro (mesmo sem o jogo na grade). */
+  cards: GsPlatformAvailability[];
+  mineId: string | null;
+  /** Link de assistir da opção publicada do próprio streaming (por `broadcaster_id`). */
+  watchUrl: Map<string, string>;
+  /** Streaming, YouTube ou app que não virou cartão de plataforma. */
+  others: WatchTile[];
+  count: number;
+}
+
+/** Os grupos do bloco `availability`: TV aberta, canais pagos, cartões das plataformas e os demais meios. */
+export function whereToWatchGroups(data: GsWhereToWatch, availability: GsAvailability): WatchGroups {
+  const toConfirm = availability.channel_status === 'to_confirm';
+  const tile = (c: GsAvailabilityLogo): WatchTile => {
+    const matches = data.options.filter((o) => (o.provider_id ?? o.id) === c.id);
+    return {
+      ...c,
+      key: `${c.id}|${c.name}`,
+      href: httpWatchUrl(matches.find((o) => httpWatchUrl(o.watch_url))?.watch_url),
+      region: [...new Set(matches.flatMap((o) => (o.region ? [o.region] : [])))].join(', ') || null,
+      medium: null,
+    };
+  };
+  const inCards = new Set(
+    availability.platforms.flatMap((p) => (p.platform.broadcaster_id ? [p.platform.broadcaster_id] : [])),
+  );
+  const loose: (GsWatchOption | GsWatchToConfirm)[] = toConfirm ? data.to_confirm : data.options;
+  const seen = new Set<string>();
+  const others = loose.flatMap((o): WatchTile[] => {
+    const id = o.provider_id ?? null;
+    if (o.medium === 'free_tv' || o.medium === 'pay_tv' || (id && inCards.has(id))) return [];
+    const name = 'channel' in o && o.channel && o.channel !== o.provider ? o.channel : o.provider;
+    const key = `${id ?? o.provider}|${name}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [
+      {
+        key,
+        id,
+        name,
+        logo: o.logo,
+        logo_dark: o.logo_dark,
+        href: 'watch_url' in o ? httpWatchUrl(o.watch_url) : null,
+        region: null,
+        medium: o.medium,
+      },
+    ];
+  });
+  const mine = availability.your_operator;
+  const cards =
+    mine && !availability.platforms.some((p) => p.platform.id === mine.platform.id)
+      ? [mine, ...availability.platforms]
+      : availability.platforms;
+  const watchUrl = new Map(
+    data.options.flatMap((o) => {
+      const href = httpWatchUrl(o.watch_url);
+      return o.provider_id && href ? [[o.provider_id, href] as const] : [];
+    }),
+  );
+  const freeTv = availability.free_tv.map(tile);
+  const payTv = availability.pay_tv_channels.map(tile);
+  return {
+    toConfirm,
+    matchChannel: availability.match_channel ?? null,
+    freeTv,
+    payTv,
+    cards,
+    mineId: mine?.platform.id ?? null,
+    watchUrl,
+    others,
+    // a operadora do tenant sozinha, sem o jogo na grade, não basta para trocar o modo
+    count: freeTv.length + payTv.length + availability.platforms.length + others.length,
+  };
+}
+
+/** Resposta sem `availability`: as opções por mídia, na ordem de `BROADCAST_MEDIA`. */
+export function whereToWatchByMedium(options: GsWatchOption[]) {
+  return BROADCAST_MEDIA.map(
+    (medium) => [medium, options.filter((o) => o.medium === medium)] as const,
+  ).filter(([, list]) => list.length > 0);
+}
+
+/** "Globo, SporTV e Premiere" no idioma do widget. */
+export function joinNames(names: string[], locale: string): string {
+  try {
+    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
+  } catch {
+    return names.join(', ');
+  }
+}
+
+const CONFIRMED_TITLE = { pre: 'confirmedPre', live: 'confirmedLive', post: 'confirmedPost' } as const;
+
+/**
+ * Aviso do canal do jogo: "Passa em X" / "Ao vivo em X" / "Transmitido por X" com a fonte; sem canal, "a confirmar"
+ * (a frase "sai mais perto da partida" só antes do jogo) ou, encerrado, "Não confirmamos". Null sem aviso.
+ */
+export function matchChannelNotice(
+  groups: Pick<WatchGroups, 'matchChannel' | 'toConfirm'>,
+  t: WidgetTexts['watchGroups'],
+  locale: string,
+): {
+  state: 'confirmed' | 'not_confirmed' | 'to_confirm';
+  phase: GsMatchChannel['phase'] | null;
+  title: string;
+  hint: string | null;
+  source: { text: string; href: string | null } | null;
+} | null {
+  const mc = groups.matchChannel;
+  if (mc?.state === 'confirmed' && mc.channels.length) {
+    const source = mc.channels.find((c) => c.source)?.source ?? null;
+    return {
+      state: 'confirmed',
+      phase: mc.phase,
+      title: t[CONFIRMED_TITLE[mc.phase]].replace(
+        '{channels}',
+        joinNames(
+          mc.channels.map((c) => c.name),
+          locale,
+        ),
+      ),
+      hint: null,
+      source: source
+        ? { text: t.confirmedSource.replace('{publisher}', source.publisher), href: httpWatchUrl(source.url) }
+        : null,
+    };
+  }
+  if (mc?.state === 'not_confirmed')
+    return { state: 'not_confirmed', phase: mc.phase, title: t.notConfirmedTitle, hint: null, source: null };
+  if (!groups.toConfirm) return null;
+  return {
+    state: 'to_confirm',
+    phase: mc?.phase ?? null,
+    title: t.toConfirmTitle,
+    hint: !mc || mc.phase === 'pre' ? t.toConfirmHint : t.toConfirmLiveHint,
+    source: null,
+  };
+}
+
+/** O complemento com o preço: "Premiere · a partir de R$ 29,90", "· grátis", ou só o nome sem preço. */
+export function addonText(addon: GsPlatformAddon, t: WidgetTexts['watchGroups'], locale: string): string {
+  const money = (amount: number, currency: string | null) => {
+    try {
+      return currency
+        ? new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
+        : amount.toLocaleString(locale);
+    } catch {
+      return String(amount);
+    }
+  };
+  const name = addon.channel ?? addon.name;
+  if (addon.price_from === 0) return `${name} · ${t.free}`;
+  if (addon.price_from !== null)
+    return `${name} · ${t.priceFrom.replace('{price}', money(addon.price_from, addon.currency))}`;
+  return name;
+}
+
 /** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
 export function qrFits(text: string): boolean {
   return qrEncodeData(new TextEncoder().encode(text)) !== null;
