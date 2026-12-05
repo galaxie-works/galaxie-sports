@@ -106,7 +106,7 @@ const TEXTS: Record<
     title: 'Galerie des champions',
     champion: 'Champion',
     runnerUpLabel: 'Finaliste',
-    runnerUp: 'Finaliste : {name}',
+    runnerUp: 'Finaliste : {name}',
     ranking: 'Le plus de titres',
     titleOne: '1 titre',
     titleMany: '{n} titres',
