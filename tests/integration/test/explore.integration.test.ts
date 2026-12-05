@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ExploreAgenda, ExploreSummary } from '@galaxie/contracts';
 import {
   asset,
@@ -526,6 +526,8 @@ describe('resumo pré-calculado (job explore-summary, #596)', () => {
   it('o job grava o resumo uma vez e, sem mudança, não refaz a conta', async () => {
     // os jogos do seed são anteriores ao relógio fixo dos testes (o `created_at` nasce com o relógio do banco)
     await db.update(event).set({ createdAt: new Date(NOW.getTime() - 3_600_000) });
+    // os testes da rota acima rodaram sem pré-calculado, e a API grava a conta que fez na hora (#1889): parte do zero
+    await db.delete(exploreSummary);
     const first = await refreshExploreSummary(db, geo, { now: NOW });
     expect(first.reason).toBe('sem resumo gravado');
     // a linha de controle, as dos esportes e uma por país da navegação (BR, AR, US, PT, NL), no mínimo
@@ -579,7 +581,16 @@ describe('resumo pré-calculado (job explore-summary, #596)', () => {
     // velho demais (25 h, acima de EXPLORE_STALE_MAX_AGE_MS): aí a API ignora o pré-calculado e conta na hora
     await db.update(exploreSummary).set({ generatedAt: new Date(NOW.getTime() - 25 * 3_600_000) });
     expect(upcomingBr(await summary())).toBe(before + 1);
-    // o job vê o resumo velho (passou de 10 min) e refaz
+    // e grava a conta como pré-calculado (#1889; sem esperar a resposta): com o job parado, a próxima cópia lê pronta
+    await vi.waitFor(async () => {
+      const [meta] = await db.select().from(exploreSummary).where(eq(exploreSummary.market, '*'));
+      expect(meta?.generatedAt).toEqual(NOW);
+    });
+    // o job vê o resumo em dia e não refaz; a API serve o gravado, já com o jogo novo
+    expect((await refreshExploreSummary(db, geo, { now: NOW, minIntervalMs: 0 })).reason).toBeNull();
+    expect(upcomingBr(await summary())).toBe(before + 1);
+    // resumo velho de novo (job parado): o job, quando volta, vê e refaz
+    await db.update(exploreSummary).set({ generatedAt: new Date(NOW.getTime() - 25 * 3_600_000) });
     const again = await refreshExploreSummary(db, geo, { now: NOW });
     expect(again.reason).toMatch(/^resumo com \d+ s$/);
     expect(upcomingBr(await summary())).toBe(before + 1);
