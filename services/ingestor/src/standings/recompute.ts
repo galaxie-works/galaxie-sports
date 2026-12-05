@@ -41,6 +41,7 @@ import {
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
+import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
