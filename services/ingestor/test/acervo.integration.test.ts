@@ -213,6 +213,25 @@ describe('assets:acervo (importação idempotente)', () => {
     expect(objects.objects.has(lost)).toBe(true);
   }, 120_000);
 
+  it('conjunto de tamanhos incompleto no banco (importação que falhou no meio) é refeito', async () => {
+    const source = 'acervo://exemplo/teams/br/palmeiras.svg';
+    const [pal] = await db
+      .select({ variants: asset.variants })
+      .from(asset)
+      .where(eq(asset.sourceUrl, source));
+    const { '512': _gone, ...partial } = pal!.variants!.sizes!;
+    await db
+      .update(asset)
+      .set({ variants: { ...pal!.variants!, sizes: partial } })
+      .where(eq(asset.sourceUrl, source));
+    await importAcervo({ db, objects, manifest, dir: EXEMPLO });
+    const [after] = await db
+      .select({ variants: asset.variants })
+      .from(asset)
+      .where(eq(asset.sourceUrl, source));
+    expect(Object.keys(after!.variants!.sizes ?? {}).sort()).toEqual(['128', '256', '512', '64']);
+  }, 120_000);
+
   it('logo que sai do manifesto desliga o time, mas o asset fica', async () => {
     const pal = manifest.logos.find((l) => l.key === 'teams/br/palmeiras')!;
     const assetId = (await customLogo('Palmeiras')).custom!;
