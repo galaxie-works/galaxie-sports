@@ -1338,6 +1338,13 @@
       "when": 1796456114855,
       "tag": "0274_guardiao_painel",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796460256603,
+      "tag": "0275_game_origem_inativa",
+      "breakpoints": true
     }
   ]
 }
