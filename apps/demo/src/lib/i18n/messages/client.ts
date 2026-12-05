@@ -354,6 +354,7 @@ export default defineMessages(
           'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
         ageVerificationUnavailable:
           'Indisponível para torcedores de {countries}: lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
+        ageVerificationOtherCountries: 'outros países, sem ficha própria',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -1618,6 +1619,7 @@ export default defineMessages(
             'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
           ageVerificationUnavailable:
             'Unavailable for fans from {countries}: there, check age in your own system and send the result in the token (ageAssurance).',
+          ageVerificationOtherCountries: 'other countries without their own policy',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -2888,6 +2890,7 @@ export default defineMessages(
             'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
           ageVerificationUnavailable:
             'No disponible para hinchas de {countries}: allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
+          ageVerificationOtherCountries: 'otros países, sin ficha propia',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',

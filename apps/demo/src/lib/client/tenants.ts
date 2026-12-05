@@ -15,7 +15,12 @@ import {
 import type { TenantState } from '@galaxie/db/schema';
 
 import { effectiveState } from '@galaxie/billing';
-import { completePolicy, type CountryPolicy } from '@galaxie/engage';
+import {
+  galaxieVerificationUnavailable,
+  type CountryPolicy,
+  type PolicyHardening,
+  type PolicyKey,
+} from '@galaxie/engage';
 
 import { pool } from '@/lib/auth/db';
 import { moduleLimits } from '@/lib/client/entitlements';
@@ -148,10 +153,12 @@ export interface EngageModuleInfo {
   /** Chat ao vivo (#987): salas do mês em que a faixa estourou e entradas que ficaram só leitura. */
   overflow?: { rooms: number; connections: number };
   /**
-   * Verificação de idade (#1857): países (ISO2) cuja ficha desliga a verificação da Galaxie. Lá o cliente comprova a
-   * idade e manda o resultado no token.
+   * Verificação de idade (#1857, #1870): países do cliente (ISO2) onde a ficha efetiva, com o endurecimento dele,
+   * desliga a verificação da Galaxie. Lá o cliente comprova a idade e manda o resultado no token.
    */
   unavailableIn?: string[];
+  /** Também desligada para o torcedor de um país sem ficha própria (a DEFAULT combinada com o país principal). */
+  unavailableElsewhere?: boolean;
 }
 
 /** Módulos de engajamento contratados, com faixas e uso do mês corrente (UTC). Vazio = nenhum contratado. */
@@ -162,7 +169,7 @@ export async function getEngageModules(
   if (!modules.length || !isUuid(tenant.id)) return [];
   const month = `${new Date().toISOString().slice(0, 7)}-01`;
   const monthStart = `${month}T00:00:00Z`;
-  const [saved, usage, overflow, policies] = await Promise.all([
+  const [saved, usage, overflow, policies, countries] = await Promise.all([
     rows<{ key: string; value: number }>(
       `select key, value from api.tenant_module_limit where tenant_id = $1`,
       [tenant.id],
@@ -181,15 +188,20 @@ export async function getEngageModules(
         )
       : Promise.resolve([]),
     modules.includes('age_verification')
-      ? rows<{ country: string; policy: CountryPolicy }>(
-          `select country, policy from engage.country_policy where country ~ '^[A-Z]{2}$' order by country`,
+      ? rows<{ country: string; policy: CountryPolicy }>(`select country, policy from engage.country_policy`)
+      : Promise.resolve([]),
+    modules.includes('age_verification')
+      ? rows<{ country: string; primary: boolean; hardening: PolicyHardening | null }>(
+          'select country, is_primary as primary, hardening from engage.tenant_country where tenant_id = $1',
+          [tenant.id],
         )
       : Promise.resolve([]),
   ]);
-  // ficha sem o campo segue a entidade (LLC desligada), como na API
-  const unavailableIn = policies
-    .filter((p) => !completePolicy(p.policy, p.country).galaxieAgeVerification)
-    .map((p) => p.country);
+  // a mesma conta da API (`resolvePolicy`): só os países do cliente, com o endurecimento dele e a DEFAULT
+  const unavailable = galaxieVerificationUnavailable(
+    new Map(policies.map((p) => [p.country as PolicyKey, p.policy])),
+    countries,
+  );
   const byKey = new Map(saved.map((r) => [r.key, r.value]));
   const defs = moduleLimits();
   return modules.map((module) => ({
@@ -205,6 +217,9 @@ export async function getEngageModules(
     ...(module === 'live_chat' && overflow[0]
       ? { overflow: { rooms: Number(overflow[0].rooms), connections: Number(overflow[0].connections) } }
       : {}),
-    ...(module === 'age_verification' && unavailableIn.length ? { unavailableIn } : {}),
+    ...(module === 'age_verification' && unavailable.countries.length
+      ? { unavailableIn: unavailable.countries }
+      : {}),
+    ...(module === 'age_verification' && unavailable.elsewhere ? { unavailableElsewhere: true } : {}),
   }));
 }

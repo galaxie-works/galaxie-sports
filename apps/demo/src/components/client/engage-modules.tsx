@@ -25,9 +25,10 @@ const METRICS: Record<
 };
 
 /** Nomes dos países no idioma da tela, em lista ("Canadá e Estados Unidos"). */
-function countryList(codes: string[], locale: Locale): string {
+function countryList(codes: string[], locale: Locale, others?: string): string {
   const names = new Intl.DisplayNames([locale], { type: 'region' });
-  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(codes.map((c) => names.of(c) ?? c));
+  const list = codes.map((c) => names.of(c) ?? c);
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(others ? [...list, others] : list);
 }
 
 /**
@@ -91,9 +92,15 @@ export function EngageModules({
                     <span className="text-muted-foreground tabular-nums">{num.format(l.value)}</span>
                   </div>
                 ))}
-                {m.unavailableIn?.length ? (
+                {m.unavailableIn?.length || m.unavailableElsewhere ? (
                   <p className="text-muted-foreground text-sm">
-                    {fill(e.ageVerificationUnavailable, { countries: countryList(m.unavailableIn, locale) })}
+                    {fill(e.ageVerificationUnavailable, {
+                      countries: countryList(
+                        m.unavailableIn ?? [],
+                        locale,
+                        m.unavailableElsewhere ? e.ageVerificationOtherCountries : undefined,
+                      ),
+                    })}
                   </p>
                 ) : null}
                 <dl className="grid grid-cols-2 gap-2 text-sm">

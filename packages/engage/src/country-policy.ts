@@ -683,6 +683,24 @@ export function resolvePolicy(
   return { ...chosen, policy };
 }
 
+/**
+ * Onde a verificação de idade da Galaxie fica desligada para os torcedores de um cliente (#1857, #1870): os países
+ * marcados pelo cliente cuja ficha efetiva (`resolvePolicy`, com o endurecimento dele) desliga, e se o torcedor de um
+ * país sem ficha própria (a DEFAULT combinada com o país principal) também fica sem ela.
+ */
+export function galaxieVerificationUnavailable(
+  policies: ReadonlyMap<PolicyKey, CountryPolicy>,
+  tenantCountries: readonly TenantCountry[],
+): { countries: string[]; elsewhere: boolean } {
+  const off = (country: string) =>
+    resolvePolicy(country, policies, tenantCountries)?.policy.galaxieAgeVerification === false;
+  const countries = [...new Set(tenantCountries.map((c) => c.country.toUpperCase()))]
+    .filter((c) => /^[A-Z]{2}$/.test(c) && off(c))
+    .sort();
+  // `ZZ` é código ISO de uso livre: nunca tem ficha, então cai no caminho de quem vem de fora
+  return { countries, elsewhere: off('ZZ') };
+}
+
 /** Licença de operador de apostas do cliente para um país, aprovada pela Galaxie (#1115). */
 export interface BettingLicense {
   /** Número ou referência da licença anexada pelo cliente. */

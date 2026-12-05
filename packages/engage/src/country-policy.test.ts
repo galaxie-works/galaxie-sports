@@ -10,6 +10,7 @@ import {
   normalizePolicy,
   policyAllows,
   policyChangeIssues,
+  galaxieVerificationUnavailable,
   resolvePolicy,
   strictestOf,
   validatePolicy,
@@ -468,5 +469,31 @@ describe('faixa × ficha (toda rota de escrita)', () => {
     expect(policyAllows('13_17', 'participate', strict)).toBe(false);
     expect(policyAllows('18plus', 'participate', strict)).toBe(true);
     expect(policyAllows('18plus', 'write', strict)).toBe(false);
+  });
+});
+
+describe('verificação da Galaxie indisponível para o cliente (#1870)', () => {
+  it('só os países do cliente: só com BR, nada desligado (CA e US não entram)', () => {
+    expect(galaxieVerificationUnavailable(policies, [{ country: 'BR', primary: true }])).toEqual({
+      countries: [],
+      elsewhere: false,
+    });
+  });
+
+  it('país principal US: desliga lá e, pela DEFAULT combinada com ele, para quem vem de fora', () => {
+    expect(
+      galaxieVerificationUnavailable(policies, [
+        { country: 'US', primary: true },
+        { country: 'BR', primary: false },
+      ]),
+    ).toEqual({ countries: ['US'], elsewhere: true });
+  });
+
+  it('endurecimento do cliente desliga num país que a ficha deixa ligado', () => {
+    expect(
+      galaxieVerificationUnavailable(policies, [
+        { country: 'BR', primary: true, hardening: { galaxieAgeVerification: false } },
+      ]),
+    ).toEqual({ countries: ['BR'], elsewhere: true });
   });
 });
