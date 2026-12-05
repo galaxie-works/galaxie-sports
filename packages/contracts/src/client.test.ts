@@ -97,21 +97,15 @@ describe('createGalaxieClient', () => {
     expect(typeErrors).toBeTypeOf('function');
   });
 
-  it('expõe a origem do espelho e lança GalaxieApiError com o problem', async () => {
-    const { fn } = fakeFetch((url) =>
-      url.pathname.startsWith('/mirror')
-        ? Response.json(
-            { get: 'fixtures', parameters: [], errors: [], results: 0, response: [] },
-            { headers: { 'x-galaxie-source': 'miss' } },
-          )
-        : Response.json(
-            { type: 't', title: 'Chave inválida', status: 401, code: 'INVALID_KEY' },
-            { status: 401 },
-          ),
+  it('lança GalaxieApiError com o problem; o espelho não está no client (#1845)', async () => {
+    const { fn } = fakeFetch(() =>
+      Response.json(
+        { type: 't', title: 'Chave inválida', status: 401, code: 'INVALID_KEY' },
+        { status: 401 },
+      ),
     );
     const client = createGalaxieClient({ baseUrl: 'http://api.test', apiKey: 'k', fetch: fn });
-    const res = await client.mirror('football', '/fixtures', { date: '2026-10-21' });
-    expect(res.source).toBe('miss');
+    expect('mirror' in client).toBe(false);
     await expect(client.sports()).rejects.toBeInstanceOf(GalaxieApiError);
     await expect(client.sports()).rejects.toMatchObject({ status: 401, problem: { code: 'INVALID_KEY' } });
   });

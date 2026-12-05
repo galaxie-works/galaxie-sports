@@ -232,6 +232,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'chat.tenant_config',
       // exportação judicial (#975): o Dono pede, a equipe Galaxie entrega ou recusa; o pedido nunca é apagado aqui
       'chat.legal_export',
+      // destaques do anfitrião (#968): publicar e tirar do ar (removed_at); nada é apagado
+      'chat.room_highlight',
       // painel da Gamificação do cliente (#917): ligar ou desligar Conquistas no programa
       'game.program_achievement',
       // Comunidades no painel do cliente (#939): escopo, configuração, convites e a fila de aprovação. A Comunidade

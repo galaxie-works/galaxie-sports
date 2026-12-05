@@ -159,13 +159,17 @@
       "where": {
         "sport": [
           "formula-1"
+        ],
+        "session": [
+          "race"
         ]
       }
     },
     "requires_data": [
       "fan.participation",
       "fan.presence",
-      "event.sport"
+      "event.sport",
+      "race.summary.type"
     ],
     "stepped": true,
     "seasonal": true,
@@ -1320,6 +1324,10 @@
         "sport": [
           "formula-1"
         ],
+        "session": [
+          "race",
+          "sprint"
+        ],
         "local_hour": {
           "from": "06:00",
           "to": "10:59"
@@ -1331,7 +1339,8 @@
       "fan.presence",
       "event.sport",
       "event.starts_at",
-      "program.time_zone"
+      "program.time_zone",
+      "race.summary.type"
     ],
     "stepped": true,
     "seasonal": true,
@@ -1394,6 +1403,10 @@
         "sport": [
           "formula-1"
         ],
+        "session": [
+          "race",
+          "sprint"
+        ],
         "local_hour": {
           "from": "22:00",
           "to": "05:59"
@@ -1405,7 +1418,8 @@
       "fan.presence",
       "event.sport",
       "event.starts_at",
-      "program.time_zone"
+      "program.time_zone",
+      "race.summary.type"
     ],
     "stepped": true,
     "seasonal": true,

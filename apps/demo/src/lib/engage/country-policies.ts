@@ -54,7 +54,7 @@ export async function listPolicies(): Promise<PolicyRow[]> {
   return rows.map((r) => ({
     country: r.country,
     // ficha gravada antes do #1104 ou do #1115: a tela abre com as regras mais protetivas preenchidas
-    policy: completePolicy(r.policy),
+    policy: completePolicy(r.policy, r.country),
     version: r.version,
     updatedBy: r.updated_by,
     updatedAt: r.updated_at.toISOString(),

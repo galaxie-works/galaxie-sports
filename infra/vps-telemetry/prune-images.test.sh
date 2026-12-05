@@ -120,6 +120,22 @@ want "$P-api:$A_OLD"
 gone "$P-api:$A_OLDER"
 want "$P-ingestor:in-$FIX"
 
+# App da Comunidade (#1780) sem TAG_COMMUNITY no .env (VPS antes do primeiro deploy dele): as tags dele ficam todas e a
+# poda das outras segue; com a tag no .env, entra na poda como as demais
+C_OLD="in-$(printf 'd%.0s' $(seq 40))"
+C_NEW="in-$(printf 'e%.0s' $(seq 40))"
+img "$P-community:$C_OLD"
+img "$P-community:$C_NEW"
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-community:$C_OLD"
+want "$P-community:$C_NEW"
+grep -q '^WARN' <<< "$out" && { echo "FAIL  sem TAG_COMMUNITY não devia avisar: $out"; fail=1; }
+printf 'TAG_COMMUNITY=%s\n' "$C_NEW" >> .env
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-community:$C_NEW"
+gone "$P-community:$C_OLD"
+want "$P-api:$A"
+
 # .env sem tag: não remove nada
 printf 'IMAGE_PREFIX=%s\n' "$P" > .env
 out="$(bash -s -- 0 < "$HERE/prune-images.sh")"

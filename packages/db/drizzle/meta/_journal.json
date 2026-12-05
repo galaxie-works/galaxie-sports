@@ -1240,6 +1240,69 @@
       "when": 1796385964550,
       "tag": "0254_comunidades_login_local",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796396895890,
+      "tag": "0255_moderacao_indices_relatorio",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796397228841,
+      "tag": "0256_chat_destaques",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796397288841,
+      "tag": "0259_game_fases_e_sessoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796404918407,
+      "tag": "0262_chat_cosmos_anfitria",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796421159201,
+      "tag": "0265_cosmos_resumo_anfitria",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796425259659,
+      "tag": "0266_idade_indice_denuncias_recebidas",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796425333904,
+      "tag": "0267_idade_indice_comprovacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1796425384991,
+      "tag": "0268_idade_verificacao_documento",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1796425396742,
+      "tag": "0269_idade_politica_privacidade",
+      "breakpoints": true
     }
   ]
 }

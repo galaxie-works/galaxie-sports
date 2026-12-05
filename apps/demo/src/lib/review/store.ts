@@ -8,7 +8,7 @@
  * também é gravado na hora nas tabelas que a API lê e o `ops.change_feed` recebe a mudança, então a API
  * purga o cache (tags) e passa a servir (ou deixa de servir) o item sem novo deploy.
  */
-import { tagsForChange } from '@galaxie/db/change-feed';
+import { NOTIFY_LOCK_TIMEOUT_SQL, tagsForChange } from '@galaxie/db/change-feed';
 import type { PoolClient } from 'pg';
 
 import { pool } from '@/lib/auth/db';
@@ -435,7 +435,8 @@ export async function decideReview(input: DecideInput): Promise<DecideResult> {
     const entity = await applyLive(client, row, status);
     const payload = { item_id: row.id, review_status: status };
     if (entity)
-      await client.query('select ops.publish_change($1, $2, $3, $4::jsonb)', [
+      // o commit que notifica espera a trava da fila de notificações: teto maior que o do perfil (#1710)
+      await client.query(`select ${NOTIFY_LOCK_TIMEOUT_SQL}, ops.publish_change($1, $2, $3, $4::jsonb)`, [
         'semantic.review',
         entity.entityType,
         entity.entityId,

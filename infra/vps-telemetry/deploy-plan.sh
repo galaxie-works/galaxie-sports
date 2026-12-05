@@ -25,7 +25,7 @@ export PULL_POLICY=missing
 scale="${1:?informe a escala do ingestor}"
 shift
 C=(docker compose -f "${PLAN_FILE:-compose.yml.new}" --env-file .env.next)
-TAG_VARS=(TAG_API TAG_DEMO TAG_INGESTOR TAG_BACKUP TAG_PROMETHEUS TAG_GRAFANA IMAGE_TAG)
+TAG_VARS=(TAG_API TAG_DEMO TAG_INGESTOR TAG_COMMUNITY TAG_BACKUP TAG_PROMETHEUS TAG_GRAFANA IMAGE_TAG)
 declare -A REFS=()
 for arg in "$@"; do REFS["${arg%%=*}"]="${arg#*=}"; done
 
@@ -115,7 +115,9 @@ declared="$("${C[@]}" "${profiles[@]}" config --services </dev/null)"
 declare -A GONE=()
 while read -r svc image; do
   [ -n "$svc" ] || continue
-  ! printf '%s\n' "$declared" | grep -qx -- "$svc" || continue
+  # here-string, não `printf | grep -q`: com pipefail, o grep -q sai no primeiro acerto, o printf leva SIGPIPE e o
+  # serviço declarado parecia fora do compose (a demo trocada saía logo depois, #1860)
+  ! grep -qxF -- "$svc" <<<"$declared" || continue
   image="${image%@*}"
   image="${image%:*}"
   GONE[$svc]="${image##*-}"

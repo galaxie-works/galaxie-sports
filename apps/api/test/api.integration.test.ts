@@ -284,6 +284,8 @@ beforeAll(async () => {
     db,
     redis,
     keyPrefix,
+    // o espelho é só de uso interno (#1845); aqui ligado para testar a rota
+    mirrorRoute: true,
     assetsBaseUrl: ASSETS,
     cdnPurger: cdn,
     changeFeed: { pollIntervalMs: 250 },
@@ -432,7 +434,8 @@ describe('/v1 catálogo', () => {
     const byId = (await get(`/v1/competitions/${ids['brasileirao-serie-a']}`)).json();
     const bySlug = (await get('/v1/competitions/brasileirao-serie-a')).json();
     expect(bySlug).toEqual(byId);
-    expect(byId.external_ids).toEqual({ 'api-sports': '71' });
+    // o fornecedor comercial de dados não sai na API pública (#1736): sem fonte aberta, vazio
+    expect(byId.external_ids).toEqual({});
     expect(byId.seasons.map((s: { year: number }) => s.year)).toEqual([2026, 2025, 2024]);
     expect(byId.seasons[2]).toMatchObject({
       start_date: '2024-04-13',
@@ -547,7 +550,14 @@ describe('cache, ETag e change feed', () => {
 
   it('Valkey: gravação recusa resposta montada antes de um purge das tags dela', async () => {
     const cache = new RedisResponseCache(redis, `${keyPrefix}race:`);
-    const entry = (tags: string[]) => ({ status: 200, body: '{}', etag: '"x"', tags, storedAt: Date.now() });
+    const entry = (tags: string[], swr?: boolean) => ({
+      status: 200,
+      body: '{}',
+      etag: '"x"',
+      tags,
+      storedAt: Date.now(),
+      ...(swr ? { swr } : {}),
+    });
     const before = await cache.purgeMark();
     // a mudança comita e o purge roda enquanto o load ainda lê o dado velho
     await cache.purgeTags(['event:1']);
@@ -556,12 +566,29 @@ describe('cache, ETag e change feed', () => {
     expect(await cache.get('k1')).toBeUndefined();
     // tag não purgada, load começado depois do purge e gravação sem marca seguem gravando
     expect(await cache.set('k2', entry(['event:2']), 60, before)).toBe(true);
-    expect(await cache.set('k3', entry(['event:1']), 60, await cache.purgeMark())).toBe(true);
+    expect(await cache.set('k3', entry(['event:1'], true), 60, await cache.purgeMark())).toBe(true);
     expect(await cache.set('k4', entry(['event:1']), 60)).toBe(true);
+    // rota com staleSec: `swr` vai na frente do JSON (o script do purge lê só o começo)
+    expect(await redis.get(`${keyPrefix}race:cache:k3`)).toMatch(/^\{"swr":true,/);
     expect(await cache.get('k3')).toMatchObject({ tags: ['event:1'] });
     // a entrada gravada continua indexada pela tag
     expect(await cache.purgeTags(['event:1'])).toBe(2);
-    expect(await cache.get('k3')).toBeUndefined();
+    // com swr, o purge marca a entrada (#1831): continua legível como purgada, com o mesmo TTL; sem swr, apaga
+    const purged = await cache.get('k3');
+    expect(purged).toMatchObject({ purged: true, swr: true, tags: ['event:1'], body: '{}' });
+    expect(await redis.ttl(`${keyPrefix}race:cache:k3`)).toBeGreaterThan(50);
+    expect(await cache.get('k4')).toBeUndefined();
+    await cache.set('k6', entry(['event:8'], true), 60);
+    expect(await cache.purgeTags(['event:8'])).toBe(1);
+    await cache.set('k7', entry(['event:8'], true), 60);
+    expect(await cache.purgeTags(['event:8'])).toBe(1);
+    expect(await cache.purgeTags(['event:8'])).toBe(0); // já marcada e o índice limpo
+    await cache.set('k5', entry(['event:9']), 60);
+    expect(await cache.purgeTags(['event:9'])).toBe(1);
+    expect(await cache.purgeTags(['event:9'])).toBe(0); // o índice da tag já foi limpo
+    // regravar depois do recálculo tira a marca
+    expect(await cache.set('k3', entry(['event:1'], true), 60, await cache.purgeMark())).toBe(true);
+    expect((await cache.get('k3'))?.purged).toBeUndefined();
   });
 
   it('parâmetro de query desconhecido não fura o cache (chave pela query validada)', async () => {

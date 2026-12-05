@@ -47,7 +47,13 @@ import {
 } from './moderation-engine.js';
 import type { ModerationCeiling, ModerationConfig } from './moderation-rules.js';
 import { cosmosApiKey } from './models.js';
-import { readCosmosSettings, readModerationCeiling, type CosmosSettings } from './settings.js';
+import {
+  readCosmosLimits,
+  readCosmosSettings,
+  readModerationCeiling,
+  type CosmosLimits,
+  type CosmosSettings,
+} from './settings.js';
 import { activeFunction, getWallet, release, reserve, settle } from './wallet.js';
 
 /** Prazo da reserva do lote: maior que o tempo máximo da chamada. */
@@ -347,7 +353,7 @@ async function askModel(
   const fallbackAll = (reason: FallbackReason) =>
     items.map((item) => ({ item, by: 'fallback' as const, verdict: null, plan: null, fallback: reason }));
 
-  const fn = await activeFunction(db, MODERATION_FUNCTION);
+  const fn = await activeFunction(db, MODERATION_FUNCTION, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : undefined;
   if (!fn || (!deps.client && !apiKey)) return fallbackAll('unavailable');
 
@@ -861,8 +867,13 @@ export class ModerationBatcher {
   constructor(
     private readonly handle: BatchHandler,
     private readonly overflow: BatchHandler,
-    private readonly limits: BatcherLimits = ENGINE_LIMITS,
+    /** Fixos ou relidos a cada uso (Ajustes → Cosmos, #1442): a troca vale para o próximo item, sem reiniciar. */
+    private readonly limitsOf: BatcherLimits | (() => BatcherLimits) = ENGINE_LIMITS,
   ) {}
+
+  private get limits(): BatcherLimits {
+    return typeof this.limitsOf === 'function' ? this.limitsOf() : this.limitsOf;
+  }
 
   submit(item: ModerationItem): void {
     const tenantPending = this.perTenant.get(item.tenantId) ?? 0;
@@ -968,9 +979,50 @@ export class ModerationBatcher {
   }
 }
 
+/** Os limites do juntador a partir dos de Ajustes → Cosmos. */
+export function batcherLimits(limits: CosmosLimits): BatcherLimits {
+  return {
+    batchItems: limits.moderationBatchItems,
+    batchWaitMs: limits.moderationBatchWaitMs,
+    concurrentBatches: limits.moderationConcurrentBatches,
+    pendingMax: limits.moderationPendingMax,
+    tenantPendingMax: limits.moderationTenantPendingMax,
+    overflowMax: limits.moderationOverflowMax,
+  };
+}
+
+/** De quanto em quanto tempo o juntador relê os limites no banco. */
+const LIMITS_REFRESH_MS = 30_000;
+
+/**
+ * Limites lidos de Ajustes → Cosmos, relidos no máximo a cada 30 s sem travar o envio: enquanto a leitura não volta (ou
+ * se falha), vale o último valor lido, e na primeira vez os padrões.
+ */
+export function refreshingBatcherLimits(
+  read: () => Promise<CosmosLimits>,
+  clock: () => number = Date.now,
+): () => BatcherLimits {
+  let current: BatcherLimits = ENGINE_LIMITS;
+  let readAt = -Infinity;
+  let reading = false;
+  return () => {
+    const t = clock();
+    if (!reading && t - readAt >= LIMITS_REFRESH_MS) {
+      reading = true;
+      readAt = t;
+      read()
+        .then((l) => (current = batcherLimits(l)))
+        .catch((err) => console.error('[cosmos] limites da moderação não lidos; seguem os anteriores', err))
+        .finally(() => (reading = false));
+    }
+    return current;
+  };
+}
+
 /** Juntador ligado ao banco: cada lote vai por `moderateBatch`; o excedente vai direto para a fila humana. */
 export function createModerationBatcher(db: Database, deps: ModerationDeps = {}): ModerationBatcher {
   const now = deps.now ?? (() => new Date());
+  const limits = refreshingBatcherLimits(() => readCosmosLimits(db));
   return new ModerationBatcher(
     (items) => moderateBatch(db, items, deps),
     async (items) => {
@@ -985,5 +1037,6 @@ export function createModerationBatcher(db: Database, deps: ModerationDeps = {})
           muted,
         );
     },
+    limits,
   );
 }

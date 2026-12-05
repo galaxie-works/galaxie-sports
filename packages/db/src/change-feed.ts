@@ -32,10 +32,24 @@ type Executor = Pick<Database, 'execute'>;
 export async function publishChange(db: Executor, change: ChangeInput): Promise<number> {
   const payload = change.payload == null ? null : JSON.stringify(change.payload);
   const rows = await db.execute<{ id: string }>(
-    sql`select ops.publish_change(${change.topic}, ${change.entityType}, ${change.entityId}, ${payload}::jsonb)::text as id`,
+    sql`select ${sql.raw(NOTIFY_LOCK_TIMEOUT_SQL)}, ops.publish_change(${change.topic}, ${change.entityType}, ${change.entityId}, ${payload}::jsonb)::text as id`,
   );
   return Number(rows[0]!.id);
 }
+
+/** Piso do `lock_timeout` na transação que notifica (#1710). */
+export const NOTIFY_LOCK_TIMEOUT = '30s';
+
+/**
+ * Expressão SQL que sobe o `lock_timeout` da transação em curso para pelo menos {@link NOTIFY_LOCK_TIMEOUT} (#1710).
+ * O NOTIFY só é enfileirado no commit, e o commit pega a trava global da fila de notificações do cluster: numa rajada
+ * de commits que notificam, o perfil `api` (3 s) estourava no próprio `commit` (`canceling statement due to lock
+ * timeout`, SQLSTATE 55P03) e a transação inteira caía. `set_config(..., true)` vale até o fim da transação (ou da
+ * instrução, em autocommit); quem já tem teto maior, ou nenhum (`0`), fica como está. O `statement_timeout` do perfil
+ * continua limitando o commit. Vai na mesma instrução de `ops.publish_change`, para quem chama a função direto. O
+ * piso vale para o resto da transação (toda espera por trava depois dele): publique por último na transação.
+ */
+export const NOTIFY_LOCK_TIMEOUT_SQL = `set_config('lock_timeout', case when current_setting('lock_timeout')::interval = interval '0' or current_setting('lock_timeout')::interval >= interval '${NOTIFY_LOCK_TIMEOUT}' then current_setting('lock_timeout') else '${NOTIFY_LOCK_TIMEOUT}' end, true)`;
 
 /** Entidade das linhas publicadas por `publishWebhookEvent` (eventos de engajamento para webhooks). */
 export const WEBHOOK_EVENT_ENTITY = 'webhook_event';

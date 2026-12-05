@@ -148,6 +148,13 @@ describe('total de rodadas', () => {
       totalRoundsOf(bra, 's', 'regular', 'Regular Season - 12', new Map([['s|Regular Season', 12]])),
     ).toBe(38);
   });
+
+  it('NFL: 17 jogos em 18 semanas, e o progresso só fecha na última semana (#1776)', async () => {
+    const nfl = await loadCompetitionRules('nfl', { season: 2026 });
+    const known = new Map([['s|Regular Season', 18]]);
+    expect(totalRoundsOf(nfl, 's', 'regular', 'Regular Season - 17', known)).toBe(18);
+    expect(totalRoundsOf(nfl, 's', 'regular', 'Regular Season - 3', new Map())).toBe(17);
+  });
 });
 
 describe('sameBreakdown', () => {
