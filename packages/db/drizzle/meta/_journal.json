@@ -1275,6 +1275,20 @@
       "when": 1796421159201,
       "tag": "0265_cosmos_resumo_anfitria",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796425259659,
+      "tag": "0266_idade_indice_denuncias_recebidas",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796425333904,
+      "tag": "0267_idade_indice_comprovacao",
+      "breakpoints": true
     }
   ]
 }
