@@ -128,7 +128,8 @@ describe('papéis por serviço', () => {
         const u = (w || modify.includes(name) || update.includes(name)) && !PRIVATE_UPDATE_COLUMNS[name];
         const i = w || modify.includes(name) || append.includes(name);
         const d = w || prune.includes(name);
-        const r = i || d || covers(read, t);
+        // `update` também dá SELECT (o UPDATE com WHERE lê a linha), mesmo fora dos schemas de leitura
+        const r = i || d || update.includes(name) || covers(read, t);
         if (p!.sel !== r || p!.ins !== i || p!.upd !== u || p!.del !== d || p!.trunc)
           wrong.push(`${service} ${t.schema}.${t.name}: ${JSON.stringify(p)}`);
       }
@@ -269,6 +270,16 @@ describe('papéis por serviço', () => {
     expect(await owner`select id from cosmos.ledger where id = ${entry!.id} and credits = 10`).toHaveLength(
       1,
     );
+  });
+
+  it('ingestor: lê e liga a arte das Cartas do Catálogo (#1838) e não alcança o resto do schema game', async () => {
+    const ing = conn('ingestor');
+    await ing`select card_key, rarity, art_asset_id from game.catalog_collection_card limit 1`;
+    await ing`update game.catalog_collection_card set art_asset_id = art_asset_id where false`;
+    await denied(ing`delete from game.catalog_collection_card where false`);
+    await denied(ing`insert into game.catalog_collection_card (card_key) values ('x')`);
+    await denied(ing`select 1 from game.card_grant limit 1`);
+    await denied(ing`select 1 from game.prediction limit 1`);
   });
 
   it('ingestor: poda api.webhook_delivery (data-retention) sem inserir, atualizar nem tocar a sequência', async () => {

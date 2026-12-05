@@ -39,7 +39,7 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
-import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
+import { communityTriviaRoutes, type CommunityTriviaRoutesDeps } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
@@ -278,6 +278,8 @@ export interface ServerOptions {
   fanAvatarCheck?: FanRoutesDeps['avatarCheck'];
   /** Moderação da foto do post de membro nas Comunidades (#946); testes trocam. */
   communityPhotoCheck?: CommunityFeedRoutesDeps['photoCheck'];
+  /** Chamada da Cosmos nas perguntas de trivia sugeridas (#956); testes trocam o cliente do modelo. */
+  triviaCosmos?: CommunityTriviaRoutesDeps['cosmosTask'];
   /** Marca de Perfil excluído (Valkey; memória sem Valkey). */
   fanRevocations?: FanRevocations;
   /** Diretório dos regulamentos (padrão: config/rules do monorepo). */
@@ -873,7 +875,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
-    await gameRoutes(instance, { db: options.db, now: options.now });
+    await gameRoutes(instance, { db: options.db, now: options.now, assetsBaseUrl: options.assetsBaseUrl });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, {
       db: options.db,
@@ -882,7 +884,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       cosmos: communityCosmos,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
-    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
+    await communityTriviaRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      cosmosTask: options.triviaCosmos,
+    });
     await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);

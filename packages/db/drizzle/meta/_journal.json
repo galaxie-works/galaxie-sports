@@ -1307,7 +1307,35 @@
     {
       "idx": 186,
       "version": "7",
-      "when": 1796434435063,
+      "when": 1796427014437,
+      "tag": "0270_game_arte_cartas",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796430614437,
+      "tag": "0271_cosmos_trivia_sugestao",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796448842908,
+      "tag": "0272_piso_lock_timeout_notify",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796448902908,
+      "tag": "0273_chat_sala_sem_escudo",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796456114855,
       "tag": "0274_guardiao_painel",
       "breakpoints": true
     }

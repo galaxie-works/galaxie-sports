@@ -24,3 +24,10 @@ export {
   type CrestObject,
   type PreparedCrest,
 } from './prepare.js';
+export {
+  CARD_ART_WIDTHS,
+  cardArtStorageKey,
+  prepareCardArt,
+  type CardArtVariant,
+  type PreparedCardArt,
+} from './card-art.js';

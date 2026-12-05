@@ -772,12 +772,13 @@ function LiveChatRoom({
       </WidgetFrame>
     );
 
-  // menor de 13 identificado não entra em recurso social nenhum: nem a conversa aparece
+  // sem `read`, nem a conversa aparece: o portão diz o motivo (menor de 13, falta a autorização do responsável,
+  // com o pedido quando o site ligou, ou falta comprovar a idade) (#1113, #1909)
   if (fan.status === 'ready' && !fan.can('read'))
     return (
       <WidgetFrame kind="live_chat">
         {header}
-        <p className="gs-chat-note">{texts.fan.restricted}</p>
+        <FanGate need="read" />
       </WidgetFrame>
     );
 
@@ -791,7 +792,9 @@ function LiveChatRoom({
     current !== 'closed' &&
     !unavailable;
   const canWriteHere = current === 'open' && !unavailable;
-  const lang = locale === 'pt-BR' || locale === 'es' || locale === 'en' ? locale : 'pt-BR';
+  // francês: os lances vêm da API em inglês (`apiLocale`)
+  const lang =
+    locale === 'fr' ? 'en' : locale === 'pt-BR' || locale === 'es' || locale === 'en' ? locale : 'pt-BR';
 
   // a chave presa a um widget lê a sala, mas não leva o torcedor: explica em vez do erro genérico
   const keyHint = !tv && fan.status === 'unavailable' ? <p className="gs-chat-note">{T.siteKey}</p> : null;

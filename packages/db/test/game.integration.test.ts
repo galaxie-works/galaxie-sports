@@ -12,9 +12,11 @@ import {
   createDb,
   ensureGameProgram,
   eraseGame,
+  catalogCardsForArt,
   readFanCards,
   readFanCollections,
   reconcileCollections,
+  setCatalogCardArt,
   runMigrations,
   type Database,
 } from '../src/index.js';
@@ -571,8 +573,46 @@ describe('Coleções (#1281)', () => {
       expect(cards.find((c) => c.cardKey === 'test.colecao.d.1')).toMatchObject({
         rarity: 'legendary',
         collectionId: 'test.travada',
+        art: null,
       });
+      // arte da Carta (#1838): o asset liga à Carta e sai nas Cartas e na estante; reimportar atualiza o mesmo asset
+      const variant = (k: string, w: number) => ({
+        storage_key: k,
+        sha256: k.padEnd(64, '0'),
+        bytes: 10,
+        width: w,
+        height: (w / 3) * 4,
+      });
+      const art = (sha: string) => ({
+        png: { ...variant(`game/cards/test.colecao.d.1.${sha}.png`, 768), sha256: sha.padEnd(64, '0') },
+        webp: {
+          '600': variant('w600', 600),
+          '300': variant('w300', 300),
+          '120': variant('w120', 120),
+        },
+      });
+      const first = await setCatalogCardArt(db, 'test.colecao.d.1', art('aaa'));
+      expect(await setCatalogCardArt(db, 'test.colecao.d.1', art('bbb'))).toBe(first);
+      expect(
+        (await catalogCardsForArt(db, ['test.colecao.d.1', 'nao.existe'])).get('test.colecao.d.1'),
+      ).toEqual({
+        rarity: 'legendary',
+        artSha256: 'bbb'.padEnd(64, '0'),
+      });
+      const withArt = (await readFanCards(db, { ...key, profileId: p })).find(
+        (c) => c.cardKey === 'test.colecao.d.1',
+      );
+      expect(withArt?.art).toMatchObject({
+        png: { storage_key: 'game/cards/test.colecao.d.1.bbb.png' },
+        sizes: { '120': { webp: { storage_key: 'w120' } } },
+      });
+      const shelfArt = (await readFanCollections(db, { ...key, profileId: p }))
+        .flatMap((c) => c.cards)
+        .filter((k) => k.cardKey.startsWith('test.colecao.'));
+      expect(shelfArt.filter((k) => k.art).map((k) => k.cardKey)).toEqual(['test.colecao.d.1']);
+      await expect(setCatalogCardArt(db, 'nao.existe.1', art('ccc'))).rejects.toThrow(/não está no Catálogo/);
     } finally {
+      await pg`delete from core.asset where source_url like 'galaxie:game-card/%'`;
       await pg`delete from game.catalog_collection where id like 'test.%'`;
       await pg`delete from game.card_grant where card_key like 'test.colecao.%'`;
       await pg`delete from game.step_grant where achievement_id like 'test.colecao.%'`;

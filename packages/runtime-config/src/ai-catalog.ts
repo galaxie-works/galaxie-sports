@@ -126,6 +126,7 @@ export const COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA: readonly string[] = [
   'lineup.review', // grade das operadoras
   'match.text', // texto do jogo
   'theme.from_brandbook', // manual da marca
+  'trivia.suggest', // perguntas da Comunidade (só dado esportivo da base, nada dos torcedores)
   'usage.report', // uso da API somado por rota
 ];
 /**

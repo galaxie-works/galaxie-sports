@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
+import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
 import { fill } from '@/lib/i18n/text';
 
 type T = Dictionary['guardian'];
@@ -22,6 +23,8 @@ type Feature = (typeof FEATURES)[number];
 
 interface Request {
   client: string;
+  /** Idioma do Perfil que pediu: em francês, a página troca para o fr-CA (#1113). */
+  locale?: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
@@ -38,6 +41,11 @@ interface Request {
     authorized_features?: Feature[];
     daily_minutes: number | null;
   } | null;
+  /** #1751: como terminou a última estimativa e quantas sobram (ausente em API antiga). */
+  estimation?: {
+    last: 'pending' | 'review' | 'approved' | 'declined' | 'abandoned' | 'expired' | null;
+    attempts_left: number;
+  } | null;
 }
 
 type State =
@@ -49,6 +57,8 @@ type State =
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
 const STORE = 'galaxie:guardian-link';
+/** O pedido é em francês (`?lang=fr` do link), guardado na aba como o segredo. */
+const FRENCH = 'galaxie:guardian-fr';
 const store = {
   get: () => {
     try {
@@ -72,11 +82,18 @@ const store = {
     }
   },
 };
-/** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
 /** Limites diários que o painel oferece (minutos); `none` = sem limite. */
 const DAILY_OPTIONS = [30, 60, 120, 180, 240] as const;
+/**
+ * Espera a decisão da estimativa enquanto a última está sem decisão (`pending`, ao voltar do provedor) ou com o
+ * documento em análise (`review`): leituras a cada 3 s por até 5 minutos. Depois disso a página avisa que a decisão
+ * ainda vai chegar, em vez de dizer que deu errado (#1751).
+ */
 const POLL_MS = 3_000;
-const POLL_TRIES = 20;
+const POLL_TRIES = 100;
+// sessão ainda `pending` ao voltar: o responsável pode ter fechado a tela do provedor sem terminar,
+// então espera pouco (~1 min) e devolve o botão enquanto houver tentativa
+const PENDING_POLL_TRIES = 20;
 
 const viewData = (status: number, json: unknown): Request | null =>
   status === 200 && json && typeof json === 'object' && 'data' in json
@@ -96,8 +113,35 @@ async function post(
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
+export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale: Locale }) {
   const [state, setState] = useState<State>({ step: 'loading' });
+  // o pedido de um Perfil em francês abre a página em fr-CA, mesmo com a demo em outro idioma (#1113, decisão de 05/12)
+  const [french, setFrench] = useState(false);
+  const t = french ? guardianFrCA : siteT;
+  const locale: string = french ? 'fr-CA' : siteLocale;
+  useEffect(() => {
+    // `?lang=fr` no link do e-mail: francês desde o carregamento, inclusive no link vencido; guardado na aba para a
+    // volta da tela do provedor
+    try {
+      if (new URLSearchParams(window.location.search).get('lang') === 'fr')
+        window.sessionStorage.setItem(FRENCH, '1');
+      if (window.sessionStorage.getItem(FRENCH) === '1') setFrench(true);
+    } catch {
+      // sem sessionStorage: o idioma vem do pedido
+    }
+  }, []);
+  useEffect(() => {
+    if (!french) return;
+    // leitores de tela pronunciam o conteúdo em francês; cabeçalho e rodapé seguem no idioma do site
+    const main = document.getElementById('conteudo');
+    if (!main) return;
+    const before = main.getAttribute('lang');
+    main.setAttribute('lang', 'fr-CA');
+    return () => {
+      if (before === null) main.removeAttribute('lang');
+      else main.setAttribute('lang', before);
+    };
+  }, [french]);
   const [features, setFeatures] = useState<Set<Feature>>(new Set(['read']));
   const [legalGuardian, setLegalGuardian] = useState(false);
   const [adult, setAdult] = useState(false);
@@ -126,8 +170,10 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     post('view', { token })
       .then(({ status, json }) => {
         const request = viewData(status, json);
-        if (request) setState({ step: 'form', token, request, returning });
-        else {
+        if (request) {
+          if (request.locale?.toLowerCase().startsWith('fr')) setFrench(true);
+          setState({ step: 'form', token, request, returning });
+        } else {
           // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
           if (status === 404) store.clear();
           setState({ step: 'invalid' });
@@ -137,11 +183,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   }, []);
 
   // de volta do provedor e a decisão ainda não chegou: relê o pedido por um tempo
-  const waiting =
+  const last = state.step === 'form' ? (state.request.estimation?.last ?? null) : null;
+  const deciding =
     state.step === 'form' &&
-    state.returning &&
     state.request.verification === 'required' &&
-    polls < POLL_TRIES;
+    // sem `estimation` (API antiga): espera como antes, ao voltar do provedor
+    (last === 'review' ||
+      (state.returning && (last === 'pending' || state.request.estimation === undefined)));
+  const left = state.step === 'form' ? state.request.estimation?.attempts_left : undefined;
+  const waiting = deciding && polls < (last === 'review' ? POLL_TRIES : PENDING_POLL_TRIES);
+  // depois da espera, só fica sem botão quando a decisão ainda vai chegar e não há como tentar de novo
+  const stuck = last === 'review' || (last === 'pending' && left === 0);
   useEffect(() => {
     if (!waiting || state.step !== 'form') return;
     const { token } = state;
@@ -415,8 +467,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         return;
       }
       if (status === 404) return setState({ step: 'invalid' });
-      if (status === 429) setError(t.verify.failed);
-      else setError(t.errors.generic);
+      if (status === 409) {
+        // 409 é "sem tentativa" ou "pedido já resolvido" (o webhook aprovou enquanto a página estava aberta):
+        // relê o pedido e redesenha pelo que a API diz agora
+        const again = await post('view', { token });
+        const fresh = viewData(again.status, again.json);
+        if (fresh) {
+          setState({ step: 'form', token, request: fresh, returning: false });
+          if (fresh.estimation?.attempts_left === 0 && fresh.verification !== 'done')
+            setError(t.verify.noAttempts);
+        } else setError(t.errors.generic);
+      } else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
     } catch {
       setError(t.errors.generic);
     }
@@ -485,7 +546,9 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
           </p>
         ) : null}
         {request.verification === 'unavailable' ? (
-          <p className="mt-3 rounded-md border p-4 leading-relaxed">{fill(t.estimated, client)}</p>
+          <p className="mt-3 rounded-md border p-4 leading-relaxed">
+            {request.estimation?.attempts_left === 0 ? t.verify.noAttempts : fill(t.estimated, client)}
+          </p>
         ) : request.verification === 'required' ? (
           <div className="mt-3 flex flex-col gap-4 rounded-md border p-4" aria-labelledby={`${id}-verify`}>
             <h3 id={`${id}-verify`} className="font-semibold">
@@ -516,19 +579,35 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
             </ul>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
-                {t.verify.waiting}
+                {last === 'review' ? t.verify.review : t.verify.waiting}
               </p>
+            ) : stuck ? (
+              // a decisão ainda vai chegar: sem botão (não gasta tentativa) e sem dizer que deu errado
+              <p role="status">{t.verify.slow}</p>
             ) : (
               <>
-                {state.returning ? <p role="status">{t.verify.failed}</p> : null}
-                <div className="flex items-start gap-3">
+                {last === 'pending' ? (
+                  <p role="status">{t.verify.slow}</p>
+                ) : last === 'declined' ||
+                  last === 'abandoned' ||
+                  last === 'expired' ||
+                  last === 'approved' ? (
+                  <p role="status">
+                    {t.verify.failed}{' '}
+                    {fill(t.verify.left, { left: String(request.estimation?.attempts_left ?? 0) })}
+                  </p>
+                ) : state.returning && request.estimation === undefined ? (
+                  <p role="status">{t.verify.failed}</p>
+                ) : null}
+                {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+                <div className="flex items-start gap-3 rounded-md border p-3">
                   <Checkbox
                     id={`${id}-biometric`}
                     checked={biometric}
                     onCheckedChange={(on) => setBiometric(on === true)}
                     className="mt-1"
                   />
-                  <label htmlFor={`${id}-biometric`}>{t.verify.consent}</label>
+                  <label htmlFor={`${id}-biometric`}>{fill(t.verify.consent, client)}</label>
                 </div>
                 <Button
                   size="lg"
@@ -542,9 +621,9 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                   <div className="flex flex-col gap-2 border-t pt-4">
                     <p className="font-semibold">{t.verify.documentTitle}</p>
                     <p className="leading-relaxed">{t.verify.documentNotice}</p>
+                    {/* o mesmo peso do caminho com o rosto: a escolha é livre (#1113) */}
                     <Button
                       size="lg"
-                      variant="outline"
                       className="self-start"
                       disabled={sending}
                       onClick={() => void startVerification('document')}

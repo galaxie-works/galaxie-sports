@@ -322,7 +322,15 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
     modify: ['cosmos.wallet', 'cosmos.recharge_attempt'],
     // reservas vencidas e recarga automática: só muda o estado do que a demo criou; o estado do tenant e a
     // conferência do domínio (F3) também são só UPDATE
-    update: ['cosmos.reservation', 'cosmos.auto_recharge', 'api.tenant', 'billing.domain'],
+    // importação da arte das Cartas (#1838, `game:cartas-arte`): lê a Carta do Catálogo e liga a arte (art_asset_id).
+    // Só essa tabela do schema `game`, sem dado de torcedor; o asset vai em core (já é escrita)
+    update: [
+      'cosmos.reservation',
+      'cosmos.auto_recharge',
+      'api.tenant',
+      'billing.domain',
+      'game.catalog_collection_card',
+    ],
     append: ['cosmos.ledger', 'cosmos.balance_alert', 'billing.tenant_state_event'],
     prune: ['api.webhook_delivery', 'api.access_error_daily'],
   },

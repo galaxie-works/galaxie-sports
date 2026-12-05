@@ -188,6 +188,17 @@ export const StandingRow = z
     goals_for: z.number().int(),
     goals_against: z.number().int(),
     goal_diff: z.number().int(),
+    bonus_points: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Rugby: bonus points (tries and narrow defeats) included in `points`, from the competition ' +
+          'rules; null when the row does not add up. Absent where the rules have no bonus.',
+        example: 7,
+      }),
     form: z.string().nullable().meta({ example: 'WWDLW' }),
     description: z.string().nullable().meta({ example: 'Promotion - CONMEBOL Libertadores' }),
     photo: Photo.nullable()

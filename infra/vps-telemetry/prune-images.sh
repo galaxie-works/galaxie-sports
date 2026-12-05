@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Poda das imagens de versões antigas da stack, rodada NA VPS dentro de /docker/galaxie-sports no fim do deploy (os
-# dois roteiros mandam este arquivo pelo ssh, depois do smoke):
+# dois roteiros mandam este arquivo pelo ssh, depois do smoke) e, no deploy-gh.sh, também antes do pull (#1918):
 #
-#   ssh <vps> 'cd /docker/galaxie-sports && bash -s -- 3' < infra/vps-telemetry/prune-images.sh
+#   ssh <vps> 'cd /docker/galaxie-sports && bash -s -- 1' < infra/vps-telemetry/prune-images.sh
 #
 # Cada troca traz uma tag nova da imagem que mudou, e nada tirava as antigas: com vários deploys por dia o disco enchia
 # (alerta DiskFillingUp, #452). Para cada imagem (api, demo, ingestor, community, backup, prometheus, grafana) ficam a tag no ar
-# (TAG_* do .env) e as KEEP anteriores distintas dela (padrão 3), lidas dos .env.bak-* mais novos: a volta de um serviço
+# (TAG_* do .env) e as KEEP anteriores distintas dela (padrão 1, a da volta; com 3, três deploys num dia levaram o disco a
+# 94%, #1918), lidas dos .env.bak-* mais novos: a volta de um serviço
 # usa a imediatamente anterior, e o deploy.sh (plano B) carrega imagens que podem não estar no GHCR. Um .env de antes das
 # tags por serviço vale pelo IMAGE_TAG, para todas. Sai só tag de deploy (<sha> ou in-<hash>, 40 hex) com o IMAGE_PREFIX
 # do .env; o lineup-render (tag = versão do Playwright) e imagens de terceiros ficam.
@@ -16,7 +17,7 @@
 # Saída: sempre 0 (o deploy só avisa); imprime o espaço livre antes e depois.
 set -uo pipefail
 
-KEEP="${1:-3}"
+KEEP="${1:-1}"
 case "$KEEP" in '' | *[!0-9]*)
   echo "WARN  imagens: quantidade a manter inválida ('$KEEP'); nada removido"
   exit 0

@@ -11,7 +11,6 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { LoadingStatus } from '@/components/app-shell/loading-status';
@@ -52,7 +51,6 @@ export async function rememberLocale(locale: Locale) {
 
 /** Rodapé da sidebar: quem está logado, idioma, atalho para o painel de usuários (admin) e sair. */
 export function UserMenu() {
-  const router = useRouter();
   const { t } = useI18n();
   const { data, isPending, refetch } = authClient.useSession();
   const [fanOpen, setFanOpen] = useState(false);
@@ -88,8 +86,8 @@ export function UserMenu() {
     // entrar em seguida nesta aba.
     clearTrail();
     await authClient.signOut();
-    router.replace('/login');
-    router.refresh();
+    // fecha também a sessão das docs (#1699); sem docs configuradas, a rota manda direto ao login
+    window.location.assign('/docs-logout');
   }
 
   return (

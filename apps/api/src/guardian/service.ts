@@ -18,6 +18,7 @@ import {
   GUARDIAN_FEATURES,
   GUARDIAN_LIMITS,
   GUARDIAN_LINK_TTL_MS,
+  GUARDIAN_STALE_PURGE_MS,
   GUARDIAN_TEXT_VERSION,
   grantedFeatures,
   guardianMethodFor,
@@ -69,7 +70,15 @@ export const newGuardianToken = (): string => randomBytes(32).toString('base64ur
 export const isGuardianToken = (v: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(v);
 
 export type RequestOutcome =
-  | { ok: true; requestId: string; token: string; expiresAt: Date; locale: string; client: string }
+  | {
+      ok: true;
+      requestId: string;
+      token: string;
+      expiresAt: Date;
+      locale: string;
+      country: string;
+      client: string;
+    }
   | { ok: false; reason: GuardianRequestRefusal; retryAt?: Date }
   | { ok: false; reason: 'rate_limited'; retryAfterSec: number }
   | { ok: false; reason: 'no_profile' };
@@ -217,6 +226,7 @@ export async function openGuardianRequest(
       token,
       expiresAt,
       locale: profile.locale,
+      country: profile.country,
       client: profile.client,
     } as const;
   });
@@ -243,13 +253,18 @@ export async function abandonGuardianRequest(
 
 export interface GuardianRequestState {
   requestId: string;
-  status: GuardianRequestStatus;
+  /** `revoked`: o pedido foi autorizado, mas a autorização já não vale (revogada pelo link ou pelo adolescente). */
+  status: GuardianRequestStatus | 'revoked';
   expiresAt: Date;
   decidedAt: Date | null;
   createdAt: Date;
 }
 
-/** Último pedido do Perfil (o adolescente acompanha); pendente vencido aparece como `expired`. */
+/**
+ * Último pedido do Perfil (o adolescente acompanha); pendente vencido aparece como `expired`, e autorizado cuja
+ * autorização já não vale no Perfil (revogada, caída com a troca de país ou trocada pela do cliente, #1112/#1909)
+ * aparece como `revoked`.
+ */
 export async function latestGuardianRequest(
   db: Database,
   tenantId: string,
@@ -263,18 +278,37 @@ export async function latestGuardianRequest(
       expiresAt: fanGuardianRequest.expiresAt,
       decidedAt: fanGuardianRequest.decidedAt,
       createdAt: fanGuardianRequest.createdAt,
+      consentId: fanGuardianRequest.consentId,
+      profileStatus: fanProfile.guardianStatus,
+      profileConsentId: fanProfile.guardianConsentId,
     })
     .from(fanGuardianRequest)
+    .innerJoin(
+      fanProfile,
+      and(
+        eq(fanProfile.tenantId, fanGuardianRequest.tenantId),
+        eq(fanProfile.id, fanGuardianRequest.profileId),
+      ),
+    )
     .where(and(eq(fanGuardianRequest.tenantId, tenantId), eq(fanGuardianRequest.profileId, profileId)))
     .orderBy(desc(fanGuardianRequest.createdAt))
     .limit(1);
   if (!row) return null;
-  if (row.status === 'pending' && row.expiresAt <= now) return { ...row, status: 'expired' };
-  return row;
+  const { consentId, profileStatus, profileConsentId, ...state } = row;
+  if (state.status === 'pending' && state.expiresAt <= now) return { ...state, status: 'expired' };
+  // a autorização que vale no Perfil tem de ser a deste pedido: revogada, caída com a troca de país ou trocada pela
+  // do cliente, o pedido não vale mais
+  const current =
+    profileStatus === 'granted' &&
+    consentId !== null &&
+    profileConsentId === `${GALAXIE_CONSENT_PREFIX}${consentId}`;
+  if (state.status === 'granted' && !current) return { ...state, status: 'revoked' };
+  return state;
 }
 
 export interface GuardianPageData {
   tenantId: string;
+  requestId: string;
   client: string;
   /** Política de privacidade do cliente (#1855); null = não informada. */
   privacyUrl: string | null;
@@ -347,6 +381,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     ok: true,
     page: {
       tenantId: row.tenantId,
+      requestId: row.id,
       client: row.client,
       privacyUrl: row.privacyUrl,
       country: row.country,
@@ -557,6 +592,42 @@ export async function expireGuardianRequests(db: Database, now: Date): Promise<n
     .where(and(eq(fanGuardianRequest.status, 'pending'), lt(fanGuardianRequest.expiresAt, now)))
     .returning({ id: fanGuardianRequest.id });
   return rows.length;
+}
+
+/**
+ * Apaga os pedidos vencidos há mais de 30 dias (`GUARDIAN_STALE_PURGE_MS`, #1113): o pedido e o HMAC do e-mail de quem
+ * ignorou o link não ficam guardados. Em lotes, para a varredura de hora em hora não segurar a tabela. A estimativa
+ * do responsável ligada ao pedido (`fan.age_verification`) cai junto pelo cascade, por isso o pedido só sai depois que
+ * ela foi apagada na Didit e medida.
+ */
+export async function purgeStaleGuardianRequests(db: Database, now: Date, batch = 1000): Promise<number> {
+  const cutoff = new Date(now.getTime() - GUARDIAN_STALE_PURGE_MS);
+  let total = 0;
+  for (let n = 0; n < 50; n++) {
+    const rows = await db.execute<{ id: string }>(sql`
+      delete from ${fanGuardianRequest}
+      where (tenant_id, id) in (
+        select tenant_id, id from ${fanGuardianRequest}
+        -- conta do vencimento do link, não de quando a varredura marcou (com a API parada, o prazo do e-mail valeria)
+        where status = 'expired' and expires_at < ${cutoff.toISOString()}::timestamptz
+          -- a estimativa ligada cai pelo cascade: só depois de apagada na Didit e medida (a varredura da
+          -- verificação e o medidor acham a sessão pela linha; sem ela, a selfie ficaria lá e a cobrança sumiria)
+          and not exists (
+            select 1 from fan.age_verification v
+            where v.tenant_id = guardian_request.tenant_id and v.guardian_request_id = guardian_request.id
+              and (
+                v.purged_at is null
+                or (v.metered_at is null and v.path is not null and v.status in ('approved', 'declined', 'review'))
+              )
+          )
+        limit ${batch}
+      )
+      returning id`);
+    const deleted = rows.length;
+    total += deleted;
+    if (deleted < batch) break;
+  }
+  return total;
 }
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];

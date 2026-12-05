@@ -109,7 +109,6 @@ import type {
   WidgetTheme,
 } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
-import type { Locale } from '@/lib/i18n/config';
 import { fill, rich } from '@/lib/i18n/text';
 import { countryName } from '@/lib/navigation';
 
@@ -192,8 +191,20 @@ const snapshot = (d: EditorDraft) =>
  */
 const proxyFetch: typeof fetch = (input, init) => fetch(input, init);
 
-/** Idioma do widget → idioma da demo (só para o rótulo com a bandeira). */
-const screenLocale = (l: WidgetLocale): Locale => (l === 'es' ? 'es-AR' : l);
+/**
+ * Rótulo do idioma do widget, com o mesmo visual do seletor da demo. O francês (#1113) existe só no widget: a demo
+ * ainda não o tem, então o rótulo dele é montado aqui, no próprio idioma.
+ */
+function WidgetLanguageOption({ value }: { value: WidgetLocale }) {
+  if (value !== 'fr') return <LanguageOption value={value === 'es' ? 'es-AR' : value} />;
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-muted-foreground rounded border px-1 text-[10px] leading-4 font-medium">FR</span>
+      <span lang="fr-CA">{FRENCH_LABEL}</span>
+    </span>
+  );
+}
+const FRENCH_LABEL = 'Français (Canada)';
 
 /**
  * O componente do tipo de widget. Com a entidade padrão, os dados reais dela; sem ela, os dados de exemplo
@@ -786,14 +797,12 @@ export function WidgetEditor({
                     onValueChange={(v) => v && set('locale', v as WidgetLocale)}
                   >
                     <SelectTrigger id="widget-locale" className="w-full">
-                      <SelectValue>
-                        {(v: WidgetLocale) => <LanguageOption value={screenLocale(v)} />}
-                      </SelectValue>
+                      <SelectValue>{(v: WidgetLocale) => <WidgetLanguageOption value={v} />}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {WIDGET_LOCALES.map((l) => (
                         <SelectItem key={l} value={l}>
-                          <LanguageOption value={screenLocale(l)} />
+                          <WidgetLanguageOption value={l} />
                         </SelectItem>
                       ))}
                     </SelectContent>
