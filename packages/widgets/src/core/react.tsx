@@ -31,6 +31,7 @@ import {
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
   apiLocale,
+  intlLocale,
   createFormatters,
   liveClockText,
   eventIcs,
