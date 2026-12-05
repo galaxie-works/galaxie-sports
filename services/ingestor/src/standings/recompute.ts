@@ -266,6 +266,7 @@ export async function recomputeSeasonStandings(
       group: standing.group,
       source: standing.source,
       updatedAt: standing.updatedAt,
+      played: standing.played,
     })
     .from(standing)
     .where(eq(standing.seasonId, seasonId));

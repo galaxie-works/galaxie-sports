@@ -358,6 +358,23 @@ describe('mesmo grupo com dois nomes (#1930)', () => {
     expect(
       renamedGroups([...rows('Group A', 1, ['a', 'b']), ...rows('2nd Phase: Group A', 20, ['a', 'c'])]),
     ).toEqual([]);
+    // "Group A" casa com as duas fases: ambíguo, nenhuma sai
+    expect(
+      renamedGroups([
+        ...rows('Apertura: Group A', 1),
+        ...rows('Clausura: Group A', 1),
+        ...rows('Group A', 20),
+      ]),
+    ).toEqual([]);
+    // o nome velho do fornecedor com mais jogos fica (trava do #880), mesmo com a calculada regravada depois
+    const played = (group: string, d: number, n: number) =>
+      ['t1', 't2'].map((participantId) => ({ group, participantId, updatedAt: at(d), played: n }));
+    expect(
+      renamedGroups([...played('Primera Division: Apertura', 1, 20), ...played('Apertura', 20, 18)]),
+    ).toEqual([]);
+    expect(
+      renamedGroups([...played('Primera Division: Apertura', 1, 18), ...played('Apertura', 20, 18)]),
+    ).toEqual(['Primera Division: Apertura']);
   });
 
   it('tabelas auxiliares não são grupo', () => {

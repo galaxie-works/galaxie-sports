@@ -309,26 +309,35 @@ export function sameGroupRenamed(a: string, b: string): boolean {
  * do recálculo, `first_phase`, ou o nome que a API já mostrava).
  */
 export function renamedGroups(
-  rows: readonly { group: string; participantId: string; updatedAt: Date }[],
+  rows: readonly { group: string; participantId: string; updatedAt: Date; played?: number | null }[],
 ): string[] {
   const freshness = new Map<string, number>();
-  const teams = new Map<string, Set<string>>();
+  const teams = new Map<string, Map<string, number>>();
   for (const r of rows) {
     if (r.group === '' || r.group.startsWith(UNNAMED_GROUP_PREFIX)) continue;
     freshness.set(r.group, Math.max(freshness.get(r.group) ?? 0, r.updatedAt.getTime()));
-    teams.set(r.group, (teams.get(r.group) ?? new Set()).add(r.participantId));
+    teams.set(r.group, (teams.get(r.group) ?? new Map()).set(r.participantId, r.played ?? 0));
   }
   const groups = [...freshness.keys()].sort();
+  const pairs = groups.flatMap((a) =>
+    groups.filter((b) => a < b && sameGroupRenamed(a, b)).map((b) => [a, b]),
+  );
+  // nome que casa com mais de um outro ("Group A" com "Apertura: Group A" e "Clausura: Group A") é ambíguo: não se
+  // sabe de qual fase ele é, e apagar todos os pares perderia a separação das fases. Nada sai desses pares
+  const matches = new Map<string, number>();
+  for (const [a, b] of pairs) for (const g of [a!, b!]) matches.set(g, (matches.get(g) ?? 0) + 1);
   const out = new Set<string>();
-  for (const a of groups)
-    for (const b of groups) {
-      if (a >= b || !sameGroupRenamed(a, b)) continue;
-      const fa = freshness.get(a)!;
-      const fb = freshness.get(b)!;
-      const older = fa !== fb ? (fa < fb ? a : b) : prefixed(a) ? a : b;
-      const newer = older === a ? b : a;
-      const kept = teams.get(newer)!;
-      if ([...teams.get(older)!].every((t) => kept.has(t))) out.add(older);
-    }
+  for (const [a, b] of pairs) {
+    if (matches.get(a!)! > 1 || matches.get(b!)! > 1) continue;
+    const fa = freshness.get(a!)!;
+    const fb = freshness.get(b!)!;
+    const older = fa !== fb ? (fa < fb ? a! : b!) : prefixed(a!) ? a! : b!;
+    const newer = older === a ? b! : a!;
+    const kept = teams.get(newer)!;
+    // só sai se o nome novo tem todos os times e, para cada um, pelo menos os mesmos jogos: a linha calculada é
+    // regravada (e fica "mais nova") a cada recálculo, e o fornecedor com mais jogos tem de continuar para a trava
+    // do #880 (providerAheadGroups) segurar a nossa tabela incompleta
+    if ([...teams.get(older)!].every(([t, played]) => kept.has(t) && kept.get(t)! >= played)) out.add(older);
+  }
   return [...out].sort();
 }
