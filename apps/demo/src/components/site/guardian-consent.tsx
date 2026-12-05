@@ -483,14 +483,15 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
                 ) : state.returning && request.estimation === undefined ? (
                   <p role="status">{t.verify.failed}</p>
                 ) : null}
-                <div className="flex items-start gap-3">
+                {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+                <div className="flex items-start gap-3 rounded-md border p-3">
                   <Checkbox
                     id={`${id}-biometric`}
                     checked={biometric}
                     onCheckedChange={(on) => setBiometric(on === true)}
                     className="mt-1"
                   />
-                  <label htmlFor={`${id}-biometric`}>{t.verify.consent}</label>
+                  <label htmlFor={`${id}-biometric`}>{fill(t.verify.consent, client)}</label>
                 </div>
                 <Button
                   size="lg"
@@ -504,9 +505,9 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
                   <div className="flex flex-col gap-2 border-t pt-4">
                     <p className="font-semibold">{t.verify.documentTitle}</p>
                     <p className="leading-relaxed">{t.verify.documentNotice}</p>
+                    {/* o mesmo peso do caminho com o rosto: a escolha é livre (#1113) */}
                     <Button
                       size="lg"
-                      variant="outline"
                       className="self-start"
                       disabled={sending}
                       onClick={() => void startVerification('document')}

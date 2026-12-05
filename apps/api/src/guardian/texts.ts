@@ -29,7 +29,7 @@ interface Texts {
   features: Record<GuardianFeature, string>;
 }
 
-const TEXTS: Record<GuardianLocale, Texts> = {
+const TEXTS: Record<Exclude<GuardianLocale, 'es'>, Texts> = {
   'pt-BR': {
     subject: (c) => `${c}: um adolescente pede a sua autorização`,
     intro: (c) =>
@@ -46,24 +46,6 @@ const TEXTS: Record<GuardianLocale, Texts> = {
       predict: 'dar palpites',
       earnPoints: 'ganhar pontos',
       ranking: 'aparecer no ranking',
-    },
-  },
-  es: {
-    subject: (c) => `${c}: un adolescente pide su autorización`,
-    intro: (c) =>
-      `Un adolescente indicó este correo como el de su representante legal y pidió autorización para participar en las funciones para hinchas de ${c}.`,
-    why: 'Según la ley del país, los menores de cierta edad solo pueden participar con la autorización de quien es responsable de ellos.',
-    action:
-      'Abra el enlace para ver qué podrá hacer, qué datos se guardan y por cuánto tiempo. Usted elige función por función y puede negarlo todo.',
-    expires: (d) =>
-      `Tiene ${d} días para decidir. Si autoriza, guarde este correo: el mismo enlace sirve para revocar la autorización cuando quiera.`,
-    ignore:
-      'Si usted no es el representante legal o no reconoce la solicitud, ignore este correo: no se autoriza nada. La solicitud y un código hecho a partir de esta dirección se borran 30 días después de que venza el enlace.',
-    features: {
-      read: 'leer y reaccionar',
-      predict: 'hacer pronósticos',
-      earnPoints: 'ganar puntos',
-      ranking: 'aparecer en el ranking',
     },
   },
   en: {
@@ -104,18 +86,89 @@ const TEXTS: Record<GuardianLocale, Texts> = {
   },
 };
 
-export const guardianTexts = (locale: GuardianLocale): Texts => TEXTS[locale];
+/**
+ * Termos do espanhol por país (#1113, A7 da revisão): como cada país chama o torcedor e o responsável legal. O tratamento
+ * do adulto é sempre "usted". País sem entrada usa os termos da Colômbia, os do texto original.
+ */
+interface SpanishTerms {
+  /** "funciones para {fans}". */
+  fans: string;
+  /** "como el de {guardianOf}" (o responsável dele). */
+  guardianOf: string;
+  /** "Si usted no es {guardian}". */
+  guardian: string;
+}
+const ES_DEFAULT: SpanishTerms = {
+  fans: 'hinchas',
+  guardianOf: 'su representante legal',
+  guardian: 'el representante legal',
+};
+const ES_TERMS: Record<string, SpanishTerms> = {
+  MX: {
+    fans: 'aficionados',
+    guardianOf: 'su madre, padre o tutor',
+    guardian: 'la madre, el padre o el tutor',
+  },
+  CO: ES_DEFAULT,
+  CL: {
+    fans: 'hinchas',
+    guardianOf: 'sus padres o su representante legal',
+    guardian: 'el padre, la madre o el representante legal',
+  },
+  PE: { fans: 'hinchas', guardianOf: 'sus padres o tutores', guardian: 'el padre, la madre o el tutor' },
+  AR: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'la madre, el padre o el tutor' },
+  UY: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'la madre, el padre o el tutor' },
+  // Paraguai, Bolívia e Venezuela (mercados do doc 06): o padrão neutro, até o advogado ver cada um
+  PY: ES_DEFAULT,
+  BO: ES_DEFAULT,
+  VE: ES_DEFAULT,
+  EC: ES_DEFAULT,
+  ES: {
+    fans: 'aficionados',
+    guardianOf: 'quien ejerce su patria potestad o tutela',
+    guardian: 'quien ejerce la patria potestad o tutela',
+  },
+};
+
+const spanishTexts = (t: SpanishTerms): Texts => ({
+  subject: (c) => `${c}: un adolescente pide su autorización`,
+  intro: (c) =>
+    `Un adolescente indicó este correo como el de ${t.guardianOf} y pidió autorización para participar en las funciones para ${t.fans} de ${c}.`,
+  why: 'Según la ley del país, los menores de cierta edad solo pueden participar con la autorización de quien es responsable de ellos.',
+  action:
+    'Abra el enlace para ver qué podrá hacer, qué datos se guardan y por cuánto tiempo. Usted elige función por función y puede negarlo todo.',
+  expires: (d) =>
+    `Tiene ${d} días para decidir. Si autoriza, guarde este correo: el mismo enlace sirve para revocar la autorización cuando quiera.`,
+  ignore: `Si usted no es ${t.guardian} de este adolescente o no reconoce la solicitud, ignore este correo: no se autoriza nada. La solicitud y un código hecho a partir de esta dirección se borran 30 días después de que venza el enlace.`,
+  features: {
+    read: 'leer y reaccionar',
+    predict: 'hacer pronósticos',
+    earnPoints: 'ganar puntos',
+    ranking: 'aparecer en el ranking',
+  },
+});
+
+/** Textos no idioma; em espanhol, com os termos do país do Perfil (ISO 3166-1 alfa-2). */
+export const guardianTexts = (locale: GuardianLocale, country?: string): Texts =>
+  locale === 'es' ? spanishTexts(ES_TERMS[country?.toUpperCase() ?? ''] ?? ES_DEFAULT) : TEXTS[locale];
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Assunto, texto e HTML do e-mail com o link. */
-export function guardianEmail(input: { locale: GuardianLocale; client: string; url: string; days: number }): {
+export function guardianEmail(input: {
+  locale: GuardianLocale;
+  /** País do Perfil: escolhe os termos do espanhol. */
+  country?: string;
+  client: string;
+  url: string;
+  days: number;
+}): {
   subject: string;
   text: string;
   html: string;
 } {
-  const t = TEXTS[input.locale];
+  const t = guardianTexts(input.locale, input.country);
   const paragraphs = [t.intro(input.client), t.why, t.action];
   const text = [...paragraphs, input.url, t.expires(input.days), t.ignore].join('\n\n');
   const html = [

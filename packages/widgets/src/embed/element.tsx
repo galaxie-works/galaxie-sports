@@ -132,6 +132,8 @@ export const EMBED_ATTRIBUTES = [
   // chat na smart TV (#983): `mode="tv"` e o endereço da sala no celular (`join-url`, com `{event}`)
   'mode',
   'join-url',
+  // adolescente sem autorização (#1108/#1113): `guardian-request` liga o pedido ao responsável pelo fluxo da Galaxie
+  'guardian-request',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -482,6 +484,9 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           fetch={options.fetch}
           fanToken={this.getAttribute('fan-token')?.trim() || null}
           getFanToken={this.currentFanToken}
+          guardianRequest={
+            this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'
+          }
           onFanSignIn={() =>
             this.dispatchEvent(new CustomEvent(FAN_SIGN_IN_EVENT, { bubbles: true, composed: true }))
           }

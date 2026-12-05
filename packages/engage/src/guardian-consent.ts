@@ -51,7 +51,7 @@ export const GUARDIAN_LIMITS = {
 } as const;
 
 /** Versão do texto mostrado ao responsável; a prova guarda a versão. Texto ainda sem o aval do advogado (#1113). */
-export const GUARDIAN_TEXT_VERSION = '2026-12-rascunho-3';
+export const GUARDIAN_TEXT_VERSION = '2026-12-rascunho-4';
 
 /**
  * Como o responsável confirma a própria maioridade (cartão do Wagner, 02/12/2026): o mínimo da ficha do país.

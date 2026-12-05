@@ -2171,6 +2171,37 @@ export interface WidgetTexts {
       /** Desligada no país do torcedor (#1857): a comprovação é a do site. */
       notInCountry: string;
     };
+    /**
+     * Pedido de autorização ao responsável pelo fluxo da Galaxie (#1108, aviso ao adolescente do #1113): só com a
+     * prop `guardianRequest` ligada. Linguagem para quem tem de 13 a 17 anos.
+     */
+    guardianRequest: {
+      title: string;
+      notice: string;
+      noticeEmail: string;
+      noticeKeep: string;
+      noticeLimits: string;
+      noticeCancel: string;
+      emailLabel: string;
+      /** Quando a ficha do país pede para ouvir o menor (`hearMinor`). */
+      voiceQuestion: string;
+      voiceYes: string;
+      voiceUnsure: string;
+      voiceHint: string;
+      send: string;
+      sending: string;
+      /** `{date}`: até quando o link vale. */
+      pending: string;
+      otherEmail: string;
+      /** `{date}`: quando pode pedir de novo. */
+      denied: string;
+      invalidEmail: string;
+      voiceRequired: string;
+      limit: string;
+      /** O responsável já autorizou (o widget relê a sessão; o que ele não liberou segue fechado). */
+      alreadyGranted: string;
+      error: string;
+    };
   };
   retry: string;
   versus: string;
@@ -3002,7 +3033,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidade de {client}',
         clientFallback: 'este site',
         consent:
-          'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
+          'Concordo que {client}, por meio da Galaxie Sports e da Didit (que faz a verificação), trate os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para confirmar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país, que posso desistir a qualquer momento antes de terminar e, depois, pedir a {client} que revogue a concordância.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -3019,6 +3050,31 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar só com documento',
         notInCountry:
           'A verificação de idade não está disponível no seu país. Para confirmar a sua idade, use o caminho do próprio site.',
+      },
+      guardianRequest: {
+        title: 'Peça a autorização de quem é responsável por você',
+        notice: 'Para você participar, a lei pede a autorização de quem é responsável por você.',
+        noticeEmail:
+          'Vamos mandar um e-mail para essa pessoa. Ela vai ver o que você quer fazer aqui, sem o seu nome.',
+        noticeKeep:
+          'Guardamos a sua faixa de idade, as respostas e um código feito a partir do e-mail. Nunca o e-mail em si nem a sua data de nascimento.',
+        noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
+        noticeCancel: 'Se mudar de ideia, peça a quem é responsável por você para cancelar pelo mesmo link.',
+        emailLabel: 'E-mail de quem é responsável por você',
+        voiceQuestion: 'Você quer participar?',
+        voiceYes: 'Sim, quero',
+        voiceUnsure: 'Ainda não sei',
+        voiceHint: 'A sua resposta vai junto com o pedido.',
+        send: 'Enviar o pedido',
+        sending: 'Enviando…',
+        pending: 'Pedido enviado. Avise a pessoa para olhar o e-mail: o link vale até {date}.',
+        otherEmail: 'Mandar para outro e-mail',
+        denied: 'O pedido não foi autorizado. Você pode pedir de novo a partir de {date}.',
+        invalidEmail: 'Confira o e-mail.',
+        voiceRequired: 'Responda se você quer participar.',
+        limit: 'Muitos pedidos agora. Tente de novo mais tarde.',
+        error: 'Não deu para enviar agora. Tente de novo em instantes.',
+        alreadyGranted: 'Quem é responsável por você já autorizou. O que foi liberado já vale aqui.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3866,7 +3922,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidad de {client}',
         clientFallback: 'este sitio',
         consent:
-          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
+          'Acepto que {client}, a través de Galaxie Sports y de Didit (que hace la verificación), trate mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para confirmar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país, que puedo desistir en cualquier momento antes de terminar y, después, pedir a {client} que revoque la aceptación.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -3883,6 +3939,33 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar solo con documento',
         notInCountry:
           'La verificación de edad no está disponible en tu país. Para confirmar tu edad, usa el camino del propio sitio.',
+      },
+      guardianRequest: {
+        title: 'Pide la autorización de quien es responsable de ti',
+        notice: 'Para que participes, la ley pide la autorización de quien es responsable de ti.',
+        noticeEmail:
+          'Le vamos a mandar un correo a esa persona. Verá lo que quieres hacer aquí, sin tu nombre.',
+        noticeKeep:
+          'Guardamos tu rango de edad, las respuestas y un código hecho a partir del correo. Nunca el correo en sí ni tu fecha de nacimiento.',
+        noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
+        noticeCancel:
+          'Si cambias de idea, pídele a quien es responsable de ti que lo cancele con el mismo enlace.',
+        emailLabel: 'Correo de quien es responsable de ti',
+        voiceQuestion: '¿Quieres participar?',
+        voiceYes: 'Sí, quiero',
+        voiceUnsure: 'Todavía no sé',
+        voiceHint: 'Tu respuesta va junto con la solicitud.',
+        send: 'Enviar la solicitud',
+        sending: 'Enviando…',
+        pending:
+          'Solicitud enviada. Avísale a esa persona que revise su correo: el enlace vale hasta el {date}.',
+        otherEmail: 'Enviar a otro correo',
+        denied: 'La solicitud no fue autorizada. Puedes pedirla de nuevo a partir del {date}.',
+        invalidEmail: 'Revisa el correo.',
+        voiceRequired: 'Responde si quieres participar.',
+        limit: 'Demasiadas solicitudes ahora. Inténtalo de nuevo más tarde.',
+        error: 'No se pudo enviar ahora. Inténtalo de nuevo en un momento.',
+        alreadyGranted: 'Quien es responsable de ti ya autorizó. Lo que se permitió ya vale aquí.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4736,7 +4819,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: "{client}'s privacy policy",
         clientFallback: 'this site',
         consent:
-          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
+          'I agree that {client}, through Galaxie Sports and Didit (which runs the check), may process my biometric data (selfie, liveness check and, if needed, a match with my ID) only to confirm whether I am 18 or older. I know this data may be processed outside my country, that I can stop at any time before finishing and, afterwards, ask {client} to withdraw my consent.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -4753,6 +4836,30 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verify with ID only',
         notInCountry:
           'Age verification is not available in your country. To confirm your age, use the site’s own process.',
+      },
+      guardianRequest: {
+        title: 'Ask your parent or guardian for permission',
+        notice: 'To take part, the law requires permission from your parent or guardian.',
+        noticeEmail: "We'll email them. They'll see what you want to do here, without your name.",
+        noticeKeep:
+          'We keep your age range, the answers and a code made from the email address. Never the address itself or your date of birth.',
+        noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
+        noticeCancel: 'If you change your mind, ask your parent or guardian to cancel it with the same link.',
+        emailLabel: "Your parent or guardian's email",
+        voiceQuestion: 'Do you want to take part?',
+        voiceYes: 'Yes, I do',
+        voiceUnsure: "I'm not sure yet",
+        voiceHint: 'Your answer goes along with the request.',
+        send: 'Send the request',
+        sending: 'Sending…',
+        pending: 'Request sent. Let them know to check their email: the link works until {date}.',
+        otherEmail: 'Send to another email',
+        denied: 'The request was not approved. You can ask again from {date}.',
+        invalidEmail: 'Check the email address.',
+        voiceRequired: 'Tell us whether you want to take part.',
+        limit: 'Too many requests right now. Try again later.',
+        error: "Couldn't send right now. Try again in a moment.",
+        alreadyGranted: 'Your parent or guardian has already said yes. What they allowed already works here.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
@@ -5599,7 +5706,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'politique de confidentialité de {client}',
         clientFallback: 'ce site',
         consent:
-          'J’autorise l’utilisation de mon image (égoportrait, preuve de vie et, au besoin, comparaison avec ma pièce d’identité) seulement pour confirmer mon âge.',
+          'J’accepte que {client}, par l’intermédiaire de Galaxie Sports et de Didit (qui fait la vérification), traite mes données biométriques (égoportrait, détection du vivant et, au besoin, la comparaison avec ma pièce d’identité) seulement pour confirmer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de ma province ou de mon pays, que je peux arrêter en tout temps avant la fin et, ensuite, demander à {client} de retirer mon consentement.',
         start: 'Vérifier mon âge',
         starting: 'Ouverture de la vérification…',
         pending: 'Vérification en cours. Cela prend quelques secondes.',
@@ -5617,6 +5724,33 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Vérifier avec une pièce d’identité',
         notInCountry:
           'La vérification de l’âge n’est pas offerte dans votre pays. Pour confirmer votre âge, utilisez la démarche du site.',
+      },
+      guardianRequest: {
+        title: 'Demande l’autorisation de ton parent ou tuteur',
+        notice: 'Pour que tu participes, la loi demande l’autorisation de ton parent ou tuteur.',
+        noticeEmail:
+          'Nous allons lui envoyer un courriel qui explique ce que tu veux faire ici, sans ton nom.',
+        noticeKeep:
+          'Nous gardons ta tranche d’âge, les réponses et un code créé à partir du courriel. Jamais l’adresse elle-même ni ta date de naissance.',
+        noticeLimits:
+          'Avant tes 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni faire d’achats.',
+        noticeCancel: 'Si tu changes d’idée, demande à ton parent ou tuteur d’annuler avec le même lien.',
+        emailLabel: 'Adresse courriel de ton parent ou tuteur',
+        voiceQuestion: 'Veux-tu participer?',
+        voiceYes: 'Oui, je veux',
+        voiceUnsure: 'Je ne sais pas encore',
+        voiceHint: 'Ta réponse accompagne la demande.',
+        send: 'Envoyer la demande',
+        sending: 'Envoi en cours…',
+        pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
+        otherEmail: 'Envoyer à une autre adresse courriel',
+        denied: 'La demande n’a pas été autorisée. Tu pourras refaire une demande à partir du {date}.',
+        invalidEmail: 'Vérifie l’adresse courriel.',
+        voiceRequired: 'Dis-nous si tu veux participer.',
+        limit: 'Trop de demandes en ce moment. Réessaie plus tard.',
+        error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
+        alreadyGranted:
+          'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
       },
     },
     forbidden:
@@ -7527,7 +7661,7 @@ export type FanAgeStatus = (typeof FAN_AGE_STATUSES)[number];
 export const FAN_STATUS_EVENT = 'galaxie:fan-status';
 
 /** Versão do texto de consentimento biométrico (`texts.fan.ageCheck`); sobe quando o texto muda (#1109). */
-export const AGE_CHECK_CONSENT_VERSION = 'v2';
+export const AGE_CHECK_CONSENT_VERSION = 'v3';
 
 /** `GET /v1/fans/me/age-verification` e `POST` (o que o widget usa, #1109). */
 export interface GsAgeVerification {

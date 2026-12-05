@@ -15,8 +15,10 @@ import {
   ageCheckStateOf,
   FanGate,
   GalaxieWidgetProvider,
+  guardianRequestStateOf,
   useFanSession,
 } from './core/react.js';
+import { LiveChat } from './widgets/live-chat.js';
 
 afterEach(() => {
   cleanup();
@@ -453,6 +455,10 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(await screen.findByText(/este site usa a Galaxie Sports/)).toBeTruthy();
       const go = screen.getByRole('button', { name: 'Verificar idade' }) as HTMLButtonElement;
       expect(go.disabled).toBe(true);
+      // consentimento com o nome de quem trata, sem o marcador cru
+      const consentText = screen.getByRole('checkbox').closest('label')!.textContent!;
+      expect(consentText).toContain('dados biométricos');
+      expect(consentText).not.toContain('{client}');
       fireEvent.click(screen.getByRole('checkbox'));
       expect(go.disabled).toBe(false);
       fireEvent.click(go);
@@ -460,7 +466,7 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(posts).toHaveLength(1);
       expect(posts[0]).toMatchObject({
         returnUrl: 'https://site.exemplo/jogo',
-        consent: { textVersion: 'v2' },
+        consent: { textVersion: 'v3' },
       });
       expect(Date.parse((posts[0] as { consent: { givenAt: string } }).consent.givenAt)).not.toBeNaN();
     } finally {
@@ -751,5 +757,268 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
     expect(await screen.findByRole('button', { name: 'Enviar mensagem' })).toBeTruthy();
+  });
+});
+
+describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', () => {
+  const Chat = () => (
+    <FanGate need="read">
+      <p>Sala do jogo</p>
+    </FanGate>
+  );
+  const req = (status: 'pending' | 'granted' | 'denied' | 'expired', extra: object = {}) => ({
+    request_id: '00000000-0000-4000-8000-000000000009',
+    status,
+    expires_at: '2099-01-10T12:00:00.000Z',
+    decided_at: null,
+    created_at: '2099-01-03T12:00:00.000Z',
+    ...extra,
+  });
+
+  /** Adolescente sem a autorização; `consent` responde o GET/POST do pedido. */
+  function teenApi(consent: (init?: RequestInit) => Response) {
+    const posts: unknown[] = [];
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/v1/fans/me'))
+        return new Response(
+          JSON.stringify({
+            data: {
+              profile_id: 'p1',
+              nickname: 'Tricolor_77',
+              avatar_url: null,
+              age_band: '13_17',
+              country: 'BR',
+              locale: 'pt-BR',
+              capabilities: [],
+              age_status: 'needs_guardian',
+            },
+          }),
+          { status: 200 },
+        );
+      if (u.endsWith('/v1/fans/me/guardian-consent')) {
+        if (init?.method === 'POST') posts.push(JSON.parse(String(init.body)));
+        return consent(init);
+      }
+      return new Response('{}', { status: 404 });
+    });
+    return { fetchImpl, posts };
+  }
+
+  it('sem a prop: só o aviso padrão, sem formulário nem chamada ao pedido', async () => {
+    const { fetchImpl } = teenApi(() => new Response(JSON.stringify({ data: null }), { status: 200 }));
+    setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('Sala do jogo')).toBeNull());
+    expect(screen.queryByLabelText('E-mail de quem é responsável por você')).toBeNull();
+    expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith('/guardian-consent'))).toBe(false);
+  });
+
+  it('com a prop: aviso curto, e-mail e pedido enviado mostram até quando o link vale', async () => {
+    let sent = false;
+    const { fetchImpl, posts } = teenApi((init) => {
+      if (init?.method === 'POST') sent = true;
+      return init?.method === 'POST'
+        ? new Response(JSON.stringify({ data: req('pending') }), { status: 201 })
+        : new Response(JSON.stringify({ data: sent ? req('pending') : null }), { status: 200 });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    const email = await screen.findByLabelText('E-mail de quem é responsável por você');
+    expect(screen.getByText(/Nunca o e-mail em si nem a sua data de nascimento/)).toBeTruthy();
+    expect(screen.getByText(/não vai poder escrever texto livre/)).toBeTruthy();
+    fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByText(/Pedido enviado.*o link vale até 10 de janeiro de 2099/)).toBeTruthy();
+    expect(posts).toEqual([{ guardianEmail: 'mae@exemplo.com' }]);
+  });
+
+  it('a ficha do país pede a voz do menor: pergunta "você quer participar?" e manda junto', async () => {
+    let calls = 0;
+    const { fetchImpl, posts } = teenApi((init) => {
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ data: calls > 1 ? req('pending') : null }), { status: 200 });
+      calls += 1;
+      return calls === 1
+        ? new Response(
+            JSON.stringify({ code: 'INVALID_PARAMS', errors: [{ path: 'minorVoice', message: 'x' }] }),
+            { status: 400 },
+          )
+        : new Response(JSON.stringify({ data: req('pending') }), { status: 201 });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    fireEvent.change(await screen.findByLabelText('E-mail de quem é responsável por você'), {
+      target: { value: 'pai@exemplo.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByText('Você quer participar?')).toBeTruthy();
+    // sem campo de texto livre: menor não escreve
+    expect(screen.queryByRole('textbox', { name: /nota|comentário/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Sim, quero'));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
+    expect(posts[1]).toEqual({ guardianEmail: 'pai@exemplo.com', minorVoice: { wants: 'yes' } });
+  });
+
+  it('chat ao vivo: o adolescente sem autorização vê o pedido no lugar do aviso', async () => {
+    const { fetchImpl: teen } = teenApi(() => new Response(JSON.stringify({ data: null }), { status: 200 }));
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes('/v1/chat/rooms/')
+        ? new Response(
+            JSON.stringify({
+              data: {
+                room_id: 'r1',
+                fixture_id: 'f1',
+                state: 'open',
+                opens_at: '2026-11-18T18:00:00Z',
+                closes_at: '2099-11-18T21:30:00Z',
+                settings: { slow_mode_seconds: 0, strictness: 'standard', max_chars: 280 },
+                messages: [],
+                pinned: null,
+                reactions: {},
+                game_messages: [],
+              },
+            }),
+            { status: 200 },
+          )
+        : teen(url, init),
+    );
+    setup(
+      <LiveChat eventId="f1" showSponsor={false} />,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    expect(await screen.findByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+  });
+
+  it('pendente com o widget aberto: ao voltar à aba, mostra a negativa sem recarregar', async () => {
+    let decided = false;
+    const { fetchImpl } = teenApi(
+      () =>
+        new Response(
+          JSON.stringify({
+            data: decided ? req('denied', { decided_at: new Date().toISOString() }) : req('pending'),
+          }),
+          { status: 200 },
+        ),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
+    decided = true;
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText(/não foi autorizado/)).toBeTruthy();
+  });
+
+  it('autorizado com o widget aberto: relê a sessão do torcedor', async () => {
+    let decided = false;
+    const { fetchImpl } = teenApi(
+      () =>
+        new Response(JSON.stringify({ data: decided ? req('granted') : req('pending') }), { status: 200 }),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
+    const me = () => fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me')).length;
+    const before = me();
+    decided = true;
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(me()).toBeGreaterThan(before));
+  });
+
+  it('503 no envio (o e-mail não saiu): erro que dá para tentar de novo, sem sumir com o formulário', async () => {
+    const { fetchImpl } = teenApi((init) =>
+      init?.method === 'POST'
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify({ data: null }), { status: 200 }),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    const email = await screen.findByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Não deu para enviar/);
+    expect(screen.getByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+  });
+
+  it('409 com a autorização já dada: avisa e relê a sessão; 429 avisa o limite', async () => {
+    let granted = false;
+    const { fetchImpl } = teenApi((init) => {
+      if (init?.method === 'POST') {
+        if ((JSON.parse(String(init.body)) as { guardianEmail: string }).guardianEmail.startsWith('muito'))
+          return new Response('{}', { status: 429 });
+        granted = true;
+        return new Response('{}', { status: 409 });
+      }
+      return new Response(JSON.stringify({ data: granted ? req('granted') : null }), { status: 200 });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    const email = await screen.findByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(email, { target: { value: 'muito@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Muitos pedidos/);
+    const me = () => fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me')).length;
+    const before = me();
+    fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByText(/já autorizou/)).toBeTruthy();
+    await waitFor(() => expect(me()).toBeGreaterThan(before));
+  });
+
+  it('dois widgets na página: o envio num faz o outro reler, sem oferecer um segundo envio', async () => {
+    let sent = false;
+    const { fetchImpl } = teenApi((init) => {
+      if (init?.method === 'POST') {
+        sent = true;
+        return new Response(JSON.stringify({ data: req('pending') }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ data: sent ? req('pending') : null }), { status: 200 });
+    });
+    setup(
+      <>
+        <Chat />
+        <Chat />
+      </>,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('E-mail de quem é responsável por você')).toHaveLength(2),
+    );
+    const [first] = screen.getAllByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(first!, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar o pedido' })[0]!);
+    await waitFor(() => expect(screen.getAllByText(/Pedido enviado/)).toHaveLength(2));
+    expect(screen.queryByLabelText('E-mail de quem é responsável por você')).toBeNull();
+  });
+
+  it('fluxo desligado no site (503): o aviso padrão no lugar do formulário', async () => {
+    const { fetchImpl } = teenApi(() => new Response('{}', { status: 503 }));
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    await waitFor(() =>
+      expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith('/guardian-consent'))).toBe(true),
+    );
+    await waitFor(() => expect(screen.queryByText(/Carregando|Loading/)).toBeNull());
+    expect(screen.queryByLabelText('E-mail de quem é responsável por você')).toBeNull();
+  });
+
+  it('estado do último pedido: pendente valendo, negado há menos de 30 dias, ou formulário', () => {
+    const now = new Date('2099-01-05T12:00:00.000Z');
+    expect(guardianRequestStateOf(null, now)).toEqual({ step: 'form' });
+    expect(guardianRequestStateOf(req('pending'), now).step).toBe('pending');
+    expect(guardianRequestStateOf(req('pending', { expires_at: '2099-01-01T00:00:00.000Z' }), now).step).toBe(
+      'form',
+    );
+    expect(guardianRequestStateOf(req('denied', { decided_at: '2099-01-01T00:00:00.000Z' }), now)).toEqual({
+      step: 'denied',
+      until: new Date('2099-01-31T00:00:00.000Z'),
+    });
+    expect(guardianRequestStateOf(req('denied', { decided_at: '2098-11-01T00:00:00.000Z' }), now).step).toBe(
+      'form',
+    );
+    expect(guardianRequestStateOf(req('granted'), now).step).toBe('granted');
   });
 });
