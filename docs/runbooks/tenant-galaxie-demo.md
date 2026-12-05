@@ -39,8 +39,8 @@ node dist/cli/seed-galaxie.js
 
 O `COMMUNITY_APP_DOMAIN` do ambiente decide o endereço do App da Comunidade. Sem ele, o seed não cria o site.
 
-Opções: `--slug` (padrão `galaxie`), `--base AAAA-MM-DD` (padrão `2026-12-05`) e `--assets <origem>` (padrão
-`https://platform.galaxiesports.com`).
+Opções: `--slug` (padrão `galaxie`), `--base AAAA-MM-DD` (padrão `2026-12-05`) e `--assets <origem>` (padrão: o
+`SITE_URL` ou `NEXT_PUBLIC_SITE_URL` do ambiente; sem eles, passe a origem https do console).
 
 ## Idempotência e renovação
 

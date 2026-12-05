@@ -71,9 +71,9 @@ export interface SeedOptions {
   slug: string;
   /** Data de referência do conteúdo (o conteúdo fica nos 21 dias antes dela). */
   base: Date;
-  /** Origem pública das imagens (`https://platform.galaxiesports.com`). */
+  /** Origem pública das imagens: o console da demo, que serve `/demo-seed/`. */
   assetsOrigin: string;
-  /** Domínio base do App da Comunidade (`community.galaxiesports.com`); null = não cria o site. */
+  /** Domínio base do App da Comunidade (o `COMMUNITY_APP_DOMAIN`); null = não cria o site. */
   appDomain: string | null;
   log?: (msg: string) => void;
 }
