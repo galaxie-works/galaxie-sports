@@ -56,6 +56,20 @@ const wtw = async (country: string, key: string) => {
 };
 const channelsOf = async (country: string, provider: string, key: string) =>
   (await wtw(country, key)).options.find((o) => o.provider_id === provider)?.client_channels;
+/** Canal em `client_channels`, com o id e o número na operadora (#702; null quando a lista não traz). */
+const ref = (
+  index: number,
+  name: string,
+  match: string,
+  id: string | null = null,
+  number: string | null = null,
+) => ({
+  index,
+  name,
+  match,
+  operator_channel_id: id,
+  operator_channel_number: number,
+});
 
 beforeAll(async () => {
   admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
@@ -153,7 +167,7 @@ describe('PUT /v1/channel-list', () => {
     // 5.000 canais no casamento por código: folga para a máquina de CI carregada
   }, 120_000);
 
-  it('grava só os nomes e propõe o casamento do exemplo de referência', async () => {
+  it('grava os nomes e o tvg-id (sem as URLs) e propõe o casamento do exemplo de referência', async () => {
     const m3u = [
       '#EXTM3U',
       ...FIXTURE_CHANNELS.flatMap((n, i) => [
@@ -174,7 +188,13 @@ describe('PUT /v1/channel-list', () => {
       ai_status: 'not_needed',
     });
     expect(body.channels.map((c: { name: string }) => c.name)).toEqual(FIXTURE_CHANNELS);
-    expect(JSON.stringify(body)).not.toMatch(/stream\.example|tvg-id/);
+    expect(JSON.stringify(body)).not.toMatch(/stream\.example/);
+    // o tvg-id do M3U é o id do canal na operadora (#702)
+    expect(body.channels[0]).toMatchObject({
+      index: 0,
+      operator_channel_id: 'x0',
+      operator_channel_number: null,
+    });
     // o universo é o dicionário dos mercados; os direitos do jogo estão nele com o casamento esperado
     const by = new Map(
       body.matches.map((m: { country: string; provider_id: string }) => [`${m.country}:${m.provider_id}`, m]),
@@ -185,13 +205,13 @@ describe('PUT /v1/channel-list', () => {
     }
     // fora do jogo, cada canal casa com a própria emissora do país (Premiere, ViX)
     expect((by.get('BR:premiere') as { channels: { index: number }[] }).channels).toEqual([
-      { index: 8, name: 'BR: PREMIERE 4K' },
+      { index: 8, name: 'BR: PREMIERE 4K', operator_channel_id: 'x8', operator_channel_number: null },
     ]);
     expect((by.get('CO:win_sports') as { channels: { index: number }[] }).channels).toEqual([
-      { index: 9, name: 'COL: WIN SPORTS+' },
+      { index: 9, name: 'COL: WIN SPORTS+', operator_channel_id: 'x9', operator_channel_number: null },
     ]);
     const row = await getChannelList(db, tenants.main);
-    expect(row!.channels[0]).toEqual({ idx: 0, name: 'BR: |SP| GLOBO HD', group: null });
+    expect(row!.channels[0]).toEqual({ idx: 0, name: 'BR: |SP| GLOBO HD', group: null, operatorId: 'x0' });
   });
 
   it('antes da confirmação o onde assistir não muda', async () => {
@@ -205,18 +225,16 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe('confirmed');
 
-    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([
-      { index: 0, name: 'BR: |SP| GLOBO HD', match: 'exato' },
-    ]);
+    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exato', 'x0')]);
     expect(await channelsOf('AR', 'fox_sports', keys.main)).toEqual([
-      { index: 3, name: 'AR: FOX SPORTS 1 HD', match: 'exato' },
+      ref(3, 'AR: FOX SPORTS 1 HD', 'exato', 'x3'),
     ]);
     expect(await channelsOf('CL', 'chilevision', keys.main)).toEqual([
-      { index: 4, name: 'CL: CHILEVISION SPORTS', match: 'nome_divergente' },
+      ref(4, 'CL: CHILEVISION SPORTS', 'nome_divergente', 'x4'),
     ]);
     for (const country of ['CL', 'CO'])
       expect(await channelsOf(country, 'espn', keys.main)).toEqual([
-        { index: 5, name: 'ESPN 2 LATAM', match: 'feed_generico' },
+        ref(5, 'ESPN 2 LATAM', 'feed_generico', 'x5'),
       ]);
     expect(await channelsOf('BR', 'paramount_plus', keys.main)).toEqual([]);
     expect(await channelsOf('CL', 'disney_plus', keys.main)).toEqual([]);
@@ -232,8 +250,8 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     await req('PUT', '/v1/channel-list', keys.praca, { content: 'BR: |SP| GLOBO HD\nGLOBO RJ\nESPN HD' });
     await req('POST', '/v1/channel-list/confirm', keys.praca);
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
-      { index: 0, name: 'BR: |SP| GLOBO HD', match: 'exato' },
-      { index: 1, name: 'GLOBO RJ', match: 'exato' },
+      ref(0, 'BR: |SP| GLOBO HD', 'exato'),
+      ref(1, 'GLOBO RJ', 'exato'),
     ]);
   });
 
@@ -246,8 +264,26 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(changed.json()).toMatchObject({ status: 'review' });
     expect(changed.json().confirmed_matches).not.toBeNull();
     // a API segue com a versão confirmada até a próxima confirmação
-    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([
-      { index: 0, name: 'BR: |SP| GLOBO HD', match: 'exato' },
+    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exato', 'x0')]);
+  });
+
+  it('CSV com id e número: só mudar o número já volta para revisão; confirmado, vai no onde assistir (#702)', async () => {
+    const csv = (n: string) => `nome;id;numero\nBR: |SP| GLOBO HD;globo.sp;${n}\nESPN HD;espn.br;70\n`;
+    const put = await req('PUT', '/v1/channel-list', keys.praca, { content: csv('5') });
+    expect(put.json()).toMatchObject({ source: 'csv', status: 'review' });
+    await req('POST', '/v1/channel-list/confirm', keys.praca);
+    expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
+      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '5'),
+    ]);
+    // mesmos nomes, número novo: a confirmação não se mantém sozinha
+    const moved = await req('PUT', '/v1/channel-list', keys.praca, { content: csv('505') });
+    expect(moved.json()).toMatchObject({ status: 'review' });
+    expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
+      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '5'),
+    ]);
+    await req('POST', '/v1/channel-list/confirm', keys.praca);
+    expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
+      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '505'),
     ]);
   });
 });

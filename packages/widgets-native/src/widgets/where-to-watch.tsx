@@ -5,6 +5,7 @@ import {
   addonText,
   intlLocale,
   matchChannelNotice,
+  operatorChannels,
   watchLogo,
   whereToWatchByMedium,
   whereToWatchData,
@@ -34,8 +35,15 @@ export interface WatchChoice {
   /** De onde veio: TV aberta, canal pago, canal de um plano da operadora, plataforma ou outro meio. */
   group: 'free_tv' | 'pay_tv' | 'plan_channel' | 'platform' | 'other';
   medium: GsBroadcastMedium | null;
-  /** O canal na operadora do app (`channelMap[id]`), para sintonizar sem abrir navegador; null fora do mapa. */
+  /**
+   * O canal na operadora do app, para sintonizar sem abrir navegador: `channelMap[id]` ou, sem ele, o número (ou o id)
+   * do canal na lista de canais confirmada do cliente (#702); null fora dos dois.
+   */
   operatorChannel: string | null;
+  /** Id do canal na operadora, da lista de canais confirmada do cliente (`tvg-id`); null sem ele. */
+  operatorChannelId: string | null;
+  /** Número do canal na grade da operadora, da lista de canais confirmada (`tvg-chno`); null sem ele. */
+  operatorChannelNumber: string | null;
   /** Link "assistir" da emissora ou do streaming, quando há e `showWatchLinks` está ligado. */
   watchUrl: string | null;
 }
@@ -57,7 +65,7 @@ export interface WhereToWatchProps {
   onAddToCalendar?: ((event: GsEvent, ics: string) => void) | undefined;
   /**
    * Mapa de canais da operadora do app: id da emissora ou do canal na Galaxie → canal na grade dela (número, id do
-   * canal no app). Vai no `WatchChoice.operatorChannel`.
+   * canal no app). Vai no `WatchChoice.operatorChannel` e vence o canal da lista de canais confirmada do cliente.
    */
   channelMap?: Readonly<Record<string, string>> | undefined;
   /**
@@ -69,7 +77,9 @@ export interface WhereToWatchProps {
   autoFocus?: boolean | undefined;
 }
 
-type ChoiceHandler = (choice: Omit<WatchChoice, 'operatorChannel'>) => (() => void) | undefined;
+type ChoiceHandler = (
+  choice: Omit<WatchChoice, 'operatorChannel' | 'operatorChannelId' | 'operatorChannelNumber'>,
+) => (() => void) | undefined;
 
 /**
  * Onde assistir o jogo no país, com o mesmo conteúdo do web: TV aberta, canais pagos e "disponível também em" (um
@@ -118,10 +128,20 @@ export function WhereToWatch({
   const { options, to_confirm: toConfirm, message, availability } = data;
   const dark = theme.mode === 'dark';
   const logoOf = (o: { logo: string | null; logo_dark: string | null }) => watchLogo(o, dark);
+  // canal da operadora pela lista de canais confirmada do cliente (#702): id e número por emissora
+  const fromList = operatorChannels(query.data);
   const pick: ChoiceHandler = (choice) => {
     if (!onChannelPress) return undefined;
-    const operatorChannel = choice.id ? (channelMap?.[choice.id] ?? null) : null;
-    return () => onChannelPress({ ...choice, operatorChannel });
+    const listed = choice.id ? fromList.get(choice.id) : undefined;
+    const operatorChannel =
+      (choice.id ? channelMap?.[choice.id] : undefined) ?? listed?.number ?? listed?.id ?? null;
+    return () =>
+      onChannelPress({
+        ...choice,
+        operatorChannel,
+        operatorChannelId: listed?.id ?? null,
+        operatorChannelNumber: listed?.number ?? null,
+      });
   };
   const groups = availability ? whereToWatchGroups(data, availability) : null;
   const byMedium = whereToWatchByMedium(options);

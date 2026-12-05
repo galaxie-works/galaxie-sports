@@ -48,6 +48,7 @@ import {
   stripStreamUrls,
   unmatchedChannels,
   type ChannelListView,
+  type ChannelView,
   type MatchKind,
   type RightView,
 } from '@/lib/channel-list/types';
@@ -94,6 +95,11 @@ function useAction() {
       router.refresh();
     });
   return { pending, run };
+}
+
+/** Nome do canal com o número na operadora (#702), quando a lista traz: "505 · BR: GLOBO HD". */
+function channelLabel(c: ChannelView): string {
+  return c.number ? `${c.number} · ${c.name}` : c.name;
 }
 
 // ─── envio ───────────────────────────────────────────────────────────────────────────────────────
@@ -167,7 +173,7 @@ function UploadCard({ markets, replacing }: { markets: string[]; replacing: bool
               <Input
                 id="channel-list-file"
                 type="file"
-                accept=".m3u,.m3u8,.txt,text/plain,audio/x-mpegurl,application/vnd.apple.mpegurl"
+                accept=".m3u,.m3u8,.csv,.txt,text/plain,text/csv,audio/x-mpegurl,application/vnd.apple.mpegurl"
                 onChange={(e) => void onFile(e.target.files?.[0])}
               />
               {file ? (
@@ -175,6 +181,7 @@ function UploadCard({ markets, replacing }: { markets: string[]; replacing: bool
                   {fill(U.fileChosen, { name: file.name, count: file.lines })}
                 </FieldDescription>
               ) : null}
+              <FieldDescription>{U.csvHint}</FieldDescription>
             </Field>
           </TabsContent>
           <TabsContent value="paste" className="pt-3">
@@ -281,7 +288,7 @@ function CorrectDialog({ right, view }: { right: RightView; view: ChannelListVie
               {shown.map((c) => (
                 <CommandItem key={c.idx} value={String(c.idx)} onSelect={() => toggle(c.idx)}>
                   <Checkbox checked={selected.has(c.idx)} tabIndex={-1} aria-hidden />
-                  <span className="truncate">{c.name}</span>
+                  <span className="truncate">{channelLabel(c)}</span>
                   {c.group ? (
                     <span className="text-muted-foreground ml-auto truncate text-xs">{c.group}</span>
                   ) : null}
@@ -366,7 +373,7 @@ function CountryTable({ rights, view }: { rights: RightView[]; view: ChannelList
                     <div className="flex flex-wrap gap-1">
                       {r.channels.map((i) => (
                         <Badge key={i} variant="outline" className="font-mono font-normal">
-                          {view.channels[i]?.name ?? `#${i}`}
+                          {view.channels[i] ? channelLabel(view.channels[i]) : `#${i}`}
                         </Badge>
                       ))}
                     </div>
@@ -513,7 +520,7 @@ function UnmatchedCard({ view }: { view: ChannelListView }) {
               {list.slice(0, 500).map((c) => (
                 <li key={c.idx}>
                   <Badge variant="outline" className="font-mono font-normal">
-                    {c.name}
+                    {channelLabel(c)}
                   </Badge>
                 </li>
               ))}

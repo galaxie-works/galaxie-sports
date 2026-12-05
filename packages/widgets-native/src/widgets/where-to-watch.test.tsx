@@ -129,6 +129,78 @@ describe('Onde assistir em React Native', () => {
     );
   });
 
+  it('sem mapa, o canal vem da lista de canais confirmada do cliente: id e número na operadora (#702)', async () => {
+    const base = createPreviewFetch();
+    let providerId = '';
+    // a resposta sem o bloco `availability` (lista por mídia) e com o `client_channels` da 1ª opção
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const res = await base(input, init);
+      if (!String(input).includes('/where-to-watch')) return res;
+      const body = (await res.json()) as {
+        options: { provider_id?: string | null; client_channels?: unknown }[];
+        availability?: unknown;
+      };
+      const first = body.options.find((o) => o.provider_id)!;
+      providerId = first.provider_id!;
+      first.client_channels = [
+        {
+          index: 3,
+          name: 'BR: SEM ID',
+          match: 'exato',
+          operator_channel_id: null,
+          operator_channel_number: null,
+        },
+        {
+          index: 4,
+          name: 'BR: GLOBO HD',
+          match: 'exato',
+          operator_channel_id: 'globo.br',
+          operator_channel_number: '505',
+        },
+      ];
+      return new Response(JSON.stringify({ ...body, availability: null }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const onChannelPress = vi.fn();
+    const n = native(
+      <WhereToWatch eventId={PREVIEW_IDS.liveEvent} market="BR" onChannelPress={onChannelPress} />,
+      fetchImpl,
+    );
+    await waitFor(() => expect(n.queryAllByTestId('gs-watch-option').length).toBeGreaterThan(0));
+    const optionOf = (r: typeof n) =>
+      r.getAllByTestId('gs-watch-option').find((el) => el.getAttribute('role') === 'button') ??
+      r.getAllByTestId('gs-watch-option')[0]!;
+    fireEvent.click(optionOf(n));
+    expect(onChannelPress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: providerId,
+        operatorChannel: '505',
+        operatorChannelId: 'globo.br',
+        operatorChannelNumber: '505',
+      }),
+    );
+
+    // o mapa do app vence; o id e o número da lista seguem no evento
+    cleanup();
+    const mapped = vi.fn();
+    const m = native(
+      <WhereToWatch
+        eventId={PREVIEW_IDS.liveEvent}
+        market="BR"
+        channelMap={{ [providerId]: 'app:7' }}
+        onChannelPress={mapped}
+      />,
+      fetchImpl,
+    );
+    await waitFor(() => expect(m.queryAllByTestId('gs-watch-option').length).toBeGreaterThan(0));
+    fireEvent.click(optionOf(m));
+    expect(mapped).toHaveBeenCalledWith(
+      expect.objectContaining({ operatorChannel: 'app:7', operatorChannelId: 'globo.br' }),
+    );
+  });
+
   it('sem a ação do app, nada é botão (o widget não abre navegador)', async () => {
     const n = native(<WhereToWatch eventId={PREVIEW_IDS.liveEvent} market="BR" />);
     await waitFor(() => expect(n.queryByTestId('gs-group-also_on')).not.toBeNull());

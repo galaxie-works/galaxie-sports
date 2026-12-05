@@ -1472,6 +1472,18 @@ export const BROADCAST_MEDIA = [
 export type GsBroadcastMedium = (typeof BROADCAST_MEDIA)[number];
 export type GsAccessModel = 'free' | 'subscription' | 'ppv' | 'unknown';
 
+/**
+ * Canal da lista do cliente que leva a emissora (`client_channels`, só com a lista de canais confirmada), com o id e o
+ * número do canal na operadora quando a lista traz (#702).
+ */
+export interface GsClientChannelRef {
+  index: number;
+  name: string;
+  match: string;
+  operator_channel_id?: string | null | undefined;
+  operator_channel_number?: string | null | undefined;
+}
+
 export interface GsWatchOption {
   id: string;
   provider: string;
@@ -1484,6 +1496,7 @@ export interface GsWatchOption {
   watch_url: string | null;
   logo: string | null;
   logo_dark: string | null;
+  client_channels?: GsClientChannelRef[] | undefined;
 }
 
 export interface GsWatchToConfirm {
@@ -1493,6 +1506,7 @@ export interface GsWatchToConfirm {
   access_model: GsAccessModel;
   logo: string | null;
   logo_dark: string | null;
+  client_channels?: GsClientChannelRef[] | undefined;
 }
 
 /** Canal ou streaming da biblioteca de emissoras (bloco `availability`). */
@@ -9213,6 +9227,30 @@ export function whereToWatchData(
         your_operator: a.your_operator ? strip(a.your_operator) : null,
       },
     };
+  }
+  return out;
+}
+
+/** O canal na operadora do cliente (id e número na grade dele), da lista de canais confirmada (#702). */
+export interface GsOperatorChannel {
+  id: string | null;
+  number: string | null;
+}
+
+/**
+ * Canal na operadora por emissora (`provider_id`), a partir do `client_channels` da resposta: o primeiro canal da lista
+ * com id ou número (a API já põe primeiro o do mesmo feed da opção). Vazio sem a lista de canais confirmada.
+ */
+export function operatorChannels(data: GsWhereToWatch): Map<string, GsOperatorChannel> {
+  const out = new Map<string, GsOperatorChannel>();
+  for (const o of [...data.options, ...data.to_confirm]) {
+    if (!o.provider_id || out.has(o.provider_id)) continue;
+    const ref = o.client_channels?.find((c) => c.operator_channel_id || c.operator_channel_number);
+    if (ref)
+      out.set(o.provider_id, {
+        id: ref.operator_channel_id ?? null,
+        number: ref.operator_channel_number ?? null,
+      });
   }
   return out;
 }
