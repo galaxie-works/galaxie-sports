@@ -2,8 +2,9 @@
 -- lock_timeout curto do perfil `api` (3 s), uma rajada fazia o próprio COMMIT cair em 55P03 nas escritas
 -- que passam pelos gatilhos de captura (core.event, grade, contexto…). A função agora sobe o lock_timeout
 -- da transação para pelo menos 30 s (set_config local: vale até o fim da transação e não baixa um valor
--- maior nem o 0 = sem limite). Mesmo piso que o app aplica em `publishChange` (#1710). Só substitui o
--- corpo da função, com a mesma assinatura: expandir.
+-- maior nem o 0 = sem limite). Mesmo piso que o app aplica em `publishChange` (#1710). Efeito aceito: o piso vale
+-- para o resto da transação depois do gatilho, não só para o commit (não há como subir só no commit). Só substitui
+-- o corpo da função, com a mesma assinatura: expandir.
 CREATE OR REPLACE FUNCTION ops.publish_change(p_topic text, p_entity_type text, p_entity_id text, p_payload jsonb DEFAULT NULL)
 RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE

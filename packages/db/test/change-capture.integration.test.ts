@@ -326,6 +326,7 @@ describe('triggers de captura → ops.change_feed', () => {
           return row!.v as string;
         });
       expect(await after('3s')).toBe('30s');
+      expect(await after('500ms')).toBe('30s');
       expect(await after('1min')).toBe('1min');
       expect(await after('0')).toBe('0');
     } finally {
