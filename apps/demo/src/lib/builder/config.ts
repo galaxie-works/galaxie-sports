@@ -79,6 +79,7 @@ export const WIDGET_KINDS = [
   'fan_achievements',
   'fan_cards',
   'community_feed',
+  'community_play',
   'fan_campaigns',
 ] as const satisfies readonly WidgetKind[];
 
@@ -155,6 +156,7 @@ export const ENTITY_TYPES: Record<WidgetKind, readonly WidgetEntityType[]> = {
   fan_achievements: [],
   fan_cards: [],
   community_feed: ['team', 'competition', 'person'],
+  community_play: ['team', 'competition', 'person'],
   fan_campaigns: [],
 };
 
@@ -213,6 +215,7 @@ export const REQUIRED_ENTITY: Record<WidgetKind, WidgetEntityType | null> = {
   fan_achievements: null,
   fan_cards: null,
   community_feed: null,
+  community_play: null,
   fan_campaigns: null,
 };
 
@@ -612,6 +615,7 @@ export const REGISTRY_COMPONENTS: Record<WidgetKind, string> = {
   fan_achievements: 'GalaxieAchievementShelf',
   fan_cards: 'GalaxieCardAlbum',
   community_feed: 'GalaxieCommunityFeed',
+  community_play: 'GalaxieCommunityPlay',
   fan_campaigns: 'GalaxieCampaignBoard',
 };
 

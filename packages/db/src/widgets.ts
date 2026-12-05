@@ -89,6 +89,8 @@ export const WIDGET_KIND_MODULES: Record<WidgetKind, readonly ApiModule[]> = {
   fan_cards: ['core_data', 'gamification'],
   // Feed da Comunidade (#939)
   community_feed: ['core_data', 'communities'],
+  // Enquetes e trivia da Comunidade (#1936)
+  community_play: ['core_data', 'communities'],
   // Campanhas e Prêmios do torcedor (#941, #945)
   fan_campaigns: ['core_data', 'gamification'],
 };
