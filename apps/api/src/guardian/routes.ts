@@ -102,7 +102,7 @@ export interface GuardianDeps {
 }
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
-const item = (r: GuardianRequestState) => ({
+const item = <S extends GuardianRequestState['status']>(r: GuardianRequestState & { status: S }) => ({
   request_id: r.requestId,
   status: r.status,
   expires_at: r.expiresAt.toISOString(),
