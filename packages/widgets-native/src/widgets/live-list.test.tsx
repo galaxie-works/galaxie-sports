@@ -8,6 +8,8 @@ import {
   createPreviewFetch,
 } from '@galaxie/widgets';
 
+import { PUBLISHABLE_KEY_HEADER } from '@galaxie/widgets/model';
+
 import { GalaxieNativeProvider } from '../provider.js';
 import { LiveList } from './live-list.js';
 
@@ -100,5 +102,65 @@ describe('jogos do dia em React Native', () => {
       </GalaxieNativeProvider>,
     );
     await waitFor(() => expect(n.queryByTestId('gs-error-403')).not.toBeNull());
+  });
+
+  it('canais do jogo pedem include=broadcasts, como no web; só os direitos viram "a confirmar"', async () => {
+    const fetchImpl = vi.fn(preview());
+    const n = render(
+      <GalaxieNativeProvider baseUrl="https://api.exemplo.test" fetch={fetchImpl as typeof fetch}>
+        <LiveList sport="football" showChannels />
+      </GalaxieNativeProvider>,
+    );
+    await waitFor(() => expect(n.queryByText('TV Exemplo')).not.toBeNull());
+    expect(String(fetchImpl.mock.calls[0]![0])).toMatch(/include=broadcasts/);
+    const rows = [...n.container.querySelectorAll('[data-testid^="gs-channels-"]')];
+    expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual([
+      'gs-channels-confirmed',
+      'gs-channels-to_confirm',
+    ]);
+    expect(textOf(rows[1]!)).toContain('Canal a confirmar');
+    expect(textOf(rows[0]!)).not.toContain('Canal a confirmar');
+  });
+
+  it('sem a opção, a lista não pede nem mostra canais', async () => {
+    const fetchImpl = vi.fn(preview());
+    const n = render(
+      <GalaxieNativeProvider baseUrl="https://api.exemplo.test" fetch={fetchImpl as typeof fetch}>
+        <LiveList sport="football" />
+      </GalaxieNativeProvider>,
+    );
+    await waitFor(() => expect(n.queryByText('Clube Aurora')).not.toBeNull());
+    expect(String(fetchImpl.mock.calls[0]![0])).not.toMatch(/include=/);
+    expect(n.container.querySelector('[data-testid^="gs-channels-"]')).toBeNull();
+  });
+
+  it('plano sem onde assistir: a lista segue sem os canais; outra chave pede de novo', async () => {
+    const base = preview();
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const key = new Headers(init?.headers).get(PUBLISHABLE_KEY_HEADER);
+      return String(input).includes('include=broadcasts') && key === 'pk_sem_modulo'
+        ? new Response(JSON.stringify({ title: 'Plan does not include the where_to_watch module' }), {
+            status: 403,
+            headers: { 'content-type': 'application/problem+json' },
+          })
+        : base(input, init);
+    });
+    const tree = (key: string) => (
+      <GalaxieNativeProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey={key}
+        origin="https://app.exemplo.test"
+        fetch={fetchImpl as unknown as typeof fetch}
+      >
+        <LiveList sport="football" showChannels />
+      </GalaxieNativeProvider>
+    );
+    const n = render(tree('pk_sem_modulo'));
+    await waitFor(() => expect(n.queryByText('Clube Aurora')).not.toBeNull());
+    expect(fetchImpl.mock.calls).toHaveLength(2);
+    expect(n.queryByTestId('gs-error-403')).toBeNull();
+    expect(n.container.querySelector('[data-testid^="gs-channels-"]')).toBeNull();
+    n.rerender(tree('pk_com_modulo'));
+    await waitFor(() => expect(n.queryByText('TV Exemplo')).not.toBeNull());
   });
 });

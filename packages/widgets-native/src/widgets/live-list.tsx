@@ -1,4 +1,5 @@
-import { Linking, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Linking, View } from 'react-native';
 
 import {
   LIVE_LIST_FIELD_DEFAULTS,
@@ -14,6 +15,7 @@ import {
   sidesOf,
   stakeTags,
   type GsEvent,
+  type GsEventBroadcasts,
   type GsEventList,
   type GsParticipant,
   type LiveListOptions,
@@ -21,7 +23,7 @@ import {
 
 import { Focusable } from '../focus.js';
 import { useGalaxieNative } from '../provider.js';
-import { useGalaxieQuery } from '../query.js';
+import { useGalaxieQuery, type GalaxieNativeError } from '../query.js';
 import {
   Crest,
   EmptyState,
@@ -35,7 +37,7 @@ import {
 } from '../ui.js';
 
 /** As mesmas opções do `LiveList` do web (`WIDGET_OPTIONS.live_list`), mais as ações do app. */
-export interface LiveListProps extends Omit<LiveListOptions, 'eventLinkNewTab' | 'showChannels'> {
+export interface LiveListProps extends Omit<LiveListOptions, 'eventLinkNewTab'> {
   /** UUID ou slug da competição; sem ela, todas as competições do plano. */
   competitionId?: string | undefined;
   /** UUID do time: só os jogos dele. */
@@ -80,10 +82,16 @@ export function LiveList({
   showStakes = LIVE_LIST_FIELD_DEFAULTS.showStakes,
   showReferee = LIVE_LIST_FIELD_DEFAULTS.showReferee,
   showPenalties = LIVE_LIST_FIELD_DEFAULTS.showPenalties,
+  showChannels = LIVE_LIST_FIELD_DEFAULTS.showChannels,
   onEventPress,
   autoFocus = false,
 }: LiveListProps) {
-  const { texts, timeZone, locale, market, theme } = useGalaxieNative();
+  const { texts, timeZone, locale, market, theme, baseUrl, publishableKey } = useGalaxieNative();
+  // canais pedidos mas recusados pela API (plano sem o módulo, mercado fora do plano): a lista segue sem eles.
+  // A recusa vale só para a chave e o mercado em que aconteceu; trocar um dos dois pede os canais de novo (como no web).
+  const channelsKey = `${baseUrl}|${publishableKey ?? ''}|${market ?? ''}`;
+  const [refusal, setRefusal] = useState<{ key: string; error: GalaxieNativeError } | null>(null);
+  const withChannels = showChannels && refusal?.key !== channelsKey;
   const fmt = useFormatters();
   const today = isoDate(new Date(), timeZone ?? localTimeZone());
   const req = liveListRequest(
@@ -100,12 +108,26 @@ export function LiveList({
       market,
       limit,
       autoRefresh,
+      include: withChannels ? 'broadcasts' : undefined,
     },
     today,
     texts,
   );
   const link = isEventLinkTemplate(eventLink) ? eventLink : null;
   const query = useGalaxieQuery<GsEventList>(req.path, req.params, req.refreshMs);
+  // ao trocar a chave, a URL ou o mercado, o erro que o hook ainda guarda é da configuração anterior: não vale
+  // como recusa da nova (só um erro que chegar depois dela)
+  const [errorKey, setErrorKey] = useState<{ key: string; stale: GalaxieNativeError | null }>({
+    key: channelsKey,
+    stale: null,
+  });
+  if (errorKey.key !== channelsKey) setErrorKey({ key: channelsKey, stale: query.error });
+  const freshError = errorKey.key === channelsKey && query.error !== errorKey.stale ? query.error : null;
+  // ajuste no render (não em efeito): o erro da consulta com os canais não chega a aparecer
+  if (withChannels && !query.data && freshError && (freshError.status === 400 || freshError.status === 403))
+    setRefusal({ key: channelsKey, error: freshError });
+  // até a consulta sem os canais começar, o erro na mão ainda é o da recusa: mostra carregando
+  const retrying = refusal !== null && query.error === refusal.error;
   const title = (
     <T tone="strong" testID="gs-title">
       {req.title}
@@ -116,7 +138,7 @@ export function LiveList({
     return (
       <WidgetFrame kind="live_list" busy={query.loading}>
         {title}
-        {query.loading ? (
+        {query.loading || retrying ? (
           <LoadingState lines={5} />
         ) : (
           <ErrorState error={query.error} onRetry={query.retry} />
@@ -176,6 +198,9 @@ export function LiveList({
                   referee={showReferee}
                   refereeLabel={texts.referee}
                   penalties={showPenalties}
+                  channels={withChannels}
+                  channelTexts={{ label: texts.whereToWatch, toConfirm: texts.toConfirm }}
+                  dark={theme.mode === 'dark'}
                   shortNames={teamName === 'short'}
                   lang={lang}
                   onPress={press ? () => press(event) : undefined}
@@ -203,6 +228,9 @@ function EventRow({
   referee,
   refereeLabel,
   penalties,
+  channels,
+  channelTexts,
+  dark,
   shortNames,
   lang,
   onPress,
@@ -220,6 +248,10 @@ function EventRow({
   referee: boolean;
   refereeLabel: string;
   penalties: boolean;
+  /** Onde assistir na linha (`include=broadcasts`). */
+  channels: boolean;
+  channelTexts: { label: string; toConfirm: string };
+  dark: boolean;
   shortNames: boolean;
   lang: string | undefined;
   onPress: (() => void) | undefined;
@@ -269,6 +301,9 @@ function EventRow({
             {ref ? <T tone="small">{`${refereeLabel}: ${ref}`}</T> : null}
           </Row>
         ) : null}
+        {channels && event.broadcasts ? (
+          <Channels broadcasts={event.broadcasts} texts={channelTexts} dark={dark} />
+        ) : null}
         {derbyName || tags.length ? (
           <Row style={{ flexWrap: 'wrap' }}>
             {derbyName ? <Tag>{derbyName}</Tag> : null}
@@ -279,6 +314,49 @@ function EventRow({
         ) : null}
       </View>
     </Focusable>
+  );
+}
+
+/** Até quatro canais do jogo (logo ou nome); só com os direitos, o aviso de canal a confirmar. */
+function Channels({
+  broadcasts,
+  texts,
+  dark,
+}: {
+  broadcasts: GsEventBroadcasts;
+  texts: { label: string; toConfirm: string };
+  dark: boolean;
+}) {
+  const { theme } = useGalaxieNative();
+  if (broadcasts.status === 'unknown' || broadcasts.channels.length === 0) return null;
+  return (
+    <View
+      accessibilityLabel={texts.label}
+      testID={`gs-channels-${broadcasts.status}`}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.gap / 2 }}
+    >
+      {broadcasts.channels.slice(0, 4).map((c) => (
+        <ChannelLogo key={c.id} name={c.name} src={dark ? (c.logo_dark ?? c.logo) : c.logo} />
+      ))}
+      {broadcasts.status === 'to_confirm' ? <T tone="small">{texts.toConfirm}</T> : null}
+    </View>
+  );
+}
+
+/** Logo do canal; sem logo ou com o logo quebrado, o nome por extenso (iniciais dizem pouco num canal). */
+function ChannelLogo({ name, src }: { name: string; src: string | null }) {
+  const { theme } = useGalaxieNative();
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <Tag>{name}</Tag>;
+  const h = Math.round(theme.fontSize * 1.25);
+  return (
+    <Image
+      source={{ uri: src }}
+      accessibilityLabel={name}
+      resizeMode="contain"
+      style={{ height: h, width: h * 2.5 }}
+      onError={() => setBroken(true)}
+    />
   );
 }
 
