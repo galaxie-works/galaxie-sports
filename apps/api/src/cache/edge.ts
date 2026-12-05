@@ -36,9 +36,20 @@ const EDGE_EXCLUDED_PATHS: readonly RegExp[] = [
 
 /**
  * Exceção aos caminhos excluídos: o feed da sala do chat (#978) é igual para todo leitor do site e foi feito para a
- * borda, com cópia de 2 s (a rota põe a marca; aqui só se libera o caminho).
+ * borda, com cópia de 2 s (a rota põe a marca; aqui só se libera o caminho). A lista ao vivo (#1832) vai à borda só
+ * pelo micro-cache (`EDGE_LIVE_MICRO_SEC`): a regra de TTL ≥ 1 h continua sem valer para ela.
  */
-const EDGE_ALLOWED_LIVE_PATHS: readonly RegExp[] = [/^\/v1\/chat\/rooms\/[^/]+\/feed$/];
+const EDGE_ALLOWED_LIVE_PATHS: readonly RegExp[] = [
+  /^\/v1\/chat\/rooms\/[^/]+\/feed$/,
+  /^\/v1\/events\/live$/,
+];
+
+/**
+ * Micro-cache na borda da lista ao vivo (#1832, decisão do Wagner: cache curto na Cloudflare e código otimizado):
+ * a Cloudflare segura a mesma resposta por 1 s por chave e variante, e a origem recebe no máximo uma requisição
+ * por segundo de cada cópia da borda. Um gol pode aparecer até 1 s depois para quem lê pela borda.
+ */
+export const EDGE_LIVE_MICRO_SEC = 1;
 
 export interface EdgeResponse {
   method: string;
@@ -78,14 +89,27 @@ export function isEdgeEligible(res: EdgeResponse): boolean {
 /**
  * TTL da cópia na borda (s), ou `undefined` quando a resposta não vai à borda. `resourceTtl` é o TTL com que a
  * entrada foi gravada (o do load: um jogo ao vivo grava 10 s numa rota de 1 h); `remainingTtl`, o que resta dele
- * (o do `Cache-Control`). O que sai nunca passa do que resta nem de `EDGE_MAX_TTL_SEC`.
+ * (o do `Cache-Control`). O que sai nunca passa do que resta nem de `EDGE_MAX_TTL_SEC`. `microSec`: a rota quente
+ * pede uma cópia curta mesmo com TTL abaixo de 1 h (micro-cache, #1832), ainda presa às regras de `isEdgeEligible`.
  */
 export function edgeTtl(
-  res: EdgeResponse & { resourceTtl: number | undefined; remainingTtl: number },
+  res: EdgeResponse & {
+    resourceTtl: number | undefined;
+    remainingTtl: number;
+    microSec?: number | undefined;
+  },
 ): number | undefined {
+  if (res.microSec && (res.resourceTtl == null || res.resourceTtl < EDGE_MIN_RESOURCE_TTL_SEC)) {
+    // micro-cache (rota quente que pediu): só em caminho liberado; o menor entre o pedido e o que resta do TTL,
+    // nunca abaixo de 1 s
+    const path = res.url.split('?')[0] ?? '';
+    if (!EDGE_ALLOWED_LIVE_PATHS.some((re) => re.test(path)) || !isEdgeEligible(res)) return undefined;
+    const micro = Math.floor(Math.min(res.microSec, res.remainingTtl, maxEdgeTtl(res.url)));
+    return micro >= 1 ? micro : undefined;
+  }
   if (res.resourceTtl == null || res.resourceTtl < EDGE_MIN_RESOURCE_TTL_SEC) return undefined;
   if (!isEdgeEligible(res)) return undefined;
-  const ttl = Math.floor(Math.min(res.remainingTtl, EDGE_MAX_TTL_SEC));
+  const ttl = Math.floor(Math.min(res.remainingTtl, maxEdgeTtl(res.url)));
   return ttl >= 1 ? ttl : undefined;
 }
 
@@ -100,5 +124,10 @@ export function guardEdgeTtl(
   const raw = Array.isArray(res.value) ? res.value[0] : res.value;
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) return undefined;
-  return Math.min(n, EDGE_MAX_TTL_SEC);
+  return Math.min(n, maxEdgeTtl(res.url));
+}
+
+/** Teto da cópia para o caminho: a lista ao vivo nunca passa do micro-cache, ponha a rota o que pôr. */
+function maxEdgeTtl(url: string): number {
+  return /^\/v1\/events\/live$/.test(url.split('?')[0] ?? '') ? EDGE_LIVE_MICRO_SEC : EDGE_MAX_TTL_SEC;
 }

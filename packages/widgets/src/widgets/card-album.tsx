@@ -7,12 +7,15 @@ import {
   buildAlbum,
   fillText,
   gameText,
+  isCardRarity,
   stepName,
   type GsAchievementCatalogEntry,
   type GsAlbumCard,
+  type GsCardArt,
   type GsFanCard,
 } from '../core/model.js';
 import {
+  CardFrame,
   ErrorState,
   FanGate,
   LoadingState,
@@ -165,22 +168,31 @@ function CardTile({ card, onOpen }: { card: GsAlbumCard; onOpen: () => void }) {
   const stepLabel =
     card.achievement.stepped && metal ? texts.achievements.steps[metal] : texts.achievements.unique;
   const owned = card.copies > 0;
+  const art = owned ? card.art : null;
+  const frame = owned && isCardRarity(card.rarity) ? card.rarity : null;
   return (
     <button
       type="button"
       className="gs-album-card"
       data-gs-card={card.cardKey}
       data-missing={owned ? undefined : true}
+      data-art={art ? true : undefined}
+      data-frame={frame ?? undefined}
       style={{ ['--gs-ach-color' as string]: cardColor(card.step) }}
       onClick={onOpen}
       aria-label={[
         fillText(T.cardLabel, { name, step: stepLabel }),
+        frame ? T.rarities[frame] : null,
         owned ? null : T.missing,
         card.copies > 1 ? fillText(T.copies, { n: card.copies }) : null,
       ]
         .filter(Boolean)
         .join(', ')}
     >
+      {art ? (
+        <CardArtImage art={art} sizes="(min-width: 600px) 160px, 33vw" className="gs-album-art" />
+      ) : null}
+      {frame ? <CardFrame rarity={frame} /> : null}
       {card.copies > 1 ? (
         <span className="gs-album-copies" aria-hidden="true">
           {fillText(T.copies, { n: card.copies })}
@@ -222,7 +234,20 @@ function CardDetail({ card, onClose }: { card: GsAlbumCard; onClose: () => void 
           {T.close}
         </button>
       </div>
-      <p className="gs-small">{stepLabel}</p>
+      {card.copies > 0 && card.art ? (
+        isCardRarity(card.rarity) ? (
+          <div className="gs-album-detail-card" data-frame={card.rarity}>
+            <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
+            <CardFrame rarity={card.rarity} plate={false} />
+          </div>
+        ) : (
+          <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
+        )
+      ) : null}
+      <p className="gs-small">
+        {stepLabel}
+        {isCardRarity(card.rarity) ? ` · ${T.rarities[card.rarity]}` : ''}
+      </p>
       {description ? <p className="gs-small gs-muted">{description}</p> : null}
       {card.firstAt ? (
         <p className="gs-small">
@@ -235,5 +260,33 @@ function CardDetail({ card, onClose }: { card: GsAlbumCard; onClose: () => void 
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Arte da Carta (#1838): o WebP na largura que a tela pede (120, 300 ou 600 px), o PNG mestre na falta do WebP.
+ * Decorativa (`alt` vazio): o nome da Carta já está no rótulo do botão. A moldura vetor (#1822) vai por cima.
+ */
+function CardArtImage({ art, sizes, className }: { art: GsCardArt; sizes: string; className: string }) {
+  const srcSet = (
+    [
+      [art.webp_120, 120],
+      [art.webp_300, 300],
+      [art.webp_600, 600],
+    ] as const
+  )
+    .filter(([url]) => url)
+    .map(([url, w]) => `${url} ${w}w`)
+    .join(', ');
+  return (
+    <img
+      className={className}
+      src={art.webp_300 ?? art.webp_600 ?? art.png}
+      srcSet={srcSet || undefined}
+      sizes={srcSet ? sizes : undefined}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
   );
 }

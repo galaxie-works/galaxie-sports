@@ -1,6 +1,6 @@
 {
   "id": "3198f5da-a8ad-41f2-905e-07b3f0248eb0",
-  "prevId": "ccde3747-9276-45d9-a385-3d16c3790c5a",
+  "prevId": "d1a0bd15-8348-4319-9951-0675e3f28f77",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30870,6 +30870,12 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "art_asset_id": {
+          "name": "art_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30915,6 +30921,20 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_collection_card_art_asset_id_asset_id_fk": {
+          "name": "catalog_collection_card_art_asset_id_asset_id_fk",
+          "tableFrom": "catalog_collection_card",
+          "tableTo": "asset",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "art_asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -37776,6 +37796,7 @@
         "fighter",
         "broadcaster_logo",
         "car",
+        "game_card",
         "other"
       ]
     },
@@ -37785,7 +37806,8 @@
       "values": [
         "provider",
         "acervo",
-        "commons"
+        "commons",
+        "galaxie"
       ]
     },
     "core.competition_type": {

@@ -1353,6 +1353,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       expires_at: guardianRequest.expires_at,
       status: 'pending',
       granted: null,
+      estimation: null,
     },
   }),
   'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
