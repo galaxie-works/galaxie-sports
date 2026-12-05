@@ -5,6 +5,7 @@
  * tiver `cosmos.manage`) recebe na tela e por e-mail, aprova (a tela abre a compra) ou recusa. Tenant e cargo saem
  * da sessão; o pacote garante o estado (um aberto por pessoa, só aberto anda).
  */
+import { withStaffAudit } from '@/lib/client/staff';
 import {
   approveWithQuota,
   cancelCreditRequest,
@@ -89,36 +90,39 @@ async function notifyOwners(input: {
   );
 }
 
-export async function requestCosmosCredits(reason: string): Promise<CreditRequestResult> {
-  const g = await gate(false);
-  if ('error' in g) return { ok: false, error: g.error };
-  // quem já pode comprar não pede: compra
-  if (can(g.ctx, 'cosmos.manage')) return { ok: false, error: g.t.errors.canBuy };
-  if (typeof reason !== 'string') return { ok: false, error: g.t.errors.reason };
-  try {
-    const r = await createCreditRequest(builderDb(), {
-      tenantId: g.ctx.tenant.id,
-      userId: g.ctx.userId,
-      reason,
-    });
-    const recent = await listCreditRequests(builderDb(), g.ctx.tenant.id, {
-      requestedBy: g.ctx.userId,
-      since: new Date(Date.now() - EMAIL_WINDOW_MS),
-      limit: 2,
-    });
-    if (recent.length <= 1)
-      await notifyOwners({
+export const requestCosmosCredits = withStaffAudit(
+  'cosmos.credit-request.create',
+  async function requestCosmosCredits(reason: string): Promise<CreditRequestResult> {
+    const g = await gate(false);
+    if ('error' in g) return { ok: false, error: g.error };
+    // quem já pode comprar não pede: compra
+    if (can(g.ctx, 'cosmos.manage')) return { ok: false, error: g.t.errors.canBuy };
+    if (typeof reason !== 'string') return { ok: false, error: g.t.errors.reason };
+    try {
+      const r = await createCreditRequest(builderDb(), {
         tenantId: g.ctx.tenant.id,
-        tenantName: g.ctx.tenant.name,
-        requesterId: g.ctx.userId,
-        reason: r.reason,
-        locale: g.locale,
-      }).catch((err) => console.error('[cosmos] aviso do pedido de créditos não saiu', err));
-    return { ok: true };
-  } catch (err) {
-    return failure(err, g.t);
-  }
-}
+        userId: g.ctx.userId,
+        reason,
+      });
+      const recent = await listCreditRequests(builderDb(), g.ctx.tenant.id, {
+        requestedBy: g.ctx.userId,
+        since: new Date(Date.now() - EMAIL_WINDOW_MS),
+        limit: 2,
+      });
+      if (recent.length <= 1)
+        await notifyOwners({
+          tenantId: g.ctx.tenant.id,
+          tenantName: g.ctx.tenant.name,
+          requesterId: g.ctx.userId,
+          reason: r.reason,
+          locale: g.locale,
+        }).catch((err) => console.error('[cosmos] aviso do pedido de créditos não saiu', err));
+      return { ok: true };
+    } catch (err) {
+      return failure(err, g.t);
+    }
+  },
+);
 
 /** Aumento de cota pedido junto com a aprovação (#1116): sala e pontos percentuais. */
 export interface QuotaRaise {
@@ -133,50 +137,56 @@ const validRaise = (r: QuotaRaise) =>
  * Aprova ou recusa. Aprovar com `raise` também aumenta a cota da sala (#1116), em vez de só abrir a compra: aprovação e
  * aumento entram na mesma transação (se a cota não puder subir, o pedido continua aberto).
  */
-export async function decideCosmosCreditRequest(
-  requestId: string,
-  decision: 'approved' | 'declined',
-  note?: string,
-  raise?: QuotaRaise,
-): Promise<CreditRequestResult> {
-  const g = await gate(true);
-  if ('error' in g) return { ok: false, error: g.error };
-  if (!isUuid(requestId) || (decision !== 'approved' && decision !== 'declined'))
-    return { ok: false, error: g.t.errors.closed };
-  if (raise && (decision !== 'approved' || typeof raise !== 'object' || !validRaise(raise)))
-    return { ok: false, error: g.t.quotaError };
-  try {
-    if (raise)
-      await approveWithQuota(builderDb(), {
-        tenantId: g.ctx.tenant.id,
-        requestId,
-        userId: g.ctx.userId,
-        scope: raise.scope,
-        addPercent: raise.addPercent,
-        note: typeof note === 'string' ? note : null,
-      });
-    else
-      await decideCreditRequest(builderDb(), {
-        tenantId: g.ctx.tenant.id,
-        requestId,
-        decision,
-        userId: g.ctx.userId,
-        note: typeof note === 'string' ? note : null,
-      });
-    return { ok: true };
-  } catch (err) {
-    return failure(err, g.t);
-  }
-}
+export const decideCosmosCreditRequest = withStaffAudit(
+  'cosmos.credit-request.decide',
+  async function decideCosmosCreditRequest(
+    requestId: string,
+    decision: 'approved' | 'declined',
+    note?: string,
+    raise?: QuotaRaise,
+  ): Promise<CreditRequestResult> {
+    const g = await gate(true);
+    if ('error' in g) return { ok: false, error: g.error };
+    if (!isUuid(requestId) || (decision !== 'approved' && decision !== 'declined'))
+      return { ok: false, error: g.t.errors.closed };
+    if (raise && (decision !== 'approved' || typeof raise !== 'object' || !validRaise(raise)))
+      return { ok: false, error: g.t.quotaError };
+    try {
+      if (raise)
+        await approveWithQuota(builderDb(), {
+          tenantId: g.ctx.tenant.id,
+          requestId,
+          userId: g.ctx.userId,
+          scope: raise.scope,
+          addPercent: raise.addPercent,
+          note: typeof note === 'string' ? note : null,
+        });
+      else
+        await decideCreditRequest(builderDb(), {
+          tenantId: g.ctx.tenant.id,
+          requestId,
+          decision,
+          userId: g.ctx.userId,
+          note: typeof note === 'string' ? note : null,
+        });
+      return { ok: true };
+    } catch (err) {
+      return failure(err, g.t);
+    }
+  },
+);
 
-export async function cancelCosmosCreditRequest(requestId: string): Promise<CreditRequestResult> {
-  const g = await gate(false);
-  if ('error' in g) return { ok: false, error: g.error };
-  if (!isUuid(requestId)) return { ok: false, error: g.t.errors.closed };
-  try {
-    await cancelCreditRequest(builderDb(), { tenantId: g.ctx.tenant.id, requestId, userId: g.ctx.userId });
-    return { ok: true };
-  } catch (err) {
-    return failure(err, g.t);
-  }
-}
+export const cancelCosmosCreditRequest = withStaffAudit(
+  'cosmos.credit-request.cancel',
+  async function cancelCosmosCreditRequest(requestId: string): Promise<CreditRequestResult> {
+    const g = await gate(false);
+    if ('error' in g) return { ok: false, error: g.error };
+    if (!isUuid(requestId)) return { ok: false, error: g.t.errors.closed };
+    try {
+      await cancelCreditRequest(builderDb(), { tenantId: g.ctx.tenant.id, requestId, userId: g.ctx.userId });
+      return { ok: true };
+    } catch (err) {
+      return failure(err, g.t);
+    }
+  },
+);

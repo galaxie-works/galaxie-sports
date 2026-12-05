@@ -25,6 +25,7 @@ import {
   PROBLEM_STATUSES,
   fanGateMessage,
   fanTokenExpiresAt,
+  fillText,
   isFanToken,
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
@@ -514,10 +515,14 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
   );
 }
 
-/** Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão. */
+/**
+ * Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão.
+ * `unavailable`: desligada no país do torcedor (#1857); a comprovação é a do site.
+ */
 type AgeCheckState =
   | 'loading'
   | 'hidden'
+  | 'unavailable'
   | 'idle'
   | 'starting'
   | 'pending'
@@ -540,7 +545,9 @@ const AGE_CHECK_REFRESHED = new Set<string>();
 export function ageCheckStateOf(
   v: GsAgeVerification | null,
   now = Date.now(),
-): Exclude<AgeCheckState, 'loading' | 'hidden' | 'starting' | 'waiting' | 'limit' | 'error'> | 'approved' {
+):
+  | Exclude<AgeCheckState, 'loading' | 'hidden' | 'unavailable' | 'starting' | 'waiting' | 'limit' | 'error'>
+  | 'approved' {
   if (!v) return 'idle';
   if (v.status === 'approved') return 'approved';
   if (v.status === 'pending') return 'pending';
@@ -570,6 +577,10 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
   const t = texts.fan.ageCheck;
   const [state, setState] = useState<AgeCheckState>('loading');
   const [consent, setConsent] = useState(false);
+  // caminhos que a API oferece agora (#1842): `document` é o de quem recusa o rosto
+  const [methods, setMethods] = useState<readonly ('face' | 'document')[]>(['face']);
+  // quem oferece e a política de privacidade do cliente, para o aviso v2 (#1855)
+  const [client, setClient] = useState<{ name: string; privacy_url: string | null } | null>(null);
   const [polls, setPolls] = useState(0);
   // sobe a cada conferência manual: reagenda a automática (o timer anterior foi invalidado pela geração)
   const [round, setRound] = useState(0);
@@ -584,13 +595,30 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     try {
       const res = await fetchRef.current('/v1/fans/me/age-verification');
       if (!res.ok) return res.status === 403 || res.status === 404 || res.status === 503 ? 'hidden' : 'error';
-      const body = (await res.json()) as { data: GsAgeVerification | null };
+      const body = (await res.json()) as {
+        data: GsAgeVerification | null;
+        methods?: ('face' | 'document')[];
+        available_in_country?: boolean;
+        client?: { name?: unknown; privacy_url?: unknown };
+      };
+      if (body.client)
+        setClient({
+          name: typeof body.client.name === 'string' ? body.client.name : '',
+          privacy_url: typeof body.client.privacy_url === 'string' ? body.client.privacy_url : null,
+        });
+      // API antiga, sem `methods`: só o rosto
+      if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
+      // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil uma vez
+      const off = body.available_in_country === false;
+      if (off && next !== 'approved') return 'unavailable';
+      // nenhum caminho configurado no provedor: some, como o 503 no início
+      if (Array.isArray(body.methods) && body.methods.length === 0 && next !== 'approved') return 'hidden';
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
       // falta comprovar (faixa congelada, ficha que pede documento), oferece outra verificação em vez de reler sem parar
       const id = body.data!.verification_id;
-      if (AGE_CHECK_REFRESHED.has(id)) return 'idle';
+      if (AGE_CHECK_REFRESHED.has(id)) return off ? 'unavailable' : 'idle';
       AGE_CHECK_REFRESHED.add(id);
       refreshRef.current();
       // liberado, o portão troca este componente pelo recurso; senão a próxima conferência cai no `idle` acima
@@ -652,43 +680,69 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state, polls, round, load]);
 
-  const start = useCallback(async () => {
-    const loc = (globalThis as { location?: Location }).location;
-    const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
-    if (!consent || !loc) return;
-    if (!returnUrl) return setState('hidden');
-    const generation = ++generationRef.current;
-    setState('starting');
-    const settle = (next: AgeCheckState) => {
-      if (generation === generationRef.current) setState(next);
-    };
-    try {
-      const res = await fetchRef.current('/v1/fans/me/age-verification', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          returnUrl,
-          consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
-        }),
-      });
-      if (res.status === 429) return settle('limit');
-      if (res.status === 403 || res.status === 503) return settle('hidden');
-      if (!res.ok) return settle('error');
-      const body = (await res.json()) as { data: GsAgeVerification };
-      if (!body.data.url) return settle('error');
-      if (generation !== generationRef.current) return;
-      loc.assign(body.data.url);
-    } catch {
-      settle('error');
-    }
-  }, [consent]);
+  const start = useCallback(
+    async (method: 'face' | 'document' = 'face') => {
+      const loc = (globalThis as { location?: Location }).location;
+      const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
+      // o rosto pede o consentimento biométrico; o documento não usa biometria (#1842)
+      if ((method === 'face' && !consent) || !loc) return;
+      if (!returnUrl) return setState('hidden');
+      const generation = ++generationRef.current;
+      setState('starting');
+      const settle = (next: AgeCheckState) => {
+        if (generation === generationRef.current) setState(next);
+      };
+      try {
+        const res = await fetchRef.current('/v1/fans/me/age-verification', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            method === 'document'
+              ? { returnUrl, method: 'document' }
+              : {
+                  returnUrl,
+                  consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
+                },
+          ),
+        });
+        if (res.status === 429) return settle('limit');
+        if (res.status === 403) {
+          const problem = (await res.json().catch(() => null)) as { age_gate?: { reason?: string } } | null;
+          if (problem?.age_gate?.reason === 'not_in_country') return settle('unavailable');
+        }
+        // o documento deixou de estar configurado: o rosto continua valendo, então erro, não esconder (#1842)
+        if (res.status === 503 && method === 'document') return settle('error');
+        if (res.status === 403 || res.status === 503) return settle('hidden');
+        if (!res.ok) return settle('error');
+        const body = (await res.json()) as { data: GsAgeVerification };
+        if (!body.data.url) return settle('error');
+        if (generation !== generationRef.current) return;
+        loc.assign(body.data.url);
+      } catch {
+        settle('error');
+      }
+    },
+    [consent],
+  );
 
   const toIdle = () => {
     generationRef.current += 1;
     setState('idle');
   };
 
+  const clientName = client?.name.trim() || t.clientFallback;
+  // só https: o endereço vem do painel do cliente, mas o widget não abre outro esquema
+  const privacyUrl =
+    client?.privacy_url && /^https:\/\//i.test(client.privacy_url) ? client.privacy_url : null;
   if (state === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state === 'unavailable')
+    return (
+      <div className="gs-state" data-gs-age-check="unavailable" role="status">
+        <p>{t.notInCountry}</p>
+        {/* o caminho do próprio site, quando ele passou um */}
+        {fallback}
+      </div>
+    );
   if (state === 'loading') return <div className="gs-state">{texts.loading}</div>;
   const again = (
     <button type="button" className="gs-button" onClick={toIdle}>
@@ -723,19 +777,58 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       <p>
         <strong>{t.title}</strong>
       </p>
-      <p>{t.notice}</p>
-      <label>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
-        {t.consent}
-      </label>
-      <button
-        type="button"
-        className="gs-button"
-        disabled={!consent || state === 'starting'}
-        onClick={() => void start()}
-      >
-        {state === 'starting' ? t.starting : t.start}
-      </button>
+      <p>{fillText(t.notice, { client: clientName })}</p>
+      <ul>
+        <li>{t.noticeFace}</li>
+        <li>{t.noticeKeep}</li>
+        <li>
+          {t.noticeOptional}
+          {/* a frase do documento só com o caminho do documento ligado (#1842) */}
+          {methods.includes('document') ? ` ${t.noticeDocument}` : ''}
+          {/* só é verdade quando o Perfil ainda lê sem verificar: o portão pode barrar até a leitura */}
+          {fan.can('read') ? ` ${t.noticeWithout}` : ''}
+        </li>
+        {privacyUrl ? (
+          <li>
+            {t.noticeRights}{' '}
+            <a href={privacyUrl} target="_blank" rel="noopener noreferrer">
+              {fillText(t.noticePrivacyLink, { client: clientName })}
+            </a>
+          </li>
+        ) : null}
+      </ul>
+      {methods.includes('face') && (
+        <>
+          <label>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
+            {t.consent}
+          </label>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={!consent || state === 'starting'}
+            onClick={() => void start()}
+          >
+            {state === 'starting' ? t.starting : t.start}
+          </button>
+        </>
+      )}
+      {methods.includes('document') && (
+        <div data-gs-age-check-method="document">
+          <p>
+            <strong>{t.documentTitle}</strong>
+          </p>
+          <p>{t.documentNotice}</p>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={state === 'starting'}
+            onClick={() => void start('document')}
+          >
+            {t.documentStart}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

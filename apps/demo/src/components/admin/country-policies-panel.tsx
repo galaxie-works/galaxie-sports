@@ -358,6 +358,8 @@ const EMPTY: CountryPolicy = {
   prizeCampaign: { maxValue: null, excludedRegions: [], legalClassificationRequired: true },
   punishmentNoticeRequired: false,
   laws: [],
+  // ficha nova começa sem a verificação da Galaxie (#1857): ligar é decisão de quem cria o país
+  galaxieAgeVerification: false,
   ...structuredClone(STRICT_AGE_RULES),
   ...structuredClone(STRICT_LEGAL_RULES),
 };
@@ -611,6 +613,13 @@ function PolicyDialog({
               p.hearMinor,
               (v) => set({ hearMinor: v }),
               F.hearMinorHint,
+            )}
+            {switchField(
+              'policy-galaxie-age-verification',
+              F.galaxieAgeVerification,
+              p.galaxieAgeVerification,
+              (v) => set({ galaxieAgeVerification: v }),
+              F.galaxieAgeVerificationHint,
             )}
             {nullableNumberField(
               'policy-renewal',

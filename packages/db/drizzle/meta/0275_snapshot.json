@@ -1,6 +1,6 @@
 {
-  "id": "ef42130e-ce42-4ad2-8d41-0f3e10dad388",
-  "prevId": "8c0a11da-7b13-4eb0-bad7-5986d10399ee",
+  "id": "c2331bb4-0d4a-4b99-8675-745f3b49c385",
+  "prevId": "d1a0bd15-8348-4319-9951-0675e3f28f77",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16053,6 +16053,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "privacy_url": {
+          "name": "privacy_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "trial_ends_at": {
           "name": "trial_ends_at",
           "type": "timestamp with time zone",
@@ -21330,6 +21336,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "workflow": {
+          "name": "workflow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'adaptive'"
+        },
         "result_band": {
           "name": "result_band",
           "type": "text",
@@ -21546,6 +21559,10 @@
         "age_verification_path": {
           "name": "age_verification_path",
           "value": "path is null or path in ('estimate', 'document')"
+        },
+        "age_verification_workflow": {
+          "name": "age_verification_workflow",
+          "value": "workflow in ('adaptive', 'document')"
         },
         "age_verification_result_band": {
           "name": "age_verification_result_band",
@@ -23043,6 +23060,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "profile_age_proof_idx": {
+          "name": "profile_age_proof_idx",
+          "columns": [
+            {
+              "expression": "age_proof_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"fan\".\"profile\".\"age_proof_requested_at\" is not null and \"fan\".\"profile\".\"deleted_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

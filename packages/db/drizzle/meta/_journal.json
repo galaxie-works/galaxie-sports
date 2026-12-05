@@ -1286,12 +1286,33 @@
     {
       "idx": 183,
       "version": "7",
+      "when": 1796425333904,
+      "tag": "0267_idade_indice_comprovacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1796425384991,
+      "tag": "0268_idade_verificacao_documento",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1796425396742,
+      "tag": "0269_idade_politica_privacidade",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
       "when": 1796427014437,
       "tag": "0270_game_arte_cartas",
       "breakpoints": true
     },
     {
-      "idx": 184,
+      "idx": 187,
       "version": "7",
       "when": 1796433684853,
       "tag": "0275_game_origem_inativa",

@@ -24,6 +24,12 @@ const METRICS: Record<
   age_verification: ['age_checks_estimate', 'age_checks_document'],
 };
 
+/** Nomes dos países no idioma da tela, em lista ("Canadá e Estados Unidos"). */
+function countryList(codes: string[], locale: Locale): string {
+  const names = new Intl.DisplayNames([locale], { type: 'region' });
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(codes.map((c) => names.of(c) ?? c));
+}
+
 /**
  * Módulos de engajamento do tenant (#1018): faixa contratada e uso do mês, para o cliente e para a Galaxie (que vê
  * o mesmo painel escolhendo o tenant). Sem preço: o cliente vê faixa e uso. Some quando nenhum está contratado.
@@ -85,6 +91,11 @@ export function EngageModules({
                     <span className="text-muted-foreground tabular-nums">{num.format(l.value)}</span>
                   </div>
                 ))}
+                {m.unavailableIn?.length ? (
+                  <p className="text-muted-foreground text-sm">
+                    {fill(e.ageVerificationUnavailable, { countries: countryList(m.unavailableIn, locale) })}
+                  </p>
+                ) : null}
                 <dl className="grid grid-cols-2 gap-2 text-sm">
                   {METRICS[m.module].map((metric) => (
                     <div key={metric} className="flex flex-col gap-0.5">
