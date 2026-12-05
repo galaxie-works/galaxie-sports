@@ -1160,6 +1160,28 @@ describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#
     await waitFor(() => expect(document.activeElement).toBe(link));
   });
 
+  it('voltar logo depois do erro (antes dos efeitos da confirmação) ainda devolve o foco ao link (#1973)', async () => {
+    // a resposta do erro chega fora do evento: o DOM da confirmação aparece antes de os efeitos dela rodarem, e o
+    // clique em "voltar" nesse intervalo não pode perder o pedido de devolver o foco
+    let answer: (r: Response) => void = () => undefined;
+    const fetchImpl = grantedTeen(() => new Response('{}', { status: 500 }));
+    const answered = fetchImpl.getMockImplementation()!;
+    fetchImpl.mockImplementation((url, init) =>
+      init?.method === 'DELETE'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : answered(url, init),
+    );
+    setup(<Write />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    await openConfirm();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    answer(new Response('{}', { status: 500 }));
+    // espera o alerta sem act(): o clique cai antes dos efeitos passivos da confirmação
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy(), { interval: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    const link = await screen.findByRole('button', { name: /Cancelar a autorização/ });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+
   it('nada a cancelar (404): o link some, sem dizer que cancelou', async () => {
     const fetchImpl = grantedTeen(() => new Response('{}', { status: 404 }));
     setup(<Write />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
