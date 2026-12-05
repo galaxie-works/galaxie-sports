@@ -51,8 +51,28 @@ export async function shot(page: Page, name: string, options: { mask?: Locator[]
   await page.waitForLoadState('networkidle');
   // string: o tsconfig do pacote não tem os tipos do DOM
   await page.evaluate('document.fonts.ready.then(() => true)');
-  await expect(page).toHaveScreenshot(`${name}.png`, {
-    fullPage: options.fullPage ?? true,
-    mask: [...volatile(page), ...(options.mask ?? [])],
+  const mask = [...volatile(page), ...(options.mask ?? [])];
+  await paintMask(page, mask);
+  await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: options.fullPage ?? true, mask });
+}
+
+/**
+ * Pinta de magenta, no próprio DOM, o que a máscara cobre. A `mask` do Playwright não cobre o que fica abaixo da
+ * primeira tela na captura de página inteira do desktop (a data do teste em Planos, por exemplo, e qualquer texto de
+ * chave mais abaixo). Pintar o elemento cobre a página toda; a `mask` continua por cima, com a mesma cor.
+ */
+async function paintMask(page: Page, mask: Locator[]): Promise<void> {
+  await page.addStyleTag({
+    content:
+      '[data-gs-mask],[data-gs-mask] *{color:transparent!important;background:#ff00ff!important;' +
+      'border-color:transparent!important;box-shadow:none!important}[data-gs-mask] img,[data-gs-mask] svg{visibility:hidden!important}',
   });
+  for (const locator of mask) {
+    // string: o tsconfig do pacote não tem os tipos do DOM
+    await locator.evaluateAll((els) =>
+      els.forEach((el) =>
+        (el as { setAttribute(n: string, v: string): void }).setAttribute('data-gs-mask', ''),
+      ),
+    );
+  }
 }
