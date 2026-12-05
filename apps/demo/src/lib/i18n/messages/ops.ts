@@ -721,6 +721,11 @@ export default defineMessages(
           description:
             'Aplica os prazos do ciclo de vida (trial vencido, inadimplência, suspensão e guarda) e reconfere os domínios comprovados. Não apaga nada.',
         },
+        'usage-alerts': {
+          label: 'Avisos de uso do mês',
+          description:
+            'Avisa os Donos e o Financeiro quando uma faixa contratada chega a 80%, a 100% ou passa dela. Nunca desliga nada.',
+        },
         'fixture-people': {
           label: 'Jogadores por partida',
           description:
@@ -1153,6 +1158,11 @@ export default defineMessages(
           label: 'Ciclo de vida dos clientes',
           description:
             'Trial vencido, inadimplência e suspensão dos clientes, e a reconferência diária dos domínios comprovados. Não apaga nada.',
+        },
+        'billing.usage_alerts': {
+          label: 'Avisos de uso',
+          description:
+            'Avisos de 80%, 100% e excedente das faixas do mês. Nunca desliga nada.',
         },
       },
       title: 'Tarefas',
@@ -3036,6 +3046,11 @@ export default defineMessages(
             description:
               'Applies the lifecycle deadlines (expired trial, past due, suspension and retention) and re-checks verified domains. Deletes nothing.',
           },
+          'usage-alerts': {
+            label: 'Monthly usage alerts',
+            description:
+              'Tells Owners and Billing when a contracted tier reaches 80%, 100% or goes past it. Never turns anything off.',
+          },
           'fixture-people': {
             label: 'Players per match',
             description: 'Records who played and who coached each older match, so person profiles load fast.',
@@ -3463,6 +3478,11 @@ export default defineMessages(
             label: 'Client lifecycle',
             description:
               'Expired trials, overdue payments and suspension of clients, plus the daily recheck of verified domains. Deletes nothing.',
+          },
+          'billing.usage_alerts': {
+            label: 'Usage alerts',
+            description:
+              '80%, 100% and overage alerts for the tiers of the month. Never turns anything off.',
           },
         },
         title: 'Tasks',
@@ -5368,6 +5388,11 @@ export default defineMessages(
             description:
               'Aplica los plazos del ciclo de vida (prueba vencida, mora, suspensión y retención) y vuelve a comprobar los dominios verificados. No borra nada.',
           },
+          'usage-alerts': {
+            label: 'Avisos de uso del mes',
+            description:
+              'Avisa a los Dueños y a Finanzas cuando una franja contratada llega al 80%, al 100% o la supera. Nunca apaga nada.',
+          },
           'fixture-people': {
             label: 'Jugadores por partido',
             description:
@@ -5800,6 +5825,11 @@ export default defineMessages(
             label: 'Ciclo de vida de los clientes',
             description:
               'Trials vencidos, morosidad y suspensión de los clientes, y la reverificación diaria de los dominios verificados. No borra nada.',
+          },
+          'billing.usage_alerts': {
+            label: 'Avisos de uso',
+            description:
+              'Avisos de 80%, 100% y excedente de las franjas del mes. Nunca apaga nada.',
           },
         },
         title: 'Tareas',

@@ -163,6 +163,17 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     task: { type: 'tenant.lifecycle' },
   },
   {
+    name: 'usage-alerts',
+    description:
+      'Avisos de uso do mês contra a faixa (#1138): 80%, 100% e excedente de cada faixa, uma vez por faixa e por mês, aos Donos e ao Financeiro da organização. Avisa, nunca desliga; a cobrança do excedente é do fechamento do mês',
+    cron: '35 * * * *',
+    script: 'dist/cli/usage-alerts.js',
+    args: [],
+    timeoutMs: 10 * MINUTE,
+    // QUEUE_MODE=enqueue: o horário só enfileira a tarefa; o worker executa
+    task: { type: 'billing.usage_alerts' },
+  },
+  {
     name: 'fixture-people',
     description:
       'Preenche quem jogou e quem dirigiu cada partida (football_fixture.player_pids/coach_pids) nas linhas anteriores ao trigger, em lotes com pausa; sem linha nula, só confere e sai',

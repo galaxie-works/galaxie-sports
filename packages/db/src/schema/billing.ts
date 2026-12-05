@@ -452,6 +452,10 @@ export const TENANT_NOTIFICATION_KINDS = [
   'module_trial_ending',
   'suspended',
   'cancelled',
+  // uso do mês contra a faixa (#1138): 80%, 100% e acima; `ref` = `<YYYY-MM>:<faixa>`
+  'usage_warn',
+  'usage_full',
+  'usage_over',
 ] as const;
 export type TenantNotificationKind = (typeof TENANT_NOTIFICATION_KINDS)[number];
 

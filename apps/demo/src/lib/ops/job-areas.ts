@@ -43,6 +43,7 @@ const AREA_OF: Readonly<Record<string, JobArea>> = {
   'change-feed-prune': 'maintenance',
   'data-retention': 'maintenance',
   'tenant-lifecycle': 'maintenance',
+  'usage-alerts': 'maintenance',
   'quota-status': 'maintenance',
   'data-quality': 'maintenance',
 };

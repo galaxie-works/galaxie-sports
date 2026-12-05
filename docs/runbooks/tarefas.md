@@ -83,6 +83,7 @@ Os `params` continuam com os nomes de antes.
 | `example.echo` | Exemplo e teste da fila (`pausaMs` faz cada lote demorar, para exercitar a drenagem) | Um lote por repetição | Quantos lotes | Não |
 | `tenant.verify_domain` | Confere o TXT `_galaxie-verify.<host>` de um domínio da marca (`billing.domain`) e grava `verified_at` quando o valor bate; sempre grava `last_checked_at` e `last_error`. Comprovado, põe `https://<host>` (e `https://www.<host>`) nas origens das chaves publicáveis `live` da marca que ainda não as têm | Uma consulta, sem lotes; o painel do cliente enfileira uma por domínio (`dedupe_key` = id) e o `tenant.lifecycle` reenfileira os comprovados há mais de 24 h | Sem prévia | Não |
 | `tenant.lifecycle` | Relógio da máquina de estados do tenant ([runbook](ciclo-de-vida-do-tenant.md)): trial vencido → `trial_expired`; `trial_expired`, `past_due` e `suspended` passam dos prazos de `runtime_setting`; reconferência diária dos domínios comprovados. Não apaga nada | Uma passada por todos os tenants do relógio; o scheduler enfileira uma por dia (`SCHEDULE_TENANT_LIFECYCLE`) | Sem prévia | Não |
+| `billing.usage_alerts` | Avisos de uso do mês contra a faixa (#1138): 80%, 100% e excedente de cada faixa contratada, um de cada por faixa e por mês, aos Donos e ao Financeiro, registrados em `billing.tenant_notification` antes do envio. Avisa, nunca desliga; o excedente é cobrado no fechamento do mês. O scheduler a enfileira de hora em hora (`SCHEDULE_USAGE_ALERTS`; desligada no NAS). |
 
 Parâmetros (`gs tarefa tipos` mostra todos, com o padrão):
 
@@ -95,6 +96,7 @@ Parâmetros (`gs tarefa tipos` mostra todos, com o padrão):
 | `backfill.standings` | `dias` (padrão 4), `temporadas` (lista JSON de ids), `lote` |
 | `tenant.verify_domain` | `domainId` (id em `billing.domain`) |
 | `tenant.lifecycle` | `now` (opcional, ISO 8601: instante de referência, só para ensaio) |
+| `billing.usage_alerts` | `now` (opcional, ISO 8601: instante de referência, só para ensaio) |
 
 Exemplos (no contêiner, troque `pnpm --filter @galaxie/ingestor gs` por `node dist/cli/gs.js`):
 

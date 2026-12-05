@@ -39,6 +39,7 @@
     "cosmos:upkeep": "node --env-file-if-exists=../../.env dist/cli/cosmos-upkeep.js",
     "data:retention": "node --env-file-if-exists=../../.env dist/cli/data-retention.js",
     "tenant:lifecycle": "node --env-file-if-exists=../../.env dist/cli/tenant-lifecycle.js",
+    "usage:alerts": "node --env-file-if-exists=../../.env dist/cli/usage-alerts.js",
     "raw:compactar-historico": "node --env-file-if-exists=../../.env dist/cli/raw-history.js",
     "fixture-people": "node --env-file-if-exists=../../.env dist/cli/fixture-people.js",
     "venues-by-name": "node --env-file-if-exists=../../.env dist/cli/venues-by-name.js",

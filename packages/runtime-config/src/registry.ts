@@ -163,6 +163,8 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDef[] = [
   { name: 'data-retention', service: 'ingestor', cron: '20 3 * * *', runNow: true },
   // relógio da máquina de estados do tenant (F3): transições por prazo e reconferência diária dos domínios comprovados
   { name: 'tenant-lifecycle', service: 'ingestor', cron: '15 4 * * *', runNow: true },
+  // avisos de uso do mês contra a faixa (F6, #1138): 80%, 100% e excedente; avisa, nunca desliga
+  { name: 'usage-alerts', service: 'ingestor', cron: '35 * * * *', runNow: true },
   { name: 'fixture-people', service: 'ingestor', cron: '25 4 * * *', runNow: true },
   { name: 'quota-status', service: 'ingestor', cron: '5 * * * *', runNow: true },
   { name: 'data-quality', service: 'ingestor', cron: '40 4 * * *', runNow: true },

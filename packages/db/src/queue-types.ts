@@ -253,6 +253,26 @@ export const TENANT_LIFECYCLE = defineTaskType({
   maxAttempts: 3,
 });
 
+/**
+ * Avisos de uso do mês contra a faixa (plataforma comercial F6, #1138): de hora em hora (o scheduler enfileira), manda
+ * o aviso de 80%, 100% e excedente de cada faixa, um de cada por faixa e por mês, registrado em
+ * `billing.tenant_notification` antes do envio. Avisa, nunca desliga. Sem prévia: só manda e-mail.
+ */
+export const BILLING_USAGE_ALERTS = defineTaskType({
+  type: 'billing.usage_alerts',
+  descricao:
+    'Avisos de uso do mês: 80%, 100% e excedente de cada faixa contratada, aos Donos e ao Financeiro. Avisa, nunca desliga.',
+  params: z.object({
+    now: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Instante de referência (ISO 8601); padrão: agora. Só para ensaio.'),
+  }),
+  previa: false,
+  destrutiva: false,
+  maxAttempts: 3,
+});
+
 export type TaskRegistry = readonly TaskTypeDef[];
 
 /** Todos os tipos conhecidos. */
@@ -265,6 +285,7 @@ export const TASK_TYPES: TaskRegistry = [
   BACKFILL_TABELAS,
   TENANT_VERIFY_DOMAIN,
   TENANT_LIFECYCLE,
+  BILLING_USAGE_ALERTS,
 ] as unknown as TaskRegistry;
 
 /**

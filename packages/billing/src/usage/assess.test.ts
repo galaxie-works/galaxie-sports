@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadCatalog, tierUsage } from '../catalog/catalog.js';
-import { assessUsage, levelOf, usageAlerts } from './assess.js';
+import { assessUsage, dueUsageAlerts, levelOf, usageAlerts, type UsageCheck } from './assess.js';
 
 const catalog = loadCatalog();
 const usage = tierUsage(catalog);
@@ -63,5 +63,43 @@ describe('assessUsage (F6, #1138)', () => {
       'where_to_watch.markets': { module: 'where_to_watch', metric: 'active_markets' },
       'live_intelligence.enriched_games': { module: 'live_intelligence', metric: 'enriched_games' },
     });
+  });
+});
+
+describe('dueUsageAlerts (#1138)', () => {
+  const c = (key: string, used: number, limit: number | null): UsageCheck => ({
+    key,
+    used,
+    limit,
+    level: levelOf(used, limit),
+    overage: limit === null ? 0 : Math.max(0, used - limit),
+  });
+
+  it('um aviso por nível até o atual; só o atual sai por e-mail', () => {
+    const due = dueUsageAlerts(
+      [
+        c('capacity.viewsPerMonth', 10, 100),
+        c('where_to_watch.markets', 4, 5),
+        c('live_chat.peak_connections', 6000, 5000),
+      ],
+      '2026-12',
+    );
+    expect(due.map((d) => [d.kind, d.ref, d.send])).toEqual([
+      ['usage_warn', '2026-12:where_to_watch.markets', true],
+      ['usage_warn', '2026-12:live_chat.peak_connections', false],
+      ['usage_full', '2026-12:live_chat.peak_connections', false],
+      ['usage_over', '2026-12:live_chat.peak_connections', true],
+    ]);
+  });
+
+  it('faixa cheia avisa 100%; sem teto nunca avisa', () => {
+    const due = dueUsageAlerts(
+      [c('where_to_watch.markets', 5, 5), c('capacity.peakConcurrent', 10 ** 6, null)],
+      '2026-12',
+    );
+    expect(due.map((d) => [d.kind, d.send])).toEqual([
+      ['usage_warn', false],
+      ['usage_full', true],
+    ]);
   });
 });
