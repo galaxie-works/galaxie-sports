@@ -75,7 +75,8 @@ export function channelListDto(row: TenantChannelList, format: (d: Date) => stri
   return {
     status: row.status,
     ai_status: row.aiStatus,
-    source: row.source,
+    // o CSV sai como `text` na API (o enum da resposta não cresce; #702)
+    source: row.source === 'csv' ? 'text' : row.source,
     default_country: row.defaultCountry,
     markets: row.markets,
     processed_at: format(row.processedAt),

@@ -136,7 +136,8 @@ export const ChannelList = z
     ai_status: z.enum(['not_needed', 'pending', 'done', 'failed']).meta({
       description: 'AI only checks the leftovers of the code-based matching; `pending` = not checked yet.',
     }),
-    source: z.enum(['m3u', 'csv', 'text']),
+    // um CSV aparece como `text` (o enum da resposta não cresce: o contrato /v1 é só aditivo)
+    source: z.enum(['m3u', 'text']).meta({ description: '`m3u` or `text` (pasted names or CSV).' }),
     default_country: z.string().nullable(),
     markets: z.array(z.string()).meta({ description: 'Rights countries considered.' }),
     processed_at: z.string(),

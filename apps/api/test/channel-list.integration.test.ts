@@ -274,7 +274,7 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
   it('CSV com id e número: só mudar o número já volta para revisão; confirmado, vai no onde assistir (#702)', async () => {
     const csv = (n: string) => `nome;id;numero\nBR: |SP| GLOBO HD;globo.sp;${n}\nESPN HD;espn.br;70\n`;
     const put = await req('PUT', '/v1/channel-list', keys.praca, { content: csv('5') });
-    expect(put.json()).toMatchObject({ source: 'csv', status: 'review' });
+    expect(put.json()).toMatchObject({ source: 'text', status: 'review' });
     await req('POST', '/v1/channel-list/confirm', keys.praca);
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
       ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '5'),
