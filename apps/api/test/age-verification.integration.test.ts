@@ -3,7 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GUARDIAN_TEXT_VERSION, canonicalJson } from '@galaxie/engage';
+import {
+  GUARDIAN_LINK_TTL_MS,
+  GUARDIAN_STALE_PURGE_MS,
+  GUARDIAN_TEXT_VERSION,
+  canonicalJson,
+} from '@galaxie/engage';
 import {
   closeDb,
   createDb,
@@ -21,6 +26,7 @@ import { buildServer } from '../src/server.js';
 import { DiditClient } from '../src/age-verification/didit.js';
 import { meterPending, sweepAgeVerifications } from '../src/age-verification/service.js';
 import { diditClientOf } from '../src/age-verification/routes.js';
+import { expireGuardianRequests, purgeStaleGuardianRequests } from '../src/guardian/service.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -142,7 +148,11 @@ afterAll(async () => {
   await pg.end();
 });
 
-async function tenantKey(slug: string, modules: string[]): Promise<{ id: string; key: string }> {
+async function tenantKey(
+  slug: string,
+  modules: string[],
+  privacyUrl: string | null = 'https://clube.exemplo/privacidade',
+): Promise<{ id: string; key: string }> {
   const res = await app.inject({
     method: 'POST',
     url: '/internal/admin/tenants',
@@ -151,6 +161,9 @@ async function tenantKey(slug: string, modules: string[]): Promise<{ id: string;
     payload: { slug, name: slug, plan: 'enterprise', modules },
   });
   expect(res.statusCode).toBe(201);
+  // a verificação e o fluxo do responsável só ligam com a política de privacidade do cliente (#1113)
+  if (privacyUrl)
+    await sql`update api.tenant set privacy_url = ${privacyUrl} where id = ${res.json().tenant.id}`;
   return { id: res.json().tenant.id, key: res.json().key.key };
 }
 
@@ -402,19 +415,24 @@ describe('verificação de idade da Galaxie (#1109)', () => {
   });
 
   it('só documento (#1842): sem consentimento do rosto, workflow próprio, vale como documento', async () => {
-    const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification']);
+    const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification'], null);
     const fan = await fanToken(t.key);
+    // sem a política de privacidade do cliente (#1113): nenhum caminho, e o início não abre nem cobra
     expect((await latest(fan.token)).json()).toEqual({
-      methods: ['face', 'document'],
+      methods: [],
       available_in_country: true,
       // aviso v2 (#1855): quem oferece; sem a política gravada, null
       client: { name: 'idade-doc', privacy_url: null },
       data: null,
     });
+    const before = didit.sessions.size;
+    const blocked = await start(fan.token, { returnUrl: 'https://cliente.test/volta', method: 'document' });
+    expect(blocked.statusCode).toBe(503);
+    expect(didit.sessions.size).toBe(before);
     await sql`update api.tenant set privacy_url = 'https://idade-doc.test/privacidade' where id = ${t.id}`;
-    expect((await latest(fan.token)).json().client).toEqual({
-      name: 'idade-doc',
-      privacy_url: 'https://idade-doc.test/privacidade',
+    expect((await latest(fan.token)).json()).toMatchObject({
+      methods: ['face', 'document'],
+      client: { name: 'idade-doc', privacy_url: 'https://idade-doc.test/privacidade' },
     });
     // o caminho do rosto continua pedindo o consentimento biométrico
     expect(
@@ -470,7 +488,7 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       expect((await latest(fan.token)).json()).toEqual({
         methods: [],
         available_in_country: false,
-        client: { name: 'idade-llc', privacy_url: null },
+        client: { name: 'idade-llc', privacy_url: 'https://clube.exemplo/privacidade' },
         data: null,
       });
       for (const payload of [
@@ -740,11 +758,50 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       face_matches: null,
     };
     await webhook(row!.provider_session_id);
-    expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+    // #1751: a página sabe que a última foi recusada e quantas tentativas sobram
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'required',
+      estimation: { last: 'declined', attempts_left: 2 },
+    });
     expect((await grant(fan.secret)).statusCode).toBe(409);
     expect((await verify(fan.secret)).statusCode).toBe(201);
     expect((await verify(fan.secret)).statusCode).toBe(201);
-    expect((await verify(fan.secret)).statusCode).toBe(429);
+    // sem tentativa sobrando, mas a última ainda sem decisão: a página continua esperando
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'required',
+      estimation: { last: 'pending', attempts_left: 0 },
+    });
+    // o limite por pedido não zera: 409, sem Retry-After de um dia
+    const over = await verify(fan.secret);
+    expect(over.statusCode).toBe(409);
+    expect(over.headers['retry-after']).toBeUndefined();
+    const [last] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId}
+      order by created_at desc, id desc limit 1`;
+    didit.sessions.get(last!.provider_session_id)!.decision = {
+      status: 'Declined',
+      liveness_checks: [{ status: 'Approved', age_estimation: 15 }],
+      face_matches: null,
+    };
+    await webhook(last!.provider_session_id);
+    // a segunda ainda está sem decisão: vale mais que a recusa da terceira (o webhook ainda pode aprovar)
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'required',
+      estimation: { last: 'pending', attempts_left: 0 },
+    });
+    const [second] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId} and status = 'pending'`;
+    didit.sessions.get(second!.provider_session_id)!.decision = {
+      status: 'Declined',
+      liveness_checks: [{ status: 'Approved', age_estimation: 15 }],
+      face_matches: null,
+    };
+    await webhook(second!.provider_session_id);
+    // todas recusadas e sem tentativa: só resta não autorizar
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'unavailable',
+      estimation: { last: 'declined', attempts_left: 0 },
+    });
   });
 
   it('aprovada depois da recusa do responsável, ou com menos de 18 estimados, não marca o pedido', async () => {
@@ -792,7 +849,7 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
         verification: 'unavailable',
         verification_methods: [],
-        privacy_url: null,
+        privacy_url: 'https://clube.exemplo/privacidade',
       });
       const res = await verify(fan.secret);
       expect(res.statusCode).toBe(403);
@@ -803,6 +860,45 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
     }
     // religada (ficha sem o campo, Ltda): volta a pedir a estimativa
     expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+  });
+
+  it('cliente tirou a política de privacidade com o link aberto: negar vale, estimar e autorizar não (#1113)', async () => {
+    const t = await tenantKey('guardiao-br-sem-politica', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    await sql`update api.tenant set privacy_url = null where id = ${t.id}`;
+    const before = didit.sessions.size;
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'unavailable',
+      verification_methods: [],
+      privacy_url: null,
+    });
+    expect((await verify(fan.secret)).statusCode).toBe(503);
+    expect((await grant(fan.secret)).statusCode).toBe(503);
+    expect(didit.sessions.size).toBe(before);
+    const denied = await pagePost('decide', {
+      token: fan.secret,
+      decision: 'deny',
+      textVersion: GUARDIAN_TEXT_VERSION,
+    });
+    expect(denied.json().data.decision).toBe('denied');
+  });
+
+  it('expurgo de 30 dias espera a estimativa ser apagada na Didit e medida (#1113)', async () => {
+    const t = await tenantKey('guardiao-br-expurgo', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const vencido = new Date(Date.now() + GUARDIAN_LINK_TTL_MS + 1_000);
+    await expireGuardianRequests(db, vencido);
+    const depois = new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000);
+    const requests = async () =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${fan.profileId}`)[0]!
+        .n;
+    // a sessão no provedor ainda não foi apagada: o pedido (e a estimativa) ficam
+    await purgeStaleGuardianRequests(db, depois);
+    expect(await requests()).toBe(1);
+    await sql`update fan.age_verification set purged_at = now() where profile_id = ${fan.profileId}`;
+    await purgeStaleGuardianRequests(db, depois);
+    expect(await requests()).toBe(0);
   });
 
   it('cliente sem o módulo: só negar', async () => {

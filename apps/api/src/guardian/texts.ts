@@ -30,7 +30,7 @@ interface Texts {
 
 const TEXTS: Record<GuardianLocale, Texts> = {
   'pt-BR': {
-    subject: (c) => `Pedido de autorização para um menor usar ${c}`,
+    subject: (c) => `${c}: um adolescente pede a sua autorização`,
     intro: (c) =>
       `Um adolescente informou este e-mail como o do responsável legal dele e pediu autorização para participar dos recursos de torcida de ${c}.`,
     why: 'Pela lei do país, menores de certa idade só podem participar com a autorização de quem é responsável por eles.',
@@ -39,7 +39,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     expires: (d) =>
       `Você tem ${d} dias para decidir. Se autorizar, guarde este e-mail: o mesmo link serve para revogar a autorização quando quiser.`,
     ignore:
-      'Se você não é o responsável legal ou não reconhece o pedido, ignore este e-mail: nada será autorizado e este endereço não fica guardado.',
+      'Se você não é o responsável legal ou não reconhece o pedido, ignore este e-mail: nada será autorizado. O pedido e um código feito a partir deste endereço são apagados 30 dias depois de o link vencer.',
     features: {
       read: 'ler e reagir',
       predict: 'dar palpites',
@@ -48,7 +48,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     },
   },
   es: {
-    subject: (c) => `Solicitud de autorización para que un menor use ${c}`,
+    subject: (c) => `${c}: un adolescente pide su autorización`,
     intro: (c) =>
       `Un adolescente indicó este correo como el de su representante legal y pidió autorización para participar en las funciones para hinchas de ${c}.`,
     why: 'Según la ley del país, los menores de cierta edad solo pueden participar con la autorización de quien es responsable de ellos.',
@@ -57,7 +57,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     expires: (d) =>
       `Tiene ${d} días para decidir. Si autoriza, guarde este correo: el mismo enlace sirve para revocar la autorización cuando quiera.`,
     ignore:
-      'Si usted no es el representante legal o no reconoce la solicitud, ignore este correo: no se autoriza nada y esta dirección no queda guardada.',
+      'Si usted no es el representante legal o no reconoce la solicitud, ignore este correo: no se autoriza nada. La solicitud y un código hecho a partir de esta dirección se borran 30 días después de que venza el enlace.',
     features: {
       read: 'leer y reaccionar',
       predict: 'hacer pronósticos',
@@ -66,7 +66,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     },
   },
   en: {
-    subject: (c) => `Permission request for a minor to use ${c}`,
+    subject: (c) => `${c}: a teen is asking for your permission`,
     intro: (c) =>
       `A teenager entered this email as their parent or legal guardian's and asked for permission to join the fan features of ${c}.`,
     why: 'Under the law of their country, minors below a certain age can only take part with permission from a parent or legal guardian.',
@@ -75,7 +75,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     expires: (d) =>
       `You have ${d} days to decide. If you give permission, keep this email: the same link lets you withdraw it at any time.`,
     ignore:
-      "If you are not the teen's parent or legal guardian, or don't recognize this request, ignore this email: nothing is authorized and this address is not stored.",
+      "If you are not the teen's parent or legal guardian, or don't recognize this request, ignore this email: nothing is authorized. The request and a code derived from this address are deleted 30 days after the link expires.",
     features: {
       read: 'read and react',
       predict: 'make predictions',

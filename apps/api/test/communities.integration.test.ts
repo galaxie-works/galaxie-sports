@@ -32,6 +32,7 @@ import {
   type Database,
 } from '@galaxie/db';
 import { sql } from 'drizzle-orm';
+import { addEntry, ensureWallet, getWallet, type TaskDeps } from '@galaxie/cosmos';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { loadCatalog, moduleLimitDefs } from '@galaxie/billing';
@@ -70,6 +71,26 @@ let db: Database;
 let redis: Redis;
 let app: FastifyInstance;
 const photoChecks: PostPhotoCheckInput[] = [];
+/** Resposta do modelo de mentira das perguntas sugeridas pela Cosmos (#956) e os pedidos que ele recebeu. */
+let triviaAnswer = '{}';
+const triviaAsks: string[] = [];
+const triviaClient: NonNullable<TaskDeps['client']> = {
+  provider: 'fake',
+  async complete(req) {
+    triviaAsks.push(req.messages.map((m) => JSON.stringify(m.content)).join('\n'));
+    return {
+      text: triviaAnswer,
+      usage: { inputTokens: 800, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 300 },
+      final: true,
+      finishReason: 'stop',
+      provider: 'fake',
+      model: req.model,
+    };
+  },
+  stream() {
+    throw new Error('não usado');
+  },
+};
 
 beforeAll(async () => {
   pg = postgres(adminUrl, { max: 1, onnotice: () => {} });
@@ -89,6 +110,7 @@ beforeAll(async () => {
     communityPhotoCheck: async (_db, input) => {
       photoChecks.push(input);
     },
+    triviaCosmos: { env: { COSMOS_ANTHROPIC_API_KEY: 'k' }, client: triviaClient },
     admin: { keyHashes: [hashAdminKey(ADMIN_KEY)], ipAllowlist: ['10.0.0.0/8'], plans: loadPlans() },
   });
   await app.ready();
@@ -1398,6 +1420,104 @@ describe('Trivia (#960)', () => {
     ).json().data;
     await secret(t.key, 'PATCH', `/v1/trivia/${dropped.id}`, { closed: true });
     expect((await get(member.token, `/v1/trivia/${dropped.id}`)).statusCode).toBe(404);
+  });
+
+  it('a Cosmos sugere perguntas da Âncora como rascunho, cobra na cota da Comunidade e recusa o que não confere (#956)', async () => {
+    const { t, c } = await setup('trivia-cosmos');
+    const [x] = await db.execute<{ id: string; sport: string; competition_id: string; season_id: string }>(
+      sql`select e.sport, e.competition_id, e.season_id, ep.participant_id as id
+            from core.event e join core.event_participant ep on ep.event_id = e.id and ep.side = 'home'
+           where e.competition_id = ${c.anchorId}::uuid limit 1`,
+    );
+    const [y] = await db.execute<{ id: string }>(
+      sql`select ep.participant_id as id from core.event e
+            join core.event_participant ep on ep.event_id = e.id and ep.side = 'away'
+           where e.competition_id = ${c.anchorId}::uuid limit 1`,
+    );
+    // sem jogo encerrado, o campeonato ainda tem nome e tipo: dá para perguntar; o jogo de ontem entra nos fatos
+    const [done] = await db.execute<{ id: string }>(
+      sql`insert into core.event (sport, competition_id, season_id, starts_at, ends_at_expected, status, score)
+          values (${x!.sport}, ${x!.competition_id}, ${x!.season_id}, now() - interval '1 day',
+                  now() - interval '22 hours', 'finished', '{"home":2,"away":1}'::jsonb) returning id`,
+    );
+    await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+      values (${done!.id}, ${x!.id}, 'home'), (${done!.id}, ${y!.id}, 'away')`);
+
+    const url = `/v1/communities/${c.id}/trivia/suggestions`;
+    // sem saldo: nada é chamado
+    await ensureWallet(db, t.id);
+    const asksBefore = triviaAsks.length;
+    const broke = await secret(t.key, 'POST', url, { count: 2 });
+    expect(broke.statusCode).toBe(409);
+    expect(broke.json().errors[0].message).toBe('insufficient_credits');
+    expect(triviaAsks.length).toBe(asksBefore);
+
+    await addEntry(db, {
+      tenantId: t.id,
+      kind: 'purchase',
+      credits: 1000,
+      idempotencyKey: `k-${randomUUID()}`,
+    });
+    triviaAnswer = JSON.stringify({
+      questions: [
+        {
+          question: 'Quem venceu o último jogo entre Time X e Time Y?',
+          options: ['Time X', 'Time Y', 'Ninguém'],
+          correct_index: 0,
+          explanation: 'O Time X venceu por 2 a 1.',
+        },
+        // resposta certa inventada: sai do lote
+        { question: 'Quem é o técnico do Time X?', options: ['Fulano', 'Beltrano'], correct_index: 0 },
+      ],
+    });
+    const res = await secret(t.key, 'POST', url, { count: 2, locale: 'pt-BR' });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.rejected).toBe(1);
+    expect(body.credits).toBeGreaterThan(0);
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({
+      scope: 'community',
+      community_id: c.id,
+      source: 'cosmos',
+      status: 'draft',
+      open: false,
+      options: ['Time X', 'Time Y', 'Ninguém'],
+      correct_index: 0,
+    });
+    // os fatos que foram ao modelo: a Âncora e o jogo encerrado com o placar
+    const asked = triviaAsks[triviaAsks.length - 1]!;
+    expect(asked).toContain(`liga-trivia-cosmos`);
+    expect(asked).toContain('Time Y');
+    const [charge] = await db.execute<{ scope: string; function_name: string; credits: number }>(
+      sql`select scope, function_name, credits from cosmos.ledger
+           where tenant_id = ${t.id}::uuid and kind = 'usage' order by created_at desc limit 1`,
+    );
+    expect(charge).toMatchObject({ scope: `community:${c.id}`, function_name: 'trivia.suggest' });
+    expect((await getWallet(db, t.id))!.available).toBe(1000 - body.credits);
+
+    // o rascunho não aparece para o torcedor até a equipe aprovar
+    const member = await fan(t.key);
+    await post(member.token, `/v1/communities/${c.id}/join`);
+    expect((await get(member.token, `/v1/communities/${c.id}/trivia`)).json().data).toHaveLength(0);
+    expect(
+      (await secret(t.key, 'PATCH', `/v1/trivia/${body.data[0].id}`, { published: true })).json().data.status,
+    ).toBe('published');
+    expect((await get(member.token, `/v1/communities/${c.id}/trivia`)).json().data).toHaveLength(1);
+
+    // nada que se confira: não cobra
+    triviaAnswer = JSON.stringify({
+      questions: [{ question: 'Qual o mascote?', options: ['Porco', 'Urubu'], correct_index: 0 }],
+    });
+    const none = await secret(t.key, 'POST', url, {});
+    expect(none.statusCode).toBe(409);
+    expect(none.json().errors[0].message).toBe('no_suggestion');
+    expect((await getWallet(db, t.id))!.available).toBe(1000 - body.credits);
+
+    // Comunidade de outro cliente não existe para esta chave; mais de 5 perguntas é pedido inválido
+    const other = await setup('trivia-cosmos-2');
+    expect((await secret(other.t.key, 'POST', url, {})).statusCode).toBe(404);
+    expect((await secret(t.key, 'POST', url, { count: 9 })).statusCode).toBe(400);
   });
 
   it('relâmpago da Sala do Jogo exige o Chat ao vivo; texto com aposta e certa fora das opções são recusados', async () => {

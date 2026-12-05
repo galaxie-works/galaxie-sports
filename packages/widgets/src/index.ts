@@ -169,6 +169,7 @@ export {
   widgetOptionsFor,
   optionProps,
   parseChannelNames,
+  parseOptionUrl,
   parseWidgetOptions,
   publicWidgetOptions,
   type LookupSource,

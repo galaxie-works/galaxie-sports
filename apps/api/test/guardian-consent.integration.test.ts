@@ -3,13 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GUARDIAN_LINK_TTL_MS, GUARDIAN_TEXT_VERSION } from '@galaxie/engage';
+import { GUARDIAN_LINK_TTL_MS, GUARDIAN_STALE_PURGE_MS, GUARDIAN_TEXT_VERSION } from '@galaxie/engage';
 import { closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import type { GuardianMail } from '../src/guardian/mailer.js';
-import { expireGuardianRequests } from '../src/guardian/service.js';
+import { expireGuardianRequests, purgeStaleGuardianRequests } from '../src/guardian/service.js';
 import { buildServer } from '../src/server.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -88,6 +88,7 @@ afterAll(async () => {
 async function tenantKey(
   slug: string,
   modules: string[] = ['core_data', 'live_chat'],
+  privacyUrl: string | null = 'https://clube.exemplo/privacidade',
 ): Promise<{ id: string; key: string }> {
   const res = await app.inject({
     method: 'POST',
@@ -97,6 +98,9 @@ async function tenantKey(
     payload: { slug, name: `Clube ${slug}`, plan: 'enterprise', modules },
   });
   expect(res.statusCode).toBe(201);
+  // a verificação e o fluxo do responsável só ligam com a política de privacidade do cliente (#1113)
+  if (privacyUrl)
+    await sql`update api.tenant set privacy_url = ${privacyUrl} where id = ${res.json().tenant.id}`;
   return { id: res.json().tenant.id, key: res.json().key.key };
 }
 
@@ -464,6 +468,61 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     }
   });
 
+  it('pedido ignorado some 30 dias depois de vencer, com o código do e-mail; o negado fica (#1113)', async () => {
+    const t = await tenantKey('guardiao-expurgo');
+    const ignored = await fanToken(t.key);
+    await ask(ignored.token);
+    const refused = await fanToken(t.key);
+    await ask(refused.token, { guardianEmail: 'avo@exemplo.com.br' });
+    expect(
+      (
+        await decide({
+          token: linkSecret(outbox.at(-1)),
+          decision: 'deny',
+          textVersion: GUARDIAN_TEXT_VERSION,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const vencido = new Date(Date.now() + GUARDIAN_LINK_TTL_MS + 1_000);
+    await expireGuardianRequests(db, vencido);
+    const count = async (profileId: string) =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${profileId}`)[0]!.n;
+    // ainda dentro dos 30 dias: fica
+    await purgeStaleGuardianRequests(db, new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS - 60_000));
+    expect(await count(ignored.profileId)).toBe(1);
+    // passou: o ignorado some, o negado fica (vai na prova)
+    expect(
+      await purgeStaleGuardianRequests(db, new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000)),
+    ).toBeGreaterThanOrEqual(1);
+    expect(await count(ignored.profileId)).toBe(0);
+    expect(await count(refused.profileId)).toBe(1);
+  });
+
+  it('varredura atrasada: o prazo de 30 dias conta do vencimento do link, não da marcação (#1113)', async () => {
+    const t = await tenantKey('guardiao-expurgo-atrasado');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    const [row] = await sql`select expires_at from fan.guardian_request where profile_id = ${fan.profileId}`;
+    const venceu = new Date(row!.expires_at as Date);
+    // a API ficou parada 20 dias: a varredura só marca o vencido bem depois
+    await expireGuardianRequests(db, new Date(venceu.getTime() + 20 * 86_400_000));
+    const count = async () =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${fan.profileId}`)[0]!
+        .n;
+    await purgeStaleGuardianRequests(db, new Date(venceu.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000));
+    expect(await count()).toBe(0);
+  });
+
+  it('sem a política de privacidade do cliente, o pedido não sai (#1113)', async () => {
+    const t = await tenantKey('guardiao-sem-politica', ['core_data', 'live_chat'], null);
+    const fan = await fanToken(t.key);
+    const sent = outbox.length;
+    expect((await ask(fan.token)).statusCode).toBe(503);
+    expect(outbox.length).toBe(sent);
+    await sql`update api.tenant set privacy_url = 'https://clube.exemplo/privacidade' where id = ${t.id}`;
+    expect((await ask(fan.token)).statusCode).toBe(201);
+  });
+
   it('limites contra abuso: por Perfil e por contato', async () => {
     const t = await tenantKey('guardiao-limite');
     const a = await fanToken(t.key);
@@ -506,7 +565,7 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     const br = await fanToken(t.key, { country: 'BR', locale: 'pt-BR', ageBand: '14_15' });
     expect((await ask(br.token, { guardianEmail: 'mae@exemplo.com.br' })).statusCode).toBe(201);
     const mail = outbox.at(-1)!;
-    expect(mail.subject).toContain('Pedido de autorização');
+    expect(mail.subject).toContain('um adolescente pede a sua autorização');
     const secret = linkSecret(mail);
     expect((await view(secret)).json().data).toMatchObject({
       method: 'estimated',

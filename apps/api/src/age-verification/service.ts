@@ -18,6 +18,7 @@ import {
   fanAgeVerification,
   fanGuardianRequest,
   fanProfile,
+  type AgeVerificationStatus,
   type AgeVerificationWorkflow,
   type Database,
   type FanAgeAssurance,
@@ -181,6 +182,29 @@ export async function startGuardianVerification(
     });
     return { id, url: session.url, expiresAt: session.expiresAt };
   });
+}
+
+/**
+ * Como vai a estimativa do responsável num pedido (#1751): quantas sessões abriu e como terminou a última. A página
+ * mostra o botão só com tentativa sobrando, e espera a decisão enquanto alguma está `pending` ou em `review` (essa vem
+ * como `last` mesmo que haja uma tentativa mais nova já decidida).
+ */
+export async function guardianVerificationAttempts(
+  db: Database,
+  tenantId: string,
+  requestId: string,
+): Promise<{ used: number; last: AgeVerificationStatus | null }> {
+  const rows = await db
+    .select({ status: fanAgeVerification.status })
+    .from(fanAgeVerification)
+    .where(
+      and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.guardianRequestId, requestId)),
+    )
+    .orderBy(desc(fanAgeVerification.createdAt), desc(fanAgeVerification.id));
+  // uma decisão ainda a caminho (sessão antiga em `pending` ou `review`) vale mais que uma recusa mais nova: o webhook
+  // ainda pode aprovar, e a página não deve dizer que acabou
+  const open = rows.find((r) => r.status === 'pending' || r.status === 'review');
+  return { used: rows.length, last: (open ?? rows[0])?.status ?? null };
 }
 
 /** Última verificação do Perfil (null sem nenhuma). */

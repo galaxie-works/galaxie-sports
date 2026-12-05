@@ -102,6 +102,7 @@ import {
   CommunityTriviaAnswerResult,
   CommunityTriviaList,
   CommunityTriviaResponse,
+  CommunityTriviaSuggestResult,
 } from './community-trivia.js';
 import { list, page } from './common.js';
 import {
@@ -1352,6 +1353,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       expires_at: guardianRequest.expires_at,
       status: 'pending',
       granted: null,
+      estimation: null,
     },
   }),
   'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
@@ -1694,7 +1696,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         competitions: 76,
         events: 2413,
         has_data: true,
-        mirror: '/mirror/football',
+        mirror: null,
       },
     ],
     countries: [{ code: 'BR', name: 'Brazil', flag: `${ASSETS}/flags/br.svg`, confederation: conmebol }],
@@ -3741,6 +3743,25 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'POST /v1/comments/{commentId}/hide': moderated,
   'POST /v1/communities/{communityId}/members/{profileId}/mute': moderated,
   'POST /v1/trivia': ex(CommunityTriviaResponse, { data: triviaStaff }),
+  'POST /v1/communities/{communityId}/trivia/suggestions': ex(CommunityTriviaSuggestResult, {
+    data: [
+      {
+        ...triviaStaff,
+        id: '01a160b0-6c2d-7e3f-8a40-000000000004',
+        question: 'In which stadium does Palmeiras play its home games?',
+        options: ['Allianz Parque', 'Morumbis', 'Neo Química Arena'],
+        source: 'cosmos',
+        status: 'draft',
+        open: false,
+        closes_at: null,
+        total_answers: 0,
+        correct_answers: 0,
+        explanation: 'Allianz Parque, in São Paulo, is the home ground of Palmeiras.',
+      },
+    ],
+    rejected: 1,
+    credits: 5.312,
+  }),
   'GET /v1/trivia': ex(CommunityTriviaList, {
     data: [
       triviaStaff,

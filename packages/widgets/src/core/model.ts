@@ -5589,6 +5589,56 @@ export function localTimeZone(): string | undefined {
   }
 }
 
+/** Formatadores de data, hora e número no idioma do widget (o web e o React Native usam os mesmos). */
+export function createFormatters(
+  locale: WidgetLocale,
+  market?: string | undefined,
+  timeZone?: string | undefined,
+) {
+  const intl = intlLocale(locale, market);
+  const tz = timeZone ?? localTimeZone();
+  const time = new Intl.DateTimeFormat(intl, { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  const dateTime = new Intl.DateTimeFormat(intl, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: tz,
+  });
+  const date = new Intl.DateTimeFormat(intl, {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    timeZone: tz,
+  });
+  const dayMonth = new Intl.DateTimeFormat(intl, {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: tz,
+  });
+  const safe = (f: Intl.DateTimeFormat) => (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : f.format(d);
+  };
+  const integer = new Intl.NumberFormat(intl, { maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return {
+    intl,
+    time: safe(time),
+    dateTime: safe(dateTime),
+    date: safe(date),
+    dayMonth: safe(dayMonth),
+    /** Inteiro com o separador de milhar do idioma (1.872 / 1,872). */
+    integer: (n: number) => integer.format(n),
+    /** Uma casa decimal com a vírgula ou o ponto do idioma (7,2 / 7.2). */
+    decimal: (n: number) => decimal.format(n),
+  };
+}
+
+export type WidgetFormatters = ReturnType<typeof createFormatters>;
+
 /** Dia civil (AAAA-MM-DD) num fuso. */
 export function isoDate(date: Date, timeZone?: string | undefined): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -5623,6 +5673,253 @@ export function sidesOf(event: Pick<GsEvent, 'participants'>): {
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   return { home, away };
+}
+
+/** Lances que o placar mostra como gol (o gol anulado pelo VAR fica de fora pelo `disallowed`). */
+export const MATCH_GOAL_KINDS: ReadonlySet<string> = new Set(['goal', 'own_goal', 'penalty_goal']);
+/** Lances que o placar mostra como cartão vermelho. */
+export const MATCH_RED_KINDS: ReadonlySet<string> = new Set(['red_card', 'second_yellow']);
+const MATCH_STAT_CODES = ['possession_pct', 'shots_total', 'shots_on_goal'] as const;
+
+/** Lado do lance: no gol, o time que somou (gol contra conta para o adversário). */
+export function incidentSide(i: GsTimelineIncident, homeId: string | undefined): 'home' | 'away' {
+  const team = MATCH_GOAL_KINDS.has(i.kind) ? (i.scoring_team ?? i.team) : i.team;
+  if (team?.side === 'home' || team?.side === 'away') return team.side;
+  return team?.id && team.id === homeId ? 'home' : 'away';
+}
+
+/** Posse, finalizações e no alvo do placar, já com o rótulo e o "%" da posse. */
+export function matchStatLines(
+  data: GsEventStats | null,
+  homeId: string | undefined,
+  awayId: string | undefined,
+  texts: { possession: string; shots: string; onTarget: string },
+): { label: string; home: string; away: string }[] {
+  if (!data?.available || data.teams.length < 2) return [];
+  const teamOf = (id: string | undefined, side: string) =>
+    data.teams.find((t) => (id && t.team.id === id) || t.team.side === side);
+  const h = teamOf(homeId, 'home');
+  const a = teamOf(awayId, 'away');
+  if (!h || !a) return [];
+  const value = (t: (typeof data.teams)[number], code: string) => {
+    const v = t.statistics.find((s) => s.code === code)?.value;
+    return v === null || v === undefined ? null : String(v);
+  };
+  const labels: Record<(typeof MATCH_STAT_CODES)[number], string> = {
+    possession_pct: texts.possession,
+    shots_total: texts.shots,
+    shots_on_goal: texts.onTarget,
+  };
+  return MATCH_STAT_CODES.flatMap((code) => {
+    const home = value(h, code);
+    const away = value(a, code);
+    if (home === null && away === null) return [];
+    const pct = (v: string | null) =>
+      v === null ? '–' : code === 'possession_pct' && !v.endsWith('%') ? `${v}%` : v;
+    return [{ label: labels[code], home: pct(home), away: pct(away) }];
+  });
+}
+
+// ─── lista de jogos (o mesmo recorte no web e no React Native) ──────────────────────────────────
+
+/** Dia civil AAAA-MM-DD somado de `n` dias pelo calendário (sem passar por instantes: horário de verão). */
+export function addIsoDays(isoDay: string, n: number): string {
+  const [y, m, d] = isoDay.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Recorte da lista de jogos: as opções salvas e os filtros da página. */
+export interface LiveListQueryInput {
+  competitionId?: string | undefined;
+  teamId?: string | undefined;
+  sport?: string | undefined;
+  /** Dia AAAA-MM-DD; `live` = só os jogos ao vivo agora. Tem precedência sobre `day`. */
+  date?: string | undefined;
+  liveOnly?: boolean | undefined;
+  mode?: LiveListMode | undefined;
+  day?: LiveListDay | undefined;
+  order?: LiveListOrder | undefined;
+  minRelevance?: number | undefined;
+  country?: string | undefined;
+  market?: string | undefined;
+  limit?: number | undefined;
+  autoRefresh?: boolean | undefined;
+  /** `broadcasts`: onde assistir em cada jogo (#676). */
+  include?: string | undefined;
+}
+
+const LIVE_LIST_LIVE_MS = 30_000;
+const LIVE_LIST_DAY_MS = 120_000;
+const LIVE_LIST_IN_PLAY = 'starting,live,break';
+const LIVE_LIST_STATUS_BY_MODE: Partial<Record<LiveListMode, string>> = {
+  upcoming: 'scheduled,starting',
+  finished: 'finished',
+};
+
+const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
+
+/**
+ * Rota, parâmetros, título e regra de atualização da lista de jogos, a partir das opções e do dia de hoje no fuso
+ * do widget. Ao vivo com time: a rota /live corta antes de filtrar por time, então o recorte vai para /v1/events
+ * (jogos em andamento de ontem para hoje, para pegar quem virou a meia-noite).
+ */
+export function liveListRequest(input: LiveListQueryInput, today: string, texts: WidgetTexts) {
+  const mode: LiveListMode =
+    input.date === 'live' || input.liveOnly === true ? 'live' : (input.mode ?? 'all');
+  const liveOnly = mode === 'live';
+  const dayOpt = input.day ?? 'today';
+  const shift = dayOpt === 'tomorrow' ? 1 : dayOpt === 'yesterday' ? -1 : 0;
+  const day = liveOnly
+    ? undefined
+    : input.date && input.date !== 'live'
+      ? input.date
+      : addIsoDays(today, shift);
+  const liveByTeam = liveOnly && Boolean(input.teamId);
+  const max = Math.min(
+    Math.max(
+      Math.trunc(input.limit ?? LIVE_LIST_LIMIT.default) || LIVE_LIST_LIMIT.default,
+      LIVE_LIST_LIMIT.min,
+    ),
+    LIVE_LIST_LIMIT.max,
+  );
+  const byRelevance = input.order === 'relevance';
+  const { competitionId: competition, teamId: team, sport, country, market, include } = input;
+  const path = liveOnly && !liveByTeam ? '/v1/events/live' : '/v1/events';
+  const params: Record<string, string | number | undefined> = liveByTeam
+    ? {
+        competition,
+        team,
+        sport,
+        country,
+        market,
+        from: addIsoDays(today, -1),
+        to: today,
+        status: LIVE_LIST_IN_PLAY,
+        limit: LIVE_LIST_LIMIT.max,
+        include,
+      }
+    : liveOnly
+      ? { competition, sport, country, market, include }
+      : {
+          competition,
+          team,
+          sport,
+          country,
+          market,
+          date: day,
+          status: LIVE_LIST_STATUS_BY_MODE[mode],
+          order: byRelevance ? 'relevance' : undefined,
+          relevance_min: input.minRelevance || undefined,
+          limit: max,
+          include,
+        };
+  const autoRefresh = input.autoRefresh ?? true;
+  const refreshMs = (list: GsEventList): number | null =>
+    !autoRefresh
+      ? null
+      : list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
+        ? LIVE_LIST_LIVE_MS
+        : liveOnly || day === today
+          ? LIVE_LIST_DAY_MS
+          : null;
+  // rótulo de dia vizinho só quando é exatamente ontem ou amanhã; outra data tem título neutro
+  const title = liveListTitle(
+    texts,
+    mode,
+    day === undefined || day === today
+      ? 'today'
+      : day === addIsoDays(today, 1)
+        ? 'tomorrow'
+        : day === addIsoDays(today, -1)
+          ? 'yesterday'
+          : 'other',
+  );
+  return { mode, liveOnly, day, max, byRelevance, path, params, refreshMs, title };
+}
+
+export function liveListTitle(texts: WidgetTexts, mode: LiveListMode, day: LiveListDay | 'other'): string {
+  if (mode === 'live') return texts.liveNow;
+  if (day === 'other') return mode === 'finished' ? texts.results : texts.games;
+  if (mode === 'finished') return day === 'yesterday' ? texts.yesterdayResults : texts.todayResults;
+  if (day === 'tomorrow') return texts.tomorrowGames;
+  if (day === 'yesterday') return texts.yesterdayGames;
+  return mode === 'upcoming' ? texts.upcomingGames : texts.todayGames;
+}
+
+/** Um grupo da lista: um campeonato (ou a lista toda), com a rodada comum a todos os jogos. */
+export interface LiveListGroup {
+  key: string;
+  name: string;
+  logo: string | null;
+  events: GsEvent[];
+  /** A rodada igual para o grupo todo, que sobe para o cabeçalho em vez de repetir em cada linha. */
+  sharedRound: string | null;
+}
+
+/**
+ * Os jogos que entram, já cortados e agrupados. A rota ao vivo não filtra por relevância: o recorte é feito aqui.
+ * Com um campeonato só, o nome e o logo ficam no cabeçalho, mesmo sem agrupar.
+ */
+export function liveListGroups(
+  list: GsEvent[],
+  opts: {
+    liveOnly: boolean;
+    byRelevance: boolean;
+    minRelevance?: number | undefined;
+    max: number;
+    single: boolean;
+    groupByCompetition: boolean;
+  },
+): { events: GsEvent[]; groups: LiveListGroup[] } {
+  let events = list;
+  if (opts.liveOnly) {
+    const min = opts.minRelevance;
+    if (min) events = events.filter((e) => relevanceOf(e) >= min);
+    if (opts.byRelevance) events = [...events].sort((a, b) => relevanceOf(b) - relevanceOf(a));
+  }
+  events = events.slice(0, opts.max);
+  const groups: Omit<LiveListGroup, 'sharedRound'>[] = [];
+  if (opts.groupByCompetition) {
+    const byKey = new Map<string, Omit<LiveListGroup, 'sharedRound'>>();
+    for (const event of events) {
+      const key = opts.single ? 'all' : (event.competition?.id ?? 'other');
+      let group = byKey.get(key);
+      if (!group) {
+        group = {
+          key,
+          name: event.competition?.name ?? '',
+          logo: event.competition?.logo ?? null,
+          events: [],
+        };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      group.events.push(event);
+    }
+  } else {
+    const competition = opts.single ? events[0]?.competition : null;
+    groups.push({ key: 'all', name: competition?.name ?? '', logo: competition?.logo ?? null, events });
+  }
+  return {
+    events,
+    groups: groups.map((g) => {
+      const rounds = new Set(g.events.map((e) => e.stage?.name ?? ''));
+      return { ...g, sharedRound: rounds.size === 1 ? [...rounds][0] || null : null };
+    }),
+  };
+}
+
+/** O que está em jogo para cada lado: a tag mais forte do torcedor ou, sem ela, o stake saliente. */
+export function stakeTags(event: GsEvent, lang: string | undefined): { key: string; text: string }[] {
+  const out: { key: string; text: string }[] = [];
+  const stakes = event.stakes ?? [];
+  for (const p of event.participants) {
+    const tag = [...(p.fan_tags ?? [])].sort((a, b) => a.priority - b.priority)[0];
+    const stake = stakes.find((s) => s.salient && s.phase === 'pre_match' && s.team_id === p.id);
+    const text = tag ? localized(tag.text, lang) : stake ? localized(stake.text, lang) : '';
+    if (text) out.push({ key: p.id, text: `${p.short_name || p.name}: ${text}` });
+  }
+  return out;
 }
 
 /** Palavras do contexto de IA: título, as duas abas, o vazio e a nota de IA. */
@@ -5775,6 +6072,194 @@ export function gamesBehind(
   if (!leader) return '–';
   const gb = (leader.won - row.won + (row.lost - leader.lost)) / 2;
   return gb <= 0 ? '–' : gb % 1 ? gb.toFixed(1) : String(gb);
+}
+
+// ─── tabela de classificação (o mesmo recorte no web e no React Native) ─────────────────────────
+
+/** A tabela muda pouco: atualiza a cada 10 minutos. */
+export const STANDINGS_REFRESH_MS = 10 * 60_000;
+
+/** Colunas ligadas da tabela (as opcionais e as que dependem do esporte). */
+export interface StandingsColumns {
+  points: boolean;
+  /** Beisebol: jogos atrás do líder. */
+  gamesBehind: boolean;
+  drawn: boolean;
+  otLosses: boolean;
+  goalsFor: boolean;
+  goalsAgainst: boolean;
+  goalDiff: boolean;
+  /** Rúgbi: pontos bônus. */
+  bonus: boolean;
+  form: boolean;
+  percentage: boolean;
+}
+
+/** Opções da tabela que decidem grupos, colunas e legenda (os mesmos nomes das props do `StandingsTable`). */
+export interface StandingsViewOptions {
+  limit?: number | undefined;
+  showLegend?: boolean | undefined;
+  zoneColors?: StandingsZoneColors | undefined;
+  table?: 'all' | 'phase' | 'annual' | 'relegation_average' | undefined;
+  showGoalsFor?: boolean | undefined;
+  showGoalsAgainst?: boolean | undefined;
+  showGoalDiff?: boolean | undefined;
+  showForm?: boolean | undefined;
+  showPercentage?: boolean | undefined;
+}
+
+/**
+ * Grupos, colunas, rótulos e legenda da tabela. A tabela escolhida; sem nenhuma desse papel (campeonato sem
+ * regulamento de tabelas), todas. Pró e contra zerados em todas as linhas (a NBA não manda): sem saldo nem
+ * percentual pró ÷ contra. A legenda tem uma entrada por zona (pelo nome exibido), na ordem da tabela.
+ */
+export function standingsView(data: GsStandings, opts: StandingsViewOptions, texts: WidgetTexts) {
+  const table = opts.table ?? 'all';
+  const all = data.groups.filter((g) => g.rows.length > 0);
+  const picked = table === 'all' ? all : all.filter((g) => g.table === table);
+  const groups = picked.length ? picked : all;
+  const profile = sportProfile(data.sport);
+  const rowsAll = groups.flatMap((g) => g.rows);
+  const hasScores = rowsAll.some((r) => (r.goals_for ?? 0) > 0 || (r.goals_against ?? 0) > 0);
+  const cols: StandingsColumns = {
+    points: profile.points,
+    gamesBehind: profile.sport === 'baseball',
+    // empate só aparece onde existe (no futebol americano, só se houve)
+    drawn: profile.draws && (profile.sport === 'football' || rowsAll.some((r) => r.drawn > 0)),
+    otLosses: profile.overtimeLosses && rowsAll.some((r) => r.ot_lost != null),
+    goalsFor: (opts.showGoalsFor ?? false) && hasScores,
+    goalsAgainst: (opts.showGoalsAgainst ?? false) && hasScores,
+    goalDiff: (opts.showGoalDiff ?? true) && (hasScores || profile.sport === 'football'),
+    bonus: rowsAll.some((r) => r.bonus_points != null),
+    form: opts.showForm ?? false,
+    // tabela por vitórias e AFL: o % é a coluna que ordena, sempre visível; nos outros, opcional
+    percentage:
+      profile.percentage === 'ratio' ? hasScores : !profile.points || (opts.showPercentage ?? false),
+  };
+  const units = unitLabels(profile.unit, texts);
+  const pctLabel =
+    profile.percentage === 'wins'
+      ? texts.sport.winPct
+      : profile.percentage === 'ratio'
+        ? texts.sport.ratio
+        : texts.extra.percentage;
+  const limit = opts.limit;
+  const shown = (rows: GsStandingRow[]) => (limit ? rows.slice(0, limit) : rows);
+  const legend = new Map<string, string>();
+  if (opts.showLegend ?? true) {
+    for (const group of groups) {
+      for (const row of shown(group.rows)) {
+        if (!row.description?.trim()) continue;
+        const label = standingsZoneLabel(row.description, texts.zones);
+        if (legend.has(label)) continue;
+        legend.set(label, standingsZoneColor(standingsZoneTone(row.description), opts.zoneColors));
+      }
+    }
+  }
+  return { groups, cols, profile, units, pctLabel, shown, legend: [...legend] };
+}
+
+/**
+ * Título do bloco: o nome exibido da API ("Apertura · Zona A", "Tabela anual", "Grupo A"); sem ele, o nome do
+ * fornecedor só quando há mais de um grupo (numa tabela única, o nome da liga repetiria o cabeçalho).
+ */
+export function standingsGroupTitle(group: GsStandings['groups'][number], count: number): string | null {
+  return group.display_name ?? (count > 1 ? group.name : null);
+}
+
+/** Forma recente da linha: as letras V/E/D (W/D/L) dos últimos 5 jogos. */
+export function standingsForm(row: Pick<GsStandingRow, 'form'>): ('W' | 'D' | 'L')[] {
+  return [
+    ...(row.form ?? '')
+      .toUpperCase()
+      .replace(/[^WDL]/g, '')
+      .slice(-5),
+  ] as ('W' | 'D' | 'L')[];
+}
+
+/** Uma coluna numérica da tabela, depois do # e do time: rótulo do cabeçalho e o valor da linha. */
+export interface StandingsCell {
+  key: string;
+  label: string;
+  /** Coluna que ordena (pontos ou, sem pontos, vitórias): em negrito. */
+  strong: boolean;
+  value: (row: GsStandingRow, leader: GsStandingRow | undefined) => string;
+}
+
+/** As colunas numéricas ligadas, na ordem do web (a forma fica de fora: são selos, não número). */
+export function standingsCells(
+  view: Pick<ReturnType<typeof standingsView>, 'cols' | 'profile' | 'units' | 'pctLabel'>,
+  texts: WidgetTexts,
+): StandingsCell[] {
+  const { cols, profile, units: u, pctLabel } = view;
+  const c = texts.columns;
+  const dash = (v: number | null | undefined) => (v === null || v === undefined ? '–' : String(v));
+  const out: (StandingsCell | false)[] = [
+    cols.points && { key: 'points', label: c.points, strong: true, value: (r) => String(r.points) },
+    { key: 'played', label: c.played, strong: false, value: (r) => String(r.played) },
+    { key: 'won', label: c.won, strong: !cols.points, value: (r) => String(r.won) },
+    cols.drawn && { key: 'drawn', label: c.drawn, strong: false, value: (r) => String(r.drawn) },
+    { key: 'lost', label: c.lost, strong: false, value: (r) => String(r.lost) },
+    cols.otLosses && {
+      key: 'otLosses',
+      label: texts.sport.otLosses,
+      strong: false,
+      value: (r) => dash(r.ot_lost),
+    },
+    cols.goalsFor && { key: 'goalsFor', label: u.for, strong: false, value: (r) => dash(r.goals_for) },
+    cols.goalsAgainst && {
+      key: 'goalsAgainst',
+      label: u.against,
+      strong: false,
+      value: (r) => dash(r.goals_against),
+    },
+    cols.goalDiff && {
+      key: 'goalDiff',
+      label: u.diff,
+      strong: false,
+      value: (r) => (r.goal_diff > 0 ? `+${r.goal_diff}` : String(r.goal_diff)),
+    },
+    cols.bonus && {
+      key: 'bonus',
+      label: texts.sport.bonusPoints,
+      strong: false,
+      value: (r) => dash(r.bonus_points),
+    },
+    cols.percentage && {
+      key: 'percentage',
+      label: pctLabel,
+      strong: false,
+      value: (r) => standingPercentage(r, profile) ?? '–',
+    },
+    cols.gamesBehind && {
+      key: 'gamesBehind',
+      label: texts.sport.gamesBehind,
+      strong: false,
+      value: (r, leader) => gamesBehind(r, leader),
+    },
+  ];
+  return out.filter((x): x is StandingsCell => Boolean(x));
+}
+
+/** F1: os blocos de pilotos e de construtores pedidos, com o título de cada um. */
+export function raceStandingsGroups(
+  data: GsStandings,
+  table: 'drivers' | 'constructors' | 'all',
+  texts: WidgetTexts,
+) {
+  const t = texts.racing;
+  return data.groups
+    .filter((g) => g.rows.length && (table === 'all' || g.name === table))
+    .map((g) => ({
+      group: g,
+      title:
+        g.name === 'drivers'
+          ? t.drivers
+          : g.name === 'constructors'
+            ? t.constructors
+            : (g.name ?? texts.standings),
+      podiums: g.rows.some((r) => r.podiums != null),
+    }));
 }
 
 /**
@@ -7372,6 +7857,11 @@ class QrGrid {
     score += Math.floor(Math.abs(darkCount * 20 - total * 10) / total) * 10;
     return score;
   }
+}
+
+/** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
+export function qrFits(text: string): boolean {
+  return qrEncodeData(new TextEncoder().encode(text)) !== null;
 }
 
 /** Texto → matriz do QR code (nível M), ou null quando não cabe até a versão 10. */

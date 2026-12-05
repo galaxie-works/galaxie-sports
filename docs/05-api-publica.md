@@ -41,7 +41,7 @@ Cada rota declara o módulo exigido (`/mirror` e o catálogo `/v1` exigem `core_
 | `fan_experience` | 3 países, na mesma regra |
 | `live_intelligence`, `enterprise` | todas as competições |
 
-- **Pacotes** que se compram sozinhos em Planos e módulos: país a mais (`football.country`, um item por país), região (`football.south_america`, `football.europe_top5`, `football.north_central_america`), copas de confederação (`football.uefa`, `football.conmebol`), o futebol inteiro (`football.world`) e um pacote por esporte (`sport.nba`, `sport.basketball`, `sport.formula_1`…). Liga avulsa só por contrato (`billing.tenant_competition_grant`). Valores ficam em Ajustes › Planos e preços, nunca no código.
+- **Pacotes** que se compram sozinhos em Planos e módulos: país a mais (`football.country`, um item por país), região (`football.south_america`, `football.europe_top5`, `football.north_central_america`) e um pacote por esporte (`sport.nba`, `sport.basketball`, `sport.formula_1`…). O futebol inteiro (`football.world`) vem no Live Intelligence e no Enterprise; as copas de confederação avulsas (`football.uefa`, `football.conmebol`) e a liga avulsa são só por contrato (`billing.tenant_competition_grant` para a liga). Valores ficam em Ajustes › Planos e preços, nunca no código.
 - **País de cobertura é o país da liga** (`core.competition.country_code`), não o país do torcedor (`markets`, usado no onde assistir).
 - **Tenant sem cobertura definida** (`api.tenant.coverage` nulo; todo tenant anterior aos pacotes, ou que ainda não escolheu o país) **vê tudo, exatamente como antes**: mesmas respostas, mesma chave de cache. A cobertura passa a valer na primeira escolha de país ou compra de pacote.
 - **Listas filtram sem erro:** `/v1/competitions`, `/v1/events` (e ao vivo), `/v1/countries/{code}/competitions`, `/v1/navigation`, `/v1/teams` e os eventos de time, `/v1/explore/*`, `/v1/search` e os clássicos próximos trazem só o que a cobertura alcança.
@@ -1240,7 +1240,7 @@ document.addEventListener('galaxie:fan-status', (e) => {
 
 O clique abre a verificação do provedor na mesma aba. No fim, o provedor devolve o torcedor à origem e ao caminho da página, sem query nem fragmento. Página que depende deles, como um app com rota no `#`, precisa ter um widget no caminho. Na volta, o widget confere o resultado por até 2 minutos. Aprovado, relê o Perfil e libera o recurso. Recusado, abandonado ou vencido, oferece "Tentar de novo". Em revisão, pede para voltar mais tarde. No limite de 5 em 24 horas, avisa e não oferece outra tentativa.
 
-O consentimento vai com a versão do texto mostrado (`AGE_CHECK_CONSENT_VERSION`, hoje `v1`).
+O consentimento vai com a versão do texto mostrado (`AGE_CHECK_CONSENT_VERSION`, hoje `v2`).
 
 Sem o módulo, sem as chaves do provedor, com um Perfil que não pode (403 ou 503) ou numa página fora de https, o widget só pede a idade, e o site segue com a comprovação dele pelo evento acima. No React, o mesmo componente é o `<AgeCheck>`.
 

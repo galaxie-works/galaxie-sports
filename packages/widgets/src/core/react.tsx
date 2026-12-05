@@ -30,12 +30,12 @@ import {
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
   apiLocale,
+  createFormatters,
   liveClockText,
   eventIcs,
   flagEmoji,
   initials,
   pickCurrentGames,
-  intlLocale,
   sidesOf,
   localTimeZone,
   textsFor,
@@ -993,48 +993,7 @@ export function useGalaxieQuery<T>(
 /** Formatadores de data, hora e número no idioma do widget (datas no fuso do navegador). */
 export function useFormatters() {
   const { locale, market, timeZone } = useGalaxieWidget();
-  return useMemo(() => {
-    const intl = intlLocale(locale, market);
-    const tz = timeZone ?? localTimeZone();
-    const time = new Intl.DateTimeFormat(intl, { hour: '2-digit', minute: '2-digit', timeZone: tz });
-    const dateTime = new Intl.DateTimeFormat(intl, {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: tz,
-    });
-    const date = new Intl.DateTimeFormat(intl, {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-      timeZone: tz,
-    });
-    const dayMonth = new Intl.DateTimeFormat(intl, {
-      weekday: 'short',
-      day: '2-digit',
-      month: '2-digit',
-      timeZone: tz,
-    });
-    const safe = (f: Intl.DateTimeFormat) => (iso: string) => {
-      const d = new Date(iso);
-      return Number.isNaN(d.getTime()) ? '' : f.format(d);
-    };
-    const integer = new Intl.NumberFormat(intl, { maximumFractionDigits: 0 });
-    const decimal = new Intl.NumberFormat(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    return {
-      intl,
-      time: safe(time),
-      dateTime: safe(dateTime),
-      date: safe(date),
-      dayMonth: safe(dayMonth),
-      /** Inteiro com o separador de milhar do idioma (1.872 / 1,872). */
-      integer: (n: number) => integer.format(n),
-      /** Uma casa decimal com a vírgula ou o ponto do idioma (7,2 / 7.2). */
-      decimal: (n: number) => decimal.format(n),
-    };
-  }, [locale, market, timeZone]);
+  return useMemo(() => createFormatters(locale, market, timeZone), [locale, market, timeZone]);
 }
 
 // ─── peças visuais ───────────────────────────────────────────────────────────────────────────────
