@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Poda das imagens de versões antigas da stack, rodada NA VPS dentro de /docker/galaxie-sports no fim do deploy (os
-# dois roteiros mandam este arquivo pelo ssh, depois do smoke):
+# dois roteiros mandam este arquivo pelo ssh, depois do smoke) e, no deploy-gh.sh, também antes do pull (#1918):
 #
 #   ssh <vps> 'cd /docker/galaxie-sports && bash -s -- 1' < infra/vps-telemetry/prune-images.sh
 #
