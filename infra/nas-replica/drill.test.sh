@@ -97,7 +97,7 @@ confere "dump com mais de 26 h reprova" '[ "$r" = 1 ] && receipt | grep -q " err
 touch "$nas/daily/$dump_name"
 
 cp "$nas/daily/$dump_name.sha256" "$work/sha"
-sed -i 's/^./0/' "$nas/daily/$dump_name.sha256"
+printf '%064d  %s\n' 0 "$dump_name" >"$nas/daily/$dump_name.sha256" # hash errado de certo (trocar só o 1º caractere falha quando ele já é 0)
 drill && r=0 || r=$?
 confere "checksum que não confere reprova" '[ "$r" = 1 ] && receipt | grep -q " error .*checksum"'
 cp "$work/sha" "$nas/daily/$dump_name.sha256"
