@@ -25,9 +25,10 @@ const CATALOG_LANG: Record<string, 'pt' | 'es' | 'en'> = { 'pt-BR': 'pt', en: 'e
 
 /**
  * Cliente → Engajamento → Gamificação (#917): os programas por país-alvo, o resumo do programa aberto e as Conquistas
- * do Catálogo da Galaxie, que o cliente liga ou desliga no programa. O servidor confere tudo de novo ao gravar.
+ * do Catálogo da Galaxie, que o cliente liga ou desliga no programa. Desligar fica agendado para 30 dias depois, com
+ * aviso ao torcedor (#1726); só a equipe Galaxie desliga na hora. O servidor confere tudo de novo ao gravar.
  */
-export function GamificationPanel({ data }: { data: GamificationOverview }) {
+export function GamificationPanel({ data, staff = false }: { data: GamificationOverview; staff?: boolean }) {
   const { t, locale } = useI18n();
   const T = t.gamification;
   const f = useFormatters('UTC');
@@ -201,22 +202,56 @@ export function GamificationPanel({ data }: { data: GamificationOverview }) {
                       <TableCell className="text-right tabular-nums">{f.number(a.holders)}</TableCell>
                       <TableCell className="text-right">
                         {a.available ? (
-                          <Switch
-                            checked={a.enabled}
-                            disabled={pending}
-                            aria-label={a.name[lang] ?? a.id}
-                            onCheckedChange={(enabled) =>
-                              run(
-                                () =>
-                                  setAchievementEnabledAction({
-                                    country: selected,
-                                    achievementId: a.id,
-                                    enabled,
-                                  }),
-                                T.catalog.saved,
-                              )
-                            }
-                          />
+                          <div className="flex flex-col items-end gap-1">
+                            <Switch
+                              checked={a.enabled && !a.disableAt}
+                              disabled={pending}
+                              aria-label={a.name[lang] ?? a.id}
+                              onCheckedChange={(enabled) =>
+                                run(
+                                  () =>
+                                    setAchievementEnabledAction({
+                                      country: selected,
+                                      achievementId: a.id,
+                                      enabled,
+                                    }),
+                                  (r) =>
+                                    r.disableAt
+                                      ? fill(T.catalog.scheduled, { date: f.date(r.disableAt) })
+                                      : T.catalog.saved,
+                                )
+                              }
+                            />
+                            {a.disableAt ? (
+                              <span className="text-muted-foreground text-xs">
+                                {fill(T.catalog.endsAt, {
+                                  date: f.date(new Date(a.disableAt).toISOString()),
+                                })}
+                              </span>
+                            ) : null}
+                            {staff && a.enabled ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={pending}
+                                title={T.catalog.disableNowHint}
+                                onClick={() =>
+                                  run(
+                                    () =>
+                                      setAchievementEnabledAction({
+                                        country: selected,
+                                        achievementId: a.id,
+                                        enabled: false,
+                                        immediate: true,
+                                      }),
+                                    T.catalog.disabledNow,
+                                  )
+                                }
+                              >
+                                {T.catalog.disableNow}
+                              </Button>
+                            ) : null}
+                          </div>
                         ) : (
                           <Badge variant="secondary">{T.catalog.unavailable}</Badge>
                         )}
