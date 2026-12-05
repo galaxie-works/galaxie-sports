@@ -119,3 +119,17 @@ export function dueUsageAlerts(checks: readonly UsageCheck[], month: string): Du
   }
   return out;
 }
+
+/**
+ * Projeção do uso até o fim do mês (UTC), para o painel do cliente: o ritmo dos dias corridos levado ao mês inteiro;
+ * pico (`max`) não se projeta, é o maior visto. Antes de um dia inteiro conta um dia, para a primeira hora do mês não
+ * virar um número absurdo.
+ */
+export function projectedUsage(used: number, aggregate: 'sum' | 'max', now: Date): number {
+  if (aggregate === 'max' || used <= 0) return used;
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const day = 86_400_000;
+  const elapsed = Math.max(day, now.getTime() - start);
+  return Math.max(used, Math.round((used * (end - start)) / elapsed));
+}

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { loadCatalog, tierUsage } from '../catalog/catalog.js';
-import { assessUsage, dueUsageAlerts, levelOf, usageAlerts, type UsageCheck } from './assess.js';
+import {
+  assessUsage,
+  dueUsageAlerts,
+  levelOf,
+  projectedUsage,
+  usageAlerts,
+  type UsageCheck,
+} from './assess.js';
 
 const catalog = loadCatalog();
 const usage = tierUsage(catalog);
@@ -101,5 +108,16 @@ describe('dueUsageAlerts (#1138)', () => {
       ['usage_warn', false],
       ['usage_full', true],
     ]);
+  });
+});
+
+describe('projectedUsage (#1138)', () => {
+  it('leva o ritmo dos dias corridos ao mês; pico não se projeta', () => {
+    // 10 de 30 dias corridos em novembro: o triplo
+    expect(projectedUsage(300, 'sum', new Date('2026-11-11T00:00:00Z'))).toBe(900);
+    // primeira hora do mês conta um dia inteiro
+    expect(projectedUsage(10, 'sum', new Date('2026-11-01T01:00:00Z'))).toBe(300);
+    expect(projectedUsage(70, 'max', new Date('2026-11-11T00:00:00Z'))).toBe(70);
+    expect(projectedUsage(0, 'sum', new Date('2026-11-11T00:00:00Z'))).toBe(0);
   });
 });
