@@ -1,7 +1,7 @@
 /**
  * Prévia dos widgets da Comunidade (#939, #1936): a Comunidade do Clube Aurora com um Feed curto, uma enquete e
- * uma pergunta de trivia, só leitura. Só com o token
- * de exemplo (PREVIEW_FAN_TOKEN); escrever, curtir e moderar não fazem nada na prévia.
+ * uma pergunta de trivia, só leitura. Só com o token de exemplo (PREVIEW_FAN_TOKEN); escrever, curtir e moderar não
+ * fazem nada na prévia, e votar mostra o resultado sem gravar.
  */
 import { PREVIEW_FAN_TOKEN } from './fixtures-game.js';
 
@@ -141,8 +141,26 @@ function trivia(now: Date) {
 /** Resposta da prévia para as rotas das Comunidades (null = não é rota daqui). */
 export function communityPreviewBody(url: URL, now: Date, init?: RequestInit): unknown {
   if (new Headers(init?.headers).get('authorization') !== `Bearer ${PREVIEW_FAN_TOKEN}`) return null;
-  if ((init?.method ?? 'GET').toUpperCase() !== 'GET') return null;
   const path = url.pathname.replace(/\/+$/, '');
+  // votar e responder na prévia (#1936): mostra o resultado sem gravar nada
+  if ((init?.method ?? 'GET').toUpperCase() === 'POST') {
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    const poll = polls(now).find((p) => path.endsWith(`/v1/polls/${p.id}/votes`));
+    if (poll && typeof body.option_id === 'string')
+      return { data: { ...poll, my_option_id: body.option_id } };
+    const question = trivia(now).find((q) => path.endsWith(`/v1/trivia/${q.id}/answers`));
+    if (question && typeof body.option_index === 'number')
+      return {
+        data: {
+          correct: body.option_index === question.correct_index,
+          correct_index: question.correct_index,
+          explanation: question.explanation,
+          question: { ...question, my_option_index: body.option_index },
+        },
+      };
+    return null;
+  }
+  if ((init?.method ?? 'GET').toUpperCase() !== 'GET') return null;
   if (path.endsWith('/v1/communities')) return { data: [community] };
   const base = `/v1/communities/${COMMUNITY_PREVIEW_ID}`;
   if (path.endsWith(base))

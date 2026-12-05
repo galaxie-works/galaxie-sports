@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fillText, type WidgetLocale } from '../core/model.js';
 import {
   ErrorState,
@@ -112,6 +112,9 @@ const isOpen = (item: { open: boolean; closes_at: string | null }, now: number) 
 /** Lista paginada de uma Comunidade (`data` + `next`), com "Ver mais". */
 function usePaged<T extends { id: string }>(path: string | null) {
   const fan = useFanSession();
+  // a sessão muda de objeto a cada renovação do token: a lista não recomeça (nem perde o "Ver mais") por isso
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
   const [items, setItems] = useState<T[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -122,7 +125,7 @@ function usePaged<T extends { id: string }>(path: string | null) {
       setLoading(true);
       setFailed(false);
       try {
-        const res = await fan.fetch(`${path}?limit=${PAGE}${before ? `&before=${enc(before)}` : ''}`);
+        const res = await fetchRef.current(`${path}?limit=${PAGE}${before ? `&before=${enc(before)}` : ''}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as { data: T[]; next: string | null };
         setItems((cur) => {
@@ -137,7 +140,7 @@ function usePaged<T extends { id: string }>(path: string | null) {
         setLoading(false);
       }
     },
-    [fan, path],
+    [path],
   );
   useEffect(() => {
     void load(null);
@@ -151,8 +154,8 @@ function usePaged<T extends { id: string }>(path: string | null) {
 
 /**
  * Enquetes e trivia da Comunidade (#1936): o torcedor membro vota e responde com o token dele. Depois do voto, o
- * resultado; depois da resposta, a certa e a explicação. Uma vez só, sem trocar. 13 a 17 joga (como no palpite);
- * menor de 13, nada. Rascunhos da equipe (e as sugestões da Cosmos ainda não aprovadas) nunca aparecem aqui.
+ * resultado; depois da resposta, a certa e a explicação. Uma vez só, sem trocar. 13 a 17 joga com a autorização de
+ * leitura (a rota é `age: 'react'`, como a reação do Feed e a enquete da Sala); menor de 13, nada. Rascunhos da equipe (e as sugestões da Cosmos ainda não aprovadas) nunca aparecem aqui.
  */
 export function CommunityPlay(props: CommunityPlayProps) {
   const fan = useFanSession();
@@ -283,7 +286,7 @@ function PollCard({
   const [status, setStatus] = useState('');
   const open = isOpen(poll, Date.now());
   const voted = poll.my_option_id !== null;
-  const canVote = fan.can('predict');
+  const canVote = fan.can('read');
   const qid = `gs-play-poll-${poll.id}`;
 
   const vote = async (optionId: string) => {
@@ -371,7 +374,7 @@ function PollCard({
           })}
         </ul>
       )}
-      {open && !voted && !canVote ? <FanGate need="predict" /> : null}
+      {open && !voted && !canVote ? <FanGate need="read" /> : null}
       <span className="gs-small gs-muted">
         {poll.total_votes === 1 ? T.oneVote : fillText(T.votes, { n: fmt.integer(poll.total_votes) })}
       </span>
@@ -429,7 +432,7 @@ function TriviaCard({ question, onChange }: { question: Trivia; onChange: (q: Tr
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const open = isOpen(question, Date.now());
   const answered = question.my_option_index !== null;
-  const canAnswer = fan.can('predict');
+  const canAnswer = fan.can('read');
   const qid = `gs-play-trivia-${question.id}`;
 
   const answer = async (index: number) => {
@@ -524,7 +527,7 @@ function TriviaCard({ question, onChange }: { question: Trivia; onChange: (q: Tr
           })}
         </ul>
       )}
-      {open && !answered && !canAnswer ? <FanGate need="predict" /> : null}
+      {open && !answered && !canAnswer ? <FanGate need="read" /> : null}
       {verdict !== null ? (
         <p className="gs-chat-note" role="status">
           {verdict ? T.right : T.wrong}

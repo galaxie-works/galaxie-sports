@@ -25,7 +25,9 @@ const refused = (refusal: string) =>
   );
 
 /** API de mentira: uma enquete aberta e uma pergunta aberta numa Comunidade da qual o torcedor é (ou não) membro. */
-function fakeApi(opts: { member?: boolean; voteRefusal?: string; band?: '13_17' } = {}) {
+function fakeApi(
+  opts: { member?: boolean; voteRefusal?: string; teen?: string[]; voteStatus?: number } = {},
+) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const preview = createPreviewFetch();
   const poll = (mine: string | null) => ({
@@ -80,9 +82,11 @@ function fakeApi(opts: { member?: boolean; voteRefusal?: string; band?: '13_17' 
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
     if (path === '/v1/fans/me') {
       const res = await preview(input, init);
-      if (!opts.band) return res;
+      if (!opts.teen) return res;
       const me = (await res.json()) as { data: Record<string, unknown> };
-      return json({ data: { ...me.data, age_band: '13_17', capabilities: ['read', 'predict'] } });
+      return json({
+        data: { ...me.data, age_band: opts.teen.length ? '13_17' : 'under13', capabilities: opts.teen },
+      });
     }
     calls.push({ method, path, body });
     const community = {
@@ -103,6 +107,8 @@ function fakeApi(opts: { member?: boolean; voteRefusal?: string; band?: '13_17' 
     if (path === `/v1/communities/${CID}`) return json({ data: community });
     if (path === `/v1/communities/${CID}/polls`) return json({ data: [poll(null)], next: null });
     if (path === `/v1/communities/${CID}/trivia`) return json({ data: [question(null)], next: null });
+    if (path === `/v1/polls/${POLL}/votes` && opts.voteStatus)
+      return json({ type: 'about:blank', status: opts.voteStatus, code: 'FORBIDDEN' }, opts.voteStatus);
     if (path === `/v1/polls/${POLL}/votes`)
       return opts.voteRefusal ? refused(opts.voteRefusal) : json({ data: poll(body.option_id) }, 201);
     if (path === `/v1/trivia/${QUESTION}/answers`)
@@ -148,6 +154,10 @@ describe('<CommunityPlay>', () => {
     expect(await screen.findByText('Qual foi o gol mais bonito do mês?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Votar em Voleio do camisa 9' })).toBeTruthy();
     expect(await screen.findByText(/O Clube Aurora nasceu em 1914/)).toBeTruthy();
+    // votar na prévia mostra o resultado, sem erro
+    fireEvent.click(screen.getByRole('button', { name: 'Votar em Falta no ângulo' }));
+    expect(await screen.findByText(`Falta no ângulo · ${T.yourVote}`)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('acha a Comunidade do time, vota e vê o resultado com o voto marcado', async () => {
@@ -177,10 +187,26 @@ describe('<CommunityPlay>', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(T.alreadyVoted);
   });
 
-  it('de 13 a 17 também vota e responde', async () => {
-    renderPlay({ communityId: CID }, fakeApi({ band: '13_17' }).impl);
-    expect(await screen.findByRole('button', { name: 'Votar em Atacante' })).toBeTruthy();
+  it('de 13 a 17 vota e responde só com a autorização de leitura (rota age: react)', async () => {
+    const api = fakeApi({ teen: ['read'] });
+    renderPlay({ communityId: CID }, api.impl);
     expect(await screen.findByRole('button', { name: 'Responder 1914' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Votar em Atacante' }));
+    expect(await screen.findByText('Atacante · seu voto')).toBeTruthy();
+  });
+
+  it('menor de 13: nada de enquete nem trivia', async () => {
+    const api = fakeApi({ teen: [] });
+    renderPlay({ communityId: CID }, api.impl);
+    expect(await screen.findByText(textsFor('pt-BR').fan.restricted)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Votar em/ })).toBeNull();
+    expect(api.calls.some((c) => c.path.endsWith('/polls'))).toBe(false);
+  });
+
+  it('403 da API (idade ou limite do dia) vira aviso', async () => {
+    renderPlay({ communityId: CID }, fakeApi({ voteStatus: 403 }).impl);
+    fireEvent.click(await screen.findByRole('button', { name: 'Votar em Goleiro' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(T.notAllowed);
   });
 
   it('fora da Comunidade, manda entrar pelo Feed e nem pede as listas', async () => {
