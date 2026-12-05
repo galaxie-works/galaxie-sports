@@ -64,12 +64,7 @@ const CASE_CONTENT_MAX = 10_000;
 
 /** Alvo do texto na fila da base (B8). */
 export type ModerationTargetType =
-  | 'message'
-  | 'comment'
-  | 'post'
-  | 'profile'
-  | 'community_name'
-  | 'league_name';
+  'message' | 'comment' | 'post' | 'profile' | 'community_name' | 'league_name';
 
 /** Um texto do torcedor a moderar. */
 export interface ModerationItem {
