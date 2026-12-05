@@ -287,7 +287,8 @@ export const BILLING_CLOSE_MONTH = defineTaskType({
     now: z.iso
       .datetime({ offset: true })
       .optional()
-      .describe('Instante de referência (ISO 8601); padrão: agora (fecha o mês anterior). Só para ensaio.'),
+      .describe('Instante de referência (ISO 8601); padrão: agora (fecha o mês anterior a ele).'),
+    ensaio: z.boolean().optional().describe('Só calcula o extrato: nada é gravado nem enviado ao Stripe.'),
   }),
   previa: false,
   destrutiva: false,

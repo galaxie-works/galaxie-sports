@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadCatalog, type Entitlements, type PriceRow, type StatementLine } from '@galaxie/billing';
+import {
+  loadCatalog,
+  StripeApiError,
+  type Entitlements,
+  type PriceRow,
+  type StatementLine,
+} from '@galaxie/billing';
 import type { Database } from '@galaxie/db';
 import { runCloseMonth, type CloseMonthDeps, type ClosingTenant, type PendingCharge } from './close-month.js';
 
@@ -35,6 +41,7 @@ function fake(over: Partial<CloseMonthDeps> = {}) {
     { id: 'tg', slug: 'galaxie', organizationId: 'og', market: 'BR', currency: 'usd', isGalaxie: true },
   ];
   const report = vi.fn(async () => {});
+  const subscribed = { value: true };
   const deps: CloseMonthDeps = {
     tenants: async () => tenants,
     closed: async () => new Set([...statements.values()].map((s) => s.tenantId)),
@@ -65,18 +72,23 @@ function fake(over: Partial<CloseMonthDeps> = {}) {
           meterIdentifier: s.meterIdentifier!,
           overage: s.overage,
           stripeCustomerId: 'cus_1',
+          subscribed: subscribed.value,
+          closedAt: now,
         })),
     markReported: async (_db, id, at) => {
       statements.get(id)!.reportedAt = at;
     },
-    markError: async (_db, id, error) => {
-      statements.get(id)!.error = error;
+    markError: async (_db, id, error, uncertain) => {
+      const row = statements.get(id)!;
+      row.error = error;
+      // incerto sai da fila, como no banco
+      if (uncertain) row.reportedAt = new Date(0);
     },
     stripeKey: () => 'sk_test_x',
     report,
     ...over,
   };
-  return { deps, statements, report };
+  return { deps, statements, report, subscribed };
 }
 
 describe('fechamento do mês (#1138)', () => {
@@ -116,11 +128,49 @@ describe('fechamento do mês (#1138)', () => {
     expect(r.pending.map((p) => p.error)).toEqual(['STRIPE_SECRET_KEY ausente']);
     expect(statements.get('t1|live_intelligence.enriched_games')!.error).toBe('STRIPE_SECRET_KEY ausente');
     deps.stripeKey = () => 'sk_test_x';
-    report.mockRejectedValueOnce(new Error('Stripe respondeu 500'));
+    report.mockRejectedValueOnce(new StripeApiError(429, 'Too many requests'));
     const second = await runCloseMonth(db, deps, now);
-    expect(second.pending.map((p) => p.error)).toEqual(['Stripe respondeu 500']);
+    expect(second.pending.map((p) => p.error)).toEqual(['Too many requests']);
     const third = await runCloseMonth(db, deps, now);
     expect(third.reported).toHaveLength(1);
     expect(third.pending).toHaveLength(0);
+  });
+
+  it('erro incerto do Stripe (tempo esgotado, 5xx) não reenvia; 4xx reenvia; sem item medido não envia', async () => {
+    const a = fake();
+    a.report.mockRejectedValueOnce(new Error('The operation was aborted due to timeout'));
+    const r1 = await runCloseMonth(db, a.deps, now);
+    expect(r1.pending).toMatchObject([{ uncertain: true }]);
+    const r2 = await runCloseMonth(db, a.deps, now);
+    expect(r2.pending).toHaveLength(0);
+    expect(a.report).toHaveBeenCalledTimes(1);
+
+    const b = fake();
+    b.report.mockRejectedValueOnce(new StripeApiError(400, 'No such customer'));
+    expect((await runCloseMonth(db, b.deps, now)).pending).toMatchObject([{ uncertain: false }]);
+    expect((await runCloseMonth(db, b.deps, now)).reported).toHaveLength(1);
+
+    const c = fake();
+    c.subscribed.value = false;
+    const r3 = await runCloseMonth(db, c.deps, now);
+    expect(r3.pending.map((p) => p.error)).toEqual(['assinatura sem o preço medido deste excedente']);
+    expect(c.report).not.toHaveBeenCalled();
+  });
+
+  it('o evento usa o instante do fechamento; direitos do último instante do mês; ensaio não grava nem envia', async () => {
+    const ents: Date[] = [];
+    const d = fake({
+      entitlements: async (_db, _id, at) => {
+        ents.push(at);
+        return ent;
+      },
+    });
+    const dry = await runCloseMonth(db, d.deps, now, { dryRun: true });
+    expect(dry.closed).toEqual(['marca-um']);
+    expect(d.statements.size).toBe(0);
+    expect(d.report).not.toHaveBeenCalled();
+    expect(ents[0]!.toISOString()).toBe('2026-11-30T23:59:59.999Z');
+    await runCloseMonth(db, d.deps, new Date('2026-12-03T02:10:00Z'));
+    expect((d.report.mock.calls[0] as unknown[])[1]).toMatchObject({ at: now });
   });
 });

@@ -1,6 +1,6 @@
 import type { OrganizationCurrency } from '@galaxie/db/schema';
 import type { Catalog } from '../catalog/catalog.js';
-import { stripeCall, type FetchLike } from '../subscription/stripe.js';
+import { StripeApiError, stripeCall, type FetchLike } from '../subscription/stripe.js';
 import type { PriceRow } from '../subscription/quote.js';
 import type { UsageCheck } from './assess.js';
 
@@ -110,4 +110,13 @@ export async function reportMeterEvent(
     idempotencyKey: `meter:${event.identifier}`,
     ...(fetchImpl ? { fetchImpl } : {}),
   });
+}
+
+/**
+ * O erro do envio diz com certeza que o Stripe não gravou o evento? Sim para 4xx (validação, chave, limite de taxa):
+ * pode reenviar. Tempo esgotado, rede ou 5xx são incertos: o evento pode ter entrado, e reenviar depois da janela de
+ * deduplicação do Stripe cobraria duas vezes.
+ */
+export function meterErrorIsDefinite(err: unknown): boolean {
+  return err instanceof StripeApiError && err.status >= 400 && err.status < 500;
 }

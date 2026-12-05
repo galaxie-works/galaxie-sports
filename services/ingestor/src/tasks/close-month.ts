@@ -17,6 +17,7 @@ import {
   assessUsage,
   entitlements,
   loadCatalog,
+  meterErrorIsDefinite,
   previousMonth,
   reportMeterEvent,
   statementLines,
@@ -31,6 +32,8 @@ import {
   moduleUsageMonthly,
   organization,
   price,
+  subscription,
+  subscriptionItem,
   tenant,
   usageStatement,
   type Database,
@@ -60,6 +63,10 @@ export interface PendingCharge {
   meterIdentifier: string;
   overage: number;
   stripeCustomerId: string | null;
+  /** A assinatura viva da organização tem o preço medido deste excedente como item? Sem ele, o Stripe aceita o evento e não cobra. */
+  subscribed: boolean;
+  /** Instante do fechamento: o `timestamp` do evento, o mesmo em toda tentativa (a deduplicação do Stripe depende disso). */
+  closedAt: Date;
 }
 
 export interface CloseMonthDeps {
@@ -82,7 +89,8 @@ export interface CloseMonthDeps {
   /** Excedentes com preço ainda não aceitos pelo Stripe, fechados desde `since`. */
   pending: (db: Database, since: Date) => Promise<PendingCharge[]>;
   markReported: (db: Database, id: string, at: Date) => Promise<void>;
-  markError: (db: Database, id: string, error: string) => Promise<void>;
+  /** `uncertain` = o Stripe pode ter gravado: a linha sai da fila de envio até alguém conferir. */
+  markError: (db: Database, id: string, error: string, uncertain: boolean) => Promise<void>;
   /** Chave secreta do Stripe; null = sem envio nesta rodada. */
   stripeKey: () => string | null;
   report: typeof reportMeterEvent;
@@ -97,7 +105,8 @@ export interface CloseMonthReport {
   /** Excedentes aceitos pelo Stripe nesta rodada. */
   reported: string[];
   /** Excedentes que ficaram para a próxima rodada (sem chave, sem cliente ou erro do Stripe). */
-  pending: { tenant: string; identifier: string; error: string }[];
+  /** `uncertain` = o Stripe pode ter gravado: fica fora da fila até alguém conferir o medidor do cliente. */
+  pending: { tenant: string; identifier: string; error: string; uncertain: boolean }[];
   failed: { tenant: string; error: string }[];
 }
 
@@ -105,8 +114,11 @@ export async function runCloseMonth(
   db: Database,
   deps: CloseMonthDeps,
   now: Date,
+  opts: { dryRun?: boolean } = {},
 ): Promise<CloseMonthReport> {
   const month = previousMonth(now);
+  // direitos do último instante do mês fechado: quem trocou de faixa na virada não muda o mês que passou
+  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 1);
   const report: CloseMonthReport = { month, closed: [], overages: 0, reported: [], pending: [], failed: [] };
   const catalog = deps.catalog();
   const usage = tierUsage(catalog);
@@ -115,7 +127,7 @@ export async function runCloseMonth(
   for (const t of await deps.tenants(db, month)) {
     if (t.isGalaxie || done.has(t.id)) continue;
     try {
-      const ent = await deps.entitlements(db, t.id, now);
+      const ent = await deps.entitlements(db, t.id, monthEnd);
       if (!ent) continue;
       const checks = assessUsage(ent, await deps.readings(db, t.id, month), usage);
       if (!checks.length) continue;
@@ -128,6 +140,11 @@ export async function runCloseMonth(
         tenantId: t.id,
         month,
       });
+      if (opts.dryRun) {
+        report.closed.push(t.slug);
+        report.overages += lines.filter((l) => l.overage > 0).length;
+        continue;
+      }
       if (await deps.insert(db, t.id, month, lines, now)) {
         report.closed.push(t.slug);
         report.overages += lines.filter((l) => l.overage > 0).length;
@@ -137,32 +154,47 @@ export async function runCloseMonth(
       report.failed.push({ tenant: t.slug, error: err instanceof Error ? err.message : String(err) });
     }
   }
+  // ensaio: nada é gravado nem enviado
+  if (opts.dryRun) return report;
   const key = deps.stripeKey();
   for (const p of await deps.pending(db, new Date(now.getTime() - REPORT_WINDOW_DAYS * DAY_MS))) {
-    const fail = async (error: string) => {
-      await deps.markError(db, p.id, error);
-      report.pending.push({ tenant: p.tenantSlug, identifier: p.meterIdentifier, error });
+    const fail = async (error: string, uncertain = false) => {
+      await deps.markError(db, p.id, error, uncertain);
+      report.pending.push({ tenant: p.tenantSlug, identifier: p.meterIdentifier, error, uncertain });
     };
-    if (!key) {
-      await fail('STRIPE_SECRET_KEY ausente');
-      continue;
-    }
-    if (!p.stripeCustomerId) {
-      await fail('organização sem cliente no Stripe');
-      continue;
-    }
     try {
-      await deps.report(key, {
-        eventName: p.meterEventName,
-        customerId: p.stripeCustomerId,
-        value: p.overage,
-        identifier: p.meterIdentifier,
-        at: now,
-      });
+      if (!key) {
+        await fail('STRIPE_SECRET_KEY ausente');
+        continue;
+      }
+      if (!p.stripeCustomerId) {
+        await fail('organização sem cliente no Stripe');
+        continue;
+      }
+      if (!p.subscribed) {
+        await fail('assinatura sem o preço medido deste excedente');
+        continue;
+      }
+      try {
+        await deps.report(key, {
+          eventName: p.meterEventName,
+          customerId: p.stripeCustomerId,
+          value: p.overage,
+          identifier: p.meterIdentifier,
+          at: p.closedAt,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        // incerto (tempo esgotado, rede, 5xx): o evento pode ter entrado; reenviar depois da janela do Stripe cobraria em dobro
+        await fail(message, !meterErrorIsDefinite(err));
+        continue;
+      }
       await deps.markReported(db, p.id, now);
       report.reported.push(p.meterIdentifier);
     } catch (err) {
-      await fail(err instanceof Error ? err.message : String(err));
+      // falha do banco ao marcar: a linha segue para a próxima rodada, as outras continuam
+      logger.error({ err, identifier: p.meterIdentifier }, 'billing.close_month: falha ao marcar o envio');
+      report.failed.push({ tenant: p.tenantSlug, error: err instanceof Error ? err.message : String(err) });
     }
   }
   return report;
@@ -267,6 +299,13 @@ export const pgCloseMonthDeps = (): CloseMonthDeps => {
           meterIdentifier: sql<string>`${usageStatement.meterIdentifier}`,
           overage: usageStatement.overage,
           stripeCustomerId: organization.stripeCustomerId,
+          subscribed: sql<boolean>`exists (
+            select 1 from ${subscriptionItem}
+              join ${subscription} on ${subscription.id} = ${subscriptionItem.subscriptionId}
+             where ${subscription.organizationId} = ${tenant.organizationId}
+               and ${subscription.status} in ('trialing', 'active', 'past_due')
+               and ${subscriptionItem.priceId} = ${usageStatement.priceId})`,
+          closedAt: usageStatement.createdAt,
         })
         .from(usageStatement)
         .innerJoin(tenant, eq(tenant.id, usageStatement.tenantId))
@@ -274,6 +313,7 @@ export const pgCloseMonthDeps = (): CloseMonthDeps => {
         .where(
           and(
             isNull(usageStatement.reportedAt),
+            eq(usageStatement.reportUncertain, false),
             isNotNull(usageStatement.meterIdentifier),
             isNotNull(usageStatement.meterEventName),
             gte(usageStatement.createdAt, since),
@@ -287,10 +327,10 @@ export const pgCloseMonthDeps = (): CloseMonthDeps => {
         .set({ reportedAt: at, reportError: null })
         .where(eq(usageStatement.id, id));
     },
-    async markError(db, id, error) {
+    async markError(db, id, error, uncertain) {
       await db
         .update(usageStatement)
-        .set({ reportError: error.slice(0, 500) })
+        .set({ reportError: error.slice(0, 500), ...(uncertain ? { reportUncertain: true } : {}) })
         .where(eq(usageStatement.id, id));
     },
     stripeKey: () => process.env.STRIPE_SECRET_KEY?.trim() || null,
@@ -302,8 +342,9 @@ export function billingCloseMonth(deps: () => CloseMonthDeps = pgCloseMonthDeps)
   return async ({ db, params, save: checkpoint, checkStop }) => {
     checkStop();
     const now = typeof params.now === 'string' ? new Date(params.now) : new Date();
-    const r = await runCloseMonth(db, deps(), now);
+    const r = await runCloseMonth(db, deps(), now, { dryRun: params.ensaio === true });
     const log = [
+      ...(params.ensaio === true ? ['ensaio: nada gravado nem enviado'] : []),
       `${r.month}: ${r.closed.length} extrato(s) fechado(s), ${r.overages} faixa(s) com excedente`,
       `${r.reported.length} excedente(s) aceito(s) pelo Stripe, ${r.pending.length} para a próxima rodada`,
       ...r.pending.map((p) => `${p.tenant}: ${p.identifier} (${p.error})`),

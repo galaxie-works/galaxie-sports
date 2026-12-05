@@ -641,8 +641,13 @@ export const usageStatement = billing.table(
     meterIdentifier: text('meter_identifier'),
     /** Quando o Stripe aceitou o evento; null = a enviar (ou sem cobrança). */
     reportedAt: timestamp('reported_at', { withTimezone: true }),
-    /** Último erro do envio ao Stripe (a próxima rodada tenta de novo). */
+    /** Último erro do envio ao Stripe (a próxima rodada tenta de novo, se o erro diz que nada foi gravado). */
     reportError: text('report_error'),
+    /**
+     * Envio sem resposta clara (tempo esgotado, rede, 5xx): o Stripe pode ter gravado. Não reenvia sozinho depois da
+     * janela de deduplicação do Stripe; alguém confere o medidor do cliente e decide.
+     */
+    reportUncertain: boolean('report_uncertain').notNull().default(false),
     /** Quando o mês foi fechado para a marca. */
     createdAt: createdAt(),
     updatedAt: updatedAt(),
