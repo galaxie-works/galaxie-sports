@@ -43,6 +43,8 @@ export interface GameActiveAchievement {
   thresholds: number[];
   bonus: number[];
   cards: (string | null)[];
+  /** Desligamento agendado pelo cliente (#1726): vale até esta data. */
+  endsAt: Date | null;
 }
 
 /**
@@ -63,6 +65,7 @@ export async function activeAchievements(
       rule: gameCatalogAchievement.rule,
       seasonal: gameCatalogAchievement.seasonal,
       enabled: gameProgramAchievement.enabled,
+      disableAt: gameProgramAchievement.disableAt,
       thresholds: gameProgramAchievement.thresholds,
       step: gameCatalogStep.step,
       threshold: gameCatalogStep.threshold,
@@ -86,8 +89,10 @@ export async function activeAchievements(
     )
     .orderBy(gameCatalogAchievement.id, gameCatalogStep.step);
   const out = new Map<string, GameActiveAchievement>();
+  const now = Date.now();
   for (const r of rows) {
-    if (r.enabled === false) continue;
+    // desligada, ou com o desligamento agendado já vencido (#1726)
+    if (r.enabled === false || (r.disableAt && r.disableAt.getTime() <= now)) continue;
     let a = out.get(r.id);
     if (!a) {
       a = {
@@ -98,6 +103,7 @@ export async function activeAchievements(
         thresholds: [],
         bonus: [],
         cards: [],
+        endsAt: r.disableAt,
       };
       out.set(r.id, a);
     }
@@ -432,8 +438,8 @@ export async function applyAchievementProgress(
  * Fecha a Coleção da Carta (#1281) quando o Perfil tem todas as Cartas dela e todas as Conquistas dessas Cartas estão
  * ligadas no programa (no Catálogo e não desligadas pelo cliente). Coleção com Carta de Conquista inativa não fecha.
  * Grava `game.collection_completed` uma vez só (a própria linha é o registro: versão de regra, evento de origem e
- * data) e publica o webhook `game.collection.completed`. Devolve a Coleção fechada agora, ou null. A auditoria
- * `collection.completed` espera o PR `contrair` que amplia o check de `game.audit_log.kind` (#1746).
+ * data), registra a auditoria `collection.completed` (#1746) e publica o webhook `game.collection.completed`. Devolve a
+ * Coleção fechada agora, ou null.
  */
 export async function completeCollection(
   tx: Tx,
@@ -457,7 +463,7 @@ export async function completeCollection(
              select 1 from game.card_grant g
               where g.tenant_id = ${input.tenantId} and g.program_country = ${input.programCountry}
                 and g.profile_id = ${input.profileId} and g.card_key = k.card_key))::int as owned,
-           bool_and(coalesce(a.active, false) and coalesce(pa.enabled, true)) as completable
+           bool_and(coalesce(a.active, false) and (coalesce(pa.enabled, true) and (pa.disable_at is null or pa.disable_at > now()))) as completable
       from game.catalog_collection_card k
       join game.catalog_collection c on c.id = k.collection_id
       left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
@@ -484,6 +490,16 @@ export async function completeCollection(
     .returning({ collectionId: gameCollectionCompleted.collectionId });
   if (done.length === 0) return null;
   const unlock = { kind: col.unlock_kind, id: col.unlock_id };
+  await appendGameAudit(tx, {
+    tenantId: input.tenantId,
+    programCountry: input.programCountry,
+    profileId: input.profileId,
+    kind: 'collection.completed',
+    subject: `collection:${col.id}`,
+    sourceEvent: input.sourceEvent,
+    ruleVersion: input.ruleVersion,
+    detail: { collection_id: col.id, cards: col.total, unlock },
+  });
   await publishWebhookEvent(tx, {
     tenantId: input.tenantId,
     topic: 'game.collection.completed',
@@ -538,7 +554,7 @@ export async function reconcileCollections(db: Database, opts: { limit?: number 
          left join game.program_achievement pa
            on pa.tenant_id = o.tenant_id and pa.program_country = o.program_country and pa.achievement_id = s.achievement_id
           where k.collection_id = o.collection_id
-            and not (coalesce(a.active, false) and coalesce(pa.enabled, true)))
+            and not (coalesce(a.active, false) and (coalesce(pa.enabled, true) and (pa.disable_at is null or pa.disable_at > now()))))
      order by o.tenant_id, o.program_country, o.profile_id, o.collection_id
      limit ${opts.limit ?? 500}`);
   let closed = 0;
@@ -732,7 +748,7 @@ export async function readFanCollections(
            exists (select 1 from game.card_grant g
                     where g.tenant_id = ${key.tenantId} and g.program_country = ${key.programCountry}
                       and g.profile_id = ${key.profileId} and g.card_key = k.card_key) as owned,
-           coalesce(a.active, false) and coalesce(pa.enabled, true) as available
+           coalesce(a.active, false) and (coalesce(pa.enabled, true) and (pa.disable_at is null or pa.disable_at > now())) as available
       from game.catalog_collection c
       join game.catalog_collection_card k on k.collection_id = c.id
       left join core.asset art on art.id = k.art_asset_id
@@ -1036,6 +1052,8 @@ export interface GameCatalogEntry {
   description: Partial<Record<'pt' | 'es' | 'en', string>>;
   /** Degraus em ordem, com o limite do programa (o do cliente quando ele ajustou) e a Carta de cada um. */
   steps: { step: number; threshold: number; cardKey: string | null }[];
+  /** Desligamento agendado pelo cliente (#1726): vale até esta data. */
+  endsAt: Date | null;
 }
 
 /**
@@ -1057,6 +1075,7 @@ export async function readProgramCatalog(
       name: gameCatalogAchievement.name,
       description: gameCatalogAchievement.description,
       enabled: gameProgramAchievement.enabled,
+      disableAt: gameProgramAchievement.disableAt,
       thresholds: gameProgramAchievement.thresholds,
       step: gameCatalogStep.step,
       threshold: gameCatalogStep.threshold,
@@ -1082,8 +1101,10 @@ export async function readProgramCatalog(
     )
     .orderBy(gameCatalogAchievement.family, gameCatalogAchievement.id, gameCatalogStep.step);
   const out = new Map<string, GameCatalogEntry>();
+  const now = Date.now();
   for (const r of rows) {
-    if (r.enabled === false) continue;
+    // desligada, ou com o desligamento agendado já vencido (#1726)
+    if (r.enabled === false || (r.disableAt && r.disableAt.getTime() <= now)) continue;
     let a = out.get(r.id);
     if (!a) {
       a = {
@@ -1096,6 +1117,7 @@ export async function readProgramCatalog(
         name: r.name,
         description: r.description,
         steps: [],
+        endsAt: r.disableAt,
       };
       out.set(r.id, a);
     }

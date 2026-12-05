@@ -17,6 +17,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { appRole, servesPath } from '@/lib/app-role';
+import { docsRedirectTarget } from '@/lib/docs-redirect';
+import { docsBaseUrl } from '@/lib/docs-sso';
 import { accessPathname, matchesPrefix, routeAccess } from '@/lib/auth/roles';
 import { REVALIDATE_HEADER, REVALIDATE_ROUTE } from '@/lib/cache/signature';
 import { auth, isAccessExpired } from '@/lib/auth/server';
@@ -115,6 +117,9 @@ export async function proxy(request: NextRequest) {
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   if (!servesPath(appRole(), pathname)) return notServedHere(request);
+  // as docs moram no site próprio (#1485); lá o login é o mesmo, pelo /docs-handoff
+  const docs = isPage(pathname) ? docsRedirectTarget(pathname, localeOf(request), docsBaseUrl()) : null;
+  if (docs) return NextResponse.redirect(docs, 307);
   if (matchesPrefix(pathname, LEGACY_PASSWORD_PAGES)) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
