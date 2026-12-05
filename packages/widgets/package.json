@@ -12,6 +12,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./model": {
+      "types": "./dist/core/model.d.ts",
+      "default": "./dist/core/model.js"
+    },
     "./registry": {
       "types": "./dist/registry/index.d.ts",
       "default": "./dist/registry/index.js"
