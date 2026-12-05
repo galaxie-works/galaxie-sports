@@ -382,3 +382,67 @@ export async function readMyRanking(
              and (pp.reached_at, pp.profile_id) < (me.reached_at, me.profile_id)))`);
   return { position: Number(ahead?.n ?? 0) + 1, points: Number(me.points), fullHits: me.full_hits };
 }
+
+/** Pontos ao vivo de um Perfil no período (#1371): o definitivo mais o provisório dos Palpites ainda abertos. */
+export interface GameLiveRankingScore {
+  profileId: string;
+  points: number;
+  fullHits: number;
+}
+
+/**
+ * Fonte do Ranking provisório ao vivo (#1371): `game.period_points` (definitivo) somado ao provisório dos Palpites
+ * `open`/`locked` cujo jogo começou no período, no fuso do programa (a mesma regra do `periodKeys` que fecha o
+ * definitivo). Sem `profileIds`, devolve o período inteiro (para reconstruir o sorted set no Valkey); com eles, só
+ * esses Perfis. Perfil excluído fica de fora.
+ */
+export async function readLiveRankingScores(
+  db: Pick<Database, 'execute'>,
+  key: GameProgramKey & { period: string; timeZone: string; profileIds?: readonly string[] },
+): Promise<GameLiveRankingScore[]> {
+  const ids = key.profileIds ? [...new Set(key.profileIds)] : null;
+  if (ids && ids.length === 0) return [];
+  const only = (col: string) => (ids ? sql`and ${sql.raw(col)} = any(${`{${ids.join(',')}}`}::uuid[])` : sql``);
+  const fmt = key.period.length === 4 ? 'YYYY' : 'YYYY-MM';
+  const rows = await db.execute<{ profile_id: string; points: string; full_hits: string }>(sql`
+    with base as (
+      select profile_id, points, full_hits from game.period_points
+       where tenant_id = ${key.tenantId} and program_country = ${key.programCountry} and period = ${key.period}
+             ${only('profile_id')}
+    ), open as (
+      select p.profile_id, sum(p.provisional_points) as points, count(*) filter (where p.full_hit) as full_hits
+        from game.prediction p
+        join core.event e on e.id = p.event_id
+       where p.tenant_id = ${key.tenantId} and p.program_country = ${key.programCountry}
+         and p.state in ('open', 'locked') and (p.provisional_points <> 0 or p.full_hit)
+         and to_char(e.starts_at at time zone ${key.timeZone}, ${fmt}) = ${key.period}
+         ${only('p.profile_id')}
+       group by p.profile_id
+    )
+    select s.profile_id, sum(s.points) as points, sum(s.full_hits) as full_hits
+      from (select * from base union all select * from open) s
+      join fan.profile f on f.tenant_id = ${key.tenantId} and f.id = s.profile_id and f.deleted_at is null
+     group by s.profile_id`);
+  return rows.map((r) => ({
+    profileId: r.profile_id,
+    points: Number(r.points),
+    fullHits: Number(r.full_hits),
+  }));
+}
+
+/** Apelido de cada Perfil do Ranking, com a mesma regra do `readRanking` (autorização do responsável, #1108). */
+export async function readRankingNicknames(
+  db: Pick<Database, 'execute'>,
+  key: { tenantId: string; profileIds: readonly string[]; viewerProfileId?: string },
+): Promise<Map<string, string | null>> {
+  if (key.profileIds.length === 0) return new Map();
+  const rows = await db.execute<{ id: string; nickname: string | null }>(sql`
+    select f.id,
+           case when f.guardian_features is null or 'ranking' = any(f.guardian_features)
+                  or f.id = ${key.viewerProfileId ?? null}::uuid
+                then f.nickname end as nickname
+      from fan.profile f
+     where f.tenant_id = ${key.tenantId} and f.deleted_at is null
+       and f.id = any(${`{${[...new Set(key.profileIds)].join(',')}}`}::uuid[])`);
+  return new Map(rows.map((r) => [r.id, r.nickname]));
+}

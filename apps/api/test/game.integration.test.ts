@@ -11,6 +11,7 @@ import {
   creditPoints,
   detectFraudSignals,
   event,
+  fanNicknames,
   fanProfile,
   footballFixture,
   isProfileFrozen,
@@ -29,6 +30,8 @@ import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { eraseFan } from '../src/engage/fans.js';
+import { Redis } from 'ioredis';
+import { LiveRanking } from '../src/game/live-ranking.js';
 import { GameScorer } from '../src/game/scorer.js';
 import { buildServer } from '../src/server.js';
 
@@ -1470,6 +1473,10 @@ describe('Antifraude (#934)', () => {
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ kind: 'prediction_burst', programCountry: 'BR' });
     expect(open[0]!.profileIds).toHaveLength(3);
+    // apelidos de quem está no alerta, para o painel do cliente (#1948)
+    const names = await fanNicknames(db, t.id, open[0]!.profileIds);
+    expect(names.size).toBe(3);
+    expect([...names.values()].every((v) => typeof v === 'string')).toBe(true);
     // outro cliente não vê o alerta
     const other = await tenantKey('game-fraude-b', ['core_data', 'gamification']);
     expect(await listFraudSignals(db, { tenantId: other.id })).toEqual([]);
@@ -1569,5 +1576,102 @@ describe('Antifraude (#934)', () => {
     const open = await listFraudSignals(db, { tenantId: t.id, status: 'open' });
     expect(open).toHaveLength(1);
     expect(open[0]!.profileIds).toHaveLength(3);
+  });
+});
+
+describe('Ranking provisório ao vivo no Valkey (#1371)', () => {
+  it('soma o provisório dos jogos em andamento, acompanha a virada e fecha igual ao definitivo', async () => {
+    const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: 1 });
+    const prefix = `gs-test-live-${randomBytes(4).toString('hex')}:`;
+    const liveApp = buildServer({
+      db,
+      redis,
+      keyPrefix: prefix,
+      usagePersist: false,
+      moduleUsage: false,
+      authenticator: { cacheTtlMs: 0 },
+      fanTokens: new FanTokenSigner({ secret: 's'.repeat(48) }),
+    });
+    await liveApp.ready();
+    const live = new LiveRanking(redis, prefix, { now: () => clock, rebuildMs: 60_000 });
+    const liveScorer = new GameScorer(db, {
+      now: () => clock,
+      correctionWindowMs: 60_000,
+      throttleMs: 0,
+      liveRanking: live,
+    });
+    try {
+      const t = await tenantKey('game-live', ['core_data', 'gamification']);
+      const [a, b] = [await fan(t.key), await fan(t.key)];
+      const ev = await game();
+      expect((await put(a.token, ev, [{ kind: 'exact_score', home: 2, away: 1 }])).statusCode).toBe(200);
+      expect((await put(b.token, ev, [{ kind: 'winner', pick: 'away' }])).statusCode).toBe(200);
+      clock = Date.now();
+      const ranking = (token: string, q = '?live=true', period = 'current-month') =>
+        liveApp.inject({ method: 'GET', url: `/v1/rankings/${period}${q}`, headers: auth(token) });
+      const mine = (token: string) =>
+        liveApp.inject({
+          method: 'GET',
+          url: '/v1/rankings/current-month/me?live=true',
+          headers: auth(token),
+        });
+      const points = async (token: string, q?: string) =>
+        (
+          (await ranking(token, q)).json().data.entries as {
+            points: number;
+            full_hits: number;
+            is_me: boolean;
+          }[]
+        ).map((e) => [e.points, e.full_hits, e.is_me]);
+
+      // ainda sem jogo: o ao vivo nasce vazio (reconstruído do banco na primeira leitura)
+      expect((await ranking(a.token)).json().data).toMatchObject({ provisional: true, entries: [] });
+
+      await setEvent(ev, {
+        startsAt: new Date(Date.now() - 60_000),
+        status: 'live',
+        score: { home: 2, away: 1 },
+      });
+      await liveScorer.reconcile(ev);
+      expect(await points(a.token)).toEqual([[120, 1, true]]);
+      expect((await mine(a.token)).json().data).toMatchObject({
+        position: 1,
+        points: 120,
+        full_hits: 1,
+        provisional: true,
+      });
+      // o definitivo ainda não tem nada
+      expect((await ranking(a.token, '')).json().data).toMatchObject({ provisional: false, entries: [] });
+
+      // virada: 1 x 2. A sai do ao vivo, B entra
+      await setEvent(ev, { score: { home: 1, away: 2 } });
+      await liveScorer.reconcile(ev);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+      expect((await mine(a.token)).json().data).toMatchObject({
+        position: null,
+        points: 0,
+        provisional: true,
+      });
+
+      // fim: fecha no definitivo, e o ao vivo fica igual a ele
+      await setEvent(ev, { status: 'finished' });
+      clock = Date.now() + 120_000;
+      expect((await liveScorer.sweep()).finalized).toBe(2);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+      expect(await points(b.token, '')).toEqual([[40, 0, true]]);
+
+      // sem o sorted set (Valkey reiniciado), a leitura reconstrói do banco
+      await redis.del(`${prefix}game:rank:built`);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+
+      // período passado não tem ao vivo: responde o definitivo
+      const past = await ranking(b.token, '?live=true', '2020-01');
+      expect(past.json().data).toMatchObject({ provisional: false, entries: [] });
+    } finally {
+      const keys = await redis.keys(`${prefix}*`);
+      if (keys.length > 0) await redis.del(...keys);
+      await liveApp.close();
+      redis.disconnect();
+    }
   });
 });

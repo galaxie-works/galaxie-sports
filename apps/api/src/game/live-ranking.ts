@@ -1,0 +1,193 @@
+/**
+ * Ranking provisório ao vivo (#1371, arquitetura 03 "Do Palpite ao Ranking"). Enquanto o jogo corre, o Ranking
+ * definitivo (`game.period_points`) só muda no fim; este é o mesmo Ranking somado ao provisório dos Palpites abertos.
+ *
+ * - Um sorted set no Valkey por cliente, país e período (`game:rank:<cliente>:<país>:<período>`). A nota de cada
+ *   Perfil é `pontos × 2^16 + acertos em cheio`, então o desempate por Acerto em cheio vem do próprio sorted set.
+ * - O pontuador chama `refresh` com os Perfis do jogo a cada rodada provisória e a cada fechamento. O valor gravado é
+ *   absoluto (lido do banco por `readLiveRankingScores`), nunca um incremento: réplica repetida, rodada fora de ordem
+ *   ou falha no meio não acumulam erro.
+ * - Reconstruível: sem o sorted set (Valkey reiniciado, despejo, primeira leitura), `read` reconstrói do banco. A
+ *   varredura reconstrói a cada `rebuildMs` (cobre os Pontos que chegam por outro caminho, como a participação, e
+ *   tira o Perfil excluído) e apaga os períodos que já não são os atuais.
+ * - Memória: as chaves ficam sem TTL. Na produção o Valkey despeja por `volatile-lru` (só chave com TTL), então o
+ *   Ranking ao vivo não é despejado; a chave temporária da reconstrução tem TTL e perde ao virar a definitiva.
+ *
+ * Só os períodos atuais (mês e ano do fuso do programa) têm Ranking ao vivo: os Palpites abertos são sempre do jogo
+ * de agora. Sem Valkey, não há Ranking ao vivo e a rota responde o definitivo (`provisional: false`).
+ */
+import { randomUUID } from 'node:crypto';
+import type { Redis } from 'ioredis';
+import { readLiveRankingScores, type Database, type GameLiveRankingScore } from '@galaxie/db';
+
+/** Programa do cliente no país, com o fuso em que o mês e o ano viram. */
+export interface LiveRankingScope {
+  tenantId: string;
+  programCountry: string;
+  timeZone: string;
+}
+
+export interface LiveRankingEntry {
+  profileId: string;
+  points: number;
+  fullHits: number;
+}
+
+const FULL_HITS = 2 ** 16;
+const encode = (s: GameLiveRankingScore) =>
+  s.points * FULL_HITS + Math.min(Math.max(s.fullHits, 0), FULL_HITS - 1);
+const decode = (score: number): { points: number; fullHits: number } => {
+  const points = Math.floor(score / FULL_HITS);
+  return { points, fullHits: score - points * FULL_HITS };
+};
+
+/** Mês e ano atuais no fuso do programa. */
+export function currentPeriods(timeZone: string, now: Date): { month: string; year: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const year = parts.find((p) => p.type === 'year')!.value;
+  const month = parts.find((p) => p.type === 'month')!.value;
+  return { month: `${year}-${month}`, year };
+}
+
+export class LiveRanking {
+  private readonly rebuildMs: number;
+  private readonly now: () => number;
+
+  constructor(
+    private readonly redis: Redis,
+    private readonly prefix: string,
+    options: { rebuildMs?: number; now?: () => number } = {},
+  ) {
+    this.rebuildMs = options.rebuildMs ?? 10 * 60_000;
+    this.now = options.now ?? Date.now;
+  }
+
+  private key(s: LiveRankingScope, period: string) {
+    return `${this.prefix}game:rank:${s.tenantId}:${s.programCountry}:${period}`;
+  }
+  /** Hash `campo = cliente|país|período|fuso` → instante da última reconstrução. */
+  private get builtKey() {
+    return `${this.prefix}game:rank:built`;
+  }
+  private field(s: LiveRankingScope, period: string) {
+    return `${s.tenantId}|${s.programCountry}|${period}|${s.timeZone}`;
+  }
+
+  /** O período é um dos atuais do programa (só eles têm Ranking ao vivo). */
+  isCurrent(s: LiveRankingScope, period: string): boolean {
+    const cur = currentPeriods(s.timeZone, new Date(this.now()));
+    return period === cur.month || period === cur.year;
+  }
+
+  /** Reconstrói o sorted set do período inteiro a partir do banco, numa chave temporária que vira a definitiva. */
+  async rebuild(db: Database, s: LiveRankingScope, period: string): Promise<void> {
+    const rows = await readLiveRankingScores(db, { ...s, period });
+    const key = this.key(s, period);
+    const tmp = `${key}:build:${randomUUID()}`;
+    for (let i = 0; i < rows.length; i += 1000) {
+      const chunk = rows.slice(i, i + 1000).flatMap((r) => [encode(r), r.profileId]);
+      await this.redis.zadd(tmp, ...chunk);
+      await this.redis.pexpire(tmp, 10 * 60_000);
+    }
+    const tx = this.redis.multi();
+    if (rows.length > 0) tx.rename(tmp, key).persist(key);
+    else tx.del(key);
+    tx.hset(this.builtKey, this.field(s, period), String(this.now()));
+    await tx.exec();
+  }
+
+  /**
+   * Regrava a nota dos Perfis nos períodos (os do jogo: mês e ano em que começou). Período sem sorted set ainda é
+   * pulado: a primeira leitura ou a varredura reconstrói inteiro, já com estes Perfis.
+   */
+  async refresh(
+    db: Database,
+    s: LiveRankingScope,
+    periods: readonly string[],
+    profileIds: readonly string[],
+  ): Promise<void> {
+    if (profileIds.length === 0) return;
+    for (const period of new Set(periods)) {
+      if (!this.isCurrent(s, period)) continue;
+      if ((await this.redis.hexists(this.builtKey, this.field(s, period))) === 0) continue;
+      const rows = await readLiveRankingScores(db, { ...s, period, profileIds });
+      const seen = new Set(rows.map((r) => r.profileId));
+      const gone = [...new Set(profileIds)].filter((id) => !seen.has(id));
+      const key = this.key(s, period);
+      const tx = this.redis.multi();
+      if (rows.length > 0) tx.zadd(key, ...rows.flatMap((r) => [encode(r), r.profileId]));
+      if (gone.length > 0) tx.zrem(key, ...gone);
+      await tx.exec();
+    }
+  }
+
+  private async ensure(db: Database, s: LiveRankingScope, period: string): Promise<void> {
+    if ((await this.redis.hexists(this.builtKey, this.field(s, period))) === 0)
+      await this.rebuild(db, s, period);
+  }
+
+  /**
+   * Os primeiros do período, na ordem do sorted set (pontos, depois Acertos em cheio). Lê `limit + folga` para
+   * pular o Perfil excluído depois da última reconstrução (quem chama filtra pelo banco). null = não é período atual.
+   */
+  async top(
+    db: Database,
+    s: LiveRankingScope,
+    period: string,
+    limit: number,
+  ): Promise<LiveRankingEntry[] | null> {
+    if (!this.isCurrent(s, period)) return null;
+    await this.ensure(db, s, period);
+    const flat = await this.redis.zrevrange(this.key(s, period), 0, limit + 19, 'WITHSCORES');
+    const out: LiveRankingEntry[] = [];
+    for (let i = 0; i + 1 < flat.length; i += 2)
+      out.push({ profileId: flat[i]!, ...decode(Number(flat[i + 1])) });
+    return out;
+  }
+
+  /** Posição e Pontos ao vivo do Perfil (posição null = sem Pontos no período). null = não é período atual. */
+  async mine(
+    db: Database,
+    s: LiveRankingScope,
+    period: string,
+    profileId: string,
+  ): Promise<{ position: number | null; points: number; fullHits: number } | null> {
+    if (!this.isCurrent(s, period)) return null;
+    await this.ensure(db, s, period);
+    const key = this.key(s, period);
+    const [rank, score] = await Promise.all([
+      this.redis.zrevrank(key, profileId),
+      this.redis.zscore(key, profileId),
+    ]);
+    if (rank === null || score === null) return { position: null, points: 0, fullHits: 0 };
+    return { position: rank + 1, ...decode(Number(score)) };
+  }
+
+  /** Varredura: reconstrói o que passou de `rebuildMs` e apaga os períodos que deixaram de ser os atuais. */
+  async sweep(db: Database): Promise<{ rebuilt: number; dropped: number }> {
+    const built = await this.redis.hgetall(this.builtKey);
+    let rebuilt = 0;
+    let dropped = 0;
+    for (const [field, at] of Object.entries(built)) {
+      const [tenantId, programCountry, period, timeZone] = field.split('|') as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      const s = { tenantId, programCountry, timeZone };
+      if (!this.isCurrent(s, period)) {
+        await this.redis.multi().del(this.key(s, period)).hdel(this.builtKey, field).exec();
+        dropped++;
+      } else if (this.now() - Number(at) >= this.rebuildMs) {
+        await this.rebuild(db, s, period);
+        rebuilt++;
+      }
+    }
+    return { rebuilt, dropped };
+  }
+}

@@ -296,7 +296,10 @@ export async function listProfileFreezes(
     .orderBy(desc(gameProfileFreeze.frozenAt));
 }
 
-/** Apelidos dos Perfis do cliente (o painel mostra quem está no alerta). */
+/**
+ * Apelidos dos Perfis do cliente (o painel mostra quem está no alerta). A lista vai como literal de array do Postgres:
+ * o `sql` do drizzle expande um array JS em `($1, $2)`, que não vira `uuid[]` (#1948).
+ */
 export async function fanNicknames(
   db: Pick<Database, 'execute'>,
   tenantId: string,
@@ -305,7 +308,7 @@ export async function fanNicknames(
   if (profileIds.length === 0) return new Map();
   const rows = await db.execute<{ id: string; nickname: string | null }>(sql`
     select id, nickname from fan.profile
-     where tenant_id = ${tenantId} and id = any(${[...new Set(profileIds)]}::uuid[])`);
+     where tenant_id = ${tenantId} and id = any(${`{${[...new Set(profileIds)].join(',')}}`}::uuid[])`);
   return new Map(rows.map((r) => [r.id, r.nickname]));
 }
 

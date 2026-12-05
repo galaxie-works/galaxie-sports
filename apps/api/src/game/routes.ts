@@ -21,6 +21,7 @@ import {
   PredictionsBody,
   RankingParams,
   RankingQuery,
+  MyRankingQuery,
   AchievementCatalogQuery,
   AchievementEarnersParams,
   GameFanParams,
@@ -79,6 +80,7 @@ import {
   peakPoints,
   readWallets,
   readMyRanking,
+  readRankingNicknames,
   readPredictions,
   readProgramCatalog,
   readRanking,
@@ -99,6 +101,7 @@ import { problems } from '../errors.js';
 import { cardArt, parseInput } from '../util.js';
 import { findFanByExternal, readFan } from '../engage/fans.js';
 import { programCountryFor, resolveProgram, tenantHasGamification } from './program.js';
+import type { LiveRanking } from './live-ranking.js';
 
 /** Jogo que aceita Palpite enquanto não começa. */
 const PREDICTABLE_STATUSES = new Set(['scheduled', 'postponed']);
@@ -110,6 +113,8 @@ export interface GameRoutesDeps {
   secrets?: WebhookSecretBox | undefined;
   /** ASSETS_PUBLIC_BASE_URL: a arte das Cartas (#1838) sai daí; sem ela, `art` vem null. */
   assetsBaseUrl?: string | undefined;
+  /** Ranking provisório ao vivo no Valkey (#1371); sem ele, `live=true` responde o definitivo. */
+  liveRanking?: LiveRanking | undefined;
 }
 
 /** O Palpite no formato da API (camelCase do corpo) para o das regras e de volta. */
@@ -210,6 +215,36 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     return resolveProgram(db(), tenantId, profile.country);
   }
 
+  /** Falha do Valkey no Ranking ao vivo: responde o definitivo, com log. */
+  const liveFailed = (err: unknown): null => {
+    app.log.warn({ err }, 'gamificação: Ranking ao vivo indisponível, respondendo o definitivo');
+    return null;
+  };
+
+  /**
+   * Ranking ao vivo (#1371) no formato do `readRanking`: tira o Perfil excluído depois da última reconstrução e aplica a
+   * regra do apelido. null = sem Ranking ao vivo (sem Valkey, período que não é o atual ou falha): vale o definitivo.
+   */
+  async function readLive(
+    program: { tenantId: string; programCountry: string; timeZone: string },
+    period: string,
+    limit: number,
+    viewerProfileId: string,
+  ) {
+    if (!deps.liveRanking) return null;
+    const top = await deps.liveRanking.top(db(), program, period, limit).catch(liveFailed);
+    if (!top) return null;
+    const names = await readRankingNicknames(db(), {
+      tenantId: program.tenantId,
+      profileIds: top.map((t) => t.profileId),
+      viewerProfileId,
+    });
+    return top
+      .filter((t) => names.has(t.profileId))
+      .slice(0, limit)
+      .map((t, i) => ({ position: i + 1, nickname: names.get(t.profileId) ?? null, ...t }));
+  }
+
   async function predictableEvent(eventId: string) {
     const [row] = await db()
       .select({ sport: event.sport, startsAt: event.startsAt, status: event.status })
@@ -298,10 +333,12 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   app.get('/v1/rankings/:period', { config: { fan: true, age: 'read' } }, async (request, reply) => {
     const fan = request.fan!;
     const params = parseInput(RankingParams, request.params);
-    const { limit } = parseInput(RankingQuery, request.query);
+    const { limit, live } = parseInput(RankingQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const period = resolveRankingPeriod(params.period, program.timeZone, now());
-    const rows = await readRanking(db(), { ...program, period, limit, viewerProfileId: fan.profileId });
+    const liveRows = live === 'true' ? await readLive(program, period, limit, fan.profileId) : null;
+    const rows =
+      liveRows ?? (await readRanking(db(), { ...program, period, limit, viewerProfileId: fan.profileId }));
     const badges = await readPublicBadges(
       db(),
       fan.tenantId,
@@ -312,6 +349,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       data: {
         period,
         program_country: program.programCountry,
+        provisional: liveRows !== null,
         entries: rows.map((r) => ({
           position: r.position,
           profile_id: r.profileId,
@@ -330,9 +368,14 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   app.get('/v1/rankings/:period/me', { config: { fan: true, age: 'read' } }, async (request, reply) => {
     const fan = request.fan!;
     const params = parseInput(RankingParams, request.params);
+    const { live } = parseInput(MyRankingQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const period = resolveRankingPeriod(params.period, program.timeZone, now());
-    const me = await readMyRanking(db(), { ...program, period, profileId: fan.profileId });
+    const liveMe =
+      live === 'true' && deps.liveRanking
+        ? await deps.liveRanking.mine(db(), program, period, fan.profileId).catch(liveFailed)
+        : null;
+    const me = liveMe ?? (await readMyRanking(db(), { ...program, period, profileId: fan.profileId }));
     reply.header('cache-control', 'no-store');
     const out: MyRanking = {
       data: {
@@ -341,6 +384,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         position: me.position,
         points: me.points,
         full_hits: me.fullHits,
+        provisional: liveMe !== null,
       },
     };
     return out;
@@ -572,6 +616,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       data: {
         period,
         program_country: country,
+        provisional: false,
         entries: rows.map((r) => ({
           position: r.position,
           profile_id: r.profileId,

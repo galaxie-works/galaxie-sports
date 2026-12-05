@@ -1202,6 +1202,7 @@ const rankingNov = {
   data: {
     period: '2026-11',
     program_country: 'BR',
+    provisional: false,
     entries: [
       { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
       {
@@ -1494,7 +1495,14 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   }),
   'GET /v1/rankings/{period}': ex(Ranking, rankingNov),
   'GET /v1/rankings/{period}/me': ex(MyRanking, {
-    data: { period: '2026-11', program_country: 'BR', position: 1, points: 1840, full_hits: 9 },
+    data: {
+      period: '2026-11',
+      program_country: 'BR',
+      position: 1,
+      points: 1840,
+      full_hits: 9,
+      provisional: false,
+    },
   }),
   'GET /v1/predictions/open': ex(OpenPredictions, {
     data: {

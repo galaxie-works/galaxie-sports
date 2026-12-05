@@ -78,6 +78,7 @@ import {
   footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { LiveRanking } from './live-ranking.js';
 import { resolveProgram } from './program.js';
 
 const TOPICS = new Set(['event.score_changed', 'event.status_changed', 'event.incident_added']);
@@ -248,6 +249,8 @@ export interface GameScorerOptions {
   throttleMs?: number;
   /** Espera depois da última mudança do jogo encerrado antes do definitivo. Padrão 30 min. */
   correctionWindowMs?: number;
+  /** Ranking provisório ao vivo no Valkey (#1371); sem ele, só o definitivo. */
+  liveRanking?: LiveRanking;
 }
 
 interface EventRow {
@@ -389,6 +392,7 @@ export class GameScorer {
       scored.map((s) => ({ tenantId: s.row.tenantId, id: s.row.id, points: s.points, fullHit: s.fullHit })),
     );
     const byId = new Map(rows.map((r) => [`${r.tenantId}|${r.id}`, r]));
+    await this.refreshLive(ev, changed.map((c) => byId.get(`${c.tenantId}|${c.id}`)!).filter(Boolean));
     for (const c of changed) {
       if (!(c.before > 0 && c.after === 0)) continue;
       const r = byId.get(`${c.tenantId}|${c.id}`)!;
@@ -437,6 +441,13 @@ export class GameScorer {
     const moments = await this.sweepMoments();
     // Coleções completas que não fecharam (Conquista religada depois, Cartas de antes da 0247) (#1281)
     const collections = await reconcileCollections(this.db);
+    // Ranking ao vivo (#1371): reconstrói o que envelheceu (Pontos de participação, Perfil excluído) e apaga o mês que passou
+    if (this.options.liveRanking)
+      await this.options.liveRanking
+        .sweep(this.db)
+        .catch((err: unknown) =>
+          this.options.logger?.warn({ err }, 'gamificação: varredura do Ranking ao vivo falhou'),
+        );
     return { finalized, voided, watched, polls, trivia, moments, collections };
   }
 
@@ -877,7 +888,38 @@ export class GameScorer {
         this.options.logger?.warn({ err, prediction: r.id }, 'gamificação: fechar o Palpite falhou');
       }
     }
+    await this.refreshLive(ev, rows);
     return closed;
+  }
+
+  /**
+   * Regrava no Ranking ao vivo (#1371) os Perfis dos Palpites que mudaram, no mês e no ano em que o jogo começou.
+   * Nunca lança: o Ranking ao vivo é reconstruível, e a pontuação não espera por ele.
+   */
+  private async refreshLive(ev: EventRow, rows: readonly GamePendingPrediction[]): Promise<void> {
+    const live = this.options.liveRanking;
+    if (!live || rows.length === 0) return;
+    try {
+      const zones = await this.timeZones(rows);
+      const groups = new Map<string, string[]>();
+      for (const r of rows) {
+        const k = `${r.tenantId}|${r.programCountry}`;
+        groups.set(k, [...(groups.get(k) ?? []), r.profileId]);
+      }
+      for (const [k, profileIds] of groups) {
+        const [tenantId, programCountry] = k.split('|') as [string, string];
+        const timeZone = zones.get(k) ?? 'UTC';
+        const keys = periodKeys(ev.startsAt, timeZone);
+        await live.refresh(
+          this.db,
+          { tenantId, programCountry, timeZone },
+          [keys.month, keys.year],
+          profileIds,
+        );
+      }
+    } catch (err) {
+      this.options.logger?.warn({ err, event: ev.id }, 'gamificação: Ranking ao vivo não atualizou');
+    }
   }
 
   /** Escala de Pontos da versão de regra vigente do programa. */

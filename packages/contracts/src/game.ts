@@ -105,8 +105,24 @@ export const RankingParams = z.object({
         '`current-year` use the current period in that time zone.',
     }),
 });
+const LiveRankingField = z
+  .enum(['true', 'false'])
+  .optional()
+  .meta({
+    description:
+      'With `true`, the current month or year also counts the provisional Points of Predictions for matches still ' +
+      'in progress (live Ranking, refreshed during the match). It only applies to the current period; otherwise, ' +
+      'and when the live Ranking is unavailable, the final Ranking comes back with `provisional: false`.',
+  });
 export const RankingQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  live: LiveRankingField,
+});
+export const MyRankingQuery = z.object({ live: LiveRankingField });
+const ProvisionalField = z.boolean().meta({
+  description:
+    'true = live Ranking: includes provisional Points of matches in progress, which can still change until each ' +
+    'match is closed. false = final Points only.',
 });
 
 export const RankingEntryView = z
@@ -130,6 +146,7 @@ export const Ranking = z
     data: z.object({
       period: z.string(),
       program_country: z.string(),
+      provisional: ProvisionalField,
       entries: z.array(RankingEntryView),
     }),
   })
@@ -149,6 +166,7 @@ export const MyRanking = z
         .meta({ description: 'null = no Points in the period yet.' }),
       points: z.number().int(),
       full_hits: z.number().int(),
+      provisional: ProvisionalField,
     }),
   })
   .meta({ id: 'MyRanking' });
@@ -758,7 +776,9 @@ export const gamePaths: ZodOpenApiPathsObject = {
       summary: 'Ranking for the period',
       description:
         "Your single Ranking in the fan's country, by final Points in the period. Tiebreak: more Perfect " +
-        'hits, then who reached the total first. Never by chance.',
+        'hits, then who reached the total first. Never by chance. With `live=true`, the current period also counts ' +
+        'the provisional Points of matches in progress (`provisional: true`); there, ties after Perfect hits have ' +
+        'no fixed order until the matches close.',
       tags: [TAG],
       security: fanAuth,
       requestParams: { path: RankingParams, query: RankingQuery },
@@ -904,7 +924,7 @@ export const gamePaths: ZodOpenApiPathsObject = {
       summary: 'My position in the Ranking',
       tags: [TAG],
       security: fanAuth,
-      requestParams: { path: RankingParams },
+      requestParams: { path: RankingParams, query: MyRankingQuery },
       responses: { '200': { description: 'OK', content: json(MyRanking) }, ...common },
     },
   },

@@ -51,6 +51,7 @@ import { startPostPhotoRetry } from './engage/community-post-photo.js';
 import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
+import { LiveRanking } from './game/live-ranking.js';
 import { startFraudSweep } from './game/fraud.js';
 import { BracketScorer, startBracketSweep } from './engage/community-bracket-sweep.js';
 import { startCampaignSweep } from './game/campaigns.js';
@@ -331,6 +332,10 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.decorate('routeTable', routeTable);
   const metrics = registerObservability(app, { db: options.db });
   const prefix = options.keyPrefix ?? 'gs:';
+  // Ranking provisório ao vivo (#1371): só com Valkey (as réplicas veem o mesmo sorted set)
+  const liveRanking = options.redis
+    ? new LiveRanking(options.redis, prefix, { now: () => (options.now?.() ?? new Date()).getTime() })
+    : undefined;
 
   const baseCache =
     options.cache ??
@@ -876,7 +881,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
-    await gameRoutes(instance, { db: options.db, now: options.now, assetsBaseUrl: options.assetsBaseUrl });
+    await gameRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      assetsBaseUrl: options.assetsBaseUrl,
+      liveRanking,
+    });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, {
       db: options.db,
@@ -1035,7 +1045,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   // pontuador do Palpite (#942): provisório pelo tempo real, definitivo pela varredura (que também cobre o tempo real
   // desligado)
   if (options.db) {
-    const scorer = new GameScorer(options.db, { logger: app.log });
+    const scorer = new GameScorer(options.db, { logger: app.log, ...(liveRanking ? { liveRanking } : {}) });
     if (app.realtime) app.realtime.subscribe(scorer.handle);
     const sweeps = options.backgroundSweeps ?? process.env.BACKGROUND_SWEEPS !== 'off';
     if (!sweeps) app.log.warn('gamificação: varreduras em segundo plano desligadas (BACKGROUND_SWEEPS=off)');
