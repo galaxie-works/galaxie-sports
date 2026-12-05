@@ -533,6 +533,12 @@ describe('verificação da Galaxie indisponível para o cliente (#1870)', () => 
 });
 
 describe('valor de referência do Prêmio ao torcedor (#1884)', () => {
+  it('a ficha inicial do Brasil esconde o valor; as outras mostram', () => {
+    expect(INITIAL_COUNTRY_POLICIES.BR!.prizeCampaign.showValueToFan).toBe(false);
+    for (const [key, p] of Object.entries(INITIAL_COUNTRY_POLICIES))
+      if (key !== 'BR') expect(p.prizeCampaign.showValueToFan, key).toBe(true);
+  });
+
   it('ficha antiga sem o campo vale mostrar; o campo entra na normalização e a mais protetiva esconde', () => {
     const old = structuredClone(BR) as CountryPolicy;
     delete (old.prizeCampaign as Partial<CountryPolicy['prizeCampaign']>).showValueToFan;
