@@ -75,6 +75,37 @@ describe('/media: imagens do fornecedor por URL neutra (#1844)', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
+  it('caminho longo: o token passa dos 100 caracteres do roteador e a imagem sai mesmo assim', async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => png());
+    const key = 'api-sports/american-football/players/123456789.png';
+    const token = sealMediaRef(SECRET, { kind: 'stored', key });
+    expect(`${token}.png`.length).toBeGreaterThan(100);
+    const res = await server(f as never).inject({ method: 'GET', url: `/media/${token}.png` });
+    expect(res.statusCode).toBe(200);
+    expect(f.mock.calls[0]![0]).toBe(`http://s3:9000/bucket/${key}`);
+  });
+
+  it('sem content-length, o teto de 5 MB vale na leitura e a origem é cancelada', async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        c.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const f = vi.fn(async () => new Response(body, { headers: { 'content-type': 'image/png' } }));
+    const token = sealMediaRef(SECRET, { kind: 'stored', key: 'api-sports/football/teams/9.png' });
+    const res = await server(f as never).inject({ method: 'GET', url: `/media/${token}.png` });
+    expect(res.statusCode).toBe(404);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(10);
+  });
+
   it('com a rota ligada, o assetUrl troca o prefixo do fornecedor e a CDN dele pela URL neutra', () => {
     server(vi.fn() as never);
     const stored = assetUrl('https://assets.example.test/b', 'api-sports/football/teams/121.png', null);

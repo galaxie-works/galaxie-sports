@@ -23,6 +23,27 @@ const TIMEOUT_MS = 10_000;
 const MAX_IN_FLIGHT = 16;
 const CACHE = 'public, max-age=2592000, immutable';
 const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|svg\+xml)$/i;
+/** Maior nome de arquivo da rota: o token mais longo que `openMediaRef` aceita (1400) mais a extensão. */
+export const MEDIA_MAX_PARAM_LENGTH = 1500;
+
+/** Lê o corpo até `limit` bytes; passou disso, cancela a leitura na origem e devolve null. */
+async function readLimited(res: Response, limit: number): Promise<Buffer | null> {
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
 
 export async function mediaRoutes(app: FastifyInstance, opts: MediaRoutesOptions): Promise<void> {
   const doFetch = opts.fetch ?? fetch;
@@ -66,8 +87,9 @@ export async function mediaRoutes(app: FastifyInstance, opts: MediaRoutesOptions
         await res.body?.cancel().catch(() => {});
         return reply.code(404).header('cache-control', SHORT).send();
       }
-      const body = Buffer.from(await res.arrayBuffer());
-      if (body.length > MAX_BYTES) return reply.code(404).header('cache-control', SHORT).send();
+      // sem content-length (chunked) o teto vale na leitura: nunca guarda mais que MAX_BYTES na memória
+      const body = await readLimited(res, MAX_BYTES);
+      if (!body) return reply.code(404).header('cache-control', SHORT).send();
       return reply.header('content-type', type).header('cache-control', CACHE).send(body);
     } finally {
       inFlight--;

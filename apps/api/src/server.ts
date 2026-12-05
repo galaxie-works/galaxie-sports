@@ -129,7 +129,7 @@ import { guardianConfigFromEnv, guardianRoutes, type GuardianConfig } from './gu
 import { internalShopRoutes } from './routes/internal/shop.js';
 import { galaxieShopTenants, shopRoutes } from './routes/v1/shop.js';
 import { ShopClickRecorder, shopClickRoutes } from './shop/clicks.js';
-import { mediaRoutes } from './routes/media.js';
+import { MEDIA_MAX_PARAM_LENGTH, mediaRoutes } from './routes/media.js';
 import { configureMediaProxy } from './util.js';
 import { ShopClickSigner } from './shop/click-token.js';
 import { ShopOffers } from './shop/offers.js';
@@ -335,6 +335,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     bodyLimit: options.bodyLimit ?? 64 * 1024,
     trustProxy: options.trustProxy ?? false,
     requestTimeout: 30_000,
+    // o token de /media/<token>.<ext> passa dos 100 caracteres do padrão (caminhos longos de imagem)
+    routerOptions: { maxParamLength: MEDIA_MAX_PARAM_LENGTH },
   });
   // Tabela de rotas para a auditoria de autenticação/validação (security.test.ts).
   const routeTable: { method: string; url: string; config: FastifyContextConfig }[] = [];
