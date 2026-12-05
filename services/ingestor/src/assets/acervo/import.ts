@@ -272,6 +272,31 @@ export const emptyImportReport = (): ImportReport => ({
  * lote de novo não regrava nada). Logo com arquivo divergente entra em `keep`: não grava e não desliga o vínculo que
  * já existe. Soma em `report`.
  */
+/**
+ * Os tamanhos fixos que o asset já tem, quando servem de novo: mesmo arquivo principal e mesmos SVG/PNG/WebP de
+ * origem (os tamanhos saem deles), e cada tamanho ainda no storage com o mesmo sha256. Senão, `null`.
+ */
+async function reusableSizes(
+  db: Database,
+  objects: ImportOptions['objects'],
+  sourceUrl: string,
+  hash: string,
+  variants: AssetVariants,
+): Promise<AssetVariants['sizes'] | null> {
+  const [prev] = await db
+    .select({ sha256: asset.sha256, variants: asset.variants })
+    .from(asset)
+    .where(eq(asset.sourceUrl, sourceUrl));
+  const sizes = prev?.variants?.sizes;
+  if (!prev || prev.sha256 !== hash || !sizes || !Object.keys(sizes).length) return null;
+  for (const format of ['svg', 'png', 'webp'] as const)
+    if ((prev.variants?.[format]?.sha256 ?? null) !== (variants[format]?.sha256 ?? null)) return null;
+  for (const bySize of Object.values(sizes))
+    for (const v of Object.values(bySize ?? {}))
+      if (!v || (await objects.head(v.storage_key))?.sha256 !== v.sha256) return null;
+  return sizes;
+}
+
 export async function importLot(
   options: Omit<ImportOptions, 'batchSize'>,
   logos: readonly WantedLogo[],
@@ -392,7 +417,15 @@ export async function importLot(
         ? new Uint8Array(readFileSync(join(options.dir, logoFormats(logo).svg!)))
         : null;
     let sizeSource = pngBody;
-    if (svgBody) {
+    // rodar de novo sem mudança: os tamanhos já gravados valem (renderizar e comprimir 8 arquivos por escudo é o
+    // passo caro da importação: ~2 s por logo). Só reaproveita quando os formatos de origem são os mesmos e cada
+    // arquivo segue no storage; uma troca no renderizador só chega ao escudo quando o arquivo do pacote muda.
+    const previousSizes =
+      sizeSource || svgBody ? await reusableSizes(db, objects, sourceUrl, hash, variants) : null;
+    if (previousSizes) {
+      variants.sizes = previousSizes;
+      sizeSource = null;
+    } else if (svgBody) {
       try {
         sizeSource = await crestPng512(svgBody, 'image/svg+xml');
       } catch (err) {
