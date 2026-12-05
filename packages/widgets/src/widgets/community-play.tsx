@@ -109,6 +109,21 @@ const isOpen = (item: { open: boolean; closes_at: string | null }, now: number) 
   return item.open && !(Number.isFinite(closes) && closes <= now);
 };
 
+/** Relê um item (`{ data }`) e o põe no lugar; falha fica com o que já está na tela. */
+function useReload() {
+  const fan = useFanSession();
+  return async <T,>(path: string, onChange: (item: T) => void) => {
+    try {
+      const res = await fan.fetch(path);
+      if (!res.ok) return;
+      const body = (await res.json()) as { data?: T };
+      if (body.data) onChange(body.data);
+    } catch {
+      // fica o que já está na tela
+    }
+  };
+}
+
 /** Lista paginada de uma Comunidade (`data` + `next`), com "Ver mais". */
 function usePaged<T extends { id: string }>(path: string | null) {
   const fan = useFanSession();
@@ -287,6 +302,7 @@ function PollCard({
   const open = isOpen(poll, Date.now());
   const voted = poll.my_option_id !== null;
   const canVote = fan.can('read');
+  const reload = useReload();
   const qid = `gs-play-poll-${poll.id}`;
 
   const vote = async (optionId: string) => {
@@ -307,11 +323,12 @@ function PollCard({
         return;
       }
       const refusal = refusalOf(json);
-      if (refusal === 'closed') {
+      if (refusal === 'closed' || refusal === 'already_voted') {
+        // fechou ou votou em outra tela: relê a enquete para mostrar o resultado (e o voto) de agora
         onChange({ ...poll, open: false });
-        setError(T.closedNow);
-      } else if (refusal === 'already_voted') setError(T.alreadyVoted);
-      else if (refusal === 'not_member') setError(T.joinHint);
+        setError(refusal === 'closed' ? T.closedNow : T.alreadyVoted);
+        await reload(`/v1/polls/${enc(poll.id)}`, onChange);
+      } else if (refusal === 'not_member') setError(T.joinHint);
       else if (refusal === 'sanctioned' || res.status === 403) setError(T.notAllowed);
       else if (res.status === 429) setError(T.slowDown);
       else setError(T.error);
@@ -433,6 +450,7 @@ function TriviaCard({ question, onChange }: { question: Trivia; onChange: (q: Tr
   const open = isOpen(question, Date.now());
   const answered = question.my_option_index !== null;
   const canAnswer = fan.can('read');
+  const reload = useReload();
   const qid = `gs-play-trivia-${question.id}`;
 
   const answer = async (index: number) => {
@@ -462,11 +480,13 @@ function TriviaCard({ question, onChange }: { question: Trivia; onChange: (q: Tr
         return;
       }
       const refusal = refusalOf(json);
-      if (refusal === 'closed') {
+      if (refusal === 'closed' || refusal === 'already_answered') {
+        // a lista veio sem a certa (ainda aberta e sem resposta): relê a pergunta, que agora mostra a certa e a
+        // explicação
         onChange({ ...question, open: false });
-        setError(T.closedNow);
-      } else if (refusal === 'already_answered') setError(T.alreadyAnswered);
-      else if (refusal === 'not_member') setError(T.joinHint);
+        setError(refusal === 'closed' ? T.closedNow : T.alreadyAnswered);
+        await reload(`/v1/trivia/${enc(question.id)}`, onChange);
+      } else if (refusal === 'not_member') setError(T.joinHint);
       else if (refusal === 'sanctioned' || res.status === 403) setError(T.notAllowed);
       else if (res.status === 429) setError(T.slowDown);
       else setError(T.error);

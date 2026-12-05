@@ -26,7 +26,13 @@ const refused = (refusal: string) =>
 
 /** API de mentira: uma enquete aberta e uma pergunta aberta numa Comunidade da qual o torcedor é (ou não) membro. */
 function fakeApi(
-  opts: { member?: boolean; voteRefusal?: string; teen?: string[]; voteStatus?: number } = {},
+  opts: {
+    member?: boolean;
+    voteRefusal?: string;
+    answerRefusal?: string;
+    teen?: string[];
+    voteStatus?: number;
+  } = {},
 ) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const preview = createPreviewFetch();
@@ -111,6 +117,11 @@ function fakeApi(
       return json({ type: 'about:blank', status: opts.voteStatus, code: 'FORBIDDEN' }, opts.voteStatus);
     if (path === `/v1/polls/${POLL}/votes`)
       return opts.voteRefusal ? refused(opts.voteRefusal) : json({ data: poll(body.option_id) }, 201);
+    if (path === `/v1/trivia/${QUESTION}` && method === 'GET')
+      return json({
+        data: { ...question(null), open: false, correct_index: 0, explanation: 'Fundado em 1914.' },
+      });
+    if (path === `/v1/trivia/${QUESTION}/answers` && opts.answerRefusal) return refused(opts.answerRefusal);
     if (path === `/v1/trivia/${QUESTION}/answers`)
       return json(
         {
@@ -179,6 +190,14 @@ describe('<CommunityPlay>', () => {
     expect(screen.getByText(`1920 · ${T.yourAnswer}`)).toBeTruthy();
     expect(screen.getByText('Fundado em 1914.')).toBeTruthy();
     expect(api.calls.find((c) => c.path.endsWith('/answers'))?.body).toEqual({ option_index: 1 });
+  });
+
+  it('pergunta fechou antes de responder: aviso e relê a pergunta com a certa e a explicação', async () => {
+    renderPlay({ communityId: CID }, fakeApi({ answerRefusal: 'closed' }).impl);
+    fireEvent.click(await screen.findByRole('button', { name: 'Responder 1920' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(T.closedNow);
+    expect(await screen.findByText(`1914 · ${T.correct}`)).toBeTruthy();
+    expect(screen.getByText('Fundado em 1914.')).toBeTruthy();
   });
 
   it('recusa da API vira aviso (voto repetido)', async () => {
