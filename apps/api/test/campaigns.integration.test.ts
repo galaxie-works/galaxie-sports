@@ -700,7 +700,9 @@ describe('Campanha com liga (#1962)', () => {
     const chess = await comp('chess', `xadrez-${randomBytes(3).toString('hex')}`);
     const event = async (competitionId: string, startsAt: string) =>
       (
-        await db.execute<{ id: string }>(sql`insert into core.event (sport, competition_id, starts_at, ends_at_expected, status)
+        await db.execute<{
+          id: string;
+        }>(sql`insert into core.event (sport, competition_id, starts_at, ends_at_expected, status)
            values ('football', ${competitionId}::uuid, ${startsAt}::timestamptz,
                    ${startsAt}::timestamptz + interval '2 hours', 'finished') returning id`)
       )[0]!.id;
