@@ -125,12 +125,18 @@ export const communityMemberAction = withStaffAudit(
     const { level, hidden } = memberSanctionOf(input.action);
     const seconds = memberActionSeconds(input.action, input.hours);
     if (seconds === null) return { ok: false, error: T.invalid };
-    // o invisível é outra ação da matriz (`moderation.shadow_mute`), com o teto de duração do cargo como o silêncio
+    // aviso e silêncio no lugar (esta Comunidade), Expulsão na Comunidade, suspensão e banimento no cliente inteiro
+    const scope = SANCTION_SCOPE[level];
+    // o invisível é outra ação da matriz (`moderation.shadow_mute`); o teto de duração do cargo vale para o silêncio.
+    // Suspensão e banimento valem no cliente inteiro: quem tem escopo só de algumas Comunidades não os aplica.
     if (
-      !allowed(ctx, sanctionAction(level, hidden), {
-        community: community.id,
-        ...(level === 'mute' ? { durationSec: seconds } : {}),
-      }).ok
+      !allowed(
+        ctx,
+        sanctionAction(level, hidden),
+        scope === 'tenant'
+          ? {}
+          : { community: community.id, ...(level === 'mute' ? { durationSec: seconds } : {}) },
+      ).ok
     )
       return { ok: false, error: T.role };
     const db = communityDb();
@@ -151,8 +157,6 @@ export const communityMemberAction = withStaffAudit(
       contentPurgeAt: new Date(deadlines.contentPurgeAt),
       decisionPurgeAt: new Date(deadlines.decisionPurgeAt),
     };
-    // aviso e silêncio no lugar (esta Comunidade), Expulsão na Comunidade, suspensão e banimento no cliente inteiro
-    const scope = SANCTION_SCOPE[level];
     const scopeId = scope === 'tenant' ? null : community.id;
     const endsAt = seconds > 0 ? new Date(now.getTime() + seconds * 1000) : null;
     const problems = checkSanction(

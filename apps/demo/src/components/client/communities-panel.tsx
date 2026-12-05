@@ -52,6 +52,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -1054,36 +1055,45 @@ function MembersDialog({
                               {M.warn}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{M.muteLabel}</DropdownMenuLabel>
-                            {MEMBER_MUTE_HOURS.map((h) => (
-                              <DropdownMenuItem key={`m${h}`} onClick={() => punish(m.profileId, 'mute', h)}>
-                                {hoursLabel(h)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{M.muteLabel}</DropdownMenuLabel>
+                              {MEMBER_MUTE_HOURS.map((h) => (
+                                <DropdownMenuItem
+                                  key={`m${h}`}
+                                  onClick={() => punish(m.profileId, 'mute', h)}
+                                >
+                                  {hoursLabel(h)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{M.shadowMute}</DropdownMenuLabel>
-                            {MEMBER_MUTE_HOURS.map((h) => (
-                              <DropdownMenuItem
-                                key={`s${h}`}
-                                onClick={() => punish(m.profileId, 'shadow_mute', h)}
-                              >
-                                {hoursLabel(h)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{M.shadowMute}</DropdownMenuLabel>
+                              {MEMBER_MUTE_HOURS.map((h) => (
+                                <DropdownMenuItem
+                                  key={`s${h}`}
+                                  onClick={() => punish(m.profileId, 'shadow_mute', h)}
+                                >
+                                  {hoursLabel(h)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => punish(m.profileId, 'expel')}>
                               {M.expel}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{M.suspend}</DropdownMenuLabel>
-                            {MEMBER_SUSPEND_DAYS.map((d) => (
-                              <DropdownMenuItem
-                                key={`d${d}`}
-                                onClick={() => punish(m.profileId, 'suspend', d)}
-                              >
-                                {daysLabel(d)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{M.suspend}</DropdownMenuLabel>
+                              {MEMBER_SUSPEND_DAYS.map((d) => (
+                                <DropdownMenuItem
+                                  key={`d${d}`}
+                                  onClick={() => punish(m.profileId, 'suspend', d)}
+                                >
+                                  {daysLabel(d)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               variant="destructive"
