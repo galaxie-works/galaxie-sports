@@ -291,6 +291,7 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       'showStakes',
       'showReferee',
       'showPenalties',
+      'showChannels',
     ],
     exampleProps: { sport: 'football' },
     polling: true,
