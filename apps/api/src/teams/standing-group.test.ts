@@ -1,6 +1,11 @@
 import { loadCompetitionRules } from '@galaxie/rules/config';
 import { describe, expect, it } from 'vitest';
-import { bonusPointsReader, pickStandingGroup, standingGroupLabel } from './standing-group.js';
+import {
+  bonusPointsReader,
+  pickStandingGroup,
+  standingGroupLabel,
+  standingGroupMeta,
+} from './standing-group.js';
 
 const row = (group: string, played: number, rank: number) => ({ group, played, rank });
 
@@ -47,5 +52,36 @@ describe('pontos bônus do rúgbi (#786)', () => {
   it('sem bônus no regulamento, sem leitor', async () => {
     expect(bonusPointsReader(await loadCompetitionRules('nba', { season: 2026 }))).toBeNull();
     expect(bonusPointsReader(null)).toBeNull();
+  });
+});
+
+describe('divisões com a tabela a que pertencem (#1891)', () => {
+  it('NHL: a divisão leva division_of e o current da conferência; a conferência não', async () => {
+    const rules = await loadCompetitionRules('nhl', { season: 2026 });
+    expect(standingGroupMeta('Eastern Conference', rules, 'east')).toEqual({
+      table: 'phase',
+      table_key: 'east',
+      current: true,
+    });
+    expect(standingGroupMeta('Atlantic Division', rules, 'east')).toEqual({
+      table: null,
+      table_key: null,
+      current: true,
+      division_of: 'east',
+    });
+    expect(standingGroupMeta('Pacific Division', rules, 'east')).toMatchObject({
+      division_of: 'west',
+      current: true,
+    });
+    expect(standingGroupMeta('Atlantic Division', rules, null)).toMatchObject({ current: false });
+  });
+
+  it('MLB: a divisão aponta para a liga; sem regulamento, tudo nulo', async () => {
+    const rules = await loadCompetitionRules('mlb', { season: 2026 });
+    expect(standingGroupMeta('National League West', rules, 'al')).toMatchObject({
+      division_of: 'nl',
+      current: true,
+    });
+    expect(standingGroupMeta('Group A', null, null)).toEqual({ table: null, table_key: null, current: null });
   });
 });
