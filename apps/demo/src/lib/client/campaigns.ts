@@ -128,6 +128,8 @@ export function regulationTexts(input: {
 export interface CampaignLeague {
   id: string;
   sport: string;
+  /** Slug do cadastro (`nfl`, `mlb`...): o modelo de liga acha a liga por ele. */
+  slug: string;
   /** Nome nos três idiomas (com o código do país quando o nome se repete), para o painel e o regulamento. */
   names: Record<RegulationLocale, string>;
 }
@@ -140,18 +142,21 @@ export async function campaignLeagues(tenantId: string): Promise<CampaignLeague[
   const { rows } = await pool.query<{
     id: string;
     sport: string;
+    slug: string;
     name: string;
     labels: Record<string, string> | null;
     country_code: string | null;
   }>(
-    `select c.id, c.sport, c.name, c.labels, c.country_code from core.competition c
-      where c.sport = any($2::text[])
-        and (c.id in (select e.competition_id from core.event e
+    // as ligas já gravadas entram sempre (fora do corte): o regulamento e o painel precisam do nome delas
+    `select c.id, c.sport, c.slug, c.name, c.labels, c.country_code from core.competition c
+      where c.id in (select competition_id from game.campaign where tenant_id = $1 and competition_id is not null)
+     union
+     (select c.id, c.sport, c.slug, c.name, c.labels, c.country_code from core.competition c
+       where c.sport = any($2::text[])
+         and c.id in (select e.competition_id from core.event e
                        where e.starts_at between now() - interval '7 days' and now() + interval '180 days')
-             or c.id in (select competition_id from game.campaign
-                          where tenant_id = $1 and competition_id is not null))
-      order by c.tier, c.prestige desc, c.name
-      limit 300`,
+       order by c.tier, c.prestige desc, c.name
+       limit 300)`,
     [tenantId, PREDICTION_SPORTS],
   );
   // rótulo traduzido no idioma (`pt`, `pt-BR`...), senão o nome do cadastro
@@ -166,7 +171,12 @@ export async function campaignLeagues(tenantId: string): Promise<CampaignLeague[
         : label(r, l);
   };
   const [pt, es, en] = [names('pt'), names('es'), names('en')];
-  return rows.map((r) => ({ id: r.id, sport: r.sport, names: { pt: pt(r), es: es(r), en: en(r) } }));
+  return rows.map((r) => ({
+    id: r.id,
+    sport: r.sport,
+    slug: r.slug,
+    names: { pt: pt(r), es: es(r), en: en(r) },
+  }));
 }
 
 export async function sponsorsOf(tenantId: string): Promise<{ id: string; name: string }[]> {

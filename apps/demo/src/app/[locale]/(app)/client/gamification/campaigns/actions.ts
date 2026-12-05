@@ -368,15 +368,19 @@ export const publishCampaignAction = withStaffAudit(
         actor: c.actor,
         policy,
         confirmed,
-        regulation: (campaign) =>
-          regulationTexts({
+        regulation: (campaign) => {
+          const league = leagues.find((x) => x.id === campaign.competitionId)?.names ?? null;
+          // Campanha com liga sem o nome dela sairia com o regulamento do Ranking geral: não publica (#1962)
+          if (campaign.competitionId && !league) return {};
+          return regulationTexts({
             campaign,
             organizer: c.tenant.organizationName ?? c.tenant.name,
             sponsor: sponsors.find((s) => s.id === campaign.sponsorId)?.name ?? null,
-            league: leagues.find((l) => l.id === campaign.competitionId)?.names ?? null,
+            league,
             excludedRegions: policy.excludedRegions,
             achievementNames,
-          }),
+          });
+        },
       });
       if (!r.ok) return failure(c, r.error);
       revalidatePath(PATH);

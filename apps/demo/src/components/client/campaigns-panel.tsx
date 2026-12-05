@@ -314,7 +314,10 @@ function CreateCampaign({
     // a liga do modelo, se estiver na lista (#1962); o modelo do ano fica com o Ranking do programa
     setLeague(
       tpl.league
-        ? (data.leagues.find((l) => l.sport === tpl.sport && l.names.en === tpl.league)?.id ?? '')
+        ? (data.leagues.find(
+            (l) =>
+              l.sport === tpl.sport && (l.slug === tpl.league!.toLowerCase() || l.names.en === tpl.league),
+          )?.id ?? '')
         : '',
     );
   };
