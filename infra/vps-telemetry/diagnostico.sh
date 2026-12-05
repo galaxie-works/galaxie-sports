@@ -187,7 +187,7 @@ disk_block() {
   # mostra o que a retenção (BACKUP_KEEP_DAILY, PRE_MIGRATE_KEEP) e o sync dos assets ocupam (#1229)
   section "Disco: volume de backups por pasta e maiores arquivos"
   docker run --rm -v galaxie-sports_backups:/b:ro alpine:3 sh -c \
-    'du -xsh /b/* 2>/dev/null | sort -h | tail -8; echo; find /b -maxdepth 2 -type f -size +500M -exec ls -lh {} + 2>/dev/null | awk "{print \$5, \$6, \$7, \$8, \$9}" | sort -k5 | tail -12' 2>/dev/null |
+    'du -xsh /b/* 2>/dev/null | sort -h | tail -8; echo; find /b -maxdepth 2 -type f -size +524288000c -exec ls -lh {} + 2>/dev/null | awk "{print \$5, \$6, \$7, \$8, \$9}" | sort -k5 | tail -12' 2>/dev/null |
     sed 's/^/   /'
 }
 
