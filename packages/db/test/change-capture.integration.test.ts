@@ -285,4 +285,33 @@ describe('triggers de captura → ops.change_feed', () => {
     const [row] = await db.select().from(changeFeed).where(eq(changeFeed.id, id));
     expect(row).toMatchObject({ topic: 'catalog', payload: null });
   });
+
+  it('a transação que publica sobe o lock_timeout para o piso do commit, sem baixar teto maior (#1710)', async () => {
+    const after = async (start: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql.raw(`set local lock_timeout = '${start}'`));
+        await publishChange(tx, { topic: 'catalog', entityType: 'competition', entityId: competitionId });
+        const [row] = await tx.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`);
+        return row!.lt;
+      });
+    expect(await after('3s')).toBe('30s');
+    expect(await after('1min')).toBe('1min');
+    expect(await after('0')).toBe('0');
+    // vale só na transação: na mesma conexão, a transação seguinte volta ao teto da sessão
+    const single = createDb(testUrl, { max: 1 });
+    const lt = async () =>
+      (await single.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`))[0]!.lt;
+    try {
+      const before = await lt();
+      await single.transaction(async (tx) => {
+        await tx.execute(sql`set local lock_timeout = '3s'`);
+        await publishChange(tx, { topic: 'catalog', entityType: 'competition', entityId: competitionId });
+        const [row] = await tx.execute<{ lt: string }>(sql`select current_setting('lock_timeout') as lt`);
+        expect(row!.lt).toBe('30s');
+      });
+      expect(await lt()).toBe(before);
+    } finally {
+      await closeDb(single);
+    }
+  });
 });

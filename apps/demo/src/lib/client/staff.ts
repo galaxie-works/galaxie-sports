@@ -14,6 +14,13 @@ import { isStaffRole } from '@/lib/auth/roles';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 
+import {
+  CLIENT_NAV,
+  sectionsForState,
+  STATES_WITH_NOTICE_ONLY,
+  type ClientSection,
+} from '@/components/client/client-nav-shared';
+
 import { readClientContext, type ClientContext } from './session';
 import { decodeStaffReason, STAFF_REASON_COOKIE, type StaffReason } from './staff-reason';
 
@@ -79,10 +86,38 @@ interface AuditedResult {
   error?: string;
 }
 
+/** Prefixo do nome da ação (`area.verbo`) que não é o id da área do menu. */
+const SECTION_BY_PREFIX: Record<string, ClientSection> = {
+  organization: 'members',
+  permissions: 'members',
+};
+
+/** Área do menu de uma ação de escrita, pelo prefixo do nome (`builder.theme.*` é Temas); null = prefixo desconhecido. */
+export function sectionOfAction(name: string): ClientSection | null {
+  const [area = '', sub] = name.split('.');
+  if (area === 'builder' && sub === 'theme') return 'themes';
+  const section = SECTION_BY_PREFIX[area] ?? area;
+  return CLIENT_NAV.some((i) => i.id === section) ? (section as ClientSection) : null;
+}
+
 /**
- * Embrulha uma ação de escrita do painel: para a equipe num tenant de cliente, recusa sem motivo (erro traduzido) e,
- * depois de `ok`, grava `billing.staff_action` com `name` e o primeiro argumento como pedido. Para o cliente, só chama
- * a ação. `name` é `area.verbo` (`keys.create`, `members.invite`).
+ * O estado da conta (F3, decisão 8) fecha a escrita para o cliente como a moldura fecha a página (#1704): em
+ * `trial_expired` e `suspended` só Planos e Chaves gravam; em `draft`, `pending_review`, `rejected` e `cancelled`
+ * nenhuma área grava. A equipe Galaxie age em qualquer estado (regra do dono, 19/11). Ação de prefixo desconhecido
+ * fica fechada quando o estado restringe.
+ */
+export function stateBlocksWrite(ctx: Pick<ClientContext, 'role' | 'tenant'> | null, name: string): boolean {
+  if (!ctx?.tenant || isStaffRole(ctx.role)) return false;
+  const open = sectionsForState(ctx.tenant.state);
+  if (!open) return false;
+  const section = sectionOfAction(name);
+  return section === null || !open.includes(section);
+}
+
+/**
+ * Embrulha uma ação de escrita do painel: para o cliente, recusa quando o estado da conta fecha a área (#1704); para a
+ * equipe num tenant de cliente, recusa sem motivo (erro traduzido) e, depois de `ok`, grava `billing.staff_action`
+ * com `name` e o primeiro argumento como pedido. `name` é `area.verbo` (`keys.create`, `members.invite`).
  */
 export function withStaffAudit<A extends unknown[], R extends AuditedResult>(
   name: string,
@@ -90,6 +125,12 @@ export function withStaffAudit<A extends unknown[], R extends AuditedResult>(
 ): (...args: A) => Promise<R> {
   return async (...args: A): Promise<R> => {
     const ctx = await readClientContext();
+    if (stateBlocksWrite(ctx, name)) {
+      const t = getDictionary(await getRequestLocale()).client.tenant;
+      // em suspensa e teste vencido Planos e Chaves seguem abertos; nos estados só de aviso nada abre
+      const onlyNotice = STATES_WITH_NOTICE_ONLY.includes(ctx!.tenant!.state);
+      return { ok: false, error: onlyNotice ? t.stateDenyTitle : t.stateDenyBody } as R;
+    }
     const audited = needsStaffReason(ctx);
     if (audited && !(await readStaffReason(ctx.tenant.id))) {
       const t = getDictionary(await getRequestLocale()).client.staff;
