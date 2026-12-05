@@ -57,10 +57,10 @@ import {
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
 import { enrichRaceStandings } from '../../events/race-standings.js';
 import { loadLiveries, type LiveryEntry } from '@galaxie/knowledge';
-import { autoGroupRank, currentPhaseKey, isCurrentPhase, standingsTableOf } from '@galaxie/rules';
+import { autoGroupRank, currentPhaseKey } from '@galaxie/rules';
 import { effectiveMinReview, meetsReview } from './semantic.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
-import { bonusPointsReader, standingGroupLabel } from '../../teams/standing-group.js';
+import { bonusPointsReader, standingGroupLabel, standingGroupMeta } from '../../teams/standing-group.js';
 import {
   competitionProfileServed,
   competitionProfileServedSql,
@@ -363,16 +363,14 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           sources.set(r.st.group, (sources.get(r.st.group) ?? new Set()).add(r.st.source));
           let g = groups.get(r.st.group);
           if (!g) {
-            const t = tables ? standingsTableOf(tables, r.st.group) : null;
             g = {
               name: r.st.group || null,
               // sem regulamento: os grupos reservados do recálculo por fases (Tabela anual, 1ª fase...) ou
               // o nome genérico do fornecedor traduzido ("Group A" → "Grupo A")
               // as divisões (MLB, NHL) pelo nome da tabela e a região: "Liga Americana · Leste" (#1787)
               display_name: standingGroupLabel(r.st.group, tables, locale),
-              table: t?.kind ?? null,
-              table_key: t?.key ?? null,
-              current: tables ? !!t && isCurrentPhase(tables, t, currentPhase) : null,
+              // papel da tabela e fase em andamento; divisão (MLB, NHL) com a tabela a que pertence
+              ...standingGroupMeta(r.st.group, tables, currentPhase),
               source: null,
               rows: [],
             };

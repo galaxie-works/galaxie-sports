@@ -294,6 +294,16 @@ export const Standings = z
               'Main table of the phase in progress (the last phase with a match played). Null when there ' +
               'are no table regulations.',
           }),
+        division_of: z
+          .string()
+          .nullable()
+          .optional()
+          .meta({
+            description:
+              'For a division (MLB, NHL), the key of the table it belongs to (`table_key` of the league or ' +
+              'conference, e.g. `east`); its `current` follows that table. Null or absent for any other group.',
+            example: 'east',
+          }),
         source: z.enum(['provider', 'computed']).nullable().meta({
           description: "Origin of the group's rows: from the source or computed from results.",
         }),

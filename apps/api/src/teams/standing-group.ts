@@ -3,10 +3,12 @@ import {
   currentPhaseKey,
   defaultGroupLabel,
   divisionGroupLabel,
+  isCurrentPhase,
   standingsDivisionTableOf,
   standingsGroupLabel,
   standingsGroupPriority,
   standingsTableOf,
+  type StandingsTableRule,
 } from '@galaxie/rules';
 
 type Tables = Pick<CompetitionRules, 'tables'>;
@@ -61,5 +63,33 @@ export function bonusPointsReader(
   return (st) => {
     const bonus = st.points - (st.won * p.win + st.drawn * p.draw + st.lost * p.loss);
     return bonus >= 0 ? bonus : null;
+  };
+}
+
+/**
+ * Papel do grupo na temporada: a tabela do regulamento (`table`, `table_key`) e se é a da fase em andamento
+ * (`current`). Uma divisão (MLB, NHL) não é tabela própria: leva `division_of` com a chave da liga ou conferência
+ * a que pertence e o `current` dela (#1891). Sem regulamento, tudo nulo.
+ */
+export function standingGroupMeta(
+  group: string,
+  rules: Tables | null,
+  currentPhase: string | null,
+): {
+  table: StandingsTableRule['kind'] | null;
+  table_key: string | null;
+  current: boolean | null;
+  division_of?: string;
+} {
+  const tables = rules?.tables.length ? rules : null;
+  if (!tables) return { table: null, table_key: null, current: null };
+  const t = standingsTableOf(tables, group);
+  const division = t ? null : standingsDivisionTableOf(tables, group);
+  const owner = t ?? division;
+  return {
+    table: t?.kind ?? null,
+    table_key: t?.key ?? null,
+    current: !!owner && isCurrentPhase(tables, owner, currentPhase),
+    ...(division ? { division_of: division.key } : {}),
   };
 }
