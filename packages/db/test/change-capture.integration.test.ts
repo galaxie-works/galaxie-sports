@@ -314,4 +314,22 @@ describe('triggers de captura → ops.change_feed', () => {
       await closeDb(single);
     }
   });
+
+  it('ops.publish_change sobe o lock_timeout curto da transação para 30 s, sem baixar um maior nem o 0 (#1841)', async () => {
+    const sql1 = postgres(testUrl, { max: 1, onnotice: () => {} });
+    try {
+      const after = async (initial: string) =>
+        sql1.begin(async (tx) => {
+          await tx.unsafe(`SET LOCAL lock_timeout = '${initial}'`);
+          await tx`SELECT ops.publish_change('catalog', 'sport', 'football', NULL)`;
+          const [row] = await tx`SELECT current_setting('lock_timeout') AS v`;
+          return row!.v as string;
+        });
+      expect(await after('3s')).toBe('30s');
+      expect(await after('1min')).toBe('1min');
+      expect(await after('0')).toBe('0');
+    } finally {
+      await sql1.end();
+    }
+  });
 });
