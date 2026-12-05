@@ -29,7 +29,7 @@ import { OLYMPIC_IDS, olympicPreviewBody } from './fixtures-olympic.js';
 import { championsPreviewBody } from './fixtures-champions.js';
 import { PLAYER_IDS, playerPreviewBody } from './fixtures-player.js';
 import { transfersPreviewBody } from './fixtures-transfers.js';
-import { sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
+import { SAMPLE_SPORTS, sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
 import { previewEventSidelined, previewTeamSidelined } from './fixtures-sidelined.js';
 import { previewLeaders } from './fixtures-leaders.js';
 import { LEADER_CATEGORIES, type GsLeaderCategory } from './core/model.js';
@@ -263,9 +263,11 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   const f = footballFixtures(now);
   if (sport === 'football') return f;
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
+  // só nos esportes com placar de exemplo: F1, MMA e desconhecidos seguem com o jogo de futebol coerente
+  const league = SAMPLE_SPORTS.includes(sport);
   const events = f.events.map((e, i) => {
     const sportified = sportifyEvent(e, sport, i);
-    return e.id === PREVIEW_IDS.scheduledEvent ? leagueStakes(sportified) : sportified;
+    return league && e.id === PREVIEW_IDS.scheduledEvent ? leagueStakes(sportified) : sportified;
   });
   const live = events[0]!;
   return {
@@ -279,7 +281,7 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
       events: f.h2h.events.map((e, i) => sportifyEvent(e, sport, i)),
     },
     teamEvents: f.teamEvents.map((e, i) => (e.id === live.id ? live : sportifyEvent(e, sport, i))),
-    contexts: { ...f.contexts, ...leagueContexts(now) },
+    contexts: league ? { ...f.contexts, ...leagueContexts(now) } : f.contexts,
   };
 }
 
@@ -329,7 +331,7 @@ function leagueContexts(now: Date): Record<string, EventContext> {
     [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
       contextText(
         'scenario',
-        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul para abrir vantagem na briga pelo mando nos playoffs. O Estrela venceu os últimos cinco jogos e chega embalado.',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul para abrir vantagem na briga pelo mando nos playoffs. O Estrela vem de boa sequência e chega embalado.',
         now,
       ),
     ]),
