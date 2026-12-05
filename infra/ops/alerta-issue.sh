@@ -71,9 +71,14 @@ if [ -n "$open_issue" ]; then
   exit 0
 fi
 
-# pedido do diagnóstico: o alerta do Prometheus (ou o nome) e os rótulos que escolhem as consultas
+# pedido do diagnóstico: o alerta do Prometheus (ou o nome) e os rótulos que escolhem as consultas. O job do scheduler
+# vem em `job_name` (JobFailingRepeatedly, JobOverdue); `job` é o do scrape (galaxie-api) e só vale sem `job_name` (#1375)
 diag_request() {
-  jq -r '(.labels // {}) as $l | [($l.prometheus_alert // $l.alertname // ""), ($l | to_entries | map(select(.key == "job" or .key == "slo" or .key == "sport" or .key == "esporte" or .key == "provedor")) | map("\(.key)=\(.value)") | .[])] | join(" ")' <<<"$P" |
+  jq -r '(.labels // {}) as $l
+    | ($l + (if ($l.job_name // "") != "" then {job: $l.job_name} else {} end)) as $q
+    | [($l.prometheus_alert // $l.alertname // ""),
+       ($q | to_entries | map(select(.key == "job" or .key == "slo" or .key == "sport" or .key == "esporte" or .key == "provedor")) | map("\(.key)=\(.value)") | .[])]
+    | join(" ")' <<<"$P" |
     tr -cd 'A-Za-z0-9 =_.:-'
 }
 diagnose() {

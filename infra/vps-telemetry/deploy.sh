@@ -296,6 +296,13 @@ ssh "$VPS" "$RETAG"
 
 # compose.yml e .env novos validados juntos antes de trocar: config inválido para aqui, com a stack intocada
 scp -q "$WT/infra/vps-telemetry/compose.yml" "$VPS:$DIR/compose.yml.new"
+# script do diagnóstico só leitura (a única coisa que a chave VPS_DIAG_SSH_KEY roda): o do SHA publicado, como no
+# deploy-gh.sh; sem isso, um deploy por aqui deixava o diagnóstico na versão anterior (#1375)
+if [ -f "$WT/infra/vps-telemetry/diagnostico.sh" ]; then
+  ssh "$VPS" "cat > $DIR/diagnostico.sh.new && chmod 755 $DIR/diagnostico.sh.new && mv $DIR/diagnostico.sh.new $DIR/diagnostico.sh" \
+    <"$WT/infra/vps-telemetry/diagnostico.sh" ||
+    echo "WARN  não consegui gravar o diagnostico.sh na VPS (o diagnóstico de alerta fica na versão anterior)"
+fi
 # escala atual do ingestor (0 enquanto a ingestão roda em outro ambiente; o live, com a mesma chave, acompanha); falha
 # do ps não pode virar 0
 SCALE="$(ssh "$VPS" "cd $DIR && ids=\$(docker compose ps -q ingestor) && { printf '%s\n' \"\$ids\" | grep -c . ; true; }")" ||
