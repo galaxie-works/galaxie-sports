@@ -3,13 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GUARDIAN_LINK_TTL_MS, GUARDIAN_TEXT_VERSION } from '@galaxie/engage';
+import { GUARDIAN_LINK_TTL_MS, GUARDIAN_STALE_PURGE_MS, GUARDIAN_TEXT_VERSION } from '@galaxie/engage';
 import { closeDb, createDb, runMigrations, type Database } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import type { GuardianMail } from '../src/guardian/mailer.js';
-import { expireGuardianRequests } from '../src/guardian/service.js';
+import { expireGuardianRequests, purgeStaleGuardianRequests } from '../src/guardian/service.js';
 import { buildServer } from '../src/server.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -462,6 +462,36 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     } finally {
       clock = Date.now();
     }
+  });
+
+  it('pedido ignorado some 30 dias depois de vencer, com o código do e-mail; o negado fica (#1113)', async () => {
+    const t = await tenantKey('guardiao-expurgo');
+    const ignored = await fanToken(t.key);
+    await ask(ignored.token);
+    const refused = await fanToken(t.key);
+    await ask(refused.token, { guardianEmail: 'avo@exemplo.com.br' });
+    expect(
+      (
+        await decide({
+          token: linkSecret(outbox.at(-1)),
+          decision: 'deny',
+          textVersion: GUARDIAN_TEXT_VERSION,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const vencido = new Date(Date.now() + GUARDIAN_LINK_TTL_MS + 1_000);
+    await expireGuardianRequests(db, vencido);
+    const count = async (profileId: string) =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${profileId}`)[0]!.n;
+    // ainda dentro dos 30 dias: fica
+    await purgeStaleGuardianRequests(db, new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS - 60_000));
+    expect(await count(ignored.profileId)).toBe(1);
+    // passou: o ignorado some, o negado fica (vai na prova)
+    expect(
+      await purgeStaleGuardianRequests(db, new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000)),
+    ).toBeGreaterThanOrEqual(1);
+    expect(await count(ignored.profileId)).toBe(0);
+    expect(await count(refused.profileId)).toBe(1);
   });
 
   it('limites contra abuso: por Perfil e por contato', async () => {

@@ -16,6 +16,7 @@ import {
   GALAXIE_CONSENT_PREFIX,
   GUARDIAN_LIMITS,
   GUARDIAN_LINK_TTL_MS,
+  GUARDIAN_STALE_PURGE_MS,
   GUARDIAN_TEXT_VERSION,
   grantedFeatures,
   guardianMethodFor,
@@ -533,6 +534,30 @@ export async function expireGuardianRequests(db: Database, now: Date): Promise<n
     .where(and(eq(fanGuardianRequest.status, 'pending'), lt(fanGuardianRequest.expiresAt, now)))
     .returning({ id: fanGuardianRequest.id });
   return rows.length;
+}
+
+/**
+ * Apaga os pedidos vencidos há mais de 30 dias (`GUARDIAN_STALE_PURGE_MS`, #1113): o pedido e o HMAC do e-mail de quem
+ * ignorou o link não ficam guardados. Em lotes, para a varredura de hora em hora não segurar a tabela. A estimativa
+ * do responsável ligada ao pedido (`fan.age_verification`) cai junto pelo cascade; a cobrança já foi contada no medidor.
+ */
+export async function purgeStaleGuardianRequests(db: Database, now: Date, batch = 1000): Promise<number> {
+  const cutoff = new Date(now.getTime() - GUARDIAN_STALE_PURGE_MS);
+  let total = 0;
+  for (let n = 0; n < 50; n++) {
+    const rows = await db.execute<{ id: string }>(sql`
+      delete from ${fanGuardianRequest}
+      where (tenant_id, id) in (
+        select tenant_id, id from ${fanGuardianRequest}
+        where status = 'expired' and decided_at < ${cutoff.toISOString()}::timestamptz
+        limit ${batch}
+      )
+      returning id`);
+    const deleted = rows.length;
+    total += deleted;
+    if (deleted < batch) break;
+  }
+  return total;
 }
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];

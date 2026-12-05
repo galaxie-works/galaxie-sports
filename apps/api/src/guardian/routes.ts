@@ -48,6 +48,7 @@ import {
   abandonGuardianRequest,
   decideGuardianRequest,
   expireGuardianRequests,
+  purgeStaleGuardianRequests,
   guardianProof,
   guardianVerificationTarget,
   latestGuardianRequest,
@@ -122,9 +123,10 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
-      expireGuardianRequests(database, new Date()).catch((err: unknown) =>
-        app.log.warn({ err }, 'autorização do responsável: varredura falhou'),
-      );
+      const at = new Date();
+      expireGuardianRequests(database, at)
+        .then(() => purgeStaleGuardianRequests(database, at))
+        .catch((err: unknown) => app.log.warn({ err }, 'autorização do responsável: varredura falhou'));
     }, 3_600_000);
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));

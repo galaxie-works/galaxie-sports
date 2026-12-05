@@ -32,6 +32,11 @@ export const GUARDIAN_FEATURE_OF: Partial<Record<AgeCapability, GuardianFeature>
 
 /** Link de uso único ao responsável: vale 7 dias. Depois disso, o pedido expira e o contato nunca foi guardado. */
 export const GUARDIAN_LINK_TTL_MS = 7 * 86_400_000;
+/**
+ * Pedido ignorado ou vencido (status `expired`) é apagado 30 dias depois de vencer, com o HMAC do e-mail (Wagner,
+ * 05/12/2026, #1113). Negado e autorizado ficam: são decisão do responsável e vão na prova (#1112).
+ */
+export const GUARDIAN_STALE_PURGE_MS = 30 * 86_400_000;
 /** Negou: o adolescente só pede de novo depois de 30 dias. */
 export const GUARDIAN_DENIED_COOLDOWN_MS = 30 * 86_400_000;
 
