@@ -16,7 +16,8 @@ First public release.
 - Nine widgets, with the same texts, time zones, refresh rules and table zone colors as the web widgets:
   - `MatchCard` (scoreboard), `LiveList` (today's games) and `StandingsTable` (standings);
   - `WhereToWatch` (TV channels, streaming platforms and plans; `channelMap` and `onChannelPress` to tune a channel
-    in your app);
+    in your app; without `channelMap`, the channel ID and number from your confirmed channel list go in
+    `operatorChannel`, `operatorChannelId` and `operatorChannelNumber`);
   - `HeadToHead`, `TeamSchedule` (with `onAddToCalendar`), `MatchStakes`, `AiContext` and `RelatedVideos` (with
     `onVideoPress`).
 - `Focusable`, `Crest`, `StatusBadge`, `WidgetFrame` and `useFormatters` to build screens in the same style.

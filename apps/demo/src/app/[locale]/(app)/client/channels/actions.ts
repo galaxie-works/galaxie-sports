@@ -48,7 +48,7 @@ async function tenantOrError() {
   return { ctx, tenant: ctx.tenant } as const;
 }
 
-/** Envia (ou substitui) a lista: M3U ou nomes colados, com o país padrão opcional. */
+/** Envia (ou substitui) a lista: M3U, CSV com cabeçalho ou nomes colados, com o país padrão opcional. */
 export const uploadChannels = withStaffAudit(
   'channels.upload',
   async (input: UploadInput): Promise<ChannelListActionResult> => {
@@ -60,7 +60,8 @@ export const uploadChannels = withStaffAudit(
     if (new TextEncoder().encode(content).length > UPLOAD_MAX_BYTES)
       return { ok: false, error: fill(t.tooLarge, { max: '2 MB' }) };
     if (input.defaultCountry && !isWtwCountry(input.defaultCountry)) return { ok: false, error: t.country };
-    const format = input.format === 'm3u' || input.format === 'text' ? input.format : undefined;
+    const format =
+      input.format === 'm3u' || input.format === 'csv' || input.format === 'text' ? input.format : undefined;
     try {
       const res = await uploadChannelList(r.tenant, r.ctx.userId, {
         content,
@@ -71,7 +72,15 @@ export const uploadChannels = withStaffAudit(
       return { ok: true, duplicates: res.duplicates, truncated: res.truncated };
     } catch (err) {
       if (err instanceof ChannelListError)
-        return { ok: false, error: err.code === 'too_large' ? fill(t.tooLarge, { max: '2 MB' }) : t.empty };
+        return {
+          ok: false,
+          error:
+            err.code === 'too_large'
+              ? fill(t.tooLarge, { max: '2 MB' })
+              : err.code === 'csv_header'
+                ? t.csvHeader
+                : t.empty,
+        };
       console.error('[cliente] falha ao gravar a lista de canais', err);
       return { ok: false, error: t.generic };
     }

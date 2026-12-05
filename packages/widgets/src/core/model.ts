@@ -1473,6 +1473,24 @@ export const BROADCAST_MEDIA = [
 export type GsBroadcastMedium = (typeof BROADCAST_MEDIA)[number];
 export type GsAccessModel = 'free' | 'subscription' | 'ppv' | 'unknown';
 
+/**
+ * Canal da lista do cliente que leva a emissora (`client_channels`, só com a lista de canais confirmada), com o id e o
+ * número do canal na operadora quando a lista traz (#702).
+ */
+export interface GsClientChannelRef {
+  index: number;
+  name: string;
+  match: string;
+  operator_channel_id?: string | null | undefined;
+  operator_channel_number?: string | null | undefined;
+}
+
+/** O canal na operadora do cliente (id e número na grade dele), da lista de canais confirmada (#702). */
+export interface GsOperatorChannel {
+  id: string | null;
+  number: string | null;
+}
+
 export interface GsWatchOption {
   id: string;
   provider: string;
@@ -1485,6 +1503,9 @@ export interface GsWatchOption {
   watch_url: string | null;
   logo: string | null;
   logo_dark: string | null;
+  client_channels?: GsClientChannelRef[] | undefined;
+  /** Canal da operadora que passa a opção (mesmo feed), da lista de canais confirmada (#702). */
+  operator_channel?: GsOperatorChannel | null | undefined;
 }
 
 export interface GsWatchToConfirm {
@@ -1494,6 +1515,8 @@ export interface GsWatchToConfirm {
   access_model: GsAccessModel;
   logo: string | null;
   logo_dark: string | null;
+  client_channels?: GsClientChannelRef[] | undefined;
+  operator_channel?: GsOperatorChannel | null | undefined;
 }
 
 /** Canal ou streaming da biblioteca de emissoras (bloco `availability`). */
@@ -9388,6 +9411,26 @@ export function whereToWatchData(
     };
   }
   return out;
+}
+
+/**
+ * Canal da emissora por `provider_id`, a partir do `operator_channel` de cada opção (o canal da lista no mesmo feed,
+ * escolhido pela API). Emissora com opções em canais diferentes ("ESPN 2" e "ESPN 3") fica de fora: o logo solto da
+ * emissora não diz qual feed; a linha da opção usa o próprio `operator_channel`. Vazio sem a lista confirmada.
+ */
+export function operatorChannels(data: GsWhereToWatch): Map<string, GsOperatorChannel> {
+  const out = new Map<string, GsOperatorChannel | null>();
+  const same = (a: GsOperatorChannel | null, b: GsOperatorChannel | null) =>
+    a?.id === b?.id && a?.number === b?.number;
+  for (const o of [...data.options, ...data.to_confirm]) {
+    if (!o.provider_id || o.operator_channel === undefined) continue;
+    const ch = o.operator_channel ?? null;
+    if (!out.has(o.provider_id)) out.set(o.provider_id, ch);
+    else if (!same(out.get(o.provider_id)!, ch)) out.set(o.provider_id, null);
+  }
+  const res = new Map<string, GsOperatorChannel>();
+  for (const [k, v] of out) if (v) res.set(k, v);
+  return res;
 }
 
 /** Logo solto (TV aberta, canal pago ou outro meio), com o link e a praça da opção quando há. */
