@@ -18,6 +18,7 @@ import {
   guardianRequestStateOf,
   useFanSession,
 } from './core/react.js';
+import { LiveChat } from './widgets/live-chat.js';
 
 afterEach(() => {
   cleanup();
@@ -852,6 +853,74 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
     expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
     expect(posts[1]).toEqual({ guardianEmail: 'pai@exemplo.com', minorVoice: { wants: 'yes' } });
+  });
+
+  it('chat ao vivo: o adolescente sem autorização vê o pedido no lugar do aviso', async () => {
+    const { fetchImpl: teen } = teenApi(() => new Response(JSON.stringify({ data: null }), { status: 200 }));
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes('/v1/chat/rooms/')
+        ? new Response(
+            JSON.stringify({
+              data: {
+                room_id: 'r1',
+                fixture_id: 'f1',
+                state: 'open',
+                opens_at: '2026-11-18T18:00:00Z',
+                closes_at: '2099-11-18T21:30:00Z',
+                settings: { slow_mode_seconds: 0, strictness: 'standard', max_chars: 280 },
+                messages: [],
+                pinned: null,
+                reactions: {},
+                game_messages: [],
+              },
+            }),
+            { status: 200 },
+          )
+        : teen(url, init),
+    );
+    setup(
+      <LiveChat eventId="f1" showSponsor={false} />,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    expect(await screen.findByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+  });
+
+  it('pendente com o widget aberto: ao voltar à aba, mostra a negativa sem recarregar', async () => {
+    let decided = false;
+    const { fetchImpl } = teenApi(
+      () =>
+        new Response(
+          JSON.stringify({
+            data: decided ? req('denied', { decided_at: new Date().toISOString() }) : req('pending'),
+          }),
+          { status: 200 },
+        ),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
+    decided = true;
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText(/não foi autorizado/)).toBeTruthy();
+  });
+
+  it('autorizado com o widget aberto: relê a sessão do torcedor', async () => {
+    let decided = false;
+    const { fetchImpl } = teenApi(
+      () =>
+        new Response(JSON.stringify({ data: decided ? req('granted') : req('pending') }), { status: 200 }),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
+    const me = () => fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me')).length;
+    const before = me();
+    decided = true;
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(me()).toBeGreaterThan(before));
   });
 
   it('fluxo desligado no site (503): o aviso padrão no lugar do formulário', async () => {

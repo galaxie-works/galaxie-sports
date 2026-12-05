@@ -863,6 +863,9 @@ type GuardianRequestState =
 
 /** Negou: o adolescente só pede de novo depois de 30 dias (`GUARDIAN_DENIED_COOLDOWN_MS` no `@galaxie/engage`). */
 const GUARDIAN_COOLDOWN_MS = 30 * 86_400_000;
+/** Conferência do pedido pendente: a cada minuto, por até uma hora com o widget aberto. */
+const GUARDIAN_POLL_MS = 60_000;
+const GUARDIAN_POLL_MAX = 60;
 
 /** Estado do último pedido: pendente e ainda valendo, negado há menos de 30 dias ou nada (formulário). */
 export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date): GuardianRequestState {
@@ -895,25 +898,57 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
   fetchRef.current = fan.fetch;
   const id = useId();
 
+  // lê o último pedido; autorizado, relê a sessão (o portão libera sem recarregar a página)
+  const refreshRef = useRef(fan.refresh);
+  refreshRef.current = fan.refresh;
+  const load = useCallback(async (): Promise<GuardianRequestState> => {
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent');
+      if (res.status === 403 || res.status === 404 || res.status === 503) return { step: 'hidden' };
+      if (!res.ok) return { step: 'form' };
+      const body = (await res.json()) as { data: GsGuardianRequest | null };
+      if (body.data?.status === 'granted') refreshRef.current();
+      return guardianRequestStateOf(body.data ?? null, new Date());
+    } catch {
+      return { step: 'form' };
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    fetchRef
-      .current('/v1/fans/me/guardian-consent')
-      .then(async (res) => {
-        if (cancelled) return;
-        if (res.status === 403 || res.status === 404 || res.status === 503)
-          return setState({ step: 'hidden' });
-        if (!res.ok) return setState({ step: 'form' });
-        const body = (await res.json()) as { data: GsGuardianRequest | null };
-        if (!cancelled) setState(guardianRequestStateOf(body.data ?? null, new Date()));
-      })
-      .catch(() => {
-        if (!cancelled) setState({ step: 'form' });
-      });
+    void load().then((next) => {
+      if (!cancelled) setState(next);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [load]);
+
+  // pedido pendente com o widget aberto: confere a resposta a cada minuto (por até uma hora) e ao voltar à aba
+  const pending = state.step === 'pending';
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let checks = 0;
+    const check = () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      void load().then((next) => {
+        if (!cancelled && next.step !== 'pending') setState(next);
+      });
+    };
+    const timer = setInterval(() => {
+      if (++checks > GUARDIAN_POLL_MAX) return clearInterval(timer);
+      check();
+    }, GUARDIAN_POLL_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [pending, load]);
 
   const send = async () => {
     setError(null);
@@ -941,9 +976,7 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
         } else setError(t.invalidEmail);
       } else if (res.status === 409) {
         // já autorizado ou negado há pouco: relê o estado
-        const again = await fetchRef.current('/v1/fans/me/guardian-consent');
-        const body = again.ok ? ((await again.json()) as { data: GsGuardianRequest | null }) : null;
-        setState(guardianRequestStateOf(body?.data ?? null, new Date()));
+        setState(await load());
         fan.refresh();
       } else if (res.status === 429) setError(t.limit);
       else if (res.status === 403 || res.status === 503) setState({ step: 'hidden' });
