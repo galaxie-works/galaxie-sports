@@ -569,6 +569,18 @@ describe('Coleções (#1281)', () => {
       expect(await completed()).toEqual(['test.dupla:title.test_dupla', 'test.travada:frame.test_travada']);
       await reconcileCollections(db);
       expect(await completed()).toHaveLength(2);
+      // auditoria (#1746): uma linha por Coleção fechada, inclusive a fechada pela varredura
+      const audit = await pg<
+        { subject: string; source_event: string; rule_version: number; detail: unknown }[]
+      >`
+        select subject, source_event, rule_version, detail from game.audit_log
+         where tenant_id = ${tenantA} and profile_id = ${p} and kind = 'collection.completed' order by subject`;
+      expect(audit.map((a) => a.subject)).toEqual(['collection:test.dupla', 'collection:test.travada']);
+      expect(audit[0]).toMatchObject({
+        source_event: 'poll:test.colecao.b',
+        rule_version: 1,
+        detail: { collection_id: 'test.dupla', cards: 2, unlock: { kind: 'title', id: 'title.test_dupla' } },
+      });
       const cards = await readFanCards(db, { ...key, profileId: p });
       expect(cards.find((c) => c.cardKey === 'test.colecao.d.1')).toMatchObject({
         rarity: 'legendary',
