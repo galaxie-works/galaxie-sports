@@ -148,6 +148,11 @@ export interface ChannelTarget {
   holders: string[];
   relevance: number;
   mainLeague: boolean;
+  /**
+   * Pesquisa só das emissoras que faltam (#1886): o jogo × país já tem canal confirmado e, no pós-jogo,
+   * volta uma vez atrás dos outros detentores (`holders` = os que faltam).
+   */
+  complement?: boolean | undefined;
 }
 
 export interface ChannelGroup {
@@ -169,15 +174,24 @@ export interface ChannelPlan {
   events: ChannelEvent[];
 }
 
-/** Jogos × países (`evento:país`) com canal do jogo confirmado. */
-async function confirmedTargets(db: Database, eventIds: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
+/** Jogos × países (`evento:país`) com canal do jogo confirmado → as emissoras confirmadas. */
+async function confirmedTargets(db: Database, eventIds: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
   if (!eventIds.length) return out;
   const rows = await db
-    .select({ eventId: matchChannel.eventId, country: matchChannel.countryCode })
+    .select({
+      eventId: matchChannel.eventId,
+      country: matchChannel.countryCode,
+      broadcasterId: matchChannel.broadcasterId,
+    })
     .from(matchChannel)
     .where(and(inArray(matchChannel.eventId, eventIds), eq(matchChannel.status, 'confirmed')));
-  for (const r of rows) out.add(`${r.eventId}:${r.country}`);
+  for (const r of rows) {
+    const key = `${r.eventId}:${r.country}`;
+    const set = out.get(key) ?? new Set<string>();
+    set.add(r.broadcasterId);
+    out.set(key, set);
+  }
   return out;
 }
 
@@ -215,7 +229,11 @@ export async function planChannelResearch(db: Database, opts: PlanChannelOptions
 export interface BuildChannelPlanOptions extends Omit<PlanChannelOptions, 'schedule' | 'filter'> {
   moments: ChannelMoments;
   /** `evento:país` com canal confirmado. */
-  confirmed: ReadonlySet<string>;
+  /**
+   * Jogos × países (`evento:país`) com canal confirmado. Com as emissoras (Map), o pós-jogo volta uma vez
+   * atrás dos detentores que faltam (#1886); só as chaves (Set), o jogo × país sai da pesquisa.
+   */
+  confirmed: ReadonlySet<string> | ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**
@@ -292,9 +310,18 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
         skipped.low_relevance++;
         continue;
       }
+      let holders = answer.toAllocate;
+      let complement = false;
       if (opts.confirmed.has(`${e.id}:${country}`)) {
-        skipped.already_confirmed++;
-        continue;
+        // um canal confirmado basta antes do jogo; no pós-jogo, uma passada pelos detentores que faltam
+        const done = opts.confirmed instanceof Map ? opts.confirmed.get(`${e.id}:${country}`) : undefined;
+        const missing = done ? holders.filter((h) => !done.has(h)) : [];
+        if (!missing.length || due?.phase !== 'post') {
+          skipped.already_confirmed++;
+          continue;
+        }
+        holders = missing;
+        complement = true;
       }
       if (!due) {
         skipped.no_window++;
@@ -313,7 +340,15 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
           mainLeague: false,
           priority: 0,
         } satisfies ChannelGroup);
-      grp.targets.push({ event: e, country, rights, holders: answer.toAllocate, relevance, mainLeague });
+      grp.targets.push({
+        event: e,
+        country,
+        rights,
+        holders,
+        relevance,
+        mainLeague,
+        ...(complement ? { complement } : {}),
+      });
       grp.mainLeague ||= mainLeague;
       grp.priority = Math.max(grp.priority, priorityOf(relevance, e.startsAt, now));
       groups.set(key, grp);

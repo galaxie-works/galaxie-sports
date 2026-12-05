@@ -8,6 +8,7 @@ import {
   broadcastOption,
   changeFeed,
   llmUsage,
+  matchChannel,
   wtwRun,
   type Database,
 } from '@galaxie/db';
@@ -19,6 +20,7 @@ import {
   teamNames,
   validateMatchChannels,
   type TeamNames,
+  type ValidatedChannel,
   computeWtwMetrics,
   correctOption,
   currentOptions,
@@ -811,5 +813,67 @@ describe('canal confirmado só sai com fonte (#1400)', () => {
       ['espn', 'retracted'],
       ['globo', 'confirmed'],
     ]);
+  });
+});
+
+describe('pesquisa só das emissoras que faltam (#1886)', () => {
+  it('fonte oficial da que faltava não tira o canal já confirmado de outra emissora', async () => {
+    const channel = (
+      broadcasterId: string,
+      sourceKind: 'official' | 'press',
+      url: string,
+    ): ValidatedChannel => ({
+      broadcasterId,
+      providerName: broadcasterId,
+      channel: null,
+      confidence: 0.9,
+      sourceKind,
+      evidence: [
+        {
+          url,
+          publisher: new URL(url).hostname,
+          excerpt: 'Palmeiras x Fluminense',
+          sourceKind: sourceKind === 'official' ? 'broadcaster' : 'press',
+          publishedAt: null,
+          pageVerified: true,
+          fetchedAt: NOW.toISOString(),
+        },
+      ],
+    });
+    const apply = (eventId: string, accepted: ValidatedChannel[], retractScope?: string[]) =>
+      applyMatchChannels(db, {
+        eventId,
+        country: 'BR',
+        accepted,
+        phase: 'post',
+        window: 'post',
+        researchId: null,
+        now: NOW,
+        ...(retractScope ? { retractScope } : {}),
+      });
+    const status = async (eventId: string) =>
+      (await db.select().from(matchChannel).where(eq(matchChannel.eventId, eventId)))
+        .map((r) => [r.broadcasterId, r.status])
+        .sort();
+
+    for (const [scope, expected] of [
+      // pesquisa só da ESPN: o Disney+ da imprensa fica
+      [['espn'], 'confirmed'],
+      // pesquisa de todas (sem escopo): o oficial que não cita o Disney+ o tira, como antes
+      [undefined, 'retracted'],
+    ] as const) {
+      const { eventId } = await seedEvent(db, { startsAt: KICKOFF });
+      await apply(eventId, [channel('disney_plus', 'press', 'https://www.lance.com.br/x')]);
+      const r = await apply(
+        eventId,
+        [channel('espn', 'official', 'https://www.espn.com.br/agenda')],
+        scope ? [...scope] : undefined,
+      );
+      expect(r.retracted).toBe(expected === 'retracted' ? 1 : 0);
+      expect(await status(eventId)).toEqual([
+        ['disney_plus', expected],
+        ['espn', 'confirmed'],
+      ]);
+    }
   });
 });

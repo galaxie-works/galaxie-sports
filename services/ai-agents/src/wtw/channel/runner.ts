@@ -396,6 +396,7 @@ export class MatchChannelRunner {
           window: group.window.window,
           researchId,
           now: this.now(),
+          ...(t.complement ? { retractScope: t.holders } : {}),
         });
         report.applied.inserted += applied.inserted;
         report.applied.updated += applied.updated;
@@ -485,12 +486,16 @@ export class MatchChannelRunner {
         window: 'import',
         researchId: null,
         now: this.now(),
+        ...(t.complement ? { retractScope: t.holders } : {}),
       });
       report.applied.inserted += applied.inserted;
       report.applied.updated += applied.updated;
       report.applied.retracted += applied.retracted;
     }
-    return r.accepted.some((a) => a.sourceKind === 'official') ? 'official' : 'press';
+    // pesquisa das que faltam: só resolve se a importação trouxe uma delas (a já confirmada não conta)
+    const found = t.complement ? r.accepted.filter((a) => t.holders.includes(a.broadcasterId)) : r.accepted;
+    if (!found.length) return null;
+    return found.some((a) => a.sourceKind === 'official') ? 'official' : 'press';
   }
 
   /**

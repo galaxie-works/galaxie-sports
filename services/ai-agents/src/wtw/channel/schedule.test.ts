@@ -247,7 +247,13 @@ describe('quem entra em cada momento (plano puro)', () => {
   const slugs = ['liga-dividida', 'liga-escolhida', 'liga-exclusiva', 'liga-todos'];
   const build = (
     now: string,
-    opts: { status?: string; confirmed?: string[]; schedule?: ChannelSchedule } = {},
+    opts: {
+      status?: string;
+      confirmed?: string[];
+      /** Emissoras confirmadas por jogo (no lugar de `confirmed`). */
+      confirmedBy?: Record<string, string[]>;
+      schedule?: ChannelSchedule;
+    } = {},
   ) => {
     n = 0;
     const events = slugs.flatMap((s) => [
@@ -261,7 +267,9 @@ describe('quem entra em cada momento (plano puro)', () => {
       researched: new ResearchedRightsIndex([]),
       policy: { minRelevance: 0, dailyUsdPerMarket: null },
       moments: channelMoments(opts.schedule ?? DEFAULT, at(now)),
-      confirmed: new Set((opts.confirmed ?? []).map((id) => `${id}:BR`)),
+      confirmed: opts.confirmedBy
+        ? new Map(Object.entries(opts.confirmedBy).map(([id, hs]) => [`${id}:BR`, new Set(hs)]))
+        : new Set((opts.confirmed ?? []).map((id) => `${id}:BR`)),
     });
     return {
       plan,
@@ -325,5 +333,33 @@ describe('quem entra em cada momento (plano puro)', () => {
     });
     expect(build(now, { status: 'finished' }).plan.skipped.deterministic).toBe(4);
     expect(build(now, { status: 'finished', schedule: { ...DEFAULT, post: false } }).plan.groups).toEqual([]);
+  });
+
+  it('pós-jogo com uma emissora confirmada: volta só atrás das que faltam, uma vez (#1886)', () => {
+    const now = '2026-11-08T23:30:00Z';
+    const { plan } = build(now, {
+      status: 'finished',
+      confirmedBy: { e1: ['emissora_a'], e2: ['emissora_a', 'streaming_b'], e3: ['streaming_b'] },
+    });
+    // os grupos do pós-jogo são por dia: e3 (sábado) e e4 (domingo) em grupos separados
+    expect(plan.groups.flatMap((g) => g.targets.map((t) => t.event.id)).sort()).toEqual(['e1', 'e3', 'e4']);
+    const targets = plan.groups.flatMap((g) => g.targets);
+    expect(targets.find((t) => t.event.id === 'e1')).toMatchObject({
+      holders: ['streaming_b'],
+      complement: true,
+    });
+    expect(targets.find((t) => t.event.id === 'e3')).toMatchObject({
+      holders: ['emissora_a'],
+      complement: true,
+    });
+    expect(targets.find((t) => t.event.id === 'e4')!.complement).toBeUndefined();
+    expect(plan.skipped.already_confirmed).toBe(1); // e2: todos os detentores confirmados
+  });
+
+  it('antes do jogo, uma emissora confirmada basta: as que faltam esperam o pós-jogo', () => {
+    const { researched } = build('2026-11-02T06:10:00Z', {
+      confirmedBy: { e1: ['emissora_a'], e3: ['streaming_b'], e4: ['emissora_a'] },
+    });
+    expect(researched).toEqual({ 'liga-dividida|weekly': ['e2'] });
   });
 });
