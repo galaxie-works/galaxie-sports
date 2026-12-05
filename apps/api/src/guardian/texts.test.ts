@@ -30,7 +30,7 @@ describe('textos do e-mail ao responsável', () => {
       url: 'https://example.com/guardian#abc',
       days: 7,
     });
-    expect(mail.subject).toBe('Club <A&B> : un adolescent demande votre autorisation');
+    expect(mail.subject).toBe('Club <A&B>\u00a0: un adolescent demande votre autorisation');
     expect(mail.html).toContain('Club &lt;A&amp;B&gt;');
     expect(mail.html).not.toContain('<A&B>');
     expect(mail.text).toContain('https://example.com/guardian#abc');

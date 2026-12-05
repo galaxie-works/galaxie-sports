@@ -46,6 +46,8 @@ type State =
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
 const STORE = 'galaxie:guardian-link';
+/** O pedido é em francês (`?lang=fr` do link), guardado na aba como o segredo. */
+const FRENCH = 'galaxie:guardian-fr';
 const store = {
   get: () => {
     try {
@@ -98,13 +100,26 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   const t = french ? guardianFrCA : siteT;
   const locale: string = french ? 'fr-CA' : siteLocale;
   useEffect(() => {
+    // `?lang=fr` no link do e-mail: francês desde o carregamento, inclusive no link vencido; guardado na aba para a
+    // volta da tela do provedor
+    try {
+      if (new URLSearchParams(window.location.search).get('lang') === 'fr')
+        window.sessionStorage.setItem(FRENCH, '1');
+      if (window.sessionStorage.getItem(FRENCH) === '1') setFrench(true);
+    } catch {
+      // sem sessionStorage: o idioma vem do pedido
+    }
+  }, []);
+  useEffect(() => {
     if (!french) return;
-    // leitores de tela pronunciam o texto em francês
-    const html = document.documentElement;
-    const before = html.lang;
-    html.lang = 'fr-CA';
+    // leitores de tela pronunciam o conteúdo em francês; cabeçalho e rodapé seguem no idioma do site
+    const main = document.getElementById('conteudo');
+    if (!main) return;
+    const before = main.getAttribute('lang');
+    main.setAttribute('lang', 'fr-CA');
     return () => {
-      html.lang = before;
+      if (before === null) main.removeAttribute('lang');
+      else main.setAttribute('lang', before);
     };
   }, [french]);
   const [features, setFeatures] = useState<Set<Feature>>(new Set(['read']));

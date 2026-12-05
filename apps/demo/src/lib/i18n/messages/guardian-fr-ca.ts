@@ -18,7 +18,7 @@ const guardianFrCA: Dictionary['guardian'] = {
     '{client} demande votre autorisation pour qu’un adolescent dont vous êtes responsable participe aux fonctions pour les partisans. La loi applicable exige cette autorisation à son âge.',
   canTitle: 'Ce que vous pouvez autoriser',
   canHint:
-    'Cochez seulement ce que vous voulez permettre. Sans « Lire et réagir », les autres ne fonctionnent pas.',
+    'Cochez seulement ce que vous voulez permettre. Sans « Lire et réagir », les autres ne fonctionnent pas.',
   features: {
     read: {
       label: 'Lire et réagir',
@@ -33,7 +33,7 @@ const guardianFrCA: Dictionary['guardian'] = {
   },
   cannotTitle: 'Ce qu’il ne pourra jamais faire avant 18 ans',
   cannot:
-    'Écrire du texte libre, discuter en privé, acheter, échanger des prix ou recevoir de la publicité. Ces règles ne dépendent pas de votre autorisation.',
+    'Écrire du texte libre, discuter en privé, acheter, réclamer des prix ou recevoir de la publicité. Ces règles ne dépendent pas de votre autorisation.',
   dataTitle: 'Ce qui est conservé',
   data: 'La tranche d’âge (jamais la date de naissance), cette autorisation avec sa date, les fonctions que vous avez cochées, la version de ce texte et un code créé à partir de votre courriel, qui sert seulement à reconnaître une nouvelle demande pour la même adresse. Votre courriel n’est pas conservé en clair.',
   retention:
@@ -52,10 +52,10 @@ const guardianFrCA: Dictionary['guardian'] = {
     noticeFace:
       'Didit demande un égoportrait avec preuve de vie (un mouvement rapide pour montrer que vous êtes une vraie personne) et estime votre âge. En cas de doute, Didit demande la photo d’une pièce d’identité et la compare à l’égoportrait.',
     noticeKeep:
-      'Nous gardons seulement le résultat (si vous avez 18 ans ou plus). La date de naissance, la photo, la pièce d’identité et les données du visage ne sont pas conservées : Didit les supprime tout de suite après la décision.',
-    noticeOptional: 'Vous n’êtes pas obligé d’utiliser votre visage.',
+      'Nous gardons seulement le résultat (si vous avez 18 ans ou plus). La date de naissance, la photo, la pièce d’identité et les données du visage ne sont pas conservées : Didit les supprime tout de suite après la décision.',
+    noticeOptional: 'Vous n’avez pas à utiliser votre visage.',
     noticeDocument: 'Si vous préférez, confirmez seulement avec une pièce d’identité, sans égoportrait.',
-    noticeRights: 'Vos droits et la politique de confidentialité :',
+    noticeRights: 'Vos droits et la politique de confidentialité :',
     noticePrivacyLink: 'politique de confidentialité de {client}',
     consent:
       'J’autorise l’utilisation de mon image (égoportrait, preuve de vie et, au besoin, comparaison avec la pièce d’identité) seulement pour confirmer mon âge.',
@@ -75,14 +75,14 @@ const guardianFrCA: Dictionary['guardian'] = {
   deny: 'Refuser',
   sending: 'Envoi…',
   expires: 'Ce lien est valide jusqu’au {date}.',
-  version: 'Version du texte : {version}',
+  version: 'Version du texte : {version}',
   granted: {
     title: 'Autorisation enregistrée',
     body: 'Merci. L’adolescent peut maintenant utiliser les fonctions que vous avez cochées.',
   },
   manage: {
     title: 'Autorisation en vigueur',
-    intro: 'Vous avez autorisé {client} le {date}. Aujourd’hui, l’adolescent peut :',
+    intro: 'Vous avez autorisé {client} le {date}. Aujourd’hui, l’adolescent peut :',
     body: 'Le retrait enlève ces fonctions à l’adolescent en moins d’une minute. Il pourra vous redemander l’autorisation plus tard.',
     confirm: 'Oui, retirer',
     cancel: 'Retour',
@@ -99,7 +99,7 @@ const guardianFrCA: Dictionary['guardian'] = {
   },
   errors: {
     declaration: 'Cochez les deux déclarations pour autoriser.',
-    features: 'Cochez au moins « Lire et réagir ».',
+    features: 'Cochez au moins « Lire et réagir ».',
     textChanged: 'Le texte de cette page a changé. Rechargez pour lire la nouvelle version.',
     verification: 'Ici, vous devez confirmer votre âge avant d’autoriser.',
     rateLimited: 'Trop de tentatives. Attendez une minute et réessayez.',
