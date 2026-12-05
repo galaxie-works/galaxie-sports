@@ -682,3 +682,136 @@ describe('Período encerrado e passo jurídico opcional (#1664)', () => {
     expect(await campaignRegulation(db, { tenantId: t.id, campaignId })).toEqual({ pt: 'R' });
   });
 });
+
+describe('Campanha com liga (#1962)', () => {
+  it('o Ranking conta só os Palpites fechados dos jogos da liga no período; sem liga, o do programa', async () => {
+    const t = await tenantKey(`camp-${randomBytes(3).toString('hex')}`);
+    const [a, b, c] = [await fan(t), await fan(t), await fan(t)];
+    await get(a.token, '/v1/campaigns'); // cria o programa
+    await db.execute(sql`insert into core.sport (slug, name) values ('football', '{"pt-BR":"Futebol"}'),
+                           ('chess', '{"pt-BR":"Xadrez"}') on conflict do nothing`);
+    const comp = async (sport: string, slug: string) =>
+      (
+        await db.execute<{ id: string }>(sql`insert into core.competition (sport, slug, name, type)
+           values (${sport}, ${slug}, ${slug}, 'league') returning id`)
+      )[0]!.id;
+    const league = await comp('football', `liga-${randomBytes(3).toString('hex')}`);
+    const other = await comp('football', `outra-${randomBytes(3).toString('hex')}`);
+    const chess = await comp('chess', `xadrez-${randomBytes(3).toString('hex')}`);
+    const event = async (competitionId: string, startsAt: string) =>
+      (
+        await db.execute<{ id: string }>(sql`insert into core.event (sport, competition_id, starts_at, ends_at_expected, status)
+           values ('football', ${competitionId}::uuid, ${startsAt}::timestamptz,
+                   ${startsAt}::timestamptz + interval '2 hours', 'finished') returning id`)
+      )[0]!.id;
+    const inLeague = await event(league, '2026-10-12T22:00:00Z');
+    const inLeague2 = await event(league, '2026-10-20T22:00:00Z');
+    // 1º/11 01:00 UTC ainda é 31/10 em São Paulo: entra no mês de outubro do programa
+    const lateOct = await event(league, '2026-11-01T01:00:00Z');
+    const novLeague = await event(league, '2026-11-05T22:00:00Z');
+    const otherGame = await event(other, '2026-10-12T22:00:00Z');
+    const [prog] = await db.execute<{ rule_version: number }>(
+      sql`select rule_version from game.program where tenant_id = ${t.id} and program_country = 'BR'`,
+    );
+    const predict = async (
+      profileId: string,
+      eventId: string,
+      pts: number | null,
+      fullHit = false,
+      scoredAt = '2026-10-25T00:00:00Z',
+    ) =>
+      db.execute(sql`insert into game.prediction (tenant_id, program_country, profile_id, event_id, kind, value,
+                       lock_at, state, final_points, full_hit, rule_version, scored_at)
+        values (${t.id}, 'BR', ${profileId}, ${eventId}::uuid, 'winner', '{}'::jsonb, now(),
+                ${pts === null ? 'locked' : 'final'}, ${pts}, ${fullHit}, ${prog!.rule_version},
+                ${scoredAt}::timestamptz)`);
+    // a: 10 na liga em outubro + 50 em outra liga + 99 em novembro na liga
+    await predict(a.profileId, inLeague, 10);
+    await predict(a.profileId, otherGame, 50);
+    await predict(a.profileId, novLeague, 99);
+    // b: 10 na liga com acerto cheio (desempata na frente de a) + Palpite ainda aberto
+    await predict(b.profileId, inLeague, 10, true);
+    await predict(b.profileId, inLeague2, null);
+    // c: 25 na liga, um deles no fim de outubro no fuso do país
+    await predict(c.profileId, inLeague2, 15);
+    await predict(c.profileId, lateOct, 10);
+    // Ranking geral do programa: a vence (os Pontos de outra liga e de Conquista contam)
+    await points(t.id, '2026-10', a.profileId, 500);
+
+    const base = {
+      tenantId: t.id,
+      programCountry: 'BR',
+      basis: 'ranking_month' as const,
+      period: '2026-10',
+      title: { pt: 'Desafio da liga' },
+      currency: 'BRL',
+      predictionSports: ['football'],
+      actor: 'panel:u1',
+    };
+    expect(await createCampaign(db, { ...base, competitionId: chess }, BEFORE)).toEqual({
+      ok: false,
+      error: 'invalid_competition',
+    });
+    expect(await createCampaign(db, { ...base, competitionId: randomUUID() }, BEFORE)).toEqual({
+      ok: false,
+      error: 'invalid_competition',
+    });
+    expect(
+      await createCampaign(
+        db,
+        {
+          ...base,
+          basis: 'achievements',
+          period: null,
+          startsAt: new Date('2026-10-01T03:00:00Z'),
+          endsAt: new Date('2026-11-01T03:00:00Z'),
+          competitionId: league,
+        },
+        BEFORE,
+      ),
+    ).toEqual({ ok: false, error: 'invalid_competition' });
+    const created = await createCampaign(db, { ...base, competitionId: league }, BEFORE);
+    expect(created.ok).toBe(true);
+    const campaignId = (created as { id: string }).id;
+    const prize = await savePrize(db, {
+      tenantId: t.id,
+      campaignId,
+      policy: POLICY,
+      prize: { kind: 'badge', name: { pt: 'Selo' }, trigger: 'rank', rankFrom: 1, rankTo: 3 },
+    });
+    expect(prize.ok).toBe(true);
+    expect(
+      await publishCampaign(
+        db,
+        { tenantId: t.id, campaignId, actor: 'panel:u1', policy: POLICY, regulation: () => ({ pt: 'x' }) },
+        BEFORE,
+      ),
+    ).toEqual({ ok: true });
+    const listed = (await get(a.token, '/v1/campaigns')).json().data.campaigns;
+    expect(listed.find((x: { id: string }) => x.id === campaignId).competition_id).toBe(league);
+    expect(
+      (await listTenantCampaigns(db, { tenantId: t.id, programCountry: 'BR', campaignId }))[0],
+    ).toMatchObject({ competitionId: league });
+
+    await closeDueCampaigns(db, new Date('2026-11-02T12:00:00Z'));
+    const snap = await db.execute<{
+      position: number;
+      profile_id: string;
+      points: number;
+      full_hits: number;
+    }>(sql`
+      select position, profile_id, points, full_hits from game.ranking_snapshot
+       where tenant_id = ${t.id} and campaign_id = ${campaignId} order by position`);
+    expect(snap.map((r) => [r.profile_id, Number(r.points), r.full_hits])).toEqual([
+      [c.profileId, 25, 0],
+      [b.profileId, 10, 1],
+      [a.profileId, 10, 0],
+    ]);
+    const awards = await listCampaignAwards(db, { tenantId: t.id, campaignId });
+    expect(awards.map((w) => [w.externalAccountId, w.position])).toEqual([
+      [c.account, 1],
+      [b.account, 2],
+      [a.account, 3],
+    ]);
+  });
+});
