@@ -14,6 +14,7 @@ import { creditPoints } from './fan-wallet.js';
 import { awardTriggerPrizes } from './game-campaigns.js';
 import { isProfileFrozen } from './game-fraud.js';
 import { appendGameAudit, type GameProgramKey } from './game.js';
+import { asset, type AssetVariants } from './schema/core.js';
 import {
   gameAchievementProgress,
   gameAchievementProgressKey,
@@ -656,6 +657,8 @@ export async function readFanCards(
     /** Do Catálogo (#1281); null na Carta fora das Coleções (Conquista própria do cliente). */
     rarity: GameCardRarity | null;
     collectionId: string | null;
+    /** Arte da Carta (#1838): `variants` do `core.asset`; null sem arte. */
+    art: AssetVariants | null;
   }[]
 > {
   return db
@@ -667,9 +670,11 @@ export async function readFanCards(
       grantedAt: gameCardGrant.grantedAt,
       rarity: gameCatalogCollectionCard.rarity,
       collectionId: gameCatalogCollectionCard.collectionId,
+      art: asset.variants,
     })
     .from(gameCardGrant)
     .leftJoin(gameCatalogCollectionCard, eq(gameCatalogCollectionCard.cardKey, gameCardGrant.cardKey))
+    .leftJoin(asset, eq(asset.id, gameCatalogCollectionCard.artAssetId))
     .where(
       and(
         eq(gameCardGrant.tenantId, key.tenantId),
@@ -692,7 +697,14 @@ export interface GameCollectionView {
   completable: boolean;
   completedAt: Date | null;
   /** `available: false` = Carta de Conquista desligada, mostrada em silhueta. */
-  cards: { cardKey: string; rarity: GameCardRarity; owned: boolean; available: boolean }[];
+  cards: {
+    cardKey: string;
+    rarity: GameCardRarity;
+    owned: boolean;
+    available: boolean;
+    /** Arte da Carta (#1838); null sem arte. */
+    art: AssetVariants | null;
+  }[];
 }
 
 /** Estante de Coleções do torcedor (#1281): cada Coleção com as Cartas, as que ele tem e se ela pode fechar. */
@@ -713,15 +725,17 @@ export async function readFanCollections(
     rarity: GameCardRarity;
     owned: boolean;
     available: boolean;
+    art: AssetVariants | null;
   }>(sql`
     select c.id, c.sport, c.name, c.description, c.unlock_kind, c.unlock_id, done.completed_at,
-           k.card_key, k.rarity,
+           k.card_key, k.rarity, art.variants as art,
            exists (select 1 from game.card_grant g
                     where g.tenant_id = ${key.tenantId} and g.program_country = ${key.programCountry}
                       and g.profile_id = ${key.profileId} and g.card_key = k.card_key) as owned,
            coalesce(a.active, false) and coalesce(pa.enabled, true) as available
       from game.catalog_collection c
       join game.catalog_collection_card k on k.collection_id = c.id
+      left join core.asset art on art.id = k.art_asset_id
       left join lateral (select s.achievement_id from game.catalog_step s where s.card_key = k.card_key limit 1) s on true
       left join game.catalog_achievement a on a.id = s.achievement_id
       left join game.program_achievement pa
@@ -753,7 +767,13 @@ export async function readFanCollections(
     v.cardsTotal++;
     if (r.owned) v.cardsOwned++;
     if (!r.available) v.completable = false;
-    v.cards.push({ cardKey: r.card_key, rarity: r.rarity, owned: r.owned, available: r.available });
+    v.cards.push({
+      cardKey: r.card_key,
+      rarity: r.rarity,
+      owned: r.owned,
+      available: r.available,
+      art: r.art,
+    });
   }
   return [...out.values()];
 }

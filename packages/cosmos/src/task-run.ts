@@ -53,6 +53,8 @@ export type TaskErrorCode =
 
 const RESERVE_ERRORS: Record<string, TaskErrorCode> = {
   insufficient_credits: 'insufficient',
+  // a cota do produto (Comunidade, sala) não cobre o pedido: para quem pediu, é saldo que falta
+  quota_exceeded: 'insufficient',
   wallet_blocked: 'blocked',
   cosmos_disabled: 'disabled',
   no_wallet: 'no_wallet',

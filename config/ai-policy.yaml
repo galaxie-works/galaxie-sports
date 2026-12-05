@@ -56,7 +56,7 @@ calls:
   curator.stadium: { max_output_tokens: 600 } # dados do estádio com fontes
   wtw.allocation: { max_output_tokens: 12000 } # alocação por rodada
   wtw.rights: { max_output_tokens: 16000 } # direitos por temporada
-  wtw.channel: { max_output_tokens: 10000 } # canal do jogo
+  wtw.channel: { max_output_tokens: 16000 } # canal do jogo (várias emissoras por jogo, #1886)
   lineups.discovery: { max_output_tokens: 8000 } # descoberta das plataformas do país
   lineups.plan_pages: { max_output_tokens: 2000 } # páginas de planos da plataforma
   lineups.extract: { max_output_tokens: 16000 } # extração dos planos a partir das páginas (sem busca)

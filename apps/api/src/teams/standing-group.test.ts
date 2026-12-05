@@ -1,6 +1,6 @@
 import { loadCompetitionRules } from '@galaxie/rules/config';
 import { describe, expect, it } from 'vitest';
-import { pickStandingGroup, standingGroupLabel } from './standing-group.js';
+import { bonusPointsReader, pickStandingGroup, standingGroupLabel } from './standing-group.js';
 
 const row = (group: string, played: number, rank: number) => ({ group, played, rank });
 
@@ -34,5 +34,18 @@ describe('linha do time em liga e divisão (#1787)', () => {
       row('Clausura', 5, 1),
     ];
     expect(pickStandingGroup(latam, null)?.group).toBe('Clausura');
+  });
+});
+
+describe('pontos bônus do rúgbi (#786)', () => {
+  it('Top 14: o que sobra depois de 4 pela vitória e 2 pelo empate', async () => {
+    const read = bonusPointsReader(await loadCompetitionRules('top-14', { season: 2026 }))!;
+    expect(read({ points: 50, won: 10, drawn: 1, lost: 3 })).toBe(8);
+    expect(read({ points: 30, won: 10, drawn: 0, lost: 0 })).toBeNull();
+  });
+
+  it('sem bônus no regulamento, sem leitor', async () => {
+    expect(bonusPointsReader(await loadCompetitionRules('nba', { season: 2026 }))).toBeNull();
+    expect(bonusPointsReader(null)).toBeNull();
   });
 });

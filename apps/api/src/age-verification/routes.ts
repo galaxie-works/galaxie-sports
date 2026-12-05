@@ -103,6 +103,16 @@ export const verificationNotInCountry = () =>
     { reason: 'not_in_country' },
   );
 
+/**
+ * Sem a política de privacidade do cliente, a verificação e o fluxo do responsável não ligam (Wagner, 05/12/2026, #1113):
+ * o aviso ficaria sem quem é o controlador e sem os direitos (LGPD art. 9º, GDPR art. 13). 503 como o provedor sem
+ * configuração: o widget esconde a oferta e o painel (Integração → Chaves) mostra o que falta.
+ */
+export const privacyPolicyMissing = () =>
+  problems.degraded(
+    'Set the privacy policy URL (Integration → Keys) to enable age verification and guardian consent.',
+  );
+
 /** Nome do cliente e política de privacidade dele, para o aviso da verificação (#1855). */
 export async function tenantNotice(
   db: Database,
@@ -163,6 +173,7 @@ export async function ageVerificationFanRoutes(
       if (!(await galaxieVerificationAllowed(database, fan.tenantId, fan.country)))
         throw verificationNotInCountry();
       if (!client) throw problems.degraded('Age verification not configured.');
+      if (!(await tenantNotice(database, fan.tenantId)).privacy_url) throw privacyPolicyMissing();
       const workflow = body.method === 'document' ? 'document' : 'adaptive';
       if (workflow === 'document' && !client.hasDocumentWorkflow)
         throw problems.degraded('Document-only age verification not configured.');
@@ -229,7 +240,13 @@ export async function ageVerificationFanRoutes(
       reply.header('cache-control', 'no-store');
       const res: AgeVerificationLatest = {
         // vazio no país sem a verificação da Galaxie (#1857): o widget mostra o caminho do cliente
-        methods: client && allowed ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
+        // e vazio sem a política de privacidade do cliente (#1113): sem oferta, o widget some
+        methods:
+          client && allowed && notice.privacy_url
+            ? client.hasDocumentWorkflow
+              ? ['face', 'document']
+              : ['face']
+            : [],
         available_in_country: allowed,
         client: notice,
         data: row

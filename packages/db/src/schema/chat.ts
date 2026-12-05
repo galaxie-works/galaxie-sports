@@ -93,8 +93,6 @@ export const chatRoom = chat.table(
     pinnedMessageId: uuid('pinned_message_id'),
     pinnedBy: text('pinned_by'),
     pinnedAt: timestamp('pinned_at', { withTimezone: true }),
-    /** Modo escudo (#973): só torcedores antigos escrevem enquanto estiver ligado. */
-    shield: boolean('shield').notNull().default(false),
     /** Cosmos como anfitriã nesta sala (#1828); null = segue o padrão do cliente (`tenant_config.cosmos_host`). */
     cosmosHost: boolean('cosmos_host'),
     createdAt: createdAt(),

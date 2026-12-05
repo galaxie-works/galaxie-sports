@@ -68,6 +68,7 @@
     "titulos:wikidata": "node --env-file-if-exists=../../.env dist/cli/titles-wikidata.js",
     "pessoas:separar-tecnicos": "node --env-file-if-exists=../../.env dist/cli/split-coaches.js",
     "assets:palette": "node --env-file-if-exists=../../.env dist/cli/assets-palette.js",
+    "game:cartas-arte": "node --env-file-if-exists=../../.env dist/cli/game-cartas-arte.js",
     "assets:acervo": "node --env-file-if-exists=../../.env dist/cli/assets-acervo.js",
     "geo:seed": "node --env-file-if-exists=../../.env dist/cli/geo-seed.js",
     "equestrian:import": "node --env-file-if-exists=../../.env dist/cli/equestrian-import.js",
@@ -113,6 +114,7 @@
   },
   "devDependencies": {
     "@types/nodemailer": "^8.0.2",
-    "postgres": "^4.2.0"
+    "postgres": "^4.2.0",
+    "sharp": "0.35.6"
   }
 }

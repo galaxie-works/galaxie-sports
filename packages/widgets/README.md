@@ -55,7 +55,7 @@ import { GalaxieMatchCard } from '@/components/galaxie/placar-operadora-exemplo'
 ```
 
 Todas as versões aceitam `publishableKey`, `baseUrl` (ex.: um proxy no backend da operadora, docs/05 §1.3),
-`locale` (`pt-BR`, `es`, `en`), `market` (ISO2), `theme` (parcial, por cima do salvo) e `className`.
+`locale` (`pt-BR`, `es`, `en`, `fr`; em `fr` os dados da API vêm em inglês até a API ter o francês), `market` (ISO2), `theme` (parcial, por cima do salvo) e `className`.
 Com o proxy na mesma origem da página (`baseUrl` relativo, como `/api/galaxie`, ou a própria origem), a chave
 pode ficar vazia: o widget chama sem o header `x-galaxie-publishable-key`. Base de outra origem sem chave mostra
 o aviso de chave ausente, sem chamar a API.

@@ -36,13 +36,19 @@ import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
   galaxieVerificationAllowed,
+  privacyPolicyMissing,
   tenantHasAgeVerification,
+  tenantNotice,
   verificationNotInCountry,
   type AgeVerificationConfig,
 } from '../age-verification/routes.js';
 import { DiditError } from '../age-verification/didit.js';
 import { findFanByExternal } from '../engage/fans.js';
-import { startGuardianVerification } from '../age-verification/service.js';
+import {
+  GUARDIAN_VERIFICATION_LIMIT,
+  guardianVerificationAttempts,
+  startGuardianVerification,
+} from '../age-verification/service.js';
 import { problems } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { parseInput } from '../util.js';
@@ -52,6 +58,7 @@ import {
   abandonGuardianRequest,
   decideGuardianRequest,
   expireGuardianRequests,
+  purgeStaleGuardianRequests,
   guardianProof,
   guardianVerificationTarget,
   latestGuardianRequest,
@@ -102,7 +109,7 @@ export interface GuardianDeps {
 }
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
-const item = (r: GuardianRequestState) => ({
+const item = <S extends GuardianRequestState['status']>(r: GuardianRequestState & { status: S }) => ({
   request_id: r.requestId,
   status: r.status,
   expires_at: r.expiresAt.toISOString(),
@@ -129,9 +136,10 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
-      expireGuardianRequests(database, new Date()).catch((err: unknown) =>
-        app.log.warn({ err }, 'autorização do responsável: varredura falhou'),
-      );
+      const at = new Date();
+      expireGuardianRequests(database, at)
+        .then(() => purgeStaleGuardianRequests(database, at))
+        .catch((err: unknown) => app.log.warn({ err }, 'autorização do responsável: varredura falhou'));
     }, 3_600_000);
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
@@ -149,6 +157,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       if (!hasher || !deps.config.mailer || !pageUrl)
         throw problems.degraded('Guardian consent not configured (email).');
       const database = db();
+      // sem a política de privacidade do cliente, o fluxo do responsável não liga (#1113)
+      if (!(await tenantNotice(database, fan.tenantId)).privacy_url) throw privacyPolicyMissing();
       const at = now();
       const opened = await openGuardianRequest(database, hasher, {
         tenantId: fan.tenantId,
@@ -185,8 +195,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const locale = guardianLocale(opened.locale);
       const mail = guardianEmail({
         locale,
+        // o país do Perfil, como a ficha e o idioma do pedido
+        country: opened.country,
         client: opened.client,
-        url: `${pageUrl}#${opened.token}`,
+        // francês: a página abre em fr-CA já no carregamento, mesmo com o link vencido (#1113)
+        url: `${pageUrl}${locale === 'fr-CA' ? '?lang=fr' : ''}#${opened.token}`,
         days: Math.round(GUARDIAN_LINK_TTL_MS / 86_400_000),
       });
       try {
@@ -333,13 +346,23 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const database = db();
       const out = await viewGuardianRequest(database, body.token, now());
       if (!out.ok) throw problems.notFound('Link');
+      const estimating = out.page.method === 'estimated' && !out.page.granted && !out.page.verified;
+      // #1751: a página espera a decisão (pending, review) e só mostra o botão com tentativa sobrando
+      const attempts = estimating
+        ? await guardianVerificationAttempts(database, out.page.tenantId, out.page.requestId)
+        : null;
+      const left = attempts ? Math.max(0, GUARDIAN_VERIFICATION_LIMIT - attempts.used) : 0;
+      const deciding = attempts?.last === 'pending' || attempts?.last === 'review';
       const verification =
         out.page.method !== 'estimated' || out.page.granted
           ? ('not_needed' as const)
           : out.page.verified
             ? ('done' as const)
-            : didit &&
+            : (left > 0 || deciding) &&
+                didit &&
                 pageUrl &&
+                // sem a política de privacidade do cliente o fluxo não liga (#1113)
+                out.page.privacyUrl &&
                 (await tenantHasAgeVerification(database, out.page.tenantId)) &&
                 // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
                 (await galaxieVerificationAllowed(database, out.page.tenantId, out.page.country))
@@ -364,6 +387,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
           status: out.page.granted ? 'granted' : 'pending',
+          estimation: attempts ? { last: attempts.last, attempts_left: left } : null,
           granted: out.page.granted
             ? {
                 ...(await grantedSummary(
@@ -401,6 +425,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     if (!(await galaxieVerificationAllowed(database, target.tenantId, target.country)))
       throw verificationNotInCountry();
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    if (!(await tenantNotice(database, target.tenantId)).privacy_url) throw privacyPolicyMissing();
     const workflow = body.method === 'document' ? 'document' : 'adaptive';
     if (workflow === 'document' && !didit.hasDocumentWorkflow)
       throw problems.degraded('Document-only age check not configured.');
@@ -433,7 +458,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     }
     if (started === 'closed')
       throw problems.conflict('This request does not need the age estimate, or it was already approved.');
-    if (started === 'limit') throw problems.rateLimited(86_400);
+    // o limite por pedido não zera: não há o que esperar (#1751)
+    if (started === 'limit') throw problems.conflict('This request has no age estimate attempts left.');
     reply.header('cache-control', 'no-store');
     const res: GuardianConsentVerifyStart = {
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },
@@ -498,6 +524,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   app.post('/v1/guardian-consent/decide', { config: { public: true } }, async (request, reply) => {
     await limitIp(request.ip);
     const body = parseInput(GuardianConsentDecideBody, request.body);
+    // link mandado antes de o cliente tirar a política de privacidade (#1113): negar continua valendo, autorizar não
+    if (body.decision === 'grant') {
+      const page = await viewGuardianRequest(db(), body.token, now());
+      if (page.ok && !page.page.privacyUrl && !page.page.granted) throw privacyPolicyMissing();
+    }
     const out = await decideGuardianRequest(db(), body.token, {
       decision: body.decision,
       features: body.features,

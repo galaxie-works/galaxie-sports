@@ -102,6 +102,17 @@ const TEXTS: Record<
     empty: 'We don’t have the list of champions for this competition yet.',
     shown: 'Latest {n} of {total} editions',
   },
+  fr: {
+    title: 'Galerie des champions',
+    champion: 'Champion',
+    runnerUpLabel: 'Finaliste',
+    runnerUp: 'Finaliste : {name}',
+    ranking: 'Le plus de titres',
+    titleOne: '1 titre',
+    titleMany: '{n} titres',
+    empty: 'Nous n’avons pas encore la liste des champions de cette compétition.',
+    shown: '{n} dernières éditions sur {total}',
+  },
 };
 
 const REFRESH_MS = 24 * 60 * 60_000;

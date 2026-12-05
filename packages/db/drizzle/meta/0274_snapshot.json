@@ -1,6 +1,6 @@
 {
-  "id": "8c97b225-cdcf-4323-934c-dbffbd1946bb",
-  "prevId": "ccde3747-9276-45d9-a385-3d16c3790c5a",
+  "id": "4265e20f-fe6a-4bd6-9cab-5c9a47ee15ce",
+  "prevId": "5fb5a7db-5663-4bd1-b448-162af7f7bcc9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26329,13 +26329,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "shield": {
-          "name": "shield",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "cosmos_host": {
           "name": "cosmos_host",
           "type": "boolean",
@@ -31035,6 +31028,12 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "art_asset_id": {
+          "name": "art_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -31080,6 +31079,20 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_collection_card_art_asset_id_asset_id_fk": {
+          "name": "catalog_collection_card_art_asset_id_asset_id_fk",
+          "tableFrom": "catalog_collection_card",
+          "tableTo": "asset",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "art_asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -37941,6 +37954,7 @@
         "fighter",
         "broadcaster_logo",
         "car",
+        "game_card",
         "other"
       ]
     },
@@ -37950,7 +37964,8 @@
       "values": [
         "provider",
         "acervo",
-        "commons"
+        "commons",
+        "galaxie"
       ]
     },
     "core.competition_type": {

@@ -31,7 +31,9 @@ function syntaxErrors(content: string): string[] {
   return (out.diagnostics ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
 
-describe('buildRegistryItem', () => {
+// cada caso transpila o núcleo embutido inteiro com o TypeScript: no runner do CI, com os pacotes em paralelo, o
+// primeiro caso (aquecimento do compilador) passou dos 5 s padrão (#1923)
+describe('buildRegistryItem', { timeout: 30_000 }, () => {
   it.each(WIDGET_KINDS)('gera um registry-item válido pelo schema do shadcn (%s)', (kind) => {
     const item = buildRegistryItem({ ...base, kind, name: `Operadora Exemplo ${kind}`, market: 'BR' });
     const parsed = registryItemSchema.safeParse(item);

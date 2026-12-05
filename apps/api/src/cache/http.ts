@@ -41,6 +41,11 @@ export interface CachedRouteOptions {
    * Só para rotas cujo load não varia além da chave do cache (o resultado é dividido entre as requisições).
    */
   staleSec?: number;
+  /**
+   * Micro-cache na borda (#1832): segundos que a Cloudflare pode segurar a resposta mesmo com TTL abaixo de 1 h.
+   * O caminho precisa estar liberado em `EDGE_ALLOWED_LIVE_PATHS` (edge.ts); resposta STALE (`no-cache`) nunca vai.
+   */
+  edgeMicroSec?: number;
 }
 
 /** Resultado de um load: a entrada e o TTL anunciado (0 quando a gravação foi recusada por um purge). */
@@ -294,7 +299,8 @@ export async function sendCached(
     const cacheTag = cacheTagHeader(entry.tags);
     if (cacheTag) reply.header('cache-tag', cacheTag);
   }
-  // teto da cópia na borda (Worker da Cloudflare): só respostas de leitura com TTL do recurso ≥ 1 h
+  // teto da cópia na borda (Worker da Cloudflare): só respostas de leitura com TTL do recurso ≥ 1 h, ou o
+  // micro-cache que a rota quente pediu
   const edge = edgeTtl({
     method: request.method,
     url: request.url,
@@ -304,6 +310,7 @@ export async function sendCached(
     route: request.routeOptions.config,
     resourceTtl: entry.ttl,
     remainingTtl: ttl,
+    microSec: options.edgeMicroSec,
   });
   if (edge !== undefined) reply.header(EDGE_TTL_HEADER, String(edge));
 

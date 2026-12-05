@@ -148,7 +148,11 @@ export function LoginForm() {
     await authClient.updateUser({ locale }).catch(() => {});
     // Trilha nova a cada login: a da aba pode ser de outra pessoa (sessão vencida, troca de usuário).
     clearTrail();
-    router.replace(safeNext(params.get('next')));
+    const next = safeNext(params.get('next'));
+    // a ponte das docs responde um redirect para outro domínio: navegação inteira, sem o fetch RSC do router (#1699)
+    if (new URL(next, window.location.origin).pathname === '/docs-handoff')
+      return window.location.assign(next);
+    router.replace(next);
     router.refresh();
   }
 
