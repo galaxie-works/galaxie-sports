@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { coachPhotoUrl, MediaDenylist, playerPhotoUrl, publicAssetUrl } from '@galaxie/apisports-client';
 import {
@@ -10,6 +10,7 @@ import {
   country,
   event,
   eventIncident,
+  jobRun,
   footballFixture,
   participant,
   person,
@@ -720,6 +721,59 @@ describe('auditoria do espelho (change feed, prévias, filtros)', () => {
     // e a seguinte já parte da marca concluída
     const next = await runRawDiscovery(db, store, { denylist, chunk: 1 });
     expect(next).toMatchObject({ resumed: false, chunks: 0, added: 0, after: resumed.watermark });
+  });
+
+  it('execução morta sem gravar o fim (linha em running) também é retomada da posição (#1825)', async () => {
+    const store = new PgAssetStore(db);
+    const denylist = new MediaDenylist();
+    await runRawDiscovery(db, store, { denylist });
+    const team = (id: number) => `https://media.api-sports.io/handball/teams/${id}.png`;
+    const ids = [301, 302, 303, 304];
+    for (const id of ids)
+      await db.insert(apiResponse).values({
+        provider: 'api-sports',
+        sport: 'handball',
+        apiVersion: 'v1',
+        endpoint: '/teams',
+        params: {},
+        requestHash: randomBytes(8).toString('hex'),
+        statusCode: 200,
+        body: { response: [{ team: { id, logo: team(id) } }] },
+        bodyHash: randomBytes(8).toString('hex'),
+        fetchedAt: new Date(),
+      });
+    const range = store.discoverFromRawRange.bind(store);
+    let calls = 0;
+    store.discoverFromRawRange = async (from, to) => {
+      if (++calls === 3) throw new Error('terminating connection due to administrator command');
+      return range(from, to);
+    };
+    await expect(runRawDiscovery(db, store, { denylist, chunk: 1 })).rejects.toThrow(/administrator command/);
+    // o processo morreu antes do catch: a linha fica como estava no meio da varredura, em running e sem fim
+    const [cut] = await db
+      .select()
+      .from(jobRun)
+      .where(and(eq(jobRun.job, 'assets:discover-raw')))
+      .orderBy(desc(jobRun.startedAt))
+      .limit(1);
+    await db
+      .update(jobRun)
+      .set({ status: 'running', finishedAt: null, error: null })
+      .where(eq(jobRun.id, cut!.id));
+    expect((cut!.stats as { resume?: unknown }).resume).toBeTruthy();
+
+    store.discoverFromRawRange = range;
+    const resumed = await runRawDiscovery(db, store, { denylist, chunk: 1 });
+    expect(resumed).toMatchObject({ resumed: true, chunks: 2, added: 2 });
+    for (const id of ids)
+      expect(
+        (
+          await db
+            .select()
+            .from(asset)
+            .where(eq(asset.sourceUrl, team(id)))
+        ).length,
+      ).toBe(1);
   });
 });
 
