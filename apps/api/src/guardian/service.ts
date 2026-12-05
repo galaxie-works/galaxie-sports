@@ -16,6 +16,7 @@ import {
   GALAXIE_CONSENT_PREFIX,
   GUARDIAN_LIMITS,
   GUARDIAN_LINK_TTL_MS,
+  GUARDIAN_STALE_PURGE_MS,
   GUARDIAN_TEXT_VERSION,
   grantedFeatures,
   guardianMethodFor,
@@ -535,6 +536,42 @@ export async function expireGuardianRequests(db: Database, now: Date): Promise<n
     .where(and(eq(fanGuardianRequest.status, 'pending'), lt(fanGuardianRequest.expiresAt, now)))
     .returning({ id: fanGuardianRequest.id });
   return rows.length;
+}
+
+/**
+ * Apaga os pedidos vencidos há mais de 30 dias (`GUARDIAN_STALE_PURGE_MS`, #1113): o pedido e o HMAC do e-mail de quem
+ * ignorou o link não ficam guardados. Em lotes, para a varredura de hora em hora não segurar a tabela. A estimativa
+ * do responsável ligada ao pedido (`fan.age_verification`) cai junto pelo cascade, por isso o pedido só sai depois que
+ * ela foi apagada na Didit e medida.
+ */
+export async function purgeStaleGuardianRequests(db: Database, now: Date, batch = 1000): Promise<number> {
+  const cutoff = new Date(now.getTime() - GUARDIAN_STALE_PURGE_MS);
+  let total = 0;
+  for (let n = 0; n < 50; n++) {
+    const rows = await db.execute<{ id: string }>(sql`
+      delete from ${fanGuardianRequest}
+      where (tenant_id, id) in (
+        select tenant_id, id from ${fanGuardianRequest}
+        -- conta do vencimento do link, não de quando a varredura marcou (com a API parada, o prazo do e-mail valeria)
+        where status = 'expired' and expires_at < ${cutoff.toISOString()}::timestamptz
+          -- a estimativa ligada cai pelo cascade: só depois de apagada na Didit e medida (a varredura da
+          -- verificação e o medidor acham a sessão pela linha; sem ela, a selfie ficaria lá e a cobrança sumiria)
+          and not exists (
+            select 1 from fan.age_verification v
+            where v.tenant_id = guardian_request.tenant_id and v.guardian_request_id = guardian_request.id
+              and (
+                v.purged_at is null
+                or (v.metered_at is null and v.path is not null and v.status in ('approved', 'declined', 'review'))
+              )
+          )
+        limit ${batch}
+      )
+      returning id`);
+    const deleted = rows.length;
+    total += deleted;
+    if (deleted < batch) break;
+  }
+  return total;
 }
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];

@@ -58,11 +58,7 @@ async function Keys() {
             {/* #1445: idioma das respostas das chaves quando o pedido não diz */}
             <TenantLanguagePanel key={`${tenant.id}:${defaultLocale ?? ''}`} value={defaultLocale} />
             {/* #1855: política de privacidade citada no aviso da verificação de idade */}
-            <TenantPrivacyPanel
-              key={`${tenant.id}:${privacyUrl ?? ''}`}
-              value={privacyUrl}
-              ageVerification={tenant.modules.includes('age_verification')}
-            />
+            <TenantPrivacyPanel key={`${tenant.id}:${privacyUrl ?? ''}`} value={privacyUrl} />
           </div>
         );
       }}

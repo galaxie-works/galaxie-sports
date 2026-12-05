@@ -32,7 +32,9 @@ import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
   galaxieVerificationAllowed,
+  privacyPolicyMissing,
   tenantHasAgeVerification,
+  tenantNotice,
   verificationNotInCountry,
   type AgeVerificationConfig,
 } from '../age-verification/routes.js';
@@ -52,6 +54,7 @@ import {
   abandonGuardianRequest,
   decideGuardianRequest,
   expireGuardianRequests,
+  purgeStaleGuardianRequests,
   guardianProof,
   guardianVerificationTarget,
   latestGuardianRequest,
@@ -126,9 +129,10 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   if (deps.db) {
     const database = deps.db;
     const timer = setInterval(() => {
-      expireGuardianRequests(database, new Date()).catch((err: unknown) =>
-        app.log.warn({ err }, 'autorização do responsável: varredura falhou'),
-      );
+      const at = new Date();
+      expireGuardianRequests(database, at)
+        .then(() => purgeStaleGuardianRequests(database, at))
+        .catch((err: unknown) => app.log.warn({ err }, 'autorização do responsável: varredura falhou'));
     }, 3_600_000);
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
@@ -146,6 +150,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       if (!hasher || !deps.config.mailer || !pageUrl)
         throw problems.degraded('Guardian consent not configured (email).');
       const database = db();
+      // sem a política de privacidade do cliente, o fluxo do responsável não liga (#1113)
+      if (!(await tenantNotice(database, fan.tenantId)).privacy_url) throw privacyPolicyMissing();
       const at = now();
       const opened = await openGuardianRequest(database, hasher, {
         tenantId: fan.tenantId,
@@ -321,6 +327,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             : (left > 0 || deciding) &&
                 didit &&
                 pageUrl &&
+                // sem a política de privacidade do cliente o fluxo não liga (#1113)
+                out.page.privacyUrl &&
                 (await tenantHasAgeVerification(database, out.page.tenantId)) &&
                 // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
                 (await galaxieVerificationAllowed(database, out.page.tenantId, out.page.country))
@@ -372,6 +380,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     if (!(await galaxieVerificationAllowed(database, target.tenantId, target.country)))
       throw verificationNotInCountry();
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    if (!(await tenantNotice(database, target.tenantId)).privacy_url) throw privacyPolicyMissing();
     const workflow = body.method === 'document' ? 'document' : 'adaptive';
     if (workflow === 'document' && !didit.hasDocumentWorkflow)
       throw problems.degraded('Document-only age check not configured.');
@@ -441,6 +450,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   app.post('/v1/guardian-consent/decide', { config: { public: true } }, async (request, reply) => {
     await limitIp(request.ip);
     const body = parseInput(GuardianConsentDecideBody, request.body);
+    // link mandado antes de o cliente tirar a política de privacidade (#1113): negar continua valendo, autorizar não
+    if (body.decision === 'grant') {
+      const page = await viewGuardianRequest(db(), body.token, now());
+      if (page.ok && !page.page.privacyUrl && !page.page.granted) throw privacyPolicyMissing();
+    }
     const out = await decideGuardianRequest(db(), body.token, {
       decision: body.decision,
       features: body.features,
