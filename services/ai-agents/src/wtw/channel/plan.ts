@@ -154,6 +154,12 @@ export interface ChannelTarget {
    * volta uma vez atrás dos outros detentores (`holders` = os que faltam).
    */
   complement?: boolean | undefined;
+  /**
+   * Emissoras que a pesquisa deste alvo pode retratar (#1886). Presente quando já há canal confirmado
+   * que a pesquisa não cobre (o que falta no pós-jogo, ou a emissora da tabela fora dos detentores a
+   * alocar): a confirmação de fora fica intacta mesmo com fonte oficial para outro detentor.
+   */
+  retractScope?: readonly string[] | undefined;
 }
 
 export interface ChannelGroup {
@@ -329,6 +335,9 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
         holders = missing;
         complement = true;
       }
+      // canal confirmado fora do escopo desta pesquisa (ex.: a emissora da tabela, com todos os jogos):
+      // a retratação fica nos detentores pesquisados
+      const scoped = complement || (done ? [...done].some((h) => !holders.includes(h)) : false);
       if (!due) {
         skipped.no_window++;
         continue;
@@ -354,6 +363,7 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
         relevance,
         mainLeague,
         ...(complement ? { complement } : {}),
+        ...(scoped ? { retractScope: [...holders] } : {}),
       });
       grp.mainLeague ||= mainLeague;
       grp.priority = Math.max(grp.priority, priorityOf(relevance, e.startsAt, now));

@@ -401,7 +401,7 @@ export class MatchChannelRunner {
           window: group.window.window,
           researchId,
           now: this.now(),
-          ...(t.complement ? { retractScope: t.holders } : {}),
+          ...(t.retractScope ? { retractScope: t.retractScope } : {}),
         });
         report.applied.inserted += applied.inserted;
         report.applied.updated += applied.updated;
@@ -493,7 +493,7 @@ export class MatchChannelRunner {
         window: 'import',
         researchId: null,
         now: this.now(),
-        ...(t.complement ? { retractScope: t.holders } : {}),
+        ...(t.retractScope ? { retractScope: t.retractScope } : {}),
       });
       report.applied.inserted += applied.inserted;
       report.applied.updated += applied.updated;

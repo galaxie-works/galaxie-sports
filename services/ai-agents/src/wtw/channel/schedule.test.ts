@@ -362,6 +362,13 @@ describe('quem entra em cada momento (plano puro)', () => {
       'liga-dividida|weekly': ['e1', 'e2'],
       'liga-escolhida|weekly': ['e3', 'e4'],
     });
+    // e a pesquisa não retrata a confirmação da tabela: a retratação fica nos detentores pesquisados
+    const { plan } = build('2026-11-02T06:10:00Z', { confirmedBy: { e1: ['streaming_da_tabela'] } });
+    const targets = plan.groups.flatMap((g) => g.targets);
+    const e1 = targets.find((t) => t.event.id === 'e1')!;
+    expect(e1.complement).toBeUndefined();
+    expect(e1.retractScope).toEqual(e1.holders);
+    expect(targets.find((t) => t.event.id === 'e2')!.retractScope).toBeUndefined();
   });
 
   it('antes do jogo, uma emissora confirmada basta: as que faltam esperam o pós-jogo', () => {
