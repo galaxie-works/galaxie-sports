@@ -73,6 +73,9 @@ export async function lastJobStarts(db: Database, jobs: readonly string[]): Prom
       and(
         inArray(jobRun.job, [...jobs]),
         sql`coalesce(${jobRun.stats} ->> 'interrupted', 'false') <> 'true'`,
+        // execução de tarefa da fila (request_id preenchido, job = tipo da tarefa) não é execução do job agendado:
+        // um tipo com o mesmo nome pularia o horário perdido (#1375). O "rodar agora" do painel grava sem request_id
+        isNull(jobRun.requestId),
       ),
     )
     .groupBy(jobRun.job);
