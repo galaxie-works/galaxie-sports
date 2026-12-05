@@ -186,6 +186,9 @@ cat >"$RECEIPT_BIN.tmp" <<'RECEIPT'
 #   "dump <quando> <bytes> <arquivo>"  grava .nas_last_dump com essa linha (dump.sh da stack nas-replica) e apaga o
 #                                      pedido atendido (.nas_dump_request); é o que o deploy com DUMP_MODE=nas
 #                                      (nas-dump-check.sh) e o backup-check.sh conferem
+#   "drill <quando> <ok|error> <s> [motivo]"  grava .nas_last_drill com essa linha: o ensaio de restauração feito no NAS
+#                                      (drill.sh da stack nas-replica, #1623), que o backup-check.sh registra como o job
+#                                      pg-restore-drill; motivo só com letras, números, espaço e . _ : / ( ) -, até 200
 #   "pedido"                           imprime o pedido de dump pendente (.nas_dump_request, "<quando> <rótulo>", que o
 #                                      nas-dump-check.sh grava com NAS_DUMP_REQUEST=1), ou nada; o dumper do NAS
 #                                      consulta a cada minuto (dump.sh --pedido)
@@ -215,6 +218,19 @@ case "$1" in
     mv "$DIR/.nas_last_dump.tmp" "$DIR/.nas_last_dump"
     rm -f "$DIR/.nas_dump_request"
     echo "recibo dump ok"
+    ;;
+  drill)
+    [ $# -ge 4 ] || { echo "recibo: use drill <quando> <ok|error> <segundos> [motivo]" >&2; exit 1; }
+    printf '%s' "$2" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' || { echo "recibo: data inválida" >&2; exit 1; }
+    case "$3" in ok | error) ;; *) echo "recibo: resultado inválido" >&2; exit 1 ;; esac
+    printf '%s' "$4" | grep -Eq '^[0-9]{1,9}$' || { echo "recibo: segundos inválidos" >&2; exit 1; }
+    quando="$2" resultado="$3" segundos="$4"
+    shift 4
+    motivo="$*"
+    printf '%s' "$motivo" | grep -Eq '^[A-Za-z0-9 ._:/()-]{0,200}$' || { echo "recibo: motivo inválido" >&2; exit 1; }
+    printf '%s %s %s %s\n' "$quando" "$resultado" "$segundos" "$motivo" >"$DIR/.nas_last_drill.tmp"
+    mv "$DIR/.nas_last_drill.tmp" "$DIR/.nas_last_drill"
+    echo "recibo drill ok"
     ;;
   pedido)
     [ $# -eq 1 ] || { echo "recibo: pedido não leva argumentos" >&2; exit 1; }
@@ -256,7 +272,7 @@ receipt_key=$(key_of "$(grep -E ' galaxie-nas-receipt$' "$AUTH_KEYS" || true)")
 if [ -z "$receipt_key" ] && [ -n "$RECEIPT_KEY" ]; then receipt_key=$(key_of "$RECEIPT_KEY"); fi
 if [ -n "$receipt_key" ]; then
   set_line galaxie-nas-receipt "command=\"$RECEIPT_BIN\",restrict $receipt_key galaxie-nas-receipt"
-  ok "chave galaxie-nas-receipt com command=\"$RECEIPT_BIN\",restrict (pull e dump)"
+  ok "chave galaxie-nas-receipt com command=\"$RECEIPT_BIN\",restrict (pull, dump, pedido e drill)"
 else
   echo "WARN  sem a chave galaxie-nas-receipt no $AUTH_KEYS: passe --receipt-key '<ssh-ed25519 AAAA…>' (a pública de NAS_BACKUP_PATH/ssh/receipt_ed25519.pub do NAS)"
 fi

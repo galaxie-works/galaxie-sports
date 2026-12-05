@@ -242,7 +242,7 @@ O serviço `backup` (`infra/backup/entrypoint.sh`) agenda, em UTC:
 | Diário no NAS, a partir da réplica (`DUMP_CRON`, 03:30) e sob demanda ([replica-no-nas.md](replica-no-nas.md)) | `dump.sh` da stack `nas-replica` | O mesmo dump, em `daily/` do NAS, com recibo `.nas_last_dump` na VPS; o `backup-check.sh` (`BACKUP_DUMP_SOURCE=nas`) registra cada recibo como `nas-dump` | `nas-dump` → `NasDumpStale` (sem recibo novo há 26 h) |
 | Depois de cada dump, com `BACKUP_S3_SYNC_PREFIXES` (às `BACKUP_TIME` nos dias sem dump de `BACKUP_DAYS`, e na partida, se o recibo estiver velho) | `s3-sync.sh` | Assets do RustFS → volume (`s3/`) → bucket remoto (`assets/`), sem apagar | `s3-sync` → `BackupCheckFailed` (recibo velho) e `JobFailingRepeatedly` (3 falhas) |
 | A cada `BACKUP_CHECK_INTERVAL_H` (6 h) e depois de cada dump | `backup-check.sh` | Quando passa, renova `.last_check_ok`, que o healthcheck da imagem cobra. Último dump com no máximo 26 h (com `BACKUP_DUMP_SOURCE=nas`: o recibo `.nas_last_dump` do NAS ou o dump local, o mais novo, com até 26 h, e o dump local com até `BACKUP_LOCAL_MAX_AGE_H`, 8 dias); com `BACKUP_NAS_RECEIPT=true`, recibo do NAS com no máximo 26 h; com o sync dos assets ligado, o recibo `.s3_last_sync` com no máximo 26 h | `backup-check` → `BackupCheckFailed` (1ª falha) |
-| Dia `RESTORE_DRILL_DAY` (1) de cada mês, depois do dump | `restore-drill.sh` | Restaura o dump mais recente em `<banco>_drill_<data>` (nunca o de produção), confere e apaga | `pg-restore-drill` → `RestoreDrillFailed` (1ª falha), `RestoreDrillStale` (sem sucesso há 35 dias) |
+| Dia `RESTORE_DRILL_DAY` (1) de cada mês, depois do dump (ou, no NAS, dia 2 pelo `drill.sh`; abaixo) | `restore-drill.sh` | Restaura o dump mais recente em `<banco>_drill_<data>` (nunca o de produção), confere e apaga | `pg-restore-drill` → `RestoreDrillFailed` (1ª falha), `RestoreDrillStale` (sem sucesso há 35 dias) |
 
 O ensaio confere: dump com no máximo 26 h e `.sha256` certo; espaço livre de pelo menos 2x o tamanho do banco no disco
 dos volumes; `pg_restore` sem erro; migrations aplicadas no restaurado (> 0 e não mais que na produção); linhas em
@@ -250,6 +250,18 @@ dos volumes; `pg_restore` sem erro; migrations aplicadas no restaurado (> 0 e n�
 partida até 72 h antes do dump (`RESTORE_DRILL_EVENT_MAX_AGE_H`). O resultado, com tempos e contagens, fica em
 `ops.job_run.stats`. Avulso: `docker compose -f compose.dados.yml exec backup restore-drill.sh`. Banco temporário de um ensaio interrompido é
 apagado no ensaio seguinte.
+
+**Ensaio no NAS (#1623).** Com o banco grande, o ensaio da VPS não cabe no disco: precisa de 2x o banco livre (61 GB em
+01/12, com 15 GB livres) e reprova por espaço. O ensaio passa a rodar no NAS: o `drill.sh` da stack `nas-replica` sobe
+um Postgres **temporário** dentro do contêiner `dumper` (cluster novo, só socket, apagado no fim), restaura o dump mais
+recente de `daily/` e faz as mesmas conferências (a contagem de migrations da produção vem da réplica). O resultado vai
+à VPS pela chave de recibo (`drill …` → `.nas_last_drill`), e o `backup-check.sh` o grava em `ops.job_run` como o mesmo
+job `pg-restore-drill`, com `stats.where = "nas"`: os alertas `RestoreDrillFailed` e `RestoreDrillStale` valem sem
+mudança. Com o ensaio do NAS ligado, desligue o da VPS (`RESTORE_DRILL_DAY=off` no `.env` da VPS), senão ele continua
+reprovando por espaço. Mensal (`DRILL_CRON`, dia 2 às 05:00 UTC) ou avulso: `docker exec nas-replica-dumper-1 /drill.sh`.
+Dump cifrado só restaura com a chave privada **do ensaio** em `DRILL_AGE_IDENTITY` na stack do NAS: ela não abre nada
+que o NAS já não tenha, porque a réplica viva está lá; a privada da recuperação continua fora do NAS. Variáveis e
+detalhes em [replica-no-nas.md › Ensaio de restauração no NAS](replica-no-nas.md#ensaio-de-restauração-no-nas).
 
 Os alertas (e os demais: disco acima de 85%, API fora, fila do change feed parada) saem do Prometheus e vão por e-mail
 pelo Grafana quando o SMTP está configurado; sem SMTP, ficam visíveis no Grafana. Como ligar:

@@ -298,6 +298,25 @@ Num dump `pre-migrate/` do NAS (a volta de um deploy com migration), o nome é
 [exercicio-dr.md › Cenários](exercicio-dr.md#cenários-de-desastre-e-resposta), com o dump vindo do NAS (ou da cópia fora
 de casa).
 
+## Ensaio de restauração no NAS
+
+O `drill.sh` (no contêiner `dumper`, #1623) substitui o ensaio mensal da VPS, que não cabe mais no disco dela. Ele
+restaura o dump mais novo de `daily/` num Postgres temporário criado em `NAS_BACKUP_PATH/.drill-<data>` e apagado no
+fim (inclusive se o ensaio for interrompido: o seguinte apaga a pasta que sobrou), confere a sanidade e manda o
+resultado à VPS pela chave de recibo, que o grava em `.nas_last_drill`; o `backup-check.sh` registra o job
+`pg-restore-drill` a partir dele (veja [exercicio-dr.md](exercicio-dr.md#o-que-roda-sozinho)).
+
+| Variável (stack `nas-replica`) | Padrão | O quê |
+| --- | --- | --- |
+| `DRILL_CRON` | `0 5 2 * *` | Quando roda (cron, UTC); vazio desliga |
+| `DRILL_MIN_FREE_GB` | 100 | Livre mínimo em `NAS_BACKUP_PATH` para começar |
+| `DRILL_EVENT_MAX_AGE_H` | 72 | Última partida até tantas horas antes do dump; 0 desliga (use 0 enquanto a ingestão estiver parada) |
+| `DRILL_AGE_IDENTITY` | vazio | Chave privada **do ensaio** (`AGE-SECRET-KEY-1…`), só se `DUMP_AGE_RECIPIENTS` cifrar os dumps |
+
+Depois de atualizar a stack, rode `preparar-replica.sh` na VPS de novo: ele reinstala o comando forçado do recibo com o
+verbo `drill` (sem isso, o ensaio diz que a VPS não gravou o recibo). Ponha `RESTORE_DRILL_DAY=off` no `.env` da VPS.
+Avulso: `docker exec nas-replica-dumper-1 /drill.sh`; o log sai no `docker logs` do `dumper`.
+
 ## Cópia fora de casa (opcional)
 
 Desligada por padrão; **a decisão é do Wagner**. Liga-se com `OFFSITE_RCLONE_REMOTE` na stack `nas-replica`, e exige o

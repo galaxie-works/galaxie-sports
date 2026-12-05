@@ -452,6 +452,7 @@ jobs:
             infra/ops/mover-tasks-para-bucket-privado.sh infra/ops/mover-tasks-para-bucket-privado.test.sh             infra/ops/mirror-prod-to-dev.sh infra/ops/mirror-prod-to-dev.test.sh \
             infra/nas-backup/nas-pull.sh infra/nas-backup/nas-lib.sh infra/nas-backup/nas-pull.test.sh infra/ops/merge-train.test.sh infra/ops/codex-gate.test.sh \
             infra/nas-replica/dump.sh infra/nas-replica/replica-entrypoint.sh infra/nas-replica/dump.test.sh infra/nas-replica/replica-entrypoint.test.sh \
+            infra/nas-replica/drill.sh infra/nas-replica/drill.test.sh \
             infra/vps-telemetry/preparar-replica.sh infra/vps-telemetry/preparar-replica.test.sh infra/vps-telemetry/galaxie-nas-receipt.sh \
             infra/vps-telemetry/nas-dump-check.sh infra/vps-telemetry/nas-dump-check.test.sh \
             infra/vps-telemetry/candidate.sh infra/vps-telemetry/candidate.test.sh infra/vps-telemetry/maintenance.sh infra/vps-telemetry/migrar-para-tres-projetos.sh infra/vps-telemetry/rolling-swap.sh infra/vps-telemetry/rolling-swap.test.sh infra/vps-telemetry/ligar-webhooks.sh \
@@ -513,6 +514,9 @@ jobs:
       # DUMP_MODE=nas e a preparação da VPS, todos com binários falsos
       - name: Dump da réplica do NAS (dump.sh com psql, pg_dump, ssh, age e rclone falsos)
         run: bash infra/nas-replica/dump.test.sh
+
+      - name: Ensaio de restauração no NAS (drill.sh com o Postgres do runner e ssh falso, #1623)
+        run: DRILL_TEST_REQUIRE_PG=1 bash infra/nas-replica/drill.test.sh
 
       - name: Subida da réplica do NAS (replica-entrypoint.sh com pg_basebackup e psql falsos)
         run: bash infra/nas-replica/replica-entrypoint.test.sh

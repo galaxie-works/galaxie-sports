@@ -25,8 +25,18 @@ set -eu
 : "${DRILL_EVENT_MAX_AGE_H:=72}"
 : "${DRILL_JOBS:=2}"
 : "${DRILL_PORT:=5499}"
-# quem roda o Postgres temporário (o initdb recusa root): su-exec da imagem alpine; vazio = o próprio usuário (testes)
-DRILL_AS="${DRILL_AS-su-exec postgres}"
+# quem roda o Postgres temporário (o initdb recusa root): como root, o usuário postgres pelo gosu da imagem
+# postgres:17-alpine (o su-exec ficou nas versões antigas; ver replica-entrypoint.sh) ou su-exec; fora de root (testes),
+# o próprio usuário. DRILL_AS sobrepõe (vazio = o próprio usuário)
+if [ -z "${DRILL_AS+x}" ]; then
+  if [ "$(id -u)" != 0 ]; then DRILL_AS=""
+  elif command -v gosu >/dev/null 2>&1; then DRILL_AS="gosu postgres"
+  elif command -v su-exec >/dev/null 2>&1; then DRILL_AS="su-exec postgres"
+  else
+    echo "drill.sh: nem gosu nem su-exec na imagem: não dá para rodar o Postgres temporário como postgres" >&2
+    exit 1
+  fi
+fi
 : "${DRILL_AGE_IDENTITY:=}"
 : "${VPS_HOST:=}"
 : "${VPS_USER:=root}"
