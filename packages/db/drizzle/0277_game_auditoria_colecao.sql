@@ -1,8 +1,9 @@
 -- #1746: amplia o check de game.audit_log.kind com 'collection.completed'. Contrair só no nome: o check novo aceita
--- tudo o que o antigo aceitava. NOT VALID + VALIDATE para não segurar as escritas da auditoria durante a varredura.
+-- tudo o que o antigo aceitava. Fica NOT VALID, sem VALIDATE: as migrations rodam numa transação só e o DROP CONSTRAINT
+-- segura a tabela até o COMMIT, então validar varreria game.audit_log inteira com a auditoria parada. As linhas antigas
+-- já passaram pelo check anterior, que é mais estreito; as novas são conferidas.
 ALTER TABLE "game"."audit_log" DROP CONSTRAINT "audit_log_kind";--> statement-breakpoint
 ALTER TABLE "game"."audit_log" ADD CONSTRAINT "audit_log_kind" CHECK (kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged', 'collection.completed')) NOT VALID;--> statement-breakpoint
-ALTER TABLE "game"."audit_log" VALIDATE CONSTRAINT "audit_log_kind";--> statement-breakpoint
 -- Auditoria das Coleções fechadas antes desta migration, a partir da própria linha de game.collection_completed.
 INSERT INTO "game"."audit_log" ("tenant_id", "program_country", "profile_id", "kind", "subject", "source_event", "rule_version", "detail", "created_at")
 SELECT c."tenant_id", c."program_country", c."profile_id", 'collection.completed', 'collection:' || c."collection_id",
