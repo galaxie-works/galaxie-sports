@@ -163,6 +163,10 @@ jobs:
     permissions:
       contents: write # tag e release das notas de versão
       packages: read # a VPS baixa as imagens com o token deste job (vale só enquanto ele roda)
+    outputs:
+      result: ${{ steps.deploy.outputs.result }}
+      api_image: ${{ steps.images.outputs.api }}
+      demo_image: ${{ steps.images.outputs.demo }}
     env:
       SHA: ${{ needs.gate.outputs.sha }}
       # alvo e pasta da stack na VPS: só pelas vars do ambiente producao (Settings › Environments › producao), sem reserva no código
@@ -230,6 +234,18 @@ jobs:
           set -o pipefail
           bash infra/vps-telemetry/deploy-gh.sh 2>&1 | tee "$RUNNER_TEMP/deploy.log"
 
+      # para o smoke de fora: a tag in-<hash> da API e da demo no ar (versions = "api=in-… demo=in-… …"); uma tag que não
+      # é in-<hash> (versão de antes do /version) fica de fora e o smoke só confere que a versão responde
+      - name: Imagens publicadas
+        id: images
+        if: steps.deploy.outputs.result == 'deployed'
+        env:
+          VERSIONS: ${{ steps.deploy.outputs.versions }}
+        run: |
+          for pair in $VERSIONS; do
+            case "$pair" in api=in-* | demo=in-*) echo "$pair" >> "$GITHUB_OUTPUT" ;; esac
+          done
+
       - name: Notas de versão
         if: steps.deploy.outputs.result == 'deployed'
         env:
@@ -275,3 +291,17 @@ jobs:
           ${last:-(sem linha FAIL no log: teto de tempo ou cancelamento)}
           $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
             echo "::warning::push do aviso de deploy não saiu"
+
+  # Depois da troca de versão: o smoke de fora da VPS, só GET, no domínio público (#1326; smoke-producao.yml). Confere
+  # que a API e a demo no ar são as imagens deste deploy. Vermelho não desfaz o deploy: manda o aviso por push.
+  smoke:
+    name: smoke de fora (só GET)
+    needs: deploy
+    if: needs.deploy.outputs.result == 'deployed'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-producao.yml
+    with:
+      api_image: ${{ needs.deploy.outputs.api_image }}
+      demo_image: ${{ needs.deploy.outputs.demo_image }}
+    secrets: inherit

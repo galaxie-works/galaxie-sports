@@ -880,10 +880,14 @@ export async function PersonContent({ params, searchParams, source }: PageConten
                 <CareerCard o={o} t={t} locale={locale} />
                 <SeasonsCard o={o} t={t} locale={locale} basePath={basePath} latest={latest.season} />
                 <TrophiesCard o={o} t={t} locale={locale} />
-                <TransfersCard o={o} t={t} f={f} />
-                <SidelinedCard o={o} t={t} f={f} />
-                <MediaCard o={o} t={t} />
               </div>
+            </div>
+            {/* transferências, afastamentos e mídia numa fileira na largura toda: empilhados na lateral, deixavam a
+                coluna principal com um vão vazio embaixo. Os cards sem dado somem e os que ficam dividem a largura */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-6 empty:hidden">
+              <TransfersCard o={o} t={t} f={f} />
+              <SidelinedCard o={o} t={t} f={f} />
+              <MediaCard o={o} t={t} />
             </div>
           </>
         )}

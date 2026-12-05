@@ -41,7 +41,9 @@ export default function SoftBlurIn({
     <span aria-label={children} className={className} ref={ref}>
       {characters.map((char, index) => (
         <motion.span
-          animate={play ? { filter: 'blur(0px)', opacity: 1, y: 0 } : undefined}
+          // com movimento reduzido, vai direto ao estado final: o HTML do servidor sai borrado (o servidor não sabe da
+          // preferência) e, sem `animate`, o título ficava borrado para sempre
+          animate={play || shouldReduceMotion ? { filter: 'blur(0px)', opacity: 1, y: 0 } : undefined}
           aria-hidden="true"
           initial={shouldReduceMotion ? { opacity: 1 } : { filter: 'blur(12px)', opacity: 0, y: 16 }}
           // biome-ignore lint/suspicious/noArrayIndexKey: characters have no stable id

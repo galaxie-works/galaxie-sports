@@ -42,10 +42,14 @@ export default async function ExampleLayout({ children }: LayoutProps<'/[locale]
             <span className="bg-primary text-primary-foreground rounded-full px-2 py-0.5 text-xs font-semibold">
               {e.badge}
             </span>
-            <span className="text-muted-foreground min-w-0 flex-1 text-xs sm:text-sm">
+            <span className="text-muted-foreground order-last min-w-0 basis-full text-xs sm:order-none sm:basis-0 sm:flex-1 sm:text-sm">
               {fill(e.note, { date })}
             </span>
-            <a href="/login" target="_top" className={cn(buttonVariants({ size: 'sm' }), 'shrink-0')}>
+            <a
+              href="/login"
+              target="_top"
+              className={cn(buttonVariants({ size: 'sm' }), 'ml-auto shrink-0 sm:ml-0')}
+            >
               {e.signIn}
             </a>
           </div>

@@ -64,34 +64,36 @@ export async function StandingsTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <Table>
+      {/* colunas de largura fixa (iguais em todos os grupos); a largura mínima guarda espaço para o nome do time e
+          faz a tabela rolar na horizontal quando falta espaço, em vez de espremer o nome a zero */}
+      <Table className="min-w-[22rem] table-fixed sm:min-w-[30rem] md:min-w-[40rem] lg:min-w-[48rem]">
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 text-right">#</TableHead>
             <TableHead>{t.team}</TableHead>
-            <TableHead className="text-right">
+            <TableHead className="w-12 text-right">
               <abbr title={t.pointsTitle} className="no-underline">
                 {t.points}
               </abbr>
             </TableHead>
-            <TableHead className="text-right">
+            <TableHead className="w-12 text-right">
               <abbr title={t.playedTitle} className="no-underline">
                 {t.played}
               </abbr>
             </TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className="hidden w-12 text-right sm:table-cell">
               <abbr title={t.wonTitle} className="no-underline">
                 {t.won}
               </abbr>
             </TableHead>
             {ot ? (
               <>
-                <TableHead className="hidden text-right sm:table-cell">
+                <TableHead className="hidden w-12 text-right sm:table-cell">
                   <abbr title={standings.hockey.otWonTitle} className="no-underline">
                     {standings.hockey.otWon}
                   </abbr>
                 </TableHead>
-                <TableHead className="hidden text-right sm:table-cell">
+                <TableHead className="hidden w-12 text-right sm:table-cell">
                   <abbr title={standings.hockey.otLostTitle} className="no-underline">
                     {standings.hockey.otLost}
                   </abbr>
@@ -99,40 +101,40 @@ export async function StandingsTable({
               </>
             ) : null}
             {noDraws ? null : (
-              <TableHead className="hidden text-right sm:table-cell">
+              <TableHead className="hidden w-12 text-right sm:table-cell">
                 <abbr title={t.drawnTitle} className="no-underline">
                   {t.drawn}
                 </abbr>
               </TableHead>
             )}
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className="hidden w-12 text-right sm:table-cell">
               <abbr title={t.lostTitle} className="no-underline">
                 {t.lost}
               </abbr>
             </TableHead>
             {bonus ? (
-              <TableHead className="hidden text-right sm:table-cell">
+              <TableHead className="hidden w-12 text-right sm:table-cell">
                 <abbr title={standings.rugby.bonusTitle} className="no-underline">
                   {standings.rugby.bonus}
                 </abbr>
               </TableHead>
             ) : null}
-            <TableHead className="hidden text-right md:table-cell">
+            <TableHead className="hidden w-12 text-right md:table-cell">
               <abbr title={t.goalsForTitle} className="no-underline">
                 {t.goalsFor}
               </abbr>
             </TableHead>
-            <TableHead className="hidden text-right md:table-cell">
+            <TableHead className="hidden w-12 text-right md:table-cell">
               <abbr title={t.goalsAgainstTitle} className="no-underline">
                 {t.goalsAgainst}
               </abbr>
             </TableHead>
-            <TableHead className="text-right">
+            <TableHead className="w-14 text-right">
               <abbr title={t.goalDiffTitle} className="no-underline">
                 {t.goalDiff}
               </abbr>
             </TableHead>
-            <TableHead className="hidden lg:table-cell">{t.form}</TableHead>
+            <TableHead className="hidden w-36 lg:table-cell">{t.form}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -151,7 +153,7 @@ export async function StandingsTable({
               <TableCell>
                 <Link
                   href={`/teams/${r.participant.id}`}
-                  className="flex items-center gap-2 font-medium hover:underline"
+                  className="flex min-w-0 items-center gap-2 font-medium hover:underline"
                 >
                   <Crest src={r.participant.logo} name={r.participant.name} size="xs" />
                   <span className="truncate">{r.participant.name}</span>

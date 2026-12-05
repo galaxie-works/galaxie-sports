@@ -24,15 +24,25 @@ import {
   transitionTenantState,
   type Catalog,
 } from '@galaxie/billing';
-import { closeDb, createDb, organization, tenant, type ApiPlan, type Database } from '@galaxie/db';
+import { apiKey, closeDb, createDb, organization, tenant, type ApiPlan, type Database } from '@galaxie/db';
 import { createApiKey } from '@galaxie/db/api-keys';
+import type { TenantState } from '@galaxie/db/schema';
+import { createPublishableKey, saveWidget, type WidgetConfig } from '@galaxie/db/widgets';
+import { eq } from 'drizzle-orm';
 import { recordKeyEvent } from '@galaxie/db/key-events';
 import { writeRuntimeSetting } from '@galaxie/db/runtime-settings';
 
-import { CLIENT_TENANT_SLUG } from './env.ts';
+import { CLIENT_TENANT_SLUG, DEMO_URL } from './env.ts';
+import { seedSports, type SportsSeed } from './sports.ts';
 
 /** Quem grava (created_by, actor dos eventos). */
 const ACTOR = 'cli:e2e-seed';
+
+/**
+ * Origem do "portal" do cliente no cenário do widget no ar (#1324): o teste sobe um servidor http nela só durante o
+ * arquivo. É loopback porque a chave publicável de teste só aceita localhost, 127.0.0.1 e [::1].
+ */
+export const PORTAL_ORIGIN = 'http://127.0.0.1:4555';
 
 /** Prazo do trial da marca de referência. */
 const TRIAL_DAYS = 14;
@@ -44,15 +54,73 @@ export interface SeedResult {
   clientApiKey: string;
   /** Chave da marca da Galaxie, que a demo usa para chamar a API. */
   demoApiKey: string;
+  /** Chave secreta da marca de referência já revogada. */
+  revokedApiKey: string;
+  /** Chave publicável `gs_pk_test_…` da marca de referência, com a origem da demo permitida. */
+  publishableKey: string;
+  /** Marca só do cenário do console (#1322), em trial no Fan Experience: o teste muda chaves, módulos e equipe dela. */
+  consoleTenantId: string;
+  /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
+  consoleApiKey: string;
+  /** Marca do cenário do widget no ar (#1324), com a chave publicável presa à origem do portal de teste. */
+  widget: { tenantId: string; publishableKey: string; portalOrigin: string; visualWidgetId: string };
+  /** Marcas do cenário do painel da equipe (#1323), cada uma levada pelo teste por um caminho do ciclo de vida. */
+  lifecycle: LifecycleSeed;
+  /** Chave de uma marca ativa que só contratou futebol (esporte fora do plano). */
+  footballOnlyApiKey: string;
+  /** Chave de uma marca em cada estado sem acesso (ou com acesso restrito) da máquina de estados. */
+  stateKeys: Record<StateCase, string>;
+  sports: SportsSeed;
 }
+
+/** Marcas do painel da equipe: duas na fila de revisão, uma em trial para o ciclo e outra para estender o prazo. */
+export interface LifecycleSeed {
+  /** Em revisão, sem chave: a equipe aprova e as chaves nascem. */
+  approve: { tenantId: string; name: string };
+  /** Em revisão, com chave de teste: a equipe recusa e a chave passa a ouvir 401 `TENANT_REJECTED`. */
+  reject: { tenantId: string; name: string; key: string };
+  /** Em trial: suspender, reativar e cancelar. */
+  cycle: { tenantId: string; name: string; key: string };
+  /** Em trial: estender o prazo. */
+  extend: { tenantId: string; name: string; key: string };
+}
+
+/** Estados da máquina (F3) que o cenário da API confere, cada um numa marca própria. */
+export const STATE_CASES = [
+  'pending_review',
+  'rejected',
+  'trial_expired',
+  'suspended',
+  'cancelled',
+  'past_due',
+] as const;
+export type StateCase = (typeof STATE_CASES)[number];
+
+/** Caminho de `draft` até cada estado, pelas transições permitidas (`TENANT_TRANSITIONS`). */
+const STATE_PATH: Record<StateCase | 'trial' | 'active', TenantState[]> = {
+  trial: ['trial'],
+  active: ['active'],
+  pending_review: ['pending_review'],
+  rejected: ['pending_review', 'rejected'],
+  trial_expired: ['trial', 'trial_expired'],
+  suspended: ['active', 'suspended'],
+  cancelled: ['active', 'cancelled'],
+  past_due: ['active', 'past_due'],
+};
 
 interface BrandInput {
   slug: string;
   name: string;
   isGalaxie: boolean;
   plan: ApiPlan;
-  /** `trial` com prazo (como no cadastro) ou `active` (jornada assistida, contrato). */
-  state: 'trial' | 'active';
+  /** Estado final; `trial` tem prazo (como no cadastro), `active` é a jornada assistida (contrato). */
+  state: keyof typeof STATE_PATH;
+  /** Esportes contratados; vazio = todos. */
+  sports?: string[];
+  /** Revisão do cadastro da organização (`pending` = na fila da equipe). */
+  reviewStatus?: 'none' | 'pending';
+  /** false = nasce sem chave, como o cadastro que ficou em revisão (a aprovação emite). */
+  withKey?: boolean;
 }
 
 /** Organização + marca (draft → estado final, com os eventos da máquina de estados) + uma chave `test`. */
@@ -69,7 +137,7 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
         currency: 'brl',
         billingEntity: 'ltda',
         capacityTier: 'C1',
-        reviewStatus: 'none',
+        reviewStatus: input.reviewStatus ?? 'none',
         locale: 'pt-BR',
         isGalaxie: input.isGalaxie,
         createdBy: ACTOR,
@@ -83,10 +151,12 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
         plan: input.plan,
         modules: [...plan.modules],
         markets: input.state === 'trial' ? ['BR'] : [],
-        sports: [],
+        sports: input.sports ?? [],
         rateLimitPerMinute: plan.rateLimitPerMinute,
         dailyRequestQuota: plan.dailyRequestQuota,
-        trialEndsAt: input.state === 'trial' ? new Date(now.getTime() + TRIAL_DAYS * 86_400_000) : null,
+        trialEndsAt: STATE_PATH[input.state].includes('trial')
+          ? new Date(now.getTime() + TRIAL_DAYS * 86_400_000)
+          : null,
         catalogVersion: catalog.version,
         organizationId: org!.id,
         // a máquina de estados (F3): nasce em draft e muda logo abaixo, na mesma transação
@@ -96,9 +166,11 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
       .returning({ id: tenant.id });
     const id = row!.id;
     await recordTenantCreated(tx, id, { cause: 'provision', actor: ACTOR, now });
-    await transitionTenantState(tx, id, input.state, { cause: 'provision', actor: ACTOR, now });
+    for (const to of STATE_PATH[input.state])
+      await transitionTenantState(tx, id, to, { cause: 'provision', actor: ACTOR, now });
     return id;
   });
+  if (input.withKey === false) return { tenantId, key: '' };
   const key = await createApiKey(db, tenantId, { env: 'test', label: 'e2e' });
   await recordKeyEvent(db, {
     tenantId,
@@ -135,6 +207,138 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       },
       now,
     );
+    const revoked = await createApiKey(db, client.tenantId, { env: 'test', label: 'e2e revogada' });
+    await db.update(apiKey).set({ revokedAt: now }).where(eq(apiKey.id, revoked.id));
+    const publishable = await createPublishableKey(db, {
+      tenantId: client.tenantId,
+      name: 'e2e',
+      env: 'test',
+      allowedOrigins: [DEMO_URL],
+      actor: ACTOR,
+    });
+    const consoleBrand = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-console',
+        name: 'Marca E2E Console',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'trial',
+      },
+      now,
+    );
+    const footballOnly = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-futebol',
+        name: 'Marca E2E Futebol',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'active',
+        sports: ['football'],
+      },
+      now,
+    );
+    const stateKeys = {} as Record<StateCase, string>;
+    for (const state of STATE_CASES) {
+      const brand = await createBrand(
+        db,
+        catalog,
+        {
+          slug: `marca-e2e-${state.replace('_', '-')}`,
+          name: `Marca E2E ${state}`,
+          isGalaxie: false,
+          plan: 'fan_experience',
+          state,
+        },
+        now,
+      );
+      stateKeys[state] = brand.key;
+    }
+    const widgetBrand = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-widget',
+        name: 'Marca E2E Widget',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'trial',
+      },
+      now,
+    );
+    const portal = await createPublishableKey(db, {
+      tenantId: widgetBrand.tenantId,
+      name: 'portal e2e',
+      env: 'test',
+      allowedOrigins: [PORTAL_ORIGIN],
+      actor: ACTOR,
+    });
+    const lifecycleBrand = async (
+      slug: string,
+      name: string,
+      state: 'pending_review' | 'trial',
+      withKey = true,
+    ) => {
+      const brand = await createBrand(
+        db,
+        catalog,
+        {
+          slug,
+          name,
+          isGalaxie: false,
+          plan: 'fan_experience',
+          state,
+          withKey,
+          ...(state === 'pending_review' ? { reviewStatus: 'pending' as const } : {}),
+        },
+        now,
+      );
+      return { tenantId: brand.tenantId, name, key: brand.key };
+    };
+    const approve = await lifecycleBrand('marca-e2e-aprovar', 'Marca E2E Aprovar', 'pending_review', false);
+    const lifecycle: LifecycleSeed = {
+      approve: { tenantId: approve.tenantId, name: approve.name },
+      reject: await lifecycleBrand('marca-e2e-recusar', 'Marca E2E Recusar', 'pending_review'),
+      cycle: await lifecycleBrand('marca-e2e-ciclo', 'Marca E2E Ciclo', 'trial'),
+      extend: await lifecycleBrand('marca-e2e-prazo', 'Marca E2E Prazo', 'trial'),
+    };
+    const sports = await seedSports(db, now);
+    // Teste visual (#1325): o placar do jogo encerrado, fixo, no portal da marca do widget e no Builder da marca de
+    // referência (o widget do Builder não muda entre execuções, ao contrário dos que os cenários criam)
+    const visualConfig = (eventId: string): WidgetConfig => ({
+      theme: {
+        mode: 'dark',
+        primary: '#e11d48',
+        background: '#0b0d12',
+        surface: '#131722',
+        foreground: '#f3f5fa',
+        mutedForeground: '#8d95a8',
+        border: '#252b39',
+        radius: 12,
+        density: 'comfortable',
+        fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+      },
+      locale: 'pt-BR',
+      market: 'BR',
+      defaults: { sport: 'football', eventId },
+    });
+    const visualWidget = await saveWidget(db, {
+      tenantId: widgetBrand.tenantId,
+      kind: 'match_card',
+      name: 'Placar visual',
+      config: visualConfig(sports.finishedEventId),
+      createdBy: ACTOR,
+    });
+    await saveWidget(db, {
+      tenantId: client.tenantId,
+      kind: 'match_card',
+      name: 'Placar da marca',
+      config: visualConfig(sports.finishedEventId),
+      createdBy: ACTOR,
+    });
     await writeRuntimeSetting(db, { key: 'SIGNUP_ENABLED', value: 'on', valueType: 'enum', by: ACTOR });
     await writeRuntimeSetting(db, {
       key: 'SIGNUP_TERMS_VERSION',
@@ -142,7 +346,25 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       valueType: 'text',
       by: ACTOR,
     });
-    return { clientTenantId: client.tenantId, clientApiKey: client.key, demoApiKey: galaxie.key };
+    return {
+      clientTenantId: client.tenantId,
+      clientApiKey: client.key,
+      demoApiKey: galaxie.key,
+      revokedApiKey: revoked.key,
+      publishableKey: publishable.key,
+      footballOnlyApiKey: footballOnly.key,
+      consoleTenantId: consoleBrand.tenantId,
+      consoleApiKey: consoleBrand.key,
+      lifecycle,
+      widget: {
+        tenantId: widgetBrand.tenantId,
+        publishableKey: portal.key,
+        portalOrigin: PORTAL_ORIGIN,
+        visualWidgetId: visualWidget.id,
+      },
+      stateKeys,
+      sports,
+    };
   } finally {
     await closeDb(db);
   }

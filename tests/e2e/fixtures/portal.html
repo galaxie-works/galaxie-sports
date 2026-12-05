@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portal E2E</title>
+    <!--
+      Página de um "portal" de cliente para o cenário do widget no ar (#1324). Sem chave aqui: o teste troca
+      __DEMO_URL__, __WIDGET_ID__ e __KEY__ na hora de servir a página (tests/ui/widget.spec.ts).
+    -->
+    <style>
+      body {
+        font-family: Georgia, serif;
+        margin: 2rem;
+        color: #222;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Portal E2E</h1>
+    <p id="antes">Texto do portal antes do widget.</p>
+    <galaxie-widget widget="__WIDGET_ID__" key="__KEY__"></galaxie-widget>
+    <p id="depois">Texto do portal depois do widget.</p>
+    <script src="__DEMO_URL__/embed.js" async></script>
+  </body>
+</html>

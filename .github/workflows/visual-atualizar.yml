@@ -1,0 +1,174 @@
+name: Atualizar capturas do teste visual
+
+# Aprova uma mudança visual (#1325): roda o teste visual com --update-snapshots=changed no branch de um PR, dentro da
+# mesma imagem oficial do Playwright do job `visual` do CI, e commita as referências novas de
+# tests/e2e/visual/__screenshots__ nesse branch. Quem aprova: tests/e2e/README.md › Teste visual.
+#
+# Dois jeitos de disparar:
+#   - rótulo `atualizar-capturas` no PR (o workflow tira o rótulo no fim);
+#   - à mão: gh workflow run visual-atualizar.yml -f pr=<número>
+#
+# O commit sai com o secret MERGE_TRAIN_TOKEN (token fino do repositório), para o CI rodar de novo no commit novo;
+# sem ele, sai com o GITHUB_TOKEN e o CI do PR só roda no próximo push (limitação do GitHub). PR de fork fica de fora.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número do PR cujas capturas serão atualizadas
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  atualizar:
+    name: Atualizar capturas
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'atualizar-capturas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # no job, não no workflow: toda troca de rótulo abre uma rodada (pulada), e a pendente não pode cancelar a do rótulo
+    concurrency:
+      group: visual-atualizar-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: write # commit das referências no branch do PR
+      pull-requests: write # tirar o rótulo
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: galaxie
+          POSTGRES_PASSWORD: galaxie
+          POSTGRES_DB: galaxie_sports
+        options: >-
+          --health-cmd "pg_isready -U galaxie -d galaxie_sports"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: 1
+          MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    env:
+      DATABASE_URL: postgres://galaxie:galaxie@postgres:5432/galaxie_sports
+      REDIS_URL: redis://valkey:6379
+      E2E_SMTP_HOST: mailpit
+      E2E_MAILPIT_URL: http://mailpit:8025
+      E2E_API_PORT: 8180
+      E2E_DEMO_PORT: 3100
+      E2E_VISUAL: 1
+      NEXT_TELEMETRY_DISABLED: 1
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+    steps:
+      - name: Branch do PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$PR" in '' | *[!0-9]*) echo "::error::número de PR inválido: $PR"; exit 1 ;; esac
+          # node em vez de curl: a imagem do Playwright não garante o curl
+          read -r head_repo ref < <(node -e '
+            fetch(`https://api.github.com/repos/${process.env.REPO}/pulls/${process.env.PR}`, {
+              headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: "application/vnd.github+json" },
+            }).then(async (r) => {
+              if (!r.ok) throw new Error(`PR ${process.env.PR}: HTTP ${r.status}`);
+              const pr = await r.json();
+              console.log(pr.head.repo?.full_name ?? "-", pr.head.ref);
+            }).catch((e) => { console.error(e.message); process.exit(1); });
+          ')
+          if [ "$head_repo" != "$REPO" ]; then
+            echo "::error::PR de fork ($head_repo): as capturas são atualizadas só em branch deste repositório"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.ref }}
+          # o token não fica no .git/config enquanto o código do PR instala, compila e testa: só o push o usa
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build de produção da API e da demo
+        env:
+          NEXT_PUBLIC_GALAXIE_API_URL: http://localhost:8180
+          NEXT_PUBLIC_GALAXIE_DOCS_API_URL: http://localhost:8180
+          NEXT_PUBLIC_SITE_URL: http://localhost:3100
+        run: pnpm exec turbo run build --filter=@galaxie/api... --filter=@galaxie/demo... --filter=@galaxie/e2e-tests...
+
+      # grava só o que mudou ou faltava; uma tela que quebrou de verdade (erro, não diferença) ainda falha aqui
+      - name: Capturas novas
+        run: pnpm e2e -- --project=visual-desktop --project=visual-mobile --update-snapshots=changed
+
+      - name: Commit no branch do PR
+        id: commit
+        env:
+          REF: ${{ steps.pr.outputs.ref }}
+          REPO: ${{ github.repository }}
+          PUSH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tests/e2e/visual/__screenshots__
+          if git diff --cached --quiet; then
+            echo "Nenhuma captura mudou."
+            echo "## Capturas: nada mudou" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          changed=$(git diff --cached --name-only | wc -l)
+          {
+            echo "## Capturas atualizadas no PR #$PR ($changed arquivos)"
+            echo
+            git diff --cached --name-status | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git commit -q -m "test(visual): capturas atualizadas pelo workflow visual-atualizar (PR #$PR)"
+          git push "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" "HEAD:$REF"
+
+      - name: Tirar o rótulo
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            fetch(`https://api.github.com/repos/${process.env.REPO}/issues/${process.env.PR}/labels/atualizar-capturas`, {
+              method: "DELETE",
+              headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: "application/vnd.github+json" },
+            }).then((r) => { if (!r.ok) console.log(`::warning::não deu para tirar o rótulo (HTTP ${r.status})`); });
+          '
+
+      - name: Relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-atualizar-report
+          path: |
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
