@@ -63,6 +63,8 @@ export const assetKind = core.enum('asset_kind', [
   'broadcaster_logo',
   /** Foto de carro (construtor numa temporada), do acervo de fotos da Wikimedia Commons. */
   'car',
+  /** Arte de uma Carta da gamificação (#1838), gerada pela Galaxie e importada por `game:cartas-arte`. */
+  'game_card',
   'other',
 ]);
 
@@ -71,9 +73,10 @@ export const assetKind = core.enum('asset_kind', [
  * pelo `assets:mirror`; `acervo` = acervo customizado de logos importado pelo `assets:acervo`, que só
  * aparece na API com a flag ASSETS_CUSTOM_LOGOS ligada (docs/runbooks/acervo-de-logos.md); `commons` =
  * foto de licença livre da Wikimedia Commons (`assets:commons`), sempre servida com o crédito de
- * `core.asset_credit` (docs/runbooks/fotos-commons.md).
+ * `core.asset_credit` (docs/runbooks/fotos-commons.md); `galaxie` = arte própria da Galaxie (as Cartas da
+ * gamificação, #1838).
  */
-export const ASSET_ORIGINS = ['provider', 'acervo', 'commons'] as const;
+export const ASSET_ORIGINS = ['provider', 'acervo', 'commons', 'galaxie'] as const;
 export type AssetOrigin = (typeof ASSET_ORIGINS)[number];
 export const assetOrigin = core.enum('asset_origin', ASSET_ORIGINS);
 

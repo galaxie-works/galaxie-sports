@@ -244,6 +244,8 @@ describe('OpenAPI — chave publicável', () => {
       expect(security(path), path).toBeUndefined();
     // o espelho saiu da superfície pública (#1845)
     expect(doc.paths?.['/mirror/{sport}/{endpoint}']).toBeUndefined();
+    // e nenhum exemplo aponta para ele: `mirror` em /v1/sports e /v1/navigation sai sempre null
+    expect(JSON.stringify(doc)).not.toContain('/mirror/');
     expect(security('/v1/account/keys/rotate', 'post')).toBeUndefined();
     expect(security('/v1/channel-list', 'put')).toBeUndefined();
     expect(security('/v1/related/playback-errors', 'post')).toBeUndefined();

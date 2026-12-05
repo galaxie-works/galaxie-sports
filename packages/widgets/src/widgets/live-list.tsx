@@ -5,23 +5,21 @@ import { useState } from 'react';
 import {
   LIVE_LIST_FIELD_DEFAULTS,
   LIVE_LIST_LIMIT,
-  LIVE_STATUSES,
   STARTED_STATUSES,
   apiLocale,
   eventLinkFor,
   isEventLinkTemplate,
   isoDate,
-  localized,
+  liveListGroups,
+  liveListRequest,
   localTimeZone,
   sidesOf,
+  stakeTags,
   type GsEvent,
   type GsEventBroadcasts,
   type GsEventList,
   type GsParticipant,
-  type LiveListDay,
-  type LiveListMode,
   type LiveListOptions,
-  type WidgetTexts,
 } from '../core/model.js';
 import {
   Crest,
@@ -48,23 +46,6 @@ export interface LiveListProps extends LiveListOptions {
   /** @deprecated use `mode="live"`. */
   liveOnly?: boolean | undefined;
 }
-
-const LIVE_REFRESH_MS = 30_000;
-const DAY_REFRESH_MS = 120_000;
-const IN_PLAY = 'starting,live,break';
-const STATUS_BY_MODE: Partial<Record<LiveListMode, string>> = {
-  upcoming: 'scheduled,starting',
-  finished: 'finished',
-};
-
-interface Group {
-  key: string;
-  name: string;
-  logo: string | null;
-  events: GsEvent[];
-}
-
-const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
 
 /**
  * Jogos de um dia (ou só os ao vivo, os próximos ou os encerrados), agrupados por campeonato ou numa lista
@@ -107,60 +88,30 @@ export function LiveList({
   const withChannels = showChannels && refusal?.key !== channelsKey;
   const include = withChannels ? 'broadcasts' : undefined;
   const fmt = useFormatters();
-  const mode: LiveListMode = date === 'live' || liveOnlyProp === true ? 'live' : (modeProp ?? 'all');
-  const liveOnly = mode === 'live';
-  const tz = timeZone ?? localTimeZone();
-  const today = isoDate(new Date(), tz);
-  const shift = dayProp === 'tomorrow' ? 1 : dayProp === 'yesterday' ? -1 : 0;
-  const day = liveOnly ? undefined : date && date !== 'live' ? date : addDays(today, shift);
-  // ao vivo com time: a rota /live corta antes de filtrar por time, então o recorte vai para /v1/events
-  // (jogos em andamento de ontem para hoje, para pegar quem virou a meia-noite)
-  const liveByTeam = liveOnly && Boolean(teamId);
-  const max = Math.min(
-    Math.max(Math.trunc(limit) || LIVE_LIST_LIMIT.default, LIVE_LIST_LIMIT.min),
-    LIVE_LIST_LIMIT.max,
+  const today = isoDate(new Date(), timeZone ?? localTimeZone());
+  const req = liveListRequest(
+    {
+      competitionId,
+      teamId,
+      sport,
+      date,
+      liveOnly: liveOnlyProp,
+      mode: modeProp,
+      day: dayProp,
+      order,
+      minRelevance,
+      country,
+      market,
+      limit,
+      autoRefresh,
+      include,
+    },
+    today,
+    texts,
   );
-  const byRelevance = order === 'relevance';
+  const { liveOnly, title } = req;
   const link = isEventLinkTemplate(eventLink) ? eventLink : null;
-  const query = useGalaxieQuery<GsEventList>(
-    liveOnly && !liveByTeam ? '/v1/events/live' : '/v1/events',
-    liveByTeam
-      ? {
-          competition: competitionId,
-          team: teamId,
-          sport,
-          country,
-          market,
-          from: addDays(today, -1),
-          to: today,
-          status: IN_PLAY,
-          limit: LIVE_LIST_LIMIT.max,
-          include,
-        }
-      : liveOnly
-        ? { competition: competitionId, sport, country, market, include }
-        : {
-            competition: competitionId,
-            team: teamId,
-            sport,
-            country,
-            market,
-            date: day,
-            status: STATUS_BY_MODE[mode],
-            order: byRelevance ? 'relevance' : undefined,
-            relevance_min: minRelevance || undefined,
-            limit: max,
-            include,
-          },
-    (list) =>
-      !autoRefresh
-        ? null
-        : list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
-          ? LIVE_REFRESH_MS
-          : liveOnly || day === today
-            ? DAY_REFRESH_MS
-            : null,
-  );
+  const query = useGalaxieQuery<GsEventList>(req.path, req.params, req.refreshMs);
   // ao trocar a chave, a URL ou o mercado, o erro que o hook ainda guarda é da configuração anterior: não
   // vale como recusa da nova (só um erro que chegar depois dela)
   const [errorKey, setErrorKey] = useState<{ key: string; stale: GalaxieWidgetError | null }>({
@@ -174,18 +125,6 @@ export function LiveList({
     setRefusal({ key: channelsKey, error: freshError });
   // até a consulta sem os canais começar, o erro na mão ainda é o da recusa: mostra carregando
   const retrying = refusal !== null && query.error === refusal.error;
-  // rótulo de dia vizinho só quando é exatamente ontem ou amanhã; outra data tem título neutro
-  const title = titleFor(
-    texts,
-    mode,
-    day === undefined || day === today
-      ? 'today'
-      : day === addDays(today, 1)
-        ? 'tomorrow'
-        : day === addDays(today, -1)
-          ? 'yesterday'
-          : 'other',
-  );
 
   if (!query.data) {
     return (
@@ -200,37 +139,15 @@ export function LiveList({
     );
   }
 
-  let events = query.data.data;
-  if (liveOnly) {
-    // a rota ao vivo não filtra por relevância: o recorte é feito aqui
-    if (minRelevance) events = events.filter((e) => relevanceOf(e) >= minRelevance);
-    if (byRelevance) events = [...events].sort((a, b) => relevanceOf(b) - relevanceOf(a));
-  }
-  events = events.slice(0, max);
   const single = Boolean(competitionId);
-  const groups: Group[] = [];
-  if (groupByCompetition) {
-    const byKey = new Map<string, Group>();
-    for (const event of events) {
-      const key = single ? 'all' : (event.competition?.id ?? 'other');
-      let group = byKey.get(key);
-      if (!group) {
-        group = {
-          key,
-          name: event.competition?.name ?? '',
-          logo: event.competition?.logo ?? null,
-          events: [],
-        };
-        byKey.set(key, group);
-        groups.push(group);
-      }
-      group.events.push(event);
-    }
-  } else {
-    // um campeonato só: o nome e o logo ficam no cabeçalho, mesmo sem agrupar
-    const competition = single ? events[0]?.competition : null;
-    groups.push({ key: 'all', name: competition?.name ?? '', logo: competition?.logo ?? null, events });
-  }
+  const { events, groups } = liveListGroups(query.data.data, {
+    liveOnly,
+    byRelevance: req.byRelevance,
+    minRelevance,
+    max: req.max,
+    single,
+    groupByCompetition,
+  });
   const lang = apiLocale(locale, market);
   const row = {
     competitionLogo: showCompetitionLogo,
@@ -256,9 +173,7 @@ export function LiveList({
         <EmptyState>{liveOnly ? texts.emptyLive : texts.emptyDay}</EmptyState>
       ) : (
         groups.map((group) => {
-          // a rodada igual para o grupo todo sobe para o cabeçalho, em vez de repetir em cada linha
-          const rounds = new Set(group.events.map((e) => e.stage?.name ?? ''));
-          const sharedRound = rounds.size === 1 ? [...rounds][0] || null : null;
+          const { sharedRound } = group;
           // vários campeonatos: cabeçalho por grupo; um só: o cabeçalho aparece para levar o logo (ou a rodada)
           const header = Boolean(
             group.name && (single ? showCompetitionLogo || (showRound && sharedRound) : groupByCompetition),
@@ -292,34 +207,6 @@ export function LiveList({
       )}
     </WidgetFrame>
   );
-}
-
-/** Dia civil AAAA-MM-DD somado de `n` dias pelo calendário (sem passar por instantes: horário de verão). */
-function addDays(isoDay: string, n: number): string {
-  const [y, m, d] = isoDay.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-function titleFor(texts: WidgetTexts, mode: LiveListMode, day: LiveListDay | 'other'): string {
-  if (mode === 'live') return texts.liveNow;
-  if (day === 'other') return mode === 'finished' ? texts.results : texts.games;
-  if (mode === 'finished') return day === 'yesterday' ? texts.yesterdayResults : texts.todayResults;
-  if (day === 'tomorrow') return texts.tomorrowGames;
-  if (day === 'yesterday') return texts.yesterdayGames;
-  return mode === 'upcoming' ? texts.upcomingGames : texts.todayGames;
-}
-
-/** O que está em jogo para cada lado: a tag mais forte do torcedor ou, sem ela, o stake saliente. */
-function stakeTags(event: GsEvent, lang: string | undefined): { key: string; text: string }[] {
-  const out: { key: string; text: string }[] = [];
-  const stakes = event.stakes ?? [];
-  for (const p of event.participants) {
-    const tag = [...(p.fan_tags ?? [])].sort((a, b) => a.priority - b.priority)[0];
-    const stake = stakes.find((s) => s.salient && s.phase === 'pre_match' && s.team_id === p.id);
-    const text = tag ? localized(tag.text, lang) : stake ? localized(stake.text, lang) : '';
-    if (text) out.push({ key: p.id, text: `${p.short_name || p.name}: ${text}` });
-  }
-  return out;
 }
 
 function EventRow({

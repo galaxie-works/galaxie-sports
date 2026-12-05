@@ -869,7 +869,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
-    await gameRoutes(instance, { db: options.db, now: options.now });
+    await gameRoutes(instance, { db: options.db, now: options.now, assetsBaseUrl: options.assetsBaseUrl });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, {
       db: options.db,

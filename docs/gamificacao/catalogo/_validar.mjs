@@ -62,13 +62,8 @@ const MOMENT_SINGLE_BONUS = { common: 10, special: 25, rare: 60, historic: 120, 
 const DATA_PREFIXES = ['event.', 'football.detail.', 'race.detail.', 'race.summary.', 'fight.detail.', 'fight.summary.', 'fan.', 'program.time_zone', 'proposed.'];
 const NEGATIVE_STD =
   'logos, crests, badges, brand names, sponsor marks, readable text, letters, numbers, jersey numbers, recognizable faces, real athletes, real stadiums, club colors, national flags, watermark, blurry, extra limbs, deformed hands';
-const FRAME = {
-  common: 'Card frame: plain slate-grey border, matte finish.',
-  special: 'Card frame: brushed steel-blue border with a thin inner line.',
-  rare: 'Card frame: deep violet border with faceted corners and a faint glow.',
-  historic: 'Card frame: warm amber border with an engraved laurel pattern and a soft outer glow.',
-  legendary: 'Card frame: iridescent prismatic border with light rays and floating particles.',
-};
+// A moldura de raridade é desenhada pela interface em vetor (#1822): o prompt pede a arte sem borda.
+const NO_FRAME = 'Full-bleed artwork with no border or frame, the scene running to the edges.';
 
 // a linguagem de regras (espelho do regra.schema.json, sem ajv)
 const FACTS = {
@@ -314,7 +309,8 @@ function checkCards(file, list, stepKeys, sport) {
     else for (const l of LANGS) if (c.flavor[l].length > 80) err(file, `${k}: flavor.${l} passa de 80 caracteres`);
     if (typeof c.art_prompt !== 'string' || c.art_prompt.length < 80) err(file, `${k}: art_prompt curto demais`);
     else {
-      if (step && RARITIES.includes(c.rarity) && !c.art_prompt.includes(FRAME[c.rarity])) err(file, `${k}: art_prompt sem a frase padrão da moldura ${c.rarity}`);
+      if (!c.art_prompt.includes(NO_FRAME)) err(file, `${k}: art_prompt sem a frase padrão de arte sem borda`);
+      if (/card frame:/i.test(c.art_prompt)) err(file, `${k}: art_prompt ainda pede moldura (a interface desenha, #1822)`);
       if (!/vertical trading card/i.test(c.art_prompt)) err(file, `${k}: art_prompt sem o enquadramento padrão (vertical trading card)`);
     }
     if (typeof c.art_negative_prompt !== 'string' || !c.art_negative_prompt.startsWith(NEGATIVE_STD)) err(file, `${k}: art_negative_prompt precisa começar pelo padrão`);
