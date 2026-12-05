@@ -87,6 +87,7 @@ export const GAME_AUDIT_KINDS = [
   'program.rules_changed',
   'program.achievement_changed',
   'fraud.flagged',
+  'collection.completed',
 ] as const;
 export type GameAuditKind = (typeof GAME_AUDIT_KINDS)[number];
 

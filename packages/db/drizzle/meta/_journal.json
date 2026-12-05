@@ -1352,6 +1352,13 @@
       "when": 1796480386670,
       "tag": "0276_game_desligar_agendado",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796487122440,
+      "tag": "0277_game_auditoria_colecao",
+      "breakpoints": true
     }
   ]
 }
