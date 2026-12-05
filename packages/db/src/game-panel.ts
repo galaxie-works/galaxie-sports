@@ -180,10 +180,13 @@ export async function setGameAchievementEnabled(
   },
 ): Promise<GameAchievementToggleResult | null> {
   return db.transaction(async (tx) => {
+    // trava o programa: sem linha da Conquista ainda, o `for update` dela não trava nada, e dois pedidos ao mesmo
+    // tempo (um desligar na hora da equipe e um agendado do cliente) poderiam se sobrescrever
     const [program] = await tx
       .select({ ruleVersion: gameProgram.ruleVersion })
       .from(gameProgram)
-      .where(and(eq(gameProgram.tenantId, key.tenantId), eq(gameProgram.programCountry, key.programCountry)));
+      .where(and(eq(gameProgram.tenantId, key.tenantId), eq(gameProgram.programCountry, key.programCountry)))
+      .for('update');
     if (!program) return null;
     const [exists] = await tx.execute<{ ok: number }>(
       sql`select 1 as ok from game.catalog_achievement where id = ${key.achievementId}`,

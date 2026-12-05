@@ -132,8 +132,10 @@ function Shelf({
   const { texts, locale } = useGalaxieWidget();
   const T = texts.achievements;
   const fmt = useFormatters();
+  // relê junto com o progresso: o aviso de saída de uma Conquista (#1726) aparece e some sem remontar
   const catalog = useFanJson<{ achievements: GsAchievementCatalogEntry[] }>(
     `/v1/achievements${sport ? `?sport=${enc(sport)}` : ''}`,
+    SHELF_REFRESH_MS,
   );
   const mine = useFanJson<{ achievements: GsFanAchievement[] }>('/v1/fans/me/achievements', SHELF_REFRESH_MS);
   const [season, setSeason] = useState('all');
