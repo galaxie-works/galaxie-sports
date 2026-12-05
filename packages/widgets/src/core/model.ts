@@ -7668,7 +7668,7 @@ export function safeLink(url: string | null | undefined): string | null {
  * etária vêm de `GET /v1/fans/me`).
  */
 export type FanStatus = 'none' | 'checking' | 'expired' | 'unavailable' | 'ready';
-export const FAN_CAPABILITIES = ['read', 'predict', 'write', 'redeem'] as const;
+export const FAN_CAPABILITIES = ['read', 'predict', 'write'] as const;
 export type FanCapability = (typeof FAN_CAPABILITIES)[number];
 
 /** `GET /v1/fans/me` (o que o widget usa). */

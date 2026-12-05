@@ -392,7 +392,6 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
       data: wallets.map((w, i) => ({
         program_country: w.programCountry,
         points: w.points,
-        balance: w.balance,
         level: {
           level: levels[i]!.level,
           min_points: levels[i]!.minPoints,
@@ -419,9 +418,7 @@ export async function fanRoutes(app: FastifyInstance, deps: FanRoutesDeps): Prom
         id: e.id,
         reason: e.reason,
         points_delta: e.pointsDelta,
-        balance_delta: e.balanceDelta,
         points_after: e.pointsAfter,
-        balance_after: e.balanceAfter,
         reverts_id: e.revertsId,
         note: e.note,
         created_at: e.createdAt.toISOString(),

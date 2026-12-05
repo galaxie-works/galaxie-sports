@@ -85,12 +85,16 @@ describe('carteira de pontos (B6, #938)', () => {
       sourceEvent: 'conquista:7',
     });
     expect(a.ok && b.ok).toBe(true);
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 42, balance: 42 }]);
+    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 42 }]);
     const ledger = await readLedger(db, key(p), { limit: 10 });
-    expect(ledger.map((e) => [e.reason, e.pointsDelta, e.pointsAfter, e.balanceAfter])).toEqual([
-      ['achievement', 12, 42, 42],
-      ['prediction', 30, 30, 30],
+    expect(ledger.map((e) => [e.reason, e.pointsDelta, e.pointsAfter])).toEqual([
+      ['achievement', 12, 42],
+      ['prediction', 30, 30],
     ]);
+    // o Saldo saiu (#1733): o lançamento novo não grava mais as colunas antigas
+    const [raw] = await pg<{ n: number }[]>`select count(*)::int as n from fan.points_ledger
+      where profile_id = ${p} and (balance_delta is not null or balance_after is not null)`;
+    expect(raw!.n).toBe(0);
   });
 
   it('reprocessar o mesmo evento não duplica', async () => {
@@ -125,7 +129,7 @@ describe('carteira de pontos (B6, #938)', () => {
         }),
       ),
     );
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 50, balance: 50 }]);
+    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 50 }]);
   });
 
   it('reverter o evento estorna; estornar de novo não tira duas vezes', async () => {
@@ -138,9 +142,9 @@ describe('carteira de pontos (B6, #938)', () => {
     await creditPoints(db, { ...key(p), amount: 20, ...ev });
     const r1 = await revertPoints(db, { ...key(p), ...ev, note: 'gol anulado pelo VAR' });
     const r2 = await revertPoints(db, { ...key(p), ...ev });
-    expect(r1.ok && r1.entry.pointsDelta === -20 && r1.entry.balanceDelta === -20).toBe(true);
+    expect(r1.ok && r1.entry.pointsDelta === -20).toBe(true);
     expect(r2.ok && r2.duplicate).toBe(true);
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0, balance: 0 }]);
+    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0 }]);
     expect(await revertPoints(db, { ...key(p), ...ev, sourceEvent: 'nao-existe' })).toEqual({
       ok: false,
       error: 'entry_not_found',
@@ -229,7 +233,7 @@ describe('carteira de pontos (B6, #938)', () => {
     expect(await readWallets(db, tenantId, p)).toEqual([]);
   });
 
-  it('o Saldo acompanha os Pontos; o estorno nunca deixa o Saldo negativo (resgate antigo, #1632)', async () => {
+  it('estorno de carteira com Saldo de antes do #1733 tira só os Pontos', async () => {
     const p = await profile('18plus');
     await creditPoints(db, {
       ...key(p),
@@ -238,7 +242,6 @@ describe('carteira de pontos (B6, #938)', () => {
       source: 'gamification',
       sourceEvent: 'c:1',
     });
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 100, balance: 100 }]);
     // carteira com Saldo gasto num resgate de antes de o resgate sair do produto
     await pg`update fan.wallet set balance = 30 where tenant_id = ${tenantId} and profile_id = ${p}`;
     const r = await revertPoints(db, {
@@ -247,8 +250,8 @@ describe('carteira de pontos (B6, #938)', () => {
       source: 'gamification',
       sourceEvent: 'c:1',
     });
-    expect(r.ok && r.entry.pointsDelta === -100 && r.entry.balanceDelta === -30).toBe(true);
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0, balance: 0 }]);
+    expect(r.ok && r.entry.pointsDelta === -100).toBe(true);
+    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0 }]);
   });
 
   it('13 a 17 ganha Pontos; menor de 13 fica fora (D1)', async () => {
@@ -371,8 +374,8 @@ describe('carteira de pontos (B6, #938)', () => {
       sourceEvent: 'a',
     });
     expect(await readWallets(db, tenantId, p)).toEqual([
-      { programCountry: 'AR', points: 6, balance: 6 },
-      { programCountry: 'BR', points: 4, balance: 4 },
+      { programCountry: 'AR', points: 6 },
+      { programCountry: 'BR', points: 4 },
     ]);
     // o mesmo Perfil não existe em outro cliente
     expect(

@@ -468,11 +468,6 @@ export const FanGameSummary = z
       profile_id: z.uuid().meta({ description: 'Opaque Profile ID in Galaxie (the same as in webhooks).' }),
       program_country: z.string(),
       points: z.number().int().meta({ description: 'Points: only go up; they determine Level and Ranking.' }),
-      balance: z.number().int().meta({
-        deprecated: true,
-        description:
-          '**Deprecated**: redemption was removed from the product and the Balance only repeats the Points. Use `points`; the field will be removed in a future version.',
-      }),
       level: FanLevelView,
       achievements: z.array(FanAchievementView),
       cards: z.array(FanCardView),

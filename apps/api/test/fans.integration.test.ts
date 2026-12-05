@@ -461,7 +461,6 @@ describe('carteira de pontos (#938)', () => {
         {
           program_country: 'BR',
           points: 20,
-          balance: 20,
           level: { level: 1, min_points: 0, next_min_points: 100 },
         },
       ],
@@ -476,6 +475,9 @@ describe('carteira de pontos (#938)', () => {
       'prediction',
     ]);
     expect(body.data[0].reverts_id).not.toBeNull();
+    // o Saldo saiu do contrato (#1733)
+    expect(body.data[0]).not.toHaveProperty('balance_delta');
+    expect(body.data[0]).not.toHaveProperty('balance_after');
     const page2 = (await wallet(token, '/ledger', `?limit=3&before=${body.next_before}`)).json();
     expect(page2.data).toHaveLength(1);
     expect(page2.next_before).toBeNull();

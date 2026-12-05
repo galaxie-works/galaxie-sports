@@ -543,7 +543,6 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           profile_id: fan.profileId,
           program_country: program.programCountry,
           points: wallet?.points ?? 0,
-          balance: wallet?.balance ?? 0,
           level: { level: level.level, min_points: level.minPoints, next_min_points: level.nextMinPoints },
           achievements: achievementsView(rows, active),
           cards: cardsView(cards, deps.assetsBaseUrl),

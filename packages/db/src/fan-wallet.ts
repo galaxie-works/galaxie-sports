@@ -1,7 +1,7 @@
 /**
  * Serviço da carteira de pontos (#938, B6), usado pelos módulos de engajamento: `credit` e `revert` (estorno do
- * evento de origem). O resgate do Saldo saiu do produto (#1632): o Saldo ainda acompanha os Pontos na coluna
- * `balance`, mas nada o gasta, e a coluna sai num PR `contrair`. Cada lançamento trava a linha da carteira
+ * evento de origem). O resgate do Saldo saiu do produto (#1632) e o código não lê nem grava mais o Saldo (#1733): as
+ * colunas `balance*` saem num PR `contrair`. Cada lançamento trava a linha da carteira
  * (`for update`), grava o extrato com o valor depois do lançamento e é idempotente: repetir o mesmo evento devolve o
  * lançamento que já existe.
  *
@@ -9,8 +9,7 @@
  * - compra e clique na loja nunca creditam (o tipo não aceita `shopping`, e o banco recusa);
  * - Perfil `under13` fica fora; `13_17` ganha Pontos (D1);
  * - Perfil excluído não recebe lançamento novo;
- * - o estorno tira o que o lançamento deu; o Saldo nunca fica negativo (lançamentos `redeem` antigos podem tê-lo
- *   gastado), e os Pontos saem inteiros;
+ * - o estorno tira os Pontos que o lançamento deu;
  * - evento estornado não credita mais, nem quando o estorno chega antes do crédito (`fan.points_revoked_event`);
  * - o Nível vem do maior total de Pontos que o torcedor já teve no programa (o estorno não tira Nível); o crédito
  *   que passa desse maior total e do mínimo de um Nível novo (`game.level_def`) avisa o cliente
@@ -49,9 +48,7 @@ export interface FanLedgerEntry {
   sourceEvent: string;
   revertsId: string | null;
   pointsDelta: number;
-  balanceDelta: number;
   pointsAfter: number;
-  balanceAfter: number;
   note: string | null;
   createdAt: Date;
 }
@@ -59,7 +56,6 @@ export interface FanLedgerEntry {
 export interface FanWalletView {
   programCountry: string;
   points: number;
-  balance: number;
 }
 
 export type FanWalletResult =
@@ -91,9 +87,7 @@ const entryColumns = {
   sourceEvent: fanPointsLedger.sourceEvent,
   revertsId: fanPointsLedger.revertsId,
   pointsDelta: fanPointsLedger.pointsDelta,
-  balanceDelta: fanPointsLedger.balanceDelta,
   pointsAfter: fanPointsLedger.pointsAfter,
-  balanceAfter: fanPointsLedger.balanceAfter,
   note: fanPointsLedger.note,
   createdAt: fanPointsLedger.createdAt,
 };
@@ -130,18 +124,14 @@ async function activeAgeBand(tx: Tx, key: FanWalletKey): Promise<FanAgeBand | nu
 }
 
 /** Trava a linha da carteira até o fim da transação; com `create`, cria antes se falta. */
-async function lockWallet(
-  tx: Tx,
-  key: FanWalletKey,
-  create = true,
-): Promise<{ points: number; balance: number } | undefined> {
+async function lockWallet(tx: Tx, key: FanWalletKey, create = true): Promise<{ points: number } | undefined> {
   if (create)
     await tx
       .insert(fanWallet)
       .values({ tenantId: key.tenantId, profileId: key.profileId, programCountry: key.programCountry })
       .onConflictDoNothing();
   const [row] = await tx
-    .select({ points: fanWallet.points, balance: fanWallet.balance })
+    .select({ points: fanWallet.points })
     .from(fanWallet)
     .where(
       and(
@@ -201,24 +191,22 @@ async function existingEntry(
 async function apply(
   tx: Tx,
   key: FanWalletKey,
-  current: { points: number; balance: number },
+  current: { points: number },
   entry: {
     reason: FanPointsReason;
     source: FanPointsSource;
     sourceEvent: string;
     revertsId?: string;
     pointsDelta: number;
-    balanceDelta: number;
     note?: string | undefined;
   },
 ): Promise<FanLedgerEntry> {
   const pointsAfter = current.points + entry.pointsDelta;
-  const balanceAfter = current.balance + entry.balanceDelta;
   // o maior total antes deste lançamento (um estorno seguido de crédito novo não avisa o mesmo Nível duas vezes)
   const peakBefore = entry.pointsDelta > 0 ? Math.max(current.points, await peakPoints(tx, key)) : 0;
   await tx
     .update(fanWallet)
-    .set({ points: pointsAfter, balance: balanceAfter, updatedAt: sql`now()` })
+    .set({ points: pointsAfter, updatedAt: sql`now()` })
     .where(
       and(
         eq(fanWallet.tenantId, key.tenantId),
@@ -237,9 +225,7 @@ async function apply(
       sourceEvent: entry.sourceEvent,
       revertsId: entry.revertsId ?? null,
       pointsDelta: entry.pointsDelta,
-      balanceDelta: entry.balanceDelta,
       pointsAfter,
-      balanceAfter,
       note: entry.note ?? null,
     })
     .returning(entryColumns);
@@ -375,7 +361,6 @@ export async function creditPoints(
       source: input.source,
       sourceEvent: input.sourceEvent,
       pointsDelta: input.amount,
-      balanceDelta: input.amount,
       note: input.note,
     });
     return { ok: true, entry, duplicate: false };
@@ -383,8 +368,7 @@ export async function creditPoints(
 }
 
 /**
- * Estorna o crédito de um evento de origem (gol anulado, palpite recalculado). Tira os Pontos inteiros e o Saldo
- * até o que sobrou. Estornar de novo devolve o estorno já feito. Um `redeem` antigo não se estorna por aqui.
+ * Estorna o crédito de um evento de origem (gol anulado, palpite recalculado). Tira os Pontos inteiros. Estornar de novo devolve o estorno já feito. Um `redeem` antigo não se estorna por aqui.
  * Funciona também com o Perfil excluído ou com faixa mudada.
  *
  * Estorno que chega antes do crédito (fila fora de ordem) responde `entry_not_found`, mas fica marcado: o crédito
@@ -424,14 +408,12 @@ export async function revertPoints(
     const already = await revertOf(tx, input.tenantId, original.id);
     if (already) return { ok: true, entry: already, duplicate: true };
     const pointsDelta = -Math.min(original.pointsDelta, current.points);
-    const balanceDelta = -Math.min(original.balanceDelta, current.balance);
     const entry = await apply(tx, input, current, {
       reason: 'revert',
       source: input.source,
       sourceEvent: input.sourceEvent,
       revertsId: original.id,
       pointsDelta,
-      balanceDelta,
       note: input.note,
     });
     return { ok: true, entry, duplicate: false };
@@ -448,7 +430,6 @@ export async function readWallets(
     .select({
       programCountry: fanWallet.programCountry,
       points: fanWallet.points,
-      balance: fanWallet.balance,
     })
     .from(fanWallet)
     .where(and(eq(fanWallet.tenantId, tenantId), eq(fanWallet.profileId, profileId)))

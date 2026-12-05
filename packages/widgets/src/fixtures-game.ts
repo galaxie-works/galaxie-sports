@@ -34,7 +34,7 @@ export const PREVIEW_FAN: GsFanMe = {
   age_band: '18plus',
   country: 'BR',
   locale: 'pt-BR',
-  capabilities: ['read', 'predict', 'write', 'redeem'],
+  capabilities: ['read', 'predict', 'write'],
   age_status: 'can_write',
 };
 

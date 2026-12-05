@@ -318,6 +318,7 @@ export const fanWallet = fan.table(
     /** País do programa (ISO 3166-1 alfa-2): Pontos e Ranking são por cliente e país. */
     programCountry: text('program_country').notNull(),
     points: bigint('points', { mode: 'number' }).notNull().default(0),
+    /** Saldo (#1632): o código não lê nem grava mais; sai no PR `contrair` do #1733. */
     balance: bigint('balance', { mode: 'number' }).notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -350,9 +351,10 @@ export const fanPointsLedger = fan.table(
     /** Lançamento que este estorna (só em `revert`). */
     revertsId: uuid('reverts_id'),
     pointsDelta: bigint('points_delta', { mode: 'number' }).notNull(),
-    balanceDelta: bigint('balance_delta', { mode: 'number' }).notNull(),
+    /** Saldo (#1632, sai no PR `contrair` do #1733): o código não grava mais; nulo nos lançamentos novos. */
+    balanceDelta: bigint('balance_delta', { mode: 'number' }),
     pointsAfter: bigint('points_after', { mode: 'number' }).notNull(),
-    balanceAfter: bigint('balance_after', { mode: 'number' }).notNull(),
+    balanceAfter: bigint('balance_after', { mode: 'number' }),
     /** Texto curto para o extrato, sem dado pessoal. */
     note: text('note'),
     createdAt: createdAt(),

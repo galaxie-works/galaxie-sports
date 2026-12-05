@@ -406,8 +406,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       used_minutes_today: 0,
     });
     const startsAt = new Date(clock - 3_600_000);
-    await sql`insert into fan.wallet (tenant_id, profile_id, program_country, points, balance)
-      values (${t.id}, ${fan.profileId}, 'MX', 40, 40)`;
+    await sql`insert into fan.wallet (tenant_id, profile_id, program_country, points)
+      values (${t.id}, ${fan.profileId}, 'MX', 40)`;
     await sql`insert into engage.moderation_sanction
       (tenant_id, profile_id, level, hidden, scope, reason, decided_by, decided_by_kind, starts_at, ends_at, purge_at)
       values

@@ -104,7 +104,7 @@ export type FanTokenResult = string | null | undefined;
 export interface GalaxieFanSession {
   status: FanStatus;
   me: GsFanMe | null;
-  /** O Perfil pode fazer isso? (`read`, `predict`, `write`, `redeem`; vem da faixa etária, pela API) */
+  /** O Perfil pode fazer isso? (`read`, `predict`, `write`; vem da faixa etária, pela API) */
   can: (capability: FanCapability) => boolean;
   /**
    * fetch numa rota do torcedor (`/v1/fans/me/...`, `/v1/events/.../presence`…), com o token e a chave

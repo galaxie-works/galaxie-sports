@@ -90,7 +90,7 @@ export const FanTokenBody = z
       description:
         'Age band of the Profile, reported by your platform (never the date of birth). `under13` gets a ' +
         'token, but every social route returns 403; `13` to `16_17` can read and make predictions, but ' +
-        'cannot write or redeem; `18plus` can do everything, subject to the country policy. `13_17` ' +
+        'cannot write; `18plus` can do everything, subject to the country policy. `13_17` ' +
         '(legacy band) is still accepted and counts as `13`.',
     }),
     ageAssurance: z
@@ -254,10 +254,8 @@ export const FanMe = z
           description:
             "Default protections for under-18s, with text in the fan's language; empty for adults.",
         }),
-      capabilities: z.array(z.enum(['read', 'predict', 'write', 'redeem'])).meta({
-        description:
-          'What the band allows, so the widget can hide what the Profile cannot use. `redeem` is **deprecated**: ' +
-          'redemption was removed from the product and the API no longer returns this value.',
+      capabilities: z.array(z.enum(['read', 'predict', 'write'])).meta({
+        description: 'What the band allows, so the widget can hide what the Profile cannot use.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
       daily_limit: z
@@ -310,7 +308,7 @@ export const FanMePatchBody = z
   .meta({ id: 'FanMePatchBody' });
 export type FanMePatchBody = z.infer<typeof FanMePatchBody>;
 
-/** `GET /v1/fans/me/wallet`: Pontos e Saldo do Perfil, um item por país de programa (#938). */
+/** `GET /v1/fans/me/wallet`: Pontos e Nível do Perfil, um item por país de programa (#938). O Saldo saiu (#1733). */
 export const FanWallet = z
   .object({
     data: z.array(
@@ -322,11 +320,6 @@ export const FanWallet = z
           .number()
           .int()
           .meta({ description: 'Points: only go up; they determine Level and Ranking.' }),
-        balance: z.number().int().meta({
-          deprecated: true,
-          description:
-            '**Deprecated**: redemption was removed from the product and the Balance only repeats the Points. Use `points`; the field will be removed in a future version.',
-        }),
         level: z
           .object({
             level: z.number().int().positive(),
@@ -373,15 +366,7 @@ export const FanLedger = z
         id: z.uuid(),
         reason: z.enum(FAN_LEDGER_REASONS),
         points_delta: z.number().int(),
-        balance_delta: z.number().int().meta({
-          deprecated: true,
-          description: '**Deprecated**: mirrors `points_delta`; use that field instead.',
-        }),
         points_after: z.number().int(),
-        balance_after: z.number().int().meta({
-          deprecated: true,
-          description: '**Deprecated**: mirrors `points_after`; use that field instead.',
-        }),
         reverts_id: z.uuid().nullable(),
         note: z.string().nullable(),
         created_at: z.string().meta({ description: 'ISO 8601.' }),

@@ -4,8 +4,7 @@
  * é o que ele libera hoje. O Prêmio vai para o Titular da Conta, não para o Perfil: sem `holder_adult = yes` ele fica
  * pendente com o cliente (#1017, D3).
  *
- * `redeem` saiu da lista com o resgate de Saldo (#1632): o produto não troca Pontos por valor. O contrato ainda aceita o
- * valor no enum (mudança só aditiva), mas a API não o devolve mais.
+ * `redeem` saiu com o resgate de Saldo (#1632) e do contrato no #1733: o produto não troca Pontos por valor.
  */
 export const FAN_CAPABILITIES = ['read', 'predict', 'write'] as const;
 export type FanCapability = (typeof FAN_CAPABILITIES)[number];
