@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { coachPhotoUrl, MediaDenylist, playerPhotoUrl, publicAssetUrl } from '@galaxie/apisports-client';
 import {
@@ -10,8 +10,8 @@ import {
   country,
   event,
   eventIncident,
-  jobRun,
   footballFixture,
+  jobRun,
   participant,
   person,
   providerMap,
@@ -753,14 +753,19 @@ describe('auditoria do espelho (change feed, prévias, filtros)', () => {
     const [cut] = await db
       .select()
       .from(jobRun)
-      .where(and(eq(jobRun.job, 'assets:discover-raw')))
+      .where(eq(jobRun.job, 'assets:discover-raw'))
       .orderBy(desc(jobRun.startedAt))
       .limit(1);
     await db
       .update(jobRun)
       .set({ status: 'running', finishedAt: null, error: null })
       .where(eq(jobRun.id, cut!.id));
-    expect((cut!.stats as { resume?: unknown }).resume).toBeTruthy();
+    // parou depois de duas faixas: a posição é o 2º dos ids novos
+    const [second] = await db
+      .select({ id: apiResponse.id })
+      .from(apiResponse)
+      .where(sql`${apiResponse.body}::text like ${'%teams/302.png%'}`);
+    expect((cut!.stats as { resume: { maxRawId: number } }).resume.maxRawId).toBe(second!.id);
 
     store.discoverFromRawRange = range;
     const resumed = await runRawDiscovery(db, store, { denylist, chunk: 1 });
