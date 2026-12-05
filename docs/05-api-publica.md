@@ -1139,6 +1139,17 @@ Faixa que desce de `18plus` para menor no mesmo Perfil congela as ações de adu
 
 **Mudança de faixa (#1110).** O cliente reemite o token com a faixa nova (aniversário ou correção); o Galaxie não guarda data de nascimento, e a auditoria registra só a troca (`age.band_changed`, de qual faixa para qual). Ao passar de `parentalConsentUnder` ou de `guardianLinkRequiredUnder` da ficha, o portão deixa de pedir a autorização ou o vínculo na hora (a prova da autorização continua guardada pelo prazo da Idade 9). Aos 18 libera escrever e resgatar conforme a ficha, mas o Perfil continua privado e sem foto até o torcedor escolher. Se o país do token muda, vale a ficha do país novo: uma autorização dispensada no Brasil aos 16 volta a ser pedida no México.
 
+**O que o cliente precisa ter antes de ligar a idade (#1113).** Checklist do guia do cliente; o contrato (B11) traz o mesmo.
+
+- **Política de privacidade publicada em https e cadastrada** no painel (Integração → Chaves). Sem ela, a verificação de idade e o fluxo do responsável não ligam (503). A política precisa ter:
+  - uma seção sobre menores (o que eles podem fazer, o que fica guardado e por quanto tempo);
+  - uma seção sobre a verificação de idade, nomeando a Galaxie Sports e a Didit como operadoras que tratam os dados em nome do cliente.
+- **Canal de direitos do titular.** É por onde o torcedor e o responsável pedem acesso, correção e exclusão. O cliente é o controlador: o pedido chega a ele, e a Galaxie apoia pela API (exclusão do Perfil, revogação da autorização).
+- **Base legal.** Definida pelo cliente em cada país, para a verificação de idade e para a autorização do responsável.
+- **Responsabilidade pelo `guardian.status` declarado.** O cliente que manda `guardian.status: "granted"` sem `consentId` guarda a prova da autorização e responde por ela. Com o fluxo hospedado da Galaxie, a prova fica no Galaxie.
+- **Idioma.** O e-mail e a página do responsável saem no idioma do Perfil (pt-BR, espanhol com os termos do país, inglês e francês do Québec). Para torcedores do Québec, use `locale: "fr-CA"` no token e o widget em `fr`.
+- **Biometria própria nos EUA.** O cliente que usa a própria estimativa facial responde pelas leis estaduais de biometria. A verificação da Galaxie fica desligada nos EUA e no Canadá.
+
 **Rotas.**
 
 | Rota | Quem chama | Autenticação |

@@ -184,6 +184,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const locale = guardianLocale(opened.locale);
       const mail = guardianEmail({
         locale,
+        country: fan.country,
         client: opened.client,
         url: `${pageUrl}#${opened.token}`,
         days: Math.round(GUARDIAN_LINK_TTL_MS / 86_400_000),
