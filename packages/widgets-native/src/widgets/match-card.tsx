@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import {
   LIVE_STATUSES,
@@ -242,56 +242,63 @@ export function MatchCard({
           {team(away, formations[1])}
         </Row>
         {periods.length ? (
-          <View testID="gs-periods" style={{ gap: 4 }}>
-            <Row>
-              <T tone="small" style={{ flex: 1 }}>
-                {' '}
-              </T>
-              {periods.map((p) => (
-                <T key={p.code} tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
-                  {periodLabel(p.code, texts)}
+          // beisebol com 9 entradas e R/H/E passa da largura do celular: a tabela rola para o lado, como no web
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1 }}
+          >
+            <View testID="gs-periods" style={{ gap: 4, flexGrow: 1 }}>
+              <Row>
+                <T tone="small" style={{ flex: 1, minWidth: theme.fontSize * 6 }}>
+                  {' '}
                 </T>
-              ))}
-              <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
-                {rhe ? texts.sport.rhe.r : texts.sport.total}
-              </T>
-              {rhe ? (
-                <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
-                  {texts.sport.rhe.h}
-                </T>
-              ) : null}
-              {rhe ? (
-                <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
-                  {texts.sport.rhe.e}
-                </T>
-              ) : null}
-            </Row>
-            {(['home', 'away'] as const).map((side) => {
-              const p = side === 'home' ? home : away;
-              const cell = { minWidth: theme.fontSize * 2, textAlign: 'center' as const };
-              return (
-                <Row key={side}>
-                  <T lines={1} style={{ flex: 1 }}>
-                    {sideName(p)}
+                {periods.map((p) => (
+                  <T key={p.code} tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
+                    {periodLabel(p.code, texts)}
                   </T>
-                  {periods.map((pe) => (
-                    <T key={pe.code} style={cell}>
-                      {String(
-                        pe.goals_behinds
-                          ? (aflScoreText(pe.goals_behinds, side, null) ?? pe[side] ?? '–')
-                          : (pe[side] ?? '–'),
-                      )}
+                ))}
+                <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
+                  {rhe ? texts.sport.rhe.r : texts.sport.total}
+                </T>
+                {rhe ? (
+                  <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
+                    {texts.sport.rhe.h}
+                  </T>
+                ) : null}
+                {rhe ? (
+                  <T tone="small" style={{ minWidth: theme.fontSize * 2, textAlign: 'center' }}>
+                    {texts.sport.rhe.e}
+                  </T>
+                ) : null}
+              </Row>
+              {(['home', 'away'] as const).map((side) => {
+                const p = side === 'home' ? home : away;
+                const cell = { minWidth: theme.fontSize * 2, textAlign: 'center' as const };
+                return (
+                  <Row key={side}>
+                    <T lines={1} style={{ flex: 1, minWidth: theme.fontSize * 6 }}>
+                      {sideName(p)}
                     </T>
-                  ))}
-                  <T tone="strong" style={cell}>
-                    {String(score[side] ?? '–')}
-                  </T>
-                  {rhe ? <T style={cell}>{String(rhe[side].hits ?? '–')}</T> : null}
-                  {rhe ? <T style={cell}>{String(rhe[side].errors ?? '–')}</T> : null}
-                </Row>
-              );
-            })}
-          </View>
+                    {periods.map((pe) => (
+                      <T key={pe.code} style={cell}>
+                        {String(
+                          pe.goals_behinds
+                            ? (aflScoreText(pe.goals_behinds, side, null) ?? pe[side] ?? '–')
+                            : (pe[side] ?? '–'),
+                        )}
+                      </T>
+                    ))}
+                    <T tone="strong" style={cell}>
+                      {String(score[side] ?? '–')}
+                    </T>
+                    {rhe ? <T style={cell}>{String(rhe[side].hits ?? '–')}</T> : null}
+                    {rhe ? <T style={cell}>{String(rhe[side].errors ?? '–')}</T> : null}
+                  </Row>
+                );
+              })}
+            </View>
+          </ScrollView>
         ) : null}
         {incidents.length ? (
           <View testID="gs-incidents" style={{ gap: 2 }}>

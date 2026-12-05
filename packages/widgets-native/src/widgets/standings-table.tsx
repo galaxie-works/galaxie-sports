@@ -101,6 +101,11 @@ export function StandingsTable({
   if (data.sport === 'formula-1') {
     const t = texts.racing;
     const groups = raceStandingsGroups(data, raceTable, texts);
+    const raceRows = (rows: GsStandingRow[]) => (opts.limit ? rows.slice(0, opts.limit) : rows);
+    const raceTarget = focusTarget(
+      groups.map((g) => raceRows(g.group.rows)),
+      focusId,
+    );
     return (
       <WidgetFrame kind="standings">
         {header}
@@ -122,9 +127,7 @@ export function StandingsTable({
                   ]
                 : []),
             ];
-            const rows = opts.limit ? g.rows.slice(0, opts.limit) : g.rows;
-            const first =
-              focusId && rows.some((r) => r.participant.id === focusId) ? focusId : rows[0]?.participant.id;
+            const rows = raceRows(g.rows);
             return (
               <View
                 key={g.name ?? i}
@@ -145,7 +148,7 @@ export function StandingsTable({
                   sub={(r) => (g.name !== 'constructors' && r.season_team ? r.season_team.name : null)}
                   form={false}
                   onTeamPress={onTeamPress}
-                  autoFocusId={autoFocus && i === 0 ? first : undefined}
+                  autoFocusId={autoFocus ? raceTarget : undefined}
                 />
               </View>
             );
@@ -157,6 +160,10 @@ export function StandingsTable({
 
   const view = standingsView(data, opts, texts);
   const cells = standingsCells(view, texts);
+  const target = focusTarget(
+    view.groups.map((g) => view.shown(g.rows)),
+    focusId,
+  );
   const zone = (r: GsStandingRow) => (r.description?.trim() ? r.description : null);
   return (
     <WidgetFrame kind="standings">
@@ -167,8 +174,6 @@ export function StandingsTable({
         view.groups.map((group, i) => {
           const title = standingsGroupTitle(group, view.groups.length);
           const rows = view.shown(group.rows);
-          const first =
-            focusId && rows.some((r) => r.participant.id === focusId) ? focusId : rows[0]?.participant.id;
           return (
             <View key={group.name ?? i} style={{ gap: theme.gap / 2 }} testID="gs-group">
               {title ? <T tone="small">{title}</T> : null}
@@ -191,7 +196,7 @@ export function StandingsTable({
                 sub={() => null}
                 form={view.cols.form ? texts.extra.form : false}
                 onTeamPress={onTeamPress}
-                autoFocusId={autoFocus && i === 0 ? first : undefined}
+                autoFocusId={autoFocus ? target : undefined}
               />
             </View>
           );
@@ -210,6 +215,12 @@ export function StandingsTable({
       {showDecisive && context.data ? <CompetitionSituation context={context.data} /> : null}
     </WidgetFrame>
   );
+}
+
+/** Foco inicial: a linha destacada em qualquer grupo mostrado ou, sem ela, a primeira linha do primeiro grupo. */
+function focusTarget(groups: GsStandingRow[][], highlight: string | null): string | undefined {
+  if (highlight && groups.some((rows) => rows.some((r) => r.participant.id === highlight))) return highlight;
+  return groups.find((rows) => rows.length)?.[0]?.participant.id;
 }
 
 function Table({
