@@ -289,8 +289,6 @@ export interface ImportedAchievement {
   legacy: boolean;
   active: boolean;
   inactiveReason: string | null;
-  /** Origem do desligamento (#1840): `engine` quando o motor ainda não lê a regra, `data` no resto; null na ativa. */
-  inactiveSource: 'engine' | 'data' | null;
 }
 
 export class CatalogImportError extends Error {}
@@ -306,13 +304,7 @@ export function planCatalogImport(entries: readonly CatalogFileEntry[]): Importe
     const legacy = LEGACY_ACHIEVEMENT_IDS.has(e.id);
     if (!e.active) {
       if (!e.inactive_reason) problems.push(`${e.id}: inativa sem inactive_reason`);
-      out.push({
-        entry: e,
-        legacy,
-        active: false,
-        inactiveReason: e.inactive_reason ?? null,
-        inactiveSource: 'data',
-      });
+      out.push({ entry: e, legacy, active: false, inactiveReason: e.inactive_reason ?? null });
       continue;
     }
     const unmapped = unmappedPaths(e);
@@ -330,7 +322,6 @@ export function planCatalogImport(entries: readonly CatalogFileEntry[]): Importe
       legacy,
       active: reasons.length === 0,
       inactiveReason: reasons.length ? `Importada inativa: ${reasons.join('; ')}.` : null,
-      inactiveSource: reasons.length === 0 ? null : gap ? 'engine' : 'data',
     });
   }
   if (problems.length) throw new CatalogImportError(problems.join('\n'));
@@ -372,14 +363,13 @@ export function catalogImportSql(
       const e = p.entry;
       return (
         `  (${q(e.id)}, ${qn(e.sport)}, ${q(e.category)}, ${q(e.family)}, ${qn(e.collection)}, ${json(e.rule)}, ` +
-        `${textArray(e.requires_data ?? [])}, ${e.stepped}, ${e.seasonal}, ${p.active}, ${qn(p.inactiveReason)}, ${qn(p.inactiveSource)}, ` +
+        `${textArray(e.requires_data ?? [])}, ${e.stepped}, ${e.seasonal}, ${p.active}, ${qn(p.inactiveReason)}, ` +
         `${json(e.name)}, ${json(e.description)})`
       );
     });
     parts.push(
       `INSERT INTO "game"."catalog_achievement" ("id", "sport", "category", "family", "collection", "rule", ` +
-        `"requires_data", "stepped", "seasonal", "active", "inactive_reason", "inactive_source", "name", ` +
-        `"description")\nVALUES\n` +
+        `"requires_data", "stepped", "seasonal", "active", "inactive_reason", "name", "description")\nVALUES\n` +
         `${rows.join(',\n')}\nON CONFLICT ("id") DO NOTHING;`,
     );
     const steps = fresh.flatMap((p) =>

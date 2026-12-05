@@ -224,7 +224,7 @@ export function CatalogCurationPanel({
                         ) : (
                           <Badge variant="secondary" title={a.inactiveReason ?? undefined}>
                             {T.list.off}
-                            {!a.active && a.inactiveSource ? ` · ${T.sources[a.inactiveSource]}` : ''}
+                            {a.inactiveSource ? ` · ${T.sources[a.inactiveSource]}` : ''}
                           </Badge>
                         )}
                         {isCurated(a) ? <Badge variant="info-light">{T.list.curated}</Badge> : null}
