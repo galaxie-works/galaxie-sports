@@ -1,6 +1,6 @@
 # Guia de arte do Catálogo: Cartas, molduras e cosméticos do Perfil
 
-Este guia é a referência de quem gera, revisa ou troca a arte das Cartas e dos cosméticos do Perfil público. Ele é coerente com a seção 5 de [padronizacao.md](../padronizacao.md): a frase de estilo A, as cinco frases de moldura e o negative prompt padrão são copiados de lá e valem literalmente; o validador (`_validar.mjs`) confere que todo `art_prompt` traz a frase da moldura da sua raridade e o enquadramento "vertical trading card", e que todo `art_negative_prompt` começa pelo padrão. Nada aqui muda isso; o guia explica o que fica em volta.
+Este guia é a referência de quem gera, revisa ou troca a arte das Cartas e dos cosméticos do Perfil público. Ele é coerente com a seção 5 de [padronizacao.md](../padronizacao.md): a frase de estilo A, a frase de arte sem borda (`Full-bleed artwork with no border or frame, the scene running to the edges.`) e o negative prompt padrão são copiados de lá e valem literalmente; o validador (`_validar.mjs`) confere que todo `art_prompt` traz a frase de arte sem borda, sem nenhum `Card frame:`, e o enquadramento "vertical trading card", e que todo `art_negative_prompt` começa pelo padrão. Nada aqui muda isso; o guia explica o que fica em volta.
 
 Texto em português; frases de estilo, prompts e nomes de parâmetros em inglês, porque é o que o gerador lê.
 
@@ -195,9 +195,23 @@ A lone stylized striker in a plain white kit sliding on one knee after scoring, 
 
 ## 3. Molduras por raridade
 
-A moldura é o que o torcedor lê sem ler: cinco raridades, cinco materiais, cinco níveis de luz. A frase de cada uma é a de padronizacao.md e não muda com o estilo; o que o estilo faz é renderizar o mesmo material do seu jeito.
+A moldura é o que o torcedor lê sem ler: cinco raridades, cinco materiais, cinco níveis de luz.
 
-| Raridade | Frase padrão (literal) | Cor base | Material | Cantos | Brilho | Partículas |
+**Desde #1822 (decisão do dono no portão 3, 04/12), a interface desenha a moldura em vetor** por cima da arte, com o componente `CardFrame` de `@galaxie/widgets`: borda de 4% da largura, cantos e linha interna da raridade, selo (3.1) e placa do título. O prompt não pede mais moldura: pede a arte sem borda (seção 6), e a cena vai até a beira, coberta pela moldura vetor. As 185 Cartas do portão 3 foram geradas ainda com a frase de moldura; a moldura vetor cobre a borda delas, e a variação de uma para outra deixa de ser defeito.
+
+As cores seguem o tema do cliente pelas variáveis CSS abaixo; sem elas, valem as cores base da tabela (o padrão Galaxie):
+
+| Variável | Padrão |
+| --- | --- |
+| `--gs-card-common` | `#6B7280` |
+| `--gs-card-special` | `#4F7CAC` |
+| `--gs-card-rare` | `#5B2A86` |
+| `--gs-card-historic` | `#D08A1B` |
+| `--gs-card-legendary-1` a `--gs-card-legendary-4` | `#7CF5FF`, `#B98CFF`, `#FFD36E`, `#FF8FB1` |
+
+A tabela guarda a frase antiga de cada raridade como referência do material; ela não entra mais nos prompts novos.
+
+| Raridade | Frase antiga (até o portão 3) | Cor base | Material | Cantos | Brilho | Partículas |
 | --- | --- | --- | --- | --- | --- | --- |
 | `common` | `Card frame: plain slate-grey border, matte finish.` | ardósia `#6B7280` | fosco, chapado | retos, raio pequeno | nenhum | nenhuma |
 | `special` | `Card frame: brushed steel-blue border with a thin inner line.` | azul-aço `#4F7CAC` | metal escovado | retos, chanfro mínimo | nenhum | nenhuma |
@@ -222,6 +236,8 @@ Um ícone abstrato por raridade, sem texto, desenhado **pela interface** (vetor)
 Cor do selo: a cor base da moldura sobre fundo escuro semitransparente. Tamanho: 10% da largura da Carta.
 
 ### 3.2 Como cada estilo renderiza a moldura
+
+Vale para as Cartas geradas com a frase de moldura (até o portão 3). Nas novas, a moldura é a vetor e o estilo não a renderiza.
 
 - **A (vetor plano):** borda em dois tons chapados (cor base e um tom mais escuro no lado da sombra); o glow do `rare` e do `historic` vira um halo chapado de um tom; os raios do `legendary` são triângulos finos.
 - **B (pôster):** borda como mais uma camada de tinta, com o mesmo desalinhamento; o glow vira retícula clara em volta; a gravura de louro do `historic` fica em linha fina de uma tinta; o prisma do `legendary` são as quatro tintas em faixas.
@@ -266,7 +282,7 @@ A mesma cena, o mesmo esqueleto de composição e a mesma seed; o que muda são 
 | Intensidade | calma, gesto contido | movimento | pico do gesto | clímax com confete ou neve | épico, câmera baixa, silhueta contra a luz |
 | Clima | céu limpo | nuvens leves | vento (bandeiras lisas, cabelo) | chuva ou confete | tempestade abrindo, névoa no chão |
 
-Regra de escrita: o prompt do Degrau N é o do Degrau 1 com os cinco eixos trocados, nada mais. Assim o álbum lê como série e a geração em lote fica previsível. A moldura muda sozinha pela raridade (`common` → `special` → `special` → `rare` → `historic` ou `legendary`).
+Regra de escrita: o prompt do Degrau N é o do Degrau 1 com os cinco eixos trocados, nada mais. Assim o álbum lê como série e a geração em lote fica previsível. A moldura (vetor, da interface) muda sozinha pela raridade (`common` → `special` → `special` → `rare` → `historic` ou `legendary`).
 
 ## 5. Cosméticos do Perfil
 
@@ -340,9 +356,9 @@ Todo `art_prompt` é uma sequência de frases separadas por ponto, nesta ordem, 
 1. **Cena**: o que acontece, quem (figuras com `plain white kit` ou `plain charcoal kit`), onde (lugar genérico), quando (hora do dia e clima, pelos eixos da seção 4.3), e a instrução do terço inferior calmo descrita na própria cena (`the lower part ... left as a calm flat ...`).
 2. **Enquadramento**: `Vertical trading card, 3:4, subject centered, calm area at the bottom third for the title plate.`
 3. **Estilo**: a frase padrão do estilo em uso (seção 2).
-4. **Moldura**: a frase padrão da raridade da Carta (seção 3).
+4. **Sem moldura**: `Full-bleed artwork with no border or frame, the scene running to the edges.` A moldura da raridade é desenhada pela interface (seção 3, #1822).
 
-O validador procura a frase da moldura e o texto "vertical trading card"; o resto é revisão de gente.
+O validador procura a frase de arte sem borda, recusa qualquer `Card frame:` e procura o texto "vertical trading card"; o resto é revisão de gente.
 
 ### 6.2 Negative prompt
 
@@ -423,7 +439,7 @@ Olhar o master e depois a versão de 120 px.
 - [ ] **Diversidade na série?** Nas 5 Cartas da Conquista, gênero, tom de pele e tipo físico variam; esporte feminino presente na Coleção.
 - [ ] **Terço inferior calmo?** Nada importante atrás da placa; simular a placa (faixa escura a 60% com o nome) e conferir.
 - [ ] **Lê em 120 px?** A silhueta e a moldura se distinguem; dá para dizer a raridade sem o selo.
-- [ ] **Moldura certa?** Material e cor batem com a raridade do `card_key`; em A, B e D não há glow em `common` e `special`.
+- [ ] **Sem moldura pintada?** A cena vai até a beira, sem borda desenhada pelo gerador (a interface desenha a moldura, #1822). Nas Cartas até o portão 3, a borda pintada fica por baixo da vetor e não reprova.
 - [ ] **Progressão?** Lado a lado, as 5 Cartas sobem nos cinco eixos e parecem a mesma cena.
 - [ ] **Anatomia?** Mãos, membros, equipamento (bola com gomos coerentes, taco, stick, capacete) sem deformação.
 - [ ] **Validador:** o `art_prompt` passou em `node docs/gamificacao/catalogo/_validar.mjs`. A lista de entidades do validador casa por **prefixo**: palavras como `interval`, `intermission`, `international`, `olympic`, `bullseye`, `warriors`, `cowboys` geram aviso; trocar por sinônimo em vez de ignorar o aviso.
@@ -439,7 +455,7 @@ A troca é uma decisão do dono e vale para o Catálogo inteiro; não há Carta 
 3. Na interface: a **fonte da placa de título** e as cores de interface (placa, selo, títulos) se o dono quiser alinhar à paleta do novo estilo. As cores das molduras por raridade (seção 3) ficam as mesmas: só o acabamento muda com o estilo.
 4. A **imagem de referência** de cada Coleção, que precisa ser regerada.
 
-**O que não muda:** a cena de cada Carta, a frase de enquadramento, as cinco frases de moldura, o negative padrão, a raridade, a seed por Coleção, as regras de composição e de progressão, as regras de animação das molduras de avatar, as descrições dos selos e dos títulos, e a regra de discrição no chat e no Ranking.
+**O que não muda:** a cena de cada Carta, a frase de enquadramento, a frase de arte sem borda, a moldura vetor da interface, o negative padrão, a raridade, a seed por Coleção, as regras de composição e de progressão, as regras de animação das molduras de avatar, as descrições dos selos e dos títulos, e a regra de discrição no chat e no Ranking.
 
 **Processo:**
 
@@ -454,13 +470,13 @@ Para testar um estilo sem decidir, gerar só as Cartas-ouro: custa poucas imagen
 
 Além do estilo, cada programa pode ter a arte nas **cores do cliente** (operadora, emissora, app). É o caminho de "arte própria do cliente" da #924 e um argumento de venda: a mesma estante aparece na identidade visual de quem a oferece. Provado em 16/11 com a Carta Bronze de "Gol nos acréscimos" em três paletas (preto com acento carmesim; violeta a índigo com brilho magenta; azul-marinho com ciano elétrico), a partir do mesmo prompt e da mesma seed.
 
-**Como funciona.** A paleta entra como uma frase a mais no prompt, logo depois da frase de estilo e antes da moldura:
+**Como funciona.** A paleta entra como uma frase a mais no prompt, logo depois da frase de estilo e antes da frase de arte sem borda:
 
 ```
 Client palette: <fundo e arquibancada>, <piso>, every light, accent and glow in <cor de destaque>, white kit as the only other color.
 ```
 
-A cena, o enquadramento, o estilo, a moldura e o negative não mudam. O estilo Galaxie aceita a troca das duas cores de nebulosa pela paleta do cliente (o fundo escuro fica); o A aceita qualquer paleta.
+A cena, o enquadramento, o estilo, a frase de arte sem borda e o negative não mudam. O estilo Galaxie aceita a troca das duas cores de nebulosa pela paleta do cliente (o fundo escuro fica); o A aceita qualquer paleta.
 
 **Regras.**
 
@@ -468,10 +484,10 @@ A cena, o enquadramento, o estilo, a moldura e o negative não mudam. O estilo G
 2. **A paleta do cliente não fica neste repositório.** Nomes de clientes e suas cores ficam no cadastro do programa (`game.program`, campo de tema, a criar na issue de cosméticos) ou no Brand Kit do Magnific; aqui só o mecanismo e exemplos por cor.
 3. **Tema do cliente em dois níveis, pelo custo.** O nível padrão é **gratuito**: a arte neutra do Catálogo com a interface (moldura, placa de título, fundo da estante, selo) nas cores do cliente, configurada no programa. O nível completo, a arte inteira regerada com a frase de paleta, custa o Catálogo de novo (cerca de 50 mil créditos) e **só se faz com contrato assinado e esse custo no preço**; nunca por prospecção. Não se mistura Carta neutra com Carta temática na mesma estante.
 4. **Para venda, só as Cartas-ouro.** Para um prospect concreto (proposta em andamento), as sete peças da seção 7 na paleta dele, cerca de 350 créditos; nada além disso antes do contrato.
-5. **Moldura por raridade.** Com paleta escura, a moldura `common` (cinza fosco) perde leitura; a segunda rodada (seção 8) resolve com a moldura desenhada pela interface.
+5. **Moldura por raridade.** Com paleta escura, a moldura `common` (cinza fosco) perde leitura; resolvido em #1822: a moldura vetor da interface segue as cores do tema (`--gs-card-<raridade>`, seção 3).
 6. **Produção com Brand Kit.** Para o cliente real, o Brand Kit do Magnific com o modelo Magnific One aplica a paleta de forma mais fiel do que a frase; a frase serve para a demonstração e para gerar em outros modelos.
 
 ## 8. Pontos em aberto para o dono
 
-- A moldura é hoje desenhada pela IA (a frase está no prompt). Isso mantém a coerência da padronização e passa no validador, mas a largura e o acabamento da borda variam de geração para geração, e em 120 px a diferença entre `rare` e `historic` pode ficar sutil. Recomendação para uma segunda rodada: a interface desenhar também a moldura em vetor por cima da imagem (como já faz com a placa e o selo), mantendo a frase no prompt para o fundo "combinar". Nada muda nos arquivos.
+- ~~A moldura é hoje desenhada pela IA.~~ Resolvido em #1822: a interface desenha a moldura em vetor por cima da arte (seção 3), com as cores do tema do cliente, e os prompts do Catálogo pedem a arte sem borda.
 - A frase de enquadramento diz `subject centered`; este guia lê isso como centrado na horizontal, com o centro de massa um pouco acima do centro para liberar o terço inferior. Se a leitura for outra, ajustar a seção 4.1, não a frase.

@@ -22,6 +22,7 @@ import {
   useFormatters,
   useGalaxieWidget,
 } from '../core/react.js';
+import { CardFrame, isCardRarity } from './card-frame.js';
 
 export interface CardAlbumProps {
   /** Só as Cartas das Conquistas deste esporte e das comuns a todos (padrão: o Catálogo inteiro do programa). */
@@ -167,6 +168,7 @@ function CardTile({ card, onOpen }: { card: GsAlbumCard; onOpen: () => void }) {
     card.achievement.stepped && metal ? texts.achievements.steps[metal] : texts.achievements.unique;
   const owned = card.copies > 0;
   const art = owned ? card.art : null;
+  const frame = owned && isCardRarity(card.rarity) ? card.rarity : null;
   return (
     <button
       type="button"
@@ -174,6 +176,7 @@ function CardTile({ card, onOpen }: { card: GsAlbumCard; onOpen: () => void }) {
       data-gs-card={card.cardKey}
       data-missing={owned ? undefined : true}
       data-art={art ? true : undefined}
+      data-frame={frame ?? undefined}
       style={{ ['--gs-ach-color' as string]: cardColor(card.step) }}
       onClick={onOpen}
       aria-label={[
@@ -187,6 +190,7 @@ function CardTile({ card, onOpen }: { card: GsAlbumCard; onOpen: () => void }) {
       {art ? (
         <CardArtImage art={art} sizes="(min-width: 600px) 160px, 33vw" className="gs-album-art" />
       ) : null}
+      {frame ? <CardFrame rarity={frame} /> : null}
       {card.copies > 1 ? (
         <span className="gs-album-copies" aria-hidden="true">
           {fillText(T.copies, { n: card.copies })}
@@ -229,7 +233,13 @@ function CardDetail({ card, onClose }: { card: GsAlbumCard; onClose: () => void 
         </button>
       </div>
       {card.copies > 0 && card.art ? (
-        <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
+        <div
+          className="gs-album-detail-card"
+          data-frame={isCardRarity(card.rarity) ? card.rarity : undefined}
+        >
+          <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
+          {isCardRarity(card.rarity) ? <CardFrame rarity={card.rarity} plate={false} /> : null}
+        </div>
       ) : null}
       <p className="gs-small">{stepLabel}</p>
       {description ? <p className="gs-small gs-muted">{description}</p> : null}

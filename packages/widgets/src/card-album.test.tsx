@@ -150,6 +150,7 @@ describe('<CardAlbum>', () => {
         c.card_key === 'loyalty.watched.1'
           ? {
               ...c,
+              rarity: 'rare',
               art: {
                 png: 'https://cdn.test/c.png',
                 webp_600: 'https://cdn.test/c.600.webp',
@@ -170,9 +171,15 @@ describe('<CardAlbum>', () => {
     expect(tile.hasAttribute('data-art')).toBe(true);
     // a que não tem arte continua com o placeholder
     expect(container.querySelectorAll('img.gs-album-art')).toHaveLength(1);
+    // moldura vetor da raridade por cima da arte (#1822), decorativa
+    expect(tile.getAttribute('data-frame')).toBe('rare');
+    const frame = tile.querySelector('svg.gs-card-frame')!;
+    expect(frame.getAttribute('data-rarity')).toBe('rare');
+    expect(frame.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelectorAll('svg.gs-card-frame')).toHaveLength(1);
     fireEvent.click(tile);
-    expect(
-      (await screen.findByRole('region', { name: 'Fiel' })).querySelector('img.gs-album-detail-art'),
-    ).toBeTruthy();
+    const detail = await screen.findByRole('region', { name: 'Fiel' });
+    expect(detail.querySelector('img.gs-album-detail-art')).toBeTruthy();
+    expect(detail.querySelector('.gs-album-detail-card[data-frame="rare"] svg.gs-card-frame')).toBeTruthy();
   });
 });

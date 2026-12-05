@@ -2064,6 +2064,18 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-card[data-art]::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.7));pointer-events:none}
 .gs-album-card[data-art]>strong,.gs-album-card[data-art]>span,.gs-album-card[data-art]>.gs-album-copies{z-index:1}
 .gs-album-detail-art{display:block;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px;border:2px solid var(--gs-ach-color,var(--gs-border));border-radius:calc(var(--gs-radius)*.6);object-fit:cover}
+.gs-card-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.gs-card-plate{fill:#23262B;fill-opacity:.6}
+.gs-album-card[data-frame]{border-color:transparent;padding:10% 8% 7%}
+.gs-album-card[data-frame]::after{content:none}
+.gs-album-card[data-frame]>.gs-card-frame{z-index:0}
+.gs-album-card[data-frame]>strong,.gs-album-card[data-frame]>span:not(.gs-album-copies){position:relative;z-index:1}
+.gs-album-card[data-frame]>.gs-album-copies{z-index:1;top:7%;right:auto;left:7%}
+.gs-album-card[data-frame][data-art]>strong,.gs-album-card[data-frame][data-art]>span:not(.gs-album-copies){text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.gs-album-card[data-frame="legendary"]{box-shadow:0 0 10px color-mix(in srgb,var(--gs-card-legendary-2,#B98CFF) 55%,transparent)}
+.gs-album-card[data-frame="historic"]{box-shadow:0 0 8px color-mix(in srgb,var(--gs-card-historic,#D08A1B) 40%,transparent)}
+.gs-album-detail-card{position:relative;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px}
+.gs-album-detail-card[data-frame]>.gs-album-detail-art{border:0;border-radius:0;margin:0;height:100%}
 .gs-album-copies{position:absolute;top:6px;right:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700}
 @media (prefers-reduced-motion:reduce){.gs-album-card{transition:none}}
 @keyframes gs-ach-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -6692,6 +6704,8 @@ export interface GsFanCard {
   season: string;
   step: number;
   granted_at: string;
+  /** Raridade no Catálogo (common, special, rare, historic, legendary); null fora das Coleções. */
+  rarity?: string | null;
   /** Arte da Carta (#1838); null ou ausente sem arte. */
   art?: GsCardArt | null;
 }
@@ -6717,6 +6731,8 @@ export interface GsAlbumCard {
   firstAt: string | null;
   /** Arte da Carta (#1838), só nas que o torcedor tem; sem arte, o placeholder. */
   art: GsCardArt | null;
+  /** Raridade no Catálogo, que escolhe a moldura (#1822); null sem raridade conhecida. */
+  rarity: string | null;
 }
 
 export interface GsAlbumGroup {
@@ -6736,14 +6752,24 @@ export function buildAlbum(
   options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
 ): GsAlbumGroup[] {
   const { show = 'all', locale = 'pt-BR' } = options;
-  const mine = new Map<string, { copies: number; firstAt: string; art: GsCardArt | null }>();
+  const mine = new Map<
+    string,
+    { copies: number; firstAt: string; art: GsCardArt | null; rarity: string | null }
+  >();
   for (const c of cards) {
     const cur = mine.get(c.card_key);
-    if (!cur) mine.set(c.card_key, { copies: 1, firstAt: c.granted_at, art: c.art ?? null });
+    if (!cur)
+      mine.set(c.card_key, {
+        copies: 1,
+        firstAt: c.granted_at,
+        art: c.art ?? null,
+        rarity: c.rarity ?? null,
+      });
     else {
       cur.copies += 1;
       if (c.granted_at < cur.firstAt) cur.firstAt = c.granted_at;
       cur.art ??= c.art ?? null;
+      cur.rarity ??= c.rarity ?? null;
     }
   }
   const groups = new Map<string, GsAlbumCard[]>();
@@ -6759,6 +6785,7 @@ export function buildAlbum(
         copies: got?.copies ?? 0,
         firstAt: got?.firstAt ?? null,
         art: got?.art ?? null,
+        rarity: got?.rarity ?? null,
       };
       const list = groups.get(a.family) ?? [];
       list.push(card);

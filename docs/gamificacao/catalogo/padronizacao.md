@@ -86,12 +86,7 @@ Todo `art_prompt` é autossuficiente, em inglês, e segue esta ordem, em frases 
 1. **Cena** genérica: silhuetas ou figuras estilizadas, uniformes neutros ("plain white kit" e "plain charcoal kit", nunca cor de clube conhecida), bola e equipamento genéricos, arquibancada sem faixas. Diversidade de gênero, etnia e tipo físico; esportes femininos presentes.
 2. **Enquadramento**: "vertical trading card, 3:4, subject centered, calm area at the bottom third for the title plate".
 3. **Estilo**: a frase padrão do estilo escolhido. O padrão do Catálogo é o estilo **Galaxie** (galáctico, estilo E do [guia de arte](arte/guia.md), decisão do dono em 16/11 depois do lote 0): `Cosmic illustration style: deep-space backdrop with nebula gradients in indigo and violet, dense star field, soft glowing constellation lines tracing the action, bold simplified shapes with clean edges, subtle film grain, strong silhouette readable at thumbnail size.` Trocar de estilo é trocar essa frase em todas as Cartas; o vetor plano (estilo A) fica como alternativa no guia.
-4. **Moldura por raridade**, frase padrão:
-   - `common`: `Card frame: plain slate-grey border, matte finish.`
-   - `special`: `Card frame: brushed steel-blue border with a thin inner line.`
-   - `rare`: `Card frame: deep violet border with faceted corners and a faint glow.`
-   - `historic`: `Card frame: warm amber border with an engraved laurel pattern and a soft outer glow.`
-   - `legendary`: `Card frame: iridescent prismatic border with light rays and floating particles.`
+4. **Sem moldura**, frase padrão: `Full-bleed artwork with no border or frame, the scene running to the edges.` A moldura da raridade é desenhada pela interface em vetor, com as cores do tema do cliente (#1822, [guia de arte](arte/guia.md) seção 3). O prompt não pede moldura: nenhum `Card frame:`.
 
 `art_negative_prompt` padrão (pode acrescentar, nunca tirar): `logos, crests, badges, brand names, sponsor marks, readable text, letters, numbers, jersey numbers, recognizable faces, real athletes, real stadiums, club colors, national flags, watermark, blurry, extra limbs, deformed hands`.
 
