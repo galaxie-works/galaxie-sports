@@ -5672,7 +5672,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       guardianRequest: {
         title: 'Demande l’autorisation de ton parent ou tuteur',
         notice: 'Pour que tu participes, la loi demande l’autorisation de ton parent ou tuteur.',
-        noticeEmail: 'Nous allons lui envoyer un courriel. Il verra ce que tu veux faire ici, sans ton nom.',
+        noticeEmail: 'Nous allons lui envoyer un courriel qui explique ce que tu veux faire ici, sans ton nom.',
         noticeKeep: 'Nous gardons seulement ta tranche d’âge et sa réponse, jamais ta date de naissance.',
         noticeLimits:
           'Jusqu’à 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni acheter.',
@@ -5684,7 +5684,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         voiceHint: 'Ta réponse accompagne la demande.',
         send: 'Envoyer la demande',
         sending: 'Envoi…',
-        pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
+        pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
         otherEmail: 'Envoyer à un autre courriel',
         denied: 'La demande n’a pas été autorisée. Tu pourras la refaire à partir du {date}.',
         invalidEmail: 'Vérifie le courriel.',
