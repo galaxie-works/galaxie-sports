@@ -19,7 +19,13 @@ const KEY_INFO = 'galaxie-media-v1';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-const keyOf = (secret: string) => createHash('sha256').update(`${KEY_INFO}|${secret}`).digest();
+/** Duas subchaves do segredo: uma para o IV (HMAC do caminho), outra para cifrar. */
+const keysOf = (secret: string) => ({
+  iv: createHash('sha256').update(`${KEY_INFO}|iv|${secret}`).digest(),
+  enc: createHash('sha256').update(`${KEY_INFO}|enc|${secret}`).digest(),
+});
+const ivOf = (key: Buffer, plain: Buffer) =>
+  createHmac('sha256', key).update(plain).digest().subarray(0, IV_BYTES);
 
 const encode = (ref: MediaRef) => (ref.kind === 'stored' ? `s:${ref.key}` : `p:${ref.path}`);
 
@@ -41,10 +47,10 @@ export function providerMediaRef(
 
 /** Token determinístico (base64url) do caminho. */
 export function sealMediaRef(secret: string, ref: MediaRef): string {
-  const key = keyOf(secret);
+  const keys = keysOf(secret);
   const plain = Buffer.from(encode(ref), 'utf8');
-  const iv = createHmac('sha256', key).update(plain).digest().subarray(0, IV_BYTES);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const iv = ivOf(keys.iv, plain);
+  const cipher = createCipheriv('aes-256-gcm', keys.enc, iv);
   const body = Buffer.concat([cipher.update(plain), cipher.final()]);
   return Buffer.concat([iv, body, cipher.getAuthTag()]).toString('base64url');
 }
@@ -55,12 +61,17 @@ export function openMediaRef(secret: string, token: string): MediaRef | null {
   const raw = Buffer.from(token, 'base64url');
   if (raw.length <= IV_BYTES + TAG_BYTES) return null;
   try {
-    const decipher = createDecipheriv('aes-256-gcm', keyOf(secret), raw.subarray(0, IV_BYTES));
+    const keys = keysOf(secret);
+    const iv = raw.subarray(0, IV_BYTES);
+    const decipher = createDecipheriv('aes-256-gcm', keys.enc, iv);
     decipher.setAuthTag(raw.subarray(raw.length - TAG_BYTES));
-    const plain = Buffer.concat([
+    const bytes = Buffer.concat([
       decipher.update(raw.subarray(IV_BYTES, raw.length - TAG_BYTES)),
       decipher.final(),
-    ]).toString('utf8');
+    ]);
+    // SIV estrito: o IV tem de ser o do próprio caminho (um token só por imagem)
+    if (!ivOf(keys.iv, bytes).equals(iv)) return null;
+    const plain = bytes.toString('utf8');
     const value = plain.slice(2);
     if (!value || value.includes('..') || value.startsWith('/')) return null;
     if (plain.startsWith('s:')) return { kind: 'stored', key: value };

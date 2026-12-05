@@ -5,7 +5,7 @@
  * (o mesmo token é sempre o mesmo arquivo). Token inválido ou arquivo que não é imagem: 404; origem fora do ar: 502.
  * Os headers de segurança da rota (CORP cross-origin, CSP de imagem) ficam em `security/headers.ts`.
  */
-import { mediaUrl, openMediaRef } from '@galaxie/apisports-client';
+import { mediaExtension, mediaUrl, openMediaRef } from '@galaxie/apisports-client';
 import type { FastifyInstance } from 'fastify';
 
 export interface MediaRoutesOptions {
@@ -19,6 +19,8 @@ export interface MediaRoutesOptions {
 /** Teto de uma imagem: escudos, fotos e bandeiras ficam muito abaixo disso. */
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
+/** Buscas simultâneas na origem (cache frio): protege a VPS e o limite da CDN do fornecedor. */
+const MAX_IN_FLIGHT = 16;
 const CACHE = 'public, max-age=2592000, immutable';
 const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp|svg\+xml)$/i;
 
@@ -26,38 +28,50 @@ export async function mediaRoutes(app: FastifyInstance, opts: MediaRoutesOptions
   const doFetch = opts.fetch ?? fetch;
   const storageBase = opts.storageBase.replace(/\/+$/, '');
 
+  // buscas na origem em andamento: acima do teto, 503 sem cache (a borda guarda o resto)
+  let inFlight = 0;
+  const NO_STORE = 'no-store';
+  const SHORT = 'public, max-age=300';
+
   app.get<{ Params: { file: string } }>('/media/:file', async (request, reply) => {
-    const token = request.params.file.replace(/\.(png|jpe?g|svg|webp|gif|img)$/i, '');
-    const ref = openMediaRef(opts.secret, token);
-    if (!ref) return reply.code(404).header('cache-control', 'no-store').send();
+    // query string só furaria o cache da borda: a URL neutra nunca leva uma
+    if (request.url.includes('?')) return reply.code(404).header('cache-control', NO_STORE).send();
+    const m = /^([A-Za-z0-9_-]+)(\.[a-z]+)$/.exec(request.params.file);
+    const ref = m ? openMediaRef(opts.secret, m[1]!) : null;
+    // uma URL só por imagem: a extensão tem de ser a do caminho
+    if (!ref || mediaExtension(ref) !== m![2])
+      return reply.code(404).header('cache-control', NO_STORE).send();
+    if (inFlight >= MAX_IN_FLIGHT)
+      return reply.code(503).header('cache-control', NO_STORE).header('retry-after', '1').send();
     const url =
       ref.kind === 'stored'
         ? `${storageBase}/${ref.key.split('/').map(encodeURIComponent).join('/')}`
         : mediaUrl(ref.path);
-    let res: Response;
+    inFlight++;
     try {
-      res = await doFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' });
-    } catch (err) {
-      request.log.warn({ err, kind: ref.kind }, 'media: origem não respondeu');
-      return reply.code(502).header('cache-control', 'no-store').send();
+      let res: Response;
+      try {
+        res = await doFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' });
+      } catch (err) {
+        request.log.warn({ err, kind: ref.kind }, 'media: origem não respondeu');
+        return reply.code(502).header('cache-control', NO_STORE).send();
+      }
+      if (res.status >= 500 || res.status === 429) {
+        await res.body?.cancel().catch(() => {});
+        return reply.code(502).header('cache-control', NO_STORE).send();
+      }
+      const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim();
+      const length = Number(res.headers.get('content-length') ?? 0);
+      if (!res.ok || !IMAGE_TYPE.test(type) || length > MAX_BYTES) {
+        await res.body?.cancel().catch(() => {});
+        return reply.code(404).header('cache-control', SHORT).send();
+      }
+      const body = Buffer.from(await res.arrayBuffer());
+      if (body.length > MAX_BYTES) return reply.code(404).header('cache-control', SHORT).send();
+      return reply.header('content-type', type).header('cache-control', CACHE).send(body);
+    } finally {
+      inFlight--;
     }
-    const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim();
-    const length = Number(res.headers.get('content-length') ?? 0);
-    if (!res.ok || !IMAGE_TYPE.test(type) || length > MAX_BYTES) {
-      await res.body?.cancel().catch(() => {});
-      return reply.code(404).header('cache-control', 'public, max-age=300').send();
-    }
-    const body = Buffer.from(await res.arrayBuffer());
-    if (body.length > MAX_BYTES) return reply.code(404).header('cache-control', 'public, max-age=300').send();
-    return (
-      reply
-        .header('content-type', type)
-        .header('cache-control', CACHE)
-        .header('x-content-type-options', 'nosniff')
-        // SVG aberto direto no navegador não roda script
-        .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-        .send(body)
-    );
   });
 }
 

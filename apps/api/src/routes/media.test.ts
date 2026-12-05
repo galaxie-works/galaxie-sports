@@ -62,6 +62,19 @@ describe('/media: imagens do fornecedor por URL neutra (#1844)', () => {
     expect((await down.inject({ method: 'GET', url: `/media/${token}.png` })).statusCode).toBe(502);
   });
 
+  it('uma URL só por imagem: query string e extensão trocada não buscam nada; erro da origem não fica em cache', async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => png());
+    const app = server(f as never);
+    const token = sealMediaRef(SECRET, { kind: 'provider', path: 'football/teams/1.png' });
+    expect((await app.inject({ method: 'GET', url: `/media/${token}.png?x=1` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/media/${token}.svg` })).statusCode).toBe(404);
+    expect(f).not.toHaveBeenCalled();
+    const bad = server((async () => new Response('', { status: 503 })) as never);
+    const res = await bad.inject({ method: 'GET', url: `/media/${token}.png` });
+    expect(res.statusCode).toBe(502);
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   it('com a rota ligada, o assetUrl troca o prefixo do fornecedor e a CDN dele pela URL neutra', () => {
     server(vi.fn() as never);
     const stored = assetUrl('https://assets.example.test/b', 'api-sports/football/teams/121.png', null);

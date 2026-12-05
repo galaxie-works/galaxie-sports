@@ -13,7 +13,8 @@ let mediaProxy: MediaProxyConfig | null = null;
 
 /**
  * Liga (ou desliga, com null) a URL neutra das imagens do fornecedor. O `buildServer` chama uma vez por
- * processo; sem ela, as imagens saem pela URL de sempre (dev e testes sem a rota `/media`).
+ * processo; sem ela, as imagens saem pela URL de sempre (dev e testes sem a rota `/media`). É estado do módulo:
+ * vale o último `buildServer` do processo (em produção, um servidor por processo; o candidato é outro contêiner).
  */
 export function configureMediaProxy(config: MediaProxyConfig | null): void {
   mediaProxy = config;

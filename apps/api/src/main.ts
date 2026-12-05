@@ -93,6 +93,8 @@ const cdnPurger = cdnPurge.config
       },
     })
   : undefined;
+// imagens do fornecedor pela URL neutra /media (#1844); um servidor por processo (o assetUrl lê a configuração do módulo)
+const mediaProxy = mediaProxyFromEnv(process.env);
 const app = buildServer({
   ...hardening,
   // espelho fora da superfície pública (#1845): só com MIRROR_ROUTE=on
@@ -119,7 +121,7 @@ const app = buildServer({
   ...(process.env.ASSETS_PUBLIC_BASE_URL ? { assetsBaseUrl: process.env.ASSETS_PUBLIC_BASE_URL } : {}),
   customLogos: true,
   // imagens do fornecedor pela URL neutra /media (#1844)
-  ...(mediaProxyFromEnv(process.env) ? { mediaProxy: mediaProxyFromEnv(process.env)! } : {}),
+  ...(mediaProxy ? { mediaProxy } : {}),
   // token do torcedor (gft_, #937): sem FAN_TOKEN_SECRET as rotas do torcedor respondem 503
   fanTokens: FanTokenSigner.fromEnv(process.env),
   ...(process.env.RULES_DIR ? { rulesDir: process.env.RULES_DIR } : {}),
