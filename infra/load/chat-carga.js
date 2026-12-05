@@ -163,7 +163,7 @@ let lastBatches = null;
 
 /**
  * Leitor sem login ou TV: relê o feed a cada 2 s, como o widget (#978). Conta a entrega só dos lotes novos e se a
- * resposta veio da borda (`cf-cache-status: HIT`) ou da origem.
+ * resposta veio da borda (`x-galaxie-edge-cache: HIT`, que o Worker de cache grava) ou da origem.
  */
 export function feedReader() {
   const headers = { 'x-galaxie-key': FEED_KEY };
@@ -173,7 +173,7 @@ export function feedReader() {
     tags: { name: 'feed' },
   });
   if (check(res, { 'feed lido': (r) => r.status === 200 })) {
-    feedEdge.add(res.headers['Cf-Cache-Status'] === 'HIT');
+    feedEdge.add(res.headers['X-Galaxie-Edge-Cache'] === 'HIT');
     const now = Date.now();
     const current = res.json('data.batches') || [];
     if (lastBatches !== null) {

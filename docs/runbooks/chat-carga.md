@@ -67,8 +67,8 @@ Valkey da produção).
    pedidos por segundo na API. Nesse caso, rode só o ensaio pequeno, ou `FEED_SHARE=0`.
 
    O k6 mede também `chat_feed_delivery_ms` (aceite do #978: p95 até 4 s) e `chat_feed_edge`, a fração de respostas
-   do feed servidas pela borda (`cf-cache-status: HIT`). Com o Worker ligado, ela fica perto de 100%: a origem recebe
-   cerca de 1 pedido por sala, por site e por data center a cada 2 s.
+   do feed servidas pela borda (`x-galaxie-edge-cache: HIT`, o cabeçalho que o Worker de cache grava). Com o Worker
+   ligado, ela fica perto de 100%: a origem recebe cerca de 1 pedido por sala, por site e por data center a cada 2 s.
 5. Durante o teste, acompanhe o painel do chat. No fim, o k6 sai com erro se algum limite falhar:
    `chat_delivery_ms` p95 abaixo de 3 s, menos de 2% de erro no envio e 98% das checagens certas.
 6. Confira que o alerta dispara: no ensaio pequeno, aponte `SLOW_MODE_S=0` e `WRITERS` alto contra uma cópia só, ou
