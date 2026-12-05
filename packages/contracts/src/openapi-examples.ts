@@ -1694,7 +1694,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         competitions: 76,
         events: 2413,
         has_data: true,
-        mirror: '/mirror/football',
+        mirror: null,
       },
     ],
     countries: [{ code: 'BR', name: 'Brazil', flag: `${ASSETS}/flags/br.svg`, confederation: conmebol }],
