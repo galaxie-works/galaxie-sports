@@ -29,14 +29,14 @@ const VERSION_ROUTE = '/api/version';
 export const GUARDIAN_PAGE = '/guardian';
 const GUARDIAN_API = '/api/guardian';
 
+/** Saída das docs depois do logout do console (#1699): roda já sem sessão; só o caminho exato. */
+export const DOCS_LOGOUT_ROUTE = '/docs-logout';
+
 /**
  * Login, o cadastro em autoatendimento (`/signup`, com o assistente em `/signup/organization`, que exige sessão por
  * conta própria) e a API do próprio auth: públicos com tudo o que vem abaixo deles.
  */
-/** Saída das docs depois do logout do console (#1699): roda já sem sessão. */
-export const DOCS_LOGOUT_ROUTE = '/docs-logout';
-
-const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API, DOCS_LOGOUT_ROUTE];
+const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
 
 /**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens
@@ -70,6 +70,7 @@ const includes = (list: readonly string[], pathname: string) => list.includes(pa
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === VERSION_ROUTE ||
+    pathname === DOCS_LOGOUT_ROUTE ||
     PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
     includes(PUBLIC_PAGES, pathname) ||
     includes(PUBLIC_FILES, pathname) ||

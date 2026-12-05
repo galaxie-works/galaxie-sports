@@ -150,7 +150,8 @@ export function LoginForm() {
     clearTrail();
     const next = safeNext(params.get('next'));
     // a ponte das docs responde um redirect para outro domínio: navegação inteira, sem o fetch RSC do router (#1699)
-    if (next === '/docs-handoff' || next.startsWith('/docs-handoff?')) return window.location.assign(next);
+    if (new URL(next, window.location.origin).pathname === '/docs-handoff')
+      return window.location.assign(next);
     router.replace(next);
     router.refresh();
   }
