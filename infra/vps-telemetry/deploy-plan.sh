@@ -117,7 +117,7 @@ while read -r svc image; do
   [ -n "$svc" ] || continue
   # here-string, não `printf | grep -q`: com pipefail, o grep -q sai no primeiro acerto, o printf leva SIGPIPE e o
   # serviço declarado parecia fora do compose (a demo trocada saía logo depois, #1860)
-  ! grep -qx -- "$svc" <<<"$declared" || continue
+  ! grep -qxF -- "$svc" <<<"$declared" || continue
   image="${image%@*}"
   image="${image%:*}"
   GONE[$svc]="${image##*-}"
