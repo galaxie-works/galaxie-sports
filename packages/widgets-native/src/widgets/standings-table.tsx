@@ -3,7 +3,6 @@ import { ScrollView, View } from 'react-native';
 import {
   STANDINGS_REFRESH_MS,
   raceStandingsGroups,
-  sidesOf,
   standingsCells,
   standingsForm,
   standingsGroupTitle,
@@ -21,7 +20,8 @@ import {
 import { Focusable } from '../focus.js';
 import { useGalaxieNative } from '../provider.js';
 import { useGalaxieQuery } from '../query.js';
-import { Crest, EmptyState, ErrorState, LoadingState, Row, T, WidgetFrame, useFormatters } from '../ui.js';
+import { Crest, EmptyState, ErrorState, LoadingState, Row, T, WidgetFrame } from '../ui.js';
+import { CompetitionSituation, ResultBadge } from './shared.js';
 
 /** As mesmas opções do `StandingsTable` do web (`WIDGET_OPTIONS.standings`), mais as ações do app. */
 export interface StandingsTableProps extends StandingsViewOptions {
@@ -253,7 +253,7 @@ function Table({
   onTeamPress: ((row: GsStandingRow) => void) | undefined;
   autoFocusId: string | undefined;
 }) {
-  const { theme, texts } = useGalaxieNative();
+  const { theme } = useGalaxieNative();
   const num = theme.fontSize * 2.4;
   const rank = theme.fontSize * 2;
   const team = theme.fontSize * 9;
@@ -347,20 +347,7 @@ function Table({
               {form ? (
                 <Row style={{ gap: 2, paddingHorizontal: theme.gap / 2 }}>
                   {standingsForm(r).map((res, i) => (
-                    <View
-                      key={i}
-                      style={{
-                        minWidth: theme.fontSize * 1.3,
-                        borderRadius: 3,
-                        alignItems: 'center',
-                        backgroundColor:
-                          res === 'W' ? '#16a34a' : res === 'L' ? '#dc2626' : theme.colors.mutedForeground,
-                      }}
-                    >
-                      <T tone="small" style={{ color: '#ffffff', fontWeight: '700' }}>
-                        {texts.schedule.result[res]}
-                      </T>
-                    </View>
+                    <ResultBadge key={i} result={res} />
                   ))}
                 </Row>
               ) : null}
@@ -368,46 +355,6 @@ function Table({
           ))}
         </View>
       </ScrollView>
-    </View>
-  );
-}
-
-/** Líder de cada grupo e os próximos jogos decisivos (o mesmo do web). */
-function CompetitionSituation({ context, max = 3 }: { context: GsCompetitionContext; max?: number }) {
-  const { texts, theme } = useGalaxieNative();
-  const fmt = useFormatters();
-  const leaders = context.groups.flatMap((g) => (g.leader ? [{ name: g.name, leader: g.leader }] : []));
-  const games = (context.decisive_events ?? []).slice(0, max);
-  if (!leaders.length && !games.length) return null;
-  return (
-    <View style={{ gap: theme.gap / 2 }} testID="gs-decisive">
-      {leaders.map((g, i) => (
-        <Row key={g.name ?? i}>
-          <T tone="small">
-            {leaders.length > 1 && g.name ? `${texts.extra.leader} · ${g.name}` : texts.extra.leader}
-          </T>
-          <Crest src={g.leader.participant.logo} name={g.leader.participant.name} size="xs" />
-          <T tone="small" lines={1}>
-            {g.leader.participant.short_name ?? g.leader.participant.name}
-          </T>
-        </Row>
-      ))}
-      {games.length ? (
-        <>
-          <T tone="small">{texts.extra.decisive}</T>
-          {games.map((e) => {
-            const { home, away } = sidesOf(e);
-            return (
-              <Row key={e.id}>
-                <T tone="small">{fmt.dayMonth(e.starts_at)}</T>
-                <T tone="small" lines={1}>
-                  {`${home?.short_name ?? home?.name ?? '?'} ${texts.versus} ${away?.short_name ?? away?.name ?? '?'}`}
-                </T>
-              </Row>
-            );
-          })}
-        </>
-      ) : null}
     </View>
   );
 }

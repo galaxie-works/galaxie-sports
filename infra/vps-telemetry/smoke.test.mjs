@@ -93,7 +93,9 @@ describe('smoke: retry de 5xx e de tempo esgotado', () => {
             SMOKE_MAINTENANCE_API_URL: base,
             SMOKE_RETRY_MS: '50',
             SMOKE_RETRIES: '3',
-            SMOKE_TIMEOUT_MS: '400',
+            // folgado (#1839): só a rota travada depende dele. Com 400 ms, um runner ocupado esgotava o tempo antes do
+            // 500 do /health, e o teste do 5xx via "tempo esgotado" no lugar de "status 500"
+            SMOKE_TIMEOUT_MS: '5000',
             SMOKE_TEAM_ID: TEAM,
           },
           timeout: 60_000,

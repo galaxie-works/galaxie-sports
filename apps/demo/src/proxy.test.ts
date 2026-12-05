@@ -51,6 +51,12 @@ describe('proxy por papel (APP_ROLE)', () => {
     vi.stubEnv('APP_ROLE', 'site');
     expect((await get('/teams/1')).status).toBe(200);
     expect((await get('/login')).status).toBe(200);
+    // as docs moram no site próprio (#1485)
+    const docs = await get('/docs/realtime');
+    expect(docs.status).toBe(307);
+    expect(docs.headers.get('location')).toMatch(
+      /^https:\/\/docs\.galaxiesports\.com(\/pt|\/es)?\/realtime$/,
+    );
     vi.stubEnv('APP_ROLE', 'console');
     expect((await get('/settings')).status).toBe(200);
     expect((await get('/client/builder')).status).toBe(200);
