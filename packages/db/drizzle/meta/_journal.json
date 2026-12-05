@@ -1282,6 +1282,13 @@
       "when": 1796427014437,
       "tag": "0270_game_arte_cartas",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796433684853,
+      "tag": "0275_game_origem_inativa",
+      "breakpoints": true
     }
   ]
 }

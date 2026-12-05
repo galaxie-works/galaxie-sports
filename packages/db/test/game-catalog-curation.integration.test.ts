@@ -69,6 +69,10 @@ describe('curadoria do Catálogo (#910)', () => {
     const [row] = await pg`select count(*)::int as n from game.catalog_achievement
       where not active and inactive_source is null`;
     expect(row!.n).toBe(0);
+    // ativa não tem origem de desligamento (#1840): a 0275 limpou as religadas pela 0246 e pela 0249
+    const [on] = await pg`select count(*)::int as n from game.catalog_achievement
+      where active and inactive_source is not null`;
+    expect(on!.n).toBe(0);
   });
 
   it('muda o texto, marca curada e guarda o antes e o depois', async () => {
