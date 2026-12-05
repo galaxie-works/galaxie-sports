@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Galaxie Widgets TV",
+    "slug": "galaxie-widgets-tv-exemplo",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "android": { "package": "com.galaxiesports.widgetstv" },
+    "ios": { "bundleIdentifier": "com.galaxiesports.widgetstv" },
+    "plugins": [["@react-native-tvos/config-tv", { "isTV": true }]]
+  }
+}
