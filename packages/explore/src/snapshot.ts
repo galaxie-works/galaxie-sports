@@ -17,7 +17,6 @@ import {
   compareHighlight,
   countryActivity,
   isUpcoming,
-  MAIN_SPORT,
   pickAnnounced,
   rankTopCompetitions,
   TOP_TEAMS,
@@ -112,12 +111,13 @@ export async function computeExploreSnapshot(
     .from(competition)
     .where(lte(competition.tier, CATALOG_MAX_TIER));
   // quem entra não depende dos jogos recentes (só o desempate da liga principal fora de `featured`)
-  const codes = [
-    ...mainLeagues(
-      catalogRows.map((r) => ({ ...r, recent: 0 })),
-      geo,
-    ).keys(),
-  ];
+  const firstMains = mainLeagues(
+    catalogRows.map((r) => ({ ...r, recent: 0 })),
+    geo,
+  );
+  const codes = [...firstMains.keys()];
+  // esporte da liga principal de cada país (#1454): os clubes em destaque são desse esporte
+  const sportOfCountry = new Map([...firstMains].map(([code, c]) => [code, c.sport]));
 
   const [sportRows, participantCounts, recentRows, windowRows, teamRows, provisionalRows] = await Promise.all(
     [
@@ -135,7 +135,7 @@ export async function computeExploreSnapshot(
           inArray(event.status, IN_PLAY),
         ),
       ),
-      topTeams(db, codes, now, recentFrom),
+      topTeams(db, sportOfCountry, now, recentFrom),
       // anunciados: provisórios dos próximos meses (o fornecedor ainda não publicou)
       eventRows(
         and(
@@ -284,17 +284,17 @@ export function sportOf(selection: ExploreSelection, slug: string): SportEntry {
 }
 
 /**
- * Clubes em destaque de cada país (no esporte da liga principal), numa consulta: os da base semântica primeiro (os
+ * Clubes em destaque de cada país (no esporte da liga principal, `main_sport` de config/geo), numa consulta: os da base semântica primeiro (os
  * grandes, curados), depois a soma da importância dos jogos dos últimos 12 meses. É a consulta mais pesada do resumo
  * (um ano de jogos): o motivo de o resumo ser pré-calculado.
  */
 async function topTeams(
   db: Database,
-  codes: readonly string[],
+  sportOfCountry: ReadonlyMap<string, string>,
   now: Date,
   from: Date,
 ): Promise<{ id: string; country_code: string }[]> {
-  if (!codes.length) return [];
+  if (!sportOfCountry.size) return [];
   const rows = await db.execute<{ id: string; country_code: string }>(sql`
     select r.id::text as id, r.country_code
       from (select p.id, p.country_code,
@@ -308,9 +308,8 @@ async function topTeams(
              where e.starts_at >= ${from.toISOString()}::timestamptz
                and e.starts_at < ${now.toISOString()}::timestamptz
                and p.kind = 'club'
-               and p.sport = ${MAIN_SPORT}
-               and p.country_code in (${sql.join(
-                 codes.map((c) => sql`${c}`),
+               and (p.country_code, p.sport) in (${sql.join(
+                 [...sportOfCountry].map(([c, sp]) => sql`(${c}, ${sp})`),
                  sql`, `,
                )})
              group by p.id) r

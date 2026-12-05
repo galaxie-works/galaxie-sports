@@ -183,6 +183,18 @@ disk_block() {
   docker system df 2>/dev/null | sed 's/^/   /'
   du -xsh /var/lib/docker/volumes/galaxie-sports_* 2>/dev/null | sort -h | tail -6 | sed 's/^/   /'
   du -xsh /var/log /root /tmp 2>/dev/null | sed 's/^/   /'
+  # o volume de backups por pasta (dumps diários na raiz, pre-migrate/, cópia dos assets em s3/) e os maiores arquivos:
+  # mostra o que a retenção (BACKUP_KEEP_DAILY, PRE_MIGRATE_KEEP) e o sync dos assets ocupam (#1229)
+  section "Disco: volume de backups por pasta e maiores arquivos"
+  # no alpine só o du e o find (BusyBox); a ordenação é a do host (GNU sort). timeout: o du da cópia dos assets pode
+  # demorar num disco cheio, justo quando este bloco roda
+  timeout 60 docker run --rm -v galaxie-sports_backups:/b:ro alpine:3 sh -c 'du -xsh /b/* /b/.[!.]* 2>/dev/null' |
+    sort -h | tail -8 | sed 's/^/   /'
+  echo
+  # tamanho em GB com uma casa (do ls -l em bytes), para ordenar por número; até 3 níveis (s3/<prefixo>/<arquivo>)
+  timeout 60 docker run --rm -v galaxie-sports_backups:/b:ro alpine:3 sh -c \
+    'find /b -maxdepth 3 -type f -size +524288000c -exec ls -l {} + 2>/dev/null' |
+    awk '{ printf "%.1fG %s %s %s %s\n", $5 / 1073741824, $6, $7, $8, $9 }' | sort -n | tail -12 | sed 's/^/   /'
 }
 
 backup_block() {

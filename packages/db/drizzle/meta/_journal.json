@@ -1359,6 +1359,13 @@
       "when": 1796487122440,
       "tag": "0277_game_auditoria_colecao",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1796492061626,
+      "tag": "0279_fan_saldo_opcional",
+      "breakpoints": true
     }
   ]
 }
