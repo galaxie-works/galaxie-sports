@@ -37,6 +37,8 @@ import {
   components,
   joinNamedGroups,
   planPhases,
+  AUXILIARY_TABLE_NAME,
+  renamedGroups,
   RESERVE_TABLE_NAME,
   UNNAMED_GROUP_PREFIX,
   type TableSet,
@@ -291,8 +293,15 @@ export async function recomputeSeasonStandings(
     includeCards: true,
     ...(stageIds ? { stageIds } : {}),
   });
+  // o mesmo grupo com dois nomes (o fornecedor passou a prefixar a liga: "Apertura" e "Primera Division:
+  // Apertura"): o nome mais velho sai do core, senão cada time fica em dois grupos e a tabela para (#1930). As
+  // tabelas auxiliares (ranking dos melhores terceiros, turnos) ficam no core, mas não definem grupo
+  const renamed = renamedGroups(tableRows);
+  if (renamed.length)
+    await db.delete(standing).where(and(eq(standing.seasonId, seasonId), inArray(standing.group, renamed)));
+  const liveRows = tableRows.filter((r) => !renamed.includes(r.group) && !AUXILIARY_TABLE_NAME.test(r.group));
   const groupsOfTeam = new Map<string, Set<string>>();
-  for (const r of tableRows) {
+  for (const r of liveRows) {
     const set = groupsOfTeam.get(r.participantId) ?? new Set<string>();
     set.add(r.group.startsWith(UNNAMED_GROUP_PREFIX) ? '' : r.group);
     groupsOfTeam.set(r.participantId, set);
@@ -342,13 +351,13 @@ export async function recomputeSeasonStandings(
   // mesmos times da regular, e tratá-la como sombra jogava os jogos dela na tabela da fase regular (revisão do
   // #855). Sem o nome de reserva, o time em dois grupos com nome continua em `no_groups` e a do fornecedor fica
   const computedNamed = new Set(
-    tableRows
+    liveRows
       .filter((r) => r.source === 'computed' && r.group !== '' && !r.group.startsWith(UNNAMED_GROUP_PREFIX))
       .map((r) => r.group),
   );
-  const inComputed = new Set(tableRows.filter((r) => computedNamed.has(r.group)).map((r) => r.participantId));
+  const inComputed = new Set(liveRows.filter((r) => computedNamed.has(r.group)).map((r) => r.participantId));
   const teamsOfGroup = new Map<string, string[]>();
-  for (const r of tableRows)
+  for (const r of liveRows)
     if (r.group !== '' && !computedNamed.has(r.group) && !r.group.startsWith(UNNAMED_GROUP_PREFIX))
       teamsOfGroup.set(r.group, [...(teamsOfGroup.get(r.group) ?? []), r.participantId]);
   const shadow = new Set(

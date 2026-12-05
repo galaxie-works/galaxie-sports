@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { MatchResult } from '@galaxie/rules';
 import {
   ANNUAL_GROUP,
+  AUXILIARY_TABLE_NAME,
+  renamedGroups,
+  sameGroupRenamed,
   components,
   FIRST_PHASE_GROUP,
   joinNamedGroups,
@@ -302,5 +305,66 @@ describe('temporada parcial no banco', () => {
     expect(isPartialSeason(35, 30)).toBe(false);
     expect(isPartialSeason(4, 1)).toBe(false); // começo de temporada
     expect(isPartialSeason(null, 1)).toBe(false);
+  });
+});
+
+describe('mesmo grupo com dois nomes (#1930)', () => {
+  it('reconhece os renomes vistos na produção', () => {
+    const same: [string, string][] = [
+      ['Apertura', 'Primera Division: Apertura'],
+      ['Clausura - Quadrangular', 'Primera B: Clausura - Quadrangular'],
+      ['first_phase', 'Liga Pro: Regular season'],
+      ['first_phase', 'K-League: Regular season'],
+      ['Meistriliiga', 'Meistriliiga: Regular season'],
+      ['Carioca 2', 'Carioca 2: Regular season'],
+      ['2. Lig Red Group', 'Lig B: Red Group'],
+      ['Damallsvenskan', 'Damallsvenskan Women'],
+    ];
+    for (const [a, b] of same) {
+      expect(sameGroupRenamed(a, b), `${a} × ${b}`).toBe(true);
+      expect(sameGroupRenamed(b, a), `${b} × ${a}`).toBe(true);
+    }
+  });
+
+  it('não junta grupos diferentes', () => {
+    const different: [string, string][] = [
+      ['Apertura', 'Clausura'],
+      ['Apertura: Group A', 'Clausura: Group A'],
+      ['ACFF', 'National Division 1'],
+      ['Apertura', 'Primera Division: Clausura'],
+      ['Group A', 'Group B'],
+      ['first_phase', 'Liga Pro: Championship Round'],
+      ['Apertura', 'Apertura'],
+    ];
+    for (const [a, b] of different) expect(sameGroupRenamed(a, b), `${a} × ${b}`).toBe(false);
+  });
+
+  it('sai o nome de linhas mais velhas; no empate, o prefixado', () => {
+    const at = (d: number) => new Date(Date.UTC(2026, 10, d));
+    expect(
+      renamedGroups([
+        { group: 'Apertura', updatedAt: at(1) },
+        { group: 'Primera Division: Apertura', updatedAt: at(20) },
+        { group: 'Clausura', updatedAt: at(20) },
+        { group: '', updatedAt: at(1) },
+      ]),
+    ).toEqual(['Apertura']);
+    expect(
+      renamedGroups([
+        { group: 'first_phase', updatedAt: at(5) },
+        { group: 'K-League: Regular season', updatedAt: at(5) },
+      ]),
+    ).toEqual(['K-League: Regular season']);
+  });
+
+  it('tabelas auxiliares não são grupo', () => {
+    for (const g of [
+      'Ranking of third-placed teams',
+      'Ranking of second-placed teams',
+      'Eerste Divisie: Period 2',
+    ])
+      expect(AUXILIARY_TABLE_NAME.test(g), g).toBe(true);
+    for (const g of ['Group A', 'Regular Season', 'Eerste Divisie: Regular season', 'Promedios'])
+      expect(AUXILIARY_TABLE_NAME.test(g), g).toBe(false);
   });
 });

@@ -259,3 +259,68 @@ export function components(teams: readonly string[], matches: readonly MatchResu
   }
   return out;
 }
+
+/**
+ * Tabela auxiliar do fornecedor que nunca é fase nem grupo: o ranking dos melhores segundos/terceiros (Copa
+ * do Mundo sub-17, eliminatórias do Euro sub-21) e os turnos ("Period 1"…"Period 4" da Eerste Divisie), que
+ * repetem os times da liga. Não define grupo no recálculo (#1930); a linha fica no core como veio.
+ */
+export const AUXILIARY_TABLE_NAME = /\branking of\b.*\bplaced\b|^(.*:\s*)?period \d+$/i;
+
+/** Primeira fase sem nome próprio, do fornecedor ou o reservado do recálculo. */
+const GENERIC_FIRST = /^(regular season|1st phase|first (phase|stage)|fase regular)$/;
+/** "Damallsvenskan Women" é a mesma tabela que "Damallsvenskan". */
+const GENDER_SUFFIX = / (women|woman|femenino|feminino|feminine|fem)$/;
+
+/** "Primera Division: Apertura" → { head: "primera division", tail: "apertura" }; sem prefixo, null. */
+function prefixed(group: string): { head: string; tail: string } | null {
+  const m = /^([^:]+):\s*(\S.*)$/.exec(group);
+  return m ? { head: norm(m[1]!), tail: norm(m[2]!) } : null;
+}
+
+/**
+ * O mesmo grupo com dois nomes: o fornecedor passou a prefixar o nome da liga ("Apertura" → "Primera
+ * Division: Apertura", "Regular season" → "Liga Pro: Regular season") ou o sufixo do naipe, e o nome velho
+ * ficou no core ao lado do novo. Só compara um nome com prefixo e um sem (dois prefixados com o mesmo final,
+ * como "Apertura: Group A" e "Clausura: Group A", são grupos diferentes).
+ */
+export function sameGroupRenamed(a: string, b: string): boolean {
+  if (a === b) return false;
+  const first = (g: string) => g === FIRST_PHASE_GROUP || GENERIC_FIRST.test(norm(g));
+  const pa = prefixed(a);
+  const pb = prefixed(b);
+  if (pa && pb) return false;
+  if (!pa && !pb) {
+    const x = norm(a).replace(GENDER_SUFFIX, '');
+    const y = norm(b).replace(GENDER_SUFFIX, '');
+    return x === y || (first(a) && first(b));
+  }
+  const p = (pa ?? pb)!;
+  const plain = pa ? b : a;
+  const name = norm(plain);
+  if (GENERIC_FIRST.test(p.tail)) return first(plain) || name === p.head;
+  return name === p.tail || name.endsWith(` ${p.tail}`);
+}
+
+/**
+ * Grupos com outro nome mais novo na mesma temporada (`sameGroupRenamed`): sai o de linhas mais antigas. Empate
+ * na data: fica o sem prefixo (o reservado do recálculo, `first_phase`, ou o nome antigo que a API já mostrava).
+ */
+export function renamedGroups(rows: readonly { group: string; updatedAt: Date }[]): string[] {
+  const freshness = new Map<string, number>();
+  for (const r of rows) {
+    if (r.group === '' || r.group.startsWith(UNNAMED_GROUP_PREFIX)) continue;
+    freshness.set(r.group, Math.max(freshness.get(r.group) ?? 0, r.updatedAt.getTime()));
+  }
+  const groups = [...freshness.keys()].sort();
+  const out = new Set<string>();
+  for (const a of groups)
+    for (const b of groups) {
+      if (a >= b || !sameGroupRenamed(a, b)) continue;
+      const fa = freshness.get(a)!;
+      const fb = freshness.get(b)!;
+      const older = fa !== fb ? (fa < fb ? a : b) : prefixed(a) ? a : b;
+      out.add(older);
+    }
+  return [...out].sort();
+}
