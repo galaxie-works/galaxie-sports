@@ -227,10 +227,19 @@ export async function recomputeSeasonStandings(
     }
     if (own.format === 'cup') return report('knockout');
     if (!own.teamGroups?.length) return report('no_rules', { detail: 'regulamento sem team_groups' });
-    return recomputeWinPct(db, seasonId, info.competitionId, own.teamGroups, report, options, {
-      points: own.standings.points,
-      order: own.standings.order === 'win_percentage' ? 'win_percentage' : 'points',
-    });
+    return recomputeWinPct(
+      db,
+      seasonId,
+      info.competitionId,
+      own.teamGroups,
+      report,
+      options,
+      {
+        points: own.standings.points,
+        order: own.standings.order === 'win_percentage' ? 'win_percentage' : 'points',
+      },
+      info.sport === 'nba',
+    );
   }
 
   let rules;
@@ -706,6 +715,11 @@ async function recomputeWinPct(
   options: RecomputeOptions,
   /** Pontos e ordem do regulamento (NBA, NHL, NFL); ausente, o beisebol (vitórias, aproveitamento). */
   scoring?: RecordScoring,
+  /**
+   * NBA: a ordem é a de `rankNbaStandings` (confronto direto entre os empatados, saldo, zonas de playoff e
+   * play-in), a mesma do recálculo que já roda depois da normalização; o `team_groups` só dá as conferências.
+   */
+  nbaRanking = false,
 ): Promise<SeasonStandingsReport> {
   const [provider] = await db
     .select({ at: sql<string | null>`max(${standing.updatedAt})` })
@@ -758,6 +772,10 @@ async function recomputeWinPct(
     const grouped = teamGroupTables(tables, names, teamGroups, scoring);
     if ('tables' in grouped) tables = grouped.tables;
     else groupsSkipped = grouped.reason;
+    if (nbaRanking && !groupsSkipped) {
+      const groupOf = new Map(tables.flatMap((t) => t.rows.map((r) => [r.teamId, t.group] as const)));
+      tables = rankNbaStandings(matches, groupOf);
+    }
   }
   // NBA, NHL e NFL não têm tabela única: com `team_groups` que não fecha, a tabela fica parada e a operação vê
   if (scoring && groupsSkipped)
