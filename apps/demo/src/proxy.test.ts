@@ -217,3 +217,36 @@ describe('rotas em português de antes do #630', () => {
     expect(res.headers.get('location')).toBe(`http://demo.test${to}`);
   });
 });
+
+describe('página do responsável no idioma do pedido (#1983)', () => {
+  afterEach(() => getSession.mockReset());
+  const open = (path: string, headers: Record<string, string> = {}) =>
+    proxy(new NextRequest(new URL(path, 'http://demo.test'), { headers }));
+
+  it('`?lang=` do e-mail vale mais que o navegador e o cookie, sem virar a preferência gravada', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await open('/guardian?lang=es', {
+      'accept-language': 'en-US',
+      cookie: 'galaxie-idioma=pt-BR',
+    });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es-AR/guardian?lang=es');
+    expect(res.headers.get('set-cookie') ?? '').not.toContain('galaxie-idioma');
+    const pt = await open('/guardian?lang=pt', { 'accept-language': 'en-US' });
+    expect(pt.headers.get('x-middleware-rewrite')).toBe('http://demo.test/pt-BR/guardian?lang=pt');
+  });
+
+  it('sem `lang` conhecido (ou `fr`, que a página troca sozinha) segue o navegador; fora da página, ignora', async () => {
+    getSession.mockResolvedValue(null);
+    for (const lang of ['fr', 'xx', ''])
+      expect(
+        (await open(`/guardian?lang=${lang}`, { 'accept-language': 'en-US' })).headers.get(
+          'x-middleware-rewrite',
+        ),
+        lang,
+      ).toBe(`http://demo.test/en/guardian?lang=${lang}`);
+    getSession.mockResolvedValue(admin);
+    expect(
+      (await open('/about?lang=es', { 'accept-language': 'en-US' })).headers.get('x-middleware-rewrite'),
+    ).toBe('http://demo.test/en/about?lang=es');
+  });
+});

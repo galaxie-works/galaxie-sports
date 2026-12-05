@@ -19,6 +19,11 @@ export function guardianLocale(locale: string): GuardianLocale {
   return 'en';
 }
 
+/** `?lang=` do link da página do responsável (#1983): o idioma do pedido, que vale mais que o do navegador. */
+export function guardianPageLang(locale: GuardianLocale): 'pt' | 'en' | 'es' | 'fr' {
+  return locale === 'pt-BR' ? 'pt' : locale === 'fr-CA' ? 'fr' : locale;
+}
+
 interface Texts {
   subject: (client: string) => string;
   intro: (client: string) => string;

@@ -62,7 +62,7 @@ type State =
   | { step: 'loading' }
   | { step: 'invalid' }
   | { step: 'form'; token: string; request: Request; returning: boolean }
-  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' };
+  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' | 'ended' };
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
@@ -184,9 +184,11 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
           if (request.locale?.toLowerCase().startsWith('fr')) setFrench(true);
           setState({ step: 'form', token, request, returning });
         } else {
-          // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
-          if (status === 404) store.clear();
-          setState({ step: 'invalid' });
+          // só o link que a API diz não existir (ou não valer mais) sai da aba; erro passageiro (429, 503) guarda
+          // para tentar de novo
+          if (status === 404 || status === 409) store.clear();
+          // 409: a autorização dada por este link acabou (#1983); a página diz isso, não "link inválido"
+          setState(status === 409 ? { step: 'done', decision: 'ended' } : { step: 'invalid' });
         }
       })
       .catch(() => setState({ step: 'invalid' }));
@@ -244,7 +246,13 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
     );
   if (state.step === 'done') {
     const done =
-      state.decision === 'granted' ? t.granted : state.decision === 'revoked' ? t.revoked : t.denied;
+      state.decision === 'granted'
+        ? t.granted
+        : state.decision === 'revoked'
+          ? t.revoked
+          : state.decision === 'ended'
+            ? t.ended
+            : t.denied;
     return (
       <section className="max-w-2xl py-12 sm:py-16" role="status">
         <h1 className="text-3xl font-semibold tracking-tight">{done.title}</h1>

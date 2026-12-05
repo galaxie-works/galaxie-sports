@@ -334,7 +334,12 @@ export interface GuardianPageData {
 export type ViewOutcome =
   | { ok: true; page: GuardianPageData }
   /** Link desconhecido, já usado ou vencido: a página não diz qual (o segredo não vira oráculo). */
-  | { ok: false; reason: 'invalid_link' };
+  | { ok: false; reason: 'invalid_link' }
+  /**
+   * Pedido autorizado cuja autorização deixou de valer (o adolescente ou o responsável revogou, o país mudou, o cliente
+   * mandou outra): quem tem o link é o responsável, que precisa saber que acabou, e não ler "link inválido" (#1983).
+   */
+  | { ok: false; reason: 'consent_ended' };
 
 async function pendingByToken(
   db: Database | Parameters<Parameters<Database['transaction']>[0]>[0],
@@ -371,7 +376,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
   if (row.status === 'granted') {
     // depois de autorizar, o link só serve para revogar, e só enquanto a autorização vale no Perfil
     const active = await activeConsentByToken(db, token);
-    if (!active) return { ok: false, reason: 'invalid_link' };
+    if (!active) return { ok: false, reason: 'consent_ended' };
     granted = {
       profileId: active.profileId,
       at: active.grantedAt,
