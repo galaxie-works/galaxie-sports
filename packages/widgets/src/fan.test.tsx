@@ -455,6 +455,10 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(await screen.findByText(/este site usa a Galaxie Sports/)).toBeTruthy();
       const go = screen.getByRole('button', { name: 'Verificar idade' }) as HTMLButtonElement;
       expect(go.disabled).toBe(true);
+      // consentimento com o nome de quem trata, sem o marcador cru
+      const consentText = screen.getByRole('checkbox').closest('label')!.textContent!;
+      expect(consentText).toContain('dados biométricos');
+      expect(consentText).not.toContain('{client}');
       fireEvent.click(screen.getByRole('checkbox'));
       expect(go.disabled).toBe(false);
       fireEvent.click(go);

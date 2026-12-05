@@ -58,7 +58,7 @@ const guardianFrCA: Dictionary['guardian'] = {
     noticeRights: 'Vos droits et la politique de confidentialité :',
     noticePrivacyLink: 'politique de confidentialité de {client}',
     consent:
-      'J’accepte que Didit, retenue par Galaxie Sports pour {client}, utilise mes données biométriques (égoportrait, preuve de vie et, au besoin, la comparaison avec ma pièce d’identité) seulement pour estimer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de mon pays et que je peux abandonner avant la fin.',
+      'J’accepte que {client}, par l’intermédiaire de Galaxie Sports et de Didit (qui fait la vérification), traite mes données biométriques (égoportrait, détection du vivant et, au besoin, la comparaison avec ma pièce d’identité) seulement pour confirmer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de ma province ou de mon pays, que je peux arrêter en tout temps avant la fin et, ensuite, demander à {client} de retirer mon consentement.',
     consentRequired: 'Cochez le consentement pour continuer.',
     button: 'Confirmer mon âge',
     opening: 'Ouverture…',

@@ -3009,7 +3009,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidade de {client}',
         clientFallback: 'este site',
         consent:
-          'Concordo que a Didit, contratada pela Galaxie Sports para {client}, use os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para estimar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país e que posso desistir antes de terminar.',
+          'Concordo que {client}, por meio da Galaxie Sports e da Didit (que faz a verificação), trate os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para confirmar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país, que posso desistir a qualquer momento antes de terminar e, depois, pedir a {client} que revogue a concordância.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -3890,7 +3890,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidad de {client}',
         clientFallback: 'este sitio',
         consent:
-          'Acepto que Didit, contratada por Galaxie Sports para {client}, use mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para estimar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país y que puedo desistir antes de terminar.',
+          'Acepto que {client}, a través de Galaxie Sports y de Didit (que hace la verificación), trate mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para confirmar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país, que puedo desistir en cualquier momento antes de terminar y, después, pedir a {client} que revoque la aceptación.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -4779,7 +4779,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: "{client}'s privacy policy",
         clientFallback: 'this site',
         consent:
-          'I agree that Didit, hired by Galaxie Sports for {client}, may use my biometric data (selfie, liveness check and, if needed, a match with my ID) only to estimate whether I am 18 or older. I know this data may be processed outside my country and that I can stop before finishing.',
+          'I agree that {client}, through Galaxie Sports and Didit (which runs the check), may process my biometric data (selfie, liveness check and, if needed, a match with my ID) only to confirm whether I am 18 or older. I know this data may be processed outside my country, that I can stop at any time before finishing and, afterwards, ask {client} to withdraw my consent.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -5658,7 +5658,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'politique de confidentialité de {client}',
         clientFallback: 'ce site',
         consent:
-          'J’accepte que Didit, retenue par Galaxie Sports pour {client}, utilise mes données biométriques (égoportrait, preuve de vie et, au besoin, la comparaison avec ma pièce d’identité) seulement pour estimer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de mon pays et que je peux abandonner avant la fin.',
+          'J’accepte que {client}, par l’intermédiaire de Galaxie Sports et de Didit (qui fait la vérification), traite mes données biométriques (égoportrait, détection du vivant et, au besoin, la comparaison avec ma pièce d’identité) seulement pour confirmer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de ma province ou de mon pays, que je peux arrêter en tout temps avant la fin et, ensuite, demander à {client} de retirer mon consentement.',
         start: 'Vérifier mon âge',
         starting: 'Ouverture de la vérification…',
         pending: 'Vérification en cours. Cela prend quelques secondes.',

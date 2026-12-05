@@ -813,7 +813,16 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       </ul>
       {methods.includes('face') && (
         <>
-          <label>
+          {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+          <label
+            data-gs-age-check-consent=""
+            style={{
+              display: 'block',
+              border: '1px solid currentColor',
+              borderRadius: 6,
+              padding: '8px 10px',
+            }}
+          >
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
             {fillText(t.consent, { client: clientName })}
           </label>

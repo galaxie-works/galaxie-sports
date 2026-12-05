@@ -439,7 +439,8 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
             ) : (
               <>
                 {state.returning ? <p role="status">{t.verify.failed}</p> : null}
-                <div className="flex items-start gap-3">
+                {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+                <div className="flex items-start gap-3 rounded-md border p-3">
                   <Checkbox
                     id={`${id}-biometric`}
                     checked={biometric}

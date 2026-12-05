@@ -1187,7 +1187,7 @@ const guardianRequest = {
   created_at: '2026-12-01T13:00:00.000Z',
 };
 const guardianRevoked = { data: { revoked: true as const, revoked_at: '2026-12-03T09:12:00.000Z' } };
-const GUARDIAN_TEXT = '2026-12-rascunho-1';
+const GUARDIAN_TEXT = '2026-12-rascunho-4';
 const ageCheck = {
   verification_id: '01a17910-0000-7000-8000-000000000001',
   status: 'pending' as const,
