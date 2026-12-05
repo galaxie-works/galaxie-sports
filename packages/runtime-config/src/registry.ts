@@ -927,7 +927,8 @@ export const SETTINGS: readonly SettingDef[] = [
       api: 'restart',
     },
   ),
-  panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhook, 'restart'),
+  // #1706: aceita o novo e o antigo separados por vírgula na troca, como o da assinatura
+  panelSecret('STRIPE_WEBHOOK_SECRET', 'cosmos', ['api'], SECRET_FORMATS.stripeWebhookList, 'restart'),
   // F4 #1638: segredo do endpoint da assinatura (POST /webhooks/stripe), separado do da Cosmos; na troca, o novo e o
   // antigo separados por vírgula
   panelSecret(
@@ -948,6 +949,8 @@ export const SETTINGS: readonly SettingDef[] = [
   // faltando qualquer uma, a abertura e o webhook respondem 503 e nada é aberto no provedor
   panelSecret('DIDIT_API_KEY', 'engage', ['api'], SECRET_FORMATS.token, 'restart'),
   panelSecret('DIDIT_WORKFLOW_ID', 'engage', ['api'], SECRET_FORMATS.uuid, 'restart'),
+  // workflow só de documento, sem biometria facial (#1842): opcional; sem ele, só o caminho do rosto
+  panelSecret('DIDIT_DOCUMENT_WORKFLOW_ID', 'engage', ['api'], SECRET_FORMATS.uuid, 'restart'),
   panelSecret('DIDIT_WEBHOOK_SECRET', 'engage', ['api'], SECRET_FORMATS.tokenList, 'restart'),
 
   // ── Cosmos AI (#989) ──────────────────────────────────────────────────────────────────────────

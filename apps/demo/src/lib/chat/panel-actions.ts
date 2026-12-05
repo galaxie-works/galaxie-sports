@@ -6,6 +6,7 @@
  * saem da sessão, nunca do navegador; cada ação confere o cargo (#1019) na sala (o id do jogo) e entra na auditoria
  * da base (#953) com os relógios da ficha do país (D5).
  */
+import { notifyChatVisibility } from '@galaxie/db/chat-visibility';
 import { applySanction, recordModerationDecision, type ModerationActor } from '@galaxie/db/moderation-queue';
 import { SANCTION_SCOPE, checkSanction, retentionDeadlines, sanctionAction } from '@galaxie/engage';
 import { sql } from 'drizzle-orm';
@@ -114,7 +115,9 @@ export const setMessageHiddenAction = withStaffAudit(
         ? await tx.execute(sql`
           update chat.message
              set visibility = 'hidden',
-                 flags = case when visibility = 'shadow' then array_append(flags, 'was_shadow') else flags end
+                 -- tirada pela equipe: aprovar ou desfazer na fila não devolve (#1810)
+                 flags = case when visibility = 'shadow' then array_append(array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden'), 'was_shadow')
+                              else array_remove(array_remove(flags, 'cosmos_hidden'), 'report_hidden') end
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility <> 'hidden'
           returning id`)
@@ -122,7 +125,11 @@ export const setMessageHiddenAction = withStaffAudit(
           update chat.message
              set visibility = case when 'was_shadow' = any(flags) then 'shadow' else 'public' end,
                  -- devolvida pela equipe: a decisão atrasada da Cosmos (#981) não esconde de novo
-                 flags = array_append(array_remove(array_remove(flags, 'was_shadow'), 'restored'), 'restored')
+                 flags = array_append(
+                   array_remove(
+                     array_remove(array_remove(array_remove(flags, 'was_shadow'), 'cosmos_hidden'), 'report_hidden'),
+                     'restored'),
+                   'restored')
            where tenant_id = ${ctx.tenant.id} and room_id = ${roomId} and id = ${input.messageId}
              and visibility = 'hidden'
              -- guarda legal (#1289): denunciada às autoridades não volta ao ar
@@ -134,6 +141,14 @@ export const setMessageHiddenAction = withStaffAudit(
         await tx.execute(sql`
         update chat.room set pinned_message_id = null, pinned_by = null, pinned_at = null, updated_at = now()
          where tenant_id = ${ctx.tenant.id} and id = ${roomId} and pinned_message_id = ${input.messageId}`);
+      // a sala aberta fica sabendo no commit (#1705): tirada sai da tela, devolvida ao ar entra no próximo lote
+      await notifyChatVisibility(tx, {
+        tenantId: ctx.tenant.id,
+        roomId,
+        fixtureId,
+        messageId: input.messageId,
+        hidden: input.hidden,
+      });
       await recordModerationDecision(tx as unknown as typeof db, {
         tenantId: ctx.tenant.id,
         actor,
@@ -436,6 +451,8 @@ export const saveChatSettingsAction = withStaffAudit(
     floodBlockSeconds: number | null;
     /** Enquetes automáticas do jogo nas salas (#947); ausente não muda, null volta ao padrão (ligadas). */
     autoPolls?: boolean | null;
+    /** Cosmos como anfitriã das salas (#1828); ausente não muda, null volta ao padrão (desligada). */
+    cosmosHost?: boolean | null;
     /** Perfis oficiais liberados (`@clube`); ausente não muda a lista. */
     allowedHandles?: string[];
   }): Promise<ChatActionResult> {
@@ -461,7 +478,8 @@ export const saveChatSettingsAction = withStaffAudit(
       !okKinds ||
       !within(input.floodMaxPerMinute, 3, 60) ||
       !within(input.floodBlockSeconds, 30, 1800) ||
-      (input.autoPolls !== undefined && input.autoPolls !== null && typeof input.autoPolls !== 'boolean')
+      (input.autoPolls !== undefined && input.autoPolls !== null && typeof input.autoPolls !== 'boolean') ||
+      (input.cosmosHost !== undefined && input.cosmosHost !== null && typeof input.cosmosHost !== 'boolean')
     )
       return { ok: false, error: T.invalid };
     if (
@@ -479,14 +497,15 @@ export const saveChatSettingsAction = withStaffAudit(
     await pool.query(
       `insert into chat.tenant_config
        (tenant_id, open_before_minutes, close_after_minutes, slow_mode_seconds, strictness, event_kinds,
-        flood_max_per_minute, flood_block_seconds, updated_by, auto_polls)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        flood_max_per_minute, flood_block_seconds, updated_by, auto_polls, cosmos_host)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $12)
      on conflict (tenant_id) do update set
        open_before_minutes = excluded.open_before_minutes, close_after_minutes = excluded.close_after_minutes,
        slow_mode_seconds = excluded.slow_mode_seconds, strictness = excluded.strictness,
        event_kinds = excluded.event_kinds, flood_max_per_minute = excluded.flood_max_per_minute,
        flood_block_seconds = excluded.flood_block_seconds, updated_by = excluded.updated_by, updated_at = now(),
-       auto_polls = case when $11 then excluded.auto_polls else chat.tenant_config.auto_polls end`,
+       auto_polls = case when $11 then excluded.auto_polls else chat.tenant_config.auto_polls end,
+       cosmos_host = case when $13 then excluded.cosmos_host else chat.tenant_config.cosmos_host end`,
       [
         ctx.tenant.id,
         input.openBeforeMinutes,
@@ -499,6 +518,8 @@ export const saveChatSettingsAction = withStaffAudit(
         by,
         input.autoPolls ?? null,
         input.autoPolls !== undefined,
+        input.cosmosHost ?? null,
+        input.cosmosHost !== undefined,
       ],
     );
     if (handles && !(await saveTenantHandles(ctx.tenant.id, handles, by)))

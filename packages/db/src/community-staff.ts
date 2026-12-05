@@ -4,9 +4,14 @@
  * auditoria vai para `api.tenant_member_event` na mesma transação. Quem pode promover é decidido antes, pelo `can()`
  * de `@galaxie/engage` (`members.manage`).
  */
-import { and, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { tenantMember, tenantMemberEvent, type TenantMemberScope } from './schema/api.js';
+import {
+  tenantMember,
+  tenantMemberEvent,
+  tenantRolePermission,
+  type TenantMemberScope,
+} from './schema/api.js';
 import { communityMembership } from './schema/community.js';
 import { fanProfile } from './schema/fan.js';
 
@@ -181,4 +186,42 @@ async function nicknameOf(
     .where(and(eq(fanProfile.tenantId, tenantId), eq(fanProfile.id, profileId)))
     .limit(1);
   return p?.nickname ?? null;
+}
+
+/**
+ * O cargo do torcedor no tenant, para moderar pelo widget (#951): o Voluntário (ou outro cargo dado a um Perfil),
+ * com o escopo e as permissões que o Dono mudou da matriz (`api.tenant_role_permission`, só as linhas do cargo).
+ * Sem cargo aceito, `null`. A decisão (`check` de `@galaxie/engage`) fica com quem chama.
+ */
+export async function fanStaffRole(
+  db: Database,
+  input: { tenantId: string; profileId: string },
+): Promise<{
+  role: string;
+  scope: TenantMemberScope | null;
+  permissions: { role: string; action: string; allowed: boolean }[];
+} | null> {
+  const [member] = await db
+    .select({ role: tenantMember.role, scope: tenantMember.scope })
+    .from(tenantMember)
+    .where(
+      and(
+        eq(tenantMember.tenantId, input.tenantId),
+        eq(tenantMember.profileId, input.profileId),
+        isNotNull(tenantMember.acceptedAt),
+      ),
+    )
+    .limit(1);
+  if (!member) return null;
+  const permissions = await db
+    .select({
+      role: tenantRolePermission.role,
+      action: tenantRolePermission.action,
+      allowed: tenantRolePermission.allowed,
+    })
+    .from(tenantRolePermission)
+    .where(
+      and(eq(tenantRolePermission.tenantId, input.tenantId), eq(tenantRolePermission.role, member.role)),
+    );
+  return { role: member.role, scope: member.scope ?? null, permissions };
 }

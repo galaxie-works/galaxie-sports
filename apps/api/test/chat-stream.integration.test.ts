@@ -19,6 +19,9 @@ import {
   runMigrations,
   saveChatRoomStats,
   sport,
+  notifyChatVisibility,
+  postRoomHighlight,
+  removeRoomHighlight,
   type Database,
 } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -356,10 +359,16 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
         (r) => `${r.tenantId}:${r.eventId}`,
       );
     expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
+    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner
+    const [last] = await db.execute<{ at: string }>(sql`
+      select max(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
+       where r.tenant_id = ${tenantId} and r.event_id = ${fixture}`);
+    const playedAt = new Date(last!.at);
     await db.insert(chatGameMessage).values([
       {
         eventId: fixture,
         sourceKey: 'incident:gol',
+        createdAt: playedAt,
         kind: 'goal',
         data: {
           minute: 23,
@@ -373,6 +382,7 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
       {
         eventId: fixture,
         sourceKey: 'incident:anulado',
+        createdAt: playedAt,
         kind: 'goal',
         data: {
           minute: 24,
@@ -617,5 +627,180 @@ describe('Chat ao vivo: enquete na sala (#984)', () => {
     await reader.waitFor((m) => m.event === 'ready');
     expect(JSON.parse(reader.messages.find((m) => m.event === 'chat.polls')!.data).polls[0].open).toBe(true);
     await reader.waitFor(() => polls(reader).some((p) => !p.open), 5_000);
+  });
+});
+
+describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () => {
+  it('tirada sai da tela nas duas instâncias; devolvida entra uma vez só no lote, marcada', async () => {
+    const key = await tenantKey('liberada');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    await onA.waitFor((m) => m.event === 'ready');
+    await onB.waitFor((m) => m.event === 'ready');
+    expect((await send(baseA, token, fixture, 'volta já')).status).toBe(201);
+    await onB.waitFor((m) => m.event === 'chat.batch', 3_000);
+    const [row] = await db.execute<{ id: string; room_id: string }>(
+      sql`select id, room_id from chat.message where tenant_id = ${tenantId} and body = 'volta já'`,
+    );
+    // o painel (fora da API): muda e avisa na mesma transação
+    const panel = (hidden: boolean) =>
+      db.transaction(async (tx) => {
+        await tx.execute(
+          sql`update chat.message set visibility = ${hidden ? 'hidden' : 'public'} where id = ${row!.id}`,
+        );
+        await notifyChatVisibility(tx, {
+          tenantId,
+          roomId: row!.room_id,
+          fixtureId: fixture,
+          messageId: row!.id,
+          hidden,
+        });
+      });
+
+    await panel(true);
+    for (const c of [onA, onB]) {
+      const removed = await c.waitFor((m) => m.event === 'chat.removed', 3_000);
+      expect(JSON.parse(removed.data)).toEqual({ ids: [row!.id] });
+    }
+
+    await panel(false);
+    const released = (c: SseClient) =>
+      batches(c)
+        .flatMap((b) => b.messages as Array<{ id?: string; body: string; released?: boolean }>)
+        .filter((m) => m.released);
+    for (const c of [onA, onB]) await c.waitFor(() => released(c).length > 0, 4_000);
+    // as duas instâncias ouviram o aviso; só uma pôs na fila
+    await new Promise((r) => setTimeout(r, 1_500));
+    for (const c of [onA, onB]) {
+      expect(released(c)).toEqual([
+        expect.objectContaining({ id: row!.id, body: 'volta já', released: true }),
+      ]);
+      expect(c.messages.filter((m) => m.event === 'chat.removed')).toHaveLength(1);
+    }
+
+    // devolvida e tirada de novo logo em seguida (antes do lote): a devolução não sai
+    await panel(false);
+    await panel(true);
+    for (const c of [onA, onB])
+      await c.waitFor(() => c.messages.filter((m) => m.event === 'chat.removed').length === 2, 3_000);
+    await new Promise((r) => setTimeout(r, 2_000));
+    for (const c of [onA, onB]) expect(released(c)).toHaveLength(1);
+  });
+});
+
+describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
+  type Highlight = { id: string; body: string; host_label: string; minute: number | null };
+  const lists = (c: SseClient) =>
+    c.messages
+      .filter((m) => m.event === 'chat.highlights')
+      .map((m) => JSON.parse(m.data) as { highlights: Highlight[]; snapshot?: true });
+
+  it('publicado e tirado do ar no painel chegam às duas instâncias, só no cliente dele, e vão no GET', async () => {
+    const key = await tenantKey('anfitriao-a');
+    const other = await tenantKey('anfitriao-b');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    for (const c of [onA, onB, outside]) await c.waitFor((m) => m.event === 'ready');
+    expect(lists(onA)).toEqual([{ highlights: [], snapshot: true }]);
+
+    // o painel (fora da API): grava e avisa na mesma transação
+    const posted = await db.transaction((tx) =>
+      postRoomHighlight(tx as unknown as Database, {
+        tenantId,
+        eventId: fixture,
+        body: 'Gol! Quem foi o melhor em campo?',
+        hostLabel: 'Clube',
+        minute: 63,
+        by: 'tenant:u1',
+      }),
+    );
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 2, 3_000);
+      expect(lists(c)[1]).toEqual({
+        highlights: [
+          expect.objectContaining({
+            id: posted.id,
+            body: 'Gol! Quem foi o melhor em campo?',
+            host_label: 'Clube',
+            minute: 63,
+          }),
+        ],
+      });
+    }
+
+    // sem esperar o retrato curto vencer: o aviso já trocou o retrato da sala
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([
+      expect.objectContaining({ id: posted.id, host_label: 'Clube' }),
+    ]);
+
+    await removeRoomHighlight(db, { tenantId, eventId: fixture, highlightId: posted.id, by: 'tenant:u1' });
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 3, 3_000);
+      expect(lists(c)[2]).toEqual({ highlights: [] });
+    }
+    // quem entra logo depois abre sem ele (o retrato de antes da remoção saiu com o aviso); o outro cliente nunca
+    // recebeu nada além da lista vazia da abertura
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);
+    expect(lists(outside)).toEqual([{ highlights: [], snapshot: true }]);
+  });
+
+  it('antes da abertura o stream não manda destaque; quando a sala abre, manda', async () => {
+    const key = await tenantKey('anfitriao-c');
+    const tenantId = tenantIds.get(key)!;
+    const now = Date.now();
+    const [row] = await db
+      .insert(event)
+      .values({
+        sport: 'football',
+        startsAt: new Date(now + 6 * 3_600_000),
+        endsAtExpected: new Date(now + 8 * 3_600_000),
+        status: 'scheduled',
+      })
+      .returning({ id: event.id });
+    const fixture = row!.id;
+    const post = (body: string) =>
+      db.transaction((tx) =>
+        postRoomHighlight(tx as unknown as Database, {
+          tenantId,
+          eventId: fixture,
+          body,
+          hostLabel: 'Clube',
+          minute: null,
+          by: 'tenant:u1',
+        }),
+      );
+    const early = await post('Daqui a pouco começa');
+    const c = await stream(baseA, key, fixture);
+    await c.waitFor((m) => m.event === 'ready');
+    await new Promise((r) => setTimeout(r, 800));
+    expect(lists(c)).toEqual([]);
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([]);
+
+    // a sala abre: a próxima mudança chega com a lista inteira
+    await db
+      .update(event)
+      .set({ startsAt: new Date(now - 60_000), status: 'live' })
+      .where(sql`${event.id} = ${fixture}`);
+    const later = await post('Começou!');
+    await c.waitFor(() => lists(c).length === 1, 3_000);
+    expect(lists(c)[0]!.highlights.map((h) => h.id)).toEqual([later.id, early.id]);
   });
 });

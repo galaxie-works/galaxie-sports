@@ -177,6 +177,38 @@ export default defineMessages(
         endsAt: 'Cancelada: termina em {date}',
         galaxie: 'A organização da Galaxie não assina planos.',
         alreadySubscribed: 'A organização já tem assinatura. Use Gerenciar cobrança.',
+        change: {
+          title: 'Trocar plano ou faixa',
+          hint: 'Subir vale na hora, com a diferença proporcional cobrada no cartão. Descer vale no fim do ciclo pago.',
+          scheduled:
+            'Troca agendada para {date}: {plan}, faixa {tier}, {cycle}. Para desfazer, escolha o que está assinado hoje e confirme.',
+          effectiveAt: 'Vale a partir de {date}. Até lá, segue o plano atual, sem cobrança extra.',
+          undo: 'Desfaz a troca agendada. Nada é cobrado.',
+          doneScheduled: 'Troca agendada para {date}.',
+          doneCanceled: 'Troca agendada desfeita.',
+          plan: 'Plano',
+          capacity: 'Faixa de capacidade',
+          interval: 'Ciclo',
+          tier: '{tier} · até {views} visualizações/mês',
+          preview: 'Ver valores',
+          newTotal: 'Novo valor: {price}',
+          dueNow: 'Cobrado agora (proporcional ao que falta do ciclo): {price}',
+          creditNow: 'Crédito na próxima fatura: {price}',
+          capacityWarning:
+            'Acima da faixa, o excedente é cobrado por mil visualizações. O widget nunca é desligado.',
+          confirm: 'Confirmar troca',
+          done: 'Troca feita. Os novos direitos aparecem em alguns segundos.',
+          errors: {
+            no_subscription: 'A organização não tem assinatura ativa.',
+            other_brand: 'A assinatura da organização é de outra marca. Fale com o time da Galaxie.',
+            unchanged: 'A assinatura já está nesse plano, faixa e ciclo.',
+            not_paying: 'Regularize o pagamento em Gerenciar cobrança antes de trocar.',
+            payment_failed:
+              'O cartão recusou a cobrança. Nada mudou: atualize o cartão em Gerenciar cobrança.',
+            coverage_pending:
+              'Um pacote de cobertura sai no fim do ciclo. Troque de plano depois que ele sair.',
+          },
+        },
         status: {
           incomplete: 'Aguardando pagamento',
           incomplete_expired: 'Pagamento não concluído',
@@ -186,6 +218,51 @@ export default defineMessages(
           canceled: 'Cancelada',
           unpaid: 'Não paga',
           paused: 'Pausada',
+        },
+      },
+      coverage: {
+        title: 'Cobertura de dados',
+        description:
+          'De onde vêm os dados que a marca recebe: o país da liga e os pacotes por região ou esporte, somados ao plano.',
+        all: 'O plano da marca cobre todas as competições.',
+        countriesTitle: 'Países de liga',
+        countriesHint:
+          'O plano inclui {included}; a marca escolhe até {allowed}. Trocar um país vale uma vez por ciclo.',
+        notDefined: 'A marca ainda não escolheu o país: até lá, a API entrega todas as competições.',
+        save: 'Salvar países',
+        saved: 'Países salvos. A API passa a filtrar em até um minuto.',
+        packagesTitle: 'Pacotes',
+        add: 'Comprar',
+        remove: 'Tirar no fim do ciclo',
+        subscribed: 'Na assinatura',
+        addCountry: 'Comprar mais um país',
+        removeCountry: 'Tirar um país no fim do ciclo',
+        noPrice: 'Sem preço cadastrado',
+        needsSubscription: 'Assine o plano para comprar pacotes.',
+        confirmBuy: 'Comprar {name}? A cobrança proporcional do ciclo sai agora no cartão da assinatura.',
+        added:
+          'Pacote comprado. A cobrança proporcional sai agora e a cobertura muda quando o Stripe confirmar.',
+        removed: 'O pacote sai em {date}, no fim do ciclo.',
+        pendingPayment:
+          'O pagamento do pacote não passou e ele não entrou. Confira o cartão da assinatura e tente de novo.',
+        errors: {
+          no_country_package: 'O catálogo não tem pacote de país.',
+          too_many: 'Mais países do que o plano e os pacotes cobrem.',
+          invalid_code: 'Código de país inválido.',
+          one_swap_per_cycle: 'O país da cobertura troca uma vez por ciclo.',
+          not_purchasable: 'Este pacote não está à venda no seu plano.',
+          already_subscribed: 'Este pacote já está na assinatura.',
+          not_subscribed: 'Este pacote não está na assinatura.',
+          change_pending: 'Já há uma mudança de cobertura marcada para o fim do ciclo.',
+          one_change_per_cycle: 'A cobertura muda uma vez por ciclo.',
+          no_subscription: 'A organização não tem assinatura ativa.',
+          no_price: 'Sem preço cadastrado para este pacote. Fale com o time da Galaxie.',
+          choose_country_first:
+            'Escolha o país da cobertura antes de comprar pacotes: até lá a marca vê todas as competições.',
+          empty: 'Escolha ao menos um país para ligar a cobertura.',
+          other_brand: 'A assinatura da organização é de outra marca. Fale com o time da Galaxie.',
+          payment_pending:
+            'Há uma compra de pacote esperando o pagamento. Confira o cartão em Gerenciar cobrança.',
         },
       },
     },
@@ -275,6 +352,8 @@ export default defineMessages(
           'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
         peakOverflow:
           'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
+        ageVerificationUnavailable:
+          'Indisponível para torcedores de {countries}: lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -347,6 +426,15 @@ export default defineMessages(
         'Idioma das respostas de todas as chaves deste tenant quando o pedido não diz o idioma (?locale ou Accept-Language). A chave pode ter o próprio idioma, que vale antes deste.',
       tenantLanguageApi: 'Padrão da API (português)',
       tenantLanguageSaved: 'Idioma padrão salvo. Vale para as respostas novas em até 1 minuto.',
+      privacyTitle: 'Política de privacidade',
+      privacyDescription:
+        'Endereço (https) da sua política de privacidade. Aparece no aviso da verificação de idade e na página do responsável.',
+      privacyLabel: 'URL da política de privacidade',
+      privacyPlaceholder: 'https://',
+      privacyMissing:
+        'Sem a URL, o aviso da verificação de idade sai sem o item "seus direitos e a política de privacidade". Preencha antes de ligar a verificação.',
+      privacySave: 'Salvar',
+      privacySaved: 'Política de privacidade salva.',
       keyLanguageLabel: 'Idioma da chave {name}',
       keyLanguageSaved: 'Idioma da chave salvo. Vale para as respostas novas em até 1 minuto.',
     },
@@ -437,6 +525,7 @@ export default defineMessages(
           busy: 'Já há uma leitura sua em andamento. Espere ela terminar.',
           rate_limited: 'Muitas leituras de brandbook por agora. Tente de novo mais tarde.',
           tenant_limit: 'O limite de leituras de brandbook de hoje foi atingido. Tente amanhã.',
+          account_state: 'Enquanto a conta está neste estado, a Cosmos AI fica fechada.',
           too_many_pages: 'O PDF passa de 100 páginas. Envie só as páginas de cores, fontes e componentes.',
           encrypted: 'O PDF está protegido por senha. Envie uma versão sem senha.',
           generic: 'Não deu para criar o tema agora.',
@@ -586,6 +675,10 @@ export default defineMessages(
           },
           showReferee: { label: 'Árbitro', hint: 'Quem apita o jogo.' },
           showPenalties: { label: 'Pênaltis', hint: 'O placar da disputa de pênaltis ao lado do resultado.' },
+          showChannels: {
+            label: 'Onde assistir',
+            hint: 'Os canais do jogo no país do widget. Precisa do módulo Onde Assistir no plano.',
+          },
         },
         linkTitle: 'Link para o seu site',
         link: 'Página do jogo',
@@ -1018,6 +1111,7 @@ export default defineMessages(
           'moderation.appeal.second': 'Julgar a segunda apelação',
           'moderation.ban': 'Banir de tudo do cliente',
           'moderation.word_list.manage': 'Cuidar da lista de palavras',
+          'chat.host': 'Conduzir a Sala do Jogo como anfitrião (destaques e enquetes)',
           'cosmos.view': 'Ver a Cosmos AI (saldo, uso e extrato)',
           'cosmos.manage': 'Gerenciar a Cosmos AI (comprar créditos, recarga automática, ligar e desligar)',
           'cosmos.assistant.ask': 'Perguntar ao assistente da Cosmos',
@@ -1143,6 +1237,7 @@ export default defineMessages(
       keyLimit: 'O tenant já tem {max} chaves publicáveis ativas. Revogue as que não usa.',
       keyNotFound: 'Chave não encontrada ou já revogada.',
       language: 'Idioma inválido.',
+      privacyUrl: 'Informe um endereço https válido.',
       widgetNotFound: 'Widget não encontrado.',
       generic: 'Não deu certo. Tente de novo.',
       brandThemes: {
@@ -1342,6 +1437,39 @@ export default defineMessages(
           endsAt: 'Cancelled: ends on {date}',
           galaxie: 'The Galaxie organization does not subscribe to plans.',
           alreadySubscribed: 'The organization already has a subscription. Use Manage billing.',
+          change: {
+            title: 'Change plan or tier',
+            hint: 'Upgrades apply right away, with the prorated difference charged to the card. Downgrades apply at the end of the paid cycle.',
+            scheduled:
+              'Change scheduled for {date}: {plan}, tier {tier}, {cycle}. To undo it, pick what you have today and confirm.',
+            effectiveAt: 'Applies from {date}. Until then, the current plan stays, with no extra charge.',
+            undo: 'Undoes the scheduled change. Nothing is charged.',
+            doneScheduled: 'Change scheduled for {date}.',
+            doneCanceled: 'Scheduled change undone.',
+            plan: 'Plan',
+            capacity: 'Capacity tier',
+            interval: 'Cycle',
+            tier: '{tier} · up to {views} views/month',
+            preview: 'See prices',
+            newTotal: 'New price: {price}',
+            dueNow: 'Charged now (prorated for the rest of the cycle): {price}',
+            creditNow: 'Credit on the next invoice: {price}',
+            capacityWarning:
+              'Above the tier, overage is billed per thousand views. The widget is never turned off.',
+            confirm: 'Confirm change',
+            done: 'Change done. The new entitlements show up in a few seconds.',
+            errors: {
+              no_subscription: 'The organization has no active subscription.',
+              other_brand:
+                "The organization's subscription belongs to another brand. Talk to the Galaxie team.",
+              unchanged: 'The subscription is already on this plan, tier and cycle.',
+              not_paying: 'Settle the payment in Manage billing before changing.',
+              coverage_pending:
+                'A coverage package leaves at the end of the cycle. Change plans after it leaves.',
+              payment_failed:
+                'The card declined the charge. Nothing changed: update the card in Manage billing.',
+            },
+          },
           status: {
             incomplete: 'Awaiting payment',
             incomplete_expired: 'Payment not completed',
@@ -1351,6 +1479,52 @@ export default defineMessages(
             canceled: 'Cancelled',
             unpaid: 'Unpaid',
             paused: 'Paused',
+          },
+        },
+        coverage: {
+          title: 'Data coverage',
+          description:
+            'Where the data your brand gets comes from: the league country and the region or sport packages added to the plan.',
+          all: "Your brand's plan covers every competition.",
+          countriesTitle: 'League countries',
+          countriesHint:
+            'The plan includes {included}; your brand picks up to {allowed}. Swapping a country is allowed once per cycle.',
+          notDefined:
+            'Your brand has not picked its country yet: until then, the API delivers every competition.',
+          save: 'Save countries',
+          saved: 'Countries saved. The API starts filtering within a minute.',
+          packagesTitle: 'Packages',
+          add: 'Buy',
+          remove: 'Remove at end of cycle',
+          subscribed: 'In subscription',
+          addCountry: 'Buy one more country',
+          removeCountry: 'Remove one country at end of cycle',
+          noPrice: 'No price set',
+          needsSubscription: 'Subscribe to the plan to buy packages.',
+          confirmBuy: 'Buy {name}? The prorated charge for this cycle goes to the subscription card now.',
+          added:
+            'Package bought. The prorated charge goes out now and coverage changes once Stripe confirms.',
+          removed: 'The package leaves on {date}, at the end of the cycle.',
+          pendingPayment:
+            "The package payment didn't go through, so it wasn't added. Check the subscription card and try again.",
+          errors: {
+            no_country_package: 'The catalog has no country package.',
+            too_many: 'More countries than the plan and packages cover.',
+            invalid_code: 'Invalid country code.',
+            one_swap_per_cycle: 'The coverage country can be swapped once per cycle.',
+            not_purchasable: 'This package is not for sale on your plan.',
+            already_subscribed: 'This package is already in the subscription.',
+            not_subscribed: 'This package is not in the subscription.',
+            change_pending: 'A coverage change is already scheduled for the end of the cycle.',
+            one_change_per_cycle: 'Coverage changes once per cycle.',
+            no_subscription: 'The organization has no active subscription.',
+            no_price: 'No price set for this package. Contact the Galaxie team.',
+            choose_country_first:
+              'Pick the coverage country before buying packages: until then your brand sees every competition.',
+            empty: 'Pick at least one country to turn coverage on.',
+            other_brand:
+              "The organization's subscription belongs to another brand. Contact the Galaxie team.",
+            payment_pending: 'A package purchase is waiting for payment. Check the card in Manage billing.',
           },
         },
       },
@@ -1442,6 +1616,8 @@ export default defineMessages(
             'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
           peakOverflow:
             'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
+          ageVerificationUnavailable:
+            'Unavailable for fans from {countries}: there, check age in your own system and send the result in the token (ageAssurance).',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -1515,6 +1691,15 @@ export default defineMessages(
           "Response language for all of this tenant's keys when the request does not state one (?locale or Accept-Language). A key can have its own language, which takes precedence.",
         tenantLanguageApi: 'API default (Portuguese)',
         tenantLanguageSaved: 'Default language saved. It applies to new responses within 1 minute.',
+        privacyTitle: 'Privacy policy',
+        privacyDescription:
+          'Address (https) of your privacy policy. It appears in the age verification notice and on the parent or guardian page.',
+        privacyLabel: 'Privacy policy URL',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Without the URL, the age verification notice goes out without the "your rights and the privacy policy" item. Fill it in before turning verification on.',
+        privacySave: 'Save',
+        privacySaved: 'Privacy policy saved.',
         keyLanguageLabel: 'Language of key {name}',
         keyLanguageSaved: 'Key language saved. It applies to new responses within 1 minute.',
       },
@@ -1605,6 +1790,7 @@ export default defineMessages(
             busy: 'One of your readings is already running. Wait for it to finish.',
             rate_limited: 'Too many brandbook readings right now. Try again later.',
             tenant_limit: "Today's brandbook reading limit was reached. Try again tomorrow.",
+            account_state: 'While the account is in this state, Cosmos AI is closed.',
             too_many_pages: 'The PDF has more than 100 pages. Send only the color, font and component pages.',
             encrypted: 'The PDF is password protected. Send a version without a password.',
             generic: 'Could not create the theme right now.',
@@ -1758,6 +1944,10 @@ export default defineMessages(
             },
             showReferee: { label: 'Referee', hint: 'Who takes charge of the match.' },
             showPenalties: { label: 'Penalties', hint: 'The shoot-out score next to the result.' },
+            showChannels: {
+              label: 'Where to watch',
+              hint: "The match's channels in the widget's country. Needs the Where to Watch module in the plan.",
+            },
           },
           linkTitle: 'Link to your site',
           link: 'Match page',
@@ -2191,6 +2381,7 @@ export default defineMessages(
             'moderation.appeal.second': 'Decide the second appeal',
             'moderation.ban': 'Ban from everything of the client',
             'moderation.word_list.manage': 'Manage the word list',
+            'chat.host': 'Host the Match Room (highlights and polls)',
             'cosmos.view': 'View Cosmos AI (balance, usage and statement)',
             'cosmos.manage': 'Manage Cosmos AI (buy credits, auto top-up, turn on and off)',
             'cosmos.assistant.ask': 'Ask the Cosmos assistant',
@@ -2316,6 +2507,7 @@ export default defineMessages(
         keyLimit: 'The tenant already has {max} active publishable keys. Revoke the ones you do not use.',
         keyNotFound: 'Key not found or already revoked.',
         language: 'Invalid language.',
+        privacyUrl: 'Enter a valid https address.',
         widgetNotFound: 'Widget not found.',
         generic: "That didn't work. Try again.",
         brandThemes: {
@@ -2514,6 +2706,39 @@ export default defineMessages(
           endsAt: 'Cancelada: termina el {date}',
           galaxie: 'La organización de Galaxie no suscribe planes.',
           alreadySubscribed: 'La organización ya tiene suscripción. Usá Gestionar cobro.',
+          change: {
+            title: 'Cambiar plan o franja',
+            hint: 'Subir vale en el momento, con la diferencia proporcional cobrada en la tarjeta. Bajar vale al final del ciclo pagado.',
+            scheduled:
+              'Cambio agendado para el {date}: {plan}, franja {tier}, {cycle}. Para deshacerlo, elegí lo que tenés hoy y confirmá.',
+            effectiveAt: 'Vale a partir del {date}. Hasta entonces sigue el plan actual, sin cobro extra.',
+            undo: 'Deshace el cambio agendado. No se cobra nada.',
+            doneScheduled: 'Cambio agendado para el {date}.',
+            doneCanceled: 'Cambio agendado deshecho.',
+            plan: 'Plan',
+            capacity: 'Franja de capacidad',
+            interval: 'Ciclo',
+            tier: '{tier} · hasta {views} visualizaciones/mes',
+            preview: 'Ver valores',
+            newTotal: 'Nuevo valor: {price}',
+            dueNow: 'Cobrado ahora (proporcional a lo que falta del ciclo): {price}',
+            creditNow: 'Crédito en la próxima factura: {price}',
+            capacityWarning:
+              'Por encima de la franja, el excedente se cobra por mil visualizaciones. El widget nunca se apaga.',
+            confirm: 'Confirmar cambio',
+            done: 'Cambio hecho. Los nuevos derechos aparecen en unos segundos.',
+            errors: {
+              no_subscription: 'La organización no tiene suscripción activa.',
+              other_brand:
+                'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
+              unchanged: 'La suscripción ya está en ese plan, franja y ciclo.',
+              not_paying: 'Regularizá el pago en Gestionar cobro antes de cambiar.',
+              coverage_pending:
+                'Un paquete de cobertura sale al fin del ciclo. Cambiá de plan después de que salga.',
+              payment_failed:
+                'La tarjeta rechazó el cobro. No cambió nada: actualizá la tarjeta en Gestionar cobro.',
+            },
+          },
           status: {
             incomplete: 'Esperando el pago',
             incomplete_expired: 'Pago no completado',
@@ -2523,6 +2748,54 @@ export default defineMessages(
             canceled: 'Cancelada',
             unpaid: 'Impaga',
             paused: 'Pausada',
+          },
+        },
+        coverage: {
+          title: 'Cobertura de datos',
+          description:
+            'De dónde vienen los datos que recibe la marca: el país de la liga y los paquetes por región o deporte, sumados al plan.',
+          all: 'El plan de la marca cubre todas las competiciones.',
+          countriesTitle: 'Países de liga',
+          countriesHint:
+            'El plan incluye {included}; la marca elige hasta {allowed}. Cambiar un país vale una vez por ciclo.',
+          notDefined:
+            'La marca todavía no eligió el país: hasta entonces, la API entrega todas las competiciones.',
+          save: 'Guardar países',
+          saved: 'Países guardados. La API empieza a filtrar en hasta un minuto.',
+          packagesTitle: 'Paquetes',
+          add: 'Comprar',
+          remove: 'Quitar al fin del ciclo',
+          subscribed: 'En la suscripción',
+          addCountry: 'Comprar un país más',
+          removeCountry: 'Quitar un país al fin del ciclo',
+          noPrice: 'Sin precio cargado',
+          needsSubscription: 'Suscribí el plan para comprar paquetes.',
+          confirmBuy:
+            '¿Comprar {name}? El cobro proporcional del ciclo sale ahora en la tarjeta de la suscripción.',
+          added:
+            'Paquete comprado. El cobro proporcional sale ahora y la cobertura cambia cuando Stripe confirme.',
+          removed: 'El paquete sale el {date}, al fin del ciclo.',
+          pendingPayment:
+            'El pago del paquete no pasó y no se agregó. Revisá la tarjeta de la suscripción y probá de nuevo.',
+          errors: {
+            no_country_package: 'El catálogo no tiene paquete de país.',
+            too_many: 'Más países de los que cubren el plan y los paquetes.',
+            invalid_code: 'Código de país inválido.',
+            one_swap_per_cycle: 'El país de la cobertura cambia una vez por ciclo.',
+            not_purchasable: 'Este paquete no está a la venta en tu plan.',
+            already_subscribed: 'Este paquete ya está en la suscripción.',
+            not_subscribed: 'Este paquete no está en la suscripción.',
+            change_pending: 'Ya hay un cambio de cobertura programado para el fin del ciclo.',
+            one_change_per_cycle: 'La cobertura cambia una vez por ciclo.',
+            no_subscription: 'La organización no tiene suscripción activa.',
+            no_price: 'Sin precio cargado para este paquete. Hablá con el equipo de Galaxie.',
+            choose_country_first:
+              'Elegí el país de la cobertura antes de comprar paquetes: hasta entonces la marca ve todas las competiciones.',
+            empty: 'Elegí al menos un país para activar la cobertura.',
+            other_brand:
+              'La suscripción de la organización es de otra marca. Hablá con el equipo de Galaxie.',
+            payment_pending:
+              'Hay una compra de paquete esperando el pago. Revisá la tarjeta en Gestionar cobro.',
           },
         },
       },
@@ -2613,6 +2886,8 @@ export default defineMessages(
             'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
           peakOverflow:
             'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
+          ageVerificationUnavailable:
+            'No disponible para hinchas de {countries}: allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',
@@ -2686,6 +2961,15 @@ export default defineMessages(
         tenantLanguageApi: 'Predeterminado de la API (portugués)',
         tenantLanguageSaved:
           'Idioma predeterminado guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
+        privacyTitle: 'Política de privacidad',
+        privacyDescription:
+          'Dirección (https) de tu política de privacidad. Aparece en el aviso de la verificación de edad y en la página del responsable.',
+        privacyLabel: 'URL de la política de privacidad',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Sin la URL, el aviso de la verificación de edad sale sin el punto "tus derechos y la política de privacidad". Complétala antes de activar la verificación.',
+        privacySave: 'Guardar',
+        privacySaved: 'Política de privacidad guardada.',
         keyLanguageLabel: 'Idioma de la clave {name}',
         keyLanguageSaved: 'Idioma de la clave guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
       },
@@ -2776,6 +3060,7 @@ export default defineMessages(
             busy: 'Ya tenés una lectura en curso. Esperá a que termine.',
             rate_limited: 'Demasiadas lecturas de brandbook por ahora. Probá de nuevo más tarde.',
             tenant_limit: 'Se alcanzó el límite de lecturas de brandbook de hoy. Probá mañana.',
+            account_state: 'Mientras la cuenta esté en este estado, Cosmos AI queda cerrada.',
             too_many_pages:
               'El PDF tiene más de 100 páginas. Enviá solo las páginas de colores, fuentes y componentes.',
             encrypted: 'El PDF está protegido con contraseña. Enviá una versión sin contraseña.',
@@ -2940,6 +3225,10 @@ export default defineMessages(
             showPenalties: {
               label: 'Penales',
               hint: 'El marcador de la tanda de penales junto al resultado.',
+            },
+            showChannels: {
+              label: 'Dónde ver',
+              hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
             },
           },
           linkTitle: 'Link a tu sitio',
@@ -3375,6 +3664,7 @@ export default defineMessages(
             'moderation.appeal.second': 'Resolver la segunda apelación',
             'moderation.ban': 'Banear de todo el cliente',
             'moderation.word_list.manage': 'Cuidar la lista de palabras',
+            'chat.host': 'Conducir la Sala del Partido como anfitrión (destacados y encuestas)',
             'cosmos.view': 'Ver Cosmos AI (saldo, uso y extracto)',
             'cosmos.manage':
               'Gestionar Cosmos AI (comprar créditos, recarga automática, activar y desactivar)',
@@ -3504,6 +3794,7 @@ export default defineMessages(
         keyLimit: 'El tenant ya tiene {max} claves publicables activas. Revocá las que no usás.',
         keyNotFound: 'Clave no encontrada o ya revocada.',
         language: 'Idioma inválido.',
+        privacyUrl: 'Indica una dirección https válida.',
         widgetNotFound: 'Widget no encontrado.',
         generic: 'No funcionó. Probá de nuevo.',
         brandThemes: {

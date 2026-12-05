@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Goal,
   GalleryHorizontalEnd,
+  UsersRound,
   Gift,
   History,
   Hourglass,
@@ -130,6 +131,7 @@ export const KIND_ICONS: Record<WidgetKind, LucideIcon> = {
   live_chat: MessagesSquare,
   fan_achievements: Trophy,
   fan_cards: GalleryHorizontalEnd,
+  community_feed: UsersRound,
   fan_campaigns: Gift,
 };
 

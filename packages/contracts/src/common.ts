@@ -50,6 +50,7 @@ export const ERROR_CODES = [
   'TENANT_CANCELLED',
   'MODULE_NOT_IN_PLAN',
   'MARKET_NOT_IN_PLAN',
+  'COMPETITION_NOT_IN_PLAN',
   /** Chave publicável usada de uma origem fora de `allowed_origins` (ou sem Origin/Referer). */
   'ORIGIN_NOT_ALLOWED',
   /** Chave publicável em rota que ela não alcança (escrita, conta, admin, SSE, espelho). */
@@ -108,17 +109,27 @@ export const Problem = z
 export type Problem = z.infer<typeof Problem>;
 
 /**
+ * Fusos já aceitos neste processo. Criar um Intl.DateTimeFormat custa caro e roda em toda requisição com `tz`
+ * (no pico, ~8% da CPU da API na lista ao vivo, #1832). Só os válidos entram (o IANA tem uns 600 nomes), com
+ * teto para a memória não crescer.
+ */
+const validTimeZones = new Set<string>();
+const VALID_TIME_ZONES_MAX = 2_000;
+
+/**
  * Nome IANA aceito pelo Intl. Offsets fixos (`+01`, `+0100`, `-03:00`) ficam de fora: não são nomes IANA e o Intl
  * aceita milhares de grafias deles. A API guarda um formatador por fuso, e cada um retém memória do ICU.
  */
 const isTimeZone = (tz: string) => {
+  if (validTimeZones.has(tz)) return true;
   if (/^[+-]/.test(tz)) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
-    return true;
   } catch {
     return false;
   }
+  if (validTimeZones.size < VALID_TIME_ZONES_MAX) validTimeZones.add(tz);
+  return true;
 };
 
 /** Parâmetros aceitos por todas as rotas /v1. */

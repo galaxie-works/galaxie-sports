@@ -9,4 +9,5 @@ export * from './moments.js';
 export * from './where.js';
 export * from './count.js';
 export * from './score-moments.js';
+export * from './football-stats.js';
 export * from './regulation.js';

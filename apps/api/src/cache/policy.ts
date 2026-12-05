@@ -26,8 +26,8 @@ export type CacheResource = keyof typeof CACHE_TTL;
 
 /**
  * Stale-while-revalidate das rotas quentes (`staleSec` do sendCached): por quanto tempo depois do TTL o valor
- * anterior ainda é servido enquanto uma única requisição recalcula. Purge apaga a entrada na hora, então isto
- * só cobre o vencimento do TTL, nunca uma mudança já conhecida.
+ * anterior ainda é servido enquanto uma única requisição recalcula. Vale também depois de um purge (#1831): a
+ * entrada fica marcada e só as requisições que chegam durante o recálculo a recebem, como STALE (`no-cache`).
  */
 export const STALE_SEC = {
   /** Placar ao vivo e detalhe do jogo. */

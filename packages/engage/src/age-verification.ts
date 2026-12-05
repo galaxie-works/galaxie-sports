@@ -107,8 +107,9 @@ export function diditOutcome(
 ): AgeCheckOutcome {
   const now = opts.now ?? new Date();
   const raw = diditStatus(decision.status);
-  // workflow diferente do configurado (teste, KYC sem limite de idade): não vale como verificação de idade
-  const foreign = !!opts.workflowId && !!decision.workflow_id && decision.workflow_id !== opts.workflowId;
+  // workflow diferente do esperado (teste, KYC sem limite de idade, o outro caminho, #1842) ou sem dizer qual: não vale
+  // como verificação de idade
+  const foreign = !!opts.workflowId && decision.workflow_id !== opts.workflowId;
   const status: AgeCheckStatus = foreign && raw === 'approved' ? 'review' : raw;
   const ids = decision.id_verifications ?? [];
   const lives = decision.liveness_checks ?? [];

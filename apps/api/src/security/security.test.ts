@@ -129,7 +129,7 @@ describe('limites de requisição', () => {
 
   it('espelho: query com parâmetros demais ou valores enormes → 400', async () => {
     const { store, key } = await memoryTenant();
-    const app = buildServer({ tenantStore: store });
+    const app = buildServer({ tenantStore: store, mirrorRoute: true });
     const many = Array.from({ length: 21 }, (_, i) => `p${i}=1`).join('&');
     const a = await app.inject({
       method: 'GET',

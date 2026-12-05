@@ -5,6 +5,8 @@ import {
   GS_CHAT_REACTIONS,
   GS_CHAT_REACTION_EMOJI,
   PUBLISHABLE_KEY_HEADER,
+  chatFeedStep,
+  feedCursor,
   chatPollOptionLabel,
   chatRetryMs,
   chatSponsorColor,
@@ -13,13 +15,19 @@ import {
   maxReactionTotals,
   mergeChatMessages,
   mergeChatPolls,
+  replaceChatPolls,
   mergeGameMessages,
   parseSse,
+  qrMatrix,
+  qrPath,
   safeImageUrl,
+  type ChatFeedCursor,
+  type GsChatFeed,
   safeLink,
   type GsChatGameMessage,
   type GsChatGuidelines,
   type GsChatMessage,
+  type GsChatHighlight,
   type GsChatPoll,
   type GsChatReaction,
   type GsChatRoom,
@@ -55,6 +63,37 @@ export interface LiveChatProps {
   readOnly?: boolean | undefined;
   /** Faixa e mensagem do patrocinador da sala, quando o cliente configurou (padrão: sim). */
   showSponsor?: boolean | undefined;
+  /**
+   * Smart TV (#983): faixa só leitura com letras grandes e a margem segura da TV. Sem campo de escrever, botões,
+   * denúncia nem voto (controle remoto não digita): lê o feed cacheável sem sessão do torcedor (padrão: não).
+   */
+  tv?: boolean | undefined;
+  /**
+   * Na TV: endereço da sala no site ou app do cliente, que vira o QR code "participe pelo celular". `{event}` troca
+   * pelo id do jogo. Só http(s); sem ele, a faixa fica sem QR.
+   */
+  joinUrl?: string | undefined;
+}
+
+/** O endereço do QR na TV: `{event}` trocado pelo id do jogo; só http(s). */
+export function chatJoinUrl(joinUrl: string | undefined, eventId: string): string | null {
+  if (!joinUrl) return null;
+  return safeLink(joinUrl.replaceAll('{event}', enc(eventId)));
+}
+
+function JoinQr({ url, label }: { url: string; label: string }) {
+  const matrix = useMemo(() => qrMatrix(url), [url]);
+  if (!matrix) return null;
+  const size = matrix.length + 8;
+  return (
+    <figure className="gs-chat-join" data-gs-join={url}>
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges">
+        <rect width={size} height={size} fill="#fff" />
+        <path d={qrPath(matrix)} fill="#000" />
+      </svg>
+      <figcaption>{label}</figcaption>
+    </figure>
+  );
 }
 
 const enc = encodeURIComponent;
@@ -63,6 +102,10 @@ const MAX_MESSAGES = 200;
 const HIDDEN_KEY = 'gs-live-chat-hidden';
 /** Releitura da sala (estado, fixada) enquanto o stream não manda a mudança: a cada minuto. */
 const ROOM_REFRESH_MS = 60_000;
+// o modo multidão dura 60 s depois do último ciclo cheio no servidor
+const CROWD_NOTICE_MS = 60_000;
+/** Leitor sem login e TV releem o feed cacheável (#978) neste ritmo (o cache guarda 2 s). */
+const FEED_POLL_MS = 2_000;
 /** Releitura do patrocínio da sala (troca de patrocinador no meio do jogo): a cada 10 minutos. */
 const SPONSOR_REFRESH_MS = 600_000;
 const sponsorRefreshMs = () => SPONSOR_REFRESH_MS;
@@ -108,8 +151,9 @@ function roomRefreshMs(body: { data: GsChatRoom }): number | null {
  * renderizado no servidor (só depois de montar no navegador), e o torcedor pode esconder o chat.
  */
 export function LiveChat(props: LiveChatProps) {
-  // outro jogo, outra sala: o estado inteiro recomeça (nada da conversa anterior fica na tela)
-  return <LiveChatRoom key={props.eventId} {...props} />;
+  // outro jogo, outra sala: o estado inteiro recomeça (nada da conversa anterior fica na tela). Virar TV também
+  // recomeça: a TV mostra só o que foi ao ar (nem a retida do autor), segue o fim e nunca fica escondida
+  return <LiveChatRoom key={`${props.eventId}:${props.tv ? 'tv' : 'web'}`} {...props} />;
 }
 
 function LiveChatRoom({
@@ -119,9 +163,13 @@ function LiveChatRoom({
   showReactions = true,
   showPolls = true,
   inputPosition = 'bottom',
-  readOnly = false,
+  readOnly: readOnlyProp = false,
   showSponsor = true,
+  tv = false,
+  joinUrl,
 }: LiveChatProps) {
+  // a TV nunca escreve nem leva o torcedor: só leitura, pelo feed
+  const readOnly = readOnlyProp || tv;
   const { texts, locale, baseUrl, publishableKey, fetchImpl, theme } = useGalaxieWidget();
   const T = texts.liveChat;
   const fan = useFanSession();
@@ -134,14 +182,15 @@ function LiveChatRoom({
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     setMounted(true);
-    setHidden(readHidden());
-  }, []);
+    // na TV não há o botão de mostrar: o chat esconde só no navegador, e virar TV mostra o chat escondido
+    setHidden(tv ? false : readHidden());
+  }, [tv]);
 
   // patrocínio da sala (#985): com login, pela faixa e pelo país do torcedor; sem login, a regra do menor. Só pede
   // com o chat à vista (cada resposta com patrocinador conta uma impressão)
   const sponsorOn = mounted && !hidden && showSponsor && Boolean(path);
-  const sponsorAsFan = fan.status === 'ready';
-  const sponsorWaits = fan.status === 'checking';
+  const sponsorAsFan = !tv && fan.status === 'ready';
+  const sponsorWaits = !tv && fan.status === 'checking';
   const anonSponsor = useGalaxieQuery<{ data: GsChatSponsor | null }>(
     sponsorOn && !sponsorAsFan && !sponsorWaits ? `${path}/sponsor` : null,
     {},
@@ -167,9 +216,23 @@ function LiveChatRoom({
   const [state, setState] = useState<GsChatRoomState | null>(null);
   const [pinned, setPinned] = useState<GsChatMessage | null>(null);
   const [polls, setPolls] = useState<GsChatPoll[]>([]);
+  // destaques do anfitrião (#968): a lista inteira troca a cada aviso
+  const [highlights, setHighlights] = useState<GsChatHighlight[]>([]);
+  // com o stream entregando destaques, ele manda: a releitura da sala que estava a caminho não volta a lista atrás
+  const liveHighlights = useRef(false);
   /** Voto do torcedor por enquete (o stream não traz o voto de ninguém). */
   const [myVotes, setMyVotes] = useState<Readonly<Record<string, string>>>({});
   const [reconnecting, setReconnecting] = useState(false);
+  // modo multidão (#979): o último lote da sala veio com só uma seleção
+  const [crowd, setCrowd] = useState(false);
+  const crowdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // o aviso sai sozinho se a sala esfriar e nenhum lote novo chegar (intervalo, sala congelada)
+  const markCrowd = useCallback((on: boolean) => {
+    clearTimeout(crowdTimer.current);
+    setCrowd(on);
+    if (on) crowdTimer.current = setTimeout(() => setCrowd(false), CROWD_NOTICE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(crowdTimer.current), []);
   const [unavailable, setUnavailable] = useState(false);
 
   // a leitura da sala (e a releitura depois de um `chat.reset`) é a base; o stream soma por cima
@@ -180,14 +243,106 @@ function LiveChatRoom({
     setReactions((cur) => maxReactionTotals(cur, room.reactions));
     setState(room.state);
     setPinned(room.pinned ?? null);
+    if (!liveHighlights.current && Array.isArray(room.highlights)) setHighlights(room.highlights);
   }, [room]);
+
+  // Quem não escreve (sem login, chave de site, TV em só leitura) lê pelo feed cacheável (#978); quem tem a sessão
+  // do torcedor fica no stream. Enquanto a sessão é conferida, nenhum dos dois abre (não abre um para trocar já)
+  const feedUrl = room?.feed_url ?? null;
+  const roomLoaded = room !== null;
+  const viaFeed =
+    feedUrl !== null &&
+    (readOnly || fan.status === 'none' || fan.status === 'unavailable' || fan.status === 'expired');
+  const sessionKnown = fan.status !== 'checking';
 
   // cursor do stream fora do efeito: esconder e mostrar, ou reconectar, emenda de onde parou
   const lastIdRef = useRef<string | null>(null);
   const connectedOnce = useRef(false);
   const retryRoom = query.retry;
+
+  const feedCursorRef = useRef<ChatFeedCursor | null>(null);
   useEffect(() => {
-    if (!mounted || !path || hidden) return;
+    if (!mounted || hidden || !viaFeed || !feedUrl) return;
+    const controller = new AbortController();
+    const doFetch = fetchImpl ?? globalThis.fetch;
+    let failures = 0;
+    let retryAfter: string | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // veio do stream (a sessão caiu): emenda de onde o stream parou
+    if (!feedCursorRef.current && lastIdRef.current) feedCursorRef.current = feedCursor(lastIdRef.current);
+    // aba em segundo plano não relê: o navegador espaça os timers, cada leitura cairia num buraco e releria a sala
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', onVisible);
+      void poll();
+    };
+    const poll = async (): Promise<void> => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        document.addEventListener('visibilitychange', onVisible);
+        return;
+      }
+      try {
+        const headers: Record<string, string> = { accept: 'application/json' };
+        if (publishableKey) headers[PUBLISHABLE_KEY_HEADER] = publishableKey;
+        const res = await doFetch(`${baseUrl}${feedUrl}`, {
+          headers,
+          signal: controller.signal,
+          credentials: 'omit',
+        });
+        if (res.status === 401 || res.status === 403) return setUnavailable(true);
+        // sala que não existe mais: para, como o stream (a leitura da sala mostra o estado)
+        if (res.status === 404) return;
+        if (!res.ok) {
+          retryAfter = res.headers.get('retry-after');
+          throw new Error(String(res.status));
+        }
+        retryAfter = null;
+        const feed = ((await res.json()) as { data: GsChatFeed }).data;
+        const step = chatFeedStep(feedCursorRef.current, feed.batches);
+        feedCursorRef.current = step.last;
+        // se o torcedor entrar, o stream emenda daqui (Last-Event-ID) em vez de pular o que veio no meio
+        if (step.last) lastIdRef.current = `${step.last.epoch}-${step.last.id}`;
+        if (step.reread) retryRoom();
+        // tirada do ar depois de entregue (moderação): sai da tela, como o `chat.removed` do stream
+        const gone = new Set((feed.removed ?? []).filter((id): id is string => typeof id === 'string'));
+        if (gone.size)
+          setMessages((cur) => (cur.some((m) => gone.has(m.id)) ? cur.filter((m) => !gone.has(m.id)) : cur));
+        if (Array.isArray(feed.polls)) setPolls((cur) => replaceChatPolls(cur, feed.polls!));
+        if (Array.isArray(feed.highlights)) setHighlights(feed.highlights);
+        if (step.apply.length) {
+          const batch = step.apply.flatMap((b) => b.messages);
+          setHeld((cur) =>
+            batch.some((m) => cur.has(m.id))
+              ? new Set([...cur].filter((x) => !batch.some((m) => m.id === x)))
+              : cur,
+          );
+          setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
+          markCrowd(step.apply.at(-1)!.crowd === true);
+        }
+        setState(feed.state);
+        setReactions((cur) => maxReactionTotals(cur, feed.reactions));
+        setGame(mergeGameMessages([], feed.game_messages));
+        setUnavailable(false);
+        setReconnecting(false);
+        failures = 0;
+      } catch {
+        if (controller.signal.aborted) return;
+        failures += 1;
+        if (failures > 1) setReconnecting(true);
+      }
+      if (!controller.signal.aborted)
+        timer = setTimeout(() => void poll(), failures ? chatRetryMs(failures, retryAfter) : FEED_POLL_MS);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+
+  useEffect(() => {
+    if (!mounted || !path || hidden || !roomLoaded || !sessionKnown || viaFeed) return;
     const controller = new AbortController();
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -204,13 +359,15 @@ function LiveChatRoom({
       if (event === 'chat.batch' && p && Array.isArray(p.messages)) {
         if (id) lastIdRef.current = id;
         const batch = p.messages as GsChatMessage[];
-        // a retida que a moderação liberou chega no lote: deixa de ser "só você vê"
+        // a mensagem que a equipe devolveu ao ar chega no lote (`released`, #1705), no lugar da hora original; a do
+        // próprio autor deixa de ser "só você vê"
         setHeld((cur) =>
           batch.some((m) => cur.has(m.id))
             ? new Set([...cur].filter((x) => !batch.some((m) => m.id === x)))
             : cur,
         );
         setMessages((cur) => mergeChatMessages(cur, batch, MAX_MESSAGES));
+        markCrowd(p.crowd === true);
       } else if (event === 'chat.state' && p && typeof p.state === 'string') {
         setState(p.state as GsChatRoomState);
       } else if (event === 'chat.removed' && p && Array.isArray(p.ids)) {
@@ -228,10 +385,14 @@ function LiveChatRoom({
         setPolls((cur) => mergeChatPolls(cur, p.polls as GsChatPoll[], true));
       } else if (event === 'chat.poll' && p && p.poll && typeof p.poll === 'object') {
         setPolls((cur) => mergeChatPolls(cur, [p.poll as GsChatPoll]));
+      } else if (event === 'chat.highlights' && p && Array.isArray(p.highlights)) {
+        liveHighlights.current = true;
+        setHighlights(p.highlights as GsChatHighlight[]);
       } else if (event === 'ready' && p && typeof p.last_event_id === 'string') {
         lastIdRef.current = p.last_event_id || lastIdRef.current;
       } else if (event === 'chat.reset') {
         lastIdRef.current = null;
+        markCrowd(false);
         retryRoom();
       }
     };
@@ -284,9 +445,12 @@ function LiveChatRoom({
         }
         // a conexão rendeu: a próxima espera recomeça do mínimo
         if (gotEvent) failures = 0;
+        // sem stream, a releitura da sala volta a valer para os destaques até a próxima abertura
+        liveHighlights.current = false;
         schedule(null);
       } catch {
         if (controller.signal.aborted) return;
+        liveHighlights.current = false;
         schedule(null);
       }
     };
@@ -294,8 +458,21 @@ function LiveChatRoom({
     return () => {
       controller.abort();
       clearTimeout(timer);
+      liveHighlights.current = false;
     };
-  }, [mounted, path, hidden, baseUrl, publishableKey, fetchImpl, retryRoom]);
+  }, [
+    mounted,
+    path,
+    hidden,
+    roomLoaded,
+    sessionKnown,
+    viaFeed,
+    baseUrl,
+    publishableKey,
+    fetchImpl,
+    retryRoom,
+    markCrowd,
+  ]);
 
   // rolagem: segue o fim da conversa enquanto a pessoa está lá embaixo
   const logRef = useRef<HTMLDivElement | null>(null);
@@ -391,7 +568,7 @@ function LiveChatRoom({
     },
     [fan, room, reportReason, T],
   );
-  const canReport = fan.status === 'ready' && fan.me !== null;
+  const canReport = !tv && fan.status === 'ready' && fan.me !== null;
   const send = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
@@ -462,12 +639,14 @@ function LiveChatRoom({
 
   // enquete (#984): a que a sala mostra, o voto do torcedor e o envio
   const poll = showPolls ? currentChatPoll(polls) : null;
+  // o destaque mais novo do anfitrião fica no topo da sala
+  const highlight = highlights[0] ?? null;
   const [voting, setVoting] = useState(false);
   const [voteError, setVoteError] = useState<{ poll: string; text: string } | null>(null);
   const [voteStatus, setVoteStatus] = useState('');
   const asked = useRef(new Set<string>());
   const pollRef = useRef<HTMLElement>(null);
-  const fanReady = fan.status === 'ready' && fan.can('read');
+  const fanReady = !tv && fan.status === 'ready' && fan.can('read');
   // busca o voto do torcedor; uma falha libera nova tentativa
   const fetchMine = useCallback(
     (id: string) => {
@@ -578,9 +757,11 @@ function LiveChatRoom({
           {T.reconnecting}
         </span>
       ) : null}
-      <button type="button" className="gs-button" onClick={toggleHidden}>
-        {hidden ? T.show : T.hide}
-      </button>
+      {tv ? null : (
+        <button type="button" className="gs-button" onClick={toggleHidden}>
+          {hidden ? T.show : T.hide}
+        </button>
+      )}
     </div>
   );
   if (hidden)
@@ -603,6 +784,7 @@ function LiveChatRoom({
   const current = roomState ?? room.state;
   const notice = unavailable ? T.unavailable : T.states[current];
   const canReact =
+    !tv &&
     fan.status === 'ready' &&
     fan.can('read') &&
     current !== 'scheduled' &&
@@ -612,7 +794,7 @@ function LiveChatRoom({
   const lang = locale === 'pt-BR' || locale === 'es' || locale === 'en' ? locale : 'pt-BR';
 
   // a chave presa a um widget lê a sala, mas não leva o torcedor: explica em vez do erro genérico
-  const keyHint = fan.status === 'unavailable' ? <p className="gs-chat-note">{T.siteKey}</p> : null;
+  const keyHint = !tv && fan.status === 'unavailable' ? <p className="gs-chat-note">{T.siteKey}</p> : null;
   const composer =
     readOnly || !canWriteHere ? null : (
       <>
@@ -702,8 +884,9 @@ function LiveChatRoom({
     ) : null;
   };
 
-  return (
-    <WidgetFrame kind="live_chat">
+  const join = tv ? chatJoinUrl(joinUrl, eventId) : null;
+  const body = (
+    <>
       {header}
       <div className="gs-chat">
         {notice ? <p className="gs-chat-note">{notice}</p> : null}
@@ -711,7 +894,7 @@ function LiveChatRoom({
         {sponsor ? (
           <div className="gs-chat-sponsor" style={brandStyle}>
             <span className="gs-small gs-muted">{T.sponsoredBy}</span>
-            {sponsorLink ? (
+            {sponsorLink && !tv ? (
               <a href={sponsorLink} target="_blank" rel="sponsored noopener noreferrer">
                 {sponsorMark}
               </a>
@@ -726,6 +909,15 @@ function LiveChatRoom({
             <span className="gs-chat-body">{sponsor.pinned_text}</span>
           </div>
         ) : null}
+        {highlight ? (
+          <div className="gs-chat-pinned gs-chat-highlight" role="status">
+            <span className="gs-small gs-muted">
+              {T.host} · {highlight.host_label}
+              {highlight.minute !== null ? ` · ${highlight.minute}'` : ''}
+            </span>
+            <span className="gs-chat-body">{highlight.body}</span>
+          </div>
+        ) : null}
         {pinned ? (
           <div className="gs-chat-pinned">
             <span className="gs-small gs-muted">{T.pinned}</span>
@@ -734,6 +926,11 @@ function LiveChatRoom({
               {pinned.body}
             </span>
           </div>
+        ) : null}
+        {crowd ? (
+          <p className="gs-small gs-muted" role="status">
+            {T.crowd}
+          </p>
         ) : null}
         {poll ? (
           <section ref={pollRef} className="gs-chat-poll" aria-labelledby="gs-chat-poll-q" tabIndex={-1}>
@@ -787,7 +984,7 @@ function LiveChatRoom({
                 })}
               </ul>
             )}
-            {pollOpen && !myVotes[poll.id] && !fanReady ? (keyHint ?? <FanGate need="read" />) : null}
+            {pollOpen && !myVotes[poll.id] && !fanReady && !tv ? (keyHint ?? <FanGate need="read" />) : null}
             <span className="gs-small gs-muted">
               {poll.total_votes === 1
                 ? T.poll.oneVote
@@ -809,9 +1006,12 @@ function LiveChatRoom({
           role="log"
           aria-live="polite"
           aria-label={T.log}
-          tabIndex={0}
-          style={{ maxHeight: height }}
+          // na TV ninguém rola: segue sempre o fim da conversa
+          tabIndex={tv ? undefined : 0}
+          // na TV a conversa tem altura fixa e corta em cima: as mais novas ficam sempre à vista
+          style={tv ? { height } : { maxHeight: height }}
           onScroll={(e) => {
+            if (tv) return;
             const el = e.currentTarget;
             atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
@@ -896,26 +1096,45 @@ function LiveChatRoom({
         </div>
         {showReactions ? (
           <div className="gs-chat-reactions" role="group" aria-label={T.reactionsLabel}>
-            {GS_CHAT_REACTIONS.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className="gs-chat-reaction"
-                disabled={!canReact}
-                aria-label={fillText(T.reactionCount, {
-                  reaction: T.reactions[r],
-                  n: fmt.integer(reactions[r] ?? 0),
-                })}
-                onClick={() => react(r)}
-              >
-                <span aria-hidden="true">{GS_CHAT_REACTION_EMOJI[r]}</span>
-                <span aria-hidden="true">{fmt.integer(reactions[r] ?? 0)}</span>
-              </button>
-            ))}
+            {GS_CHAT_REACTIONS.map((r) =>
+              tv ? (
+                // na TV a contagem não é botão (o controle remoto não reage)
+                <span
+                  key={r}
+                  className="gs-chat-reaction"
+                  data-gs-static=""
+                  role="img"
+                  aria-label={fillText(T.reactionCount, {
+                    reaction: T.reactions[r],
+                    n: fmt.integer(reactions[r] ?? 0),
+                  })}
+                >
+                  <span aria-hidden="true">{GS_CHAT_REACTION_EMOJI[r]}</span>
+                  <span aria-hidden="true">{fmt.integer(reactions[r] ?? 0)}</span>
+                </span>
+              ) : (
+                <button
+                  key={r}
+                  type="button"
+                  className="gs-chat-reaction"
+                  disabled={!canReact}
+                  aria-label={fillText(T.reactionCount, {
+                    reaction: T.reactions[r],
+                    n: fmt.integer(reactions[r] ?? 0),
+                  })}
+                  onClick={() => react(r)}
+                >
+                  <span aria-hidden="true">{GS_CHAT_REACTION_EMOJI[r]}</span>
+                  <span aria-hidden="true">{fmt.integer(reactions[r] ?? 0)}</span>
+                </button>
+              ),
+            )}
           </div>
         ) : null}
         {inputPosition === 'bottom' ? composer : null}
       </div>
-    </WidgetFrame>
+      {join ? <JoinQr url={join} label={T.tvJoin} /> : null}
+    </>
   );
+  return <WidgetFrame kind="live_chat">{tv ? <div className="gs-chat-tv">{body}</div> : body}</WidgetFrame>;
 }

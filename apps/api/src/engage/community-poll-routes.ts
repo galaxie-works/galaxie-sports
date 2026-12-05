@@ -38,7 +38,7 @@ import {
   type CommunityPollRow,
   type Database,
 } from '@galaxie/db';
-import { autoPollQuestion, screen } from '@galaxie/engage';
+import { autoPollQuestion, screen, STAFF_SCREEN_LOCALES } from '@galaxie/engage';
 import { eq } from 'drizzle-orm';
 import { requireModule, type TenantContext } from '../auth/authenticator.js';
 import { tenantHasLiveChat } from '../chat/rooms.js';
@@ -113,8 +113,8 @@ export async function communityPollRoutes(
   async function cleanText(tenantId: string, path: string, raw: string): Promise<string> {
     const text = raw.trim();
     const lists = await moderation!.forTenant(tenantId);
-    // a equipe pode escrever em qualquer um dos três idiomas: vale a regra de todos
-    const refused = ['pt-BR', 'es', 'en'].some(
+    // o texto da equipe aparece em qualquer país: vale a regra de todos os idiomas e das listas regionais
+    const refused = STAFF_SCREEN_LOCALES.some(
       (locale) => screen(text, { kind: 'poll_option', locale }, lists).action !== 'allow',
     );
     if (refused || !text)

@@ -24,6 +24,10 @@ interface Request {
   client: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
+  /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
+  verification_methods?: ('face' | 'document')[];
+  /** Política de privacidade do cliente (#1855); null ou ausente = o item de direitos não aparece. */
+  privacy_url?: string | null;
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
@@ -432,15 +436,18 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     }
   };
 
-  const startVerification = async () => {
+  const startVerification = async (method: 'face' | 'document' = 'face') => {
     setError(null);
-    if (!biometric) return setError(t.verify.consentRequired);
+    // o documento não usa biometria: não pede a concordância do rosto (#1842)
+    if (method === 'face' && !biometric) return setError(t.verify.consentRequired);
     setSending(true);
     try {
-      const { status, json } = await post('verify', {
-        token,
-        consent: { givenAt: new Date().toISOString(), textVersion: request.text_version },
-      });
+      const { status, json } = await post(
+        'verify',
+        method === 'document'
+          ? { token, method: 'document' }
+          : { token, consent: { givenAt: new Date().toISOString(), textVersion: request.text_version } },
+      );
       const url = (json as { data?: { url?: unknown } } | null)?.data?.url;
       if (status === 201 && typeof url === 'string' && url.startsWith('https://')) {
         store.set(token);
@@ -524,7 +531,29 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
             <h3 id={`${id}-verify`} className="font-semibold">
               {t.verify.title}
             </h3>
-            <p className="leading-relaxed">{t.verify.notice}</p>
+            <p className="leading-relaxed">{fill(t.verify.notice, client)}</p>
+            {/* aviso v2 (#1855): o que é feito, o que fica, que o rosto não é obrigatório e onde ver os direitos */}
+            <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+              <li>{t.verify.noticeFace}</li>
+              <li>{t.verify.noticeKeep}</li>
+              <li>
+                {t.verify.noticeOptional}
+                {request.verification_methods?.includes('document') ? ` ${t.verify.noticeDocument}` : ''}
+              </li>
+              {request.privacy_url?.startsWith('https://') ? (
+                <li>
+                  {t.verify.noticeRights}{' '}
+                  <a
+                    href={request.privacy_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {fill(t.verify.noticePrivacyLink, client)}
+                  </a>
+                </li>
+              ) : null}
+            </ul>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
                 {t.verify.waiting}
@@ -549,6 +578,21 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                 >
                   {sending ? t.verify.opening : t.verify.button}
                 </Button>
+                {request.verification_methods?.includes('document') ? (
+                  <div className="flex flex-col gap-2 border-t pt-4">
+                    <p className="font-semibold">{t.verify.documentTitle}</p>
+                    <p className="leading-relaxed">{t.verify.documentNotice}</p>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="self-start"
+                      disabled={sending}
+                      onClick={() => void startVerification('document')}
+                    >
+                      {t.verify.documentButton}
+                    </Button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>

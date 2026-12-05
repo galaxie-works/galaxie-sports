@@ -35,7 +35,9 @@ import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from 
 import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
+  galaxieVerificationAllowed,
   tenantHasAgeVerification,
+  verificationNotInCountry,
   type AgeVerificationConfig,
 } from '../age-verification/routes.js';
 import { DiditError } from '../age-verification/didit.js';
@@ -336,17 +338,28 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           ? ('not_needed' as const)
           : out.page.verified
             ? ('done' as const)
-            : didit && pageUrl && (await tenantHasAgeVerification(database, out.page.tenantId))
+            : didit &&
+                pageUrl &&
+                (await tenantHasAgeVerification(database, out.page.tenantId)) &&
+                // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
+                (await galaxieVerificationAllowed(database, out.page.tenantId, out.page.country))
               ? ('required' as const)
               : ('unavailable' as const);
       reply.header('cache-control', 'no-store');
       const res: GuardianConsentView = {
         data: {
           client: out.page.client,
+          privacy_url: out.page.privacyUrl,
           country: out.page.country,
           locale: out.page.locale,
           method: out.page.method,
           verification,
+          verification_methods:
+            verification === 'required' && didit
+              ? didit.hasDocumentWorkflow
+                ? ['face', 'document']
+                : ['face']
+              : [],
           features: [...GUARDIAN_FEATURES],
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
@@ -384,7 +397,13 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     // cobrada do cliente como as outras verificações (decisão do Wagner, 02/12)
     if (!(await tenantHasAgeVerification(database, target.tenantId)))
       throw problems.moduleNotInPlan('age_verification');
+    // antes do provedor: nada abre nem é cobrado no país sem a verificação da Galaxie (#1857)
+    if (!(await galaxieVerificationAllowed(database, target.tenantId, target.country)))
+      throw verificationNotInCountry();
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    const workflow = body.method === 'document' ? 'document' : 'adaptive';
+    if (workflow === 'document' && !didit.hasDocumentWorkflow)
+      throw problems.degraded('Document-only age check not configured.');
     let started;
     try {
       started = await startGuardianVerification(database, didit, {
@@ -394,7 +413,12 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         language: target.locale.slice(0, 2).toLowerCase(),
         // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
         returnUrl: pageUrl,
-        consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+        workflow,
+        // o caminho do documento não coleta biometria (#1842)
+        consent:
+          workflow === 'adaptive' && body.consent
+            ? { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion }
+            : undefined,
         now: at,
       });
     } catch (err) {

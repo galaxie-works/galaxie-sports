@@ -19,6 +19,10 @@ const cosmos = {
   listLedger: vi.fn(),
 };
 vi.mock('@/lib/client/session', () => ({ readClientContext: () => readClientContext() }));
+const cookieGet = vi.fn();
+const query = vi.fn();
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => cookieGet(name) }) }));
+vi.mock('@/lib/auth/db', () => ({ pool: { query: (...a: unknown[]) => query(...a) } }));
 vi.mock('@/lib/i18n/server', () => ({
   getRequestLocale: async () => 'pt-BR',
   getTimeZone: async () => 'America/Sao_Paulo',
@@ -101,14 +105,23 @@ describe('cosmos.manage: comprar, recarga automática, ligar e desligar', () => 
     );
   });
 
-  it('a equipe Galaxie passa por cima', async () => {
+  it('a equipe Galaxie passa por cima do cargo, com motivo e rastro (#1835)', async () => {
     readClientContext.mockResolvedValue({
       ...as('owner'),
       role: 'admin',
       memberRole: null,
       actor: { kind: 'galaxie_staff' },
     });
+    cookieGet.mockReturnValue(undefined);
+    expect((await disableCosmosAction()).error).toMatch(/motivo/);
+    expect(cosmos.disableCosmos).not.toHaveBeenCalled();
+    vi.stubEnv('BETTER_AUTH_SECRET', 'segredo');
+    const { encodeStaffReason } = await import('@/lib/client/staff-reason');
+    cookieGet.mockReturnValue({
+      value: encodeStaffReason('segredo', { tenantId: TENANT.id, reason: 'ticket 42' }),
+    });
     expect((await disableCosmosAction()).ok).toBe(true);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('staff_action'), expect.anything());
   });
 
   it('sem sessão ou sem tenant, recusa antes do cargo', async () => {

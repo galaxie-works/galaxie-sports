@@ -4,7 +4,7 @@ O `POSTGRES_USER` é o dono do banco: só o `migrate` e a manutenção à mão e
 
 ## Matriz
 
-Leitura larga, escrita estreita. `schema.tabela` limita a escrita àquela tabela (e às sequências dela). Poda (`prune` em `ROLE_GRANTS`) é só `SELECT` e `DELETE` numa tabela de outro serviço, sem `INSERT`, `UPDATE` nem sequência. Só acréscimo (`append`) é `SELECT` e `INSERT`, sem `UPDATE` nem `DELETE` (extrato e registros de auditoria). Acréscimo e atualização (`modify`) é `SELECT`, `INSERT` e `UPDATE`, sem `DELETE`.
+Leitura larga, escrita estreita. `schema.tabela` limita a escrita àquela tabela (e às sequências dela). Poda (`prune` em `ROLE_GRANTS`) é só `SELECT` e `DELETE` numa tabela de outro serviço, sem `INSERT`, `UPDATE` nem sequência. Só acréscimo (`append`) é `SELECT` e `INSERT`, sem `UPDATE` nem `DELETE` (extrato e registros de auditoria). Acréscimo e atualização (`modify`) é `SELECT`, `INSERT` e `UPDATE`, sem `DELETE`. Tabela privada (`PRIVATE_TABLES`) fica fora do GRANT do schema inteiro: só o papel que cita a tabela pelo nome tem acesso, e só o que a lista dele diz. Hoje é o registro de acesso do chat (`chat.access_log`, #975, IP e navegador do torcedor): a API acrescenta e poda pelo relógio de acesso, a demo lê e põe a guarda só para a exportação judicial (o `UPDATE` dela alcança só a coluna `legal_hold_until`, por `PRIVATE_UPDATE_COLUMNS`: IP, navegador, hora e prazo de expurgo ficam como gravados), e os agentes não leem.
 
 | Papel | Lê | Escreve | Conexões (teto) |
 | --- | --- | --- | --- |

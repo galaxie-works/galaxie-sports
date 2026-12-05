@@ -54,6 +54,7 @@ import { Countdown } from '../widgets/countdown.js';
 import { LiveChat } from '../widgets/live-chat.js';
 import { AchievementShelf } from '../widgets/achievement-shelf.js';
 import { CardAlbum } from '../widgets/card-album.js';
+import { CommunityFeed } from '../widgets/community-feed.js';
 import { CampaignBoard } from '../widgets/campaign-board.js';
 import { FightCard } from '../widgets/fight-card.js';
 import { MatchTimeline } from '../widgets/match-timeline.js';
@@ -128,6 +129,9 @@ export const EMBED_ATTRIBUTES = [
   'team-id',
   'person-id',
   'fan-token',
+  // chat na smart TV (#983): `mode="tv"` e o endereço da sala no celular (`join-url`, com `{event}`)
+  'mode',
+  'join-url',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -148,6 +152,9 @@ export interface EmbedOverrides {
   competitionId?: string | null;
   teamId?: string | null;
   personId?: string | null;
+  /** `tv`: o chat vira a faixa só leitura da smart TV (#983). */
+  mode?: string | null;
+  joinUrl?: string | null;
 }
 
 const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
@@ -302,11 +309,27 @@ function EmbeddedWidget({ config, overrides }: { config: EmbedConfig; overrides:
     case 'match_stats':
       return <MatchStats {...o} eventId={eventId ?? ''} />;
     case 'live_chat':
-      return <LiveChat {...o} eventId={eventId ?? ''} />;
+      return (
+        <LiveChat
+          {...o}
+          eventId={eventId ?? ''}
+          {...(overrides.mode === 'tv' ? { tv: true, joinUrl: overrides.joinUrl ?? undefined } : {})}
+        />
+      );
     case 'fan_achievements':
       return <AchievementShelf {...o} sport={sport} />;
     case 'fan_cards':
       return <CardAlbum {...o} sport={sport} />;
+    case 'community_feed':
+      return (
+        <CommunityFeed
+          {...o}
+          teamId={teamId}
+          competitionId={competitionId}
+          personId={personId}
+          sport={sport}
+        />
+      );
     case 'fan_campaigns':
       return <CampaignBoard {...o} />;
     case 'upcoming_derbies':
@@ -445,6 +468,8 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
         competitionId: this.getAttribute('competition-id'),
         teamId: this.getAttribute('team-id'),
         personId: this.getAttribute('person-id'),
+        mode: this.getAttribute('mode')?.trim() || null,
+        joinUrl: this.getAttribute('join-url')?.trim() || null,
       };
       const { locale, market } = resolveEmbed(config, overrides);
       this.root.render(

@@ -87,6 +87,8 @@ export const WIDGET_KIND_MODULES: Record<WidgetKind, readonly ApiModule[]> = {
   fan_achievements: ['core_data', 'gamification'],
   // álbum de Cartas do torcedor (#926)
   fan_cards: ['core_data', 'gamification'],
+  // Feed da Comunidade (#939)
+  community_feed: ['core_data', 'communities'],
   // Campanhas e Prêmios do torcedor (#941, #945)
   fan_campaigns: ['core_data', 'gamification'],
 };
@@ -696,6 +698,41 @@ export async function setTenantDefaultLocale(
   await db
     .update(tenant)
     .set({ defaultLocale: locale, updatedAt: sql`now()` })
+    .where(eq(tenant.id, tenantId));
+}
+
+/** Política de privacidade do tenant (#1855), citada no aviso da verificação de idade; null = não informada. */
+export async function getTenantPrivacyUrl(db: Database, tenantId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ url: tenant.privacyUrl })
+    .from(tenant)
+    .where(eq(tenant.id, tenantId))
+    .limit(1);
+  return row?.url ?? null;
+}
+
+/**
+ * Normaliza a URL da política de privacidade (#1855): só https, sem credenciais, até 500 caracteres. null = inválida.
+ */
+export function normalizePrivacyUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value || value.length > 500) return null;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    // o limite vale para a forma gravada: percent-encoding e punycode podem alongar a URL
+    const normalized = u.toString();
+    return normalized.length > 500 ? null : normalized;
+  } catch {
+    return null;
+  }
+}
+
+/** Grava a política de privacidade do tenant (#1855); null apaga. */
+export async function setTenantPrivacyUrl(db: Database, tenantId: string, url: string | null): Promise<void> {
+  await db
+    .update(tenant)
+    .set({ privacyUrl: url, updatedAt: sql`now()` })
     .where(eq(tenant.id, tenantId));
 }
 

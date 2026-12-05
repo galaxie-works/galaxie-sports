@@ -26,6 +26,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -632,5 +633,280 @@ export const communityPollVote = community.table(
     index('poll_vote_option_idx').on(t.tenantId, t.pollId, t.optionId),
     // a Gamificação varre os votos recentes para os Pontos de participação
     index('poll_vote_created_idx').on(t.createdAt),
+  ],
+);
+
+/**
+ * App da Comunidade (#1029): a casa das Comunidades de cada cliente, hospedada pela Galaxie, com a marca dele.
+ *
+ * - `app_site`: um por cliente. O endereço é sempre `<slug>.<domínio base do app>` (subdomínio da Galaxie, como
+ *   `clube.community.galaxiesports.com`; sem domínio do cliente, decisão do Wagner em 04/12). A marca (nome, logo,
+ *   cores) e a URL de login do cliente ficam aqui;
+ * - `app_handoff`: o código de uso único (60 s) que o servidor do cliente pede para mandar o torcedor ao app. Guarda
+ *   só o hash do código, a Conta e os Perfis que o cliente já identificou (com o token `gft_` dele);
+ * - `app_session`: a sessão do torcedor no app, trocada pelo código. Guarda só o hash do segredo; o app pede um
+ *   `gft_` novo do Perfil escolhido enquanto a sessão vale, sem voltar ao cliente a cada 15 minutos.
+ */
+export const communityAppSite = community.table(
+  'app_site',
+  {
+    tenantId: uuid('tenant_id')
+      .primaryKey()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** Subdomínio da Galaxie: minúsculas, dígitos e hífen. */
+    slug: text('slug').notNull(),
+    brandName: text('brand_name').notNull(),
+    logoUrl: text('logo_url'),
+    primaryColor: text('primary_color').notNull(),
+    accentColor: text('accent_color'),
+    /** Para onde o app manda quem não tem sessão: a página de login do cliente, que volta com o código. */
+    loginUrl: text('login_url').notNull(),
+    /**
+     * Chave publicável do cliente que o navegador usa no app (ela é pública por desenho). Conferida ao gravar: do
+     * cliente, ativa, de produção, sem widget e com a origem do app na lista.
+     */
+    publishableKey: text('publishable_key'),
+    /** Widget "Shopping" (`shop_the_game`) do cliente para a aba Shopping do app; null = sem a aba. */
+    shopWidgetId: uuid('shop_widget_id'),
+    defaultLocale: text('default_locale').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('app_site_slug_uq').on(t.slug),
+    check('app_site_slug_ck', sql`${t.slug} ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'`),
+    check(
+      'app_site_colors_ck',
+      sql`${t.primaryColor} ~ '^#[0-9A-Fa-f]{6}$' and (${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9A-Fa-f]{6}$')`,
+    ),
+    // https; http só para o dev em `localhost`/`*.localhost` (#1808)
+    check(
+      'app_site_login_url_ck',
+      sql`${t.loginUrl} like 'https://%' or ${t.loginUrl} ~ '^http://([a-z0-9-]+\\.)*localhost(:[0-9]{1,5})?([/?#]|$)'`,
+    ),
+  ],
+);
+
+export const communityAppHandoff = community.table(
+  'app_handoff',
+  {
+    /** sha256 do código, em base64url. */
+    codeHash: text('code_hash').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    profileIds: uuid('profile_ids').array().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('app_handoff_expires_idx').on(t.expiresAt)],
+);
+
+export const communityAppSession = community.table(
+  'app_session',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`public.uuid_generate_v7()`),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    /** sha256 do segredo da sessão, em base64url. */
+    secretHash: text('secret_hash').notNull(),
+    accountId: uuid('account_id').notNull(),
+    profileIds: uuid('profile_ids').array().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('app_session_secret_uq').on(t.secretHash),
+    index('app_session_account_idx').on(t.tenantId, t.accountId),
+    index('app_session_expires_idx').on(t.expiresAt),
+  ],
+);
+
+/** Trivia (#960): na Comunidade (`community`) ou na Sala do Jogo (`room`, a relâmpago do intervalo). */
+export const COMMUNITY_TRIVIA_SCOPES = ['community', 'room'] as const;
+export type CommunityTriviaScope = (typeof COMMUNITY_TRIVIA_SCOPES)[number];
+
+/** Quem escreveu: a equipe do cliente ou a Cosmos (sugestão que só vai ao ar depois da aprovação do cliente). */
+export const COMMUNITY_TRIVIA_SOURCES = ['staff', 'cosmos'] as const;
+export type CommunityTriviaSource = (typeof COMMUNITY_TRIVIA_SOURCES)[number];
+
+/** Rascunho (sugestão esperando aprovação), no ar e fechada. */
+export const COMMUNITY_TRIVIA_STATUSES = ['draft', 'published', 'closed'] as const;
+export type CommunityTriviaStatus = (typeof COMMUNITY_TRIVIA_STATUSES)[number];
+
+/**
+ * Pergunta da trivia (#960), o banco de perguntas da Comunidade e da Sala do Jogo. De 2 a 4 opções, uma certa. A
+ * resposta certa só sai para quem já respondeu ou depois de fechada.
+ */
+export const communityTriviaQuestion = community.table(
+  'trivia_question',
+  {
+    tenantId: tenantRef(),
+    id: communityId(),
+    scope: text('scope').$type<CommunityTriviaScope>().notNull(),
+    /** A Comunidade (`community`); null na Sala do Jogo. */
+    communityId: uuid('community_id'),
+    /** O jogo: obrigatório na Sala do Jogo; opcional na Comunidade (pergunta ligada a um jogo). */
+    eventId: uuid('event_id'),
+    /** Pergunta já filtrada pela base de regras. */
+    question: text('question').notNull(),
+    options: text('options').array().notNull(),
+    /** Posição da opção certa em `options` (0 a 3). */
+    correctIndex: smallint('correct_index').notNull(),
+    /** Explicação mostrada depois de responder (opcional). */
+    explanation: text('explanation'),
+    source: text('source').$type<CommunityTriviaSource>().notNull().default('staff'),
+    status: text('status').$type<CommunityTriviaStatus>().notNull().default('published'),
+    /** Quem criou: `tenant:<prefixo da chave>`, `panel:<id>`, `galaxie:<id>` ou `cosmos`. */
+    createdBy: text('created_by').notNull(),
+    /** Quem aprovou a sugestão da Cosmos (ou publicou o rascunho). */
+    publishedBy: text('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** Respostas abertas até aqui; null = até a equipe fechar. */
+    closesAt: timestamp('closes_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedBy: text('closed_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'trivia_question_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'trivia_question_community_fk',
+      columns: [t.tenantId, t.communityId],
+      foreignColumns: [communityCommunity.tenantId, communityCommunity.id],
+    }).onDelete('cascade'),
+    index('trivia_question_community_idx').on(t.tenantId, t.communityId, t.id),
+    index('trivia_question_event_idx').on(t.tenantId, t.eventId, t.id),
+    check('trivia_question_scope', inList('scope', COMMUNITY_TRIVIA_SCOPES)),
+    check('trivia_question_source', inList('source', COMMUNITY_TRIVIA_SOURCES)),
+    check('trivia_question_status', inList('status', COMMUNITY_TRIVIA_STATUSES)),
+    check(
+      'trivia_question_scope_target',
+      sql`(${t.scope} = 'community' and ${t.communityId} is not null) or (${t.scope} = 'room' and ${t.communityId} is null and ${t.eventId} is not null)`,
+    ),
+    check('trivia_question_len', sql`length(${t.question}) between 1 and 300`),
+    check('trivia_question_options', sql`cardinality(${t.options}) between 2 and 4`),
+    check(
+      'trivia_question_correct',
+      sql`${t.correctIndex} >= 0 and ${t.correctIndex} < cardinality(${t.options})`,
+    ),
+    check(
+      'trivia_question_explanation_len',
+      sql`${t.explanation} is null or length(${t.explanation}) between 1 and 500`,
+    ),
+    check('trivia_question_published', sql`(${t.status} = 'draft') = (${t.publishedAt} is null)`),
+  ],
+);
+
+/** Uma resposta por Perfil e pergunta, sem trocar. 13 a 17 também joga (responder não é escrever). */
+export const communityTriviaAnswer = community.table(
+  'trivia_answer',
+  {
+    tenantId: tenantRef(),
+    questionId: uuid('question_id').notNull(),
+    profileId: uuid('profile_id').notNull(),
+    optionIndex: smallint('option_index').notNull(),
+    correct: boolean('correct').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'trivia_answer_pkey', columns: [t.tenantId, t.questionId, t.profileId] }),
+    foreignKey({
+      name: 'trivia_answer_question_fk',
+      columns: [t.tenantId, t.questionId],
+      foreignColumns: [communityTriviaQuestion.tenantId, communityTriviaQuestion.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'trivia_answer_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    // a Gamificação varre os acertos recentes para os Pontos e a Conquista "Conhecedor"
+    index('trivia_answer_created_idx')
+      .on(t.createdAt)
+      .where(sql`${t.correct}`),
+    check('trivia_answer_option', sql`${t.optionIndex} between 0 and 3`),
+  ],
+);
+
+/**
+ * Palpite de chaveamento (#961): o torcedor preenche o mata-mata inteiro antes de começar, individualmente, e ganha
+ * Pontos no Ranking único a cada fase decidida, com peso que dobra por fase. Sem ligas nem grupos privados: um bolão
+ * por cliente e temporada, aberto pelo servidor do cliente.
+ */
+export const communityBracketContest = community.table(
+  'bracket_contest',
+  {
+    tenantId: tenantRef(),
+    id: communityId(),
+    competitionId: uuid('competition_id').notNull(),
+    seasonId: uuid('season_id').notNull(),
+    sport: text('sport').notNull(),
+    /**
+     * Confrontos da primeira fase na ordem do chaveamento (`[mandante, visitante]`, ids de participante): os
+     * vencedores do 1º e do 2º se cruzam na fase seguinte, e assim por diante.
+     */
+    slots: jsonb('slots').$type<[string, string][]>().notNull(),
+    /** Número de fases até a final (log2 dos confrontos da 1ª fase + 1). */
+    rounds: smallint('rounds').notNull(),
+    /** Palpites fechados no começo do primeiro jogo da 1ª fase. */
+    locksAt: timestamp('locks_at', { withTimezone: true }).notNull(),
+    /** Fases já pontuadas, em ordem. */
+    scoredRounds: smallint('scored_rounds').notNull().default(0),
+    /** Vencedores reais das fases já pontuadas (ids de participante, na ordem dos confrontos). */
+    winners: jsonb('winners').$type<string[][]>().notNull().default([]),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** Quem abriu: `tenant:<prefixo da chave>`, `panel:<id>` ou `galaxie:<id>`. */
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'bracket_contest_pkey', columns: [t.tenantId, t.id] }),
+    uniqueIndex('bracket_contest_season_uq').on(t.tenantId, t.seasonId),
+    // a varredura de pontuação olha os bolões em andamento
+    index('bracket_contest_open_idx')
+      .on(t.locksAt)
+      .where(sql`${t.finishedAt} is null`),
+    check('bracket_contest_rounds', sql`${t.rounds} between 1 and 7`),
+    check('bracket_contest_scored', sql`${t.scoredRounds} between 0 and ${t.rounds}`),
+    check('bracket_contest_slots', sql`jsonb_array_length(${t.slots}) = (1 << (${t.rounds} - 1))`),
+  ],
+);
+
+/** O chaveamento de um Perfil no bolão: edita até travar; os Pontos somam por fase decidida. */
+export const communityBracketEntry = community.table(
+  'bracket_entry',
+  {
+    tenantId: tenantRef(),
+    contestId: uuid('contest_id').notNull(),
+    profileId: uuid('profile_id').notNull(),
+    /** Vencedor escolhido em cada confronto, fase a fase (`picks[0]` = 1ª fase … `picks[rounds-1]` = campeão). */
+    picks: jsonb('picks').$type<string[][]>().notNull(),
+    points: integer('points').notNull().default(0),
+    /** Acertos por fase já pontuada. */
+    hits: jsonb('hits').$type<number[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'bracket_entry_pkey', columns: [t.tenantId, t.contestId, t.profileId] }),
+    foreignKey({
+      name: 'bracket_entry_contest_fk',
+      columns: [t.tenantId, t.contestId],
+      foreignColumns: [communityBracketContest.tenantId, communityBracketContest.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'bracket_entry_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    index('bracket_entry_points_idx').on(t.tenantId, t.contestId, t.points),
   ],
 );

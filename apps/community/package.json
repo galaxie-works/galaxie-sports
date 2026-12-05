@@ -1,0 +1,25 @@
+{
+  "name": "@galaxie/community",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App da Comunidade (#1029): a casa das Comunidades de cada cliente, com a marca e o endere\u00e7o dele",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --dir src --passWithNoTests"
+  },
+  "dependencies": {
+    "@galaxie/contracts": "workspace:*",
+    "@galaxie/widgets": "workspace:*",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

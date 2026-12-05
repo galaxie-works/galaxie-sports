@@ -19,6 +19,7 @@ import {
 
 import { builderDb } from '@/lib/builder/store';
 import { readClientContext } from '@/lib/client/session';
+import { stateBlocksWrite } from '@/lib/client/staff';
 import {
   assistantAccessError,
   assistantSigningKey,
@@ -38,6 +39,7 @@ const PROVIDER_TIMEOUT_MS = 60_000;
 
 const STATUS: Partial<Record<AssistantErrorCode, number>> = {
   unauthorized: 401,
+  account_state: 403,
   bad_request: 400,
   staff: 403,
   module: 403,
@@ -60,6 +62,8 @@ const fail = (code: AssistantErrorCode, status = STATUS[code] ?? 402) =>
 export async function POST(request: Request) {
   const ctx = await readClientContext();
   if (!ctx) return fail('unauthorized');
+  // o estado da conta fecha a Cosmos antes de qualquer reserva, como nas ações do painel (#1835)
+  if (stateBlocksWrite(ctx, 'cosmos.assistant.ask')) return fail('account_state');
   const denied = assistantAccessError(ctx);
   if (denied) return fail(denied);
   const tenantId = ctx.tenant!.id;

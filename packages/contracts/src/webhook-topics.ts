@@ -212,6 +212,36 @@ const ENGAGE_TOPICS: WebhookTopicDef[] = [
     }),
   },
   {
+    topic: 'game.collection.completed',
+    modules: WEBHOOK_TOPIC_PREFIXES.game,
+    status: 'live',
+    label: { pt: 'Coleção completa', es: 'Colección completa', en: 'Collection completed' },
+    description:
+      'A fan completed a Card Collection and unlocked its cosmetic (frame, background or title). Sent once per ' +
+      'Collection and Profile. A Collection with a Card whose Achievement is off does not complete until it comes back.',
+    payload: engageEnvelope('WebhookGameCollectionCompleted', 'game.collection.completed', {
+      profile_id: profileId,
+      program_country: z.string().length(2),
+      collection_id: z
+        .string()
+        .meta({ description: 'Stable Collection ID in the Catalog (`afl.comebacks`).' }),
+      cards: z.number().int().positive().meta({ description: 'How many Cards the Collection has.' }),
+      unlock: z
+        .object({
+          kind: z.enum(['frame', 'background', 'title']),
+          id: z.string().meta({ description: 'Cosmetic ID in the Catalog (`title.last_quarter_hero`).' }),
+        })
+        .meta({ description: 'The cosmetic the Collection unlocked.' }),
+      rule_version: z.number().int().positive().meta({
+        description: 'Version of the program rules in force when the closing Card was earned.',
+      }),
+      source_event: z.string().meta({
+        description:
+          'ID of the real-world fact behind the last Card, opaque and stable: a Collection never completes twice.',
+      }),
+    }),
+  },
+  {
     topic: 'game.level.reached',
     modules: WEBHOOK_TOPIC_PREFIXES.game,
     status: 'live',

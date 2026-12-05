@@ -235,6 +235,40 @@ export async function recentMessages(
   return rows.reverse();
 }
 
+/**
+ * Mensagens da sala que não estão mais à vista de quem lê sem login (#978): tiradas do ar pela moderação, ou de Perfil
+ * excluído. Confere os ids pedidos (os dos lotes do feed) e as `window` mais novas da sala (o que o widget pode ter na
+ * tela). Nunca devolve a pública.
+ */
+export async function hiddenMessageIds(
+  db: Database,
+  tenantId: string,
+  roomId: string,
+  ids: readonly string[],
+  window: number,
+): Promise<string[]> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const asked = [...new Set(ids)].filter((id) => uuid.test(id)).slice(0, 2_000);
+  const rows = await db.execute<{ id: string }>(sql`
+    with recent as (
+      select m.id, m.profile_id, m.visibility from chat.message m
+       where m.tenant_id = ${tenantId} and m.room_id = ${roomId}
+       order by m.id desc
+       limit ${window}
+    ),
+    asked as (
+      select m.id, m.profile_id, m.visibility from chat.message m
+       where m.tenant_id = ${tenantId} and m.room_id = ${roomId}
+         and m.id = any(${`{${asked.join(',')}}`}::uuid[])
+    ),
+    seen as (select * from recent union select * from asked)
+    select s.id from seen s
+      left join fan.profile p on p.tenant_id = ${tenantId} and p.id = s.profile_id
+     where s.visibility <> 'public' or p.deleted_at is not null
+     order by s.id`);
+  return rows.map((r) => r.id);
+}
+
 /** A mensagem fixada da sala, se ainda é pública e o autor não foi excluído (#973). */
 export async function pinnedMessage(
   db: Database,

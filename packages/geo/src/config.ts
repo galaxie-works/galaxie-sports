@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import type * as z from 'zod';
@@ -48,7 +48,12 @@ export interface ScopeEntry {
 
 /** Pasta `config/geo` do monorepo (mesma profundidade em src/ e dist/); `GEO_CONFIG_DIR` sobrescreve. */
 export function defaultGeoDir(): string {
-  return process.env.GEO_CONFIG_DIR ?? fileURLToPath(new URL('../../../config/geo/', import.meta.url));
+  // sem `new URL('<relativo>', import.meta.url)`: o empacotador do Next (a demo usa o geo desde o #1763) trata isso
+  // como asset e tenta resolver a pasta no build
+  return (
+    process.env.GEO_CONFIG_DIR ??
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'config', 'geo')
+  );
 }
 
 function check<T extends z.ZodType>(schema: T, raw: unknown, file: string): z.output<T> {

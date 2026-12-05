@@ -83,6 +83,12 @@ describe('flags da Cosmos', () => {
       taskUserPerMinute: 6,
       estimatesPerMinute: 30,
       previewsPerMinute: 6,
+      moderationBatchItems: 25,
+      moderationBatchWaitMs: 1500,
+      moderationConcurrentBatches: 4,
+      moderationPendingMax: 2000,
+      moderationTenantPendingMax: 500,
+      moderationOverflowMax: 2000,
     });
     for (const id of Object.keys(COSMOS_LIMIT_KEYS) as (keyof typeof COSMOS_LIMIT_KEYS)[]) {
       const def = settingDef(COSMOS_LIMIT_KEYS[id].key);
@@ -106,6 +112,13 @@ describe('flags da Cosmos', () => {
       cosmosLimits({ limits: { ...COSMOS_LIMIT_DEFAULTS, previewsPerMinute: 2 } }).previewsPerMinute,
     ).toBe(2);
     expect(cosmosLimits({})).toBe(COSMOS_LIMIT_DEFAULTS);
+    // os da moderação (#1442 parte 2) entram pelo mesmo caminho
+    expect(
+      parseCosmosLimits((k) => (k === 'COSMOS_MODERATION_BATCH_ITEMS' ? '40' : null)).moderationBatchItems,
+    ).toBe(40);
+    expect(
+      parseCosmosLimits((k) => (k === 'COSMOS_MODERATION_BATCH_ITEMS' ? '500' : null)).moderationBatchItems,
+    ).toBe(25);
   });
 
   it('interpreta unlimited e vazio', () => {

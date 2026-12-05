@@ -1,3 +1,5 @@
+import { competitionScope } from '../../data-coverage/scope.js';
+import { competitionsCond } from '../../events/queries.js';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -301,6 +303,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const min = effectiveMinReview(ctx, query.min_review_status);
+    const covered = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
@@ -325,6 +328,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           .where(
             and(
               sql`${event.derbyId} is not null`,
+              // cobertura por pacotes (#1763)
+              covered ? competitionsCond(covered) : undefined,
               // o clássico em andamento continua na lista até o apito final (o widget mostra o selo ao vivo)
               or(
                 gte(event.startsAt, now),

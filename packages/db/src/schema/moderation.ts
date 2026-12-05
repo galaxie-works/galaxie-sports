@@ -146,6 +146,8 @@ export const moderationCase = engage.table(
       .on(t.tenantId, t.targetProfileId)
       .where(sql`${t.targetProfileId} is not null`),
     index('moderation_case_purge_idx').on(t.purgeAt),
+    // relatório de transparência do mês (#1707): casos abertos no período, sem ler o histórico do cliente
+    index('moderation_case_created_idx').on(t.tenantId, t.createdAt),
     check('moderation_case_source', inList(t.source, MODERATION_SOURCES)),
     check('moderation_case_target', inList(t.targetType, MODERATION_TARGETS)),
     check('moderation_case_module', inList(t.module, MODERATION_MODULES)),
@@ -192,6 +194,8 @@ export const moderationReport = engage.table(
     }).onDelete('cascade'),
     index('moderation_report_reporter_idx').on(t.tenantId, t.reporterProfileId, t.createdAt),
     index('moderation_report_case_idx').on(t.tenantId, t.caseId),
+    // relatório de transparência do mês (#1707)
+    index('moderation_report_created_idx').on(t.tenantId, t.createdAt),
     check('moderation_report_reason', inList(t.reason, MODERATION_REASONS)),
     check('moderation_report_note', sql`${t.note} is null or length(${t.note}) <= 500`),
   ],
@@ -265,6 +269,8 @@ export const moderationSanction = engage.table(
       foreignColumns: [moderationCase.tenantId, moderationCase.id],
     }),
     index('moderation_sanction_profile_idx').on(t.tenantId, t.profileId),
+    // relatório de transparência do mês (#1707)
+    index('moderation_sanction_created_idx').on(t.tenantId, t.createdAt),
     index('moderation_sanction_account_idx')
       .on(t.tenantId, t.accountId)
       .where(sql`${t.accountId} is not null`),
@@ -312,6 +318,11 @@ export const moderationAppeal = engage.table(
       columns: [t.tenantId, t.caseId],
       foreignColumns: [moderationCase.tenantId, moderationCase.id],
     }).onDelete('cascade'),
+    // relatório de transparência do mês (#1707): apelações abertas e julgadas no período
+    index('moderation_appeal_created_idx').on(t.tenantId, t.createdAt),
+    index('moderation_appeal_decided_idx')
+      .on(t.tenantId, t.decidedAt)
+      .where(sql`${t.decidedAt} is not null`),
     index('moderation_appeal_galaxie_idx')
       .on(t.dueAt)
       .where(sql`${t.route} = 'galaxie' and ${t.status} = 'pending'`),

@@ -7,7 +7,7 @@
 # Validar: docker compose -f infra/vps-telemetry/compose.yml --env-file infra/vps-telemetry/env.example config -q
 #
 # Cada imagem tem a própria tag no .env (TAG_API: api, webhooks, migrate e candidato; TAG_DEMO: site, console e candidatos;
-# TAG_INGESTOR: live, ingestor e agents; TAG_BACKUP; TAG_PROMETHEUS; TAG_GRAFANA), para um deploy trocar só o que mudou
+# TAG_INGESTOR: live, ingestor e agents; TAG_COMMUNITY: community; TAG_BACKUP; TAG_PROMETHEUS; TAG_GRAFANA), para um deploy trocar só o que mudou
 # (deploy-gh.sh). O SHA publicado fica em DEPLOY_SHA, que não pode entrar no env de nenhum serviço: env novo recria o
 # contêiner.
 
@@ -104,6 +104,7 @@ services:
       # POST /v1/fans/me/age-verification e POST /webhooks/didit/age-verification respondem 503
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-}
+      DIDIT_DOCUMENT_WORKFLOW_ID: ${DIDIT_DOCUMENT_WORKFLOW_ID:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}
       # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
       # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503
@@ -124,6 +125,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       ADMIN_KEY_HASHES: ${ADMIN_KEY_HASHES:-}
       ADMIN_IP_ALLOWLIST: ${ADMIN_IP_ALLOWLIST:-}
+      COMMUNITY_APP_DOMAIN: ${COMMUNITY_APP_DOMAIN:-}
+      COMMUNITY_APP_KEY_HASHES: ${COMMUNITY_APP_KEY_HASHES:-}
+      COMMUNITY_APP_IP_ALLOWLIST: ${COMMUNITY_APP_IP_ALLOWLIST:-}
       TRUST_PROXY: ${TRUST_PROXY:?defina TRUST_PROXY (gateway da rede da stack)}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
       # purge por tag na Cloudflare (#1257): sem as duas, o change feed não purga a CDN (a borda vence em 15 min)
@@ -320,6 +324,53 @@ services:
       - traefik.http.routers.gsports-console.priority=2000
       - traefik.http.routers.gsports-console.service=gsports-console
       - traefik.http.services.gsports-console.loadbalancer.server.port=3000
+
+  # App da Comunidade (#1029, #1780): as Comunidades de cada cliente em <slug>.<COMMUNITY_APP_DOMAIN> (em produção,
+  # clube.community.galaxiesports.com). Um contêiner atende todos os clientes: o host do pedido escolhe o site. Fala com a
+  # API pela rede interna com a chave gs_app_ (só no servidor); o navegador chama a API pública. A API aceita a chave só
+  # com COMMUNITY_APP_KEY_HASHES e, com COMMUNITY_APP_IP_ALLOWLIST, só da sub-rede da stack (172.30.50.0/24: o IP do
+  # contêiner muda a cada troca). O app confia no X-Forwarded-Host: só o Traefik chega a ele (sem porta publicada).
+  #
+  # Traefik: um router curinga, DNS only na Cloudflare (nuvem cinza) e TLS na origem com um certificado
+  # *.COMMUNITY_APP_DOMAIN pelo resolver DNS-01 (infra/traefik: letsencrypt-dns). Inerte até a operação ligar: sem
+  # COMMUNITY_APP_ROUTER=true no .env o contêiner sobe sem router, e sem COMMUNITY_APP_DOMAIN o host é .invalid (o
+  # HTTP-01 não emite curinga; não pedir certificado antes do resolver). O ponto do domínio no HostRegexp casa qualquer
+  # caractere: só o DNS curinga leva até aqui. Passo a passo: docs/runbooks/app-da-comunidade.md › 4.
+  # Healthcheck: o da imagem (/robots.txt, sem a API), com a partida curta para a troca lado a lado (rolling-swap.sh).
+  # Memória: README › Memória dos jobs (320m, heap 192).
+  community:
+    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-community:${TAG_COMMUNITY:?defina TAG_COMMUNITY}
+    pull_policy: ${PULL_POLICY:-always}
+    restart: unless-stopped
+    mem_limit: 320m
+    command: ['node', '--max-old-space-size=192', '--max-semi-space-size=16', 'apps/community/server.js']
+    environment:
+      GALAXIE_API_URL: http://api:8080
+      GALAXIE_PUBLIC_API_URL: https://${API_DOMAIN:?defina API_DOMAIN}
+      # gs_app_… de `pnpm --filter @galaxie/api community-app:key`; vazia = o app responde, mas a API recusa
+      GALAXIE_APP_KEY: ${COMMUNITY_APP_KEY:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - '3100'
+    healthcheck:
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    labels:
+      - traefik.enable=${COMMUNITY_APP_ROUTER:-false}
+      - traefik.http.routers.gsports-community.rule=HostRegexp(`^[a-z0-9-]+\.${COMMUNITY_APP_DOMAIN:-community.invalid}$$`)
+      - traefik.http.routers.gsports-community.entrypoints=websecure
+      - traefik.http.routers.gsports-community.tls.certresolver=${COMMUNITY_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-community.tls.domains[0].main=${COMMUNITY_APP_DOMAIN:-community.invalid}
+      - traefik.http.routers.gsports-community.tls.domains[0].sans=*.${COMMUNITY_APP_DOMAIN:-community.invalid}
+      - traefik.http.routers.gsports-community.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-community.service=gsports-community
+      - traefik.http.services.gsports-community.loadbalancer.server.port=3100
+    logging: *logging
 
   # Worker dos webhooks (docs/05 §5.2): enfileira a partir do ops.change_feed e entrega as notificações assinadas.
   # Mesma imagem da API, sem router: a 8080 só tem /health, /version e /metrics (servidor de operação). Na primeira subida

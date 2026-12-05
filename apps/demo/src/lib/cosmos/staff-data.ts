@@ -6,6 +6,7 @@ import {
   ASSISTANT_FUNCTION,
   BRANDBOOK_FUNCTION,
   COSMOS_PROVIDERS,
+  COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
   getWallet,
   listAllPackages,
   listFunctionDefs,
@@ -53,6 +54,8 @@ export async function loadStaffWallets(): Promise<{
   functions: Awaited<ReturnType<typeof listFunctionDefs>>;
   /** Provedores que cada função que chama modelo sabe chamar (para a criação de uma função nova). */
   callableFor: Record<string, CosmosProvider[]>;
+  /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (#1854). */
+  deepSeekFunctions: readonly string[];
   usdBrl: number | null;
 }> {
   const db = builderDb();
@@ -72,6 +75,7 @@ export async function loadStaffWallets(): Promise<{
         COSMOS_PROVIDERS.filter((p) => providerHasCaller(name, p)),
       ]),
     ),
+    deepSeekFunctions: COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
     usdBrl,
   };
 }

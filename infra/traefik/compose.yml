@@ -23,6 +23,15 @@ services:
       - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
       - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?defina ACME_EMAIL}
       - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      # novo (#1780): resolver DNS-01 na Cloudflare, para o certificado curinga do App da Comunidade
+      # (*.community.<domínio>; o HTTP-01 não emite curinga). Arquivo próprio: o acme.json do HTTP-01 não muda. Sem
+      # CF_DNS_API_TOKEN o Traefik sobe igual e o resolver só falha se um router o pedir (COMMUNITY_CERT_RESOLVER no
+      # .env da stack). Token: Zone › Zone › Read e Zone › DNS › Edit, só a zona. Runbook: docs/runbooks/app-da-comunidade.md
+      - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge=true
+      - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge.provider=cloudflare
+      - --certificatesresolvers.letsencrypt-dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+      - --certificatesresolvers.letsencrypt-dns.acme.email=${ACME_EMAIL:?defina ACME_EMAIL}
+      - --certificatesresolvers.letsencrypt-dns.acme.storage=/letsencrypt/acme-dns.json
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       # novo: access log em JSON na saída do contêiner (docker compose logs traefik), girado pelo logging abaixo.
@@ -33,6 +42,9 @@ services:
       - --accesslog.fields.defaultmode=keep
       - --accesslog.fields.names.RequestPath=drop
       - --accesslog.fields.headers.defaultmode=drop
+    # novo (#1780): o token da Cloudflare do resolver DNS-01 (vazio = resolver inerte)
+    environment:
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
     volumes:
       - traefik-letsencrypt:/letsencrypt
       - /var/run/docker.sock:/var/run/docker.sock:ro

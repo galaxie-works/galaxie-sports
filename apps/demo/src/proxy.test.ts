@@ -78,6 +78,18 @@ describe('proxy por papel (APP_ROLE)', () => {
     );
   });
 
+  it('/community-handoff segue sem prefixo de idioma, e sem sessão vai ao login (#1026)', async () => {
+    const res = await get('/community-handoff?return_to=%2Feu');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    getSession.mockResolvedValue(null);
+    const anon = await get('/community-handoff?return_to=%2Feu');
+    expect(anon.status).toBe(307);
+    expect(anon.headers.get('location')).toBe(
+      'http://demo.test/login?next=%2Fcommunity-handoff%3Freturn_to%3D%252Feu',
+    );
+  });
+
   it('sem APP_ROLE atende tudo, como antes', async () => {
     for (const path of ['/', '/teams/1', '/settings', '/client/builder'])
       expect((await get(path)).status, path).toBe(200);

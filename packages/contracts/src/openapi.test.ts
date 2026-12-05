@@ -20,7 +20,7 @@ describe('OpenAPI', () => {
     // validar o documento inteiro leva mais de 5 s no runner lento do CI
   }, 60_000);
 
-  it('publica as rotas do catálogo, o espelho e os componentes principais', () => {
+  it('publica as rotas do catálogo e os componentes principais', () => {
     const doc = buildOpenApiDocument();
     expect(Object.keys(doc.paths ?? {})).toEqual(
       expect.arrayContaining([
@@ -54,7 +54,6 @@ describe('OpenAPI', () => {
         '/v1/people/{id}',
         '/v1/people/{id}/overview',
         '/v1/sports/formula-1/legends',
-        '/mirror/{sport}/{endpoint}',
         '/v1/events/{id}/where-to-watch',
         '/v1/widgets/{id}/channel-guide',
         '/v1/platforms',
@@ -243,7 +242,8 @@ describe('OpenAPI — chave publicável', () => {
     expect(security('/v1/events/{id}/where-to-watch')).toEqual(read);
     for (const path of ['/v1/account', '/v1/account/keys', '/v1/account/usage', '/v1/stream'])
       expect(security(path), path).toBeUndefined();
-    expect(security('/mirror/{sport}/{endpoint}')).toBeUndefined();
+    // o espelho saiu da superfície pública (#1845)
+    expect(doc.paths?.['/mirror/{sport}/{endpoint}']).toBeUndefined();
     expect(security('/v1/account/keys/rotate', 'post')).toBeUndefined();
     expect(security('/v1/channel-list', 'put')).toBeUndefined();
     expect(security('/v1/related/playback-errors', 'post')).toBeUndefined();

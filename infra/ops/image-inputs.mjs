@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Entrada de cada imagem do Node (api, demo, ingestor): o que, ao mudar, muda a imagem. O passo "Entrada da imagem" do
+ * Entrada de cada imagem do Node (api, demo, ingestor, community): o que, ao mudar, muda a imagem. O passo "Entrada da imagem" do
  * docker.yml faz o hash dessa lista; entrada igual reaproveita a imagem publicada em vez de reconstruir.
  *
  * A lista é o fechamento de dependências do app no workspace (dependencies, devDependencies e as demais, de forma
@@ -29,7 +29,7 @@ const ROOT_FILES = [
   'turbo.json',
 ];
 
-/** O healthcheck copiado pelas três imagens: o selfheal.sh (caminho rápido em shell) e o selfheal.mjs; o teste não entra. */
+/** O healthcheck copiado pelas imagens do Node: o selfheal.sh (caminho rápido em shell) e o selfheal.mjs; o teste não entra. */
 const SELFHEAL = ['infra/healthcheck/selfheal.mjs', 'infra/healthcheck/selfheal.sh'];
 
 /**
@@ -41,12 +41,14 @@ export const IMAGES = {
   api: { roots: ['@galaxie/api'], external: ['config', 'data/knowledge', ...SELFHEAL] },
   demo: {
     roots: ['@galaxie/demo'],
-    external: ['config/broadcast-rights', 'config/broadcasters', 'config/catalog', ...SELFHEAL],
+    external: ['config/broadcast-rights', 'config/broadcasters', 'config/catalog', 'config/geo', ...SELFHEAL],
   },
   ingestor: {
     roots: ['@galaxie/ingestor', '@galaxie/ai-agents'],
     external: ['config', 'data/knowledge', ...SELFHEAL],
   },
+  // App da Comunidade (#1780): só o grafo dele (contracts e widgets) e o healthcheck; nada do config/
+  community: { roots: ['@galaxie/community'], external: [...SELFHEAL] },
 };
 
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
