@@ -644,9 +644,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
             {h2h ? <H2hSection h2h={h2h} locale={locale} content={content} t={t} f={f} /> : null}
           </div>
           {/* no celular, uma coluna só: placar → sobre o jogo → onde assistir → contexto → detalhes da partida → o resto */}
-          {/* no computador a lateral acompanha a rolagem: a coluna principal (linha do tempo, confronto) é bem mais
-              longa e a lateral parada deixava um vão vazio do lado; mais alta que a tela, ela rola por dentro */}
-          <div className="flex flex-col gap-6 max-lg:order-first lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:self-start lg:overflow-y-auto">
+          <div className="flex flex-col gap-6 max-lg:order-first">
             <AboutCard event={event} t={t} />
             {/* fora do exemplo público: nomes e logos de emissoras ficam só na demo logada */}
             {source.showcase ? null : (

@@ -290,11 +290,11 @@ export async function CompetitionContent({
 
                 <TabsContent
                   value={TAB.standings}
-                  // fase de grupos: dois grupos por linha nas telas largas (as colunas têm largura fixa, iguais em
+                  // fase de grupos: dois grupos por linha só em telas bem largas, onde cada tabela cabe inteira (as colunas têm largura fixa, iguais em
                   // todos os grupos); tabela única ocupa a largura toda
                   className={cn(
                     'grid grid-cols-1 gap-6 pt-4',
-                    groups.length > 1 && !championship && '2xl:grid-cols-2',
+                    groups.length > 1 && !championship && 'min-[1900px]:grid-cols-2',
                   )}
                 >
                   {groups.map((g) => (
