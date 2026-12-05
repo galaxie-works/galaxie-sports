@@ -235,7 +235,9 @@ export async function navigationRoutes(
           .where(notInArray(sport.slug, [...OFF_CATALOG_SPORTS]));
         const sportName = new Map(sportRows.map((s) => [s.slug, s.name as I18n]));
         const navName = new Map(g.navigationSports.map((s) => [s.slug, s.name as I18n]));
-        // o esporte principal do país primeiro (`main_sport` em config/geo, #1454: NFL nos EUA), depois o menu
+        // o esporte principal do país primeiro (`main_sport` em config/geo, #1454: NFL nos EUA), depois o menu. Aqui
+        // vale o configurado mesmo sem liga nacional dele no catálogo (Canadá abre no hóquei, com os torneios de
+        // seleções); só a liga principal do Explorar volta ao futebol nesse caso. Esporte sem item não aparece.
         const main = g.mainSport(params.code);
         const grouped = groupCompetitions(
           items,

@@ -250,7 +250,10 @@ export function CountryCard({
 
   return (
     <article className={cn(TILE, 'min-h-60', wide ? 'p-5 sm:col-span-2' : 'p-4')}>
-      <SportTexture sport="football" className={cn(TEXTURE_TONE, wide ? 'w-[45%]' : 'w-[80%]')} />
+      <SportTexture
+        sport={data?.main_competition?.sport ?? 'football'}
+        className={cn(TEXTURE_TONE, wide ? 'w-[45%]' : 'w-[80%]')}
+      />
       <Link
         href={country.href}
         aria-label={name}

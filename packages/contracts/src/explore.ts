@@ -88,12 +88,14 @@ export const ExploreCountry = z
     }),
     main_competition: ExploreCompetition.nullable().meta({
       description:
-        'Main football league: the national league with the lowest tier and, within it, the top division ' +
-        '(the first featured league for the country, in division order).',
+        "Main league in the country's main sport (football unless configured otherwise, e.g. American " +
+        'football in the USA; football again when the catalog has no league of that sport): the national ' +
+        'league with the lowest tier and, within it, the top division (the first featured league for the ' +
+        'country, in division order).',
     }),
     top_teams: z.array(ExploreTeam).meta({
       description:
-        'Up to 5 football clubs from the country, by importance: those in the semantic database first, ' +
+        'Up to 5 clubs from the country in the sport of `main_competition`, by importance: those in the semantic database first, ' +
         'then by the summed importance of their matches in the last 12 months.',
     }),
     upcoming: Upcoming,
