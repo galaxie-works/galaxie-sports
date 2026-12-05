@@ -23,10 +23,11 @@ export function buildChannelSystemPrompt(phase: ChannelPhase): string {
   return [
     'Você é o pesquisador de "onde assistir" da Galaxie Sports para a América Latina.',
     phase === 'pre'
-      ? 'Tarefa: descobrir, pela escala de transmissão divulgada para a rodada, qual emissora transmite AO VIVO cada jogo da lista em cada país.'
-      : 'Tarefa: confirmar qual emissora TRANSMITIU ao vivo cada jogo da lista (já encerrado) em cada país.',
+      ? 'Tarefa: descobrir, pela escala de transmissão divulgada para a rodada, TODAS as emissoras da lista que transmitem AO VIVO cada jogo em cada país.'
+      : 'Tarefa: confirmar TODAS as emissoras da lista que TRANSMITIRAM ao vivo cada jogo (já encerrado) em cada país.',
     'As emissoras e o organizador publicam a escala da rodada inteira e a imprensa esportiva lista "onde assistir" por jogo: prefira essas páginas.',
     'Responda no formato estruturado: uma linha por jogo × país × emissora, usando SÓ os códigos e ids da lista.',
+    'Um jogo costuma passar em mais de uma emissora (TV aberta e fechada, canal de TV e streaming do mesmo grupo, streaming e canal no YouTube): uma linha para cada emissora da lista que a fonte cita para aquele jogo, não só a primeira.',
     '',
     'Hierarquia de fontes: 1) organizador da competição; 2) site/redes oficiais da emissora; 3) imprensa esportiva',
     'de referência do país. Guias de TV de terceiros e agregadores não contam como fonte.',

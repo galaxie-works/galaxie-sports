@@ -4,6 +4,7 @@ import {
   CHANNEL_GUIDE_MAX_CHANNELS,
   WIDGET_OPTIONS,
   parseChannelNames,
+  parseOptionUrl,
   sportProfile,
   widgetOptionsFor,
   type WidgetKind,
@@ -159,6 +160,7 @@ function Choice({
     order: string;
     moveUp: string;
     moveDown: string;
+    invalidUrl: string;
   };
   locale: 'pt-BR' | 'es' | 'en';
   onChange: (v: string | number | undefined, entity?: EntityValue | LookupValue | null) => void;
@@ -333,6 +335,30 @@ function Choice({
           <FieldDescription>{hint ?? (value ? null : texts.none)}</FieldDescription>
         </Field>
       );
+    case 'url': {
+      const text = typeof value === 'string' ? value : '';
+      const invalid = text.trim() !== '' && !parseOptionUrl(text);
+      return (
+        <Field className="sm:col-span-2" data-invalid={invalid || undefined}>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Input
+            id={id}
+            type="url"
+            inputMode="url"
+            maxLength={500}
+            placeholder={spec.placeholder}
+            aria-invalid={invalid || undefined}
+            value={text}
+            onChange={(ev) => onChange(ev.target.value.trim() || undefined)}
+          />
+          {invalid ? (
+            <FieldDescription className="text-destructive">{texts.invalidUrl}</FieldDescription>
+          ) : (
+            description
+          )}
+        </Field>
+      );
+    }
     case 'channels':
       return (
         <ChannelChoice
