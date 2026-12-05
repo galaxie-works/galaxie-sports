@@ -1097,6 +1097,8 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       'inputPosition',
       'readOnly',
       'showSponsor',
+      'tv',
+      'joinUrl',
     ],
     exampleProps: { eventId: PREVIEW_IDS.liveEvent },
     // o stream da sala substitui a releitura
