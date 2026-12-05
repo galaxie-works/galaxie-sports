@@ -136,8 +136,12 @@ sozinha quando o alerta resolve. É o registro do incidente no board e o ponto d
 push nem o e-mail: os três canais correm juntos.
 
 Como funciona: o contato `issue-github` do Grafana (`infra/observability/grafana/alerting/github.yml`) chama a API de
-`workflow_dispatch` do workflow **Alerta do Grafana** (`.github/workflows/alerta-grafana.yml`) com o alerta em JSON
-(template `galaxie.github.payload`). O workflow roda `infra/ops/alerta-issue.sh`, que:
+`workflow_dispatch` do workflow **Alerta do Grafana** (`.github/workflows/alerta-grafana.yml`) com o envio em JSON
+(template `galaxie.github.payload`). A rota agrupa por nome de alerta (`alertname` e `prometheus_alert`): um envio traz
+todos os alertas daquele nome, disparando e resolvidos, e vira um run só. Antes era um run por alerta, e em 05/12 os 96
+`RawEndpointOverdue` resolvendo juntos encheram a fila do Actions na frente do CI (#1976). O workflow tem uma fila
+única (`concurrency: alerta-grafana`) e roda `infra/ops/alerta-lote.sh`, que passa cada alerta do envio ao
+`infra/ops/alerta-issue.sh`. Este, para cada alerta:
 
 | Chega | Issue aberta do mesmo alerta? | Faz |
 |---|---|---|
