@@ -155,7 +155,10 @@ Quando a série some em vez de voltar ao normal (endpoint que saiu do espelho, r
 a cada 6 h, ou à mão) pede ao `diagnostico.sh` da VPS a lista dos alertas vivos do Prometheus (disparando ou pendentes) e
 roda `infra/ops/alerta-sobras.sh`. O script fecha, com um comentário, a issue de alerta do Prometheus que não casa com
 nenhum alerta vivo: mesmo nome e os rótulos do alerta iguais aos da tabela da issue. Fica de fora a issue mexida nas
-últimas 2 h e a que não vem do Prometheus. Sem resposta do Prometheus, não fecha nada (#1941).
+últimas 2 h e a que não vem do Prometheus. Não fecha nada (e o workflow fica vermelho) quando o Prometheus não responde,
+subiu há menos de 10 min ou ainda não avaliou todos os grupos de regras (logo depois de reiniciar ele devolve a lista
+vazia), nem quando haveria mais de 10 issues para fechar de uma vez (`MAX_CLOSE`): aí a lista é mais suspeita que as
+issues. Nesse caso confira os alertas no Prometheus e rode o workflow de novo (#1941).
 
 Como reconhecer as issues:
 

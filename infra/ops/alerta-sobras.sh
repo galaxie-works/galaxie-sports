@@ -10,12 +10,14 @@
 # issue) tem todos os seus rótulos iguais aos da tabela (a tabela tem a mais os do Grafana: alertstate, grafana_folder…).
 # Fica de fora: issue sem `prometheus_alert` (ProducaoAtrasada e outros que não vêm do Prometheus) e issue mexida nas
 # últimas MIN_IDLE_MIN min (padrão 120: o alerta pode ter acabado de abrir e ainda não estar na lista). Lista inválida
-# ou {"ok": false} (Prometheus fora): não fecha nada e sai com erro.
+# ou {"ok": false} (Prometheus fora ou recém-reiniciado): não fecha nada e sai com erro. Mais de MAX_CLOSE (padrão 10)
+# para fechar numa rodada também não fecha nada e sai com erro: é mais provável a lista estar errada que tantos sobrarem.
 set -euo pipefail
 
 REPO="${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 LIVE="${1:?arquivo com a saída do diagnostico.sh alertas-json}"
 MIN_IDLE_MIN="${MIN_IDLE_MIN:-120}"
+MAX_CLOSE="${MAX_CLOSE:-10}"
 NOW="${NOW:-$(date -u +%FT%TZ)}"
 
 gh issue list -R "$REPO" --label alerta --state open --limit 1000 --json number,body,updatedAt >"$LIVE.issues"
@@ -56,6 +58,12 @@ PY
 if [ -z "$to_close" ]; then
   echo "nenhuma issue de alerta sobrando"
   exit 0
+fi
+count="$(grep -c . <<<"$to_close")"
+if [ "$count" -gt "$MAX_CLOSE" ]; then
+  echo "$count issues de alerta para fechar, acima do limite MAX_CLOSE=$MAX_CLOSE; nada fechado (confira a lista de alertas vivos):" >&2
+  echo "$to_close" >&2
+  exit 4
 fi
 closed=0
 while read -r n name; do
