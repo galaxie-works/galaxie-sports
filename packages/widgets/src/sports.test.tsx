@@ -108,6 +108,13 @@ describe('tabela nos outros esportes', () => {
     expect(headers(container)).toEqual(['#', 'Time', 'P', 'J', 'V', 'D', 'DP', 'SG']);
   });
 
+  it('rúgbi: pontos bônus (PB) depois do saldo (#786)', async () => {
+    const { container } = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />, 'rugby');
+    await screen.findByText('Aurora');
+    expect(headers(container)).toContain('PB');
+    expect(headers(container).indexOf('PB')).toBe(headers(container).indexOf('SP') + 1);
+  });
+
   it('vôlei: saldo de sets; AFL: o percentual pró ÷ contra', async () => {
     const v = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />, 'volleyball');
     await screen.findByText('Aurora');

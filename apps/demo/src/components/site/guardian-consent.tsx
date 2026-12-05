@@ -35,6 +35,11 @@ interface Request {
   expires_at: string;
   status?: 'pending' | 'granted';
   granted?: { at: string; features: Feature[] } | null;
+  /** #1751: como terminou a última estimativa e quantas sobram (ausente em API antiga). */
+  estimation?: {
+    last: 'pending' | 'review' | 'approved' | 'declined' | 'abandoned' | 'expired' | null;
+    attempts_left: number;
+  } | null;
 }
 
 type State =
@@ -71,9 +76,16 @@ const store = {
     }
   },
 };
-/** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
+/**
+ * Espera a decisão da estimativa enquanto a última está sem decisão (`pending`, ao voltar do provedor) ou com o
+ * documento em análise (`review`): leituras a cada 3 s por até 5 minutos. Depois disso a página avisa que a decisão
+ * ainda vai chegar, em vez de dizer que deu errado (#1751).
+ */
 const POLL_MS = 3_000;
-const POLL_TRIES = 20;
+const POLL_TRIES = 100;
+// sessão ainda `pending` ao voltar: o responsável pode ter fechado a tela do provedor sem terminar,
+// então espera pouco (~1 min) e devolve o botão enquanto houver tentativa
+const PENDING_POLL_TRIES = 20;
 
 const viewData = (status: number, json: unknown): Request | null =>
   status === 200 && json && typeof json === 'object' && 'data' in json
@@ -160,11 +172,17 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   }, []);
 
   // de volta do provedor e a decisão ainda não chegou: relê o pedido por um tempo
-  const waiting =
+  const last = state.step === 'form' ? (state.request.estimation?.last ?? null) : null;
+  const deciding =
     state.step === 'form' &&
-    state.returning &&
     state.request.verification === 'required' &&
-    polls < POLL_TRIES;
+    // sem `estimation` (API antiga): espera como antes, ao voltar do provedor
+    (last === 'review' ||
+      (state.returning && (last === 'pending' || state.request.estimation === undefined)));
+  const left = state.step === 'form' ? state.request.estimation?.attempts_left : undefined;
+  const waiting = deciding && polls < (last === 'review' ? POLL_TRIES : PENDING_POLL_TRIES);
+  // depois da espera, só fica sem botão quando a decisão ainda vai chegar e não há como tentar de novo
+  const stuck = last === 'review' || (last === 'pending' && left === 0);
   useEffect(() => {
     if (!waiting || state.step !== 'form') return;
     const { token } = state;
@@ -333,8 +351,17 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
         return;
       }
       if (status === 404) return setState({ step: 'invalid' });
-      if (status === 429) setError(t.verify.failed);
-      else setError(t.errors.generic);
+      if (status === 409) {
+        // 409 é "sem tentativa" ou "pedido já resolvido" (o webhook aprovou enquanto a página estava aberta):
+        // relê o pedido e redesenha pelo que a API diz agora
+        const again = await post('view', { token });
+        const fresh = viewData(again.status, again.json);
+        if (fresh) {
+          setState({ step: 'form', token, request: fresh, returning: false });
+          if (fresh.estimation?.attempts_left === 0 && fresh.verification !== 'done')
+            setError(t.verify.noAttempts);
+        } else setError(t.errors.generic);
+      } else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
     } catch {
       setError(t.errors.generic);
     }
@@ -403,7 +430,9 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
           </p>
         ) : null}
         {request.verification === 'unavailable' ? (
-          <p className="mt-3 rounded-md border p-4 leading-relaxed">{fill(t.estimated, client)}</p>
+          <p className="mt-3 rounded-md border p-4 leading-relaxed">
+            {request.estimation?.attempts_left === 0 ? t.verify.noAttempts : fill(t.estimated, client)}
+          </p>
         ) : request.verification === 'required' ? (
           <div className="mt-3 flex flex-col gap-4 rounded-md border p-4" aria-labelledby={`${id}-verify`}>
             <h3 id={`${id}-verify`} className="font-semibold">
@@ -434,11 +463,26 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
             </ul>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
-                {t.verify.waiting}
+                {last === 'review' ? t.verify.review : t.verify.waiting}
               </p>
+            ) : stuck ? (
+              // a decisão ainda vai chegar: sem botão (não gasta tentativa) e sem dizer que deu errado
+              <p role="status">{t.verify.slow}</p>
             ) : (
               <>
-                {state.returning ? <p role="status">{t.verify.failed}</p> : null}
+                {last === 'pending' ? (
+                  <p role="status">{t.verify.slow}</p>
+                ) : last === 'declined' ||
+                  last === 'abandoned' ||
+                  last === 'expired' ||
+                  last === 'approved' ? (
+                  <p role="status">
+                    {t.verify.failed}{' '}
+                    {fill(t.verify.left, { left: String(request.estimation?.attempts_left ?? 0) })}
+                  </p>
+                ) : state.returning && request.estimation === undefined ? (
+                  <p role="status">{t.verify.failed}</p>
+                ) : null}
                 <div className="flex items-start gap-3">
                   <Checkbox
                     id={`${id}-biometric`}

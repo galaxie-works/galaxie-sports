@@ -292,11 +292,14 @@ export function sportifyStandings<S extends GsStandings>(standings: S, sport: st
         const otWon = profile.overtimeLosses ? Math.min(won, r.rank % 3) : null;
         const gf = played * avg + (r.goals_for ?? 0) * k;
         const ga = played * avg + (r.goals_against ?? 0) * k;
-        const points = !profile.points
-          ? won
-          : sport === 'hockey'
-            ? won * 2 + (otLost ?? 0)
-            : won * profile.pointsPerWin + drawn * (profile.pointsPerWin / 2);
+        // rúgbi (#786): bônus de tries e de derrota por pouco, já somado nos pontos
+        const bonus = sport === 'rugby' ? Math.round(played / 3) + (r.rank % 3) : null;
+        const points =
+          (!profile.points
+            ? won
+            : sport === 'hockey'
+              ? won * 2 + (otLost ?? 0)
+              : won * profile.pointsPerWin + drawn * (profile.pointsPerWin / 2)) + (bonus ?? 0);
         return {
           ...r,
           points,
@@ -309,6 +312,7 @@ export function sportifyStandings<S extends GsStandings>(standings: S, sport: st
           goals_for: gf,
           goals_against: ga,
           goal_diff: gf - ga,
+          ...(bonus === null ? {} : { bonus_points: bonus }),
           form: profile.draws ? r.form : (r.form ?? '').replace(/D/g, 'W'),
           description: null,
         };

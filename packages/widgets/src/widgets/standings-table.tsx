@@ -74,6 +74,8 @@ interface Columns {
   goalsFor: boolean;
   goalsAgainst: boolean;
   goalDiff: boolean;
+  /** Rúgbi: pontos bônus. */
+  bonus: boolean;
   form: boolean;
   percentage: boolean;
 }
@@ -161,6 +163,7 @@ export function StandingsTable({
     goalsFor: showGoalsFor && hasScores,
     goalsAgainst: showGoalsAgainst && hasScores,
     goalDiff: showGoalDiff && (hasScores || profile.sport === 'football'),
+    bonus: rowsAll.some((r) => r.bonus_points != null),
     form: showForm,
     // tabela por vitórias e AFL: o % é a coluna que ordena, sempre visível; nos outros, opcional
     percentage: profile.percentage === 'ratio' ? hasScores : !profile.points || (showPercentage ?? false),
@@ -220,6 +223,7 @@ export function StandingsTable({
                     {cols.goalsFor ? <th scope="col">{u.for}</th> : null}
                     {cols.goalsAgainst ? <th scope="col">{u.against}</th> : null}
                     {cols.goalDiff ? <th scope="col">{u.diff}</th> : null}
+                    {cols.bonus ? <th scope="col">{texts.sport.bonusPoints}</th> : null}
                     {cols.percentage ? <th scope="col">{pctLabel}</th> : null}
                     {cols.gamesBehind ? <th scope="col">{texts.sport.gamesBehind}</th> : null}
                     {cols.form ? <th scope="col">{x.form}</th> : null}
@@ -314,6 +318,7 @@ function Row({
       {cols.goalsFor ? <td>{row.goals_for ?? '–'}</td> : null}
       {cols.goalsAgainst ? <td>{row.goals_against ?? '–'}</td> : null}
       {cols.goalDiff ? <td>{row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}</td> : null}
+      {cols.bonus ? <td>{row.bonus_points ?? '–'}</td> : null}
       {cols.percentage ? <td>{standingPercentage(row, profile) ?? '–'}</td> : null}
       {cols.gamesBehind ? <td>{gamesBehind(row, leader)}</td> : null}
       {cols.form ? (
