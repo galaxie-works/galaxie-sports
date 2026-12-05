@@ -66,14 +66,14 @@ packages:
     internationalScopes: [continental_clubs, national_teams]
     selfService: true
 
-  # Só as copas da confederação, sem as ligas nacionais
+  # Só as copas da confederação, sem as ligas nacionais. Fora da loja (tabela de 04/12): só por contrato
   football.uefa:
     name: UEFA competitions
     sport: football
     kind: region
     confederations: [UEFA]
     internationalScopes: [continental_clubs, national_teams]
-    selfService: true
+    selfService: false
 
   football.conmebol:
     name: CONMEBOL competitions
@@ -81,14 +81,15 @@ packages:
     kind: region
     confederations: [CONMEBOL]
     internationalScopes: [continental_clubs, national_teams]
-    selfService: true
+    selfService: false
 
-  # Futebol do mundo todo: todas as competições do esporte
+  # Futebol do mundo todo: todas as competições do esporte. Fora da loja (tabela de 04/12): vem no Live Intelligence e no
+  # Enterprise
   football.world:
     name: World football
     sport: football
     kind: sport
-    selfService: true
+    selfService: false
 
   # ── outros esportes: o esporte inteiro ──
   sport.basketball:

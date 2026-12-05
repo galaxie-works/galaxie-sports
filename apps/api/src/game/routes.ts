@@ -96,7 +96,7 @@ import {
 } from '@galaxie/game-rules';
 import { eq } from 'drizzle-orm';
 import { problems } from '../errors.js';
-import { parseInput } from '../util.js';
+import { cardArt, parseInput } from '../util.js';
 import { findFanByExternal, readFan } from '../engage/fans.js';
 import { programCountryFor, resolveProgram, tenantHasGamification } from './program.js';
 
@@ -108,6 +108,8 @@ export interface GameRoutesDeps {
   now?: (() => Date) | undefined;
   /** Cofre dos códigos de Prêmio (a KEK dos webhooks); padrão: lido do ambiente. */
   secrets?: WebhookSecretBox | undefined;
+  /** ASSETS_PUBLIC_BASE_URL: a arte das Cartas (#1838) sai daí; sem ela, `art` vem null. */
+  assetsBaseUrl?: string | undefined;
 }
 
 /** O Palpite no formato da API (camelCase do corpo) para o das regras e de volta. */
@@ -156,7 +158,7 @@ function achievementsView(
   }));
 }
 
-function cardsView(cards: CardRows): FanCards['data']['cards'] {
+function cardsView(cards: CardRows, assetsBaseUrl: string | undefined): FanCards['data']['cards'] {
   return cards.map((c) => ({
     card_key: c.cardKey,
     achievement_id: c.achievementId,
@@ -165,6 +167,7 @@ function cardsView(cards: CardRows): FanCards['data']['cards'] {
     granted_at: c.grantedAt.toISOString(),
     rarity: c.rarity,
     collection_id: c.collectionId,
+    art: cardArt(assetsBaseUrl, c.art),
   }));
 }
 
@@ -362,7 +365,9 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const program = await fanProgram(fan.tenantId, fan.profileId);
     const cards = await readFanCards(db(), { ...program, profileId: fan.profileId });
     reply.header('cache-control', 'no-store');
-    const out: FanCards = { data: { program_country: program.programCountry, cards: cardsView(cards) } };
+    const out: FanCards = {
+      data: { program_country: program.programCountry, cards: cardsView(cards, deps.assetsBaseUrl) },
+    };
     return out;
   });
 
@@ -394,6 +399,8 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
             rarity: k.rarity,
             owned: k.owned,
             available: k.available,
+            // a arte só vai para a Carta que o torcedor tem: a que falta não se revela antes (#1838)
+            art: k.owned ? cardArt(deps.assetsBaseUrl, k.art) : null,
           })),
         })),
       },
@@ -539,7 +546,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           balance: wallet?.balance ?? 0,
           level: { level: level.level, min_points: level.minPoints, next_min_points: level.nextMinPoints },
           achievements: achievementsView(rows, active),
-          cards: cardsView(cards),
+          cards: cardsView(cards, deps.assetsBaseUrl),
         },
       };
       return out;

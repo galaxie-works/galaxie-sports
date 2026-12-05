@@ -4,7 +4,7 @@ import { FakeLlmClient } from '../../llm/fake.js';
 import { strictSchemaProblems } from '../../llm/json-schema.js';
 import type { EventInfo } from '../event-info.js';
 import { MatchChannelAgent } from './agent.js';
-import { buildChannelUserPrompt, roundLabel } from './prompt.js';
+import { buildChannelSystemPrompt, buildChannelUserPrompt, roundLabel } from './prompt.js';
 import { buildChannelSchema } from './schema.js';
 
 const config = loadWtwConfig({ env: {} });
@@ -70,6 +70,49 @@ describe('agente do canal do jogo', () => {
     expect(text).toContain('- J1: Sao Paulo x Mirassol — 24/10/2026 16:30');
     expect(text).toContain('· premiere = Premiere');
     expect(text).toContain('transmissão rodada 32 Brasileirão Série A 2026');
+  });
+
+  it('duas emissoras no mesmo jogo e país voltam as duas (#1886)', async () => {
+    const ev = (excerpt: string) => [{ url: 'https://ge.globo.com/x', excerpt, published_at: null }];
+    const llm = new FakeLlmClient([
+      {
+        data: {
+          assignments: [
+            {
+              match: 'J1',
+              country: 'BR',
+              broadcaster: 'premiere',
+              channel: null,
+              evidence: ev('São Paulo x Mirassol no Premiere'),
+            },
+            {
+              match: 'J1',
+              country: 'BR',
+              broadcaster: 'sportv',
+              channel: null,
+              evidence: ev('São Paulo x Mirassol no SporTV'),
+            },
+          ],
+          notes: null,
+        },
+        groundedUrls: ['https://ge.globo.com/x'],
+      },
+    ]);
+    const res = await new MatchChannelAgent(llm).research({
+      competition: { slug: 'brasileirao-serie-a', name: 'Brasileirão Série A' },
+      season: 2026,
+      round: 'Regular Season - 32',
+      phase: 'post',
+      window: 'post',
+      events,
+      markets: [{ ...markets[0]!, holders: ['premiere', 'sportv'], matches: ['J1'] }],
+    });
+    expect(
+      res.byEvent
+        .get('e1')!
+        .get('BR')!
+        .map((a) => a.broadcasterId),
+    ).toEqual(['premiere', 'sportv']);
   });
 
   it('só ids da lista: linha de jogo, país ou emissora fora dela é ignorada', async () => {
@@ -145,5 +188,15 @@ describe('agente do canal do jogo', () => {
         markets,
       }),
     ).rejects.toThrow(/schema/);
+  });
+});
+
+describe('prompt do canal do jogo (#1886)', () => {
+  it('pede todas as emissoras de cada jogo, antes e depois, e não só a primeira', () => {
+    for (const phase of ['pre', 'post'] as const) {
+      const p = buildChannelSystemPrompt(phase);
+      expect(p).toContain('TODAS as emissoras');
+      expect(p).toContain('não só a primeira');
+    }
   });
 });
