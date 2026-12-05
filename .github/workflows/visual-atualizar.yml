@@ -22,16 +22,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: visual-atualizar-${{ github.event.pull_request.number || inputs.pr }}
-  cancel-in-progress: false
-
 jobs:
   atualizar:
     name: Atualizar capturas
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'atualizar-capturas'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # no job, não no workflow: toda troca de rótulo abre uma rodada (pulada), e a pendente não pode cancelar a do rótulo
+    concurrency:
+      group: visual-atualizar-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: false
     defaults:
       run:
         shell: bash
@@ -101,7 +101,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pr.outputs.ref }}
-          token: ${{ secrets.MERGE_TRAIN_TOKEN || github.token }}
+          # o token não fica no .git/config enquanto o código do PR instala, compila e testa: só o push o usa
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -127,6 +128,8 @@ jobs:
         id: commit
         env:
           REF: ${{ steps.pr.outputs.ref }}
+          REPO: ${{ github.repository }}
+          PUSH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name 'github-actions[bot]'
@@ -144,7 +147,7 @@ jobs:
             git diff --cached --name-status | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
           git commit -q -m "test(visual): capturas atualizadas pelo workflow visual-atualizar (PR #$PR)"
-          git push origin "HEAD:$REF"
+          git push "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" "HEAD:$REF"
 
       - name: Tirar o rótulo
         if: always() && github.event_name == 'pull_request'

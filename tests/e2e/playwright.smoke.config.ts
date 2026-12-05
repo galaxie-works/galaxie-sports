@@ -16,6 +16,9 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 
+// na falha, o Playwright grava o snapshot ARIA da página (error-context.md), que leva o texto da chave do widget: desligado
+process.env.PLAYWRIGHT_NO_COPY_PROMPT ??= '1';
+
 const CI = Boolean(process.env.CI);
 const site = process.env.SMOKE_SITE_URL ?? '';
 /** Contra a demo da máquina (`http://localhost:…`), para conferir o próprio teste antes de ir para a produção. */
@@ -39,7 +42,8 @@ export default defineConfig({
     baseURL: site,
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
-    trace: 'retain-on-failure',
+    // sem trace: ele guarda o HTML do portal e o cabeçalho da chave publicável do widget (vai ao artefato na falha)
+    trace: 'off',
     screenshot: 'only-on-failure',
     // a página falsa do portal (`page.route`) não tem endereço e o Chromium a trata como rede pública: contra a demo da
     // máquina, o Local Network Access barraria o `embed.js` do localhost. Na produção, tudo é público e nada muda.

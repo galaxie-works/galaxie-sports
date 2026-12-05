@@ -106,8 +106,8 @@ cada passo vai para o resumo do job.
 
 Roda no workflow `smoke-producao.yml`: depois de cada deploy (job `smoke` do `deploy.yml`) e de hora em hora. Vermelho
 não desfaz o deploy (quem derruba é o `infra/vps-telemetry/smoke.mjs`, dentro dos contêineres): manda o aviso por push.
-As URLs vêm das variáveis do repositório `SMOKE_SITE_URL` e `SMOKE_API_URL`; o widget, de `SMOKE_WIDGET_ID` e
-`SMOKE_WIDGET_KEY` (sem elas, o passo do widget fica de fora).
+As URLs vêm das variáveis do repositório `SMOKE_SITE_URL` e `SMOKE_API_URL`; o widget, da variável `SMOKE_WIDGET_ID` e
+do secret `SMOKE_WIDGET_KEY` (sem eles, o passo do widget fica de fora; secret porque variável sai em texto no log).
 
 ```bash
 SMOKE_SITE_URL=https://platform.galaxiesports.com SMOKE_API_URL=https://api.galaxiesports.com \

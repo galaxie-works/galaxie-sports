@@ -6,8 +6,8 @@ name: Smoke na produção
 # Quem derruba o deploy continua sendo o infra/vps-telemetry/smoke.mjs, dentro dos contêineres.
 #
 # Variáveis do repositório (Settings › Variables): SMOKE_SITE_URL e SMOKE_API_URL (sem elas, o job avisa e não roda);
-# SMOKE_WIDGET_ID e SMOKE_WIDGET_KEY (widget de referência e chave publicável da Galaxie presa à origem do site; sem
-# elas, o passo do widget desenhado fica de fora). O push usa os secrets ALERT_NTFY_URL e ALERT_NTFY_TOKEN do ambiente
+# a variável SMOKE_WIDGET_ID e o secret SMOKE_WIDGET_KEY (widget de referência e chave publicável da Galaxie presa à
+# origem do site; sem eles, o passo do widget desenhado fica de fora). O push usa os secrets ALERT_NTFY_URL e ALERT_NTFY_TOKEN do ambiente
 # producao (docs/runbooks/alertas-e-monitoramento.md).
 #
 #   gh workflow run smoke-producao.yml
@@ -33,7 +33,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: smoke-producao
+  # a rodada de hora em hora não cancela a chamada do deploy pendente, nem o contrário
+  group: smoke-producao-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -46,7 +47,8 @@ jobs:
       SMOKE_SITE_URL: ${{ vars.SMOKE_SITE_URL }}
       SMOKE_API_URL: ${{ vars.SMOKE_API_URL }}
       SMOKE_WIDGET_ID: ${{ vars.SMOKE_WIDGET_ID }}
-      SMOKE_WIDGET_KEY: ${{ vars.SMOKE_WIDGET_KEY }}
+      # secret, não variável: variável sai em texto puro no log (#1325, chave nunca em log sem máscara)
+      SMOKE_WIDGET_KEY: ${{ secrets.SMOKE_WIDGET_KEY }}
       SMOKE_API_IMAGE: ${{ inputs.api_image }}
       SMOKE_DEMO_IMAGE: ${{ inputs.demo_image }}
       SMOKE_TIMINGS: ${{ github.workspace }}/smoke-timings.jsonl

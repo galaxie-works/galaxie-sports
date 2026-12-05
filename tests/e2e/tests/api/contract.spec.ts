@@ -12,6 +12,9 @@ import { API_URL, DEMO_URL, seeded } from '../../src/env.ts';
 import type { StateCase } from '../../src/seed.ts';
 import type { SportsSeed } from '../../src/sports.ts';
 
+// o trace guarda os cabeçalhos das chamadas, com o texto das chaves gs_: desligado neste arquivo, como nos specs de UI
+test.use({ trace: 'off' });
+
 const code = (value: ErrorCode): ErrorCode => {
   // falha aqui se o código sair do contrato (renomeado ou removido)
   expect(ERROR_CODES).toContain(value);

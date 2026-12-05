@@ -21,6 +21,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { ADMIN_EMAIL, API_PORT, API_URL, DEMO_PORT, DEMO_URL, SMTP_HOST, SMTP_PORT } from './src/env.ts';
 
+// na falha, o Playwright grava o snapshot ARIA da página (error-context.md), com o texto das chaves gs_ das telas do
+// cadastro, do staff e do console: desligado, como o trace e a captura nesses specs
+process.env.PLAYWRIGHT_NO_COPY_PROMPT ??= '1';
+
 const CI = Boolean(process.env.CI);
 const root = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
