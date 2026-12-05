@@ -33,7 +33,9 @@ export type WidgetOptionSpec =
   | (OptionBase & { type: 'season' })
   | (OptionBase & { type: 'team' | 'competition' })
   | (OptionBase & { type: 'lookup'; source: LookupSource })
-  | (OptionBase & { type: 'channels' });
+  | (OptionBase & { type: 'channels' })
+  /** Endereço http(s) digitado no Builder; `{event}` no texto vira o id do jogo no widget. */
+  | (OptionBase & { type: 'url'; placeholder?: string });
 
 /**
  * Escolha por busca nas rotas próprias (fora do catálogo de times e campeonatos): a prova, o cavaleiro e o
@@ -1366,6 +1368,28 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
     },
     bool('readOnly', l('Só leitura', 'Solo lectura', 'Read-only'), false),
     bool('showSponsor', l('Patrocinador da sala', 'Patrocinador de la sala', 'Room sponsor'), true),
+    bool('tv', l('Modo smart TV', 'Modo smart TV', 'Smart TV mode'), false, {
+      hint: l(
+        'Faixa só de leitura para a tela grande: sem botões, letra maior e o QR code da sala.',
+        'Franja solo de lectura para la pantalla grande: sin botones, letra más grande y el código QR de la sala.',
+        'Read-only strip for the big screen: no buttons, larger text and the room QR code.',
+      ),
+    }),
+    {
+      key: 'joinUrl',
+      type: 'url',
+      placeholder: 'https://clube.example.com/ao-vivo/{event}',
+      label: l(
+        'Link da sala no celular (QR na TV)',
+        'Enlace de la sala en el celular (QR en la TV)',
+        'Room link on the phone (QR on TV)',
+      ),
+      hint: l(
+        'Só no modo smart TV. {event} vira o id do jogo.',
+        'Solo en el modo smart TV. {event} se reemplaza por el id del partido.',
+        'Smart TV mode only. {event} becomes the match id.',
+      ),
+    },
   ],
   fan_achievements: [
     {
@@ -1446,6 +1470,20 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 const GAMES_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const URL_MAX = 500;
+
+/** Endereço digitado numa opção `url`: http(s), sem espaço, até 500 caracteres (o `{event}` fica como está). */
+export function parseOptionUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const v = raw.trim();
+  if (!v || v.length > URL_MAX || /\s/.test(v)) return undefined;
+  try {
+    const u = new URL(v.replaceAll('{event}', 'event'));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Um valor de opção vindo de fora (banco, JSON do embed, formulário) → o valor limpo ou undefined. */
 function parseValue(spec: WidgetOptionSpec, raw: unknown): string | number | boolean | undefined {
@@ -1483,6 +1521,8 @@ function parseValue(spec: WidgetOptionSpec, raw: unknown): string | number | boo
       const names = parseChannelNames(raw);
       return names.length ? names.join('\n') : undefined;
     }
+    case 'url':
+      return parseOptionUrl(raw);
   }
 }
 

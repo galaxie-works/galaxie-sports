@@ -687,6 +687,7 @@ export default defineMessages(
         order: 'Ordem no widget',
         moveUp: 'Subir {item}',
         moveDown: 'Descer {item}',
+        invalidUrl: 'Endereço inválido: use um link que comece com https://.',
       },
       zones: {
         title: 'Zonas da tabela',
@@ -1938,6 +1939,7 @@ export default defineMessages(
           order: 'Order in the widget',
           moveUp: 'Move {item} up',
           moveDown: 'Move {item} down',
+          invalidUrl: 'Invalid address: use a link starting with https://.',
         },
         zones: {
           title: 'Table zones',
@@ -3204,6 +3206,7 @@ export default defineMessages(
           order: 'Orden en el widget',
           moveUp: 'Subir {item}',
           moveDown: 'Bajar {item}',
+          invalidUrl: 'Dirección inválida: usa un enlace que empiece con https://.',
         },
         zones: {
           title: 'Zonas de la tabla',

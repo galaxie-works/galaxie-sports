@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { WIDGET_KINDS } from './core/model.js';
-import { WIDGET_OPTIONS, optionProps, parseWidgetOptions } from './options.js';
+import { WIDGET_OPTIONS, optionProps, parseOptionUrl, parseWidgetOptions } from './options.js';
 import { WIDGET_CATALOG } from './catalog.js';
 
 describe('opções de conteúdo dos widgets', () => {
@@ -52,5 +52,22 @@ describe('opções de conteúdo dos widgets', () => {
   it('o formato "todos" do vídeo vira ausência do filtro nas props', () => {
     expect(optionProps('related_videos', { format: 'short' })).toEqual({ format: 'short' });
     expect(optionProps('related_videos', { format: 'both' })).toEqual({});
+  });
+
+  it('modo smart TV do chat (#983): liga a faixa e guarda o link da sala só se for http(s)', () => {
+    const url = 'https://clube.example.com/ao-vivo/{event}?origem=tv';
+    expect(optionProps('live_chat', { tv: true, joinUrl: `  ${url} ` })).toEqual({ tv: true, joinUrl: url });
+    for (const bad of [
+      'javascript:alert(1)',
+      'ftp://x.y/{event}',
+      'clube.example.com',
+      'https://a b.c',
+      'x'.repeat(10),
+    ])
+      expect(parseWidgetOptions('live_chat', { joinUrl: bad })).toBeUndefined();
+    expect(parseOptionUrl(`https://x.y/${'a'.repeat(500)}`)).toBeUndefined();
+    expect(parseOptionUrl('http://x.y/{event}')).toBe('http://x.y/{event}');
+    // desligado é o padrão: não fica salvo
+    expect(parseWidgetOptions('live_chat', { tv: false })).toBeUndefined();
   });
 });
