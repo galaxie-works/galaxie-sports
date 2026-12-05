@@ -132,8 +132,10 @@ function Shelf({
   const { texts, locale } = useGalaxieWidget();
   const T = texts.achievements;
   const fmt = useFormatters();
+  // relê junto com o progresso: o aviso de saída de uma Conquista (#1726) aparece e some sem remontar
   const catalog = useFanJson<{ achievements: GsAchievementCatalogEntry[] }>(
     `/v1/achievements${sport ? `?sport=${enc(sport)}` : ''}`,
+    SHELF_REFRESH_MS,
   );
   const mine = useFanJson<{ achievements: GsFanAchievement[] }>('/v1/fans/me/achievements', SHELF_REFRESH_MS);
   const [season, setSeason] = useState('all');
@@ -254,6 +256,9 @@ function ShelfTile({ item, onOpen }: { item: GsShelfItem; onOpen: () => void }) 
         ? T.complete
         : null;
   const rarity = pct && item.steps > 0 ? fillText(T.rarity, { pct }) : null;
+  const ends = item.achievement.ends_at
+    ? fillText(T.endsAt, { date: fmt.date(item.achievement.ends_at) })
+    : null;
   return (
     <button
       type="button"
@@ -262,7 +267,7 @@ function ShelfTile({ item, onOpen }: { item: GsShelfItem; onOpen: () => void }) 
       style={{ ['--gs-ach-color' as string]: color }}
       onClick={onOpen}
       data-gs-ach={item.achievement.id}
-      aria-label={[name, status, progress, rarity].filter(Boolean).join(', ')}
+      aria-label={[name, status, progress, rarity, ends].filter(Boolean).join(', ')}
     >
       <span className="gs-ach-medal" aria-hidden="true">
         {item.steps > 0 ? item.steps : '?'}
@@ -283,6 +288,11 @@ function ShelfTile({ item, onOpen }: { item: GsShelfItem; onOpen: () => void }) 
       ) : null}
       {pct && item.steps > 0 ? (
         <span className="gs-small gs-muted">{fillText(T.rarity, { pct })}</span>
+      ) : null}
+      {ends ? (
+        <span className="gs-small" data-gs-ach-ends="">
+          {ends}
+        </span>
       ) : null}
     </button>
   );
@@ -350,6 +360,11 @@ function Detail({ item, season, onClose }: { item: GsShelfItem; season: string; 
         </button>
       </div>
       {description ? <p className="gs-small">{description}</p> : null}
+      {a.ends_at ? (
+        <p className="gs-small" data-gs-ach-ends="">
+          {fillText(T.endsAt, { date: fmt.date(a.ends_at) })}
+        </p>
+      ) : null}
       {a.stepped ? (
         <ol className="gs-ach-steps">
           {a.steps.map((s) => {

@@ -87,6 +87,7 @@ export const GAME_AUDIT_KINDS = [
   'program.rules_changed',
   'program.achievement_changed',
   'fraud.flagged',
+  'collection.completed',
 ] as const;
 export type GameAuditKind = (typeof GAME_AUDIT_KINDS)[number];
 
@@ -410,6 +411,11 @@ export const gameProgramAchievement = game.table(
     programCountry: programCountry(),
     achievementId: text('achievement_id').notNull(),
     enabled: boolean('enabled').notNull().default(true),
+    /**
+     * Desligamento agendado pelo cliente (#1726): a Conquista segue valendo até esta data, com aviso ao torcedor, e
+     * sai do ar sozinha depois dela. Vale de fato `enabled and (disable_at is null or disable_at > now())`.
+     */
+    disableAt: timestamp('disable_at', { withTimezone: true }),
     /** Limites dos Degraus ajustados pelo cliente; null = os do Catálogo. */
     thresholds: integer('thresholds').array(),
     custom: boolean('custom').notNull().default(false),

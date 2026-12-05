@@ -20,6 +20,7 @@ import {
   EXPLORE_STALE_MAX_AGE_MS,
   loadExploreSnapshot,
   MAIN_SPORT,
+  saveExploreSnapshot,
   selectForScope,
   selectWindowEvents as selectWindowRows,
   snapshotCountryCodes,
@@ -98,6 +99,11 @@ export async function selectWindowEvents(
  * só acima de `EXPLORE_STALE_MAX_AGE_MS` (24 h), quando o dado está mesmo inútil, ou sem pré-calculado (primeira
  * subida, outra versão do formato), a API faz a conta na hora. A leitura que falha (tabela ainda sem a migration,
  * banco ocupado) também cai na conta da hora.
+ *
+ * A conta da hora é gravada como pré-calculado (sem esperar; falha só vira aviso): com o job parado (rotinas desligadas
+ * no painel, #1711), a próxima cópia da API e o próximo minuto leem a conta pronta em vez de refazê-la. E, com um
+ * pré-calculado velho na mão, a conta que falha (o `statement_timeout` a frio, no candidato do deploy, #1889) serve o
+ * velho com aviso em vez de responder 500; sem nenhum, o erro segue.
  */
 export async function exploreSnapshotFor(
   bctx: Pick<BuildContext, 'db' | 'now'>,
@@ -129,7 +135,21 @@ export async function exploreSnapshotFor(
     log?.warn(
       'resumo do Explorar sem pré-cálculo (job explore-summary ainda não rodou?); calculando na requisição',
     );
-  return { snapshot: await computeExploreSnapshot(bctx.db, geo, bctx.now), source: 'computed' };
+  let computed: ExploreSnapshot;
+  try {
+    computed = await computeExploreSnapshot(bctx.db, geo, bctx.now);
+  } catch (err) {
+    if (!stored) throw err;
+    log?.warn(
+      { err, generated_at: stored.generatedAt.toISOString() },
+      'resumo do Explorar: a conta na requisição falhou; servindo o pré-calculado velho',
+    );
+    return { snapshot: stored, source: 'precomputed' };
+  }
+  void saveExploreSnapshot(bctx.db, computed).catch((err: unknown) =>
+    log?.warn({ err }, 'resumo do Explorar: não deu para gravar a conta da requisição como pré-calculado'),
+  );
+  return { snapshot: computed, source: 'computed' };
 }
 
 interface TeamRow extends Record<string, unknown> {

@@ -98,8 +98,10 @@ export interface GameCatalogItemView {
   /** Ligada pela Galaxie no Catálogo (dado disponível). */
   available: boolean;
   inactiveReason: string | null;
-  /** Ligada no programa do cliente (sem linha do cliente, vale o Catálogo). */
+  /** Ligada de fato no programa do cliente (sem linha do cliente, vale o Catálogo). */
   enabled: boolean;
+  /** Desligamento agendado (#1726): segue ligada até esta data. */
+  disableAt: Date | null;
   thresholds: number[];
   /** Torcedores do programa com o primeiro Degrau. */
   holders: number;
@@ -117,12 +119,14 @@ export async function listGameCatalog(db: Database, key: GameProgramKey): Promis
     active: boolean;
     inactive_reason: string | null;
     enabled: boolean | null;
+    disable_at: Date | string | null;
     thresholds: number[] | null;
     catalog_thresholds: number[];
     holders: string;
   }>(sql`
     select a.id, a.sport, a.category, a.family, a.name, a.description, a.active, a.inactive_reason,
-           pa.enabled, pa.thresholds,
+           coalesce(pa.enabled, true) and (pa.disable_at is null or pa.disable_at > now()) as enabled,
+           case when pa.disable_at > now() then pa.disable_at end as disable_at, pa.thresholds,
            array(select s.threshold from game.catalog_step s where s.achievement_id = a.id order by s.step) as catalog_thresholds,
            (select count(*) from game.step_grant g
              where g.tenant_id = ${key.tenantId} and g.program_country = ${key.programCountry}
@@ -141,34 +145,90 @@ export async function listGameCatalog(db: Database, key: GameProgramKey): Promis
     available: r.active,
     inactiveReason: r.inactive_reason,
     enabled: r.enabled ?? true,
+    disableAt: r.disable_at ? new Date(r.disable_at) : null,
     // por Degrau, como o motor (`activeAchievements`): o limite do cliente onde houver, senão o do Catálogo
     thresholds: r.catalog_thresholds.map((t, i) => r.thresholds?.[i] ?? t),
     holders: Number(r.holders),
   }));
 }
 
-/** Liga ou desliga uma Conquista do Catálogo no programa. Guarda a versão de regra vigente e audita. */
+/** Prazo de aviso ao torcedor antes de uma Conquista sair do ar por decisão do cliente (#1726, Parte B item 4). */
+export const GAME_ACHIEVEMENT_NOTICE_DAYS = 30;
+
+export interface GameAchievementToggleResult {
+  /** Ligada de fato agora. */
+  enabled: boolean;
+  /** Data em que sai do ar, quando o desligamento está agendado. */
+  disableAt: Date | null;
+}
+
+/**
+ * Liga ou desliga uma Conquista do Catálogo no programa. Guarda a versão de regra vigente e audita.
+ *
+ * Ligar vale na hora e cancela um desligamento agendado. Desligar não tira a Conquista do torcedor de surpresa
+ * (#1726): fica agendado para daqui a 30 dias, com aviso no app, e um segundo pedido não empurra a data. Só a
+ * equipe Galaxie desliga na hora (`immediate`), com o motivo no registro de auditoria (lei, segurança ou erro).
+ */
 export async function setGameAchievementEnabled(
   db: Database,
-  key: GameProgramKey & { achievementId: string; enabled: boolean; changedBy: string },
-): Promise<boolean> {
+  key: GameProgramKey & {
+    achievementId: string;
+    enabled: boolean;
+    changedBy: string;
+    immediate?: boolean;
+    reason?: string;
+  },
+): Promise<GameAchievementToggleResult | null> {
   return db.transaction(async (tx) => {
+    // trava o programa: sem linha da Conquista ainda, o `for update` dela não trava nada, e dois pedidos ao mesmo
+    // tempo (um desligar na hora da equipe e um agendado do cliente) poderiam se sobrescrever
     const [program] = await tx
       .select({ ruleVersion: gameProgram.ruleVersion })
       .from(gameProgram)
-      .where(and(eq(gameProgram.tenantId, key.tenantId), eq(gameProgram.programCountry, key.programCountry)));
-    if (!program) return false;
+      .where(and(eq(gameProgram.tenantId, key.tenantId), eq(gameProgram.programCountry, key.programCountry)))
+      .for('update');
+    if (!program) return null;
     const [exists] = await tx.execute<{ ok: number }>(
       sql`select 1 as ok from game.catalog_achievement where id = ${key.achievementId}`,
     );
-    if (!exists) return false;
+    if (!exists) return null;
+    const [current] = await tx
+      .select({ enabled: gameProgramAchievement.enabled, disableAt: gameProgramAchievement.disableAt })
+      .from(gameProgramAchievement)
+      .where(
+        and(
+          eq(gameProgramAchievement.tenantId, key.tenantId),
+          eq(gameProgramAchievement.programCountry, key.programCountry),
+          eq(gameProgramAchievement.achievementId, key.achievementId),
+        ),
+      )
+      .for('update');
+    const now = Date.now();
+    const liveNow =
+      (current?.enabled ?? true) && (current?.disableAt == null || current.disableAt.getTime() > now);
+
+    let enabled: boolean;
+    let disableAt: Date | null;
+    if (key.enabled) {
+      enabled = true;
+      disableAt = null;
+    } else if (key.immediate || !liveNow) {
+      // já fora do ar (desligada ou com o prazo vencido) não precisa de aviso novo
+      enabled = false;
+      disableAt = null;
+    } else {
+      enabled = true;
+      disableAt = current?.disableAt ?? new Date(now + GAME_ACHIEVEMENT_NOTICE_DAYS * 86_400_000);
+    }
+
     await tx
       .insert(gameProgramAchievement)
       .values({
         tenantId: key.tenantId,
         programCountry: key.programCountry,
         achievementId: key.achievementId,
-        enabled: key.enabled,
+        enabled,
+        disableAt,
         ruleVersion: program.ruleVersion,
       })
       .onConflictDoUpdate({
@@ -177,7 +237,7 @@ export async function setGameAchievementEnabled(
           gameProgramAchievement.programCountry,
           gameProgramAchievement.achievementId,
         ],
-        set: { enabled: key.enabled, ruleVersion: program.ruleVersion, updatedAt: sql`now()` as never },
+        set: { enabled, disableAt, ruleVersion: program.ruleVersion, updatedAt: sql`now()` as never },
       });
     await appendGameAudit(tx, {
       tenantId: key.tenantId,
@@ -185,9 +245,15 @@ export async function setGameAchievementEnabled(
       kind: 'program.achievement_changed',
       subject: `achievement:${key.achievementId}`,
       ruleVersion: program.ruleVersion,
-      detail: { enabled: key.enabled, by: key.changedBy },
+      detail: {
+        enabled: key.enabled,
+        by: key.changedBy,
+        ...(disableAt ? { disable_at: disableAt.toISOString() } : {}),
+        ...(!key.enabled && key.immediate ? { immediate: true } : {}),
+        ...(key.reason ? { reason: key.reason } : {}),
+      },
     });
-    return true;
+    return { enabled, disableAt };
   });
 }
 

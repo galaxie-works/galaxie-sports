@@ -3,10 +3,11 @@
 import { useState } from 'react';
 
 import {
-  STARTED_STATUSES,
+  AI_CONTEXT_REFRESH_MS,
+  aiContextNote,
+  aiContextView,
   contextTexts,
   fillText,
-  sidesOf,
   type GsEvent,
   type GsEventContext,
 } from '../core/model.js';
@@ -36,9 +37,6 @@ export interface AiContextProps {
   showGeneratedAt?: boolean | undefined;
 }
 
-/** O texto muda poucas vezes por jogo (cenário de véspera, resumo depois do apito): 5 minutos. */
-const CONTEXT_REFRESH_MS = 5 * 60_000;
-
 /** Contexto de IA do jogo, da corrida ou da luta: o cenário antes e o resumo depois, no idioma do widget. */
 export function AiContext({
   eventId,
@@ -49,8 +47,8 @@ export function AiContext({
   const { texts } = useGalaxieWidget();
   const fmt = useFormatters();
   const path = eventId ? `/v1/events/${encodeURIComponent(eventId)}` : null;
-  const event = useGalaxieQuery<GsEvent>(path, {}, () => CONTEXT_REFRESH_MS);
-  const context = useGalaxieQuery<GsEventContext>(path && `${path}/context`, {}, () => CONTEXT_REFRESH_MS);
+  const event = useGalaxieQuery<GsEvent>(path, {}, () => AI_CONTEXT_REFRESH_MS);
+  const context = useGalaxieQuery<GsEventContext>(path && `${path}/context`, {}, () => AI_CONTEXT_REFRESH_MS);
   const [picked, setPicked] = useState<'scenario' | 'recap' | null>(null);
   // corrida na F1, luta no MMA, jogo nos demais (épico #731)
   const t = contextTexts(texts.context, event.data?.sport);
@@ -70,21 +68,11 @@ export function AiContext({
     );
   }
 
-  const scenario = context.data.data.find((c) => c.kind === 'scenario') ?? null;
-  const recap = context.data.data.find((c) => c.kind === 'recap') ?? null;
-  const started = event.data ? STARTED_STATUSES.has(event.data.status) : Boolean(recap);
-  const preferred = show === 'auto' ? (started && recap ? 'recap' : 'scenario') : show;
-  const kind = show === 'auto' && picked ? picked : preferred;
-  const current = kind === 'recap' ? recap : scenario;
-  const both = show === 'auto' && scenario && recap;
-  // F1: o nome do GP no lugar de "casa x fora" (a corrida tem o grid inteiro, não dois lados)
-  const race = event.data?.sport === 'formula-1';
-  const { home, away } = event.data && !race ? sidesOf(event.data) : { home: undefined, away: undefined };
-  // o GP e a sessão ("GP de Las Vegas · Corrida"), como no resultado da corrida
-  const raceName = race
-    ? [event.data?.stage?.name ?? event.data?.competition?.name, event.data?.session?.name]
-        .filter(Boolean)
-        .join(' · ') || null
+  const { kind, current, both, home, away, raceName } = aiContextView(context.data, event.data, show, picked);
+  const note = current
+    ? aiContextNote(current, showGeneratedAt, t.aiNote, (iso) =>
+        fillText(texts.extra.writtenAt, { time: fmt.dateTime(iso) }),
+      )
     : null;
 
   return (
@@ -126,18 +114,7 @@ export function AiContext({
           <p className="gs-prose" aria-live="polite">
             {current.text}
           </p>
-          {current.origin === 'llm' || showGeneratedAt ? (
-            <span className="gs-muted gs-small">
-              {[
-                current.origin === 'llm' ? t.aiNote : null,
-                showGeneratedAt && current.generated_at
-                  ? fillText(texts.extra.writtenAt, { time: fmt.dateTime(current.generated_at) })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          ) : null}
+          {note ? <span className="gs-muted gs-small">{note}</span> : null}
         </>
       ) : (
         <EmptyState>{t.empty}</EmptyState>

@@ -26,6 +26,32 @@ import { GalaxieNativeProvider } from '@galaxie/widgets-native';
 cadastrada na lista da chave (ex.: `https://app.clube.com`). O app não tem página, então o widget manda essa origem no
 header `Origin`; sem ela, a API recusa a chave (403 `ORIGIN_NOT_ALLOWED`).
 
+## Instalação
+
+```bash
+npm install @galaxie/widgets-native
+```
+
+Pede `react` 19 ou mais novo e `react-native` 0.80 ou mais novo (no Fire TV com Vega OS, o SDK do Vega com React Native
+0.83). O núcleo do `@galaxie/widgets` vai embutido no pacote (`dist/vendor`), então não há outra dependência.
+
+## Licença
+
+Proprietária, não é código aberto: estar no npm público só facilita a instalação. O uso exige contrato ativo com a
+Galaxie Works LLC; sem contrato, só avaliação interna por 30 dias, sem publicar build. Os termos estão no
+[LICENSE.md](LICENSE.md) (em inglês, para os parceiros de fora do Brasil). As mudanças de cada versão ficam no
+[CHANGELOG.md](CHANGELOG.md).
+
+## Publicar uma versão
+
+1. Atualize a `version` do `package.json` e a seção da versão no `CHANGELOG.md`.
+2. `pnpm --filter @galaxie/widgets-native build && pnpm --filter @galaxie/widgets-native pack:check`: o pack:check
+   recusa o pacote com `private`, com dependência de runtime, com import de pacote `@galaxie/` ou com arquivo fora da
+   lista (dist, LICENSE.md, CHANGELOG.md, README.md).
+3. `pnpm --filter @galaxie/widgets-native publish` com a conta da organização `@galaxie` no npm. Use o pnpm, não o
+   npm: ele troca o `workspace:*` das devDependencies pela versão. O `prepublishOnly` repete o build e o pack:check.
+   Sem `provenance`: o npm só gera a procedência para repositório público, e este é privado.
+
 ## Testes
 
 `pnpm --filter @galaxie/widgets-native test`: o Vitest desenha os componentes com o `react-native-web` no happy-dom,
