@@ -1,17 +1,22 @@
 'use client';
 
 import {
-  BROADCAST_MEDIA,
-  type GsAvailability,
+  addonText,
+  intlLocale,
+  matchChannelNotice,
+  watchLogo,
+  whereToWatchByMedium,
+  whereToWatchData,
+  whereToWatchGroups,
   type GsAvailabilityLogo,
   type GsBroadcastMedium,
   type GsEvent,
-  type GsMatchChannel,
   type GsPlatformAvailability,
   type GsWatchOption,
   type GsWatchToConfirm,
   type GsWhereToWatch,
-  intlLocale,
+  type WatchGroups as Groups,
+  type WatchTile,
 } from '../core/model.js';
 import {
   CalendarButton,
@@ -37,29 +42,6 @@ export interface WhereToWatchProps {
   showWatchLinks?: boolean | undefined;
   /** Botão "adicionar ao calendário" antes do jogo (padrão: não). */
   showCalendar?: boolean | undefined;
-}
-
-/** Sem link "assistir": as opções e os cartões ficam sem `watch_url`. */
-function withoutLinks(data: GsWhereToWatch): GsWhereToWatch {
-  return { ...data, options: data.options.map((o) => ({ ...o, watch_url: null })) };
-}
-
-/** Sem preço: os complementos ficam sem `price_from` (nem "grátis"). */
-function withoutPrices(data: GsWhereToWatch): GsWhereToWatch {
-  const a = data.availability;
-  if (!a) return data;
-  const strip = (p: GsPlatformAvailability): GsPlatformAvailability => ({
-    ...p,
-    addons: p.addons?.map((x) => ({ ...x, price_from: null })),
-  });
-  return {
-    ...data,
-    availability: {
-      ...a,
-      platforms: a.platforms.map(strip),
-      your_operator: a.your_operator ? strip(a.your_operator) : null,
-    },
-  };
 }
 
 type LogoPair = { logo: string | null; logo_dark: string | null };
@@ -101,13 +83,11 @@ export function WhereToWatch({
     );
   }
 
-  let data = query.data;
-  if (!showWatchLinks) data = withoutLinks(data);
-  if (!showAddonPrices) data = withoutPrices(data);
+  const data = whereToWatchData(query.data, { showWatchLinks, showAddonPrices });
   const { options, to_confirm: toConfirm, message, availability } = data;
   const dark = theme.mode === 'dark';
-  const logoOf = (o: LogoPair) => (dark ? (o.logo_dark ?? o.logo) : o.logo);
-  const groups = availability ? groupsOf(data, availability) : null;
+  const logoOf = (o: LogoPair) => watchLogo(o, dark);
+  const groups = availability ? whereToWatchGroups(data, availability) : null;
 
   if (groups && groups.count > 0) {
     return (
@@ -119,9 +99,7 @@ export function WhereToWatch({
     );
   }
 
-  const byMedium = BROADCAST_MEDIA.map(
-    (medium) => [medium, options.filter((o) => o.medium === medium)] as const,
-  ).filter(([, list]) => list.length > 0);
+  const byMedium = whereToWatchByMedium(options);
 
   return (
     <WidgetFrame kind="where_to_watch">
@@ -156,156 +134,30 @@ export function WhereToWatch({
 
 // ─── agrupado (bloco `availability`) ─────────────────────────────────────────────────────────────
 
-/** Logo solto (TV aberta, canal pago ou outro meio), com o link e a praça da opção quando há. */
-interface Tile extends LogoPair {
-  key: string;
-  name: string;
-  href: string | null;
-  region: string | null;
-  medium: GsBroadcastMedium | null;
-}
-
-interface Groups {
-  toConfirm: boolean;
-  /** Canal deste jogo por momento (ausente nas respostas antigas). */
-  matchChannel: GsMatchChannel | null;
-  freeTv: Tile[];
-  payTv: Tile[];
-  /** Cartões "disponível também em", a operadora do tenant primeiro (mesmo sem o jogo na grade). */
-  cards: GsPlatformAvailability[];
-  mineId: string | null;
-  /** Link de assistir da opção publicada do próprio streaming (por `broadcaster_id`). */
-  watchUrl: Map<string, string>;
-  /** Streaming, YouTube ou app que não virou cartão de plataforma. */
-  others: Tile[];
-  count: number;
-}
-
-const httpUrl = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
-
-function groupsOf(data: GsWhereToWatch, availability: GsAvailability): Groups {
-  const toConfirm = availability.channel_status === 'to_confirm';
-  const tile = (c: GsAvailabilityLogo): Tile => {
-    const matches = data.options.filter((o) => (o.provider_id ?? o.id) === c.id);
-    return {
-      ...c,
-      key: `${c.id}|${c.name}`,
-      href: httpUrl(matches.find((o) => httpUrl(o.watch_url))?.watch_url),
-      region: [...new Set(matches.flatMap((o) => (o.region ? [o.region] : [])))].join(', ') || null,
-      medium: null,
-    };
-  };
-  const inCards = new Set(
-    availability.platforms.flatMap((p) => (p.platform.broadcaster_id ? [p.platform.broadcaster_id] : [])),
-  );
-  const loose: (GsWatchOption | GsWatchToConfirm)[] = toConfirm ? data.to_confirm : data.options;
-  const seen = new Set<string>();
-  const others = loose.flatMap((o): Tile[] => {
-    const id = o.provider_id ?? null;
-    if (o.medium === 'free_tv' || o.medium === 'pay_tv' || (id && inCards.has(id))) return [];
-    const name = 'channel' in o && o.channel && o.channel !== o.provider ? o.channel : o.provider;
-    const key = `${id ?? o.provider}|${name}`;
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [
-      {
-        key,
-        name,
-        logo: o.logo,
-        logo_dark: o.logo_dark,
-        href: 'watch_url' in o ? httpUrl(o.watch_url) : null,
-        region: null,
-        medium: o.medium,
-      },
-    ];
-  });
-  const mine = availability.your_operator;
-  const cards =
-    mine && !availability.platforms.some((p) => p.platform.id === mine.platform.id)
-      ? [mine, ...availability.platforms]
-      : availability.platforms;
-  const watchUrl = new Map(
-    data.options.flatMap((o) => {
-      const href = httpUrl(o.watch_url);
-      return o.provider_id && href ? [[o.provider_id, href] as const] : [];
-    }),
-  );
-  const freeTv = availability.free_tv.map(tile);
-  const payTv = availability.pay_tv_channels.map(tile);
-  return {
-    toConfirm,
-    matchChannel: availability.match_channel ?? null,
-    freeTv,
-    payTv,
-    cards,
-    mineId: mine?.platform.id ?? null,
-    watchUrl,
-    others,
-    // a operadora do tenant sozinha, sem o jogo na grade, não basta para trocar o modo
-    count: freeTv.length + payTv.length + availability.platforms.length + others.length,
-  };
-}
-
-/** "Globo, SporTV e Premiere" no idioma do widget. */
-function joinNames(names: string[], locale: string): string {
-  try {
-    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
-  } catch {
-    return names.join(', ');
-  }
-}
-
-const CONFIRMED_TITLE = { pre: 'confirmedPre', live: 'confirmedLive', post: 'confirmedPost' } as const;
-
-/**
- * Aviso do canal do jogo: "Passa em X" / "Ao vivo em X" / "Transmitido por X" com a fonte; sem canal,
- * "a confirmar" (a frase "sai mais perto da partida" só antes do jogo) ou, encerrado, "Não confirmamos".
- */
+/** Aviso do canal do jogo (confirmado com a fonte, a confirmar ou não confirmado). */
 function MatchChannelNotice({ groups }: { groups: Groups }) {
   const { texts, locale } = useGalaxieWidget();
-  const t = texts.watchGroups;
-  const mc = groups.matchChannel;
-  if (mc?.state === 'confirmed' && mc.channels.length) {
-    const source = mc.channels.find((c) => c.source)?.source ?? null;
-    const href = httpUrl(source?.url);
-    return (
-      <div className="gs-notice" role="note" data-gs-match-channel="confirmed" data-gs-phase={mc.phase}>
-        <strong>
-          {t[CONFIRMED_TITLE[mc.phase]].replace(
-            '{channels}',
-            joinNames(
-              mc.channels.map((c) => c.name),
-              intlLocale(locale),
-            ),
-          )}
-        </strong>
-        {source ? (
-          href ? (
-            <a className="gs-muted gs-small" href={href} target="_blank" rel="noreferrer">
-              {t.confirmedSource.replace('{publisher}', source.publisher)}
-            </a>
-          ) : (
-            <span className="gs-muted gs-small">
-              {t.confirmedSource.replace('{publisher}', source.publisher)}
-            </span>
-          )
-        ) : null}
-      </div>
-    );
-  }
-  if (mc?.state === 'not_confirmed')
-    return (
-      <div className="gs-notice" role="note" data-gs-to-confirm data-gs-match-channel="not_confirmed">
-        <strong>{t.notConfirmedTitle}</strong>
-      </div>
-    );
-  if (!groups.toConfirm) return null;
+  const notice = matchChannelNotice(groups, texts.watchGroups, intlLocale(locale));
+  if (!notice) return null;
+  const marks =
+    notice.state === 'confirmed'
+      ? { 'data-gs-match-channel': 'confirmed', 'data-gs-phase': notice.phase ?? undefined }
+      : notice.state === 'not_confirmed'
+        ? { 'data-gs-to-confirm': '', 'data-gs-match-channel': 'not_confirmed' }
+        : { 'data-gs-to-confirm': '' };
   return (
-    <div className="gs-notice" role="note" data-gs-to-confirm>
-      <strong>{t.toConfirmTitle}</strong>
-      <span className="gs-muted gs-small">
-        {!mc || mc.phase === 'pre' ? t.toConfirmHint : t.toConfirmLiveHint}
-      </span>
+    <div className="gs-notice" role="note" {...marks}>
+      <strong>{notice.title}</strong>
+      {notice.source ? (
+        notice.source.href ? (
+          <a className="gs-muted gs-small" href={notice.source.href} target="_blank" rel="noreferrer">
+            {notice.source.text}
+          </a>
+        ) : (
+          <span className="gs-muted gs-small">{notice.source.text}</span>
+        )
+      ) : null}
+      {notice.hint ? <span className="gs-muted gs-small">{notice.hint}</span> : null}
     </div>
   );
 }
@@ -313,7 +165,7 @@ function MatchChannelNotice({ groups }: { groups: Groups }) {
 function Groups({ groups, logoOf }: { groups: Groups; logoOf: (o: LogoPair) => string | null }) {
   const { texts } = useGalaxieWidget();
   const t = texts.watchGroups;
-  const tiles = (list: Tile[]) => (
+  const tiles = (list: WatchTile[]) => (
     <ul className="gs-tiles">
       {list.map((item) => (
         <TileItem key={item.key} item={item} logo={logoOf(item)} toConfirm={groups.toConfirm} />
@@ -362,7 +214,7 @@ function Groups({ groups, logoOf }: { groups: Groups; logoOf: (o: LogoPair) => s
   );
 }
 
-function TileItem({ item, logo, toConfirm }: { item: Tile; logo: string | null; toConfirm: boolean }) {
+function TileItem({ item, logo, toConfirm }: { item: WatchTile; logo: string | null; toConfirm: boolean }) {
   const { texts } = useGalaxieWidget();
   const body = (
     <>
@@ -418,15 +270,6 @@ function PlatformCard({
   const t = texts.watchGroups;
   const { platform, plans } = entry;
   const addons = entry.addons ?? [];
-  const money = (amount: number, currency: string | null) => {
-    try {
-      return currency
-        ? new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
-        : amount.toLocaleString(locale);
-    } catch {
-      return String(amount);
-    }
-  };
   const credit = platform.logo_credit ?? null;
   return (
     <div className="gs-platform" data-gs-platform={platform.kind} {...(mine ? { 'data-mine': '' } : {})}>
@@ -475,12 +318,7 @@ function PlatformCard({
           <span className="gs-muted gs-small">{t.addonsAvailable}</span>
           {addons.map((a) => (
             <span key={`${a.id}|${a.channel ?? ''}`} className="gs-small">
-              {a.channel ?? a.name}
-              {a.price_from === 0
-                ? ` · ${t.free}`
-                : a.price_from !== null
-                  ? ` · ${t.priceFrom.replace('{price}', money(a.price_from, a.currency))}`
-                  : ''}
+              {addonText(a, t, locale)}
             </span>
           ))}
         </div>
