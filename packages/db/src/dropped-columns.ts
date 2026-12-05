@@ -76,8 +76,29 @@ export function stillDeclared(
   for (const s of sources)
     for (const m of s.text.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*pgSchema\(\s*['"]([^'"]+)['"]\s*\)/g))
       schemaOf.set(m[1]!, m[2]!);
+  // ajudantes de coluna (`const createdAt = () => timestamp('created_at', …)`, `function chatId() {…}`), em qualquer
+  // arquivo: a tabela que chama `createdAt()` declara `created_at` sem o nome aparecer no bloco dela
+  const helperColumn = new Map<string, string>();
+  for (const s of sources) {
+    const defs = [
+      ...s.text.matchAll(
+        /(?:^|\n)\s*(?:export\s+)?(?:(?:const|let)\s+(\w+)\s*=\s*(?:\([^)]*\)|\w+)\s*=>|function\s+(\w+)\s*\()/g,
+      ),
+    ];
+    defs.forEach((m) => {
+      const start = m.index + m[0].length;
+      // o corpo vai até a próxima declaração de topo do arquivo (ajudante ou não)
+      const next = /\n(?:export\s+)?(?:const|let|function|class)\b/g;
+      next.lastIndex = start;
+      const body = s.text.slice(start, next.exec(s.text)?.index ?? s.text.length);
+      if (/\.table\(|\bpgTable\(/.test(body)) return;
+      const column = /\w\(\s*['"]([^'"]+)['"]/.exec(body)?.[1];
+      if (column) helperColumn.set((m[1] ?? m[2])!, column);
+    });
+  }
   const hits: Array<DroppedColumn & { file: string }> = [];
   for (const d of dropped) {
+    const helpers = [...helperColumn].filter(([, c]) => c === d.column).map(([h]) => escape(h));
     for (const s of sources) {
       const tables = [
         ...s.text.matchAll(/\b(\w+)\.table\(\s*['"]([^'"]+)['"]|\bpgTable\(\s*['"]([^'"]+)['"]/g),
@@ -89,8 +110,9 @@ export function stillDeclared(
       );
       if (at === -1) continue;
       const block = s.text.slice(tables[at]!.index, tables[at + 1]?.index ?? s.text.length);
-      if (new RegExp(String.raw`\w\(\s*['"]${escape(d.column)}['"]`).test(block))
-        hits.push({ ...d, file: s.file });
+      const direct = new RegExp(String.raw`\w\(\s*['"]${escape(d.column)}['"]`);
+      const viaHelper = helpers.length ? new RegExp(String.raw`:\s*(?:${helpers.join('|')})\s*\(`) : null;
+      if (direct.test(block) || viaHelper?.test(block)) hits.push({ ...d, file: s.file });
     }
   }
   return hits;

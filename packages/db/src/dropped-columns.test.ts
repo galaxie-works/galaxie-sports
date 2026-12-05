@@ -100,3 +100,45 @@ describe('colunas removidas', () => {
     expect(unexpectedDrift(ok, new Set())).toHaveLength(1);
   });
 });
+
+describe('coluna declarada por ajudante (#1942)', () => {
+  const SHARED = {
+    file: 'schema/_shared.ts',
+    text: `export const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull();
+export function updatedAt() {
+  return timestamp('updated_at').notNull();
+}`,
+  };
+  const ROOMS = {
+    file: 'schema/rooms.ts',
+    text: `export const chat = pgSchema('chat');
+const tenantRef = () =>
+  uuid('tenant_id')
+    .notNull();
+export const chatRoom = chat.table('room', {
+  tenantId: tenantRef(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+export const chatMessage = chat.table('message', { body: text('body') });`,
+  };
+  const drop = (column: string, table = 'room') => [{ line: 1, schema: 'chat', table, column }];
+
+  it('o ajudante do mesmo arquivo ou de outro conta como declaração da coluna', () => {
+    for (const column of ['created_at', 'updated_at', 'tenant_id'])
+      expect(stillDeclared(drop(column), [SHARED, ROOMS]).map((h) => h.column)).toEqual([column]);
+  });
+
+  it('tabela que não chama o ajudante não declara a coluna', () => {
+    expect(stillDeclared(drop('created_at', 'message'), [SHARED, ROOMS])).toEqual([]);
+  });
+
+  it('o schema de verdade: chat.room declara created_at pelo ajudante', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const dir = new URL('./schema/', import.meta.url);
+    const sources = readdirSync(dir)
+      .filter((f) => f.endsWith('.ts'))
+      .map((f) => ({ file: f, text: readFileSync(new URL(f, dir), 'utf8') }));
+    expect(stillDeclared(drop('created_at'), sources).map((h) => h.file)).toEqual(['chat.ts']);
+  });
+});
