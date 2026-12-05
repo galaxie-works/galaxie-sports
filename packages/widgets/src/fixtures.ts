@@ -1299,6 +1299,22 @@ function sampleDetail(e: GsEvent, kind: 'timeline' | 'stats' | 'lineups', locale
     const p = e.participants.find((x) => x.side === side);
     return { id: p?.id ?? null, name: p?.name ?? null, side, logo: p?.logo ?? null };
   };
+  // fora do futebol a API não tem o detalhe do jogo (`fixture_detail` só no football.yaml, #1874): a prévia
+  // mostra o mesmo vazio em vez de posse, cartões e um "gol" por ponto do placar
+  if (e.sport !== 'football') {
+    if (kind === 'lineups') return { event_id: e.id, available: false, lineups: [] };
+    if (kind === 'stats') return { event_id: e.id, available: false, teams: [], players: [] };
+    const live = e.status === 'live' || e.status === 'break';
+    return {
+      event_id: e.id,
+      status: e.status,
+      live,
+      clock: null,
+      score: { home: e.score.home, away: e.score.away },
+      incidents: [],
+      markers: [],
+    };
+  }
   if (kind === 'lineups') return sampleLineups(e);
   if (kind === 'stats') {
     const goals = [e.score.home ?? 0, e.score.away ?? 0];
