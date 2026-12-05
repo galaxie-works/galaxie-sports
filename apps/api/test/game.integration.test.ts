@@ -1674,6 +1674,12 @@ describe('Ranking provisório ao vivo no Valkey (#1371)', () => {
       await redis.del(`${prefix}game:rank:built`);
       expect(await points(b.token)).toEqual([[40, 0, true]]);
 
+      // sorted set despejado com a marca de pé (allkeys-lru): a leitura também reconstrói
+      const sets = (await redis.keys(`${prefix}game:rank:*`)).filter((k) => !k.endsWith(':built'));
+      expect(sets.length).toBeGreaterThan(0);
+      await redis.del(...sets);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+
       // período passado não tem ao vivo: responde o definitivo
       const past = await ranking(b.token, '?live=true', '2020-01');
       expect(past.json().data).toMatchObject({ provisional: false, entries: [] });

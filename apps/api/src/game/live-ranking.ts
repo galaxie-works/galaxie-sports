@@ -54,6 +54,13 @@ export function currentPeriods(timeZone: string, now: Date): { month: string; ye
   return { month: `${year}-${month}`, year };
 }
 
+/** Resultado do MULTI: o ioredis devolve o erro de cada comando no array em vez de rejeitar. */
+function assertExec(results: [Error | null, unknown][] | null): void {
+  if (results === null) throw new Error('Valkey: transação abortada');
+  const failed = results.find(([err]) => err);
+  if (failed) throw failed[0]!;
+}
+
 export class LiveRanking {
   private readonly rebuildMs: number;
   private readonly now: () => number;
@@ -71,8 +78,9 @@ export class LiveRanking {
     return `${this.prefix}game:rank:${s.tenantId}:${s.programCountry}:${period}`;
   }
   /**
-   * Hash `campo = cliente|país|período` → `instante da última reconstrução|fuso`. O fuso fica no valor, não no campo:
-   * o pontuador (fuso gravado no programa) e a rota (fuso do país) sempre acham o mesmo campo.
+   * Hash `campo = cliente|país|período` → `instante da última reconstrução|fuso|Perfis gravados`. O fuso fica no
+   * valor, não no campo: o pontuador (fuso gravado no programa) e a rota (fuso do país) sempre acham o mesmo campo. O
+   * total de Perfis separa o Ranking vazio de verdade do sorted set que o Valkey despejou (`allkeys-lru`).
    */
   private get builtKey() {
     return `${this.prefix}game:rank:built`;
@@ -100,8 +108,18 @@ export class LiveRanking {
     const tx = this.redis.multi();
     if (rows.length > 0) tx.rename(tmp, key).persist(key);
     else tx.del(key);
-    tx.hset(this.builtKey, this.field(s, period), `${this.now()}|${s.timeZone}`);
-    await tx.exec();
+    // o MULTI executa tudo mesmo com um comando falhando (ex.: a temporária despejada antes do RENAME): a marca só
+    // é gravada depois de conferir cada resultado, e a falha sobe para a rota cair no Ranking definitivo
+    assertExec(await tx.exec());
+    await this.redis.hset(this.builtKey, this.field(s, period), `${this.now()}|${s.timeZone}|${rows.length}`);
+  }
+
+  /** O sorted set está pronto: marca presente e, se a reconstrução gravou alguém, a chave ainda existe. */
+  private async isBuilt(s: LiveRankingScope, period: string): Promise<boolean> {
+    const mark = await this.redis.hget(this.builtKey, this.field(s, period));
+    if (mark === null) return false;
+    const count = Number(mark.split('|')[2] ?? 1);
+    return count === 0 || (await this.redis.exists(this.key(s, period))) === 1;
   }
 
   /**
@@ -117,7 +135,8 @@ export class LiveRanking {
     if (profileIds.length === 0) return;
     for (const period of new Set(periods)) {
       if (!this.isCurrent(s, period)) continue;
-      if ((await this.redis.hexists(this.builtKey, this.field(s, period))) === 0) continue;
+      // sem marca, ou com a chave despejada: a próxima leitura reconstrói inteiro (gravar aqui deixaria só estes)
+      if (!(await this.isBuilt(s, period))) continue;
       const rows = await readLiveRankingScores(db, { ...s, period, profileIds });
       const seen = new Set(rows.map((r) => r.profileId));
       const gone = [...new Set(profileIds)].filter((id) => !seen.has(id));
@@ -125,13 +144,12 @@ export class LiveRanking {
       const tx = this.redis.multi();
       if (rows.length > 0) tx.zadd(key, ...rows.flatMap((r) => [encode(r), r.profileId]));
       if (gone.length > 0) tx.zrem(key, ...gone);
-      await tx.exec();
+      assertExec(await tx.exec());
     }
   }
 
   private async ensure(db: Database, s: LiveRankingScope, period: string): Promise<void> {
-    if ((await this.redis.hexists(this.builtKey, this.field(s, period))) === 0)
-      await this.rebuild(db, s, period);
+    if (!(await this.isBuilt(s, period))) await this.rebuild(db, s, period);
   }
 
   /**
@@ -178,12 +196,12 @@ export class LiveRanking {
     let dropped = 0;
     for (const [field, value] of Object.entries(built)) {
       const [tenantId, programCountry, period] = field.split('|') as [string, string, string];
-      const [at, timeZone = 'UTC'] = value.split('|') as [string, string | undefined];
+      const [at, timeZone = 'UTC'] = value.split('|') as [string, string | undefined, string | undefined];
       const s = { tenantId, programCountry, timeZone };
       if (!this.isCurrent(s, period)) {
-        await this.redis.multi().del(this.key(s, period)).hdel(this.builtKey, field).exec();
+        assertExec(await this.redis.multi().del(this.key(s, period)).hdel(this.builtKey, field).exec());
         dropped++;
-      } else if (this.now() - Number(at) >= this.rebuildMs) {
+      } else if (this.now() - Number(at) >= this.rebuildMs || !(await this.isBuilt(s, period))) {
         await this.rebuild(db, s, period);
         rebuilt++;
       }
