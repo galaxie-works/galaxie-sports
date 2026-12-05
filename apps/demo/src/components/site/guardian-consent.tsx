@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
+import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
 import { fill } from '@/lib/i18n/text';
 
 type T = Dictionary['guardian'];
@@ -22,6 +23,8 @@ type Feature = (typeof FEATURES)[number];
 
 interface Request {
   client: string;
+  /** Idioma do Perfil que pediu: em francês, a página troca para o fr-CA (#1113). */
+  locale?: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
@@ -88,8 +91,22 @@ async function post(
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
+export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale: Locale }) {
   const [state, setState] = useState<State>({ step: 'loading' });
+  // o pedido de um Perfil em francês abre a página em fr-CA, mesmo com a demo em outro idioma (#1113, decisão de 05/12)
+  const [french, setFrench] = useState(false);
+  const t = french ? guardianFrCA : siteT;
+  const locale: string = french ? 'fr-CA' : siteLocale;
+  useEffect(() => {
+    if (!french) return;
+    // leitores de tela pronunciam o texto em francês
+    const html = document.documentElement;
+    const before = html.lang;
+    html.lang = 'fr-CA';
+    return () => {
+      html.lang = before;
+    };
+  }, [french]);
   const [features, setFeatures] = useState<Set<Feature>>(new Set(['read']));
   const [legalGuardian, setLegalGuardian] = useState(false);
   const [adult, setAdult] = useState(false);
@@ -115,8 +132,10 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     post('view', { token })
       .then(({ status, json }) => {
         const request = viewData(status, json);
-        if (request) setState({ step: 'form', token, request, returning });
-        else {
+        if (request) {
+          if (request.locale?.toLowerCase().startsWith('fr')) setFrench(true);
+          setState({ step: 'form', token, request, returning });
+        } else {
           // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
           if (status === 404) store.clear();
           setState({ step: 'invalid' });
