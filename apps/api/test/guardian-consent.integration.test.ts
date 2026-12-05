@@ -9,7 +9,13 @@ import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import type { GuardianMail } from '../src/guardian/mailer.js';
-import { expireGuardianRequests, purgeStaleGuardianRequests } from '../src/guardian/service.js';
+import {
+  activeConsentByToken,
+  changeGuardianSettings,
+  expireGuardianRequests,
+  purgeStaleGuardianRequests,
+} from '../src/guardian/service.js';
+import { localDayMinute } from '../src/engage/daily-usage.js';
 import { buildServer } from '../src/server.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -144,6 +150,8 @@ const decide = (payload: object) =>
   app.inject({ method: 'POST', url: '/v1/guardian-consent/decide', payload });
 const revoke = (token: string) =>
   app.inject({ method: 'POST', url: '/v1/guardian-consent/revoke', payload: { token } });
+const settings = (payload: object) =>
+  app.inject({ method: 'POST', url: '/v1/guardian-consent/settings', payload });
 const revokeMine = (token: string) =>
   app.inject({
     method: 'DELETE',
@@ -370,6 +378,125 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     expect((await read(other.key)).statusCode).toBe(404);
     const noEngage = await tenantKey('guardiao-prova-sem', ['core_data']);
     expect((await read(noEngage.key)).statusCode).toBe(403);
+  });
+
+  it('painel: o responsável ajusta recursos e limite diário pelo mesmo link (#1111)', async () => {
+    const t = await tenantKey('guardiao-painel');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    const secret = linkSecret(outbox.at(-1));
+    // pedido aberto: ajustar não vale
+    expect((await settings({ token: secret, features: ['read'], dailyMinutes: 60 })).statusCode).toBe(404);
+    expect((await grant(secret)).statusCode).toBe(200);
+    // nasce com 2 horas por dia (decisão do Wagner)
+    expect((await view(secret)).json().data.granted).toMatchObject({
+      features: ['read', 'predict'],
+      daily_minutes: 120,
+    });
+
+    // o link não tem prazo: recurso fora do que foi autorizado pede uma autorização nova
+    const beyond = await settings({ token: secret, features: ['predict', 'ranking'], dailyMinutes: 60 });
+    expect(beyond.statusCode).toBe(400);
+    expect((await view(secret)).json().data.granted).toMatchObject({
+      features: ['read', 'predict'],
+      authorized_features: ['read', 'predict'],
+      daily_minutes: 120,
+    });
+
+    const res = await settings({ token: secret, features: ['read'], dailyMinutes: 60 });
+    expect(res.statusCode).toBe(200);
+    // `read` fica sempre
+    expect(res.json().data).toEqual({ features: ['read'], daily_minutes: 60 });
+    // religar o que foi autorizado vale
+    expect((await settings({ token: secret, features: ['predict'], dailyMinutes: 60 })).json().data).toEqual({
+      features: ['read', 'predict'],
+      daily_minutes: 60,
+    });
+    // o mesmo ajuste de novo não grava nada
+    expect((await settings({ token: secret, features: ['predict'], dailyMinutes: 60 })).statusCode).toBe(200);
+    const [profile] = await sql`select guardian_features, guardian_daily_minutes
+      from fan.profile where id = ${fan.profileId}`;
+    expect(profile).toEqual({ guardian_features: ['read', 'predict'], guardian_daily_minutes: 60 });
+    // o histórico começa na autorização (limite padrão) e vai na prova
+    const rows = await sql`select features, daily_minutes from fan.guardian_setting
+      where profile_id = ${fan.profileId} order by changed_at`;
+    expect(rows).toEqual([
+      { features: ['read', 'predict'], daily_minutes: 120 },
+      { features: ['read'], daily_minutes: 60 },
+      { features: ['read', 'predict'], daily_minutes: 60 },
+    ]);
+    const seq = fanSeq;
+    const proof = await app.inject({
+      method: 'GET',
+      url: `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`,
+      headers: { 'x-galaxie-key': t.key },
+    });
+    expect(proof.json().data.consents[0].settings).toEqual([
+      expect.objectContaining({ features: ['read', 'predict'], daily_minutes: 120 }),
+      expect.objectContaining({ features: ['read'], daily_minutes: 60 }),
+      expect.objectContaining({ features: ['read', 'predict'], daily_minutes: 60 }),
+    ]);
+    await expect(sql`delete from fan.guardian_setting where profile_id = ${fan.profileId}`).rejects.toThrow(
+      /só inserção/,
+    );
+    // um pedido com a hora tomada antes do último (pedidos ao mesmo tempo) entra depois dele na prova
+    const active = await activeConsentByToken(db, secret);
+    expect(
+      await changeGuardianSettings(db, active!, { features: ['read'], dailyMinutes: 90, now: new Date(0) }),
+    ).toBe('changed');
+    const late = await app.inject({
+      method: 'GET',
+      url: `/v1/fans/acc_${seq}/profiles/prof_${seq}/guardian-consent`,
+      headers: { 'x-galaxie-key': t.key },
+    });
+    expect(late.json().data.consents[0].settings.at(-1)).toEqual(
+      expect.objectContaining({ features: ['read'], daily_minutes: 90 }),
+    );
+    // sem limite
+    expect((await settings({ token: secret, features: ['read'], dailyMinutes: null })).json().data).toEqual({
+      features: ['read'],
+      daily_minutes: null,
+    });
+    // valor fora da lista não vale
+    expect((await settings({ token: secret, features: ['read'], dailyMinutes: 45 })).statusCode).toBe(400);
+    // revogada, o painel fecha
+    expect((await revoke(secret)).statusCode).toBe(200);
+    expect((await settings({ token: secret, features: ['read'], dailyMinutes: 60 })).statusCode).toBe(404);
+    const [after] = await sql`select guardian_features, guardian_daily_minutes
+      from fan.profile where id = ${fan.profileId}`;
+    expect(after).toEqual({ guardian_features: null, guardian_daily_minutes: null });
+  });
+
+  it('limite diário: passou do limite, só lê até o dia seguinte (#1111)', async () => {
+    const t = await tenantKey('guardiao-uso-dia');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    const secret = linkSecret(outbox.at(-1));
+    expect((await grant(secret)).statusCode).toBe(200);
+    expect(
+      (await settings({ token: secret, features: ['read', 'predict'], dailyMinutes: 30 })).statusCode,
+    ).toBe(200);
+    const predictions = () =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/predictions/open',
+        headers: { authorization: `Bearer ${fan.token}` },
+      });
+    const before = await predictions();
+    expect(before.json().age_gate?.reason).not.toBe('daily_limit');
+    // 31 minutos com atividade hoje, no fuso do México
+    const { day } = localDayMinute(clock, 'America/Mexico_City');
+    const key = `${keyPrefix}fan-usage:${t.id}:${fan.profileId}:${day}`;
+    await redis.sadd(key, ...Array.from({ length: 31 }, (_, i) => String(i)));
+    const after = await predictions();
+    expect(after.statusCode).toBe(403);
+    expect(after.json().age_gate).toEqual({ reason: 'daily_limit' });
+    // ler continua
+    expect((await wallet(fan.token)).statusCode).toBe(200);
+    // sem limite, volta na hora
+    await settings({ token: secret, features: ['read', 'predict'], dailyMinutes: null });
+    expect((await predictions()).json().age_gate?.reason).not.toBe('daily_limit');
+    await redis.del(key);
   });
 
   it('o próprio adolescente revoga; sem autorização da Galaxie dá 404', async () => {

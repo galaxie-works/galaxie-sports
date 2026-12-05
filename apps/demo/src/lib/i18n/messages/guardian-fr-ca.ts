@@ -87,7 +87,17 @@ const guardianFrCA: Dictionary['guardian'] = {
   },
   manage: {
     title: 'Autorisation en vigueur',
-    intro: 'Vous avez autorisé {client} le {date}. Aujourd’hui, l’adolescent peut :',
+    intro: 'Vous avez autorisé {client} le {date}. Réglez ce que l’adolescent peut faire :',
+    onlyAuthorized:
+      'Ici, vous activez et désactivez ce que vous avez déjà autorisé. Pour permettre autre chose, l’adolescent doit demander une nouvelle autorisation.',
+    dailyLabel: 'Temps d’utilisation par jour',
+    dailyHint:
+      'Une fois la limite atteinte, il peut seulement lire jusqu’au lendemain. Les pronostics déjà envoyés restent valides.',
+    minutes: '{count} minutes',
+    hours: '{count} h',
+    noLimit: 'Aucune limite',
+    save: 'Enregistrer les réglages',
+    saved: 'Réglages enregistrés. Ils s’appliquent en moins d’une minute.',
     body: 'Le retrait enlève ces fonctions à l’adolescent en moins d’une minute. Il pourra vous redemander l’autorisation plus tard.',
     confirm: 'Oui, retirer',
     cancel: 'Retour',

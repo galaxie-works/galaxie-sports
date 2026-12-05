@@ -112,6 +112,14 @@ export function guardianRequestCheck(input: {
   return { ok: true };
 }
 
+/**
+ * Limite de uso por dia que o painel do responsável já traz marcado (#1111), em minutos: 2 horas, decisão do Wagner
+ * (03/12/2026). Cobre um jogo inteiro; ao bater, o adolescente fica só lendo até o dia seguinte.
+ */
+export const GUARDIAN_DAILY_MINUTES_DEFAULT = 120;
+/** Limites que o painel oferece (minutos); null = sem limite. */
+export const GUARDIAN_DAILY_MINUTES_OPTIONS = [30, 60, 120, 180, 240] as const;
+
 /** Prefixo do `guardian_consent_id` quando a prova está no Galaxie: o token do cliente não o desfaz. */
 export const GALAXIE_CONSENT_PREFIX = 'galaxie:';
 export const isGalaxieConsentId = (id: string | null | undefined): boolean =>

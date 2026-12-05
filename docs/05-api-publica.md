@@ -1103,6 +1103,7 @@ O `GET /v1/fans/me` devolve `age_band_detail`, `age_assurance`, `guardian` e `ag
 | `frozen` | A faixa desceu de `18plus` e vale como menor até comprovar a idade | `verify_age` |
 | `guardian_consent` | Falta a autorização do responsável para a idade no país | `guardian_consent` |
 | `guardian_link` | Falta vincular a conta à do responsável | `guardian_link` |
+| `daily_limit` | O menor usou o limite de uso por dia que o responsável escolheu (começa em 2 horas): só lê até o dia seguinte, no fuso da ficha do país. Os palpites já enviados continuam valendo (#1111) | |
 | `age_assurance` | A comprovação está abaixo da que o país pede para o recurso (no Brasil, estimativa; conteúdo restrito, verificação) | `verify_age` |
 | `not_in_country` | A ficha do país não libera o recurso (marketplace desligado) | |
 | `no_policy` | O país não tem ficha: só o adulto lê | |

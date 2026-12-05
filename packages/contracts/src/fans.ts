@@ -593,7 +593,18 @@ export const GuardianConsentView = z
           'link can be used to revoke it, with no deadline.',
       }),
       granted: z
-        .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
+        .object({
+          at: z.iso.datetime(),
+          features: z.array(z.enum(GUARDIAN_FEATURES)),
+          authorized_features: z.array(z.enum(GUARDIAN_FEATURES)).meta({
+            description:
+              'What the parent or guardian authorized in the accepted text. The panel turns features on and off ' +
+              'only within this; a new feature needs a new consent.',
+          }),
+          daily_minutes: z.number().int().nullable().meta({
+            description: 'Daily usage limit chosen in the panel, in minutes; null = no limit.',
+          }),
+        })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),
       estimation: z
@@ -660,6 +671,30 @@ export const GuardianConsentVerifyStart = z
   .meta({ id: 'GuardianConsentVerifyStart' });
 export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
 
+/** `POST /v1/guardian-consent/settings` (#1111): o responsável ajusta recursos e limite diário no painel. */
+export const GuardianConsentSettingsBody = z
+  .strictObject({
+    token: GuardianToken,
+    features: z.array(z.enum(GUARDIAN_FEATURES)).min(1).max(GUARDIAN_FEATURES.length),
+    dailyMinutes: z
+      .union([z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.null()])
+      .meta({
+        description: 'Daily usage limit in minutes (30, 60, 120, 180 or 240); null = no limit.',
+      }),
+  })
+  .meta({ id: 'GuardianConsentSettingsBody' });
+export type GuardianConsentSettingsBody = z.infer<typeof GuardianConsentSettingsBody>;
+
+export const GuardianConsentSettings = z
+  .object({
+    data: z.object({
+      features: z.array(z.enum(GUARDIAN_FEATURES)),
+      daily_minutes: z.number().int().nullable(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentSettings' });
+export type GuardianConsentSettings = z.infer<typeof GuardianConsentSettings>;
+
 /** `POST /v1/guardian-consent/revoke` (#1112): o responsável revoga, pelo link do e-mail. */
 export const GuardianConsentRevokeBody = z
   .strictObject({ token: GuardianToken })
@@ -702,6 +737,19 @@ export const GuardianConsentProof = z
             description:
               'Whether this is the consent in force for the Profile. Revoked, replaced or voided by a country change: `false`.',
           }),
+          settings: z
+            .array(
+              z.object({
+                changed_at: z.iso.datetime(),
+                features: z.array(z.enum(GUARDIAN_FEATURES)),
+                daily_minutes: z.number().int().nullable(),
+              }),
+            )
+            .meta({
+              description:
+                'The parent or guardian settings, oldest first: the first comes with the consent (default limit), ' +
+                'the next ones come from the panel. The last one is in force.',
+            }),
         }),
       ),
       denials: z.array(
@@ -842,6 +890,23 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '200': { description: 'OK', content: json(GuardianConsentProof) },
         '401': problem('Missing, invalid or publishable key (INVALID_KEY)'),
         '404': problem('Profile not found (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/settings': {
+    post: {
+      summary: 'Parent or guardian panel: adjust features and daily limit',
+      description:
+        'Uses the same link as the e-mail, while the consent is in force. `read` always stays on; the other features ' +
+        'turn on and off, and the daily limit starts at 2 hours. Takes effect within 1 minute in every module. ' +
+        'Each change is recorded with the consent proof.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentSettingsBody) },
+      responses: {
+        '200': { description: 'Settings saved', content: json(GuardianConsentSettings) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Invalid link or consent no longer in force (NOT_FOUND)'),
+        '429': problem('Per-IP limit (RATE_LIMITED)'),
       },
     },
   },

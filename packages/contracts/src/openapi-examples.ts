@@ -7,6 +7,7 @@ import {
   GuardianConsentProof,
   GuardianConsentRequestResponse,
   GuardianConsentRevoked,
+  GuardianConsentSettings,
   GuardianConsentVerifyStart,
   GuardianConsentView,
 } from './fans.js';
@@ -1334,6 +1335,13 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
           granted_at: '2026-12-01T20:41:00.000Z',
           revoked: null,
           active: true,
+          settings: [
+            {
+              changed_at: '2026-12-01T20:41:00.000Z',
+              features: ['read', 'predict', 'earnPoints'],
+              daily_minutes: 120,
+            },
+          ],
         },
       ],
       denials: [],
@@ -1355,6 +1363,9 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       granted: null,
       estimation: null,
     },
+  }),
+  'POST /v1/guardian-consent/settings': ex(GuardianConsentSettings, {
+    data: { features: ['read', 'predict'], daily_minutes: 60 },
   }),
   'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
   'POST /v1/guardian-consent/verify': ex(GuardianConsentVerifyStart, {

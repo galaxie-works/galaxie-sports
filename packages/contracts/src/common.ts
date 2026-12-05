@@ -79,6 +79,7 @@ export const AGE_GATE_DENIAL_REASONS = [
   'guardian_link',
   'age_assurance',
   'not_in_country',
+  'daily_limit',
 ] as const;
 /** O que o cliente pode fazer para liberar: comprovar a idade, pedir a autorização ou vincular a conta. */
 export const AGE_GATE_NEXT_STEPS = ['verify_age', 'guardian_consent', 'guardian_link'] as const;

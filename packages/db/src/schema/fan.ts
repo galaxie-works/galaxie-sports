@@ -23,6 +23,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -149,6 +150,11 @@ export const fanProfile = fan.table(
      * null = autorização sem lista (declarada pelo cliente, que cobre o que a faixa permite) ou sem autorização.
      */
     guardianFeatures: text('guardian_features').array(),
+    /**
+     * Limite de uso por dia, em minutos, que o responsável escolheu no painel (#1111). Só com a autorização da Galaxie;
+     * nasce com `GUARDIAN_DAILY_MINUTES_DEFAULT` (2 h, decisão do Wagner em 03/12/2026). null = sem limite.
+     */
+    guardianDailyMinutes: smallint('guardian_daily_minutes'),
     /** A conta do menor está vinculada à do responsável no sistema do cliente. */
     guardianLinked: boolean('guardian_linked').notNull().default(false),
     /**
@@ -237,6 +243,10 @@ export const fanProfile = fan.table(
     check(
       'profile_guardian_features',
       sql`${t.guardianFeatures} is null or (guardian_status = 'granted' and 'read' = any(guardian_features) and guardian_features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[])`,
+    ),
+    check(
+      'profile_guardian_daily_minutes',
+      sql`${t.guardianDailyMinutes} is null or ${t.guardianDailyMinutes} between 15 and 1440`,
     ),
     // excluído não guarda nada que identifique; ativo sempre tem o id do cliente
     check(
@@ -712,5 +722,45 @@ export const fanGuardianRevocation = fan.table(
     uniqueIndex('guardian_revocation_consent_uq').on(t.tenantId, t.consentId),
     index('guardian_revocation_profile_idx').on(t.tenantId, t.profileId, t.revokedAt),
     check('guardian_revocation_by', inList('revoked_by', GUARDIAN_REVOKERS)),
+  ],
+);
+
+/**
+ * Cada ajuste do responsável no painel (#1111): os recursos e o limite diário que passaram a valer, ligados à
+ * autorização. Só inserção, como a prova: o histórico mostra o que valia em cada momento. O Perfil guarda o atual.
+ */
+export const fanGuardianSetting = fan.table(
+  'guardian_setting',
+  {
+    tenantId: tenantRef(),
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    consentId: uuid('consent_id').notNull(),
+    features: text('features').array().notNull(),
+    dailyMinutes: smallint('daily_minutes'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_setting_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_setting_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'guardian_setting_consent_fk',
+      columns: [t.tenantId, t.consentId],
+      foreignColumns: [fanGuardianConsent.tenantId, fanGuardianConsent.id],
+    }),
+    index('guardian_setting_consent_idx').on(t.tenantId, t.consentId, t.changedAt),
+    check(
+      'guardian_setting_features',
+      sql`'read' = any(features) and features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[]`,
+    ),
+    check(
+      'guardian_setting_daily_minutes',
+      sql`${t.dailyMinutes} is null or ${t.dailyMinutes} between 15 and 1440`,
+    ),
   ],
 );

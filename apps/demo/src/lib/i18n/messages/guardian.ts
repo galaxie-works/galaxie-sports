@@ -86,7 +86,17 @@ export default defineMessages(
     },
     manage: {
       title: 'Autorização em vigor',
-      intro: 'Você autorizou {client} em {date}. Hoje o adolescente pode:',
+      intro: 'Você autorizou {client} em {date}. Ajuste o que o adolescente pode fazer:',
+      onlyAuthorized:
+        'Aqui você liga e desliga o que já autorizou. Para liberar outra coisa, o adolescente pede uma autorização nova.',
+      dailyLabel: 'Tempo de uso por dia',
+      dailyHint:
+        'Ao chegar no limite, ele só lê até o dia seguinte. Os palpites já enviados continuam valendo.',
+      minutes: '{count} minutos',
+      hours: '{count} h',
+      noLimit: 'Sem limite',
+      save: 'Salvar ajustes',
+      saved: 'Ajustes salvos. Valem em até 1 minuto.',
       body: 'Revogar tira esses recursos do adolescente em até 1 minuto. Ele pode pedir a sua autorização de novo depois.',
       confirm: 'Sim, revogar',
       cancel: 'Voltar',
@@ -191,7 +201,17 @@ export default defineMessages(
       },
       manage: {
         title: 'Permission in effect',
-        intro: 'You gave {client} permission on {date}. Today the teen can:',
+        intro: 'You gave {client} permission on {date}. Adjust what the teen can do:',
+        onlyAuthorized:
+          'Here you turn on and off what you already authorized. To allow something else, the teen asks for a new authorization.',
+        dailyLabel: 'Daily usage time',
+        dailyHint:
+          'Once the limit is reached, they can only read until the next day. Predictions already sent still count.',
+        minutes: '{count} minutes',
+        hours: '{count} h',
+        noLimit: 'No limit',
+        save: 'Save changes',
+        saved: 'Changes saved. They take effect within 1 minute.',
         body: 'Withdrawing removes these features from the teen within 1 minute. They can ask for your permission again later.',
         confirm: 'Yes, withdraw',
         cancel: 'Back',
@@ -295,7 +315,17 @@ export default defineMessages(
       },
       manage: {
         title: 'Autorización vigente',
-        intro: 'Usted autorizó a {client} el {date}. Hoy el adolescente puede:',
+        intro: 'Usted autorizó a {client} el {date}. Ajuste lo que el adolescente puede hacer:',
+        onlyAuthorized:
+          'Aquí activa y desactiva lo que ya autorizó. Para permitir otra cosa, el adolescente pide una autorización nueva.',
+        dailyLabel: 'Tiempo de uso por día',
+        dailyHint:
+          'Al llegar al límite, solo lee hasta el día siguiente. Los pronósticos ya enviados siguen valiendo.',
+        minutes: '{count} minutos',
+        hours: '{count} h',
+        noLimit: 'Sin límite',
+        save: 'Guardar cambios',
+        saved: 'Cambios guardados. Valen en hasta 1 minuto.',
         body: 'Revocar le quita estas funciones al adolescente en hasta 1 minuto. Él puede volver a pedir su autorización después.',
         confirm: 'Sí, revocar',
         cancel: 'Volver',
