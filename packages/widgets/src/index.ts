@@ -213,4 +213,5 @@ export {
   type GsCardRarity,
 } from './core/model.js';
 export { CommunityFeed, type CommunityFeedProps } from './widgets/community-feed.js';
+export { CommunityPlay, type CommunityPlayProps } from './widgets/community-play.js';
 export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';

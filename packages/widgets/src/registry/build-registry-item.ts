@@ -192,6 +192,7 @@ function defaultProps(
       return pick(['sport']);
     // a Comunidade da Âncora da página
     case 'community_feed':
+    case 'community_play':
       return pick(['teamId', 'competitionId', 'personId', 'sport']);
     // Campanhas e Prêmios: do programa do torcedor, sem entidade da página
     case 'fan_campaigns':

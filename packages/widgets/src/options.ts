@@ -1453,6 +1453,19 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
     },
     bool('showComposer', l('Campo de publicar', 'Campo para publicar', 'Post box'), true),
   ],
+  community_play: [
+    {
+      key: 'show',
+      type: 'enum',
+      default: 'all',
+      label: l('Mostrar', 'Mostrar', 'Show'),
+      values: [
+        { value: 'all', label: l('Enquetes e trivia', 'Encuestas y trivia', 'Polls and trivia') },
+        { value: 'polls', label: l('Só enquetes', 'Solo encuestas', 'Polls only') },
+        { value: 'trivia', label: l('Só trivia', 'Solo trivia', 'Trivia only') },
+      ],
+    },
+  ],
   fan_campaigns: [
     {
       key: 'view',

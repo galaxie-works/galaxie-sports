@@ -27,6 +27,7 @@ export default async function CommunityPage({ params }: { params: Promise<{ id: 
           t={{
             tabFeed: t.tabFeed,
             tabGames: t.tabGames,
+            tabPlay: t.tabPlay,
             tabMembers: t.tabMembers,
             tabShop: t.tabShop,
             members: t.members,

@@ -19,6 +19,7 @@ import {
   Goal,
   GalleryHorizontalEnd,
   UsersRound,
+  Vote,
   Gift,
   History,
   Hourglass,
@@ -132,6 +133,7 @@ export const KIND_ICONS: Record<WidgetKind, LucideIcon> = {
   fan_achievements: Trophy,
   fan_cards: GalleryHorizontalEnd,
   community_feed: UsersRound,
+  community_play: Vote,
   fan_campaigns: Gift,
 };
 

@@ -34,6 +34,7 @@ import type { LiveChatProps } from './widgets/live-chat.js';
 import type { AchievementShelfProps } from './widgets/achievement-shelf.js';
 import type { CardAlbumProps } from './widgets/card-album.js';
 import type { CommunityFeedProps } from './widgets/community-feed.js';
+import type { CommunityPlayProps } from './widgets/community-play.js';
 import type { CampaignBoardProps } from './widgets/campaign-board.js';
 import type { TeamSquadProps } from './widgets/team-squad.js';
 import type { PlayerProfileProps } from './widgets/player-profile.js';
@@ -98,6 +99,7 @@ export interface WidgetPropsByKind {
   fan_achievements: AchievementShelfProps;
   fan_cards: CardAlbumProps;
   community_feed: CommunityFeedProps;
+  community_play: CommunityPlayProps;
   fan_campaigns: CampaignBoardProps;
 }
 
@@ -152,6 +154,7 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'AchievementShelf'
     | 'CardAlbum'
     | 'CommunityFeed'
+    | 'CommunityPlay'
     | 'CampaignBoard';
   /** Componente que o arquivo instalado pelo registry exporta (com provider e tema embutidos). */
   registryComponent: string;
@@ -1154,6 +1157,23 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     },
     requiredProps: [],
     optionalProps: ['communityId', 'teamId', 'competitionId', 'personId', 'sport', 'height', 'showComposer'],
+    exampleProps: { communityId: PREVIEW_IDS.community },
+    polling: false,
+    sports: [],
+  },
+  community_play: {
+    kind: 'community_play',
+    component: 'CommunityPlay',
+    registryComponent: 'GalaxieCommunityPlay',
+    name: { 'pt-BR': 'Enquetes e trivia', es: 'Encuestas y trivia', en: 'Polls and trivia' },
+    description: {
+      'pt-BR':
+        'As enquetes e a trivia da Comunidade do time, campeonato, atleta ou esporte da página: o membro vota e vê o resultado, responde e vê a resposta certa com a explicação. Uma vez só. De 13 a 17 anos também joga. Precisa do login do torcedor.',
+      es: 'Las encuestas y la trivia de la Comunidad del equipo, torneo, atleta o deporte de la página: el miembro vota y ve el resultado, responde y ve la respuesta correcta con la explicación. Una sola vez. De 13 a 17 años también juega. Requiere la sesión del hincha.',
+      en: "The polls and trivia of the Community of the page's team, competition, athlete or sport: members vote and see the results, answer and see the correct answer with the explanation. Once only. Fans aged 13 to 17 can play too. Needs the fan's sign-in.",
+    },
+    requiredProps: [],
+    optionalProps: ['communityId', 'teamId', 'competitionId', 'personId', 'sport', 'show'],
     exampleProps: { communityId: PREVIEW_IDS.community },
     polling: false,
     sports: [],

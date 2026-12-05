@@ -53,6 +53,7 @@ export const WIDGET_KINDS = [
   'fan_achievements',
   'fan_cards',
   'community_feed',
+  'community_play',
   'fan_campaigns',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -2924,6 +2925,46 @@ export interface WidgetTexts {
     muted: string;
     error: string;
   };
+  /** Enquetes e trivia da Comunidade (#1936). */
+  communityPlay: {
+    title: string;
+    /** "Jogar na {name}". */
+    titleOf: string;
+    notFound: string;
+    joinHint: string;
+    inviteOnly: string;
+    polls: string;
+    trivia: string;
+    poll: string;
+    emptyPolls: string;
+    emptyTrivia: string;
+    more: string;
+    closed: string;
+    closedNow: string;
+    manOfMatch: string;
+    /** "Votar em {option}". */
+    voteFor: string;
+    /** "{option}: {share}" (leitor de tela). */
+    result: string;
+    yourVote: string;
+    oneVote: string;
+    /** "{n} votos". */
+    votes: string;
+    voted: string;
+    alreadyVoted: string;
+    /** "Responder {option}". */
+    answerWith: string;
+    /** "{n} respostas · {c} acertos". */
+    answers: string;
+    right: string;
+    wrong: string;
+    correct: string;
+    yourAnswer: string;
+    alreadyAnswered: string;
+    notAllowed: string;
+    slowDown: string;
+    error: string;
+  };
   /** Chat ao vivo da sala do jogo (#976). */
   liveChat: {
     title: string;
@@ -3825,6 +3866,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       minutes: '{n} min',
       muted: 'Silenciado por {n} min nesta Comunidade.',
       error: 'Não deu certo agora. Tente de novo.',
+    },
+    communityPlay: {
+      title: 'Jogar',
+      titleOf: 'Jogar · {name}',
+      notFound: 'Esta página ainda não tem Comunidade.',
+      joinHint: 'Entre na Comunidade (no Feed) para votar nas enquetes e jogar a trivia.',
+      inviteOnly: 'Esta Comunidade é só por convite.',
+      polls: 'Enquetes',
+      trivia: 'Trivia',
+      poll: 'Enquete',
+      emptyPolls: 'Nenhuma enquete por aqui ainda.',
+      emptyTrivia: 'Nenhuma pergunta de trivia por aqui ainda.',
+      more: 'Ver mais',
+      closed: 'encerrada',
+      closedNow: 'A votação já fechou.',
+      manOfMatch: 'Craque do jogo',
+      voteFor: 'Votar em {option}',
+      result: '{option}: {share}',
+      yourVote: 'seu voto',
+      oneVote: '1 voto',
+      votes: '{n} votos',
+      voted: 'Voto registrado.',
+      alreadyVoted: 'Você já votou nesta enquete.',
+      answerWith: 'Responder {option}',
+      answers: '{n} respostas · {c} acertos',
+      right: 'Você acertou!',
+      wrong: 'Não foi dessa vez.',
+      correct: 'resposta certa',
+      yourAnswer: 'sua resposta',
+      alreadyAnswered: 'Você já respondeu esta pergunta.',
+      notAllowed: 'Você não pode participar agora nesta Comunidade.',
+      slowDown: 'Calma: tente de novo em alguns segundos.',
+      error: 'Não deu certo. Tente de novo.',
     },
     liveChat: {
       title: 'Chat do jogo',
@@ -4729,6 +4803,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       muted: 'Silenciado por {n} min en esta Comunidad.',
       error: 'No funcionó ahora. Inténtalo de nuevo.',
     },
+    communityPlay: {
+      title: 'Jugar',
+      titleOf: 'Jugar · {name}',
+      notFound: 'Esta página aún no tiene Comunidad.',
+      joinHint: 'Únete a la Comunidad (en el feed) para votar en las encuestas y jugar la trivia.',
+      inviteOnly: 'Esta Comunidad es solo por invitación.',
+      polls: 'Encuestas',
+      trivia: 'Trivia',
+      poll: 'Encuesta',
+      emptyPolls: 'Aún no hay encuestas.',
+      emptyTrivia: 'Aún no hay preguntas de trivia.',
+      more: 'Ver más',
+      closed: 'cerrada',
+      closedNow: 'La votación ya cerró.',
+      manOfMatch: 'Figura del partido',
+      voteFor: 'Votar por {option}',
+      result: '{option}: {share}',
+      yourVote: 'tu voto',
+      oneVote: '1 voto',
+      votes: '{n} votos',
+      voted: 'Voto registrado.',
+      alreadyVoted: 'Ya votaste en esta encuesta.',
+      answerWith: 'Responder {option}',
+      answers: '{n} respuestas · {c} aciertos',
+      right: '¡Acertaste!',
+      wrong: 'Esta vez no.',
+      correct: 'respuesta correcta',
+      yourAnswer: 'tu respuesta',
+      alreadyAnswered: 'Ya respondiste esta pregunta.',
+      notAllowed: 'Ahora no puedes participar en esta Comunidad.',
+      slowDown: 'Calma: inténtalo de nuevo en unos segundos.',
+      error: 'No funcionó. Inténtalo de nuevo.',
+    },
     liveChat: {
       title: 'Chat del partido',
       log: 'Mensajes del chat',
@@ -5622,6 +5729,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       muteFor: 'Mute for',
       minutes: '{n} min',
       muted: 'Muted for {n} min in this Community.',
+      error: 'That did not work. Try again.',
+    },
+    communityPlay: {
+      title: 'Play',
+      titleOf: 'Play · {name}',
+      notFound: 'This page has no Community yet.',
+      joinHint: 'Join the Community (in the feed) to vote in polls and play trivia.',
+      inviteOnly: 'This Community is invite only.',
+      polls: 'Polls',
+      trivia: 'Trivia',
+      poll: 'Poll',
+      emptyPolls: 'No polls here yet.',
+      emptyTrivia: 'No trivia questions here yet.',
+      more: 'See more',
+      closed: 'closed',
+      closedNow: 'Voting has closed.',
+      manOfMatch: 'Player of the match',
+      voteFor: 'Vote for {option}',
+      result: '{option}: {share}',
+      yourVote: 'your vote',
+      oneVote: '1 vote',
+      votes: '{n} votes',
+      voted: 'Vote counted.',
+      alreadyVoted: 'You already voted in this poll.',
+      answerWith: 'Answer {option}',
+      answers: '{n} answers · {c} correct',
+      right: 'You got it!',
+      wrong: 'Not this time.',
+      correct: 'correct answer',
+      yourAnswer: 'your answer',
+      alreadyAnswered: 'You already answered this question.',
+      notAllowed: 'You cannot take part in this Community right now.',
+      slowDown: 'Slow down: try again in a few seconds.',
       error: 'That did not work. Try again.',
     },
     liveChat: {
@@ -6547,6 +6687,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       minutes: '{n} min',
       muted: 'En sourdine pendant {n} min dans cette Communauté.',
       error: 'Ça n’a pas fonctionné. Réessayez.',
+    },
+    communityPlay: {
+      title: 'Jouer',
+      titleOf: 'Jouer · {name}',
+      notFound: 'Cette page n’a pas encore de Communauté.',
+      joinHint: 'Rejoignez la Communauté (dans le fil) pour voter aux sondages et jouer au quiz.',
+      inviteOnly: 'Cette Communauté est sur invitation.',
+      polls: 'Sondages',
+      trivia: 'Quiz',
+      poll: 'Sondage',
+      emptyPolls: 'Pas encore de sondage ici.',
+      emptyTrivia: 'Pas encore de question de quiz ici.',
+      more: 'Voir plus',
+      closed: 'fermé',
+      closedNow: 'Le vote est clos.',
+      manOfMatch: 'Homme du match',
+      voteFor: 'Voter pour {option}',
+      result: '{option} : {share}',
+      yourVote: 'votre vote',
+      oneVote: '1 vote',
+      votes: '{n} votes',
+      voted: 'Vote enregistré.',
+      alreadyVoted: 'Vous avez déjà voté à ce sondage.',
+      answerWith: 'Répondre {option}',
+      answers: '{n} réponses · {c} bonnes',
+      right: 'Bonne réponse !',
+      wrong: 'Pas cette fois.',
+      correct: 'bonne réponse',
+      yourAnswer: 'votre réponse',
+      alreadyAnswered: 'Vous avez déjà répondu à cette question.',
+      notAllowed: 'Vous ne pouvez pas participer à cette Communauté pour le moment.',
+      slowDown: 'Doucement : réessayez dans quelques secondes.',
+      error: 'Ça n’a pas marché. Réessayez.',
     },
     liveChat: {
       title: 'Clavardage du match',

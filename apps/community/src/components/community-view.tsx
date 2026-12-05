@@ -1,7 +1,7 @@
 'use client';
 
 import type { CommunityDetail, CommunityGameList, CommunityMemberList } from '@galaxie/contracts';
-import { CommunityFeed, ShopTheGame } from '@galaxie/widgets';
+import { CommunityFeed, CommunityPlay, ShopTheGame } from '@galaxie/widgets';
 import { useState } from 'react';
 
 import { useFanJson } from './use-fan-json';
@@ -9,6 +9,7 @@ import { useFanJson } from './use-fan-json';
 export interface CommunityTexts {
   tabFeed: string;
   tabGames: string;
+  tabPlay: string;
   tabMembers: string;
   tabShop: string;
   members: string;
@@ -24,9 +25,9 @@ export interface CommunityTexts {
   notFoundTitle: string;
 }
 
-type Tab = 'feed' | 'games' | 'members' | 'shop';
+type Tab = 'feed' | 'play' | 'games' | 'members' | 'shop';
 
-/** Comunidade: Feed (o widget), Jogos com acesso às Salas e Lista de membros. */
+/** Comunidade: Feed (o widget), Jogar (enquetes e trivia, #1936), Jogos com acesso às Salas e Lista de membros. */
 export function CommunityView({
   id,
   locale,
@@ -48,6 +49,7 @@ export function CommunityView({
   const c = detail.status === 'ok' ? detail.data.data : null;
   const tabs: [Tab, string][] = [
     ['feed', t.tabFeed],
+    ['play', t.tabPlay],
     ['games', t.tabGames],
     ['members', t.tabMembers],
   ];
@@ -74,6 +76,7 @@ export function CommunityView({
       </div>
       <div role="tabpanel">
         {tab === 'feed' ? <CommunityFeed communityId={id} /> : null}
+        {tab === 'play' ? <CommunityPlay communityId={id} /> : null}
         {tab === 'games' ? <Games id={id} locale={locale} liveChat={liveChat} t={t} /> : null}
         {tab === 'members' ? <Members id={id} t={t} /> : null}
         {tab === 'shop' && shop ? (
