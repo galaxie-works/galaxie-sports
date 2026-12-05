@@ -3,7 +3,8 @@
  * (consulta semanal, retentativas, depois do jogo — windows.ts) e os encerrados há até 72 h, por mercado
  * com direitos conhecidos que DIVIDEM os jogos (exclusivo e todos os jogos já dizem o canal pela tabela),
  * com relevância ≥ WTW_MIN_RELEVANCE no mercado — ou da liga principal do país (futebol, tier 1, liga
- * nacional), que entra sempre e vai na frente da fila. Jogo × mercado com canal confirmado nunca entra.
+ * nacional), que entra sempre e vai na frente da fila. Jogo × mercado com canal confirmado de um detentor a
+ * alocar não entra antes do jogo; no pós-jogo, volta uma vez só atrás dos detentores que faltam (#1886).
  */
 import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { competition, event, matchChannel, season, stage, type Database } from '@galaxie/db';
@@ -148,6 +149,17 @@ export interface ChannelTarget {
   holders: string[];
   relevance: number;
   mainLeague: boolean;
+  /**
+   * Pesquisa só das emissoras que faltam (#1886): o jogo × país já tem canal confirmado e, no pós-jogo,
+   * volta uma vez atrás dos outros detentores (`holders` = os que faltam).
+   */
+  complement?: boolean | undefined;
+  /**
+   * Emissoras que a pesquisa deste alvo pode retratar (#1886). Presente quando já há canal confirmado
+   * que a pesquisa não cobre (o que falta no pós-jogo, ou a emissora da tabela fora dos detentores a
+   * alocar): a confirmação de fora fica intacta mesmo com fonte oficial para outro detentor.
+   */
+  retractScope?: readonly string[] | undefined;
 }
 
 export interface ChannelGroup {
@@ -169,15 +181,24 @@ export interface ChannelPlan {
   events: ChannelEvent[];
 }
 
-/** Jogos × países (`evento:país`) com canal do jogo confirmado. */
-async function confirmedTargets(db: Database, eventIds: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
+/** Jogos × países (`evento:país`) com canal do jogo confirmado → as emissoras confirmadas. */
+async function confirmedTargets(db: Database, eventIds: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
   if (!eventIds.length) return out;
   const rows = await db
-    .select({ eventId: matchChannel.eventId, country: matchChannel.countryCode })
+    .select({
+      eventId: matchChannel.eventId,
+      country: matchChannel.countryCode,
+      broadcasterId: matchChannel.broadcasterId,
+    })
     .from(matchChannel)
     .where(and(inArray(matchChannel.eventId, eventIds), eq(matchChannel.status, 'confirmed')));
-  for (const r of rows) out.add(`${r.eventId}:${r.country}`);
+  for (const r of rows) {
+    const key = `${r.eventId}:${r.country}`;
+    const set = out.get(key) ?? new Set<string>();
+    set.add(r.broadcasterId);
+    out.set(key, set);
+  }
   return out;
 }
 
@@ -214,14 +235,18 @@ export async function planChannelResearch(db: Database, opts: PlanChannelOptions
 
 export interface BuildChannelPlanOptions extends Omit<PlanChannelOptions, 'schedule' | 'filter'> {
   moments: ChannelMoments;
-  /** `evento:país` com canal confirmado. */
-  confirmed: ReadonlySet<string>;
+  /**
+   * Jogos × países (`evento:país`) com canal confirmado. Com as emissoras (Map), o pós-jogo volta uma vez
+   * atrás dos detentores que faltam (#1886); só as chaves (Set), o jogo × país sai da pesquisa.
+   */
+  confirmed: ReadonlySet<string> | ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**
  * Parte pura do plano: momento vigente de cada jogo e quem entra por mercado. Exclusivo e "todos os
- * jogos" saem pela tabela de direitos (`deterministic`) e nunca são pesquisados; com canal confirmado
- * no mercado, o jogo não volta à pesquisa — nem antes (retentativas) nem depois (pós-jogo).
+ * jogos" saem pela tabela de direitos (`deterministic`) e nunca são pesquisados; com canal confirmado de
+ * um detentor a alocar, o jogo não volta antes do jogo (retentativas); no pós-jogo volta uma vez, só com
+ * os detentores que faltam (`complement`). Emissora da tabela (todos os jogos) confirmada não conta.
  */
 export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanOptions): ChannelPlan {
   const { now, moments } = opts;
@@ -292,10 +317,27 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
         skipped.low_relevance++;
         continue;
       }
-      if (opts.confirmed.has(`${e.id}:${country}`)) {
-        skipped.already_confirmed++;
-        continue;
+      let holders = answer.toAllocate;
+      let complement = false;
+      const done = opts.confirmed instanceof Map ? opts.confirmed.get(`${e.id}:${country}`) : undefined;
+      // só conta canal de um detentor a alocar: o da tabela (ex.: Disney+ com todos os jogos) não responde
+      // quem dos outros passa o jogo
+      const confirmedHere = done
+        ? holders.some((h) => done.has(h))
+        : opts.confirmed.has(`${e.id}:${country}`);
+      if (confirmedHere) {
+        // um canal confirmado basta antes do jogo; no pós-jogo, uma passada pelos detentores que faltam
+        const missing = done ? holders.filter((h) => !done.has(h)) : [];
+        if (!missing.length || due?.phase !== 'post') {
+          skipped.already_confirmed++;
+          continue;
+        }
+        holders = missing;
+        complement = true;
       }
+      // canal confirmado fora do escopo desta pesquisa (ex.: a emissora da tabela, com todos os jogos):
+      // a retratação fica nos detentores pesquisados
+      const scoped = complement || (done ? [...done].some((h) => !holders.includes(h)) : false);
       if (!due) {
         skipped.no_window++;
         continue;
@@ -313,7 +355,16 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
           mainLeague: false,
           priority: 0,
         } satisfies ChannelGroup);
-      grp.targets.push({ event: e, country, rights, holders: answer.toAllocate, relevance, mainLeague });
+      grp.targets.push({
+        event: e,
+        country,
+        rights,
+        holders,
+        relevance,
+        mainLeague,
+        ...(complement ? { complement } : {}),
+        ...(scoped ? { retractScope: [...holders] } : {}),
+      });
       grp.mainLeague ||= mainLeague;
       grp.priority = Math.max(grp.priority, priorityOf(relevance, e.startsAt, now));
       groups.set(key, grp);
