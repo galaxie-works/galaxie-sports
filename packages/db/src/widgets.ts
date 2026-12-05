@@ -895,10 +895,14 @@ export async function touchPublishableKey(db: Database, id: string, at = new Dat
 }
 
 /** Origens de todas as chaves ativas — a API usa para responder ao preflight CORS (que não traz chave). */
-export async function listActivePublishableOrigins(db: Database): Promise<string[]> {
+export async function listActivePublishableOrigins(db: Database, tenantId?: string): Promise<string[]> {
   const rows = await db
     .selectDistinct({ origin: sql<string>`unnest(${publishableKey.allowedOrigins})` })
     .from(publishableKey)
-    .where(isNull(publishableKey.revokedAt));
+    .where(
+      tenantId
+        ? and(isNull(publishableKey.revokedAt), eq(publishableKey.tenantId, tenantId))
+        : isNull(publishableKey.revokedAt),
+    );
   return rows.map((r) => r.origin);
 }
