@@ -95,6 +95,7 @@ describe('abas de esporte do catálogo', () => {
     expect(catalogTabs(['match_stakes'], []).map((t) => t.family.id)).toEqual([
       'futebol',
       'basquete',
+      'volei',
       'futebol-americano',
       'beisebol',
       'hoquei',
@@ -149,7 +150,7 @@ describe('esporte do widget', () => {
     expect(sportOnKindChange('standings', 'mma')).toBe('football');
     expect(sportOnKindChange('athlete_profile', 'formula-1')).toBe('formula-1');
     expect(sportOnKindChange('match_stakes', 'nba')).toBe('nba');
-    expect(sportOnKindChange('match_stakes', 'volleyball')).toBe('football');
+    expect(sportOnKindChange('match_stakes', 'afl')).toBe('football');
     expect(sportOnKindChange('ai_context', 'nba')).toBe('nba');
     expect(sportOnKindChange('ai_context', 'mma')).toBe('mma');
     expect(defaultSport('live_list')).toBeNull();

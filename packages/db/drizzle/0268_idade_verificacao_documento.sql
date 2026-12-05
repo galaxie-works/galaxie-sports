@@ -1,0 +1,2 @@
+ALTER TABLE "fan"."age_verification" ADD COLUMN "workflow" text DEFAULT 'adaptive' NOT NULL;--> statement-breakpoint
+ALTER TABLE "fan"."age_verification" ADD CONSTRAINT "age_verification_workflow" CHECK (workflow in ('adaptive', 'document'));

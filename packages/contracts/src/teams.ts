@@ -243,7 +243,7 @@ export const TeamOverview = z
   .meta({ id: 'TeamOverview' });
 export type TeamOverview = z.infer<typeof TeamOverview>;
 
-export const TeamEventsQuery = EventsQuery.omit({ team: true });
+export const TeamEventsQuery = EventsQuery.omit({ team: true, include: true });
 export type TeamEventsQuery = z.input<typeof TeamEventsQuery>;
 
 export const SquadQuery = LocaleQuery.extend({
