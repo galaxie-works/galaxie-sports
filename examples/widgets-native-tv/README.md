@@ -48,8 +48,9 @@ Com o Android Studio e o SDK do Android instalados:
 npm run android:tv      # gera o projeto nativo para TV e instala no emulador ou aparelho ligado
 ```
 
-Também dá para gerar o APK pela nuvem da Expo (`npx eas build --profile tv --platform android`), com uma conta
-Expo, e instalar com `adb install`. Para ligar a depuração por ADB:
+Depois que o `@galaxie/widgets-native` estiver no npm (#723), também dá para gerar o APK pela nuvem da Expo
+(`npx eas build --profile tv --platform android`), com uma conta Expo, e instalar com `adb install`. Antes disso a
+nuvem não funciona: o EAS segue o `.gitignore` e não envia os `.tgz` de `vendor/`. Para ligar a depuração por ADB:
 - no Fire TV antigo: Configurações › Minha Fire TV › Opções do desenvolvedor;
 - no Android TV: Configurações › Sobre › tocar 7 vezes em "Versão".
 
