@@ -315,6 +315,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             ? ('done' as const)
             : didit &&
                 pageUrl &&
+                // sem a política de privacidade do cliente o fluxo não liga (#1113)
+                out.page.privacyUrl &&
                 (await tenantHasAgeVerification(database, out.page.tenantId)) &&
                 // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
                 (await galaxieVerificationAllowed(database, out.page.tenantId, out.page.country))
@@ -434,6 +436,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
   app.post('/v1/guardian-consent/decide', { config: { public: true } }, async (request, reply) => {
     await limitIp(request.ip);
     const body = parseInput(GuardianConsentDecideBody, request.body);
+    // link mandado antes de o cliente tirar a política de privacidade (#1113): negar continua valendo, autorizar não
+    if (body.decision === 'grant') {
+      const page = await viewGuardianRequest(db(), body.token, now());
+      if (page.ok && !page.page.privacyUrl && !page.page.granted) throw privacyPolicyMissing();
+    }
     const out = await decideGuardianRequest(db(), body.token, {
       decision: body.decision,
       features: body.features,

@@ -3,7 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GUARDIAN_TEXT_VERSION, canonicalJson } from '@galaxie/engage';
+import {
+  GUARDIAN_LINK_TTL_MS,
+  GUARDIAN_STALE_PURGE_MS,
+  GUARDIAN_TEXT_VERSION,
+  canonicalJson,
+} from '@galaxie/engage';
 import {
   closeDb,
   createDb,
@@ -21,6 +26,7 @@ import { buildServer } from '../src/server.js';
 import { DiditClient } from '../src/age-verification/didit.js';
 import { meterPending, sweepAgeVerifications } from '../src/age-verification/service.js';
 import { diditClientOf } from '../src/age-verification/routes.js';
+import { expireGuardianRequests, purgeStaleGuardianRequests } from '../src/guardian/service.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -815,6 +821,45 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
     }
     // religada (ficha sem o campo, Ltda): volta a pedir a estimativa
     expect((await pagePost('view', { token: fan.secret })).json().data.verification).toBe('required');
+  });
+
+  it('cliente tirou a política de privacidade com o link aberto: negar vale, estimar e autorizar não (#1113)', async () => {
+    const t = await tenantKey('guardiao-br-sem-politica', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    await sql`update api.tenant set privacy_url = null where id = ${t.id}`;
+    const before = didit.sessions.size;
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'unavailable',
+      verification_methods: [],
+      privacy_url: null,
+    });
+    expect((await verify(fan.secret)).statusCode).toBe(503);
+    expect((await grant(fan.secret)).statusCode).toBe(503);
+    expect(didit.sessions.size).toBe(before);
+    const denied = await pagePost('decide', {
+      token: fan.secret,
+      decision: 'deny',
+      textVersion: GUARDIAN_TEXT_VERSION,
+    });
+    expect(denied.json().data.decision).toBe('denied');
+  });
+
+  it('expurgo de 30 dias espera a estimativa ser apagada na Didit e medida (#1113)', async () => {
+    const t = await tenantKey('guardiao-br-expurgo', ['core_data', 'live_chat', 'age_verification']);
+    const fan = await teen(t.key);
+    expect((await verify(fan.secret)).statusCode).toBe(201);
+    const vencido = new Date(Date.now() + GUARDIAN_LINK_TTL_MS + 1_000);
+    await expireGuardianRequests(db, vencido);
+    const depois = new Date(vencido.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000);
+    const requests = async () =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${fan.profileId}`)[0]!
+        .n;
+    // a sessão no provedor ainda não foi apagada: o pedido (e a estimativa) ficam
+    await purgeStaleGuardianRequests(db, depois);
+    expect(await requests()).toBe(1);
+    await sql`update fan.age_verification set purged_at = now() where profile_id = ${fan.profileId}`;
+    await purgeStaleGuardianRequests(db, depois);
+    expect(await requests()).toBe(0);
   });
 
   it('cliente sem o módulo: só negar', async () => {
