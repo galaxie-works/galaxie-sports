@@ -747,7 +747,10 @@ async function recomputeWinPct(
       and(
         eq(event.seasonId, seasonId),
         // pré-temporada que o fornecedor não marca como amistoso (rótulo "Pre-season" numa fase `regular`)
-        sql`(${stage.kind} not in ('regular', 'league_phase', 'group') or ${stage.providerLabel} ~* 'pre[- ]?season')`,
+        // (só NBA, NHL e NFL: o beisebol segue como antes)
+        scoring
+          ? sql`(${stage.kind} not in ('regular', 'league_phase', 'group') or ${stage.providerLabel} ~* 'pre[- ]?season')`
+          : sql`${stage.kind} not in ('regular', 'league_phase', 'group')`,
       ),
     );
   const skip = new Set(playoffs.map((e) => e.id));
@@ -775,7 +778,10 @@ async function recomputeWinPct(
     else groupsSkipped = grouped.reason;
     if (nbaRanking && !groupsSkipped) {
       const groupOf = new Map(tables.flatMap((t) => t.rows.map((r) => [r.teamId, t.group] as const)));
-      tables = rankNbaStandings(matches, groupOf);
+      tables = rankNbaStandings(
+        matches.filter((m) => groupOf.has(m.homeId) && groupOf.has(m.awayId)),
+        groupOf,
+      );
     }
   }
   // NBA, NHL e NFL não têm tabela única: com `team_groups` que não fecha, a tabela fica parada e a operação vê

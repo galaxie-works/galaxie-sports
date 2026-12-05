@@ -64,7 +64,7 @@ team_groups:
   - group: AFC West
     teams: ['\bbroncos$', '\bchiefs$', '\braiders$', '\bchargers$']
   - group: NFC East
-    teams: ['\bcowboys$', '\bgiants$', '\beagles$', '\bcommanders$']
+    teams: ['\bcowboys$', '\bgiants$', '\beagles$', '\b(commanders|football team|redskins)$']
   - group: NFC North
     teams: ['\bbears$', '\blions$', '\bpackers$', '\bvikings$']
   - group: NFC South
