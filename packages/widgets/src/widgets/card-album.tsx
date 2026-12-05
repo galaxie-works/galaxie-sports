@@ -7,6 +7,7 @@ import {
   buildAlbum,
   fillText,
   gameText,
+  isCardRarity,
   stepName,
   type GsAchievementCatalogEntry,
   type GsAlbumCard,
@@ -14,6 +15,7 @@ import {
   type GsFanCard,
 } from '../core/model.js';
 import {
+  CardFrame,
   ErrorState,
   FanGate,
   LoadingState,
@@ -22,7 +24,6 @@ import {
   useFormatters,
   useGalaxieWidget,
 } from '../core/react.js';
-import { CardFrame, isCardRarity } from './card-frame.js';
 
 export interface CardAlbumProps {
   /** Só as Cartas das Conquistas deste esporte e das comuns a todos (padrão: o Catálogo inteiro do programa). */
@@ -181,6 +182,7 @@ function CardTile({ card, onOpen }: { card: GsAlbumCard; onOpen: () => void }) {
       onClick={onOpen}
       aria-label={[
         fillText(T.cardLabel, { name, step: stepLabel }),
+        frame ? T.rarities[frame] : null,
         owned ? null : T.missing,
         card.copies > 1 ? fillText(T.copies, { n: card.copies }) : null,
       ]
@@ -233,15 +235,19 @@ function CardDetail({ card, onClose }: { card: GsAlbumCard; onClose: () => void 
         </button>
       </div>
       {card.copies > 0 && card.art ? (
-        <div
-          className="gs-album-detail-card"
-          data-frame={isCardRarity(card.rarity) ? card.rarity : undefined}
-        >
+        isCardRarity(card.rarity) ? (
+          <div className="gs-album-detail-card" data-frame={card.rarity}>
+            <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
+            <CardFrame rarity={card.rarity} plate={false} />
+          </div>
+        ) : (
           <CardArtImage art={card.art} sizes="300px" className="gs-album-detail-art" />
-          {isCardRarity(card.rarity) ? <CardFrame rarity={card.rarity} plate={false} /> : null}
-        </div>
+        )
       ) : null}
-      <p className="gs-small">{stepLabel}</p>
+      <p className="gs-small">
+        {stepLabel}
+        {isCardRarity(card.rarity) ? ` · ${T.rarities[card.rarity]}` : ''}
+      </p>
       {description ? <p className="gs-small gs-muted">{description}</p> : null}
       {card.firstAt ? (
         <p className="gs-small">

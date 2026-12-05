@@ -163,7 +163,7 @@ describe('<CardAlbum>', () => {
       return new Response(JSON.stringify(body), { status: 200, headers: res.headers });
     };
     const { container } = renderAlbum({}, withArt);
-    const tile = await screen.findByRole('button', { name: `Fiel, ${A.steps.bronze}, x2` });
+    const tile = await screen.findByRole('button', { name: `Fiel, ${A.steps.bronze}, Rara, x2` });
     const img = tile.querySelector('img.gs-album-art')!;
     expect(img.getAttribute('src')).toBe('https://cdn.test/c.300.webp');
     expect(img.getAttribute('srcset')).toContain('https://cdn.test/c.120.webp 120w');

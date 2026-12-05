@@ -2066,7 +2066,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-detail-art{display:block;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px;border:2px solid var(--gs-ach-color,var(--gs-border));border-radius:calc(var(--gs-radius)*.6);object-fit:cover}
 .gs-card-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .gs-card-plate{fill:#23262B;fill-opacity:.6}
-.gs-album-card[data-frame]{border-color:transparent;padding:10% 8% 7%}
+.gs-album-card[data-frame]{border:0;border-radius:0;padding:10% 8% 7%}
 .gs-album-card[data-frame]::after{content:none}
 .gs-album-card[data-frame]>.gs-card-frame{z-index:0}
 .gs-album-card[data-frame]>strong,.gs-album-card[data-frame]>span:not(.gs-album-copies){position:relative;z-index:1}
@@ -2075,7 +2075,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-card[data-frame="legendary"]{box-shadow:0 0 10px color-mix(in srgb,var(--gs-card-legendary-2,#B98CFF) 55%,transparent)}
 .gs-album-card[data-frame="historic"]{box-shadow:0 0 8px color-mix(in srgb,var(--gs-card-historic,#D08A1B) 40%,transparent)}
 .gs-album-detail-card{position:relative;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px}
-.gs-album-detail-card[data-frame]>.gs-album-detail-art{border:0;border-radius:0;margin:0;height:100%}
+.gs-album-detail-card>.gs-album-detail-art{border:0;border-radius:0;margin:0;height:100%}
 .gs-album-copies{position:absolute;top:6px;right:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700}
 @media (prefers-reduced-motion:reduce){.gs-album-card{transition:none}}
 @keyframes gs-ach-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -2722,6 +2722,8 @@ export interface WidgetTexts {
     close: string;
     /** Rótulo da Carta para leitor de tela: "{name}, {step}". */
     cardLabel: string;
+    /** Nome de cada raridade do Catálogo, lido junto do nome da Carta (a moldura só mostra pela cor). */
+    rarities: Record<GsCardRarity, string>;
     /** Sem troca nem fabricação: a Carta é certa por Degrau. */
     note: string;
   };
@@ -3577,6 +3579,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} de {name}: {threshold}',
       close: 'Fechar',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Comum',
+        special: 'Especial',
+        rare: 'Rara',
+        historic: 'Histórica',
+        legendary: 'Lendária',
+      },
       note: 'Cada Carta vem de um Degrau de Conquista: sem sorteio, sem compra e sem troca.',
     },
     achievements: {
@@ -4421,6 +4430,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} de {name}: {threshold}',
       close: 'Cerrar',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Común',
+        special: 'Especial',
+        rare: 'Rara',
+        historic: 'Histórica',
+        legendary: 'Legendaria',
+      },
       note: 'Cada carta viene de un escalón de logro: sin sorteo, sin compra y sin intercambio.',
     },
     achievements: {
@@ -5252,6 +5268,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} of {name}: {threshold}',
       close: 'Close',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Common',
+        special: 'Special',
+        rare: 'Rare',
+        historic: 'Historic',
+        legendary: 'Legendary',
+      },
       note: 'Each card comes from an achievement tier: no draws, no purchases and no trading.',
     },
     achievements: {
@@ -6694,6 +6717,27 @@ export function achievementShareSvg(input: {
     '</svg>'
   );
 }
+
+// ─── Gamificação: moldura das Cartas (#1822) ───────────────────────────────────────────────────────
+
+/** Raridades do Catálogo (`game.catalog_collection_card.rarity`). */
+export const GS_CARD_RARITIES = ['common', 'special', 'rare', 'historic', 'legendary'] as const;
+export type GsCardRarity = (typeof GS_CARD_RARITIES)[number];
+
+export const isCardRarity = (r: unknown): r is GsCardRarity =>
+  typeof r === 'string' && (GS_CARD_RARITIES as readonly string[]).includes(r);
+
+/**
+ * Cor base de cada moldura (guia de arte, seção 3). O cliente troca pelo tema com as variables
+ * `--gs-card-<raridade>` (e `--gs-card-legendary-1` a `-4` no prisma); estas são a reserva da Galaxie.
+ */
+export const GS_CARD_FRAME_COLORS: Record<Exclude<GsCardRarity, 'legendary'>, string> = {
+  common: '#6B7280',
+  special: '#4F7CAC',
+  rare: '#5B2A86',
+  historic: '#D08A1B',
+};
+export const GS_CARD_PRISM = ['#7CF5FF', '#B98CFF', '#FFD36E', '#FF8FB1'] as const;
 
 // ─── Gamificação: álbum de Cartas (#926) ─────────────────────────────────────────────────────────
 

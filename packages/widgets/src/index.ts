@@ -200,13 +200,13 @@ export {
 export { LiveChat, type LiveChatProps } from './widgets/live-chat.js';
 export { AchievementShelf, type AchievementShelfProps } from './widgets/achievement-shelf.js';
 export { CardAlbum, type CardAlbumProps } from './widgets/card-album.js';
+export { CardFrame } from './core/react.js';
 export {
-  CardFrame,
   GS_CARD_FRAME_COLORS,
   GS_CARD_PRISM,
   GS_CARD_RARITIES,
   isCardRarity,
   type GsCardRarity,
-} from './widgets/card-frame.js';
+} from './core/model.js';
 export { CommunityFeed, type CommunityFeedProps } from './widgets/community-feed.js';
 export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';
