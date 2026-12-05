@@ -1442,7 +1442,7 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
 });
 
 describe("Pick'em semanal e beisebol (#972)", () => {
-  it('beisebol: Palpite com Piso do total e sem empate', async () => {
+  it('beisebol: Palpite com Piso do total', async () => {
     await db
       .insert(sport)
       .values({ slug: 'baseball', name: { 'pt-BR': 'Beisebol' } })
@@ -1452,8 +1452,7 @@ describe("Pick'em semanal e beisebol (#972)", () => {
     const ev = await game({ sport: 'baseball' });
     const o = await open(f.token, ev);
     expect(o.statusCode).toBe(200);
-    expect(o.json().data).toMatchObject({ allow_draw: false, floors: { total_score: 5 } });
-    expect((await put(f.token, ev, [{ kind: 'winner', pick: 'draw' }])).statusCode).toBe(400);
+    expect(o.json().data).toMatchObject({ floors: { total_score: 5 } });
     expect(
       (await put(f.token, ev, [{ kind: 'quantity', subject: 'total_score', atLeast: 4 }])).statusCode,
     ).toBe(400);
@@ -1465,10 +1464,6 @@ describe("Pick'em semanal e beisebol (#972)", () => {
         ])
       ).statusCode,
     ).toBe(200);
-    // futebol segue aceitando o empate
-    const fb = await game();
-    expect((await open(f.token, fb)).json().data.allow_draw).toBe(true);
-    expect((await put(f.token, fb, [{ kind: 'winner', pick: 'draw' }])).statusCode).toBe(200);
   });
 
   it('semana da NFL: escolhas, chute do desempate e tabela da semana', async () => {
@@ -1495,8 +1490,8 @@ describe("Pick'em semanal e beisebol (#972)", () => {
         { sport: 'football', slug: 'futebol-972', name: 'Futebol 972', type: 'league' },
       ])
       .returning({ id: competition.id });
-    // semana que vem (no fuso do programa do torcedor, Brasil): todos os jogos ainda abertos
-    const tz = 'America/Sao_Paulo';
+    // semana que vem (no fuso da liga, Nova York, mesmo com o torcedor no Brasil): todos os jogos ainda abertos
+    const tz = 'America/New_York';
     const key = shiftPickemWeek(pickemWeekOf(new Date(), tz).key, 1);
     const week = pickemWeekByKey(key, tz)!;
     const day = 86_400_000;
@@ -1604,6 +1599,13 @@ describe("Pick'em semanal e beisebol (#972)", () => {
     expect(top1.me).toMatchObject({ position: 3 });
 
     // terça é obrigatória; liga sem pick'em é 404
+    // último jogo adiado: o desempate passa para o jogo anterior que ainda chega ao total
+    await setEvent(g3, { status: 'postponed' });
+    const moved = (await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${key}`)).json().data;
+    expect(moved.tiebreak.event_id).toBe(g2);
+    expect(moved.games.map((g: { is_tiebreak: boolean }) => g.is_tiebreak)).toEqual([false, true, false]);
+    expect(moved.time_zone).toBe('America/New_York');
+
     const wednesday = new Date(Date.parse(`${key}T00:00:00Z`) + day).toISOString().slice(0, 10);
     expect((await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${wednesday}`)).statusCode).toBe(400);
     expect((await get(fans[0]!.token, `/v1/pickem/${soccer!.id}`)).statusCode).toBe(404);

@@ -1518,7 +1518,6 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       open: true,
       kinds: ['exact_score', 'winner', 'quantity'],
       floors: { corners: 8, cards: 3 },
-      allow_draw: true,
       predictions: [exactScore],
       server_time: '2026-11-29T18:00:00.000Z',
     },

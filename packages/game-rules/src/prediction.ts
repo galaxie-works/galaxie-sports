@@ -96,12 +96,11 @@ export type PredictionRejection = 'locked' | 'below_floor' | 'unknown_subject' |
 
 /**
  * Confere o Palpite antes de gravar. `now` e `lockAt` vêm do servidor. `floors` = Piso do Catálogo por assunto do
- * Palpite de quantidade, para o esporte do jogo (assunto sem Piso não é aceito). `allowDraw: false` recusa o empate
- * no Palpite de vencedor (esporte sem empate).
+ * Palpite de quantidade, para o esporte do jogo (assunto sem Piso não é aceito).
  */
 export function validatePrediction(
   value: PredictionValue,
-  ctx: { now: Date; lockAt: Date; floors?: Readonly<Record<string, number>>; allowDraw?: boolean },
+  ctx: { now: Date; lockAt: Date; floors?: Readonly<Record<string, number>> },
 ): PredictionRejection | null {
   if (ctx.now.getTime() >= ctx.lockAt.getTime()) return 'locked';
   const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999;
@@ -109,9 +108,7 @@ export function validatePrediction(
     case 'exact_score':
       return isCount(value.home) && isCount(value.away) ? null : 'invalid_value';
     case 'winner':
-      if (!(WINNER_PICKS as readonly string[]).includes(value.pick)) return 'invalid_value';
-      // esporte sem empate: o empate nunca acerta, então nem entra
-      return value.pick === 'draw' && ctx.allowDraw === false ? 'invalid_value' : null;
+      return (WINNER_PICKS as readonly string[]).includes(value.pick) ? null : 'invalid_value';
     case 'quantity': {
       if (!isCount(value.atLeast) || value.atLeast < 1) return 'invalid_value';
       const floor = ctx.floors?.[value.subject];

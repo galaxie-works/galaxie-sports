@@ -83,11 +83,6 @@ export const OpenPredictions = z
       floors: z
         .record(z.string(), z.number().int())
         .meta({ description: 'Floor per subject for the quantity Prediction.' }),
-      allow_draw: z.boolean().meta({
-        description:
-          'The winner Prediction accepts `draw`. `false` in sports where the match never ends level ' +
-          '(basketball, baseball): a `draw` pick is rejected with 400.',
-      }),
       predictions: z.array(PredictionView),
       server_time: z.string(),
     }),
@@ -105,8 +100,8 @@ const PickemWeekKey = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .meta({
     description:
-      "The week's Tuesday (`2026-12-08`), in the program country's time zone. The week runs from Tuesday " +
-      '00:00 to the next Tuesday. Without it, the current week.',
+      "The week's Tuesday (`2026-12-08`), in the league's time zone. The week runs from Tuesday 00:00 to " +
+      'the next Tuesday. Without it, the current week.',
   });
 
 export const PickemParams = z.object({ competitionId: z.uuid() });
@@ -131,7 +126,9 @@ export const PickemWeek = z
     data: z.object({
       competition_id: z.uuid(),
       program_country: z.string(),
-      time_zone: z.string(),
+      time_zone: z.string().meta({
+        description: "The league's time zone, where the week is counted (`America/New_York` for the NFL).",
+      }),
       week: PickemWeekView,
       games: z.array(
         z.object({
@@ -147,7 +144,10 @@ export const PickemWeek = z
             .nullable(),
           pick: WinnerPick.nullable().meta({ description: "The fan's winner pick (null = no pick yet)." }),
           result: WinnerPick.nullable().meta({ description: 'Winner once the game is final; null before.' }),
-          is_tiebreak: z.boolean().meta({ description: "The week's last game, whose total breaks ties." }),
+          is_tiebreak: z.boolean().meta({
+            description:
+              "The week's last game whose total breaks ties (a postponed, suspended or abandoned game is skipped).",
+          }),
         }),
       ),
       tiebreak: z.object({

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pickemWeekByKey, pickemWeekOf, shiftPickemWeek } from './pickem.js';
 import { CAMPAIGN_TEMPLATES, campaignTemplate, templatePeriod, templateTitle } from './campaign-templates.js';
-import { NO_DRAW_SPORTS, PREDICTION_SPORTS, QUANTITY_FLOORS, sportAllowsDraw } from './program.js';
-import { validatePrediction } from './prediction.js';
+import { PREDICTION_SPORTS, QUANTITY_FLOORS } from './program.js';
 
 const NY = 'America/New_York';
 
@@ -13,7 +12,7 @@ describe("semana do pick'em (#972)", () => {
     expect(w.endsAt.toISOString()).toBe('2026-12-15T05:00:00.000Z');
   });
 
-  it('o jogo de segunda à noite (horário local) fica na semana que começou na terça anterior', () => {
+  it('o jogo de segunda à noite fica na semana que começou na terça anterior (fuso da liga)', () => {
     // MNF: segunda 14/12 20:15 em Nova York = 15/12 01:15 UTC
     expect(pickemWeekOf(new Date('2026-12-15T01:15:00Z'), NY).key).toBe('2026-12-08');
     // terça 00:30 em Nova York já é a semana nova
@@ -38,22 +37,9 @@ describe("semana do pick'em (#972)", () => {
   });
 });
 
-describe('beisebol e esportes sem empate (#972)', () => {
+describe('beisebol (#972)', () => {
   it('beisebol tem Palpite de quantidade do total, com Piso', () => {
     expect(QUANTITY_FLOORS.baseball).toEqual({ total_score: 5 });
-  });
-
-  it('empate é recusado no basquete e no beisebol, aceito no futebol e no futebol americano', () => {
-    const ctx = { now: new Date('2026-12-01T00:00:00Z'), lockAt: new Date('2026-12-02T00:00:00Z') };
-    for (const sport of NO_DRAW_SPORTS)
-      expect(
-        validatePrediction({ kind: 'winner', pick: 'draw' }, { ...ctx, allowDraw: sportAllowsDraw(sport) }),
-      ).toBe('invalid_value');
-    for (const sport of ['football', 'american-football'])
-      expect(
-        validatePrediction({ kind: 'winner', pick: 'draw' }, { ...ctx, allowDraw: sportAllowsDraw(sport) }),
-      ).toBeNull();
-    expect(validatePrediction({ kind: 'winner', pick: 'home' }, { ...ctx, allowDraw: false })).toBeNull();
   });
 });
 

@@ -21,11 +21,6 @@ export const QUANTITY_FLOORS: Readonly<Record<string, Readonly<Record<string, nu
   baseball: { [TOTAL_SCORE]: 5 },
 });
 
-/** Esportes em que o jogo não termina empatado (prorrogação ou entrada extra até alguém vencer). */
-export const NO_DRAW_SPORTS: readonly string[] = Object.freeze(['basketball', 'nba', 'baseball']);
-
-export const sportAllowsDraw = (sport: string): boolean => !NO_DRAW_SPORTS.includes(sport);
-
 /** Esportes com Palpite. */
 export const PREDICTION_SPORTS: readonly string[] = Object.freeze(Object.keys(QUANTITY_FLOORS));
 

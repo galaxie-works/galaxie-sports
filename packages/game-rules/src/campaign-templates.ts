@@ -11,7 +11,7 @@ export interface CampaignTemplate {
   id: string;
   /** Liga do modelo (null = modelo geral). */
   league: string | null;
-  /** Esporte da liga, para filtrar pelo que o cliente cobre. */
+  /** Esporte da liga (com Palpite: o teste confere). */
   sport: string | null;
   basis: 'ranking_month' | 'ranking_year';
   /** Meses da temporada (1 a 12): o modelo sugere o mês atual se estiver nela, senão o próximo da temporada. */

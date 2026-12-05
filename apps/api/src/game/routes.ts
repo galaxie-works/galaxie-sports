@@ -99,14 +99,15 @@ import {
   type GamePredictionRow,
 } from '@galaxie/db';
 import {
+  PICKEM_NO_TIEBREAK_STATUSES,
   PICKEM_SPORTS,
   PICKEM_TIEBREAK_SUBJECT,
+  PICKEM_WEEK_TIME_ZONES,
   PREDICTION_SPORTS,
   countryTimeZone,
   pickemWeekByKey,
   pickemWeekOf,
   shiftPickemWeek,
-  sportAllowsDraw,
   winnerOf,
   type PickemWeek as PickemWeekRange,
   predictionSubject,
@@ -256,7 +257,6 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         open: PREDICTABLE_STATUSES.has(ev.status) && at < ev.startsAt,
         kinds: Object.keys(floors).length ? ['exact_score', 'winner', 'quantity'] : ['exact_score', 'winner'],
         floors: { ...floors },
-        allow_draw: sportAllowsDraw(ev.sport),
         predictions: rows.map(view),
         server_time: at.toISOString(),
       },
@@ -286,7 +286,6 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         now: now(),
         lockAt: ev.startsAt,
         floors,
-        allowDraw: sportAllowsDraw(ev.sport),
       });
       if (rejection === 'locked') return;
       if (rejection === 'below_floor')
@@ -324,18 +323,24 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   // ─── Pick'em semanal (#972) ───
 
   /** Liga com pick'em e a semana pedida (ou a atual) no fuso do programa. */
-  async function pickemScope(competitionId: string, weekKey: string | undefined, timeZone: string) {
+  async function pickemScope(competitionId: string, weekKey: string | undefined) {
     const [comp] = await db()
       .select({ id: competition.id, sport: competition.sport })
       .from(competition)
       .where(eq(competition.id, competitionId));
     if (!comp || !PICKEM_SPORTS.includes(comp.sport))
       throw problems.notFound("Competition with weekly pick'em");
+    // a semana é a da liga (fuso dela), igual para torcedores de qualquer país
+    const timeZone = PICKEM_WEEK_TIME_ZONES[comp.sport]!;
     const week = weekKey ? pickemWeekByKey(weekKey, timeZone) : pickemWeekOf(now(), timeZone);
     if (!week)
       throw problems.invalidParams([{ path: 'week', message: 'The week starts on a Tuesday (YYYY-MM-DD).' }]);
-    return { sport: comp.sport, week };
+    return { sport: comp.sport, week, timeZone };
   }
+
+  /** Jogo do desempate: o último da semana que ainda chega ao total (adiado, suspenso ou abandonado não). */
+  const tiebreakGame = <G extends { status: string }>(games: readonly G[]): G | null =>
+    games.findLast((g) => !PICKEM_NO_TIEBREAK_STATUSES.includes(g.status)) ?? null;
 
   const weekView = (w: PickemWeekRange) => ({
     key: w.key,
@@ -355,9 +360,9 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const { competitionId } = parseInput(PickemParams, request.params);
     const { week: weekKey } = parseInput(PickemQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const { sport, week } = await pickemScope(competitionId, weekKey, program.timeZone);
+    const { sport, week, timeZone } = await pickemScope(competitionId, weekKey);
     const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
-    const last = games.at(-1) ?? null;
+    const last = tiebreakGame(games);
     const picks = await readPickemPicks(db(), {
       ...program,
       profileId: fan.profileId,
@@ -379,7 +384,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       data: {
         competition_id: competitionId,
         program_country: program.programCountry,
-        time_zone: program.timeZone,
+        time_zone: timeZone,
         week: weekView(week),
         games: games.map((g) => {
           const fin = finalTotal(g);
@@ -418,12 +423,12 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const { competitionId } = parseInput(PickemParams, request.params);
       const { week: weekKey, limit } = parseInput(PickemStandingsQuery, request.query);
       const program = await fanProgram(fan.tenantId, fan.profileId);
-      const { week } = await pickemScope(competitionId, weekKey, program.timeZone);
+      const { week } = await pickemScope(competitionId, weekKey);
       const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
       const { rows, me } = await readPickemStandings(db(), {
         ...program,
         eventIds: games.map((g) => g.eventId),
-        tiebreakEventId: games.at(-1)?.eventId ?? null,
+        tiebreakEventId: tiebreakGame(games)?.eventId ?? null,
         tiebreakSubject: PICKEM_TIEBREAK_SUBJECT,
         limit,
         viewerProfileId: fan.profileId,

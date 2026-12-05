@@ -5,12 +5,27 @@
  * qualquer Palpite. A tabela da semana (no banco) ordena por vencedores acertados e desempata pela distância do chute
  * ao total do último jogo; quem segue empatado divide a posição.
  *
- * A semana vai de terça 00:00 até a terça seguinte (exclusiva), no fuso do país do programa: a rodada da NFL começa na
- * quinta e termina na segunda, então a terça é o dia sem jogo que separa uma rodada da outra.
+ * A semana vai de terça 00:00 até a terça seguinte (exclusiva), no fuso da LIGA (Nova York para a NFL), não no do
+ * programa: a rodada começa na quinta e termina na segunda à noite (20:15 ET), que já é terça na Europa e na Ásia.
+ *
+ * O jogo do desempate é o último da semana que ainda vai acontecer: adiado, suspenso ou abandonado não conta (nunca
+ * chega ao total), e o empate de horário fica com a ordem de cadastro.
  */
 
-/** Esportes com pick'em semanal. */
-export const PICKEM_SPORTS: readonly string[] = Object.freeze(['american-football']);
+/** Esportes com pick'em semanal e o fuso da liga em que a semana é contada. */
+export const PICKEM_WEEK_TIME_ZONES: Readonly<Record<string, string>> = Object.freeze({
+  'american-football': 'America/New_York',
+});
+
+export const PICKEM_SPORTS: readonly string[] = Object.freeze(Object.keys(PICKEM_WEEK_TIME_ZONES));
+
+/** Situações em que o jogo não chega ao total e por isso não serve de desempate. */
+export const PICKEM_NO_TIEBREAK_STATUSES: readonly string[] = Object.freeze([
+  'postponed',
+  'suspended',
+  'abandoned',
+  'cancelled',
+]);
 
 /** Assunto do chute de desempate (o total de pontos do último jogo da semana). */
 export const PICKEM_TIEBREAK_SUBJECT = 'total_score';
@@ -20,7 +35,7 @@ const DAY_MS = 86_400_000;
 const WEEK_START_DOW = 2;
 
 export interface PickemWeek {
-  /** Data da terça que abre a semana (`YYYY-MM-DD`, no fuso do programa). */
+  /** Data da terça que abre a semana (`YYYY-MM-DD`, no fuso da liga). */
   key: string;
   /** Início da semana (inclusivo). */
   startsAt: Date;
