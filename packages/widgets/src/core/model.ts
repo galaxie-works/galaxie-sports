@@ -1159,6 +1159,8 @@ export interface GsStandingRow {
   /** Hóquei: das vitórias/derrotas, as na prorrogação ou nos pênaltis. */
   ot_won?: number | null | undefined;
   ot_lost?: number | null | undefined;
+  /** Rúgbi: pontos bônus já somados em `points` (null quando a linha não fecha). */
+  bonus_points?: number | null | undefined;
   /** Corridas (F1): retrato do piloto, equipe da temporada e pódios. */
   photo?: { url: string | null } | null | undefined;
   season_team?: { id: string | null; name: string; livery: { primary: string } | null } | null | undefined;
@@ -2373,6 +2375,8 @@ export interface WidgetTexts {
     units: Record<'points' | 'runs' | 'sets', { for: string; against: string; diff: string }>;
     /** Derrotas na prorrogação ou nos pênaltis (hóquei). */
     otLosses: string;
+    /** Pontos bônus (rúgbi). */
+    bonusPoints: string;
     /** Aproveitamento por vitórias (basquete, beisebol, futebol americano). */
     winPct: string;
     /** Percentual da AFL (pontos pró ÷ contra × 100). */
@@ -3291,6 +3295,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         sets: { for: 'SV', against: 'SP', diff: 'SS' },
       },
       otLosses: 'DP',
+      bonusPoints: 'PB',
       winPct: '%V',
       ratio: '%',
       rhe: { r: 'C', h: 'H', e: 'E' },
@@ -4174,6 +4179,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         sets: { for: 'SG', against: 'SP', diff: 'DIF' },
       },
       otLosses: 'PP',
+      bonusPoints: 'PB',
       winPct: '%G',
       ratio: '%',
       rhe: { r: 'C', h: 'H', e: 'E' },
@@ -5051,6 +5057,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         sets: { for: 'SW', against: 'SL', diff: 'DIFF' },
       },
       otLosses: 'OTL',
+      bonusPoints: 'BP',
       winPct: 'PCT',
       ratio: '%',
       rhe: { r: 'R', h: 'H', e: 'E' },

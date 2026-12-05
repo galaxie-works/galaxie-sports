@@ -353,9 +353,36 @@ describe('sendCached — marca da borda (x-galaxie-edge-ttl)', () => {
   });
 });
 
+describe('sendCached — micro-cache da lista ao vivo na borda (#1832)', () => {
+  it('a rota quente que pede leva a marca de 1 s, também na entrada recalculada depois do purge', async () => {
+    const cache = new MemoryResponseCache();
+    let n = 0;
+    const a = Fastify();
+    a.get('/v1/events/live', (request, reply) =>
+      sendCached(request, reply, cache, {
+        ttl: 10,
+        staleSec: 5,
+        edgeMicroSec: 1,
+        load: async () => ({ body: { n: ++n }, tags: ['event'] }),
+      }),
+    );
+    const miss = await a.inject({ url: '/v1/events/live?locale=pt-BR' });
+    expect(miss.headers[EDGE_TTL_HEADER]).toBe('1');
+    expect((await a.inject({ url: '/v1/events/live?locale=pt-BR' })).headers[EDGE_TTL_HEADER]).toBe('1');
+    await cache.purgeTags(['event']);
+    // purgada: quem recalcula leva a nova, com a marca (a STALE do recálculo é coberta no teste do #1831 abaixo)
+    const fresh = await a.inject({ url: '/v1/events/live?locale=pt-BR' });
+    expect(fresh.json()).toEqual({ n: 2 });
+    expect(fresh.headers[EDGE_TTL_HEADER]).toBe('1');
+  });
+});
+
 describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)', () => {
   /** Load controlado pelo teste: cada chamada espera `release()` e devolve o valor da vez. */
-  function gatedApp(cache: MemoryResponseCache, opts: { ttl?: number; staleSec?: number } = {}) {
+  function gatedApp(
+    cache: MemoryResponseCache,
+    opts: { ttl?: number; staleSec?: number; path?: string; edgeMicroSec?: number } = {},
+  ) {
     const app = Fastify();
     registerErrorHandling(app);
     const results: string[] = [];
@@ -366,9 +393,10 @@ describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)',
     let value = 'v1';
     let fail: Error | undefined;
     const gates: (() => void)[] = [];
-    app.get('/live', (request, reply) =>
+    app.get(opts.path ?? '/live', (request, reply) =>
       sendCached(request, reply, cache, {
         ttl: opts.ttl ?? 10,
+        ...(opts.edgeMicroSec ? { edgeMicroSec: opts.edgeMicroSec } : {}),
         ...(opts.staleSec !== 0 ? { staleSec: opts.staleSec ?? 5 } : {}),
         load: async () => {
           loads += 1;
@@ -455,6 +483,22 @@ describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)',
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a STALE do recálculo nunca leva a marca de borda, nem na lista ao vivo com micro-cache (#1832)', async () => {
+    const cache = new MemoryResponseCache();
+    const t = gatedApp(cache, { path: '/v1/events/live', edgeMicroSec: 1 });
+    const first = t.app.inject({ url: '/v1/events/live' });
+    await t.release();
+    expect((await first).headers[EDGE_TTL_HEADER]).toBe('1');
+    await cache.purgeTags(['event:1']);
+    const leader = t.app.inject({ url: '/v1/events/live' });
+    await vi.waitFor(() => expect(t.loads()).toBe(2));
+    const during = await t.app.inject({ url: '/v1/events/live' });
+    expect(during.headers['x-galaxie-cache']).toBe('STALE');
+    expect(during.headers[EDGE_TTL_HEADER]).toBeUndefined();
+    await t.release();
+    expect((await leader).headers[EDGE_TTL_HEADER]).toBe('1');
   });
 
   it('purge vence a entrada: a primeira depois dele recalcula, quem chega durante o recálculo leva STALE (#1831)', async () => {
