@@ -203,6 +203,7 @@ export const STAKES_SPORTS = [
   'rugby',
   'american-football',
   'baseball',
+  'volleyball',
 ] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
@@ -291,6 +292,7 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       'showStakes',
       'showReferee',
       'showPenalties',
+      'showChannels',
     ],
     exampleProps: { sport: 'football' },
     polling: true,

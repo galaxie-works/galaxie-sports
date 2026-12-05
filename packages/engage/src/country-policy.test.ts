@@ -11,7 +11,9 @@ import {
   policyAllows,
   policyChangeIssues,
   resolvePolicy,
+  strictestOf,
   validatePolicy,
+  completePolicy,
   type CountryPolicy,
 } from './country-policy.js';
 
@@ -187,6 +189,59 @@ describe('ficha usada pelo torcedor', () => {
   it('LATAM e DEFAULT não são país de torcedor', () => {
     expect(resolvePolicy('LATAM', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
     expect(resolvePolicy('DEFAULT', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
+  });
+});
+
+describe('verificação de idade da Galaxie por país (#1857)', () => {
+  it('desligada nos EUA e no Canadá; ligada na Ltda e na DEFAULT', () => {
+    for (const [key, p] of Object.entries(INITIAL_COUNTRY_POLICIES))
+      expect(p.galaxieAgeVerification, key).toBe(key !== 'US' && key !== 'CA');
+  });
+
+  it('DEFAULT gravada sem o campo continua ligada: o torcedor europeu ainda comprova a idade', () => {
+    const { galaxieAgeVerification: _d, ...oldDefault } = INITIAL_COUNTRY_POLICIES[DEFAULT_POLICY_KEY]!;
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    const stored = new Map<string, CountryPolicy>([
+      [DEFAULT_POLICY_KEY, oldDefault as CountryPolicy],
+      ['US', oldUs as CountryPolicy],
+      ['BR', oldBr as CountryPolicy],
+    ]);
+    const br = [{ country: 'BR', primary: true }];
+    expect(resolvePolicy('DE', stored, br)!.policy.galaxieAgeVerification).toBe(true);
+    expect(resolvePolicy('US', stored, br)!.policy.galaxieAgeVerification).toBe(false);
+    // cliente da LLC: o de fora segue a ficha do país principal, desligada
+    expect(
+      resolvePolicy('DE', stored, [{ country: 'US', primary: true }])!.policy.galaxieAgeVerification,
+    ).toBe(false);
+    // entidade desconhecida não liga
+    expect(
+      completePolicy({ ...(oldBr as CountryPolicy), entity: 'xx' as 'ltda' }).galaxieAgeVerification,
+    ).toBe(false);
+  });
+
+  it('ficha gravada sem o campo segue a entidade; com o campo, vale o campo (religar sem deploy)', () => {
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    expect(completePolicy(oldUs as CountryPolicy).galaxieAgeVerification).toBe(false);
+    expect(completePolicy(oldBr as CountryPolicy).galaxieAgeVerification).toBe(true);
+    const on = { ...INITIAL_COUNTRY_POLICIES.US!, galaxieAgeVerification: true };
+    expect(completePolicy(on).galaxieAgeVerification).toBe(true);
+    expect(validatePolicy({ ...on, galaxieAgeVerification: 'sim' as unknown as boolean })).toEqual([
+      { path: 'galaxieAgeVerification', message: 'sim ou não' },
+    ]);
+    expect(normalizePolicy(on).galaxieAgeVerification).toBe(true);
+  });
+
+  it('o cliente só desliga; a mais protetiva de duas fichas desliga se uma desliga', () => {
+    expect(hardenPolicy(BR, { galaxieAgeVerification: false }).policy.galaxieAgeVerification).toBe(false);
+    const loosen = hardenPolicy(INITIAL_COUNTRY_POLICIES.US!, {
+      galaxieAgeVerification: true as unknown as false,
+    });
+    expect(loosen.rejected).toEqual(['galaxieAgeVerification']);
+    expect(loosen.policy.galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.US!).galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.AR!).galaxieAgeVerification).toBe(true);
   });
 });
 

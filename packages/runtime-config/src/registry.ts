@@ -949,6 +949,8 @@ export const SETTINGS: readonly SettingDef[] = [
   // faltando qualquer uma, a abertura e o webhook respondem 503 e nada é aberto no provedor
   panelSecret('DIDIT_API_KEY', 'engage', ['api'], SECRET_FORMATS.token, 'restart'),
   panelSecret('DIDIT_WORKFLOW_ID', 'engage', ['api'], SECRET_FORMATS.uuid, 'restart'),
+  // workflow só de documento, sem biometria facial (#1842): opcional; sem ele, só o caminho do rosto
+  panelSecret('DIDIT_DOCUMENT_WORKFLOW_ID', 'engage', ['api'], SECRET_FORMATS.uuid, 'restart'),
   panelSecret('DIDIT_WEBHOOK_SECRET', 'engage', ['api'], SECRET_FORMATS.tokenList, 'restart'),
 
   // ── Cosmos AI (#989) ──────────────────────────────────────────────────────────────────────────

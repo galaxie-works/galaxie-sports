@@ -16,6 +16,11 @@
  *    com URLs que estão na própria linha (conferidas aqui, não pelo LLM). Curada = 0,8; pesquisada =
  *    a confiança validada da pesquisa. Detentor sem o jogo garantido pela regra vira `probable`
  *    ("canal a confirmar", flag `to_confirm`) — a menos que outra fonte confirme o jogo.
+ * 7. Direitos pesquisados não confirmam jogo (#1723): opção com `from_rights` (só a tabela, ou detentor
+ *    com o jogo garantido pela regra) vinda de uma linha pesquisada (origem `research`) só sai
+ *    `confirmed` com fonte do jogo ou da rodada com trecho verificado. Sem ela fica no máximo
+ *    `probable`, com a flag `rights_only`, mesmo com exclusividade. A linha curada à mão continua
+ *    confirmando sozinha (decisão do Wagner, 04/12).
  */
 import type { AccessModel, BroadcastMedium, BroadcastStatus, Evidence, SourceKind } from '@galaxie/db';
 import type { CountryDirectory } from './config/directory.js';
@@ -201,6 +206,8 @@ interface Group {
   toConfirm: boolean;
   /** Alguma candidata `rights` desta chave tem o jogo garantido pela regra. */
   rightsDeterministic: boolean;
+  /** Alguma fonte (fora da tabela de direitos) confirma o jogo com o trecho verificado na página. */
+  gameSource: boolean;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -327,6 +334,7 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
         denials: new Map(),
         toConfirm: false,
         rightsDeterministic: false,
+        gameSource: false,
       };
       groups.set(key, g);
     }
@@ -394,6 +402,15 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
       };
       if (ev.stance === 'denies') g.denials.set(ev.url, evidence);
       else {
+        // fonte do jogo: trecho achado agora, ou achado antes e não perdido, numa página que cita a emissora
+        // e não perdeu o confronto; a fonte da própria linha de direitos (página da temporada) não conta
+        if (
+          !rightsUrls.has(ev.url) &&
+          ev.mentionsBroadcaster !== false &&
+          ev.matchOnPage !== false &&
+          ((verified && !lost) || ev.excerptFound === true)
+        )
+          g.gameSource = true;
         const prev = g.support.get(ev.url);
         if (!prev || prev.score < score) g.support.set(ev.url, evidence);
         if (channel) g.channels.push({ value: channel, kind });
@@ -465,7 +482,8 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
     let confidence = round2(
       Math.min(1, Math.max(0, score.base + score.rights + score.independent + score.stale)),
     );
-    if (onlyRights || g.rightsDeterministic) g.flags.add('from_rights');
+    const fromRights = onlyRights || g.rightsDeterministic;
+    if (fromRights) g.flags.add('from_rights');
 
     // Detentor sem o jogo garantido e sem fonte que publique → "canal a confirmar".
     const toConfirm = g.toConfirm && !g.rightsDeterministic && (onlyRights || confidence < publish);
@@ -491,7 +509,12 @@ export function validateCandidates(candidates: Candidate[], ctx: ValidationConte
       discarded.push({ broadcaster: g.providerName, reason: 'low_confidence', confidence });
       continue;
     } else if (!g.entry || confidence < publish) status = 'pending';
-    else status = 'confirmed';
+    else if (fromRights && rights?.origin === 'research' && !g.gameSource) {
+      // só os direitos pesquisados: a pesquisa pode ter lido "exclusivo" onde o detentor escolhe jogos
+      // e manda o resto para outra plataforma dele — `confirmed` exige fonte do jogo ou da rodada (#1723)
+      status = 'probable';
+      g.flags.add('rights_only');
+    } else status = 'confirmed';
 
     const best = [...support].sort((a, b) => b.score - a.score)[0]!;
     options.push({

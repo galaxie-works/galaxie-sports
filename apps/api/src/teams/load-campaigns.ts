@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { TeamCompetition } from '@galaxie/contracts';
+import type { CompetitionRules } from '@galaxie/rules';
 import {
   asset,
   competition,
@@ -25,13 +26,23 @@ import {
 } from './campaign.js';
 import { campaignText } from './campaign-text.js';
 import { loadTeamNames } from './display-name.js';
+import { pickStandingGroup } from './standing-group.js';
 
 /** Temporadas não atuais entram se o time jogou nelas nos últimos 12 meses. */
 const RECENT_MS = 365 * 24 * 3600_000;
 
-/** Linha da tabela preferida: o grupo do time, não a classificação geral ("Overall"). */
-function pickStanding(rows: (CampaignStanding & { seasonId: string })[]): CampaignStanding | null {
-  const row = rows.find((r) => !/overall/i.test(r.group ?? '')) ?? rows[0];
+/**
+ * Linha da tabela preferida: a da fase do regulamento (liga/conferência antes da divisão, #1787); sem
+ * regulamento, o grupo do time, não a classificação geral ("Overall").
+ */
+function pickStanding(
+  rows: (CampaignStanding & { seasonId: string })[],
+  rules: CompetitionRules | null,
+): CampaignStanding | null {
+  const row = pickStandingGroup(
+    rows.map((r) => ({ ...r, group: r.group ?? '' })),
+    rules,
+  );
   return row ? { rank: row.rank, points: row.points, played: row.played, group: row.group } : null;
 }
 
@@ -204,15 +215,19 @@ export async function loadTeamCompetitions(
     selected.map(async (r) => {
       const seasonStages = stages.filter((s) => s.seasonId === r.s.id);
       const ids = new Set(seasonStages.map((s) => s.id));
+      const rules = await bctx.rules.get(r.c.slug, r.s.year);
       const campaign = computeCampaign({
         teamId,
         stages: seasonStages,
         teamEvents: teamEvents.filter((e) => e.seasonId === r.s.id),
         tieMatches: tieMatches.filter((m) => ids.has(m.stageId)),
-        standing: pickStanding(tables.filter((t) => t.seasonId === r.s.id)),
+        standing: pickStanding(
+          tables.filter((t) => t.seasonId === r.s.id),
+          rules,
+        ),
         seasonOpen: openSeasons.has(r.s.id),
         stageActivity,
-        rules: await bctx.rules.get(r.c.slug, r.s.year),
+        rules,
         competitionType: r.c.type,
       });
       return campaign ? { r, campaign } : null;
