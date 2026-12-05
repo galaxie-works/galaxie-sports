@@ -1,8 +1,21 @@
 {
   "name": "@galaxie/widgets-native",
   "version": "0.1.0",
-  "private": true,
-  "description": "Widgets da Galaxie Sports em React Native (celular e TV): o mesmo núcleo do @galaxie/widgets (textos, horários, regras de atualização, cores das zonas) com o desenho em View, Text e Image",
+  "description": "Galaxie Sports widgets for React Native (phone and TV). Proprietary: use requires an active Galaxie Sports subscription.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "Galaxie Works LLC",
+  "homepage": "https://docs.galaxiesports.com",
+  "keywords": [
+    "galaxie-sports",
+    "sports",
+    "widgets",
+    "react-native",
+    "tv",
+    "android-tv",
+    "fire-tv",
+    "vega-os",
+    "tvos"
+  ],
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -14,21 +27,24 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE.md",
+    "CHANGELOG.md",
+    "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/vendor-model.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@galaxie/widgets": "workspace:*"
+    "test": "vitest run",
+    "pack:check": "node scripts/pack-check.mjs",
+    "prepublishOnly": "pnpm build && pnpm pack:check"
   },
   "peerDependencies": {
     "react": ">=19",
     "react-native": ">=0.80"
   },
   "devDependencies": {
+    "@galaxie/widgets": "workspace:*",
     "@testing-library/react": "^16.3.0",
     "@types/react": "^19",
     "happy-dom": "^21.0.4",
@@ -36,5 +52,8 @@
     "react-dom": "19.3.1",
     "react-native": "0.88.1",
     "react-native-web": "0.21.4"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
