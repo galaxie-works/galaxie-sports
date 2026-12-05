@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 
-import { apiLocale, intlLocale } from './core/model.js';
+import { apiLocale, builderLocale, intlLocale, textsFor } from './core/model.js';
 import { createPreviewFetch } from './fixtures.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -84,5 +84,37 @@ describe('voz do espanhol por mercado', () => {
     const voices = SUPPORTED_LOCALES.filter((l) => l.startsWith('es-'));
     for (const l of voices) expect(apiLocale('es', l.slice(3))).toBe(l);
     expect(apiLocale('es', 'PY')).toBe('es-AR');
+  });
+});
+
+describe('francês do Québec (#1113)', () => {
+  it('pede os dados em inglês à API e formata datas em fr-CA', () => {
+    expect(apiLocale('fr')).toBe('en');
+    expect(apiLocale('fr', 'CA')).toBe('en');
+    expect(intlLocale('fr', 'CA')).toBe('fr-CA');
+  });
+
+  it('o widget em francês tem todos os textos do inglês, sem nenhum vazio fora dos já vazios', () => {
+    const leaves = (o: unknown, p = ''): [string, unknown][] =>
+      o && typeof o === 'object'
+        ? Object.entries(o).flatMap(([k, v]) => leaves(v, `${p}${k}.`))
+        : [[p.slice(0, -1), o]];
+    const en = new Map(leaves(textsFor('en')));
+    const fr = new Map(leaves(textsFor('fr')));
+    expect([...fr.keys()].sort()).toEqual([...en.keys()].sort());
+    const vars = (s: unknown) =>
+      typeof s === 'string' ? [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]) : [];
+    const empty = [...fr].filter(([k, v]) => v === '' && en.get(k) !== '').map(([k]) => k);
+    expect(empty).toEqual([]);
+    // as variáveis do francês existem no inglês (o francês pode dispensar o ordinal inglês, `{ord}`)
+    const extra = [...fr]
+      .filter(([k, v]) => vars(v).some((x) => !vars(en.get(k)).includes(x)))
+      .map(([k]) => k);
+    expect(extra).toEqual([]);
+  });
+
+  it('o catálogo segue nos idiomas do Builder; o francês usa o inglês ali', () => {
+    expect(builderLocale('fr')).toBe('en');
+    expect(builderLocale('es')).toBe('es');
   });
 });

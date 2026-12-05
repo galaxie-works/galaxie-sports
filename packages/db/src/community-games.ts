@@ -9,7 +9,7 @@
  * - `person`: os jogos dos times em que a pessoa está no elenco (atual ou da temporada do jogo);
  * - `sport`: os jogos do esporte, os mais importantes primeiro (são muitos).
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from './client.js';
 import type { CommunityAnchorType } from './schema/community.js';
 
@@ -33,6 +33,27 @@ export const COMMUNITY_GAMES_LOOKBACK_HOURS = 6;
 /** Jogo ainda em andamento entra mesmo começado antes da margem, até este teto (fornecedor que esqueceu de encerrar). */
 const IN_PLAY_MAX_DAYS = 3;
 
+/**
+ * Filtro dos jogos da Âncora sobre `core.event e` (a pessoa: os times do elenco atual ou da temporada do jogo). Âncora
+ * com id que não é UUID (fora o esporte) não acha jogo nenhum: quem chama confere antes.
+ */
+export function anchorEventFilter(anchorType: CommunityAnchorType, anchorId: string): SQL {
+  return anchorType === 'sport'
+    ? sql`e.sport = ${anchorId}`
+    : anchorType === 'competition'
+      ? sql`e.competition_id = ${anchorId}::uuid`
+      : anchorType === 'participant'
+        ? sql`exists (select 1 from core.event_participant ep
+                         where ep.event_id = e.id and ep.participant_id = ${anchorId}::uuid)`
+        : sql`exists (select 1 from core.event_participant ep
+                          join core.roster r on r.participant_id = ep.participant_id
+                         where ep.event_id = e.id and r.person_id = ${anchorId}::uuid
+                           and r.role in ('player', 'coach')
+                           and (r.season_id is null or r.season_id = e.season_id)
+                           and (r.valid_from is null or r.valid_from <= (e.starts_at at time zone 'UTC')::date)
+                           and (r.valid_to is null or r.valid_to >= (e.starts_at at time zone 'UTC')::date))`;
+}
+
 export async function anchorGames(
   db: Database,
   input: {
@@ -49,21 +70,7 @@ export async function anchorGames(
   const from = new Date(input.now.getTime() - COMMUNITY_GAMES_LOOKBACK_HOURS * 3_600_000).toISOString();
   const to = new Date(input.now.getTime() + input.days * 86_400_000).toISOString();
   const inPlayFrom = new Date(input.now.getTime() - IN_PLAY_MAX_DAYS * 86_400_000).toISOString();
-  const anchor =
-    anchorType === 'sport'
-      ? sql`e.sport = ${anchorId}`
-      : anchorType === 'competition'
-        ? sql`e.competition_id = ${anchorId}::uuid`
-        : anchorType === 'participant'
-          ? sql`exists (select 1 from core.event_participant ep
-                         where ep.event_id = e.id and ep.participant_id = ${anchorId}::uuid)`
-          : sql`exists (select 1 from core.event_participant ep
-                          join core.roster r on r.participant_id = ep.participant_id
-                         where ep.event_id = e.id and r.person_id = ${anchorId}::uuid
-                           and r.role in ('player', 'coach')
-                           and (r.season_id is null or r.season_id = e.season_id)
-                           and (r.valid_from is null or r.valid_from <= (e.starts_at at time zone 'UTC')::date)
-                           and (r.valid_to is null or r.valid_to >= (e.starts_at at time zone 'UTC')::date))`;
+  const anchor = anchorEventFilter(anchorType, anchorId);
   // o esporte inteiro tem milhares de jogos: os mais importantes primeiro; nas outras Âncoras, a ordem do calendário
   const order =
     anchorType === 'sport'

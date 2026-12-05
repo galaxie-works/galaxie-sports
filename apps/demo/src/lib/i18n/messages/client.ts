@@ -353,7 +353,10 @@ export default defineMessages(
         peakOverflow:
           'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
         ageVerificationUnavailable:
-          'Indisponível para torcedores de {countries}: lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
+          'Indisponível para torcedores destes países: {countries}. Lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
+        ageVerificationUnavailableAbroad:
+          'Torcedores de fora dos seus países também ficam sem ela: {countries}. Para eles, mande o resultado da sua verificação no token (ageAssurance).',
+        ageVerificationOtherCountries: 'outros países',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -432,7 +435,7 @@ export default defineMessages(
       privacyLabel: 'URL da política de privacidade',
       privacyPlaceholder: 'https://',
       privacyMissing:
-        'Sem a URL, o aviso da verificação de idade sai sem o item "seus direitos e a política de privacidade". Preencha antes de ligar a verificação.',
+        'Sem a URL, a verificação de idade e o pedido de autorização do responsável ficam desligados: o aviso precisa dizer quem trata os dados e quais são os direitos. Preencha para ligar.',
       privacySave: 'Salvar',
       privacySaved: 'Política de privacidade salva.',
       keyLanguageLabel: 'Idioma da chave {name}',
@@ -703,6 +706,7 @@ export default defineMessages(
         order: 'Ordem no widget',
         moveUp: 'Subir {item}',
         moveDown: 'Descer {item}',
+        invalidUrl: 'Endereço inválido: use um link que comece com https://.',
       },
       zones: {
         title: 'Zonas da tabela',
@@ -1617,7 +1621,10 @@ export default defineMessages(
           peakOverflow:
             'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
           ageVerificationUnavailable:
-            'Unavailable for fans from {countries}: there, check age in your own system and send the result in the token (ageAssurance).',
+            'Unavailable for fans from these countries: {countries}. There, check age in your own system and send the result in the token (ageAssurance).',
+          ageVerificationUnavailableAbroad:
+            'Fans from outside your countries are also left without it: {countries}. For them, send the result of your own check in the token (ageAssurance).',
+          ageVerificationOtherCountries: 'other countries',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -1697,7 +1704,7 @@ export default defineMessages(
         privacyLabel: 'Privacy policy URL',
         privacyPlaceholder: 'https://',
         privacyMissing:
-          'Without the URL, the age verification notice goes out without the "your rights and the privacy policy" item. Fill it in before turning verification on.',
+          'Without the URL, age verification and the parent or guardian permission request stay off: the notice must say who handles the data and what the rights are. Fill it in to turn them on.',
         privacySave: 'Save',
         privacySaved: 'Privacy policy saved.',
         keyLanguageLabel: 'Language of key {name}',
@@ -1971,6 +1978,7 @@ export default defineMessages(
           order: 'Order in the widget',
           moveUp: 'Move {item} up',
           moveDown: 'Move {item} down',
+          invalidUrl: 'Invalid address: use a link starting with https://.',
         },
         zones: {
           title: 'Table zones',
@@ -2887,7 +2895,10 @@ export default defineMessages(
           peakOverflow:
             'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
           ageVerificationUnavailable:
-            'No disponible para hinchas de {countries}: allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
+            'No disponible para hinchas de estos países: {countries}. Allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
+          ageVerificationUnavailableAbroad:
+            'Los hinchas de fuera de tus países también quedan sin ella: {countries}. Para ellos, envía el resultado de tu propia verificación en el token (ageAssurance).',
+          ageVerificationOtherCountries: 'otros países',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',
@@ -2967,7 +2978,7 @@ export default defineMessages(
         privacyLabel: 'URL de la política de privacidad',
         privacyPlaceholder: 'https://',
         privacyMissing:
-          'Sin la URL, el aviso de la verificación de edad sale sin el punto "tus derechos y la política de privacidad". Complétala antes de activar la verificación.',
+          'Sin la URL, la verificación de edad y la solicitud de autorización del responsable quedan desactivadas: el aviso debe decir quién trata los datos y cuáles son los derechos. Complétala para activarlas.',
         privacySave: 'Guardar',
         privacySaved: 'Política de privacidad guardada.',
         keyLanguageLabel: 'Idioma de la clave {name}',
@@ -3254,6 +3265,7 @@ export default defineMessages(
           order: 'Orden en el widget',
           moveUp: 'Subir {item}',
           moveDown: 'Bajar {item}',
+          invalidUrl: 'Dirección inválida: usa un enlace que empiece con https://.',
         },
         zones: {
           title: 'Zonas de la tabla',

@@ -184,6 +184,22 @@ const CardRarity = z
   .enum(['common', 'special', 'rare', 'historic', 'legendary'])
   .meta({ description: 'Card rarity in the Catalog: Common, Special, Rare, Historic or Legendary.' });
 
+/** Arte de uma Carta (#1838): o PNG mestre e o WebP 3:4 em três larguras. Null enquanto a Carta não tem arte. */
+export const CardArt = z
+  .object({
+    png: z.string().meta({ description: 'Master PNG (3:4).' }),
+    webp_600: z.string().nullable().meta({ description: 'WebP 600×800.' }),
+    webp_300: z.string().nullable().meta({ description: 'WebP 300×400.' }),
+    webp_120: z.string().nullable().meta({ description: 'WebP 120×160.' }),
+  })
+  .meta({
+    id: 'CardArt',
+    description:
+      "The Card's artwork, with no frame: draw the rarity frame on top. Null while the Card has no artwork " +
+      '(show the rarity placeholder).',
+  });
+export type CardArt = z.infer<typeof CardArt>;
+
 const FanCardView = z.object({
   card_key: z.string(),
   achievement_id: z.string(),
@@ -198,6 +214,7 @@ const FanCardView = z.object({
     .nullable()
     .optional()
     .meta({ description: "The Card's Collection in the Catalog." }),
+  art: CardArt.nullable().optional(),
 });
 
 export const FanCards = z
@@ -240,6 +257,7 @@ const FanCollectionView = z.object({
       available: z.boolean().meta({
         description: 'False = the Achievement is off in the program: show the Card as a silhouette.',
       }),
+      art: CardArt.nullable().optional(),
     }),
   ),
 });

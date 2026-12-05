@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { logoFormats, logoSizes, publicExternalIds } from './util.js';
+import { cardArt, logoFormats, logoSizes, publicExternalIds } from './util.js';
 
 const BASE = 'https://assets.example.test';
 const v = (key: string) => ({ storage_key: key });
 const sq = (key: string, side: number) => ({ storage_key: key, width: side, height: side });
+
+describe('cardArt (#1838)', () => {
+  it('PNG mestre e WebP por largura; null sem arte ou sem storage publicado', () => {
+    const v = {
+      png: { storage_key: 'game/cards/a.1.abc.png' },
+      sizes: {
+        '600': { webp: { storage_key: 'game/cards/a.1.abc.600.webp' } },
+        '120': { webp: { storage_key: 'k120' } },
+      },
+    };
+    expect(cardArt('https://cdn.test/', v)).toEqual({
+      png: 'https://cdn.test/game/cards/a.1.abc.png',
+      webp_600: 'https://cdn.test/game/cards/a.1.abc.600.webp',
+      webp_300: null,
+      webp_120: 'https://cdn.test/k120',
+    });
+    expect(cardArt(undefined, v)).toBeNull();
+    expect(cardArt('https://cdn.test', null)).toBeNull();
+    expect(cardArt('https://cdn.test', { sizes: {} })).toBeNull();
+  });
+});
 
 describe('logo_sizes', () => {
   it('64/128/256 de variants.sizes e o 512 do png/webp do escudo quando ele já é 512×512', () => {

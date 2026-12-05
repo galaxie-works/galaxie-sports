@@ -176,7 +176,7 @@ describe('widget por frase (#1005)', () => {
     const [spec] = parseComposeAnswer(
       {
         widgets: [
-          { kind: 'live_list', market: 'US', locale: 'fr', sport: 'curling', options: { inventada: true } },
+          { kind: 'live_list', market: 'US', locale: 'de', sport: 'curling', options: { inventada: true } },
         ],
       },
       1,

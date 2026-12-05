@@ -61,7 +61,8 @@ export const ADULT_ONLY_CAPABILITIES: readonly AgeCapability[] = [
  * - `guardian_consent`: falta a autorização do responsável;
  * - `guardian_link`: falta vincular a conta à do responsável;
  * - `age_assurance`: a comprovação de idade está abaixo da que a ficha pede para o recurso;
- * - `not_in_country`: a ficha do país não libera o recurso (marketplace desligado).
+ * - `not_in_country`: a ficha do país não libera o recurso (marketplace desligado);
+ * - `daily_limit`: o limite de uso do dia que o responsável escolheu acabou; só lê até o dia seguinte (#1111).
  */
 export const AGE_GATE_REASONS = [
   'ok',
@@ -73,6 +74,7 @@ export const AGE_GATE_REASONS = [
   'guardian_link',
   'age_assurance',
   'not_in_country',
+  'daily_limit',
 ] as const;
 export type AgeGateReason = (typeof AGE_GATE_REASONS)[number];
 

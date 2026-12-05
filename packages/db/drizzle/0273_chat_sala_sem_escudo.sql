@@ -1,0 +1,1 @@
+ALTER TABLE "chat"."room" DROP COLUMN "shield";

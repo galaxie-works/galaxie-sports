@@ -46,7 +46,7 @@ export const PACKAGE_LAYERS = {
     // plataforma comercial: catálogo de módulos, features e planos (config/catalog) e direitos do tenant
     'billing',
   ],
-  ui: ['widgets'],
+  ui: ['widgets', 'widgets-native'],
 };
 
 /** Ordem em que as camadas aparecem no mapa, com o título de cada uma. */

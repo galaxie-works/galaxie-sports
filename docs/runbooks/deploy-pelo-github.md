@@ -244,7 +244,7 @@ PULL_POLICY=missing docker compose up -d --no-deps site console
 depois de editar o `.env`:
 `ssh "$VPS" 'cd /docker/galaxie-sports && bash -s -- site console' < infra/vps-telemetry/rolling-swap.sh`. Os outros
 sobem com `docker compose up -d --no-deps <serviço>` (`ingestor` com `--scale ingestor=<escala atual>`). Imagem que a poda
-já tirou da VPS (ficam a no ar e as 3 anteriores de cada imagem) precisa de `docker login ghcr.io` antes. O deploy seguinte
+já tirou da VPS (ficam a no ar e a anterior de cada imagem, #1918; o prune diário da VPS tira a anterior depois de 24 h) precisa de `docker login ghcr.io` antes. O deploy seguinte
 compara de novo: se o SHA dele ainda pedir a imagem nova, ele troca.
 
 ### Voltar para um SHA antigo

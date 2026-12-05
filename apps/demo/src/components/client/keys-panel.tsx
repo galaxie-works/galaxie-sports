@@ -153,14 +153,11 @@ export function TenantLanguagePanel({ value }: { value: string | null }) {
   );
 }
 
-/** Política de privacidade do cliente (#1855): citada no aviso da verificação de idade e na página do responsável. */
-export function TenantPrivacyPanel({
-  value,
-  ageVerification,
-}: {
-  value: string | null;
-  ageVerification: boolean;
-}) {
+/**
+ * Política de privacidade do cliente (#1855): citada no aviso da verificação de idade e na página do responsável. Sem
+ * ela, a verificação e o pedido de autorização do responsável ficam desligados na API (#1113).
+ */
+export function TenantPrivacyPanel({ value }: { value: string | null }) {
   const router = useRouter();
   const { t } = useI18n();
   const k = t.client.keys;
@@ -182,7 +179,7 @@ export function TenantPrivacyPanel({
           <FrameDescription>{k.privacyDescription}</FrameDescription>
         </FrameHeader>
         <FieldGroup className="max-w-xl">
-          {ageVerification && !value ? (
+          {!value ? (
             <Alert variant="warning">
               <ShieldAlert />
               <AlertDescription>{k.privacyMissing}</AlertDescription>

@@ -32,6 +32,11 @@ export const GUARDIAN_FEATURE_OF: Partial<Record<AgeCapability, GuardianFeature>
 
 /** Link de uso único ao responsável: vale 7 dias. Depois disso, o pedido expira e o contato nunca foi guardado. */
 export const GUARDIAN_LINK_TTL_MS = 7 * 86_400_000;
+/**
+ * Pedido ignorado ou vencido (status `expired`) é apagado 30 dias depois de vencer, com o HMAC do e-mail (Wagner,
+ * 05/12/2026, #1113). Negado e autorizado ficam: são decisão do responsável e vão na prova (#1112).
+ */
+export const GUARDIAN_STALE_PURGE_MS = 30 * 86_400_000;
 /** Negou: o adolescente só pede de novo depois de 30 dias. */
 export const GUARDIAN_DENIED_COOLDOWN_MS = 30 * 86_400_000;
 
@@ -46,7 +51,7 @@ export const GUARDIAN_LIMITS = {
 } as const;
 
 /** Versão do texto mostrado ao responsável; a prova guarda a versão. Texto ainda sem o aval do advogado (#1113). */
-export const GUARDIAN_TEXT_VERSION = '2026-12-rascunho-2';
+export const GUARDIAN_TEXT_VERSION = '2026-12-rascunho-4';
 
 /**
  * Como o responsável confirma a própria maioridade (cartão do Wagner, 02/12/2026): o mínimo da ficha do país.
@@ -106,6 +111,14 @@ export function guardianRequestCheck(input: {
   if (input.policy.hearMinor && !input.minorVoice) return { ok: false, reason: 'minor_voice_required' };
   return { ok: true };
 }
+
+/**
+ * Limite de uso por dia que o painel do responsável já traz marcado (#1111), em minutos: 2 horas, decisão do Wagner
+ * (03/12/2026). Cobre um jogo inteiro; ao bater, o adolescente fica só lendo até o dia seguinte.
+ */
+export const GUARDIAN_DAILY_MINUTES_DEFAULT = 120;
+/** Limites que o painel oferece (minutos); null = sem limite. */
+export const GUARDIAN_DAILY_MINUTES_OPTIONS = [30, 60, 120, 180, 240] as const;
 
 /** Prefixo do `guardian_consent_id` quando a prova está no Galaxie: o token do cliente não o desfaz. */
 export const GALAXIE_CONSENT_PREFIX = 'galaxie:';

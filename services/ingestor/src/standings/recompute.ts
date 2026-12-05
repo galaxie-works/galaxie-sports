@@ -41,13 +41,17 @@ import {
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
-import { regularSeasonCutoff, teamGroupTables, winPctTables } from './win-pct.js';
+import { rankNbaStandings } from './nba.js';
+import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;
 
-/** Esportes com tabela calculada localmente: futebol pelo regulamento; beisebol por aproveitamento. */
-const COMPUTED_SPORTS = ['football', 'baseball'];
+/**
+ * Esportes com tabela calculada localmente: futebol pelo regulamento; beisebol por aproveitamento; NBA, basquete,
+ * hóquei e futebol americano pela campanha, só com regulamento próprio e `team_groups` (#1891).
+ */
+const COMPUTED_SPORTS = ['football', 'baseball', 'nba', 'basketball', 'hockey', 'american-football'];
 
 export type StandingsOutcome =
   | 'written'
@@ -58,6 +62,7 @@ export type StandingsOutcome =
   | 'no_groups'
   | 'partial'
   | 'not_football'
+  | 'no_rules'
   | 'rules_error'
   | 'invalid_input';
 
@@ -205,6 +210,37 @@ export async function recomputeSeasonStandings(
       return report('rules_error', { detail: err instanceof Error ? err.message : String(err) });
     }
     return recomputeWinPct(db, seasonId, info.competitionId, teamGroups, report, options);
+  }
+  if (info.sport !== 'football') {
+    // NBA, NHL, NFL (#1891): a tabela sai da campanha, com os pontos e a ordem do regulamento próprio, e os
+    // grupos (conferências, divisões) pelos nomes dos times (`team_groups`), porque sem a tabela do fornecedor
+    // não há de onde tirar a pertença. Sem regulamento ou sem `team_groups`, a temporada fica de fora.
+    let own: CompetitionRules;
+    try {
+      if (!hasCompetitionRules(info.slug, ...(options.rulesDir ? [options.rulesDir] : [])))
+        return report('no_rules');
+      own = await loadCompetitionRules(info.slug, {
+        season: info.year,
+        ...(options.rulesDir ? { dir: options.rulesDir } : {}),
+      });
+    } catch (err) {
+      return report('rules_error', { detail: err instanceof Error ? err.message : String(err) });
+    }
+    if (own.format === 'cup') return report('knockout');
+    if (!own.teamGroups?.length) return report('no_rules', { detail: 'regulamento sem team_groups' });
+    return recomputeWinPct(
+      db,
+      seasonId,
+      info.competitionId,
+      own.teamGroups,
+      report,
+      options,
+      {
+        points: own.standings.points,
+        order: own.standings.order === 'win_percentage' ? 'win_percentage' : 'points',
+      },
+      info.sport === 'nba',
+    );
   }
 
   let rules;
@@ -678,6 +714,13 @@ async function recomputeWinPct(
   teamGroups: readonly TeamGroup[],
   report: (outcome: StandingsOutcome, extra?: Partial<SeasonStandingsReport>) => SeasonStandingsReport,
   options: RecomputeOptions,
+  /** Pontos e ordem do regulamento (NBA, NHL, NFL); ausente, o beisebol (vitórias, aproveitamento). */
+  scoring?: RecordScoring,
+  /**
+   * NBA: a ordem é a de `rankNbaStandings` (confronto direto entre os empatados, saldo, zonas de playoff e
+   * play-in), a mesma do recálculo que já roda depois da normalização; o `team_groups` só dá as conferências.
+   */
+  nbaRanking = false,
 ): Promise<SeasonStandingsReport> {
   const [provider] = await db
     .select({ at: sql<string | null>`max(${standing.updatedAt})` })
@@ -700,14 +743,25 @@ async function recomputeWinPct(
     .select({ id: event.id })
     .from(event)
     .innerJoin(stage, eq(stage.id, event.stageId))
-    .where(and(eq(event.seasonId, seasonId), sql`${stage.kind} not in ('regular', 'league_phase', 'group')`));
+    .where(
+      and(
+        eq(event.seasonId, seasonId),
+        // pré-temporada que o fornecedor não marca como amistoso (rótulo "Pre-season" numa fase `regular`)
+        // (só NBA, NHL e NFL: o beisebol segue como antes)
+        scoring
+          ? sql`(${stage.kind} not in ('regular', 'league_phase', 'group') or ${stage.providerLabel} ~* 'pre[- ]?season')`
+          : sql`${stage.kind} not in ('regular', 'league_phase', 'group')`,
+      ),
+    );
   const skip = new Set(playoffs.map((e) => e.id));
   const regular = (await loadSeasonResults(db, seasonId)).filter((m) => !skip.has(m.id!));
-  const cutoff = regularSeasonCutoff(regular);
+  // o corte da fase regular é do beisebol, que não separa o mata-mata; NBA, NHL e NFL marcam a pós-temporada (e
+  // a semana de folga da NFL ou a pausa do hóquei pareceriam o fim da fase para quem parou)
+  const cutoff = scoring ? null : regularSeasonCutoff(regular);
   const matches = cutoff ? regular.filter((m) => m.playedAt! <= cutoff) : regular;
   if (!matches.length) return report('no_results');
 
-  let tables = winPctTables(matches);
+  let tables = winPctTables(matches, scoring);
   let groupsSkipped: string | null = null;
   if (teamGroups.length) {
     const ids = [...new Set(tables.flatMap((t) => t.rows.map((r) => r.teamId)))];
@@ -719,10 +773,24 @@ async function recomputeWinPct(
           .where(inArray(participant.id, ids))
       ).map((p) => [p.id, p.name]),
     );
-    const grouped = teamGroupTables(tables, names, teamGroups);
+    const grouped = teamGroupTables(tables, names, teamGroups, scoring);
     if ('tables' in grouped) tables = grouped.tables;
     else groupsSkipped = grouped.reason;
+    if (nbaRanking && !groupsSkipped) {
+      const groupOf = new Map(tables.flatMap((t) => t.rows.map((r) => [r.teamId, t.group] as const)));
+      tables = rankNbaStandings(
+        matches.filter((m) => groupOf.has(m.homeId) && groupOf.has(m.awayId)),
+        groupOf,
+      );
+    }
   }
+  // NBA, NHL e NFL não têm tabela única: com `team_groups` que não fecha, a tabela fica parada e a operação vê
+  if (scoring && groupsSkipped)
+    return report('no_groups', {
+      results: matches.length,
+      detail: groupsSkipped,
+      skipped: [{ table: 'team_groups', reason: groupsSkipped }],
+    });
   const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
   // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
   // (ou voltar a ela), as calculadas que não foram regravadas saem

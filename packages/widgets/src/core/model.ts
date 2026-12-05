@@ -57,8 +57,20 @@ export const WIDGET_KINDS = [
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
-export const WIDGET_LOCALES = ['pt-BR', 'es', 'en'] as const;
+/**
+ * Idiomas do widget. `fr` (francês do Québec) foi antecipado do #1024 por decisão do Wagner (05/12/2026, #1113): a lei
+ * do Québec pede francês ao consumidor. Os dados da API (nomes, fases) vêm em inglês até a API ter o francês.
+ */
+export const WIDGET_LOCALES = ['pt-BR', 'es', 'en', 'fr'] as const;
 export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
+
+/**
+ * Idiomas do Builder e do catálogo (o painel do cliente): sem o francês por enquanto. Um widget em `fr` usa os
+ * rótulos em inglês ali.
+ */
+export const BUILDER_LOCALES = ['pt-BR', 'es', 'en'] as const;
+export type BuilderLocale = (typeof BUILDER_LOCALES)[number];
+export const builderLocale = (locale: WidgetLocale): BuilderLocale => (locale === 'fr' ? 'en' : locale);
 
 export type WidgetDensity = 'compact' | 'comfortable';
 export type WidgetMode = 'light' | 'dark';
@@ -1626,7 +1638,7 @@ export const DEFAULT_THEMES: Record<ThemePresetId, WidgetTheme> = {
   },
 };
 
-export const THEME_PRESET_LABELS: Record<ThemePresetId, Record<WidgetLocale, string>> = {
+export const THEME_PRESET_LABELS: Record<ThemePresetId, Record<BuilderLocale, string>> = {
   dark: { 'pt-BR': 'Escuro', es: 'Oscuro', en: 'Dark' },
   light: { 'pt-BR': 'Claro', es: 'Claro', en: 'Light' },
   emerald: { 'pt-BR': 'Marca esmeralda', es: 'Marca esmeralda', en: 'Emerald brand' },
@@ -2084,6 +2096,24 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-album-card:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
 .gs-album-card[data-missing]{border-style:dashed;background:var(--gs-surface);color:var(--gs-muted-foreground)}
 .gs-album-card strong{font-size:1.05em;line-height:1.2}
+.gs-album-card[data-art]{background:#0b1020}
+.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span:not(.gs-album-copies){position:relative;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.gs-album-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.gs-album-card[data-art]::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.7));pointer-events:none}
+.gs-album-card[data-art]>strong,.gs-album-card[data-art]>span,.gs-album-card[data-art]>.gs-album-copies{z-index:1}
+.gs-album-detail-art{display:block;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px;border:2px solid var(--gs-ach-color,var(--gs-border));border-radius:calc(var(--gs-radius)*.6);object-fit:cover}
+.gs-card-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.gs-card-plate{fill:#23262B;fill-opacity:.6}
+.gs-album-card[data-frame]{border:0;border-radius:0;padding:10% 8% 7%}
+.gs-album-card[data-frame]::after{content:none}
+.gs-album-card[data-frame]>.gs-card-frame{z-index:0}
+.gs-album-card[data-frame]>strong,.gs-album-card[data-frame]>span:not(.gs-album-copies){position:relative;z-index:1}
+.gs-album-card[data-frame]>.gs-album-copies{z-index:1;top:7%;right:auto;left:7%}
+.gs-album-card[data-frame][data-art]>strong,.gs-album-card[data-frame][data-art]>span:not(.gs-album-copies){text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.gs-album-card[data-frame="legendary"]{box-shadow:0 0 10px color-mix(in srgb,var(--gs-card-legendary-2,#B98CFF) 55%,transparent)}
+.gs-album-card[data-frame="historic"]{box-shadow:0 0 8px color-mix(in srgb,var(--gs-card-historic,#D08A1B) 40%,transparent)}
+.gs-album-detail-card{position:relative;width:100%;max-width:300px;aspect-ratio:3/4;margin:0 auto 8px}
+.gs-album-detail-card>.gs-album-detail-art{border:0;border-radius:0;margin:0;height:100%}
 .gs-album-copies{position:absolute;top:6px;right:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700}
 @media (prefers-reduced-motion:reduce){.gs-album-card{transition:none}}
 @keyframes gs-ach-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -2106,6 +2136,8 @@ export interface WidgetTexts {
     signInAction: string;
     readOnly: string;
     restricted: string;
+    /** Adolescente sem a autorização do responsável (`needs_guardian`) e sem o pedido ligado no site (#1909). */
+    needsGuardian: string;
     expired: string;
     /** Comprovação de idade feita pela Galaxie (#1109): aviso de biometria, consentimento e estados. */
     ageCheck: {
@@ -2140,6 +2172,43 @@ export interface WidgetTexts {
       documentStart: string;
       /** Desligada no país do torcedor (#1857): a comprovação é a do site. */
       notInCountry: string;
+    };
+    /**
+     * Pedido de autorização ao responsável pelo fluxo da Galaxie (#1108, aviso ao adolescente do #1113): só com a
+     * prop `guardianRequest` ligada. Linguagem para quem tem de 13 a 17 anos.
+     */
+    guardianRequest: {
+      title: string;
+      notice: string;
+      noticeEmail: string;
+      noticeKeep: string;
+      noticeLimits: string;
+      noticeCancel: string;
+      emailLabel: string;
+      /** Quando a ficha do país pede para ouvir o menor (`hearMinor`). */
+      voiceQuestion: string;
+      voiceYes: string;
+      voiceUnsure: string;
+      voiceHint: string;
+      send: string;
+      sending: string;
+      /** `{date}`: até quando o link vale. */
+      pending: string;
+      otherEmail: string;
+      /** `{date}`: quando pode pedir de novo. */
+      denied: string;
+      invalidEmail: string;
+      voiceRequired: string;
+      limit: string;
+      /** O responsável já autorizou (o widget relê a sessão; o que ele não liberou segue fechado). */
+      alreadyGranted: string;
+      error: string;
+      /** O próprio adolescente cancela a autorização (#1112, #1909): link, confirmação e resultado. */
+      revoke: string;
+      revokeConfirm: string;
+      revokeYes: string;
+      revokeNo: string;
+      revoked: string;
     };
   };
   retry: string;
@@ -2750,6 +2819,8 @@ export interface WidgetTexts {
     close: string;
     /** Rótulo da Carta para leitor de tela: "{name}, {step}". */
     cardLabel: string;
+    /** Nome de cada raridade do Catálogo, lido junto do nome da Carta (a moldura só mostra pela cor). */
+    rarities: Record<GsCardRarity, string>;
     /** Sem troca nem fabricação: a Carta é certa por Degrau. */
     note: string;
   };
@@ -2954,6 +3025,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Entrar',
       readOnly: 'Perfis de 13 a 17 anos podem ler e palpitar, mas não escrever aqui.',
       restricted: 'Este recurso não está disponível para menores de 13 anos.',
+      needsGuardian: 'Para usar este recurso, falta a autorização de quem é responsável por você.',
       expired: 'Sua sessão terminou. Entre de novo para participar.',
       ageCheck: {
         title: 'Confirme que você tem 18 anos ou mais para participar.',
@@ -2970,7 +3042,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidade de {client}',
         clientFallback: 'este site',
         consent:
-          'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
+          'Concordo que {client}, por meio da Galaxie Sports e da Didit (que faz a verificação), trate os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para confirmar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país, que posso desistir a qualquer momento antes de terminar e, depois, pedir a {client} que revogue a concordância.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -2987,6 +3059,38 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar só com documento',
         notInCountry:
           'A verificação de idade não está disponível no seu país. Para confirmar a sua idade, use o caminho do próprio site.',
+      },
+      guardianRequest: {
+        title: 'Peça a autorização de quem é responsável por você',
+        notice: 'Para você participar, a lei pede a autorização de quem é responsável por você.',
+        noticeEmail:
+          'Vamos mandar um e-mail para essa pessoa. Ela vai ver o que você quer fazer aqui, sem o seu nome.',
+        noticeKeep:
+          'Guardamos a sua faixa de idade, as respostas e um código feito a partir do e-mail. Nunca o e-mail em si nem a sua data de nascimento.',
+        noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
+        noticeCancel:
+          'Se mudar de ideia, quem é responsável por você pode cancelar pelo mesmo link, e você também pode cancelar aqui no site quando aparecer a opção.',
+        emailLabel: 'E-mail de quem é responsável por você',
+        voiceQuestion: 'Você quer participar?',
+        voiceYes: 'Sim, quero',
+        voiceUnsure: 'Ainda não sei',
+        voiceHint: 'A sua resposta vai junto com o pedido.',
+        send: 'Enviar o pedido',
+        sending: 'Enviando…',
+        pending: 'Pedido enviado. Avise a pessoa para olhar o e-mail: o link vale até {date}.',
+        otherEmail: 'Mandar para outro e-mail',
+        denied: 'O pedido não foi autorizado. Você pode pedir de novo a partir de {date}.',
+        invalidEmail: 'Confira o e-mail.',
+        voiceRequired: 'Responda se você quer participar.',
+        limit: 'Muitos pedidos agora. Tente de novo mais tarde.',
+        error: 'Não deu para enviar agora. Tente de novo em instantes.',
+        alreadyGranted: 'Quem é responsável por você já autorizou. O que foi liberado já vale aqui.',
+        revoke: 'Cancelar a autorização de quem é responsável por você',
+        revokeConfirm:
+          'Cancelar agora? O que foi liberado deixa de valer, e para voltar você precisa fazer um pedido novo.',
+        revokeYes: 'Sim, cancelar',
+        revokeNo: 'Voltar',
+        revoked: 'Autorização cancelada.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3624,6 +3728,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} de {name}: {threshold}',
       close: 'Fechar',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Comum',
+        special: 'Especial',
+        rare: 'Rara',
+        historic: 'Histórica',
+        legendary: 'Lendária',
+      },
       note: 'Cada Carta vem de um Degrau de Conquista: sem sorteio, sem compra e sem troca.',
     },
     achievements: {
@@ -3811,6 +3922,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Iniciar sesión',
       readOnly: 'Los perfiles de 13 a 17 años pueden leer y pronosticar, pero no escribir aquí.',
       restricted: 'Esta función no está disponible para menores de 13 años.',
+      needsGuardian: 'Para usar esta función, falta la autorización de quien es responsable de ti.',
       expired: 'Tu sesión terminó. Inicia sesión de nuevo para participar.',
       ageCheck: {
         title: 'Confirma que tienes 18 años o más para participar.',
@@ -3827,7 +3939,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidad de {client}',
         clientFallback: 'este sitio',
         consent:
-          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
+          'Acepto que {client}, a través de Galaxie Sports y de Didit (que hace la verificación), trate mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para confirmar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país, que puedo desistir en cualquier momento antes de terminar y, después, pedir a {client} que revoque la aceptación.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -3844,6 +3956,39 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar solo con documento',
         notInCountry:
           'La verificación de edad no está disponible en tu país. Para confirmar tu edad, usa el camino del propio sitio.',
+      },
+      guardianRequest: {
+        title: 'Pide la autorización de quien es responsable de ti',
+        notice: 'Para que participes, la ley pide la autorización de quien es responsable de ti.',
+        noticeEmail:
+          'Le vamos a mandar un correo a esa persona. Verá lo que quieres hacer aquí, sin tu nombre.',
+        noticeKeep:
+          'Guardamos tu rango de edad, las respuestas y un código hecho a partir del correo. Nunca el correo en sí ni tu fecha de nacimiento.',
+        noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
+        noticeCancel:
+          'Si cambias de idea, quien es responsable de ti puede cancelarla con el mismo enlace, y tú también puedes cancelarla aquí en el sitio cuando aparezca la opción.',
+        emailLabel: 'Correo de quien es responsable de ti',
+        voiceQuestion: '¿Quieres participar?',
+        voiceYes: 'Sí, quiero',
+        voiceUnsure: 'Todavía no sé',
+        voiceHint: 'Tu respuesta va junto con la solicitud.',
+        send: 'Enviar la solicitud',
+        sending: 'Enviando…',
+        pending:
+          'Solicitud enviada. Avísale a esa persona que revise su correo: el enlace vale hasta el {date}.',
+        otherEmail: 'Enviar a otro correo',
+        denied: 'La solicitud no fue autorizada. Puedes pedirla de nuevo a partir del {date}.',
+        invalidEmail: 'Revisa el correo.',
+        voiceRequired: 'Responde si quieres participar.',
+        limit: 'Demasiadas solicitudes ahora. Inténtalo de nuevo más tarde.',
+        error: 'No se pudo enviar ahora. Inténtalo de nuevo en un momento.',
+        alreadyGranted: 'Quien es responsable de ti ya autorizó. Lo que se permitió ya vale aquí.',
+        revoke: 'Cancelar la autorización de quien es responsable de ti',
+        revokeConfirm:
+          '¿Cancelar ahora? Lo que se permitió deja de valer, y para volver necesitas hacer una nueva solicitud.',
+        revokeYes: 'Sí, cancelar',
+        revokeNo: 'Volver',
+        revoked: 'Autorización cancelada.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4486,6 +4631,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} de {name}: {threshold}',
       close: 'Cerrar',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Común',
+        special: 'Especial',
+        rare: 'Rara',
+        historic: 'Histórica',
+        legendary: 'Legendaria',
+      },
       note: 'Cada carta viene de un escalón de logro: sin sorteo, sin compra y sin intercambio.',
     },
     achievements: {
@@ -4673,6 +4825,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Sign in',
       readOnly: "Profiles aged 13 to 17 can read and make predictions, but can't post here.",
       restricted: "This feature isn't available to children under 13.",
+      needsGuardian: 'To use this feature, you need your parent or guardian to say yes first.',
       expired: 'Your session ended. Sign in again to take part.',
       ageCheck: {
         title: 'Confirm you are 18 or older to take part.',
@@ -4690,7 +4843,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: "{client}'s privacy policy",
         clientFallback: 'this site',
         consent:
-          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
+          'I agree that {client}, through Galaxie Sports and Didit (which runs the check), may process my biometric data (selfie, liveness check and, if needed, a match with my ID) only to confirm whether I am 18 or older. I know this data may be processed outside my country, that I can stop at any time before finishing and, afterwards, ask {client} to withdraw my consent.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -4707,6 +4860,37 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verify with ID only',
         notInCountry:
           'Age verification is not available in your country. To confirm your age, use the site’s own process.',
+      },
+      guardianRequest: {
+        title: 'Ask your parent or guardian for permission',
+        notice: 'To take part, the law requires permission from your parent or guardian.',
+        noticeEmail: "We'll email them. They'll see what you want to do here, without your name.",
+        noticeKeep:
+          'We keep your age range, the answers and a code made from the email address. Never the address itself or your date of birth.',
+        noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
+        noticeCancel:
+          'If you change your mind, your parent or guardian can cancel it with the same link, and you can also cancel it here on the site when the option shows up.',
+        emailLabel: "Your parent or guardian's email",
+        voiceQuestion: 'Do you want to take part?',
+        voiceYes: 'Yes, I do',
+        voiceUnsure: "I'm not sure yet",
+        voiceHint: 'Your answer goes along with the request.',
+        send: 'Send the request',
+        sending: 'Sending…',
+        pending: 'Request sent. Let them know to check their email: the link works until {date}.',
+        otherEmail: 'Send to another email',
+        denied: 'The request was not approved. You can ask again from {date}.',
+        invalidEmail: 'Check the email address.',
+        voiceRequired: 'Tell us whether you want to take part.',
+        limit: 'Too many requests right now. Try again later.',
+        error: "Couldn't send right now. Try again in a moment.",
+        alreadyGranted: 'Your parent or guardian has already said yes. What they allowed already works here.',
+        revoke: "Cancel your parent or guardian's permission",
+        revokeConfirm:
+          'Cancel now? What was allowed stops working, and to get it back you need to make a new request.',
+        revokeYes: 'Yes, cancel',
+        revokeNo: 'Go back',
+        revoked: 'Permission cancelled.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
@@ -5336,6 +5520,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       howTo: '{step} of {name}: {threshold}',
       close: 'Close',
       cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Common',
+        special: 'Special',
+        rare: 'Rare',
+        historic: 'Historic',
+        legendary: 'Legendary',
+      },
       note: 'Each card comes from an achievement tier: no draws, no purchases and no trading.',
     },
     achievements: {
@@ -5507,6 +5698,932 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       },
     },
   },
+  fr: {
+    status: {
+      scheduled: 'À venir',
+      starting: 'Début imminent',
+      live: 'En direct',
+      break: 'Mi-temps',
+      finished: 'Terminé',
+      postponed: 'Reporté',
+      cancelled: 'Annulé',
+      suspended: 'Suspendu',
+      abandoned: 'Abandonné',
+    },
+    loading: 'Chargement…',
+    error: 'Impossible de charger les données pour le moment.',
+    notFound: 'Ce contenu est introuvable.',
+    missingKey: 'Configurez votre clé publique Galaxie Sports.',
+    invalidKey: 'Clé publique invalide ou révoquée.',
+    fan: {
+      signIn: 'Connectez-vous pour participer.',
+      signInAction: 'Se connecter',
+      readOnly: 'Les profils de 13 à 17 ans peuvent lire et faire des prédictions, mais pas publier ici.',
+      restricted: 'Cette fonction n’est pas offerte aux enfants de moins de 13 ans.',
+      needsGuardian:
+        'Pour utiliser cette fonction, il te faut d’abord l’autorisation de ton parent ou tuteur.',
+      expired: 'Votre session a pris fin. Reconnectez-vous pour participer.',
+      ageCheck: {
+        title: 'Confirmez que vous avez 18 ans ou plus pour participer.',
+        notice:
+          'Pour confirmer que vous avez 18 ans ou plus, {client} utilise Galaxie Sports, qui fait la vérification par Didit, un partenaire spécialisé établi dans l’Union européenne.',
+        noticeFace:
+          'Didit demande un égoportrait avec preuve de vie et estime votre âge. En cas de doute, Didit demande la photo d’une pièce d’identité et la compare à l’égoportrait.',
+        noticeKeep:
+          'Nous gardons seulement le résultat (si vous avez 18 ans ou plus). Votre date de naissance, votre photo, votre pièce d’identité et les données de votre visage ne sont pas conservées : Didit les supprime tout de suite après la décision.',
+        noticeOptional: 'Vous n’avez pas à utiliser votre visage.',
+        noticeDocument: 'Si vous préférez, vérifiez avec une pièce d’identité seulement, sans égoportrait.',
+        noticeWithout:
+          'Sans vérification, vous pouvez continuer à lire et à réagir, mais pas écrire ni recevoir de prix.',
+        noticeRights: 'Vos droits et la politique de confidentialité :',
+        noticePrivacyLink: 'politique de confidentialité de {client}',
+        clientFallback: 'ce site',
+        consent:
+          'J’accepte que {client}, par l’intermédiaire de Galaxie Sports et de Didit (qui fait la vérification), traite mes données biométriques (égoportrait, détection du vivant et, au besoin, la comparaison avec ma pièce d’identité) seulement pour confirmer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de ma province ou de mon pays, que je peux arrêter en tout temps avant la fin et, ensuite, demander à {client} de retirer mon consentement.',
+        start: 'Vérifier mon âge',
+        starting: 'Ouverture de la vérification…',
+        pending: 'Vérification en cours. Cela prend quelques secondes.',
+        waiting:
+          'Nous n’avons pas encore reçu le résultat. Si vous n’avez pas terminé la vérification, réessayez.',
+        check: 'Actualiser',
+        review: 'Votre vérification est en cours d’examen. Revenez plus tard.',
+        failed: 'Nous n’avons pas pu confirmer votre âge.',
+        retry: 'Réessayer',
+        limit: 'Vous avez atteint la limite de tentatives. Réessayez plus tard.',
+        error: 'La vérification n’est pas offerte pour le moment. Réessayez dans un instant.',
+        documentTitle: 'Vous préférez ne pas utiliser votre visage?',
+        documentNotice:
+          'Vous pouvez confirmer votre âge avec une pièce d’identité avec photo seulement, sans égoportrait ni preuve de vie. Didit lit la date de naissance et vérifie que la pièce est valide. Nous gardons seulement le résultat, et Didit supprime la pièce ensuite.',
+        documentStart: 'Vérifier avec une pièce d’identité',
+        notInCountry:
+          'La vérification de l’âge n’est pas offerte dans votre pays. Pour confirmer votre âge, utilisez la démarche du site.',
+      },
+      guardianRequest: {
+        title: 'Demande l’autorisation de ton parent ou tuteur',
+        notice: 'Pour que tu participes, la loi demande l’autorisation de ton parent ou tuteur.',
+        noticeEmail:
+          'Nous allons lui envoyer un courriel qui explique ce que tu veux faire ici, sans ton nom.',
+        noticeKeep:
+          'Nous gardons ta tranche d’âge, les réponses et un code créé à partir du courriel. Jamais l’adresse elle-même ni ta date de naissance.',
+        noticeLimits:
+          'Avant tes 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni faire d’achats.',
+        noticeCancel:
+          'Si tu changes d’idée, ton parent ou tuteur peut l’annuler avec le même lien, et tu peux aussi l’annuler ici sur le site quand l’option s’affiche.',
+        emailLabel: 'Adresse courriel de ton parent ou tuteur',
+        voiceQuestion: 'Veux-tu participer?',
+        voiceYes: 'Oui, je veux',
+        voiceUnsure: 'Je ne sais pas encore',
+        voiceHint: 'Ta réponse accompagne la demande.',
+        send: 'Envoyer la demande',
+        sending: 'Envoi en cours…',
+        pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
+        otherEmail: 'Envoyer à une autre adresse courriel',
+        denied: 'La demande n’a pas été autorisée. Tu pourras refaire une demande à partir du {date}.',
+        invalidEmail: 'Vérifie l’adresse courriel.',
+        voiceRequired: 'Dis-nous si tu veux participer.',
+        limit: 'Trop de demandes en ce moment. Réessaie plus tard.',
+        error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
+        alreadyGranted:
+          'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
+        revoke: 'Annuler l’autorisation de ton parent ou tuteur',
+        revokeConfirm:
+          'Annuler maintenant? Ce qui a été permis ne s’applique plus, et pour le retrouver, il faut faire une nouvelle demande.',
+        revokeYes: 'Oui, annuler',
+        revokeNo: 'Retour',
+        revoked: 'Autorisation annulée.',
+      },
+    },
+    forbidden:
+      'Cette clé ne donne pas accès à ce contenu. Vérifiez le widget et le forfait dans le portail Galaxie.',
+    retry: 'Réessayer',
+    versus: 'c.',
+    penalties: 't.a.b.',
+    emptyLive: 'Aucun match en direct pour le moment.',
+    emptyDay: 'Aucun match à cette date.',
+    emptyStandings: 'Le classement n’est pas encore disponible.',
+    emptyWatch: 'Diffusion pas encore confirmée.',
+    liveNow: 'En direct',
+    todayGames: 'Matchs d’aujourd’hui',
+    games: 'Matchs',
+    results: 'Résultats',
+    tomorrowGames: 'Matchs de demain',
+    yesterdayGames: 'Matchs d’hier',
+    upcomingGames: 'Prochains matchs',
+    todayResults: 'Résultats d’aujourd’hui',
+    yesterdayResults: 'Résultats d’hier',
+    referee: 'Arbitre',
+    derby: 'Derby',
+    standings: 'Classement',
+    whereToWatch: 'Où regarder',
+    toConfirm: 'Chaîne à confirmer',
+    watch: 'Regarder',
+    updated: 'Mis à jour',
+    columns: {
+      team: 'Équipe',
+      points: 'Pts',
+      played: 'PJ',
+      won: 'V',
+      drawn: 'N',
+      lost: 'D',
+      goalDiff: 'Diff.',
+    },
+    zones: {
+      libertadores: 'Libertadores',
+      libertadores_group_stage: 'Libertadores (phase de groupes)',
+      libertadores_qualifying: 'Libertadores (qualifications)',
+      sudamericana: 'Sudamericana',
+      sudamericana_knockout_playoff: 'Sudamericana (barrages)',
+      champions_league: 'Ligue des champions',
+      champions_league_qualifying: 'Ligue des champions (qualifications)',
+      europa_league: 'Ligue Europa',
+      europa_league_knockout_playoff: 'Ligue Europa (barrages)',
+      conference_league: 'Ligue Conférence',
+      round_of_16: 'Huitièmes de finale',
+      round_of_32: 'Seizièmes de finale',
+      semi_finals: 'Demi-finales',
+      quarter_finals: 'Quarts de finale',
+      knockout_playoff: 'Barrages à élimination',
+      playoff: 'Barrages',
+      promotion: 'Promotion',
+      relegation_playoff: 'Barrage de relégation',
+      relegation: 'Relégation',
+      elimination: 'Élimination',
+      playoffs: 'Séries éliminatoires',
+      liguilla: 'Liguilla',
+      quadrangulars: 'Quadrangulaires',
+      championship_group: 'Groupe du championnat',
+      play_in: 'Tournoi de qualification',
+    },
+    media: {
+      free_tv: 'Télé gratuite',
+      pay_tv: 'Télé payante',
+      streaming_svod: 'Diffusion en continu par abonnement',
+      streaming_free: 'Diffusion en continu gratuite',
+      youtube: 'YouTube',
+      official_app: 'Application officielle',
+      radio: 'Radio',
+    },
+    access: { free: 'Gratuit', subscription: 'Abonnement', ppv: 'Télé à la carte', unknown: '' },
+    watchGroups: {
+      freeTv: 'Télé gratuite',
+      payTv: 'Chaînes payantes',
+      alsoOn: 'Aussi offert sur',
+      included: 'Inclus',
+      addon: 'En option',
+      includedServices: 'Diffusion en continu incluse',
+      addonsAvailable: 'Offert en option',
+      priceFrom: 'à partir de {price}',
+      free: 'gratuit',
+      yourOperator: 'Votre fournisseur',
+      notInYourOperator: 'Ce match n’est pas dans la programmation de votre fournisseur.',
+      toConfirmTitle: 'Chaîne de ce match à confirmer',
+      toConfirmHint:
+        'Détenteurs des droits dans ce pays et où trouver ces chaînes. La chaîne du match est annoncée à l’approche du coup d’envoi.',
+      toConfirmLiveHint: 'Détenteurs des droits dans ce pays et où trouver ces chaînes.',
+      notConfirmedTitle: 'Nous n’avons pas pu confirmer la chaîne de ce match',
+      confirmedPre: 'Sur {channels}',
+      confirmedLive: 'En direct sur {channels}',
+      confirmedPost: 'Diffusé sur {channels}',
+      confirmedSource: 'Source : {publisher}',
+      kind: {
+        pay_tv_operator: 'Câblodistributeur',
+        vmvpd: 'Télé en direct en continu',
+        telco_bundle: 'Forfait télécom avec télé',
+        streaming: 'Diffusion en continu',
+      },
+    },
+    context: {
+      title: 'Contexte du match',
+      scenario: 'Avant le match',
+      recap: 'Après le match',
+      empty: 'Le contexte de ce match est publié à l’approche du coup d’envoi.',
+      aiNote: 'Texte généré par IA à partir des données du match.',
+      race: {
+        title: 'Contexte de la course',
+        scenario: 'Avant la course',
+        recap: 'Après la course',
+        empty: 'Le contexte de cette course est publié à l’approche du départ.',
+        aiNote: 'Texte généré par IA à partir des données de la course.',
+      },
+      fight: {
+        title: 'Contexte du combat',
+        scenario: 'Avant le combat',
+        recap: 'Après le combat',
+        empty: 'Le contexte de ce combat est publié à l’approche de l’événement.',
+        aiNote: 'Texte généré par IA à partir des données du combat.',
+      },
+    },
+    stakes: {
+      title: 'Les enjeux',
+      empty: 'Aucun enjeu décisif dans ce match.',
+      cheer: 'Chant des partisans',
+      derby: 'Derby',
+    },
+    matchStats: {
+      title: 'Statistiques du match',
+      empty: 'Aucune statistique pour ce match.',
+      notStarted: 'Les statistiques apparaissent dès le coup d’envoi.',
+    },
+    videos: {
+      title: 'Vidéos du match',
+      empty: 'Les vidéos de ce match apparaissent ici dès leur sortie.',
+      play: 'Regarder : {title}',
+      close: 'Fermer la vidéo',
+    },
+    h2h: {
+      title: 'Face-à-face',
+      wins: 'Victoires',
+      draws: 'Nuls',
+      since: '{n} matchs depuis {year}',
+      played: '{n} matchs',
+      allTime: 'Au total : {n} matchs',
+      recent: 'Derniers affrontements',
+      empty: 'Ces équipes ne se sont pas encore affrontées.',
+    },
+    countdown: {
+      startsIn: 'Début dans',
+      starting: 'Début imminent',
+      units: { d: 'jours', h: 'h', m: 'min', s: 's' },
+    },
+    schedule: {
+      title: 'Calendrier',
+      next: 'Prochains matchs',
+      recent: 'Derniers résultats',
+      empty: 'Aucun match dans les prochaines semaines.',
+      home: 'Domicile',
+      away: 'Extérieur',
+      result: { W: 'V', D: 'N', L: 'D' },
+    },
+    teamCard: {
+      title: 'Fiche de l’équipe',
+      form: 'Forme récente',
+      next: 'Prochain match',
+      live: 'En direct',
+      competitions: 'Compétitions',
+      noNext: 'Aucun match prévu.',
+    },
+    teamStats: {
+      title: 'Statistiques de l’équipe',
+      summary: 'Bilan de la saison',
+      played: 'Joués',
+      won: 'Victoires',
+      drawn: 'Nuls',
+      lost: 'Défaites',
+      goalsFor: 'Buts pour',
+      goalsAgainst: 'Buts contre',
+      perGame: '{x} par match',
+      form: 'Forme',
+      homeAway: 'Domicile et extérieur',
+      home: 'Domicile',
+      away: 'Extérieur',
+      cleanSheets: 'Blanchissages',
+      failedToScore: 'Sans marquer',
+      goalsByMinute: 'Buts par minute',
+      scored: 'Marqués',
+      conceded: 'Encaissés',
+      minuteRange: "{from}–{to}'",
+      unknownMinute: 'Sans minute',
+      highlights: 'Séries et plus gros écarts',
+      winStreak: 'Victoires de suite',
+      drawStreak: 'Nuls de suite',
+      lossStreak: 'Défaites de suite',
+      biggestWin: 'Plus large victoire',
+      biggestLoss: 'Plus lourde défaite',
+      penalties: 'Tirs de pénalité',
+      penaltiesScored: '{scored} sur {total}',
+      formations: 'Formations les plus utilisées',
+      games: '{n} matchs',
+      cards: 'Cartons par minute',
+      yellow: 'Jaune',
+      red: 'Rouge',
+      updated: 'Mis à jour le {date}',
+      empty: 'Aucune statistique pour cette équipe cette saison.',
+    },
+    extra: {
+      referee: 'Arbitre',
+      halftime: 'Mi-temps {home}–{away}',
+      aggregate: 'Cumul {home}–{away}',
+      venueTime: 'Heure locale : {time}',
+      addToCalendar: 'Ajouter au calendrier',
+      calendarShort: '+ Calendrier',
+      ownGoal: 'csc',
+      penalty: 'pén.',
+      possession: 'Possession',
+      shots: 'Tirs',
+      onTarget: 'Cadrés',
+      formation: 'Formation',
+      goalsFor: 'BP',
+      goalsAgainst: 'BC',
+      form: 'Forme',
+      percentage: '%',
+      leader: 'Meneur',
+      decisive: 'Matchs décisifs',
+      position: 'Position {rank} · {competition}',
+      writtenAt: 'Écrit à {time}',
+      intensity: 'Intensité',
+    },
+    sport: {
+      period: {
+        q: 'Q{n}',
+        s: 'M{n}',
+        h: 'MT{n}',
+        p: 'P{n}',
+        i: '{n}',
+        ot: 'Prol.',
+        so: 'TB',
+        extra: 'Prol.',
+      },
+      total: 'T',
+      units: {
+        points: { for: 'PP', against: 'PC', diff: 'DIFF' },
+        runs: { for: 'PM', against: 'PA', diff: 'DIFF' },
+        sets: { for: 'MG', against: 'MP', diff: 'DIFF' },
+      },
+      otLosses: 'DP',
+      bonusPoints: 'PB',
+      winPct: 'PCT',
+      ratio: '%',
+      rhe: { r: 'P', h: 'C', e: 'E' },
+      gamesBehind: 'PD',
+    },
+    racing: {
+      result: 'Résultat',
+      weekend: 'Fin de semaine du Grand Prix',
+      calendar: 'Calendrier',
+      position: 'Pos.',
+      driver: 'Pilote',
+      team: 'Écurie',
+      time: 'Temps',
+      grid: 'Grille',
+      laps: 'Tours',
+      pits: 'Arrêts',
+      fastestLap: 'Meilleur tour',
+      points: 'Pts',
+      wins: 'Victoires',
+      podiums: 'Podiums',
+      poles: 'Positions de tête',
+      races: 'Courses',
+      titles: 'Titres',
+      drivers: 'Pilotes',
+      constructors: 'Constructeurs',
+      empty: 'Les résultats apparaissent à la fin de la séance.',
+      emptyCalendar: 'Aucune course cette saison.',
+      winner: 'Gagné par {name}',
+      championship: 'Position {n} au championnat',
+      season: 'Saison {year}',
+      career: 'Carrière',
+      bestFinish: 'Meilleur résultat',
+      next: 'Prochaine',
+    },
+    fights: {
+      card: 'Carte des combats',
+      mainEvent: 'Combat principal',
+      segments: {
+        main_card: 'Carte principale',
+        prelims: 'Préliminaires',
+        early_prelims: 'Premiers préliminaires',
+      },
+      roundTime: 'R{round} · {time}',
+      scorecards: 'Juges : {cards}',
+      record: 'Fiche',
+      lastFights: 'Derniers combats',
+      upcoming: 'Événements à venir',
+      empty: 'La carte n’a pas encore été annoncée.',
+      emptyCalendar: 'Aucun événement prévu.',
+      recordValue: '{w}-{l}-{d}',
+      win: 'V',
+      loss: 'D',
+      draw: 'N',
+      versus: 'c. {name}',
+    },
+    timeline: {
+      title: 'Jeu par jeu',
+      kinds: {
+        goal: 'But',
+        own_goal: 'But contre son camp',
+        penalty_goal: 'But sur tir de pénalité',
+        penalty_missed: 'Tir de pénalité raté',
+        yellow_card: 'Carton jaune',
+        second_yellow: 'Deuxième jaune',
+        red_card: 'Carton rouge',
+        substitution: 'Remplacement',
+        var: 'VAR',
+        shootout_scored: 'Tir au but réussi',
+        shootout_missed: 'Tir au but raté',
+        other: 'Incident',
+      },
+      markers: {
+        kickoff: 'Coup d’envoi',
+        halftime: 'Mi-temps',
+        second_half: 'Deuxième demie',
+        end_of_regulation: 'Fin du temps réglementaire',
+        extra_time: 'Prolongation',
+        penalty_shootout: 'Tirs au but',
+        full_time: 'Fin du match',
+      },
+      var: {
+        'goal cancelled': 'But refusé',
+        'goal confirmed': 'But confirmé',
+        'goal disallowed': 'But refusé',
+        'goal disallowed - offside': 'But refusé pour hors-jeu',
+        'goal disallowed - foul': 'But refusé pour une faute',
+        'penalty confirmed': 'Tir de pénalité confirmé',
+        'penalty cancelled': 'Tir de pénalité annulé',
+        'penalty awarded': 'Tir de pénalité accordé',
+        'card upgrade': 'Carton changé en rouge',
+        'card reviewed': 'Carton révisé',
+        'red card cancelled': 'Carton rouge annulé',
+        'goal disallowed - handball': 'But refusé pour une main',
+        'goal disallowed - video review': 'But refusé après visionnement',
+        'goal under review - offside': 'But en révision pour hors-jeu',
+        'card upgrade confirmed': 'Carton rouge confirmé après révision',
+        'card upgrade cancelled': 'Carton maintenu après révision',
+        'red card confirmed': 'Carton rouge confirmé',
+        'original decision changed': 'Décision initiale changée',
+      },
+      varReview: 'Révision',
+      disallowed: 'Refusé',
+      assist: 'Passe : {name}',
+      playerIn: 'Entre',
+      playerOut: 'Sort',
+      empty: 'Aucun incident enregistré pour ce match.',
+      notStarted: 'Les incidents apparaissent ici dès le début du match.',
+    },
+    equestrian: {
+      results: 'Résultats',
+      ranking: 'Classement',
+      calendar: 'Calendrier des compétitions',
+      rider: 'Cavalier',
+      horse: 'Cheval',
+      combination: 'Couple',
+      faults: 'Fautes',
+      time: 'Temps',
+      prize: 'Bourse',
+      points: 'Pts',
+      starts: 'Départs',
+      wins: 'Victoires',
+      podiums: 'Podiums',
+      horses: 'Chevaux',
+      riders: 'Cavaliers',
+      recent: 'Derniers résultats',
+      pedigree: 'Origines',
+      sire: 'Père',
+      dam: 'Mère',
+      damSire: 'Père de mère',
+      age: '{age} ans',
+      gender: { mare: 'Jument', stallion: 'Étalon', gelding: 'Hongre', male: 'Mâle' },
+      grandPrix: 'GP',
+      empty: 'Aucun résultat pour cette compétition.',
+      emptyCalendar: 'Aucune compétition pendant cette période.',
+      emptyRanking: 'Classement non disponible.',
+    },
+    prediction: {
+      title: 'Pronostic du match',
+      home: 'Victoire à domicile',
+      draw: 'Match nul',
+      away: 'Victoire à l’extérieur',
+      wins: 'Victoire de {team}',
+      winsOrDraws: '{team} gagne ou fait match nul',
+      open: 'Pas de favori clair',
+      over: 'Plus de {line} buts',
+      under: 'Moins de {line} buts',
+      teamOver: '{team} : plus de {line} buts',
+      teamUnder: '{team} : moins de {line} buts',
+      goals: 'Buts',
+      comparisonTitle: 'Comparaison',
+      comparison: {
+        form: 'Forme',
+        attack: 'Attaque',
+        defense: 'Défense',
+        poisson: 'Probabilité (Poisson)',
+        h2h: 'Face-à-face',
+        goals: 'Buts',
+        total: 'Global',
+      },
+      probabilities: 'Chances de chaque résultat',
+      note: 'Pronostic statistique basé sur le bilan des deux équipes.',
+      empty: 'Pronostic pas encore disponible pour ce match.',
+      updatedAt: 'Mis à jour',
+    },
+    odds: {
+      title: 'Cotes du match',
+      markets: {
+        match_winner: 'Résultat final',
+        double_chance: 'Double chance',
+        goals_over_under: 'Total de buts',
+        both_teams_score: 'Les deux équipes marquent',
+      },
+      home: 'Domicile',
+      draw: 'Nul',
+      away: 'Extérieur',
+      homeDraw: 'Domicile ou nul',
+      homeAway: 'Domicile ou extérieur',
+      drawAway: 'Nul ou extérieur',
+      over: 'Plus de {line}',
+      under: 'Moins de {line}',
+      yes: 'Oui',
+      no: 'Non',
+      best: 'Meilleure {odd}',
+      bookmakers: { one: 'Moyenne de {n} preneur de paris', other: 'Moyenne de {n} preneurs de paris' },
+      bookmakersShort: { one: '{n} preneur de paris', other: '{n} preneurs de paris' },
+      notice: '18+ · Jouez de façon responsable.',
+      empty: 'Cotes pas encore disponibles pour ce match.',
+      updatedAt: 'Mis à jour',
+    },
+    leaders: {
+      goals: 'Meilleurs buteurs',
+      assists: 'Passes décisives',
+      cards: 'Cartons',
+      goalsCol: 'Buts',
+      assistsCol: 'Passes',
+      player: 'Joueur',
+      team: 'Équipe',
+      appearances: 'PJ',
+      appearancesLong: 'Matchs',
+      yellow: 'Cartons jaunes',
+      red: 'Cartons rouges',
+      empty: 'Les statistiques des joueurs de cette compétition ne sont pas encore disponibles.',
+      updatedAt: 'Mis à jour',
+    },
+    olympics: {
+      medals: 'Tableau des médailles',
+      today: '{country} aujourd’hui',
+      schedule: 'Horaire',
+      athletes: 'Athlètes · {country}',
+      history: 'Historique des médailles',
+      edition: 'Jeux',
+      country: 'Pays',
+      gold: 'Or',
+      silver: 'Argent',
+      bronze: 'Bronze',
+      total: 'Total',
+      medalEvent: 'Épreuve à médaille',
+      medalsToday: 'Médailles aujourd’hui',
+      noUnits: 'Aucune épreuve pour {country} ce jour-là.',
+      emptySchedule: 'Aucune épreuve ce jour-là.',
+      noAthletes: 'Aucun athlète trouvé.',
+      withheld: 'Tableau des médailles en révision : cette édition n’est pas encore complète.',
+      totals: 'Total de {n} Jeux',
+    },
+    sidelined: {
+      title: 'Absences',
+      out: 'Absent',
+      doubtful: 'Incertain',
+      category: { injury: 'Blessure', suspension: 'Suspension', illness: 'Maladie', other: 'Autre raison' },
+      until: 'Retour prévu : {date}',
+      noReturn: 'Sans date de retour',
+      since: 'Depuis le {date}',
+      empty: 'Aucune absence signalée.',
+      unknown: 'La liste des absences n’est pas encore publiée.',
+      pick: 'Choisissez un match ou une équipe.',
+    },
+    squad: {
+      title: 'Effectif',
+      positions: {
+        Goalkeeper: 'Gardiens',
+        Defender: 'Défenseurs',
+        Midfielder: 'Milieux',
+        Attacker: 'Attaquants',
+      },
+      others: 'Autres',
+      coaches: 'Entraîneurs',
+      age: '{age} ans',
+      players: '{n} joueurs',
+      season: 'Saison {year}',
+      number: 'Numéro {number}',
+      empty: 'Effectif non disponible.',
+    },
+    player: {
+      season: 'Saison {year}',
+      appearances: 'PJ',
+      goals: 'Buts',
+      assists: 'Passes',
+      minutes: 'Minutes',
+      yellow: 'Cartons jaunes',
+      red: 'Cartons rouges',
+      rating: 'Note',
+      clubs: 'Clubs',
+      seasons: 'Par saison',
+      trophies: 'Trophées',
+      transfers: 'Transferts',
+      current: 'Actuel',
+      coach: 'Entraîneur-chef',
+      age: '{age} ans',
+      apps: { one: '{n} match', other: '{n} matchs' },
+      goalsCount: { one: '{n} but', other: '{n} buts' },
+      more: 'et {count} de plus',
+      empty: 'Aucun match cette saison.',
+      positions: {
+        Goalkeeper: 'Gardien',
+        Defender: 'Défenseur',
+        Midfielder: 'Milieu',
+        Attacker: 'Attaquant',
+      },
+      places: {
+        Winner: 'Vainqueur',
+        '2nd Place': 'Finaliste',
+        '3rd Place': 'Troisième place',
+        '4th Place': 'Quatrième place',
+      },
+      transferTypes: {
+        Loan: 'Prêt',
+        Free: 'Transfert libre',
+        'Back from Loan': 'Retour de prêt',
+        Transfer: 'Transfert',
+      },
+    },
+    transfers: {
+      title: 'Marché des transferts',
+      titleOf: 'Transferts · {name}',
+      arrivals: 'Arrivées',
+      departures: 'Départs',
+      in: 'Arrivée',
+      out: 'Départ',
+      from: 'de {club}',
+      to: 'vers {club}',
+      kind: {
+        loan: 'Prêt',
+        loan_return: 'Retour de prêt',
+        free: 'Libre',
+        fee: 'Avec indemnité',
+        transfer: 'Définitif',
+      },
+      empty: 'Aucun transfert pendant cette période.',
+      pick: 'Choisissez une équipe ou une compétition.',
+    },
+    bracket: {
+      title: 'Tableau',
+      empty: 'Aucune phase à élimination cette saison (pour l’instant).',
+      rounds: 'Tours',
+      aggregate: 'Cumul',
+      firstLeg: 'Aller',
+      secondLeg: 'Retour',
+      game: 'Match {n}',
+      series: 'Série',
+      penaltiesShort: 't.a.b.',
+      tbd: 'À déterminer',
+      advanced: 'qualifié',
+    },
+    channelGuide: {
+      today: 'Aujourd’hui sur vos chaînes',
+      tomorrow: 'Demain sur vos chaînes',
+      day: '{date} sur vos chaînes',
+      empty: 'Aucun match sur vos chaînes ce jour-là.',
+      noList: 'Le guide apparaît dès que la liste des chaînes est confirmée.',
+      channels: 'Chaînes',
+    },
+    shop: {
+      title: 'Produits officiels',
+      productsOf: 'Produits {name}',
+      buy: 'Acheter',
+      priceAt: 'prix en date du {when}',
+      disclosure:
+        'Liens partenaires : nous pouvons recevoir une commission sur les achats. Le prix et les stocks sont fixés par le magasin.',
+      empty: 'Aucun produit officiel offert pour le moment.',
+      inStore: 'Chez {store}',
+    },
+    derbies: {
+      title: 'Derbys de la semaine',
+      titleDays: 'Derbys des {n} prochains jours',
+      empty: 'Aucun derby dans les {n} prochains jours.',
+      intensity: 'Rivalité {n} sur 5',
+      draws: '{n} nuls',
+      scopes: {
+        city: 'Ville',
+        state: 'Régional',
+        national: 'National',
+        continental: 'Continental',
+        international: 'International',
+      },
+    },
+    campaigns: {
+      title: 'Campagnes et prix',
+      tabCampaigns: 'Campagnes',
+      tabPrizes: 'Mes prix',
+      empty: 'Aucune campagne ouverte pour le moment.',
+      status: { published: 'Ouverte', closed: 'Fermée' },
+      window: 'Du {from} au {to}',
+      from: 'À partir du {from}',
+      year: 'Classement {year}',
+      month: 'Classement de {month}',
+      rank: 'Position {n}',
+      rankRange: 'Positions {from} à {to}',
+      level: 'En atteignant le niveau {n}',
+      step: '{step} dans {name}',
+      kinds: {
+        physical: 'Produit',
+        coupon: 'Coupon',
+        ticket: 'Billet',
+        experience: 'Expérience',
+        badge: 'Insigne',
+      },
+      quantity: { one: '{n} unité', other: '{n} unités' },
+      value: 'Valeur de référence {value}',
+      regulation: 'Règlement officiel',
+      hideRegulation: 'Fermer le règlement',
+      prizesEmpty: 'Vous n’avez pas encore gagné de prix. Faites des prédictions et montez au classement.',
+      prizeStatus: { awarded: 'Gagné', pending_client: 'Chez l’organisateur', delivered: 'Remis' },
+      position: 'Position {n}',
+      code: 'Code',
+      pendingNote: 'L’organisateur communiquera avec le titulaire du compte pour la remise.',
+      adultsOnly:
+        'Les prix sont réservés aux adultes (18 ans et plus). Vous gagnez quand même des réussites et des cartes.',
+      note: 'La participation est gratuite : aucun achat ni tirage. L’organisateur remet le prix.',
+    },
+    album: {
+      title: 'Album de cartes',
+      count: '{n} cartes sur {total}',
+      familyCount: '{n} sur {total}',
+      empty: 'Aucune carte à afficher ici pour l’instant.',
+      filterLabel: 'Afficher',
+      filters: { all: 'Toutes', owned: 'Obtenues', missing: 'Manquantes' },
+      missing: 'Manquante',
+      copies: 'x{n}',
+      earnedOn: 'Obtenue le {date}',
+      howTo: '{step} de {name} : {threshold}',
+      close: 'Fermer',
+      cardLabel: '{name}, {step}',
+      rarities: {
+        common: 'Commune',
+        special: 'Spéciale',
+        rare: 'Rare',
+        historic: 'Historique',
+        legendary: 'Légendaire',
+      },
+      note: 'Chaque carte vient d’un palier de réussite : pas de tirage, pas d’achat et pas d’échange.',
+    },
+    achievements: {
+      title: 'Mes réussites',
+      tabShelf: 'Réussites',
+      tabRanking: 'Classement',
+      empty:
+        'Aucune réussite pour l’instant. Suivez les matchs et faites des prédictions pour obtenir la première.',
+      lifetime: 'Toutes les saisons',
+      season: 'Saison {season}',
+      seasonLabel: 'Période',
+      locked: 'Verrouillée',
+      complete: 'Complétée',
+      progress: '{count} sur {next}',
+      rarity: '{pct} des partisans l’ont',
+      earned: '{n} sur {total} obtenues',
+      steps: {
+        bronze: 'Bronze',
+        silver: 'Argent',
+        gold: 'Or',
+        platinum: 'Platine',
+        legendary: 'Légendaire',
+      },
+      families: {
+        loyalty: 'Fidélité',
+        predictions: 'Prédictions',
+        results: 'Résultats',
+        moments: 'Moments',
+        explorer: 'Explorateur',
+        rhythm: 'Rythme',
+        knowledge: 'Connaissances',
+        community: 'Communauté',
+        collector: 'Collectionneur',
+        consumption: 'Contenu',
+      },
+      otherFamily: 'Autre',
+      close: 'Fermer',
+      stepLine: '{step} : {threshold}',
+      unique: 'Réussite unique',
+      earners: 'Qui l’a',
+      earnersTotal: '{n} partisans l’ont',
+      earnersNone: 'Personne ne l’a encore. Soyez le premier!',
+      share: 'Partager',
+      shareCaption: 'Réussite du programme des partisans',
+      reached: 'Vous avez atteint {step} dans {name}!',
+      rankingMonth: 'Mois',
+      rankingYear: 'Année',
+      points: '{n} pts',
+      you: 'Vous',
+      yourPosition: 'Vous êtes en position {position}',
+      noPosition: 'Vous n’avez pas encore de points pendant cette période.',
+      rankingEmpty: 'Personne n’a encore marqué de points pendant cette période.',
+      anonymous: 'Partisan',
+    },
+    communityFeed: {
+      title: 'Communauté',
+      notFound: 'Cette page n’a pas encore de Communauté.',
+      members: '{n} membres',
+      joinHint: 'Joignez-vous à la Communauté pour voir le fil et participer.',
+      join: 'Se joindre',
+      request: 'Demander à se joindre',
+      requested: 'Demande envoyée. L’équipe de la Communauté vous répondra.',
+      inviteOnly: 'Cette Communauté est sur invitation seulement.',
+      removed: 'Vous avez été retiré de cette Communauté. Vous ne pouvez revenir qu’avec une invitation.',
+      termsTitle: 'Conditions de la Communauté',
+      acceptAndJoin: 'J’ai lu et j’accepte. Se joindre',
+      accept: 'J’ai lu et j’accepte',
+      readTerms: 'Lire les conditions',
+      termsRequired: 'Les conditions ont changé. Acceptez la nouvelle version pour écrire.',
+      sanctioned: 'Vous ne pouvez pas écrire pour le moment. Consultez vos sanctions dans votre profil.',
+      slowDown: 'Attendez un instant avant de publier de nouveau.',
+      placeholder: 'Écrire à la Communauté',
+      publish: 'Publier',
+      feed: 'Fil de la Communauté',
+      empty: 'Rien dans le fil pour l’instant. Lancez la conversation!',
+      more: 'Afficher plus',
+      pinned: 'Épinglé',
+      onlyYou: 'Vous seul pouvez voir ceci',
+      team: 'Équipe',
+      unknownAuthor: 'Partisan',
+      likeLabel: 'J’aime, {n} mentions J’aime',
+      comments: '{n} commentaires',
+      commentPlaceholder: 'Écrire un commentaire',
+      comment: 'Commenter',
+      report: 'Signaler',
+      reportLabel: 'Signaler {name}',
+      reportReason: 'Raison',
+      reportSend: 'Envoyer le signalement',
+      reportSent: 'Signalement envoyé. La modération va l’examiner.',
+      reportError: 'Impossible d’envoyer le signalement. Réessayez.',
+      hide: 'Masquer',
+      hidden: 'Masqué. La modération peut voir ce qui a été fait.',
+      mute: 'Mettre en sourdine',
+      muteFor: 'Sourdine pendant',
+      minutes: '{n} min',
+      muted: 'En sourdine pendant {n} min dans cette Communauté.',
+      error: 'Ça n’a pas fonctionné. Réessayez.',
+    },
+    liveChat: {
+      title: 'Clavardage du match',
+      log: 'Messages du clavardage',
+      empty: 'Personne n’a encore écrit. Lancez la conversation!',
+      placeholder: 'Écrire un message',
+      send: 'Envoyer',
+      hide: 'Masquer le clavardage',
+      show: 'Afficher le clavardage',
+      hidden: 'Clavardage masqué.',
+      pinned: 'Épinglé',
+      sponsoredBy: 'Présenté par',
+      sponsorMessage: 'Message du commanditaire',
+      host: 'Animateur',
+      onlyYou: 'Vous seul pouvez voir ce message',
+      report: 'Signaler',
+      reportLabel: 'Signaler le message de {name}',
+      reportReason: 'Raison',
+      reportSend: 'Envoyer le signalement',
+      reportCancel: 'Annuler',
+      reportSent: 'Signalement envoyé. Les modérateurs vont l’examiner.',
+      reportError: 'Impossible d’envoyer le signalement. Réessayez.',
+      reportReasons: {
+        hate: 'Haine ou discrimination',
+        harassment: 'Harcèlement',
+        threat: 'Menace',
+        sexual: 'Contenu sexuel',
+        spam: 'Pourriel',
+        betting: 'Paris',
+        personal_data: 'Données personnelles',
+        other: 'Autre raison',
+      },
+      unknownAuthor: 'Partisan',
+      reconnecting: 'Reconnexion…',
+      crowd: 'Beaucoup de monde parle : sélection de messages affichée.',
+      tvJoin: 'Participez sur votre téléphone',
+      cancelled: 'Refusé',
+      states: {
+        scheduled: 'Le salon ouvre à l’approche du coup d’envoi.',
+        open: '',
+        frozen: 'Les modérateurs ont gelé le salon. Vous pouvez continuer à lire.',
+        read_only_peak: 'Le salon est plein et est passé en lecture seule.',
+        closed: 'Le salon est fermé. Les messages restent consultables.',
+      },
+      sendError: 'Impossible d’envoyer pour le moment. Réessayez.',
+      slowMode: 'Attendez {s} s avant d’envoyer un autre message.',
+      reactionsLabel: 'Réagir au match',
+      reactions: {
+        fire: 'Feu',
+        clap: 'Applaudissements',
+        shock: 'Stupeur',
+        laugh: 'Rire',
+        angry: 'Colère',
+        ball: 'Ballon',
+      },
+      reactionCount: '{reaction}, {n}',
+      unavailable:
+        'Le clavardage n’est pas disponible pour le moment. Les messages ne se mettent plus à jour.',
+      siteKey:
+        'Pour participer au clavardage, le site doit utiliser la clé publique du site (pas une clé de widget).',
+      poll: {
+        label: 'Sondage',
+        manOfMatch: 'Qui a été le joueur du match?',
+        closed: 'Vote fermé',
+        votes: '{n} votes',
+        oneVote: '1 vote',
+        yourVote: 'votre vote',
+        voteFor: 'Voter pour {option}',
+        result: '{option} : {share}',
+        error: 'Impossible de voter pour le moment. Réessayez.',
+        alreadyVoted: 'Vous avez déjà voté dans ce sondage.',
+        closedNow: 'Le vote de ce sondage est déjà fermé.',
+        notAllowed: 'Vous ne pouvez pas voter dans ce sondage pour le moment.',
+        voted: 'Vote compté.',
+      },
+    },
+  },
 };
 
 export function textsFor(locale: WidgetLocale): WidgetTexts {
@@ -5531,11 +6648,13 @@ export function apiLocale(locale: WidgetLocale, market?: string | undefined): st
     const m = market?.toUpperCase() ?? '';
     return SPANISH_MARKETS.includes(m) ? `es-${m}` : 'es-AR';
   }
-  return locale === 'en' ? 'en' : 'pt-BR';
+  // a API ainda não tem o francês: os dados vêm em inglês (#1113)
+  return locale === 'en' || locale === 'fr' ? 'en' : 'pt-BR';
 }
 
 /** Locale do `Intl` (datas e horas). */
 export function intlLocale(locale: WidgetLocale, market?: string | undefined): string {
+  if (locale === 'fr') return 'fr-CA';
   return locale === 'es' ? apiLocale(locale, market) : locale;
 }
 
@@ -5547,6 +6666,56 @@ export function localTimeZone(): string | undefined {
     return undefined;
   }
 }
+
+/** Formatadores de data, hora e número no idioma do widget (o web e o React Native usam os mesmos). */
+export function createFormatters(
+  locale: WidgetLocale,
+  market?: string | undefined,
+  timeZone?: string | undefined,
+) {
+  const intl = intlLocale(locale, market);
+  const tz = timeZone ?? localTimeZone();
+  const time = new Intl.DateTimeFormat(intl, { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  const dateTime = new Intl.DateTimeFormat(intl, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: tz,
+  });
+  const date = new Intl.DateTimeFormat(intl, {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    timeZone: tz,
+  });
+  const dayMonth = new Intl.DateTimeFormat(intl, {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: tz,
+  });
+  const safe = (f: Intl.DateTimeFormat) => (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : f.format(d);
+  };
+  const integer = new Intl.NumberFormat(intl, { maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return {
+    intl,
+    time: safe(time),
+    dateTime: safe(dateTime),
+    date: safe(date),
+    dayMonth: safe(dayMonth),
+    /** Inteiro com o separador de milhar do idioma (1.872 / 1,872). */
+    integer: (n: number) => integer.format(n),
+    /** Uma casa decimal com a vírgula ou o ponto do idioma (7,2 / 7.2). */
+    decimal: (n: number) => decimal.format(n),
+  };
+}
+
+export type WidgetFormatters = ReturnType<typeof createFormatters>;
 
 /** Dia civil (AAAA-MM-DD) num fuso. */
 export function isoDate(date: Date, timeZone?: string | undefined): string {
@@ -5582,6 +6751,253 @@ export function sidesOf(event: Pick<GsEvent, 'participants'>): {
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   return { home, away };
+}
+
+/** Lances que o placar mostra como gol (o gol anulado pelo VAR fica de fora pelo `disallowed`). */
+export const MATCH_GOAL_KINDS: ReadonlySet<string> = new Set(['goal', 'own_goal', 'penalty_goal']);
+/** Lances que o placar mostra como cartão vermelho. */
+export const MATCH_RED_KINDS: ReadonlySet<string> = new Set(['red_card', 'second_yellow']);
+const MATCH_STAT_CODES = ['possession_pct', 'shots_total', 'shots_on_goal'] as const;
+
+/** Lado do lance: no gol, o time que somou (gol contra conta para o adversário). */
+export function incidentSide(i: GsTimelineIncident, homeId: string | undefined): 'home' | 'away' {
+  const team = MATCH_GOAL_KINDS.has(i.kind) ? (i.scoring_team ?? i.team) : i.team;
+  if (team?.side === 'home' || team?.side === 'away') return team.side;
+  return team?.id && team.id === homeId ? 'home' : 'away';
+}
+
+/** Posse, finalizações e no alvo do placar, já com o rótulo e o "%" da posse. */
+export function matchStatLines(
+  data: GsEventStats | null,
+  homeId: string | undefined,
+  awayId: string | undefined,
+  texts: { possession: string; shots: string; onTarget: string },
+): { label: string; home: string; away: string }[] {
+  if (!data?.available || data.teams.length < 2) return [];
+  const teamOf = (id: string | undefined, side: string) =>
+    data.teams.find((t) => (id && t.team.id === id) || t.team.side === side);
+  const h = teamOf(homeId, 'home');
+  const a = teamOf(awayId, 'away');
+  if (!h || !a) return [];
+  const value = (t: (typeof data.teams)[number], code: string) => {
+    const v = t.statistics.find((s) => s.code === code)?.value;
+    return v === null || v === undefined ? null : String(v);
+  };
+  const labels: Record<(typeof MATCH_STAT_CODES)[number], string> = {
+    possession_pct: texts.possession,
+    shots_total: texts.shots,
+    shots_on_goal: texts.onTarget,
+  };
+  return MATCH_STAT_CODES.flatMap((code) => {
+    const home = value(h, code);
+    const away = value(a, code);
+    if (home === null && away === null) return [];
+    const pct = (v: string | null) =>
+      v === null ? '–' : code === 'possession_pct' && !v.endsWith('%') ? `${v}%` : v;
+    return [{ label: labels[code], home: pct(home), away: pct(away) }];
+  });
+}
+
+// ─── lista de jogos (o mesmo recorte no web e no React Native) ──────────────────────────────────
+
+/** Dia civil AAAA-MM-DD somado de `n` dias pelo calendário (sem passar por instantes: horário de verão). */
+export function addIsoDays(isoDay: string, n: number): string {
+  const [y, m, d] = isoDay.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Recorte da lista de jogos: as opções salvas e os filtros da página. */
+export interface LiveListQueryInput {
+  competitionId?: string | undefined;
+  teamId?: string | undefined;
+  sport?: string | undefined;
+  /** Dia AAAA-MM-DD; `live` = só os jogos ao vivo agora. Tem precedência sobre `day`. */
+  date?: string | undefined;
+  liveOnly?: boolean | undefined;
+  mode?: LiveListMode | undefined;
+  day?: LiveListDay | undefined;
+  order?: LiveListOrder | undefined;
+  minRelevance?: number | undefined;
+  country?: string | undefined;
+  market?: string | undefined;
+  limit?: number | undefined;
+  autoRefresh?: boolean | undefined;
+  /** `broadcasts`: onde assistir em cada jogo (#676). */
+  include?: string | undefined;
+}
+
+const LIVE_LIST_LIVE_MS = 30_000;
+const LIVE_LIST_DAY_MS = 120_000;
+const LIVE_LIST_IN_PLAY = 'starting,live,break';
+const LIVE_LIST_STATUS_BY_MODE: Partial<Record<LiveListMode, string>> = {
+  upcoming: 'scheduled,starting',
+  finished: 'finished',
+};
+
+const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
+
+/**
+ * Rota, parâmetros, título e regra de atualização da lista de jogos, a partir das opções e do dia de hoje no fuso
+ * do widget. Ao vivo com time: a rota /live corta antes de filtrar por time, então o recorte vai para /v1/events
+ * (jogos em andamento de ontem para hoje, para pegar quem virou a meia-noite).
+ */
+export function liveListRequest(input: LiveListQueryInput, today: string, texts: WidgetTexts) {
+  const mode: LiveListMode =
+    input.date === 'live' || input.liveOnly === true ? 'live' : (input.mode ?? 'all');
+  const liveOnly = mode === 'live';
+  const dayOpt = input.day ?? 'today';
+  const shift = dayOpt === 'tomorrow' ? 1 : dayOpt === 'yesterday' ? -1 : 0;
+  const day = liveOnly
+    ? undefined
+    : input.date && input.date !== 'live'
+      ? input.date
+      : addIsoDays(today, shift);
+  const liveByTeam = liveOnly && Boolean(input.teamId);
+  const max = Math.min(
+    Math.max(
+      Math.trunc(input.limit ?? LIVE_LIST_LIMIT.default) || LIVE_LIST_LIMIT.default,
+      LIVE_LIST_LIMIT.min,
+    ),
+    LIVE_LIST_LIMIT.max,
+  );
+  const byRelevance = input.order === 'relevance';
+  const { competitionId: competition, teamId: team, sport, country, market, include } = input;
+  const path = liveOnly && !liveByTeam ? '/v1/events/live' : '/v1/events';
+  const params: Record<string, string | number | undefined> = liveByTeam
+    ? {
+        competition,
+        team,
+        sport,
+        country,
+        market,
+        from: addIsoDays(today, -1),
+        to: today,
+        status: LIVE_LIST_IN_PLAY,
+        limit: LIVE_LIST_LIMIT.max,
+        include,
+      }
+    : liveOnly
+      ? { competition, sport, country, market, include }
+      : {
+          competition,
+          team,
+          sport,
+          country,
+          market,
+          date: day,
+          status: LIVE_LIST_STATUS_BY_MODE[mode],
+          order: byRelevance ? 'relevance' : undefined,
+          relevance_min: input.minRelevance || undefined,
+          limit: max,
+          include,
+        };
+  const autoRefresh = input.autoRefresh ?? true;
+  const refreshMs = (list: GsEventList): number | null =>
+    !autoRefresh
+      ? null
+      : list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
+        ? LIVE_LIST_LIVE_MS
+        : liveOnly || day === today
+          ? LIVE_LIST_DAY_MS
+          : null;
+  // rótulo de dia vizinho só quando é exatamente ontem ou amanhã; outra data tem título neutro
+  const title = liveListTitle(
+    texts,
+    mode,
+    day === undefined || day === today
+      ? 'today'
+      : day === addIsoDays(today, 1)
+        ? 'tomorrow'
+        : day === addIsoDays(today, -1)
+          ? 'yesterday'
+          : 'other',
+  );
+  return { mode, liveOnly, day, max, byRelevance, path, params, refreshMs, title };
+}
+
+export function liveListTitle(texts: WidgetTexts, mode: LiveListMode, day: LiveListDay | 'other'): string {
+  if (mode === 'live') return texts.liveNow;
+  if (day === 'other') return mode === 'finished' ? texts.results : texts.games;
+  if (mode === 'finished') return day === 'yesterday' ? texts.yesterdayResults : texts.todayResults;
+  if (day === 'tomorrow') return texts.tomorrowGames;
+  if (day === 'yesterday') return texts.yesterdayGames;
+  return mode === 'upcoming' ? texts.upcomingGames : texts.todayGames;
+}
+
+/** Um grupo da lista: um campeonato (ou a lista toda), com a rodada comum a todos os jogos. */
+export interface LiveListGroup {
+  key: string;
+  name: string;
+  logo: string | null;
+  events: GsEvent[];
+  /** A rodada igual para o grupo todo, que sobe para o cabeçalho em vez de repetir em cada linha. */
+  sharedRound: string | null;
+}
+
+/**
+ * Os jogos que entram, já cortados e agrupados. A rota ao vivo não filtra por relevância: o recorte é feito aqui.
+ * Com um campeonato só, o nome e o logo ficam no cabeçalho, mesmo sem agrupar.
+ */
+export function liveListGroups(
+  list: GsEvent[],
+  opts: {
+    liveOnly: boolean;
+    byRelevance: boolean;
+    minRelevance?: number | undefined;
+    max: number;
+    single: boolean;
+    groupByCompetition: boolean;
+  },
+): { events: GsEvent[]; groups: LiveListGroup[] } {
+  let events = list;
+  if (opts.liveOnly) {
+    const min = opts.minRelevance;
+    if (min) events = events.filter((e) => relevanceOf(e) >= min);
+    if (opts.byRelevance) events = [...events].sort((a, b) => relevanceOf(b) - relevanceOf(a));
+  }
+  events = events.slice(0, opts.max);
+  const groups: Omit<LiveListGroup, 'sharedRound'>[] = [];
+  if (opts.groupByCompetition) {
+    const byKey = new Map<string, Omit<LiveListGroup, 'sharedRound'>>();
+    for (const event of events) {
+      const key = opts.single ? 'all' : (event.competition?.id ?? 'other');
+      let group = byKey.get(key);
+      if (!group) {
+        group = {
+          key,
+          name: event.competition?.name ?? '',
+          logo: event.competition?.logo ?? null,
+          events: [],
+        };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      group.events.push(event);
+    }
+  } else {
+    const competition = opts.single ? events[0]?.competition : null;
+    groups.push({ key: 'all', name: competition?.name ?? '', logo: competition?.logo ?? null, events });
+  }
+  return {
+    events,
+    groups: groups.map((g) => {
+      const rounds = new Set(g.events.map((e) => e.stage?.name ?? ''));
+      return { ...g, sharedRound: rounds.size === 1 ? [...rounds][0] || null : null };
+    }),
+  };
+}
+
+/** O que está em jogo para cada lado: a tag mais forte do torcedor ou, sem ela, o stake saliente. */
+export function stakeTags(event: GsEvent, lang: string | undefined): { key: string; text: string }[] {
+  const out: { key: string; text: string }[] = [];
+  const stakes = event.stakes ?? [];
+  for (const p of event.participants) {
+    const tag = [...(p.fan_tags ?? [])].sort((a, b) => a.priority - b.priority)[0];
+    const stake = stakes.find((s) => s.salient && s.phase === 'pre_match' && s.team_id === p.id);
+    const text = tag ? localized(tag.text, lang) : stake ? localized(stake.text, lang) : '';
+    if (text) out.push({ key: p.id, text: `${p.short_name || p.name}: ${text}` });
+  }
+  return out;
 }
 
 /** Palavras do contexto de IA: título, as duas abas, o vazio e a nota de IA. */
@@ -5734,6 +7150,194 @@ export function gamesBehind(
   if (!leader) return '–';
   const gb = (leader.won - row.won + (row.lost - leader.lost)) / 2;
   return gb <= 0 ? '–' : gb % 1 ? gb.toFixed(1) : String(gb);
+}
+
+// ─── tabela de classificação (o mesmo recorte no web e no React Native) ─────────────────────────
+
+/** A tabela muda pouco: atualiza a cada 10 minutos. */
+export const STANDINGS_REFRESH_MS = 10 * 60_000;
+
+/** Colunas ligadas da tabela (as opcionais e as que dependem do esporte). */
+export interface StandingsColumns {
+  points: boolean;
+  /** Beisebol: jogos atrás do líder. */
+  gamesBehind: boolean;
+  drawn: boolean;
+  otLosses: boolean;
+  goalsFor: boolean;
+  goalsAgainst: boolean;
+  goalDiff: boolean;
+  /** Rúgbi: pontos bônus. */
+  bonus: boolean;
+  form: boolean;
+  percentage: boolean;
+}
+
+/** Opções da tabela que decidem grupos, colunas e legenda (os mesmos nomes das props do `StandingsTable`). */
+export interface StandingsViewOptions {
+  limit?: number | undefined;
+  showLegend?: boolean | undefined;
+  zoneColors?: StandingsZoneColors | undefined;
+  table?: 'all' | 'phase' | 'annual' | 'relegation_average' | undefined;
+  showGoalsFor?: boolean | undefined;
+  showGoalsAgainst?: boolean | undefined;
+  showGoalDiff?: boolean | undefined;
+  showForm?: boolean | undefined;
+  showPercentage?: boolean | undefined;
+}
+
+/**
+ * Grupos, colunas, rótulos e legenda da tabela. A tabela escolhida; sem nenhuma desse papel (campeonato sem
+ * regulamento de tabelas), todas. Pró e contra zerados em todas as linhas (a NBA não manda): sem saldo nem
+ * percentual pró ÷ contra. A legenda tem uma entrada por zona (pelo nome exibido), na ordem da tabela.
+ */
+export function standingsView(data: GsStandings, opts: StandingsViewOptions, texts: WidgetTexts) {
+  const table = opts.table ?? 'all';
+  const all = data.groups.filter((g) => g.rows.length > 0);
+  const picked = table === 'all' ? all : all.filter((g) => g.table === table);
+  const groups = picked.length ? picked : all;
+  const profile = sportProfile(data.sport);
+  const rowsAll = groups.flatMap((g) => g.rows);
+  const hasScores = rowsAll.some((r) => (r.goals_for ?? 0) > 0 || (r.goals_against ?? 0) > 0);
+  const cols: StandingsColumns = {
+    points: profile.points,
+    gamesBehind: profile.sport === 'baseball',
+    // empate só aparece onde existe (no futebol americano, só se houve)
+    drawn: profile.draws && (profile.sport === 'football' || rowsAll.some((r) => r.drawn > 0)),
+    otLosses: profile.overtimeLosses && rowsAll.some((r) => r.ot_lost != null),
+    goalsFor: (opts.showGoalsFor ?? false) && hasScores,
+    goalsAgainst: (opts.showGoalsAgainst ?? false) && hasScores,
+    goalDiff: (opts.showGoalDiff ?? true) && (hasScores || profile.sport === 'football'),
+    bonus: rowsAll.some((r) => r.bonus_points != null),
+    form: opts.showForm ?? false,
+    // tabela por vitórias e AFL: o % é a coluna que ordena, sempre visível; nos outros, opcional
+    percentage:
+      profile.percentage === 'ratio' ? hasScores : !profile.points || (opts.showPercentage ?? false),
+  };
+  const units = unitLabels(profile.unit, texts);
+  const pctLabel =
+    profile.percentage === 'wins'
+      ? texts.sport.winPct
+      : profile.percentage === 'ratio'
+        ? texts.sport.ratio
+        : texts.extra.percentage;
+  const limit = opts.limit;
+  const shown = (rows: GsStandingRow[]) => (limit ? rows.slice(0, limit) : rows);
+  const legend = new Map<string, string>();
+  if (opts.showLegend ?? true) {
+    for (const group of groups) {
+      for (const row of shown(group.rows)) {
+        if (!row.description?.trim()) continue;
+        const label = standingsZoneLabel(row.description, texts.zones);
+        if (legend.has(label)) continue;
+        legend.set(label, standingsZoneColor(standingsZoneTone(row.description), opts.zoneColors));
+      }
+    }
+  }
+  return { groups, cols, profile, units, pctLabel, shown, legend: [...legend] };
+}
+
+/**
+ * Título do bloco: o nome exibido da API ("Apertura · Zona A", "Tabela anual", "Grupo A"); sem ele, o nome do
+ * fornecedor só quando há mais de um grupo (numa tabela única, o nome da liga repetiria o cabeçalho).
+ */
+export function standingsGroupTitle(group: GsStandings['groups'][number], count: number): string | null {
+  return group.display_name ?? (count > 1 ? group.name : null);
+}
+
+/** Forma recente da linha: as letras V/E/D (W/D/L) dos últimos 5 jogos. */
+export function standingsForm(row: Pick<GsStandingRow, 'form'>): ('W' | 'D' | 'L')[] {
+  return [
+    ...(row.form ?? '')
+      .toUpperCase()
+      .replace(/[^WDL]/g, '')
+      .slice(-5),
+  ] as ('W' | 'D' | 'L')[];
+}
+
+/** Uma coluna numérica da tabela, depois do # e do time: rótulo do cabeçalho e o valor da linha. */
+export interface StandingsCell {
+  key: string;
+  label: string;
+  /** Coluna que ordena (pontos ou, sem pontos, vitórias): em negrito. */
+  strong: boolean;
+  value: (row: GsStandingRow, leader: GsStandingRow | undefined) => string;
+}
+
+/** As colunas numéricas ligadas, na ordem do web (a forma fica de fora: são selos, não número). */
+export function standingsCells(
+  view: Pick<ReturnType<typeof standingsView>, 'cols' | 'profile' | 'units' | 'pctLabel'>,
+  texts: WidgetTexts,
+): StandingsCell[] {
+  const { cols, profile, units: u, pctLabel } = view;
+  const c = texts.columns;
+  const dash = (v: number | null | undefined) => (v === null || v === undefined ? '–' : String(v));
+  const out: (StandingsCell | false)[] = [
+    cols.points && { key: 'points', label: c.points, strong: true, value: (r) => String(r.points) },
+    { key: 'played', label: c.played, strong: false, value: (r) => String(r.played) },
+    { key: 'won', label: c.won, strong: !cols.points, value: (r) => String(r.won) },
+    cols.drawn && { key: 'drawn', label: c.drawn, strong: false, value: (r) => String(r.drawn) },
+    { key: 'lost', label: c.lost, strong: false, value: (r) => String(r.lost) },
+    cols.otLosses && {
+      key: 'otLosses',
+      label: texts.sport.otLosses,
+      strong: false,
+      value: (r) => dash(r.ot_lost),
+    },
+    cols.goalsFor && { key: 'goalsFor', label: u.for, strong: false, value: (r) => dash(r.goals_for) },
+    cols.goalsAgainst && {
+      key: 'goalsAgainst',
+      label: u.against,
+      strong: false,
+      value: (r) => dash(r.goals_against),
+    },
+    cols.goalDiff && {
+      key: 'goalDiff',
+      label: u.diff,
+      strong: false,
+      value: (r) => (r.goal_diff > 0 ? `+${r.goal_diff}` : String(r.goal_diff)),
+    },
+    cols.bonus && {
+      key: 'bonus',
+      label: texts.sport.bonusPoints,
+      strong: false,
+      value: (r) => dash(r.bonus_points),
+    },
+    cols.percentage && {
+      key: 'percentage',
+      label: pctLabel,
+      strong: false,
+      value: (r) => standingPercentage(r, profile) ?? '–',
+    },
+    cols.gamesBehind && {
+      key: 'gamesBehind',
+      label: texts.sport.gamesBehind,
+      strong: false,
+      value: (r, leader) => gamesBehind(r, leader),
+    },
+  ];
+  return out.filter((x): x is StandingsCell => Boolean(x));
+}
+
+/** F1: os blocos de pilotos e de construtores pedidos, com o título de cada um. */
+export function raceStandingsGroups(
+  data: GsStandings,
+  table: 'drivers' | 'constructors' | 'all',
+  texts: WidgetTexts,
+) {
+  const t = texts.racing;
+  return data.groups
+    .filter((g) => g.rows.length && (table === 'all' || g.name === table))
+    .map((g) => ({
+      group: g,
+      title:
+        g.name === 'drivers'
+          ? t.drivers
+          : g.name === 'constructors'
+            ? t.constructors
+            : (g.name ?? texts.standings),
+      podiums: g.rows.some((r) => r.podiums != null),
+    }));
 }
 
 /**
@@ -6097,7 +7701,7 @@ export type FanAgeStatus = (typeof FAN_AGE_STATUSES)[number];
 export const FAN_STATUS_EVENT = 'galaxie:fan-status';
 
 /** Versão do texto de consentimento biométrico (`texts.fan.ageCheck`); sobe quando o texto muda (#1109). */
-export const AGE_CHECK_CONSENT_VERSION = 'v2';
+export const AGE_CHECK_CONSENT_VERSION = 'v3';
 
 /** `GET /v1/fans/me/age-verification` e `POST` (o que o widget usa, #1109). */
 export interface GsAgeVerification {
@@ -6445,6 +8049,11 @@ export function chatPollOptionLabel(o: GsChatPollOption): string {
 export const FAN_TOKEN_PREFIX = 'gft_';
 /** Pede outro token este tanto antes de o atual vencer. */
 export const FAN_TOKEN_RENEW_BEFORE_MS = 60_000;
+/**
+ * Prazo para o `getFanToken` do site responder (#1909). Sem resposta, a sessão fica `unavailable` (o widget mostra o
+ * aviso de erro em vez de "Carregando" para sempre) e cada pedido do torcedor responde 503.
+ */
+export const FAN_TOKEN_TIMEOUT_MS = 15_000;
 
 /**
  * Evento que o site dispara no `document` quando o torcedor entra ou sai sem recarregar a página: os widgets
@@ -6589,7 +8198,8 @@ export interface GsAchievementEarners {
 /** Texto do Catálogo no idioma do widget, com o português e depois qualquer um como reserva. */
 export function gameText(text: GsGameI18n | null | undefined, locale: WidgetLocale): string {
   if (!text) return '';
-  const lang = locale === 'pt-BR' ? 'pt' : locale;
+  // o Catálogo ainda não tem o francês: o widget em francês usa o inglês (#1113)
+  const lang = locale === 'pt-BR' ? 'pt' : locale === 'fr' ? 'en' : locale;
   return text[lang] ?? text.pt ?? text.es ?? text.en ?? '';
 }
 
@@ -6780,6 +8390,27 @@ export function achievementShareSvg(input: {
   );
 }
 
+// ─── Gamificação: moldura das Cartas (#1822) ───────────────────────────────────────────────────────
+
+/** Raridades do Catálogo (`game.catalog_collection_card.rarity`). */
+export const GS_CARD_RARITIES = ['common', 'special', 'rare', 'historic', 'legendary'] as const;
+export type GsCardRarity = (typeof GS_CARD_RARITIES)[number];
+
+export const isCardRarity = (r: unknown): r is GsCardRarity =>
+  typeof r === 'string' && (GS_CARD_RARITIES as readonly string[]).includes(r);
+
+/**
+ * Cor base de cada moldura (guia de arte, seção 3). O cliente troca pelo tema com as variables
+ * `--gs-card-<raridade>` (e `--gs-card-legendary-1` a `-4` no prisma); estas são a reserva da Galaxie.
+ */
+export const GS_CARD_FRAME_COLORS: Record<Exclude<GsCardRarity, 'legendary'>, string> = {
+  common: '#6B7280',
+  special: '#4F7CAC',
+  rare: '#5B2A86',
+  historic: '#D08A1B',
+};
+export const GS_CARD_PRISM = ['#7CF5FF', '#B98CFF', '#FFD36E', '#FF8FB1'] as const;
+
 // ─── Gamificação: álbum de Cartas (#926) ─────────────────────────────────────────────────────────
 
 /** Uma linha de `GET /v1/fans/me/cards`. */
@@ -6789,6 +8420,18 @@ export interface GsFanCard {
   season: string;
   step: number;
   granted_at: string;
+  /** Raridade no Catálogo (common, special, rare, historic, legendary); null fora das Coleções. */
+  rarity?: string | null;
+  /** Arte da Carta (#1838); null ou ausente sem arte. */
+  art?: GsCardArt | null;
+}
+
+/** Arte de uma Carta (`CardArt` da API): PNG mestre e WebP 3:4 em 600, 300 e 120 px de largura. */
+export interface GsCardArt {
+  png: string;
+  webp_600: string | null;
+  webp_300: string | null;
+  webp_120: string | null;
 }
 
 /** Uma Carta do álbum: o Degrau de Conquista que a dá, e se o torcedor já tem. */
@@ -6802,6 +8445,10 @@ export interface GsAlbumCard {
   copies: number;
   /** Primeira vez que ganhou. */
   firstAt: string | null;
+  /** Arte da Carta (#1838), só nas que o torcedor tem; sem arte, o placeholder. */
+  art: GsCardArt | null;
+  /** Raridade no Catálogo, que escolhe a moldura (#1822); null sem raridade conhecida. */
+  rarity: string | null;
 }
 
 export interface GsAlbumGroup {
@@ -6821,13 +8468,24 @@ export function buildAlbum(
   options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
 ): GsAlbumGroup[] {
   const { show = 'all', locale = 'pt-BR' } = options;
-  const mine = new Map<string, { copies: number; firstAt: string }>();
+  const mine = new Map<
+    string,
+    { copies: number; firstAt: string; art: GsCardArt | null; rarity: string | null }
+  >();
   for (const c of cards) {
     const cur = mine.get(c.card_key);
-    if (!cur) mine.set(c.card_key, { copies: 1, firstAt: c.granted_at });
+    if (!cur)
+      mine.set(c.card_key, {
+        copies: 1,
+        firstAt: c.granted_at,
+        art: c.art ?? null,
+        rarity: c.rarity ?? null,
+      });
     else {
       cur.copies += 1;
       if (c.granted_at < cur.firstAt) cur.firstAt = c.granted_at;
+      cur.art ??= c.art ?? null;
+      cur.rarity ??= c.rarity ?? null;
     }
   }
   const groups = new Map<string, GsAlbumCard[]>();
@@ -6842,6 +8500,8 @@ export function buildAlbum(
         threshold: s.threshold,
         copies: got?.copies ?? 0,
         firstAt: got?.firstAt ?? null,
+        art: got?.art ?? null,
+        rarity: got?.rarity ?? null,
       };
       const list = groups.get(a.family) ?? [];
       list.push(card);
@@ -7281,6 +8941,11 @@ class QrGrid {
     score += Math.floor(Math.abs(darkCount * 20 - total * 10) / total) * 10;
     return score;
   }
+}
+
+/** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
+export function qrFits(text: string): boolean {
+  return qrEncodeData(new TextEncoder().encode(text)) !== null;
 }
 
 /** Texto → matriz do QR code (nível M), ou null quando não cabe até a versão 10. */
