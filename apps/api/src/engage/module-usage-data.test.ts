@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryModuleUsageMeter } from './module-usage.js';
 import { parseViewSignal } from '../routes/v1/widget-views.js';
+import { meterableCountry } from '../usage/meter.js';
 
 describe('medição dos módulos de dados (F6, #1138)', () => {
   it('visualizações de widget, jogos enriquecidos distintos, países distintos e pico', async () => {
@@ -28,11 +29,23 @@ describe('medição dos módulos de dados (F6, #1138)', () => {
       ['standings', 1],
     ]);
     expect([...parseViewSignal('match_card')]).toEqual([['match_card', 1]]);
-    expect(parseViewSignal('match_card:999').get('match_card')).toBe(50);
-    expect(parseViewSignal('Bad-Kind:2,x:1,:3,match_card:-4,match_card:abc').size).toBe(0);
-    const many = Array.from({ length: 10 }, (_, i) => `kind_${String.fromCharCode(97 + i)}:50`).join(',');
-    expect([...parseViewSignal(many).values()].reduce((a, b) => a + b, 0)).toBe(200);
+    expect(parseViewSignal('match_card:999').get('match_card')).toBe(10);
+    // repetir o nome não fura o teto por widget
+    expect(parseViewSignal('match_card:10,match_card:10').get('match_card')).toBe(10);
+    // só widgets que existem
+    expect(parseViewSignal('Bad-Kind:2,x:1,:3,not_a_widget:5,match_card:-4,match_card:abc').size).toBe(0);
+    const many = ['match_card', 'standings', 'live_list', 'team_card', 'lineups']
+      .map((k) => `${k}:10`)
+      .join(',');
+    expect([...parseViewSignal(many).values()].reduce((a, b) => a + b, 0)).toBe(30);
     expect(parseViewSignal(undefined).size).toBe(0);
     expect(parseViewSignal(['match_card:1']).size).toBe(0);
+  });
+
+  it('só país que existe conta para a faixa de mercados', () => {
+    expect(meterableCountry('br')).toBe('BR');
+    expect(meterableCountry('AR')).toBe('AR');
+    for (const bad of ['ZZ', 'AA', 'XX', 'EU', 'UN', 'B', 'BRA', '', null, undefined])
+      expect(meterableCountry(bad)).toBeNull();
   });
 });

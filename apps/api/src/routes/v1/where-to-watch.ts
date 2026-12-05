@@ -10,7 +10,7 @@ import { formatInstant, requestLocale } from '../../i18n.js';
 import { channelListVary } from '../../channel-list/lists.js';
 import { buildAvailability, lineupTags, operatorVary } from '../../lineup/availability.js';
 import { assetUrl, parseInput } from '../../util.js';
-import { meterRequest } from '../../usage/meter.js';
+import { meterRequest, meterableCountry } from '../../usage/meter.js';
 
 const MODULE = { module: 'where_to_watch' } as const;
 
@@ -23,10 +23,6 @@ export async function whereToWatchRoutes(app: FastifyInstance, ctx: AppContext):
     const params = parseInput(WhereToWatchParams, request.params);
     const query = parseInput(WhereToWatchQuery, request.query);
     if (request.tenant) assertMarket(request.tenant, query.country);
-    // país ativo no mês (#1138): a faixa de países do Where to Watch
-    meterRequest(request, (m, tenantId) =>
-      m.distinct(tenantId, 'where_to_watch', 'active_markets', query.country.toUpperCase()),
-    );
     const locale = requestLocale(request, query.locale);
     const tz = query.tz ?? 'UTC';
     reply.header('content-language', locale);
@@ -37,7 +33,7 @@ export async function whereToWatchRoutes(app: FastifyInstance, ctx: AppContext):
     const channels = ctx.db ? await ctx.channelLists.confirmedOf(ctx.db, tenantId) : null;
     const clientChannels = (broadcasterId: string | null, channel?: string | null) =>
       channels ? { client_channels: channels.forBroadcaster(query.country, broadcasterId, channel) } : {};
-    return sendCached(request, reply, ctx.cache, {
+    const sent = await sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.whereToWatch,
       vary: [locale, tz, ...operatorVary(operator), ...channelListVary(tenantId, channels)],
       load: async () => {
@@ -153,5 +149,12 @@ export async function whereToWatchRoutes(app: FastifyInstance, ctx: AppContext):
         };
       },
     });
+    // país ativo no mês (#1138), só depois de uma resposta 200 e só para país que existe: a faixa de países
+    const market = reply.statusCode === 200 ? meterableCountry(query.country) : null;
+    if (market)
+      meterRequest(request, (m, tenantId) =>
+        m.distinct(tenantId, 'where_to_watch', 'active_markets', market),
+      );
+    return sent;
   });
 }

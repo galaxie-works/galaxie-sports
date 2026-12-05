@@ -309,7 +309,7 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
       });
       open.add(conn);
       metrics?.connections(open.size);
-      // pico de pessoas ao mesmo tempo no mês (faixa de capacidade, #1138): conexões do tenant em todas as instâncias
+      // pico de conexões de stream ao mesmo tempo no mês (#1138; são do backend do cliente): todas as instâncias
       const limiter = deps.limiter;
       if (limiter.size)
         meterRequest(request, async (m, tenantId) =>

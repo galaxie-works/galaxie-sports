@@ -25,7 +25,7 @@ describe('sinal de visualização do widget (#1138)', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(decodeURIComponent(url)).toBe('https://api.test/v1/widgets/views?v=match_card:2,standings:1');
     expect(new Headers(init.headers).get('x-galaxie-publishable-key')).toBe('pk_x');
-    expect(init.keepalive).toBe(true);
+    expect(init.keepalive).toBeUndefined();
   });
 
   it('a moldura conta uma vez, só depois de carregar; o preview com fetch próprio não conta', () => {

@@ -7,11 +7,11 @@ import type { ApiModule, CountUsageMetric, DistinctUsageMetric, ModuleUsageMetri
  * faixa (`assessUsage`) e pelo fechamento do mês. O módulo não sabe de fatura nem de faixa.
  */
 export interface UsageMeter {
-  /** Soma `n` a um contador do mês (`widget_views`, `enriched_games`, `clicks`, `credits`…). */
+  /** Soma `n` a um contador do mês (`widget_views`, `clicks`, `credits`…). */
   add(tenantId: string, module: ApiModule, metric: CountUsageMetric, n: number, at?: Date): Promise<void>;
   /** Valor visto agora; o mês guarda só o maior (`peak_connections`). */
   peak(tenantId: string, module: ApiModule, metric: PeakUsageMetric, value: number, at?: Date): Promise<void>;
-  /** Membro distinto do mês (`active_fans`, `active_markets`). */
+  /** Membro distinto do mês (`active_fans`, `active_markets`, `enriched_games`). */
   distinct(
     tenantId: string,
     module: ApiModule,

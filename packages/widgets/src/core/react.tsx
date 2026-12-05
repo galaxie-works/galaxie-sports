@@ -1459,7 +1459,7 @@ const viewQueues = new Map<
   }
 >();
 
-function flushViews(id: string): void {
+function flushViews(id: string, leaving = false): void {
   const q = viewQueues.get(id);
   if (!q || !q.counts.size) return;
   if (q.timer) clearTimeout(q.timer);
@@ -1468,12 +1468,13 @@ function flushViews(id: string): void {
   q.counts.clear();
   const headers = new Headers();
   if (q.publishableKey) headers.set(PUBLISHABLE_KEY_HEADER, q.publishableKey);
-  // keepalive: o sinal sai mesmo com a página fechando; falha não importa ao torcedor
+  // keepalive só quando a aba some (o header pede preflight, que nem todo navegador aceita com keepalive);
+  // falha não importa ao torcedor
   void globalThis
     .fetch(`${q.baseUrl}/v1/widgets/views?v=${encodeURIComponent(v)}`, {
       headers,
       credentials: 'omit',
-      keepalive: true,
+      ...(leaving ? { keepalive: true } : {}),
     })
     .catch(() => {});
 }
@@ -1501,7 +1502,7 @@ export function reportWidgetView(
   if (!flushOnHide && typeof document !== 'undefined') {
     flushOnHide = true;
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') for (const key of viewQueues.keys()) flushViews(key);
+      if (document.visibilityState === 'hidden') for (const key of viewQueues.keys()) flushViews(key, true);
     });
   }
 }
