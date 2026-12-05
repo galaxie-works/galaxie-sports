@@ -225,7 +225,8 @@ describe('GET /v1/navigation', () => {
       competitions: 21,
       events: 3,
       has_data: true,
-      mirror: '/mirror/football',
+      // o espelho saiu da superfície pública (#1845): sem a rota, o campo sai null
+      mirror: null,
     });
     expect(body.sports.find((s) => s.slug === 'basketball')).toMatchObject({
       competitions: 3,

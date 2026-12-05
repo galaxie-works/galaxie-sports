@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logoFormats, logoSizes } from './util.js';
+import { logoFormats, logoSizes, publicExternalIds } from './util.js';
 
 const BASE = 'https://assets.example.test';
 const v = (key: string) => ({ storage_key: key });
@@ -63,5 +63,20 @@ describe('logo_sizes', () => {
     expect(logoSizes(BASE, null)).toBeNull();
     expect(logoSizes(undefined, { png: v('t/a.png') })).toBeNull();
     expect(logoSizes(BASE, { svg: v('t/a.svg') } as never)).toBeNull();
+  });
+});
+
+describe('external_ids públicos (#1736)', () => {
+  it('só fontes abertas saem; o fornecedor comercial e fonte desconhecida ficam de fora', () => {
+    expect(
+      publicExternalIds([
+        { provider: 'api-sports', providerId: '71' },
+        { provider: 'wikidata', providerId: 'Q206813' },
+        { provider: 'f1db', providerId: 'formula-1' },
+        { provider: 'fei', providerId: '10012345' },
+        { provider: 'youtube', providerId: 'UCxyz' },
+      ]),
+    ).toEqual({ wikidata: 'Q206813', f1db: 'formula-1', fei: '10012345' });
+    expect(publicExternalIds([{ provider: 'api-sports', providerId: '121' }])).toEqual({});
   });
 });

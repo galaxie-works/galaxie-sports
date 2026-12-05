@@ -9,11 +9,14 @@ import {
   H2hQuery,
   LiveEventsQuery,
   LocaleQuery,
+  type EventBroadcasts,
   type HeadToHead,
   type SupportedLocale,
 } from '@galaxie/contracts';
 import { asset, event, eventParticipant, participant, stage, venue, venueDisplay } from '@galaxie/db';
-import { assertSport } from '../../auth/authenticator.js';
+import { assertMarket, assertModule, assertSport } from '../../auth/authenticator.js';
+import { getBroadcastSummaries } from '@galaxie/where-to-watch';
+import { wtwTag } from './where-to-watch.js';
 import { EDGE_LIVE_MICRO_SEC } from '../../cache/edge.js';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL, STALE_SEC } from '../../cache/policy.js';
@@ -110,6 +113,59 @@ export async function eventPage(
   };
 }
 
+/**
+ * `include=broadcasts` (#676): exige o módulo where_to_watch e um mercado do plano (o pedido ou o único do
+ * plano). Checado antes do cache, para a cópia guardada não ir a quem não tem o módulo.
+ */
+function wantsBroadcasts(
+  request: FastifyRequest,
+  include: readonly string[] | undefined,
+  market: string | null,
+): boolean {
+  if (!include?.includes('broadcasts')) return false;
+  if (request.tenant) assertModule(request.tenant, 'where_to_watch');
+  if (!market)
+    throw problems.invalidParams(
+      [{ path: 'market', message: 'required with include=broadcasts' }],
+      'Send `market` (ISO2) to include where to watch.',
+    );
+  if (request.tenant) assertMarket(request.tenant, market);
+  return true;
+}
+
+/** Preenche `broadcasts` em cada evento (resumo em lote) e devolve as tags de purge. */
+async function addBroadcasts(
+  ctx: AppContext,
+  db: ReturnType<typeof requireDb>,
+  events: { id: string; broadcasts?: EventBroadcasts | undefined }[],
+  market: string,
+): Promise<string[]> {
+  const ids = events.map((e) => e.id);
+  const summaries = await getBroadcastSummaries(
+    db,
+    { eventIds: ids, country: market },
+    ctx.wtwConfig?.() ?? null,
+  );
+  const logo = (l: { storageKey: string | null; sourceUrl: string | null } | null) =>
+    l ? assetUrl(ctx.assetsBaseUrl, l.storageKey, l.sourceUrl) : null;
+  for (const e of events) {
+    const s = summaries.get(e.id);
+    e.broadcasts = {
+      country: market,
+      status: s?.status ?? 'unknown',
+      channels: (s?.channels ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        medium: c.medium,
+        logo: logo(c.logo),
+        logo_dark: c.logo?.darkStorageKey ? assetUrl(ctx.assetsBaseUrl, c.logo.darkStorageKey, null) : null,
+      })),
+    };
+  }
+  // `broadcaster`: um logo enviado no painel purga a lista, como o detalhe
+  return [...ids.map(wtwTag), 'broadcaster'];
+}
+
 /** Rotas de eventos (docs/05 §3.2). Todas exigem o módulo core_data. */
 export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   // ─── /v1/events ──────────────────────────────────────────────────────────────────────────────
@@ -120,16 +176,24 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const sports = sportScope(request, query.sport);
     const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
+    const broadcasts = wantsBroadcasts(request, query.include, market);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
       staleSec: STALE_SEC.schedule,
-      vary: [locale, tz, `market:${market ?? ''}`, ...(sports ?? []), ...stakesVary(query.stakes)],
+      vary: [
+        locale,
+        tz,
+        `market:${market ?? ''}`,
+        ...(sports ?? []),
+        ...stakesVary(query.stakes),
+        ...(broadcasts ? ['include:broadcasts'] : []),
+      ],
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz, query.stakes);
         const win = scheduleWindow(query, tz, bctx.now);
         assertWindow(win.start, win.end);
-        return eventPage(
+        const page = await eventPage(
           bctx,
           {
             start: win.start,
@@ -147,6 +211,13 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
           { order: query.order, limit: query.limit, cursor: query.cursor },
           market,
         );
+        if (!broadcasts || !market) return page;
+        const tags = await addBroadcasts(ctx, bctx.db, page.body.data, market);
+        return {
+          ...page,
+          tags: [...page.tags, ...tags],
+          ttl: Math.min(page.ttl, CACHE_TTL.whereToWatch),
+        };
       },
     });
   });
@@ -159,12 +230,20 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const sports = sportScope(request, query.sport);
     const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
+    const broadcasts = wantsBroadcasts(request, query.include, market);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.live,
       staleSec: STALE_SEC.live,
       edgeMicroSec: EDGE_LIVE_MICRO_SEC,
-      vary: [locale, tz, `market:${market ?? ''}`, ...(sports ?? []), ...stakesVary(query.stakes)],
+      vary: [
+        locale,
+        tz,
+        `market:${market ?? ''}`,
+        ...(sports ?? []),
+        ...stakesVary(query.stakes),
+        ...(broadcasts ? ['include:broadcasts'] : []),
+      ],
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz, query.stakes);
         const rows = await bctx.db
@@ -192,7 +271,8 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
           )
         ).map((b) => b.dto);
         await applyRelevance(bctx, data, market);
-        return { body: { data }, tags: ['event', ...data.map((e) => `event:${e.id}`)] };
+        const extra = broadcasts && market ? await addBroadcasts(ctx, bctx.db, data, market) : [];
+        return { body: { data }, tags: ['event', ...data.map((e) => `event:${e.id}`), ...extra] };
       },
     });
   });

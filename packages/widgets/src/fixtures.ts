@@ -29,7 +29,7 @@ import { OLYMPIC_IDS, olympicPreviewBody } from './fixtures-olympic.js';
 import { championsPreviewBody } from './fixtures-champions.js';
 import { PLAYER_IDS, playerPreviewBody } from './fixtures-player.js';
 import { transfersPreviewBody } from './fixtures-transfers.js';
-import { sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
+import { SAMPLE_SPORTS, sportifyEvent, sportifyH2hSummary, sportifyStandings } from './fixtures-sports.js';
 import { previewEventSidelined, previewTeamSidelined } from './fixtures-sidelined.js';
 import { previewLeaders } from './fixtures-leaders.js';
 import { LEADER_CATEGORIES, type GsLeaderCategory } from './core/model.js';
@@ -238,6 +238,30 @@ export interface PreviewFixtures {
 }
 
 const esporte = { id: 'esporte_exemplo', name: 'Esporte Exemplo 2', logo: null, logo_dark: null };
+
+/** Onde assistir de exemplo na lista: o 1º jogo com canal confirmado, o 2º só com os direitos. */
+function withPreviewBroadcasts(events: GsEvent[]): GsEvent[] {
+  return events.map((e, i) => ({
+    ...e,
+    broadcasts:
+      i === 0
+        ? {
+            country: 'BR',
+            status: 'confirmed' as const,
+            channels: [
+              { id: 'tv_exemplo', name: 'TV Exemplo', logo: null, logo_dark: null, medium: 'free_tv' },
+              { ...esporte, medium: 'pay_tv' },
+            ],
+          }
+        : i === 1
+          ? {
+              country: 'BR',
+              status: 'to_confirm' as const,
+              channels: [{ ...esporte, medium: 'pay_tv' }],
+            }
+          : { country: 'BR', status: 'unknown' as const, channels: [] },
+  }));
+}
 const play = { id: 'exemplo_play', name: 'Operadora Exemplo Play', logo: null, logo_dark: null };
 const platform = (
   slug: string,
@@ -263,7 +287,12 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
   const f = footballFixtures(now);
   if (sport === 'football') return f;
   // outros esportes coletivos: o mesmo roteiro com placar, parciais e tabela do esporte
-  const events = f.events.map((e, i) => sportifyEvent(e, sport, i));
+  // só nos esportes com placar de exemplo: F1, MMA e desconhecidos seguem com o jogo de futebol coerente
+  const league = SAMPLE_SPORTS.includes(sport);
+  const events = f.events.map((e, i) => {
+    const sportified = sportifyEvent(e, sport, i);
+    return league && e.id === PREVIEW_IDS.scheduledEvent ? leagueStakes(sportified) : sportified;
+  });
   const live = events[0]!;
   return {
     ...f,
@@ -276,6 +305,79 @@ export function createPreviewFixtures(now: Date = new Date(), sport = 'football'
       events: f.h2h.events.map((e, i) => sportifyEvent(e, sport, i)),
     },
     teamEvents: f.teamEvents.map((e, i) => (e.id === live.id ? live : sportifyEvent(e, sport, i))),
+    contexts: league ? { ...f.contexts, ...leagueContexts(now) } : f.contexts,
+  };
+}
+
+/**
+ * Fora do futebol (#1790): o jogo mais tarde fala em playoffs e mando de quadra, sem G-4, Z-4 nem
+ * rebaixamento, que não existem na NBA, na NHL e na maioria das ligas dos outros coletivos.
+ */
+function leagueStakes<E extends GsEvent>(event: E): E {
+  const [home, away] = event.participants;
+  return {
+    ...event,
+    participants: [
+      {
+        ...home!,
+        fan_tags: [
+          { code: 'in_title_race', priority: 15, text: { 'pt-BR': 'Na briga pela liderança' } },
+          { code: 'can_reach_playoffs', priority: 40, text: { 'pt-BR': 'De olho no mando nos playoffs' } },
+        ],
+      },
+      {
+        ...away!,
+        fan_tags: [{ code: 'playoff_race', priority: 20, text: { 'pt-BR': 'Na briga pelos playoffs' } }],
+      },
+    ],
+    stakes: [
+      stake('home', TEAMS.serra.id, 'win_takes_lead', 'Com vitória, assume a liderança'),
+      stake('home', TEAMS.serra.id, 'unbeaten_home', 'Invicto em casa há 8 jogos'),
+      stake(
+        'away',
+        TEAMS.litoral.id,
+        'needs_win_playoffs',
+        'Precisa vencer para entrar na zona dos playoffs',
+      ),
+      stake('both', null, 'derby_bragging', 'Vale a melhor campanha no clássico do ano'),
+    ],
+  };
+}
+
+/** Cenário e resumo dos três jogos de exemplo sem empate, pênaltis nem rebaixamento (#1790). */
+function leagueContexts(now: Date): Record<string, EventContext> {
+  const ctx = (event_id: string, data: EventContext['data']): EventContext => ({
+    event_id,
+    locale: 'pt-BR',
+    data,
+  });
+  return {
+    [PREVIEW_IDS.liveEvent]: ctx(PREVIEW_IDS.liveEvent, [
+      contextText(
+        'scenario',
+        'Líder da Liga Exemplo, o Aurora recebe o Estrela do Sul para abrir vantagem na briga pelo mando nos playoffs. O Estrela vem de boa sequência e chega embalado.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.scheduledEvent]: ctx(PREVIEW_IDS.scheduledEvent, [
+      contextText(
+        'scenario',
+        'O Atlético Serra assume a liderança se vencer o clássico e o Aurora perder. Do outro lado, o União Litoral precisa da vitória para entrar na zona dos playoffs: perdeu três dos últimos quatro jogos fora de casa.',
+        now,
+      ),
+    ]),
+    [PREVIEW_IDS.finishedEvent]: ctx(PREVIEW_IDS.finishedEvent, [
+      contextText(
+        'scenario',
+        'Real Planalto e Sporting Vale decidem a vaga na final em jogo único. Quem vencer avança.',
+        new Date(now.getTime() - 6 * 60 * 60_000),
+      ),
+      contextText(
+        'recap',
+        'O Real Planalto está na final. Num jogo equilibrado, com o Vale perto da virada no fim, o Planalto segurou a vantagem e garantiu a vaga.',
+        now,
+      ),
+    ]),
   };
 }
 
@@ -950,10 +1052,15 @@ function samplePreviewFetch(options: { now?: Date; sport?: string }): typeof fet
       if (path.endsWith('/events')) return json({ data: fights.fighterEvents, next_cursor: null });
       if (path.endsWith(teamId)) return json(fights.fighter);
     }
+    // onde assistir na lista (#676): `include=broadcasts` traz o resumo por jogo
+    const listed = (events: GsEvent[]) =>
+      (url.searchParams.get('include') ?? '').split(',').includes('broadcasts')
+        ? withPreviewBroadcasts(events)
+        : events;
     if (path.endsWith('/v1/events/live')) {
-      return json({ data: f.events.filter((e) => e.status === 'live' || e.status === 'break') });
+      return json({ data: listed(f.events.filter((e) => e.status === 'live' || e.status === 'break')) });
     }
-    if (path.endsWith('/v1/events')) return json({ data: f.events, next_cursor: null });
+    if (path.endsWith('/v1/events')) return json({ data: listed(f.events), next_cursor: null });
     const context = /\/v1\/events\/([^/]+)\/context$/.exec(path);
     if (context) {
       const id = decodeURIComponent(context[1]!);
@@ -1221,6 +1328,22 @@ function sampleDetail(e: GsEvent, kind: 'timeline' | 'stats' | 'lineups', locale
     const p = e.participants.find((x) => x.side === side);
     return { id: p?.id ?? null, name: p?.name ?? null, side, logo: p?.logo ?? null };
   };
+  // fora do futebol a API não tem o detalhe do jogo (`fixture_detail` só no football.yaml, #1874): a prévia
+  // mostra o mesmo vazio em vez de posse, cartões e um "gol" por ponto do placar
+  if (e.sport !== 'football') {
+    if (kind === 'lineups') return { event_id: e.id, available: false, lineups: [] };
+    if (kind === 'stats') return { event_id: e.id, available: false, teams: [], players: [] };
+    const live = e.status === 'live' || e.status === 'break';
+    return {
+      event_id: e.id,
+      status: e.status,
+      live,
+      clock: null,
+      score: { home: e.score.home, away: e.score.away },
+      incidents: [],
+      markers: [],
+    };
+  }
   if (kind === 'lineups') return sampleLineups(e);
   if (kind === 'stats') {
     const goals = [e.score.home ?? 0, e.score.away ?? 0];

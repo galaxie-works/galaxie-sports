@@ -113,6 +113,25 @@ export const AvailabilityLogo = z
   .meta({ id: 'AvailabilityLogo' });
 export type AvailabilityLogo = z.infer<typeof AvailabilityLogo>;
 
+/** Resumo do onde assistir de um jogo na lista de eventos (`/v1/events?include=broadcasts`, #676). */
+export const EventBroadcasts = z
+  .object({
+    country: z.string().meta({ description: 'Market (ISO2) the channels refer to.', example: 'BR' }),
+    status: z.enum(['confirmed', 'to_confirm', 'unknown']).meta({
+      description:
+        '`confirmed`: channels confirmed for this match. `to_confirm`: rights holders without the match ' +
+        'confirmed yet. `unknown`: nothing recorded for the match in this market.',
+    }),
+    channels: z.array(AvailabilityLogo.extend({ medium: z.enum(BROADCAST_MEDIA) })).meta({
+      description:
+        'Channels, one per broadcaster/channel: the national ones, or the regional ones when the match ' +
+        'has only regional options. Regions, sources and platforms are in ' +
+        '`GET /v1/events/{id}/where-to-watch`.',
+    }),
+  })
+  .meta({ id: 'EventBroadcasts' });
+export type EventBroadcasts = z.infer<typeof EventBroadcasts>;
+
 /** Canal ou streaming dentro de um plano, com o tipo de acesso. */
 export const LineupItem = AvailabilityLogo.extend({ access: z.enum(PLAN_ACCESS) }).meta({ id: 'LineupItem' });
 export type LineupItem = z.infer<typeof LineupItem>;

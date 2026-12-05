@@ -21,7 +21,7 @@ check() {
   fi
 }
 contains() {
-  if printf '%s' "$2" | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<<"$2"; then
     echo "ok    $1"
   else
     echo "FAIL  $1: '$3' não aparece em: $2"

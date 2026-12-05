@@ -23,7 +23,6 @@ import type {
   LiveEventsQuery,
   TeamSummary,
 } from './events.js';
-import type { MirrorEnvelope, MirrorSource, MirrorSport } from './mirror.js';
 import type { Broadcaster, Platform, PlatformLineup, WhereToWatch } from './where-to-watch.js';
 import type { RelatedContent, RelatedContentTypeName } from './related.js';
 import type { SearchQuery, SearchResponse } from './search.js';
@@ -91,12 +90,6 @@ export interface GalaxieClientOptions {
 export interface Page<T> {
   data: T[];
   next_cursor: string | null;
-}
-
-export interface MirrorResult {
-  envelope: MirrorEnvelope;
-  source: MirrorSource | null;
-  fetchedAt: string | null;
 }
 
 /** Erro devolvido pela API (RFC 9457). */
@@ -326,15 +319,6 @@ export function createGalaxieClient(options: GalaxieClientOptions) {
       v1<NocToday>(`/v1/multisport/games/${seg(slug)}/today/${seg(noc)}`, query),
     medalHistory: (query: Q<MedalHistoryQuery, 'noc' | 'type'> & { noc: string | readonly string[] }) =>
       v1<MedalHistory>('/v1/multisport/history/medals', toQuery(query)),
-    /** Espelho compatível: mesmo endpoint e parâmetros da api-sports. */
-    mirror: async (sport: MirrorSport, endpoint: string, params: Query = {}): Promise<MirrorResult> => {
-      const res = await request(`/mirror/${sport}/${endpoint.replace(/^\//, '')}`, params);
-      return {
-        envelope: (await res.json()) as MirrorEnvelope,
-        source: res.headers.get('x-galaxie-source') as MirrorSource | null,
-        fetchedAt: res.headers.get('x-galaxie-fetched-at'),
-      };
-    },
   };
 }
 

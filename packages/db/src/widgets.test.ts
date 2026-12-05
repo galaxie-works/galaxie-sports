@@ -8,6 +8,7 @@ import {
   isWidgetKind,
   isLoopbackOrigin,
   normalizeAllowedOrigin,
+  normalizePrivacyUrl,
   originsOutsideEnv,
   PUBLISHABLE_KEY_PREFIX,
   PUBLISHABLE_TEST_KEY_PREFIX,
@@ -158,5 +159,27 @@ describe('tipos de widget', () => {
     expect(WIDGET_KIND_MODULES.fan_cards).toEqual(['core_data', 'gamification']);
     expect(WIDGET_KIND_MODULES.community_feed).toEqual(['core_data', 'communities']);
     expect(WIDGET_KIND_MODULES.fan_campaigns).toEqual(['core_data', 'gamification']);
+  });
+});
+
+describe('política de privacidade do cliente (#1855)', () => {
+  it('aceita https e devolve a forma normalizada', () => {
+    expect(normalizePrivacyUrl('  https://Exemplo.com/privacidade ')).toBe('https://exemplo.com/privacidade');
+  });
+
+  it('recusa http, credenciais, lixo e vazio', () => {
+    expect(normalizePrivacyUrl('http://exemplo.com/p')).toBeNull();
+    expect(normalizePrivacyUrl('https://user:senha@exemplo.com/p')).toBeNull();
+    expect(normalizePrivacyUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizePrivacyUrl('não é url')).toBeNull();
+    expect(normalizePrivacyUrl('   ')).toBeNull();
+  });
+
+  it('o limite de 500 vale depois do percent-encoding', () => {
+    const base = 'https://exemplo.com/';
+    const curta = base + 'a'.repeat(480);
+    expect(normalizePrivacyUrl(curta)).toBe(curta);
+    // 480 caracteres na entrada, mas cada "ç" vira "%C3%A7" ao normalizar
+    expect(normalizePrivacyUrl(base + 'ç'.repeat(80) + 'a'.repeat(400))).toBeNull();
   });
 });
