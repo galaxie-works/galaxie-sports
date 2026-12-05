@@ -22,7 +22,9 @@ import { GalaxieNativeProvider } from '@galaxie/widgets-native';
 ```
 
 `baseUrl` é o servidor do app do parceiro, que injeta a chave secreta, ou a API pública com a chave publicável
-(`publishableKey`). A chave secreta nunca vai dentro do app.
+(`publishableKey`). A chave secreta nunca vai dentro do app. Com a chave publicável, passe também `origin`: uma origem
+cadastrada na lista da chave (ex.: `https://app.clube.com`). O app não tem página, então o widget manda essa origem no
+header `Origin`; sem ela, a API recusa a chave (403 `ORIGIN_NOT_ALLOWED`).
 
 ## Testes
 

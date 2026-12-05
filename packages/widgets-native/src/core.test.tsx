@@ -53,6 +53,7 @@ describe('dados com AppState', () => {
       <GalaxieNativeProvider
         baseUrl="https://api.exemplo.test/"
         publishableKey="gpk_x"
+        origin="https://app.exemplo.test"
         locale="es"
         market="MX"
         timeZone="America/Mexico_City"
@@ -65,6 +66,8 @@ describe('dados com AppState', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.exemplo.test/v1/events/abc?locale=es-MX&tz=America%2FMexico_City&limit=5');
     expect((init.headers as Record<string, string>)['x-galaxie-publishable-key']).toBe('gpk_x');
+    // o app não tem página: a origem cadastrada na chave vai no header, senão a API recusa a chave
+    expect((init.headers as Record<string, string>).origin).toBe('https://app.exemplo.test');
   });
 
   it('sem chave (servidor do parceiro) não manda header; erro da API vira status', async () => {
