@@ -2151,6 +2151,35 @@ export interface WidgetTexts {
       /** Desligada no país do torcedor (#1857): a comprovação é a do site. */
       notInCountry: string;
     };
+    /**
+     * Pedido de autorização ao responsável pelo fluxo da Galaxie (#1108, aviso ao adolescente do #1113): só com a
+     * prop `guardianRequest` ligada. Linguagem para quem tem de 13 a 17 anos.
+     */
+    guardianRequest: {
+      title: string;
+      notice: string;
+      noticeEmail: string;
+      noticeKeep: string;
+      noticeLimits: string;
+      noticeCancel: string;
+      emailLabel: string;
+      /** Quando a ficha do país pede para ouvir o menor (`hearMinor`). */
+      voiceQuestion: string;
+      voiceYes: string;
+      voiceUnsure: string;
+      voiceHint: string;
+      send: string;
+      sending: string;
+      /** `{date}`: até quando o link vale. */
+      pending: string;
+      otherEmail: string;
+      /** `{date}`: quando pode pedir de novo. */
+      denied: string;
+      invalidEmail: string;
+      voiceRequired: string;
+      limit: string;
+      error: string;
+    };
   };
   retry: string;
   versus: string;
@@ -2995,6 +3024,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar só com documento',
         notInCountry:
           'A verificação de idade não está disponível no seu país. Para confirmar a sua idade, use o caminho do próprio site.',
+      },
+      guardianRequest: {
+        title: 'Peça a autorização de quem é responsável por você',
+        notice: 'Para você participar, a lei pede a autorização de quem é responsável por você.',
+        noticeEmail:
+          'Vamos mandar um e-mail para essa pessoa. Ela vai ver o que você quer fazer aqui, sem o seu nome.',
+        noticeKeep: 'Guardamos só a sua faixa de idade e a resposta dela, nunca a sua data de nascimento.',
+        noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
+        noticeCancel: 'Se mudar de ideia, peça a quem é responsável por você para cancelar pelo mesmo link.',
+        emailLabel: 'E-mail de quem é responsável por você',
+        voiceQuestion: 'Você quer participar?',
+        voiceYes: 'Sim, quero',
+        voiceUnsure: 'Ainda não sei',
+        voiceHint: 'A sua resposta vai junto com o pedido.',
+        send: 'Enviar o pedido',
+        sending: 'Enviando…',
+        pending: 'Pedido enviado. Avise a pessoa para olhar o e-mail: o link vale até {date}.',
+        otherEmail: 'Mandar para outro e-mail',
+        denied: 'O pedido não foi autorizado. Você pode pedir de novo a partir de {date}.',
+        invalidEmail: 'Confira o e-mail.',
+        voiceRequired: 'Responda se você quer participar.',
+        limit: 'Muitos pedidos por hoje. Tente de novo amanhã.',
+        error: 'Não deu para enviar agora. Tente de novo em instantes.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3851,6 +3903,31 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Verificar solo con documento',
         notInCountry:
           'La verificación de edad no está disponible en tu país. Para confirmar tu edad, usa el camino del propio sitio.',
+      },
+      guardianRequest: {
+        title: 'Pide la autorización de quien es responsable de ti',
+        notice: 'Para que participes, la ley pide la autorización de quien es responsable de ti.',
+        noticeEmail:
+          'Le vamos a mandar un correo a esa persona. Verá lo que quieres hacer aquí, sin tu nombre.',
+        noticeKeep: 'Solo guardamos tu rango de edad y su respuesta, nunca tu fecha de nacimiento.',
+        noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
+        noticeCancel:
+          'Si cambias de idea, pídele a quien es responsable de ti que lo cancele con el mismo enlace.',
+        emailLabel: 'Correo de quien es responsable de ti',
+        voiceQuestion: '¿Quieres participar?',
+        voiceYes: 'Sí, quiero',
+        voiceUnsure: 'Todavía no sé',
+        voiceHint: 'Tu respuesta va junto con la solicitud.',
+        send: 'Enviar la solicitud',
+        sending: 'Enviando…',
+        pending:
+          'Solicitud enviada. Avísale a esa persona que revise su correo: el enlace vale hasta el {date}.',
+        otherEmail: 'Enviar a otro correo',
+        denied: 'La solicitud no fue autorizada. Puedes pedirla de nuevo a partir del {date}.',
+        invalidEmail: 'Revisa el correo.',
+        voiceRequired: 'Responde si quieres participar.',
+        limit: 'Demasiadas solicitudes por hoy. Inténtalo mañana.',
+        error: 'No se pudo enviar ahora. Inténtalo de nuevo en un momento.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4714,6 +4791,28 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notInCountry:
           'Age verification is not available in your country. To confirm your age, use the site’s own process.',
       },
+      guardianRequest: {
+        title: 'Ask your parent or guardian for permission',
+        notice: 'To take part, the law requires permission from your parent or guardian.',
+        noticeEmail: "We'll email them. They'll see what you want to do here, without your name.",
+        noticeKeep: 'We keep only your age range and their answer, never your date of birth.',
+        noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
+        noticeCancel: 'If you change your mind, ask your parent or guardian to cancel it with the same link.',
+        emailLabel: "Your parent or guardian's email",
+        voiceQuestion: 'Do you want to take part?',
+        voiceYes: 'Yes, I do',
+        voiceUnsure: "I'm not sure yet",
+        voiceHint: 'Your answer goes along with the request.',
+        send: 'Send the request',
+        sending: 'Sending…',
+        pending: 'Request sent. Let them know to check their email: the link works until {date}.',
+        otherEmail: 'Send to another email',
+        denied: 'The request was not approved. You can ask again from {date}.',
+        invalidEmail: 'Check the email address.',
+        voiceRequired: 'Tell us whether you want to take part.',
+        limit: 'Too many requests today. Try again tomorrow.',
+        error: "Couldn't send right now. Try again in a moment.",
+      },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
     retry: 'Try again',
@@ -5569,6 +5668,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         documentStart: 'Vérifier avec une pièce d’identité',
         notInCountry:
           'La vérification de l’âge n’est pas offerte dans votre pays. Pour confirmer votre âge, utilisez la démarche du site.',
+      },
+      guardianRequest: {
+        title: 'Demande l’autorisation de ton parent ou tuteur',
+        notice: 'Pour que tu participes, la loi demande l’autorisation de ton parent ou tuteur.',
+        noticeEmail: 'Nous allons lui envoyer un courriel. Il verra ce que tu veux faire ici, sans ton nom.',
+        noticeKeep: 'Nous gardons seulement ta tranche d’âge et sa réponse, jamais ta date de naissance.',
+        noticeLimits:
+          'Jusqu’à 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni acheter.',
+        noticeCancel: 'Si tu changes d’idée, demande à ton parent ou tuteur d’annuler avec le même lien.',
+        emailLabel: 'Courriel de ton parent ou tuteur',
+        voiceQuestion: 'Veux-tu participer?',
+        voiceYes: 'Oui, je veux',
+        voiceUnsure: 'Je ne sais pas encore',
+        voiceHint: 'Ta réponse accompagne la demande.',
+        send: 'Envoyer la demande',
+        sending: 'Envoi…',
+        pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
+        otherEmail: 'Envoyer à un autre courriel',
+        denied: 'La demande n’a pas été autorisée. Tu pourras la refaire à partir du {date}.',
+        invalidEmail: 'Vérifie le courriel.',
+        voiceRequired: 'Dis-nous si tu veux participer.',
+        limit: 'Trop de demandes aujourd’hui. Réessaie demain.',
+        error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
       },
     },
     forbidden:

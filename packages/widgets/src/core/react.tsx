@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -83,6 +84,12 @@ export interface GalaxieWidgetProviderProps {
   getFanToken?: (() => FanTokenResult | Promise<FanTokenResult>) | undefined;
   /** Clique em "Entrar" num recurso do torcedor: o site abre o login dele. Sem isso, o botão não aparece. */
   onFanSignIn?: (() => void) | undefined;
+  /**
+   * Adolescente sem a autorização do responsável (`needs_guardian`): o widget oferece o pedido pelo fluxo da Galaxie
+   * (#1108), com o e-mail do responsável e o aviso ao adolescente. Desligado, mostra só o aviso padrão: ligue quando o
+   * site não tiver o próprio fluxo de autorização.
+   */
+  guardianRequest?: boolean | undefined;
   children?: ReactNode;
 }
 
@@ -117,6 +124,7 @@ export interface GalaxieWidgetContextValue {
   fetchImpl: typeof fetch | undefined;
   texts: WidgetTexts;
   fan: GalaxieFanSession;
+  guardianRequest: boolean;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -140,6 +148,7 @@ export function GalaxieWidgetProvider({
   fanToken,
   getFanToken,
   onFanSignIn,
+  guardianRequest = false,
   children,
 }: GalaxieWidgetProviderProps) {
   const fan = useFanSessionState({
@@ -161,8 +170,9 @@ export function GalaxieWidgetProvider({
       fetchImpl,
       texts: textsFor(locale),
       fan,
+      guardianRequest,
     }),
-    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan],
+    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
@@ -481,13 +491,19 @@ export function useFanJson<T>(path: string | null, refreshMs?: number): FanJson<
  * leitura; `under13`, indisponível.
  */
 export function FanGate({ need = 'write', children }: { need?: FanCapability; children?: ReactNode }) {
-  const { texts, fan } = useGalaxieWidget();
+  const { texts, fan, guardianRequest } = useGalaxieWidget();
   const message = fanGateMessage(fan.status, fan.me?.capabilities ?? [], need);
   if (message === null) return <>{children}</>;
   if (message === 'checking') return <div className="gs-state">{texts.loading}</div>;
   // adulto que precisa comprovar a idade: a verificação da Galaxie, quando o cliente tem o módulo (#1109)
   if (fan.status === 'ready' && fan.me?.age_band === '18plus' && fan.me.age_status === 'needs_verification')
     return <AgeCheck fallback={<p>{texts.fan.ageCheck.title}</p>} />;
+  // adolescente sem a autorização: o pedido ao responsável pelo fluxo da Galaxie, quando o site ligou (#1108)
+  const asksGuardian =
+    guardianRequest &&
+    fan.status === 'ready' &&
+    fan.me?.age_band === '13_17' &&
+    fan.me.age_status === 'needs_guardian';
   const text =
     message === 'unavailable'
       ? texts.error
@@ -499,6 +515,7 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
             ? texts.fan.readOnly
             : texts.fan.restricted;
   const canSignIn = (message === 'signIn' || message === 'expired') && fan.onSignIn;
+  if (asksGuardian) return <GuardianRequest fallback={<p>{text}</p>} />;
   return (
     <div className="gs-state" data-gs-fan={message}>
       <p>{text}</p>
@@ -826,6 +843,178 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** `GET` e `POST /v1/fans/me/guardian-consent` (o que o widget usa, #1108). */
+interface GsGuardianRequest {
+  request_id: string;
+  status: 'pending' | 'granted' | 'denied' | 'expired';
+  expires_at: string;
+  decided_at: string | null;
+}
+
+type GuardianRequestState =
+  | { step: 'loading' }
+  | { step: 'hidden' }
+  | { step: 'form' }
+  | { step: 'pending'; until: Date }
+  | { step: 'denied'; until: Date };
+
+/** Negou: o adolescente só pede de novo depois de 30 dias (`GUARDIAN_DENIED_COOLDOWN_MS` no `@galaxie/engage`). */
+const GUARDIAN_COOLDOWN_MS = 30 * 86_400_000;
+
+/** Estado do último pedido: pendente e ainda valendo, negado há menos de 30 dias ou nada (formulário). */
+export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date): GuardianRequestState {
+  if (!req) return { step: 'form' };
+  if (req.status === 'pending' && new Date(req.expires_at) > now)
+    return { step: 'pending', until: new Date(req.expires_at) };
+  if (req.status === 'denied' && req.decided_at) {
+    const until = new Date(new Date(req.decided_at).getTime() + GUARDIAN_COOLDOWN_MS);
+    if (until > now) return { step: 'denied', until };
+  }
+  return { step: 'form' };
+}
+
+/**
+ * O adolescente pede a autorização do responsável (#1108) com o aviso curto do #1113: para que serve, o que vai no
+ * e-mail, o que fica guardado e o que nunca pode antes dos 18. Onde a ficha pede para ouvir o menor, a API recusa sem
+ * a resposta dele e o widget pergunta "você quer participar?" (sem texto livre: menor não escreve). Sem o fluxo
+ * configurado (503, 403), mostra o `fallback`.
+ */
+export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
+  const { texts, fan, locale, market } = useGalaxieWidget();
+  const t = texts.fan.guardianRequest;
+  const [state, setState] = useState<GuardianRequestState>({ step: 'loading' });
+  const [email, setEmail] = useState('');
+  const [askVoice, setAskVoice] = useState(false);
+  const [wants, setWants] = useState<'yes' | 'unsure' | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
+  const id = useId();
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRef
+      .current('/v1/fans/me/guardian-consent')
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 403 || res.status === 404 || res.status === 503)
+          return setState({ step: 'hidden' });
+        if (!res.ok) return setState({ step: 'form' });
+        const body = (await res.json()) as { data: GsGuardianRequest | null };
+        if (!cancelled) setState(guardianRequestStateOf(body.data ?? null, new Date()));
+      })
+      .catch(() => {
+        if (!cancelled) setState({ step: 'form' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const send = async () => {
+    setError(null);
+    if (askVoice && !wants) return setError(t.voiceRequired);
+    setSending(true);
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          askVoice && wants ? { guardianEmail: email, minorVoice: { wants } } : { guardianEmail: email },
+        ),
+      });
+      if (res.status === 201) {
+        const body = (await res.json()) as { data: GsGuardianRequest };
+        setEmail('');
+        setState(guardianRequestStateOf(body.data, new Date()));
+      } else if (res.status === 400) {
+        const problem = (await res.json().catch(() => null)) as { errors?: { path?: string }[] } | null;
+        const path = problem?.errors?.[0]?.path;
+        // a ficha do país pede para ouvir o menor: pergunta e deixa mandar de novo
+        if (path === 'minorVoice') {
+          setAskVoice(true);
+          setError(t.voiceRequired);
+        } else setError(t.invalidEmail);
+      } else if (res.status === 409) {
+        // já autorizado ou negado há pouco: relê o estado
+        const again = await fetchRef.current('/v1/fans/me/guardian-consent');
+        const body = again.ok ? ((await again.json()) as { data: GsGuardianRequest | null }) : null;
+        setState(guardianRequestStateOf(body?.data ?? null, new Date()));
+        fan.refresh();
+      } else if (res.status === 429) setError(t.limit);
+      else if (res.status === 403 || res.status === 503) setState({ step: 'hidden' });
+      else setError(t.error);
+    } catch {
+      setError(t.error);
+    }
+    setSending(false);
+  };
+
+  const date = (d: Date) =>
+    new Intl.DateTimeFormat(intlLocale(locale, market), { dateStyle: 'long' }).format(d);
+  if (state.step === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state.step === 'loading') return <div className="gs-state">{texts.loading}</div>;
+  if (state.step === 'pending' || state.step === 'denied')
+    return (
+      <div className="gs-state" data-gs-guardian={state.step} role="status">
+        <p>{fillText(state.step === 'pending' ? t.pending : t.denied, { date: date(state.until) })}</p>
+        {state.step === 'pending' && (
+          <button type="button" className="gs-button" onClick={() => setState({ step: 'form' })}>
+            {t.otherEmail}
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <form
+      className="gs-state"
+      data-gs-guardian="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <p>
+        <strong>{t.title}</strong>
+      </p>
+      <p>{t.notice}</p>
+      <ul>
+        <li>{t.noticeEmail}</li>
+        <li>{t.noticeKeep}</li>
+        <li>{t.noticeLimits}</li>
+        <li>{t.noticeCancel}</li>
+      </ul>
+      <label htmlFor={`${id}-email`}>{t.emailLabel}</label>
+      <input
+        id={`${id}-email`}
+        type="email"
+        autoComplete="off"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(e) => setEmail(e.currentTarget.value)}
+      />
+      {askVoice && (
+        <fieldset>
+          <legend>{t.voiceQuestion}</legend>
+          {(['yes', 'unsure'] as const).map((v) => (
+            <label key={v}>
+              <input type="radio" name={`${id}-voice`} checked={wants === v} onChange={() => setWants(v)} />{' '}
+              {v === 'yes' ? t.voiceYes : t.voiceUnsure}
+            </label>
+          ))}
+          <p>{t.voiceHint}</p>
+        </fieldset>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button type="submit" className="gs-button" disabled={sending || !email.trim()}>
+        {sending ? t.sending : t.send}
+      </button>
+    </form>
   );
 }
 
