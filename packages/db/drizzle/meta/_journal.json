@@ -1317,6 +1317,13 @@
       "when": 1796430614437,
       "tag": "0271_cosmos_trivia_sugestao",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796448842908,
+      "tag": "0272_piso_lock_timeout_notify",
+      "breakpoints": true
     }
   ]
 }
