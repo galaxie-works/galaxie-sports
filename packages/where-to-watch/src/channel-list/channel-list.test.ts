@@ -93,10 +93,10 @@ describe('normalização do nome do canal', () => {
 });
 
 describe('lista do cliente (M3U ou nomes colados)', () => {
-  it('lê só o nome e o grupo do M3U: URL, tvg-id e logo ficam de fora', () => {
+  it('lê do M3U o nome, o grupo, o tvg-id e o tvg-chno: URL e logo ficam de fora (#702)', () => {
     const m3u = [
       '#EXTM3U',
-      '#EXTINF:-1 tvg-id="globo.sp" tvg-logo="http://logo.example/g.png" group-title="BRASIL",BR: |SP| GLOBO HD',
+      '#EXTINF:-1 tvg-id="globo.sp" tvg-chno="505" tvg-logo="http://logo.example/g.png" group-title="BRASIL",BR: |SP| GLOBO HD',
       'http://stream.example/live/1.ts',
       '#EXTINF:-1 tvg-name="ESPN, o canal" group-title="ESPORTES",ESPN HD',
       'http://stream.example/live/2.ts',
@@ -106,11 +106,81 @@ describe('lista do cliente (M3U ou nomes colados)', () => {
     const parsed = parseChannelList(m3u);
     expect(parsed.format).toBe('m3u');
     expect(parsed.channels).toEqual([
-      { idx: 0, name: 'BR: |SP| GLOBO HD', group: 'BRASIL' },
+      { idx: 0, name: 'BR: |SP| GLOBO HD', group: 'BRASIL', operatorId: 'globo.sp', number: '505' },
       { idx: 1, name: 'ESPN HD', group: 'ESPORTES' },
     ]);
     expect(parsed.duplicates).toBe(1);
-    expect(JSON.stringify(parsed)).not.toMatch(/stream\.example|logo\.example|globo\.sp/);
+    expect(JSON.stringify(parsed)).not.toMatch(/stream\.example|logo\.example/);
+  });
+
+  it('CSV com cabeçalho: nome, id e número do canal na operadora (#702)', () => {
+    const csv = [
+      'Canal;ID;Número;Grupo',
+      'BR: GLOBO HD;globo.br;5;BRASIL',
+      '"ESPN; o canal";espn.br;;',
+      'SporTV 2;;39;',
+      ';sem.nome;1;',
+      'http://stream.example/x;x;2;',
+      'GLOBO SP;  https://evil.example/id  ;  7 ;',
+    ].join('\r\n');
+    const parsed = parseChannelList(csv);
+    expect(parsed.format).toBe('csv');
+    expect(parsed.channels).toEqual([
+      { idx: 0, name: 'BR: GLOBO HD', group: 'BRASIL', operatorId: 'globo.br', number: '5' },
+      { idx: 1, name: 'ESPN; o canal', group: null, operatorId: 'espn.br' },
+      { idx: 2, name: 'SporTV 2', group: null, number: '39' },
+      { idx: 3, name: 'GLOBO SP', group: null, number: '7' },
+    ]);
+    // vírgula também; cabeçalho em inglês
+    expect(parseChannelList('name,number\nESPN 2,42\n').channels).toEqual([
+      { idx: 0, name: 'ESPN 2', group: null, number: '42' },
+    ]);
+  });
+
+  it('CSV de grade: "Canal" é o número quando há coluna Nome; ";" vence a vírgula entre aspas', () => {
+    const parsed = parseChannelList(
+      [
+        'Canal;"Nome, do canal";Grupo;Id',
+        '505;Globo HD;Abertos;globo.br',
+        '# comentário;x;y;z',
+        '506;Globo HD;Abertos;globo.br.sd',
+        '507;Globo HD;Abertos;globo.br.sd',
+        '508;SporTV;https://evil.example/g;cdn.example.com/live/1.m3u8',
+      ].join('\n'),
+    );
+    expect(parsed.format).toBe('csv');
+    // "Nome, do canal" não é um nome de coluna conhecido: "Canal" segue como o nome
+    expect(parsed.channels[0]).toMatchObject({ name: '505', operatorId: 'globo.br' });
+
+    const grade = parseChannelList(
+      [
+        'Canal;Nome;Grupo',
+        '505;Globo HD;Abertos',
+        '506;Globo HD;Abertos',
+        '506;Globo HD;Abertos',
+        '508;SporTV;https://evil.example/g',
+      ].join('\n'),
+    );
+    expect(grade.channels).toEqual([
+      { idx: 0, name: 'Globo HD', group: 'Abertos', number: '505' },
+      // mesmo nome com outro número é outro canal (SD e HD); o repetido de verdade sai
+      { idx: 1, name: 'Globo HD', group: 'Abertos', number: '506' },
+      // grupo com URL não é guardado
+      { idx: 2, name: 'SporTV', group: null, number: '508' },
+    ]);
+    expect(grade.duplicates).toBe(1);
+
+    // id com cara de endereço não é guardado
+    expect(parseChannelList('name;id\nESPN;cdn.example.com/live/1.m3u8\n').channels).toEqual([
+      { idx: 0, name: 'ESPN', group: null },
+    ]);
+  });
+
+  it('CSV pedido sem cabeçalho reconhecido: erro claro; nomes com vírgula seguem como texto', () => {
+    expect(() => parseChannelList('ESPN,FOX\n', 'csv')).toThrow(ChannelListError);
+    const parsed = parseChannelList('FOX SPORTS, ARGENTINA\nESPN HD\n');
+    expect(parsed.format).toBe('text');
+    expect(parsed.channels.map((c) => c.name)).toEqual(['FOX SPORTS, ARGENTINA', 'ESPN HD']);
   });
 
   it('nomes colados, um por linha (URLs e comentários ignorados)', () => {

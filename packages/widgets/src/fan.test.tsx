@@ -28,6 +28,11 @@ afterEach(() => {
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const tokenFor = (tenant: string, exp = Math.floor(Date.now() / 1000) + 900) =>
   `gft_${b64({ v: 1, t: tenant, exp })}.assinatura`;
+/** Volta à aba. Dentro de um waitFor, repete até o efeito que escuta o foco já estar montado (#1973). */
+const refocus = () =>
+  act(() => {
+    window.dispatchEvent(new Event('focus'));
+  });
 
 const CAPS: Record<string, FanCapability[]> = {
   under13: [],
@@ -907,11 +912,14 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
     expect(await screen.findByText(/Pedido enviado/)).toBeTruthy();
     decided = true;
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    // a releitura no foco passa pelo fetch e pelo setState: com o CI carregado, 1 s (padrão) não basta
-    expect(await screen.findByText(/não foi autorizado/, undefined, { timeout: 5000 })).toBeTruthy();
+    // o "Pedido enviado" aparece no commit, antes do efeito que escuta o foco: repete o foco até a releitura pegar
+    await waitFor(
+      () => {
+        refocus();
+        expect(screen.getByText(/não foi autorizado/)).toBeTruthy();
+      },
+      { timeout: 4000 },
+    );
   });
 
   it('autorizado com o widget aberto: relê a sessão do torcedor', async () => {
@@ -925,10 +933,10 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     const me = () => fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me')).length;
     const before = me();
     decided = true;
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
+    await waitFor(() => {
+      refocus();
+      expect(me()).toBeGreaterThan(before);
     });
-    await waitFor(() => expect(me()).toBeGreaterThan(before));
   });
 
   it('503 no envio (o e-mail não saiu): erro que dá para tentar de novo, sem sumir com o formulário', async () => {
@@ -1155,6 +1163,28 @@ describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#
     fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sim, cancelar' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    const link = await screen.findByRole('button', { name: /Cancelar a autorização/ });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+
+  it('voltar logo depois do erro (antes dos efeitos da confirmação) ainda devolve o foco ao link (#1973)', async () => {
+    // a resposta do erro chega fora do evento: o DOM da confirmação aparece antes de os efeitos dela rodarem, e o
+    // clique em "voltar" nesse intervalo não pode perder o pedido de devolver o foco
+    let answer: (r: Response) => void = () => undefined;
+    const fetchImpl = grantedTeen(() => new Response('{}', { status: 500 }));
+    const answered = fetchImpl.getMockImplementation()!;
+    fetchImpl.mockImplementation((url, init) =>
+      init?.method === 'DELETE'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : answered(url, init),
+    );
+    setup(<Write />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    await openConfirm();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    answer(new Response('{}', { status: 500 }));
+    // espera o alerta sem act(): o clique cai antes dos efeitos passivos da confirmação
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy(), { interval: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     const link = await screen.findByRole('button', { name: /Cancelar a autorização/ });
     await waitFor(() => expect(document.activeElement).toBe(link));

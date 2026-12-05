@@ -889,7 +889,9 @@ const channelMatch = {
   provider: 'Premiere',
   access: 'linear' as const,
   match: 'exato' as const,
-  channels: [{ index: 12, name: 'Premiere FC HD' }],
+  channels: [
+    { index: 12, name: 'Premiere FC HD', operator_channel_id: 'premiere.fc', operator_channel_number: '121' },
+  ],
   origin: 'codigo' as const,
   note: null,
 };
@@ -954,8 +956,20 @@ const channelListBase = {
   processed_at: '2026-11-28T12:00:00.000Z',
   confirmed_at: null,
   channels: [
-    { index: 11, name: 'Globo SP HD', group: 'Open TV' },
-    { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+    {
+      index: 11,
+      name: 'Globo SP HD',
+      group: 'Open TV',
+      operator_channel_id: 'globo.sp',
+      operator_channel_number: '5',
+    },
+    {
+      index: 12,
+      name: 'Premiere FC HD',
+      group: 'Sports',
+      operator_channel_id: 'premiere.fc',
+      operator_channel_number: '121',
+    },
   ],
   matches: [channelMatch],
   confirmed_matches: [],
@@ -1217,6 +1231,7 @@ const rankingNov = {
   data: {
     period: '2026-11',
     program_country: 'BR',
+    provisional: false,
     entries: [
       { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
       {
@@ -1510,7 +1525,14 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   }),
   'GET /v1/rankings/{period}': ex(Ranking, rankingNov),
   'GET /v1/rankings/{period}/me': ex(MyRanking, {
-    data: { period: '2026-11', program_country: 'BR', position: 1, points: 1840, full_hits: 9 },
+    data: {
+      period: '2026-11',
+      program_country: 'BR',
+      position: 1,
+      points: 1840,
+      full_hits: 9,
+      provisional: false,
+    },
   }),
   'GET /v1/predictions/open': ex(OpenPredictions, {
     data: {
@@ -1762,8 +1784,20 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     processed_at: '2026-11-28T12:00:00.000Z',
     confirmed_at: null,
     channels: [
-      { index: 11, name: 'Globo SP HD', group: 'Open TV' },
-      { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+      {
+        index: 11,
+        name: 'Globo SP HD',
+        group: 'Open TV',
+        operator_channel_id: 'globo.sp',
+        operator_channel_number: '5',
+      },
+      {
+        index: 12,
+        name: 'Premiere FC HD',
+        group: 'Sports',
+        operator_channel_id: 'premiere.fc',
+        operator_channel_number: '121',
+      },
     ],
     matches: [channelMatch],
     confirmed_matches: [],

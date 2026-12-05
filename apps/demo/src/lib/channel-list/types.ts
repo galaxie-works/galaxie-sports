@@ -1,6 +1,6 @@
 /**
- * Formato da lista de canais no portal (serializável para o navegador). Só nomes de canais: nunca
- * URL de stream nem EPG.
+ * Formato da lista de canais no portal (serializável para o navegador). Nomes de canais e o id e o
+ * número do canal na operadora (#702): nunca URL de stream nem a programação do EPG.
  */
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 
@@ -11,6 +11,10 @@ export interface ChannelView {
   idx: number;
   name: string;
   group: string | null;
+  /** Id do canal na operadora (`tvg-id`, coluna `id` do CSV), quando a lista traz. */
+  operatorId?: string | undefined;
+  /** Número do canal na grade da operadora (`tvg-chno`, coluna `number`). */
+  number?: string | undefined;
 }
 
 /** Uma emissora num país (direito) e os canais da lista que a levam. */
@@ -29,7 +33,7 @@ export interface ChannelListView {
   status: 'review' | 'confirmed';
   aiStatus: 'not_needed' | 'pending' | 'done' | 'failed';
   aiNote: string | null;
-  source: 'm3u' | 'text';
+  source: 'm3u' | 'csv' | 'text';
   defaultCountry: string | null;
   markets: string[];
   processedAt: string;
@@ -41,7 +45,7 @@ export interface ChannelListView {
 /** Envio do portal: o conteúdo (já sem as URLs, cortadas no navegador) e o país padrão opcional. */
 export interface UploadInput {
   content: string;
-  format?: 'm3u' | 'text';
+  format?: 'm3u' | 'csv' | 'text';
   defaultCountry?: string | null;
 }
 

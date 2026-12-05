@@ -1,6 +1,7 @@
 /**
- * Lista de canais do cliente casada com os nossos direitos de transmissão (docs/07 §2.2.3). Só nomes
- * de canais, nunca EPG: o guia de programação é licenciado ao cliente pelo fornecedor dele.
+ * Lista de canais do cliente casada com os nossos direitos de transmissão (docs/07 §2.2.3). Nomes de
+ * canais, com o id e o número do canal na operadora quando o cliente manda (#702); nunca a programação
+ * do EPG, licenciada ao cliente pelo fornecedor dele.
  */
 import type { AccessModel, BroadcastMedium, ChannelMatchKind } from '@galaxie/db';
 import type { WtwCountry } from '../config/types.js';
@@ -27,6 +28,13 @@ export interface ClientChannel {
   name: string;
   /** `group-title` do M3U (pode trazer o país); null na lista colada. */
   group: string | null;
+  /**
+   * Id do canal na operadora (o `tvg-id` do M3U ou a coluna `id` do CSV), para o app sintonizar (#702).
+   * Ausente quando a lista não traz.
+   */
+  operatorId?: string | undefined;
+  /** Número do canal na grade da operadora (o `tvg-chno` do M3U ou a coluna `number` do CSV). */
+  number?: string | undefined;
 }
 
 /** O que o código extrai do nome antes de qualquer casamento. */

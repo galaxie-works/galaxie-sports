@@ -900,13 +900,16 @@ export const fanPaths: ZodOpenApiPathsObject = {
     post: {
       summary: 'Guardian page: read the request',
       description:
-        'No key: the link secret is the authorization. An unknown, used or expired link returns 404, without saying which.',
+        'No key: the link secret is the authorization. An unknown, used or expired link returns 404, without saying ' +
+        'which. A link whose consent was given and later ended (revoked by the teen or the guardian, or replaced) ' +
+        'returns 409, so the page can say so.',
       tags: [TAG],
       requestBody: { content: json(GuardianConsentViewBody) },
       responses: {
         '200': { description: 'OK', content: json(GuardianConsentView) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '404': problem('Invalid, already used or expired link (NOT_FOUND)'),
+        '409': problem('The consent given through this link is no longer in force (CONFLICT)'),
         '429': problem('Per-IP limit reached (RATE_LIMITED)'),
       },
     },

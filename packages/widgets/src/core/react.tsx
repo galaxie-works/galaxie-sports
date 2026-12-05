@@ -1216,8 +1216,12 @@ export function GuardianRevoke() {
   }, []);
   useEffect(() => {
     if (step === 'confirm') questionRef.current?.focus();
-    if (step === 'link' && back.current) linkRef.current?.focus();
-    back.current = false;
+    // só o link consome o "voltar": o efeito da confirmação pode rodar depois do clique (a resposta do erro chega
+    // fora do evento) e não pode apagar o pedido de devolver o foco (#1973)
+    if (step === 'link' && back.current) {
+      back.current = false;
+      linkRef.current?.focus();
+    }
   }, [step]);
 
   const revoke = async () => {

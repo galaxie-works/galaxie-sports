@@ -18,14 +18,24 @@ export const CHANNEL_LIST_STATUSES = ['review', 'confirmed'] as const;
 export type ChannelListStatus = (typeof CHANNEL_LIST_STATUSES)[number];
 
 /** not_needed = sem sobras · pending = sobras esperando a IA · done · failed (tenta de novo no próximo job). */
+/** Formato da lista enviada: M3U, CSV com cabeçalho (#702) ou nomes colados. */
+export type ChannelListSource = 'm3u' | 'csv' | 'text';
+
 export const CHANNEL_LIST_AI_STATUSES = ['not_needed', 'pending', 'done', 'failed'] as const;
 export type ChannelListAiStatus = (typeof CHANNEL_LIST_AI_STATUSES)[number];
 
-/** Canal da lista do cliente: só o nome (e o `group-title` do M3U). Nunca URL nem EPG. */
+/**
+ * Canal da lista do cliente: o nome (e o `group-title` do M3U) e, quando a lista traz, o id e o número
+ * do canal na operadora (#702). Nunca URL nem a programação do EPG.
+ */
 export interface StoredClientChannel {
   idx: number;
   name: string;
   group: string | null;
+  /** Id do canal na operadora (`tvg-id` do M3U, coluna `id` do CSV); ausente quando a lista não traz. */
+  operatorId?: string | undefined;
+  /** Número do canal na grade da operadora (`tvg-chno`, coluna `number`). */
+  number?: string | undefined;
 }
 
 /** Casamento de um direito (emissora × país) com os canais da lista. */
@@ -62,7 +72,7 @@ export const tenantChannelList = api.table('tenant_channel_list', {
   tenantId: uuid('tenant_id')
     .primaryKey()
     .references(() => tenant.id, { onDelete: 'cascade' }),
-  source: text('source').$type<'m3u' | 'text'>().notNull(),
+  source: text('source').$type<ChannelListSource>().notNull(),
   /** País dos canais sem país no nome nem no grupo (opcional). */
   defaultCountry: text('default_country'),
   /** Países dos direitos considerados (mercados do tenant no processamento). */

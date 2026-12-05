@@ -1,0 +1,3 @@
+# Colunas que já saíram de packages/db/src/schema e esperam o PR `contrair` com o DROP (docs/runbooks/migrations.md,
+# "Remover coluna ou tabela"). Uma `schema.tabela.coluna` por linha. O check de drift do CI aceita o DROP delas;
+# o PR `contrair` tira a linha junto com a migration.
