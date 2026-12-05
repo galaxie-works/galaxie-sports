@@ -35,6 +35,10 @@ npm install @galaxie/widgets-native
 Pede `react` 19 ou mais novo e `react-native` 0.80 ou mais novo (no Fire TV com Vega OS, o SDK do Vega com React Native
 0.83). O núcleo do `@galaxie/widgets` vai embutido no pacote (`dist/vendor`), então não há outra dependência.
 
+Com o `react-native-tvos` (Apple TV e Android TV), que sai com versão de pré-lançamento (ex.: `0.88.1-0`), o npm
+recusa a peer dependency pelo semver: instale com `--legacy-peer-deps` (ou `legacy-peer-deps=true` no `.npmrc`). O app
+de exemplo para TV está em `examples/widgets-native-tv`.
+
 ## Licença
 
 Proprietária, não é código aberto: estar no npm público só facilita a instalação. O uso exige contrato ativo com a
