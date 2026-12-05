@@ -63,7 +63,7 @@ disparando naquela hora. O que disparou e resolveu de madrugada fica no históri
 | `SloBurnRateSlow` | Um SLO gasta o orçamento devagar demais: 10% dele em 1 dia ou em 3 dias ([docs/14](../14-slos-e-error-budget.md)) |
 | `SloBurnRateFast` com `slo="ao-vivo"` | Queima rápida do SLO do ao vivo (o push do ao vivo é o `LiveEventStale` e o `LiveTickGap`) |
 | `ErrorBudgetExhausted` | O orçamento de 28 dias de um SLO acabou: vale a política de congelar features do componente |
-| `RawEndpointOverdue` | Um endpoint da api-sports sem busca no raw além do período do mapa de frescor + 12 h ([docs/03 §11.1](../03-ingestao-e-economia-de-chamadas.md#111-mapa-de-frescor)), com o job que o renova no rótulo `job_name`. "Nenhuma busca no raw" = o endpoint nunca entrou na fila. Veja `ops.job_run` do job, os cursores do endpoint em `ops.sync_cursor` e a cota DAILY. Nos endpoints do `sync:mirror`, o período é o do painel (Ajustes → Dados → Espelho da api-sports, [docs/03 §11.5](../03-ingestao-e-economia-de-chamadas.md#115-espelho-configurável-pelo-painel)): período aumentado de propósito também muda o limite do alerta |
+| `RawEndpointOverdue` | Um endpoint da api-sports sem busca no raw além do período do mapa de frescor + 12 h ([docs/03 §11.1](../03-ingestao-e-economia-de-chamadas.md#111-mapa-de-frescor)), com o job que o renova no rótulo `job_name`. "Nenhuma busca no raw" = o endpoint nunca entrou na fila. Veja `ops.job_run` do job, os cursores do endpoint em `ops.sync_cursor` e a cota DAILY. Nos endpoints do `sync:mirror`, o período é o do painel (Ajustes → Dados → Espelho da api-sports, [docs/03 §11.5](../03-ingestao-e-economia-de-chamadas.md#115-espelho-configurável-pelo-painel)): período aumentado de propósito também muda o limite do alerta. Só alerta com o job que renova ligado (`galaxie_job_expected_interval_seconds`): rotina desligada no painel não tem quem busque (#1941) |
 | `QuotaBelow20Percent`, `FootballRawStale`, `RestoreDrillStale`, `NodeExporterDown`, `MetricsCollectorDown` | Como antes |
 
 Sem SMTP configurado, o resumo sai no push com prioridade baixa. Sem push configurado, o crítico sai por e-mail na
@@ -149,6 +149,13 @@ Como funciona: o contato `issue-github` do Grafana (`infra/observability/grafana
 "Mesmo alerta" é a fingerprint do Grafana (a mesma para os mesmos rótulos), guardada num comentário escondido no corpo
 da issue (`<!-- alerta-grafana fingerprint=… -->`). Fechar a issue à mão antes de resolver é seguro: se o alerta
 continuar disparando, abre outra em até 12 h.
+
+Quando a série some em vez de voltar ao normal (endpoint que saiu do espelho, rotina desligada), o Grafana não manda o
+`resolved` e a issue fica aberta. O workflow **Issues de alerta que sobraram** (`.github/workflows/alertas-sobras.yml`,
+a cada 6 h, ou à mão) pede ao `diagnostico.sh` da VPS a lista dos alertas vivos do Prometheus (disparando ou pendentes) e
+roda `infra/ops/alerta-sobras.sh`. O script fecha, com um comentário, a issue de alerta do Prometheus que não casa com
+nenhum alerta vivo: mesmo nome e os rótulos do alerta iguais aos da tabela da issue. Fica de fora a issue mexida nas
+últimas 2 h e a que não vem do Prometheus. Sem resposta do Prometheus, não fecha nada (#1941).
 
 Como reconhecer as issues:
 

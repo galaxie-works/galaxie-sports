@@ -57,6 +57,19 @@ if not r: print("   (vazio)")'
 logs() { dc logs --no-log-prefix --since "$2" "$1" 2>/dev/null; }
 section() { printf '\n== %s\n' "$*"; }
 
+# pedido "alertas-json": só os alertas vivos (disparando ou pendentes) do Prometheus, em JSON, para o
+# .github/workflows/alertas-sobras.yml fechar as issues de alerta que sobraram (#1941). Sem resposta: {"ok": false}
+if [ "$ALERT" = alertas-json ]; then
+  obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null |
+    python3 -c 'import json,sys
+try:
+  a=json.load(sys.stdin)["data"]["alerts"]
+except Exception:
+  print(json.dumps({"ok": False})); sys.exit()
+print(json.dumps({"ok": True, "alerts": [x["labels"] for x in a if x.get("state") in ("firing","pending")]}))'
+  exit 0
+fi
+
 echo "Diagnóstico de \"$ALERT\"${REST:+ ($REST)} em $(date -u +%FT%TZ) · versão $(sed -n 's/^\(DEPLOY_SHA\|IMAGE_TAG\)=//p' .env | head -n 1 | cut -c1-8)"
 
 section "Alertas disparando agora (Prometheus)"
