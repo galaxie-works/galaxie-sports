@@ -31,15 +31,27 @@ A saída é dividir toda mudança destrutiva em duas: **expandir** primeiro (o s
 | `ADD VALUE` em enum | `ADD COLUMN … NOT NULL` sem `DEFAULT`, `TRUNCATE` |
 
 O PR `contrair` só é aberto **depois do deploy que parou de usar** o que sai: o código que lia a coluna já foi
-trocado, o deploy dele está no ar e estável. Ele leva a migration (e, no máximo, a limpeza do schema em
-`src/schema`), nada de código de produto.
+trocado, o deploy dele está no ar e estável. Ele leva só a migration, nada de código de produto. A coluna ou a
+tabela já saiu de `packages/db/src/schema` no PR anterior (ver "Remover coluna ou tabela").
 
 ## Receitas
 
 **Remover coluna ou tabela.**
-1. PR A: o código para de ler e escrever (sem migration).
+1. PR A: o código para de ler e escrever **e a coluna sai do schema do drizzle** (`packages/db/src/schema`), sem
+   migration. O `insert` do drizzle nomeia toda coluna declarada, com `default` nas que não vieram
+   (`insert into "chat"."room" ("tenant_id", "shield") values ($1, default)`): se a coluna ficar no schema da versão
+   no ar, todo insert dela na tabela falha com 42703 nos segundos entre o migrate e a troca (#1928). O
+   `drizzle-kit generate` vai propor o `DROP`: não versione essa migration. Ponha `schema.tabela.coluna` em
+   `packages/db/pending-drops.txt`, e o check de drift do CI aceita esse `DROP` (e só ele).
 2. Deploy.
-3. PR B, rótulo `contrair`: `DROP COLUMN` / `DROP TABLE`.
+3. PR B, rótulo `contrair`: o `DROP COLUMN` que o `pnpm db:generate` gera, e a linha sai do `pending-drops.txt`.
+   Abra logo depois do deploy: até ele entrar, o `generate` de qualquer frente também propõe esse `DROP`, e o check
+   do CI barra o PR dela sem o rótulo (tire a declaração do `.sql` e siga; o snapshot pode ficar como veio). Se o
+   snapshot da `main` já não tem a coluna por causa disso, o `generate` do PR B não acha nada: crie a migration com
+   `pnpm db:generate --custom --name=<nome>` e escreva o `DROP COLUMN` à mão.
+
+Tabela inteira é diferente: depois do PR A nenhum código insere nela, então a tabela pode ficar no schema até o PR
+B, que a tira do schema e leva o `DROP TABLE`. O cuidado do insert é só com coluna de tabela que continua em uso.
 
 **Renomear coluna.** Nunca `RENAME`: a antiga quebra no ato.
 1. PR A: `ADD COLUMN novo`; o código escreve nas duas e lê da nova (com `COALESCE(novo, antigo)` enquanto há linha sem
@@ -77,6 +89,11 @@ Passo "Migration destrutiva sem o rótulo contrair" (`.github/workflows/ci.yml`,
 3. **PR**: com declaração destrutiva e sem o rótulo `contrair`, o passo falha com a mensagem da regra. Com o rótulo,
    lista o que achou e passa.
 4. **Fila de merge e push na main**: só avisa. O PR já passou pelo check, e o rótulo não existe na fila.
+5. **Coluna ainda no schema da base** (`packages/db/src/dropped-columns.ts`, #1928): um `DROP COLUMN` de coluna que o
+   `packages/db/src/schema` da base ainda declara falha **mesmo com o rótulo**, porque o insert do drizzle da versão
+   antiga nomeia a coluna. Tire a coluna do schema num PR anterior e faça o deploy dele (ver "Remover coluna ou
+   tabela"). Na fila e no push, só avisa. A procura é de texto: `x.table('tabela', { … boolean('coluna') … })`, com o
+   schema do Postgres de `pgSchema('…')`.
 
 Para pôr o rótulo num PR que já falhou: `gh pr edit <n> --add-label contrair` e reexecute o job `checks` (o rótulo é
 lido da API na hora, não do evento original). Colocar o rótulo sozinho não dispara o CI de novo.
