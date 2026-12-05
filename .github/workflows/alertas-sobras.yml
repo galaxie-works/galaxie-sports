@@ -1,0 +1,54 @@
+name: Issues de alerta que sobraram
+
+# Fecha as issues `alerta` de alertas do Prometheus que já não disparam (#1941): o alerta-issue.sh fecha a issue no aviso
+# de resolvido do Grafana, mas, quando a série some (NoData) em vez de voltar ao normal, o aviso não chega e a issue fica
+# aberta (89 sobras em 05/12). A lista dos alertas vivos vem do diagnostico.sh na VPS (pedido "alertas-json", a mesma
+# chave só leitura do diagnostico.yml); a comparação e o fechamento, do infra/ops/alerta-sobras.sh.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: alertas-sobras
+  cancel-in-progress: false
+
+jobs:
+  sobras:
+    name: Fechar as issues de alerta que sobraram
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: producao
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/ops
+
+      - name: Alertas vivos na VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_DIAG_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS: ${{ vars.VPS_SSH_TARGET }}
+        run: |
+          [ -n "$VPS" ] || { echo "::error::var VPS_SSH_TARGET do ambiente producao não configurada"; exit 1; }
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::secrets VPS_DIAG_SSH_KEY e VPS_KNOWN_HOSTS do ambiente producao não configurados"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_diag && printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          # o authorized_keys força o diagnostico.sh; o comando vai só como o pedido
+          ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$VPS" alertas-json > vivos.json
+          head -c 2000 vivos.json; echo
+
+      - name: Fechar as que sobraram
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash infra/ops/alerta-sobras.sh vivos.json

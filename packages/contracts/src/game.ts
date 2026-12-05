@@ -168,6 +168,10 @@ const FanAchievementView = z.object({
     .number()
     .nullable()
     .meta({ description: "Share of the program's fans with the first Step (0 to 1)." }),
+  ends_at: z.iso.datetime().nullable().meta({
+    description:
+      'When the program switches this Achievement off (30 days of notice). null = no end scheduled. Steps and Cards already earned stay.',
+  }),
 });
 
 export const FanAchievements = z
@@ -555,6 +559,10 @@ export const AchievementCatalog = z
               card_key: z.string().nullable(),
             }),
           ),
+          ends_at: z.iso.datetime().nullable().meta({
+            description:
+              'When the program switches this Achievement off (30 days of notice). null = no end scheduled. Steps and Cards already earned stay.',
+          }),
         }),
       ),
     }),
@@ -574,11 +582,10 @@ const CampaignPrizeView = z.object({
   kind: PrizeKind,
   name: GameI18nView,
   description: GameI18nView,
-  unit_value: z
-    .number()
-    .nonnegative()
-    .nullable()
-    .meta({ description: 'Reference value per unit, in the currency.' }),
+  unit_value: z.number().nonnegative().nullable().meta({
+    description:
+      "Reference value per unit, in the currency. null for a badge, or where the country's policy keeps the value only in the campaign rules.",
+  }),
   trigger: PrizeTrigger,
   rank_from: z.number().int().positive().nullable(),
   rank_to: z.number().int().positive().nullable(),

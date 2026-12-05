@@ -30,6 +30,8 @@ export interface PublishableStore {
   touch(keyId: string, at: Date): Promise<void>;
   /** Origens de todas as chaves ativas (preflight CORS, que chega sem chave). */
   activeOrigins(): Promise<string[]>;
+  /** Origens das chaves ativas de um tenant (CORS do SSE aberto com o token curto, #1700). */
+  tenantOrigins?(tenantId: string): Promise<string[]>;
 }
 
 export class PgPublishableStore implements PublishableStore {
@@ -42,6 +44,9 @@ export class PgPublishableStore implements PublishableStore {
   }
   activeOrigins() {
     return listActivePublishableOrigins(this.db);
+  }
+  tenantOrigins(tenantId: string) {
+    return listActivePublishableOrigins(this.db, tenantId);
   }
 }
 
@@ -70,6 +75,7 @@ export class PublishableAuthenticator {
   private readonly cache = new Map<string, { value: VerifiedPublishableKey | null; expiresAt: number }>();
   private readonly lastTouch = new Map<string, number>();
   private origins: { list: string[]; expiresAt: number } | undefined;
+  private readonly originsByTenant = new Map<string, { list: string[]; expiresAt: number }>();
   private readonly cacheTtlMs: number;
   private readonly touchIntervalMs: number;
   private readonly throttle: AuthThrottle | undefined;
@@ -172,6 +178,23 @@ export class PublishableAuthenticator {
     if (!this.origins || this.origins.expiresAt <= now)
       this.origins = { list: await this.store.activeOrigins(), expiresAt: now + this.cacheTtlMs };
     return isOriginAllowed(origin, this.origins.list);
+  }
+
+  /**
+   * A origem está na lista de alguma chave publicável ativa DESTE tenant? O SSE aberto com o token curto
+   * (`/v1/stream?token=`) não leva chave publicável: o token prova o tenant, e a página do cliente recebe CORS
+   * quando a origem dela é uma das que o próprio tenant autorizou nas chaves publicáveis (#1700).
+   */
+  async isTenantOrigin(tenantId: string, origin: string): Promise<boolean> {
+    if (!this.store.tenantOrigins) return false;
+    const now = this.now().getTime();
+    let entry = this.originsByTenant.get(tenantId);
+    if (!entry || entry.expiresAt <= now) {
+      entry = { list: await this.store.tenantOrigins(tenantId), expiresAt: now + this.cacheTtlMs };
+      if (this.originsByTenant.size > 10_000) this.originsByTenant.clear();
+      this.originsByTenant.set(tenantId, entry);
+    }
+    return isOriginAllowed(origin, entry.list);
   }
 
   private touch(keyId: string, now: Date): void {

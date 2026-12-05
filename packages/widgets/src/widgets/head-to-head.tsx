@@ -1,6 +1,13 @@
 'use client';
 
-import { fillText, sidesOf, sportProfile, type GsEvent, type GsHeadToHead } from '../core/model.js';
+import {
+  H2H_REFRESH_MS,
+  headToHeadLimit,
+  headToHeadView,
+  sidesOf,
+  type GsEvent,
+  type GsHeadToHead,
+} from '../core/model.js';
 import {
   Crest,
   EmptyState,
@@ -25,9 +32,6 @@ export interface HeadToHeadProps {
   showDerbyName?: boolean | undefined;
 }
 
-/** O retrospecto muda só quando um confronto termina: 30 minutos. */
-const H2H_REFRESH_MS = 30 * 60_000;
-
 /**
  * Confronto direto entre os dois times do jogo: vitórias de cada lado e empates (o histórico geral, quando
  * é um clássico com número curado) e os últimos jogos entre eles.
@@ -42,7 +46,7 @@ export function HeadToHead({
   const { texts } = useGalaxieWidget();
   const fmt = useFormatters();
   const t = texts.h2h;
-  const max = Math.min(Math.max(Math.round(limit) || 5, 1), 20);
+  const max = headToHeadLimit(limit);
   const query = useGalaxieQuery<GsHeadToHead>(
     eventId ? `/v1/events/${encodeURIComponent(eventId)}/h2h` : null,
     { limit: max },
@@ -62,34 +66,21 @@ export function HeadToHead({
     );
   }
 
-  const h2h = query.data;
-  const [a, b] = h2h.participants;
-  // histórico geral curado quando há; senão, o recorte da base
-  const all = h2h.all_time;
-  const total = all ? all.matches : h2h.summary.played;
-  const draws = all ? all.draws : h2h.summary.draws;
-  const winsOf = (id: string | undefined) =>
-    (all ? all.teams : h2h.summary.teams).find((x) => x.id === id)?.wins ?? 0;
-  const winsA = winsOf(a?.id);
-  const winsB = winsOf(b?.id);
-  const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
-  const caption = all
-    ? fillText(t.allTime, { n: all.matches })
-    : h2h.summary.since
-      ? fillText(t.since, { n: h2h.summary.played, year: h2h.summary.since })
-      : fillText(t.played, { n: h2h.summary.played });
-  const events = h2h.events.slice(0, max);
-  // esporte sem empate (basquete, vôlei, beisebol, hóquei): sem a coluna nem a faixa de empates
-  const showDraws = draws > 0 || sportProfile(h2h.events[0]?.sport).draws;
+  const { a, b, draws, winsA, winsB, share, caption, derby, showDraws, events, empty } = headToHeadView(
+    query.data,
+    max,
+    texts,
+  );
+  const pct = (n: number) => `${share(n) * 100}%`;
 
   return (
     <WidgetFrame kind="head_to_head">
       <header className="gs-header">
         <h3 className="gs-title">{t.title}</h3>
         <span className="gs-spacer" />
-        {showDerbyName && all?.derby ? <span className="gs-tag">{all.derby.name}</span> : null}
+        {showDerbyName && derby ? <span className="gs-tag">{derby}</span> : null}
       </header>
-      {!a || !b || total === 0 ? (
+      {empty || !a || !b ? (
         <EmptyState>{t.empty}</EmptyState>
       ) : (
         <>

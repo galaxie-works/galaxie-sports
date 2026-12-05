@@ -596,7 +596,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     if (secretKey && queryKeyRetired(request, options.now?.() ?? new Date()))
       throw problems.invalidKey(QUERY_KEY_RETIRED_DETAIL);
     let authenticate: (maxAgeMs?: number) => Promise<TenantContext>;
-    const origin = pk ? requestOrigin(request) : undefined;
+    let origin = pk ? requestOrigin(request) : undefined;
     if (streamToken) {
       if (!authenticator || !streamTokens)
         throw problems.degraded('Authentication unavailable: database not configured.');
@@ -635,6 +635,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       };
     }
     const tenant = await authenticate();
+    // SSE com o token curto no navegador (#1700): a página do cliente recebe CORS quando a origem dela está nas
+    // chaves publicáveis do mesmo tenant. Sem `Origin` (backend, curl) nada muda.
+    const pageOrigin = request.headers.origin;
+    if (streamToken && publishable && typeof pageOrigin === 'string' && pageOrigin) {
+      try {
+        if (await publishable.isTenantOrigin(tenant.tenantId, pageOrigin)) origin = pageOrigin;
+      } catch (err) {
+        // origens indisponíveis: o stream abre sem CORS (o backend do cliente segue funcionando)
+        request.log.warn({ err }, 'origens do tenant indisponíveis para o CORS do SSE');
+      }
+    }
     if (secretKey && queryKeyUsed(request)) {
       // `?key=` aceito até o Sunset (o corte está acima); o cliente troca para o token curto (docs/05 §5.1)
       reply.headers(QUERY_KEY_DEPRECATION_HEADERS);

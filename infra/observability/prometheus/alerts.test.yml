@@ -1165,6 +1165,9 @@ tests:
         values: '0+60x3800'
       - series: 'galaxie_raw_endpoint_max_age_seconds{sport="football",endpoint="/fixtures",job_name="sync:daily",instance="api:8080"}'
         values: '129600x3800'
+      # o job que renova está ligado (nome do registro, com hífen)
+      - series: 'galaxie_job_expected_interval_seconds{job_name="sync-daily",component="ingestor",instance="api:8080"}'
+        values: '86400x3800'
     alert_rule_test:
       - eval_time: 60h
         alertname: RawEndpointOverdue
@@ -1180,6 +1183,34 @@ tests:
             exp_annotations:
               summary: 'football /sidelined: sem busca há 2d 14h 0m 0s'
               description: 'Quem renova é o job sync:daily. Veja ops.job_run e ops.sync_cursor do endpoint, a cota DAILY (governor) e o mapa de frescor em docs/03 §11.1.'
+
+  - name: endpoint vencido com o job que o renova desligado no painel não alerta (#1941)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_raw_endpoint_last_fetched_timestamp_seconds{sport="football",endpoint="/sidelined",instance="api:8080"}'
+        values: '0x3800'
+      - series: 'galaxie_raw_endpoint_max_age_seconds{sport="football",endpoint="/sidelined",job_name="sync:daily",instance="api:8080"}'
+        values: '216000x3800'
+      # só o sync-mirror está ligado; o sync-daily (quem renova o /sidelined) foi desligado
+      - series: 'galaxie_job_expected_interval_seconds{job_name="sync-mirror",component="ingestor",instance="api:8080"}'
+        values: '86400x3800'
+      # endpoint do sync:mirror (ligado) também vencido: este alerta
+      - series: 'galaxie_raw_endpoint_last_fetched_timestamp_seconds{sport="rugby",endpoint="/teams",instance="api:8080"}'
+        values: '0x3800'
+      - series: 'galaxie_raw_endpoint_max_age_seconds{sport="rugby",endpoint="/teams",job_name="sync:mirror",instance="api:8080"}'
+        values: '216000x3800'
+    alert_rule_test:
+      - eval_time: 62h
+        alertname: RawEndpointOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              sport: rugby
+              endpoint: /teams
+              job_name: sync:mirror
+            exp_annotations:
+              summary: 'rugby /teams: sem busca há 2d 14h 0m 0s'
+              description: 'Quem renova é o job sync:mirror. Veja ops.job_run e ops.sync_cursor do endpoint, a cota DAILY (governor) e o mapa de frescor em docs/03 §11.1.'
 
   - name: chat ao vivo com entrega lenta (p95 acima de 3 s por 5 minutos)
     interval: 1m

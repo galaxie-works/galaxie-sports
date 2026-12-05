@@ -98,6 +98,7 @@ import { eq } from 'drizzle-orm';
 import { problems } from '../errors.js';
 import { cardArt, parseInput } from '../util.js';
 import { findFanByExternal, readFan } from '../engage/fans.js';
+import { policyForFan } from '../engage/moderation-routes.js';
 import { programCountryFor, resolveProgram, tenantHasGamification } from './program.js';
 
 /** Jogo que aceita Palpite enquanto não começa. */
@@ -148,6 +149,7 @@ function achievementsView(
   active: ActiveRows,
 ): FanAchievements['data']['achievements'] {
   const thresholds = new Map(active.map((a) => [a.id, a.thresholds]));
+  const endsAt = new Map(active.map((a) => [a.id, a.endsAt]));
   return rows.map((r) => ({
     achievement_id: r.achievementId,
     season: r.season,
@@ -155,6 +157,8 @@ function achievementsView(
     steps: r.steps,
     next_threshold: thresholds.get(r.achievementId)?.[r.steps] ?? null,
     rarity: r.rarity,
+    // desligamento agendado pelo cliente (#1726): o torcedor vê até quando conta
+    ends_at: endsAt.get(r.achievementId)?.toISOString() ?? null,
   }));
 }
 
@@ -605,6 +609,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           name: a.name,
           description: a.description,
           steps: a.steps.map((s) => ({ step: s.step, threshold: s.threshold, card_key: s.cardKey })),
+          ends_at: a.endsAt?.toISOString() ?? null,
         })),
       },
     };
@@ -644,7 +649,12 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   app.get('/v1/campaigns', { config: { fan: true, age: 'read' } }, async (request, reply) => {
     const fan = request.fan!;
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const rows = await listPublicCampaigns(db(), program);
+    const [rows, policy] = await Promise.all([
+      listPublicCampaigns(db(), program),
+      policyForFan(db(), fan.tenantId, program.programCountry),
+    ]);
+    // a ficha do país pode esconder o valor de referência na vitrine; o regulamento continua com ele (#1884)
+    const showValue = policy?.prizeCampaign.showValueToFan !== false;
     reply.header('cache-control', 'private, max-age=60');
     const out: Campaigns = {
       data: {
@@ -666,7 +676,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
             kind: p.kind,
             name: p.name,
             description: p.description,
-            unit_value: p.unitValue,
+            unit_value: showValue ? p.unitValue : null,
             trigger: p.trigger,
             rank_from: p.rankFrom,
             rank_to: p.rankTo,

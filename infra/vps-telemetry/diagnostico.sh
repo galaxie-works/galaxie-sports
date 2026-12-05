@@ -57,6 +57,26 @@ if not r: print("   (vazio)")'
 logs() { dc logs --no-log-prefix --since "$2" "$1" 2>/dev/null; }
 section() { printf '\n== %s\n' "$*"; }
 
+# pedido "alertas-json": só os alertas vivos (disparando ou pendentes) do Prometheus, em JSON, para o
+# .github/workflows/alertas-sobras.yml fechar as issues de alerta que sobraram (#1941). Sem resposta: {"ok": false}
+if [ "$ALERT" = alertas-json ]; then
+  # Prometheus recém-reiniciado devolve a lista vazia até a primeira avaliação: só vale com ele no ar há
+  # 10 min e todos os grupos de regras já avaliados; senão {"ok": false} e nada é fechado
+  prom() { obs exec -T prometheus wget -qO- "http://localhost:9090/api/v1/$1" 2>/dev/null || true; }
+  ALERTS_JSON="$(prom alerts)" RULES_JSON="$(prom rules)" RUNTIME_JSON="$(prom status/runtimeinfo)" python3 -c 'import json,os
+from datetime import datetime, timezone, timedelta
+try:
+  a=json.loads(os.environ["ALERTS_JSON"])["data"]["alerts"]
+  groups=json.loads(os.environ["RULES_JSON"])["data"]["groups"]
+  start=json.loads(os.environ["RUNTIME_JSON"])["data"]["startTime"]
+  assert datetime.now(timezone.utc) - datetime.fromisoformat(start[:19]).replace(tzinfo=timezone.utc) >= timedelta(minutes=10)
+  assert groups and all(not str(g.get("lastEvaluation","0001")).startswith("0001") for g in groups)
+except Exception:
+  print(json.dumps({"ok": False})); raise SystemExit
+print(json.dumps({"ok": True, "alerts": [x["labels"] for x in a if x.get("state") in ("firing","pending")]}))'
+  exit 0
+fi
+
 echo "Diagnóstico de \"$ALERT\"${REST:+ ($REST)} em $(date -u +%FT%TZ) · versão $(sed -n 's/^\(DEPLOY_SHA\|IMAGE_TAG\)=//p' .env | head -n 1 | cut -c1-8)"
 
 section "Alertas disparando agora (Prometheus)"
