@@ -11,7 +11,7 @@ import {
   runCosmosTask,
   type TaskErrorCode,
 } from '@galaxie/cosmos';
-import { DEFAULT_THEMES, WIDGET_CATALOG } from '@galaxie/widgets';
+import { builderLocale, DEFAULT_THEMES, WIDGET_CATALOG } from '@galaxie/widgets';
 
 import {
   ENTITY_TYPES,
@@ -176,7 +176,7 @@ export async function composeWidgets(
       entity: found && spec.entity ? { type: spec.entity.type, id: found.id } : null,
       brandThemes,
       presets: DEFAULT_THEMES,
-      fallbackName: WIDGET_CATALOG[spec.kind].name[spec.locale ?? screenLocale],
+      fallbackName: WIDGET_CATALOG[spec.kind].name[spec.locale ? builderLocale(spec.locale) : screenLocale],
       defaultLocale: screenLocale,
       markets,
       tenantSports: tenant.sports,

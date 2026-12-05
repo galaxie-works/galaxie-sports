@@ -112,7 +112,8 @@ function autoText(post: Post, locale: WidgetLocale): string | null {
   const text = post.auto?.data.text;
   if (!text || typeof text !== 'object') return null;
   const t = text as Record<string, unknown>;
-  const v = t[locale] ?? t['pt-BR'];
+  // a API ainda não manda o francês: o widget em francês lê o inglês (#1113)
+  const v = t[locale] ?? (locale === 'fr' ? t.en : undefined) ?? t['pt-BR'];
   return typeof v === 'string' ? v : null;
 }
 

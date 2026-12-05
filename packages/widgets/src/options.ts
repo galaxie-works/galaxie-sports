@@ -3,9 +3,9 @@
 // desta lista, o banco guarda `config.options` e o embed e o registry passam as props ao componente.
 // Valor ausente = o padrão do componente (o widget fica como era antes da opção existir).
 
-import { TEAM_SPORTS, type SportScoreUnit, type WidgetKind, type WidgetLocale } from './core/model.js';
+import { TEAM_SPORTS, type SportScoreUnit, type WidgetKind, type BuilderLocale } from './core/model.js';
 
-type Label = Record<WidgetLocale, string>;
+type Label = Record<BuilderLocale, string>;
 
 interface OptionBase {
   key: string;

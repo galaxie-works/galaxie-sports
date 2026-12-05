@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WIDGET_CATALOG } from './catalog.js';
-import { DEFAULT_THEMES, textsFor, WIDGET_LOCALES } from './core/model.js';
+import { builderLocale, DEFAULT_THEMES, textsFor, WIDGET_LOCALES } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch } from './fixtures.js';
 import { parseWidgetOptions } from './options.js';
@@ -153,7 +153,7 @@ describe('clássicos da semana', () => {
     expect(entry.requiredProps).toEqual([]);
     expect(entry.sports).toEqual(['football']);
     for (const locale of WIDGET_LOCALES) {
-      expect(entry.name[locale]).toBeTruthy();
+      expect(entry.name[builderLocale(locale)]).toBeTruthy();
       const t = textsFor(locale).derbies;
       expect(t.title).toBeTruthy();
       expect(Object.keys(t.scopes)).toHaveLength(5);
