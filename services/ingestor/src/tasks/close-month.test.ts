@@ -1,0 +1,126 @@
+import { describe, expect, it, vi } from 'vitest';
+import { loadCatalog, type Entitlements, type PriceRow, type StatementLine } from '@galaxie/billing';
+import type { Database } from '@galaxie/db';
+import { runCloseMonth, type CloseMonthDeps, type ClosingTenant, type PendingCharge } from './close-month.js';
+
+const db = {} as Database;
+const catalog = loadCatalog();
+const now = new Date('2026-12-01T02:10:00Z');
+
+const ent = {
+  modules: ['core_data', 'live_intelligence'],
+  tiers: { 'live_intelligence.enriched_games': 2000 },
+  capacity: { viewsPerMonth: 1000, peakConcurrent: 100 },
+  isGalaxie: false,
+} as unknown as Entitlements;
+
+const metered: PriceRow = {
+  id: 'price-li',
+  itemKind: 'addon',
+  itemKey: 'live_intelligence.extra_enriched_games',
+  market: 'ZZ',
+  currency: 'usd',
+  amountMinor: 4,
+  interval: 'metered',
+  stripePriceId: 'price_stripe',
+};
+
+function fake(over: Partial<CloseMonthDeps> = {}) {
+  const statements = new Map<
+    string,
+    StatementLine & { id: string; tenantId: string; reportedAt?: Date; error?: string }
+  >();
+  const tenants: ClosingTenant[] = [
+    { id: 't1', slug: 'marca-um', organizationId: 'o1', market: 'BR', currency: 'usd', isGalaxie: false },
+    { id: 'tg', slug: 'galaxie', organizationId: 'og', market: 'BR', currency: 'usd', isGalaxie: true },
+  ];
+  const report = vi.fn(async () => {});
+  const deps: CloseMonthDeps = {
+    tenants: async () => tenants,
+    closed: async () => new Set([...statements.values()].map((s) => s.tenantId)),
+    readings: async () => [
+      { module: 'live_intelligence', metric: 'enriched_games', value: 2600 },
+      { module: 'core_data', metric: 'widget_views', value: 1500 },
+    ],
+    entitlements: async () => ent,
+    prices: async () => [metered],
+    catalog: () => catalog,
+    insert: async (_db, tenantId, _month, lines) => {
+      let n = 0;
+      for (const l of lines) {
+        const id = `${tenantId}|${l.key}`;
+        if (statements.has(id)) continue;
+        statements.set(id, { ...l, id, tenantId });
+        n += 1;
+      }
+      return n;
+    },
+    pending: async () =>
+      [...statements.values()]
+        .filter((s) => s.meterIdentifier && !s.reportedAt)
+        .map((s): PendingCharge => ({
+          id: s.id,
+          tenantSlug: 'marca-um',
+          meterEventName: s.meterEventName!,
+          meterIdentifier: s.meterIdentifier!,
+          overage: s.overage,
+          stripeCustomerId: 'cus_1',
+        })),
+    markReported: async (_db, id, at) => {
+      statements.get(id)!.reportedAt = at;
+    },
+    markError: async (_db, id, error) => {
+      statements.get(id)!.error = error;
+    },
+    stripeKey: () => 'sk_test_x',
+    report,
+    ...over,
+  };
+  return { deps, statements, report };
+}
+
+describe('fechamento do mês (#1138)', () => {
+  it('grava o extrato do mês anterior uma vez, cobra só o excedente com preço medido e não repete', async () => {
+    const { deps, statements, report } = fake();
+    const r = await runCloseMonth(db, deps, now);
+    expect(r.month).toBe('2026-11');
+    expect(r.closed).toEqual(['marca-um']);
+    // a marca da Galaxie não tem extrato
+    expect([...statements.values()].every((s) => s.tenantId === 't1')).toBe(true);
+    expect(r.overages).toBe(2);
+    const li = statements.get('t1|live_intelligence.enriched_games')!;
+    expect(li).toMatchObject({ overage: 600, amountMinor: 2400, priceId: 'price-li' });
+    // capacidade passou mas não tem preço medido: fica no extrato, sem cobrança
+    expect(statements.get('t1|capacity.viewsPerMonth')).toMatchObject({
+      overage: 500,
+      meterIdentifier: null,
+    });
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('sk_test_x', {
+      eventName: 'live_intelligence.extra_enriched_games',
+      customerId: 'cus_1',
+      value: 600,
+      identifier: 't1:2026-11:live_intelligence.enriched_games',
+      at: now,
+    });
+    expect(r.reported).toEqual(['t1:2026-11:live_intelligence.enriched_games']);
+
+    const again = await runCloseMonth(db, deps, new Date('2026-12-02T02:10:00Z'));
+    expect(again.closed).toEqual([]);
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem chave do Stripe ou com erro: guarda o erro e tenta na próxima rodada', async () => {
+    const { deps, statements, report } = fake({ stripeKey: () => null });
+    const r = await runCloseMonth(db, deps, now);
+    expect(r.pending.map((p) => p.error)).toEqual(['STRIPE_SECRET_KEY ausente']);
+    expect(statements.get('t1|live_intelligence.enriched_games')!.error).toBe('STRIPE_SECRET_KEY ausente');
+    deps.stripeKey = () => 'sk_test_x';
+    report.mockRejectedValueOnce(new Error('Stripe respondeu 500'));
+    const second = await runCloseMonth(db, deps, now);
+    expect(second.pending.map((p) => p.error)).toEqual(['Stripe respondeu 500']);
+    const third = await runCloseMonth(db, deps, now);
+    expect(third.reported).toHaveLength(1);
+    expect(third.pending).toHaveLength(0);
+  });
+});

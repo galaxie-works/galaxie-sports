@@ -1,0 +1,325 @@
+/**
+ * `billing.close_month` (plataforma comercial F6, #1138; doc 04 §Cobrança e medição): uma vez por dia, fecha o mês
+ * anterior de cada marca que teve uso nele e manda o excedente com preço medido ao Billing Meter do Stripe.
+ *
+ * - **Extrato** (`billing.usage_statement`): uma linha por marca, mês e faixa, com o uso consolidado
+ *   (`api.module_usage_monthly`), a faixa contratada e o excedente; gravado uma vez (`on conflict do nothing`), a
+ *   segunda rodada não reescreve. A marca da Galaxie (organização `is_galaxie`) não tem extrato: consome sem cobrança.
+ * - **Cobrança**: só o excedente com add-on medido e preço em `billing.price` (`statementLines`). O evento sai com o
+ *   cliente do Stripe da organização e o identificador `<tenant>:<mês>:<faixa>`; aceito, grava `reported_at`. Sem
+ *   chave do Stripe, sem cliente ou com erro, grava `report_error` e a próxima rodada tenta de novo (até
+ *   `REPORT_WINDOW_DAYS`, a janela em que o Stripe aceita o evento no mês certo da fatura).
+ *
+ * Nunca desliga nada e nunca apaga: o extrato só cresce.
+ */
+import { and, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  assessUsage,
+  entitlements,
+  loadCatalog,
+  previousMonth,
+  reportMeterEvent,
+  statementLines,
+  tierUsage,
+  type Catalog,
+  type Entitlements,
+  type PriceRow,
+  type StatementLine,
+  type UsageReading,
+} from '@galaxie/billing';
+import {
+  moduleUsageMonthly,
+  organization,
+  price,
+  tenant,
+  usageStatement,
+  type Database,
+  type OrganizationCurrency,
+} from '@galaxie/db';
+import { logger } from '../logger.js';
+import type { TaskHandler } from './run.js';
+
+/** Extrato ainda não cobrado volta a ser tentado por até este tanto de dias depois do fechamento. */
+export const REPORT_WINDOW_DAYS = 20;
+
+const DAY_MS = 86_400_000;
+
+export interface ClosingTenant {
+  id: string;
+  slug: string;
+  organizationId: string | null;
+  market: string;
+  currency: OrganizationCurrency;
+  isGalaxie: boolean;
+}
+
+export interface PendingCharge {
+  id: string;
+  tenantSlug: string;
+  meterEventName: string;
+  meterIdentifier: string;
+  overage: number;
+  stripeCustomerId: string | null;
+}
+
+export interface CloseMonthDeps {
+  /** Marcas com uso consolidado no mês, com o mercado e a moeda da organização. */
+  tenants: (db: Database, month: string) => Promise<ClosingTenant[]>;
+  /** Marcas que já têm extrato do mês (o fechamento não reescreve). */
+  closed: (db: Database, month: string) => Promise<Set<string>>;
+  readings: (db: Database, tenantId: string, month: string) => Promise<UsageReading[]>;
+  entitlements: (db: Database, tenantId: string, now: Date) => Promise<Entitlements | null>;
+  prices: (db: Database) => Promise<PriceRow[]>;
+  catalog: () => Pick<Catalog, 'modules' | 'addons'>;
+  /** Grava o extrato da marca (uma vez); devolve quantas linhas entraram. */
+  insert: (
+    db: Database,
+    tenantId: string,
+    month: string,
+    lines: StatementLine[],
+    now: Date,
+  ) => Promise<number>;
+  /** Excedentes com preço ainda não aceitos pelo Stripe, fechados desde `since`. */
+  pending: (db: Database, since: Date) => Promise<PendingCharge[]>;
+  markReported: (db: Database, id: string, at: Date) => Promise<void>;
+  markError: (db: Database, id: string, error: string) => Promise<void>;
+  /** Chave secreta do Stripe; null = sem envio nesta rodada. */
+  stripeKey: () => string | null;
+  report: typeof reportMeterEvent;
+}
+
+export interface CloseMonthReport {
+  month: string;
+  /** Marcas com extrato gravado nesta rodada. */
+  closed: string[];
+  /** Linhas com excedente nesta rodada (com ou sem preço). */
+  overages: number;
+  /** Excedentes aceitos pelo Stripe nesta rodada. */
+  reported: string[];
+  /** Excedentes que ficaram para a próxima rodada (sem chave, sem cliente ou erro do Stripe). */
+  pending: { tenant: string; identifier: string; error: string }[];
+  failed: { tenant: string; error: string }[];
+}
+
+export async function runCloseMonth(
+  db: Database,
+  deps: CloseMonthDeps,
+  now: Date,
+): Promise<CloseMonthReport> {
+  const month = previousMonth(now);
+  const report: CloseMonthReport = { month, closed: [], overages: 0, reported: [], pending: [], failed: [] };
+  const catalog = deps.catalog();
+  const usage = tierUsage(catalog);
+  const done = await deps.closed(db, month);
+  let prices: PriceRow[] | undefined;
+  for (const t of await deps.tenants(db, month)) {
+    if (t.isGalaxie || done.has(t.id)) continue;
+    try {
+      const ent = await deps.entitlements(db, t.id, now);
+      if (!ent) continue;
+      const checks = assessUsage(ent, await deps.readings(db, t.id, month), usage);
+      if (!checks.length) continue;
+      prices ??= await deps.prices(db);
+      const lines = statementLines(checks, {
+        catalog,
+        prices,
+        market: t.market,
+        currency: t.currency,
+        tenantId: t.id,
+        month,
+      });
+      if (await deps.insert(db, t.id, month, lines, now)) {
+        report.closed.push(t.slug);
+        report.overages += lines.filter((l) => l.overage > 0).length;
+      }
+    } catch (err) {
+      logger.error({ err, tenant: t.slug }, 'billing.close_month: a marca falhou; a rodada seguiu');
+      report.failed.push({ tenant: t.slug, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  const key = deps.stripeKey();
+  for (const p of await deps.pending(db, new Date(now.getTime() - REPORT_WINDOW_DAYS * DAY_MS))) {
+    const fail = async (error: string) => {
+      await deps.markError(db, p.id, error);
+      report.pending.push({ tenant: p.tenantSlug, identifier: p.meterIdentifier, error });
+    };
+    if (!key) {
+      await fail('STRIPE_SECRET_KEY ausente');
+      continue;
+    }
+    if (!p.stripeCustomerId) {
+      await fail('organização sem cliente no Stripe');
+      continue;
+    }
+    try {
+      await deps.report(key, {
+        eventName: p.meterEventName,
+        customerId: p.stripeCustomerId,
+        value: p.overage,
+        identifier: p.meterIdentifier,
+        at: now,
+      });
+      await deps.markReported(db, p.id, now);
+      report.reported.push(p.meterIdentifier);
+    } catch (err) {
+      await fail(err instanceof Error ? err.message : String(err));
+    }
+  }
+  return report;
+}
+
+const monthDate = (month: string) => `${month}-01`;
+
+export const pgCloseMonthDeps = (): CloseMonthDeps => {
+  let catalog: Catalog | undefined;
+  const getCatalog = () => (catalog ??= loadCatalog());
+  return {
+    async tenants(db, month) {
+      const rows = await db
+        .selectDistinct({
+          id: tenant.id,
+          slug: tenant.slug,
+          organizationId: tenant.organizationId,
+          market: organization.country,
+          currency: organization.currency,
+          isGalaxie: organization.isGalaxie,
+        })
+        .from(moduleUsageMonthly)
+        .innerJoin(tenant, eq(tenant.id, moduleUsageMonthly.tenantId))
+        .leftJoin(organization, eq(organization.id, tenant.organizationId))
+        .where(eq(moduleUsageMonthly.month, monthDate(month)))
+        .orderBy(tenant.slug);
+      // marca sem organização (legado): sem mercado nem moeda de cobrança; o extrato sai em dólar, mercado genérico
+      return rows.map((r) => ({
+        ...r,
+        market: r.market ?? 'ZZ',
+        currency: r.currency ?? 'usd',
+        isGalaxie: r.isGalaxie ?? false,
+      }));
+    },
+    async closed(db, month) {
+      const rows = await db
+        .selectDistinct({ id: usageStatement.tenantId })
+        .from(usageStatement)
+        .where(eq(usageStatement.month, monthDate(month)));
+      return new Set(rows.map((r) => r.id));
+    },
+    async readings(db, tenantId, month) {
+      return db
+        .select({
+          module: moduleUsageMonthly.module,
+          metric: moduleUsageMonthly.metric,
+          value: moduleUsageMonthly.value,
+        })
+        .from(moduleUsageMonthly)
+        .where(
+          and(eq(moduleUsageMonthly.tenantId, tenantId), eq(moduleUsageMonthly.month, monthDate(month))),
+        );
+    },
+    entitlements: (db, tenantId, now) =>
+      entitlements({ db, catalog: getCatalog(), now: () => now }, tenantId),
+    async prices(db) {
+      return db
+        .select({
+          id: price.id,
+          itemKind: price.itemKind,
+          itemKey: price.itemKey,
+          market: price.market,
+          currency: price.currency,
+          amountMinor: price.amountMinor,
+          interval: price.interval,
+          stripePriceId: price.stripePriceId,
+        })
+        .from(price)
+        .where(and(eq(price.active, true), eq(price.interval, 'metered')));
+    },
+    catalog: getCatalog,
+    async insert(db, tenantId, month, lines, now) {
+      if (!lines.length) return 0;
+      const rows = await db
+        .insert(usageStatement)
+        .values(
+          lines.map((l) => ({
+            tenantId,
+            month: monthDate(month),
+            key: l.key,
+            used: l.used,
+            tierLimit: l.tierLimit,
+            overage: l.overage,
+            priceId: l.priceId,
+            currency: l.currency,
+            amountMinor: l.amountMinor,
+            meterEventName: l.meterEventName,
+            meterIdentifier: l.meterIdentifier,
+            createdAt: now,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ id: usageStatement.id });
+      return rows.length;
+    },
+    async pending(db, since) {
+      return db
+        .select({
+          id: usageStatement.id,
+          tenantSlug: tenant.slug,
+          meterEventName: sql<string>`${usageStatement.meterEventName}`,
+          meterIdentifier: sql<string>`${usageStatement.meterIdentifier}`,
+          overage: usageStatement.overage,
+          stripeCustomerId: organization.stripeCustomerId,
+        })
+        .from(usageStatement)
+        .innerJoin(tenant, eq(tenant.id, usageStatement.tenantId))
+        .leftJoin(organization, eq(organization.id, tenant.organizationId))
+        .where(
+          and(
+            isNull(usageStatement.reportedAt),
+            isNotNull(usageStatement.meterIdentifier),
+            isNotNull(usageStatement.meterEventName),
+            gte(usageStatement.createdAt, since),
+          ),
+        )
+        .orderBy(usageStatement.createdAt);
+    },
+    async markReported(db, id, at) {
+      await db
+        .update(usageStatement)
+        .set({ reportedAt: at, reportError: null })
+        .where(eq(usageStatement.id, id));
+    },
+    async markError(db, id, error) {
+      await db
+        .update(usageStatement)
+        .set({ reportError: error.slice(0, 500) })
+        .where(eq(usageStatement.id, id));
+    },
+    stripeKey: () => process.env.STRIPE_SECRET_KEY?.trim() || null,
+    report: reportMeterEvent,
+  };
+};
+
+export function billingCloseMonth(deps: () => CloseMonthDeps = pgCloseMonthDeps): TaskHandler {
+  return async ({ db, params, save: checkpoint, checkStop }) => {
+    checkStop();
+    const now = typeof params.now === 'string' ? new Date(params.now) : new Date();
+    const r = await runCloseMonth(db, deps(), now);
+    const log = [
+      `${r.month}: ${r.closed.length} extrato(s) fechado(s), ${r.overages} faixa(s) com excedente`,
+      `${r.reported.length} excedente(s) aceito(s) pelo Stripe, ${r.pending.length} para a próxima rodada`,
+      ...r.pending.map((p) => `${p.tenant}: ${p.identifier} (${p.error})`),
+      ...r.failed.map((f) => `${f.tenant}: falhou (${f.error})`),
+    ];
+    await checkpoint({ log, progresso: { feitos: r.closed.length, total: r.closed.length } });
+    return {
+      detail: `${r.month}: ${r.closed.length} extrato(s), ${r.reported.length} excedente(s) cobrado(s)`,
+      stats: {
+        mes: r.month,
+        extratos: r.closed.length,
+        excedentes: r.overages,
+        cobrados: r.reported.length,
+        pendentes: r.pending.length,
+        falhas: r.failed.length,
+      },
+    };
+  };
+}

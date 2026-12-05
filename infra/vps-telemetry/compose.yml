@@ -670,6 +670,9 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       CONSOLE_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client
       UPGRADE_URL_BASE: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}/client/plans
+      # fechamento do mês (billing.close_month, #1138): o excedente vai ao Billing Meter do Stripe; a chave trocada no
+      # painel vale por cima desta. Vazia: o extrato fica gravado e o envio espera a chave
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       WORKER_CONCURRENCY_LOAD_HISTORICAL: ${WORKER_CONCURRENCY_LOAD_HISTORICAL:-${WORKER_CONCURRENCY_CARGA_HISTORICA:-1}}
       WORKER_CONCURRENCY_ASSETS_IMPORT: ${WORKER_CONCURRENCY_ASSETS_IMPORT:-${WORKER_CONCURRENCY_ACERVO_IMPORTAR:-1}}
       WORKER_CONCURRENCY_BACKFILL_NORMALIZE: ${WORKER_CONCURRENCY_BACKFILL_NORMALIZE:-${WORKER_CONCURRENCY_BACKFILL_NORMALIZAR:-1}}

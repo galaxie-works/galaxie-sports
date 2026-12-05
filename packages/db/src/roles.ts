@@ -318,8 +318,9 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'equestrian',
       'billing.tenant_notification',
     ],
-    // Cosmos AI: manutenção da carteira (cosmos-upkeep: reservas vencidas, teste vencido, recarga automática)
-    modify: ['cosmos.wallet', 'cosmos.recharge_attempt'],
+    // Cosmos AI: manutenção da carteira (cosmos-upkeep: reservas vencidas, teste vencido, recarga automática);
+    // fechamento do mês (billing.close_month, #1138): grava o extrato e marca o envio ao Stripe, sem apagar
+    modify: ['cosmos.wallet', 'cosmos.recharge_attempt', 'billing.usage_statement'],
     // reservas vencidas e recarga automática: só muda o estado do que a demo criou; o estado do tenant e a
     // conferência do domínio (F3) também são só UPDATE
     // importação da arte das Cartas (#1838, `game:cartas-arte`): lê a Carta do Catálogo e liga a arte (art_asset_id).

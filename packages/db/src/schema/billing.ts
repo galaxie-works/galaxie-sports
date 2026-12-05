@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -605,4 +606,51 @@ export const billingStripeEvent = billing.table(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('stripe_event_organization_idx').on(t.organizationId, t.receivedAt)],
+);
+
+// ─── extrato do mês (F6 #1138, doc 04 da plataforma: fechamento do mês) ─────────────────────────────────────────────
+
+/**
+ * O extrato do mês de cada marca, faixa por faixa (`billing.close_month`): quanto usou, a faixa contratada e o que
+ * passou dela, congelados no fechamento (uma linha por marca, mês e faixa; o fechamento não reescreve). O excedente com
+ * preço medido (`billing.price`, `interval = 'metered'`) vai ao Stripe como evento do Billing Meter; `reported_at` e
+ * `meter_identifier` são a idempotência desse envio (o mesmo identificador nunca é cobrado duas vezes). Só cresce.
+ */
+export const usageStatement = billing.table(
+  'usage_statement',
+  {
+    id: pkUuidV7(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'restrict' }),
+    /** Primeiro dia do mês fechado, em UTC. */
+    month: date('month', { mode: 'string' }).notNull(),
+    /** Faixa: do módulo (`live_intelligence.enriched_games`) ou da capacidade (`capacity.viewsPerMonth`). */
+    key: text('key').notNull(),
+    used: bigint('used', { mode: 'number' }).notNull(),
+    /** Faixa contratada no fechamento; null = sem teto (nunca há excedente). */
+    tierLimit: bigint('tier_limit', { mode: 'number' }),
+    overage: bigint('overage', { mode: 'number' }).notNull().default(0),
+    /** Preço medido do excedente usado (`billing.price`); null = sem preço: fica no extrato, sem cobrança. */
+    priceId: uuid('price_id').references(() => price.id, { onDelete: 'restrict' }),
+    currency: text('currency').$type<'usd' | 'brl'>(),
+    /** `overage × amount_minor` do preço, na menor unidade da moeda; null sem preço. */
+    amountMinor: bigint('amount_minor', { mode: 'number' }),
+    /** Evento do Billing Meter do Stripe (o `event_name` do medidor) e o identificador único do envio. */
+    meterEventName: text('meter_event_name'),
+    meterIdentifier: text('meter_identifier'),
+    /** Quando o Stripe aceitou o evento; null = a enviar (ou sem cobrança). */
+    reportedAt: timestamp('reported_at', { withTimezone: true }),
+    /** Último erro do envio ao Stripe (a próxima rodada tenta de novo). */
+    reportError: text('report_error'),
+    /** Quando o mês foi fechado para a marca. */
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('usage_statement_tenant_month_key_uq').on(t.tenantId, t.month, t.key),
+    uniqueIndex('usage_statement_meter_identifier_uq').on(t.meterIdentifier),
+    index('usage_statement_month_idx').on(t.month),
+    check('usage_statement_overage_nonnegative', sql`${t.overage} >= 0`),
+  ],
 );

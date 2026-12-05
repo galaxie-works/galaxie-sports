@@ -165,6 +165,8 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDef[] = [
   { name: 'tenant-lifecycle', service: 'ingestor', cron: '15 4 * * *', runNow: true },
   // avisos de uso do mês contra a faixa (F6, #1138): 80%, 100% e excedente; avisa, nunca desliga
   { name: 'usage-alerts', service: 'ingestor', cron: '35 * * * *', runNow: true },
+  // fechamento do mês (F6, #1138): extrato do mês anterior e excedente no Billing Meter do Stripe
+  { name: 'close-month', service: 'ingestor', cron: '10 2 * * *', runNow: true },
   { name: 'fixture-people', service: 'ingestor', cron: '25 4 * * *', runNow: true },
   { name: 'quota-status', service: 'ingestor', cron: '5 * * * *', runNow: true },
   { name: 'data-quality', service: 'ingestor', cron: '40 4 * * *', runNow: true },

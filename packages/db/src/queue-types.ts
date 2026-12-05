@@ -273,6 +273,27 @@ export const BILLING_USAGE_ALERTS = defineTaskType({
   maxAttempts: 3,
 });
 
+/**
+ * Fechamento do mês (plataforma comercial F6, #1138): uma vez por dia (o scheduler enfileira), grava o extrato do mês
+ * anterior de cada marca com uso (`billing.usage_statement`, uma vez) e manda o excedente com preço medido ao Billing
+ * Meter do Stripe, com identificador único por marca, mês e faixa. Nunca apaga nem desliga. Sem prévia: o extrato é
+ * o registro do que aconteceu.
+ */
+export const BILLING_CLOSE_MONTH = defineTaskType({
+  type: 'billing.close_month',
+  descricao:
+    'Fechamento do mês: extrato de uso de cada marca por faixa e o excedente com preço medido no Billing Meter do Stripe. Nunca apaga.',
+  params: z.object({
+    now: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Instante de referência (ISO 8601); padrão: agora (fecha o mês anterior). Só para ensaio.'),
+  }),
+  previa: false,
+  destrutiva: false,
+  maxAttempts: 3,
+});
+
 export type TaskRegistry = readonly TaskTypeDef[];
 
 /** Todos os tipos conhecidos. */
@@ -286,6 +307,7 @@ export const TASK_TYPES: TaskRegistry = [
   TENANT_VERIFY_DOMAIN,
   TENANT_LIFECYCLE,
   BILLING_USAGE_ALERTS,
+  BILLING_CLOSE_MONTH,
 ] as unknown as TaskRegistry;
 
 /**

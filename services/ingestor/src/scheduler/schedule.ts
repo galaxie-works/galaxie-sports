@@ -174,6 +174,17 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     task: { type: 'billing.usage_alerts' },
   },
   {
+    name: 'close-month',
+    description:
+      'Fechamento do mês (#1138): extrato de uso do mês anterior de cada marca, faixa por faixa, e o excedente com preço medido enviado ao Billing Meter do Stripe. Nunca apaga nem desliga',
+    cron: '10 2 * * *',
+    script: 'dist/cli/close-month.js',
+    args: [],
+    timeoutMs: 15 * MINUTE,
+    // QUEUE_MODE=enqueue: o horário só enfileira a tarefa do dia; o worker executa
+    task: { type: 'billing.close_month' },
+  },
+  {
     name: 'fixture-people',
     description:
       'Preenche quem jogou e quem dirigiu cada partida (football_fixture.player_pids/coach_pids) nas linhas anteriores ao trigger, em lotes com pausa; sem linha nula, só confere e sai',

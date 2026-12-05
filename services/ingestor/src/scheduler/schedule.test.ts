@@ -45,6 +45,7 @@ describe('scheduleFromEnv', () => {
       'data-retention',
       'tenant-lifecycle',
       'usage-alerts',
+      'close-month',
       'fixture-people',
       'quota-status',
       'data-quality',
