@@ -82,3 +82,54 @@ export function assessUsage(
 export function usageAlerts(checks: readonly UsageCheck[]): UsageCheck[] {
   return checks.filter((c) => c.level !== 'ok');
 }
+
+/** O aviso de cada nível acima de `ok` (`billing.tenant_notification.kind`). */
+export const USAGE_ALERT_KINDS = { warn: 'usage_warn', full: 'usage_full', over: 'usage_over' } as const;
+export type UsageAlertKind = (typeof USAGE_ALERT_KINDS)[keyof typeof USAGE_ALERT_KINDS];
+
+const ALERT_ORDER = ['warn', 'full', 'over'] as const;
+
+export type DueUsageAlert = {
+  kind: UsageAlertKind;
+  /** `<YYYY-MM>:<faixa>`: um aviso de cada nível por faixa e por mês. */
+  ref: string;
+  /** false = só registrar (um nível mais alto já foi alcançado no mesmo mês: o mais baixo não chega depois). */
+  send: boolean;
+  check: UsageCheck;
+};
+
+/**
+ * Os avisos devidos no mês (puro): para cada faixa em `warn`, `full` ou `over`, um registro de cada nível até o atual;
+ * só o do nível atual sai por e-mail, os de baixo ficam registrados sem envio (quem saltou de 50% para 120% recebe só
+ * o de excedente). A idempotência é do registro (`tenant_notification`, tenant × kind × ref): a próxima rodada do mês
+ * não repete. Nunca desliga nada: o aviso é só aviso.
+ */
+export function dueUsageAlerts(checks: readonly UsageCheck[], month: string): DueUsageAlert[] {
+  const out: DueUsageAlert[] = [];
+  for (const check of checks) {
+    if (check.level === 'ok') continue;
+    const reached = ALERT_ORDER.slice(0, ALERT_ORDER.indexOf(check.level) + 1);
+    for (const level of reached)
+      out.push({
+        kind: USAGE_ALERT_KINDS[level],
+        ref: `${month}:${check.key}`,
+        send: level === check.level,
+        check,
+      });
+  }
+  return out;
+}
+
+/**
+ * Projeção do uso até o fim do mês (UTC), para o painel do cliente: o ritmo dos dias corridos levado ao mês inteiro;
+ * pico (`max`) não se projeta, é o maior visto. Antes de um dia inteiro conta um dia, para a primeira hora do mês não
+ * virar um número absurdo.
+ */
+export function projectedUsage(used: number, aggregate: 'sum' | 'max', now: Date): number {
+  if (aggregate === 'max' || used <= 0) return used;
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const day = 86_400_000;
+  const elapsed = Math.max(day, now.getTime() - start);
+  return Math.max(used, Math.round((used * (end - start)) / elapsed));
+}

@@ -308,7 +308,9 @@ export interface ServerOptions {
 }
 
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
-export const TEST_KEY_RATE_LIMIT_PER_MINUTE = 60;
+export /** Sinais de visualização do widget por chave publicável × IP por minuto (#1138). */
+const BEACON_RATE_LIMIT_PER_MINUTE = 6;
+const TEST_KEY_RATE_LIMIT_PER_MINUTE = 60;
 
 /** Rota no contador de uso: as de chave de teste ganham o prefixo `test:` (contadas à parte). */
 export const usageRoute = (env: 'live' | 'test', route: string) => (env === 'test' ? `test:${route}` : route);
@@ -663,7 +665,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
     // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
     // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
-    if (quota && tenant.env === 'live' && tenant.dailyRequestQuota) {
+    const beacon = request.routeOptions.config?.meterBeacon === true;
+    if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
       const enforce = tenant.keyKind === 'secret';
       try {
         const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
@@ -685,11 +688,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       }
     }
     // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
-    usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
+    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
     // publicável: limite próprio por chave × IP (o tráfego vem de muitos torcedores, não do backend);
     // secreta de teste: balde próprio por rota, com limite fixo (não consome o da produção)
-    const [limitKey, limit] =
-      tenant.keyKind === 'publishable'
+    // sinal de visualização do widget: balde próprio e apertado por chave × IP (uma página manda um ou dois por carga)
+    const [limitKey, limit] = beacon
+      ? [
+          `beacon:${tenant.keyId}:${request.ip}`,
+          Math.min(BEACON_RATE_LIMIT_PER_MINUTE, tenant.rateLimitPerMinute),
+        ]
+      : tenant.keyKind === 'publishable'
         ? [`pk:${tenant.keyId}:${request.ip}`, Math.min(publishableLimit, tenant.rateLimitPerMinute)]
         : tenant.env === 'test'
           ? [

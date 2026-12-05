@@ -16,6 +16,7 @@ import { requireDb, type AppContext } from '../../context.js';
 import { eventHead } from '../../events/queries.js';
 import { formatInstant, requestLocale } from '../../i18n.js';
 import { parseInput } from '../../util.js';
+import { meterRequest } from '../../usage/meter.js';
 
 const MODULE = { module: 'live_intelligence' } as const;
 
@@ -82,12 +83,15 @@ export async function eventContextRoutes(app: FastifyInstance, ctx: AppContext):
     const locale = requestLocale(request, query.locale);
     const tz = query.tz ?? 'UTC';
     reply.header('content-language', locale);
-    return sendCached(request, reply, ctx.cache, {
+    let metered: { id: string; enriched: boolean } | null = null;
+    const sent = await sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.context,
       vary: [locale, tz],
       // o esporte do evento (metadado do cache) também precisa estar no plano do tenant
       check: (meta) => {
         if (request.tenant && meta.sport) assertSport(request.tenant, meta.sport);
+        // roda no HIT e no MISS: guarda o id canônico e se o jogo tem texto, para a medição abaixo
+        if (meta.event) metered = { id: meta.event, enriched: meta.enriched === '1' };
       },
       load: async () => {
         const db = requireDb(ctx);
@@ -100,9 +104,16 @@ export async function eventContextRoutes(app: FastifyInstance, ctx: AppContext):
         return {
           body,
           tags: [eventContextTag(head.id), `event:${head.id}`],
-          meta: { sport: head.sport },
+          meta: { sport: head.sport, event: head.id, enriched: body.data.length > 0 ? '1' : '0' },
         };
       },
     });
+    // jogo enriquecido no mês (#1138): distinto por jogo, só quando há texto; franquia do plano e excedente acima dela
+    const game = metered as { id: string; enriched: boolean } | null;
+    if (reply.statusCode === 200 && game?.enriched)
+      meterRequest(request, (m, tenantId) =>
+        m.distinct(tenantId, 'live_intelligence', 'enriched_games', game.id),
+      );
+    return sent;
   });
 }

@@ -44,6 +44,7 @@ describe('scheduleFromEnv', () => {
       'change-feed-prune',
       'data-retention',
       'tenant-lifecycle',
+      'usage-alerts',
       'fixture-people',
       'quota-status',
       'data-quality',

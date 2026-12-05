@@ -1445,7 +1445,69 @@ export function useFormatters() {
 
 // ─── peças visuais ───────────────────────────────────────────────────────────────────────────────
 
-/** Moldura do widget (o cartão com borda e fundo do tema). */
+// ─── sinal de visualização (#1138) ──────────────────────────────────────────────────────────────
+
+/** Espera para juntar as visualizações da página num pedido só. */
+const VIEW_FLUSH_MS = 2_000;
+const viewQueues = new Map<
+  string,
+  {
+    baseUrl: string;
+    publishableKey: string;
+    counts: Map<string, number>;
+    timer: ReturnType<typeof setTimeout> | null;
+  }
+>();
+
+function flushViews(id: string, leaving = false): void {
+  const q = viewQueues.get(id);
+  if (!q || !q.counts.size) return;
+  if (q.timer) clearTimeout(q.timer);
+  q.timer = null;
+  const v = [...q.counts].map(([kind, n]) => `${kind}:${n}`).join(',');
+  q.counts.clear();
+  const headers = new Headers();
+  if (q.publishableKey) headers.set(PUBLISHABLE_KEY_HEADER, q.publishableKey);
+  // keepalive só quando a aba some (o header pede preflight, que nem todo navegador aceita com keepalive);
+  // falha não importa ao torcedor
+  void globalThis
+    .fetch(`${q.baseUrl}/v1/widgets/views?v=${encodeURIComponent(v)}`, {
+      headers,
+      credentials: 'omit',
+      ...(leaving ? { keepalive: true } : {}),
+    })
+    .catch(() => {});
+}
+
+let flushOnHide = false;
+
+/**
+ * Uma visualização do widget (uma por carga, quando ele termina de carregar): mede a faixa de capacidade da operadora.
+ * Só no navegador e com o fetch de verdade (o preview do Builder, com dados de exemplo, não conta). As da página vão
+ * juntas, num pedido a cada {@link VIEW_FLUSH_MS} ou quando a aba some.
+ */
+export function reportWidgetView(
+  ctx: Pick<GalaxieWidgetContextValue, 'baseUrl' | 'publishableKey' | 'fetchImpl'>,
+  kind: WidgetKind,
+): void {
+  if (ctx.fetchImpl || typeof window === 'undefined' || typeof globalThis.fetch !== 'function') return;
+  const id = `${ctx.baseUrl} ${ctx.publishableKey}`;
+  let q = viewQueues.get(id);
+  if (!q) {
+    q = { baseUrl: ctx.baseUrl, publishableKey: ctx.publishableKey, counts: new Map(), timer: null };
+    viewQueues.set(id, q);
+  }
+  q.counts.set(kind, (q.counts.get(kind) ?? 0) + 1);
+  q.timer ??= setTimeout(() => flushViews(id), VIEW_FLUSH_MS);
+  if (!flushOnHide && typeof document !== 'undefined') {
+    flushOnHide = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') for (const key of viewQueues.keys()) flushViews(key, true);
+    });
+  }
+}
+
+/** Moldura do widget (o cartão com borda e fundo do tema). Conta a visualização quando o widget termina de carregar. */
 export function WidgetFrame({
   kind,
   busy = false,
@@ -1455,6 +1517,13 @@ export function WidgetFrame({
   busy?: boolean;
   children: ReactNode;
 }) {
+  const ctx = useContext(GalaxieWidgetContext);
+  const counted = useRef(false);
+  useEffect(() => {
+    if (busy || counted.current || !ctx) return;
+    counted.current = true;
+    reportWidgetView(ctx, kind);
+  }, [busy, ctx, kind]);
   return (
     <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
       {children}
