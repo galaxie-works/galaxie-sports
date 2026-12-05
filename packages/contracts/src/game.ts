@@ -83,6 +83,11 @@ export const OpenPredictions = z
       floors: z
         .record(z.string(), z.number().int())
         .meta({ description: 'Floor per subject for the quantity Prediction.' }),
+      allow_draw: z.boolean().meta({
+        description:
+          'The winner Prediction accepts `draw`. `false` in sports where the match never ends level ' +
+          '(basketball, baseball): a `draw` pick is rejected with 400.',
+      }),
       predictions: z.array(PredictionView),
       server_time: z.string(),
     }),
@@ -94,6 +99,103 @@ export const SavedPredictions = z
   .object({ data: z.object({ event_id: z.uuid(), predictions: z.array(PredictionView) }) })
   .meta({ id: 'SavedPredictions' });
 export type SavedPredictions = z.infer<typeof SavedPredictions>;
+
+const PickemWeekKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .meta({
+    description:
+      "The week's Tuesday (`2026-12-08`), in the program country's time zone. The week runs from Tuesday " +
+      '00:00 to the next Tuesday. Without it, the current week.',
+  });
+
+export const PickemParams = z.object({ competitionId: z.uuid() });
+export const PickemQuery = z.object({ week: PickemWeekKey.optional() });
+export const PickemStandingsQuery = z.object({
+  week: PickemWeekKey.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+const PickemTeam = z.object({ id: z.uuid(), name: z.string(), short_name: z.string().nullable() }).nullable();
+
+const PickemWeekView = z.object({
+  key: z.string(),
+  starts_at: z.string().meta({ description: 'Week start (ISO 8601, inclusive).' }),
+  ends_at: z.string().meta({ description: 'Week end (ISO 8601, exclusive).' }),
+  previous: z.string(),
+  next: z.string(),
+});
+
+export const PickemWeek = z
+  .object({
+    data: z.object({
+      competition_id: z.uuid(),
+      program_country: z.string(),
+      time_zone: z.string(),
+      week: PickemWeekView,
+      games: z.array(
+        z.object({
+          event_id: z.uuid(),
+          starts_at: z.string(),
+          lock_at: z.string().meta({ description: 'Pick deadline: the kickoff, by the server clock.' }),
+          status: z.string(),
+          open: z.boolean().meta({ description: 'The pick can still be made or changed.' }),
+          home: PickemTeam,
+          away: PickemTeam,
+          score: z
+            .object({ home: z.number().int().nullable(), away: z.number().int().nullable() })
+            .nullable(),
+          pick: WinnerPick.nullable().meta({ description: "The fan's winner pick (null = no pick yet)." }),
+          result: WinnerPick.nullable().meta({ description: 'Winner once the game is final; null before.' }),
+          is_tiebreak: z.boolean().meta({ description: "The week's last game, whose total breaks ties." }),
+        }),
+      ),
+      tiebreak: z.object({
+        event_id: z.uuid().nullable(),
+        subject: z.literal('total_score'),
+        floor: z.number().int().meta({ description: 'Lowest total accepted for the guess.' }),
+        guess: z.number().int().nullable().meta({ description: "The fan's total guess (null = none)." }),
+        total: z
+          .number()
+          .int()
+          .nullable()
+          .meta({ description: 'Final total of the last game; null before.' }),
+      }),
+      server_time: z.string(),
+    }),
+  })
+  .meta({ id: 'PickemWeek' });
+export type PickemWeek = z.infer<typeof PickemWeek>;
+
+const PickemStandingView = z
+  .object({
+    position: z.number().int().positive(),
+    profile_id: z.uuid(),
+    nickname: z.string().nullable(),
+    correct: z.number().int().meta({ description: 'Winners picked right in final games.' }),
+    picks: z.number().int().meta({ description: 'Games picked this week.' }),
+    tiebreak_guess: z.number().int().nullable(),
+    tiebreak_distance: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Distance from the guess to the final total; null before the last game ends.' }),
+    is_me: z.boolean(),
+  })
+  .meta({ id: 'PickemStanding' });
+
+export const PickemStandings = z
+  .object({
+    data: z.object({
+      competition_id: z.uuid(),
+      program_country: z.string(),
+      week: PickemWeekView,
+      standings: z.array(PickemStandingView),
+      me: PickemStandingView.nullable().meta({ description: "The fan's row, also when outside the list." }),
+    }),
+  })
+  .meta({ id: 'PickemStandings' });
+export type PickemStandings = z.infer<typeof PickemStandings>;
 
 export const RankingParams = z.object({
   period: z
@@ -749,6 +851,43 @@ export const gamePaths: ZodOpenApiPathsObject = {
         '400': problem('Invalid Prediction, below the Floor, or subject without a Floor (INVALID_PARAMS)'),
         '404': problem('Match not found or sport without Predictions (NOT_FOUND)'),
         '409': problem('Deadline passed (CONFLICT)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/pickem/{competitionId}': {
+    get: {
+      summary: 'Weekly picks',
+      description:
+        "The league's games in the week (American football), with the fan's winner pick for each one and " +
+        "the total guess for the week's last game, which breaks ties. Picks are regular Predictions: send " +
+        'them with `PUT /v1/predictions/{eventId}` (`winner` per game, `quantity` with `total_score` on the ' +
+        'last game). Points go to the monthly Ranking like any Prediction.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PickemParams, query: PickemQuery },
+      responses: {
+        '200': { description: 'OK', content: json(PickemWeek) },
+        '400': problem('Invalid week: not a Tuesday (INVALID_PARAMS)'),
+        '404': problem('Competition not found or without weekly picks (NOT_FOUND)'),
+        ...common,
+      },
+    },
+  },
+  '/v1/pickem/{competitionId}/standings': {
+    get: {
+      summary: 'Weekly picks standings',
+      description:
+        'Fans of the same client and country ranked by winners picked right in the week. Tiebreak: the ' +
+        "guess closest to the last game's total (no guess goes last); still tied, they share the position. " +
+        'Never by chance.',
+      tags: [TAG],
+      security: fanAuth,
+      requestParams: { path: PickemParams, query: PickemStandingsQuery },
+      responses: {
+        '200': { description: 'OK', content: json(PickemStandings) },
+        '400': problem('Invalid week: not a Tuesday (INVALID_PARAMS)'),
+        '404': problem('Competition not found or without weekly picks (NOT_FOUND)'),
         ...common,
       },
     },

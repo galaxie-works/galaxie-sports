@@ -1,6 +1,12 @@
 'use client';
 
-import { countryTimeZone } from '@galaxie/game-rules';
+import {
+  CAMPAIGN_TEMPLATES,
+  campaignTemplate,
+  countryTimeZone,
+  templatePeriod,
+  templateTitle,
+} from '@galaxie/game-rules';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -281,6 +287,28 @@ function CreateCampaign({
   const [endsAt, setEndsAt] = useState('');
   const [title, setTitle] = useState<Record<Lang, string>>({ pt: '', es: '', en: '' });
   const [sponsor, setSponsor] = useState('');
+  const [template, setTemplate] = useState('');
+
+  /** Modelo (#972): preenche tipo, período e nome; o cliente ainda pode mudar tudo antes de criar. */
+  const applyTemplate = (id: string) => {
+    setTemplate(id);
+    const tpl = campaignTemplate(id);
+    if (!tpl) return;
+    // mês de hoje no fuso do país do programa
+    const [y, m] = new Intl.DateTimeFormat('en-CA', {
+      timeZone: countryTimeZone(data.selected ?? 'US'),
+      year: 'numeric',
+      month: '2-digit',
+    })
+      .format(now)
+      .split('-')
+      .map(Number) as [number, number];
+    const period = templatePeriod(tpl, { year: y, month: m });
+    setBasis(tpl.basis);
+    if (tpl.basis === 'ranking_month') setMonth(period);
+    else setYear(period);
+    setTitle(templateTitle(tpl, period));
+  };
 
   return (
     <Frame>
@@ -310,6 +338,22 @@ function CreateCampaign({
             );
           }}
         >
+          <Field id="campaign-template" label={T.create.template} hint={T.create.templateHint}>
+            <Choice
+              id="campaign-template"
+              value={template}
+              items={[
+                { value: '', label: T.create.noTemplate },
+                ...CAMPAIGN_TEMPLATES.map((tpl) => ({
+                  value: tpl.id,
+                  label: tpl.league
+                    ? fill(T.create.leagueTemplate, { league: tpl.league })
+                    : T.create.yearTemplate,
+                })),
+              ]}
+              onChange={applyTemplate}
+            />
+          </Field>
           <Field id="campaign-basis" label={T.create.basis}>
             <Choice
               id="campaign-basis"
