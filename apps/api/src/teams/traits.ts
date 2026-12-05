@@ -146,7 +146,12 @@ export function computeTraits(
       circuits.set(
         key,
         (c = {
-          circuit: { id: r.circuit_id, venue_id: r.venue_id, name: r.circuit_name ?? '?' },
+          // só o id do F1DB (texto) sai; o número do fornecedor comercial fica de fora (#1736)
+          circuit: {
+            id: r.circuit_id && !/^\d+$/.test(r.circuit_id) ? r.circuit_id : null,
+            venue_id: r.venue_id,
+            name: r.circuit_name ?? '?',
+          },
           races: 0,
           wins: 0,
           poles: 0,

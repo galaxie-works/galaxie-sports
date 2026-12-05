@@ -1,10 +1,9 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Person } from '@galaxie/contracts';
 import { asset, participant, person, providerMap, roster, season, type Database } from '@galaxie/db';
-import { apiSportsPersonId } from '@galaxie/providers';
 import { problems } from '../errors.js';
 import { teamLogoId } from '../assets/custom-logos.js';
-import { assetUrl } from '../util.js';
+import { assetUrl, publicExternalIds } from '../util.js';
 import { loadTeamNames, type TeamNameOptions } from '../teams/display-name.js';
 
 /** Idade completa em anos numa data (UTC). */
@@ -99,12 +98,7 @@ export async function loadPerson(
       position: t.r.position,
       season: t.seasonYear ?? null,
     })),
-    // o id da api-sports sai sem o prefixo `coach:` do core (técnicos e jogadores têm espaços separados)
-    external_ids: Object.fromEntries(
-      ids.map((i) => [
-        i.provider,
-        i.provider === 'api-sports' ? apiSportsPersonId(i.providerId) : i.providerId,
-      ]),
-    ),
+    // só fontes abertas (#1736): o fornecedor comercial de dados não sai na API pública
+    external_ids: publicExternalIds(ids),
   };
 }

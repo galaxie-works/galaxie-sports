@@ -17,6 +17,7 @@ const VIDEOS = '01a16029-9283-77d0-b2e5-1d89336b2dbe';
 const SQUAD = '01a16029-9283-77d0-b2e5-1d89336b2dbf';
 const STATS = '01a16029-9283-77d0-b2e5-1d89336b2dc0';
 const GUIDE = '01a16029-9283-77d0-b2e5-1d89336b2dc1';
+const CHAT = '01a16029-9283-77d0-b2e5-1d89336b2dc2';
 
 const config = (over: Partial<EmbedConfig> = {}): EmbedConfig => ({
   id: WIDGET,
@@ -55,6 +56,10 @@ const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
   if (url === `https://sports.exemplo.test/e/${GUIDE}.json`)
     return Response.json(
       config({ id: GUIDE, kind: 'channel_guide', defaults: {}, options: { groupBy: 'channel' } }),
+    );
+  if (url === `https://sports.exemplo.test/e/${CHAT}.json`)
+    return Response.json(
+      config({ id: CHAT, kind: 'live_chat', defaults: { eventId: PREVIEW_IDS.liveEvent } }),
     );
   if (url.includes('/e/')) return Response.json({ error: 'not_found' }, { status: 404 });
   return preview(input, init);
@@ -140,6 +145,22 @@ describe('<galaxie-widget>', () => {
       ),
     ).toBe(true);
     expect(el.shadowRoot!.querySelectorAll('[data-gs-channel]').length).toBeGreaterThan(0);
+  });
+
+  it('chat na smart TV (#983): mode="tv" tira o campo e os botões e mostra o QR do join-url', async () => {
+    document.body.innerHTML =
+      `<${EMBED_TAG} widget="${CHAT}" key="k" mode="tv" join-url="https://clube.example.com/jogo/{event}"></${EMBED_TAG}>` +
+      `<${EMBED_TAG} widget="${CHAT}" key="k" join-url="https://clube.example.com/jogo/{event}"></${EMBED_TAG}>`;
+    const [tv, site] = document.querySelectorAll(EMBED_TAG);
+    await waitFor(() => expect(shadowText(tv!)).toContain('Participe pelo celular'));
+    const figure = tv!.shadowRoot!.querySelector('[data-gs-join]')!;
+    expect(figure.getAttribute('data-gs-join')).toBe(
+      `https://clube.example.com/jogo/${PREVIEW_IDS.liveEvent}`,
+    );
+    expect(tv!.shadowRoot!.querySelector('.gs-chat-tv button, .gs-chat-tv textarea')).toBeNull();
+    // fora do modo TV o join-url não faz nada
+    await waitFor(() => expect(site!.shadowRoot!.querySelector('.gs-chat')).toBeTruthy());
+    expect(site!.shadowRoot!.querySelector('[data-gs-join]')).toBeNull();
   });
 
   it('widget inexistente mostra um aviso curto no lugar', async () => {

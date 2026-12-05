@@ -60,7 +60,10 @@ export const Team = TeamSummary.extend({
   colors: TeamColors.nullable().meta({
     description: 'null when the crest has not been processed yet or is not a decodable PNG.',
   }),
-  external_ids: z.record(z.string(), z.string()).meta({ example: { 'api-sports': '121' } }),
+  external_ids: z.record(z.string(), z.string()).meta({
+    description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    example: { wikidata: 'Q80964' },
+  }),
   former_names: z.array(FormerName).meta({
     description:
       'Former team names derived from the source\'s matches (e.g. "Dinamo Moscow" → "Dynamo"; `origin: ' +
@@ -240,7 +243,7 @@ export const TeamOverview = z
   .meta({ id: 'TeamOverview' });
 export type TeamOverview = z.infer<typeof TeamOverview>;
 
-export const TeamEventsQuery = EventsQuery.omit({ team: true });
+export const TeamEventsQuery = EventsQuery.omit({ team: true, include: true });
 export type TeamEventsQuery = z.input<typeof TeamEventsQuery>;
 
 export const SquadQuery = LocaleQuery.extend({
@@ -331,7 +334,9 @@ export const Person = z
         season: z.number().int().nullable().meta({ description: 'null = current squad.' }),
       }),
     ),
-    external_ids: z.record(z.string(), z.string()),
+    external_ids: z.record(z.string(), z.string()).meta({
+      description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    }),
   })
   .meta({ id: 'Person' });
 export type Person = z.infer<typeof Person>;

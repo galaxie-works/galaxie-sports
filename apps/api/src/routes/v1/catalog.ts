@@ -16,7 +16,6 @@ import {
   type Sport,
   type Standings,
   type Venue,
-  sportHas,
 } from '@galaxie/contracts';
 import {
   asset,
@@ -51,22 +50,17 @@ import {
   logoSizes,
   logoSource,
   parseInput,
+  publicExternalIds,
   UUID_RE,
   uuidArray,
 } from '../../util.js';
 import { OFF_CATALOG_SPORTS } from '../../off-catalog.js';
 import { enrichRaceStandings } from '../../events/race-standings.js';
 import { loadLiveries, type LiveryEntry } from '@galaxie/knowledge';
-import {
-  defaultGroupLabel,
-  autoGroupRank,
-  currentPhaseKey,
-  isCurrentPhase,
-  standingsGroupLabel,
-  standingsTableOf,
-} from '@galaxie/rules';
+import { autoGroupRank, currentPhaseKey, isCurrentPhase, standingsTableOf } from '@galaxie/rules';
 import { effectiveMinReview, meetsReview } from './semantic.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
+import { standingGroupLabel } from '../../teams/standing-group.js';
 import {
   competitionProfileServed,
   competitionProfileServedSql,
@@ -141,7 +135,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           slug: r.slug,
           name: pickText(r.name as Record<string, string>, locale, r.slug)!,
           competitions: Number(r.competitions),
-          mirror: MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
+          mirror: ctx.mirrorRoute && MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
         }));
         return { body: { data }, tags: ['sport', 'competition'] };
       },
@@ -284,7 +278,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               }
             : null,
           trophy_nickname: profile?.trophy ?? null,
-          external_ids: Object.fromEntries(ids.map((i) => [i.provider, i.providerId])),
+          external_ids: publicExternalIds(ids),
           seasons: seasons.map((s) => ({
             year: s.year,
             label: s.label,
@@ -349,8 +343,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           teamNameOptions(ctx, locale),
         );
         // tabelas da temporada pelo regulamento (Apertura/Clausura, anual, promedios): nome, papel e fase atual
-        // os regulamentos (config/rules) são do futebol
-        const rules = sportHas(row.c.sport, 'rules') ? await ctx.rules.get(row.c.slug, s.year) : null;
+        // o registro só carrega competições com regulamento próprio (futebol, NBA, NHL, NFL, MLB...)
+        const rules = await ctx.rules.get(row.c.slug, s.year);
         const tables = rules?.tables.length ? rules : null;
         const activity = new Map<string, number>();
         for (const r of rows) activity.set(r.st.group, Math.max(activity.get(r.st.group) ?? 0, r.st.played));
@@ -372,9 +366,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               name: r.st.group || null,
               // sem regulamento: os grupos reservados do recálculo por fases (Tabela anual, 1ª fase...) ou
               // o nome genérico do fornecedor traduzido ("Group A" → "Grupo A")
-              display_name: t
-                ? standingsGroupLabel(t, r.st.group, locale)
-                : defaultGroupLabel(r.st.group, locale),
+              // as divisões (MLB, NHL) pelo nome da tabela e a região: "Liga Americana · Leste" (#1787)
+              display_name: standingGroupLabel(r.st.group, tables, locale),
               table: t?.kind ?? null,
               table_key: t?.key ?? null,
               current: tables ? !!t && isCurrentPhase(tables, t, currentPhase) : null,

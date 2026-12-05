@@ -207,7 +207,8 @@ swap_replicas() {
   docker compose up -d --no-deps --no-recreate --quiet-pull "$svc" </dev/null >&2
   mapfile -t after < <(docker compose ps -q "$svc" </dev/null)
   for id in "${after[@]}"; do
-    printf '%s\n' "${before[@]}" | grep -qx "$id" || wait_healthy "$svc" "$id"
+    # sem `printf | grep -q` (com pipefail, o SIGPIPE do printf vira "cópia nova", #1860)
+    [[ " ${before[*]} " == *" $id "* ]] || wait_healthy "$svc" "$id"
   done
   [ "${#after[@]}" = "${#before[@]}" ] || echo "ok  $svc: ${#before[@]} → ${#after[@]} cópia(s), como no compose"
   echo "ok  $svc trocado cópia a cópia (${#after[@]} no ar)"

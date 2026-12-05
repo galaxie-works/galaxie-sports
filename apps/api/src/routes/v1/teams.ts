@@ -48,13 +48,6 @@ import {
 } from '@galaxie/db';
 import { loadLiveries, type LiveryEntry } from '@galaxie/knowledge';
 import { coachPersonId } from '@galaxie/providers';
-import {
-  currentPhaseKey,
-  defaultGroupLabel,
-  standingsGroupLabel,
-  standingsGroupPriority,
-  standingsTableOf,
-} from '@galaxie/rules';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
@@ -70,6 +63,7 @@ import { loadDriverTraits } from '../../teams/traits.js';
 import { loadRaceLegends } from '../../teams/legends.js';
 import { loadTeamCompetitions } from '../../teams/load-campaigns.js';
 import { loadPhotos } from '../../teams/photos.js';
+import { pickStandingGroup, standingGroupLabel } from '../../teams/standing-group.js';
 import { ageAt, loadPerson, selectPeople } from '../../people/person.js';
 import { loadPersonOverview } from '../../people/overview.js';
 import {
@@ -92,6 +86,7 @@ import {
   logoCreditText,
   logoSource,
   parseInput,
+  publicExternalIds,
   UUID_RE,
 } from '../../util.js';
 import { resolveMarket } from '../../events/relevance.js';
@@ -252,7 +247,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         ? { id: v.v.id, ...venueDisplay(v.v), image: assetUrl(ctx.assetsBaseUrl, v.key, v.url) }
         : null,
       colors: teamColors(row.logoPalette),
-      external_ids: Object.fromEntries(ids.map((i) => [i.provider, i.providerId])),
+      external_ids: publicExternalIds(ids),
       former_names: await teamFormerNames(db, row.p),
     };
   }
@@ -443,31 +438,14 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         for (const [competitionId, seasonId] of pickedSeason) {
           const candidates = st.filter((r) => r.c.id === competitionId && r.season.id === seasonId);
           const first = candidates[0]!;
-          const rules = sportHas(team.sport, 'rules')
-            ? await ctx.rules.get(first.c.slug, first.season.year)
-            : null;
-          if (!rules?.tables.length) {
-            chosen.set(competitionId, { row: first, label: defaultGroupLabel(first.s.group, locale) });
-            continue;
-          }
-          const phase = currentPhaseKey(
+          // regulamento próprio da competição (o registro só carrega quem tem arquivo): NBA, NHL e MLB têm
+          // conferência/liga e divisão, e vale a tabela da fase, com a divisão pelo nome (#1787)
+          const rules = await ctx.rules.get(first.c.slug, first.season.year);
+          const best = pickStandingGroup(
+            candidates.map((r) => ({ ...r, group: r.s.group, played: r.s.played })),
             rules,
-            candidates.map((r) => ({ group: r.s.group, played: r.s.played })),
-          );
-          const best = [...candidates].sort(
-            (a, b) =>
-              standingsGroupPriority(rules, a.s.group, phase) -
-                standingsGroupPriority(rules, b.s.group, phase) ||
-              b.s.played - a.s.played ||
-              a.s.group.localeCompare(b.s.group),
-          )[0]!;
-          const table = standingsTableOf(rules, best.s.group);
-          chosen.set(competitionId, {
-            row: best,
-            label: table
-              ? standingsGroupLabel(table, best.s.group, locale)
-              : defaultGroupLabel(best.s.group, locale),
-          });
+          )!;
+          chosen.set(competitionId, { row: best, label: standingGroupLabel(best.s.group, rules, locale) });
         }
         const standings: TeamOverview['standings'] = [];
         for (const { row: r, label } of chosen.values()) {

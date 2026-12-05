@@ -24,7 +24,6 @@ export const MODULE_DOCS = {
       'GET /v1/people/{id}',
       'GET /v1/people/{id}/overview',
       'GET /v1/stream',
-      'GET /mirror/{sport}/{endpoint}',
     ],
   },
   where_to_watch: { text: 'whereToWatch', routes: ['GET /v1/events/{id}/where-to-watch'] },

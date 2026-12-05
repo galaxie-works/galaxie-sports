@@ -51,7 +51,6 @@ import {
   TeamSummary,
 } from './events.js';
 import { EventContext, EventContextQuery } from './event-context.js';
-import { MIRROR_SOURCES, MirrorEnvelope, MirrorParams } from './mirror.js';
 import {
   Broadcaster,
   BroadcasterParams,
@@ -687,36 +686,6 @@ export function openApiPaths(): ZodOpenApiPathsObject {
         },
       },
     },
-    '/mirror/{sport}/{endpoint}': {
-      get: {
-        summary: 'Compatibility mirror',
-        description:
-          'Same relative URL, parameters and envelope as the mirrored sports data API format (the ' +
-          'endpoint may contain slashes, e.g. `fixtures/headtohead`). Served from our database: when ' +
-          'data is missing, it returns `results: 0` with `x-galaxie-source: miss` and schedules a ' +
-          'backfill.',
-        tags: ['Mirror'],
-        requestParams: { path: MirrorParams },
-        responses: {
-          '200': {
-            description: 'Mirrored envelope',
-            headers: z.object({
-              'x-galaxie-source': z.enum(MIRROR_SOURCES),
-              'x-galaxie-fetched-at': z
-                .string()
-                .optional()
-                .meta({ description: 'When the data was collected.' }),
-              'x-galaxie-asset-base': z.string().optional(),
-              etag: z.string(),
-              'cache-control': z.string(),
-            }),
-            content: { 'application/json': { schema: MirrorEnvelope } },
-          },
-          '304': { description: 'Not modified (If-None-Match)' },
-          ...errorResponses(400, 401, 403, 404, 429),
-        },
-      },
-    },
     ...accountPaths,
     ...fanPaths,
     ...presencePaths,
@@ -743,8 +712,7 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
       title: 'Galaxie Sports API',
       version: options.version ?? '0.1.0',
       description:
-        'Sports data API for Latin America: a compatibility mirror (`/mirror`) and the canonical API ' +
-        '(`/v1`). Authenticate with the `x-galaxie-key` header. Errors follow RFC 9457. Browser widgets ' +
+        'Sports data API for Latin America (`/v1`). Authenticate with the `x-galaxie-key` header. Errors follow RFC 9457. Browser widgets ' +
         'use the publishable key (`x-galaxie-publishable-key`): GET on `/v1` only, only from the origins ' +
         'registered on the key, and with its own rate limit.\n\n**Sources and attribution.** Formula 1 ' +
         'history (seasons, Grands Prix, sessions, results, grid, pit stops and championships since ' +
@@ -766,7 +734,6 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
         name: 'Search',
         description: 'Global search across teams, competitions, matches, people, stadiums and countries.',
       },
-      { name: 'Mirror', description: 'Compatibility mirror of a widely used sports data API format.' },
       { name: 'Where to watch', description: 'Broadcast options per event × country.' },
       {
         name: 'Related content',

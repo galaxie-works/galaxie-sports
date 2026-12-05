@@ -525,6 +525,7 @@ export default defineMessages(
           busy: 'Já há uma leitura sua em andamento. Espere ela terminar.',
           rate_limited: 'Muitas leituras de brandbook por agora. Tente de novo mais tarde.',
           tenant_limit: 'O limite de leituras de brandbook de hoje foi atingido. Tente amanhã.',
+          account_state: 'Enquanto a conta está neste estado, a Cosmos AI fica fechada.',
           too_many_pages: 'O PDF passa de 100 páginas. Envie só as páginas de cores, fontes e componentes.',
           encrypted: 'O PDF está protegido por senha. Envie uma versão sem senha.',
           generic: 'Não deu para criar o tema agora.',
@@ -674,6 +675,10 @@ export default defineMessages(
           },
           showReferee: { label: 'Árbitro', hint: 'Quem apita o jogo.' },
           showPenalties: { label: 'Pênaltis', hint: 'O placar da disputa de pênaltis ao lado do resultado.' },
+          showChannels: {
+            label: 'Onde assistir',
+            hint: 'Os canais do jogo no país do widget. Precisa do módulo Onde Assistir no plano.',
+          },
         },
         linkTitle: 'Link para o seu site',
         link: 'Página do jogo',
@@ -1785,6 +1790,7 @@ export default defineMessages(
             busy: 'One of your readings is already running. Wait for it to finish.',
             rate_limited: 'Too many brandbook readings right now. Try again later.',
             tenant_limit: "Today's brandbook reading limit was reached. Try again tomorrow.",
+            account_state: 'While the account is in this state, Cosmos AI is closed.',
             too_many_pages: 'The PDF has more than 100 pages. Send only the color, font and component pages.',
             encrypted: 'The PDF is password protected. Send a version without a password.',
             generic: 'Could not create the theme right now.',
@@ -1938,6 +1944,10 @@ export default defineMessages(
             },
             showReferee: { label: 'Referee', hint: 'Who takes charge of the match.' },
             showPenalties: { label: 'Penalties', hint: 'The shoot-out score next to the result.' },
+            showChannels: {
+              label: 'Where to watch',
+              hint: "The match's channels in the widget's country. Needs the Where to Watch module in the plan.",
+            },
           },
           linkTitle: 'Link to your site',
           link: 'Match page',
@@ -3050,6 +3060,7 @@ export default defineMessages(
             busy: 'Ya tenés una lectura en curso. Esperá a que termine.',
             rate_limited: 'Demasiadas lecturas de brandbook por ahora. Probá de nuevo más tarde.',
             tenant_limit: 'Se alcanzó el límite de lecturas de brandbook de hoy. Probá mañana.',
+            account_state: 'Mientras la cuenta esté en este estado, Cosmos AI queda cerrada.',
             too_many_pages:
               'El PDF tiene más de 100 páginas. Enviá solo las páginas de colores, fuentes y componentes.',
             encrypted: 'El PDF está protegido con contraseña. Enviá una versión sin contraseña.',
@@ -3214,6 +3225,10 @@ export default defineMessages(
             showPenalties: {
               label: 'Penales',
               hint: 'El marcador de la tanda de penales junto al resultado.',
+            },
+            showChannels: {
+              label: 'Dónde ver',
+              hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
             },
           },
           linkTitle: 'Link a tu sitio',
