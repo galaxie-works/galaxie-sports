@@ -155,5 +155,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Tudo, menos arquivos estáticos do Next, a marca, as imagens da apresentação (bandeiras, escudos e
   // capturas do app) e o favicon.
-  matcher: ['/((?!_next/static|_next/image|brand/|flags/|crests/|showcase/|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|brand/|flags/|crests/|showcase/|demo-seed/|favicon.ico).*)'],
 };
