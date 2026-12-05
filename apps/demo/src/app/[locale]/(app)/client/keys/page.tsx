@@ -5,9 +5,15 @@ import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ClientArea } from '@/components/client/client-area';
-import { KeysPanel, TenantLanguagePanel } from '@/components/client/keys-panel';
+import { KeysPanel, TenantLanguagePanel, TenantPrivacyPanel } from '@/components/client/keys-panel';
 import { CosmosHelpSlot } from '@/components/cosmos/integration-help-slot';
-import { builderDb, getTenantDefaultLocale, listPublishableKeys, listWidgets } from '@/lib/builder/store';
+import {
+  builderDb,
+  getTenantDefaultLocale,
+  getTenantPrivacyUrl,
+  listPublishableKeys,
+  listWidgets,
+} from '@/lib/builder/store';
 import { getT, getTimeZone } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,10 +30,11 @@ async function Keys() {
       {async (ctx) => {
         const { tenant } = ctx;
         const db = builderDb();
-        const [keys, widgets, defaultLocale] = await Promise.all([
+        const [keys, widgets, defaultLocale, privacyUrl] = await Promise.all([
           listPublishableKeys(db, tenant.id),
           listWidgets(db, tenant.id),
           getTenantDefaultLocale(db, tenant.id),
+          getTenantPrivacyUrl(db, tenant.id),
         ]);
         return (
           <div className="flex flex-col gap-4">
@@ -50,6 +57,8 @@ async function Keys() {
             />
             {/* #1445: idioma das respostas das chaves quando o pedido não diz */}
             <TenantLanguagePanel key={`${tenant.id}:${defaultLocale ?? ''}`} value={defaultLocale} />
+            {/* #1855: política de privacidade citada no aviso da verificação de idade */}
+            <TenantPrivacyPanel key={`${tenant.id}:${privacyUrl ?? ''}`} value={privacyUrl} />
           </div>
         );
       }}

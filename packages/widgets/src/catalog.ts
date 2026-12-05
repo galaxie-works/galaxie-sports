@@ -1,4 +1,4 @@
-import { TEAM_SPORTS, type WidgetKind, type WidgetLocale } from './core/model.js';
+import { TEAM_SPORTS, type BuilderLocale, type WidgetKind } from './core/model.js';
 import { PREVIEW_IDS } from './fixtures.js';
 import type { AiContextProps } from './widgets/ai-context.js';
 import type { HeadToHeadProps } from './widgets/head-to-head.js';
@@ -155,8 +155,8 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'CampaignBoard';
   /** Componente que o arquivo instalado pelo registry exporta (com provider e tema embutidos). */
   registryComponent: string;
-  name: Record<WidgetLocale, string>;
-  description: Record<WidgetLocale, string>;
+  name: Record<BuilderLocale, string>;
+  description: Record<BuilderLocale, string>;
   requiredProps: readonly (keyof WidgetPropsByKind[K] & string)[];
   optionalProps: readonly (keyof WidgetPropsByKind[K] & string)[];
   /** Props do preview no Builder. Os ids batem com `createPreviewFetch` (dados de exemplo). */
@@ -203,6 +203,7 @@ export const STAKES_SPORTS = [
   'rugby',
   'american-football',
   'baseball',
+  'volleyball',
 ] as const;
 
 export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
@@ -291,6 +292,7 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       'showStakes',
       'showReferee',
       'showPenalties',
+      'showChannels',
     ],
     exampleProps: { sport: 'football' },
     polling: true,
@@ -1095,6 +1097,8 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
       'inputPosition',
       'readOnly',
       'showSponsor',
+      'tv',
+      'joinUrl',
     ],
     exampleProps: { eventId: PREVIEW_IDS.liveEvent },
     // o stream da sala substitui a releitura

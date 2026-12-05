@@ -14,6 +14,7 @@ import {
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch, createPreviewFixtures } from './fixtures.js';
+import { SAMPLE_TEXTS } from './fixtures-locale.js';
 import { HeadToHead } from './widgets/head-to-head.js';
 import { MatchCard } from './widgets/match-card.js';
 import { StandingsTable } from './widgets/standings-table.js';
@@ -107,6 +108,13 @@ describe('tabela nos outros esportes', () => {
     expect(headers(container)).toEqual(['#', 'Time', 'P', 'J', 'V', 'D', 'DP', 'SG']);
   });
 
+  it('rúgbi: pontos bônus (PB) depois do saldo (#786)', async () => {
+    const { container } = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />, 'rugby');
+    await screen.findByText('Aurora');
+    expect(headers(container)).toContain('PB');
+    expect(headers(container).indexOf('PB')).toBe(headers(container).indexOf('SP') + 1);
+  });
+
   it('vôlei: saldo de sets; AFL: o percentual pró ÷ contra', async () => {
     const v = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />, 'volleyball');
     await screen.findByText('Aurora');
@@ -147,12 +155,37 @@ describe('tabela nos outros esportes', () => {
         ...Object.values(f.contexts).flatMap((c) => c.data.map((d) => d.text)),
       ];
       for (const t of texts) expect(t, `${sport}: ${t}`).not.toMatch(football);
+      // e todos têm tradução: senão a prévia em en/es sai em português
+      for (const t of texts) expect(SAMPLE_TEXTS[t ?? ''], `sem tradução: ${t}`).toBeDefined();
     }
-    // o futebol segue com o roteiro original
-    const later = createPreviewFixtures(new Date(), 'football').events.find(
-      (e) => e.id === PREVIEW_IDS.scheduledEvent,
-    )!;
-    expect((later.stakes ?? []).some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
+    // o futebol e os esportes sem placar de exemplo (F1, MMA) seguem com o roteiro original
+    for (const sport of ['football', 'formula-1', 'mma']) {
+      const later = createPreviewFixtures(new Date(), sport).events.find(
+        (e) => e.id === PREVIEW_IDS.scheduledEvent,
+      )!;
+      expect((later.stakes ?? []).some((s) => /Z-4/.test(s.text['pt-BR'] ?? ''))).toBe(true);
+    }
+  });
+});
+
+describe('detalhe do jogo nos outros esportes (#1874)', () => {
+  it('sem estatística nem lance a lance de futebol: o mesmo vazio que a API devolve', async () => {
+    for (const sport of TEAM_SPORTS.filter((s) => s !== 'football')) {
+      const fetchImpl = createPreviewFetch({ sport });
+      const id = PREVIEW_IDS.finishedEvent;
+      const stats = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/stats`)).json();
+      expect(stats, sport).toMatchObject({ available: false, teams: [] });
+      const timeline = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/timeline`)).json();
+      expect(timeline.incidents, sport).toEqual([]);
+      const lineups = await (await fetchImpl(`https://api.exemplo/v1/events/${id}/lineups`)).json();
+      expect(lineups, sport).toMatchObject({ available: false, lineups: [] });
+    }
+    // o futebol segue com o detalhe de exemplo
+    const football = createPreviewFetch();
+    const stats = await (
+      await football(`https://api.exemplo/v1/events/${PREVIEW_IDS.finishedEvent}/stats`)
+    ).json();
+    expect(stats.available).toBe(true);
   });
 });
 

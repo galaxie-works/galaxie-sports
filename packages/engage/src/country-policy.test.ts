@@ -10,8 +10,11 @@ import {
   normalizePolicy,
   policyAllows,
   policyChangeIssues,
+  galaxieVerificationUnavailable,
   resolvePolicy,
+  strictestOf,
   validatePolicy,
+  completePolicy,
   type CountryPolicy,
 } from './country-policy.js';
 
@@ -187,6 +190,59 @@ describe('ficha usada pelo torcedor', () => {
   it('LATAM e DEFAULT não são país de torcedor', () => {
     expect(resolvePolicy('LATAM', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
     expect(resolvePolicy('DEFAULT', policies, tenant)).toMatchObject({ key: 'BR', fallback: true });
+  });
+});
+
+describe('verificação de idade da Galaxie por país (#1857)', () => {
+  it('desligada nos EUA e no Canadá; ligada na Ltda e na DEFAULT', () => {
+    for (const [key, p] of Object.entries(INITIAL_COUNTRY_POLICIES))
+      expect(p.galaxieAgeVerification, key).toBe(key !== 'US' && key !== 'CA');
+  });
+
+  it('DEFAULT gravada sem o campo continua ligada: o torcedor europeu ainda comprova a idade', () => {
+    const { galaxieAgeVerification: _d, ...oldDefault } = INITIAL_COUNTRY_POLICIES[DEFAULT_POLICY_KEY]!;
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    const stored = new Map<string, CountryPolicy>([
+      [DEFAULT_POLICY_KEY, oldDefault as CountryPolicy],
+      ['US', oldUs as CountryPolicy],
+      ['BR', oldBr as CountryPolicy],
+    ]);
+    const br = [{ country: 'BR', primary: true }];
+    expect(resolvePolicy('DE', stored, br)!.policy.galaxieAgeVerification).toBe(true);
+    expect(resolvePolicy('US', stored, br)!.policy.galaxieAgeVerification).toBe(false);
+    // cliente da LLC: o de fora segue a ficha do país principal, desligada
+    expect(
+      resolvePolicy('DE', stored, [{ country: 'US', primary: true }])!.policy.galaxieAgeVerification,
+    ).toBe(false);
+    // entidade desconhecida não liga
+    expect(
+      completePolicy({ ...(oldBr as CountryPolicy), entity: 'xx' as 'ltda' }).galaxieAgeVerification,
+    ).toBe(false);
+  });
+
+  it('ficha gravada sem o campo segue a entidade; com o campo, vale o campo (religar sem deploy)', () => {
+    const { galaxieAgeVerification: _us, ...oldUs } = INITIAL_COUNTRY_POLICIES.US!;
+    const { galaxieAgeVerification: _br, ...oldBr } = BR;
+    expect(completePolicy(oldUs as CountryPolicy).galaxieAgeVerification).toBe(false);
+    expect(completePolicy(oldBr as CountryPolicy).galaxieAgeVerification).toBe(true);
+    const on = { ...INITIAL_COUNTRY_POLICIES.US!, galaxieAgeVerification: true };
+    expect(completePolicy(on).galaxieAgeVerification).toBe(true);
+    expect(validatePolicy({ ...on, galaxieAgeVerification: 'sim' as unknown as boolean })).toEqual([
+      { path: 'galaxieAgeVerification', message: 'sim ou não' },
+    ]);
+    expect(normalizePolicy(on).galaxieAgeVerification).toBe(true);
+  });
+
+  it('o cliente só desliga; a mais protetiva de duas fichas desliga se uma desliga', () => {
+    expect(hardenPolicy(BR, { galaxieAgeVerification: false }).policy.galaxieAgeVerification).toBe(false);
+    const loosen = hardenPolicy(INITIAL_COUNTRY_POLICIES.US!, {
+      galaxieAgeVerification: true as unknown as false,
+    });
+    expect(loosen.rejected).toEqual(['galaxieAgeVerification']);
+    expect(loosen.policy.galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.US!).galaxieAgeVerification).toBe(false);
+    expect(strictestOf(BR, INITIAL_COUNTRY_POLICIES.AR!).galaxieAgeVerification).toBe(true);
   });
 });
 
@@ -413,5 +469,60 @@ describe('faixa × ficha (toda rota de escrita)', () => {
     expect(policyAllows('13_17', 'participate', strict)).toBe(false);
     expect(policyAllows('18plus', 'participate', strict)).toBe(true);
     expect(policyAllows('18plus', 'write', strict)).toBe(false);
+  });
+});
+
+describe('verificação da Galaxie indisponível para o cliente (#1870)', () => {
+  it('cliente só com BR: nada desligado no país dele, mas o torcedor dos EUA e do Canadá fica sem ela', () => {
+    expect(galaxieVerificationUnavailable(policies, [{ country: 'BR', primary: true }])).toEqual({
+      countries: [],
+      abroad: ['CA', 'US'],
+      elsewhere: false,
+    });
+  });
+
+  it('país marcado pelo cliente sai de `abroad` e entra em `countries`', () => {
+    const r = galaxieVerificationUnavailable(policies, [
+      { country: 'BR', primary: true },
+      { country: 'CA', primary: false },
+    ]);
+    expect(r.countries).toEqual(['CA']);
+    expect(r.abroad).toEqual(['US']);
+  });
+
+  it('sem ficha que sirva conta como desligada, como na API (`=== true`)', () => {
+    expect(galaxieVerificationUnavailable(new Map(), [{ country: 'BR', primary: true }])).toEqual({
+      countries: ['BR'],
+      abroad: [],
+      elsewhere: true,
+    });
+  });
+
+  it('LATAM desligada: o torcedor de um país da região sem ficha própria fica sem ela', () => {
+    const only = new Map(policies);
+    only.set(LATAM_POLICY_KEY, { ...policies.get(LATAM_POLICY_KEY)!, galaxieAgeVerification: false });
+    expect(galaxieVerificationUnavailable(only, [{ country: 'BR', primary: true }]).elsewhere).toBe(true);
+  });
+
+  it('país principal US: desliga lá e, pela DEFAULT combinada com ele, para quem vem de fora', () => {
+    expect(
+      galaxieVerificationUnavailable(policies, [
+        { country: 'US', primary: true },
+        { country: 'BR', primary: false },
+      ]),
+    ).toEqual({ countries: ['US'], abroad: ['CA'], elsewhere: true });
+  });
+
+  it('endurecimento do cliente desliga num país que a ficha deixa ligado', () => {
+    expect(
+      galaxieVerificationUnavailable(policies, [
+        { country: 'BR', primary: true, hardening: { galaxieAgeVerification: false } },
+      ]),
+    ).toEqual({
+      countries: ['BR'],
+      // o endurecimento do país principal vale para quem vem de fora (resolvePolicy)
+      abroad: ['AR', 'CA', 'CL', 'CO', 'MX', 'PE', 'US'],
+      elsewhere: true,
+    });
   });
 });

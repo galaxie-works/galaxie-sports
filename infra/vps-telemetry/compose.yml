@@ -104,6 +104,7 @@ services:
       # POST /v1/fans/me/age-verification e POST /webhooks/didit/age-verification respondem 503
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-}
+      DIDIT_DOCUMENT_WORKFLOW_ID: ${DIDIT_DOCUMENT_WORKFLOW_ID:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}
       # Autorização do responsável pelo fluxo da Galaxie (#1108): HMAC do e-mail do responsável (gerado no deploy; nunca
       # troque) e o mesmo SMTP do painel. Faltando a chave ou o SMTP, POST /v1/fans/me/guardian-consent responde 503

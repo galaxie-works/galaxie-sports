@@ -209,6 +209,7 @@ const GROUP_OF: Readonly<Record<string, CredentialGroup>> = {
   STRIPE_BILLING_WEBHOOK_SECRET: 'payments',
   DIDIT_API_KEY: 'age',
   DIDIT_WORKFLOW_ID: 'age',
+  DIDIT_DOCUMENT_WORKFLOW_ID: 'age',
   DIDIT_WEBHOOK_SECRET: 'age',
 };
 

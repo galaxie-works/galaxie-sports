@@ -16,6 +16,7 @@
  * campo (categoria da lista, gravidade de 0 a 4, motivo curto); o que vier fora do formato é descartado.
  */
 import type { ScreenResult, TermCategory } from '@galaxie/engage';
+import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
 import {
   categoryLevel,
   stepFor,
@@ -74,22 +75,26 @@ export interface Verdict {
   credits?: number;
 }
 
-/** Limites do motor. Fora daqui, nada; ajustar é mudar estes números. */
+/**
+ * Limites do motor. Lotes e esperas mudam em Ajustes → Cosmos (#1442; o juntador relê a cada 30 s): os valores daqui
+ * são os padrões, que vêm de `COSMOS_LIMIT_DEFAULTS`. O resto fica no código: prazo da chamada, tamanho do texto e
+ * tokens de saída, que acompanham o prompt e o provedor.
+ */
 export const ENGINE_LIMITS = {
   /** Itens por lote (uma chamada ao modelo). */
-  batchItems: 25,
+  batchItems: COSMOS_LIMIT_DEFAULTS.moderationBatchItems,
   /** Espera máxima para juntar um lote, em ms. */
-  batchWaitMs: 1500,
+  batchWaitMs: COSMOS_LIMIT_DEFAULTS.moderationBatchWaitMs,
   /** Tempo máximo da chamada ao modelo por lote; passou, vale o que as regras e o classificador decidiram. */
   batchTimeoutMs: 20_000,
   /** Lotes ao mesmo tempo por processo. */
-  concurrentBatches: 4,
+  concurrentBatches: COSMOS_LIMIT_DEFAULTS.moderationConcurrentBatches,
   /** Itens esperando por processo; acima disso, o excedente vai direto para a fila humana. */
-  pendingMax: 2000,
+  pendingMax: COSMOS_LIMIT_DEFAULTS.moderationPendingMax,
   /** Itens esperando de um mesmo cliente: um jogo grande não ocupa o lugar dos outros. */
-  tenantPendingMax: 500,
+  tenantPendingMax: COSMOS_LIMIT_DEFAULTS.moderationTenantPendingMax,
   /** Excedente esperando a fila humana; acima disso, descartado com registro no log. */
-  overflowMax: 2000,
+  overflowMax: COSMOS_LIMIT_DEFAULTS.moderationOverflowMax,
   /** Caracteres de cada texto que vão ao modelo: o começo e o fim do texto longo (o meio não vai). */
   itemChars: 800,
   /** Do texto longo, quantos caracteres do fim vão junto com o começo. */

@@ -71,6 +71,8 @@ export interface AppContext {
   lineup: Lineup;
   /** Lista de canais confirmada de cada tenant (`client_channels` no onde assistir). */
   channelLists: ClientChannelLists;
+  /** Rota `/mirror` ligada (só uso interno, #1845); desligada, `mirror` sai null em `/v1/sports` e `/v1/navigation`. */
+  mirrorRoute?: boolean;
 }
 
 /** Status editoriais da base semântica, do menos ao mais revisado. */

@@ -38,6 +38,9 @@ export default defineMessages(
       ageAssuranceRestricted: 'Comprovação de idade no conteúdo impróprio para menores',
       hearMinor: 'Ouvir o menor antes da autorização',
       hearMinorHint: 'O fluxo registra a manifestação do menor antes de pedir a autorização.',
+      galaxieAgeVerification: 'Verificação de idade da Galaxie',
+      galaxieAgeVerificationHint:
+        'Desligada, a verificação não abre para torcedor deste país: o cliente comprova a idade e manda o resultado no token. Vale na hora, sem deploy.',
       consentRenewalDays: 'Renovar a autorização a cada (dias)',
       consentRenewalDaysHint: 'De 30 a 3650. Vazio = sem prazo.',
       assurance: { self: 'Declarada', estimated: 'Estimada', verified: 'Verificada' },
@@ -151,6 +154,9 @@ export default defineMessages(
         ageAssuranceRestricted: 'Age assurance for content unsuitable for minors',
         hearMinor: 'Hear the minor before consent',
         hearMinorHint: 'The flow records the minor’s view before asking for consent.',
+        galaxieAgeVerification: 'Galaxie age verification',
+        galaxieAgeVerificationHint:
+          'When off, verification does not open for fans from this country: the client checks age and sends the result in the token. Takes effect immediately, no deploy.',
         consentRenewalDays: 'Renew consent every (days)',
         consentRenewalDaysHint: 'From 30 to 3650. Empty = no deadline.',
         assurance: { self: 'Self-declared', estimated: 'Estimated', verified: 'Verified' },
@@ -264,6 +270,9 @@ export default defineMessages(
         ageAssuranceRestricted: 'Comprobación de edad en el contenido no apto para menores',
         hearMinor: 'Escuchar al menor antes de la autorización',
         hearMinorHint: 'El flujo registra la opinión del menor antes de pedir la autorización.',
+        galaxieAgeVerification: 'Verificación de edad de Galaxie',
+        galaxieAgeVerificationHint:
+          'Apagada, la verificación no se abre para hinchas de este país: el cliente comprueba la edad y envía el resultado en el token. Vale al instante, sin deploy.',
         consentRenewalDays: 'Renovar la autorización cada (días)',
         consentRenewalDaysHint: 'De 30 a 3650. Vacío = sin plazo.',
         assurance: { self: 'Declarada', estimated: 'Estimada', verified: 'Verificada' },

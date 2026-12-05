@@ -61,7 +61,7 @@
 #      no GHCR); senão imprime o rollback manual
 #  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha)
 #  12. guarda só os 10 backups mais novos do compose e do .env na VPS
-#  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 3)
+#  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1; também antes do pull, para a imagem nova caber)
 # As notas de versão são publicadas pelo workflow depois deste script, só com sucesso.
 # Em obs, sem os passos do banco (7), do candidato (7b), do pós-deploy e do smoke (9) e o de apps (11), sem notas de
 # versão, e com o SHA em DEPLOY_SHA_OBS. O espelho de assets não é mais religado aqui: roda só como job do scheduler
@@ -368,6 +368,10 @@ if [ "$PROJECT" = apps ] && [ -f "$HERE/ensure-secrets.sh" ]; then
       exit 1
     }
 fi
+# antes do pull, a mesma poda do fim: com vários deploys no dia, a imagem nova pode não caber no disco (#1918). Ficam a
+# no ar e a anterior (a da volta); a deste SHA ainda não está na VPS. Nunca falha o deploy.
+ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||
+  echo "WARN  imagens antigas não foram podadas antes do pull"
 echo "baixando as imagens (${SERVICES[*]})"
 # .env.next: o .env com a versão nova, para validar, baixar e planejar; vira o .env na troca (ou sai na limpeza da saída).
 # É remontado na hora da troca, a partir do .env daquele momento: segredo gravado à mão com o deploy rodando não se perde.
@@ -894,8 +898,8 @@ lr_pull
 ssh "$VPS" "cd $DIR && for f in compose.yml compose.obs.yml .env; do ls -1t \$f.bak-* 2>/dev/null | tail -n +11 | xargs -r rm -f --; done" ||
   echo "WARN  backups antigos do compose.yml e do .env não foram podados"
 
-# ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 3) ──────────────────────
-ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-3}" < "$HERE/prune-images.sh" ||
+# ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta) ───────────
+ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||
   echo "WARN  imagens antigas não foram podadas"
 
 # para as notas de versão: o hash de cada imagem no ar e o que este deploy trocou

@@ -2,9 +2,11 @@ import { WIDGET_CATALOG } from '../catalog.js';
 import {
   WIDGET_KINDS,
   WIDGET_LOCALES,
+  builderLocale,
   parseLiveListOptions,
   parseStandingsOptions,
   type LiveListOptions,
+  type BuilderLocale,
   type StandingsOptions,
   type WidgetDefaults,
   type WidgetKind,
@@ -197,7 +199,7 @@ function defaultProps(
   }
 }
 
-const DOCS: Record<WidgetLocale, (component: string, file: string) => string> = {
+const DOCS: Record<BuilderLocale, (component: string, file: string) => string> = {
   'pt-BR': (component, file) =>
     `Widget Galaxie Sports instalado em ${file}.\n` +
     `1. Defina ${PUBLISHABLE_KEY_ENV} no .env.local com a chave publicável do portal (ou passe publishableKey).\n` +
@@ -244,7 +246,7 @@ export function buildRegistryItem(input: BuildRegistryItemInput): RegistryItem {
   const widget = WIDGET_FILES[kind];
   const name = toRegistryName(input.name) || `galaxie-${kind.replace(/_/g, '-')}`;
   if (name === CORE_NAME) throw new TypeError(`o nome "${CORE_NAME}" é reservado`);
-  const title = input.title?.trim() || input.name.trim() || catalog.name[locale];
+  const title = input.title?.trim() || input.name.trim() || catalog.name[builderLocale(locale)];
   const fileTarget = `${TARGET_DIR}/${name}.tsx`;
   const component = catalog.registryComponent;
   const props = widget.propsType;
@@ -351,7 +353,7 @@ export function buildRegistryItem(input: BuildRegistryItemInput): RegistryItem {
     name,
     type: 'registry:block',
     title,
-    description: input.description?.trim() || catalog.description[locale],
+    description: input.description?.trim() || catalog.description[builderLocale(locale)],
     author: 'Galaxie Sports',
     dependencies: [],
     files: [
@@ -367,7 +369,7 @@ export function buildRegistryItem(input: BuildRegistryItemInput): RegistryItem {
     // acompanhar o widget. O widget em si usa o GALAXIE_THEME embutido, independente do CSS global.
     cssVars: { light: colors, dark: colors },
     envVars: { [PUBLISHABLE_KEY_ENV]: '' },
-    docs: DOCS[locale](component, fileTarget),
+    docs: DOCS[builderLocale(locale)](component, fileTarget),
     categories: ['galaxie', 'sports', kind.replace(/_/g, '-')],
     meta: { galaxie: { kind, locale, market: market ?? null, core: CORE_VERSION } },
   };

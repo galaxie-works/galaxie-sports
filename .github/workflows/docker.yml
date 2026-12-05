@@ -447,6 +447,7 @@ jobs:
           shellcheck -S warning infra/backup/*.sh infra/observability/prometheus/entrypoint.sh infra/observability/grafana/entrypoint.sh \
             infra/vps-telemetry/deploy.sh infra/vps-telemetry/deploy-gh.sh infra/vps-telemetry/deploy-gh.test.sh \
             infra/vps-telemetry/deploy-plan.sh infra/vps-telemetry/deploy-verify.sh infra/vps-telemetry/post-deploy.sh infra/ops/codex-gate.sh \
+            infra/ops/alerta-issue.sh infra/ops/alerta-issue.test.sh \
             infra/ops/image-hash.sh infra/ops/image-hash.test.sh \
             infra/ops/mover-tasks-para-bucket-privado.sh infra/ops/mover-tasks-para-bucket-privado.test.sh             infra/ops/mirror-prod-to-dev.sh infra/ops/mirror-prod-to-dev.test.sh \
             infra/nas-backup/nas-pull.sh infra/nas-backup/nas-lib.sh infra/nas-backup/nas-pull.test.sh infra/ops/merge-train.test.sh infra/ops/codex-gate.test.sh \
@@ -479,6 +480,9 @@ jobs:
 
       - name: Portão do Codex (review travado ou de commit anterior avisa; P1 barra; gh falso)
         run: bash infra/ops/codex-gate.test.sh
+
+      - name: Alerta vira issue e diagnóstico pede o job do scheduler (job_name), não o do scrape (gh falso)
+        run: bash infra/ops/alerta-issue.test.sh
 
       # A troca da API, dos webhooks e da demo no deploy: Traefik de verdade, tráfego durante a troca e uma versão que nunca fica
       # healthy

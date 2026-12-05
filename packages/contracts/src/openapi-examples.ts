@@ -102,6 +102,7 @@ import {
   CommunityTriviaAnswerResult,
   CommunityTriviaList,
   CommunityTriviaResponse,
+  CommunityTriviaSuggestResult,
 } from './community-trivia.js';
 import { list, page } from './common.js';
 import {
@@ -1187,7 +1188,7 @@ const guardianRequest = {
   created_at: '2026-12-01T13:00:00.000Z',
 };
 const guardianRevoked = { data: { revoked: true as const, revoked_at: '2026-12-03T09:12:00.000Z' } };
-const GUARDIAN_TEXT = '2026-12-rascunho-1';
+const GUARDIAN_TEXT = '2026-12-rascunho-4';
 const ageCheck = {
   verification_id: '01a17910-0000-7000-8000-000000000001',
   status: 'pending' as const,
@@ -1341,15 +1342,18 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'POST /v1/guardian-consent/view': ex(GuardianConsentView, {
     data: {
       client: 'Example Sports',
+      privacy_url: 'https://example-sports.com/privacy',
       country: 'BR',
       locale: 'pt-BR',
       method: 'self_declared',
       verification: 'not_needed',
+      verification_methods: ['face', 'document'],
       features: ['read', 'predict', 'earnPoints', 'ranking'],
       text_version: GUARDIAN_TEXT,
       expires_at: guardianRequest.expires_at,
       status: 'pending',
       granted: null,
+      estimation: null,
     },
   }),
   'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
@@ -1361,6 +1365,9 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   }),
   'POST /v1/guardian-consent/revoke': ex(GuardianConsentRevoked, guardianRevoked),
   'GET /v1/fans/me/age-verification': ex(AgeVerificationLatest, {
+    methods: ['face', 'document'],
+    available_in_country: true,
+    client: { name: 'Example Sports', privacy_url: 'https://example-sports.com/privacy' },
     data: { ...ageCheck, status: 'approved', method: 'estimated', decided_at: '2026-12-01T13:04:10.000Z' },
   }),
   'POST /v1/fans/me/age-verification': ex(AgeVerificationStart, {
@@ -1689,7 +1696,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         competitions: 76,
         events: 2413,
         has_data: true,
-        mirror: '/mirror/football',
+        mirror: null,
       },
     ],
     countries: [{ code: 'BR', name: 'Brazil', flag: `${ASSETS}/flags/br.svg`, confederation: conmebol }],
@@ -2641,8 +2648,8 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'GET /v1/equestrian/results': ex(page(EqResult), { data: [eqResult], next_cursor: null }),
   'GET /v1/sports': ex(list(Sport), {
     data: [
-      { slug: 'football', name: 'Football', competitions: 412, mirror: '/mirror/football' },
-      { slug: 'basketball', name: 'Basketball', competitions: 96, mirror: '/mirror/basketball' },
+      { slug: 'football', name: 'Football', competitions: 412, mirror: null },
+      { slug: 'basketball', name: 'Basketball', competitions: 96, mirror: null },
       { slug: 'formula-1', name: 'Formula 1', competitions: 1, mirror: null },
     ],
   }),
@@ -3736,6 +3743,25 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'POST /v1/comments/{commentId}/hide': moderated,
   'POST /v1/communities/{communityId}/members/{profileId}/mute': moderated,
   'POST /v1/trivia': ex(CommunityTriviaResponse, { data: triviaStaff }),
+  'POST /v1/communities/{communityId}/trivia/suggestions': ex(CommunityTriviaSuggestResult, {
+    data: [
+      {
+        ...triviaStaff,
+        id: '01a160b0-6c2d-7e3f-8a40-000000000004',
+        question: 'In which stadium does Palmeiras play its home games?',
+        options: ['Allianz Parque', 'Morumbis', 'Neo Química Arena'],
+        source: 'cosmos',
+        status: 'draft',
+        open: false,
+        closes_at: null,
+        total_answers: 0,
+        correct_answers: 0,
+        explanation: 'Allianz Parque, in São Paulo, is the home ground of Palmeiras.',
+      },
+    ],
+    rejected: 1,
+    credits: 5.312,
+  }),
   'GET /v1/trivia': ex(CommunityTriviaList, {
     data: [
       triviaStaff,

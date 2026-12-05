@@ -24,7 +24,7 @@ export const Sport = z
     mirror: z
       .string()
       .nullable()
-      .meta({ description: 'Compatibility mirror prefix, when available.', example: '/mirror/football' }),
+      .meta({ description: 'Deprecated: always null.', deprecated: true, example: null }),
   })
   .meta({ id: 'Sport' });
 export type Sport = z.infer<typeof Sport>;
@@ -114,9 +114,10 @@ export const Competition = CompetitionSummary.extend({
       'otherwise.',
   }),
   trophy_nickname: z.string().nullable(),
-  external_ids: z
-    .record(z.string(), z.string())
-    .meta({ description: 'IDs at the data sources.', example: { 'api-sports': '13' } }),
+  external_ids: z.record(z.string(), z.string()).meta({
+    description: 'IDs at open data sources (Wikidata, F1DB, FEI), to match against your own data.',
+    example: { wikidata: 'Q206813' },
+  }),
   seasons: z.array(Season),
 }).meta({ id: 'Competition' });
 export type Competition = z.infer<typeof Competition>;
@@ -187,6 +188,17 @@ export const StandingRow = z
     goals_for: z.number().int(),
     goals_against: z.number().int(),
     goal_diff: z.number().int(),
+    bonus_points: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Rugby: bonus points (tries and narrow defeats) included in `points`, from the competition ' +
+          'rules; null when the row does not add up. Absent where the rules have no bonus.',
+        example: 7,
+      }),
     form: z.string().nullable().meta({ example: 'WWDLW' }),
     description: z.string().nullable().meta({ example: 'Promotion - CONMEBOL Libertadores' }),
     photo: Photo.nullable()

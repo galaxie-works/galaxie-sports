@@ -56,7 +56,7 @@ compose [infra/nas-backup/compose.yml](../../infra/nas-backup/compose.yml) e o s
 [infra/nas-backup/nas-pull.sh](../../infra/nas-backup/nas-pull.sh). Um container `alpine` com `crond` roda o script às
 05:15 e às 17:15 UTC (`NAS_PULL_CRON`; a das 17:15 é a reserva) e na partida. Cada execução:
 
-1. **Lista** os dumps do volume `backups` da VPS e, para cada dia UTC dos últimos 14, **baixa** o dump mais recente
+1. **Lista** os dumps do volume `backups` da VPS e, para cada dia UTC dos últimos 7 (`NAS_KEEP_DAILY`, o mesmo número da rotação abaixo), **baixa** o dump mais recente
    daquele dia com o `.sha256`, se o NAS ainda não o tem (`rsync --partial`: uma cópia interrompida continua de onde
    parou). O NAS guarda um dump por dia. Se a VPS tiver um mais novo do mesmo dia (o backup roda também na partida do
    serviço, a cada deploy), o novo substitui o anterior depois de conferido.

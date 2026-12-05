@@ -50,6 +50,7 @@ import {
   logoSizes,
   logoSource,
   parseInput,
+  publicExternalIds,
   UUID_RE,
   uuidArray,
 } from '../../util.js';
@@ -59,7 +60,7 @@ import { loadLiveries, type LiveryEntry } from '@galaxie/knowledge';
 import { autoGroupRank, currentPhaseKey, isCurrentPhase, standingsTableOf } from '@galaxie/rules';
 import { effectiveMinReview, meetsReview } from './semantic.js';
 import { loadTeamNames, teamNameOptions } from '../../teams/display-name.js';
-import { standingGroupLabel } from '../../teams/standing-group.js';
+import { bonusPointsReader, standingGroupLabel } from '../../teams/standing-group.js';
 import {
   competitionProfileServed,
   competitionProfileServedSql,
@@ -134,7 +135,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           slug: r.slug,
           name: pickText(r.name as Record<string, string>, locale, r.slug)!,
           competitions: Number(r.competitions),
-          mirror: MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
+          mirror: ctx.mirrorRoute && MIRRORED.has(r.slug) ? `/mirror/${r.slug}` : null,
         }));
         return { body: { data }, tags: ['sport', 'competition'] };
       },
@@ -277,7 +278,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               }
             : null,
           trophy_nickname: profile?.trophy ?? null,
-          external_ids: Object.fromEntries(ids.map((i) => [i.provider, i.providerId])),
+          external_ids: publicExternalIds(ids),
           seasons: seasons.map((s) => ({
             year: s.year,
             label: s.label,
@@ -353,6 +354,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
               [...activity].map(([group, played]) => ({ group, played })),
             )
           : null;
+        // rúgbi (#786): o bônus é o que sobra dos pontos depois do resultado, pelos pontos do regulamento
+        const bonusOf = bonusPointsReader(rules);
         const groups = new Map<string, Standings['groups'][number]>();
         const sources = new Map<string, Set<string>>();
         let updatedAt: Date | null = null;
@@ -393,6 +396,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
             goals_for: r.st.goalsFor,
             goals_against: r.st.goalsAgainst,
             goal_diff: r.st.goalsFor - r.st.goalsAgainst,
+            ...(bonusOf ? { bonus_points: bonusOf(r.st) } : {}),
             form: r.st.form,
             description: r.st.description,
           });

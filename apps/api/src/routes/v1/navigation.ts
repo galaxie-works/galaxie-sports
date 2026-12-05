@@ -146,7 +146,7 @@ export async function navigationRoutes(
               competitions,
               events: eventsN,
               has_data: competitions > 0 || eventsN > 0,
-              mirror: MIRRORED.has(s.slug) ? `/mirror/${s.slug}` : null,
+              mirror: ctx.mirrorRoute && MIRRORED.has(s.slug) ? `/mirror/${s.slug}` : null,
             };
           });
 

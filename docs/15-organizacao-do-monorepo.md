@@ -103,6 +103,7 @@ flowchart TB
   end
   subgraph interface
     packages_widgets[widgets]
+    packages_widgets_native[widgets-native]
   end
   subgraph testes
     tests_e2e[tests/e2e]
@@ -130,6 +131,7 @@ flowchart TB
   packages_scheduler --> packages_db & packages_observability & packages_runtime_config
   packages_where_to_watch --> packages_db & packages_geo & packages_runtime_config
   packages_widgets --> packages_contracts
+  packages_widgets_native --> packages_widgets
   services_ai_agents --> packages_ai_ledger & packages_contracts & packages_db & packages_geo & packages_knowledge & packages_llm & packages_net_guard & packages_observability & packages_providers & packages_rules & packages_runtime_config & packages_scheduler & packages_where_to_watch
   services_ingestor --> packages_ai_ledger & packages_apisports_client & packages_billing & packages_contracts & packages_core_writer & packages_cosmos & packages_crests & packages_db & packages_explore & packages_geo & packages_knowledge & packages_net_guard & packages_observability & packages_providers & packages_rules & packages_runtime_config & packages_scheduler & packages_where_to_watch
 ```

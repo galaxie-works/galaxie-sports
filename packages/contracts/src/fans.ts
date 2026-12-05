@@ -380,28 +380,46 @@ const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
 const TAG = 'Fan';
 const fanAuth = [{ galaxieFanToken: [] }];
 
+/** Consentimento biométrico colhido antes de abrir o caminho do rosto. */
+const BiometricConsent = z.strictObject({
+  givenAt: z.iso
+    .datetime({ offset: true })
+    .refine((v) => Date.parse(v) <= Date.now() + 300_000, 'data no futuro')
+    .meta({ description: 'When the fan consented to the use of their face to estimate their age.' }),
+  textVersion: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .regex(/^[\w.-]+$/)
+    .meta({ description: 'Version of the consent text shown.', example: 'v1' }),
+});
+
 /** `POST /v1/fans/me/age-verification` (#1109): abre a verificação de idade feita pela Galaxie. */
 export const AgeVerificationStartBody = z
   .strictObject({
+    method: z
+      .enum(['face', 'document'])
+      .optional()
+      .meta({
+        description:
+          '`face` (default): age estimate from the face, with an ID document when unsure; needs `consent`. ' +
+          '`document`: ID document only, without face biometrics, for whoever refuses the face. Available when ' +
+          '`methods` of `GET /v1/fans/me/age-verification` lists it.',
+      }),
     returnUrl: z
       .url({ protocol: /^https$/ })
       .max(2048)
       .meta({ description: 'Where the fan returns when finished (https).' }),
-    consent: z
-      .strictObject({
-        givenAt: z.iso
-          .datetime({ offset: true })
-          .refine((v) => Date.parse(v) <= Date.now() + 300_000, 'data no futuro')
-          .meta({ description: 'When the fan consented to the use of their face to estimate their age.' }),
-        textVersion: z
-          .string()
-          .trim()
-          .min(1)
-          .max(32)
-          .regex(/^[\w.-]+$/)
-          .meta({ description: 'Version of the consent text shown.', example: 'v1' }),
-      })
-      .meta({ description: 'Biometric consent collected by the widget before opening the verification.' }),
+    consent: BiometricConsent.optional().meta({
+      description:
+        'Biometric consent collected by the widget before opening the verification. Required with `method` ' +
+        '`face`; not sent with `document`.',
+    }),
+  })
+  .refine((b) => b.method === 'document' || b.consent !== undefined, {
+    message: 'consent é obrigatório no caminho do rosto',
+    path: ['consent'],
   })
   .meta({ id: 'AgeVerificationStartBody' });
 export type AgeVerificationStartBody = z.infer<typeof AgeVerificationStartBody>;
@@ -443,7 +461,29 @@ export const AgeVerificationStart = z
 export type AgeVerificationStart = z.infer<typeof AgeVerificationStart>;
 
 export const AgeVerificationLatest = z
-  .object({ data: AgeVerificationItem.nullable() })
+  .object({
+    methods: z.array(z.enum(['face', 'document'])).meta({
+      description:
+        'Verification paths available now: `face` (estimate from the face) and `document` (ID document only, ' +
+        "without face biometrics). Empty when verification is not configured or not available in the fan's country.",
+    }),
+    available_in_country: z.boolean().meta({
+      description:
+        "false when Galaxie age verification is off in the fan's country (United States and Canada for now): " +
+        'check age in your own system and send the result in the token (`ageAssurance`).',
+    }),
+    client: z
+      .object({
+        name: z.string(),
+        privacy_url: z.string().nullable(),
+      })
+      .meta({
+        description:
+          'Who offers the verification to the fan, for the notice: the client name and its privacy policy ' +
+          '(https; null when the client has not set it, and the notice leaves out the rights item).',
+      }),
+    data: AgeVerificationItem.nullable(),
+  })
   .meta({ id: 'AgeVerificationLatest' });
 export type AgeVerificationLatest = z.infer<typeof AgeVerificationLatest>;
 
@@ -485,13 +525,24 @@ const GuardianRequestItem = z.object({
   created_at: z.iso.datetime(),
 });
 
+/** O último pedido (`GET`): além dos estados do pedido, `revoked` quando a autorização dele já não vale (#1909). */
+const GuardianRequestLatestItem = GuardianRequestItem.extend({
+  status: z.enum([...GUARDIAN_REQUEST_STATUSES, 'revoked']).meta({
+    description:
+      '`pending` until the guardian decides; `granted` = consent given and still in force; `denied` = refused (a ' +
+      'new request only after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request; ' +
+      '`revoked` = consent was given but no longer applies (revoked by the guardian or the teen, dropped after a ' +
+      "country change, or replaced by the client's own consent); a new request can be made right away.",
+  }),
+});
+
 export const GuardianConsentRequestResponse = z
   .object({ data: GuardianRequestItem })
   .meta({ id: 'GuardianConsentRequestResponse' });
 export type GuardianConsentRequestResponse = z.infer<typeof GuardianConsentRequestResponse>;
 
 export const GuardianConsentLatest = z
-  .object({ data: GuardianRequestItem.nullable() })
+  .object({ data: GuardianRequestLatestItem.nullable() })
   .meta({ id: 'GuardianConsentLatest' });
 export type GuardianConsentLatest = z.infer<typeof GuardianConsentLatest>;
 
@@ -512,6 +563,9 @@ export const GuardianConsentView = z
   .object({
     data: z.object({
       client: z.string().meta({ description: 'Name of the requesting client.' }),
+      privacy_url: z.string().nullable().meta({
+        description: "Client's privacy policy (https), cited in the age check notice; null when not set.",
+      }),
       country: z.string().length(2),
       locale: z.string(),
       method: z.enum(['self_declared', 'estimated']).meta({
@@ -522,8 +576,13 @@ export const GuardianConsentView = z
         description:
           "Guardian's age estimation where `method` is `estimated`: `required` (still to do), `done` " +
           '(approved, consent can now be given), `unavailable` (the client does not have the `age_verification` ' +
-          'module or the provider is not configured: the request can only be refused). `not_needed` where the ' +
-          'declaration is enough.',
+          'module, the provider is not configured, or `estimation.attempts_left` is 0: the request can only be ' +
+          'refused). `not_needed` where the declaration is enough.',
+      }),
+      verification_methods: z.array(z.enum(['face', 'document'])).meta({
+        description:
+          'Paths for the age check while `verification` is `required`: `face` (estimate from the face) and ' +
+          '`document` (ID document only, without face biometrics). Empty otherwise.',
       }),
       features: z.array(z.enum(GUARDIAN_FEATURES)),
       text_version: z.string(),
@@ -537,6 +596,30 @@ export const GuardianConsentView = z
         .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),
+      estimation: z
+        .object({
+          last: z
+            .enum(['pending', 'review', 'approved', 'declined', 'abandoned', 'expired'])
+            .nullable()
+            .meta({
+              description:
+                'Outcome of the latest age estimation for this request: `pending` (no decision yet), `review` ' +
+                '(the provider is checking an ID document), `approved` (the estimation finished but did not confirm ' +
+                'the minimum age), `declined`, `abandoned` or `expired`. `null` before the first one. An earlier ' +
+                'estimation still `pending` or in `review` takes precedence over a newer one already decided, since ' +
+                'its decision can still arrive. `verification` `required` with `attempts_left` 0 means waiting for ' +
+                'that decision: no new estimation can start.',
+            }),
+          attempts_left: z.number().int().min(0).meta({
+            description: 'Estimations still allowed for this request. At 0 the request can only be refused.',
+          }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'While the request still waits for an age estimation (method `estimated`, not yet granted or ' +
+            'verified): how the estimation is going. `null` otherwise.',
+        }),
     }),
   })
   .meta({ id: 'GuardianConsentView' });
@@ -546,9 +629,23 @@ export type GuardianConsentView = z.infer<typeof GuardianConsentView>;
 export const GuardianConsentVerifyBody = z
   .strictObject({
     token: GuardianToken,
-    consent: AgeVerificationStartBody.shape.consent.meta({
-      description: "The guardian's biometric consent, collected by the page before starting the estimation.",
+    method: z
+      .enum(['face', 'document'])
+      .optional()
+      .meta({
+        description:
+          '`face` (default): estimate from the face, needs `consent`. `document`: ID document only, without face ' +
+          'biometrics. Available when `verification_methods` of the view lists it.',
+      }),
+    consent: BiometricConsent.optional().meta({
+      description:
+        "The guardian's biometric consent, collected by the page before starting the estimation. Required with " +
+        '`method` `face`.',
     }),
+  })
+  .refine((b) => b.method === 'document' || b.consent !== undefined, {
+    message: 'consent é obrigatório no caminho do rosto',
+    path: ['consent'],
   })
   .meta({ id: 'GuardianConsentVerifyBody' });
 export type GuardianConsentVerifyBody = z.infer<typeof GuardianConsentVerifyBody>;
@@ -723,8 +820,10 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '403': problem('Client without the `age_verification` module (MODULE_NOT_IN_PLAN)'),
         '404': problem('Invalid, already used or expired link (NOT_FOUND)'),
-        '409': problem('This request does not need an estimation, or it was already approved (CONFLICT)'),
-        '429': problem('Per-IP or per-request estimation limit reached (RATE_LIMITED)'),
+        '409': problem(
+          'This request does not need an estimation, it was already approved, or it has no attempts left (CONFLICT)',
+        ),
+        '429': problem('Per-IP limit reached (RATE_LIMITED)'),
         '503': problem('Provider not configured or unavailable (DEGRADED)'),
       },
     },

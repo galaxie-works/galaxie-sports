@@ -38,7 +38,7 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
-import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
+import { communityTriviaRoutes, type CommunityTriviaRoutesDeps } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
@@ -159,6 +159,13 @@ import {
 export interface ServerOptions {
   db?: Database;
   /**
+   * Rota `/mirror/:sport/*` (espelho compatível com o formato do fornecedor de dados). Fora da superfície pública desde
+   * 04/12/2026 (#1845, decisão do Wagner: o fornecedor não pode ser dedutível pela API): padrão desligada; o `main.ts`
+   * liga só com `MIRROR_ROUTE=on` (uso interno; nenhum ambiente liga hoje). Desligada, a rota responde 404 e `/v1/sports`
+   * e `/v1/navigation` saem com `mirror: null`.
+   */
+  mirrorRoute?: boolean;
+  /**
    * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
    * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
    * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
@@ -270,6 +277,8 @@ export interface ServerOptions {
   fanAvatarCheck?: FanRoutesDeps['avatarCheck'];
   /** Moderação da foto do post de membro nas Comunidades (#946); testes trocam. */
   communityPhotoCheck?: CommunityFeedRoutesDeps['photoCheck'];
+  /** Chamada da Cosmos nas perguntas de trivia sugeridas (#956); testes trocam o cliente do modelo. */
+  triviaCosmos?: CommunityTriviaRoutesDeps['cosmosTask'];
   /** Marca de Perfil excluído (Valkey; memória sem Valkey). */
   fanRevocations?: FanRevocations;
   /** Diretório dos regulamentos (padrão: config/rules do monorepo). */
@@ -425,6 +434,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     ...(options.semantic ? { semantic: options.semantic } : {}),
     lineup: new Lineup(options.lineup),
     channelLists: new ClientChannelLists(),
+    mirrorRoute: options.mirrorRoute ?? false,
   };
   const usageBackend =
     options.usage === false
@@ -746,7 +756,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.register(async (instance) => {
     await docsRoutes(instance, { publicUrl: options.publicUrl });
     await v1Routes(instance, ctx);
-    await mirrorRoutes(instance, ctx);
+    if (ctx.mirrorRoute) await mirrorRoutes(instance, ctx);
     await internalWhereToWatchRoutes(instance, ctx);
     await internalShopRoutes(instance, ctx, { offers: shopOffers });
     await shopRoutes(instance, ctx, {
@@ -861,7 +871,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
-    await gameRoutes(instance, { db: options.db, now: options.now });
+    await gameRoutes(instance, { db: options.db, now: options.now, assetsBaseUrl: options.assetsBaseUrl });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, {
       db: options.db,
@@ -870,7 +880,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       cosmos: communityCosmos,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
-    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
+    await communityTriviaRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      cosmosTask: options.triviaCosmos,
+    });
     await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);

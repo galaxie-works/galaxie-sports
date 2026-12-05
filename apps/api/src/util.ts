@@ -86,6 +86,25 @@ export function logoSizes(
   return Object.values(out).some(Boolean) ? out : null;
 }
 
+/**
+ * Arte de uma Carta (#1838) a partir de `core.asset.variants` (`game:cartas-arte`): o PNG mestre e o WebP por
+ * largura em `sizes`. null sem arte ou sem storage publicado.
+ */
+export function cardArt(
+  baseUrl: string | undefined,
+  variants: unknown,
+): { png: string; webp_600: string | null; webp_300: string | null; webp_120: string | null } | null {
+  if (!variants || typeof variants !== 'object' || !baseUrl) return null;
+  const v = variants as {
+    png?: { storage_key?: string };
+    sizes?: Record<string, { webp?: { storage_key?: string } } | undefined>;
+  };
+  const png = assetUrl(baseUrl, v.png?.storage_key, null);
+  if (!png) return null;
+  const webp = (w: string) => assetUrl(baseUrl, v.sizes?.[w]?.webp?.storage_key, null);
+  return { png, webp_600: webp('600'), webp_300: webp('300'), webp_120: webp('120') };
+}
+
 /** Licença para comparar: minúsculas, hífen e espaço iguais ("CC-BY-4.0" = "cc by 4.0"). */
 const licenseKey = (s: string) =>
   s
@@ -161,4 +180,19 @@ export function likeEscape(value: string): string {
  */
 export function uuidArray(ids: readonly string[]): SQL {
   return sql`${`{${ids.join(',')}}`}::uuid[]`;
+}
+
+/**
+ * Fontes abertas cujo ID pode sair em `external_ids` (#1736, decisão do Wagner em 04/12/2026): o fornecedor comercial
+ * de dados não aparece na API pública, nem pelo nome nem pelo ID. Fonte nova só entra aqui se for aberta.
+ */
+export const PUBLIC_ID_SOURCES: readonly string[] = ['f1db', 'wikidata', 'fei'];
+
+/** `external_ids` público: só as fontes abertas de {@link PUBLIC_ID_SOURCES}. */
+export function publicExternalIds(
+  ids: readonly { provider: string; providerId: string }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    ids.filter((i) => PUBLIC_ID_SOURCES.includes(i.provider)).map((i) => [i.provider, i.providerId]),
+  );
 }
