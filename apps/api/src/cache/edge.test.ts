@@ -92,6 +92,9 @@ describe('micro-cache da lista ao vivo (#1832)', () => {
 
   it('outra rota não usa o micro-cache sem estar liberada', () => {
     expect(
+      edgeTtl({ ...ok, url: '/v1/events/1', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
+    ).toBeUndefined();
+    expect(
       edgeTtl({ ...ok, url: '/v1/events/1/where-to-watch', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
     ).toBeUndefined();
   });

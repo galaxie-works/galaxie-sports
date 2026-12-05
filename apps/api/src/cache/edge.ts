@@ -100,8 +100,10 @@ export function edgeTtl(
   },
 ): number | undefined {
   if (res.microSec && (res.resourceTtl == null || res.resourceTtl < EDGE_MIN_RESOURCE_TTL_SEC)) {
-    // micro-cache (rota quente que pediu): o menor entre o pedido e o que resta do TTL, nunca abaixo de 1 s
-    if (!isEdgeEligible(res)) return undefined;
+    // micro-cache (rota quente que pediu): só em caminho liberado; o menor entre o pedido e o que resta do TTL,
+    // nunca abaixo de 1 s
+    const path = res.url.split('?')[0] ?? '';
+    if (!EDGE_ALLOWED_LIVE_PATHS.some((re) => re.test(path)) || !isEdgeEligible(res)) return undefined;
     const micro = Math.floor(Math.min(res.microSec, res.remainingTtl, maxEdgeTtl(res.url)));
     return micro >= 1 ? micro : undefined;
   }
