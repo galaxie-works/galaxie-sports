@@ -66,4 +66,19 @@ describe('cópia gravada do exemplo público', () => {
     expect(images.length).toBeGreaterThan(50);
     expect(images.filter((i) => !i.startsWith('"/example/img/'))).toEqual([]);
   });
+
+  it('grupos da classificação com o nome no idioma da página (#1905)', () => {
+    const expected = {
+      'pt-BR': 'Fase de grupos · Grupo A',
+      'es-AR': 'Fase de grupos · Grupo A',
+      en: 'Group stage · Group A',
+    };
+    for (const [locale, name] of Object.entries(expected)) {
+      const key = keys.find((k) => k.startsWith('getStandings(') && k.endsWith(`,"${locale}")`));
+      const groups = (SNAPSHOT[key!] as { groups: { name: string | null; display_name?: string | null }[] })
+        .groups;
+      expect(groups.find((g) => g.name === 'Group A')?.display_name).toBe(name);
+      expect(groups.every((g) => g.display_name)).toBe(true);
+    }
+  });
 });
