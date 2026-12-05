@@ -20,6 +20,8 @@ const ALLOWED = new Set([
   'Galactical Sports XP',
   // nome de cada idioma no próprio idioma (seletor de idioma)
   'Português (Brasil)',
+  // francês só no widget (#1113): o seletor do Builder mostra o nome no próprio idioma
+  'Français (Canada)',
 ]);
 
 /** Linhas que não são interface: logs, erros internos e os tipos da trilha (identificadores). */

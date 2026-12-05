@@ -791,7 +791,9 @@ function LiveChatRoom({
     current !== 'closed' &&
     !unavailable;
   const canWriteHere = current === 'open' && !unavailable;
-  const lang = locale === 'pt-BR' || locale === 'es' || locale === 'en' ? locale : 'pt-BR';
+  // francês: os lances vêm da API em inglês (`apiLocale`)
+  const lang =
+    locale === 'fr' ? 'en' : locale === 'pt-BR' || locale === 'es' || locale === 'en' ? locale : 'pt-BR';
 
   // a chave presa a um widget lê a sala, mas não leva o torcedor: explica em vez do erro genérico
   const keyHint = !tv && fan.status === 'unavailable' ? <p className="gs-chat-note">{T.siteKey}</p> : null;

@@ -189,7 +189,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const mail = guardianEmail({
         locale,
         client: opened.client,
-        url: `${pageUrl}#${opened.token}`,
+        // francês: a página abre em fr-CA já no carregamento, mesmo com o link vencido (#1113)
+        url: `${pageUrl}${locale === 'fr-CA' ? '?lang=fr' : ''}#${opened.token}`,
         days: Math.round(GUARDIAN_LINK_TTL_MS / 86_400_000),
       });
       try {

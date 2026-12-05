@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
+import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
 import { fill } from '@/lib/i18n/text';
 
 type T = Dictionary['guardian'];
@@ -22,6 +23,8 @@ type Feature = (typeof FEATURES)[number];
 
 interface Request {
   client: string;
+  /** Idioma do Perfil que pediu: em francês, a página troca para o fr-CA (#1113). */
+  locale?: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
   /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
@@ -48,6 +51,8 @@ type State =
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
 const STORE = 'galaxie:guardian-link';
+/** O pedido é em francês (`?lang=fr` do link), guardado na aba como o segredo. */
+const FRENCH = 'galaxie:guardian-fr';
 const store = {
   get: () => {
     try {
@@ -100,8 +105,35 @@ async function post(
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
+export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale: Locale }) {
   const [state, setState] = useState<State>({ step: 'loading' });
+  // o pedido de um Perfil em francês abre a página em fr-CA, mesmo com a demo em outro idioma (#1113, decisão de 05/12)
+  const [french, setFrench] = useState(false);
+  const t = french ? guardianFrCA : siteT;
+  const locale: string = french ? 'fr-CA' : siteLocale;
+  useEffect(() => {
+    // `?lang=fr` no link do e-mail: francês desde o carregamento, inclusive no link vencido; guardado na aba para a
+    // volta da tela do provedor
+    try {
+      if (new URLSearchParams(window.location.search).get('lang') === 'fr')
+        window.sessionStorage.setItem(FRENCH, '1');
+      if (window.sessionStorage.getItem(FRENCH) === '1') setFrench(true);
+    } catch {
+      // sem sessionStorage: o idioma vem do pedido
+    }
+  }, []);
+  useEffect(() => {
+    if (!french) return;
+    // leitores de tela pronunciam o conteúdo em francês; cabeçalho e rodapé seguem no idioma do site
+    const main = document.getElementById('conteudo');
+    if (!main) return;
+    const before = main.getAttribute('lang');
+    main.setAttribute('lang', 'fr-CA');
+    return () => {
+      if (before === null) main.removeAttribute('lang');
+      else main.setAttribute('lang', before);
+    };
+  }, [french]);
   const [features, setFeatures] = useState<Set<Feature>>(new Set(['read']));
   const [legalGuardian, setLegalGuardian] = useState(false);
   const [adult, setAdult] = useState(false);
@@ -127,8 +159,10 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     post('view', { token })
       .then(({ status, json }) => {
         const request = viewData(status, json);
-        if (request) setState({ step: 'form', token, request, returning });
-        else {
+        if (request) {
+          if (request.locale?.toLowerCase().startsWith('fr')) setFrench(true);
+          setState({ step: 'form', token, request, returning });
+        } else {
           // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
           if (status === 404) store.clear();
           setState({ step: 'invalid' });

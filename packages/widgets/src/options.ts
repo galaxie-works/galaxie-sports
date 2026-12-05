@@ -6,12 +6,12 @@
 import {
   TEAM_SPORTS,
   qrFits,
+  type BuilderLocale,
   type SportScoreUnit,
   type WidgetKind,
-  type WidgetLocale,
 } from './core/model.js';
 
-type Label = Record<WidgetLocale, string>;
+type Label = Record<BuilderLocale, string>;
 
 interface OptionBase {
   key: string;
