@@ -3,3 +3,5 @@ vendor/
 android/
 ios/
 .expo/
+# o lock prende o hash dos .tgz de vendor/, que muda a cada libs.mjs
+package-lock.json
