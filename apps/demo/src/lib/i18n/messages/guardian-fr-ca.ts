@@ -118,6 +118,10 @@ const guardianFrCA: Dictionary['guardian'] = {
     title: 'Autorisation retirée',
     body: 'C’est fait. L’adolescent perd les fonctions que vous aviez autorisées en moins d’une minute. Le retrait est enregistré comme preuve.',
   },
+  ended: {
+    title: 'Cette autorisation n’est plus en vigueur',
+    body: 'L’autorisation que vous avez donnée par ce lien a pris fin : vous ou l’adolescent l’avez retirée, ou la plateforme l’a remplacée. Si l’adolescent la redemande, vous recevrez un nouveau courriel.',
+  },
   denied: {
     title: 'Demande refusée',
     body: 'L’adolescent verra seulement que la demande n’a pas été autorisée, sans la raison. Il ne pourra pas refaire de demande avant 30 jours.',

@@ -195,7 +195,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     // o e-mail não leva o Apelido do adolescente
     expect(mail.text).not.toContain('Torcedor_');
     const secret = linkSecret(mail);
-    expect(mail.text).toContain(`${PAGE}#${secret}`);
+    // o link abre a página no idioma do pedido, não no do navegador (#1983)
+    expect(mail.text).toContain(`${PAGE}?lang=es#${secret}`);
 
     // o e-mail nunca fica gravado em claro
     const [req] = await sql`select * from fan.guardian_request where profile_id = ${fan.profileId}`;
@@ -315,8 +316,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     await expect(
       sql`update fan.guardian_revocation set revoked_by = 'fan' where id = ${rev!.id}`,
     ).rejects.toThrow(/só inserção/);
-    // revogada, o link deixa de valer; o adolescente pode pedir de novo
-    expect((await view(secret)).statusCode).toBe(404);
+    // revogada, o link deixa de valer e a página avisa que acabou (#1983); o adolescente pode pedir de novo
+    expect((await view(secret)).statusCode).toBe(409);
     expect((await revoke(secret)).statusCode).toBe(404);
     expect((await ask(fan.token)).statusCode).toBe(201);
 
@@ -589,7 +590,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     const rows =
       await sql`select revoked_by from fan.guardian_revocation where profile_id = ${fan.profileId}`;
     expect(rows.map((r) => r.revoked_by)).toEqual(['fan']);
-    expect((await view(secret)).statusCode).toBe(404);
+    // o link do responsável diz que a autorização acabou, em vez de "link inválido" (#1983)
+    expect((await view(secret)).statusCode).toBe(409);
     expect((await revokeMine(fan.token)).statusCode).toBe(404);
     // pode pedir de novo na hora
     expect((await ask(fan.token)).statusCode).toBe(201);

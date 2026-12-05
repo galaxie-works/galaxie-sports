@@ -116,6 +116,10 @@ export default defineMessages(
       title: 'Autorização revogada',
       body: 'Pronto. O adolescente perde os recursos que você tinha autorizado em até 1 minuto. A revogação fica registrada como prova.',
     },
+    ended: {
+      title: 'Esta autorização não vale mais',
+      body: 'A autorização que você deu por este link terminou: você ou o adolescente a retiraram, ou a plataforma a substituiu. Se o adolescente pedir de novo, chega um e-mail novo.',
+    },
     denied: {
       title: 'Pedido não autorizado',
       body: 'O adolescente verá apenas que o pedido não foi autorizado, sem o motivo. Ele só poderá pedir de novo daqui a 30 dias.',
@@ -240,6 +244,10 @@ export default defineMessages(
         title: 'Permission withdrawn',
         body: 'Done. The teen loses the features you had allowed within 1 minute. The withdrawal is kept on record as proof.',
       },
+      ended: {
+        title: 'This permission is no longer in force',
+        body: 'The permission you gave through this link has ended: you or the teen withdrew it, or the platform replaced it. If the teen asks again, you will get a new email.',
+      },
       denied: {
         title: 'Request not allowed',
         body: 'The teen will only see that the request was not allowed, without the reason. They can only ask again in 30 days.',
@@ -362,6 +370,10 @@ export default defineMessages(
       revoked: {
         title: 'Autorización revocada',
         body: 'Listo. El adolescente pierde las funciones que usted había autorizado en hasta 1 minuto. La revocación queda registrada como prueba.',
+      },
+      ended: {
+        title: 'Esta autorización ya no vale',
+        body: 'La autorización que usted dio por este enlace terminó: la retiró usted o el adolescente, o la plataforma la reemplazó. Si el adolescente la pide de nuevo, le llega un correo nuevo.',
       },
       denied: {
         title: 'Solicitud no autorizada',

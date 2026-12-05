@@ -69,7 +69,7 @@ import {
   viewGuardianRequest,
   type GuardianRequestState,
 } from './service.js';
-import { guardianEmail, guardianLocale } from './texts.js';
+import { guardianEmail, guardianLocale, guardianPageLang } from './texts.js';
 
 /**
  * Leituras e decisões da página por IP e minuto. A página da plataforma chama por um proxy (um IP só para todos os
@@ -198,8 +198,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         // o país do Perfil, como a ficha e o idioma do pedido
         country: opened.country,
         client: opened.client,
-        // francês: a página abre em fr-CA já no carregamento, mesmo com o link vencido (#1113)
-        url: `${pageUrl}${locale === 'fr-CA' ? '?lang=fr' : ''}#${opened.token}`,
+        // a página abre no idioma do pedido, não no do navegador (#1983); fr: fr-CA já no carregamento (#1113)
+        url: `${pageUrl}?lang=${guardianPageLang(locale)}#${opened.token}`,
         days: Math.round(GUARDIAN_LINK_TTL_MS / 86_400_000),
       });
       try {
@@ -345,7 +345,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const body = parseInput(GuardianConsentViewBody, request.body);
       const database = db();
       const out = await viewGuardianRequest(database, body.token, now());
-      if (!out.ok) throw problems.notFound('Link');
+      // a autorização que acabou é 409, para a página avisar em vez de dizer "link inválido" (#1983)
+      if (!out.ok)
+        throw out.reason === 'consent_ended'
+          ? problems.conflict('The consent is no longer in force.')
+          : problems.notFound('Link');
       const estimating = out.page.method === 'estimated' && !out.page.granted && !out.page.verified;
       // #1751: a página espera a decisão (pending, review) e só mostra o botão com tentativa sobrando
       const attempts = estimating
@@ -436,8 +440,9 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         requestId: target.requestId,
         profileId: target.profileId,
         language: target.locale.slice(0, 2).toLowerCase(),
-        // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
-        returnUrl: pageUrl,
+        // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar,
+        // no idioma do pedido (#1983)
+        returnUrl: `${pageUrl}?lang=${guardianPageLang(guardianLocale(target.locale))}`,
         workflow,
         // o caminho do documento não coleta biometria (#1842)
         consent:

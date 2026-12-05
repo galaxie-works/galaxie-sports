@@ -685,7 +685,8 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       where guardian_request_id is not null and profile_id = ${fan.profileId}`;
     const session = didit.sessions.get(row!.provider_session_id)!;
     // o provedor recebe só a página, nunca o segredo do link
-    expect(session.callback).toBe(GUARDIAN_PAGE);
+    // a volta do provedor abre a página no idioma do pedido (#1983)
+    expect(session.callback).toBe(`${GUARDIAN_PAGE}?lang=pt`);
     expect(session.vendorData).toBe(row!.id);
 
     session.decision = {
