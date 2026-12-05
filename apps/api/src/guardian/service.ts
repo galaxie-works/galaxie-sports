@@ -550,7 +550,8 @@ export async function purgeStaleGuardianRequests(db: Database, now: Date, batch 
       delete from ${fanGuardianRequest}
       where (tenant_id, id) in (
         select tenant_id, id from ${fanGuardianRequest}
-        where status = 'expired' and decided_at < ${cutoff.toISOString()}::timestamptz
+        -- conta do vencimento do link, não de quando a varredura marcou (com a API parada, o prazo do e-mail valeria)
+        where status = 'expired' and expires_at < ${cutoff.toISOString()}::timestamptz
           -- a estimativa ligada cai pelo cascade: só depois de apagada na Didit e medida (a varredura da
           -- verificação e o medidor acham a sessão pela linha; sem ela, a selfie ficaria lá e a cobrança sumiria)
           and not exists (

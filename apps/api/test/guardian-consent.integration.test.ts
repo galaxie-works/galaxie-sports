@@ -498,6 +498,21 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     expect(await count(refused.profileId)).toBe(1);
   });
 
+  it('varredura atrasada: o prazo de 30 dias conta do vencimento do link, não da marcação (#1113)', async () => {
+    const t = await tenantKey('guardiao-expurgo-atrasado');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    const [row] = await sql`select expires_at from fan.guardian_request where profile_id = ${fan.profileId}`;
+    const venceu = new Date(row!.expires_at as Date);
+    // a API ficou parada 20 dias: a varredura só marca o vencido bem depois
+    await expireGuardianRequests(db, new Date(venceu.getTime() + 20 * 86_400_000));
+    const count = async () =>
+      (await sql`select count(*)::int as n from fan.guardian_request where profile_id = ${fan.profileId}`)[0]!
+        .n;
+    await purgeStaleGuardianRequests(db, new Date(venceu.getTime() + GUARDIAN_STALE_PURGE_MS + 60_000));
+    expect(await count()).toBe(0);
+  });
+
   it('sem a política de privacidade do cliente, o pedido não sai (#1113)', async () => {
     const t = await tenantKey('guardiao-sem-politica', ['core_data', 'live_chat'], null);
     const fan = await fanToken(t.key);
