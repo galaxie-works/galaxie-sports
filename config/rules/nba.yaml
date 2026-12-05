@@ -41,6 +41,16 @@ tables:
     groups: '^western conference$'
     cross_group_matches: true
 
+# Conferências pelos nomes dos times (team_groups, #1891): com a api-sports no plano free, a tabela da temporada
+# sai do recálculo local, que não tem a conferência de cada time. Times pelo apelido, que não se repete na NBA
+# (expressão que casa com dois times, ou time com mais de 3 jogos fora dos grupos, deixa a tabela parada e avisa).
+# Os times das seleções do All-Star ficam de fora.
+team_groups:
+  - group: Eastern Conference
+    teams: ['\bhawks$', '\bceltics$', '\bnets$', '\bhornets$', '\bbulls$', '\bcavaliers$', '\bpistons$', '\bpacers$', '\bheat$', '\bbucks$', '\bknicks$', '\bmagic$', '\b76ers$', '\braptors$', '\bwizards$']
+  - group: Western Conference
+    teams: ['\bmavericks$', '\bnuggets$', '\bwarriors$', '\brockets$', '\bclippers$', '\blakers$', '\bgrizzlies$', '\btimberwolves$', '\bpelicans$', '\bthunder$', '\bsuns$', '\btrail ?blazers$', '\bkings$', '\bspurs$', '\bjazz$']
+
 knockout: null
 
 sources:
