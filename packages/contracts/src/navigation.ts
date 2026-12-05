@@ -106,7 +106,10 @@ export const NavigationSport = z
     competitions: z.number().int().meta({ description: 'Competitions in the catalog (all tiers).' }),
     events: z.number().int().meta({ description: 'Synced events.' }),
     has_data: z.boolean().meta({ description: 'There are competitions or events in the database.' }),
-    mirror: z.string().nullable().meta({ example: '/mirror/football' }),
+    mirror: z
+      .string()
+      .nullable()
+      .meta({ description: 'Deprecated: always null.', deprecated: true, example: null }),
   })
   .meta({ id: 'NavigationSport' });
 export type NavigationSport = z.infer<typeof NavigationSport>;

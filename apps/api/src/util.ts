@@ -181,3 +181,18 @@ export function likeEscape(value: string): string {
 export function uuidArray(ids: readonly string[]): SQL {
   return sql`${`{${ids.join(',')}}`}::uuid[]`;
 }
+
+/**
+ * Fontes abertas cujo ID pode sair em `external_ids` (#1736, decisão do Wagner em 04/12/2026): o fornecedor comercial
+ * de dados não aparece na API pública, nem pelo nome nem pelo ID. Fonte nova só entra aqui se for aberta.
+ */
+export const PUBLIC_ID_SOURCES: readonly string[] = ['f1db', 'wikidata', 'fei'];
+
+/** `external_ids` público: só as fontes abertas de {@link PUBLIC_ID_SOURCES}. */
+export function publicExternalIds(
+  ids: readonly { provider: string; providerId: string }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    ids.filter((i) => PUBLIC_ID_SOURCES.includes(i.provider)).map((i) => [i.provider, i.providerId]),
+  );
+}

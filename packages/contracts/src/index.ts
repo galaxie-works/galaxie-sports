@@ -35,7 +35,6 @@ export {
   type GalaxieClient,
   type GalaxieClientOptions,
   type Infer,
-  type MirrorResult,
   type Page,
 } from './client.js';
 export * from './team-statistics.js';

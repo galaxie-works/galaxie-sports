@@ -7,7 +7,8 @@ import { buildOpenApiDocument, openApiPaths } from './openapi.js';
  * Operações que ainda não têm exemplo de resposta (#1629). A lista só encolhe: operação nova entra com
  * exemplo, e quem escreve um exemplo tira a operação daqui.
  */
-const PENDING = new Set(['GET /mirror/{sport}/{endpoint}']);
+// o espelho saiu da superfície pública (#1845): nenhuma operação pendente
+const PENDING = new Set<string>([]);
 
 const METHODS = ['get', 'put', 'post', 'patch', 'delete'] as const;
 
