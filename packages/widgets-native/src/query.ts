@@ -68,8 +68,10 @@ export function useGalaxieQuery<T>(
       );
       return;
     }
-    if (lastUrl.current !== url) {
-      lastUrl.current = url;
+    // outra chave (ou origem) com a mesma URL é outra resposta: os dados da chave anterior não ficam na tela
+    const identity = `${url}|${publishableKey ?? ''}|${origin ?? ''}`;
+    if (lastUrl.current !== identity) {
+      lastUrl.current = identity;
       hasData.current = false;
       setState({ data: null, error: null, loading: true });
     } else {
