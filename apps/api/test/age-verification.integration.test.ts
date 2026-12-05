@@ -766,7 +766,20 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       face_matches: null,
     };
     await webhook(last!.provider_session_id);
-    // recusada a última e sem tentativa: só resta não autorizar
+    // a segunda ainda está sem decisão: vale mais que a recusa da terceira (o webhook ainda pode aprovar)
+    expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
+      verification: 'required',
+      estimation: { last: 'pending', attempts_left: 0 },
+    });
+    const [second] = await sql`select provider_session_id from fan.age_verification
+      where guardian_request_id is not null and profile_id = ${fan.profileId} and status = 'pending'`;
+    didit.sessions.get(second!.provider_session_id)!.decision = {
+      status: 'Declined',
+      liveness_checks: [{ status: 'Approved', age_estimation: 15 }],
+      face_matches: null,
+    };
+    await webhook(second!.provider_session_id);
+    // todas recusadas e sem tentativa: só resta não autorizar
     expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
       verification: 'unavailable',
       estimation: { last: 'declined', attempts_left: 0 },

@@ -317,8 +317,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         return;
       }
       if (status === 404) return setState({ step: 'invalid' });
-      if (status === 409) setError(t.verify.noAttempts);
-      else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
+      if (status === 409) {
+        // 409 é "sem tentativa" ou "pedido já resolvido" (o webhook aprovou enquanto a página estava aberta):
+        // relê o pedido e redesenha pelo que a API diz agora
+        const again = await post('view', { token });
+        const fresh = viewData(again.status, again.json);
+        if (fresh) {
+          setState({ step: 'form', token, request: fresh, returning: false });
+          if (fresh.estimation?.attempts_left === 0 && fresh.verification !== 'done')
+            setError(t.verify.noAttempts);
+        } else setError(t.errors.generic);
+      } else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
     } catch {
       setError(t.errors.generic);
     }

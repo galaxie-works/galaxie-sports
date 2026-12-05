@@ -594,7 +594,10 @@ export const GuardianConsentView = z
               description:
                 'Outcome of the latest age estimation for this request: `pending` (no decision yet), `review` ' +
                 '(the provider is checking an ID document), `approved` (the estimation finished but did not confirm ' +
-                'the minimum age), `declined`, `abandoned` or `expired`. `null` before the first one.',
+                'the minimum age), `declined`, `abandoned` or `expired`. `null` before the first one. An earlier ' +
+                'estimation still `pending` or in `review` takes precedence over a newer one already decided, since ' +
+                'its decision can still arrive. `verification` `required` with `attempts_left` 0 means waiting for ' +
+                'that decision: no new estimation can start.',
             }),
           attempts_left: z.number().int().min(0).meta({
             description: 'Estimations still allowed for this request. At 0 the request can only be refused.',

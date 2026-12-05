@@ -186,7 +186,8 @@ export async function startGuardianVerification(
 
 /**
  * Como vai a estimativa do responsável num pedido (#1751): quantas sessões abriu e como terminou a última. A página
- * mostra o botão só com tentativa sobrando, e espera a decisão enquanto a última está `pending` ou em `review`.
+ * mostra o botão só com tentativa sobrando, e espera a decisão enquanto alguma está `pending` ou em `review` (essa vem
+ * como `last` mesmo que haja uma tentativa mais nova já decidida).
  */
 export async function guardianVerificationAttempts(
   db: Database,
@@ -200,7 +201,10 @@ export async function guardianVerificationAttempts(
       and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.guardianRequestId, requestId)),
     )
     .orderBy(desc(fanAgeVerification.createdAt), desc(fanAgeVerification.id));
-  return { used: rows.length, last: rows[0]?.status ?? null };
+  // uma decisão ainda a caminho (sessão antiga em `pending` ou `review`) vale mais que uma recusa mais nova: o webhook
+  // ainda pode aprovar, e a página não deve dizer que acabou
+  const open = rows.find((r) => r.status === 'pending' || r.status === 'review');
+  return { used: rows.length, last: (open ?? rows[0])?.status ?? null };
 }
 
 /** Última verificação do Perfil (null sem nenhuma). */
