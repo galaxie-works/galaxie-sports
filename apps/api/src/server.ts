@@ -129,6 +129,8 @@ import { guardianConfigFromEnv, guardianRoutes, type GuardianConfig } from './gu
 import { internalShopRoutes } from './routes/internal/shop.js';
 import { galaxieShopTenants, shopRoutes } from './routes/v1/shop.js';
 import { ShopClickRecorder, shopClickRoutes } from './shop/clicks.js';
+import { mediaRoutes } from './routes/media.js';
+import { configureMediaProxy } from './util.js';
 import { ShopClickSigner } from './shop/click-token.js';
 import { ShopOffers } from './shop/offers.js';
 import { internalWhereToWatchRoutes } from './routes/internal/where-to-watch.js';
@@ -224,6 +226,11 @@ export interface ServerOptions {
   /** ASSETS_PUBLIC_BASE_URL. */
   assetsBaseUrl?: string;
   /**
+   * URL neutra das imagens do fornecedor (#1844): liga a rota `/media` e faz o `assetUrl` trocar o prefixo do
+   * fornecedor no bucket e a CDN dele por ela. Sem a opção, as imagens saem pela URL de sempre.
+   */
+  mediaProxy?: { publicUrl: string; secret: string; storageBase: string; fetch?: typeof fetch };
+  /**
    * Flag ASSETS_CUSTOM_LOGOS (acervo customizado de logos): `true` relê do banco a cada 15 s (requer db);
    * um `CustomLogos` fixo nos testes. Ausente = desligada.
    */
@@ -315,6 +322,12 @@ export const usageRoute = (env: 'live' | 'test', route: string) => (env === 'tes
 
 /** Monta a API sem iniciar o listener — usado pelo main.ts e pelos testes (inject). */
 export function buildServer(options: ServerOptions = {}): FastifyInstance {
+  // a URL neutra vale para todo `assetUrl` do processo (as rotas montam as URLs longe daqui)
+  configureMediaProxy(
+    options.mediaProxy
+      ? { publicUrl: options.mediaProxy.publicUrl, secret: options.mediaProxy.secret }
+      : null,
+  );
   const ageVerificationConfig = options.ageVerification ?? ageVerificationConfigFromEnv();
   // o serializer de requisição (apiLoggerOptions) não inclui headers: chaves nunca vão para o log
   const app = Fastify({
@@ -759,6 +772,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
   app.register(async (instance) => {
     await docsRoutes(instance, { publicUrl: options.publicUrl });
+    if (options.mediaProxy) await mediaRoutes(instance, options.mediaProxy);
     await v1Routes(instance, ctx);
     if (ctx.mirrorRoute) await mirrorRoutes(instance, ctx);
     await internalWhereToWatchRoutes(instance, ctx);

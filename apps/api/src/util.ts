@@ -1,16 +1,38 @@
+import { neutralMediaUrl, providerMediaRef } from '@galaxie/apisports-client';
 import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 import { fromZodError, problems } from './errors.js';
 
+/** URL neutra das imagens do fornecedor (#1844): base pública da API e o segredo do token. */
+export interface MediaProxyConfig {
+  publicUrl: string;
+  secret: string;
+}
+
+let mediaProxy: MediaProxyConfig | null = null;
+
+/**
+ * Liga (ou desliga, com null) a URL neutra das imagens do fornecedor. O `buildServer` chama uma vez por
+ * processo; sem ela, as imagens saem pela URL de sempre (dev e testes sem a rota `/media`).
+ */
+export function configureMediaProxy(config: MediaProxyConfig | null): void {
+  mediaProxy = config;
+}
+
 /**
  * URL pública de um asset: nosso storage (`ASSETS_PUBLIC_BASE_URL` + storage_key) quando já foi
- * espelhado; senão, a URL de origem do fornecedor.
+ * espelhado; senão, a URL de origem. A imagem do fornecedor (objeto com o prefixo dele ou, sem espelho, a CDN
+ * dele) sai pela URL neutra da rota `/media` quando ela está ligada (#1844).
  */
 export function assetUrl(
   baseUrl: string | undefined,
   storageKey: string | null | undefined,
   sourceUrl: string | null | undefined,
 ): string | null {
+  if (mediaProxy) {
+    const ref = providerMediaRef(storageKey, sourceUrl);
+    if (ref) return neutralMediaUrl(mediaProxy.publicUrl, mediaProxy.secret, ref);
+  }
   if (storageKey && baseUrl) return `${baseUrl.replace(/\/$/, '')}/${storageKey.replace(/^\//, '')}`;
   return sourceUrl ?? null;
 }

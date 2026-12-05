@@ -29,6 +29,7 @@ import { createApiKey, revokeApiKey, upsertTenant } from '../src/auth/admin.js';
 import { RecordingCdnPurger } from '../src/cache/purger.js';
 import { RedisResponseCache } from '../src/cache/store.js';
 import { buildServer } from '../src/server.js';
+import { configureMediaProxy } from '../src/util.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -650,5 +651,41 @@ describe('/mirror', () => {
     expect(requestHash('api-sports', 'football', '/fixtures', { date: '2026-10-21' })).toBe(
       createHash('sha256').update(canonical).digest('hex'),
     );
+  });
+});
+
+/** #1844: com a rota /media ligada, nenhuma imagem do fornecedor sai com o nome nem o ID dele. */
+describe('URL neutra das imagens do fornecedor (#1844)', () => {
+  let neutral: ReturnType<typeof buildServer>;
+  beforeAll(async () => {
+    neutral = buildServer({
+      db,
+      redis,
+      keyPrefix,
+      assetsBaseUrl: ASSETS,
+      mediaProxy: { publicUrl: 'https://api.test', secret: 'segredo-de-teste-media', storageBase: ASSETS },
+      now: () => new Date('2026-10-21T10:02:00Z'),
+    });
+    await neutral.ready();
+  });
+  afterAll(async () => {
+    await neutral?.close();
+    configureMediaProxy(null);
+  });
+  const neutralGet = (url: string) =>
+    neutral.inject({ method: 'GET', url, headers: { 'x-galaxie-key': key } });
+
+  it('bandeira, estádio e lista de países saem pela /media, sem api-sports no corpo', async () => {
+    for (const url of ['/v1/countries?locale=pt-BR', `/v1/venues/${ids.venue}`]) {
+      const res = await neutralGet(url);
+      expect(res.statusCode).toBe(200);
+      expect(res.body).not.toMatch(/api-sports/);
+    }
+    const ar = (await neutralGet('/v1/countries?locale=pt-BR'))
+      .json()
+      .data.find((c: { code: string }) => c.code === 'AR');
+    expect(ar.flag).toMatch(/^https:\/\/api\.test\/media\/[\w-]+\.svg$/);
+    const venue = (await neutralGet(`/v1/venues/${ids.venue}`)).json();
+    expect(venue.image).toMatch(/^https:\/\/api\.test\/media\/[\w-]+\.png$/);
   });
 });
