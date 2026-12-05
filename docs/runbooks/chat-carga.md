@@ -59,11 +59,22 @@ Valkey da produção).
    ```
 
    Para um ensaio pequeno antes: `READERS=500 WRITERS=50 RAMP=1m HOLD=3m`.
+
+   Os leitores se dividem como no produto: `FEED_SHARE` (padrão 0,9) relê o feed cacheável a cada 2 s, como quem lê
+   sem login e a TV (#978), e o resto fica no SSE. O feed pede `TENANT_ID` (o tenant da chave) e, para passar pelo
+   Worker de borda como um site de verdade, `FEED_KEY` (a chave publicável) e `FEED_ORIGIN` (uma origem cadastrada
+   nela). Sem o Worker de cache publicado (#1257), todo feed vai à origem: 90 mil leitores a cada 2 s são 45 mil
+   pedidos por segundo na API. Nesse caso, rode só o ensaio pequeno, ou `FEED_SHARE=0`.
+
+   O k6 mede também `chat_feed_delivery_ms` (aceite do #978: p95 até 4 s) e `chat_feed_edge`, a fração de respostas
+   do feed servidas pela borda (`cf-cache-status: HIT`). Com o Worker ligado, ela fica perto de 100%: a origem recebe
+   cerca de 1 pedido por sala, por site e por data center a cada 2 s.
 5. Durante o teste, acompanhe o painel do chat. No fim, o k6 sai com erro se algum limite falhar:
    `chat_delivery_ms` p95 abaixo de 3 s, menos de 2% de erro no envio e 98% das checagens certas.
 6. Confira que o alerta dispara: no ensaio pequeno, aponte `SLOW_MODE_S=0` e `WRITERS` alto contra uma cópia só, ou
    pare o Valkey por um minuto, e veja o `ChatDeliverySlow` ficar pendente no Grafana (Alerting) e abrir a issue.
-7. Registre o resultado (p95, pessoas no pico, lotes por segundo, CPU das cópias) como comentário no #980.
+7. Registre o resultado como comentário no #980: p95 da entrega (stream e feed), fração do feed na borda, pessoas no
+   pico, lotes por segundo e CPU das cópias.
 
 O roteiro usa `created_at` da mensagem (relógio do Postgres) contra o relógio da máquina de carga: sincronize o
 relógio (NTP) antes, ou a entrega sai deslocada.
