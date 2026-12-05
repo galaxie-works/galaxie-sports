@@ -1,6 +1,6 @@
 {
-  "id": "6e0db9bf-5dc5-49ca-b1e8-c93ff2d9d3d4",
-  "prevId": "64f269f7-49e6-4762-9c72-dd54657ada2e",
+  "id": "ef42130e-ce42-4ad2-8d41-0f3e10dad388",
+  "prevId": "8c0a11da-7b13-4eb0-bad7-5986d10399ee",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -24355,6 +24355,28 @@
           ],
           "isUnique": false,
           "where": "\"engage\".\"moderation_case\".\"room\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "moderation_case_target_profile_idx": {
+          "name": "moderation_case_target_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"engage\".\"moderation_case\".\"target_profile_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
