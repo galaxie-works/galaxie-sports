@@ -132,6 +132,8 @@ import {
   FanShowcase,
   MyRanking,
   OpenPredictions,
+  PickemStandings,
+  PickemWeek,
   Ranking,
   SavedPredictions,
 } from './game.js';
@@ -162,6 +164,18 @@ const ID = {
   maracana: '01a15fd0-1b2c-7d3e-8f40-000000000002',
   veiga: '01a15fe0-7a8b-7c9d-8e0f-000000000023',
   coach: '01a15fe0-7a8b-7c9d-8e0f-000000000100',
+  nfl: '01a15fb0-3c2e-7a10-8a01-5b3e0f7c2d30',
+  chiefs: '01a15fc2-0000-7000-8000-000000000030',
+  broncos: '01a15fc2-0000-7000-8000-000000000031',
+  packers: '01a15fc2-0000-7000-8000-000000000032',
+  bears: '01a15fc2-0000-7000-8000-000000000033',
+};
+const pickemWeek = {
+  key: '2026-12-08',
+  starts_at: '2026-12-08T05:00:00.000Z',
+  ends_at: '2026-12-15T05:00:00.000Z',
+  previous: '2026-12-01',
+  next: '2026-12-15',
 };
 const BR = { code: 'BR', name: 'Brazil' };
 const teamLogo = (id: string) => `${ASSETS}/acervo/football/teams/${id}.png`;
@@ -1508,6 +1522,73 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       floors: { corners: 8, cards: 3 },
       predictions: [exactScore],
       server_time: '2026-11-29T18:00:00.000Z',
+    },
+  }),
+  'GET /v1/pickem/{competitionId}': ex(PickemWeek, {
+    data: {
+      competition_id: ID.nfl,
+      program_country: 'US',
+      time_zone: 'America/New_York',
+      week: pickemWeek,
+      games: [
+        {
+          event_id: ID.event,
+          starts_at: '2026-12-11T01:15:00.000Z',
+          lock_at: '2026-12-11T01:15:00.000Z',
+          status: 'finished',
+          open: false,
+          home: { id: ID.chiefs, name: 'Kansas City Chiefs', short_name: 'Chiefs' },
+          away: { id: ID.broncos, name: 'Denver Broncos', short_name: 'Broncos' },
+          score: { home: 27, away: 20 },
+          pick: 'home',
+          result: 'home',
+          is_tiebreak: false,
+        },
+        {
+          event_id: ID.event2,
+          starts_at: '2026-12-15T01:15:00.000Z',
+          lock_at: '2026-12-15T01:15:00.000Z',
+          status: 'scheduled',
+          open: true,
+          home: { id: ID.packers, name: 'Green Bay Packers', short_name: 'Packers' },
+          away: { id: ID.bears, name: 'Chicago Bears', short_name: 'Bears' },
+          score: null,
+          pick: 'away',
+          result: null,
+          is_tiebreak: true,
+        },
+      ],
+      tiebreak: { event_id: ID.event2, subject: 'total_score', floor: 20, guess: 44, total: null },
+      server_time: '2026-12-12T15:00:00.000Z',
+    },
+  }),
+  'GET /v1/pickem/{competitionId}/standings': ex(PickemStandings, {
+    data: {
+      competition_id: ID.nfl,
+      program_country: 'US',
+      week: pickemWeek,
+      standings: [
+        {
+          position: 1,
+          profile_id: FAN_ID,
+          nickname: 'blitz88',
+          correct: 12,
+          picks: 16,
+          tiebreak_guess: 44,
+          tiebreak_distance: 3,
+          is_me: true,
+        },
+      ],
+      me: {
+        position: 1,
+        profile_id: FAN_ID,
+        nickname: 'blitz88',
+        correct: 12,
+        picks: 16,
+        tiebreak_guess: 44,
+        tiebreak_distance: 3,
+        is_me: true,
+      },
     },
   }),
   'PUT /v1/predictions/{eventId}': ex(SavedPredictions, {

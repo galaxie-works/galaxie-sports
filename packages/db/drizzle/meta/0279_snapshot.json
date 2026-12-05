@@ -1,6 +1,6 @@
 {
-  "id": "ad0d634d-6fe1-43ec-aa00-fd7c8967864f",
-  "prevId": "444dc96a-f995-41cc-8e6a-3ec820467337",
+  "id": "e932c7a7-03d3-427d-9719-a4f1bb51627c",
+  "prevId": "364531be-8c7e-4473-9373-d47b7f453848",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30260,7 +30260,7 @@
       "checkConstraints": {
         "audit_log_kind": {
           "name": "audit_log_kind",
-          "value": "kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged')"
+          "value": "kind in ('prediction.placed', 'prediction.scored', 'prediction.reverted', 'prediction.voided', 'participation.counted', 'achievement.step_reached', 'achievement.completed', 'card.granted', 'level.reached', 'program.rules_changed', 'program.achievement_changed', 'fraud.flagged', 'collection.completed')"
         },
         "audit_log_subject_len": {
           "name": "audit_log_subject_len",
