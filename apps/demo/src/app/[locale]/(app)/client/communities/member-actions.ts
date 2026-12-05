@@ -1,8 +1,8 @@
 'use server';
 
 /**
- * Membros de uma Comunidade no console (#951): aviso, silêncio e Expulsão com escopo da Comunidade, e promover ou
- * rebaixar o Voluntário. O tenant e o cargo saem da sessão; cada ação confere o cargo (#1019) na Comunidade, e a
+ * Membros de uma Comunidade no console (#951): aviso, silêncio (visível ou invisível) e Expulsão com escopo da
+ * Comunidade, suspensão e banimento no cliente inteiro (como no painel do chat), e promover ou rebaixar o Voluntário. O tenant e o cargo saem da sessão; cada ação confere o cargo (#1019) na Comunidade, e a
  * punição entra na auditoria da base com os relógios da ficha do país do torcedor.
  */
 import {
@@ -14,7 +14,13 @@ import {
   removeMember,
 } from '@galaxie/db/community';
 import { applySanction, type ModerationActor } from '@galaxie/db/moderation-queue';
-import { canAssign, checkSanction, sanctionAction, type SanctionLevel } from '@galaxie/engage';
+import {
+  SANCTION_SCOPE,
+  canAssign,
+  checkSanction,
+  retentionDeadlines,
+  sanctionAction,
+} from '@galaxie/engage';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { communityDb } from '@/lib/client/communities';
@@ -24,7 +30,13 @@ import { withStaffAudit } from '@/lib/client/staff';
 import { isUuid } from '@/lib/client/tenants';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
-import { NoPolicyError, clocksFor } from '@/lib/moderation/clocks';
+import {
+  isCommunityMemberAction,
+  memberActionSeconds,
+  memberSanctionOf,
+  type CommunityMemberAction,
+} from '@/lib/client/community-member-utils';
+import { policyFor } from '@/lib/moderation/clocks';
 
 export interface CommunityMemberView {
   profileId: string;
@@ -39,15 +51,6 @@ export interface MemberActionResult {
   error?: string;
   members?: CommunityMemberView[];
 }
-
-/** Silêncio na Comunidade, em horas (o Voluntário só até 1 h: o teto do cargo vale no `allowed`). */
-const MUTE_HOURS = [1, 6, 24, 72] as const;
-export type CommunityMemberAction = 'warn' | 'mute' | 'expel';
-const LEVEL: Record<CommunityMemberAction, SanctionLevel> = {
-  warn: 'warning',
-  mute: 'mute',
-  expel: 'expulsion',
-};
 
 async function session(communityId: string) {
   const [ctx, locale] = await Promise.all([readClientContext(), getRequestLocale()]);
@@ -101,31 +104,32 @@ export async function loadCommunityMembersAction(input: {
   };
 }
 
-/** Aviso, silêncio (horas) ou Expulsão desta Comunidade. A Expulsão tira da Comunidade; voltar, só com convite. */
+/**
+ * Aviso, silêncio (horas, visível ou invisível) ou Expulsão desta Comunidade; suspensão (dias) ou banimento no cliente
+ * inteiro. A Expulsão tira da Comunidade (voltar, só com convite); o banimento não tem prazo (só a apelação desfaz).
+ */
 export const communityMemberAction = withStaffAudit(
   'communities.member.sanction',
   async (input: {
     id: string;
     profileId: string;
     action: CommunityMemberAction;
+    /** Horas (silêncio) ou dias (suspensão). */
     hours?: number;
   }): Promise<MemberActionResult> => {
     const s = await session(input.id);
     if ('error' in s) return { ok: false, error: s.error };
     const { ctx, community, actor, T } = s;
-    const level = LEVEL[input.action];
-    if (!level || !isUuid(input.profileId)) return { ok: false, error: T.invalid };
-    const hours =
-      input.action === 'mute'
-        ? (MUTE_HOURS as readonly number[]).includes(input.hours ?? -1)
-          ? input.hours!
-          : null
-        : 0;
-    if (hours === null) return { ok: false, error: T.invalid };
+    if (!isCommunityMemberAction(input.action) || !isUuid(input.profileId))
+      return { ok: false, error: T.invalid };
+    const { level, hidden } = memberSanctionOf(input.action);
+    const seconds = memberActionSeconds(input.action, input.hours);
+    if (seconds === null) return { ok: false, error: T.invalid };
+    // o invisível é outra ação da matriz (`moderation.shadow_mute`), com o teto de duração do cargo como o silêncio
     if (
-      !allowed(ctx, sanctionAction(level, false), {
+      !allowed(ctx, sanctionAction(level, hidden), {
         community: community.id,
-        ...(level === 'mute' ? { durationSec: hours * 3600 } : {}),
+        ...(level === 'mute' ? { durationSec: seconds } : {}),
       }).ok
     )
       return { ok: false, error: T.role };
@@ -139,19 +143,24 @@ export const communityMemberAction = withStaffAudit(
     const target = members.find((m) => m.profileId === input.profileId);
     if (!target) return { ok: false, error: T.notMember };
     const now = new Date();
-    let clocks;
-    try {
-      clocks = await clocksFor(ctx.tenant.id, input.profileId, now);
-    } catch (err) {
-      if (err instanceof NoPolicyError) return { ok: false, error: T.noPolicy };
-      throw err;
-    }
-    const scope = level === 'expulsion' ? 'community' : 'place';
-    const endsAt = level === 'mute' ? new Date(now.getTime() + hours * 3_600_000) : null;
+    // a ficha do país do torcedor decide o silêncio invisível (país que exige aviso de punição não deixa) e os relógios
+    const policy = await policyFor(ctx.tenant.id, input.profileId);
+    if (!policy) return { ok: false, error: T.noPolicy };
+    const deadlines = retentionDeadlines(policy, now.getTime());
+    const clocks = {
+      contentPurgeAt: new Date(deadlines.contentPurgeAt),
+      decisionPurgeAt: new Date(deadlines.decisionPurgeAt),
+    };
+    // aviso e silêncio no lugar (esta Comunidade), Expulsão na Comunidade, suspensão e banimento no cliente inteiro
+    const scope = SANCTION_SCOPE[level];
+    const scopeId = scope === 'tenant' ? null : community.id;
+    const endsAt = seconds > 0 ? new Date(now.getTime() + seconds * 1000) : null;
     const problems = checkSanction(
-      { level, hidden: false, decidedBy: 'person', endsAt: endsAt?.getTime() ?? null, scopeId: community.id },
-      { now: now.getTime(), hiddenEnabled: false, policy: null },
+      { level, hidden, decidedBy: 'person', endsAt: endsAt?.getTime() ?? null, scopeId },
+      // o invisível fica ligado para quem o cargo deixa (conferido acima); a ficha do país ainda pode recusar
+      { now: now.getTime(), hiddenEnabled: hidden, policy },
     );
+    if (problems.includes('hidden_not_allowed')) return { ok: false, error: T.shadowNotAllowed };
     if (problems.length) return { ok: false, error: T.invalid };
     try {
       await applySanction(db, {
@@ -159,9 +168,9 @@ export const communityMemberAction = withStaffAudit(
         profileId: input.profileId,
         accountId: null,
         level,
-        hidden: false,
+        hidden,
         scope,
-        scopeId: community.id,
+        scopeId,
         reason: `communities.${input.action}`,
         caseId: null,
         actor,

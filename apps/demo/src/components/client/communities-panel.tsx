@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Copy, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -30,6 +30,16 @@ import {
 } from '@/app/[locale]/(app)/client/communities/member-actions';
 import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,6 +49,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,6 +65,11 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import type { CommunitiesOverview, CommunityView } from '@/lib/client/communities';
+import {
+  MEMBER_MUTE_HOURS,
+  MEMBER_SUSPEND_DAYS,
+  type CommunityMemberAction,
+} from '@/lib/client/community-member-utils';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 
@@ -915,11 +938,10 @@ function FeedDialog({ c, timeZone, onClose }: { c: CommunityView; timeZone: stri
   );
 }
 
-const MEMBER_MUTE_HOURS = [1, 24] as const;
-
 /**
- * Membros da Comunidade (#951): aviso, silêncio e Expulsão com escopo desta Comunidade, e o Voluntário. O servidor
- * confere o cargo em cada ação; a tela mostra todas e devolve a recusa do cargo.
+ * Membros da Comunidade (#951): aviso, silêncio (visível ou invisível) e Expulsão com escopo desta Comunidade,
+ * suspensão e banimento no cliente inteiro, e o Voluntário. O servidor confere o cargo e a ficha do país em cada ação;
+ * a tela mostra todas e devolve a recusa. O banimento pede confirmação (não tem prazo).
  */
 function MembersDialog({
   c,
@@ -937,6 +959,7 @@ function MembersDialog({
   const [members, setMembers] = useState<CommunityMemberView[] | null>(null);
   const [search, setSearch] = useState('');
   const [pending, start] = useTransition();
+  const [banTarget, setBanTarget] = useState<{ profileId: string; name: string } | null>(null);
   const name = c.name ?? T.list.unnamed;
 
   const reload = useCallback(
@@ -964,6 +987,13 @@ function MembersDialog({
       await reload(search);
     });
   }
+
+  const punish = (profileId: string, action: CommunityMemberAction, hours?: number) =>
+    act(() =>
+      communityMemberAction({ id: c.id, profileId, action, ...(hours !== undefined ? { hours } : {}) }),
+    );
+  const hoursLabel = (h: number) => fill(M.hours, { count: h });
+  const daysLabel = (d: number) => (d === 1 ? M.day : fill(M.days, { count: d }));
 
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
@@ -1006,50 +1036,65 @@ function MembersDialog({
                     <TableCell className="text-xs">{f.date(m.joinedAt)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={pending}
-                          onClick={() =>
-                            act(() =>
-                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'warn' }),
-                            )
-                          }
-                        >
-                          {M.warn}
-                        </Button>
-                        {MEMBER_MUTE_HOURS.map((hours) => (
-                          <Button
-                            key={hours}
-                            size="sm"
-                            variant="ghost"
-                            disabled={pending}
-                            onClick={() =>
-                              act(() =>
-                                communityMemberAction({
-                                  id: c.id,
-                                  profileId: m.profileId,
-                                  action: 'mute',
-                                  hours,
-                                }),
-                              )
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={pending}
+                                aria-label={fill(M.menu, { name: m.nickname ?? M.unknown })}
+                              >
+                                <MoreHorizontal />
+                              </Button>
                             }
-                          >
-                            {fill(M.mute, { hours })}
-                          </Button>
-                        ))}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={pending}
-                          onClick={() =>
-                            act(() =>
-                              communityMemberAction({ id: c.id, profileId: m.profileId, action: 'expel' }),
-                            )
-                          }
-                        >
-                          {M.expel}
-                        </Button>
+                          />
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => punish(m.profileId, 'warn')}>
+                              {M.warn}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel>{M.muteLabel}</DropdownMenuLabel>
+                            {MEMBER_MUTE_HOURS.map((h) => (
+                              <DropdownMenuItem key={`m${h}`} onClick={() => punish(m.profileId, 'mute', h)}>
+                                {hoursLabel(h)}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel>{M.shadowMute}</DropdownMenuLabel>
+                            {MEMBER_MUTE_HOURS.map((h) => (
+                              <DropdownMenuItem
+                                key={`s${h}`}
+                                onClick={() => punish(m.profileId, 'shadow_mute', h)}
+                              >
+                                {hoursLabel(h)}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => punish(m.profileId, 'expel')}>
+                              {M.expel}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel>{M.suspend}</DropdownMenuLabel>
+                            {MEMBER_SUSPEND_DAYS.map((d) => (
+                              <DropdownMenuItem
+                                key={`d${d}`}
+                                onClick={() => punish(m.profileId, 'suspend', d)}
+                              >
+                                {daysLabel(d)}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={() =>
+                                setBanTarget({ profileId: m.profileId, name: m.nickname ?? M.unknown })
+                              }
+                            >
+                              {M.ban}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                         {m.adult ? (
                           <Button
                             size="sm"
@@ -1078,6 +1123,28 @@ function MembersDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog open={banTarget !== null} onOpenChange={(open) => !open && setBanTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{M.ban}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {banTarget ? fill(M.confirmBan, { name: banTarget.name }) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{T.config.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (banTarget) punish(banTarget.profileId, 'ban');
+                setBanTarget(null);
+              }}
+            >
+              {M.ban}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
