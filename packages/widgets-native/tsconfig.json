@@ -4,7 +4,7 @@
     "rootDir": ".",
     "noEmit": true,
     "jsx": "react-jsx",
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
   "include": ["src", "vitest.config.ts"]
