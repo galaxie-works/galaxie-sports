@@ -90,6 +90,7 @@ describe('registro de tópicos de webhook', () => {
       'game.prediction.reverted',
       'game.achievement.step_reached',
       'game.card.granted',
+      'game.collection.completed',
       'game.level.reached',
       'game.prize.awarded',
       'game.campaign.closed',
@@ -104,6 +105,6 @@ describe('registro de tópicos de webhook', () => {
     expect(Object.keys(doc.webhooks ?? {}).sort()).toEqual(published.sort());
     const op = doc.webhooks?.['game.points.expiring']?.post;
     expect(op?.description).toContain('`gamification`');
-    expect(op?.description).toContain('Em breve');
+    expect(op?.description).toContain('Coming soon');
   });
 });

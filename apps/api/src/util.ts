@@ -1,3 +1,4 @@
+import { sql, type SQL } from 'drizzle-orm';
 import type * as z from 'zod';
 import { fromZodError, problems } from './errors.js';
 
@@ -151,4 +152,28 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** Escapa curingas do LIKE (% e _) em texto do usuário. */
 export function likeEscape(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Lista de UUIDs como um parâmetro só do tipo `uuid[]` (literal de array do Postgres). O Drizzle abre um array JS
+ * em `($1, $2)`, que não vira `uuid[]`; lista vazia vira `{}` e não casa com nada. Só para ids vindos do banco ou já
+ * validados como UUID.
+ */
+export function uuidArray(ids: readonly string[]): SQL {
+  return sql`${`{${ids.join(',')}}`}::uuid[]`;
+}
+
+/**
+ * Fontes abertas cujo ID pode sair em `external_ids` (#1736, decisão do Wagner em 04/12/2026): o fornecedor comercial
+ * de dados não aparece na API pública, nem pelo nome nem pelo ID. Fonte nova só entra aqui se for aberta.
+ */
+export const PUBLIC_ID_SOURCES: readonly string[] = ['f1db', 'wikidata', 'fei'];
+
+/** `external_ids` público: só as fontes abertas de {@link PUBLIC_ID_SOURCES}. */
+export function publicExternalIds(
+  ids: readonly { provider: string; providerId: string }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    ids.filter((i) => PUBLIC_ID_SOURCES.includes(i.provider)).map((i) => [i.provider, i.providerId]),
+  );
 }

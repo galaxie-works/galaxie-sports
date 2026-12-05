@@ -28,6 +28,10 @@ export const STAGE_KINDS = [
   'semi_final',
   'third_place',
   'final',
+  /** Final de copa disputada dentro da temporada regular (NBA Cup): decide um troféu, mas não é mata-mata da liga. */
+  'cup_final',
+  /** Bowl do futebol americano universitário fora do College Football Playoff: jogo isolado, não é playoff. */
+  'bowl',
   'friendly',
   /** Fim de semana de Grande Prêmio (F1): agrupa treinos, classificação, sprint e corrida. */
   'race_weekend',

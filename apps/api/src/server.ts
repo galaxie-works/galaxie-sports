@@ -16,6 +16,12 @@ import { startModerationPurge } from './engage/moderation-purge.js';
 import { FanAgeGate } from './engage/age-gate.js';
 import { fanRoutes, type FanRoutesDeps } from './engage/fan-routes.js';
 import {
+  COMMUNITY_APP_KEY_HEADER,
+  COMMUNITY_APP_KEY_RE,
+  communityAppInternalRoutes,
+  communityAppRoutes,
+} from './engage/community-app-routes.js';
+import {
   MemoryPresenceCounter,
   PresenceMaxGames,
   presenceRoutes,
@@ -32,7 +38,12 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
+import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
+import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
+import { ChatVisibilityFeed } from './chat/visibility-feed.js';
+import { ChatCosmosHost } from './chat/cosmos-host.js';
+import { ChatHighlightFeed } from './chat/highlight-feed.js';
 import { communityRoutes } from './engage/community-routes.js';
 import { CommunityAutoPosts, startCommunityAutoPosts } from './engage/community-auto-posts.js';
 import { startPostPhotoRetry } from './engage/community-post-photo.js';
@@ -40,11 +51,13 @@ import { ChatHub, removedRoomKey } from './chat/hub.js';
 import { gameRoutes } from './game/routes.js';
 import { GameScorer, startGameSweep } from './game/scorer.js';
 import { startFraudSweep } from './game/fraud.js';
+import { BracketScorer, startBracketSweep } from './engage/community-bracket-sweep.js';
 import { startCampaignSweep } from './game/campaigns.js';
 import { ChatGameFeed } from './chat/game.js';
 import { MemoryChatPeak, RedisChatPeak } from './chat/peak.js';
 import { RedisFloodGuard } from './chat/flood.js';
 import { ChatCosmos, type ChatReportInput } from './chat/cosmos.js';
+import { CommunityCosmos, type CommunityReportInput } from './engage/community-cosmos.js';
 import { glossarySlang } from './chat/cosmos-context.js';
 import { loadGlossary } from '@galaxie/knowledge';
 import { clocksFor } from './engage/moderation-routes.js';
@@ -55,6 +68,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
+import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
 import {
@@ -145,6 +159,13 @@ import {
 export interface ServerOptions {
   db?: Database;
   /**
+   * Rota `/mirror/:sport/*` (espelho compatível com o formato do fornecedor de dados). Fora da superfície pública desde
+   * 04/12/2026 (#1845, decisão do Wagner: o fornecedor não pode ser dedutível pela API): padrão desligada; o `main.ts`
+   * liga só com `MIRROR_ROUTE=on` (uso interno; nenhum ambiente liga hoje). Desligada, a rota responde 404 e `/v1/sports`
+   * e `/v1/navigation` saem com `mirror: null`.
+   */
+  mirrorRoute?: boolean;
+  /**
    * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
    * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
    * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
@@ -222,6 +243,11 @@ export interface ServerOptions {
   cors?: CorsOptions;
   /** Rotas /internal/admin/* (só registradas com ao menos um hash de chave administrativa e banco). */
   admin?: AdminGuardOptions & { plans?: PlanCatalog };
+  /**
+   * App da Comunidade (#1029): domínio base dos subdomínios e hashes da chave do servidor do app
+   * (`/internal/community-app`). Sem domínio, as rotas respondem 503; sem chave, as internas ficam desligadas.
+   */
+  communityApp?: { baseDomain?: string; keyHashes: string[]; ipAllowlist?: string[] };
   /** Contadores de uso por tenant × dia × rota. Padrão: Valkey (ou memória sem Valkey); false desliga. */
   usage?: UsageBackend | false;
   /** Envio do buffer de uso ao backend (ms; padrão 1000) e consolidação no Postgres (ms; padrão 60000). */
@@ -358,6 +384,12 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   }
   const store = options.tenantStore ?? (options.db ? new PgTenantStore(options.db) : undefined);
   const resolveEntitlements = entitlementsResolver(options, prefix, app.log);
+  // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
+  // (competição, evento) respondem 403 COMPETITION_NOT_IN_PLAN fora da cobertura; as listas filtram
+  if (options.db && options.entitlements !== false) {
+    app.decorate('competitionCoverage', competitionCoverageIndex(options.db));
+    app.addHook('preHandler', guardCoverageItem);
+  }
   const authenticator = store
     ? new Authenticator(store, {
         ...(throttle ? { throttle } : {}),
@@ -400,6 +432,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     ...(options.semantic ? { semantic: options.semantic } : {}),
     lineup: new Lineup(options.lineup),
     channelLists: new ClientChannelLists(),
+    mirrorRoute: options.mirrorRoute ?? false,
   };
   const usageBackend =
     options.usage === false
@@ -485,7 +518,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     keyPrefix: prefix,
     logger: app.log,
     ...(options.chat?.intervalMs ? { intervalMs: options.chat.intervalMs } : {}),
+    // métricas do chat (#980): lotes por modo e o tempo da gravação até a entrega, mensagem a mensagem
+    onDelivered: (batch, _listeners, at) => {
+      metrics.chat.batches.inc({ mode: batch.crowd ? 'crowd' : 'normal' });
+      for (const m of batch.messages) {
+        // a liberada pela moderação (#1705) esperou a equipe, não o lote: fica fora do tempo de entrega
+        if ((m as { released?: boolean }).released) continue;
+        const created = Date.parse((m as { created_at?: string }).created_at ?? '');
+        if (Number.isFinite(created)) metrics.chat.delivery.observe(Math.max(0, at - created) / 1000);
+      }
+    },
   });
+  metrics.chat.viewers.source = () => chatHub.rooms();
   const chatPeak = options.redis ? new RedisChatPeak(options.redis, prefix) : new MemoryChatPeak();
   // reações (#967): contador no Valkey, comum a todas as instâncias
   const chatReactions = options.redis
@@ -505,6 +549,22 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (roomPolls) {
     app.addHook('onReady', () => roomPolls.start());
     app.addHook('onClose', () => roomPolls.stop());
+  }
+  // mensagem tirada do ar ou devolvida pela equipe no painel (#1705): aviso do Postgres até a sala aberta
+  const chatVisibility = options.db
+    ? new ChatVisibilityFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatVisibility) {
+    app.addHook('onReady', () => chatVisibility.start());
+    app.addHook('onClose', () => chatVisibility.stop());
+  }
+  // destaques do anfitrião (#968): aviso do Postgres até a sala aberta
+  const chatHighlights = options.db
+    ? new ChatHighlightFeed({ db: options.db, hub: chatHub, logger: app.log })
+    : undefined;
+  if (chatHighlights) {
+    app.addHook('onReady', () => chatHighlights.start());
+    app.addHook('onClose', () => chatHighlights.stop());
   }
   registerFanAuth(app, {
     signer: options.fanTokens ?? null,
@@ -694,7 +754,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.register(async (instance) => {
     await docsRoutes(instance, { publicUrl: options.publicUrl });
     await v1Routes(instance, ctx);
-    await mirrorRoutes(instance, ctx);
+    if (ctx.mirrorRoute) await mirrorRoutes(instance, ctx);
     await internalWhereToWatchRoutes(instance, ctx);
     await internalShopRoutes(instance, ctx, { offers: shopOffers });
     await shopRoutes(instance, ctx, {
@@ -720,6 +780,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       revocations: fanRevocations,
       ...(options.fanAvatarCheck ? { avatarCheck: options.fanAvatarCheck } : {}),
       gate: fanAgeGate,
+    });
+    await communityAppRoutes(instance, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      baseDomain: options.communityApp?.baseDomain,
+      ...(options.now ? { now: options.now } : {}),
     });
     await ageVerificationFanRoutes(instance, {
       db: options.db,
@@ -762,12 +829,23 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         })
       : undefined;
     if (chatCosmos) instance.addHook('onClose', async () => chatCosmos.drain());
+    // Cosmos das Comunidades (#1665): só age no cliente com a função de moderação ligada para as Comunidades
+    const communityCosmos = chatDb
+      ? new CommunityCosmos(chatDb, { clocksFor: (t, c, at) => clocksFor(chatDb, t, c, at) })
+      : undefined;
+    if (communityCosmos) instance.addHook('onClose', async () => communityCosmos.drain());
     await moderationRoutes(instance, {
       db: options.db,
       now: options.now,
       gate: fanAgeGate,
       ...(chatCosmos
         ? { onChatReport: (r: ChatReportInput) => chatCosmos.submitReport(r).then(() => undefined) }
+        : {}),
+      ...(communityCosmos
+        ? {
+            onCommunityReport: (r: CommunityReportInput) =>
+              communityCosmos.submitReport(r).then(() => undefined),
+          }
         : {}),
     });
     await chatRoutes(instance, {
@@ -786,6 +864,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ...(options.redis ? { roomStats: new RedisChatRoomStats(options.redis, prefix) } : {}),
       usage: () => app.moduleUsage,
       polls: roomPolls,
+      highlights: chatHighlights,
     });
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
@@ -796,8 +875,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       db: options.db,
       now: options.now,
       photoCheck: options.communityPhotoCheck,
+      cosmos: communityCosmos,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
+    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
+    await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);
       instance.addHook('onClose', async () => stopCommunityPurge());
@@ -838,6 +920,24 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       plans,
       usage: usageBackend,
       ...(resolveEntitlements ? { onTenantChanged: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    });
+  }
+
+  if (options.communityApp?.keyHashes.length) {
+    const appOptions = options.communityApp;
+    app.register(communityAppInternalRoutes, {
+      db: options.db,
+      signer: options.fanTokens ?? null,
+      revocations: fanRevocations,
+      ttl: new FanTokenTtl(options.db),
+      baseDomain: appOptions.baseDomain,
+      guard: new AdminGuard({
+        keyHashes: appOptions.keyHashes,
+        ...(appOptions.ipAllowlist ? { ipAllowlist: appOptions.ipAllowlist } : {}),
+        header: COMMUNITY_APP_KEY_HEADER,
+        keyPattern: COMMUNITY_APP_KEY_RE,
+      }),
+      ...(options.now ? { now: options.now } : {}),
     });
   }
 
@@ -908,12 +1008,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       },
     });
     // o jogo dentro do chat (#965): gol, cartão vermelho, VAR, início, intervalo e fim viram mensagem da sala
+    // a Cosmos como anfitriã (#1828): destaque nos lances e resumo no intervalo e no fim, nas salas em que o cliente a ligou
+    const cosmosHost = new ChatCosmosHost(options.db, { logger: app.log });
     const gameFeed = new ChatGameFeed(options.db, chatHub, {
       assetsBaseUrl: options.assetsBaseUrl,
       logger: app.log,
+      onWrite: (w) => cosmosHost.handle(w),
     });
     if (app.realtime) app.realtime.subscribe(gameFeed.handle);
     else app.log.warn('chat: tempo real desligado, o jogo não entra no chat');
+    // o resumo da Cosmos no intervalo e no fim roda fora do reconcile: espera o que está em andamento ao desligar
+    app.addHook('onClose', () => cosmosHost.drain());
   }
 
   // pontuador do Palpite (#942): provisório pelo tempo real, definitivo pela varredura (que também cobre o tempo real
@@ -941,6 +1046,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.addHook('onClose', async () => stopAutoPosts());
     const stopPhotoRetry = startPostPhotoRetry(options.db, app.log);
     app.addHook('onClose', async () => stopPhotoRetry());
+    // Palpite de chaveamento (#961): pontua cada fase decidida, a cada 10 min
+    const stopBracket = sweeps
+      ? startBracketSweep(new BracketScorer({ ...ctx, db: options.db }, app.log), app.log)
+      : off;
+    app.addHook('onClose', async () => stopBracket());
   }
 
   return app;

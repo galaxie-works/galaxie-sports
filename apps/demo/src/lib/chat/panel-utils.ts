@@ -33,6 +33,9 @@ export const AUTHOR_ACTION_RULE: Record<AuthorAction, TenantAction> = {
 /** Congelar, reabrir e modo lento são ações da sala, do mesmo cargo do modo lento. */
 export const ROOM_ACTION_RULE: TenantAction = 'moderation.slow_mode';
 
+/** Conduzir a sala como anfitrião (#968): destaques e enquetes. Por cargo, no quadro de cargos. */
+export const ROOM_HOST_RULE: TenantAction = 'chat.host';
+
 export const isAuthorAction = (v: unknown): v is AuthorAction =>
   typeof v === 'string' && (AUTHOR_ACTIONS as readonly string[]).includes(v);
 

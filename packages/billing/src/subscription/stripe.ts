@@ -1,14 +1,15 @@
 /**
- * O pouco do Stripe que a assinatura usa (F4 #1638), sem SDK, no mesmo estilo do `stripe.ts` da Cosmos: requisição
- * `x-www-form-urlencoded` com a versão da API fixa e conferência da assinatura do webhook. A chave secreta
- * (STRIPE_SECRET_KEY) e o segredo do webhook (STRIPE_BILLING_WEBHOOK_SECRET) ficam só no servidor; o número do cartão
- * nunca passa por aqui (o cliente paga na página do Stripe).
+ * O cliente do Stripe da plataforma, sem SDK: o da assinatura (F4 #1638) e, desde o #1706, também o da Cosmos
+ * (`@galaxie/cosmos` reexporta daqui). Requisição `x-www-form-urlencoded` com a versão da API fixa e conferência da
+ * assinatura do webhook. A chave secreta (STRIPE_SECRET_KEY) e os segredos dos webhooks (STRIPE_BILLING_WEBHOOK_SECRET,
+ * STRIPE_WEBHOOK_SECRET) ficam só no servidor; o número do cartão nunca passa por aqui (o cliente paga na página do
+ * Stripe).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const STRIPE_API = 'https://api.stripe.com/v1';
 
-/** Versão fixa da API, a mesma da Cosmos: uma troca no painel do Stripe não muda o comportamento sem passar pelo código. */
+/** Versão fixa da API, a única do projeto: uma troca no painel do Stripe não muda o comportamento sem passar pelo código. */
 export const STRIPE_API_VERSION = '2025-03-31.basil';
 
 /** Janela aceita entre o carimbo da assinatura do webhook e agora (a mesma das bibliotecas do Stripe). */
@@ -97,7 +98,11 @@ export function signStripeBody(rawBody: string, secret: string, now: Date = new 
 export interface StripeWebhookEvent {
   id: string;
   type: string;
-  data: { object: Record<string, unknown> & { id?: string; object?: string } };
+  data: {
+    object: Record<string, unknown> & { id?: string; object?: string };
+    /** Só em `*.updated`: os campos que mudaram, com o valor anterior. */
+    previous_attributes?: Record<string, unknown>;
+  };
 }
 
 /** Lê o corpo cru do webhook; formato inesperado → null (a rota responde 400). */
@@ -125,6 +130,10 @@ export interface StripeSubscription {
   status: string;
   currency: string;
   cancel_at_period_end?: boolean;
+  /** Agenda presa à assinatura (descida para o fim do ciclo, #1737; pacote de cobertura a sair, #1763). */
+  schedule?: string | null;
+  /** Mudança presa à espera do pagamento (`payment_behavior=pending_if_incomplete`); some quando paga ou expira. */
+  pending_update?: { expires_at?: number } | null;
   canceled_at?: number | null;
   cancellation_details?: { reason?: string | null } | null;
   metadata?: Record<string, string> | null;

@@ -1061,11 +1061,11 @@
     "collection": "afl.scoreboard",
     "rule": {
       "input": "moment",
-      "fact": "score.result",
+      "fact": "score.breakdown",
       "params": {
         "team": "favorite",
-        "outcome": "win",
-        "margin_min": 60
+        "stat": "goals",
+        "min": 20
       },
       "presence": "game"
     },
@@ -1074,14 +1074,13 @@
       "event.status=finished",
       "event.score",
       "event.participants",
-      "proposed.rule.fact.afl.breakdown",
       "fan.presence",
       "fan.favorite_team_id"
     ],
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "sem fato na linguagem para event.score.breakdown: o dado goals por time existe no contrato, mas nenhum fato o lê. Precisa de um fato afl.breakdown (ou score.breakdown) com stat, min e team. A regra acima é só a aproximação (vitória por 60 ou mais) e não pode ser ligada assim.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "na rodada 20 de 2025 dois clubes chegaram a 20 goals no mesmo fim de semana, e um deles não sofria 20 goals desde 2018; estimativa própria: 5 a 10 por temporada na liga, 0,3 a 0,5 para o time do torcedor (fonte: flashscore.com/news/rugby-league-afl-afl-round-20-review-brisbane-steam-rowelled-in-weekend-of-weird-derbies/rsN0R6tn)",
     "name": {
       "pt": "Vinte gols",
@@ -1531,7 +1530,7 @@
       "params": {
         "team": "favorite",
         "outcome": "win",
-        "margin_max": 12
+        "total_max": 119
       },
       "presence": "game"
     },
@@ -1541,13 +1540,12 @@
       "event.score",
       "event.participants",
       "fan.presence",
-      "fan.favorite_team_id",
-      "proposed.rule.params.score.result.total_max"
+      "fan.favorite_team_id"
     ],
     "stepped": false,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "score.result tem total_min, mas não total_max: a linguagem não sabe dizer \"menos de 120 pontos somados\". Precisa do parâmetro total_max no fato score.result (serve também ao basquete e ao handebol). A regra acima é só a aproximação (vitória apertada) e não pode ser ligada assim.",
+    "inactive_reason": "Regra pronta na linguagem (#1284); falta conferir contra jogos reais da base (#1276) e levar a regra nova ao banco junto com a ativação.",
     "real_world_frequency": "menor placar de 2025 foi 33 pontos (5.3); jogos com menos de 120 pontos somados são 3 a 5% (estimativa própria sobre a média de 170 por jogo), 0,7 a 1 por temporada para o time do torcedor (fonte: footywire.com/afl/footy/ft_season_records; aflmstats.com/season/2024)",
     "name": {
       "pt": "Jogo travado",

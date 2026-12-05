@@ -701,15 +701,19 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       const phase = choice?.phase ?? null;
       const leagueRules = choice?.rules ?? rules;
       const crossGroup = phase?.crossGroupMatches === true;
-      if (table?.[0] && (table[0].participantId === homeId || table[0].participantId === awayId))
-        contexts.add('lead');
+      // líder: quem está em 1º; na tabela somada sem desempate (NFL), os empatados no topo dividem o 1º (#1776)
+      // antes de qualquer jogo todos empatam no topo: aí só o primeiro da lista, como antes
+      const leads = (t: readonly { participantId: string; rank: number; played: number }[], ids: unknown[]) =>
+        t.some(
+          (r, i) => (i === 0 || (r.rank === t[0]!.rank && r.played > 0)) && ids.includes(r.participantId),
+        );
+      if (table?.length && leads(table, [homeId, awayId])) contexts.add('lead');
       // partida entre conferências (tabelas paralelas que contam o jogo): cada lado na sua tabela
       // líder da própria conferência num jogo entre conferências
       if (
         !table &&
         choice?.sides &&
-        (choice.sides.home.table[0]?.participantId === homeId ||
-          choice.sides.away.table[0]?.participantId === awayId)
+        (leads(choice.sides.home.table, [homeId]) || leads(choice.sides.away.table, [awayId]))
       )
         contexts.add('lead');
       if (!table && choice?.sides && open(e.status) && homeId && awayId) {
@@ -762,6 +766,7 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
               awayId,
               ...(nextRound ? { nextRound } : {}),
               ...(choice?.divisions ? { divisions: choice.divisions } : {}),
+              ...(choice?.tiesUnresolved ? { tiesUnresolved: true } : {}),
             }),
           );
         } catch {

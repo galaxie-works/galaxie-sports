@@ -168,6 +168,8 @@ export async function createAutoPoll(
     autoKind: string;
     question: string | null;
     closesAt: Date | null;
+    /** Quem lança: `system` (a regra automática) ou `cosmos` (a Cosmos anfitriã, #1828). */
+    createdBy?: string;
     options: { label: string | null; personId: string | null; participantId: string | null }[];
   },
 ): Promise<string | null> {
@@ -184,7 +186,7 @@ export async function createAutoPoll(
         question: input.kind === 'man_of_match' ? null : input.question,
         autoKind: input.autoKind,
         closesAt: input.closesAt,
-        createdBy: 'system',
+        createdBy: input.createdBy ?? 'system',
       })
       .onConflictDoNothing()
       .returning({ id: communityPoll.id });
@@ -199,6 +201,8 @@ export async function createAutoPoll(
         participantId: o.participantId,
       })),
     );
+    // a enquete automática da Sala também entra ao vivo no stream (#984): o aviso sai no commit
+    if (input.scope === 'room') await notifyRoomPoll(tx, input.tenantId, poll.id);
     return poll.id;
   });
 }

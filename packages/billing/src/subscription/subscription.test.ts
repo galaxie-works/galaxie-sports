@@ -105,6 +105,7 @@ describe('Checkout da assinatura', () => {
       interval: 'month',
       plan: 'fan_experience',
       customerId: 'cus_1',
+      capacityTier: 'C2',
       stripePriceIds: ['price_a', 'price_b'],
       successUrl: 'https://x/ok',
       cancelUrl: 'https://x/volta',
@@ -118,6 +119,7 @@ describe('Checkout da assinatura', () => {
     expect(form.get('line_items[1][price]')).toBe('price_b');
     expect(form.get('subscription_data[metadata][tenant_id]')).toBe('t1');
     expect(form.get('subscription_data[metadata][organization_id]')).toBe('o1');
+    expect(form.get('subscription_data[metadata][capacity_tier]')).toBe('C2');
     expect(form.get('metadata[kind]')).toBe('subscription');
     expect(form.get('tax_id_collection[enabled]')).toBe('true');
     expect(form.get('locale')).toBe('es-419');

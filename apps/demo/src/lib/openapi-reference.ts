@@ -53,23 +53,26 @@ export interface TaggedOperation {
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /**
- * Seções pela tag do OpenAPI (em pt-BR, como a API publica), na ordem da referência, com a chave do nome
+ * Seções pela tag do OpenAPI (em inglês, como a API publica), na ordem da referência, com a chave do nome
  * e da descrição traduzidos em `t.docs.reference.tags`. Tags fora daqui vão para o fim, com o nome e a
  * descrição do documento.
  */
 export const REFERENCE_TAGS = {
-  Catálogo: 'catalog',
-  Busca: 'search',
-  Eventos: 'events',
-  'Times e pessoas': 'teams',
-  Semântica: 'semantic',
-  'Onde assistir': 'whereToWatch',
-  // Identificador da tag no OpenAPI, não texto de interface (o escape passa no teste de textos fixos).
-  'Conte\u00fado relacionado': 'related',
-  Multiesporte: 'multisport',
-  'Tempo real': 'realtime',
-  Espelho: 'mirror',
-  Conta: 'account',
+  Catalog: 'catalog',
+  Search: 'search',
+  Events: 'events',
+  'Teams and people': 'teams',
+  Semantic: 'semantic',
+  'Where to watch': 'whereToWatch',
+  'Related content': 'related',
+  Multisport: 'multisport',
+  'Real time': 'realtime',
+  Account: 'account',
+  Fan: 'fan',
+  'Live chat': 'liveChat',
+  Communities: 'communities',
+  Gamification: 'gamification',
+  Equestrian: 'equestrian',
   Outros: 'other',
 } as const satisfies Record<string, keyof Dictionary['docs']['reference']['tags']>;
 
@@ -83,7 +86,7 @@ export function tagName(tag: string, t: Dictionary): string {
 
 export const openApiDocument = () => buildOpenApiDocument() as unknown as OpenApiDoc;
 
-/** Âncora da seção de uma tag na página de referência (ex.: `tag-catalogo`). */
+/** Âncora da seção de uma tag na página de referência (ex.: `tag-catalog`). */
 export const tagId = (tag: string) => `tag-${foldSearchText(tag).replace(/[^a-z0-9]+/g, '-')}`;
 
 /** Operações por tag, na ordem da referência. */

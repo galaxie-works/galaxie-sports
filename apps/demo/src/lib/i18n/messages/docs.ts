@@ -33,7 +33,7 @@ export default defineMessages(
       lead: 'A Galaxie Sports API entrega metadados esportivos da América Latina e do mundo: catálogo, agenda, times, pessoas, onde assistir e contexto editorial, em 8 mercados e em inglês. Este guia leva da chave à primeira resposta.',
       baseUrl: {
         title: 'URL base e especificação',
-        body: 'Todas as rotas ficam sob <c>{apiUrl}</c>. A API canônica é versionada em <c>/v1</c> e orientada a evento: o mesmo formato serve a todos os esportes. Há também um espelho compatível (<c>{mirror}</c>) para quem já consome o formato do fornecedor de origem.',
+        body: 'Todas as rotas ficam sob <c>{apiUrl}</c>. A API canônica é versionada em <c>/v1</c> e orientada a evento: o mesmo formato serve a todos os esportes.',
         headResource: 'Recurso',
         headWhere: 'Onde',
         interactive: 'Referência interativa',
@@ -91,7 +91,7 @@ export default defineMessages(
       lead: 'Cada requisição leva a chave do seu contrato no header x-galaxie-key. A chave define o plano, os módulos, os mercados e o limite de uso.',
       key: {
         title: 'A chave no header',
-        body: 'Envie <c>x-galaxie-key: {key}</c> em todas as rotas <c>/v1</c> e <c>/mirror</c>. Só o <c>/openapi.json</c> e a referência <c>/docs</c> são públicos. Sem chave, ou com chave inválida, a resposta é <c>401 INVALID_KEY</c>.',
+        body: 'Envie <c>x-galaxie-key: {key}</c> em todas as rotas <c>/v1</c>. Só o <c>/openapi.json</c> e a referência <c>/docs</c> são públicos. Sem chave, ou com chave inválida, a resposta é <c>401 INVALID_KEY</c>.',
         headItem: 'Item',
         headHow: 'Como funciona',
         format: {
@@ -162,7 +162,7 @@ export default defineMessages(
         derbies:
           'Clássicos usam o slug: <c>{path}</c>. As rotas de semântica do time aceitam o UUID ou o slug do perfil (<c>/v1/teams/palmeiras/semantic</c>).',
         externalIds:
-          '<c>external_ids</c> (times, competições, pessoas) traz os IDs da fonte de origem, para cruzar com uma base que você já tenha.',
+          '<c>external_ids</c> (times, competições, pessoas) traz os IDs em fontes abertas (Wikidata, F1DB, FEI), para cruzar com uma base que você já tenha.',
         links:
           'As respostas se ligam pelos IDs: <c>participants[].id</c> do evento abre o time, <c>venue.id</c> abre o local, <c>competition.slug</c> abre a competição.',
       },
@@ -242,6 +242,8 @@ export default defineMessages(
           'Conta cancelada: os dados ficam guardados pelo prazo de retenção, as chaves não autenticam.',
         moduleNotInPlan: 'A rota (ou o esporte) não está no seu contrato.',
         marketNotInPlan: 'O país pedido não está nos seus mercados.',
+        competitionNotInPlan:
+          'A competição (ou o evento dela) está fora da cobertura de dados do seu plano e pacotes. Listas não dão erro: só filtram.',
         notFound: 'Entidade ou rota inexistente.',
         rateLimited: 'Limite da janela atingido; veja retry-after.',
         quotaExceeded:
@@ -279,7 +281,7 @@ export default defineMessages(
         title: 'Módulos e rotas',
         coreData: {
           name: 'Core Data',
-          what: 'Catálogo, agenda, eventos, times, pessoas, locais, contexto da competição, tempo real de placar/status/lances e o espelho compatível.',
+          what: 'Catálogo, agenda, eventos, times, pessoas, locais, contexto da competição, tempo real de placar/status/lances.',
         },
         whereToWatch: {
           name: 'Onde assistir',
@@ -338,7 +340,7 @@ export default defineMessages(
         headSituation: 'Situação',
         headResponse: 'Resposta',
         module: 'Rota de um módulo não contratado',
-        sport: 'Esporte fora do contrato (agenda, espelho, stream)',
+        sport: 'Esporte fora do contrato (agenda, stream)',
         market: 'País fora dos mercados (ex.: onde assistir)',
         topic: 'Tópico de tempo real de módulo não contratado',
         example: 'Exemplo: o onde assistir exige o módulo <c>where_to_watch</c> e o país nos mercados.',
@@ -450,7 +452,7 @@ export default defineMessages(
       common:
         'Rotas marcadas com <c>locale · tz</c> aceitam <c>?locale=</c> (ou <c>Accept-Language</c>) e <c>?tz=</c> (veja <a>Conceitos</a>). Os códigos depois do tipo de resposta são os erros possíveis, sempre em <c>application/problem+json</c>; <c>304</c> é a revalidação por ETag.',
       specLanguage:
-        'Resumos, descrições e parâmetros de cada operação vêm direto da especificação OpenAPI, como a API publica.',
+        'Resumos, descrições e parâmetros de cada operação vêm direto da especificação OpenAPI, que a API publica em inglês.',
       sections: 'Seções da referência',
       path: 'caminho',
       required: 'obrigatório',
@@ -485,6 +487,31 @@ export default defineMessages(
         realtime: { name: 'Tempo real', description: 'SSE e webhooks assinados.' },
         mirror: { name: 'Espelho', description: 'Espelho compatível com o formato do fornecedor de origem.' },
         account: { name: 'Conta', description: 'Autoatendimento do contrato: plano, chaves e uso.' },
+        fan: {
+          name: 'Torcedor',
+          description:
+            'Identidade do torcedor nos módulos de engajamento: token curto emitido pelo seu servidor, Perfil e exclusão.',
+        },
+        liveChat: {
+          name: 'Chat ao vivo',
+          description:
+            'Sala da partida: uma sala por partida e por cliente. Ler não exige login; só torcedor 18+ escreve, com o token do torcedor.',
+        },
+        communities: {
+          name: 'Comunidades',
+          description:
+            'Sua rede social privada de torcedores: uma Comunidade por esporte, competição, time ou atleta. Tudo com o token do torcedor; quem não é membro vê só a vitrine.',
+        },
+        gamification: {
+          name: 'Gamificação',
+          description:
+            'Palpites individuais e um Ranking por cliente e país, com o token do torcedor. Palpitar é sempre grátis e nunca depende de compra.',
+        },
+        equestrian: {
+          name: 'Hipismo',
+          description:
+            'Atletas, cavalos, competições, resultados, percursos e rankings. Ainda não está à venda: o licenciamento com a FEI e as federações está em andamento.',
+        },
         other: { name: 'Outros', description: 'Outras operações.' },
       },
     },
@@ -516,7 +543,7 @@ export default defineMessages(
         lead: 'The Galaxie Sports API delivers sports metadata for Latin America and the world: catalog, schedule, teams, people, where to watch and editorial context, in 8 markets plus English. This guide takes you from your key to your first response.',
         baseUrl: {
           title: 'Base URL and spec',
-          body: 'Every route lives under <c>{apiUrl}</c>. The canonical API is versioned under <c>/v1</c> and event-oriented: the same shape covers every sport. There is also a compatible mirror (<c>{mirror}</c>) for teams already consuming the upstream provider format.',
+          body: 'Every route lives under <c>{apiUrl}</c>. The canonical API is versioned under <c>/v1</c> and event-oriented: the same shape covers every sport.',
           headResource: 'Resource',
           headWhere: 'Where',
           interactive: 'Interactive reference',
@@ -574,7 +601,7 @@ export default defineMessages(
         lead: 'Every request carries your contract’s key in the x-galaxie-key header. The key determines your plan, modules, markets and rate limit.',
         key: {
           title: 'The key in the header',
-          body: 'Send <c>x-galaxie-key: {key}</c> on every <c>/v1</c> and <c>/mirror</c> route. Only <c>/openapi.json</c> and the <c>/docs</c> reference are public. With no key, or an invalid one, the response is <c>401 INVALID_KEY</c>.',
+          body: 'Send <c>x-galaxie-key: {key}</c> on every <c>/v1</c> route. Only <c>/openapi.json</c> and the <c>/docs</c> reference are public. With no key, or an invalid one, the response is <c>401 INVALID_KEY</c>.',
           headItem: 'Item',
           headHow: 'How it works',
           format: {
@@ -645,7 +672,7 @@ export default defineMessages(
           derbies:
             'Derbies use the slug: <c>{path}</c>. Team semantic routes accept the UUID or the profile slug (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (teams, competitions, people) carries the upstream source IDs, so you can match them against a database you already have.',
+            '<c>external_ids</c> (teams, competitions, people) carries the IDs at open data sources (Wikidata, F1DB, FEI), so you can match them against a database you already have.',
           links:
             'Responses link to each other through IDs: the event’s <c>participants[].id</c> opens the team, <c>venue.id</c> opens the venue, <c>competition.slug</c> opens the competition.',
         },
@@ -722,6 +749,8 @@ export default defineMessages(
             'Account cancelled: data is kept for the retention period, keys no longer authenticate.',
           moduleNotInPlan: 'The route (or the sport) is not in your contract.',
           marketNotInPlan: 'The requested country is not among your markets.',
+          competitionNotInPlan:
+            'The competition (or its event) is outside your plan and packages data coverage. Lists do not error: they just filter.',
           notFound: 'Entity or route does not exist.',
           rateLimited: 'Window limit reached; see retry-after.',
           quotaExceeded:
@@ -757,7 +786,7 @@ export default defineMessages(
           title: 'Modules and routes',
           coreData: {
             name: 'Core Data',
-            what: 'Catalog, schedule, events, teams, people, venues, competition context, real-time score/status/incidents and the compatible mirror.',
+            what: 'Catalog, schedule, events, teams, people, venues, competition context, real-time score/status/incidents.',
           },
           whereToWatch: {
             name: 'Where to watch',
@@ -816,7 +845,7 @@ export default defineMessages(
           headSituation: 'Situation',
           headResponse: 'Response',
           module: 'Route from a module you haven’t licensed',
-          sport: 'Sport outside your contract (schedule, mirror, stream)',
+          sport: 'Sport outside your contract (schedule, stream)',
           market: 'Country outside your markets (e.g. where to watch)',
           topic: 'Real-time topic from a module you haven’t licensed',
           example:
@@ -929,7 +958,7 @@ export default defineMessages(
         common:
           'Routes tagged <c>locale · tz</c> accept <c>?locale=</c> (or <c>Accept-Language</c>) and <c>?tz=</c> (see <a>Concepts</a>). The codes after the response type are the possible errors, always as <c>application/problem+json</c>; <c>304</c> is ETag revalidation.',
         specLanguage:
-          'Operation summaries, descriptions and parameters come straight from the OpenAPI spec, which is written in Portuguese.',
+          'Operation summaries, descriptions and parameters come straight from the OpenAPI spec, which is written in English.',
         sections: 'Reference sections',
         path: 'path',
         required: 'required',
@@ -964,6 +993,31 @@ export default defineMessages(
           realtime: { name: 'Real time', description: 'SSE and signed webhooks.' },
           mirror: { name: 'Mirror', description: 'Mirror compatible with the upstream provider format.' },
           account: { name: 'Account', description: 'Contract self-service: plan, keys and usage.' },
+          fan: {
+            name: 'Fan',
+            description:
+              'Fan identity in the engagement modules: short-lived token issued by your server, Profile and deletion.',
+          },
+          liveChat: {
+            name: 'Live chat',
+            description:
+              'Match room: one room per match and per client. Reading does not require login; only fans aged 18+ can write, with the fan token.',
+          },
+          communities: {
+            name: 'Communities',
+            description:
+              'Your private social network for fans: one Community per sport, competition, team or athlete. Everything uses the fan token; non-members only see the showcase.',
+          },
+          gamification: {
+            name: 'Gamification',
+            description:
+              'Individual Predictions and a single Ranking per client and country, with the fan token. Predicting is always free and never depends on a purchase.',
+          },
+          equestrian: {
+            name: 'Equestrian',
+            description:
+              'Athletes, horses, competitions, results, rounds and rankings. Not yet commercially available: licensing with the FEI and the national federations is in progress.',
+          },
           other: { name: 'Other', description: 'Other operations.' },
         },
       },
@@ -995,7 +1049,7 @@ export default defineMessages(
         lead: 'La API de Galaxie Sports entrega metadatos deportivos de América Latina y del mundo: catálogo, agenda, equipos, personas, dónde ver y contexto editorial, en 8 mercados y en inglés. Esta guía te lleva de la clave a la primera respuesta.',
         baseUrl: {
           title: 'URL base y especificación',
-          body: 'Todas las rutas están bajo <c>{apiUrl}</c>. La API canónica está versionada en <c>/v1</c> y orientada a eventos: el mismo formato sirve para todos los deportes. También hay un espejo compatible (<c>{mirror}</c>) para quienes ya consumen el formato del proveedor de origen.',
+          body: 'Todas las rutas están bajo <c>{apiUrl}</c>. La API canónica está versionada en <c>/v1</c> y orientada a eventos: el mismo formato sirve para todos los deportes.',
           headResource: 'Recurso',
           headWhere: 'Dónde',
           interactive: 'Referencia interactiva',
@@ -1054,7 +1108,7 @@ export default defineMessages(
         lead: 'Cada solicitud lleva la clave de tu contrato en el header x-galaxie-key. La clave define el plan, los módulos, los mercados y el límite de uso.',
         key: {
           title: 'La clave en el header',
-          body: 'Mandá <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c> y <c>/mirror</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
+          body: 'Mandá <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
           headItem: 'Ítem',
           headHow: 'Cómo funciona',
           format: {
@@ -1126,7 +1180,7 @@ export default defineMessages(
           derbies:
             'Los clásicos usan el slug: <c>{path}</c>. Las rutas de semántica del equipo aceptan el UUID o el slug del perfil (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs de la fuente de origen, para cruzarlos con una base que ya tengas.',
+            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
           links:
             'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competencia.',
         },
@@ -1207,6 +1261,8 @@ export default defineMessages(
             'Cuenta cancelada: los datos se conservan durante el plazo de retención, las claves ya no autentican.',
           moduleNotInPlan: 'La ruta (o el deporte) no está en tu contrato.',
           marketNotInPlan: 'El país pedido no está en tus mercados.',
+          competitionNotInPlan:
+            'La competición (o su evento) está fuera de la cobertura de datos de tu plan y paquetes. Las listas no dan error: solo filtran.',
           notFound: 'Entidad o ruta inexistente.',
           rateLimited: 'Se alcanzó el límite de la ventana; mirá retry-after.',
           quotaExceeded:
@@ -1244,7 +1300,7 @@ export default defineMessages(
           title: 'Módulos y rutas',
           coreData: {
             name: 'Core Data',
-            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas y el espejo compatible.',
+            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas.',
           },
           whereToWatch: {
             name: 'Dónde ver',
@@ -1303,7 +1359,7 @@ export default defineMessages(
           headSituation: 'Situación',
           headResponse: 'Respuesta',
           module: 'Ruta de un módulo no contratado',
-          sport: 'Deporte fuera del contrato (agenda, espejo, stream)',
+          sport: 'Deporte fuera del contrato (agenda, stream)',
           market: 'País fuera de los mercados (por ej.: dónde ver)',
           topic: 'Tópico de tiempo real de un módulo no contratado',
           example:
@@ -1418,7 +1474,7 @@ export default defineMessages(
         common:
           'Las rutas marcadas con <c>locale · tz</c> aceptan <c>?locale=</c> (o <c>Accept-Language</c>) y <c>?tz=</c> (mirá <a>Conceptos</a>). Los códigos después del tipo de respuesta son los errores posibles, siempre en <c>application/problem+json</c>; <c>304</c> es la revalidación por ETag.',
         specLanguage:
-          'Los resúmenes, las descripciones y los parámetros de cada operación vienen tal cual de la especificación OpenAPI, que está escrita en portugués.',
+          'Los resúmenes, las descripciones y los parámetros de cada operación vienen tal cual de la especificación OpenAPI, que está escrita en inglés.',
         sections: 'Secciones de la referencia',
         path: 'ruta',
         required: 'obligatorio',
@@ -1456,6 +1512,31 @@ export default defineMessages(
             description: 'Espejo compatible con el formato del proveedor de origen.',
           },
           account: { name: 'Cuenta', description: 'Autogestión del contrato: plan, claves y uso.' },
+          fan: {
+            name: 'Hincha',
+            description:
+              'Identidad del hincha en los módulos de engagement: token corto emitido por tu servidor, Perfil y eliminación.',
+          },
+          liveChat: {
+            name: 'Chat en vivo',
+            description:
+              'Sala del partido: una sala por partido y por cliente. Leer no requiere login; solo hinchas mayores de 18 escriben, con el token del hincha.',
+          },
+          communities: {
+            name: 'Comunidades',
+            description:
+              'Tu red social privada de hinchas: una Comunidad por deporte, competición, equipo o atleta. Todo con el token del hincha; quien no es miembro solo ve la vitrina.',
+          },
+          gamification: {
+            name: 'Gamificación',
+            description:
+              'Pronósticos individuales y un único Ranking por cliente y país, con el token del hincha. Pronosticar es siempre gratis y nunca depende de una compra.',
+          },
+          equestrian: {
+            name: 'Hípica',
+            description:
+              'Atletas, caballos, competiciones, resultados, recorridos y rankings. Todavía no está a la venta: la licencia con la FEI y las federaciones nacionales está en curso.',
+          },
           other: { name: 'Otros', description: 'Otras operaciones.' },
         },
       },

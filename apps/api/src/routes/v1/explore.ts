@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { competitionScope } from '../../data-coverage/scope.js';
 import { ExploreAgendaQuery, ExploreSummaryQuery } from '@galaxie/contracts';
 import { loadNavigationCountries } from '@galaxie/explore';
 import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
@@ -47,6 +48,7 @@ export async function exploreRoutes(
     const locale = localeOf(request, query);
     const tz = query.tz ?? 'UTC';
     const sports = sportScope(request);
+    const scope = await competitionScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: EXPLORE_TTL,
@@ -58,6 +60,7 @@ export async function exploreRoutes(
           sports,
           ctx.assetsBaseUrl,
           request.log,
+          scope ? new Set(scope) : null,
         );
         return { body, tags: ['sport', 'competition', 'country', 'asset'] };
       },
@@ -72,6 +75,7 @@ export async function exploreRoutes(
     // o recorte do plano é o mesmo do resumo; o esporte pedido é só um filtro (e precisa estar no plano)
     const sports = sportScope(request);
     if (query.sport) sportScope(request, query.sport);
+    const competitions = await competitionScope(request);
     const market = resolveMarket(request, query.market);
     const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
     reply.header('content-language', locale);
@@ -84,6 +88,7 @@ export async function exploreRoutes(
         const countries = (await loadNavigationCountries(bctx.db, geoConfig())).map((c) => c.code);
         const body = await loadExploreAgenda(bctx, {
           sports,
+          competitions,
           filters: { sport: query.sport, country: query.country, competition: query.competition },
           countries,
           market,

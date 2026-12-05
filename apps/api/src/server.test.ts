@@ -172,7 +172,7 @@ describe('autenticação e planos', () => {
 
   it('esporte fora do contrato no espelho → 403', async () => {
     const { store, key } = await memoryTenant({ sports: ['football'] });
-    const app = buildServer({ tenantStore: store });
+    const app = buildServer({ tenantStore: store, mirrorRoute: true });
     const res = await app.inject({
       method: 'GET',
       url: '/mirror/basketball/games?date=2026-10-21',
@@ -180,6 +180,16 @@ describe('autenticação e planos', () => {
     });
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ code: 'MODULE_NOT_IN_PLAN' });
+  });
+
+  it('o espelho fica fora da superfície pública por padrão (#1845): 404 mesmo com chave válida', async () => {
+    const { store, key } = await memoryTenant();
+    const res = await buildServer({ tenantStore: store }).inject({
+      method: 'GET',
+      url: '/mirror/football/fixtures?date=2026-10-21',
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(res.statusCode).toBe(404);
   });
 });
 
@@ -230,7 +240,7 @@ describe('erros', () => {
 
   it('endpoint inválido no espelho → 400; esporte desconhecido → 404', async () => {
     const { store, key } = await memoryTenant();
-    const app = buildServer({ tenantStore: store });
+    const app = buildServer({ tenantStore: store, mirrorRoute: true });
     const headers = { 'x-galaxie-key': key };
     expect(
       (await app.inject({ method: 'GET', url: '/mirror/football/FIX%20TURES', headers })).statusCode,

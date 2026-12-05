@@ -31,7 +31,7 @@ const TraitRace = z.object({
 
 const Duel = z
   .object({
-    won: z.number().int().meta({ description: 'Vezes à frente do companheiro.' }),
+    won: z.number().int().meta({ description: 'Times ahead of the teammate.' }),
     lost: z.number().int(),
   })
   .meta({ id: 'TeammateDuel' });
@@ -39,11 +39,11 @@ const Duel = z
 export const CircuitStat = z
   .object({
     circuit: z.object({
-      id: z.string().nullable().meta({ description: 'Id do circuito no F1DB.', example: 'monaco' }),
-      venue_id: z.uuid().nullable().meta({ description: 'O circuito em `/v1/venues/{id}`.' }),
+      id: z.string().nullable().meta({ description: 'Circuit ID in F1DB.', example: 'monaco' }),
+      venue_id: z.uuid().nullable().meta({ description: 'The circuit in `/v1/venues/{id}`.' }),
       name: z.string().meta({ example: 'Circuit de Monaco' }),
     }),
-    races: z.number().int().meta({ description: 'Largadas no circuito.' }),
+    races: z.number().int().meta({ description: 'Starts at the circuit.' }),
     wins: z.number().int(),
     poles: z.number().int(),
     podiums: z.number().int(),
@@ -51,7 +51,11 @@ export const CircuitStat = z
     avg_finish: z
       .number()
       .nullable()
-      .meta({ description: 'Chegada média (só corridas com bandeirada), uma casa decimal.' }),
+      .meta({
+        description:
+          'Average finishing position (only races where the driver took the chequered flag), one decimal ' +
+          'place.',
+      }),
   })
   .meta({ id: 'CircuitStat' });
 export type CircuitStat = z.infer<typeof CircuitStat>;
@@ -62,16 +66,16 @@ const Streak = z
     from: TraitRace.nullable(),
     to: TraitRace.nullable(),
   })
-  .meta({ id: 'RaceStreak', description: 'Maior sequência de corridas seguidas (sem as sprints).' });
+  .meta({ id: 'RaceStreak', description: 'Longest streak of consecutive races (sprints excluded).' });
 
 export const TeammateSeason = z
   .object({
     year: z.number().int(),
     teammate: DriverRef,
     team: z.object({ id: z.string(), name: z.string() }),
-    races: z.number().int().meta({ description: 'Corridas juntos pela mesma equipe.' }),
-    grid: Duel.meta({ description: 'Largou à frente (os dois com posição de largada).' }),
-    race: Duel.meta({ description: 'Chegou à frente (os dois com bandeirada; abandono não entra).' }),
+    races: z.number().int().meta({ description: 'Races together for the same team.' }),
+    grid: Duel.meta({ description: 'Started ahead (both with a grid position).' }),
+    race: Duel.meta({ description: 'Finished ahead (both took the chequered flag; retirements excluded).' }),
   })
   .meta({ id: 'TeammateSeason' });
 
@@ -80,39 +84,47 @@ export const DriverTraits = z
     participant_id: z.uuid(),
     tier: z.enum(DRIVER_TIERS).meta({
       description:
-        'legend = campeão mundial ou top 20 da história em vitórias ou em GPs; regular = vencedor de GP ou 3 temporadas ou mais; basic = os demais.',
+        'legend = world champion or top 20 all time in wins or Grands Prix; regular = Grand Prix ' +
+        'winner or 3 or more seasons; basic = everyone else.',
     }),
     circuits: z.object({
       criterion: z.object({
         order: z
           .array(z.enum(['wins', 'podiums', 'poles', 'avg_finish']))
-          .meta({ description: 'Ordem de desempate das pistas preferidas.' }),
-        min_races: z.number().int().meta({ description: 'Largadas mínimas no circuito.' }),
+          .meta({ description: 'Tiebreak order for favorite tracks.' }),
+        min_races: z.number().int().meta({ description: 'Minimum starts at the circuit.' }),
       }),
-      favorites: z.array(CircuitStat).meta({ description: 'As 3 melhores pelo critério.' }),
-      all: z.array(CircuitStat).meta({ description: 'Todos os circuitos, na ordem do critério.' }),
+      favorites: z.array(CircuitStat).meta({ description: 'The top 3 by the criterion.' }),
+      all: z.array(CircuitStat).meta({ description: 'All circuits, ordered by the criterion.' }),
     }),
     qualifying_vs_race: z.object({
-      races: z.number().int().meta({ description: 'Largadas (GP), a base das taxas.' }),
+      races: z.number().int().meta({ description: 'Starts (Grands Prix), the basis for the rates.' }),
       poles: z.number().int(),
-      pole_rate: z.number().meta({ description: 'Poles por largada (0–1).' }),
-      avg_grid: z.number().nullable().meta({ description: 'Posição média de largada.' }),
-      avg_finish: z.number().nullable().meta({ description: 'Chegada média (só com bandeirada).' }),
-      avg_positions_gained: z.number().nullable().meta({
-        description:
-          'Posições ganhas (positivo) ou perdidas (negativo) em média, da largada à bandeirada (só corridas com as duas).',
-      }),
+      pole_rate: z.number().meta({ description: 'Poles per start (0–1).' }),
+      avg_grid: z.number().nullable().meta({ description: 'Average grid position.' }),
+      avg_finish: z
+        .number()
+        .nullable()
+        .meta({ description: 'Average finishing position (only with the chequered flag).' }),
+      avg_positions_gained: z
+        .number()
+        .nullable()
+        .meta({
+          description:
+            'Average positions gained (positive) or lost (negative) from start to finish (only races ' +
+            'with both).',
+        }),
       label: z
         .enum(QUALI_RACE_LABELS)
         .nullable()
         .meta({
-          description: `Comparado aos companheiros de equipe (o mesmo carro): qualifier = vence o duelo de grid ${QUALI_RACE_GAP * 100} pontos percentuais ou mais acima do de corrida; racer = o contrário; balanced = no meio. null com menos de ${QUALI_RACE_MIN_DUELS} duelos de cada.`,
+          description: `Compared with teammates (same car): qualifier = wins the qualifying head-to-head ${QUALI_RACE_GAP * 100} percentage points or more above the race head-to-head; racer = the opposite; balanced = in between. null with fewer than ${QUALI_RACE_MIN_DUELS} head-to-heads of each.`,
         }),
-      grid_duel_rate: z.number().nullable().meta({ description: 'Taxa de vitória no duelo de grid (0–1).' }),
-      race_duel_rate: z
+      grid_duel_rate: z
         .number()
         .nullable()
-        .meta({ description: 'Taxa de vitória no duelo de corrida (0–1).' }),
+        .meta({ description: 'Win rate in the qualifying head-to-head (0–1).' }),
+      race_duel_rate: z.number().nullable().meta({ description: 'Win rate in the race head-to-head (0–1).' }),
     }),
     teammates: z.object({
       career: z.object({ grid: Duel, race: Duel }),
@@ -125,13 +137,13 @@ export const DriverTraits = z
           race: Duel,
         }),
       ),
-      by_season: z.array(TeammateSeason).meta({ description: 'Da temporada mais recente à primeira.' }),
+      by_season: z.array(TeammateSeason).meta({ description: 'From the most recent season to the first.' }),
     }),
     consistency: z.object({
       races: z.number().int(),
       dnfs: z.number().int(),
-      dnf_rate: z.number().meta({ description: 'Abandonos por largada (0–1).' }),
-      points: z.number().meta({ description: 'Pontos das corridas (sem as sprints).' }),
+      dnf_rate: z.number().meta({ description: 'Retirements per start (0–1).' }),
+      points: z.number().meta({ description: 'Race points (sprints excluded).' }),
       points_per_start: z.number(),
       streaks: z.object({ wins: Streak, podiums: Streak, points: Streak }),
     }),
@@ -139,7 +151,8 @@ export const DriverTraits = z
   .meta({
     id: 'DriverTraits',
     description:
-      'Traços calculados do F1DB, sem IA. Corrida com chuva não é marcada na F1DB: o desempenho na chuva fica no perfil editorial (`/v1/teams/{id}/editorial`), com fonte.',
+      'Traits computed from F1DB, without AI. Wet races are not flagged in F1DB: wet-weather ' +
+      'performance is in the editorial profile (`/v1/teams/{id}/editorial`), with a source.',
   });
 export type DriverTraits = z.infer<typeof DriverTraits>;
 
@@ -169,11 +182,11 @@ export const DRIVER_STRENGTHS = [
   'high_speed',
 ] as const;
 
-const Source = z
-  .string()
-  .meta({ description: 'Fonte do item, como o modelo devolveu (o revisor conferiu na aprovação).' });
+const Source = z.string().meta({
+  description: 'Source of the item, as returned by the model (checked by the reviewer at approval).',
+});
 const ItemSource = Source.nullable().meta({
-  description: 'Fonte do item; null quando o modelo não deu nenhuma.',
+  description: 'Source of the item; null when the model gave none.',
 });
 
 export const DriverEditorial = z
@@ -181,13 +194,13 @@ export const DriverEditorial = z
     participant_id: z.uuid(),
     slug: z.string().meta({ example: 'f1-ayrton-senna' }),
     locale: z.string(),
-    text_locale: z.string().meta({ description: 'Idioma do texto servido (pt-BR ou es).' }),
+    text_locale: z.string().meta({ description: 'Language of the served text (pt-BR or es).' }),
     tier: z.enum(['legend', 'regular']),
     bio: z.object({ text: z.string(), sources: z.array(Source) }),
     style: z
       .object({ kind: z.enum(DRIVING_STYLES), text: z.string(), sources: z.array(Source) })
       .nullable()
-      .meta({ description: 'Modo de pilotagem (só lenda).' }),
+      .meta({ description: 'Driving style (legends only).' }),
     strengths: z.array(z.object({ key: z.enum(DRIVER_STRENGTHS), text: z.string(), source: ItemSource })),
     moments: z.array(
       z.object({
@@ -195,10 +208,10 @@ export const DriverEditorial = z
           .number()
           .int()
           .nullable()
-          .meta({ description: 'Ano; null quando a corrida não é da lista do piloto.' }),
+          .meta({ description: "Year; null when the race is not in the driver's list." }),
         race: z.string(),
-        event_id: z.uuid().nullable().meta({ description: 'A corrida na base (`/v1/events/{id}`).' }),
-        wet: z.boolean().meta({ description: 'Corrida com chuva (pela fonte do momento).' }),
+        event_id: z.uuid().nullable().meta({ description: 'The race in the database (`/v1/events/{id}`).' }),
+        wet: z.boolean().meta({ description: "Wet race (according to the item's source)." }),
         text: z.string(),
         source: ItemSource,
       }),
@@ -207,7 +220,7 @@ export const DriverEditorial = z
       z.object({
         driver: z.object({
           id: z.uuid().nullable(),
-          f1db_id: z.string().nullable().meta({ description: 'null quando o nome não casou com o F1DB.' }),
+          f1db_id: z.string().nullable().meta({ description: 'null when the name did not match F1DB.' }),
           name: z.string(),
         }),
         text: z.string(),
@@ -219,6 +232,7 @@ export const DriverEditorial = z
   .meta({
     id: 'DriverEditorial',
     description:
-      'Perfil editorial do piloto (bio, estilo, pontos fortes, momentos marcantes e rivalidades), com a fonte de cada item. Só é servido depois da aprovação humana no painel de revisão, onde o validador destaca os achados (número fora do F1DB, corrida que o piloto não disputou, fonte que não veio da busca...).',
+      "Driver's editorial profile (bio, style, strengths, defining moments and rivalries), with the " +
+      'source of each item. Served only after human review and approval.',
   });
 export type DriverEditorial = z.infer<typeof DriverEditorial>;

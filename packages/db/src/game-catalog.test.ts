@@ -7,8 +7,13 @@ import {
   DATA_PATHS,
   LEGACY_ACHIEVEMENT_IDS,
   catalogImportSql,
+  collectionImportSql,
+  cosmeticImportSql,
   engineGap,
   planCatalogImport,
+  type CatalogFileCard,
+  type CatalogFileCosmetic,
+  type CatalogFileCollection,
   type CatalogFileEntry,
   type CatalogFileLevel,
 } from './game-catalog.js';
@@ -93,6 +98,8 @@ describe('importador do Catálogo (#1275)', () => {
       { weekday: ['sab'] },
       { local_hour: { from: '25:00', to: '23:00' } },
       { sport: 'football' },
+      { competition: ['brasileirao'] },
+      { competition: [] },
     ];
     const plans = planCatalogImport(
       bad.map((where, i) => ({
@@ -159,5 +166,91 @@ describe('importador do Catálogo (#1275)', () => {
   it('aspas no texto não quebram o SQL', () => {
     const sql = catalogImportSql([{ ...base, name: { pt: "D'Ávila", es: 'x', en: 'x' } }], []);
     expect(sql).toContain(`D''Ávila`);
+  });
+});
+
+describe('Coleções (#1281)', () => {
+  const cardsDir = join(CATALOG, 'cartas');
+  const collections = JSON.parse(
+    readFileSync(join(cardsDir, 'colecoes.json'), 'utf8'),
+  ) as CatalogFileCollection[];
+  const cards: CatalogFileCard[] = readdirSync(cardsDir)
+    .filter((f) => f.endsWith('.json') && f !== 'colecoes.json')
+    .flatMap((f) => JSON.parse(readFileSync(join(cardsDir, f), 'utf8')) as CatalogFileCard[]);
+
+  it('o Catálogo inteiro importa, em ordem estável', () => {
+    const sql = collectionImportSql(collections, cards);
+    expect(sql).toBe(collectionImportSql([...collections].reverse(), [...cards].reverse()));
+    expect(
+      sql.match(/^ {2}\('[a-z0-9_.]+', '[a-z0-9_.]+', '(common|special|rare|historic|legendary)'/gm),
+    ).toHaveLength(1172);
+    expect(sql).toContain('ON CONFLICT ("id") DO NOTHING');
+    expect(sql).toContain('ON CONFLICT ("card_key") DO NOTHING');
+  });
+
+  it('recusa Carta fora de Coleção, em duas, inexistente, raridade nova e destrave com dois cosméticos', () => {
+    const col: CatalogFileCollection = {
+      id: 'test.col',
+      sport: null,
+      name: { pt: 'a', es: 'a', en: 'a' },
+      description: { pt: 'a', es: 'a', en: 'a' },
+      cards: ['test.a.1'],
+      unlock: { title: 'title.x' },
+    };
+    const card: CatalogFileCard = {
+      card_key: 'test.a.1',
+      collection: 'test.col',
+      rarity: 'common',
+      name: { pt: 'a', es: 'a', en: 'a' },
+    };
+    expect(() => collectionImportSql([col], [card])).not.toThrow();
+    const bad = (c: CatalogFileCollection[], k: CatalogFileCard[]) => () => collectionImportSql(c, k);
+    expect(bad([col], [card, { ...card, card_key: 'test.b.1' }])).toThrow(/fora de qualquer Coleção/);
+    expect(bad([col, { ...col, id: 'test.col2' }], [card])).toThrow(/em duas Coleções/);
+    expect(bad([{ ...col, cards: ['test.a.1', 'test.z.1'] }], [card])).toThrow(/não existe/);
+    expect(bad([col], [{ ...card, rarity: 'mythic' }])).toThrow(CatalogImportError);
+    expect(bad([{ ...col, unlock: { title: 'title.x', frame: 'frame.x' } }], [card])).toThrow(/cosmético só/);
+  });
+});
+
+describe('Cosméticos (#1282)', () => {
+  const collections = JSON.parse(
+    readFileSync(join(CATALOG, 'cartas/colecoes.json'), 'utf8'),
+  ) as CatalogFileCollection[];
+  const cosmetics = ['molduras.json', 'fundos.json', 'titulos.json'].flatMap(
+    (f) => JSON.parse(readFileSync(join(CATALOG, 'cosmeticos', f), 'utf8')) as CatalogFileCosmetic[],
+  );
+
+  it('o Catálogo inteiro importa, em ordem estável, só com destrave por Nível, Coleção ou Degrau', () => {
+    const sql = cosmeticImportSql(cosmetics, collections);
+    expect(sql).toBe(cosmeticImportSql([...cosmetics].reverse(), collections));
+    const rows = sql.match(
+      /^ {2}\('[a-z0-9_.]+', '(frame|background|title)', .*, '(level|collection|achievement)', /gm,
+    );
+    expect(rows).toHaveLength(143);
+    expect(sql).toContain('ON CONFLICT ("id") DO NOTHING');
+  });
+
+  it('recusa destrave por compra, sem Degrau, Coleção que não existe e Coleção sem o seu cosmético', () => {
+    const t: CatalogFileCosmetic = {
+      id: 'title.x',
+      name: { pt: 'a', es: 'a', en: 'a' },
+      unlock: { level: 2 },
+      animated: false,
+    };
+    const col = { ...collections[0]!, unlock: { title: 'title.x' } } as CatalogFileCollection;
+    expect(() => cosmeticImportSql([t], [col])).not.toThrow();
+    const bad =
+      (c: CatalogFileCosmetic[], k: CatalogFileCollection[] = [col]) =>
+      () =>
+        cosmeticImportSql(c, k);
+    expect(bad([{ ...t, unlock: { purchase: 'sku' } as CatalogFileCosmetic['unlock'] }])).toThrow(
+      /destrave precisa/,
+    );
+    expect(bad([{ ...t, unlock: { achievement: 'predictions.winner' } }])).toThrow(/destrave precisa/);
+    expect(bad([{ ...t, unlock: { level: 11 } }])).toThrow(/destrave precisa/);
+    expect(bad([{ ...t, unlock: { collection: 'nao.existe' } }])).toThrow(/não existe/);
+    expect(bad([{ ...t, id: 'title.y' }])).toThrow(/não está nos cosméticos/);
+    expect(bad([t, t])).toThrow(CatalogImportError);
   });
 });

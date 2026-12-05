@@ -21,7 +21,7 @@ export const CountryParams = z.object({
     .string()
     .regex(/^[A-Za-z]{2}(-[A-Za-z]{3})?$/, 'código de país (ISO2 ou extensão como GB-ENG)')
     .transform((v) => v.toUpperCase())
-    .meta({ description: 'Código do país (ISO2 ou extensão da api-sports, ex.: GB-ENG).', example: 'BR' }),
+    .meta({ description: 'Country code (ISO2 or an extended code, e.g. GB-ENG).', example: 'BR' }),
 });
 
 export const ConfederationRef = z
@@ -41,7 +41,8 @@ export const CountryDetail = z
     confederation: ConfederationRef.nullable(),
     in_navigation: z.boolean().meta({
       description:
-        'O país está na navegação: tem liga nacional de primeira divisão no catálogo ativo (tier 1–2).',
+        'The country is in the navigation: it has a top-division national league in the active catalog ' +
+        '(tier 1–2).',
     }),
   })
   .meta({ id: 'CountryDetail' });
@@ -52,7 +53,7 @@ export const CountryCompetitionsQuery = LocaleQuery.extend({
     .string()
     .max(40)
     .optional()
-    .meta({ description: 'Só um esporte (padrão: todos).', example: 'football' }),
+    .meta({ description: 'A single sport (default: all).', example: 'football' }),
   max_tier: z.coerce
     .number()
     .int()
@@ -61,8 +62,8 @@ export const CountryCompetitionsQuery = LocaleQuery.extend({
     .default(2)
     .meta({
       description:
-        'Tier máximo das competições domésticas (padrão 2 = catalogadas; 3 inclui todo o espelho). ' +
-        'As internacionais do escopo são sempre listadas.',
+        'Maximum tier of domestic competitions (default 2 = catalog; 3 includes all mirrored ' +
+        'competitions). International competitions in scope are always listed.',
     }),
 });
 export type CountryCompetitionsQuery = z.input<typeof CountryCompetitionsQuery>;
@@ -70,7 +71,7 @@ export type CountryCompetitionsQuery = z.input<typeof CountryCompetitionsQuery>;
 export const CountryCompetition = CompetitionSummary.extend({
   scope: z.enum(COMPETITION_SCOPES),
   confederations: z.array(z.string()).meta({
-    description: 'Confederações participantes (FIFA = global); vazio nas domésticas.',
+    description: 'Participating confederations (FIFA = global); empty for domestic competitions.',
     example: ['CONMEBOL'],
   }),
 }).meta({ id: 'CountryCompetition' });
@@ -102,10 +103,13 @@ export const NavigationSport = z
   .object({
     slug: z.string().meta({ example: 'football' }),
     name: z.string().meta({ example: 'Futebol' }),
-    competitions: z.number().int().meta({ description: 'Competições no catálogo (todos os tiers).' }),
-    events: z.number().int().meta({ description: 'Eventos sincronizados.' }),
-    has_data: z.boolean().meta({ description: 'Há competições ou eventos no banco.' }),
-    mirror: z.string().nullable().meta({ example: '/mirror/football' }),
+    competitions: z.number().int().meta({ description: 'Competitions in the catalog (all tiers).' }),
+    events: z.number().int().meta({ description: 'Synced events.' }),
+    has_data: z.boolean().meta({ description: 'There are competitions or events in the database.' }),
+    mirror: z
+      .string()
+      .nullable()
+      .meta({ description: 'Deprecated: always null.', deprecated: true, example: null }),
   })
   .meta({ id: 'NavigationSport' });
 export type NavigationSport = z.infer<typeof NavigationSport>;
@@ -125,12 +129,13 @@ export const Navigation = z
     sports: z.array(NavigationSport),
     countries: z.array(NavigationCountry).meta({
       description:
-        'Países com liga nacional de primeira divisão no catálogo ativo (tier 1–2), por confederação e, dentro dela, ' +
-        'pelo peso da liga principal (tier e a ordem editorial das divisões), depois pelo nome.',
+        'Countries with a top-division national league in the active catalog (tier 1–2), by ' +
+        'confederation and, within it, by the weight of the main league (tier and editorial order of ' +
+        'divisions), then by name.',
     }),
     confederations: z
       .array(ConfederationRef.extend({ countries: z.array(z.string()).meta({ example: ['BR', 'AR'] }) }))
-      .meta({ description: 'Seções do menu: países da navegação agrupados por confederação.' }),
+      .meta({ description: 'Menu sections: navigation countries grouped by confederation.' }),
   })
   .meta({ id: 'Navigation' });
 export type Navigation = z.infer<typeof Navigation>;

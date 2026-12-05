@@ -28,6 +28,32 @@ describe('createMetrics sem banco', () => {
     expect(text).toContain('galaxie_cache_requests_total{result="stale"} 0');
   });
 
+  it('chat ao vivo (#980): salas e pessoas lidas da fonte no scrape; envios e lotes nascem em 0', async () => {
+    const { registry, chat } = createMetrics({ defaultMetrics: false });
+    let text = await registry.metrics();
+    expect(text).toContain('galaxie_chat_rooms_active 0');
+    expect(text).toContain('galaxie_chat_messages_total{outcome="flood"} 0');
+    expect(text).toContain('galaxie_chat_batches_total{mode="crowd"} 0');
+    chat.viewers.source = () => [
+      { tenant: 't1', listeners: 5 },
+      { tenant: 't1', listeners: 2 },
+      { tenant: 't2', listeners: 9 },
+    ];
+    chat.messages.inc({ outcome: 'published' });
+    chat.delivery.observe(0.8);
+    text = await registry.metrics();
+    expect(text).toContain('galaxie_chat_viewers{tenant="t1"} 7');
+    expect(text).toContain('galaxie_chat_viewers{tenant="t2"} 9');
+    expect(text).toContain('galaxie_chat_rooms_active 3');
+    expect(text).toContain('galaxie_chat_room_viewers_max 9');
+    expect(text).toContain('galaxie_chat_messages_total{outcome="published"} 1');
+    expect(text).toContain('galaxie_chat_delivery_seconds_bucket{le="1"} 1');
+    // tenant sem ninguém some da série (não fica preso no último valor)
+    chat.viewers.source = () => [{ tenant: 't2', listeners: 1 }];
+    text = await registry.metrics();
+    expect(text).not.toContain('galaxie_chat_viewers{tenant="t1"}');
+  });
+
   it('exige a política de cota quando há banco', () => {
     expect(() => createMetrics({ db: {} as never, defaultMetrics: false })).toThrow(/policyFor/);
   });

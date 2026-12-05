@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
@@ -27,6 +27,7 @@ import {
   setCommunitySuspended,
   setContentVisibility,
   readCommunity,
+  ROOM_POLL_CHANNEL,
   updateCommunityConfig,
   type Database,
 } from '@galaxie/db';
@@ -39,6 +40,14 @@ import { clocksFor } from '../src/engage/moderation-routes.js';
 import { CommunityAutoPosts } from '../src/engage/community-auto-posts.js';
 import { buildServer } from '../src/server.js';
 import { checkPostPhoto, type PostPhotoCheckInput } from '../src/engage/community-post-photo.js';
+import { CommunityCosmos } from '../src/engage/community-cosmos.js';
+import {
+  DEFAULT_MODERATION_CONFIG,
+  readModerationCeiling,
+  saveModerationConfig,
+  type ModerationItem,
+  type ModerationOutcome,
+} from '@galaxie/cosmos';
 
 /** Faixa do catálogo (`modules.yaml`, #1446): o teto de Comunidades de verdade, não um número do teste. */
 const limitDef = moduleLimitDefs(loadCatalog())['communities.max_communities'];
@@ -300,6 +309,43 @@ describe('Entrada do torcedor (#939)', () => {
     expect((await post(f.token, `/v1/communities/${c.id}/leave`)).statusCode).toBe(204);
     const after = await get(f.token, `/v1/communities/${c.id}`);
     expect(after.json().data).toMatchObject({ members: 0, me: { membership: 'left' } });
+  });
+
+  it('lista de membros (#1029): só para membros, só adultos, foto só pública e liberada, em páginas', async () => {
+    const { t, c } = await setup('com-members');
+    const adults = [await fan(t.key), await fan(t.key), await fan(t.key)];
+    const teen = await fan(t.key, '13_17');
+    const outsider = await fan(t.key);
+    for (const f of adults)
+      expect((await post(f.token, `/v1/communities/${c.id}/join`)).statusCode).toBe(200);
+    // o menor entra direto no banco: a ficha do país pode barrar a entrada pela rota, e a lista é o que importa aqui
+    await db.execute(
+      sql`insert into community.membership (tenant_id, community_id, profile_id) values (${t.id}, ${c.id}, ${teen.profileId})`,
+    );
+    await db.execute(
+      sql`update fan.profile set avatar_url = 'https://img.example.com/a.png', avatar_status = 'visible', visibility = '{"avatar":"public"}' where id = ${adults[0]!.profileId}`,
+    );
+    await db.execute(
+      sql`update fan.profile set avatar_url = 'https://img.example.com/b.png', avatar_status = 'visible' where id = ${adults[1]!.profileId}`,
+    );
+    const denied = await get(outsider.token, `/v1/communities/${c.id}/members`);
+    expect(denied.statusCode).toBe(409);
+    const first = await get(adults[0]!.token, `/v1/communities/${c.id}/members?limit=2`);
+    expect(first.statusCode).toBe(200);
+    const body = first.json();
+    expect(body.total).toBe(4);
+    expect(body.data).toHaveLength(2);
+    expect(body.next).not.toBeNull();
+    const second = await get(adults[0]!.token, `/v1/communities/${c.id}/members?limit=2&cursor=${body.next}`);
+    const all = [...body.data, ...second.json().data] as { profile_id: string; avatar_url: string | null }[];
+    expect(second.json().next).toBeNull();
+    expect(all.map((m) => m.profile_id).sort()).toEqual(adults.map((a) => a.profileId).sort());
+    expect(all.find((m) => m.profile_id === adults[0]!.profileId)!.avatar_url).toBe(
+      'https://img.example.com/a.png',
+    );
+    // foto liberada, mas não pública: não sai
+    expect(all.find((m) => m.profile_id === adults[1]!.profileId)!.avatar_url).toBeNull();
+    expect((await get(adults[0]!.token, `/v1/communities/${c.id}/members?cursor=xx`)).statusCode).toBe(400);
   });
 
   it('13 a 17 entra (lê e reage, sem escrever)', async () => {
@@ -765,6 +811,98 @@ describe('Feed da Comunidade (#946)', () => {
     expect(events.map((e) => e.action)).toEqual(['invited', 'removed']);
   });
 
+  it('Voluntário no widget: esconde post e comentário, silencia até 1 h, só na Comunidade do escopo (#951)', async () => {
+    const { t, c, adult: a } = await member('feed-vol-widget');
+    const v = await fan(t.key);
+    const b = await fan(t.key);
+    await post(v.token, `/v1/communities/${c.id}/join`);
+    await post(b.token, `/v1/communities/${c.id}/join`);
+    // sem cargo: nada a moderar
+    const before = await get(v.token, `/v1/communities/${c.id}/moderation/me`);
+    expect(before.json().data).toEqual({ role: null, hide: false, mute_max_minutes: null });
+    const pb = (await post(b.token, `/v1/communities/${c.id}/posts`, { body: 'Post de B' })).json().data;
+    const denied = await post(v.token, `/v1/posts/${pb.id}/hide`);
+    expect(denied.statusCode).toBe(409);
+    expect(denied.json().errors[0].path).toBe('refusal');
+    expect(denied.json().errors[0].message).toBe('not_moderator');
+    await promoteVolunteer(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      profileId: v.profileId,
+      actor: 'panel:1',
+    });
+    expect((await get(v.token, `/v1/communities/${c.id}/moderation/me`)).json().data).toEqual({
+      role: 'volunteer',
+      hide: true,
+      mute_max_minutes: 60,
+    });
+    // esconder o post de B: some do Feed de A e fica na auditoria
+    expect((await post(v.token, `/v1/posts/${pb.id}/hide`)).statusCode).toBe(200);
+    const feedA = (await get(a.token, `/v1/communities/${c.id}/posts`)).json().data.posts;
+    expect(feedA.map((x: { id: string }) => x.id)).not.toContain(pb.id);
+    // comentário de A num post de V
+    const pv = (await post(v.token, `/v1/communities/${c.id}/posts`, { body: 'Post do Voluntário' })).json()
+      .data;
+    const ca = (await post(a.token, `/v1/posts/${pv.id}/comments`, { body: 'Comentário de A' })).json().data;
+    expect((await post(v.token, `/v1/comments/${ca.id}/hide`)).statusCode).toBe(200);
+    const comments = (await get(b.token, `/v1/posts/${pv.id}/comments`)).json().data;
+    expect(comments.map((x: { id: string }) => x.id)).not.toContain(ca.id);
+    const audits = await db.execute<{ action: string; actor: string; subject_profile_id: string }>(
+      sql`select action, actor, subject_profile_id from engage.moderation_audit where tenant_id = ${t.id} and action = 'hide'`,
+    );
+    expect(audits.map((x) => x.subject_profile_id).sort()).toEqual([a.profileId, b.profileId].sort());
+    expect(audits.every((x) => x.actor === `fan:${v.profileId}`)).toBe(true);
+    // post da equipe fica com o console
+    const staff = await insertPost(db, {
+      tenantId: t.id,
+      communityId: c.id,
+      author: 'staff',
+      profileId: null,
+      staffBy: 'panel:1',
+      body: 'Aviso da equipe',
+      attachment: null,
+      visibility: 'public',
+      flags: [],
+      purgeAt: new Date(Date.now() + 86_400_000),
+    });
+    expect((await post(v.token, `/v1/posts/${staff.id}/hide`)).json().errors[0].message).toBe('staff_target');
+    // silêncio: 2 h passa do teto; 60 min vale e barra o texto de B nesta Comunidade
+    expect(
+      (await post(v.token, `/v1/communities/${c.id}/members/${b.profileId}/mute`, { minutes: 120 }))
+        .statusCode,
+    ).toBe(400);
+    const muted = await post(v.token, `/v1/communities/${c.id}/members/${b.profileId}/mute`, { minutes: 60 });
+    expect(muted.statusCode).toBe(201);
+    await new Promise((r) => setTimeout(r, 10_100)); // intervalo entre envios do mesmo torcedor
+    const blocked = await post(b.token, `/v1/communities/${c.id}/posts`, { body: 'B tenta de novo' });
+    expect(blocked.json().errors[0].message).toBe('sanctioned');
+    const [s] = await db.execute<{ scope: string; scope_id: string; decided_by: string; minutes: number }>(
+      sql`select scope, scope_id, decided_by, extract(epoch from ends_at - starts_at)::int / 60 as minutes
+          from engage.moderation_sanction where tenant_id = ${t.id} and profile_id = ${b.profileId}`,
+    );
+    expect(s).toMatchObject({
+      scope: 'place',
+      scope_id: c.id,
+      decided_by: `fan:${v.profileId}`,
+      minutes: 60,
+    });
+    // não silencia a si mesmo nem quem tem cargo
+    expect(
+      (await post(v.token, `/v1/communities/${c.id}/members/${v.profileId}/mute`, { minutes: 5 })).json()
+        .errors[0].message,
+    ).toBe('staff_target');
+    // outra Comunidade, fora do escopo: nada
+    await db.execute(
+      sql`update api.tenant_member set scope = ${JSON.stringify({ communities: [randomUUID()] })}::jsonb
+          where tenant_id = ${t.id} and profile_id = ${v.profileId}`,
+    );
+    expect((await get(v.token, `/v1/communities/${c.id}/moderation/me`)).json().data).toMatchObject({
+      hide: false,
+      mute_max_minutes: null,
+    });
+    expect((await post(v.token, `/v1/posts/${pv.id}/hide`)).json().errors[0].message).toBe('not_moderator');
+  });
+
   it('bloqueio vale nos dois sentidos: Feed, comentários, contadores e acesso pelo id', async () => {
     const { t, c, adult: a } = await member('feed-block');
     const b = await fan(t.key);
@@ -863,6 +1001,52 @@ describe('Feed da Comunidade (#946)', () => {
     expect(row?.visibility).toBe('hidden');
   });
 
+  it('denúncia de post e comentário: só o membro denuncia, e autor e Comunidade vêm do conteúdo (#1817)', async () => {
+    const { t, c, adult } = await member('feed-report-target');
+    const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Post' })).json().data;
+    const commenter = await fan(t.key);
+    await post(commenter.token, `/v1/communities/${c.id}/join`);
+    const cm = (await post(commenter.token, `/v1/posts/${p.id}/comments`, { body: 'Comentário' })).json()
+      .data;
+    const outsider = await fan(t.key);
+    const reporter = await fan(t.key);
+    await post(reporter.token, `/v1/communities/${c.id}/join`);
+    const report = (token: string, targetType: 'post' | 'comment', targetId: string) =>
+      post(token, '/v1/moderation/reports', {
+        targetType,
+        targetId,
+        // autor e Comunidade informados não valem
+        targetProfileId: outsider.profileId,
+        module: 'communities',
+        community: randomUUID(),
+        reason: 'spam',
+      });
+    // quem não é membro não vê o Feed: 404
+    expect((await report(outsider.token, 'post', p.id)).statusCode).toBe(404);
+    expect((await report(outsider.token, 'comment', cm.id)).statusCode).toBe(404);
+    // o autor não denuncia o próprio comentário
+    expect((await report(commenter.token, 'comment', cm.id)).statusCode).toBe(409);
+    const rp = await report(reporter.token, 'post', p.id);
+    const rc = await report(reporter.token, 'comment', cm.id);
+    expect([rp.statusCode, rc.statusCode]).toEqual([201, 201]);
+    const cases = await db.execute<{ target_type: string; target_profile_id: string; community: string }>(
+      sql`select target_type, target_profile_id, community from engage.moderation_case
+           where tenant_id = ${t.id} order by target_type`,
+    );
+    expect(cases.map((x) => ({ ...x }))).toEqual([
+      { target_type: 'comment', target_profile_id: commenter.profileId, community: c.id },
+      { target_type: 'post', target_profile_id: adult.profileId, community: c.id },
+    ]);
+    // post que não existe: 404
+    expect((await report(reporter.token, 'post', randomUUID())).statusCode).toBe(404);
+    // comentário público num post em silêncio invisível: quem denuncia nunca viu o post, então 404
+    await db.execute(sql`update community.post set visibility = 'shadow' where id = ${p.id}`);
+    const [cm2] = await db.execute<{ id: string }>(sql`
+      insert into community.comment (tenant_id, post_id, profile_id, body, purge_at)
+      values (${t.id}, ${p.id}, ${commenter.profileId}, 'Outro', now() + interval '30 days') returning id`);
+    expect((await report(reporter.token, 'comment', cm2!.id)).statusCode).toBe(404);
+  });
+
   it('comentário sob guarda segura o post pai no expurgo (on delete cascade)', async () => {
     const { t, c, adult } = await member('feed-hold-comment');
     const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Post pai' })).json().data;
@@ -907,6 +1091,73 @@ describe('Feed da Comunidade (#946)', () => {
       }),
     ).toBe(true);
     expect((await get(adult.token, `/v1/communities/${c.id}/posts`)).json().data.posts).toEqual([]);
+  });
+
+  it('Cosmos (#1665): a denúncia leva o texto do autor ao motor e o que ela esconde sai do ar, sem desfazer a equipe', async () => {
+    const { t, c, adult } = await member('feed-cosmos');
+    const p = (await post(adult.token, `/v1/communities/${c.id}/posts`, { body: 'Texto do autor' })).json()
+      .data;
+    // outro membro comenta (o intervalo entre textos vale por autor)
+    const other = await fan(t.key);
+    expect((await post(other.token, `/v1/communities/${c.id}/join`)).statusCode).toBe(200);
+    const k = (await post(other.token, `/v1/posts/${p.id}/comments`, { body: 'Comentário do autor' })).json()
+      .data;
+    const submitted: ModerationItem[] = [];
+    const cosmos = new CommunityCosmos(db, {
+      batcher: { submit: (i) => void submitted.push(i), drain: async () => {} },
+      clocksFor: (tenantId, country, at) => clocksFor(db, tenantId, country, at),
+    });
+    // sem a função ligada no cliente, nada vai
+    expect(await cosmos.submitReport({ tenantId: t.id, kind: 'comment', contentId: k.id })).toBe(false);
+    const ceiling = await readModerationCeiling(db);
+    await saveModerationConfig(db, {
+      tenantId: t.id,
+      scope: { kind: 'tenant', id: '' },
+      config: {
+        ...DEFAULT_MODERATION_CONFIG,
+        features: { ...DEFAULT_MODERATION_CONFIG.features, communities: true },
+      },
+      ceiling,
+      expectedVersion: 0,
+      userId: 'teste',
+    });
+    const on = new CommunityCosmos(db, {
+      batcher: { submit: (i) => void submitted.push(i), drain: async () => {} },
+      clocksFor: (tenantId, country, at) => clocksFor(db, tenantId, country, at),
+    });
+    expect(await on.submitReport({ tenantId: t.id, kind: 'comment', contentId: k.id })).toBe(true);
+    expect(submitted[0]).toMatchObject({
+      module: 'communities',
+      targetType: 'comment',
+      community: c.id,
+      text: 'Comentário do autor',
+      targetProfileId: other.profileId,
+    });
+    const hide = (kind: 'post' | 'comment', id: string): ModerationOutcome => ({
+      item: { module: 'communities', targetType: kind, tenantId: t.id, targetId: id } as ModerationItem,
+      by: 'cosmos',
+      verdict: null,
+      plan: {
+        allow: false,
+        queue: false,
+        actions: [{ action: 'hide', step: 'auto' }],
+        level: 2,
+        threshold: 2,
+      },
+    });
+    await cosmos.applyDecision(hide('comment', k.id));
+    expect((await get(adult.token, `/v1/posts/${p.id}/comments`)).json().data).toEqual([]);
+    // a equipe devolveu o post ao ar: uma decisão atrasada da Cosmos não esconde de novo
+    await setContentVisibility(db, {
+      tenantId: t.id,
+      kind: 'post',
+      id: p.id,
+      visibility: 'public',
+      actor: 'staff:1',
+    });
+    await cosmos.applyDecision(hide('post', p.id));
+    const feed = (await get(adult.token, `/v1/communities/${c.id}/posts`)).json().data.posts;
+    expect(feed.map((x: { id: string }) => x.id)).toEqual([p.id]);
   });
 });
 
@@ -1036,6 +1287,164 @@ describe('Enquetes (#947)', () => {
       options: ['bet365', 'Outra'],
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('Trivia (#960)', () => {
+  const secret = (key: string, method: 'POST' | 'PATCH' | 'GET', url: string, payload?: object) =>
+    app.inject({ method, url, headers: { 'x-galaxie-key': key }, ...(payload ? { payload } : {}) });
+
+  async function setup(slug: string, modules = ['core_data', 'communities']) {
+    const t = await tenantKey(slug, modules);
+    const lg = await league(`liga-${slug}`, ['Time X', 'Time Y']);
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const [c] = await listCommunities(db, t.id);
+    return { t, c: c! };
+  }
+
+  it('membro responde uma vez; a certa só aparece depois da resposta; não membro não joga', async () => {
+    const { t, c } = await setup('trivia-a');
+    const created = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Quem foi o artilheiro do último campeonato?',
+      options: ['Fulano', 'Beltrano', 'Ciclano'],
+      correct_index: 1,
+      explanation: 'Beltrano fez 21 gols.',
+    });
+    expect(created.statusCode).toBe(201);
+    const q = created.json().data;
+    expect(q).toMatchObject({ scope: 'community', status: 'published', open: true, correct_index: 1 });
+
+    const member = await fan(t.key);
+    await post(member.token, `/v1/communities/${c.id}/join`);
+    const listed = await get(member.token, `/v1/communities/${c.id}/trivia`);
+    expect(listed.json().data).toHaveLength(1);
+    expect(listed.json().data[0]).toMatchObject({ id: q.id, correct_index: null, explanation: null });
+
+    const wrong = await post(member.token, `/v1/trivia/${q.id}/answers`, { option_index: 0 });
+    expect(wrong.statusCode).toBe(201);
+    expect(wrong.json().data).toMatchObject({
+      correct: false,
+      correct_index: 1,
+      explanation: 'Beltrano fez 21 gols.',
+    });
+    expect(wrong.json().data.question).toMatchObject({
+      my_option_index: 0,
+      total_answers: 1,
+      correct_answers: 0,
+    });
+    const again = await post(member.token, `/v1/trivia/${q.id}/answers`, { option_index: 1 });
+    expect(again.json().errors[0].message).toBe('already_answered');
+    const bad = await post((await fan(t.key)).token, `/v1/trivia/${q.id}/answers`, { option_index: 3 });
+    expect(bad.json().errors[0].message).toBe('not_member');
+
+    const teen = await fan(t.key, '13_17');
+    const join = await post(teen.token, `/v1/communities/${c.id}/join`);
+    if (join.statusCode === 200) {
+      const right = await post(teen.token, `/v1/trivia/${q.id}/answers`, { option_index: 1 });
+      expect(right.json().data.correct).toBe(true);
+      const out = await post(teen.token, `/v1/trivia/${q.id}/answers`, { option_index: 9 });
+      expect(out.statusCode).toBe(400);
+    }
+  });
+
+  it('rascunho não aparece até aprovar; fechada não aceita resposta e mostra a certa para todos', async () => {
+    const { t, c } = await setup('trivia-b');
+    const draft = (
+      await secret(t.key, 'POST', '/v1/trivia', {
+        community_id: c.id,
+        question: 'Em que ano o clube foi fundado?',
+        options: ['1900', '1910'],
+        correct_index: 0,
+        draft: true,
+      })
+    ).json().data;
+    expect(draft.status).toBe('draft');
+    const member = await fan(t.key);
+    await post(member.token, `/v1/communities/${c.id}/join`);
+    expect((await get(member.token, `/v1/communities/${c.id}/trivia`)).json().data).toHaveLength(0);
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).statusCode).toBe(404);
+    const bank = await secret(t.key, 'GET', `/v1/trivia?community_id=${c.id}`);
+    expect(bank.json().data[0]).toMatchObject({ id: draft.id, status: 'draft', correct_index: 0 });
+
+    expect(
+      (await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { published: true })).json().data.status,
+    ).toBe('published');
+    expect((await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { published: true })).statusCode).toBe(
+      409,
+    );
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).json().data.correct_index).toBeNull();
+    const closed = await secret(t.key, 'PATCH', `/v1/trivia/${draft.id}`, { closed: true });
+    expect(closed.json().data).toMatchObject({ status: 'closed', open: false });
+    const late = await post(member.token, `/v1/trivia/${draft.id}/answers`, { option_index: 0 });
+    expect(late.json().errors[0].message).toBe('closed');
+    expect((await get(member.token, `/v1/trivia/${draft.id}`)).json().data.correct_index).toBe(0);
+
+    // rascunho descartado nunca vai ao ar
+    const dropped = (
+      await secret(t.key, 'POST', '/v1/trivia', {
+        community_id: c.id,
+        question: 'Pergunta descartada?',
+        options: ['Sim', 'Não'],
+        correct_index: 0,
+        draft: true,
+      })
+    ).json().data;
+    await secret(t.key, 'PATCH', `/v1/trivia/${dropped.id}`, { closed: true });
+    expect((await get(member.token, `/v1/trivia/${dropped.id}`)).statusCode).toBe(404);
+  });
+
+  it('relâmpago da Sala do Jogo exige o Chat ao vivo; texto com aposta e certa fora das opções são recusados', async () => {
+    const { t, c } = await setup('trivia-room', ['core_data', 'communities', 'live_chat']);
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select id from core.event order by created_at desc limit 1`,
+    );
+    const room = await secret(t.key, 'POST', '/v1/trivia', {
+      fixture_id: ev!.id,
+      question: 'Quantos títulos o Time X tem?',
+      options: ['3', '5'],
+      correct_index: 1,
+    });
+    expect(room.statusCode).toBe(201);
+    expect(room.json().data).toMatchObject({ scope: 'room', community_id: null, fixture_id: ev!.id });
+    expect(room.json().data.closes_at).not.toBeNull();
+    const someone = await fan(t.key);
+    const listed = await get(someone.token, `/v1/chat/rooms/${ev!.id}/trivia`);
+    expect(listed.json().data.map((x: { id: string }) => x.id)).toEqual([room.json().data.id]);
+    expect(
+      (await post(someone.token, `/v1/trivia/${room.json().data.id}/answers`, { option_index: 1 })).json()
+        .data.correct,
+    ).toBe(true);
+
+    const bet = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Qual a melhor bet para apostar no jogo?',
+      options: ['bet365', 'Outra'],
+      correct_index: 0,
+    });
+    expect(bet.statusCode).toBe(400);
+    const outOfRange = await secret(t.key, 'POST', '/v1/trivia', {
+      community_id: c.id,
+      question: 'Pergunta?',
+      options: ['A', 'B'],
+      correct_index: 2,
+    });
+    expect(outOfRange.statusCode).toBe(400);
+
+    const noChat = await setup('trivia-nochat');
+    const refused = await secret(noChat.t.key, 'POST', '/v1/trivia', {
+      fixture_id: ev!.id,
+      question: 'Quem marca?',
+      options: ['A', 'B'],
+      correct_index: 0,
+    });
+    expect(refused.statusCode).toBe(403);
   });
 });
 
@@ -1290,6 +1699,10 @@ describe('Enquetes automáticas do jogo (#947)', () => {
 
   it('"quem marca primeiro?" na Comunidade e na Sala do Jogo, fecha no início, sem repetir', async () => {
     const { t, c, eventId, startsAt } = await setup('autopoll-a');
+    // a enquete automática da Sala avisa o canal do stream da sala (#984)
+    const notices: string[] = [];
+    const listenPg = postgres(testUrl, { max: 1, onnotice: () => {} });
+    await listenPg.listen(ROOM_POLL_CHANNEL, (payload) => notices.push(payload));
     const feed = new CommunityAutoPosts(db, { now: () => startsAt - 3 * 3_600_000 });
     await feed.reconcile(eventId);
     // a varredura de novo não cria outra
@@ -1317,6 +1730,11 @@ describe('Enquetes automáticas do jogo (#947)', () => {
     });
     expect(room.json().data).toHaveLength(1);
     expect(room.json().data[0]).toMatchObject({ scope: 'room', auto_kind: 'first_scorer' });
+    const roomPollId = room.json().data[0].id as string;
+    await expect.poll(() => notices).toContain(`${t.id}:${roomPollId}`);
+    // a varredura repetida não cria outra enquete, então não avisa de novo
+    expect(notices.filter((n) => n.endsWith(roomPollId))).toHaveLength(1);
+    await listenPg.end();
   });
 
   it('o cliente desliga na Comunidade e nas salas; o jogo encerrado sem escalação não ganha craque', async () => {

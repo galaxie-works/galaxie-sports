@@ -96,10 +96,17 @@ export interface KnockoutContext {
   decidesTitle: boolean;
 }
 
+/** Campanha do time na tabela (vitórias, empates e derrotas), quando o fornecedor ou o recálculo a gravou. */
+export interface LeagueRecord {
+  won: number;
+  drawn: number;
+  lost: number;
+}
+
 export interface LeagueContext {
   group: string;
-  /** Linhas dos dois times (posição, pontos, jogos). */
-  rows: { teamId: string; rank: number; points: number; played: number }[];
+  /** Linhas dos dois times (posição, pontos, jogos e, quando houver, a campanha). */
+  rows: { teamId: string; rank: number; points: number; played: number; record?: LeagueRecord }[];
   teams: number;
   /** Jogos restantes do mandante e do visitante pelo regulamento. */
   remaining: { home: number | null; away: number | null };
@@ -402,6 +409,15 @@ function isFinishedWithScore(core: StakesEventRef): boolean {
  * Contexto de pontos corridos de uma partida entre tabelas paralelas: cada time com a posição, os jogos e a
  * régua de distância (saliência) da própria tabela.
  */
+/** Campanha da linha, se as três colunas estão gravadas (NFL e MLB: o texto fala em campanha, não em pontos). */
+function recordOf(r: { won?: number | null; drawn?: number | null; lost?: number | null }): {
+  record?: LeagueRecord;
+} {
+  return typeof r.won === 'number' && typeof r.drawn === 'number' && typeof r.lost === 'number'
+    ? { record: { won: r.won, drawn: r.drawn, lost: r.lost } }
+    : {};
+}
+
 function crossTableContext(
   sides: { home: LeagueSideTable<StandingRow>; away: LeagueSideTable<StandingRow> },
   core: StakesEventRef,
@@ -412,7 +428,7 @@ function crossTableContext(
     const row = table.find((r) => r.participantId === id)!;
     const league = rules.league!;
     return {
-      row: { teamId: id, rank: row.rank, points: row.points, played: row.played },
+      row: { teamId: id, rank: row.rank, points: row.points, played: row.played, ...recordOf(row) },
       remaining: league.matchesPerTeam === null ? null : league.matchesPerTeam - row.played,
       standing: fanTagStanding(input, league, id),
       salience: salienceStanding(input, league, id, rules.standings.points),
@@ -496,6 +512,7 @@ async function leagueContext(
       rank: r.rank,
       points: r.points,
       played: r.played,
+      ...recordOf(r),
     })),
     teams: table.length,
     remaining: { home: remaining(homeRow.played), away: remaining(awayRow.played) },
@@ -515,6 +532,7 @@ async function leagueContext(
     homeId: core.home.id,
     awayId: core.away.id,
     ...(choice.divisions ? { divisions: choice.divisions } : {}),
+    ...(choice.tiesUnresolved ? { tiesUnresolved: true } : {}),
   };
   try {
     return {
@@ -654,7 +672,14 @@ async function baseEventStakes(
     };
   const kind = core.stage?.kind ?? null;
   try {
-    if (kind && KNOCKOUT_STAGE_KINDS.has(kind)) return await knockoutContext(db, core, rules);
+    if (kind && KNOCKOUT_STAGE_KINDS.has(kind)) {
+      // sem mata-mata no regulamento (séries melhor-de-N da NBA, NHL, Top 14…), o padrão do futebol (ida e volta,
+      // prorrogação, pênaltis) daria stakes falsos (#1786). No futebol o padrão vale (repescagem de rebaixamento
+      // da Bundesliga e da Ligue 1, cujas ligas não descrevem o mata-mata)
+      if (!rules.knockout && core.sport !== 'football')
+        return { stakes: [], rules, reason: `regulamento sem mata-mata (fase ${kind})` };
+      return await knockoutContext(db, core, rules);
+    }
     if (rules.league && (kind === null || LEAGUE_STAGE_KINDS.has(kind)))
       return await leagueContext(db, core, rules, options);
   } catch (err) {

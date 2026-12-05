@@ -11,7 +11,7 @@ import { Event, isCalendarDate } from './events.js';
  */
 
 export const ChannelGuideParams = z.object({
-  id: z.uuid().meta({ description: 'Id do widget "Grade nos canais" salvo no Builder.' }),
+  id: z.uuid().meta({ description: 'ID of the "Channel guide" widget saved in the Builder.' }),
 });
 
 export const ChannelGuideQuery = LocaleQuery.extend({
@@ -20,14 +20,14 @@ export const ChannelGuideQuery = LocaleQuery.extend({
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
     .refine(isCalendarDate, 'data inexistente')
     .optional()
-    .meta({ description: 'Dia civil no fuso `tz`. Padrão: hoje.', example: '2026-11-08' }),
+    .meta({ description: 'Calendar day in the `tz` time zone. Default: today.', example: '2026-11-08' }),
   sport: z
     .string()
     .max(400)
     .regex(/^[a-z0-9-]+(,[a-z0-9-]+)*$/, 'esportes separados por vírgula')
     .optional()
     .meta({
-      description: 'Só estes esportes (separados por vírgula). Padrão: o esporte salvo no widget, ou todos.',
+      description: 'Only these sports (comma-separated). Default: the sport saved in the widget, or all.',
       example: 'football,basketball',
     }),
 });
@@ -38,22 +38,24 @@ export const ChannelGuideEntry = z
     event: Event,
     channels: z
       .array(z.string())
-      .meta({ description: 'Canais da lista do cliente que passam o jogo (nomes como na lista).' }),
+      .meta({ description: 'Channels from your channel list that carry the match (names as in the list).' }),
   })
   .meta({ id: 'ChannelGuideEntry' });
 
 export const ChannelGuide = z
   .object({
     widget_id: z.uuid(),
-    date: z.string().meta({ description: 'Dia civil da grade (AAAA-MM-DD) no fuso `tz`.' }),
-    country: z.string().meta({ description: 'País do widget (ISO 3166-1 alpha-2).', example: 'BR' }),
+    date: z.string().meta({ description: 'Calendar day of the guide (YYYY-MM-DD) in the `tz` time zone.' }),
+    country: z.string().meta({ description: 'Widget country (ISO 3166-1 alpha-2).', example: 'BR' }),
     status: z.enum(['ok', 'no_channel_list']).meta({
-      description: '`no_channel_list` = o tenant ainda não confirmou a lista de canais (grade vazia).',
+      description: '`no_channel_list` = you have not confirmed your channel list yet (empty guide).',
     }),
     channels: z.array(z.string()).meta({
-      description: 'Canais com algum jogo no dia, em ordem alfabética (só estes; nunca a lista toda).',
+      description:
+        'Channels with at least one match that day, in alphabetical order (only these; never the full ' +
+        'list).',
     }),
-    entries: z.array(ChannelGuideEntry).meta({ description: 'Jogos do dia, pelo horário de início.' }),
+    entries: z.array(ChannelGuideEntry).meta({ description: 'Matches of the day, by start time.' }),
   })
   .meta({ id: 'ChannelGuide' });
 export type ChannelGuide = z.infer<typeof ChannelGuide>;

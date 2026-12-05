@@ -6,19 +6,21 @@ import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { WEBHOOK_TOPICS, type WebhookTopicDef } from './webhook-topics.js';
 
 const HEADERS =
-  'Headers: `x-galaxie-event` (o tópico), `x-galaxie-delivery` (id da entrega, igual nas retentativas), ' +
-  '`x-galaxie-attempt` e `x-galaxie-signature` (`t=<unix>,v1=<HMAC-SHA256 de "<t>.<corpo>">`, docs/05 §5.2). ' +
-  'Responda 2xx em até 10 s; fora disso a entrega é refeita com espera exponencial e vai para a fila de falhas ' +
-  'depois de 10 tentativas.';
+  'Headers: `x-galaxie-event` (the topic), `x-galaxie-delivery` (delivery ID, the same across retries), ' +
+  '`x-galaxie-attempt` and `x-galaxie-signature` (`t=<unix>,v1=<HMAC-SHA256 of "<t>.<body>">`). Respond ' +
+  'with 2xx within 10 s; otherwise the delivery is retried with exponential backoff and moves to the ' +
+  'failure queue after 10 attempts.';
 
 function describe(def: WebhookTopicDef): string {
   const modules = def.modules.map((m) => `\`${m}\``).join(', ');
   const gate =
     def.modules.length > 1
-      ? `Disponível com qualquer um destes módulos ligados: ${modules}.`
-      : `Disponível com o módulo ${modules} ligado.`;
+      ? `Available with any of these modules enabled: ${modules}.`
+      : `Available with the ${modules} module enabled.`;
   const soon =
-    def.status === 'planned' ? ' **Em breve:** documentado, ainda não é emitido nem pode ser assinado.' : '';
+    def.status === 'planned'
+      ? ' **Coming soon:** documented, not emitted yet and cannot be subscribed to.'
+      : '';
   return `${def.description} ${gate}${soon}\n\n${HEADERS}`;
 }
 
@@ -29,12 +31,12 @@ export function webhookPaths(): ZodOpenApiPathsObject {
       {
         post: {
           operationId: `webhook_${def.topic.replace(/\./g, '_')}`,
-          summary: def.label.pt,
+          summary: def.label.en,
           description: describe(def),
-          tags: ['Tempo real'],
+          tags: ['Real time'],
           security: [],
           requestBody: { required: true, content: { 'application/json': { schema: def.payload } } },
-          responses: { '200': { description: 'Recebido (qualquer 2xx serve).' } },
+          responses: { '200': { description: 'Received (any 2xx works).' } },
         },
       },
     ]),

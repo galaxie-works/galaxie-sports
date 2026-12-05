@@ -1,7 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { journalProblems, type Journal, type JournalEntry } from './journal.js';
+import {
+  journalProblems,
+  snapshotProblems,
+  type Journal,
+  type JournalEntry,
+  type SnapshotRef,
+} from './journal.js';
 import { migrationsFolder } from './migrate.js';
 
 const entry = (idx: number, when: number, name = `m${idx}`): JournalEntry => ({
@@ -55,5 +61,48 @@ describe('journal de migrations', () => {
     const real = JSON.parse(readFileSync(join(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as Journal;
     expect(real.entries.length).toBeGreaterThan(0);
     expect(journalProblems(real)).toEqual([]);
+  });
+});
+
+describe('snapshots das migrations', () => {
+  const chain = (n: number): Map<string, SnapshotRef> =>
+    new Map(
+      Array.from({ length: n }, (_, i) => [
+        String(i).padStart(4, '0'),
+        { id: `s${i}`, prevId: i ? `s${i - 1}` : '00000000-0000-0000-0000-000000000000' },
+      ]),
+    );
+  const head = journal(entry(0, 100), entry(1, 200), entry(2, 300));
+
+  it('aceita um snapshot por migration, encadeados', () => {
+    const snaps = chain(3);
+    expect(snapshotProblems(head, (p) => snaps.get(p))).toEqual([]);
+  });
+
+  it('acusa o snapshot que sumiu', () => {
+    const snaps = chain(3);
+    snaps.delete('0001');
+    expect(snapshotProblems(head, (p) => snaps.get(p))).toEqual([
+      expect.stringMatching(/^0001_m1: falta meta\/0001_snapshot\.json/),
+    ]);
+  });
+
+  it('acusa o snapshot antigo sobrescrito pelo generate da renumeração', () => {
+    // o generate gravou meta/0001_snapshot.json por cima do antigo, apontando para o último (0002)
+    const snaps = chain(3);
+    snaps.set('0001', { id: 'novo', prevId: 's2' });
+    expect(snapshotProblems(head, (p) => snaps.get(p))).toEqual([
+      expect.stringMatching(/^0001_m1: .*aponta para s2, mas o snapshot de 0000_m0 é s0/),
+      expect.stringMatching(/^0002_m2: .*aponta para s1, mas o snapshot de 0001_m1 é novo/),
+    ]);
+  });
+
+  it('os snapshots versionados estão inteiros e encadeados', () => {
+    const real = JSON.parse(readFileSync(join(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as Journal;
+    const read = (prefix: string): SnapshotRef | undefined => {
+      const path = join(migrationsFolder, 'meta', `${prefix}_snapshot.json`);
+      return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as SnapshotRef) : undefined;
+    };
+    expect(snapshotProblems(real, read)).toEqual([]);
   });
 });

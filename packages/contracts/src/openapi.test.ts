@@ -20,7 +20,7 @@ describe('OpenAPI', () => {
     // validar o documento inteiro leva mais de 5 s no runner lento do CI
   }, 60_000);
 
-  it('publica as rotas do catálogo, o espelho e os componentes principais', () => {
+  it('publica as rotas do catálogo e os componentes principais', () => {
     const doc = buildOpenApiDocument();
     expect(Object.keys(doc.paths ?? {})).toEqual(
       expect.arrayContaining([
@@ -54,7 +54,6 @@ describe('OpenAPI', () => {
         '/v1/people/{id}',
         '/v1/people/{id}/overview',
         '/v1/sports/formula-1/legends',
-        '/mirror/{sport}/{endpoint}',
         '/v1/events/{id}/where-to-watch',
         '/v1/widgets/{id}/channel-guide',
         '/v1/platforms',
@@ -144,6 +143,93 @@ describe('OpenAPI', () => {
   });
 });
 
+describe('OpenAPI — textos em inglês, sem bastidores', () => {
+  // Valores de exemplo e de enum são dados (podem estar em português); só os textos para o leitor contam.
+  const DATA_KEYS = new Set(['example', 'examples', 'default', 'enum', 'const']);
+  const TEXT_KEYS = new Set(['summary', 'description', 'title']);
+  // Bastidores que não vão para o cliente: documentos internos e o fornecedor de origem.
+  const INTERNAL = [
+    /docs\//,
+    /config\//,
+    /api-sports/,
+    /#\d{2,}(?!\d)(?! \d+%)/, // número de issue (cor CSS como `#000 0%` não conta)
+    /\bcore\.[a-z_]+/,
+    /\b[\w-]+\.(ts|tsx|mjs|sql|yaml|yml)\b/,
+    // Variáveis de ambiente (os códigos de erro em maiúsculas são públicos e ficam).
+    /\b[A-Z]+_MIN_REVIEW_STATUS\b|_API_KEY\b|_SECRET\b|_KEK\b/,
+  ];
+  // Marcas do português. " do " fica de fora porque também é inglês ("do not").
+  const PORTUGUESE =
+    /[ãõçêô]|(?<![\p{L}])(é|não|com|para|uma|quando|pelo|pela|pelos|pelas|também|você|está|até|só|já|dos|das|da|nos|nas|ao|que|sem|em|ou|jogo|jogos|lances|torcedor)(?![\p{L}])/iu;
+  // Nomes próprios e trechos citados podem ficar no original: URL, código, aspas e as divisões do Brasil.
+  const quoted = (text: string) =>
+    text
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/`[^`]*`/g, '')
+      .replace(/"[^"]*"/g, '')
+      .replace(/\bS[ée]rie [A-D]\b|\bCopa do (Brasil|Nordeste)\b/g, '');
+
+  function texts(node: unknown, path: string, out: [string, string][]): [string, string][] {
+    if (Array.isArray(node)) node.forEach((item, i) => texts(item, `${path}[${i}]`, out));
+    else if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        if (DATA_KEYS.has(key)) continue;
+        const at = `${path}.${key}`;
+        if (typeof value === 'string' && TEXT_KEYS.has(key)) out.push([at, value]);
+        else if (key === 'tags' && Array.isArray(value)) {
+          value.forEach((tag: unknown, i) => {
+            if (typeof tag === 'string') out.push([`${at}[${i}]`, tag]);
+            else if (tag && typeof tag === 'object') {
+              const { name, description } = tag as { name?: string; description?: string };
+              if (name) out.push([`${at}[${i}].name`, name]);
+              if (description) out.push([`${at}[${i}].description`, description]);
+            }
+          });
+        } else texts(value, at, out);
+      }
+    }
+    return out;
+  }
+
+  const all = texts(buildOpenApiDocument(), '$', []);
+
+  it('encontra os textos do documento', () => {
+    expect(all.length).toBeGreaterThan(1000);
+  });
+
+  it('nenhum summary, description, title ou tag em português', () => {
+    expect(all.filter(([, text]) => PORTUGUESE.test(quoted(text)))).toEqual([]);
+  });
+
+  it('nenhum texto cita documento interno ou o fornecedor de origem', () => {
+    expect(all.filter(([, text]) => INTERNAL.some((re) => re.test(text)))).toEqual([]);
+  });
+
+  it('a heurística pega português e deixa passar inglês e nomes próprios', () => {
+    expect(PORTUGUESE.test(quoted('Não modificado (If-None-Match)'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Jogos do time com o escudo'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Time do coração para a busca'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Sala só leitura'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Válido até o fim'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Lances novos na timeline do evento'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('O escudo é usado na lista'))).toBe(true);
+    expect(PORTUGUESE.test(quoted('Do not store it: request a new one when it expires.'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('Level: `national` (Série A to D, Copa do Brasil).'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('Finds Palmeiras through the nickname "Verdão".'))).toBe(false);
+    expect(PORTUGUESE.test(quoted('See https://github.com/f1db/f1db.'))).toBe(false);
+  });
+
+  it('a lista de bastidores pega issue, arquivo, tabela e documento interno', () => {
+    const hit = (text: string) => INTERNAL.some((re) => re.test(text));
+    expect(hit('Reactions (#967) once per second')).toBe(true);
+    expect(hit('See docs/runbooks/chaves.md')).toBe(true);
+    expect(hit('Defined in where-to-watch.ts')).toBe(true);
+    expect(hit('Read from core.provider_map')).toBe(true);
+    expect(hit('Ready-to-use CSS: `linear-gradient(9deg, #000 0%, <primary> 100%)`.')).toBe(false);
+    expect(hit('Missing or invalid key (INVALID_KEY)')).toBe(false);
+  });
+});
+
 describe('OpenAPI — chave publicável', () => {
   it('é alternativa à secreta nas leituras de /v1; conta, SSE, escrita e espelho só com a secreta', () => {
     const doc = buildOpenApiDocument();
@@ -156,7 +242,8 @@ describe('OpenAPI — chave publicável', () => {
     expect(security('/v1/events/{id}/where-to-watch')).toEqual(read);
     for (const path of ['/v1/account', '/v1/account/keys', '/v1/account/usage', '/v1/stream'])
       expect(security(path), path).toBeUndefined();
-    expect(security('/mirror/{sport}/{endpoint}')).toBeUndefined();
+    // o espelho saiu da superfície pública (#1845)
+    expect(doc.paths?.['/mirror/{sport}/{endpoint}']).toBeUndefined();
     expect(security('/v1/account/keys/rotate', 'post')).toBeUndefined();
     expect(security('/v1/channel-list', 'put')).toBeUndefined();
     expect(security('/v1/related/playback-errors', 'post')).toBeUndefined();

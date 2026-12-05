@@ -1,0 +1,58 @@
+# NFL, temporada regular (2026). Fonte dos dados: api-sports American Football (liga 1). O fornecedor só manda
+# as divisões ("AFC East", "NFC North"...), com a posição dentro de cada uma; a tabela da conferência é a soma
+# das quatro divisões (merge_groups), ordenada pelos pontos.
+# 32 times em duas conferências de 16, cada uma com quatro divisões de 4; 17 jogos por time, contando os contra
+# a outra conferência.
+# Playoffs por conferência: o 1º de cada divisão e os 3 melhores dos demais (wildcards), 7 por conferência. O
+# título sai dos playoffs, não da tabela.
+# Pontos: a ordem é por aproveitamento, com o empate valendo meia vitória. O fornecedor guarda só as vitórias,
+# então os pontos saem da campanha (points_from_record): 2 pela vitória, 1 pelo empate, 0 pela derrota, que dá a
+# mesma ordem do aproveitamento com todos no mesmo número de jogos.
+# Desempate: confronto direto, campanha na divisão, jogos em comum, campanha na conferência... (regra oficial da
+# NFL); o motor não tem esses critérios, e a tabela somada não tem a ordem do fornecedor entre divisões, então
+# times com os mesmos pontos ficam empatados sem desempate.
+# Jogo entre conferências: cada lado na sua tabela, com o adversário de fora (cross_group_matches, #1756).
+# A CONFERIR: regulamento oficial da NFL de 2026 (e se passa a 18 jogos). Revise a cada temporada.
+slug: nfl
+name: NFL
+format: league
+
+standings:
+  points: { win: 2, draw: 1, loss: 0 }
+  points_from_record: true
+  # jogo encerrado fica sem tabela de antes/depois, que o motor só remonta somando pontos
+  order: win_percentage
+  tie_breakers:
+    - drawing_of_lots
+
+league:
+  teams: 16
+  matches_per_team: 17
+  meetings_per_pair: 2
+  title: false
+  zones:
+    # 4 divisões × 1 vaga + 3 wildcards (#1757)
+    - { id: playoffs, kind: playoff, from: 1, to: 7, division: { spots: 1, wildcards: 3 } }
+
+tables:
+  - key: afc
+    kind: phase
+    name: { pt-BR: AFC, es: AFC, en: AFC }
+    groups: '^afc (east|north|south|west)$'
+    merge_groups: true
+    divisions: '^afc (east|north|south|west)$'
+    cross_group_matches: true
+  - key: nfc
+    kind: phase
+    name: { pt-BR: NFC, es: NFC, en: NFC }
+    groups: '^nfc (east|north|south|west)$'
+    merge_groups: true
+    divisions: '^nfc (east|north|south|west)$'
+    cross_group_matches: true
+
+knockout: null
+
+sources:
+  - https://operations.nfl.com/the-game/creating-the-nfl-schedule/
+  - https://www.nfl.com/standings/
+  - https://en.wikipedia.org/wiki/NFL_playoffs

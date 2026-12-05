@@ -1,20 +1,27 @@
 import { CHAT_GUIDELINES_VERSION } from '@galaxie/engage';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
+import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySanction,
+  chatGameMessage,
   chatOverflowInMonth,
+  closeChatRoomReport,
   closeDb,
   createDb,
   event,
   readChatRoomStats,
+  pendingChatRoomReports,
   runMigrations,
   saveChatRoomStats,
   sport,
+  notifyChatVisibility,
+  postRoomHighlight,
+  removeRoomHighlight,
   type Database,
 } from '@galaxie/db';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
@@ -316,7 +323,12 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect(h).toMatchObject({ peak: '3', overflow: '1' });
     expect(Number(h.first_overflow_at)).toBeGreaterThan(0);
     const stats = new RedisChatRoomStats(redis, keyPrefix);
-    await saveChatRoomStats(db, await stats.drain());
+    const read = await stats.drain();
+    await saveChatRoomStats(db, read);
+    // sem a confirmação a sala continua no conjunto (a instância caiu entre ler e gravar); confirmada, sai
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(true);
+    await stats.ack(read);
+    expect((await stats.drain()).some((r) => r.eventId === fixture)).toBe(false);
     const saved = await readChatRoomStats(db, tenantId, fixture);
     expect(saved).toMatchObject({ peakConnections: 3, overflowConnections: 1 });
     expect(saved!.firstOverflowAt).toBeInstanceOf(Date);
@@ -340,6 +352,116 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     ]);
     expect(await readChatRoomStats(db, ghost, fixture)).toBeNull();
     expect(await readChatRoomStats(db, tenantId, fixture)).toMatchObject({ peakConnections: 4 });
+
+    // relatório de fim de jogo (#987 parte 2): só contagem, o lance mais perto do minuto de mais conversa, uma vez
+    const pendingIds = async () =>
+      (await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 500)).rows.map(
+        (r) => `${r.tenantId}:${r.eventId}`,
+      );
+    expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
+    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner
+    const [last] = await db.execute<{ at: string }>(sql`
+      select max(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
+       where r.tenant_id = ${tenantId} and r.event_id = ${fixture}`);
+    const playedAt = new Date(last!.at);
+    await db.insert(chatGameMessage).values([
+      {
+        eventId: fixture,
+        sourceKey: 'incident:gol',
+        createdAt: playedAt,
+        kind: 'goal',
+        data: {
+          minute: 23,
+          extra: null,
+          detail: 'Normal Goal',
+          team: { id: 't', name: 'Casa', crest_url: null },
+          player: null,
+          score: { home: 1, away: 0 },
+        },
+      },
+      {
+        eventId: fixture,
+        sourceKey: 'incident:anulado',
+        createdAt: playedAt,
+        kind: 'goal',
+        data: {
+          minute: 24,
+          extra: null,
+          detail: 'Goal cancelled',
+          team: null,
+          player: null,
+          score: null,
+          cancelled: true,
+        },
+      },
+    ]);
+    // duas instâncias ao mesmo tempo: só uma conta e grava
+    const closed = await Promise.all([
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+      closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: { fire: 2, clap: 1 } }),
+    ]);
+    expect(closed.filter(Boolean)).toHaveLength(1);
+    const [report] = await db.execute<{
+      messages: number;
+      held_messages: number;
+      writers: number;
+      reactions: Record<string, number>;
+      moments: { messages: number; play: { kind: string; minute: number; team: string } | null }[];
+    }>(sql`select messages, held_messages, writers, reactions, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${fixture}`);
+    expect(report).toMatchObject({
+      messages: 2,
+      held_messages: 0,
+      writers: 1,
+      reactions: { fire: 2, clap: 1 },
+    });
+    const total = report!.moments.reduce((n, m) => n + m.messages, 0);
+    expect(total).toBe(2);
+    expect(report!.moments[0]!.play).toEqual({ kind: 'goal', minute: 23, extra: null, team: 'Casa' });
+    // fechado uma vez: a segunda rodada (outra instância) não reescreve, e a sala sai da lista
+    expect(await closeChatRoomReport(db, { tenantId, eventId: fixture, reactions: null })).toBe(false);
+    expect(await pendingIds()).not.toContain(`${tenantId}:${fixture}`);
+
+    // a fila anda em páginas: sala que não pode fechar não segura as mais novas; jogo adiado fica de fora
+    const extra = [randomUUID(), randomUUID(), randomUUID()];
+    await saveChatRoomStats(
+      db,
+      extra.map((eventId) => ({ ...saved!, eventId, peakAt: new Date() })),
+    );
+    const postponed = await game();
+    await saveChatRoomStats(db, [{ ...saved!, eventId: postponed, peakAt: new Date() }]);
+    await db.execute(sql`update core.event set status = 'postponed' where id = ${postponed}`);
+    const seen: string[] = [];
+    let after: Awaited<ReturnType<typeof pendingChatRoomReports>>['next'] = null;
+    for (let i = 0; i < 50; i++) {
+      const page = await pendingChatRoomReports(db, new Date(), new Date(Date.now() - 86_400_000), 2, after);
+      expect(page.rows.length).toBeLessThanOrEqual(2);
+      seen.push(...page.rows.map((r) => `${r.tenantId}:${r.eventId}`));
+      if (!page.next) break;
+      after = page.next;
+    }
+    expect(seen).toEqual(expect.arrayContaining(extra.map((e) => `${tenantId}:${e}`)));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).not.toContain(`${tenantId}:${postponed}`);
+
+    // o apagamento pelo prazo já pode ter levado mensagens: o relatório fecha sem contagem, não com número parcial
+    expect(
+      await closeChatRoomReport(db, {
+        tenantId,
+        eventId: extra[0]!,
+        reactions: null,
+        messagesComplete: false,
+      }),
+    ).toBe(true);
+    const [unknown] = await db.execute<{
+      report_at: Date | null;
+      messages: number | null;
+      writers: number | null;
+      moments: unknown;
+    }>(sql`select report_at, messages, writers, moments from chat.room_stats
+            where tenant_id = ${tenantId} and event_id = ${extra[0]!}`);
+    expect(unknown).toMatchObject({ messages: null, writers: null, moments: null });
+    expect(unknown!.report_at).not.toBeNull();
   });
 });
 
@@ -505,5 +627,180 @@ describe('Chat ao vivo: enquete na sala (#984)', () => {
     await reader.waitFor((m) => m.event === 'ready');
     expect(JSON.parse(reader.messages.find((m) => m.event === 'chat.polls')!.data).polls[0].open).toBe(true);
     await reader.waitFor(() => polls(reader).some((p) => !p.open), 5_000);
+  });
+});
+
+describe('Chat ao vivo: tirada e devolvida pela equipe no painel (#1705)', () => {
+  it('tirada sai da tela nas duas instâncias; devolvida entra uma vez só no lote, marcada', async () => {
+    const key = await tenantKey('liberada');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    await onA.waitFor((m) => m.event === 'ready');
+    await onB.waitFor((m) => m.event === 'ready');
+    expect((await send(baseA, token, fixture, 'volta já')).status).toBe(201);
+    await onB.waitFor((m) => m.event === 'chat.batch', 3_000);
+    const [row] = await db.execute<{ id: string; room_id: string }>(
+      sql`select id, room_id from chat.message where tenant_id = ${tenantId} and body = 'volta já'`,
+    );
+    // o painel (fora da API): muda e avisa na mesma transação
+    const panel = (hidden: boolean) =>
+      db.transaction(async (tx) => {
+        await tx.execute(
+          sql`update chat.message set visibility = ${hidden ? 'hidden' : 'public'} where id = ${row!.id}`,
+        );
+        await notifyChatVisibility(tx, {
+          tenantId,
+          roomId: row!.room_id,
+          fixtureId: fixture,
+          messageId: row!.id,
+          hidden,
+        });
+      });
+
+    await panel(true);
+    for (const c of [onA, onB]) {
+      const removed = await c.waitFor((m) => m.event === 'chat.removed', 3_000);
+      expect(JSON.parse(removed.data)).toEqual({ ids: [row!.id] });
+    }
+
+    await panel(false);
+    const released = (c: SseClient) =>
+      batches(c)
+        .flatMap((b) => b.messages as Array<{ id?: string; body: string; released?: boolean }>)
+        .filter((m) => m.released);
+    for (const c of [onA, onB]) await c.waitFor(() => released(c).length > 0, 4_000);
+    // as duas instâncias ouviram o aviso; só uma pôs na fila
+    await new Promise((r) => setTimeout(r, 1_500));
+    for (const c of [onA, onB]) {
+      expect(released(c)).toEqual([
+        expect.objectContaining({ id: row!.id, body: 'volta já', released: true }),
+      ]);
+      expect(c.messages.filter((m) => m.event === 'chat.removed')).toHaveLength(1);
+    }
+
+    // devolvida e tirada de novo logo em seguida (antes do lote): a devolução não sai
+    await panel(false);
+    await panel(true);
+    for (const c of [onA, onB])
+      await c.waitFor(() => c.messages.filter((m) => m.event === 'chat.removed').length === 2, 3_000);
+    await new Promise((r) => setTimeout(r, 2_000));
+    for (const c of [onA, onB]) expect(released(c)).toHaveLength(1);
+  });
+});
+
+describe('Chat ao vivo: destaques do anfitrião (#968)', () => {
+  type Highlight = { id: string; body: string; host_label: string; minute: number | null };
+  const lists = (c: SseClient) =>
+    c.messages
+      .filter((m) => m.event === 'chat.highlights')
+      .map((m) => JSON.parse(m.data) as { highlights: Highlight[]; snapshot?: true });
+
+  it('publicado e tirado do ar no painel chegam às duas instâncias, só no cliente dele, e vão no GET', async () => {
+    const key = await tenantKey('anfitriao-a');
+    const other = await tenantKey('anfitriao-b');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const onA = await stream(baseA, key, fixture);
+    const onB = await stream(baseB, key, fixture);
+    const outside = await stream(baseB, other, fixture);
+    for (const c of [onA, onB, outside]) await c.waitFor((m) => m.event === 'ready');
+    expect(lists(onA)).toEqual([{ highlights: [], snapshot: true }]);
+
+    // o painel (fora da API): grava e avisa na mesma transação
+    const posted = await db.transaction((tx) =>
+      postRoomHighlight(tx as unknown as Database, {
+        tenantId,
+        eventId: fixture,
+        body: 'Gol! Quem foi o melhor em campo?',
+        hostLabel: 'Clube',
+        minute: 63,
+        by: 'tenant:u1',
+      }),
+    );
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 2, 3_000);
+      expect(lists(c)[1]).toEqual({
+        highlights: [
+          expect.objectContaining({
+            id: posted.id,
+            body: 'Gol! Quem foi o melhor em campo?',
+            host_label: 'Clube',
+            minute: 63,
+          }),
+        ],
+      });
+    }
+
+    // sem esperar o retrato curto vencer: o aviso já trocou o retrato da sala
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([
+      expect.objectContaining({ id: posted.id, host_label: 'Clube' }),
+    ]);
+
+    await removeRoomHighlight(db, { tenantId, eventId: fixture, highlightId: posted.id, by: 'tenant:u1' });
+    for (const c of [onA, onB]) {
+      await c.waitFor(() => lists(c).length === 3, 3_000);
+      expect(lists(c)[2]).toEqual({ highlights: [] });
+    }
+    // quem entra logo depois abre sem ele (o retrato de antes da remoção saiu com o aviso); o outro cliente nunca
+    // recebeu nada além da lista vazia da abertura
+    const late = await stream(baseA, key, fixture);
+    await late.waitFor((m) => m.event === 'ready');
+    expect(lists(late)).toEqual([{ highlights: [], snapshot: true }]);
+    expect(lists(outside)).toEqual([{ highlights: [], snapshot: true }]);
+  });
+
+  it('antes da abertura o stream não manda destaque; quando a sala abre, manda', async () => {
+    const key = await tenantKey('anfitriao-c');
+    const tenantId = tenantIds.get(key)!;
+    const now = Date.now();
+    const [row] = await db
+      .insert(event)
+      .values({
+        sport: 'football',
+        startsAt: new Date(now + 6 * 3_600_000),
+        endsAtExpected: new Date(now + 8 * 3_600_000),
+        status: 'scheduled',
+      })
+      .returning({ id: event.id });
+    const fixture = row!.id;
+    const post = (body: string) =>
+      db.transaction((tx) =>
+        postRoomHighlight(tx as unknown as Database, {
+          tenantId,
+          eventId: fixture,
+          body,
+          hostLabel: 'Clube',
+          minute: null,
+          by: 'tenant:u1',
+        }),
+      );
+    const early = await post('Daqui a pouco começa');
+    const c = await stream(baseA, key, fixture);
+    await c.waitFor((m) => m.event === 'ready');
+    await new Promise((r) => setTimeout(r, 800));
+    expect(lists(c)).toEqual([]);
+    const room = await appA.inject({
+      method: 'GET',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers: { 'x-galaxie-key': key },
+    });
+    expect(room.json().data.highlights).toEqual([]);
+
+    // a sala abre: a próxima mudança chega com a lista inteira
+    await db
+      .update(event)
+      .set({ startsAt: new Date(now - 60_000), status: 'live' })
+      .where(sql`${event.id} = ${fixture}`);
+    const later = await post('Começou!');
+    await c.waitFor(() => lists(c).length === 1, 3_000);
+    expect(lists(c)[0]!.highlights.map((h) => h.id)).toEqual([later.id, early.id]);
   });
 });

@@ -1,3 +1,4 @@
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
@@ -9,6 +10,7 @@ import {
   isCdnTag,
   LEGACY_ENTRY_TTL_SEC,
   matchesEtag,
+  pickEncoding,
   remainingTtl,
   sendCached,
   SURROGATE_KEY_MAX,
@@ -35,6 +37,59 @@ function appWith(cache: MemoryResponseCache, load: () => unknown, ttl = 60) {
   return { app, loads: () => loads };
 }
 
+describe('corpo comprimido no cache (#1832)', () => {
+  const big = () => ({ events: Array.from({ length: 200 }, (_, i) => ({ id: i, name: `Jogo ${i}` })) });
+
+  it('comprime uma vez no load e manda br, gzip ou sem compressão conforme o Accept-Encoding', async () => {
+    const cache = new MemoryResponseCache();
+    const { app, loads } = appWith(cache, big);
+    const plain = await app.inject({ url: '/r' });
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(plain.json()).toEqual(big());
+    const etag = plain.headers.etag as string;
+
+    const br = await app.inject({ url: '/r', headers: { 'accept-encoding': 'gzip, deflate, br' } });
+    expect(br.headers['x-galaxie-cache']).toBe('HIT');
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(br.headers.etag).toBe(`W/${etag}`);
+    expect(br.rawPayload.length).toBeLessThan(plain.rawPayload.length / 3);
+    expect(JSON.parse(brotliDecompressSync(br.rawPayload).toString())).toEqual(big());
+
+    const gz = await app.inject({ url: '/r', headers: { 'accept-encoding': 'gzip' } });
+    expect(gz.headers['content-encoding']).toBe('gzip');
+    expect(JSON.parse(gunzipSync(gz.rawPayload).toString())).toEqual(big());
+
+    // o ETag fraco da versão comprimida e o forte valem para o 304 das duas
+    for (const inm of [etag, `W/${etag}`]) {
+      const res = await app.inject({ url: '/r', headers: { 'accept-encoding': 'br', 'if-none-match': inm } });
+      expect(res.statusCode).toBe(304);
+    }
+    expect(loads()).toBe(1);
+  });
+
+  it('corpo pequeno vai sem compressão', async () => {
+    const { app } = appWith(new MemoryResponseCache(), () => ({ a: 1 }));
+    await app.inject({ url: '/r' });
+    const res = await app.inject({ url: '/r', headers: { 'accept-encoding': 'br, gzip' } });
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(res.json()).toEqual({ a: 1 });
+  });
+
+  it('pickEncoding: preferência, q=0, curinga e entrada sem a versão comprimida', () => {
+    const both = { br: 'x', gzip: 'y' };
+    expect(pickEncoding(undefined, both)).toBeUndefined();
+    expect(pickEncoding('gzip, deflate, br', both)).toBe('br');
+    expect(pickEncoding('br;q=0.5, gzip', both)).toBe('gzip');
+    expect(pickEncoding('br;q=0, gzip;q=0', both)).toBeUndefined();
+    expect(pickEncoding('*', both)).toBe('br');
+    expect(pickEncoding('*, br;q=0', both)).toBe('gzip');
+    expect(pickEncoding('identity', both)).toBeUndefined();
+    expect(pickEncoding('BR', { gzip: 'y' })).toBeUndefined();
+    expect(pickEncoding(['deflate', 'gzip'], both)).toBe('gzip');
+    expect(pickEncoding('gzip ;q=1', both)).toBe('gzip');
+  });
+});
+
 describe('sendCached', () => {
   it('guarda no cache, marca HIT/MISS, ETag e Cache-Control', async () => {
     const cache = new MemoryResponseCache();
@@ -45,7 +100,9 @@ describe('sendCached', () => {
     expect(first.headers['cache-control']).toBe(cacheControl(60));
     expect(first.headers['surrogate-key']).toBe('competition competition:1');
     // resposta por tenant: a chave secreta e a publicável (widgets) separam as cópias de um cache compartilhado
-    expect(first.headers.vary).toBe('Accept-Language, x-galaxie-key, x-galaxie-publishable-key');
+    expect(first.headers.vary).toBe(
+      'Accept-Language, x-galaxie-key, x-galaxie-publishable-key, Accept-Encoding',
+    );
     const second = await app.inject({ url: '/r' });
     expect(second.headers['x-galaxie-cache']).toBe('HIT');
     expect(second.headers.etag).toBe(first.headers.etag);
@@ -400,26 +457,45 @@ describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)',
     }
   });
 
-  it('purge apaga a entrada: depois de uma mudança nunca se serve o valor anterior', async () => {
-    vi.useFakeTimers({ now: new Date('2026-10-29T20:00:00Z'), toFake: ['Date'] });
-    try {
-      const cache = new MemoryResponseCache();
-      const t = gatedApp(cache);
-      const first = t.app.inject({ url: '/live' });
-      await t.release();
-      await first;
-      vi.advanceTimersByTime(11_000);
-      await cache.purgeTags(['event:1']);
-      t.set('gol');
-      const a = t.app.inject({ url: '/live' });
-      const b = t.app.inject({ url: '/live' });
-      await t.release();
-      expect((await a).json()).toEqual({ placar: 'gol' });
-      expect((await b).json()).toEqual({ placar: 'gol' });
-      expect(t.loads()).toBe(2);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('purge vence a entrada: a primeira depois dele recalcula, quem chega durante o recálculo leva STALE (#1831)', async () => {
+    const cache = new MemoryResponseCache();
+    const t = gatedApp(cache);
+    const first = t.app.inject({ url: '/live' });
+    await t.release();
+    await first;
+    expect(await cache.purgeTags(['event:1'])).toBe(1);
+    expect(await cache.purgeTags(['event'])).toBe(0); // já marcada
+    t.set('gol');
+    const leader = t.app.inject({ url: '/live' });
+    await vi.waitFor(() => expect(t.loads()).toBe(2));
+    const during = await t.app.inject({ url: '/live' });
+    expect(during.headers['x-galaxie-cache']).toBe('STALE');
+    expect(during.headers['cache-control']).toBe('no-cache');
+    expect(during.json()).toEqual({ placar: 'v1' });
+    await t.release();
+    const led = await leader;
+    expect(led.headers['x-galaxie-cache']).toBe('MISS');
+    expect(led.json()).toEqual({ placar: 'gol' });
+    const after = await t.app.inject({ url: '/live' });
+    expect(after.headers['x-galaxie-cache']).toBe('HIT');
+    expect(after.json()).toEqual({ placar: 'gol' });
+    expect(t.loads()).toBe(2);
+  });
+
+  it('rota sem staleSec: entrada purgada é tratada como ausente, nunca sai o valor anterior', async () => {
+    const cache = new MemoryResponseCache();
+    const t = gatedApp(cache, { staleSec: 0 });
+    const first = t.app.inject({ url: '/live' });
+    await t.release();
+    await first;
+    await cache.purgeTags(['event:1']);
+    t.set('gol');
+    const a = t.app.inject({ url: '/live' });
+    const b = t.app.inject({ url: '/live' });
+    await vi.waitFor(() => expect(t.loads()).toBe(3));
+    await t.release();
+    expect((await a).json()).toEqual({ placar: 'gol' });
+    expect((await b).json()).toEqual({ placar: 'gol' });
   });
 
   it('quem entra num load depois de um purge não recebe a resposta anterior à mudança', async () => {

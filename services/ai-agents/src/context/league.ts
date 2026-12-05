@@ -1,4 +1,6 @@
+import { stakeText, zoneLabel, type Stake } from '@galaxie/rules';
 import {
+  AGENT_LOCALES,
   FactSheetBuilder,
   guardrailSystemRules,
   inLanguage,
@@ -10,14 +12,15 @@ import {
  * Cenário e resumo de IA fora do futebol, parte 3 (#1491, épico #731): os esportes de liga (basquete, NBA, vôlei,
  * handebol, hóquei, futebol americano, beisebol, rúgbi e AFL). O cenário parte da tabela (posição, pontos ou campanha
  * de cada time) e da forma recente; o resumo, do placar e das parciais por período. "O que está em jogo" (título, vaga,
- * rebaixamento) entra com a parte 2 (#1490), no campo `stakes`, quando o motor de regras dessas ligas estiver na main.
+ * playoff, rebaixamento) vem do motor de regras (#1490) no campo `stakes`, quando a liga tem regulamento; sem ele, o
+ * texto não fala disso.
  *
  * Este módulo monta os fatos (nada de IA), o `FactSheet` do validador, o texto determinístico e o prompt; a leitura do
  * banco e a gravação ficam em `league-run.ts`.
  */
 
 /** Versão do prompt/fatos: mudar invalida o cache (força regenerar). */
-export const LEAGUE_PROMPT_VERSION = 'league@v1';
+export const LEAGUE_PROMPT_VERSION = 'league@v2';
 
 /** Esportes com gerador aqui (o futebol tem o agente próprio; F1 e MMA, o `individual`). */
 export const LEAGUE_SPORTS = [
@@ -126,6 +129,8 @@ export interface LeagueInput {
   tableUsesPoints: boolean;
   home: LeagueTeamInput;
   away: LeagueTeamInput;
+  /** Cenário: os stakes salientes do motor de regras (#1490); ausente ou vazio = sem regulamento ou sem briga. */
+  stakes?: readonly Stake[];
   /** Resumo: o placar final, as parciais na ordem (`q1`, `s1`, `p1`...) e se foi além do tempo normal. */
   result?: {
     home: number;
@@ -149,13 +154,23 @@ interface TeamFacts {
   last_games: number | null;
 }
 
+export interface LeagueStakeFact {
+  team: Stake['team'];
+  code: string;
+  /** Rótulo fixo por locale (o significado exato do código); o prompt leva só os locales pedidos. */
+  labels: Partial<Record<AgentLocale, string>>;
+  /** Números e zonas que o rótulo cita, para o validador. */
+  n?: number;
+  zone?: Partial<Record<AgentLocale, string>>;
+}
+
 export interface LeagueFacts {
   sport: LeagueSport;
   competition: string;
   home: TeamFacts;
   away: TeamFacts;
   /** "O que está em jogo" (#1490): os fatos calculados pelo motor de regras, quando houver. */
-  stakes: null;
+  stakes: LeagueStakeFact[] | null;
   result: {
     home: number;
     away: number;
@@ -205,7 +220,18 @@ export function buildLeagueFacts(input: LeagueInput, kind: 'scenario' | 'recap')
     competition: input.competition,
     home: teamFacts(input.home, kind, input.tableUsesPoints),
     away: teamFacts(input.away, kind, input.tableUsesPoints),
-    stakes: null,
+    stakes:
+      kind === 'scenario' && input.stakes?.length
+        ? input.stakes.map((st) => ({
+            team: st.team,
+            code: st.code,
+            labels: Object.fromEntries(AGENT_LOCALES.map((l) => [l, stakeText(st, l)])),
+            ...(st.params?.n !== undefined ? { n: st.params.n } : {}),
+            ...(st.params?.zone
+              ? { zone: Object.fromEntries(AGENT_LOCALES.map((l) => [l, zoneLabel(st.params!.zone!, l)])) }
+              : {}),
+          }))
+        : null,
     result:
       kind === 'recap' && r
         ? {
@@ -236,6 +262,10 @@ export function leagueFactSheet(facts: LeagueFacts): FactSheet {
     b.number(t.rank, t.points, t.won, t.drawn, t.lost, t.recent_wins, t.last_games);
     // campanha "40-12" (inglês)
     if (t.won != null && t.lost != null) b.score(t.won, t.lost);
+  }
+  for (const st of facts.stakes ?? []) {
+    b.name(...Object.values(st.labels), ...Object.values(st.zone ?? {}));
+    b.number(st.n);
   }
   const r = facts.result;
   if (r) {
@@ -283,6 +313,30 @@ function standingText(t: TeamFacts, locale: AgentLocale): string | null {
   });
 }
 
+/** "Boston Celtics: briga pelo título; Milwaukee Bucks: ..." com os rótulos fixos do motor de regras. */
+function stakesSentence(f: LeagueFacts, locale: AgentLocale): string | null {
+  const list = f.stakes ?? [];
+  const label = (st: LeagueStakeFact) => lowerFirst(st.labels[locale] ?? '');
+  const side = (team: 'home' | 'away') => {
+    const labels = list
+      .filter((st) => st.team === team)
+      .map(label)
+      .filter(Boolean);
+    return labels.length ? `${f[team].name}: ${labels.join(', ')}` : null;
+  };
+  const both = list
+    .filter((st) => st.team === 'both')
+    .map(label)
+    .filter(Boolean);
+  const parts = [side('home'), side('away'), both.length ? both.join(', ') : null].filter(
+    (x): x is string => !!x,
+  );
+  return parts.length ? `${upperFirst(parts.join('; '))}.` : null;
+}
+
+const lowerFirst = (s: string) => (s ? s.charAt(0).toLocaleLowerCase() + s.slice(1) : s);
+const upperFirst = (s: string) => (s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s);
+
 function scenarioFallback(f: LeagueFacts, locale: AgentLocale): string[] {
   const { home, away } = f;
   const out = [
@@ -302,7 +356,9 @@ function scenarioFallback(f: LeagueFacts, locale: AgentLocale): string[] {
         en: `In the standings, ${home.name} are ${hs}; ${away.name} are ${as}.`,
       }),
     );
-  if (home.recent_wins != null && away.recent_wins != null && home.last_games === away.last_games)
+  const stakes = stakesSentence(f, locale);
+  if (stakes) out.push(stakes);
+  else if (home.recent_wins != null && away.recent_wins != null && home.last_games === away.last_games)
     out.push(
       inLanguage(locale, {
         pt: `Nos últimos ${home.last_games} jogos, ${home.name} venceu ${home.recent_wins} e ${away.name}, ${away.recent_wins}.`,
@@ -385,7 +441,9 @@ export function leagueSystemPrompt(sport: LeagueSport, kind: 'scenario' | 'recap
     '- `home` é o mandante e `away` o visitante. `rank`: posição na tabela; `points`: pontos (só nas ligas que contam',
     '  pontos); `won`/`drawn`/`lost`: vitórias, empates e derrotas na temporada. Campo ausente = não fale dele.',
     '- `recent_wins` de `last_games`: vitórias nos últimos jogos da temporada.',
-    '- `stakes` ausente: não fale de título, vaga, playoff ou rebaixamento garantidos ou em risco.',
+    '- `stakes`: o que está em jogo para cada time (`team`: home, away ou both), calculado pelo regulamento; use o',
+    '  sentido do rótulo (`labels`) do locale, sem exagerar nem somar nada. `stakes` ausente: não fale de título,',
+    '  vaga, playoff ou rebaixamento garantidos ou em risco.',
     '- `result` (resumo): placar final (`home`, `away`), `winner`, as parciais na ordem (`periods`, do mandante e do',
     '  visitante) e `extra`: `ot` = foi à prorrogação (ou entradas extras), `so` = decidido nos pênaltis.',
     `- Termos do esporte: ${PROMPT_TERMS[sport]}. Não use termos do futebol (gol, escanteio) onde não cabem.`,
@@ -400,7 +458,18 @@ export function leagueSystemPrompt(sport: LeagueSport, kind: 'scenario' | 'recap
 }
 
 export function leagueUserPrompt(facts: LeagueFacts, locales: readonly AgentLocale[]): string {
-  return [`Locales: ${locales.join(', ')}`, 'Fatos (JSON):', JSON.stringify(facts)].join('\n');
+  const pick = (m: Partial<Record<AgentLocale, string>>) =>
+    Object.fromEntries(locales.flatMap((l) => (m[l] ? [[l, m[l]]] : [])));
+  const shown = {
+    ...facts,
+    stakes:
+      facts.stakes?.map((st) => ({
+        ...st,
+        labels: pick(st.labels),
+        ...(st.zone ? { zone: pick(st.zone) } : {}),
+      })) ?? null,
+  };
+  return [`Locales: ${locales.join(', ')}`, 'Fatos (JSON):', JSON.stringify(shown)].join('\n');
 }
 
 /** Resumo curto do item no relatório da execução. */
@@ -409,5 +478,8 @@ export function leagueSummary(facts: LeagueFacts): string {
   if (r)
     return `${facts.home.name} ${r.home} x ${r.away} ${facts.away.name}${r.extra ? ` (${r.extra})` : ''}`;
   const pos = (t: TeamFacts) => (t.rank != null ? ` (${t.rank}º)` : '');
-  return `${facts.home.name}${pos(facts.home)} x ${facts.away.name}${pos(facts.away)}`;
+  const stakes = facts.stakes?.length
+    ? ` · ${facts.stakes.map((st) => `${st.team}:${st.code}`).join(', ')}`
+    : '';
+  return `${facts.home.name}${pos(facts.home)} x ${facts.away.name}${pos(facts.away)}${stakes}`;
 }

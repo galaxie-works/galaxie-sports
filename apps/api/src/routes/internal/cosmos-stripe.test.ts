@@ -59,4 +59,20 @@ describe(`POST ${COSMOS_STRIPE_WEBHOOK_PATH}`, () => {
       (await post({ secret: SECRET, signature: signStripePayload(payload, SECRET), payload })).statusCode,
     ).toBe(400);
   });
+
+  it('aceita uma lista de segredos separada por vírgula (troca do segredo sem perder evento, #1706)', async () => {
+    const payload = '{"oi":1}';
+    const secret = `whsec_novo, ${SECRET}`;
+    // passou da assinatura (o antigo ainda vale) e parou no formato do evento
+    expect((await post({ secret, signature: signStripePayload(payload, SECRET), payload })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await post({ secret, signature: signStripePayload(payload, 'whsec_novo'), payload })).statusCode,
+    ).toBe(400);
+    expect((await post({ secret, signature: signStripePayload(payload, 'outro'), payload })).statusCode).toBe(
+      401,
+    );
+    expect((await post({ secret: ' , ', signature: signStripePayload(body, SECRET) })).statusCode).toBe(503);
+  });
 });
