@@ -170,7 +170,7 @@ function LiveChatRoom({
 }: LiveChatProps) {
   // a TV nunca escreve nem leva o torcedor: só leitura, pelo feed
   const readOnly = readOnlyProp || tv;
-  const { texts, locale, baseUrl, publishableKey, fetchImpl, theme, guardianRequest } = useGalaxieWidget();
+  const { texts, locale, baseUrl, publishableKey, fetchImpl, theme } = useGalaxieWidget();
   const T = texts.liveChat;
   const fan = useFanSession();
   const fmt = useFormatters();
@@ -772,18 +772,15 @@ function LiveChatRoom({
       </WidgetFrame>
     );
 
-  // menor de 13 identificado não entra em recurso social nenhum: nem a conversa aparece
-  if (fan.status === 'ready' && !fan.can('read')) {
-    // adolescente sem a autorização, com o pedido pela Galaxie ligado no site: o pedido no lugar do aviso (#1113)
-    const asksGuardian =
-      guardianRequest && fan.me?.age_band === '13_17' && fan.me.age_status === 'needs_guardian';
+  // sem `read`, nem a conversa aparece: o portão diz o motivo (menor de 13, falta a autorização do responsável,
+  // com o pedido quando o site ligou, ou falta comprovar a idade) (#1113, #1909)
+  if (fan.status === 'ready' && !fan.can('read'))
     return (
       <WidgetFrame kind="live_chat">
         {header}
-        {asksGuardian ? <FanGate need="read" /> : <p className="gs-chat-note">{texts.fan.restricted}</p>}
+        <FanGate need="read" />
       </WidgetFrame>
     );
-  }
 
   const current = roomState ?? room.state;
   const notice = unavailable ? T.unavailable : T.states[current];

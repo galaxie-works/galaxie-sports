@@ -525,13 +525,24 @@ const GuardianRequestItem = z.object({
   created_at: z.iso.datetime(),
 });
 
+/** O último pedido (`GET`): além dos estados do pedido, `revoked` quando a autorização dele já não vale (#1909). */
+const GuardianRequestLatestItem = GuardianRequestItem.extend({
+  status: z.enum([...GUARDIAN_REQUEST_STATUSES, 'revoked']).meta({
+    description:
+      '`pending` until the guardian decides; `granted` = consent given and still in force; `denied` = refused (a ' +
+      'new request only after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request; ' +
+      '`revoked` = consent was given but no longer applies (revoked by the guardian or the teen, dropped after a ' +
+      "country change, or replaced by the client's own consent); a new request can be made right away.",
+  }),
+});
+
 export const GuardianConsentRequestResponse = z
   .object({ data: GuardianRequestItem })
   .meta({ id: 'GuardianConsentRequestResponse' });
 export type GuardianConsentRequestResponse = z.infer<typeof GuardianConsentRequestResponse>;
 
 export const GuardianConsentLatest = z
-  .object({ data: GuardianRequestItem.nullable() })
+  .object({ data: GuardianRequestLatestItem.nullable() })
   .meta({ id: 'GuardianConsentLatest' });
 export type GuardianConsentLatest = z.infer<typeof GuardianConsentLatest>;
 

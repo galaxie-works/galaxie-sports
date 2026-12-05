@@ -2136,6 +2136,8 @@ export interface WidgetTexts {
     signInAction: string;
     readOnly: string;
     restricted: string;
+    /** Adolescente sem a autorização do responsável (`needs_guardian`) e sem o pedido ligado no site (#1909). */
+    needsGuardian: string;
     expired: string;
     /** Comprovação de idade feita pela Galaxie (#1109): aviso de biometria, consentimento e estados. */
     ageCheck: {
@@ -2201,6 +2203,12 @@ export interface WidgetTexts {
       /** O responsável já autorizou (o widget relê a sessão; o que ele não liberou segue fechado). */
       alreadyGranted: string;
       error: string;
+      /** O próprio adolescente cancela a autorização (#1112, #1909): link, confirmação e resultado. */
+      revoke: string;
+      revokeConfirm: string;
+      revokeYes: string;
+      revokeNo: string;
+      revoked: string;
     };
   };
   retry: string;
@@ -3017,6 +3025,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Entrar',
       readOnly: 'Perfis de 13 a 17 anos podem ler e palpitar, mas não escrever aqui.',
       restricted: 'Este recurso não está disponível para menores de 13 anos.',
+      needsGuardian: 'Para usar este recurso, falta a autorização de quem é responsável por você.',
       expired: 'Sua sessão terminou. Entre de novo para participar.',
       ageCheck: {
         title: 'Confirme que você tem 18 anos ou mais para participar.',
@@ -3059,7 +3068,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticeKeep:
           'Guardamos a sua faixa de idade, as respostas e um código feito a partir do e-mail. Nunca o e-mail em si nem a sua data de nascimento.',
         noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
-        noticeCancel: 'Se mudar de ideia, peça a quem é responsável por você para cancelar pelo mesmo link.',
+        noticeCancel:
+          'Se mudar de ideia, quem é responsável por você pode cancelar pelo mesmo link, e você também pode cancelar aqui no site quando aparecer a opção.',
         emailLabel: 'E-mail de quem é responsável por você',
         voiceQuestion: 'Você quer participar?',
         voiceYes: 'Sim, quero',
@@ -3075,6 +3085,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         limit: 'Muitos pedidos agora. Tente de novo mais tarde.',
         error: 'Não deu para enviar agora. Tente de novo em instantes.',
         alreadyGranted: 'Quem é responsável por você já autorizou. O que foi liberado já vale aqui.',
+        revoke: 'Cancelar a autorização de quem é responsável por você',
+        revokeConfirm:
+          'Cancelar agora? O que foi liberado deixa de valer, e para voltar você precisa fazer um pedido novo.',
+        revokeYes: 'Sim, cancelar',
+        revokeNo: 'Voltar',
+        revoked: 'Autorização cancelada.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3906,6 +3922,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Iniciar sesión',
       readOnly: 'Los perfiles de 13 a 17 años pueden leer y pronosticar, pero no escribir aquí.',
       restricted: 'Esta función no está disponible para menores de 13 años.',
+      needsGuardian: 'Para usar esta función, falta la autorización de quien es responsable de ti.',
       expired: 'Tu sesión terminó. Inicia sesión de nuevo para participar.',
       ageCheck: {
         title: 'Confirma que tienes 18 años o más para participar.',
@@ -3949,7 +3966,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
           'Guardamos tu rango de edad, las respuestas y un código hecho a partir del correo. Nunca el correo en sí ni tu fecha de nacimiento.',
         noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
         noticeCancel:
-          'Si cambias de idea, pídele a quien es responsable de ti que lo cancele con el mismo enlace.',
+          'Si cambias de idea, quien es responsable de ti puede cancelarla con el mismo enlace, y tú también puedes cancelarla aquí en el sitio cuando aparezca la opción.',
         emailLabel: 'Correo de quien es responsable de ti',
         voiceQuestion: '¿Quieres participar?',
         voiceYes: 'Sí, quiero',
@@ -3966,6 +3983,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         limit: 'Demasiadas solicitudes ahora. Inténtalo de nuevo más tarde.',
         error: 'No se pudo enviar ahora. Inténtalo de nuevo en un momento.',
         alreadyGranted: 'Quien es responsable de ti ya autorizó. Lo que se permitió ya vale aquí.',
+        revoke: 'Cancelar la autorización de quien es responsable de ti',
+        revokeConfirm:
+          '¿Cancelar ahora? Lo que se permitió deja de valer, y para volver necesitas hacer una nueva solicitud.',
+        revokeYes: 'Sí, cancelar',
+        revokeNo: 'Volver',
+        revoked: 'Autorización cancelada.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4802,6 +4825,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Sign in',
       readOnly: "Profiles aged 13 to 17 can read and make predictions, but can't post here.",
       restricted: "This feature isn't available to children under 13.",
+      needsGuardian: 'To use this feature, you need your parent or guardian to say yes first.',
       expired: 'Your session ended. Sign in again to take part.',
       ageCheck: {
         title: 'Confirm you are 18 or older to take part.',
@@ -4844,7 +4868,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticeKeep:
           'We keep your age range, the answers and a code made from the email address. Never the address itself or your date of birth.',
         noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
-        noticeCancel: 'If you change your mind, ask your parent or guardian to cancel it with the same link.',
+        noticeCancel:
+          'If you change your mind, your parent or guardian can cancel it with the same link, and you can also cancel it here on the site when the option shows up.',
         emailLabel: "Your parent or guardian's email",
         voiceQuestion: 'Do you want to take part?',
         voiceYes: 'Yes, I do',
@@ -4860,6 +4885,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         limit: 'Too many requests right now. Try again later.',
         error: "Couldn't send right now. Try again in a moment.",
         alreadyGranted: 'Your parent or guardian has already said yes. What they allowed already works here.',
+        revoke: "Cancel your parent or guardian's permission",
+        revokeConfirm:
+          'Cancel now? What was allowed stops working, and to get it back you need to make a new request.',
+        revokeYes: 'Yes, cancel',
+        revokeNo: 'Go back',
+        revoked: 'Permission cancelled.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
@@ -5689,6 +5720,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       signInAction: 'Se connecter',
       readOnly: 'Les profils de 13 à 17 ans peuvent lire et faire des prédictions, mais pas publier ici.',
       restricted: 'Cette fonction n’est pas offerte aux enfants de moins de 13 ans.',
+      needsGuardian:
+        'Pour utiliser cette fonction, il te faut d’abord l’autorisation de ton parent ou tuteur.',
       expired: 'Votre session a pris fin. Reconnectez-vous pour participer.',
       ageCheck: {
         title: 'Confirmez que vous avez 18 ans ou plus pour participer.',
@@ -5734,7 +5767,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
           'Nous gardons ta tranche d’âge, les réponses et un code créé à partir du courriel. Jamais l’adresse elle-même ni ta date de naissance.',
         noticeLimits:
           'Avant tes 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni faire d’achats.',
-        noticeCancel: 'Si tu changes d’idée, demande à ton parent ou tuteur d’annuler avec le même lien.',
+        noticeCancel:
+          'Si tu changes d’idée, ton parent ou tuteur peut l’annuler avec le même lien, et tu peux aussi l’annuler ici sur le site quand l’option s’affiche.',
         emailLabel: 'Adresse courriel de ton parent ou tuteur',
         voiceQuestion: 'Veux-tu participer?',
         voiceYes: 'Oui, je veux',
@@ -5751,6 +5785,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
         alreadyGranted:
           'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
+        revoke: 'Annuler l’autorisation de ton parent ou tuteur',
+        revokeConfirm:
+          'Annuler maintenant? Ce qui a été permis ne s’applique plus, et pour le retrouver, il faut faire une nouvelle demande.',
+        revokeYes: 'Oui, annuler',
+        revokeNo: 'Retour',
+        revoked: 'Autorisation annulée.',
       },
     },
     forbidden:
@@ -8009,6 +8049,11 @@ export function chatPollOptionLabel(o: GsChatPollOption): string {
 export const FAN_TOKEN_PREFIX = 'gft_';
 /** Pede outro token este tanto antes de o atual vencer. */
 export const FAN_TOKEN_RENEW_BEFORE_MS = 60_000;
+/**
+ * Prazo para o `getFanToken` do site responder (#1909). Sem resposta, a sessão fica `unavailable` (o widget mostra o
+ * aviso de erro em vez de "Carregando" para sempre) e cada pedido do torcedor responde 503.
+ */
+export const FAN_TOKEN_TIMEOUT_MS = 15_000;
 
 /**
  * Evento que o site dispara no `document` quando o torcedor entra ou sai sem recarregar a página: os widgets
