@@ -38,7 +38,11 @@ import {
 } from '../age-verification/routes.js';
 import { DiditError } from '../age-verification/didit.js';
 import { findFanByExternal } from '../engage/fans.js';
-import { startGuardianVerification } from '../age-verification/service.js';
+import {
+  GUARDIAN_VERIFICATION_LIMIT,
+  guardianVerificationAttempts,
+  startGuardianVerification,
+} from '../age-verification/service.js';
 import { problems } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { parseInput } from '../util.js';
@@ -302,12 +306,20 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const database = db();
       const out = await viewGuardianRequest(database, body.token, now());
       if (!out.ok) throw problems.notFound('Link');
+      const estimating = out.page.method === 'estimated' && !out.page.granted && !out.page.verified;
+      // #1751: a página espera a decisão (pending, review) e só mostra o botão com tentativa sobrando
+      const attempts = estimating
+        ? await guardianVerificationAttempts(database, out.page.tenantId, out.page.requestId)
+        : null;
+      const left = attempts ? Math.max(0, GUARDIAN_VERIFICATION_LIMIT - attempts.used) : 0;
+      const deciding = attempts?.last === 'pending' || attempts?.last === 'review';
       const verification =
         out.page.method !== 'estimated' || out.page.granted
           ? ('not_needed' as const)
           : out.page.verified
             ? ('done' as const)
-            : didit &&
+            : (left > 0 || deciding) &&
+                didit &&
                 pageUrl &&
                 (await tenantHasAgeVerification(database, out.page.tenantId)) &&
                 // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
@@ -333,6 +345,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
           status: out.page.granted ? 'granted' : 'pending',
+          estimation: attempts ? { last: attempts.last, attempts_left: left } : null,
           granted: out.page.granted
             ? { at: out.page.granted.at.toISOString(), features: out.page.granted.features }
             : null,
@@ -391,7 +404,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     }
     if (started === 'closed')
       throw problems.conflict('This request does not need the age estimate, or it was already approved.');
-    if (started === 'limit') throw problems.rateLimited(86_400);
+    // o limite por pedido não zera: não há o que esperar (#1751)
+    if (started === 'limit') throw problems.conflict('This request has no age estimate attempts left.');
     reply.header('cache-control', 'no-store');
     const res: GuardianConsentVerifyStart = {
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },
