@@ -148,6 +148,7 @@ function achievementsView(
   active: ActiveRows,
 ): FanAchievements['data']['achievements'] {
   const thresholds = new Map(active.map((a) => [a.id, a.thresholds]));
+  const endsAt = new Map(active.map((a) => [a.id, a.endsAt]));
   return rows.map((r) => ({
     achievement_id: r.achievementId,
     season: r.season,
@@ -155,6 +156,8 @@ function achievementsView(
     steps: r.steps,
     next_threshold: thresholds.get(r.achievementId)?.[r.steps] ?? null,
     rarity: r.rarity,
+    // desligamento agendado pelo cliente (#1726): o torcedor vê até quando conta
+    ends_at: endsAt.get(r.achievementId)?.toISOString() ?? null,
   }));
 }
 
@@ -604,6 +607,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           name: a.name,
           description: a.description,
           steps: a.steps.map((s) => ({ step: s.step, threshold: s.threshold, card_key: s.cardKey })),
+          ends_at: a.endsAt?.toISOString() ?? null,
         })),
       },
     };

@@ -2837,6 +2837,8 @@ export interface WidgetTexts {
     seasonLabel: string;
     locked: string;
     complete: string;
+    /** "Sai do programa em {date}": o cliente desligou, com aviso de 30 dias (#1726). */
+    endsAt: string;
     /** "{count} de {next}". */
     progress: string;
     /** "{pct} dos torcedores têm". */
@@ -3747,6 +3749,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Período',
       locked: 'Bloqueada',
       complete: 'Completa',
+      endsAt: 'Sai do programa em {date}. O que você já ganhou fica.',
       progress: '{count} de {next}',
       rarity: '{pct} dos torcedores têm',
       earned: '{n} de {total} ganhas',
@@ -4650,6 +4653,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Período',
       locked: 'Bloqueado',
       complete: 'Completo',
+      endsAt: 'Sale del programa el {date}. Lo que ya ganaste se queda.',
       progress: '{count} de {next}',
       rarity: '{pct} de los hinchas lo tienen',
       earned: '{n} de {total} ganados',
@@ -5539,6 +5543,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Period',
       locked: 'Locked',
       complete: 'Complete',
+      endsAt: 'Leaves the program on {date}. What you already earned stays.',
       progress: '{count} of {next}',
       rarity: '{pct} of fans have it',
       earned: '{n} of {total} earned',
@@ -6463,6 +6468,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Période',
       locked: 'Verrouillée',
       complete: 'Complétée',
+      endsAt: 'Quitte le programme le {date}. Ce que vous avez déjà gagné reste.',
       progress: '{count} sur {next}',
       rarity: '{pct} des partisans l’ont',
       earned: '{n} sur {total} obtenues',
@@ -8145,6 +8151,8 @@ export interface GsAchievementCatalogEntry {
   name: GsGameI18n;
   description: GsGameI18n;
   steps: { step: number; threshold: number; card_key: string | null }[];
+  /** O programa tira a Conquista do ar nesta data (aviso de 30 dias, #1726). Ausente na API antiga. */
+  ends_at?: string | null;
 }
 
 /** Uma linha de `GET /v1/fans/me/achievements`. */

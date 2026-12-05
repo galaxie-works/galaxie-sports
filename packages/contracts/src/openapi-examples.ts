@@ -958,6 +958,7 @@ const fanAchievement = {
   steps: 2,
   next_threshold: 20,
   rarity: 0.18,
+  ends_at: null,
 };
 const fanCard = {
   card_key: 'football.loyalty.favorite_games.2',
@@ -1457,6 +1458,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
             { step: 2, threshold: 10, card_key: 'football.loyalty.favorite_games.2' },
             { step: 3, threshold: 20, card_key: 'football.loyalty.favorite_games.3' },
           ],
+          ends_at: null,
         },
       ],
     },

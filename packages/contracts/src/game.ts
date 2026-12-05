@@ -168,6 +168,10 @@ const FanAchievementView = z.object({
     .number()
     .nullable()
     .meta({ description: "Share of the program's fans with the first Step (0 to 1)." }),
+  ends_at: z.iso.datetime().nullable().meta({
+    description:
+      'When the program switches this Achievement off (30 days of notice). null = no end scheduled. Steps and Cards already earned stay.',
+  }),
 });
 
 export const FanAchievements = z
@@ -550,6 +554,10 @@ export const AchievementCatalog = z
               card_key: z.string().nullable(),
             }),
           ),
+          ends_at: z.iso.datetime().nullable().meta({
+            description:
+              'When the program switches this Achievement off (30 days of notice). null = no end scheduled. Steps and Cards already earned stay.',
+          }),
         }),
       ),
     }),
