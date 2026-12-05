@@ -160,10 +160,16 @@ export async function sendUsageAlerts(
         let lastError = '';
         for (const person of people) {
           if (!recipients.includes(person.email) || deliveredTo.includes(person.email)) continue;
-          const r = await deps.send({
-            to: [person.email],
-            ...composeUsageMail(d, audience, person, locale, deps.links, names),
-          });
+          // envio que lança conta como falha: o registro é apagado abaixo e a próxima rodada tenta de novo
+          const r = await deps
+            .send({
+              to: [person.email],
+              ...composeUsageMail(d, audience, person, locale, deps.links, names),
+            })
+            .catch((err: unknown) => ({
+              delivered: false,
+              error: err instanceof Error ? err.message : String(err),
+            }));
           if (r.delivered) deliveredTo.push(person.email);
           else lastError = r.error ?? 'erro desconhecido';
         }

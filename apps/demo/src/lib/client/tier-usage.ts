@@ -24,6 +24,9 @@ const CAPACITY: Record<string, ModuleUsageMetric> = {
   'capacity.peakConcurrent': 'peak_connections',
 };
 
+/** Medidas distintas que não crescem com os dias. */
+const NOT_PROJECTED = new Set<ModuleUsageMetric>(['active_markets']);
+
 export interface TierUsageRow {
   key: string;
   /** Módulo da faixa; null = faixa de capacidade da organização. */
@@ -69,7 +72,9 @@ export async function getTierUsage(tenantId: string, now = new Date()): Promise<
     month,
     rows: checks.map((check) => {
       const metric = CAPACITY[check.key] ?? usage[check.key]?.metric ?? null;
-      const aggregate = metric && MODULE_USAGE_METRICS[metric] === 'max' ? 'max' : 'sum';
+      // pico e países não se projetam: o pico é o maior visto e os países saturam cedo (não crescem com os dias)
+      const aggregate =
+        metric && (MODULE_USAGE_METRICS[metric] === 'max' || NOT_PROJECTED.has(metric)) ? 'max' : 'sum';
       const projected = projectedUsage(check.used, aggregate, now);
       return {
         key: check.key,

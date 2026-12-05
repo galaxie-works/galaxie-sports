@@ -98,7 +98,9 @@ describe('avisos de uso do mês (#1138)', () => {
         if (id === 'tx') throw new Error('falhou');
         return ent;
       },
-      send: async () => ({ delivered: false, error: 'smtp fora' }),
+      send: async () => {
+        throw new Error('smtp fora');
+      },
     });
     const r = await sendUsageAlerts(db, now, deps);
     expect(r.failed.map((f) => [f.tenant, f.error])).toEqual([
