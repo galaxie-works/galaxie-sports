@@ -191,7 +191,8 @@ services:
         apk add --no-cache -q --no-scripts openssh-client age rclone coreutils
         for t in ssh age rclone pg_dump pg_restore psql flock; do command -v "$$t" >/dev/null || { echo "$$t não instalado" >&2; exit 1; }; done
         # o crond não repassa o ambiente do container para os jobs; o /dump.sh (docker exec e cron) carrega o mesmo
-        export -p > /etc/dumper.env
+        # 600: o env tem senhas e, com dumps cifrados, a chave privada do ensaio (DRILL_AGE_IDENTITY)
+        (umask 077 && export -p > /etc/dumper.env)
         printf '#!/bin/sh\n. /etc/dumper.env\nexec /bin/sh /replica/dump.sh "$$@"\n' > /dump.sh && chmod 755 /dump.sh
         printf '#!/bin/sh\n. /etc/dumper.env\nexec /bin/sh /replica/drill.sh "$$@"\n' > /drill.sh && chmod 755 /drill.sh
         {

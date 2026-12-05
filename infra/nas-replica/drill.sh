@@ -66,12 +66,16 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
+trap 'exit 129' HUP
 
 # recibo na VPS: "drill <quando> <ok|error> <segundos> [motivo]" (galaxie-nas-receipt.sh valida cada campo). Sem
 # VPS_HOST (testes, uso à mão fora da stack), só o log
 receipt() {
   [ -n "$VPS_HOST" ] || return 0
-  reason=$(printf '%s' "${3:-}" | tr -c 'A-Za-z0-9 ._:/()-' ' ' | tr -s ' ' | cut -c1-200)
+  # o recibo só aceita ASCII: tira os acentos das mensagens (um s/// por letra: [áé] quebra fora de locale UTF-8)
+  reason=$(printf '%s' "${3:-}" |
+    sed 's/á/a/g; s/à/a/g; s/â/a/g; s/ã/a/g; s/é/e/g; s/ê/e/g; s/í/i/g; s/ó/o/g; s/ô/o/g; s/õ/o/g; s/ú/u/g; s/ç/c/g; s/Á/A/g; s/À/A/g; s/Â/A/g; s/Ã/A/g; s/É/E/g; s/Ê/E/g; s/Í/I/g; s/Ó/O/g; s/Ô/O/g; s/Õ/O/g; s/Ú/U/g; s/Ç/C/g' |
+    tr -c 'A-Za-z0-9 ._:/()-' ' ' | tr -s ' ' | cut -c1-200)
   out=$(ssh -T -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
     -o UserKnownHostsFile="$NAS_DIR/ssh/known_hosts" -o ConnectTimeout=30 -i "$NAS_DIR/ssh/receipt_ed25519" \
     "$VPS_USER@$VPS_HOST" "drill $(date -u +%Y-%m-%dT%H:%M:%SZ) $1 $2 $reason" 2>&1) || {
@@ -92,7 +96,16 @@ fail() {
 
 # trava contra engano: a pasta do ensaio é sempre um .drill-<data> dentro de NAS_DIR
 case "$work" in "$NAS_DIR/.drill-"[0-9]*) ;; *) fail "pasta do ensaio inválida: $work" ;; esac
-# pastas de um ensaio interrompido (contêiner reiniciado no meio) não ficam ocupando disco
+# um ensaio por vez (o do cron e um à mão): sem a trava, o segundo apagaria a pasta do primeiro, com o Postgres dele
+# rodando. Sai sem recibo: o ensaio que está rodando manda o dele
+exec 9>"$NAS_DIR/.drill.lock"
+if ! flock -n 9; then
+  log error "outro ensaio de restauração já está rodando ($NAS_DIR/.drill.lock); nada feito"
+  trap - EXIT
+  exit 1
+fi
+# pastas de um ensaio interrompido (contêiner reiniciado no meio) não ficam ocupando disco; com a trava, nenhuma é de
+# um ensaio vivo. A chave e o dump decifrado ficam dentro da pasta do ensaio e vão junto
 for old in "$NAS_DIR"/.drill-[0-9]*; do
   [ -d "$old" ] || continue
   log warn "apagando pasta de ensaio anterior que ficou para trás: $old"
@@ -114,10 +127,11 @@ free_gb=$(($(df -Pk "$NAS_DIR" | awk 'NR == 2 { print $4 }') / 1048576))
   fail "espaço insuficiente para o ensaio: livre $free_gb GB em $NAS_DIR, mínimo $DRILL_MIN_FREE_GB GB"
 
 source_dump="$dump"
+mkdir -p "$work/pgdata" "$sock"
 case "$name" in *.age)
   [ -n "$DRILL_AGE_IDENTITY" ] || fail "dump cifrado ($name) e sem DRILL_AGE_IDENTITY: o ensaio no NAS precisa da chave privada do ensaio para decifrar"
-  id="$NAS_DIR/.drill-id-$$"
-  plain="$NAS_DIR/.drill-plain-$$.dump"
+  id="$work/identity"
+  plain="$work/plain.dump"
   (umask 077 && printf '%s\n' "$DRILL_AGE_IDENTITY" >"$id")
   if ! age -d -i "$id" -o "$plain" "$dump"; then
     rm -f "$id"
@@ -129,13 +143,11 @@ case "$name" in *.age)
 esac
 
 # o Postgres temporário: cluster novo, só socket na pasta do ensaio, memória pequena (o contêiner tem pouca)
-mkdir -p "$work/pgdata" "$sock"
 [ -z "$DRILL_AS" ] || chown -R postgres:postgres "$work"
-[ -z "$plain" ] || [ -z "$DRILL_AS" ] || chown postgres:postgres "$plain"
 as "$(bin initdb)" -D "$work/pgdata" -U postgres --auth=trust -E UTF8 --locale=C >/dev/null || fail "initdb falhou"
 as "$(bin pg_ctl)" -D "$work/pgdata" -w -t 120 -l "$work/postgres.log" \
-  -o "-p $DRILL_PORT -k $sock -c listen_addresses='' -c shared_buffers=32MB -c maintenance_work_mem=64MB -c fsync=off -c full_page_writes=off -c synchronous_commit=off" \
-  start >/dev/null || fail "o Postgres temporário não subiu ($(tail -n 3 "$work/postgres.log" 2>/dev/null | tr '\n' ' '))"
+  -o "-p $DRILL_PORT -k $sock -c listen_addresses='' -c shared_buffers=32MB -c maintenance_work_mem=64MB -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c autovacuum=off -c max_parallel_maintenance_workers=0 -c max_parallel_workers_per_gather=0" \
+  start >/dev/null 9>&- || fail "o Postgres temporário não subiu ($(tail -n 3 "$work/postgres.log" 2>/dev/null | tr '\n' ' '))"
 tmpdb() { as "$(bin psql)" -X -q -t -A -v ON_ERROR_STOP=1 -h "$sock" -p "$DRILL_PORT" -U postgres "$@"; }
 tmpdb -d postgres -c "create database \"$PGDATABASE\"" >/dev/null || fail "não deu para criar o banco no Postgres temporário"
 

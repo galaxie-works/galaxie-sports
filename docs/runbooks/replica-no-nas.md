@@ -315,7 +315,10 @@ resultado à VPS pela chave de recibo, que o grava em `.nas_last_drill`; o `back
 
 Depois de atualizar a stack, rode `preparar-replica.sh` na VPS de novo: ele reinstala o comando forçado do recibo com o
 verbo `drill` (sem isso, o ensaio diz que a VPS não gravou o recibo). Ponha `RESTORE_DRILL_DAY=off` no `.env` da VPS.
-Avulso: `docker exec nas-replica-dumper-1 /drill.sh`; o log sai no `docker logs` do `dumper`.
+Avulso: `docker exec nas-replica-dumper-1 /drill.sh`; o log sai no `docker logs` do `dumper`. Um ensaio por vez
+(`.drill.lock`): o segundo sai sem fazer nada. O Postgres temporário roda como o usuário `postgres` do contêiner (uid
+70), que precisa entrar em `NAS_BACKUP_PATH` e ler os dumps de `daily/`: antes de desligar o ensaio da VPS, confira
+`stat -c '%a %U' NAS_BACKUP_PATH NAS_BACKUP_PATH/daily/*.dump` e rode o ensaio à mão uma vez.
 
 ## Cópia fora de casa (opcional)
 

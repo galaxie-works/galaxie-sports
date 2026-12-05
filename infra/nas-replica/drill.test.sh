@@ -109,6 +109,18 @@ mv "$nas/daily/$dump_name" "$nas/daily/$dump_name.age"
 (cd "$nas/daily" && sha256sum "$dump_name.age" >"$dump_name.age.sha256" && rm -f "$dump_name.sha256")
 drill && r=0 || r=$?
 confere "dump cifrado sem DRILL_AGE_IDENTITY reprova dizendo isso" '[ "$r" = 1 ] && receipt | grep -q " error .*DRILL_AGE_IDENTITY"'
+if command -v age >/dev/null 2>&1 && command -v age-keygen >/dev/null 2>&1; then
+  make_dump
+  age-keygen -o "$work/key" 2>/dev/null
+  age -r "$(age-keygen -y "$work/key")" -o "$nas/daily/$dump_name.age" "$nas/daily/$dump_name"
+  rm -f "$nas/daily/$dump_name" "$nas/daily/$dump_name.sha256"
+  (cd "$nas/daily" && sha256sum "$dump_name.age" >"$dump_name.age.sha256")
+  drill DRILL_AGE_IDENTITY="$(grep AGE-SECRET-KEY "$work/key")" && r=0 || r=$?
+  confere "dump cifrado com a chave do ensaio restaura, e a chave e o dump em claro somem" \
+    '[ "$r" = 0 ] && receipt | grep -q " ok .*$dump_name.age$" && no_work_dir && [ -z "$(find "$nas" -name "*plain*" -o -name identity)" ]'
+else
+  echo "pula: sem age/age-keygen, o caso do dump cifrado com chave não rodou"
+fi
 make_dump
 
 q -c "delete from drizzle.__drizzle_migrations where hash = 'c'"
@@ -128,6 +140,13 @@ make_dump
 drill && r=0 || r=$?
 confere "tabela vazia no restaurado reprova" '[ "$r" = 1 ] && receipt | grep -q " error .*raw.api_response vazia"'
 confere "pasta do ensaio some também na falha" 'no_work_dir'
+
+exec 8>"$nas/.drill.lock"
+flock 8
+drill && r=0 || r=$?
+confere "com outro ensaio rodando (trava), sai sem mexer em nada e sem recibo" \
+  '[ "$r" = 1 ] && [ ! -s "$work/receipts" ] && grep -q "outro ensaio" "$work/out.log"'
+exec 8>&-
 
 rm -f "$nas"/daily/*
 drill && r=0 || r=$?
