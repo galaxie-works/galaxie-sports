@@ -9,7 +9,8 @@ it only under this license.
 
 ## 1. Definitions
 
-- **"Galaxie"** means Galaxie Works LLC.
+- **"Galaxie"** means Galaxie Works LLC or, where your Agreement was signed with its Brazilian affiliate (the company
+  that contracts with customers in Latin America), that affiliate.
 - **"Agreement"** means a written subscription, order form, partner or reseller agreement in effect between you and
   Galaxie (or a reseller Galaxie has authorized in writing) that gives you access to the Galaxie Sports API.
 - **"Service"** means the Galaxie Sports API and the data, texts, images and other content Galaxie provides through it.
@@ -113,8 +114,10 @@ license applies.
 ## 13. General
 
 This license is governed by the law, and disputes go to the courts or arbitration, stated in the Agreement. If there is
-no Agreement, it is governed by the laws of the State of Delaware, USA, excluding its conflict of laws rules, and the
-state and federal courts located in Delaware have exclusive jurisdiction. This does not take away any mandatory right
+no Agreement: (a) if you are established in Latin America, it is governed by the laws of Brazil and the courts of the
+city of São Paulo, State of São Paulo, Brazil, have exclusive jurisdiction; and (b) otherwise, it is governed by the
+laws of the State of Wyoming, USA, excluding its conflict of laws rules, and the state and federal courts located in
+Wyoming have exclusive jurisdiction. This does not take away any mandatory right
 or forum that consumer or other protective law gives you. If any part of this license is held unenforceable, the rest
 remains in effect. Galaxie's failure to enforce a provision is not a waiver. This license and the Agreement are the
 entire agreement between you and Galaxie about the Software.
