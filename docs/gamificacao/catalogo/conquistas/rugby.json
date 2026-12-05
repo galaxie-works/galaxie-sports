@@ -522,9 +522,8 @@
         "sport": [
           "rugby"
         ],
-        "weekday": [
-          "sat",
-          "sun"
+        "format": [
+          "sevens"
         ]
       }
     },
@@ -532,14 +531,12 @@
       "fan.participation",
       "fan.presence",
       "event.sport",
-      "event.starts_at",
-      "program.time_zone",
-      "proposed.event.competition.format"
+      "event.competition.name"
     ],
     "stepped": true,
     "seasonal": true,
     "active": false,
-    "inactive_reason": "nada no contrato diz que um jogo é de sevens: falta a marca de formato da competição (proposed.event.competition.format = sevens) e um filtro where.format na linguagem. A regra acima é só a aproximação (jogos de rugby de fim de semana) e não pode ser ligada assim.",
+    "inactive_reason": "Importada inativa: where.format (sevens pelo nome da competição) ainda não foi conferido contra jogos reais da base (#1703, #1276).",
     "real_world_frequency": "série mundial de sevens 2025-26: 8 seleções, 6 etapas de 2 dias, dois grupos de 4, 5 jogos por seleção por etapa, 30 por série; Olimpíadas: 12 seleções, 3 dias, 5 a 6 jogos por seleção; jogos de 14 minutos (fonte: rugby.com.au/news/svns-world-series-everything-you-need-to-know-about-the-newlook-format-20251126; world.rugby/news/946163)",
     "name": {
       "pt": "Fim de semana de sevens",

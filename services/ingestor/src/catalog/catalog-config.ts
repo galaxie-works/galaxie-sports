@@ -11,6 +11,11 @@ interface CatalogEntryBase {
    */
   provider_country?: string;
   type: 'league' | 'cup';
+  /**
+   * Torneio de seleções (Mundial, Euro, Olimpíada): a copa do fornecedor (`type: cup`) vai para a base como
+   * `tournament`, o que separa seleções das copas de clubes no `where.competition_type` das Conquistas (#1681).
+   */
+  national_teams?: boolean;
   verify?: boolean;
   tier: number;
   region?: string;

@@ -1045,6 +1045,9 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
         (${f1}, ${drivers[0]!.id}, 'grid', 1, '{"grid":1,"pits":2}'),
         (${f1}, ${drivers[1]!.id}, 'grid', 2, '{"grid":2,"pits":2}'),
         (${f1}, ${drivers[2]!.id}, 'grid', 3, '{"grid":15,"pits":1}')`);
+      // a sessão do GP (#1742): só a corrida conta em race.result
+      await db.execute(sql`insert into core.sport_event_detail (event_id, sport, provider, provider_event_id, kind, summary)
+        values (${f1}, 'formula-1', 'api-sports', ${'t-' + f1}, 'race', '{"type":"Race"}')`);
       // MMA: vitória por pontos (decisão)
       const fighters = await people('mma', 'fighter', ['Vermelho', 'Azul']);
       const mma = await newEvent('mma', null);
@@ -1367,6 +1370,8 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
         (${f1}, ${drivers[1]!.id}, 'grid', 2, '{"grid":1}'),
         (${f1}, ${drivers[2]!.id}, 'grid', 3, '{"grid":3}'),
         (${f1}, ${drivers[3]!.id}, 'grid', 4, '{"grid":4}')`);
+      await db.execute(sql`insert into core.sport_event_detail (event_id, sport, provider, provider_event_id, kind, summary)
+        values (${f1}, 'formula-1', 'api-sports', ${'t-' + f1}, 'race', '{"type":"Race"}')`);
       const fighters = await people('mma', 'fighter', ['Vermelho', 'Azul']);
       const mma = await newEvent('mma');
       await db.execute(sql`insert into core.event_participant (event_id, participant_id, side, result) values

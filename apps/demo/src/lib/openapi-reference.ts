@@ -67,7 +67,6 @@ export const REFERENCE_TAGS = {
   'Related content': 'related',
   Multisport: 'multisport',
   'Real time': 'realtime',
-  Mirror: 'mirror',
   Account: 'account',
   Fan: 'fan',
   'Live chat': 'liveChat',

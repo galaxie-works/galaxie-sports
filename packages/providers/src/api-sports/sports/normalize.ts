@@ -319,10 +319,12 @@ export function nflStage(stageRaw: unknown, weekRaw: unknown): StageSpec | null 
   const division = NCAA_DIVISIONS.findIndex((d) => d.test.test(stage ?? ''));
   if (division >= 0) {
     const d = NCAA_DIVISIONS[division]!;
+    // "Bowls" junta uns 40 bowls avulsos e os jogos do College Football Playoff, sem marca que os separe: tudo
+    // vira `bowl`, fora do apelido `knockout`, para o pós-temporada universitário não contar como playoff (#1682)
     if (n == null)
       return {
         label,
-        kind: 'playoff',
+        kind: 'bowl',
         name: {
           'pt-BR': `${d.pt} · ${week ?? 'Pós-temporada'}`,
           es: `${d.es} · ${week ?? 'Postemporada'}`,
@@ -364,8 +366,58 @@ export function nflStage(stageRaw: unknown, weekRaw: unknown): StageSpec | null 
   };
 }
 
-/** NBA v2: `stage` numérico — 1 pré-temporada, 2 temporada regular, 3+ play-in/playoffs (a confirmar com dados reais). */
-export function nbaStage(stageRaw: unknown): StageSpec | null {
+/** Conferência de cada time da NBA pela sigla (`teams.*.code` do NBA v2); siglas fora daqui (All-Star etc.) ficam fora. */
+const NBA_CONFERENCE_BY_CODE: Readonly<Record<string, 'east' | 'west'>> = Object.fromEntries([
+  ...[
+    'ATL',
+    'BOS',
+    'BKN',
+    'CHA',
+    'CHI',
+    'CLE',
+    'DET',
+    'IND',
+    'MIA',
+    'MIL',
+    'NYK',
+    'ORL',
+    'PHI',
+    'TOR',
+    'WAS',
+  ].map((c) => [c, 'east'] as const),
+  ...[
+    'DAL',
+    'DEN',
+    'GSW',
+    'HOU',
+    'LAC',
+    'LAL',
+    'MEM',
+    'MIN',
+    'NOP',
+    'OKC',
+    'PHX',
+    'POR',
+    'SAC',
+    'SAS',
+    'UTA',
+  ].map((c) => [c, 'west'] as const),
+]);
+
+/** Finais da NBA: única série de pós-temporada entre as duas conferências. */
+const NBA_FINALS_STAGE: StageSpec = {
+  label: 'nba-finals',
+  kind: 'final',
+  name: { 'pt-BR': 'Finais da NBA', es: 'Finales de la NBA', en: 'NBA Finals' },
+  order: 4900,
+};
+
+/**
+ * NBA v2: `stage` numérico — 1 pré-temporada, 2 temporada regular, 3+ pós-temporada. O provedor não marca as Finais:
+ * jogo de pós-temporada entre times de conferências diferentes é das Finais (#1680), porque até a final de
+ * conferência todo confronto é dentro da mesma conferência. `teams` = `[sigla do mandante, sigla do visitante]`.
+ */
+export function nbaStage(stageRaw: unknown, teams?: readonly [unknown, unknown]): StageSpec | null {
   const n = int(stageRaw);
   if (n == null) return null;
   if (n === 1)
@@ -382,6 +434,8 @@ export function nbaStage(stageRaw: unknown): StageSpec | null {
       name: { 'pt-BR': 'Temporada regular', es: 'Temporada regular', en: 'Regular season' },
       order: 2000,
     };
+  const [home, away] = (teams ?? []).map((c) => NBA_CONFERENCE_BY_CODE[String(c ?? '').toUpperCase()]);
+  if (home && away && home !== away) return NBA_FINALS_STAGE;
   return {
     label: `stage-${n}`,
     kind: 'playoff',
@@ -593,7 +647,7 @@ function gameView(sport: ApiSportsOtherSport, raw: unknown): GameView | null {
       home: obj(g.teams).home,
       away: obj(g.teams).visitors,
       score: { home: int(h.points), away: int(v.points), periods: periods(quarters) },
-      stage: nbaStage(g.stage),
+      stage: nbaStage(g.stage, [obj(obj(g.teams).home).code, obj(obj(g.teams).visitors).code]),
       clock: current
         ? { minute: null, extra: null, period: current > 4 ? `OT${current - 4}` : `Q${current}` }
         : null,
@@ -659,10 +713,13 @@ const NBA_CONFERENCES: Readonly<Record<string, string>> = {
   west: 'Western Conference',
 };
 
-/** Final da NBA Cup: fase própria, fora da tabela da temporada regular (as semifinais contam, a final não). */
+/**
+ * Final da NBA Cup: fase própria, fora da tabela da temporada regular (as semifinais contam, a final não). `cup_final`,
+ * não `final`: decide a copa, mas não é mata-mata da liga nem Finais da NBA (#1680).
+ */
 const NBA_CUP_FINAL_STAGE: StageSpec = {
   label: 'nba-cup-final',
-  kind: 'final',
+  kind: 'cup_final',
   name: { 'pt-BR': 'Final da NBA Cup', es: 'Final de la NBA Cup', en: 'NBA Cup Final' },
   order: 2500,
 };

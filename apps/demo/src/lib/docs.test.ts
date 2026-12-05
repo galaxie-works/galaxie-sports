@@ -69,7 +69,6 @@ describe('exemplos dos guias', () => {
       ['get', '/v1/account/usage'],
       ['get', '/v1/derbies/{slug}'],
       ['get', '/v1/multisport/games'],
-      ['get', '/mirror/{sport}/{endpoint}'],
     ] as const) {
       expect(spec.paths[route]?.[method], `${method} ${route}`).toBeDefined();
     }

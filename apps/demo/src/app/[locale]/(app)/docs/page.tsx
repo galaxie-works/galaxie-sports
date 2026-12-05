@@ -73,7 +73,7 @@ export default async function GettingStartedPage() {
   return (
     <DocPage href="/docs" title={t.code.docsNav.start.label} lead={text.lead}>
       <DocSection id="url-base" title={text.baseUrl.title}>
-        <P>{docText(text.baseUrl.body, {}, { apiUrl: PUBLIC_API_URL, mirror: '/mirror/{sport}/{endpoint}' })}</P>
+        <P>{docText(text.baseUrl.body, {}, { apiUrl: PUBLIC_API_URL })}</P>
         <DocTable
           head={[text.baseUrl.headResource, text.baseUrl.headWhere]}
           rows={[

@@ -1095,6 +1095,7 @@ export default defineMessages(
           'moderation.appeal.second': 'Julgar a segunda apelação',
           'moderation.ban': 'Banir de tudo do cliente',
           'moderation.word_list.manage': 'Cuidar da lista de palavras',
+          'chat.host': 'Conduzir a Sala do Jogo como anfitrião (destaques e enquetes)',
           'cosmos.view': 'Ver a Cosmos AI (saldo, uso e extrato)',
           'cosmos.manage': 'Gerenciar a Cosmos AI (comprar créditos, recarga automática, ligar e desligar)',
           'cosmos.assistant.ask': 'Perguntar ao assistente da Cosmos',
@@ -2347,6 +2348,7 @@ export default defineMessages(
             'moderation.appeal.second': 'Decide the second appeal',
             'moderation.ban': 'Ban from everything of the client',
             'moderation.word_list.manage': 'Manage the word list',
+            'chat.host': 'Host the Match Room (highlights and polls)',
             'cosmos.view': 'View Cosmos AI (balance, usage and statement)',
             'cosmos.manage': 'Manage Cosmos AI (buy credits, auto top-up, turn on and off)',
             'cosmos.assistant.ask': 'Ask the Cosmos assistant',
@@ -3612,6 +3614,7 @@ export default defineMessages(
             'moderation.appeal.second': 'Resolver la segunda apelación',
             'moderation.ban': 'Banear de todo el cliente',
             'moderation.word_list.manage': 'Cuidar la lista de palabras',
+            'chat.host': 'Conducir la Sala del Partido como anfitrión (destacados y encuestas)',
             'cosmos.view': 'Ver Cosmos AI (saldo, uso y extracto)',
             'cosmos.manage':
               'Gestionar Cosmos AI (comprar créditos, recarga automática, activar y desactivar)',

@@ -535,7 +535,13 @@ export class WtwRunner {
     try {
       const current = await currentOptions(db, run.eventId, run.countryCode);
       const saved = current
-        .filter((r) => ACTIVE.has(r.status) && !isEditorial(r))
+        // `probable` com `rights_only` (#1723) também volta: a fonte do jogo ainda sem trecho verificado
+        // é revalidada a cada execução, senão a linha de direitos a sobrescreveria
+        .filter(
+          (r) =>
+            (ACTIVE.has(r.status) || (r.status === 'probable' && r.flags.includes('rights_only'))) &&
+            !isEditorial(r),
+        )
         .map(rowToCandidate)
         .filter((c) => c.evidence.length > 0);
       const proposed = [...(allocated ?? []), ...saved];
