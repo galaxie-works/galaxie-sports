@@ -1,6 +1,15 @@
+import { check } from '@galaxie/engage';
 import { describe, expect, it } from 'vitest';
 
-import { authorActionSeconds, isAuthorAction, isSlowModeOption, roomTitle, sanctionOf } from './panel-utils';
+import {
+  AUTHOR_ACTION_RULE,
+  authorActionSeconds,
+  authorActionTarget,
+  isAuthorAction,
+  isSlowModeOption,
+  roomTitle,
+  sanctionOf,
+} from './panel-utils';
 
 describe('painel do chat', () => {
   it('só aceita as durações que a tela oferece', () => {
@@ -17,6 +26,25 @@ describe('painel do chat', () => {
     expect(sanctionOf('suspend')).toEqual({ level: 'suspension', hidden: false });
     expect(isAuthorAction('ban')).toBe(true);
     expect(isAuthorAction('expel')).toBe(false);
+  });
+
+  it('suspensão e banimento valem no cliente inteiro: o moderador de algumas salas não os aplica (#1994)', () => {
+    const room = '0190f1c0-0000-7000-8000-000000000001';
+    const tenantId = 't1';
+    const scoped = { kind: 'member' as const, tenantId, role: 'admin' as const, scope: { rooms: [room] } };
+    const whole = { ...scoped, scope: null };
+    const can = (actor: typeof scoped | typeof whole, action: 'mute' | 'suspend' | 'ban') =>
+      check(actor, AUTHOR_ACTION_RULE[action], {
+        tenantId,
+        ...authorActionTarget(action, room, action === 'mute' ? 300 : undefined),
+      }).ok;
+    expect(authorActionTarget('mute', room, 300)).toEqual({ room, durationSec: 300 });
+    expect(authorActionTarget('ban', room)).toEqual({});
+    expect(can(scoped, 'mute')).toBe(true);
+    expect(can(scoped, 'suspend')).toBe(false);
+    expect(can(scoped, 'ban')).toBe(false);
+    expect(can(whole, 'suspend')).toBe(true);
+    expect(can(whole, 'ban')).toBe(true);
   });
 
   it('modo lento só nas opções, e null volta ao padrão', () => {

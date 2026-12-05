@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -276,43 +277,49 @@ export function ChatRoomPanel({
                         {can.muteMinutes.length ? (
                           <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{T.author.mute}</DropdownMenuLabel>
-                            {can.muteMinutes.map((min) => (
-                              <DropdownMenuItem
-                                key={`m${min}`}
-                                onClick={() => punish(m.profileId, 'mute', min)}
-                              >
-                                {minutesLabel(min)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{T.author.mute}</DropdownMenuLabel>
+                              {can.muteMinutes.map((min) => (
+                                <DropdownMenuItem
+                                  key={`m${min}`}
+                                  onClick={() => punish(m.profileId, 'mute', min)}
+                                >
+                                  {minutesLabel(min)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                           </>
                         ) : null}
                         {can.shadowMinutes.length ? (
                           <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{T.author.shadowMute}</DropdownMenuLabel>
-                            {can.shadowMinutes.map((min) => (
-                              <DropdownMenuItem
-                                key={`s${min}`}
-                                onClick={() => punish(m.profileId, 'shadow_mute', min)}
-                              >
-                                {minutesLabel(min)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{T.author.shadowMute}</DropdownMenuLabel>
+                              {can.shadowMinutes.map((min) => (
+                                <DropdownMenuItem
+                                  key={`s${min}`}
+                                  onClick={() => punish(m.profileId, 'shadow_mute', min)}
+                                >
+                                  {minutesLabel(min)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                           </>
                         ) : null}
                         {can.suspendDays.length ? (
                           <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel>{T.author.suspend}</DropdownMenuLabel>
-                            {can.suspendDays.map((d) => (
-                              <DropdownMenuItem
-                                key={`d${d}`}
-                                onClick={() => punish(m.profileId, 'suspend', d)}
-                              >
-                                {daysLabel(d)}
-                              </DropdownMenuItem>
-                            ))}
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>{T.author.suspend}</DropdownMenuLabel>
+                              {can.suspendDays.map((d) => (
+                                <DropdownMenuItem
+                                  key={`d${d}`}
+                                  onClick={() => punish(m.profileId, 'suspend', d)}
+                                >
+                                  {daysLabel(d)}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuGroup>
                           </>
                         ) : null}
                         {can.ban ? (
