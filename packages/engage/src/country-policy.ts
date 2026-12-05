@@ -684,21 +684,30 @@ export function resolvePolicy(
 }
 
 /**
- * Onde a verificação de idade da Galaxie fica desligada para os torcedores de um cliente (#1857, #1870): os países
- * marcados pelo cliente cuja ficha efetiva (`resolvePolicy`, com o endurecimento dele) desliga, e se o torcedor de um
- * país sem ficha própria (a DEFAULT combinada com o país principal) também fica sem ela.
+ * Onde a verificação de idade da Galaxie fica desligada para os torcedores de um cliente (#1857, #1870). Mesma regra
+ * da API (`galaxieVerificationAllowed`: só abre com `=== true` na ficha efetiva de `resolvePolicy`):
+ * - `countries`: países marcados pelo cliente, com o endurecimento dele;
+ * - `abroad`: países com ficha própria que o cliente não marcou (torcedor de qualquer país pode entrar);
+ * - `elsewhere`: algum país sem ficha própria (a de "demais da América Latina" ou a DEFAULT) também fica sem ela.
  */
 export function galaxieVerificationUnavailable(
   policies: ReadonlyMap<PolicyKey, CountryPolicy>,
   tenantCountries: readonly TenantCountry[],
-): { countries: string[]; elsewhere: boolean } {
+): { countries: string[]; abroad: string[]; elsewhere: boolean } {
   const off = (country: string) =>
-    resolvePolicy(country, policies, tenantCountries)?.policy.galaxieAgeVerification === false;
-  const countries = [...new Set(tenantCountries.map((c) => c.country.toUpperCase()))]
-    .filter((c) => /^[A-Z]{2}$/.test(c) && off(c))
+    resolvePolicy(country, policies, tenantCountries)?.policy.galaxieAgeVerification !== true;
+  const iso2 = (c: string) => /^[A-Z]{2}$/.test(c);
+  const mine = new Set(tenantCountries.map((c) => c.country.toUpperCase()).filter(iso2));
+  const countries = [...mine].filter(off).sort();
+  const abroad = [...policies.keys()]
+    .map((k) => k.toUpperCase())
+    .filter((c) => iso2(c) && !mine.has(c) && off(c))
     .sort();
-  // `ZZ` é código ISO de uso livre: nunca tem ficha, então cai no caminho de quem vem de fora
-  return { countries, elsewhere: off('ZZ') };
+  // `ZZ` é código ISO de uso livre: nunca tem ficha, então cai na DEFAULT; os da América Latina sem ficha própria
+  // caem na LATAM, que pode desligar sozinha
+  const latam = LATAM_COUNTRIES.filter((c) => !policies.has(c) && !mine.has(c));
+  const elsewhere = off('ZZ') || latam.some(off);
+  return { countries, abroad, elsewhere };
 }
 
 /** Licença de operador de apostas do cliente para um país, aprovada pela Galaxie (#1115). */

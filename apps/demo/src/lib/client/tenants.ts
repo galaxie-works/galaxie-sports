@@ -157,7 +157,9 @@ export interface EngageModuleInfo {
    * desliga a verificação da Galaxie. Lá o cliente comprova a idade e manda o resultado no token.
    */
   unavailableIn?: string[];
-  /** Também desligada para o torcedor de um país sem ficha própria (a DEFAULT combinada com o país principal). */
+  /** Países com ficha própria, fora dos do cliente, onde ela também fica desligada (torcedor de fora). */
+  unavailableAbroad?: string[];
+  /** Também desligada para o torcedor de um país sem ficha própria (a de "demais da América Latina" ou a DEFAULT). */
   unavailableElsewhere?: boolean;
 }
 
@@ -197,7 +199,7 @@ export async function getEngageModules(
         )
       : Promise.resolve([]),
   ]);
-  // a mesma conta da API (`resolvePolicy`): só os países do cliente, com o endurecimento dele e a DEFAULT
+  // a mesma conta da API (`resolvePolicy`, `=== true`): países do cliente, os de fora com ficha própria e o resto
   const unavailable = galaxieVerificationUnavailable(
     new Map(policies.map((p) => [p.country as PolicyKey, p.policy])),
     countries,
@@ -219,6 +221,9 @@ export async function getEngageModules(
       : {}),
     ...(module === 'age_verification' && unavailable.countries.length
       ? { unavailableIn: unavailable.countries }
+      : {}),
+    ...(module === 'age_verification' && unavailable.abroad.length
+      ? { unavailableAbroad: unavailable.abroad }
       : {}),
     ...(module === 'age_verification' && unavailable.elsewhere ? { unavailableElsewhere: true } : {}),
   }));

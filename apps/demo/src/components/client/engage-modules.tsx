@@ -92,11 +92,16 @@ export function EngageModules({
                     <span className="text-muted-foreground tabular-nums">{num.format(l.value)}</span>
                   </div>
                 ))}
-                {m.unavailableIn?.length || m.unavailableElsewhere ? (
+                {m.unavailableIn?.length ? (
                   <p className="text-muted-foreground text-sm">
-                    {fill(e.ageVerificationUnavailable, {
+                    {fill(e.ageVerificationUnavailable, { countries: countryList(m.unavailableIn, locale) })}
+                  </p>
+                ) : null}
+                {m.unavailableAbroad?.length || m.unavailableElsewhere ? (
+                  <p className="text-muted-foreground text-sm">
+                    {fill(e.ageVerificationUnavailableAbroad, {
                       countries: countryList(
-                        m.unavailableIn ?? [],
+                        m.unavailableAbroad ?? [],
                         locale,
                         m.unavailableElsewhere ? e.ageVerificationOtherCountries : undefined,
                       ),

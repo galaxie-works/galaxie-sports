@@ -473,11 +473,35 @@ describe('faixa × ficha (toda rota de escrita)', () => {
 });
 
 describe('verificação da Galaxie indisponível para o cliente (#1870)', () => {
-  it('só os países do cliente: só com BR, nada desligado (CA e US não entram)', () => {
+  it('cliente só com BR: nada desligado no país dele, mas o torcedor dos EUA e do Canadá fica sem ela', () => {
     expect(galaxieVerificationUnavailable(policies, [{ country: 'BR', primary: true }])).toEqual({
       countries: [],
+      abroad: ['CA', 'US'],
       elsewhere: false,
     });
+  });
+
+  it('país marcado pelo cliente sai de `abroad` e entra em `countries`', () => {
+    const r = galaxieVerificationUnavailable(policies, [
+      { country: 'BR', primary: true },
+      { country: 'CA', primary: false },
+    ]);
+    expect(r.countries).toEqual(['CA']);
+    expect(r.abroad).toEqual(['US']);
+  });
+
+  it('sem ficha que sirva conta como desligada, como na API (`=== true`)', () => {
+    expect(galaxieVerificationUnavailable(new Map(), [{ country: 'BR', primary: true }])).toEqual({
+      countries: ['BR'],
+      abroad: [],
+      elsewhere: true,
+    });
+  });
+
+  it('LATAM desligada: o torcedor de um país da região sem ficha própria fica sem ela', () => {
+    const only = new Map(policies);
+    only.set(LATAM_POLICY_KEY, { ...policies.get(LATAM_POLICY_KEY)!, galaxieAgeVerification: false });
+    expect(galaxieVerificationUnavailable(only, [{ country: 'BR', primary: true }]).elsewhere).toBe(true);
   });
 
   it('país principal US: desliga lá e, pela DEFAULT combinada com ele, para quem vem de fora', () => {
@@ -486,7 +510,7 @@ describe('verificação da Galaxie indisponível para o cliente (#1870)', () => 
         { country: 'US', primary: true },
         { country: 'BR', primary: false },
       ]),
-    ).toEqual({ countries: ['US'], elsewhere: true });
+    ).toEqual({ countries: ['US'], abroad: ['CA'], elsewhere: true });
   });
 
   it('endurecimento do cliente desliga num país que a ficha deixa ligado', () => {
@@ -494,6 +518,11 @@ describe('verificação da Galaxie indisponível para o cliente (#1870)', () => 
       galaxieVerificationUnavailable(policies, [
         { country: 'BR', primary: true, hardening: { galaxieAgeVerification: false } },
       ]),
-    ).toEqual({ countries: ['BR'], elsewhere: true });
+    ).toEqual({
+      countries: ['BR'],
+      // o endurecimento do país principal vale para quem vem de fora (resolvePolicy)
+      abroad: ['AR', 'CA', 'CL', 'CO', 'MX', 'PE', 'US'],
+      elsewhere: true,
+    });
   });
 });
