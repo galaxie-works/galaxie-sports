@@ -12,11 +12,14 @@ export default defineMessages(
       title: 'Enviar a lista de canais',
       replaceTitle: 'Substituir a lista',
       description:
-        'Mande só os nomes dos canais: um arquivo M3U ou um nome por linha. Não envie o EPG: o guia de programação é licenciado pelo seu fornecedor e não precisamos dele.',
-      privacy: 'As URLs de stream do M3U são cortadas no seu navegador; guardamos só os nomes.',
-      file: 'Arquivo M3U',
+        'Mande os nomes dos canais: um arquivo M3U, um CSV ou um nome por linha. Com o id (tvg-id) e o número (tvg-chno) do canal na sua operadora, a API devolve os dois no onde assistir e o seu app sintoniza direto. Não envie a programação do EPG: ela é licenciada pelo seu fornecedor e não precisamos dela.',
+      privacy:
+        'As URLs de stream do M3U são cortadas no seu navegador; guardamos o nome, o grupo, o id e o número do canal.',
+      csvHint:
+        'CSV: a 1ª linha é o cabeçalho, com as colunas nome, id, numero e grupo (só o nome é obrigatório).',
+      file: 'Arquivo M3U ou CSV',
       paste: 'Colar nomes',
-      fileLabel: 'Arquivo (.m3u, .m3u8 ou .txt)',
+      fileLabel: 'Arquivo (.m3u, .m3u8, .csv ou .txt)',
       fileChosen: '{name} · {count} linhas com nome',
       pasteLabel: 'Um canal por linha',
       pastePlaceholder: 'BR: |SP| GLOBO HD\nARG: FOX SPORTS HD\nESPN HD',
@@ -104,6 +107,7 @@ export default defineMessages(
       noTenant: 'Nenhum tenant ligado ao seu usuário.',
       empty: 'Nenhum nome de canal na lista.',
       tooLarge: 'Lista acima de {max}.',
+      csvHeader: 'CSV sem cabeçalho: a 1ª linha precisa da coluna nome e da coluna id, numero ou grupo.',
       country: 'País fora do onde assistir.',
       noList: 'Envie a lista de canais primeiro.',
       notFound: 'Emissora fora dos seus mercados.',
@@ -118,11 +122,14 @@ export default defineMessages(
         title: 'Send your channel list',
         replaceTitle: 'Replace the list',
         description:
-          'Send only the channel names: an M3U file or one name per line. Do not send the EPG: the program guide is licensed by your provider and we do not need it.',
-        privacy: 'The M3U stream URLs are cut in your browser; we keep only the names.',
-        file: 'M3U file',
+          'Send the channel names: an M3U file, a CSV or one name per line. With the channel ID (tvg-id) and number (tvg-chno) in your operator, the API returns both in where to watch and your app tunes in directly. Do not send the EPG programmes: they are licensed by your provider and we do not need them.',
+        privacy:
+          'The M3U stream URLs are cut in your browser; we keep the channel name, group, ID and number.',
+        csvHint:
+          'CSV: the first row is the header, with the columns name, id, number and group (only name is required).',
+        file: 'M3U or CSV file',
         paste: 'Paste names',
-        fileLabel: 'File (.m3u, .m3u8 or .txt)',
+        fileLabel: 'File (.m3u, .m3u8, .csv or .txt)',
         fileChosen: '{name} · {count} lines with a name',
         pasteLabel: 'One channel per line',
         pastePlaceholder: 'BR: |SP| GLOBO HD\nARG: FOX SPORTS HD\nESPN HD',
@@ -217,6 +224,8 @@ export default defineMessages(
         noTenant: 'No tenant linked to your user.',
         empty: 'No channel name in the list.',
         tooLarge: 'List over {max}.',
+        csvHeader:
+          'CSV without a header row: the first row needs a name column and an id, number or group column.',
         country: 'Country outside where to watch.',
         noList: 'Send the channel list first.',
         notFound: 'Broadcaster outside your markets.',
@@ -230,11 +239,14 @@ export default defineMessages(
         title: 'Enviar la lista de canales',
         replaceTitle: 'Reemplazar la lista',
         description:
-          'Mandá solo los nombres de los canales: un archivo M3U o un nombre por línea. No envíes el EPG: la guía de programación la licencia tu proveedor y no la necesitamos.',
-        privacy: 'Las URLs de stream del M3U se cortan en tu navegador; guardamos solo los nombres.',
-        file: 'Archivo M3U',
+          'Mandá los nombres de los canales: un archivo M3U, un CSV o un nombre por línea. Con el id (tvg-id) y el número (tvg-chno) del canal en tu operadora, la API devuelve los dos en dónde ver y tu app sintoniza directo. No envíes la programación del EPG: la licencia tu proveedor y no la necesitamos.',
+        privacy:
+          'Las URLs de stream del M3U se cortan en tu navegador; guardamos el nombre, el grupo, el id y el número del canal.',
+        csvHint:
+          'CSV: la 1ª fila es el encabezado, con las columnas nombre, id, numero y grupo (solo el nombre es obligatorio).',
+        file: 'Archivo M3U o CSV',
         paste: 'Pegar nombres',
-        fileLabel: 'Archivo (.m3u, .m3u8 o .txt)',
+        fileLabel: 'Archivo (.m3u, .m3u8, .csv o .txt)',
         fileChosen: '{name} · {count} líneas con nombre',
         pasteLabel: 'Un canal por línea',
         pastePlaceholder: 'BR: |SP| GLOBO HD\nARG: FOX SPORTS HD\nESPN HD',
@@ -326,6 +338,8 @@ export default defineMessages(
         noTenant: 'Ningún tenant vinculado a tu usuario.',
         empty: 'Ningún nombre de canal en la lista.',
         tooLarge: 'Lista por encima de {max}.',
+        csvHeader:
+          'CSV sin encabezado: la 1ª fila necesita la columna nombre y la columna id, numero o grupo.',
         country: 'País fuera de dónde ver.',
         noList: 'Enviá primero la lista de canales.',
         notFound: 'Señal fuera de tus mercados.',

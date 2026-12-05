@@ -11,3 +11,4 @@ export * from './quota/governor.js';
 export * from './quota/pg-governor.js';
 export * from './client.js';
 export * from './media.js';
+export * from './media-proxy.js';

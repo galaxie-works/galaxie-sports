@@ -26,7 +26,7 @@ export async function storeChannelList(
   config: WtwConfig,
   tenantId: string,
   input: {
-    source: 'm3u' | 'text';
+    source: 'm3u' | 'csv' | 'text';
     channels: StoredClientChannel[];
     tenantMarkets: readonly string[];
     defaultCountry: WtwCountry | null;
@@ -52,13 +52,21 @@ export async function storeChannelList(
   });
 }
 
+/** Id e número do canal na operadora (#702), como a API publica: null quando a lista não traz. */
+export const operatorRef = (c: StoredClientChannel) => ({
+  operator_channel_id: c.operatorId ?? null,
+  operator_channel_number: c.number ?? null,
+});
+
 const matchDto = (m: StoredChannelMatch, channels: StoredClientChannel[]): ChannelListMatch => ({
   country: m.country,
   provider_id: m.broadcasterId,
   provider: m.name,
   access: m.access,
   match: m.match,
-  channels: m.channels.flatMap((i) => (channels[i] ? [{ index: i, name: channels[i].name }] : [])),
+  channels: m.channels.flatMap((i) =>
+    channels[i] ? [{ index: i, name: channels[i].name, ...operatorRef(channels[i]) }] : [],
+  ),
   origin: m.origin,
   note: m.note,
 });
@@ -67,12 +75,13 @@ export function channelListDto(row: TenantChannelList, format: (d: Date) => stri
   return {
     status: row.status,
     ai_status: row.aiStatus,
-    source: row.source,
+    // o CSV sai como `text` na API (o enum da resposta não cresce; #702)
+    source: row.source === 'csv' ? 'text' : row.source,
     default_country: row.defaultCountry,
     markets: row.markets,
     processed_at: format(row.processedAt),
     confirmed_at: row.confirmedAt ? format(row.confirmedAt) : null,
-    channels: row.channels.map((c) => ({ index: c.idx, name: c.name, group: c.group })),
+    channels: row.channels.map((c) => ({ index: c.idx, name: c.name, group: c.group, ...operatorRef(c) })),
     matches: row.proposed.map((m) => matchDto(m, row.channels)),
     confirmed_matches: row.confirmed
       ? row.confirmed.matches.map((m) => matchDto(m, row.confirmed!.channels))
@@ -107,12 +116,29 @@ export class ConfirmedChannels {
     if (!m || m.match === 'sem_canal_na_lista') return [];
     const match = m.match;
     const refs = m.channels.flatMap((i) =>
-      this.channels[i] ? [{ index: i, name: this.channels[i].name, match }] : [],
+      this.channels[i]
+        ? [{ index: i, name: this.channels[i].name, match, ...operatorRef(this.channels[i]) }]
+        : [],
     );
     const feed = channel ? analyzeChannel({ idx: 0, name: channel, group: null }).feed : null;
     if (!feed) return refs;
     const sameFeed = (r: ClientChannelRef) => this.feeds.get(r.index) === feed;
     return [...refs.filter(sameFeed), ...refs.filter((r) => !sameFeed(r))];
+  }
+
+  /**
+   * Canal da operadora que passa a opção (#702): o primeiro canal da lista no mesmo feed (`carrying`) com id ou
+   * número na operadora; null sem nenhum. O app sintoniza por ele sem cair num feed que não passa o jogo.
+   */
+  operatorChannel(
+    country: string,
+    broadcasterId: string | null,
+    channel?: string | null,
+  ): { id: string | null; number: string | null } | null {
+    const ref = this.carrying(country, broadcasterId, channel).find(
+      (r) => r.operator_channel_id || r.operator_channel_number,
+    );
+    return ref ? { id: ref.operator_channel_id ?? null, number: ref.operator_channel_number ?? null } : null;
   }
 
   /**

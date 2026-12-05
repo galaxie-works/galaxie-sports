@@ -13,6 +13,7 @@ import type { Database } from './client.js';
 import {
   tenantChannelList,
   type ChannelListAiStatus,
+  type ChannelListSource,
   type StoredChannelMatch,
   type StoredChannelOverride,
   type StoredClientChannel,
@@ -20,8 +21,15 @@ import {
 
 export type TenantChannelList = typeof tenantChannelList.$inferSelect;
 
-const sameNames = (a: StoredClientChannel[], b: StoredClientChannel[]) =>
-  a.length === b.length && a.every((c, i) => c.name === b[i]!.name);
+/** Mesmos canais: nome e o id e o número na operadora (#702), que a API serve com a confirmação. */
+const sameChannels = (a: StoredClientChannel[], b: StoredClientChannel[]) =>
+  a.length === b.length &&
+  a.every(
+    (c, i) =>
+      c.name === b[i]!.name &&
+      (c.operatorId ?? null) === (b[i]!.operatorId ?? null) &&
+      (c.number ?? null) === (b[i]!.number ?? null),
+  );
 
 /** Mesmo casamento (tipo e canais por direito), sem olhar origem nem nota. */
 export function sameMatches(a: StoredChannelMatch[], b: StoredChannelMatch[]): boolean {
@@ -39,7 +47,7 @@ export async function getChannelList(db: Database, tenantId: string): Promise<Te
 }
 
 export interface SaveChannelListInput {
-  source: 'm3u' | 'text';
+  source: ChannelListSource;
   defaultCountry: string | null;
   markets: string[];
   channels: StoredClientChannel[];
@@ -65,7 +73,7 @@ export async function saveChannelList(
   const unchanged =
     current?.status === 'confirmed' &&
     !!current.confirmed &&
-    sameNames(current.confirmed.channels, input.channels) &&
+    sameChannels(current.confirmed.channels, input.channels) &&
     sameMatches(current.confirmed.matches, input.proposed);
   const values = {
     source: input.source,

@@ -35,6 +35,12 @@ export default defineMessages(
       title: 'Nova Campanha',
       description:
         'Comece pelo tipo e pelo período. Os Prêmios, o passo jurídico e o regulamento vêm depois.',
+      template: 'Modelo',
+      templateHint:
+        'Preenche tipo, mês e nome. O Ranking conta todos os Palpites do programa no país, não só os da liga.',
+      noTemplate: 'Começar do zero',
+      leagueTemplate: 'Desafio do mês: {league}',
+      yearTemplate: 'Ranking do ano',
       basis: 'Tipo',
       month: 'Mês do Ranking',
       year: 'Ano do Ranking',
@@ -220,6 +226,12 @@ export default defineMessages(
       create: {
         title: 'New Campaign',
         description: 'Start with the type and period. Prizes, the legal step and the rules come next.',
+        template: 'Template',
+        templateHint:
+          "Fills in type, month and name. The Ranking counts every Prediction in the country's program, not only the league's.",
+        noTemplate: 'Start from scratch',
+        leagueTemplate: 'Monthly challenge: {league}',
+        yearTemplate: 'Ranking of the year',
         basis: 'Type',
         month: 'Ranking month',
         year: 'Ranking year',
@@ -401,6 +413,12 @@ export default defineMessages(
         title: 'Nueva Campaña',
         description:
           'Empieza por el tipo y el período. Los Premios, el paso jurídico y el reglamento vienen después.',
+        template: 'Plantilla',
+        templateHint:
+          'Completa tipo, mes y nombre. El Ranking cuenta todos los Pronósticos del programa en el país, no solo los de la liga.',
+        noTemplate: 'Empezar de cero',
+        leagueTemplate: 'Desafío del mes: {league}',
+        yearTemplate: 'Ranking del año',
         basis: 'Tipo',
         month: 'Mes del Ranking',
         year: 'Año del Ranking',

@@ -54,6 +54,7 @@ export const WIDGET_KINDS = [
   'fan_achievements',
   'fan_cards',
   'community_feed',
+  'community_play',
   'fan_campaigns',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];

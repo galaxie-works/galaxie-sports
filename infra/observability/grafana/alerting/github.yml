@@ -1,6 +1,6 @@
-# Só entra no provisionamento com ALERT_GITHUB_TOKEN definido (entrypoint.sh). Cada alerta (um por envio: a rota
-# agrupa por todos os rótulos) dispara o workflow .github/workflows/alerta-grafana.yml, que abre a issue com o rótulo
-# `alerta` e a fecha quando o alerta resolve. O token é um fine-grained PAT só deste repositório com Actions: read and
+# Só entra no provisionamento com ALERT_GITHUB_TOKEN definido (entrypoint.sh). Cada envio (a rota agrupa por nome de
+# alerta, #1976) dispara uma vez o workflow .github/workflows/alerta-grafana.yml, que abre uma issue por alerta com o
+# rótulo `alerta` e a fecha quando o alerta resolve. O token é um fine-grained PAT só deste repositório com Actions: read and
 # write (docs/runbooks/alertas-e-monitoramento.md); a URL vem montada do entrypoint com ALERT_GITHUB_REPO.
 apiVersion: 1
 contactPoints:

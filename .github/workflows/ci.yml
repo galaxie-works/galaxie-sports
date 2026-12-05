@@ -238,7 +238,11 @@ jobs:
               || labels=$(printf '%s' "$PAYLOAD_LABELS" | jq -r '.[]')
             if printf '%s\n' "$labels" | grep -qx contrair; then mode=--allowed; else mode=; fi
           fi
-          node packages/db/dist/destructive-migrations-cli.js $mode "${files[@]}"
+          # o schema do drizzle da base: DROP COLUMN de coluna que ele ainda declara quebra o insert da versão antiga (#1928)
+          schema_base="$RUNNER_TEMP/schema-base"
+          rm -rf "$schema_base" && mkdir -p "$schema_base"
+          git archive "$base" packages/db/src/schema | tar -x -C "$schema_base"
+          node packages/db/dist/destructive-migrations-cli.js $mode --schema-dir="$schema_base/packages/db/src/schema" "${files[@]}"
 
       - name: Migrations sem drift (schema TS ⇄ SQL versionado)
         if: matrix.full
@@ -246,6 +250,12 @@ jobs:
         run: |
           pnpm exec drizzle-kit generate --name=ci_drift_check
           if [ -n "$(git status --porcelain drizzle)" ]; then
+            # coluna que já saiu do schema e espera o `contrair` (pending-drops.txt, #1928): o DROP dela é o drift esperado
+            mapfile -t generated < <(git ls-files --others --exclude-standard -- 'drizzle/*.sql')
+            if [ "${#generated[@]}" -gt 0 ] && [ "$(git status --porcelain drizzle | grep -vc '^?? .*drizzle/[^/]*\.sql$')" -le 2 ] \
+              && node dist/pending-drops-cli.js pending-drops.txt "${generated[@]}"; then
+              exit 0
+            fi
             echo "::error::O schema Drizzle mudou sem migration versionada. Rode 'pnpm db:generate' e commite a pasta drizzle/."
             git status --porcelain drizzle
             exit 1

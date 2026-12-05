@@ -41,6 +41,11 @@ export const MemberCountry = z.strictObject({
     .regex(/^[A-Z]{3}$/)
     .optional(),
   name: I18nName,
+  /**
+   * Esporte da liga principal e dos clubes em destaque do país no Explorar (#1454); ausente, futebol. Tem de ser
+   * um esporte do menu (`navigation.sports`).
+   */
+  main_sport: Slug.optional(),
 });
 
 export const Confederation = z.strictObject({

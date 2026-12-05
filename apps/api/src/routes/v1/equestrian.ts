@@ -156,7 +156,7 @@ async function countries(db: Database, assetsBaseUrl: string | undefined): Promi
     map.set(n.code, {
       iso2: c ? c.code : (n.iso2 ?? null),
       name: (c?.name as I18n) ?? (n.name as I18n),
-      flag: c ? assetUrl(assetsBaseUrl, c.storageKey, c.sourceUrl) : (n.flagUrl ?? null),
+      flag: c ? assetUrl(assetsBaseUrl, c.storageKey, c.sourceUrl) : assetUrl(assetsBaseUrl, null, n.flagUrl),
     });
   }
   for (const r of rows)

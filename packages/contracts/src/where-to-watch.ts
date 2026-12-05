@@ -44,6 +44,22 @@ const clientChannels = z
       'have a confirmed channel list (`/v1/channel-list`); [] = no channel from the list.',
   });
 
+/** Canal da operadora do cliente que passa a opção (#702), da lista de canais confirmada. */
+const operatorChannel = z
+  .object({
+    id: z.string().nullable().meta({ description: 'Channel ID in your operator (`tvg-id`).' }),
+    number: z.string().nullable().meta({ description: 'Channel number in your lineup (`tvg-chno`).' }),
+  })
+  .nullable()
+  .optional()
+  .meta({
+    id: 'OperatorChannel',
+    description:
+      'The channel of your list that carries this option (same feed), with its ID and number in your operator, ' +
+      'so your app can tune in. Only present when you have a confirmed channel list; null = no channel of the ' +
+      'list with an ID or number carries it.',
+  });
+
 export const WhereToWatchOption = z
   .object({
     id: z.uuid(),
@@ -71,6 +87,7 @@ export const WhereToWatchOption = z
       .nullable()
       .meta({ description: 'Logo version for dark backgrounds (official collection); null = use `logo`.' }),
     client_channels: clientChannels,
+    operator_channel: operatorChannel,
   })
   .meta({ id: 'WhereToWatchOption' });
 export type WhereToWatchOption = z.infer<typeof WhereToWatchOption>;
@@ -86,6 +103,7 @@ export const WhereToWatchToConfirm = z
     logo_dark: z.string().nullable(),
     sources: z.array(WhereToWatchSource),
     client_channels: clientChannels,
+    operator_channel: operatorChannel,
   })
   .meta({ id: 'WhereToWatchToConfirm' });
 export type WhereToWatchToConfirm = z.infer<typeof WhereToWatchToConfirm>;

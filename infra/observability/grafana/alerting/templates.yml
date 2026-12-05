@@ -41,9 +41,12 @@ templates:
 
       {{ define "galaxie.github.payload" -}}
       {{- /* Corpo do POST no workflow_dispatch do alerta-grafana.yml (entrypoint.sh, contato issue-github): a
-      rota agrupa por todos os rótulos, então cada envio tem um alerta só. O input "payload" é JSON dentro de
-      string; o workflow abre, comenta ou fecha a issue pela fingerprint. */ -}}
-      {{ with index .Alerts 0 -}}
-      {{ coll.Dict "ref" "main" "inputs" (coll.Dict "payload" (coll.Dict "status" .Status "fingerprint" .Fingerprint "name" (tmpl.Exec "galaxie.name" .) "detail" (tmpl.Exec "galaxie.alert" .) "severity" (index .Labels "severity") "summary" (index .Annotations "summary") "startsAt" .StartsAt "endsAt" .EndsAt "url" .GeneratorURL "labels" .Labels | data.ToJSON)) | data.ToJSON }}
-      {{- end }}
+      rota agrupa por nome de alerta, então cada envio traz todos os alertas do grupo, disparando e resolvidos (#1976).
+      O input "payload" é JSON dentro de string, com o link da regra uma vez só (o input aceita até 65.535
+      caracteres); o workflow abre, comenta ou fecha cada issue pela fingerprint. */ -}}
+      {{- $alerts := coll.Slice -}}
+      {{- range .Alerts -}}
+      {{- $alerts = coll.Append (coll.Dict "status" .Status "fingerprint" .Fingerprint "name" (tmpl.Exec "galaxie.name" .) "detail" (tmpl.Exec "galaxie.alert" .) "severity" (index .Labels "severity") "summary" (index .Annotations "summary") "startsAt" .StartsAt "endsAt" .EndsAt "labels" .Labels) $alerts -}}
+      {{- end -}}
+      {{ coll.Dict "ref" "main" "inputs" (coll.Dict "payload" (coll.Dict "url" (index .Alerts 0).GeneratorURL "alerts" $alerts | data.ToJSON)) | data.ToJSON }}
       {{- end }}

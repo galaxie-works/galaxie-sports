@@ -22,12 +22,12 @@ import { docsBaseUrl } from '@/lib/docs-sso';
 import { accessPathname, matchesPrefix, routeAccess } from '@/lib/auth/roles';
 import { REVALIDATE_HEADER, REVALIDATE_ROUTE } from '@/lib/cache/signature';
 import { auth, isAccessExpired } from '@/lib/auth/server';
-import { COOKIE_MAX_AGE, LOCALE_COOKIE, isLocale, resolveLocale } from '@/lib/i18n/config';
+import { COOKIE_MAX_AGE, LOCALE_COOKIE, type Locale, isLocale, resolveLocale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { legacyQueryTarget, legacyRedirectStatus, legacyTarget } from '@/lib/legacy-routes';
 import { SMOKE_HEADER } from '@/lib/ops/smoke';
 import { legacySettingsRedirect } from '@/lib/ops/system-routes';
-import { LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
+import { GUARDIAN_PAGE, LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
 import { legacySportRedirect } from '@/lib/sport-families';
 
 /**
@@ -56,6 +56,16 @@ const localeOf = (request: NextRequest) =>
   resolveLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
 
 /**
+ * Idioma do pedido na página do responsável (#1983): o link do e-mail leva `?lang=` com o idioma do adolescente, que
+ * vale mais que o navegador de quem abre. `fr` não tem tela própria aqui: a página troca para fr-CA sozinha.
+ */
+const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es-AR' };
+const guardianLocaleOf = (request: NextRequest): Locale | null =>
+  request.nextUrl.pathname === GUARDIAN_PAGE
+    ? (GUARDIAN_LANGS[request.nextUrl.searchParams.get('lang') ?? ''] ?? null)
+    : null;
+
+/**
  * Segue para a página no idioma da pessoa (e grava o cookie no primeiro acesso). `page` troca a página
  * mostrada sem mudar a URL (a raiz sem sessão mostra a apresentação).
  */
@@ -63,10 +73,12 @@ function render(request: NextRequest, pathname = request.nextUrl.pathname) {
   const { search } = request.nextUrl;
   if (!isPage(pathname)) return NextResponse.next();
   const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
-  const locale = localeOf(request);
+  // o idioma do pedido vale só para esta página: não vira a preferência gravada no cookie
+  const asked = guardianLocaleOf(request);
+  const locale = asked ?? localeOf(request);
   const url = new URL(`/${locale}${pathname === '/' ? '' : pathname}${search}`, request.url);
   const response = NextResponse.rewrite(url);
-  if (!isLocale(cookie)) {
+  if (!asked && !isLocale(cookie)) {
     response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: COOKIE_MAX_AGE, sameSite: 'lax' });
   }
   return response;
@@ -155,5 +167,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Tudo, menos arquivos estáticos do Next, a marca, as imagens da apresentação (bandeiras, escudos e
   // capturas do app) e o favicon.
-  matcher: ['/((?!_next/static|_next/image|brand/|flags/|crests/|showcase/|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|brand/|flags/|crests/|showcase/|demo-seed/|favicon.ico).*)'],
 };
