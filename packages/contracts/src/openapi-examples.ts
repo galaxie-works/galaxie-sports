@@ -928,6 +928,7 @@ const fanMe = {
     minor_protections: [],
     capabilities: ['read' as const, 'predict' as const, 'write' as const],
     holder_adult: 'yes' as const,
+    daily_limit: null,
   },
 };
 const channelListBase = {

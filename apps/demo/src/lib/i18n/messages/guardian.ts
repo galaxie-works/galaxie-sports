@@ -87,6 +87,15 @@ export default defineMessages(
     manage: {
       title: 'Autorização em vigor',
       intro: 'Você autorizou {client} em {date}. Ajuste o que o adolescente pode fazer:',
+      summaryTitle: 'Resumo da atividade',
+      summaryHint: 'Só números: você não vê mensagens, o que foi denunciado nem quem denunciou.',
+      points: 'Pontos',
+      achievements: 'Conquistas',
+      predictions: 'Palpites nos últimos 7 dias',
+      reportsReceived: 'Denúncias recebidas nos últimos 30 dias',
+      reportsMade: 'Denúncias feitas nos últimos 30 dias',
+      sanctions: 'Restrições de moderação valendo agora',
+      usedToday: 'Minutos de uso hoje',
       onlyAuthorized:
         'Aqui você liga e desliga o que já autorizou. Para liberar outra coisa, o adolescente pede uma autorização nova.',
       dailyLabel: 'Tempo de uso por dia',
@@ -202,6 +211,15 @@ export default defineMessages(
       manage: {
         title: 'Permission in effect',
         intro: 'You gave {client} permission on {date}. Adjust what the teen can do:',
+        summaryTitle: 'Activity summary',
+        summaryHint: 'Numbers only: you do not see messages, what was reported or who reported it.',
+        points: 'Points',
+        achievements: 'Achievements',
+        predictions: 'Predictions in the last 7 days',
+        reportsReceived: 'Reports received in the last 30 days',
+        reportsMade: 'Reports made in the last 30 days',
+        sanctions: 'Moderation restrictions in force now',
+        usedToday: 'Minutes used today',
         onlyAuthorized:
           'Here you turn on and off what you already authorized. To allow something else, the teen asks for a new authorization.',
         dailyLabel: 'Daily usage time',
@@ -316,6 +334,15 @@ export default defineMessages(
       manage: {
         title: 'Autorización vigente',
         intro: 'Usted autorizó a {client} el {date}. Ajuste lo que el adolescente puede hacer:',
+        summaryTitle: 'Resumen de la actividad',
+        summaryHint: 'Solo números: usted no ve mensajes, lo denunciado ni quién denunció.',
+        points: 'Puntos',
+        achievements: 'Logros',
+        predictions: 'Pronósticos en los últimos 7 días',
+        reportsReceived: 'Denuncias recibidas en los últimos 30 días',
+        reportsMade: 'Denuncias hechas en los últimos 30 días',
+        sanctions: 'Restricciones de moderación vigentes ahora',
+        usedToday: 'Minutos de uso hoy',
         onlyAuthorized:
           'Aquí activa y desactiva lo que ya autorizó. Para permitir otra cosa, el adolescente pide una autorización nueva.',
         dailyLabel: 'Tiempo de uso por día',

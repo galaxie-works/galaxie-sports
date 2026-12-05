@@ -260,6 +260,32 @@ export const FanMe = z
           'redemption was removed from the product and the API no longer returns this value.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
+      daily_limit: z
+        .object({
+          minutes: z.number().int().positive().meta({
+            description: 'Minutes of use per day the parent or guardian chose.',
+          }),
+          used_minutes: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .meta({
+              description:
+                'Minutes with activity so far today, in the time zone of the country rules. `null` when the count ' +
+                'is temporarily unavailable (the limit is then not enforced).',
+            }),
+          reached: z.boolean().meta({
+            description:
+              'The limit is used up: until the next day only reading works, and other actions return 403 ' +
+              '`FAN_AGE_RESTRICTED` with `age_gate.reason` `daily_limit`. `capabilities` already reflects it.',
+          }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Daily usage limit set by the parent or guardian from their panel. `null` when the Profile has none.',
+        }),
     }),
   })
   .meta({ id: 'FanMe' });
@@ -604,6 +630,52 @@ export const GuardianConsentView = z
           daily_minutes: z.number().int().nullable().meta({
             description: 'Daily usage limit chosen in the panel, in minutes; null = no limit.',
           }),
+          summary: z
+            .object({
+              points: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Points across every program of the client.' }),
+              achievements: z.number().int().min(0).meta({ description: 'Achievement steps earned.' }),
+              predictions_7d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Predictions made in the last 7 days.' }),
+              reports_received_30d: z.number().int().min(0).meta({
+                description: 'Reports other fans made against the teen or their content in the last 30 days.',
+              }),
+              reports_made_30d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Reports the teen made in the last 30 days.' }),
+              active_sanctions: z
+                .number()
+                .int()
+                .min(0)
+                .meta({
+                  description:
+                    'Moderation sanctions in force now (chat or community restrictions), including ones on the ' +
+                    'whole account.',
+                }),
+              used_minutes_today: z
+                .number()
+                .int()
+                .min(0)
+                .nullable()
+                .meta({
+                  description:
+                    'Minutes with activity today, counted against the daily limit. `null` without a daily limit or ' +
+                    'when the count is temporarily unavailable.',
+                }),
+            })
+            .meta({
+              description:
+                "Activity summary for the parent or guardian. Counts only: never message text, reporters' " +
+                'identity or case content.',
+            }),
         })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),

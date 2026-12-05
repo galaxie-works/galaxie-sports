@@ -88,6 +88,16 @@ const guardianFrCA: Dictionary['guardian'] = {
   manage: {
     title: 'Autorisation en vigueur',
     intro: 'Vous avez autorisé {client} le {date}. Réglez ce que l’adolescent peut faire :',
+    summaryTitle: 'Résumé de l’activité',
+    summaryHint:
+      'Seulement des chiffres : vous ne voyez ni les messages, ni ce qui a été signalé, ni qui a fait le signalement.',
+    points: 'Points',
+    achievements: 'Réussites',
+    predictions: 'Pronostics des 7 derniers jours',
+    reportsReceived: 'Signalements reçus dans les 30 derniers jours',
+    reportsMade: 'Signalements faits dans les 30 derniers jours',
+    sanctions: 'Restrictions de modération en vigueur',
+    usedToday: 'Minutes d’utilisation aujourd’hui',
     onlyAuthorized:
       'Ici, vous activez et désactivez ce que vous avez déjà autorisé. Pour permettre autre chose, l’adolescent doit demander une nouvelle autorisation.',
     dailyLabel: 'Temps d’utilisation par jour',
