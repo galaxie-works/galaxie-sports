@@ -25,6 +25,7 @@ import { apiLocale, contentLocale } from '@/lib/i18n/config';
 import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { countryHref, sportParent } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function competitionMetadata(id: string, source: DataSource): Promise<Metadata> {
@@ -287,7 +288,15 @@ export async function CompetitionContent({
                   <TabsTrigger value={TAB.matches}>{sessions ? tc.races : tc.matches}</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value={TAB.standings} className="flex flex-col gap-6 pt-4">
+                <TabsContent
+                  value={TAB.standings}
+                  // fase de grupos: dois grupos por linha só em telas bem largas, onde cada tabela cabe inteira (as colunas têm largura fixa, iguais em
+                  // todos os grupos); tabela única ocupa a largura toda
+                  className={cn(
+                    'grid grid-cols-1 gap-6 pt-4',
+                    groups.length > 1 && !championship && 'min-[1900px]:grid-cols-2',
+                  )}
+                >
                   {groups.map((g) => (
                     <Section
                       key={g.name ?? 'geral'}

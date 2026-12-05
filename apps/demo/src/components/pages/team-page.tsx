@@ -709,22 +709,23 @@ export async function TeamContent({
               facts={!hero}
             />
             {semantic ? <RivalsCard s={semantic} t={t} /> : null}
-            {/* elenco é de clube e seleção: piloto e lutador ficavam com um card vazio */}
-            {squad && (team.kind === 'club' || team.kind === 'national_team') ? (
-              <SquadCard
-                squad={squad}
-                api={squadRequest(id, locale, squadYear, content)}
-                locale={locale}
-                t={t}
-                season={
-                  label ??
-                  (squadYear !== undefined ? options.find((o) => o.year === squadYear)?.label : undefined)
-                }
-                seasonYear={year}
-              />
-            ) : null}
           </div>
         </div>
+        {/* elenco é de clube e seleção: piloto e lutador ficavam com um card vazio. Fora da coluna lateral, na
+            largura toda: 40+ nomes na lateral deixavam a coluna principal com um vão enorme embaixo */}
+        {squad && (team.kind === 'club' || team.kind === 'national_team') ? (
+          <SquadCard
+            squad={squad}
+            api={squadRequest(id, locale, squadYear, content)}
+            locale={locale}
+            t={t}
+            season={
+              label ??
+              (squadYear !== undefined ? options.find((o) => o.year === squadYear)?.label : undefined)
+            }
+            seasonYear={year}
+          />
+        ) : null}
       </div>
     </>
   );

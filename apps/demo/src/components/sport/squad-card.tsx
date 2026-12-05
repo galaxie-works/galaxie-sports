@@ -118,16 +118,22 @@ export function SquadCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {sections.length ? (
-          sections.map((s) => (
-            <div key={s.key} className="flex flex-col gap-0.5">
-              <h3 className="text-muted-foreground mb-1 text-xs font-medium tracking-wide uppercase">
-                {s.label}
-              </h3>
-              {s.members.map((m) => (
-                <MemberRow key={m.person.id} m={m} href={href(m.person.id)} locale={locale} t={t} />
-              ))}
-            </div>
-          ))
+          // na largura toda da página: as posições correm em colunas (uma no celular, até quatro nas telas
+          // largas), cada nome inteiro numa coluna
+          <div className="columns-1 gap-8 sm:columns-2 lg:columns-3 2xl:columns-4">
+            {sections.map((s) => (
+              <div key={s.key} className="mb-4 flex flex-col gap-0.5 last:mb-0">
+                <h3 className="text-muted-foreground mb-1 break-after-avoid text-xs font-medium tracking-wide uppercase">
+                  {s.label}
+                </h3>
+                {s.members.map((m) => (
+                  <div key={m.person.id} className="break-inside-avoid">
+                    <MemberRow m={m} href={href(m.person.id)} locale={locale} t={t} />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         ) : (
           <p className="text-muted-foreground text-sm">{fill(tx.unavailable, { season: season ?? '' })}</p>
         )}
