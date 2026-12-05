@@ -661,7 +661,8 @@ describe('URL neutra das imagens do fornecedor (#1844)', () => {
     neutral = buildServer({
       db,
       redis,
-      keyPrefix,
+      // prefixo próprio: o cache das respostas do servidor principal traz as URLs de antes da troca
+      keyPrefix: `${keyPrefix}media:`,
       assetsBaseUrl: ASSETS,
       mediaProxy: { publicUrl: 'https://api.test', secret: 'segredo-de-teste-media', storageBase: ASSETS },
       now: () => new Date('2026-10-21T10:02:00Z'),
