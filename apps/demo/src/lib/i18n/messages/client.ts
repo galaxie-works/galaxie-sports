@@ -352,6 +352,11 @@ export default defineMessages(
           'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
         peakOverflow:
           'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
+        ageVerificationUnavailable:
+          'Indisponível para torcedores destes países: {countries}. Lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
+        ageVerificationUnavailableAbroad:
+          'Torcedores de fora dos seus países também ficam sem ela: {countries}. Para eles, mande o resultado da sua verificação no token (ageAssurance).',
+        ageVerificationOtherCountries: 'outros países',
         limits: {
           'live_chat.peak_connections': 'Pico de pessoas conectadas',
           'communities.max_communities': 'Comunidades',
@@ -424,6 +429,15 @@ export default defineMessages(
         'Idioma das respostas de todas as chaves deste tenant quando o pedido não diz o idioma (?locale ou Accept-Language). A chave pode ter o próprio idioma, que vale antes deste.',
       tenantLanguageApi: 'Padrão da API (português)',
       tenantLanguageSaved: 'Idioma padrão salvo. Vale para as respostas novas em até 1 minuto.',
+      privacyTitle: 'Política de privacidade',
+      privacyDescription:
+        'Endereço (https) da sua política de privacidade. Aparece no aviso da verificação de idade e na página do responsável.',
+      privacyLabel: 'URL da política de privacidade',
+      privacyPlaceholder: 'https://',
+      privacyMissing:
+        'Sem a URL, a verificação de idade e o pedido de autorização do responsável ficam desligados: o aviso precisa dizer quem trata os dados e quais são os direitos. Preencha para ligar.',
+      privacySave: 'Salvar',
+      privacySaved: 'Política de privacidade salva.',
       keyLanguageLabel: 'Idioma da chave {name}',
       keyLanguageSaved: 'Idioma da chave salvo. Vale para as respostas novas em até 1 minuto.',
     },
@@ -514,6 +528,7 @@ export default defineMessages(
           busy: 'Já há uma leitura sua em andamento. Espere ela terminar.',
           rate_limited: 'Muitas leituras de brandbook por agora. Tente de novo mais tarde.',
           tenant_limit: 'O limite de leituras de brandbook de hoje foi atingido. Tente amanhã.',
+          account_state: 'Enquanto a conta está neste estado, a Cosmos AI fica fechada.',
           too_many_pages: 'O PDF passa de 100 páginas. Envie só as páginas de cores, fontes e componentes.',
           encrypted: 'O PDF está protegido por senha. Envie uma versão sem senha.',
           generic: 'Não deu para criar o tema agora.',
@@ -663,6 +678,10 @@ export default defineMessages(
           },
           showReferee: { label: 'Árbitro', hint: 'Quem apita o jogo.' },
           showPenalties: { label: 'Pênaltis', hint: 'O placar da disputa de pênaltis ao lado do resultado.' },
+          showChannels: {
+            label: 'Onde assistir',
+            hint: 'Os canais do jogo no país do widget. Precisa do módulo Onde Assistir no plano.',
+          },
         },
         linkTitle: 'Link para o seu site',
         link: 'Página do jogo',
@@ -687,6 +706,7 @@ export default defineMessages(
         order: 'Ordem no widget',
         moveUp: 'Subir {item}',
         moveDown: 'Descer {item}',
+        invalidUrl: 'Endereço inválido: use um link que comece com https://.',
       },
       zones: {
         title: 'Zonas da tabela',
@@ -1221,6 +1241,7 @@ export default defineMessages(
       keyLimit: 'O tenant já tem {max} chaves publicáveis ativas. Revogue as que não usa.',
       keyNotFound: 'Chave não encontrada ou já revogada.',
       language: 'Idioma inválido.',
+      privacyUrl: 'Informe um endereço https válido.',
       widgetNotFound: 'Widget não encontrado.',
       generic: 'Não deu certo. Tente de novo.',
       brandThemes: {
@@ -1599,6 +1620,11 @@ export default defineMessages(
             'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
           peakOverflow:
             'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
+          ageVerificationUnavailable:
+            'Unavailable for fans from these countries: {countries}. There, check age in your own system and send the result in the token (ageAssurance).',
+          ageVerificationUnavailableAbroad:
+            'Fans from outside your countries are also left without it: {countries}. For them, send the result of your own check in the token (ageAssurance).',
+          ageVerificationOtherCountries: 'other countries',
           limits: {
             'live_chat.peak_connections': 'Peak concurrent people',
             'communities.max_communities': 'Communities',
@@ -1672,6 +1698,15 @@ export default defineMessages(
           "Response language for all of this tenant's keys when the request does not state one (?locale or Accept-Language). A key can have its own language, which takes precedence.",
         tenantLanguageApi: 'API default (Portuguese)',
         tenantLanguageSaved: 'Default language saved. It applies to new responses within 1 minute.',
+        privacyTitle: 'Privacy policy',
+        privacyDescription:
+          'Address (https) of your privacy policy. It appears in the age verification notice and on the parent or guardian page.',
+        privacyLabel: 'Privacy policy URL',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Without the URL, age verification and the parent or guardian permission request stay off: the notice must say who handles the data and what the rights are. Fill it in to turn them on.',
+        privacySave: 'Save',
+        privacySaved: 'Privacy policy saved.',
         keyLanguageLabel: 'Language of key {name}',
         keyLanguageSaved: 'Key language saved. It applies to new responses within 1 minute.',
       },
@@ -1762,6 +1797,7 @@ export default defineMessages(
             busy: 'One of your readings is already running. Wait for it to finish.',
             rate_limited: 'Too many brandbook readings right now. Try again later.',
             tenant_limit: "Today's brandbook reading limit was reached. Try again tomorrow.",
+            account_state: 'While the account is in this state, Cosmos AI is closed.',
             too_many_pages: 'The PDF has more than 100 pages. Send only the color, font and component pages.',
             encrypted: 'The PDF is password protected. Send a version without a password.',
             generic: 'Could not create the theme right now.',
@@ -1915,6 +1951,10 @@ export default defineMessages(
             },
             showReferee: { label: 'Referee', hint: 'Who takes charge of the match.' },
             showPenalties: { label: 'Penalties', hint: 'The shoot-out score next to the result.' },
+            showChannels: {
+              label: 'Where to watch',
+              hint: "The match's channels in the widget's country. Needs the Where to Watch module in the plan.",
+            },
           },
           linkTitle: 'Link to your site',
           link: 'Match page',
@@ -1938,6 +1978,7 @@ export default defineMessages(
           order: 'Order in the widget',
           moveUp: 'Move {item} up',
           moveDown: 'Move {item} down',
+          invalidUrl: 'Invalid address: use a link starting with https://.',
         },
         zones: {
           title: 'Table zones',
@@ -2474,6 +2515,7 @@ export default defineMessages(
         keyLimit: 'The tenant already has {max} active publishable keys. Revoke the ones you do not use.',
         keyNotFound: 'Key not found or already revoked.',
         language: 'Invalid language.',
+        privacyUrl: 'Enter a valid https address.',
         widgetNotFound: 'Widget not found.',
         generic: "That didn't work. Try again.",
         brandThemes: {
@@ -2852,6 +2894,11 @@ export default defineMessages(
             'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
           peakOverflow:
             'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
+          ageVerificationUnavailable:
+            'No disponible para hinchas de estos países: {countries}. Allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
+          ageVerificationUnavailableAbroad:
+            'Los hinchas de fuera de tus países también quedan sin ella: {countries}. Para ellos, envía el resultado de tu propia verificación en el token (ageAssurance).',
+          ageVerificationOtherCountries: 'otros países',
           limits: {
             'live_chat.peak_connections': 'Pico de personas conectadas',
             'communities.max_communities': 'Comunidades',
@@ -2925,6 +2972,15 @@ export default defineMessages(
         tenantLanguageApi: 'Predeterminado de la API (portugués)',
         tenantLanguageSaved:
           'Idioma predeterminado guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
+        privacyTitle: 'Política de privacidad',
+        privacyDescription:
+          'Dirección (https) de tu política de privacidad. Aparece en el aviso de la verificación de edad y en la página del responsable.',
+        privacyLabel: 'URL de la política de privacidad',
+        privacyPlaceholder: 'https://',
+        privacyMissing:
+          'Sin la URL, la verificación de edad y la solicitud de autorización del responsable quedan desactivadas: el aviso debe decir quién trata los datos y cuáles son los derechos. Complétala para activarlas.',
+        privacySave: 'Guardar',
+        privacySaved: 'Política de privacidad guardada.',
         keyLanguageLabel: 'Idioma de la clave {name}',
         keyLanguageSaved: 'Idioma de la clave guardado. Se aplica a las respuestas nuevas en hasta 1 minuto.',
       },
@@ -3015,6 +3071,7 @@ export default defineMessages(
             busy: 'Ya tenés una lectura en curso. Esperá a que termine.',
             rate_limited: 'Demasiadas lecturas de brandbook por ahora. Probá de nuevo más tarde.',
             tenant_limit: 'Se alcanzó el límite de lecturas de brandbook de hoy. Probá mañana.',
+            account_state: 'Mientras la cuenta esté en este estado, Cosmos AI queda cerrada.',
             too_many_pages:
               'El PDF tiene más de 100 páginas. Enviá solo las páginas de colores, fuentes y componentes.',
             encrypted: 'El PDF está protegido con contraseña. Enviá una versión sin contraseña.',
@@ -3180,6 +3237,10 @@ export default defineMessages(
               label: 'Penales',
               hint: 'El marcador de la tanda de penales junto al resultado.',
             },
+            showChannels: {
+              label: 'Dónde ver',
+              hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
+            },
           },
           linkTitle: 'Link a tu sitio',
           link: 'Página del partido',
@@ -3204,6 +3265,7 @@ export default defineMessages(
           order: 'Orden en el widget',
           moveUp: 'Subir {item}',
           moveDown: 'Bajar {item}',
+          invalidUrl: 'Dirección inválida: usa un enlace que empiece con https://.',
         },
         zones: {
           title: 'Zonas de la tabla',
@@ -3744,6 +3806,7 @@ export default defineMessages(
         keyLimit: 'El tenant ya tiene {max} claves publicables activas. Revocá las que no usás.',
         keyNotFound: 'Clave no encontrada o ya revocada.',
         language: 'Idioma inválido.',
+        privacyUrl: 'Indica una dirección https válida.',
         widgetNotFound: 'Widget no encontrado.',
         generic: 'No funcionó. Probá de nuevo.',
         brandThemes: {

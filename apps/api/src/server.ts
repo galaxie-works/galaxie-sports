@@ -13,6 +13,7 @@ import {
   type FanRevocations,
 } from './engage/fan-auth.js';
 import { startModerationPurge } from './engage/moderation-purge.js';
+import { MemoryDailyUsage, RedisDailyUsage } from './engage/daily-usage.js';
 import { FanAgeGate } from './engage/age-gate.js';
 import { fanRoutes, type FanRoutesDeps } from './engage/fan-routes.js';
 import {
@@ -38,7 +39,7 @@ import {
   type CommunityFeedRoutesDeps,
 } from './engage/community-feed-routes.js';
 import { communityPollRoutes } from './engage/community-poll-routes.js';
-import { communityTriviaRoutes } from './engage/community-trivia-routes.js';
+import { communityTriviaRoutes, type CommunityTriviaRoutesDeps } from './engage/community-trivia-routes.js';
 import { communityBracketRoutes } from './engage/community-bracket-routes.js';
 import { RoomPollFeed } from './engage/room-poll-feed.js';
 import { ChatVisibilityFeed } from './chat/visibility-feed.js';
@@ -277,6 +278,8 @@ export interface ServerOptions {
   fanAvatarCheck?: FanRoutesDeps['avatarCheck'];
   /** Moderação da foto do post de membro nas Comunidades (#946); testes trocam. */
   communityPhotoCheck?: CommunityFeedRoutesDeps['photoCheck'];
+  /** Chamada da Cosmos nas perguntas de trivia sugeridas (#956); testes trocam o cliente do modelo. */
+  triviaCosmos?: CommunityTriviaRoutesDeps['cosmosTask'];
   /** Marca de Perfil excluído (Valkey; memória sem Valkey). */
   fanRevocations?: FanRevocations;
   /** Diretório dos regulamentos (padrão: config/rules do monorepo). */
@@ -510,6 +513,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     ? new FanAgeGate(options.db, {
         onDenied: (d) =>
           metrics.fanAgeDenied.inc({ reason: d.reason, capability: d.capability, country: d.country }),
+        // limite diário do painel do responsável (#1111): minutos com atividade, no Valkey
+        usage: options.redis ? new RedisDailyUsage(options.redis, prefix) : new MemoryDailyUsage(),
+        onUsageError: (err) => app.log.warn({ err }, 'uso do dia do torcedor indisponível'),
       })
     : null;
   // Chat ao vivo (#964): lotes de 1 s pelo Valkey e faixa de conexões (D6)
@@ -798,6 +804,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: options.guardian ?? guardianConfigFromEnv(),
       limiter,
       invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      dailyLimit: fanAgeGate ? (fan) => fanAgeGate.dailyLimit(fan) : undefined,
       ageVerification: ageVerificationConfig,
       now: options.now,
     });
@@ -869,7 +876,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     // patrocínio da sala (#985): faixa, mensagem fixada e cor da marca
     await chatSponsorRoutes(instance, { db: options.db, now: options.now });
     // Gamificação (#942): Palpite individual e Ranking
-    await gameRoutes(instance, { db: options.db, now: options.now });
+    await gameRoutes(instance, { db: options.db, now: options.now, assetsBaseUrl: options.assetsBaseUrl });
     await communityRoutes(instance, { db: options.db, now: options.now });
     await communityFeedRoutes(instance, {
       db: options.db,
@@ -878,7 +885,11 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       cosmos: communityCosmos,
     });
     await communityPollRoutes(instance, { db: options.db, now: options.now, roomPolls });
-    await communityTriviaRoutes(instance, { db: options.db, now: options.now });
+    await communityTriviaRoutes(instance, {
+      db: options.db,
+      now: options.now,
+      cosmosTask: options.triviaCosmos,
+    });
     await communityBracketRoutes(instance, { ctx, now: options.now });
     if (options.db) {
       const stopCommunityPurge = startCommunityPurge(options.db, instance.log);

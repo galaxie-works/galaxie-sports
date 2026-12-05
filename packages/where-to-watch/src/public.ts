@@ -1,9 +1,9 @@
 /** Leitura pública do onde assistir (GET /v1/events/{id}/where-to-watch, docs/05 §4). */
-import { and, eq, isNull } from 'drizzle-orm';
-import { broadcastOption, competition, event, season, type Database } from '@galaxie/db';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { broadcastOption, competition, event, matchChannel, season, type Database } from '@galaxie/db';
 import type { WtwConfig } from './config/directory.js';
 import type { AccessModel, BroadcastMedium, Evidence, SourceKind } from '@galaxie/db';
-import { listBroadcasters } from './library.js';
+import { listBroadcasters, type BroadcasterRow } from './library.js';
 import {
   currentMatchChannels,
   MATCH_CHANNEL_PRODUCER,
@@ -213,13 +213,7 @@ export async function getPublicWhereToWatch(
   const promoted = await promoteMatchChannels(db, rows, toPromote, config?.has(country) ? config : null);
   const confirmed = [...published, ...promoted].sort(order);
   // "a confirmar" só aparece enquanto nenhuma opção estiver confirmada
-  const allProbable = confirmed.length
-    ? []
-    : rows.filter((r) => r.status === 'probable' && inRegion(r)).sort(order);
-  // Detentor com o jogo garantido pela tabela, mas sem fonte do jogo (`rights_only`, #1723), basta: os
-  // de jogos escolhidos só entram quando ninguém o tem, senão o Disney+ viria com ESPN e CazéTV (#1400).
-  const certain = allProbable.filter((r) => r.flags.includes('rights_only'));
-  const probable = certain.length ? certain : allProbable;
+  const probable = confirmed.length ? [] : probableToShow(rows.filter(inRegion)).sort(order);
 
   const fallback =
     config && !confirmed.length && !probable.length
@@ -232,18 +226,7 @@ export async function getPublicWhereToWatch(
     ]),
   ];
   const library = new Map((await listBroadcasters(db, { ids })).map((b) => [b.id, b]));
-  const logoOf = (
-    row: Pick<BroadcastOptionRow, 'broadcasterId'> & { channelName?: string | null },
-  ): PublicLogo | null => {
-    const b = row.broadcasterId ? library.get(row.broadcasterId) : undefined;
-    if (!b) return null;
-    const channel = row.channelName ? b.channelLogoKeys[channelKey(row.channelName)] : undefined;
-    if (channel?.storageKey)
-      return { storageKey: channel.storageKey, darkStorageKey: channel.darkStorageKey, sourceUrl: null };
-    const sourceUrl = isHttpUrl(b.logoSourceUrl) ? b.logoSourceUrl : null;
-    if (!b.logoStorageKey && !sourceUrl) return null;
-    return { storageKey: b.logoStorageKey, darkStorageKey: b.logoDarkStorageKey, sourceUrl };
-  };
+  const logoOf = (row: LogoRef): PublicLogo | null => logoFrom(library, row);
 
   const toPublic = (row: BroadcastOptionRow): PublicOption => {
     const seen = new Set<string>();
@@ -281,6 +264,143 @@ export async function getPublicWhereToWatch(
  * opções publicadas viram opções `confirmed` na leitura (a gravação versionada das opções não muda).
  * A correção editorial vence: emissora retirada/omitida pela editoria não volta por aqui.
  */
+type LogoRef = Pick<BroadcastOptionRow, 'broadcasterId'> & { channelName?: string | null };
+
+/** Logo de uma opção: o do canal no acervo oficial, senão o da emissora (storage ou origem). */
+function logoFrom(library: ReadonlyMap<string, BroadcasterRow>, row: LogoRef): PublicLogo | null {
+  const b = row.broadcasterId ? library.get(row.broadcasterId) : undefined;
+  if (!b) return null;
+  const channel = row.channelName ? b.channelLogoKeys[channelKey(row.channelName)] : undefined;
+  if (channel?.storageKey)
+    return { storageKey: channel.storageKey, darkStorageKey: channel.darkStorageKey, sourceUrl: null };
+  const sourceUrl = isHttpUrl(b.logoSourceUrl) ? b.logoSourceUrl : null;
+  if (!b.logoStorageKey && !sourceUrl) return null;
+  return { storageKey: b.logoStorageKey, darkStorageKey: b.logoDarkStorageKey, sourceUrl };
+}
+
+/**
+ * As `probable` que aparecem como "a confirmar": o detentor com o jogo garantido pela tabela, mas sem fonte
+ * do jogo (`rights_only`, #1723), basta; os de jogos escolhidos só entram quando ninguém o tem, senão o
+ * Disney+ viria com ESPN e CazéTV (#1400).
+ */
+function probableToShow<R extends Pick<BroadcastOptionRow, 'status' | 'flags'>>(rows: readonly R[]): R[] {
+  const all = rows.filter((r) => r.status === 'probable');
+  const certain = all.filter((r) => r.flags.includes('rights_only'));
+  return certain.length ? certain : all;
+}
+
+/** Canal de um jogo no resumo da lista de eventos. */
+export interface BroadcastSummaryChannel {
+  /** Emissora na biblioteca; sem ela, o id da opção (como no detalhe). */
+  id: string;
+  name: string;
+  medium: BroadcastMedium;
+  logo: PublicLogo | null;
+}
+
+/** Resumo do onde assistir de um jogo num país (lista de eventos, `include=broadcasts`, #676). */
+export interface BroadcastSummary {
+  status: 'confirmed' | 'to_confirm' | 'unknown';
+  channels: BroadcastSummaryChannel[];
+}
+
+/**
+ * Resumo do onde assistir de vários jogos num país, em poucas consultas (sem uma por jogo): as opções
+ * confirmadas com o canal do jogo (a mesma precedência do detalhe); sem nenhuma, as "a confirmar". O status
+ * olha todas as regiões, como o detalhe sem `region`; os canais são os nacionais, ou os regionais quando o
+ * jogo só tem esses. Fontes, plataformas e os detentores sem opção gravada ficam no detalhe
+ * (`getPublicWhereToWatch`). Jogo sem nada gravado vem `unknown`.
+ */
+export async function getBroadcastSummaries(
+  db: Database,
+  params: { eventIds: readonly string[]; country: string },
+  config?: WtwConfig | null,
+): Promise<Map<string, BroadcastSummary>> {
+  const ids = [...new Set(params.eventIds)];
+  const out = new Map<string, BroadcastSummary>();
+  if (!ids.length) return out;
+  const country = params.country.toUpperCase();
+  const [rows, channels] = await Promise.all([
+    db
+      .select()
+      .from(broadcastOption)
+      .where(
+        and(
+          inArray(broadcastOption.eventId, ids),
+          eq(broadcastOption.countryCode, country),
+          isNull(broadcastOption.supersededBy),
+        ),
+      ),
+    db
+      .select()
+      .from(matchChannel)
+      .where(
+        and(
+          inArray(matchChannel.eventId, ids),
+          eq(matchChannel.countryCode, country),
+          eq(matchChannel.status, 'confirmed'),
+        ),
+      ),
+  ]);
+  // nacionais primeiro; os regionais só quando o jogo não tem nacional
+  const preferNational = (list: BroadcastOptionRow[]) => {
+    const national = list.filter((r) => r.region === null);
+    return national.length ? national : list;
+  };
+  const rowsOf = groupByEvent(rows);
+  const channelsOf = groupByEvent(channels);
+  const wtw = config?.has(country) ? config : null;
+  const published = new Map<string, BroadcastOptionRow[]>();
+  for (const id of ids) {
+    const own = rowsOf.get(id) ?? [];
+    const r = confirmedWithMatchChannels(own, channelsOf.get(id) ?? []);
+    // o canal do jogo promovido herda nome e meio das opções do próprio jogo, não de outro da página
+    const promoted = r.toPromote.length ? await promoteMatchChannels(db, own, r.toPromote, wtw) : [];
+    published.set(id, [...r.published, ...promoted]);
+  }
+
+  const order = (a: BroadcastOptionRow, b: BroadcastOptionRow) =>
+    MEDIUM_ORDER.indexOf(a.medium) - MEDIUM_ORDER.indexOf(b.medium) ||
+    Number(b.confidence) - Number(a.confidence) ||
+    a.providerName.localeCompare(b.providerName);
+  const chosen = new Map<string, { status: BroadcastSummary['status']; rows: BroadcastOptionRow[] }>();
+  for (const id of ids) {
+    const confirmed = published.get(id) ?? [];
+    const probable = confirmed.length ? [] : probableToShow(rowsOf.get(id) ?? []);
+    chosen.set(id, {
+      status: confirmed.length ? 'confirmed' : probable.length ? 'to_confirm' : 'unknown',
+      rows: preferNational(confirmed.length ? confirmed : probable).sort(order),
+    });
+  }
+  const broadcasterIds = new Set<string>();
+  for (const c of chosen.values())
+    for (const r of c.rows) if (r.broadcasterId) broadcasterIds.add(r.broadcasterId);
+  const library = new Map((await listBroadcasters(db, { ids: [...broadcasterIds] })).map((b) => [b.id, b]));
+  for (const [id, c] of chosen) {
+    const seen = new Set<string>();
+    const list: BroadcastSummaryChannel[] = [];
+    for (const r of c.rows) {
+      const name = r.channelName ?? r.providerName;
+      const key = `${r.broadcasterId ?? ''}|${name.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ id: r.broadcasterId ?? r.id, name, medium: r.medium, logo: logoFrom(library, r) });
+    }
+    out.set(id, { status: c.status, channels: list });
+  }
+  return out;
+}
+
+function groupByEvent<T extends { eventId: string }>(items: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const item of items) {
+    const list = out.get(item.eventId);
+    if (list) list.push(item);
+    else out.set(item.eventId, [item]);
+  }
+  return out;
+}
+
 async function promoteMatchChannels(
   db: Database,
   rows: BroadcastOptionRow[],

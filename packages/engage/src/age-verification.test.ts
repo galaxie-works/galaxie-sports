@@ -85,6 +85,9 @@ describe('verificação de idade (#1109)', () => {
       band: null,
     });
     expect(diditOutcome(d, { workflowId: 'wf-teste', now: NOW })).toMatchObject({ status: 'approved' });
+    // sem dizer o workflow, com um esperado: também não comprova (#1842: rosto e documento são workflows distintos)
+    const { workflow_id: _, ...unnamed } = d;
+    expect(diditOutcome(unnamed, { workflowId: 'wf-idade', now: NOW })).toMatchObject({ status: 'review' });
   });
 
   it('aprovada com documento sem data ou de menor não comprova nada', () => {

@@ -129,6 +129,11 @@ export const EMBED_ATTRIBUTES = [
   'team-id',
   'person-id',
   'fan-token',
+  // chat na smart TV (#983): `mode="tv"` e o endereço da sala no celular (`join-url`, com `{event}`)
+  'mode',
+  'join-url',
+  // adolescente sem autorização (#1108/#1113): `guardian-request` liga o pedido ao responsável pelo fluxo da Galaxie
+  'guardian-request',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -149,6 +154,9 @@ export interface EmbedOverrides {
   competitionId?: string | null;
   teamId?: string | null;
   personId?: string | null;
+  /** `tv`: o chat vira a faixa só leitura da smart TV (#983). */
+  mode?: string | null;
+  joinUrl?: string | null;
 }
 
 const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
@@ -303,7 +311,13 @@ function EmbeddedWidget({ config, overrides }: { config: EmbedConfig; overrides:
     case 'match_stats':
       return <MatchStats {...o} eventId={eventId ?? ''} />;
     case 'live_chat':
-      return <LiveChat {...o} eventId={eventId ?? ''} />;
+      return (
+        <LiveChat
+          {...o}
+          eventId={eventId ?? ''}
+          {...(overrides.mode === 'tv' ? { tv: true, joinUrl: overrides.joinUrl ?? undefined } : {})}
+        />
+      );
     case 'fan_achievements':
       return <AchievementShelf {...o} sport={sport} />;
     case 'fan_cards':
@@ -456,6 +470,8 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
         competitionId: this.getAttribute('competition-id'),
         teamId: this.getAttribute('team-id'),
         personId: this.getAttribute('person-id'),
+        mode: this.getAttribute('mode')?.trim() || null,
+        joinUrl: this.getAttribute('join-url')?.trim() || null,
       };
       const { locale, market } = resolveEmbed(config, overrides);
       this.root.render(
@@ -468,6 +484,9 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           fetch={options.fetch}
           fanToken={this.getAttribute('fan-token')?.trim() || null}
           getFanToken={this.currentFanToken}
+          guardianRequest={
+            this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'
+          }
           onFanSignIn={() =>
             this.dispatchEvent(new CustomEvent(FAN_SIGN_IN_EVENT, { bubbles: true, composed: true }))
           }

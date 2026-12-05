@@ -58,7 +58,7 @@ describe('importador do Catálogo (#1275)', () => {
   it('Conquista inativa no Catálogo nunca entra ativa', () => {
     for (const p of planCatalogImport(entries)) if (!p.entry.active) expect(p.active).toBe(false);
     const [p] = planCatalogImport([{ ...base, active: false, inactive_reason: 'sem dado' }]);
-    expect(p).toMatchObject({ active: false, inactiveReason: 'sem dado' });
+    expect(p).toMatchObject({ active: false, inactiveReason: 'sem dado', inactiveSource: 'data' });
   });
 
   it('só entra ativa a regra que o motor sabe contar; momento espera a conferência', () => {
@@ -78,6 +78,9 @@ describe('importador do Catálogo (#1275)', () => {
     expect(w?.active).toBe(true);
     expect(x?.active).toBe(false);
     expect(x?.inactiveReason).toContain('where.altitude');
+    // a origem do desligamento acompanha a inativa (#1840): o motor não lê = engine; a ativa fica sem origem
+    expect(x?.inactiveSource).toBe('engine');
+    expect(w?.inactiveSource).toBeNull();
     // desde a #1280 o motor lê distinct e streak conhecidos
     const [d, y] = planCatalogImport([
       { ...base, rule: { input: 'prediction', count: { mode: 'distinct', key: 'competition' } } },

@@ -58,6 +58,8 @@ export type AssistantErrorCode =
   | 'attachment'
   /** O provedor da função não lê imagem nem PDF (#1065). */
   | 'attachment_unsupported'
+  /** O estado da conta (suspensa, cancelada, em revisão…) fecha a área da Cosmos (#1835). */
+  | 'account_state'
   | 'failed';
 
 export type AssistantEvent =

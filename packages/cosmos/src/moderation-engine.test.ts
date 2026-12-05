@@ -19,7 +19,14 @@ import {
   type ModerationCeiling,
   type ModerationConfig,
 } from './moderation-rules.js';
-import { ModerationBatcher, screenContent, type ModerationItem } from './moderation-run.js';
+import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
+import {
+  ModerationBatcher,
+  batcherLimits,
+  refreshingBatcherLimits,
+  screenContent,
+  type ModerationItem,
+} from './moderation-run.js';
 
 const lists = compileLists(DEFAULT_MODERATION_LISTS);
 const ceiling: ModerationCeiling = { hide: 'auto', mute: 'auto', muteHours: 24 };
@@ -418,5 +425,68 @@ describe('juntador de lotes', () => {
     await b.drain();
     expect(overflow).toHaveLength(2);
     spy.mockRestore();
+  });
+});
+
+describe('limites do juntador em Ajustes → Cosmos (#1442)', () => {
+  it('os padrões de Ajustes são os de antes no código', () => {
+    expect(batcherLimits(COSMOS_LIMIT_DEFAULTS)).toEqual({
+      batchItems: 25,
+      batchWaitMs: 1500,
+      concurrentBatches: 4,
+      pendingMax: 2000,
+      tenantPendingMax: 500,
+      overflowMax: 2000,
+    });
+    expect(batcherLimits(COSMOS_LIMIT_DEFAULTS)).toMatchObject({
+      batchItems: ENGINE_LIMITS.batchItems,
+      pendingMax: ENGINE_LIMITS.pendingMax,
+    });
+  });
+
+  it('relê no máximo a cada 30 s sem travar; falha na leitura mantém o último valor', async () => {
+    let t = 0;
+    const reads: number[] = [];
+    let fail = false;
+    const limits = refreshingBatcherLimits(
+      async () => {
+        reads.push(t);
+        if (fail) throw new Error('banco fora');
+        return { ...COSMOS_LIMIT_DEFAULTS, moderationBatchItems: 10 };
+      },
+      () => t,
+    );
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    // a primeira chamada devolve os padrões e dispara a leitura
+    expect(limits().batchItems).toBe(25);
+    await settle();
+    expect(limits().batchItems).toBe(10);
+    t = 29_000;
+    limits();
+    expect(reads).toEqual([0]);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fail = true;
+    t = 30_000;
+    limits();
+    await settle();
+    expect(reads).toEqual([0, 30_000]);
+    expect(limits().batchItems).toBe(10);
+    err.mockRestore();
+  });
+
+  it('o juntador usa o valor novo no próximo item, sem reiniciar', async () => {
+    let current = { batchItems: 2, batchWaitMs: 10_000, concurrentBatches: 4, pendingMax: 1_000 };
+    const batches: number[] = [];
+    const b = new ModerationBatcher(
+      async (items) => void batches.push(items.length),
+      async () => {},
+      () => current,
+    );
+    b.submit(item(1));
+    b.submit(item(2));
+    current = { ...current, batchItems: 3 };
+    for (let i = 3; i <= 5; i++) b.submit(item(i));
+    await b.drain();
+    expect(batches).toEqual([2, 3]);
   });
 });

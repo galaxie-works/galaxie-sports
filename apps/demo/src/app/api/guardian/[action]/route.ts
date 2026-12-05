@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { BodyTooLargeError, clientAddress, readBodyWithLimit } from '@/lib/cache/request-guard';
 import { API_URL } from '@/lib/galaxie/server';
 
-const ACTIONS = new Set(['view', 'verify', 'decide', 'revoke']);
+const ACTIONS = new Set(['view', 'verify', 'decide', 'revoke', 'settings']);
 const PER_MINUTE = 20;
 const MAX_BODY = 4 * 1024;
 const hits = new Map<string, { count: number; resetAt: number }>();

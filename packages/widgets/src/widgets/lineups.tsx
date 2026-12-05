@@ -99,6 +99,16 @@ const LINEUP_TEXTS: Record<WidgetLocale, LineupTexts> = {
     pitchLabel: 'Lineup on the pitch: {teams}',
     positions: { G: 'GK', D: 'DF', M: 'MF', F: 'FW' },
   },
+  fr: {
+    title: 'Alignements',
+    starters: 'Titulaires',
+    substitutes: 'Remplaçants',
+    coach: 'Entraîneur',
+    notAnnounced: 'Alignements pas encore annoncés.',
+    notAnnouncedHint: 'Les équipes les annoncent habituellement environ une heure avant le match.',
+    pitchLabel: 'Alignement sur le terrain : {teams}',
+    positions: { G: 'G', D: 'DÉF', M: 'MIL', F: 'ATT' },
+  },
 };
 
 /** Escalação divulgada: a API ainda pode trazer um time sem titulares, que conta como não divulgado. */

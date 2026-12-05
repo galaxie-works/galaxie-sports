@@ -440,6 +440,7 @@ export default defineMessages(
         attachment: 'Um dos anexos passa dos limites. Nenhum crédito foi gasto.',
         attachment_unsupported:
           'O assistente não lê imagem nem PDF agora. Mande a pergunta sem esses arquivos ou anexe texto.',
+        account_state: 'Enquanto a conta está neste estado, a Cosmos AI fica fechada.',
       },
       data: {
         modeLabel: 'O que perguntar',
@@ -907,6 +908,7 @@ export default defineMessages(
           attachment: 'One of the attachments is over the limits. No credits were spent.',
           attachment_unsupported:
             'The assistant cannot read images or PDFs right now. Send the question without those files, or attach text.',
+          account_state: 'While the account is in this state, Cosmos AI is closed.',
         },
         data: {
           modeLabel: 'What to ask about',
@@ -1383,6 +1385,7 @@ export default defineMessages(
           attachment: 'Uno de los adjuntos supera los límites. No se gastaron créditos.',
           attachment_unsupported:
             'El asistente no lee imágenes ni PDF ahora. Envía la pregunta sin esos archivos o adjunta texto.',
+          account_state: 'Mientras la cuenta esté en este estado, Cosmos AI queda cerrada.',
         },
         data: {
           modeLabel: 'Sobre qué preguntar',

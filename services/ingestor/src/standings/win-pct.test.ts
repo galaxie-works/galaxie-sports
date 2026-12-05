@@ -144,3 +144,104 @@ describe('teamGroupTables (MLB, #1762)', () => {
     expect(r).toMatchObject({ reason: expect.stringMatching(/fora de team_groups: .*White Sox/) });
   });
 });
+
+describe('tabela pela campanha com o regulamento (#1891)', () => {
+  it('NHL: 2 pela vitória (também na prorrogação), 1 pela derrota na prorrogação, ordem por pontos', () => {
+    const nhl = {
+      points: { win: 2, draw: 0, loss: 0, overtime: { win: 2, loss: 1 } },
+      order: 'points',
+    } as const;
+    const [table] = winPctTables(
+      [
+        { ...game('A', 'B', 3, 2, 1), overtime: true },
+        game('B', 'C', 4, 1, 2),
+        game('C', 'A', 2, 1, 3),
+        { ...game('C', 'B', 2, 3, 4), overtime: true },
+      ],
+      nhl,
+    );
+    // A: V na prorrogação + D = 2; B: D na prorrogação + V + V na prorrogação = 5; C: V + D + D na prorrogação = 3
+    const show = table!.rows.map((r) => [
+      r.teamId,
+      r.rank,
+      r.points,
+      r.won,
+      r.drawn,
+      r.lost,
+      r.shootoutWon ?? 0,
+      r.shootoutLost ?? 0,
+    ]);
+    // o writer grava won = won + shootoutWon e lost = lost + shootoutLost, com ot_won/ot_lost à parte
+    expect(show).toEqual([
+      ['B', 1, 5, 1, 2, 0, 1, 1],
+      ['C', 2, 3, 1, 1, 1, 0, 1],
+      ['A', 3, 2, 0, 1, 1, 1, 0],
+    ]);
+    expect(table!.rows[2]!.form).toEqual(['W', 'L']);
+  });
+
+  it('NHL: com os mesmos pontos, na frente quem jogou menos', () => {
+    const nhl = {
+      points: { win: 2, draw: 0, loss: 0, overtime: { win: 2, loss: 1 } },
+      order: 'points',
+    } as const;
+    // A: 2 pontos em 1 jogo; B: 2 pontos em 2 (V e D)
+    const [table] = winPctTables(
+      [game('A', 'C', 3, 1, 1), game('B', 'D', 2, 1, 1), game('D', 'B', 5, 0, 2)],
+      nhl,
+    );
+    expect(table!.rows.map((r) => r.teamId).slice(0, 2)).toEqual(['A', 'D']);
+    expect(table!.rows.findIndex((r) => r.teamId === 'A')).toBeLessThan(
+      table!.rows.findIndex((r) => r.teamId === 'B'),
+    );
+  });
+
+  it('NFL: empate vale meia vitória no aproveitamento e 1 ponto (2 pela vitória)', () => {
+    const nfl = { points: { win: 2, draw: 1, loss: 0 }, order: 'win_percentage' } as const;
+    // A: V + E (.750); B: V + D (.500); C: E + D (.250)
+    const [table] = winPctTables(
+      [game('A', 'C', 20, 20, 1), game('B', 'C', 24, 3, 2), game('A', 'B', 17, 10, 3)],
+      nfl,
+    );
+    expect(table!.rows.map((r) => [r.teamId, r.points, r.won, r.drawn, r.lost])).toEqual([
+      ['A', 3, 1, 1, 0],
+      ['B', 2, 1, 0, 1],
+      ['C', 1, 0, 1, 1],
+    ]);
+  });
+
+  it('prorrogação sem pontos próprios no regulamento (NBA) conta como vitória e derrota comuns', () => {
+    const nba = { points: { win: 1, draw: 0, loss: 0 }, order: 'win_percentage' } as const;
+    const [table] = winPctTables([{ ...game('A', 'B', 120, 118, 1), overtime: true }], nba);
+    expect(table!.rows.map((r) => [r.teamId, r.won, r.lost, r.points, r.shootoutWon ?? 0])).toEqual([
+      ['A', 1, 0, 1, 0],
+      ['B', 0, 1, 0, 0],
+    ]);
+  });
+
+  it('NHL: divisões e conferências pelos nomes, com a ordem por pontos', () => {
+    const nhl = {
+      points: { win: 2, draw: 0, loss: 0, overtime: { win: 2, loss: 1 } },
+      order: 'points',
+    } as const;
+    const names = new Map([
+      ['A', 'Boston Bruins'],
+      ['B', 'Toronto Maple Leafs'],
+      ['C', 'Utah Mammoth'],
+    ]);
+    const groups = [
+      { group: 'Atlantic Division', teams: [/\bbruins$/i, /\bmaple leafs$/i] },
+      { group: 'Central Division', teams: [/^utah\b/i, /\bstars$/i] },
+    ];
+    const tables = winPctTables(
+      [{ ...game('A', 'B', 2, 1, 1), overtime: true }, game('B', 'C', 3, 0, 2), game('C', 'A', 4, 2, 3)],
+      nhl,
+    );
+    const r = teamGroupTables(tables, names, groups, nhl);
+    if (!('tables' in r)) throw new Error(r.reason);
+    expect(r.tables.map((t) => [t.group, t.rows.map((x) => `${x.teamId} ${x.points}`)])).toEqual([
+      ['Atlantic Division', ['B 3', 'A 2']],
+      ['Central Division', ['C 2']],
+    ]);
+  });
+});

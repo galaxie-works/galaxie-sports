@@ -188,6 +188,17 @@ export const StandingRow = z
     goals_for: z.number().int(),
     goals_against: z.number().int(),
     goal_diff: z.number().int(),
+    bonus_points: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Rugby: bonus points (tries and narrow defeats) included in `points`, from the competition ' +
+          'rules; null when the row does not add up. Absent where the rules have no bonus.',
+        example: 7,
+      }),
     form: z.string().nullable().meta({ example: 'WWDLW' }),
     description: z.string().nullable().meta({ example: 'Promotion - CONMEBOL Libertadores' }),
     photo: Photo.nullable()
@@ -282,6 +293,16 @@ export const Standings = z
             description:
               'Main table of the phase in progress (the last phase with a match played). Null when there ' +
               'are no table regulations.',
+          }),
+        division_of: z
+          .string()
+          .nullable()
+          .optional()
+          .meta({
+            description:
+              'For a division (MLB, NHL), the key of the table it belongs to (`table_key` of the league or ' +
+              'conference, e.g. `east`); its `current` follows that table. Null or absent for any other group.',
+            example: 'east',
           }),
         source: z.enum(['provider', 'computed']).nullable().meta({
           description: "Origin of the group's rows: from the source or computed from results.",

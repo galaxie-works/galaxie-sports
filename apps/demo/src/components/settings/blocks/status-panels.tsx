@@ -62,6 +62,7 @@ const KEY_ICONS: Readonly<Record<string, ReactNode>> = {
   STRIPE_BILLING_WEBHOOK_SECRET: 'S',
   DIDIT_API_KEY: <ScanFace />,
   DIDIT_WORKFLOW_ID: <ScanFace />,
+  DIDIT_DOCUMENT_WORKFLOW_ID: <ScanFace />,
   DIDIT_WEBHOOK_SECRET: <ScanFace />,
   S3_ACCESS_KEY: <HardDrive />,
   S3_SECRET_KEY: <HardDrive />,

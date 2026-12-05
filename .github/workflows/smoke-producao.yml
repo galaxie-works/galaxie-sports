@@ -1,0 +1,186 @@
+name: Smoke na produção
+
+# Cenário 9 do brief (docs/qa/README.md; #1326): de fora da VPS, só GET, o caminho que o cliente usa (domínio público,
+# borda, TLS, cache, /embed.js no navegador). Roda depois de cada deploy (job "smoke" do deploy.yml, com a imagem que
+# o deploy publicou) e de hora em hora. Vermelho não desfaz o deploy: manda o aviso por push, como o deploy travado.
+# Quem derruba o deploy continua sendo o infra/vps-telemetry/smoke.mjs, dentro dos contêineres.
+#
+# Variáveis do repositório (Settings › Variables): SMOKE_SITE_URL e SMOKE_API_URL (sem elas, o job avisa e não roda);
+# a variável SMOKE_WIDGET_ID e o secret SMOKE_WIDGET_KEY (widget de referência e chave publicável da Galaxie presa à
+# origem do site; sem eles, o passo do widget desenhado fica de fora). O push usa os secrets ALERT_NTFY_URL e ALERT_NTFY_TOKEN do ambiente
+# producao (docs/runbooks/alertas-e-monitoramento.md).
+#
+#   gh workflow run smoke-producao.yml
+on:
+  workflow_call:
+    inputs:
+      api_image:
+        description: Tag in-<hash> da imagem da API que o deploy publicou
+        type: string
+        required: false
+        default: ''
+      demo_image:
+        description: Tag in-<hash> da imagem da demo que o deploy publicou
+        type: string
+        required: false
+        default: ''
+  schedule:
+    # de hora em hora, fora do minuto cheio (a fila do GitHub lota na virada da hora)
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a rodada de hora em hora não cancela a chamada do deploy pendente, nem o contrário
+  group: smoke-producao-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: smoke de fora (só GET)
+    runs-on: ubuntu-latest
+    # tempo-alvo 3 min; a folga cobre o cache frio do navegador
+    timeout-minutes: 15
+    env:
+      SMOKE_SITE_URL: ${{ vars.SMOKE_SITE_URL }}
+      SMOKE_API_URL: ${{ vars.SMOKE_API_URL }}
+      SMOKE_WIDGET_ID: ${{ vars.SMOKE_WIDGET_ID }}
+      # secret, não variável: variável sai em texto puro no log (#1325, chave nunca em log sem máscara)
+      SMOKE_WIDGET_KEY: ${{ secrets.SMOKE_WIDGET_KEY }}
+      SMOKE_API_IMAGE: ${{ inputs.api_image }}
+      SMOKE_DEMO_IMAGE: ${{ inputs.demo_image }}
+      SMOKE_TIMINGS: ${{ github.workspace }}/smoke-timings.jsonl
+      CI: '1'
+    outputs:
+      configured: ${{ steps.vars.outputs.configured }}
+    steps:
+      - name: Variáveis do smoke
+        id: vars
+        run: |
+          if [ -z "$SMOKE_SITE_URL" ] || [ -z "$SMOKE_API_URL" ]; then
+            echo "::warning::sem as variáveis SMOKE_SITE_URL e SMOKE_API_URL do repositório: o smoke não roda"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.vars.outputs.configured == 'true'
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.vars.outputs.configured == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.vars.outputs.configured == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # só o pacote do E2E: o smoke não importa nada do monorepo nem precisa de build
+      - if: steps.vars.outputs.configured == 'true'
+        run: pnpm install --frozen-lockfile --filter @galaxie/e2e-tests
+
+      - name: Versão do Playwright
+        if: steps.vars.outputs.configured == 'true'
+        id: playwright
+        run: echo "version=$(node -p 'require("./tests/e2e/package.json").devDependencies["@playwright/test"]')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache do Chromium
+        if: steps.vars.outputs.configured == 'true'
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Chromium
+        if: steps.vars.outputs.configured == 'true'
+        working-directory: tests/e2e
+        env:
+          CACHED: ${{ steps.browsers.outputs.cache-hit }}
+        run: |
+          if [ "$CACHED" = true ]; then
+            pnpm exec playwright install-deps chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
+
+      - name: Smoke
+        id: smoke
+        if: steps.vars.outputs.configured == 'true'
+        run: pnpm --filter @galaxie/e2e-tests smoke
+
+      # Tempo de cada passo e o resultado no resumo do job; a última linha de cada passo é a que valeu (com retentativa)
+      - name: Resumo
+        if: always() && steps.vars.outputs.configured == 'true'
+        env:
+          RESULT: ${{ steps.smoke.outcome }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = process.env.SMOKE_TIMINGS;
+            const rows = new Map();
+            if (fs.existsSync(file))
+              for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
+                const r = JSON.parse(line);
+                rows.set(r.step, r);
+              }
+            const out = [
+              `## Smoke na produção: ${process.env.RESULT}`,
+              "",
+              `Site ${process.env.SMOKE_SITE_URL} · API ${process.env.SMOKE_API_URL}`,
+              "",
+              "| Passo | Tempo | Resposta |",
+              "| --- | ---: | --- |",
+              ...[...rows.values()].map((r) => `| ${r.step} | ${r.ms} ms | ${r.status} |`),
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          '
+
+      - name: Relatório do Playwright
+        if: failure() && steps.vars.outputs.configured == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-producao-report
+          path: |
+            tests/e2e/playwright-report-smoke/
+            tests/e2e/test-results/smoke/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # O aviso fica num job à parte: só ele entra no ambiente producao (onde está o secret do push), e só quando o
+  # smoke falha, para a rodada de hora em hora não virar um deploy na lista do ambiente.
+  aviso:
+    name: aviso por push
+    needs: smoke
+    if: failure() && needs.smoke.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: producao
+    steps:
+      - name: Aviso por push
+        env:
+          NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$NTFY_URL" ]; then
+            echo "::notice::sem o secret ALERT_NTFY_URL no ambiente producao: aviso só pelo e-mail do GitHub"
+            exit 0
+          fi
+          case "$EVENT" in
+            schedule) when="na rodada de hora em hora" ;;
+            workflow_dispatch) when="no disparo manual" ;;
+            *) when="depois do deploy" ;;
+          esac
+          auth=()
+          [ -z "$NTFY_TOKEN" ] || auth=(-H "Authorization: Bearer $NTFY_TOKEN")
+          curl -fsS -m 15 "${auth[@]}" \
+            -H "Title: Galaxie Sports: smoke da produção vermelho [smoke]" \
+            -H 'Priority: high' -H 'Tags: warning' -H "Click: $RUN_URL" \
+            --data-binary "O smoke de fora da VPS falhou $when. O deploy não foi desfeito. O resumo do job tem o passo e o status de cada um.
+          $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
+            echo "::warning::push do aviso do smoke não saiu"

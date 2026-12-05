@@ -7,17 +7,21 @@ import type {
   GsStandingRow,
   GsStandings,
   SportProfile,
+  StandingsColumns,
   StandingsZoneColors,
   WidgetTexts,
 } from '../core/model.js';
 import {
+  STANDINGS_REFRESH_MS,
   gamesBehind,
-  sportProfile,
+  raceStandingsGroups,
   standingPercentage,
+  standingsForm,
+  standingsGroupTitle,
+  standingsView,
   standingsZoneColor,
   standingsZoneLabel,
   standingsZoneTone,
-  unitLabels,
 } from '../core/model.js';
 import {
   CompetitionSituation,
@@ -63,23 +67,6 @@ export interface StandingsTableProps {
   /** F1: campeonato de pilotos, de construtores ou os dois (padrão). */
   raceTable?: 'drivers' | 'constructors' | 'all' | undefined;
 }
-
-/** Colunas ligadas (as opcionais e as que dependem do esporte). */
-interface Columns {
-  points: boolean;
-  /** Beisebol: jogos atrás do líder. */
-  gamesBehind: boolean;
-  drawn: boolean;
-  otLosses: boolean;
-  goalsFor: boolean;
-  goalsAgainst: boolean;
-  goalDiff: boolean;
-  form: boolean;
-  percentage: boolean;
-}
-
-/** A tabela muda pouco: atualiza a cada 10 minutos. */
-const STANDINGS_REFRESH_MS = 10 * 60_000;
 
 /** Cor da faixa na variável `--gs-zone` (a borda do # e o ponto da legenda leem dela). */
 const zoneStyle = (color: string) => ({ '--gs-zone': color }) as CSSProperties;
@@ -143,49 +130,31 @@ export function StandingsTable({
     );
   }
 
-  const all = query.data.groups.filter((g) => g.rows.length > 0);
-  // a tabela escolhida; sem nenhuma desse papel (campeonato sem regulamento de tabelas), todas
-  const picked = table === 'all' ? all : all.filter((g) => g.table === table);
-  const groups = picked.length ? picked : all;
+  const {
+    groups,
+    cols,
+    profile,
+    units: u,
+    pctLabel,
+    shown,
+    legend,
+  } = standingsView(
+    query.data,
+    {
+      limit,
+      showLegend,
+      zoneColors,
+      table,
+      showGoalsFor,
+      showGoalsAgainst,
+      showGoalDiff,
+      showForm,
+      showPercentage,
+    },
+    texts,
+  );
   const c = texts.columns;
-  const profile = sportProfile(query.data.sport);
-  const rowsAll = groups.flatMap((g) => g.rows);
-  // pró e contra zerados em todas as linhas (a NBA não manda): sem saldo nem percentual pró ÷ contra
-  const hasScores = rowsAll.some((r) => (r.goals_for ?? 0) > 0 || (r.goals_against ?? 0) > 0);
-  const cols: Columns = {
-    points: profile.points,
-    gamesBehind: profile.sport === 'baseball',
-    // empate só aparece onde existe (no futebol americano, só se houve)
-    drawn: profile.draws && (profile.sport === 'football' || rowsAll.some((r) => r.drawn > 0)),
-    otLosses: profile.overtimeLosses && rowsAll.some((r) => r.ot_lost != null),
-    goalsFor: showGoalsFor && hasScores,
-    goalsAgainst: showGoalsAgainst && hasScores,
-    goalDiff: showGoalDiff && (hasScores || profile.sport === 'football'),
-    form: showForm,
-    // tabela por vitórias e AFL: o % é a coluna que ordena, sempre visível; nos outros, opcional
-    percentage: profile.percentage === 'ratio' ? hasScores : !profile.points || (showPercentage ?? false),
-  };
-  const u = unitLabels(profile.unit, texts);
   const x = texts.extra;
-  const pctLabel =
-    profile.percentage === 'wins'
-      ? texts.sport.winPct
-      : profile.percentage === 'ratio'
-        ? texts.sport.ratio
-        : x.percentage;
-  const shown = (rows: GsStandingRow[]) => (limit ? rows.slice(0, limit) : rows);
-  // legenda: uma entrada por zona (pelo nome exibido), na ordem em que aparece na tabela
-  const legend = new Map<string, string>();
-  if (showLegend) {
-    for (const group of groups) {
-      for (const row of shown(group.rows)) {
-        if (!row.description?.trim()) continue;
-        const label = standingsZoneLabel(row.description, texts.zones);
-        if (legend.has(label)) continue;
-        legend.set(label, standingsZoneColor(standingsZoneTone(row.description), zoneColors));
-      }
-    }
-  }
   return (
     <WidgetFrame kind="standings">
       <header className="gs-header">
@@ -198,8 +167,8 @@ export function StandingsTable({
       ) : (
         groups.map((group, i) => (
           <div key={group.name ?? i} className="gs-group">
-            {groupTitle(group, groups.length) ? (
-              <div className="gs-group-title">{groupTitle(group, groups.length)}</div>
+            {standingsGroupTitle(group, groups.length) ? (
+              <div className="gs-group-title">{standingsGroupTitle(group, groups.length)}</div>
             ) : null}
             <div className="gs-scroll">
               <table className="gs-table">
@@ -220,6 +189,7 @@ export function StandingsTable({
                     {cols.goalsFor ? <th scope="col">{u.for}</th> : null}
                     {cols.goalsAgainst ? <th scope="col">{u.against}</th> : null}
                     {cols.goalDiff ? <th scope="col">{u.diff}</th> : null}
+                    {cols.bonus ? <th scope="col">{texts.sport.bonusPoints}</th> : null}
                     {cols.percentage ? <th scope="col">{pctLabel}</th> : null}
                     {cols.gamesBehind ? <th scope="col">{texts.sport.gamesBehind}</th> : null}
                     {cols.form ? <th scope="col">{x.form}</th> : null}
@@ -244,9 +214,9 @@ export function StandingsTable({
           </div>
         ))
       )}
-      {legend.size > 0 ? (
+      {legend.length > 0 ? (
         <ul className="gs-legend">
-          {[...legend].map(([label, color]) => (
+          {legend.map(([label, color]) => (
             <li key={label}>
               <span className="gs-legend-dot" style={zoneStyle(color)} />
               {label}
@@ -257,14 +227,6 @@ export function StandingsTable({
       {showDecisive && context.data ? <CompetitionSituation context={context.data} /> : null}
     </WidgetFrame>
   );
-}
-
-/**
- * Título do bloco: o nome exibido da API ("Apertura · Zona A", "Tabela anual", "Grupo A"); sem ele, o nome
- * do fornecedor só quando há mais de um grupo (numa tabela única, o nome da liga repetiria o cabeçalho).
- */
-function groupTitle(group: GsStandings['groups'][number], count: number): string | null {
-  return group.display_name ?? (count > 1 ? group.name : null);
 }
 
 function Row({
@@ -279,16 +241,13 @@ function Row({
   row: GsStandingRow;
   texts: WidgetTexts;
   zoneColors: StandingsZoneColors | undefined;
-  cols: Columns;
+  cols: StandingsColumns;
   profile: SportProfile;
   leader: GsStandingRow | undefined;
   highlight: boolean;
 }) {
   const zone = row.description?.trim() ? row.description : null;
-  const form = (row.form ?? '')
-    .toUpperCase()
-    .replace(/[^WDL]/g, '')
-    .slice(-5);
+  const form = standingsForm(row);
   return (
     <tr className={highlight ? 'gs-highlight' : undefined}>
       <td
@@ -314,14 +273,15 @@ function Row({
       {cols.goalsFor ? <td>{row.goals_for ?? '–'}</td> : null}
       {cols.goalsAgainst ? <td>{row.goals_against ?? '–'}</td> : null}
       {cols.goalDiff ? <td>{row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}</td> : null}
+      {cols.bonus ? <td>{row.bonus_points ?? '–'}</td> : null}
       {cols.percentage ? <td>{standingPercentage(row, profile) ?? '–'}</td> : null}
       {cols.gamesBehind ? <td>{gamesBehind(row, leader)}</td> : null}
       {cols.form ? (
         <td>
           <span className="gs-form">
-            {[...form].map((r, i) => (
+            {form.map((r, i) => (
               <span key={i} className="gs-result" data-r={r}>
-                {texts.schedule.result[r as 'W' | 'D' | 'L']}
+                {texts.schedule.result[r]}
               </span>
             ))}
           </span>
@@ -349,9 +309,7 @@ function RaceStandings({
   texts: WidgetTexts;
 }) {
   const t = texts.racing;
-  const groups = data.groups.filter((g) => g.rows.length && (table === 'all' || g.name === table));
-  const title = (name: string | null) =>
-    name === 'drivers' ? t.drivers : name === 'constructors' ? t.constructors : (name ?? texts.standings);
+  const groups = raceStandingsGroups(data, table, texts);
   return (
     <WidgetFrame kind="standings">
       <header className="gs-header">
@@ -362,11 +320,10 @@ function RaceStandings({
       {groups.length === 0 ? (
         <EmptyState>{texts.emptyStandings}</EmptyState>
       ) : (
-        groups.map((g, i) => {
-          const podiums = g.rows.some((r) => r.podiums != null);
+        groups.map(({ group: g, title, podiums }, i) => {
           return (
             <div key={g.name ?? i} className="gs-group">
-              <div className="gs-group-title">{title(g.name)}</div>
+              <div className="gs-group-title">{title}</div>
               <div className="gs-scroll">
                 <table className="gs-table" data-gs-race-standings={g.name ?? ''}>
                   <thead>

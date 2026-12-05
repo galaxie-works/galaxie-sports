@@ -12,6 +12,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./model": {
+      "types": "./dist/core/model.d.ts",
+      "default": "./dist/core/model.js"
+    },
     "./registry": {
       "types": "./dist/registry/index.d.ts",
       "default": "./dist/registry/index.js"
@@ -42,6 +46,7 @@
     "@types/react-dom": "^19",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
+    "jsqr": "1.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.23.1"

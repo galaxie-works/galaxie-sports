@@ -193,6 +193,7 @@ export async function upsertFan(
         guardianStatus: fanProfile.guardianStatus,
         guardianConsentId: fanProfile.guardianConsentId,
         guardianFeatures: fanProfile.guardianFeatures,
+        guardianDailyMinutes: fanProfile.guardianDailyMinutes,
         country: fanProfile.country,
         avatarUrl: fanProfile.avatarUrl,
         avatarStatus: fanProfile.avatarStatus,
@@ -258,12 +259,14 @@ export async function upsertFan(
           guardianStatus: before!.guardianStatus,
           guardianConsentId: before!.guardianConsentId,
           guardianFeatures: before!.guardianFeatures,
+          guardianDailyMinutes: before!.guardianDailyMinutes,
         }
       : {
           guardianStatus: input.guardian.status,
           // o cliente não usa o prefixo da Galaxie: um id `galaxie:` só nasce aqui, com a prova gravada
           guardianConsentId: isGalaxieConsentId(input.guardian.consentId) ? null : input.guardian.consentId,
           guardianFeatures: null,
+          guardianDailyMinutes: null,
         };
     // menor (ou faixa congelada) não tem foto própria: o widget mostra um avatar do catálogo (#1107)
     const avatarUrl = ageBand === '18plus' ? (input.avatarUrl ?? null) : null;
@@ -572,6 +575,7 @@ export async function eraseFan(
         ageAssuranceProvider: null,
         guardianConsentId: null,
         guardianFeatures: null,
+        guardianDailyMinutes: null,
         deletedAt: sql`now()` as never,
         updatedAt: sql`now()` as never,
       })

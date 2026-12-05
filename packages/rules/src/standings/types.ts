@@ -23,6 +23,11 @@ export interface MatchResult {
   cards?: { home?: CardCount; away?: CardCount };
   /** Disputa de pênaltis depois do empate (Leagues Cup); só conta com `points.shootout` no regulamento. */
   penalties?: { home: number; away: number };
+  /**
+   * Decidido depois do tempo normal (prorrogação ou disputa de pênaltis/shootout, `score.periods.ot`/`so`). Só a
+   * tabela por campanha usa (`points.overtime`, NHL, #1891); o motor do futebol ignora.
+   */
+  overtime?: boolean;
 }
 
 export type FormLetter = 'W' | 'D' | 'L';

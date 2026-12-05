@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -14,23 +15,29 @@ import {
 
 import {
   AGE_CHECK_CONSENT_VERSION,
+  GS_CARD_FRAME_COLORS,
+  GS_CARD_PRISM,
+  type GsCardRarity,
   FAN_TOKEN_CHANGED_EVENT,
   FAN_TOKEN_RENEW_BEFORE_MS,
+  FAN_TOKEN_TIMEOUT_MS,
   fanTokenSubject,
   LIVE_STATUSES,
   PROBLEM_STATUSES,
   fanGateMessage,
   fanTokenExpiresAt,
+  fillText,
   isFanToken,
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
   apiLocale,
+  intlLocale,
+  createFormatters,
   liveClockText,
   eventIcs,
   flagEmoji,
   initials,
   pickCurrentGames,
-  intlLocale,
   sidesOf,
   localTimeZone,
   textsFor,
@@ -82,6 +89,12 @@ export interface GalaxieWidgetProviderProps {
   getFanToken?: (() => FanTokenResult | Promise<FanTokenResult>) | undefined;
   /** Clique em "Entrar" num recurso do torcedor: o site abre o login dele. Sem isso, o botão não aparece. */
   onFanSignIn?: (() => void) | undefined;
+  /**
+   * Adolescente sem a autorização do responsável (`needs_guardian`): o widget oferece o pedido pelo fluxo da Galaxie
+   * (#1108), com o e-mail do responsável e o aviso ao adolescente. Desligado, mostra só o aviso padrão: ligue quando o
+   * site não tiver o próprio fluxo de autorização.
+   */
+  guardianRequest?: boolean | undefined;
   children?: ReactNode;
 }
 
@@ -116,6 +129,7 @@ export interface GalaxieWidgetContextValue {
   fetchImpl: typeof fetch | undefined;
   texts: WidgetTexts;
   fan: GalaxieFanSession;
+  guardianRequest: boolean;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -139,6 +153,7 @@ export function GalaxieWidgetProvider({
   fanToken,
   getFanToken,
   onFanSignIn,
+  guardianRequest = false,
   children,
 }: GalaxieWidgetProviderProps) {
   const fan = useFanSessionState({
@@ -160,8 +175,9 @@ export function GalaxieWidgetProvider({
       fetchImpl,
       texts: textsFor(locale),
       fan,
+      guardianRequest,
     }),
-    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan],
+    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
@@ -216,10 +232,18 @@ function useFanSessionState({
   const obtain = useCallback(async (): Promise<string | null> => {
     let t: FanTokenResult = fanToken;
     if (getRef.current) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new FanTokenTimeout()), FAN_TOKEN_TIMEOUT_MS);
+      });
       try {
-        t = await getRef.current();
-      } catch {
+        t = await Promise.race([Promise.resolve(getRef.current()), timeout]);
+      } catch (e) {
+        // o site não respondeu: não é "sem login", é a sessão que não deu para conferir
+        if (e instanceof FanTokenTimeout) throw e;
         t = null;
+      } finally {
+        clearTimeout(timer);
       }
     }
     return isFanToken(t) ? t.trim() : null;
@@ -262,7 +286,16 @@ function useFanSessionState({
     const generation = generationRef.current;
     const stale = () => cancelled || generation !== generationRef.current;
     const check = async () => {
-      let token = await renew();
+      let token: string | null;
+      try {
+        token = await renew();
+      } catch {
+        // o site não respondeu a tempo: avisa e tenta de novo depois (a promessa antiga fica de lado)
+        if (stale()) return;
+        setState((s) => (s.me ? s : { status: 'unavailable', me: null }));
+        timer = setTimeout(() => void check(), FAN_TOKEN_TIMEOUT_MS);
+        return;
+      }
       if (stale()) return;
       tokenRef.current = token;
       if (!token) {
@@ -339,12 +372,22 @@ function useFanSessionState({
       // um refresh() no meio (login ou logout) vale mais que o que esta chamada descobrir
       const generation = generationRef.current;
       const current = () => generation === generationRef.current;
-      const token = tokenRef.current ?? (await renew());
+      let token: string | null;
+      try {
+        token = tokenRef.current ?? (await renew());
+      } catch {
+        return new Response(null, { status: 503 });
+      }
       if (!token || !current()) return new Response(null, { status: 401 });
       const res = await call(token, path, init);
       if (res.status !== 401 || !getRef.current) return res;
       // recusado: se outra chamada já trocou o token, usa o novo; senão pede outro (um pedido por vez)
-      const fresh = tokenRef.current && tokenRef.current !== token ? tokenRef.current : await renew();
+      let fresh: string | null;
+      try {
+        fresh = tokenRef.current && tokenRef.current !== token ? tokenRef.current : await renew();
+      } catch {
+        return res;
+      }
       if (!current()) return res;
       tokenRef.current = fresh;
       if (!fresh) {
@@ -398,6 +441,9 @@ function useFanSessionState({
     [state, fanFetch, onSignIn, Boolean(onFanSignIn), refresh],
   );
 }
+
+/** O `getFanToken` do site passou de `FAN_TOKEN_TIMEOUT_MS` sem responder. */
+class FanTokenTimeout extends Error {}
 
 /** Sessão do torcedor (dentro de `<GalaxieWidgetProvider>`). */
 export function useFanSession(): GalaxieFanSession {
@@ -480,13 +526,22 @@ export function useFanJson<T>(path: string | null, refreshMs?: number): FanJson<
  * leitura; `under13`, indisponível.
  */
 export function FanGate({ need = 'write', children }: { need?: FanCapability; children?: ReactNode }) {
-  const { texts, fan } = useGalaxieWidget();
+  const { texts, fan, guardianRequest } = useGalaxieWidget();
   const message = fanGateMessage(fan.status, fan.me?.capabilities ?? [], need);
   if (message === null) return <>{children}</>;
   if (message === 'checking') return <div className="gs-state">{texts.loading}</div>;
   // adulto que precisa comprovar a idade: a verificação da Galaxie, quando o cliente tem o módulo (#1109)
   if (fan.status === 'ready' && fan.me?.age_band === '18plus' && fan.me.age_status === 'needs_verification')
     return <AgeCheck fallback={<p>{texts.fan.ageCheck.title}</p>} />;
+  // adolescente sem a autorização: o pedido ao responsável pelo fluxo da Galaxie, quando o site ligou (#1108)
+  const asksGuardian =
+    guardianRequest &&
+    fan.status === 'ready' &&
+    fan.me?.age_band === '13_17' &&
+    fan.me.age_status === 'needs_guardian';
+  // sem `read` por falta da autorização não é "menor de 13" (#1909)
+  const waitsGuardian =
+    fan.status === 'ready' && fan.me?.age_band === '13_17' && fan.me.age_status === 'needs_guardian';
   const text =
     message === 'unavailable'
       ? texts.error
@@ -496,11 +551,18 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
           ? texts.fan.expired
           : message === 'readOnly'
             ? texts.fan.readOnly
-            : texts.fan.restricted;
+            : waitsGuardian
+              ? texts.fan.needsGuardian
+              : texts.fan.restricted;
   const canSignIn = (message === 'signIn' || message === 'expired') && fan.onSignIn;
+  // a chave zera o estado quando troca o Perfil
+  if (asksGuardian) return <GuardianRequest key={fan.me?.profile_id} fallback={<p>{text}</p>} />;
+  // adolescente só leitura onde precisa escrever: com o fluxo da Galaxie ligado, ele mesmo pode cancelar (#1909)
+  const offersRevoke = guardianRequest && message === 'readOnly' && fan.me?.age_band === '13_17';
   return (
     <div className="gs-state" data-gs-fan={message}>
       <p>{text}</p>
+      {offersRevoke && <GuardianRevoke key={fan.me?.profile_id} />}
       {canSignIn && (
         <button type="button" className="gs-button" onClick={fan.onSignIn}>
           {texts.fan.signInAction}
@@ -510,10 +572,14 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
   );
 }
 
-/** Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão. */
+/**
+ * Estado da verificação de idade no widget. `hidden`: sem o módulo, sem chaves ou Perfil que não pode; mostra o padrão.
+ * `unavailable`: desligada no país do torcedor (#1857); a comprovação é a do site.
+ */
 type AgeCheckState =
   | 'loading'
   | 'hidden'
+  | 'unavailable'
   | 'idle'
   | 'starting'
   | 'pending'
@@ -536,7 +602,9 @@ const AGE_CHECK_REFRESHED = new Set<string>();
 export function ageCheckStateOf(
   v: GsAgeVerification | null,
   now = Date.now(),
-): Exclude<AgeCheckState, 'loading' | 'hidden' | 'starting' | 'waiting' | 'limit' | 'error'> | 'approved' {
+):
+  | Exclude<AgeCheckState, 'loading' | 'hidden' | 'unavailable' | 'starting' | 'waiting' | 'limit' | 'error'>
+  | 'approved' {
   if (!v) return 'idle';
   if (v.status === 'approved') return 'approved';
   if (v.status === 'pending') return 'pending';
@@ -566,6 +634,10 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
   const t = texts.fan.ageCheck;
   const [state, setState] = useState<AgeCheckState>('loading');
   const [consent, setConsent] = useState(false);
+  // caminhos que a API oferece agora (#1842): `document` é o de quem recusa o rosto
+  const [methods, setMethods] = useState<readonly ('face' | 'document')[]>(['face']);
+  // quem oferece e a política de privacidade do cliente, para o aviso v2 (#1855)
+  const [client, setClient] = useState<{ name: string; privacy_url: string | null } | null>(null);
   const [polls, setPolls] = useState(0);
   // sobe a cada conferência manual: reagenda a automática (o timer anterior foi invalidado pela geração)
   const [round, setRound] = useState(0);
@@ -580,13 +652,30 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     try {
       const res = await fetchRef.current('/v1/fans/me/age-verification');
       if (!res.ok) return res.status === 403 || res.status === 404 || res.status === 503 ? 'hidden' : 'error';
-      const body = (await res.json()) as { data: GsAgeVerification | null };
+      const body = (await res.json()) as {
+        data: GsAgeVerification | null;
+        methods?: ('face' | 'document')[];
+        available_in_country?: boolean;
+        client?: { name?: unknown; privacy_url?: unknown };
+      };
+      if (body.client)
+        setClient({
+          name: typeof body.client.name === 'string' ? body.client.name : '',
+          privacy_url: typeof body.client.privacy_url === 'string' ? body.client.privacy_url : null,
+        });
+      // API antiga, sem `methods`: só o rosto
+      if (Array.isArray(body.methods)) setMethods(body.methods);
       const next = ageCheckStateOf(body.data ?? null);
+      // desligada no país (#1857): sem oferta; aprovada antes continua relendo o Perfil uma vez
+      const off = body.available_in_country === false;
+      if (off && next !== 'approved') return 'unavailable';
+      // nenhum caminho configurado no provedor: some, como o 503 no início
+      if (Array.isArray(body.methods) && body.methods.length === 0 && next !== 'approved') return 'hidden';
       if (next !== 'approved') return next;
       // uma releitura do Perfil por aprovação (o portão desmonta este componente durante a releitura): se ainda
       // falta comprovar (faixa congelada, ficha que pede documento), oferece outra verificação em vez de reler sem parar
       const id = body.data!.verification_id;
-      if (AGE_CHECK_REFRESHED.has(id)) return 'idle';
+      if (AGE_CHECK_REFRESHED.has(id)) return off ? 'unavailable' : 'idle';
       AGE_CHECK_REFRESHED.add(id);
       refreshRef.current();
       // liberado, o portão troca este componente pelo recurso; senão a próxima conferência cai no `idle` acima
@@ -648,43 +737,69 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state, polls, round, load]);
 
-  const start = useCallback(async () => {
-    const loc = (globalThis as { location?: Location }).location;
-    const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
-    if (!consent || !loc) return;
-    if (!returnUrl) return setState('hidden');
-    const generation = ++generationRef.current;
-    setState('starting');
-    const settle = (next: AgeCheckState) => {
-      if (generation === generationRef.current) setState(next);
-    };
-    try {
-      const res = await fetchRef.current('/v1/fans/me/age-verification', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          returnUrl,
-          consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
-        }),
-      });
-      if (res.status === 429) return settle('limit');
-      if (res.status === 403 || res.status === 503) return settle('hidden');
-      if (!res.ok) return settle('error');
-      const body = (await res.json()) as { data: GsAgeVerification };
-      if (!body.data.url) return settle('error');
-      if (generation !== generationRef.current) return;
-      loc.assign(body.data.url);
-    } catch {
-      settle('error');
-    }
-  }, [consent]);
+  const start = useCallback(
+    async (method: 'face' | 'document' = 'face') => {
+      const loc = (globalThis as { location?: Location }).location;
+      const returnUrl = loc ? ageCheckReturnUrl(loc.href) : null;
+      // o rosto pede o consentimento biométrico; o documento não usa biometria (#1842)
+      if ((method === 'face' && !consent) || !loc) return;
+      if (!returnUrl) return setState('hidden');
+      const generation = ++generationRef.current;
+      setState('starting');
+      const settle = (next: AgeCheckState) => {
+        if (generation === generationRef.current) setState(next);
+      };
+      try {
+        const res = await fetchRef.current('/v1/fans/me/age-verification', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            method === 'document'
+              ? { returnUrl, method: 'document' }
+              : {
+                  returnUrl,
+                  consent: { givenAt: new Date().toISOString(), textVersion: AGE_CHECK_CONSENT_VERSION },
+                },
+          ),
+        });
+        if (res.status === 429) return settle('limit');
+        if (res.status === 403) {
+          const problem = (await res.json().catch(() => null)) as { age_gate?: { reason?: string } } | null;
+          if (problem?.age_gate?.reason === 'not_in_country') return settle('unavailable');
+        }
+        // o documento deixou de estar configurado: o rosto continua valendo, então erro, não esconder (#1842)
+        if (res.status === 503 && method === 'document') return settle('error');
+        if (res.status === 403 || res.status === 503) return settle('hidden');
+        if (!res.ok) return settle('error');
+        const body = (await res.json()) as { data: GsAgeVerification };
+        if (!body.data.url) return settle('error');
+        if (generation !== generationRef.current) return;
+        loc.assign(body.data.url);
+      } catch {
+        settle('error');
+      }
+    },
+    [consent],
+  );
 
   const toIdle = () => {
     generationRef.current += 1;
     setState('idle');
   };
 
+  const clientName = client?.name.trim() || t.clientFallback;
+  // só https: o endereço vem do painel do cliente, mas o widget não abre outro esquema
+  const privacyUrl =
+    client?.privacy_url && /^https:\/\//i.test(client.privacy_url) ? client.privacy_url : null;
   if (state === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state === 'unavailable')
+    return (
+      <div className="gs-state" data-gs-age-check="unavailable" role="status">
+        <p>{t.notInCountry}</p>
+        {/* o caminho do próprio site, quando ele passou um */}
+        {fallback}
+      </div>
+    );
   if (state === 'loading') return <div className="gs-state">{texts.loading}</div>;
   const again = (
     <button type="button" className="gs-button" onClick={toIdle}>
@@ -719,18 +834,445 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       <p>
         <strong>{t.title}</strong>
       </p>
+      <p>{fillText(t.notice, { client: clientName })}</p>
+      <ul>
+        <li>{t.noticeFace}</li>
+        <li>{t.noticeKeep}</li>
+        <li>
+          {t.noticeOptional}
+          {/* a frase do documento só com o caminho do documento ligado (#1842) */}
+          {methods.includes('document') ? ` ${t.noticeDocument}` : ''}
+          {/* só é verdade quando o Perfil ainda lê sem verificar: o portão pode barrar até a leitura */}
+          {fan.can('read') ? ` ${t.noticeWithout}` : ''}
+        </li>
+        {privacyUrl ? (
+          <li>
+            {t.noticeRights}{' '}
+            <a href={privacyUrl} target="_blank" rel="noopener noreferrer">
+              {fillText(t.noticePrivacyLink, { client: clientName })}
+            </a>
+          </li>
+        ) : null}
+      </ul>
+      {methods.includes('face') && (
+        <>
+          {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+          <label
+            data-gs-age-check-consent=""
+            style={{
+              display: 'block',
+              border: '1px solid currentColor',
+              borderRadius: 6,
+              padding: '8px 10px',
+            }}
+          >
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
+            {fillText(t.consent, { client: clientName })}
+          </label>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={!consent || state === 'starting'}
+            onClick={() => void start()}
+          >
+            {state === 'starting' ? t.starting : t.start}
+          </button>
+        </>
+      )}
+      {methods.includes('document') && (
+        <div data-gs-age-check-method="document">
+          <p>
+            <strong>{t.documentTitle}</strong>
+          </p>
+          <p>{t.documentNotice}</p>
+          <button
+            type="button"
+            className="gs-button"
+            disabled={state === 'starting'}
+            onClick={() => void start('document')}
+          >
+            {t.documentStart}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** `GET` e `POST /v1/fans/me/guardian-consent` (o que o widget usa, #1108). */
+interface GsGuardianRequest {
+  request_id: string;
+  /** `revoked`: autorizado e depois cancelado (pelo link ou pelo adolescente); pode pedir de novo na hora. */
+  status: 'pending' | 'granted' | 'denied' | 'expired' | 'revoked';
+  expires_at: string;
+  decided_at: string | null;
+}
+
+type GuardianRequestState =
+  | { step: 'loading' }
+  | { step: 'hidden' }
+  | { step: 'form' }
+  | { step: 'pending'; until: Date }
+  | { step: 'denied'; until: Date }
+  | { step: 'granted' };
+
+/** Negou: o adolescente só pede de novo depois de 30 dias (`GUARDIAN_DENIED_COOLDOWN_MS` no `@galaxie/engage`). */
+const GUARDIAN_COOLDOWN_MS = 30 * 86_400_000;
+/** Conferência do pedido pendente: a cada minuto, por até uma hora com o widget aberto. */
+const GUARDIAN_POLL_MS = 60_000;
+const GUARDIAN_POLL_MAX = 60;
+/** Pedido enviado num widget: os outros da página releem (não oferecem um segundo envio, que derruba o link). */
+const GUARDIAN_REQUEST_EVENT = 'galaxie:guardian-request';
+
+/** Estado do último pedido: pendente e ainda valendo, negado há menos de 30 dias ou nada (formulário). */
+export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date): GuardianRequestState {
+  if (!req) return { step: 'form' };
+  if (req.status === 'granted') return { step: 'granted' };
+  if (req.status === 'pending' && new Date(req.expires_at) > now)
+    return { step: 'pending', until: new Date(req.expires_at) };
+  if (req.status === 'denied' && req.decided_at) {
+    const until = new Date(new Date(req.decided_at).getTime() + GUARDIAN_COOLDOWN_MS);
+    if (until > now) return { step: 'denied', until };
+  }
+  return { step: 'form' };
+}
+
+/**
+ * O adolescente pede a autorização do responsável (#1108) com o aviso curto do #1113: para que serve, o que vai no
+ * e-mail, o que fica guardado e o que nunca pode antes dos 18. Onde a ficha pede para ouvir o menor, a API recusa sem
+ * a resposta dele e o widget pergunta "você quer participar?" (sem texto livre: menor não escreve). Sem o fluxo
+ * configurado (503, 403), mostra o `fallback`.
+ */
+export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
+  const { texts, fan, locale, market, timeZone } = useGalaxieWidget();
+  const t = texts.fan.guardianRequest;
+  const [state, setState] = useState<GuardianRequestState>({ step: 'loading' });
+  const [email, setEmail] = useState('');
+  const [askVoice, setAskVoice] = useState(false);
+  const [wants, setWants] = useState<'yes' | 'unsure' | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // acabou de cancelar a autorização no widget (#1909): a confirmação vem aqui, acima do formulário
+  const [revokedNotice, setRevokedNotice] = useState(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
+  const id = useId();
+  // depois do envio, o foco vai para a confirmação (o botão some da tela)
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current && state.step === 'pending') statusRef.current?.focus();
+    sent.current = false;
+  }, [state.step]);
+  useEffect(() => {
+    if (revokedNotice && state.step === 'form') noticeRef.current?.focus();
+  }, [revokedNotice, state.step]);
+
+  // lê o último pedido; autorizado, relê a sessão (o portão libera sem recarregar a página)
+  const refreshRef = useRef(fan.refresh);
+  refreshRef.current = fan.refresh;
+  const load = useCallback(async (): Promise<GuardianRequestState> => {
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent');
+      if (res.status === 403 || res.status === 404 || res.status === 503) return { step: 'hidden' };
+      if (!res.ok) return { step: 'form' };
+      const body = (await res.json()) as { data: GsGuardianRequest | null };
+      if (body.data?.status === 'granted') refreshRef.current();
+      if (body.data?.status === 'revoked' && justRevoked !== null && justRevoked === profileRef.current) {
+        justRevoked = null;
+        setRevokedNotice(true);
+      }
+      return guardianRequestStateOf(body.data ?? null, new Date());
+    } catch {
+      return { step: 'form' };
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void load().then((next) => {
+      if (!cancelled) setState(next);
+    });
+    const again = () =>
+      void load().then((next) => {
+        if (!cancelled) setState(next);
+      });
+    window.addEventListener(GUARDIAN_REQUEST_EVENT, again);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(GUARDIAN_REQUEST_EVENT, again);
+    };
+  }, [load]);
+
+  // pedido pendente com o widget aberto: confere a resposta a cada minuto (por até uma hora) e ao voltar à aba
+  const pending = state.step === 'pending';
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let checks = 0;
+    const check = () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      void load().then((next) => {
+        if (!cancelled && next.step !== 'pending') setState(next);
+      });
+    };
+    const timer = setInterval(() => {
+      if (++checks > GUARDIAN_POLL_MAX) return clearInterval(timer);
+      check();
+    }, GUARDIAN_POLL_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [pending, load]);
+
+  const send = async () => {
+    setError(null);
+    if (askVoice && !wants) return setError(t.voiceRequired);
+    setSending(true);
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          askVoice && wants ? { guardianEmail: email, minorVoice: { wants } } : { guardianEmail: email },
+        ),
+      });
+      if (res.status === 201) {
+        const body = (await res.json()) as { data: GsGuardianRequest };
+        setEmail('');
+        sent.current = true;
+        setState(guardianRequestStateOf(body.data, new Date()));
+        window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
+      } else if (res.status === 400) {
+        const problem = (await res.json().catch(() => null)) as { errors?: { path?: string }[] } | null;
+        const path = problem?.errors?.[0]?.path;
+        // a ficha do país pede para ouvir o menor: pergunta e deixa mandar de novo
+        if (path === 'minorVoice') {
+          setAskVoice(true);
+          setError(t.voiceRequired);
+        } else setError(t.invalidEmail);
+      } else if (res.status === 409) {
+        // já autorizado (o load relê a sessão) ou negado há pouco: relê o estado
+        const next = await load();
+        setState(next);
+        if (next.step === 'form') setError(t.error);
+      } else if (res.status === 429) setError(t.limit);
+      // 403: o módulo não está no plano. 503 pode ser o e-mail que não saiu: dá para tentar de novo
+      else if (res.status === 403) setState({ step: 'hidden' });
+      else setError(t.error);
+    } catch {
+      setError(t.error);
+    }
+    setSending(false);
+  };
+
+  const date = (d: Date) =>
+    new Intl.DateTimeFormat(intlLocale(locale, market), { dateStyle: 'long', timeZone }).format(d);
+  if (state.step === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state.step === 'loading')
+    return (
+      <div className="gs-state" role="status" aria-busy="true">
+        {texts.loading}
+      </div>
+    );
+  if (state.step === 'granted')
+    return (
+      <div className="gs-state" data-gs-guardian="granted" role="status">
+        <p>{t.alreadyGranted}</p>
+      </div>
+    );
+  if (state.step === 'pending' || state.step === 'denied')
+    return (
+      <div className="gs-state" data-gs-guardian={state.step} role="status">
+        <p ref={statusRef} tabIndex={-1}>
+          {fillText(state.step === 'pending' ? t.pending : t.denied, { date: date(state.until) })}
+        </p>
+        {state.step === 'pending' && (
+          <button type="button" className="gs-button" onClick={() => setState({ step: 'form' })}>
+            {t.otherEmail}
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <form
+      className="gs-state"
+      data-gs-guardian="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {revokedNotice && (
+        <p ref={noticeRef} tabIndex={-1} role="status" data-gs-guardian="revoked">
+          {t.revoked}
+        </p>
+      )}
+      <p>
+        <strong>{t.title}</strong>
+      </p>
       <p>{t.notice}</p>
-      <label>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
-        {t.consent}
-      </label>
+      <ul>
+        <li>{t.noticeEmail}</li>
+        <li>{t.noticeKeep}</li>
+        <li>{t.noticeLimits}</li>
+        <li>{t.noticeCancel}</li>
+      </ul>
+      <label htmlFor={`${id}-email`}>{t.emailLabel}</label>
+      <input
+        id={`${id}-email`}
+        type="email"
+        autoComplete="off"
+        required
+        maxLength={254}
+        value={email}
+        aria-invalid={error === t.invalidEmail || undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => setEmail(e.currentTarget.value)}
+      />
+      {askVoice && (
+        <fieldset>
+          <legend>{t.voiceQuestion}</legend>
+          {(['yes', 'unsure'] as const).map((v) => (
+            <label key={v}>
+              <input type="radio" name={`${id}-voice`} checked={wants === v} onChange={() => setWants(v)} />{' '}
+              {v === 'yes' ? t.voiceYes : t.voiceUnsure}
+            </label>
+          ))}
+          <p>{t.voiceHint}</p>
+        </fieldset>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="gs-button" disabled={sending || !email.trim()}>
+        {sending ? t.sending : t.send}
+      </button>
+    </form>
+  );
+}
+
+/** Perfil que acabou de cancelar no widget: o pedido que aparece em seguida confirma o cancelamento. */
+let justRevoked: string | null = null;
+
+/** Ação secundária com cara de link (o `.gs-link` é pílula de destaque). */
+const TEXT_BUTTON: CSSProperties = {
+  background: 'none',
+  border: 0,
+  padding: 0,
+  color: 'inherit',
+  font: 'inherit',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+};
+
+/**
+ * O adolescente cancela a autorização que o responsável deu pelo fluxo da Galaxie (#1112, #1909): só aparece quando
+ * o último pedido está autorizado, pede confirmação e relê a sessão (o que estava liberado fecha na hora).
+ */
+export function GuardianRevoke() {
+  const { texts, fan } = useGalaxieWidget();
+  const t = texts.fan.guardianRequest;
+  const [step, setStep] = useState<'hidden' | 'link' | 'confirm' | 'sending'>('hidden');
+  const [error, setError] = useState(false);
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
+  const refreshRef = useRef(fan.refresh);
+  refreshRef.current = fan.refresh;
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
+  const id = useId();
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const linkRef = useRef<HTMLButtonElement>(null);
+  // "voltar" devolve o foco ao link; abrir a confirmação leva o foco à pergunta (nunca direto ao "sim")
+  const back = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      void fetchRef
+        .current('/v1/fans/me/guardian-consent')
+        .then(async (res) => {
+          const body = res.ok ? ((await res.json()) as { data: GsGuardianRequest | null }) : null;
+          if (!cancelled) setStep(body?.data?.status === 'granted' ? 'link' : 'hidden');
+        })
+        .catch(() => undefined);
+    load();
+    window.addEventListener(GUARDIAN_REQUEST_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(GUARDIAN_REQUEST_EVENT, load);
+    };
+  }, []);
+  useEffect(() => {
+    if (step === 'confirm') questionRef.current?.focus();
+    if (step === 'link' && back.current) linkRef.current?.focus();
+    back.current = false;
+  }, [step]);
+
+  const revoke = async () => {
+    setError(false);
+    setStep('sending');
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent', { method: 'DELETE' });
+      if (res.ok || res.status === 404) {
+        // cancelada: a sessão relida troca este portão pelo pedido, que mostra a confirmação. 404: não havia
+        // autorização da Galaxie a cancelar (o responsável cancelou antes ou vale a do cliente): só some
+        if (res.ok) justRevoked = profileRef.current ?? null;
+        setStep('hidden');
+        window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
+        refreshRef.current();
+        return;
+      }
+    } catch {
+      // cai no erro abaixo
+    }
+    setError(true);
+    setStep('confirm');
+  };
+
+  if (step === 'hidden') return null;
+  if (step === 'link')
+    return (
+      <button
+        ref={linkRef}
+        type="button"
+        style={TEXT_BUTTON}
+        data-gs-guardian="revoke"
+        onClick={() => setStep('confirm')}
+      >
+        {t.revoke}
+      </button>
+    );
+  return (
+    <div role="group" aria-labelledby={`${id}-q`} data-gs-guardian="revoke-confirm">
+      <p id={`${id}-q`} ref={questionRef} tabIndex={-1}>
+        {t.revokeConfirm}
+      </p>
+      {error && <p role="alert">{t.error}</p>}
+      <button type="button" className="gs-button" disabled={step === 'sending'} onClick={() => void revoke()}>
+        {t.revokeYes}
+      </button>{' '}
       <button
         type="button"
-        className="gs-button"
-        disabled={!consent || state === 'starting'}
-        onClick={() => void start()}
+        style={TEXT_BUTTON}
+        disabled={step === 'sending'}
+        onClick={() => {
+          back.current = true;
+          setStep('link');
+        }}
       >
-        {state === 'starting' ? t.starting : t.start}
+        {t.revokeNo}
       </button>
     </div>
   );
@@ -815,8 +1357,10 @@ export function useGalaxieQuery<T>(
       );
       return;
     }
-    if (lastUrl.current !== url) {
-      lastUrl.current = url;
+    // outra chave com a mesma URL é outra resposta: os dados da chave anterior não ficam na tela
+    const identity = `${url}|${publishableKey ?? ''}`;
+    if (lastUrl.current !== identity) {
+      lastUrl.current = identity;
       hasData.current = false;
       setState({ data: null, error: null, loading: true });
     } else {
@@ -896,48 +1440,7 @@ export function useGalaxieQuery<T>(
 /** Formatadores de data, hora e número no idioma do widget (datas no fuso do navegador). */
 export function useFormatters() {
   const { locale, market, timeZone } = useGalaxieWidget();
-  return useMemo(() => {
-    const intl = intlLocale(locale, market);
-    const tz = timeZone ?? localTimeZone();
-    const time = new Intl.DateTimeFormat(intl, { hour: '2-digit', minute: '2-digit', timeZone: tz });
-    const dateTime = new Intl.DateTimeFormat(intl, {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: tz,
-    });
-    const date = new Intl.DateTimeFormat(intl, {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-      timeZone: tz,
-    });
-    const dayMonth = new Intl.DateTimeFormat(intl, {
-      weekday: 'short',
-      day: '2-digit',
-      month: '2-digit',
-      timeZone: tz,
-    });
-    const safe = (f: Intl.DateTimeFormat) => (iso: string) => {
-      const d = new Date(iso);
-      return Number.isNaN(d.getTime()) ? '' : f.format(d);
-    };
-    const integer = new Intl.NumberFormat(intl, { maximumFractionDigits: 0 });
-    const decimal = new Intl.NumberFormat(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    return {
-      intl,
-      time: safe(time),
-      dateTime: safe(dateTime),
-      date: safe(date),
-      dayMonth: safe(dayMonth),
-      /** Inteiro com o separador de milhar do idioma (1.872 / 1,872). */
-      integer: (n: number) => integer.format(n),
-      /** Uma casa decimal com a vírgula ou o ponto do idioma (7,2 / 7.2). */
-      decimal: (n: number) => decimal.format(n),
-    };
-  }, [locale, market, timeZone]);
+  return useMemo(() => createFormatters(locale, market, timeZone), [locale, market, timeZone]);
 }
 
 // ─── peças visuais ───────────────────────────────────────────────────────────────────────────────
@@ -1213,5 +1716,154 @@ export function CompetitionSituation({ context, max = 3 }: { context: GsCompetit
         </>
       ) : null}
     </div>
+  );
+}
+
+// ─── Moldura vetor das Cartas (#1822) ──────────────────────────────────────────────────────────────
+
+// Carta 3:4 em 300×400; borda de 4% da largura (guia, seção 3) e selo de 10% no canto superior direito (3.1)
+const W = 300;
+const H = 400;
+const B = 12;
+const BADGE = 30;
+const PLATE_Y = 280;
+
+/** Contorno da borda: o retângulo de fora menos o de dentro (regra evenodd), com o canto de cada raridade. */
+function borderPath(rarity: GsCardRarity): string {
+  const outer = `M0 0H${W}V${H}H0Z`;
+  if (rarity === 'rare') {
+    // cantos facetados: corte em 45°
+    const c = B + 10;
+    return `${outer}M${c} ${B}H${W - c}L${W - B} ${c}V${H - c}L${W - c} ${H - B}H${c}L${B} ${H - c}V${c}Z`;
+  }
+  const r = rarity === 'common' ? 4 : 2;
+  return (
+    `${outer}M${B + r} ${B}H${W - B - r}Q${W - B} ${B} ${W - B} ${B + r}V${H - B - r}` +
+    `Q${W - B} ${H - B} ${W - B - r} ${H - B}H${B + r}Q${B} ${H - B} ${B} ${H - B - r}V${B + r}Q${B} ${B} ${B + r} ${B}Z`
+  );
+}
+
+/** Selo de raridade (guia, 3.1): ponto, losango, gema, louro e prisma, numa caixa de 30×30. */
+function Badge({ rarity, fill }: { rarity: GsCardRarity; fill: string }) {
+  const s = BADGE;
+  const c = s / 2;
+  const shape = (() => {
+    switch (rarity) {
+      case 'common':
+        return <circle cx={c} cy={c} r={6} fill={fill} />;
+      case 'special':
+        return (
+          <>
+            <path d={`M${c} 6L${s - 6} ${c}L${c} ${s - 6}L6 ${c}Z`} fill={fill} />
+            <path
+              d={`M${c} 11L${s - 11} ${c}L${c} ${s - 11}L11 ${c}Z`}
+              fill="none"
+              stroke="#0b1020"
+              strokeWidth={1.2}
+            />
+          </>
+        );
+      case 'rare':
+        return (
+          <path
+            d={`M${c} 5L${c + 3} ${c - 3}L${s - 5} ${c}L${c + 3} ${c + 3}L${c} ${s - 5}L${c - 3} ${c + 3}L5 ${c}L${c - 3} ${c - 3}Z`}
+            fill={fill}
+          />
+        );
+      case 'historic':
+        return (
+          <path
+            d={`M${c - 4} 7A9 9 0 1 0 ${c + 4} 7`}
+            fill="none"
+            stroke={fill}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeDasharray="3 2"
+          />
+        );
+      case 'legendary': {
+        const pts = Array.from({ length: 10 }, (_, i) => {
+          const a = (Math.PI / 5) * i - Math.PI / 2;
+          const rr = i % 2 ? 4 : 9;
+          return `${(c + rr * Math.cos(a)).toFixed(1)} ${(c + 2 + rr * Math.sin(a)).toFixed(1)}`;
+        });
+        return (
+          <>
+            <path d={`M${pts.join('L')}Z`} fill={fill} />
+            <path
+              d={`M${c} 1V4M${c - 8} 3L${c - 6} 6M${c + 8} 3L${c + 6} 6`}
+              stroke={fill}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+            />
+          </>
+        );
+      }
+    }
+  })();
+  return (
+    <g transform={`translate(${W - B - 4 - s} ${B + 4})`}>
+      <rect width={s} height={s} rx={6} fill="rgba(11,16,32,.6)" />
+      {/* contorno claro: a cor base escura (violeta) continua legível no fundo escuro */}
+      <g stroke="rgba(255,255,255,.55)" strokeWidth={0.8}>
+        {shape}
+      </g>
+    </g>
+  );
+}
+
+/**
+ * Moldura vetor da Carta (#1822), desenhada pela interface por cima da arte 3:4: a borda e o selo da raridade e,
+ * com `plate`, a placa do título no terço de baixo (Carvão a 60%). A borda que veio na imagem gerada fica por baixo,
+ * então a variação dela deixa de contar como defeito. Decorativa (`aria-hidden`): o nome e a raridade vão no rótulo
+ * de quem a usa. Ocupa o pai inteiro (posição absoluta): o pai precisa de `position: relative` e proporção 3:4.
+ */
+export function CardFrame({ rarity, plate = true }: { rarity: GsCardRarity; plate?: boolean }) {
+  const id = useId().replace(/:/g, '');
+  const prism = `gs-prism-${id}`;
+  const color =
+    rarity === 'legendary' ? `url(#${prism})` : `var(--gs-card-${rarity}, ${GS_CARD_FRAME_COLORS[rarity]})`;
+  return (
+    <svg
+      className="gs-card-frame"
+      data-rarity={rarity}
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {rarity === 'legendary' ? (
+        <defs>
+          <linearGradient id={prism} x1="0" y1="0" x2="1" y2="1">
+            {GS_CARD_PRISM.map((c, i) => (
+              <stop
+                key={c}
+                offset={i / (GS_CARD_PRISM.length - 1)}
+                stopColor={`var(--gs-card-legendary-${i + 1}, ${c})`}
+              />
+            ))}
+          </linearGradient>
+        </defs>
+      ) : null}
+      {plate ? (
+        <rect className="gs-card-plate" x={B} y={PLATE_Y} width={W - 2 * B} height={H - PLATE_Y - B} />
+      ) : null}
+      <path d={borderPath(rarity)} fill={color} fillRule="evenodd" />
+      {rarity === 'special' || rarity === 'historic' ? (
+        <rect
+          x={B + 3}
+          y={B + 3}
+          width={W - 2 * B - 6}
+          height={H - 2 * B - 6}
+          rx={2}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+          opacity={0.8}
+        />
+      ) : null}
+      <Badge rarity={rarity} fill={color} />
+    </svg>
   );
 }

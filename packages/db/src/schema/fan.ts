@@ -23,6 +23,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -149,6 +150,11 @@ export const fanProfile = fan.table(
      * null = autorização sem lista (declarada pelo cliente, que cobre o que a faixa permite) ou sem autorização.
      */
     guardianFeatures: text('guardian_features').array(),
+    /**
+     * Limite de uso por dia, em minutos, que o responsável escolheu no painel (#1111). Só com a autorização da Galaxie;
+     * nasce com `GUARDIAN_DAILY_MINUTES_DEFAULT` (2 h, decisão do Wagner em 03/12/2026). null = sem limite.
+     */
+    guardianDailyMinutes: smallint('guardian_daily_minutes'),
     /** A conta do menor está vinculada à do responsável no sistema do cliente. */
     guardianLinked: boolean('guardian_linked').notNull().default(false),
     /**
@@ -205,6 +211,10 @@ export const fanProfile = fan.table(
       .on(t.tenantId, t.accountId, t.externalProfileId)
       .where(sql`${t.externalProfileId} is not null`),
     index('profile_account_idx').on(t.tenantId, t.accountId),
+    // a varredura de hora em hora dos pedidos de comprovação de idade (dueAgeProofs, #1754): só quem tem pedido
+    index('profile_age_proof_idx')
+      .on(t.ageProofRequestedAt, t.id)
+      .where(sql`${t.ageProofRequestedAt} is not null and ${t.deletedAt} is null`),
     check('profile_age_band', sql`${t.ageBand} in ('under13', '13_17', '18plus')`),
     check('profile_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
     check(
@@ -233,6 +243,10 @@ export const fanProfile = fan.table(
     check(
       'profile_guardian_features',
       sql`${t.guardianFeatures} is null or (guardian_status = 'granted' and 'read' = any(guardian_features) and guardian_features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[])`,
+    ),
+    check(
+      'profile_guardian_daily_minutes',
+      sql`${t.guardianDailyMinutes} is null or ${t.guardianDailyMinutes} between 15 and 1440`,
     ),
     // excluído não guarda nada que identifique; ativo sempre tem o id do cliente
     check(
@@ -449,6 +463,12 @@ export type AgeVerificationStatus = (typeof AGE_VERIFICATION_STATUSES)[number];
 /** Por onde a decisão saiu: só a estimativa do rosto ou com o documento. É o que define a cobrança. */
 export const AGE_VERIFICATION_PATHS = ['estimate', 'document'] as const;
 export type AgeVerificationPath = (typeof AGE_VERIFICATION_PATHS)[number];
+/**
+ * Caminho que a pessoa escolheu ao abrir (#1842): `adaptive` (estimativa pelo rosto, documento na zona de dúvida) ou
+ * `document` (só documento, sem biometria facial: quem recusa o rosto também se verifica, LGPD art. 11).
+ */
+export const AGE_VERIFICATION_WORKFLOWS = ['adaptive', 'document'] as const;
+export type AgeVerificationWorkflow = (typeof AGE_VERIFICATION_WORKFLOWS)[number];
 
 export const fanAgeVerification = fan.table(
   'age_verification',
@@ -466,6 +486,7 @@ export const fanAgeVerification = fan.table(
     providerSessionId: text('provider_session_id').notNull(),
     status: text('status').$type<AgeVerificationStatus>().notNull().default('pending'),
     path: text('path').$type<AgeVerificationPath>(),
+    workflow: text('workflow').$type<AgeVerificationWorkflow>().notNull().default('adaptive'),
     /** Faixa que a decisão comprova: `18plus` quando aprovada; a de menor quando o documento recusou; senão null. */
     resultBand: text('result_band').$type<FanAgeBandDetail>(),
     /** Último evento do provedor aplicado (idempotência do webhook). */
@@ -503,6 +524,7 @@ export const fanAgeVerification = fan.table(
     check('age_verification_provider', inList('provider', AGE_VERIFICATION_PROVIDERS)),
     check('age_verification_status', inList('status', AGE_VERIFICATION_STATUSES)),
     check('age_verification_path', sql`path is null or ${inList('path', AGE_VERIFICATION_PATHS)}`),
+    check('age_verification_workflow', inList('workflow', AGE_VERIFICATION_WORKFLOWS)),
     check(
       'age_verification_result_band',
       sql`result_band is null or ${inList('result_band', FAN_AGE_BANDS_DETAIL)}`,
@@ -700,5 +722,45 @@ export const fanGuardianRevocation = fan.table(
     uniqueIndex('guardian_revocation_consent_uq').on(t.tenantId, t.consentId),
     index('guardian_revocation_profile_idx').on(t.tenantId, t.profileId, t.revokedAt),
     check('guardian_revocation_by', inList('revoked_by', GUARDIAN_REVOKERS)),
+  ],
+);
+
+/**
+ * Cada ajuste do responsável no painel (#1111): os recursos e o limite diário que passaram a valer, ligados à
+ * autorização. Só inserção, como a prova: o histórico mostra o que valia em cada momento. O Perfil guarda o atual.
+ */
+export const fanGuardianSetting = fan.table(
+  'guardian_setting',
+  {
+    tenantId: tenantRef(),
+    id: fanId(),
+    profileId: uuid('profile_id').notNull(),
+    consentId: uuid('consent_id').notNull(),
+    features: text('features').array().notNull(),
+    dailyMinutes: smallint('daily_minutes'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'guardian_setting_pkey', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'guardian_setting_profile_fk',
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [fanProfile.tenantId, fanProfile.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'guardian_setting_consent_fk',
+      columns: [t.tenantId, t.consentId],
+      foreignColumns: [fanGuardianConsent.tenantId, fanGuardianConsent.id],
+    }),
+    index('guardian_setting_consent_idx').on(t.tenantId, t.consentId, t.changedAt),
+    check(
+      'guardian_setting_features',
+      sql`'read' = any(features) and features <@ array['read', 'predict', 'earnPoints', 'ranking']::text[]`,
+    ),
+    check(
+      'guardian_setting_daily_minutes',
+      sql`${t.dailyMinutes} is null or ${t.dailyMinutes} between 15 and 1440`,
+    ),
   ],
 );

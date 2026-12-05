@@ -20,6 +20,8 @@ export {
   WIDGET_CSS,
   WIDGET_KINDS,
   WIDGET_LOCALES,
+  BUILDER_LOCALES,
+  builderLocale,
   parseLiveListOptions,
   parseStandingsOptions,
   readableOn,
@@ -59,6 +61,7 @@ export {
   type WidgetDensity,
   type WidgetKind,
   type WidgetLocale,
+  type BuilderLocale,
   type WidgetMode,
   type WidgetTexts,
   type WidgetTheme,
@@ -169,6 +172,7 @@ export {
   widgetOptionsFor,
   optionProps,
   parseChannelNames,
+  parseOptionUrl,
   parseWidgetOptions,
   publicWidgetOptions,
   type LookupSource,
@@ -200,5 +204,13 @@ export {
 export { LiveChat, type LiveChatProps } from './widgets/live-chat.js';
 export { AchievementShelf, type AchievementShelfProps } from './widgets/achievement-shelf.js';
 export { CardAlbum, type CardAlbumProps } from './widgets/card-album.js';
+export { CardFrame } from './core/react.js';
+export {
+  GS_CARD_FRAME_COLORS,
+  GS_CARD_PRISM,
+  GS_CARD_RARITIES,
+  isCardRarity,
+  type GsCardRarity,
+} from './core/model.js';
 export { CommunityFeed, type CommunityFeedProps } from './widgets/community-feed.js';
 export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';

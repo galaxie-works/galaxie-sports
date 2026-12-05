@@ -2117,6 +2117,7 @@ export default defineMessages(
       STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: segredo do webhook da assinatura' },
       DIDIT_API_KEY: { label: 'Didit: chave da API' },
       DIDIT_WORKFLOW_ID: { label: 'Didit: id do workflow de idade' },
+      DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: id do workflow só de documento (sem rosto)' },
       DIDIT_WEBHOOK_SECRET: { label: 'Didit: segredo do webhook' },
       WTW_ROUND_ALLOCATION: {
         label: 'Alocação por rodada (desenho anterior)',
@@ -2199,6 +2200,35 @@ export default defineMessages(
       COSMOS_PREVIEWS_PER_MINUTE: {
         label: 'Testes da moderação por pessoa por minuto',
         description: 'O "testar com uma mensagem" da moderação. Cada teste chama o modelo e gasta créditos.',
+      },
+      COSMOS_MODERATION_BATCH_ITEMS: {
+        label: 'Moderação: mensagens por lote',
+        description:
+          'Quantas mensagens do chat e das Comunidades vão juntas numa chamada ao modelo. Lote maior gasta menos por mensagem, mas cada resposta demora mais.',
+      },
+      COSMOS_MODERATION_BATCH_WAIT_MS: {
+        label: 'Moderação: espera para juntar um lote (ms)',
+        description:
+          'Quanto tempo, no máximo, a mensagem espera outras para formar um lote. É o atraso da avaliação quando o movimento está baixo.',
+      },
+      COSMOS_MODERATION_CONCURRENT_BATCHES: {
+        label: 'Moderação: lotes ao mesmo tempo',
+        description: 'Quantos lotes cada processo da API manda ao modelo ao mesmo tempo.',
+      },
+      COSMOS_MODERATION_PENDING_MAX: {
+        label: 'Moderação: mensagens esperando',
+        description:
+          'Mensagens esperando avaliação em cada processo da API. Acima disso, o excedente vai direto para a fila humana, sem passar pela Cosmos.',
+      },
+      COSMOS_MODERATION_TENANT_PENDING_MAX: {
+        label: 'Moderação: mensagens esperando por cliente',
+        description:
+          'Mensagens esperando de um mesmo cliente, para um jogo grande não ocupar o lugar dos outros. Acima disso, o excedente vai para a fila humana.',
+      },
+      COSMOS_MODERATION_OVERFLOW_MAX: {
+        label: 'Moderação: excedente esperando a fila humana',
+        description:
+          'Mensagens do excedente esperando para entrar na fila humana. Acima disso, são descartadas, com registro no log.',
       },
       COSMOS_TRIAL_DAYS: {
         label: 'Validade dos créditos de teste',
@@ -4404,6 +4434,7 @@ export default defineMessages(
         STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: subscription webhook secret' },
         DIDIT_API_KEY: { label: 'Didit: API key' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: age workflow id' },
+        DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: document-only workflow id (no face)' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: webhook secret' },
         WTW_ROUND_ALLOCATION: {
           label: 'Per-round allocation (previous design)',
@@ -4487,6 +4518,35 @@ export default defineMessages(
         COSMOS_PREVIEWS_PER_MINUTE: {
           label: 'Moderation tests per person per minute',
           description: 'Moderation\'s "test with a message". Each test calls the model and spends credits.',
+        },
+        COSMOS_MODERATION_BATCH_ITEMS: {
+          label: 'Moderation: messages per batch',
+          description:
+            'How many chat and Community messages go together in one model call. Bigger batches cost less per message, but each answer takes longer.',
+        },
+        COSMOS_MODERATION_BATCH_WAIT_MS: {
+          label: 'Moderation: wait to fill a batch (ms)',
+          description:
+            'The longest a message waits for others to form a batch. This is the review delay when traffic is low.',
+        },
+        COSMOS_MODERATION_CONCURRENT_BATCHES: {
+          label: 'Moderation: batches at once',
+          description: 'How many batches each API process sends to the model at the same time.',
+        },
+        COSMOS_MODERATION_PENDING_MAX: {
+          label: 'Moderation: messages waiting',
+          description:
+            'Messages waiting for review in each API process. Above this, the excess goes straight to the human queue, skipping Cosmos.',
+        },
+        COSMOS_MODERATION_TENANT_PENDING_MAX: {
+          label: 'Moderation: messages waiting per client',
+          description:
+            "Messages waiting from a single client, so a big match doesn't crowd out the others. Above this, the excess goes to the human queue.",
+        },
+        COSMOS_MODERATION_OVERFLOW_MAX: {
+          label: 'Moderation: excess waiting for the human queue',
+          description:
+            'Excess messages waiting to enter the human queue. Above this, they are dropped and logged.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Trial credits validity',
@@ -6720,6 +6780,7 @@ export default defineMessages(
         STRIPE_BILLING_WEBHOOK_SECRET: { label: 'Stripe: secreto del webhook de la suscripción' },
         DIDIT_API_KEY: { label: 'Didit: clave de la API' },
         DIDIT_WORKFLOW_ID: { label: 'Didit: id del workflow de edad' },
+        DIDIT_DOCUMENT_WORKFLOW_ID: { label: 'Didit: id del workflow solo de documento (sin rostro)' },
         DIDIT_WEBHOOK_SECRET: { label: 'Didit: secreto del webhook' },
         WTW_ROUND_ALLOCATION: {
           label: 'Asignación por fecha (diseño anterior)',
@@ -6804,6 +6865,35 @@ export default defineMessages(
           label: 'Pruebas de moderación por persona por minuto',
           description:
             'El "probar con un mensaje" de la moderación. Cada prueba llama al modelo y gasta créditos.',
+        },
+        COSMOS_MODERATION_BATCH_ITEMS: {
+          label: 'Moderación: mensajes por lote',
+          description:
+            'Cuántos mensajes del chat y de las Comunidades van juntos en una llamada al modelo. Un lote más grande cuesta menos por mensaje, pero cada respuesta tarda más.',
+        },
+        COSMOS_MODERATION_BATCH_WAIT_MS: {
+          label: 'Moderación: espera para juntar un lote (ms)',
+          description:
+            'Cuánto tiempo, como máximo, el mensaje espera a otros para formar un lote. Es la demora de la evaluación cuando hay poco movimiento.',
+        },
+        COSMOS_MODERATION_CONCURRENT_BATCHES: {
+          label: 'Moderación: lotes al mismo tiempo',
+          description: 'Cuántos lotes envía cada proceso de la API al modelo al mismo tiempo.',
+        },
+        COSMOS_MODERATION_PENDING_MAX: {
+          label: 'Moderación: mensajes en espera',
+          description:
+            'Mensajes esperando evaluación en cada proceso de la API. Por encima de esto, el excedente va directo a la cola humana, sin pasar por Cosmos.',
+        },
+        COSMOS_MODERATION_TENANT_PENDING_MAX: {
+          label: 'Moderación: mensajes en espera por cliente',
+          description:
+            'Mensajes en espera de un mismo cliente, para que un partido grande no ocupe el lugar de los demás. Por encima de esto, el excedente va a la cola humana.',
+        },
+        COSMOS_MODERATION_OVERFLOW_MAX: {
+          label: 'Moderación: excedente esperando la cola humana',
+          description:
+            'Mensajes del excedente esperando entrar en la cola humana. Por encima de esto, se descartan y quedan registrados en el log.',
         },
         COSMOS_TRIAL_DAYS: {
           label: 'Vigencia de los créditos de prueba',

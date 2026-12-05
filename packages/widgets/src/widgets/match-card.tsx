@@ -2,12 +2,16 @@
 
 import {
   LIVE_STATUSES,
+  MATCH_GOAL_KINDS,
+  MATCH_RED_KINDS,
   STARTED_STATUSES,
   aflScoreText,
   eventRefreshMs,
   fillText,
+  incidentSide,
   intlLocale,
   localTimeZone,
+  matchStatLines,
   periodLabel,
   sidesOf,
   sportProfile,
@@ -67,9 +71,6 @@ export interface MatchCardProps {
   showCalendar?: boolean | undefined;
 }
 
-const GOAL_KINDS = new Set(['goal', 'own_goal', 'penalty_goal']);
-const RED_KINDS = new Set(['red_card', 'second_yellow']);
-const STAT_CODES = ['possession_pct', 'shots_total', 'shots_on_goal'] as const;
 /** Lances e estatísticas mudam só com o jogo rolando: 1 minuto ao vivo, parado depois. */
 const DETAIL_LIVE_MS = 60_000;
 
@@ -162,7 +163,9 @@ export function MatchCard({
     ? venueTimeText(event, intlLocale(locale, market), timeZone ?? localTimeZone())
     : null;
   const incidents = (timeline.data?.incidents ?? []).filter(
-    (i) => (showGoals && GOAL_KINDS.has(i.kind) && !i.disallowed) || (showRedCards && RED_KINDS.has(i.kind)),
+    (i) =>
+      (showGoals && MATCH_GOAL_KINDS.has(i.kind) && !i.disallowed) ||
+      (showRedCards && MATCH_RED_KINDS.has(i.kind)),
   );
   const formations = showFormation
     ? [home, away].map(
@@ -171,7 +174,7 @@ export function MatchCard({
           null,
       )
     : [];
-  const statRows = showStats ? statLines(stats.data, home?.id, away?.id, texts.extra) : [];
+  const statRows = showStats ? matchStatLines(stats.data, home?.id, away?.id, texts.extra) : [];
   return (
     <WidgetFrame kind="match_card">
       <header className="gs-header">
@@ -335,13 +338,6 @@ export function MatchCard({
   );
 }
 
-/** Lado do lance: no gol, o time que somou (gol contra conta para o adversário). */
-function incidentSide(i: GsTimelineIncident, homeId: string | undefined): 'home' | 'away' {
-  const team = GOAL_KINDS.has(i.kind) ? (i.scoring_team ?? i.team) : i.team;
-  if (team?.side === 'home' || team?.side === 'away') return team.side;
-  return team?.id && team.id === homeId ? 'home' : 'away';
-}
-
 function Incident({
   incident: i,
   homeId,
@@ -356,39 +352,8 @@ function Incident({
     i.kind === 'own_goal' ? ` (${texts.ownGoal})` : i.kind === 'penalty_goal' ? ` (${texts.penalty})` : '';
   return (
     <li data-side={incidentSide(i, homeId)} data-kind={i.kind}>
-      {RED_KINDS.has(i.kind) ? <span className="gs-card-red" aria-hidden /> : null}
+      {MATCH_RED_KINDS.has(i.kind) ? <span className="gs-card-red" aria-hidden /> : null}
       {`${i.player?.name ?? '?'}${note} ${minute}`.trim()}
     </li>
   );
-}
-
-function statLines(
-  data: GsEventStats | null,
-  homeId: string | undefined,
-  awayId: string | undefined,
-  texts: { possession: string; shots: string; onTarget: string },
-) {
-  if (!data?.available || data.teams.length < 2) return [];
-  const teamOf = (id: string | undefined, side: string) =>
-    data.teams.find((t) => (id && t.team.id === id) || t.team.side === side);
-  const h = teamOf(homeId, 'home');
-  const a = teamOf(awayId, 'away');
-  if (!h || !a) return [];
-  const value = (t: (typeof data.teams)[number], code: string) => {
-    const v = t.statistics.find((s) => s.code === code)?.value;
-    return v === null || v === undefined ? null : String(v);
-  };
-  const labels: Record<(typeof STAT_CODES)[number], string> = {
-    possession_pct: texts.possession,
-    shots_total: texts.shots,
-    shots_on_goal: texts.onTarget,
-  };
-  return STAT_CODES.flatMap((code) => {
-    const home = value(h, code);
-    const away = value(a, code);
-    if (home === null && away === null) return [];
-    const pct = (v: string | null) =>
-      v === null ? '–' : code === 'possession_pct' && !v.endsWith('%') ? `${v}%` : v;
-    return [{ label: labels[code], home: pct(home), away: pct(away) }];
-  });
 }

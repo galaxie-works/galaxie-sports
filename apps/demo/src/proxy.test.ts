@@ -78,6 +78,13 @@ describe('proxy por papel (APP_ROLE)', () => {
     );
   });
 
+  it('/docs-logout é público e segue sem prefixo de idioma (#1699)', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await get('/docs-logout');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
   it('/community-handoff segue sem prefixo de idioma, e sem sessão vai ao login (#1026)', async () => {
     const res = await get('/community-handoff?return_to=%2Feu');
     expect(res.status).toBe(200);
