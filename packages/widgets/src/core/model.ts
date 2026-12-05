@@ -5825,6 +5825,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         sets: { for: 'MG', against: 'MP', diff: 'DIFF' },
       },
       otLosses: 'DP',
+      bonusPoints: 'PB',
       winPct: 'PCT',
       ratio: '%',
       rhe: { r: 'P', h: 'C', e: 'E' },
