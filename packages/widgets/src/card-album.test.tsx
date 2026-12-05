@@ -68,16 +68,30 @@ describe('álbum (contas)', () => {
     expect(buildAlbum(catalog, mine, { show: 'missing' }).map((g) => g.family)).toEqual(['loyalty', 'zzz']);
     expect(albumTotals(catalog, mine)).toEqual({ owned: 2, total: 4 });
   });
+
+  it('leva a arte da Carta que o torcedor tem (#1838); a que falta fica sem arte', () => {
+    const art = {
+      png: 'https://cdn/a.png',
+      webp_600: 'https://cdn/a.600.webp',
+      webp_300: null,
+      webp_120: null,
+    };
+    const groups = buildAlbum(catalog, [{ ...card('b.loyal.1', '2026-09-01T00:00:00Z'), art }]);
+    expect(groups[0]!.cards.map((c) => [c.cardKey, c.art])).toEqual([
+      ['b.loyal.1', art],
+      ['b.loyal.2', null],
+    ]);
+  });
 });
 
-function renderAlbum(props: Parameters<typeof CardAlbum>[0] = {}) {
+function renderAlbum(props: Parameters<typeof CardAlbum>[0] = {}, fetch = createPreviewFetch()) {
   return render(
     <GalaxieWidgetProvider
       baseUrl="https://api.test"
       publishableKey="pk_test"
       theme={DEFAULT_THEMES.light}
       locale="pt-BR"
-      fetch={createPreviewFetch()}
+      fetch={fetch}
       fanToken={PREVIEW_FAN_TOKEN}
     >
       <CardAlbum {...props} />
@@ -124,5 +138,48 @@ describe('<CardAlbum>', () => {
     fireEvent.click(screen.getByRole('button', { name: T.filters.all }));
     expect(screen.queryByRole('button', { name: T.close })).toBeNull();
     expect(screen.getByRole('button', { name: `Fiel, ${A.steps.bronze}, x2` })).toBeTruthy();
+  });
+
+  it('Carta com arte mostra a imagem no quadro e no detalhe; sem arte, o placeholder (#1838)', async () => {
+    const preview = createPreviewFetch();
+    const withArt: typeof preview = async (input, init) => {
+      const res = await preview(input, init);
+      if (!String(input).includes('/v1/fans/me/cards')) return res;
+      const body = (await res.json()) as { data: { cards: GsFanCard[] } };
+      body.data.cards = body.data.cards.map((c) =>
+        c.card_key === 'loyalty.watched.1'
+          ? {
+              ...c,
+              rarity: 'rare',
+              art: {
+                png: 'https://cdn.test/c.png',
+                webp_600: 'https://cdn.test/c.600.webp',
+                webp_300: 'https://cdn.test/c.300.webp',
+                webp_120: 'https://cdn.test/c.120.webp',
+              },
+            }
+          : c,
+      );
+      return new Response(JSON.stringify(body), { status: 200, headers: res.headers });
+    };
+    const { container } = renderAlbum({}, withArt);
+    const tile = await screen.findByRole('button', { name: `Fiel, ${A.steps.bronze}, Rara, x2` });
+    const img = tile.querySelector('img.gs-album-art')!;
+    expect(img.getAttribute('src')).toBe('https://cdn.test/c.300.webp');
+    expect(img.getAttribute('srcset')).toContain('https://cdn.test/c.120.webp 120w');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(tile.hasAttribute('data-art')).toBe(true);
+    // a que não tem arte continua com o placeholder
+    expect(container.querySelectorAll('img.gs-album-art')).toHaveLength(1);
+    // moldura vetor da raridade por cima da arte (#1822), decorativa
+    expect(tile.getAttribute('data-frame')).toBe('rare');
+    const frame = tile.querySelector('svg.gs-card-frame')!;
+    expect(frame.getAttribute('data-rarity')).toBe('rare');
+    expect(frame.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelectorAll('svg.gs-card-frame')).toHaveLength(1);
+    fireEvent.click(tile);
+    const detail = await screen.findByRole('region', { name: 'Fiel' });
+    expect(detail.querySelector('img.gs-album-detail-art')).toBeTruthy();
+    expect(detail.querySelector('.gs-album-detail-card[data-frame="rare"] svg.gs-card-frame')).toBeTruthy();
   });
 });

@@ -38,6 +38,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt } from './_shared.js';
 import { tenant } from './api.js';
+import { asset } from './core.js';
 import { sponsor } from './engage.js';
 import { fanAccount, fanProfile } from './fan.js';
 
@@ -651,6 +652,11 @@ export const gameCatalogCollectionCard = game.table(
     rarity: text('rarity').$type<GameCardRarity>().notNull(),
     name: jsonb('name').$type<GameI18n>().notNull(),
     flavor: jsonb('flavor').$type<GameI18n>().notNull().default({}),
+    /**
+     * Arte da Carta (#1838): `core.asset` de tipo `game_card`, com o PNG mestre e o WebP em 600, 300 e 120 px de
+     * largura em `variants`. Null enquanto a Carta não tem arte (a interface mostra o placeholder da raridade).
+     */
+    artAssetId: uuid('art_asset_id').references(() => asset.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
