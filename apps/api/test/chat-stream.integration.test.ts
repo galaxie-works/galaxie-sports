@@ -359,11 +359,13 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
         (r) => `${r.tenantId}:${r.eventId}`,
       );
     expect(await pendingIds()).toContain(`${tenantId}:${fixture}`);
-    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner
-    const [last] = await db.execute<{ at: string }>(sql`
-      select max(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
+    // o lance entra no minuto da conversa (o relatório liga pelo horário): sem depender da velocidade do runner.
+    // Na hora da PRIMEIRA mensagem: se as duas caírem em minutos diferentes, o empate põe o minuto mais antigo em
+    // moments[0], e a janela dele (até 1 minuto depois do início) não alcança a última mensagem (#1913)
+    const [first] = await db.execute<{ at: string }>(sql`
+      select min(m.created_at)::text as at from chat.message m join chat.room r on r.id = m.room_id
        where r.tenant_id = ${tenantId} and r.event_id = ${fixture}`);
-    const playedAt = new Date(last!.at);
+    const playedAt = new Date(first!.at);
     await db.insert(chatGameMessage).values([
       {
         eventId: fixture,
