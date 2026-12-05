@@ -1022,3 +1022,129 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     expect(guardianRequestStateOf(req('granted'), now).step).toBe('granted');
   });
 });
+
+describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#1909)', () => {
+  const granted = {
+    request_id: '00000000-0000-4000-8000-000000000010',
+    status: 'granted',
+    expires_at: '2099-01-10T12:00:00.000Z',
+    decided_at: '2099-01-04T12:00:00.000Z',
+    created_at: '2099-01-03T12:00:00.000Z',
+  };
+  const teenMe = (ageStatus: string, capabilities: FanCapability[]) =>
+    new Response(
+      JSON.stringify({
+        data: {
+          profile_id: 'p1',
+          nickname: 'Tricolor_77',
+          avatar_url: null,
+          age_band: '13_17',
+          country: 'BR',
+          locale: 'pt-BR',
+          capabilities,
+          age_status: ageStatus,
+        },
+      }),
+      { status: 200 },
+    );
+
+  it('sem o pedido ligado, quem espera o responsável vê que falta a autorização, não "menor de 13"', async () => {
+    const fetchImpl = vi.fn(async () => teenMe('needs_guardian', []));
+    setup(
+      <FanGate need="read">
+        <p>Sala do jogo</p>
+      </FanGate>,
+      { fanToken: tokenFor('site') },
+      fetchImpl,
+    );
+    expect(await screen.findByText(/falta a autorização de quem é responsável por você/)).toBeTruthy();
+    expect(screen.queryByText(/menores de 13/)).toBeNull();
+  });
+
+  it('o adolescente autorizado cancela no portão de escrita: confirma, a API recebe o DELETE e a sessão é relida', async () => {
+    let revoked = false;
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/v1/fans/me'))
+        return revoked ? teenMe('needs_guardian', []) : teenMe('read_only', ['read', 'predict']);
+      if (u.endsWith('/v1/fans/me/guardian-consent')) {
+        if (init?.method === 'DELETE') {
+          revoked = true;
+          return new Response(
+            JSON.stringify({ data: { revoked: true, revoked_at: '2099-01-05T00:00:00.000Z' } }),
+          );
+        }
+        return new Response(JSON.stringify({ data: revoked ? { ...granted, status: 'revoked' } : granted }));
+      }
+      return new Response('{}', { status: 404 });
+    });
+    setup(
+      <FanGate need="write">
+        <p>Escrever</p>
+      </FanGate>,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar a autorização de quem é responsável por você' }),
+    );
+    expect(screen.getByText(/O que foi liberado deixa de valer/)).toBeTruthy();
+    // voltar não cancela nada
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancelar a autorização de quem é responsável por você' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    // a sessão relida volta ao pedido (needs_guardian, com o pedido ligado): o formulário aparece de novo
+    expect(await screen.findByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+    const deletes = fetchImpl.mock.calls.filter(
+      ([, i]) => (i as RequestInit | undefined)?.method === 'DELETE',
+    );
+    expect(deletes).toHaveLength(1);
+  });
+
+  it('sem autorização dada pela Galaxie (cliente declarou ou nada), o portão não oferece cancelar', async () => {
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith('/v1/fans/me')
+        ? teenMe('read_only', ['read', 'predict'])
+        : new Response(JSON.stringify({ data: null })),
+    );
+    setup(
+      <FanGate need="write">
+        <p>Escrever</p>
+      </FanGate>,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    await waitFor(() =>
+      expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith('/guardian-consent'))).toBe(true),
+    );
+    expect(screen.queryByRole('button', { name: /Cancelar a autorização/ })).toBeNull();
+  });
+
+  it('autorização revogada volta ao formulário (pode pedir de novo na hora)', () => {
+    expect(
+      guardianRequestStateOf({ ...granted, status: 'revoked' } as never, new Date('2099-01-06')),
+    ).toEqual({
+      step: 'form',
+    });
+  });
+
+  it('getFanToken que nunca responde: depois do prazo, o aviso de erro em vez de "Carregando" para sempre', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchImpl = vi.fn(async () => new Response('{}'));
+    setup(
+      <FanGate need="read">
+        <p>Sala do jogo</p>
+      </FanGate>,
+      { getFanToken: () => new Promise<string>(() => undefined) },
+      fetchImpl,
+    );
+    expect(screen.getByText('Carregando…')).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(15_001);
+    });
+    expect(await screen.findByText('Não foi possível carregar os dados agora.')).toBeTruthy();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

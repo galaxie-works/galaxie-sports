@@ -379,13 +379,19 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     await ask(fan.token);
     const secret = linkSecret(outbox.at(-1));
     expect((await grant(secret)).statusCode).toBe(200);
+    expect((await latest(fan.token)).json().data.status).toBe('granted');
     expect((await revokeMine(fan.token)).statusCode).toBe(200);
     expect((await wallet(fan.token)).json().age_gate.reason).toBe('guardian_consent');
+    // o widget lê o último pedido: autorizado e revogado não é mais "já autorizou" (#1909)
+    expect((await latest(fan.token)).json().data.status).toBe('revoked');
     const rows =
       await sql`select revoked_by from fan.guardian_revocation where profile_id = ${fan.profileId}`;
     expect(rows.map((r) => r.revoked_by)).toEqual(['fan']);
     expect((await view(secret)).statusCode).toBe(404);
     expect((await revokeMine(fan.token)).statusCode).toBe(404);
+    // pode pedir de novo na hora
+    expect((await ask(fan.token)).statusCode).toBe(201);
+    expect((await latest(fan.token)).json().data.status).toBe('pending');
   });
 
   it('mudou o país: a autorização da Galaxie cai e o link aberto deixa de valer', async () => {

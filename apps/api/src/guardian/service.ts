@@ -250,13 +250,17 @@ export async function abandonGuardianRequest(
 
 export interface GuardianRequestState {
   requestId: string;
-  status: GuardianRequestStatus;
+  /** `revoked`: o pedido foi autorizado, mas a autorização já não vale (revogada pelo link ou pelo adolescente). */
+  status: GuardianRequestStatus | 'revoked';
   expiresAt: Date;
   decidedAt: Date | null;
   createdAt: Date;
 }
 
-/** Último pedido do Perfil (o adolescente acompanha); pendente vencido aparece como `expired`. */
+/**
+ * Último pedido do Perfil (o adolescente acompanha); pendente vencido aparece como `expired`, e autorizado cuja
+ * autorização já não vale no Perfil (revogada, #1112/#1909) aparece como `revoked`.
+ */
 export async function latestGuardianRequest(
   db: Database,
   tenantId: string,
@@ -270,14 +274,21 @@ export async function latestGuardianRequest(
       expiresAt: fanGuardianRequest.expiresAt,
       decidedAt: fanGuardianRequest.decidedAt,
       createdAt: fanGuardianRequest.createdAt,
+      profileStatus: fanProfile.guardianStatus,
     })
     .from(fanGuardianRequest)
+    .innerJoin(
+      fanProfile,
+      and(eq(fanProfile.tenantId, fanGuardianRequest.tenantId), eq(fanProfile.id, fanGuardianRequest.profileId)),
+    )
     .where(and(eq(fanGuardianRequest.tenantId, tenantId), eq(fanGuardianRequest.profileId, profileId)))
     .orderBy(desc(fanGuardianRequest.createdAt))
     .limit(1);
   if (!row) return null;
-  if (row.status === 'pending' && row.expiresAt <= now) return { ...row, status: 'expired' };
-  return row;
+  const { profileStatus, ...state } = row;
+  if (state.status === 'pending' && state.expiresAt <= now) return { ...state, status: 'expired' };
+  if (state.status === 'granted' && profileStatus !== 'granted') return { ...state, status: 'revoked' };
+  return state;
 }
 
 export interface GuardianPageData {

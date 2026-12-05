@@ -515,10 +515,11 @@ export type GuardianConsentRequestBody = z.infer<typeof GuardianConsentRequestBo
 
 const GuardianRequestItem = z.object({
   request_id: z.uuid(),
-  status: z.enum(GUARDIAN_REQUEST_STATUSES).meta({
+  status: z.enum([...GUARDIAN_REQUEST_STATUSES, 'revoked']).meta({
     description:
       '`pending` until the guardian decides; `granted` = consent given; `denied` = refused (a new request only ' +
-      'after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request.',
+      'after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request; `revoked` = ' +
+      'consent was given and later revoked by the guardian or the teen (a new request can be made right away).',
   }),
   expires_at: z.iso.datetime(),
   decided_at: z.iso.datetime().nullable(),
