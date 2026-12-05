@@ -1148,7 +1148,8 @@ Faixa que desce de `18plus` para menor no mesmo Perfil congela as ações de adu
 - **Canal de direitos do titular.** É por onde o torcedor e o responsável pedem acesso, correção e exclusão. O cliente é o controlador: o pedido chega a ele, e a Galaxie apoia pela API (exclusão do Perfil, revogação da autorização).
 - **Base legal.** Definida pelo cliente em cada país, para a verificação de idade e para a autorização do responsável.
 - **Responsabilidade pelo `guardian.status` declarado.** O cliente que manda `guardian.status: "granted"` sem `consentId` guarda a prova da autorização e responde por ela. Com o fluxo hospedado da Galaxie, a prova fica no Galaxie.
-- **Idioma.** O e-mail e a página do responsável saem no idioma do Perfil (pt-BR, espanhol com os termos do país, inglês e francês do Québec). Para torcedores do Québec, use `locale: "fr-CA"` no token e o widget em `fr`.
+- **Idioma.** O e-mail e a página do responsável saem no idioma do Perfil (pt-BR, espanhol com os termos do país, inglês e francês do Québec). Para torcedores do Québec, use `locale: "fr-CA"` no token e o widget em `fr`. O link do e-mail leva `?lang=` com esse idioma (`pt`, `es`, `en` ou `fr`), e a página abre nele mesmo que o navegador de quem abre esteja em outro (#1983).
+- **Autorização que acabou.** Depois que a autorização dada pelo link deixa de valer (o responsável ou o adolescente revogou, o país mudou ou o cliente mandou a dele), `POST /v1/guardian-consent/view` responde 409 `CONFLICT`, e a página diz que a autorização não vale mais em vez de "link inválido" (#1983). Link desconhecido, já usado ou vencido continua 404.
 - **Biometria própria nos EUA.** O cliente que usa a própria estimativa facial responde pelas leis estaduais de biometria. A verificação da Galaxie fica desligada nos EUA e no Canadá.
 
 **Rotas.**
