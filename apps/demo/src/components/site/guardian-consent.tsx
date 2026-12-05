@@ -169,7 +169,14 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   useEffect(() => {
     const fromLink = window.location.hash.slice(1);
     // o segredo sai da barra de endereço (e do histórico) assim que lido
-    window.history.replaceState(null, '', window.location.pathname);
+    // só o `?lang=` fica (o idioma do pedido, que o proxy lê de novo num recarregamento, #1983); o que o provedor
+    // pendura na volta sai junto com o segredo
+    const lang = new URLSearchParams(window.location.search).get('lang');
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + (lang ? `?${new URLSearchParams({ lang })}` : ''),
+    );
     // sem fragmento: a volta da tela do provedor, com o segredo guardado na aba
     const token = TOKEN.test(fromLink) ? fromLink : store.get();
     const returning = !TOKEN.test(fromLink) && token !== null;
@@ -215,12 +222,13 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
           const request = viewData(status, json);
           if (!request) {
             // erro passageiro (limite por IP do proxy, 503): conta como tentativa e relê depois
-            if (status !== 404) {
+            if (status !== 404 && status !== 409) {
               setPolls((n) => n + 1);
               return;
             }
             store.clear();
-            setState({ step: 'invalid' });
+            // 409: a autorização dada por este link acabou (#1983)
+            setState(status === 409 ? { step: 'done', decision: 'ended' } : { step: 'invalid' });
             return;
           }
           setState((prev) => (prev.step === 'form' ? { ...prev, request } : prev));
