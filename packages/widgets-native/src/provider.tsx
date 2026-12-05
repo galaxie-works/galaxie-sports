@@ -18,6 +18,12 @@ export interface GalaxieNativeProviderProps {
   baseUrl: string;
   /** Chave publicável (header `x-galaxie-publishable-key`); vazia quando `baseUrl` é o servidor do parceiro. */
   publishableKey?: string | undefined;
+  /**
+   * Origem cadastrada na chave publicável (ex.: `https://app.clube.com`). O app não tem página, então não há `Origin`
+   * nem `Referer`: com a chave publicável, o widget manda esta origem no header `Origin`, e a API a confere com a
+   * lista da chave. Sem ela, a API recusa a chave (403 `ORIGIN_NOT_ALLOWED`).
+   */
+  origin?: string | undefined;
   /** Tema do Builder; padrão: o escuro. */
   theme?: WidgetTheme | undefined;
   /** `phone` (padrão) ou `tv`: letra, espaços e foco para o controle remoto. */
@@ -35,6 +41,7 @@ export interface GalaxieNativeProviderProps {
 export interface GalaxieNativeContextValue {
   baseUrl: string;
   publishableKey: string | undefined;
+  origin: string | undefined;
   fetchImpl: typeof fetch | undefined;
   locale: WidgetLocale;
   market: string | undefined;
@@ -49,6 +56,7 @@ const Ctx = createContext<GalaxieNativeContextValue | null>(null);
 export function GalaxieNativeProvider({
   baseUrl,
   publishableKey,
+  origin,
   theme = DEFAULT_THEMES.dark,
   preset = 'phone',
   locale = 'pt-BR',
@@ -61,6 +69,7 @@ export function GalaxieNativeProvider({
     () => ({
       baseUrl: baseUrl.replace(/\/+$/, ''),
       publishableKey: publishableKey || undefined,
+      origin: origin || undefined,
       fetchImpl,
       locale,
       market,
@@ -68,7 +77,7 @@ export function GalaxieNativeProvider({
       texts: textsFor(locale),
       theme: nativeTheme(theme, preset),
     }),
-    [baseUrl, publishableKey, fetchImpl, locale, market, timeZone, theme, preset],
+    [baseUrl, publishableKey, origin, fetchImpl, locale, market, timeZone, theme, preset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -41,7 +41,7 @@ export function useGalaxieQuery<T>(
   params: QueryParams = {},
   refreshMs?: (data: T) => number | null,
 ): GalaxieNativeQueryState<T> {
-  const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone } = useGalaxieNative();
+  const { baseUrl, publishableKey, origin, fetchImpl, locale, market, timeZone } = useGalaxieNative();
   const query = new URLSearchParams();
   const all: QueryParams = { locale: apiLocale(locale, market), tz: timeZone ?? localTimeZone(), ...params };
   for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== '') query.set(k, String(v));
@@ -95,7 +95,12 @@ export function useGalaxieQuery<T>(
       try {
         const res = await (fetchImpl ?? globalThis.fetch)(url, {
           headers: publishableKey
-            ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
+            ? {
+                accept: 'application/json',
+                [PUBLISHABLE_KEY_HEADER]: publishableKey,
+                // sem página no app: a origem cadastrada na chave vai no header (no navegador, ele mesmo manda)
+                ...(origin ? { origin } : {}),
+              }
             : { accept: 'application/json' },
           signal: controller.signal,
         });
@@ -133,7 +138,7 @@ export function useGalaxieQuery<T>(
       controller?.abort();
       sub.remove();
     };
-  }, [url, publishableKey, fetchImpl, attempt]);
+  }, [url, publishableKey, origin, fetchImpl, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };
