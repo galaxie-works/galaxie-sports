@@ -25,6 +25,8 @@ export const REGULATION_LOCALES: readonly RegulationLocale[] = ['pt', 'es', 'en'
 
 export interface CampaignPolicyView extends CampaignPolicy {
   currency: string;
+  /** false = a ficha do país esconde o valor de referência do Prêmio na vitrine do torcedor (#1884). */
+  showValueToFan: boolean;
   /** A ficha do país proíbe o que a Campanha precisa (sem ficha que sirva): não dá para publicar. */
   missing: boolean;
 }
@@ -53,6 +55,7 @@ export async function campaignPolicy(tenantId: string, country: string): Promise
       maxValue: 0,
       legalClassificationRequired: true,
       excludedRegions: [],
+      showValueToFan: true,
       missing: true,
     };
   const p = resolved.policy;
@@ -61,6 +64,7 @@ export async function campaignPolicy(tenantId: string, country: string): Promise
     maxValue: p.prizeCampaign.maxValue,
     legalClassificationRequired: p.prizeCampaign.legalClassificationRequired,
     excludedRegions: p.prizeCampaign.excludedRegions,
+    showValueToFan: p.prizeCampaign.showValueToFan !== false,
     missing: false,
   };
 }

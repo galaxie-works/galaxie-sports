@@ -251,7 +251,12 @@ describe('o cliente só endurece', () => {
     ...structuredClone(BR),
     adsToMinors: true,
     gamification: { materialExchange: true, marketplace: true, raffle: true },
-    prizeCampaign: { maxValue: 1000, excludedRegions: [], legalClassificationRequired: true },
+    prizeCampaign: {
+      maxValue: 1000,
+      excludedRegions: [],
+      legalClassificationRequired: true,
+      showValueToFan: true,
+    },
   };
 
   it('aceita subir idade, encurtar retenção, desligar o que a ficha libera e baixar o teto de prêmio', () => {
@@ -524,5 +529,23 @@ describe('verificação da Galaxie indisponível para o cliente (#1870)', () => 
       abroad: ['AR', 'CA', 'CL', 'CO', 'MX', 'PE', 'US'],
       elsewhere: true,
     });
+  });
+});
+
+describe('valor de referência do Prêmio ao torcedor (#1884)', () => {
+  it('ficha antiga sem o campo vale mostrar; o campo entra na normalização e a mais protetiva esconde', () => {
+    const old = structuredClone(BR) as CountryPolicy;
+    delete (old.prizeCampaign as Partial<CountryPolicy['prizeCampaign']>).showValueToFan;
+    expect(validatePolicy(old).some((i) => i.path === 'prizeCampaign.showValueToFan')).toBe(false);
+    expect(normalizePolicy(old).prizeCampaign.showValueToFan).toBe(true);
+    const hide = { ...structuredClone(BR), prizeCampaign: { ...BR.prizeCampaign, showValueToFan: false } };
+    expect(normalizePolicy(hide).prizeCampaign.showValueToFan).toBe(false);
+    expect(strictestOf(old, hide).prizeCampaign.showValueToFan).toBe(false);
+    expect(strictestOf(hide, old).prizeCampaign.showValueToFan).toBe(false);
+    const bad = {
+      ...structuredClone(BR),
+      prizeCampaign: { ...BR.prizeCampaign, showValueToFan: 'sim' as unknown as boolean },
+    };
+    expect(validatePolicy(bad).some((i) => i.path === 'prizeCampaign.showValueToFan')).toBe(true);
   });
 });
