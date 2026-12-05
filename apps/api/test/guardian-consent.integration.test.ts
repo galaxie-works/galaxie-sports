@@ -88,6 +88,7 @@ afterAll(async () => {
 async function tenantKey(
   slug: string,
   modules: string[] = ['core_data', 'live_chat'],
+  privacyUrl: string | null = 'https://clube.exemplo/privacidade',
 ): Promise<{ id: string; key: string }> {
   const res = await app.inject({
     method: 'POST',
@@ -97,6 +98,9 @@ async function tenantKey(
     payload: { slug, name: `Clube ${slug}`, plan: 'enterprise', modules },
   });
   expect(res.statusCode).toBe(201);
+  // a verificação e o fluxo do responsável só ligam com a política de privacidade do cliente (#1113)
+  if (privacyUrl)
+    await sql`update api.tenant set privacy_url = ${privacyUrl} where id = ${res.json().tenant.id}`;
   return { id: res.json().tenant.id, key: res.json().key.key };
 }
 
@@ -492,6 +496,16 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     ).toBeGreaterThanOrEqual(1);
     expect(await count(ignored.profileId)).toBe(0);
     expect(await count(refused.profileId)).toBe(1);
+  });
+
+  it('sem a política de privacidade do cliente, o pedido não sai (#1113)', async () => {
+    const t = await tenantKey('guardiao-sem-politica', ['core_data', 'live_chat'], null);
+    const fan = await fanToken(t.key);
+    const sent = outbox.length;
+    expect((await ask(fan.token)).statusCode).toBe(503);
+    expect(outbox.length).toBe(sent);
+    await sql`update api.tenant set privacy_url = 'https://clube.exemplo/privacidade' where id = ${t.id}`;
+    expect((await ask(fan.token)).statusCode).toBe(201);
   });
 
   it('limites contra abuso: por Perfil e por contato', async () => {

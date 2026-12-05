@@ -432,7 +432,7 @@ export default defineMessages(
       privacyLabel: 'URL da política de privacidade',
       privacyPlaceholder: 'https://',
       privacyMissing:
-        'Sem a URL, o aviso da verificação de idade sai sem o item "seus direitos e a política de privacidade". Preencha antes de ligar a verificação.',
+        'Sem a URL, a verificação de idade e o pedido de autorização do responsável ficam desligados: o aviso precisa dizer quem trata os dados e quais são os direitos. Preencha para ligar.',
       privacySave: 'Salvar',
       privacySaved: 'Política de privacidade salva.',
       keyLanguageLabel: 'Idioma da chave {name}',
@@ -1692,7 +1692,7 @@ export default defineMessages(
         privacyLabel: 'Privacy policy URL',
         privacyPlaceholder: 'https://',
         privacyMissing:
-          'Without the URL, the age verification notice goes out without the "your rights and the privacy policy" item. Fill it in before turning verification on.',
+          'Without the URL, age verification and the parent or guardian permission request stay off: the notice must say who handles the data and what the rights are. Fill it in to turn them on.',
         privacySave: 'Save',
         privacySaved: 'Privacy policy saved.',
         keyLanguageLabel: 'Language of key {name}',
@@ -2957,7 +2957,7 @@ export default defineMessages(
         privacyLabel: 'URL de la política de privacidad',
         privacyPlaceholder: 'https://',
         privacyMissing:
-          'Sin la URL, el aviso de la verificación de edad sale sin el punto "tus derechos y la política de privacidad". Complétala antes de activar la verificación.',
+          'Sin la URL, la verificación de edad y la solicitud de autorización del responsable quedan desactivadas: el aviso debe decir quién trata los datos y cuáles son los derechos. Complétala para activarlas.',
         privacySave: 'Guardar',
         privacySaved: 'Política de privacidad guardada.',
         keyLanguageLabel: 'Idioma de la clave {name}',

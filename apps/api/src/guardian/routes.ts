@@ -32,7 +32,9 @@ import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
   galaxieVerificationAllowed,
+  privacyPolicyMissing,
   tenantHasAgeVerification,
+  tenantNotice,
   verificationNotInCountry,
   type AgeVerificationConfig,
 } from '../age-verification/routes.js';
@@ -144,6 +146,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       if (!hasher || !deps.config.mailer || !pageUrl)
         throw problems.degraded('Guardian consent not configured (email).');
       const database = db();
+      // sem a política de privacidade do cliente, o fluxo do responsável não liga (#1113)
+      if (!(await tenantNotice(database, fan.tenantId)).privacy_url) throw privacyPolicyMissing();
       const at = now();
       const opened = await openGuardianRequest(database, hasher, {
         tenantId: fan.tenantId,
@@ -361,6 +365,7 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     if (!(await galaxieVerificationAllowed(database, target.tenantId, target.country)))
       throw verificationNotInCountry();
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    if (!(await tenantNotice(database, target.tenantId)).privacy_url) throw privacyPolicyMissing();
     const workflow = body.method === 'document' ? 'document' : 'adaptive';
     if (workflow === 'document' && !didit.hasDocumentWorkflow)
       throw problems.degraded('Document-only age check not configured.');

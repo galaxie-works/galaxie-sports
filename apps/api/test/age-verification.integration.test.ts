@@ -142,7 +142,11 @@ afterAll(async () => {
   await pg.end();
 });
 
-async function tenantKey(slug: string, modules: string[]): Promise<{ id: string; key: string }> {
+async function tenantKey(
+  slug: string,
+  modules: string[],
+  privacyUrl: string | null = 'https://clube.exemplo/privacidade',
+): Promise<{ id: string; key: string }> {
   const res = await app.inject({
     method: 'POST',
     url: '/internal/admin/tenants',
@@ -151,6 +155,9 @@ async function tenantKey(slug: string, modules: string[]): Promise<{ id: string;
     payload: { slug, name: slug, plan: 'enterprise', modules },
   });
   expect(res.statusCode).toBe(201);
+  // a verificação e o fluxo do responsável só ligam com a política de privacidade do cliente (#1113)
+  if (privacyUrl)
+    await sql`update api.tenant set privacy_url = ${privacyUrl} where id = ${res.json().tenant.id}`;
   return { id: res.json().tenant.id, key: res.json().key.key };
 }
 
@@ -402,19 +409,24 @@ describe('verificação de idade da Galaxie (#1109)', () => {
   });
 
   it('só documento (#1842): sem consentimento do rosto, workflow próprio, vale como documento', async () => {
-    const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification']);
+    const t = await tenantKey('idade-doc', ['core_data', 'live_chat', 'age_verification'], null);
     const fan = await fanToken(t.key);
+    // sem a política de privacidade do cliente (#1113): nenhum caminho, e o início não abre nem cobra
     expect((await latest(fan.token)).json()).toEqual({
-      methods: ['face', 'document'],
+      methods: [],
       available_in_country: true,
       // aviso v2 (#1855): quem oferece; sem a política gravada, null
       client: { name: 'idade-doc', privacy_url: null },
       data: null,
     });
+    const before = didit.sessions.size;
+    const blocked = await start(fan.token, { returnUrl: 'https://cliente.test/volta', method: 'document' });
+    expect(blocked.statusCode).toBe(503);
+    expect(didit.sessions.size).toBe(before);
     await sql`update api.tenant set privacy_url = 'https://idade-doc.test/privacidade' where id = ${t.id}`;
-    expect((await latest(fan.token)).json().client).toEqual({
-      name: 'idade-doc',
-      privacy_url: 'https://idade-doc.test/privacidade',
+    expect((await latest(fan.token)).json()).toMatchObject({
+      methods: ['face', 'document'],
+      client: { name: 'idade-doc', privacy_url: 'https://idade-doc.test/privacidade' },
     });
     // o caminho do rosto continua pedindo o consentimento biométrico
     expect(
@@ -470,7 +482,7 @@ describe('verificação de idade da Galaxie (#1109)', () => {
       expect((await latest(fan.token)).json()).toEqual({
         methods: [],
         available_in_country: false,
-        client: { name: 'idade-llc', privacy_url: null },
+        client: { name: 'idade-llc', privacy_url: 'https://clube.exemplo/privacidade' },
         data: null,
       });
       for (const payload of [
@@ -792,7 +804,7 @@ describe('estimativa de idade do responsável no Brasil (#1108)', () => {
       expect((await pagePost('view', { token: fan.secret })).json().data).toMatchObject({
         verification: 'unavailable',
         verification_methods: [],
-        privacy_url: null,
+        privacy_url: 'https://clube.exemplo/privacidade',
       });
       const res = await verify(fan.secret);
       expect(res.statusCode).toBe(403);
