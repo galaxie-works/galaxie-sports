@@ -75,6 +75,9 @@ export default defineMessages(
       prizeMaxValue: 'Valor máximo de prêmio por campanha',
       prizeMaxValueHint: 'Vazio = sem teto na ficha.',
       legalClassification: 'Campanha com prêmio exige classificação jurídica',
+      showValueToFan: 'Mostrar o valor de referência do Prêmio ao torcedor',
+      showValueToFanHint:
+        'Desligado, o valor some da vitrine de Campanhas do torcedor e fica só no regulamento da Campanha.',
       excludedRegions: 'Regiões excluídas de campanhas',
       excludedRegionsHint: 'Separadas por vírgula.',
       laws: 'Leis de referência',
@@ -191,6 +194,9 @@ export default defineMessages(
         prizeMaxValue: 'Maximum prize value per campaign',
         prizeMaxValueHint: 'Empty = no cap in the rule sheet.',
         legalClassification: 'Prize campaigns need a legal classification',
+        showValueToFan: "Show the prize's reference value to fans",
+        showValueToFanHint:
+          'When off, the value leaves the fan campaign showcase and stays only in the campaign rules.',
         excludedRegions: 'Regions excluded from campaigns',
         excludedRegionsHint: 'Comma separated.',
         laws: 'Reference laws',
@@ -307,6 +313,9 @@ export default defineMessages(
         prizeMaxValue: 'Valor máximo de premio por campaña',
         prizeMaxValueHint: 'Vacío = sin tope en la ficha.',
         legalClassification: 'La campaña con premio exige clasificación jurídica',
+        showValueToFan: 'Mostrar el valor de referencia del Premio al aficionado',
+        showValueToFanHint:
+          'Desactivado, el valor sale de la vitrina de Campañas del aficionado y queda solo en el reglamento de la Campaña.',
         excludedRegions: 'Regiones excluidas de campañas',
         excludedRegionsHint: 'Separadas por coma.',
         laws: 'Leyes de referencia',

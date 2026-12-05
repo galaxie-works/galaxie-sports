@@ -177,6 +177,7 @@ export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
           {policy.maxValue === null
             ? T.noCap
             : fill(T.cap, { value: money(policy.maxValue, policy.currency) })}
+          {policy.showValueToFan ? null : ` ${T.valueHidden}`}
         </p>
       ) : null}
 
