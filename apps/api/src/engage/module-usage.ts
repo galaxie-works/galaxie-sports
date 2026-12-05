@@ -11,6 +11,7 @@ import {
   type ModuleUsageMetric,
 } from '@galaxie/db';
 import { and, eq, sql } from 'drizzle-orm';
+import type { PeakUsageMetric, UsageMeter } from '@galaxie/billing';
 import type { Redis } from 'ioredis';
 import { newEpoch } from '../usage/counter.js';
 
@@ -47,10 +48,10 @@ const EPOCH_FIELD = '#epoca';
  * - `peak_connections`: maior número de conexões simultâneas visto no mês.
  * - `clicks`, `credits`: contadores.
  */
-export interface ModuleUsageMeter {
+export interface ModuleUsageMeter extends UsageMeter {
   /** Torcedor (id interno do Perfil) ativo no módulo neste mês. */
   fanActive(tenantId: string, module: ApiModule, profileId: string, at?: Date): Promise<void>;
-  /** Membro distinto de uma métrica de distintos (`active_fans`, `active_markets`) neste mês. */
+  /** Membro distinto de uma métrica de distintos (`active_fans`, `active_markets`, `enriched_games`) neste mês. */
   distinct(
     tenantId: string,
     module: ApiModule,
@@ -60,7 +61,7 @@ export interface ModuleUsageMeter {
   ): Promise<void>;
   /** Conexões simultâneas agora; guarda só o maior do mês. */
   connections(tenantId: string, module: ApiModule, current: number, at?: Date): Promise<void>;
-  /** Soma a um contador (`clicks`, `credits`, `widget_views`, `enriched_games`). */
+  /** Soma a um contador (`clicks`, `credits`, `widget_views`). */
   add(tenantId: string, module: ApiModule, metric: CountUsageMetric, n: number, at?: Date): Promise<void>;
   /** Leituras do mês (todos os tenants com uso). */
   read(month: string): Promise<ModuleUsageReading[]>;
@@ -139,6 +140,11 @@ export class RedisModuleUsageMeter implements ModuleUsageMeter {
     pipe.expire(key, MONTH_TTL_SEC);
     this.touch(pipe, month, tenantId, module);
     await this.exec(pipe);
+  }
+
+  /** Maior valor do mês de uma métrica de pico (`meter.peak`, #1138): hoje só `peak_connections`. */
+  async peak(tenantId: string, module: ApiModule, _metric: PeakUsageMetric, value: number, at = new Date()) {
+    await this.connections(tenantId, module, value, at);
   }
 
   async add(tenantId: string, module: ApiModule, metric: CountUsageMetric, n: number, at = new Date()) {
@@ -236,6 +242,11 @@ export class MemoryModuleUsageMeter implements ModuleUsageMeter {
     this.values.set(key, Math.max(this.values.get(key) ?? 0, Math.floor(current)));
   }
 
+  /** Maior valor do mês de uma métrica de pico (`meter.peak`, #1138): hoje só `peak_connections`. */
+  async peak(tenantId: string, module: ApiModule, _metric: PeakUsageMetric, value: number, at = new Date()) {
+    await this.connections(tenantId, module, value, at);
+  }
+
   async add(tenantId: string, module: ApiModule, metric: CountUsageMetric, n: number, at = new Date()) {
     if (!Number.isFinite(n) || n <= 0) return;
     const key = this.k(utcMonth(at), tenantId, module, metric);
@@ -264,6 +275,9 @@ export class MemoryModuleUsageMeter implements ModuleUsageMeter {
   }
 }
 
+/** Métricas que ficam no `greatest()` em qualquer época (ver `persistModuleUsage`). */
+const BILLED_MAX = sql.raw(`('peak_connections', 'active_markets', 'enriched_games')`);
+
 /** `YYYY-MM` → primeiro dia do mês (`YYYY-MM-01`), como fica na coluna `month`. */
 export const monthStart = (month: string) => `${month}-01`;
 
@@ -276,8 +290,9 @@ export const monthStart = (month: string) => `${month}-01`;
  *   o `greatest()` congelar o uso até o contador novo passar o antigo. Em `active_fans`, um torcedor visto
  *   antes e depois da perda conta duas vezes: o HLL antigo não existe mais para unir;
  * - época mais velha que a gravada (leitura feita antes de uma perda): ignorada;
- * - `peak_connections` é um máximo e `active_markets` (países, base de excedente da faixa) também fica no `greatest()`
- *   em qualquer época: perder a chave subestima por alguns minutos em vez de contar um país duas vezes e cobrar a mais.
+ * - `peak_connections` é um máximo, e `active_markets` e `enriched_games` (distintos que viram excedente cobrado) também
+ *   ficam no `greatest()` em qualquer época: perder a chave subestima por alguns minutos em vez de contar um país ou um
+ *   jogo duas vezes e cobrar a mais.
  * O valor consolidado nunca cai. Perde-se só o que o Valkey mediu e ninguém consolidou antes da perda.
  */
 export async function persistModuleUsage(
@@ -319,13 +334,13 @@ export async function persistModuleUsage(
       ],
       set: {
         value: sql`case
-          when excluded.metric in ('peak_connections', 'active_markets') or excluded.epoch is null or ${cur.epoch} is null
+          when excluded.metric in ${BILLED_MAX} or excluded.epoch is null or ${cur.epoch} is null
             then greatest(${cur.value}, excluded.value)
           when excluded.epoch = ${cur.epoch} then greatest(${cur.value}, ${cur.base} + excluded.value)
           when ${newer} then ${cur.value} + excluded.value
           else ${cur.value} end`,
         epochBase: sql`case
-          when excluded.metric in ('peak_connections', 'active_markets') or excluded.epoch is null then ${cur.base}
+          when excluded.metric in ${BILLED_MAX} or excluded.epoch is null then ${cur.base}
           when ${cur.epoch} is null then greatest(${cur.value}, excluded.value) - excluded.value
           when excluded.epoch = ${cur.epoch} then ${cur.base}
           when ${newer} then ${cur.value}

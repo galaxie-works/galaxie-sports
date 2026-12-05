@@ -663,7 +663,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
     // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
     // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
-    if (quota && tenant.env === 'live' && tenant.dailyRequestQuota) {
+    const beacon = request.routeOptions.config?.meterBeacon === true;
+    if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
       const enforce = tenant.keyKind === 'secret';
       try {
         const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
@@ -685,7 +686,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       }
     }
     // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
-    usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
+    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
     // publicável: limite próprio por chave × IP (o tráfego vem de muitos torcedores, não do backend);
     // secreta de teste: balde próprio por rota, com limite fixo (não consome o da produção)
     const [limitKey, limit] =

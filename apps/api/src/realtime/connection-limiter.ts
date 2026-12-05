@@ -9,6 +9,8 @@ export interface ConnectionLimiter {
   acquire(tenantId: string, connectionId: string, limit: number): Promise<boolean>;
   renew(tenantId: string, connectionId: string): Promise<void>;
   release(tenantId: string, connectionId: string): Promise<void>;
+  /** Conexões abertas do tenant agora, em todas as instâncias (pico de pessoas da faixa de capacidade, #1138). */
+  size?(tenantId: string): Promise<number>;
 }
 
 // Remove leases vencidos, verifica o limite e registra a conexão — atômico no Valkey.
@@ -59,6 +61,11 @@ export class RedisConnectionLimiter implements ConnectionLimiter {
   async release(tenantId: string, connectionId: string): Promise<void> {
     await this.redis.zrem(this.key(tenantId), connectionId);
   }
+
+  async size(tenantId: string): Promise<number> {
+    // só leases vivos (o vencido ainda não varrido não é uma pessoa conectada)
+    return this.redis.zcount(this.key(tenantId), this.now(), '+inf');
+  }
 }
 
 /** Em memória (sem Valkey): limite por instância. */
@@ -77,5 +84,9 @@ export class MemoryConnectionLimiter implements ConnectionLimiter {
 
   async release(tenantId: string, connectionId: string): Promise<void> {
     this.conns.get(tenantId)?.delete(connectionId);
+  }
+
+  async size(tenantId: string): Promise<number> {
+    return this.conns.get(tenantId)?.size ?? 0;
   }
 }

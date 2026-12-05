@@ -12,6 +12,7 @@ export * from './entitlements/resolve.js';
 export * from './entitlements/load.js';
 export * from './data-coverage/coverage.js';
 export * from './usage/assess.js';
+export * from './usage/meter.js';
 export * from './store/store.js';
 export * from './module-trial/start.js';
 export * from './entitlements/tenant-limits.js';

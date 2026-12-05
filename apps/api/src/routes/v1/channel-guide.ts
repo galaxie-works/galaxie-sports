@@ -19,6 +19,7 @@ import { buildEvents } from '../../events/builder.js';
 import { civilDate, dayRange } from '../../time.js';
 import { parseInput } from '../../util.js';
 import { buildCtx, localeOf } from './events.js';
+import { meterRequest } from '../../usage/meter.js';
 
 const MODULE = { module: 'where_to_watch' } as const;
 
@@ -67,6 +68,7 @@ export async function channelGuideRoutes(app: FastifyInstance, ctx: AppContext):
 
     const country = widget.config.market.toUpperCase();
     assertMarket(tenant, country);
+    meterRequest(request, (m, tenantId) => m.distinct(tenantId, 'where_to_watch', 'active_markets', country));
     const options = widget.config.options ?? {};
     const requested = query.sport ? parseGuideSports(query.sport) : null;
     for (const s of requested ?? []) assertSport(tenant, s);
