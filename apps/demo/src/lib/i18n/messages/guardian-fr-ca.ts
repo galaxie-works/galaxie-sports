@@ -63,8 +63,13 @@ const guardianFrCA: Dictionary['guardian'] = {
     button: 'Confirmer mon âge',
     opening: 'Ouverture…',
     waiting: 'Réception de la confirmation de votre âge…',
-    failed:
-      'Votre âge n’a pas pu être confirmé. Vous pouvez réessayer (jusqu’à 3 fois par demande) ou refuser.',
+    failed: 'Votre âge n’a pas pu être confirmé. Vous pouvez réessayer ou refuser.',
+    left: 'Tentatives qu’il reste pour cette demande : {left}.',
+    review:
+      'Notre fournisseur vérifie votre pièce d’identité. Cela peut prendre quelques minutes; vous pouvez laisser cette page ouverte ou revenir plus tard avec le lien du courriel.',
+    slow: 'La confirmation de votre âge n’est pas encore arrivée. Revenez dans un moment avec le lien du courriel pour voir le résultat.',
+    noAttempts:
+      'Cette demande a utilisé ses 3 tentatives de confirmer l’âge. Vous pouvez refuser maintenant; l’adolescent peut faire une nouvelle demande.',
     done: 'Âge confirmé. Choisissez maintenant ce que vous autorisez.',
     documentTitle: 'Vous préférez ne pas utiliser votre visage?',
     documentNotice:
