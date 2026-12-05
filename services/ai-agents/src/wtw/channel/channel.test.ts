@@ -72,6 +72,49 @@ describe('agente do canal do jogo', () => {
     expect(text).toContain('transmissão rodada 32 Brasileirão Série A 2026');
   });
 
+  it('duas emissoras no mesmo jogo e país voltam as duas (#1886)', async () => {
+    const ev = (excerpt: string) => [{ url: 'https://ge.globo.com/x', excerpt, published_at: null }];
+    const llm = new FakeLlmClient([
+      {
+        data: {
+          assignments: [
+            {
+              match: 'J1',
+              country: 'BR',
+              broadcaster: 'premiere',
+              channel: null,
+              evidence: ev('São Paulo x Mirassol no Premiere'),
+            },
+            {
+              match: 'J1',
+              country: 'BR',
+              broadcaster: 'sportv',
+              channel: null,
+              evidence: ev('São Paulo x Mirassol no SporTV'),
+            },
+          ],
+          notes: null,
+        },
+        groundedUrls: ['https://ge.globo.com/x'],
+      },
+    ]);
+    const res = await new MatchChannelAgent(llm).research({
+      competition: { slug: 'brasileirao-serie-a', name: 'Brasileirão Série A' },
+      season: 2026,
+      round: 'Regular Season - 32',
+      phase: 'post',
+      window: 'post',
+      events,
+      markets: [{ ...markets[0]!, holders: ['premiere', 'sportv'], matches: ['J1'] }],
+    });
+    expect(
+      res.byEvent
+        .get('e1')!
+        .get('BR')!
+        .map((a) => a.broadcasterId),
+    ).toEqual(['premiere', 'sportv']);
+  });
+
   it('só ids da lista: linha de jogo, país ou emissora fora dela é ignorada', async () => {
     const llm = new FakeLlmClient([
       {
