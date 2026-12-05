@@ -24,7 +24,7 @@ import {
   sport,
   type Database,
 } from '@galaxie/db';
-import { compareCountries, loadNavigationCountries, MAIN_SPORT } from '@galaxie/explore';
+import { compareCountries, loadNavigationCountries } from '@galaxie/explore';
 import { groupCompetitions, loadGeoConfig, type GeoConfig, type ScopeEntry } from '@galaxie/geo';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL } from '../../cache/policy.js';
@@ -175,7 +175,7 @@ export async function navigationRoutes(
               code: nav.code,
               confederation: item.confederation.code,
               tier: nav.main.tier,
-              featured: g.featuredOrder(MAIN_SPORT, nav.main.slug),
+              featured: g.featuredOrder(nav.main.sport, nav.main.slug),
               name: item.name,
             };
             return { item, key };
@@ -235,9 +235,11 @@ export async function navigationRoutes(
           .where(notInArray(sport.slug, [...OFF_CATALOG_SPORTS]));
         const sportName = new Map(sportRows.map((s) => [s.slug, s.name as I18n]));
         const navName = new Map(g.navigationSports.map((s) => [s.slug, s.name as I18n]));
+        // o esporte principal do país primeiro (`main_sport` em config/geo, #1454: NFL nos EUA), depois o menu
+        const main = g.mainSport(params.code);
         const grouped = groupCompetitions(
           items,
-          g.navigationSports.map((s) => s.slug),
+          [main, ...g.navigationSports.map((s) => s.slug).filter((s) => s !== main)],
           locale,
         );
         const body: CountryCompetitions = {

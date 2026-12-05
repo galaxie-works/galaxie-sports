@@ -9,6 +9,7 @@ export {
   type InternationalScope,
 } from './schema.js';
 export {
+  DEFAULT_MAIN_SPORT,
   defaultGeoDir,
   GeoConfig,
   GeoConfigError,

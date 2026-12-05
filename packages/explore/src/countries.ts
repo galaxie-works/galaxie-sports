@@ -14,7 +14,7 @@ import { MAIN_SPORT, pickMainCompetition, type CatalogItem } from './choices.js'
 export const CATALOG_MAX_TIER = 2;
 
 /** O que a escolha dos países lê da configuração geográfica. */
-export type NavigationGeo = Pick<GeoConfig, 'country' | 'isRegional' | 'featuredOrder'>;
+export type NavigationGeo = Pick<GeoConfig, 'country' | 'isRegional' | 'featuredOrder' | 'mainSport'>;
 
 /** Competição do catálogo com o mínimo para escolher a liga principal. */
 export type LeagueCandidate = Pick<
@@ -23,8 +23,9 @@ export type LeagueCandidate = Pick<
 >;
 
 /**
- * Liga principal de cada país com liga nacional do esporte principal no catálogo ativo (país → liga). Só países
- * membros de uma confederação (`WORLD` e as regiões dos outros esportes ficam de fora).
+ * Liga principal de cada país com liga nacional no catálogo ativo (país → liga): do esporte principal do país
+ * (`main_sport` em config/geo, #1454; NFL nos EUA, por exemplo) e, sem liga desse esporte no catálogo, do futebol.
+ * Só países membros de uma confederação (`WORLD` e as regiões dos outros esportes ficam de fora).
  */
 export function mainLeagues<T extends LeagueCandidate>(
   catalog: readonly T[],
@@ -32,8 +33,7 @@ export function mainLeagues<T extends LeagueCandidate>(
 ): Map<string, T> {
   const byCountry = new Map<string, T[]>();
   for (const c of catalog) {
-    if (c.sport !== MAIN_SPORT || c.type !== 'league' || c.tier > CATALOG_MAX_TIER || !c.countryCode)
-      continue;
+    if (c.type !== 'league' || c.tier > CATALOG_MAX_TIER || !c.countryCode) continue;
     if (geo.isRegional(c.sport, c.slug) || !geo.country(c.countryCode)) continue;
     const list = byCountry.get(c.countryCode);
     if (list) list.push(c);
@@ -41,7 +41,9 @@ export function mainLeagues<T extends LeagueCandidate>(
   }
   const out = new Map<string, T>();
   for (const [code, items] of byCountry) {
-    const main = pickMainCompetition(items, (s, slug) => geo.featuredOrder(s, slug));
+    const own = items.filter((c) => c.sport === geo.mainSport(code));
+    const pool = own.length ? own : items.filter((c) => c.sport === MAIN_SPORT);
+    const main = pickMainCompetition(pool, (s, slug) => geo.featuredOrder(s, slug));
     if (main) out.set(code, main);
   }
   return out;
@@ -51,7 +53,7 @@ export function mainLeagues<T extends LeagueCandidate>(
 export interface NavigationCountry {
   code: string;
   confederation: string;
-  main: { id: string; slug: string; tier: number };
+  main: { id: string; sport: string; slug: string; tier: number };
 }
 
 /** Chave de ordem de um país da navegação. */
@@ -92,7 +94,7 @@ export function compareCountries(
 }
 
 /**
- * Os países da navegação lidos do banco numa consulta leve: só as ligas do esporte principal no catálogo ativo
+ * Os países da navegação lidos do banco numa consulta leve: só as ligas nacionais do catálogo ativo
  * (algumas dezenas de linhas de `core.competition`, sem tocar em `core.event`). Sem a contagem de jogos recentes, o
  * desempate da liga principal fora de `featured` é o slug; a home usa a do resumo pré-calculado, que tem a contagem.
  * Na ordem de `compareCountries` sem os jogos e com o código no lugar do nome (quem responde reordena pelo nome).
@@ -110,7 +112,6 @@ export async function loadNavigationCountries(db: Database, geo: GeoConfig): Pro
     .from(competition)
     .where(
       and(
-        eq(competition.sport, MAIN_SPORT),
         eq(competition.type, 'league'),
         lte(competition.tier, CATALOG_MAX_TIER),
         isNotNull(competition.countryCode),
@@ -126,12 +127,12 @@ export async function loadNavigationCountries(db: Database, geo: GeoConfig): Pro
     .map(([code, main]) => ({
       code,
       confederation: geo.country(code)!.confederation,
-      main: { id: main.id, slug: main.slug, tier: main.tier },
+      main: { id: main.id, sport: main.sport, slug: main.slug, tier: main.tier },
     }))
     .sort((a, b) =>
       order(
-        { ...a, tier: a.main.tier, featured: geo.featuredOrder(MAIN_SPORT, a.main.slug), name: a.code },
-        { ...b, tier: b.main.tier, featured: geo.featuredOrder(MAIN_SPORT, b.main.slug), name: b.code },
+        { ...a, tier: a.main.tier, featured: geo.featuredOrder(a.main.sport, a.main.slug), name: a.code },
+        { ...b, tier: b.main.tier, featured: geo.featuredOrder(b.main.sport, b.main.slug), name: b.code },
       ),
     );
 }

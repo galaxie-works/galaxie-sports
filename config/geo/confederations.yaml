@@ -104,7 +104,7 @@ confederations:
       - { code: BM, ioc: BER, name: { en: Bermuda, pt-BR: Bermudas, es: Bermudas } }
       - { code: BQ, name: { en: Bonaire, pt-BR: Bonaire, es: Bonaire } }
       - { code: VG, ioc: IVB, name: { en: British Virgin Islands, pt-BR: Ilhas Virgens Britânicas, es: Islas Vírgenes Británicas } }
-      - { code: CA, ioc: CAN, name: { en: Canada, pt-BR: Canadá, es: Canadá } }
+      - { code: CA, ioc: CAN, name: { en: Canada, pt-BR: Canadá, es: Canadá }, main_sport: hockey }
       - { code: KY, ioc: CAY, name: { en: Cayman Islands, pt-BR: Ilhas Cayman, es: Islas Caimán } }
       - { code: CR, ioc: CRC, name: { en: Costa Rica, pt-BR: Costa Rica, es: Costa Rica } }
       - { code: CU, ioc: CUB, name: { en: Cuba, pt-BR: Cuba, es: Cuba } }
@@ -134,7 +134,7 @@ confederations:
       - { code: SR, ioc: SUR, name: { en: Suriname, pt-BR: Suriname, es: Surinam } }
       - { code: TT, ioc: TTO, name: { en: Trinidad and Tobago, pt-BR: Trinidad e Tobago, es: Trinidad y Tobago } }
       - { code: TC, name: { en: Turks and Caicos Islands, pt-BR: Ilhas Turcas e Caicos, es: Islas Turcas y Caicos } }
-      - { code: US, ioc: USA, name: { en: USA, pt-BR: Estados Unidos, es: Estados Unidos } }
+      - { code: US, ioc: USA, name: { en: USA, pt-BR: Estados Unidos, es: Estados Unidos }, main_sport: american-football }
       - { code: VI, ioc: ISV, name: { en: US Virgin Islands, pt-BR: Ilhas Virgens Americanas, es: Islas Vírgenes de los Estados Unidos } }
   - code: UEFA
     name: { en: UEFA (Europe), pt-BR: UEFA (Europa), es: UEFA (Europa) }

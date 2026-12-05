@@ -19,7 +19,6 @@ import {
   EXPLORE_MAX_AGE_MS,
   EXPLORE_STALE_MAX_AGE_MS,
   loadExploreSnapshot,
-  MAIN_SPORT,
   selectForScope,
   selectWindowEvents as selectWindowRows,
   snapshotCountryCodes,
@@ -340,7 +339,7 @@ export async function loadExploreSummary(
       code: c.code,
       confederation: c.confederation.code,
       tier: main?.tier ?? Number.MAX_SAFE_INTEGER,
-      featured: main ? geo.featuredOrder(MAIN_SPORT, main.slug) : null,
+      featured: main ? geo.featuredOrder(main.sport, main.slug) : null,
       upcoming: c.upcoming,
       name: c.name,
     };
