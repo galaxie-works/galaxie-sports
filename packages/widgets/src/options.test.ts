@@ -67,6 +67,12 @@ describe('opções de conteúdo dos widgets', () => {
       expect(parseWidgetOptions('live_chat', { joinUrl: bad })).toBeUndefined();
     expect(parseOptionUrl(`https://x.y/${'a'.repeat(500)}`)).toBeUndefined();
     expect(parseOptionUrl('http://x.y/{event}')).toBe('http://x.y/{event}');
+    // o link vira QR na TV: com o {event} trocado pelo id do jogo, tem de caber no QR
+    expect(parseOptionUrl(`https://x.y/${'a'.repeat(300)}`)).toBeUndefined();
+    expect(parseOptionUrl(`https://x.y/${'a'.repeat(150)}/{event}`)).toBe(
+      `https://x.y/${'a'.repeat(150)}/{event}`,
+    );
+    expect(parseOptionUrl(`https://x.y/${'a'.repeat(190)}/{event}`)).toBeUndefined();
     // desligado é o padrão: não fica salvo
     expect(parseWidgetOptions('live_chat', { tv: false })).toBeUndefined();
   });

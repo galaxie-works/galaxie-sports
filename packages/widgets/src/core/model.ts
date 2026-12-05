@@ -7276,6 +7276,11 @@ class QrGrid {
   }
 }
 
+/** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
+export function qrFits(text: string): boolean {
+  return qrEncodeData(new TextEncoder().encode(text)) !== null;
+}
+
 /** Texto → matriz do QR code (nível M), ou null quando não cabe até a versão 10. */
 export function qrMatrix(text: string): QrMatrix | null {
   const encoded = qrEncodeData(new TextEncoder().encode(text));

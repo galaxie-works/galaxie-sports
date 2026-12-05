@@ -3,7 +3,13 @@
 // desta lista, o banco guarda `config.options` e o embed e o registry passam as props ao componente.
 // Valor ausente = o padrão do componente (o widget fica como era antes da opção existir).
 
-import { TEAM_SPORTS, type SportScoreUnit, type WidgetKind, type WidgetLocale } from './core/model.js';
+import {
+  TEAM_SPORTS,
+  qrFits,
+  type SportScoreUnit,
+  type WidgetKind,
+  type WidgetLocale,
+} from './core/model.js';
 
 type Label = Record<WidgetLocale, string>;
 
@@ -1472,14 +1478,22 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 const GAMES_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const URL_MAX = 500;
 
-/** Endereço digitado numa opção `url`: http(s), sem espaço, até 500 caracteres (o `{event}` fica como está). */
+/** Id de jogo do tamanho de um UUID: o `{event}` trocado por ele precisa caber no QR. */
+const EVENT_ID_SAMPLE = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Endereço digitado numa opção `url`: http(s), sem espaço, até 500 caracteres (o `{event}` fica como está). O link
+ * vira QR code na TV, então, com o `{event}` trocado por um id de jogo, ele precisa caber no QR (cerca de 200
+ * caracteres); senão a TV não mostraria o QR.
+ */
 export function parseOptionUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const v = raw.trim();
   if (!v || v.length > URL_MAX || /\s/.test(v)) return undefined;
   try {
     const u = new URL(v.replaceAll('{event}', 'event'));
-    return u.protocol === 'https:' || u.protocol === 'http:' ? v : undefined;
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined;
+    return qrFits(v.replaceAll('{event}', EVENT_ID_SAMPLE)) ? v : undefined;
   } catch {
     return undefined;
   }
