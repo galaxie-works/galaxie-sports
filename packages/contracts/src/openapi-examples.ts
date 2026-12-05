@@ -1623,6 +1623,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
           },
           currency: 'BRL',
           sponsor_id: null,
+          competition_id: null,
           prizes: [
             {
               id: '01a17630-0000-7000-8000-000000000001',

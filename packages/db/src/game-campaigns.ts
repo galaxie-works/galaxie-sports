@@ -7,7 +7,8 @@
  * - **Fechamento do Ranking:** passado o período (no fuso do país) e a folga da correção, congela o Ranking em
  *   `ranking_snapshot` e percorre as posições premiadas. Uma Conta leva no máximo um Prêmio por Campanha; Titular
  *   menor passa o Prêmio ao próximo colocado com Titular adulto; Titular sem informação fica "pendente com o
- *   cliente". Perfil congelado pelo antifraude (#934) não leva Prêmio.
+ *   cliente". Perfil congelado pelo antifraude (#934) não leva Prêmio. A Campanha com liga (#1962) congela outro
+ *   Ranking: só os Palpites dos jogos daquela liga no período.
  * - **Gatilhos:** Prêmio preso a Nível ou a Degrau de Conquista sai uma vez por Conta em cada Prêmio, ao Titular,
  *   na mesma transação do crédito ou do Degrau, por ordem de chegada até acabar a quantidade. Titular menor ou sem
  *   informação fica pendente com o cliente (P12).
@@ -67,6 +68,7 @@ export type CampaignError =
   | 'campaign_closed'
   | 'period_ended'
   | 'invalid_sponsor'
+  | 'invalid_competition'
   | 'checklist_pending';
 
 export type CampaignResult<T = object> = ({ ok: true } & T) | { ok: false; error: CampaignError };
@@ -162,6 +164,7 @@ function periodKeys(at: Date, timeZone: string): { month: string; year: string }
   return { month: `${year}-${month}`, year };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERIOD_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const PERIOD_YEAR = /^\d{4}$/;
 
@@ -193,6 +196,10 @@ export async function createCampaign(
     description?: GameI18n;
     currency: string;
     sponsorId?: string | null;
+    /** Liga da Campanha de Ranking (#1962): o Ranking dela conta só os Palpites dos jogos dessa liga. */
+    competitionId?: string | null;
+    /** Esportes com Palpite (`PREDICTION_SPORTS` do @galaxie/game-rules): a liga tem de ser de um deles. */
+    predictionSports?: readonly string[];
     actor: string;
   },
   now = new Date(),
@@ -221,6 +228,17 @@ export async function createCampaign(
        where tenant_id = ${input.tenantId} and id = ${input.sponsorId} and archived_at is null`);
     if (ok.length === 0) return { ok: false, error: 'invalid_sponsor' };
   }
+  const competitionId = input.competitionId ?? null;
+  if (competitionId) {
+    // só a Campanha de Ranking tem liga, e a liga é de um esporte com Palpite (senão o Ranking dela fica vazio)
+    if (input.basis === 'achievements' || !UUID_RE.test(competitionId))
+      return { ok: false, error: 'invalid_competition' };
+    const sports = input.predictionSports ?? [];
+    const ok = await db.execute<{ x: number }>(sql`
+      select 1 as x from core.competition
+       where id = ${competitionId}::uuid and sport = any(${`{${sports.join(',')}}`}::text[])`);
+    if (ok.length === 0) return { ok: false, error: 'invalid_competition' };
+  }
   const [program] = await db
     .select({ tenantId: gameProgram.tenantId, timeZone: gameProgram.timeZone })
     .from(gameProgram)
@@ -244,6 +262,7 @@ export async function createCampaign(
       description: input.description ?? {},
       currency: input.currency,
       sponsorId: input.sponsorId ?? null,
+      competitionId,
       createdBy: input.actor,
     })
     .returning({ id: gameCampaign.id });
@@ -681,6 +700,44 @@ export async function closeDueCampaigns(db: Database, now = new Date()): Promise
   return out;
 }
 
+/**
+ * Ranking da Campanha com liga (#1962): soma só os Palpites fechados dos jogos dessa liga cujo início cai no período
+ * (no fuso do programa, o mesmo corte do `periodKeys`). Pontos de jogo assistido, Conquista e outras ligas ficam de
+ * fora. Desempate igual ao do Ranking geral: Pontos, acertos cheios, quem chegou primeiro ao total (o último Palpite
+ * pontuado) e o Perfil.
+ */
+async function snapshotCompetitionRanking(
+  tx: Tx,
+  c: typeof gameCampaign.$inferSelect,
+  limit: number,
+): Promise<void> {
+  const fmt = c.basis === 'ranking_month' ? 'YYYY-MM' : 'YYYY';
+  await tx.execute(sql`
+    insert into game.ranking_snapshot
+           (tenant_id, campaign_id, position, profile_id, account_id, points, full_hits, reached_at)
+    select t.tenant_id, ${c.id}::uuid,
+           row_number() over (order by t.points desc, t.full_hits desc, t.reached_at, t.profile_id),
+           t.profile_id, t.account_id, t.points, t.full_hits, t.reached_at
+      from (
+        select p.tenant_id, p.profile_id, f.account_id,
+               sum(p.final_points)::int as points,
+               count(*) filter (where p.full_hit)::int as full_hits,
+               max(p.scored_at) as reached_at
+          from game.prediction p
+          join game.program g on g.tenant_id = p.tenant_id and g.program_country = p.program_country
+          join core.event e on e.id = p.event_id
+          join fan.profile f on f.tenant_id = p.tenant_id and f.id = p.profile_id
+         where p.tenant_id = ${c.tenantId} and p.program_country = ${c.programCountry}
+           and p.state = 'final' and p.final_points > 0
+           and e.competition_id = ${c.competitionId}::uuid
+           and to_char(e.starts_at at time zone g.time_zone, ${fmt}) = ${c.period}
+           and f.deleted_at is null
+         group by p.tenant_id, p.profile_id, f.account_id
+      ) t
+     order by t.points desc, t.full_hits desc, t.reached_at, t.profile_id
+     limit ${limit}`);
+}
+
 async function closeCampaign(
   db: Database,
   tenantId: string,
@@ -709,7 +766,9 @@ async function closeCampaign(
         .orderBy(asc(gamePrize.rankFrom));
       const maxRank = Math.max(0, ...prizes.map((p) => p.rankTo ?? 0));
       const limit = Math.min(SNAPSHOT_MAX, Math.max(SNAPSHOT_MIN, maxRank * 5));
-      await tx.execute(sql`
+      if (c.competitionId) await snapshotCompetitionRanking(tx, c, limit);
+      else
+        await tx.execute(sql`
         insert into game.ranking_snapshot
                (tenant_id, campaign_id, position, profile_id, account_id, points, full_hits, reached_at)
         select pp.tenant_id, ${campaignId}::uuid,
@@ -899,6 +958,8 @@ export interface PublicCampaign {
   description: GameI18n;
   currency: string;
   sponsorId: string | null;
+  /** Liga da Campanha de Ranking (#1962): o Ranking conta só os Palpites dos jogos dela. Nula = programa inteiro. */
+  competitionId: string | null;
   prizes: {
     id: string;
     kind: GamePrizeKind;
@@ -957,6 +1018,7 @@ export async function listPublicCampaigns(
     description: c.description,
     currency: c.currency,
     sponsorId: c.sponsorId,
+    competitionId: c.competitionId,
     prizes: prizes
       .filter((p) => p.campaignId === c.id)
       .map((p) => ({
@@ -1240,6 +1302,7 @@ function campaignView(
     description: c.description,
     currency: c.currency,
     sponsorId: c.sponsorId,
+    competitionId: c.competitionId,
     legalClassification: c.legalClassification,
     organizerAccepted: c.organizerAccepted,
     publishedAt: c.publishedAt,

@@ -1,8 +1,8 @@
 /**
  * Modelos de Campanha (#972): pontos de partida prontos para o cliente dos EUA (NFL, NBA, MLB e MLS) e o do ano. O
  * modelo só preenche o rascunho (tipo, período e nome nos 3 idiomas); Prêmios, passo jurídico e regulamento seguem o
- * caminho de sempre. O Ranking da Campanha é o do programa (todos os Palpites do cliente no país), não só da liga:
- * o nome cita a liga porque é ela que está em temporada naquele mês.
+ * caminho de sempre. O modelo de liga também sugere a liga da Campanha (#1962): com ela, o Ranking conta só os
+ * Palpites dos jogos dessa liga; o cliente pode tirar a liga e voltar ao Ranking do programa inteiro.
  */
 
 type I18n = { pt: string; es: string; en: string };

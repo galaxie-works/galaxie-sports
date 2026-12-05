@@ -16,7 +16,12 @@ import {
   type TenantCampaignView,
 } from '@galaxie/db/game';
 import { resolvePolicy, type CountryPolicy, type PolicyHardening } from '@galaxie/engage';
-import { buildRegulation, countryTimeZone, type RegulationLocale } from '@galaxie/game-rules';
+import {
+  buildRegulation,
+  countryTimeZone,
+  PREDICTION_SPORTS,
+  type RegulationLocale,
+} from '@galaxie/game-rules';
 
 import { pool } from '@/lib/auth/db';
 import { gameDb } from '@/lib/client/gamification';
@@ -74,6 +79,8 @@ export function regulationTexts(input: {
   campaign: TenantCampaignView;
   organizer: string;
   sponsor: string | null;
+  /** Nomes da liga da Campanha (#1962) por idioma; vazio = Ranking do programa inteiro. */
+  league?: Partial<Record<RegulationLocale, string>> | null;
   /** Regiões excluídas pela ficha do país, que entram no regulamento (#1730). */
   excludedRegions: readonly string[];
   achievementNames: Record<string, Partial<Record<RegulationLocale, string>>>;
@@ -93,6 +100,7 @@ export function regulationTexts(input: {
         endsAt: c.endsAt,
         currency: c.currency,
         sponsor: input.sponsor,
+        league: c.competitionId ? pick(input.league ?? {}) || null : null,
         legalClassification: c.legalClassification,
         excludedRegions: input.excludedRegions,
         timeZone: countryTimeZone(c.programCountry),
@@ -115,6 +123,50 @@ export function regulationTexts(input: {
     );
   }
   return out;
+}
+
+export interface CampaignLeague {
+  id: string;
+  sport: string;
+  /** Nome nos três idiomas (com o código do país quando o nome se repete), para o painel e o regulamento. */
+  names: Record<RegulationLocale, string>;
+}
+
+/**
+ * Ligas que a Campanha pode escolher (#1962): de esporte com Palpite, com jogo nos últimos 7 dias ou nos próximos
+ * 180, mais as que alguma Campanha do cliente já usa (a lista não perde o que está gravado).
+ */
+export async function campaignLeagues(tenantId: string): Promise<CampaignLeague[]> {
+  const { rows } = await pool.query<{
+    id: string;
+    sport: string;
+    name: string;
+    labels: Record<string, string> | null;
+    country_code: string | null;
+  }>(
+    `select c.id, c.sport, c.name, c.labels, c.country_code from core.competition c
+      where c.sport = any($2::text[])
+        and (c.id in (select e.competition_id from core.event e
+                       where e.starts_at between now() - interval '7 days' and now() + interval '180 days')
+             or c.id in (select competition_id from game.campaign
+                          where tenant_id = $1 and competition_id is not null))
+      order by c.tier, c.prestige desc, c.name
+      limit 300`,
+    [tenantId, PREDICTION_SPORTS],
+  );
+  // rótulo traduzido no idioma (`pt`, `pt-BR`...), senão o nome do cadastro
+  const label = (r: (typeof rows)[number], l: RegulationLocale) =>
+    (Object.entries(r.labels ?? {}).find(([k]) => k.split('-')[0] === l)?.[1] ?? '').trim() || r.name;
+  const names = (l: RegulationLocale) => {
+    const count = new Map<string, number>();
+    for (const r of rows) count.set(label(r, l), (count.get(label(r, l)) ?? 0) + 1);
+    return (r: (typeof rows)[number]) =>
+      (count.get(label(r, l)) ?? 0) > 1 && r.country_code
+        ? `${label(r, l)} (${r.country_code})`
+        : label(r, l);
+  };
+  const [pt, es, en] = [names('pt'), names('es'), names('en')];
+  return rows.map((r) => ({ id: r.id, sport: r.sport, names: { pt: pt(r), es: es(r), en: en(r) } }));
 }
 
 export async function sponsorsOf(tenantId: string): Promise<{ id: string; name: string }[]> {
@@ -143,6 +195,8 @@ export interface CampaignsOverview {
   policy: CampaignPolicyView | null;
   campaigns: CampaignRow[];
   sponsors: { id: string; name: string }[];
+  /** Ligas para a Campanha de Ranking com liga (#1962). */
+  leagues: CampaignLeague[];
   /** Conquistas ligadas no programa, para o gatilho de Degrau. */
   achievements: { id: string; name: Partial<Record<RegulationLocale, string>>; steps: number }[];
   /** Campanha aberta no painel, com o regulamento do modelo e os vencedores. */
@@ -187,15 +241,17 @@ export async function campaignsOverview(
       policy: null,
       campaigns: [],
       sponsors: [],
+      leagues: [],
       achievements: [],
       open: null,
     };
   const key = { tenantId: tenant.id, programCountry: selected };
-  const [policy, campaigns, sponsors, catalog] = await Promise.all([
+  const [policy, campaigns, sponsors, catalog, leagues] = await Promise.all([
     campaignPolicy(tenant.id, selected),
     listTenantCampaigns(db, key),
     sponsorsOf(tenant.id),
     listGameCatalog(db, key),
+    campaignLeagues(tenant.id),
   ]);
   const achievements = catalog
     .filter((a) => a.enabled && a.available)
@@ -222,6 +278,7 @@ export async function campaignsOverview(
       campaign: current,
       organizer,
       sponsor: sponsors.find((s) => s.id === current.sponsorId)?.name ?? null,
+      league: leagues.find((l) => l.id === current.competitionId)?.names ?? null,
       excludedRegions: policy.excludedRegions,
       achievementNames: Object.fromEntries(achievements.map((a) => [a.id, a.name])),
     });
@@ -242,5 +299,5 @@ export async function campaignsOverview(
       })),
     };
   }
-  return { programs, organizer, selected, policy, campaigns: rows, sponsors, achievements, open };
+  return { programs, organizer, selected, policy, campaigns: rows, sponsors, leagues, achievements, open };
 }

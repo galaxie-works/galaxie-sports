@@ -31,6 +31,17 @@ describe('regulamento gerado (#945)', () => {
     expect(buildRegulation(base, 'en')).toContain('There is never a drawing');
   });
 
+  it('Campanha com liga (#1962): só os Palpites da liga contam, nos três idiomas', () => {
+    const pt = buildRegulation({ ...base, league: 'NFL' }, 'pt');
+    expect(pt).toContain('Palpites nos jogos da liga NFL');
+    expect(pt).toContain('de Conquistas e de participação nos jogos não contam');
+    expect(pt).not.toContain('da participação real nos jogos');
+    expect(buildRegulation({ ...base, league: 'NFL' }, 'es')).toContain('partidos de la liga NFL');
+    expect(buildRegulation({ ...base, league: 'NFL' }, 'en')).toContain('Predictions on NFL games');
+    // sem liga, o texto do Ranking geral
+    expect(buildRegulation(base, 'pt')).toContain('da participação real nos jogos');
+  });
+
   it('Campanha de Conquistas: janela e gatilhos por ordem de chegada', () => {
     const txt = buildRegulation(
       {
