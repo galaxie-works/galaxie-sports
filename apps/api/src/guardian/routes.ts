@@ -12,11 +12,14 @@
  * da página vem do `.env` (o compose monta a partir do `DEMO_DOMAIN`), nunca do código (#626).
  */
 import type { FastifyInstance } from 'fastify';
+import { guardianSummary } from './summary.js';
+import type { FanAgeGate } from '../engage/age-gate.js';
 import {
   FanProfileParams,
   GuardianConsentDecideBody,
   GuardianConsentRequestBody,
   GuardianConsentRevokeBody,
+  GuardianConsentSettingsBody,
   GuardianConsentVerifyBody,
   GuardianConsentViewBody,
   type GuardianConsentDecision,
@@ -25,6 +28,7 @@ import {
   type GuardianConsentLatest,
   type GuardianConsentRequestResponse,
   type GuardianConsentRevoked,
+  type GuardianConsentSettings,
   type GuardianConsentView,
 } from '@galaxie/contracts';
 import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from '@galaxie/engage';
@@ -59,6 +63,7 @@ import {
   guardianVerificationTarget,
   latestGuardianRequest,
   activeConsentByToken,
+  changeGuardianSettings,
   openGuardianRequest,
   revokeGuardianConsent,
   viewGuardianRequest,
@@ -96,13 +101,15 @@ export interface GuardianDeps {
   limiter: RateLimiter;
   /** Esquece o cache do portão de idade do Perfil (a autorização vale na hora). */
   invalidate?: ((tenantId: string, profileId: string) => void) | undefined;
+  /** Minutos de uso do dia, para o painel (#1111): o mesmo cálculo do portão. */
+  dailyLimit?: FanAgeGate['dailyLimit'] | undefined;
   /** Provedor da estimativa de idade (o mesmo do módulo `age_verification`, #1109). */
   ageVerification?: AgeVerificationConfig | undefined;
   now?: (() => Date) | undefined;
 }
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
-const item = (r: GuardianRequestState) => ({
+const item = <S extends GuardianRequestState['status']>(r: GuardianRequestState & { status: S }) => ({
   request_id: r.requestId,
   status: r.status,
   expires_at: r.expiresAt.toISOString(),
@@ -188,8 +195,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const locale = guardianLocale(opened.locale);
       const mail = guardianEmail({
         locale,
+        // o país do Perfil, como a ficha e o idioma do pedido
+        country: opened.country,
         client: opened.client,
-        url: `${pageUrl}#${opened.token}`,
+        // francês: a página abre em fr-CA já no carregamento, mesmo com o link vencido (#1113)
+        url: `${pageUrl}${locale === 'fr-CA' ? '?lang=fr' : ''}#${opened.token}`,
         days: Math.round(GUARDIAN_LINK_TTL_MS / 86_400_000),
       });
       try {
@@ -284,6 +294,11 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
             granted_at: c.grantedAt.toISOString(),
             revoked: c.revokedAt && c.revokedBy ? { at: c.revokedAt.toISOString(), by: c.revokedBy } : null,
             active: c.active,
+            settings: c.settings.map((x) => ({
+              changed_at: x.changedAt.toISOString(),
+              features: x.features as GuardianConsentProof['data']['consents'][number]['features'],
+              daily_minutes: x.dailyMinutes,
+            })),
           })),
           denials: proof.denials.map((d) => ({
             request_id: d.requestId,
@@ -296,6 +311,25 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       return res;
     },
   );
+
+  /** Resumo do painel (#1111), no formato do contrato. */
+  const grantedSummary = async (database: Database, tenantId: string, profileId: string, country: string) => {
+    const [s, daily] = await Promise.all([
+      guardianSummary(database, tenantId, profileId, now()),
+      deps.dailyLimit ? deps.dailyLimit({ tenantId, profileId, country }) : null,
+    ]);
+    return {
+      summary: {
+        points: s.points,
+        achievements: s.achievements,
+        predictions_7d: s.predictions7d,
+        reports_received_30d: s.reportsReceived30d,
+        reports_made_30d: s.reportsMade30d,
+        active_sanctions: s.activeSanctions,
+        used_minutes_today: daily?.used ?? null,
+      },
+    };
+  };
 
   const limitIp = async (ip: string) => {
     const r = await deps.limiter.hit(`guardian:${ip}`, PAGE_PER_MINUTE, 60_000);
@@ -355,7 +389,18 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
           status: out.page.granted ? 'granted' : 'pending',
           estimation: attempts ? { last: attempts.last, attempts_left: left } : null,
           granted: out.page.granted
-            ? { at: out.page.granted.at.toISOString(), features: out.page.granted.features }
+            ? {
+                ...(await grantedSummary(
+                  database,
+                  out.page.tenantId,
+                  out.page.granted.profileId,
+                  out.page.country,
+                )),
+                at: out.page.granted.at.toISOString(),
+                features: out.page.granted.features,
+                authorized_features: out.page.granted.authorized,
+                daily_minutes: out.page.granted.dailyMinutes,
+              }
             : null,
         },
       };
@@ -420,6 +465,35 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },
     };
     return reply.code(201).send(res);
+  });
+
+  app.post('/v1/guardian-consent/settings', { config: { public: true } }, async (request, reply) => {
+    await limitIp(request.ip);
+    const body = parseInput(GuardianConsentSettingsBody, request.body);
+    const database = db();
+    const active = await activeConsentByToken(database, body.token);
+    if (!active) throw problems.notFound('Link');
+    const changed = await changeGuardianSettings(database, active, {
+      features: body.features,
+      dailyMinutes: body.dailyMinutes,
+      now: now(),
+    });
+    if (changed === 'closed') throw problems.notFound('Link');
+    if (changed === 'beyond')
+      throw problems.invalidParams([
+        {
+          path: 'features',
+          message: 'only features authorized in the accepted text; a new one needs a new consent',
+        },
+      ]);
+    if (changed === 'changed') deps.invalidate?.(active.tenantId, active.profileId);
+    const after = await activeConsentByToken(database, body.token);
+    request.log.info({ profile: active.profileId }, 'autorização do responsável: fan.guardian.changed');
+    reply.header('cache-control', 'no-store');
+    const res: GuardianConsentSettings = {
+      data: { features: after?.features ?? [], daily_minutes: after?.dailyMinutes ?? null },
+    };
+    return res;
   });
 
   app.post('/v1/guardian-consent/revoke', { config: { public: true } }, async (request, reply) => {

@@ -7,6 +7,7 @@ import {
   GuardianConsentProof,
   GuardianConsentRequestResponse,
   GuardianConsentRevoked,
+  GuardianConsentSettings,
   GuardianConsentVerifyStart,
   GuardianConsentView,
 } from './fans.js';
@@ -927,6 +928,7 @@ const fanMe = {
     minor_protections: [],
     capabilities: ['read' as const, 'predict' as const, 'write' as const],
     holder_adult: 'yes' as const,
+    daily_limit: null,
   },
 };
 const channelListBase = {
@@ -1188,7 +1190,7 @@ const guardianRequest = {
   created_at: '2026-12-01T13:00:00.000Z',
 };
 const guardianRevoked = { data: { revoked: true as const, revoked_at: '2026-12-03T09:12:00.000Z' } };
-const GUARDIAN_TEXT = '2026-12-rascunho-1';
+const GUARDIAN_TEXT = '2026-12-rascunho-4';
 const ageCheck = {
   verification_id: '01a17910-0000-7000-8000-000000000001',
   status: 'pending' as const,
@@ -1334,6 +1336,13 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
           granted_at: '2026-12-01T20:41:00.000Z',
           revoked: null,
           active: true,
+          settings: [
+            {
+              changed_at: '2026-12-01T20:41:00.000Z',
+              features: ['read', 'predict', 'earnPoints'],
+              daily_minutes: 120,
+            },
+          ],
         },
       ],
       denials: [],
@@ -1355,6 +1364,9 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       granted: null,
       estimation: null,
     },
+  }),
+  'POST /v1/guardian-consent/settings': ex(GuardianConsentSettings, {
+    data: { features: ['read', 'predict'], daily_minutes: 60 },
   }),
   'POST /v1/guardian-consent/decide': ex(GuardianConsentDecision, { data: { decision: 'granted' } }),
   'POST /v1/guardian-consent/verify': ex(GuardianConsentVerifyStart, {

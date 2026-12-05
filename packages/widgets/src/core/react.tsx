@@ -20,6 +20,7 @@ import {
   type GsCardRarity,
   FAN_TOKEN_CHANGED_EVENT,
   FAN_TOKEN_RENEW_BEFORE_MS,
+  FAN_TOKEN_TIMEOUT_MS,
   fanTokenSubject,
   LIVE_STATUSES,
   PROBLEM_STATUSES,
@@ -30,6 +31,7 @@ import {
   PUBLISHABLE_KEY_HEADER,
   WIDGET_CSS,
   apiLocale,
+  intlLocale,
   createFormatters,
   liveClockText,
   eventIcs,
@@ -87,6 +89,12 @@ export interface GalaxieWidgetProviderProps {
   getFanToken?: (() => FanTokenResult | Promise<FanTokenResult>) | undefined;
   /** Clique em "Entrar" num recurso do torcedor: o site abre o login dele. Sem isso, o botão não aparece. */
   onFanSignIn?: (() => void) | undefined;
+  /**
+   * Adolescente sem a autorização do responsável (`needs_guardian`): o widget oferece o pedido pelo fluxo da Galaxie
+   * (#1108), com o e-mail do responsável e o aviso ao adolescente. Desligado, mostra só o aviso padrão: ligue quando o
+   * site não tiver o próprio fluxo de autorização.
+   */
+  guardianRequest?: boolean | undefined;
   children?: ReactNode;
 }
 
@@ -121,6 +129,7 @@ export interface GalaxieWidgetContextValue {
   fetchImpl: typeof fetch | undefined;
   texts: WidgetTexts;
   fan: GalaxieFanSession;
+  guardianRequest: boolean;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -144,6 +153,7 @@ export function GalaxieWidgetProvider({
   fanToken,
   getFanToken,
   onFanSignIn,
+  guardianRequest = false,
   children,
 }: GalaxieWidgetProviderProps) {
   const fan = useFanSessionState({
@@ -165,8 +175,9 @@ export function GalaxieWidgetProvider({
       fetchImpl,
       texts: textsFor(locale),
       fan,
+      guardianRequest,
     }),
-    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan],
+    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
@@ -221,10 +232,18 @@ function useFanSessionState({
   const obtain = useCallback(async (): Promise<string | null> => {
     let t: FanTokenResult = fanToken;
     if (getRef.current) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new FanTokenTimeout()), FAN_TOKEN_TIMEOUT_MS);
+      });
       try {
-        t = await getRef.current();
-      } catch {
+        t = await Promise.race([Promise.resolve(getRef.current()), timeout]);
+      } catch (e) {
+        // o site não respondeu: não é "sem login", é a sessão que não deu para conferir
+        if (e instanceof FanTokenTimeout) throw e;
         t = null;
+      } finally {
+        clearTimeout(timer);
       }
     }
     return isFanToken(t) ? t.trim() : null;
@@ -267,7 +286,16 @@ function useFanSessionState({
     const generation = generationRef.current;
     const stale = () => cancelled || generation !== generationRef.current;
     const check = async () => {
-      let token = await renew();
+      let token: string | null;
+      try {
+        token = await renew();
+      } catch {
+        // o site não respondeu a tempo: avisa e tenta de novo depois (a promessa antiga fica de lado)
+        if (stale()) return;
+        setState((s) => (s.me ? s : { status: 'unavailable', me: null }));
+        timer = setTimeout(() => void check(), FAN_TOKEN_TIMEOUT_MS);
+        return;
+      }
       if (stale()) return;
       tokenRef.current = token;
       if (!token) {
@@ -344,12 +372,22 @@ function useFanSessionState({
       // um refresh() no meio (login ou logout) vale mais que o que esta chamada descobrir
       const generation = generationRef.current;
       const current = () => generation === generationRef.current;
-      const token = tokenRef.current ?? (await renew());
+      let token: string | null;
+      try {
+        token = tokenRef.current ?? (await renew());
+      } catch {
+        return new Response(null, { status: 503 });
+      }
       if (!token || !current()) return new Response(null, { status: 401 });
       const res = await call(token, path, init);
       if (res.status !== 401 || !getRef.current) return res;
       // recusado: se outra chamada já trocou o token, usa o novo; senão pede outro (um pedido por vez)
-      const fresh = tokenRef.current && tokenRef.current !== token ? tokenRef.current : await renew();
+      let fresh: string | null;
+      try {
+        fresh = tokenRef.current && tokenRef.current !== token ? tokenRef.current : await renew();
+      } catch {
+        return res;
+      }
       if (!current()) return res;
       tokenRef.current = fresh;
       if (!fresh) {
@@ -403,6 +441,9 @@ function useFanSessionState({
     [state, fanFetch, onSignIn, Boolean(onFanSignIn), refresh],
   );
 }
+
+/** O `getFanToken` do site passou de `FAN_TOKEN_TIMEOUT_MS` sem responder. */
+class FanTokenTimeout extends Error {}
 
 /** Sessão do torcedor (dentro de `<GalaxieWidgetProvider>`). */
 export function useFanSession(): GalaxieFanSession {
@@ -485,13 +526,22 @@ export function useFanJson<T>(path: string | null, refreshMs?: number): FanJson<
  * leitura; `under13`, indisponível.
  */
 export function FanGate({ need = 'write', children }: { need?: FanCapability; children?: ReactNode }) {
-  const { texts, fan } = useGalaxieWidget();
+  const { texts, fan, guardianRequest } = useGalaxieWidget();
   const message = fanGateMessage(fan.status, fan.me?.capabilities ?? [], need);
   if (message === null) return <>{children}</>;
   if (message === 'checking') return <div className="gs-state">{texts.loading}</div>;
   // adulto que precisa comprovar a idade: a verificação da Galaxie, quando o cliente tem o módulo (#1109)
   if (fan.status === 'ready' && fan.me?.age_band === '18plus' && fan.me.age_status === 'needs_verification')
     return <AgeCheck fallback={<p>{texts.fan.ageCheck.title}</p>} />;
+  // adolescente sem a autorização: o pedido ao responsável pelo fluxo da Galaxie, quando o site ligou (#1108)
+  const asksGuardian =
+    guardianRequest &&
+    fan.status === 'ready' &&
+    fan.me?.age_band === '13_17' &&
+    fan.me.age_status === 'needs_guardian';
+  // sem `read` por falta da autorização não é "menor de 13" (#1909)
+  const waitsGuardian =
+    fan.status === 'ready' && fan.me?.age_band === '13_17' && fan.me.age_status === 'needs_guardian';
   const text =
     message === 'unavailable'
       ? texts.error
@@ -501,11 +551,18 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
           ? texts.fan.expired
           : message === 'readOnly'
             ? texts.fan.readOnly
-            : texts.fan.restricted;
+            : waitsGuardian
+              ? texts.fan.needsGuardian
+              : texts.fan.restricted;
   const canSignIn = (message === 'signIn' || message === 'expired') && fan.onSignIn;
+  // a chave zera o estado quando troca o Perfil
+  if (asksGuardian) return <GuardianRequest key={fan.me?.profile_id} fallback={<p>{text}</p>} />;
+  // adolescente só leitura onde precisa escrever: com o fluxo da Galaxie ligado, ele mesmo pode cancelar (#1909)
+  const offersRevoke = guardianRequest && message === 'readOnly' && fan.me?.age_band === '13_17';
   return (
     <div className="gs-state" data-gs-fan={message}>
       <p>{text}</p>
+      {offersRevoke && <GuardianRevoke key={fan.me?.profile_id} />}
       {canSignIn && (
         <button type="button" className="gs-button" onClick={fan.onSignIn}>
           {texts.fan.signInAction}
@@ -799,9 +856,18 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
       </ul>
       {methods.includes('face') && (
         <>
-          <label>
+          {/* consentimento destacado (LGPD art. 11, I): em bloco próprio, nunca marcado de início */}
+          <label
+            data-gs-age-check-consent=""
+            style={{
+              display: 'block',
+              border: '1px solid currentColor',
+              borderRadius: 6,
+              padding: '8px 10px',
+            }}
+          >
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
-            {t.consent}
+            {fillText(t.consent, { client: clientName })}
           </label>
           <button
             type="button"
@@ -829,6 +895,385 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** `GET` e `POST /v1/fans/me/guardian-consent` (o que o widget usa, #1108). */
+interface GsGuardianRequest {
+  request_id: string;
+  /** `revoked`: autorizado e depois cancelado (pelo link ou pelo adolescente); pode pedir de novo na hora. */
+  status: 'pending' | 'granted' | 'denied' | 'expired' | 'revoked';
+  expires_at: string;
+  decided_at: string | null;
+}
+
+type GuardianRequestState =
+  | { step: 'loading' }
+  | { step: 'hidden' }
+  | { step: 'form' }
+  | { step: 'pending'; until: Date }
+  | { step: 'denied'; until: Date }
+  | { step: 'granted' };
+
+/** Negou: o adolescente só pede de novo depois de 30 dias (`GUARDIAN_DENIED_COOLDOWN_MS` no `@galaxie/engage`). */
+const GUARDIAN_COOLDOWN_MS = 30 * 86_400_000;
+/** Conferência do pedido pendente: a cada minuto, por até uma hora com o widget aberto. */
+const GUARDIAN_POLL_MS = 60_000;
+const GUARDIAN_POLL_MAX = 60;
+/** Pedido enviado num widget: os outros da página releem (não oferecem um segundo envio, que derruba o link). */
+const GUARDIAN_REQUEST_EVENT = 'galaxie:guardian-request';
+
+/** Estado do último pedido: pendente e ainda valendo, negado há menos de 30 dias ou nada (formulário). */
+export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date): GuardianRequestState {
+  if (!req) return { step: 'form' };
+  if (req.status === 'granted') return { step: 'granted' };
+  if (req.status === 'pending' && new Date(req.expires_at) > now)
+    return { step: 'pending', until: new Date(req.expires_at) };
+  if (req.status === 'denied' && req.decided_at) {
+    const until = new Date(new Date(req.decided_at).getTime() + GUARDIAN_COOLDOWN_MS);
+    if (until > now) return { step: 'denied', until };
+  }
+  return { step: 'form' };
+}
+
+/**
+ * O adolescente pede a autorização do responsável (#1108) com o aviso curto do #1113: para que serve, o que vai no
+ * e-mail, o que fica guardado e o que nunca pode antes dos 18. Onde a ficha pede para ouvir o menor, a API recusa sem
+ * a resposta dele e o widget pergunta "você quer participar?" (sem texto livre: menor não escreve). Sem o fluxo
+ * configurado (503, 403), mostra o `fallback`.
+ */
+export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
+  const { texts, fan, locale, market, timeZone } = useGalaxieWidget();
+  const t = texts.fan.guardianRequest;
+  const [state, setState] = useState<GuardianRequestState>({ step: 'loading' });
+  const [email, setEmail] = useState('');
+  const [askVoice, setAskVoice] = useState(false);
+  const [wants, setWants] = useState<'yes' | 'unsure' | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // acabou de cancelar a autorização no widget (#1909): a confirmação vem aqui, acima do formulário
+  const [revokedNotice, setRevokedNotice] = useState(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
+  const id = useId();
+  // depois do envio, o foco vai para a confirmação (o botão some da tela)
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current && state.step === 'pending') statusRef.current?.focus();
+    sent.current = false;
+  }, [state.step]);
+  useEffect(() => {
+    if (revokedNotice && state.step === 'form') noticeRef.current?.focus();
+  }, [revokedNotice, state.step]);
+
+  // lê o último pedido; autorizado, relê a sessão (o portão libera sem recarregar a página)
+  const refreshRef = useRef(fan.refresh);
+  refreshRef.current = fan.refresh;
+  const load = useCallback(async (): Promise<GuardianRequestState> => {
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent');
+      if (res.status === 403 || res.status === 404 || res.status === 503) return { step: 'hidden' };
+      if (!res.ok) return { step: 'form' };
+      const body = (await res.json()) as { data: GsGuardianRequest | null };
+      if (body.data?.status === 'granted') refreshRef.current();
+      if (body.data?.status === 'revoked' && justRevoked !== null && justRevoked === profileRef.current) {
+        justRevoked = null;
+        setRevokedNotice(true);
+      }
+      return guardianRequestStateOf(body.data ?? null, new Date());
+    } catch {
+      return { step: 'form' };
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void load().then((next) => {
+      if (!cancelled) setState(next);
+    });
+    const again = () =>
+      void load().then((next) => {
+        if (!cancelled) setState(next);
+      });
+    window.addEventListener(GUARDIAN_REQUEST_EVENT, again);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(GUARDIAN_REQUEST_EVENT, again);
+    };
+  }, [load]);
+
+  // pedido pendente com o widget aberto: confere a resposta a cada minuto (por até uma hora) e ao voltar à aba
+  const pending = state.step === 'pending';
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let checks = 0;
+    const check = () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      void load().then((next) => {
+        if (!cancelled && next.step !== 'pending') setState(next);
+      });
+    };
+    const timer = setInterval(() => {
+      if (++checks > GUARDIAN_POLL_MAX) return clearInterval(timer);
+      check();
+    }, GUARDIAN_POLL_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [pending, load]);
+
+  const send = async () => {
+    setError(null);
+    if (askVoice && !wants) return setError(t.voiceRequired);
+    setSending(true);
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          askVoice && wants ? { guardianEmail: email, minorVoice: { wants } } : { guardianEmail: email },
+        ),
+      });
+      if (res.status === 201) {
+        const body = (await res.json()) as { data: GsGuardianRequest };
+        setEmail('');
+        sent.current = true;
+        setState(guardianRequestStateOf(body.data, new Date()));
+        window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
+      } else if (res.status === 400) {
+        const problem = (await res.json().catch(() => null)) as { errors?: { path?: string }[] } | null;
+        const path = problem?.errors?.[0]?.path;
+        // a ficha do país pede para ouvir o menor: pergunta e deixa mandar de novo
+        if (path === 'minorVoice') {
+          setAskVoice(true);
+          setError(t.voiceRequired);
+        } else setError(t.invalidEmail);
+      } else if (res.status === 409) {
+        // já autorizado (o load relê a sessão) ou negado há pouco: relê o estado
+        const next = await load();
+        setState(next);
+        if (next.step === 'form') setError(t.error);
+      } else if (res.status === 429) setError(t.limit);
+      // 403: o módulo não está no plano. 503 pode ser o e-mail que não saiu: dá para tentar de novo
+      else if (res.status === 403) setState({ step: 'hidden' });
+      else setError(t.error);
+    } catch {
+      setError(t.error);
+    }
+    setSending(false);
+  };
+
+  const date = (d: Date) =>
+    new Intl.DateTimeFormat(intlLocale(locale, market), { dateStyle: 'long', timeZone }).format(d);
+  if (state.step === 'hidden') return <div className="gs-state">{fallback}</div>;
+  if (state.step === 'loading')
+    return (
+      <div className="gs-state" role="status" aria-busy="true">
+        {texts.loading}
+      </div>
+    );
+  if (state.step === 'granted')
+    return (
+      <div className="gs-state" data-gs-guardian="granted" role="status">
+        <p>{t.alreadyGranted}</p>
+      </div>
+    );
+  if (state.step === 'pending' || state.step === 'denied')
+    return (
+      <div className="gs-state" data-gs-guardian={state.step} role="status">
+        <p ref={statusRef} tabIndex={-1}>
+          {fillText(state.step === 'pending' ? t.pending : t.denied, { date: date(state.until) })}
+        </p>
+        {state.step === 'pending' && (
+          <button type="button" className="gs-button" onClick={() => setState({ step: 'form' })}>
+            {t.otherEmail}
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <form
+      className="gs-state"
+      data-gs-guardian="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {revokedNotice && (
+        <p ref={noticeRef} tabIndex={-1} role="status" data-gs-guardian="revoked">
+          {t.revoked}
+        </p>
+      )}
+      <p>
+        <strong>{t.title}</strong>
+      </p>
+      <p>{t.notice}</p>
+      <ul>
+        <li>{t.noticeEmail}</li>
+        <li>{t.noticeKeep}</li>
+        <li>{t.noticeLimits}</li>
+        <li>{t.noticeCancel}</li>
+      </ul>
+      <label htmlFor={`${id}-email`}>{t.emailLabel}</label>
+      <input
+        id={`${id}-email`}
+        type="email"
+        autoComplete="off"
+        required
+        maxLength={254}
+        value={email}
+        aria-invalid={error === t.invalidEmail || undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => setEmail(e.currentTarget.value)}
+      />
+      {askVoice && (
+        <fieldset>
+          <legend>{t.voiceQuestion}</legend>
+          {(['yes', 'unsure'] as const).map((v) => (
+            <label key={v}>
+              <input type="radio" name={`${id}-voice`} checked={wants === v} onChange={() => setWants(v)} />{' '}
+              {v === 'yes' ? t.voiceYes : t.voiceUnsure}
+            </label>
+          ))}
+          <p>{t.voiceHint}</p>
+        </fieldset>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="gs-button" disabled={sending || !email.trim()}>
+        {sending ? t.sending : t.send}
+      </button>
+    </form>
+  );
+}
+
+/** Perfil que acabou de cancelar no widget: o pedido que aparece em seguida confirma o cancelamento. */
+let justRevoked: string | null = null;
+
+/** Ação secundária com cara de link (o `.gs-link` é pílula de destaque). */
+const TEXT_BUTTON: CSSProperties = {
+  background: 'none',
+  border: 0,
+  padding: 0,
+  color: 'inherit',
+  font: 'inherit',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+};
+
+/**
+ * O adolescente cancela a autorização que o responsável deu pelo fluxo da Galaxie (#1112, #1909): só aparece quando
+ * o último pedido está autorizado, pede confirmação e relê a sessão (o que estava liberado fecha na hora).
+ */
+export function GuardianRevoke() {
+  const { texts, fan } = useGalaxieWidget();
+  const t = texts.fan.guardianRequest;
+  const [step, setStep] = useState<'hidden' | 'link' | 'confirm' | 'sending'>('hidden');
+  const [error, setError] = useState(false);
+  const fetchRef = useRef(fan.fetch);
+  fetchRef.current = fan.fetch;
+  const refreshRef = useRef(fan.refresh);
+  refreshRef.current = fan.refresh;
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
+  const id = useId();
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const linkRef = useRef<HTMLButtonElement>(null);
+  // "voltar" devolve o foco ao link; abrir a confirmação leva o foco à pergunta (nunca direto ao "sim")
+  const back = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      void fetchRef
+        .current('/v1/fans/me/guardian-consent')
+        .then(async (res) => {
+          const body = res.ok ? ((await res.json()) as { data: GsGuardianRequest | null }) : null;
+          if (!cancelled) setStep(body?.data?.status === 'granted' ? 'link' : 'hidden');
+        })
+        .catch(() => undefined);
+    load();
+    window.addEventListener(GUARDIAN_REQUEST_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(GUARDIAN_REQUEST_EVENT, load);
+    };
+  }, []);
+  useEffect(() => {
+    if (step === 'confirm') questionRef.current?.focus();
+    if (step === 'link' && back.current) linkRef.current?.focus();
+    back.current = false;
+  }, [step]);
+
+  const revoke = async () => {
+    setError(false);
+    setStep('sending');
+    try {
+      const res = await fetchRef.current('/v1/fans/me/guardian-consent', { method: 'DELETE' });
+      if (res.ok || res.status === 404) {
+        // cancelada: a sessão relida troca este portão pelo pedido, que mostra a confirmação. 404: não havia
+        // autorização da Galaxie a cancelar (o responsável cancelou antes ou vale a do cliente): só some
+        if (res.ok) justRevoked = profileRef.current ?? null;
+        setStep('hidden');
+        window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
+        refreshRef.current();
+        return;
+      }
+    } catch {
+      // cai no erro abaixo
+    }
+    setError(true);
+    setStep('confirm');
+  };
+
+  if (step === 'hidden') return null;
+  if (step === 'link')
+    return (
+      <button
+        ref={linkRef}
+        type="button"
+        style={TEXT_BUTTON}
+        data-gs-guardian="revoke"
+        onClick={() => setStep('confirm')}
+      >
+        {t.revoke}
+      </button>
+    );
+  return (
+    <div role="group" aria-labelledby={`${id}-q`} data-gs-guardian="revoke-confirm">
+      <p id={`${id}-q`} ref={questionRef} tabIndex={-1}>
+        {t.revokeConfirm}
+      </p>
+      {error && <p role="alert">{t.error}</p>}
+      <button type="button" className="gs-button" disabled={step === 'sending'} onClick={() => void revoke()}>
+        {t.revokeYes}
+      </button>{' '}
+      <button
+        type="button"
+        style={TEXT_BUTTON}
+        disabled={step === 'sending'}
+        onClick={() => {
+          back.current = true;
+          setStep('link');
+        }}
+      >
+        {t.revokeNo}
+      </button>
     </div>
   );
 }
@@ -912,8 +1357,10 @@ export function useGalaxieQuery<T>(
       );
       return;
     }
-    if (lastUrl.current !== url) {
-      lastUrl.current = url;
+    // outra chave com a mesma URL é outra resposta: os dados da chave anterior não ficam na tela
+    const identity = `${url}|${publishableKey ?? ''}`;
+    if (lastUrl.current !== identity) {
+      lastUrl.current = identity;
       hasData.current = false;
       setState({ data: null, error: null, loading: true });
     } else {

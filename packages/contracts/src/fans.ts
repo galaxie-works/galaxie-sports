@@ -260,6 +260,32 @@ export const FanMe = z
           'redemption was removed from the product and the API no longer returns this value.',
       }),
       holder_adult: z.enum(['yes', 'no', 'unknown']),
+      daily_limit: z
+        .object({
+          minutes: z.number().int().positive().meta({
+            description: 'Minutes of use per day the parent or guardian chose.',
+          }),
+          used_minutes: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .meta({
+              description:
+                'Minutes with activity so far today, in the time zone of the country rules. `null` when the count ' +
+                'is temporarily unavailable (the limit is then not enforced).',
+            }),
+          reached: z.boolean().meta({
+            description:
+              'The limit is used up: until the next day only reading works, and other actions return 403 ' +
+              '`FAN_AGE_RESTRICTED` with `age_gate.reason` `daily_limit`. `capabilities` already reflects it.',
+          }),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Daily usage limit set by the parent or guardian from their panel. `null` when the Profile has none.',
+        }),
     }),
   })
   .meta({ id: 'FanMe' });
@@ -525,13 +551,24 @@ const GuardianRequestItem = z.object({
   created_at: z.iso.datetime(),
 });
 
+/** O último pedido (`GET`): além dos estados do pedido, `revoked` quando a autorização dele já não vale (#1909). */
+const GuardianRequestLatestItem = GuardianRequestItem.extend({
+  status: z.enum([...GUARDIAN_REQUEST_STATUSES, 'revoked']).meta({
+    description:
+      '`pending` until the guardian decides; `granted` = consent given and still in force; `denied` = refused (a ' +
+      'new request only after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request; ' +
+      '`revoked` = consent was given but no longer applies (revoked by the guardian or the teen, dropped after a ' +
+      "country change, or replaced by the client's own consent); a new request can be made right away.",
+  }),
+});
+
 export const GuardianConsentRequestResponse = z
   .object({ data: GuardianRequestItem })
   .meta({ id: 'GuardianConsentRequestResponse' });
 export type GuardianConsentRequestResponse = z.infer<typeof GuardianConsentRequestResponse>;
 
 export const GuardianConsentLatest = z
-  .object({ data: GuardianRequestItem.nullable() })
+  .object({ data: GuardianRequestLatestItem.nullable() })
   .meta({ id: 'GuardianConsentLatest' });
 export type GuardianConsentLatest = z.infer<typeof GuardianConsentLatest>;
 
@@ -582,7 +619,64 @@ export const GuardianConsentView = z
           'link can be used to revoke it, with no deadline.',
       }),
       granted: z
-        .object({ at: z.iso.datetime(), features: z.array(z.enum(GUARDIAN_FEATURES)) })
+        .object({
+          at: z.iso.datetime(),
+          features: z.array(z.enum(GUARDIAN_FEATURES)),
+          authorized_features: z.array(z.enum(GUARDIAN_FEATURES)).meta({
+            description:
+              'What the parent or guardian authorized in the accepted text. The panel turns features on and off ' +
+              'only within this; a new feature needs a new consent.',
+          }),
+          daily_minutes: z.number().int().nullable().meta({
+            description: 'Daily usage limit chosen in the panel, in minutes; null = no limit.',
+          }),
+          summary: z
+            .object({
+              points: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Points across every program of the client.' }),
+              achievements: z.number().int().min(0).meta({ description: 'Achievement steps earned.' }),
+              predictions_7d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Predictions made in the last 7 days.' }),
+              reports_received_30d: z.number().int().min(0).meta({
+                description: 'Reports other fans made against the teen or their content in the last 30 days.',
+              }),
+              reports_made_30d: z
+                .number()
+                .int()
+                .min(0)
+                .meta({ description: 'Reports the teen made in the last 30 days.' }),
+              active_sanctions: z
+                .number()
+                .int()
+                .min(0)
+                .meta({
+                  description:
+                    'Moderation sanctions in force now (chat or community restrictions), including ones on the ' +
+                    'whole account.',
+                }),
+              used_minutes_today: z
+                .number()
+                .int()
+                .min(0)
+                .nullable()
+                .meta({
+                  description:
+                    'Minutes with activity today, counted against the daily limit. `null` without a daily limit or ' +
+                    'when the count is temporarily unavailable.',
+                }),
+            })
+            .meta({
+              description:
+                "Activity summary for the parent or guardian. Counts only: never message text, reporters' " +
+                'identity or case content.',
+            }),
+        })
         .nullable()
         .meta({ description: 'The consent in force, when `status` is `granted`.' }),
       estimation: z
@@ -649,6 +743,30 @@ export const GuardianConsentVerifyStart = z
   .meta({ id: 'GuardianConsentVerifyStart' });
 export type GuardianConsentVerifyStart = z.infer<typeof GuardianConsentVerifyStart>;
 
+/** `POST /v1/guardian-consent/settings` (#1111): o responsável ajusta recursos e limite diário no painel. */
+export const GuardianConsentSettingsBody = z
+  .strictObject({
+    token: GuardianToken,
+    features: z.array(z.enum(GUARDIAN_FEATURES)).min(1).max(GUARDIAN_FEATURES.length),
+    dailyMinutes: z
+      .union([z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.null()])
+      .meta({
+        description: 'Daily usage limit in minutes (30, 60, 120, 180 or 240); null = no limit.',
+      }),
+  })
+  .meta({ id: 'GuardianConsentSettingsBody' });
+export type GuardianConsentSettingsBody = z.infer<typeof GuardianConsentSettingsBody>;
+
+export const GuardianConsentSettings = z
+  .object({
+    data: z.object({
+      features: z.array(z.enum(GUARDIAN_FEATURES)),
+      daily_minutes: z.number().int().nullable(),
+    }),
+  })
+  .meta({ id: 'GuardianConsentSettings' });
+export type GuardianConsentSettings = z.infer<typeof GuardianConsentSettings>;
+
 /** `POST /v1/guardian-consent/revoke` (#1112): o responsável revoga, pelo link do e-mail. */
 export const GuardianConsentRevokeBody = z
   .strictObject({ token: GuardianToken })
@@ -691,6 +809,19 @@ export const GuardianConsentProof = z
             description:
               'Whether this is the consent in force for the Profile. Revoked, replaced or voided by a country change: `false`.',
           }),
+          settings: z
+            .array(
+              z.object({
+                changed_at: z.iso.datetime(),
+                features: z.array(z.enum(GUARDIAN_FEATURES)),
+                daily_minutes: z.number().int().nullable(),
+              }),
+            )
+            .meta({
+              description:
+                'The parent or guardian settings, oldest first: the first comes with the consent (default limit), ' +
+                'the next ones come from the panel. The last one is in force.',
+            }),
         }),
       ),
       denials: z.array(
@@ -831,6 +962,23 @@ export const fanPaths: ZodOpenApiPathsObject = {
         '200': { description: 'OK', content: json(GuardianConsentProof) },
         '401': problem('Missing, invalid or publishable key (INVALID_KEY)'),
         '404': problem('Profile not found (NOT_FOUND)'),
+      },
+    },
+  },
+  '/v1/guardian-consent/settings': {
+    post: {
+      summary: 'Parent or guardian panel: adjust features and daily limit',
+      description:
+        'Uses the same link as the e-mail, while the consent is in force. `read` always stays on; the other features ' +
+        'turn on and off, and the daily limit starts at 2 hours. Takes effect within 1 minute in every module. ' +
+        'Each change is recorded with the consent proof.',
+      tags: [TAG],
+      requestBody: { content: json(GuardianConsentSettingsBody) },
+      responses: {
+        '200': { description: 'Settings saved', content: json(GuardianConsentSettings) },
+        '400': problem('Invalid field (INVALID_PARAMS)'),
+        '404': problem('Invalid link or consent no longer in force (NOT_FOUND)'),
+        '429': problem('Per-IP limit (RATE_LIMITED)'),
       },
     },
   },

@@ -236,7 +236,8 @@ function PrizeLine({
 
 function Regulation({ campaignId }: { campaignId: string }) {
   const { locale } = useGalaxieWidget();
-  const lang = locale === 'pt-BR' ? 'pt' : locale;
+  // o regulamento só existe em pt, es e en: francês lê o inglês
+  const lang = locale === 'pt-BR' ? 'pt' : locale === 'fr' ? 'en' : locale;
   const reg = useFanJson<{ body: string; version: number }>(
     `/v1/campaigns/${encodeURIComponent(campaignId)}/regulation?locale=${lang}`,
   );

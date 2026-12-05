@@ -7,7 +7,7 @@
  * módulo vai para o navegador e para rotas do servidor.
  */
 import { MARKET_CODES } from '@galaxie/geo/markets';
-import type { WidgetLocale as PackageLocale } from '@galaxie/widgets';
+import type { BuilderLocale, WidgetLocale as PackageLocale } from '@galaxie/widgets';
 import {
   REGISTRY_CORE_NAME,
   parseLiveListOptions,
@@ -88,12 +88,15 @@ export const OFFERED_WIDGET_KINDS = WIDGET_KINDS.filter((kind) => kind !== 'rela
 export const isWidgetKind = (v: unknown): v is WidgetKind =>
   typeof v === 'string' && (WIDGET_KINDS as readonly string[]).includes(v);
 
-/** Idiomas do widget (os de `@galaxie/widgets`; o espanhol segue a variante do mercado). */
-export const WIDGET_LOCALES = ['pt-BR', 'es', 'en'] as const satisfies readonly PackageLocale[];
+/**
+ * Idiomas do widget (os de `@galaxie/widgets`; o espanhol segue a variante do mercado). O francês do Québec (`fr`) só
+ * existe no widget (#1113): a tela da demo e os rótulos do Builder seguem nos três idiomas.
+ */
+export const WIDGET_LOCALES = ['pt-BR', 'es', 'en', 'fr'] as const satisfies readonly PackageLocale[];
 export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
 
-/** Idioma da tela da demo → idioma do widget. */
-export const toWidgetLocale = (locale: Locale): WidgetLocale => (locale === 'es-AR' ? 'es' : locale);
+/** Idioma da tela da demo → idioma dos rótulos do Builder (catálogo, opções, temas). */
+export const toWidgetLocale = (locale: Locale): BuilderLocale => (locale === 'es-AR' ? 'es' : locale);
 
 export const isWidgetLocale = (v: unknown): v is WidgetLocale =>
   typeof v === 'string' && (WIDGET_LOCALES as readonly string[]).includes(v);

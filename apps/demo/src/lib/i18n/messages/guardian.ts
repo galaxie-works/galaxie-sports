@@ -2,7 +2,7 @@ import { defineMessages } from '../define';
 
 /**
  * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
- * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-3` na API): a revisão por país fica no #1113 e nada vai
+ * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-4` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
 export default defineMessages(
@@ -57,7 +57,7 @@ export default defineMessages(
       noticeRights: 'Seus direitos e a política de privacidade:',
       noticePrivacyLink: 'política de privacidade de {client}',
       consent:
-        'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
+        'Concordo que {client}, por meio da Galaxie Sports e da Didit (que faz a verificação), trate os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para confirmar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país, que posso desistir a qualquer momento antes de terminar e, depois, pedir a {client} que revogue a concordância.',
       consentRequired: 'Marque a concordância para continuar.',
       button: 'Confirmar minha idade',
       opening: 'Abrindo…',
@@ -86,7 +86,26 @@ export default defineMessages(
     },
     manage: {
       title: 'Autorização em vigor',
-      intro: 'Você autorizou {client} em {date}. Hoje o adolescente pode:',
+      intro: 'Você autorizou {client} em {date}. Ajuste o que o adolescente pode fazer:',
+      summaryTitle: 'Resumo da atividade',
+      summaryHint: 'Só números: você não vê mensagens, o que foi denunciado nem quem denunciou.',
+      points: 'Pontos',
+      achievements: 'Conquistas',
+      predictions: 'Palpites nos últimos 7 dias',
+      reportsReceived: 'Denúncias recebidas nos últimos 30 dias',
+      reportsMade: 'Denúncias feitas nos últimos 30 dias',
+      sanctions: 'Restrições de moderação valendo agora',
+      usedToday: 'Minutos de uso hoje',
+      onlyAuthorized:
+        'Aqui você liga e desliga o que já autorizou. Para liberar outra coisa, o adolescente pede uma autorização nova.',
+      dailyLabel: 'Tempo de uso por dia',
+      dailyHint:
+        'Ao chegar no limite, ele só lê até o dia seguinte. Os palpites já enviados continuam valendo.',
+      minutes: '{count} minutos',
+      hours: '{count} h',
+      noLimit: 'Sem limite',
+      save: 'Salvar ajustes',
+      saved: 'Ajustes salvos. Valem em até 1 minuto.',
       body: 'Revogar tira esses recursos do adolescente em até 1 minuto. Ele pode pedir a sua autorização de novo depois.',
       confirm: 'Sim, revogar',
       cancel: 'Voltar',
@@ -162,7 +181,7 @@ export default defineMessages(
         noticeRights: 'Your rights and the privacy policy:',
         noticePrivacyLink: "{client}'s privacy policy",
         consent:
-          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
+          'I agree that {client}, through Galaxie Sports and Didit (which runs the check), may process my biometric data (selfie, liveness check and, if needed, a match with my ID) only to confirm whether I am 18 or older. I know this data may be processed outside my country, that I can stop at any time before finishing and, afterwards, ask {client} to withdraw my consent.',
         consentRequired: 'Tick the agreement to continue.',
         button: 'Confirm my age',
         opening: 'Opening…',
@@ -191,7 +210,26 @@ export default defineMessages(
       },
       manage: {
         title: 'Permission in effect',
-        intro: 'You gave {client} permission on {date}. Today the teen can:',
+        intro: 'You gave {client} permission on {date}. Adjust what the teen can do:',
+        summaryTitle: 'Activity summary',
+        summaryHint: 'Numbers only: you do not see messages, what was reported or who reported it.',
+        points: 'Points',
+        achievements: 'Achievements',
+        predictions: 'Predictions in the last 7 days',
+        reportsReceived: 'Reports received in the last 30 days',
+        reportsMade: 'Reports made in the last 30 days',
+        sanctions: 'Moderation restrictions in force now',
+        usedToday: 'Minutes used today',
+        onlyAuthorized:
+          'Here you turn on and off what you already authorized. To allow something else, the teen asks for a new authorization.',
+        dailyLabel: 'Daily usage time',
+        dailyHint:
+          'Once the limit is reached, they can only read until the next day. Predictions already sent still count.',
+        minutes: '{count} minutes',
+        hours: '{count} h',
+        noLimit: 'No limit',
+        save: 'Save changes',
+        saved: 'Changes saved. They take effect within 1 minute.',
         body: 'Withdrawing removes these features from the teen within 1 minute. They can ask for your permission again later.',
         confirm: 'Yes, withdraw',
         cancel: 'Back',
@@ -266,7 +304,7 @@ export default defineMessages(
         noticeRights: 'Sus derechos y la política de privacidad:',
         noticePrivacyLink: 'política de privacidad de {client}',
         consent:
-          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
+          'Acepto que {client}, a través de Galaxie Sports y de Didit (que hace la verificación), trate mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para confirmar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país, que puedo desistir en cualquier momento antes de terminar y, después, pedir a {client} que revoque la aceptación.',
         consentRequired: 'Marque la aceptación para continuar.',
         button: 'Confirmar mi edad',
         opening: 'Abriendo…',
@@ -295,7 +333,26 @@ export default defineMessages(
       },
       manage: {
         title: 'Autorización vigente',
-        intro: 'Usted autorizó a {client} el {date}. Hoy el adolescente puede:',
+        intro: 'Usted autorizó a {client} el {date}. Ajuste lo que el adolescente puede hacer:',
+        summaryTitle: 'Resumen de la actividad',
+        summaryHint: 'Solo números: usted no ve mensajes, lo denunciado ni quién denunció.',
+        points: 'Puntos',
+        achievements: 'Logros',
+        predictions: 'Pronósticos en los últimos 7 días',
+        reportsReceived: 'Denuncias recibidas en los últimos 30 días',
+        reportsMade: 'Denuncias hechas en los últimos 30 días',
+        sanctions: 'Restricciones de moderación vigentes ahora',
+        usedToday: 'Minutos de uso hoy',
+        onlyAuthorized:
+          'Aquí activa y desactiva lo que ya autorizó. Para permitir otra cosa, el adolescente pide una autorización nueva.',
+        dailyLabel: 'Tiempo de uso por día',
+        dailyHint:
+          'Al llegar al límite, solo lee hasta el día siguiente. Los pronósticos ya enviados siguen valiendo.',
+        minutes: '{count} minutos',
+        hours: '{count} h',
+        noLimit: 'Sin límite',
+        save: 'Guardar cambios',
+        saved: 'Cambios guardados. Valen en hasta 1 minuto.',
         body: 'Revocar le quita estas funciones al adolescente en hasta 1 minuto. Él puede volver a pedir su autorización después.',
         confirm: 'Sí, revocar',
         cancel: 'Volver',

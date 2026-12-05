@@ -42,7 +42,7 @@ PULL_POLICY=missing docker compose up -d --no-deps demo        # apps; dados e o
 ```
 
 `api`, `webhooks` e `demo` voltam sem manutenção pelo [`rolling-swap.sh`](rolling-swap.sh). Imagem que a poda já tirou da
-VPS (ficam a no ar e as 3 anteriores) pede `docker login ghcr.io` antes. **Migration aplicada não volta**: a versão
+VPS (ficam a no ar e a anterior, #1918) pede `docker login ghcr.io` antes. **Migration aplicada não volta**: a versão
 anterior roda sobre o schema novo; o deploy avisa quando isso acontece. Detalhe e casos de borda:
 [Merge e deploy pelo GitHub](../../docs/runbooks/deploy-pelo-github.md#voltar-um-serviço-só).
 

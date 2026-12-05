@@ -13,6 +13,7 @@ import {
   type FanRevocations,
 } from './engage/fan-auth.js';
 import { startModerationPurge } from './engage/moderation-purge.js';
+import { MemoryDailyUsage, RedisDailyUsage } from './engage/daily-usage.js';
 import { FanAgeGate } from './engage/age-gate.js';
 import { fanRoutes, type FanRoutesDeps } from './engage/fan-routes.js';
 import {
@@ -512,6 +513,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     ? new FanAgeGate(options.db, {
         onDenied: (d) =>
           metrics.fanAgeDenied.inc({ reason: d.reason, capability: d.capability, country: d.country }),
+        // limite diário do painel do responsável (#1111): minutos com atividade, no Valkey
+        usage: options.redis ? new RedisDailyUsage(options.redis, prefix) : new MemoryDailyUsage(),
+        onUsageError: (err) => app.log.warn({ err }, 'uso do dia do torcedor indisponível'),
       })
     : null;
   // Chat ao vivo (#964): lotes de 1 s pelo Valkey e faixa de conexões (D6)
@@ -800,6 +804,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       config: options.guardian ?? guardianConfigFromEnv(),
       limiter,
       invalidate: (tenantId, profileId) => fanAgeGate?.invalidate(tenantId, profileId),
+      dailyLimit: fanAgeGate ? (fan) => fanAgeGate.dailyLimit(fan) : undefined,
       ageVerification: ageVerificationConfig,
       now: options.now,
     });
