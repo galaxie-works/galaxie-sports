@@ -81,6 +81,8 @@ export interface SeedOptions {
 const ACTOR = 'cli:seed-galaxie';
 const STAFF = 'galaxie:seed-1935';
 const DAY = 86_400_000;
+/** Data de criação dos torcedores fictícios, fixa para todas as renovações do seed. */
+const FAN_EPOCH = new Date('2026-10-06T12:00:00Z');
 
 interface Fan {
   key: string;
@@ -232,7 +234,9 @@ export async function seedGalaxie(db: Database, opts: SeedOptions) {
 
   // ------------------------------------------------ torcedores
   const fans: Fan[] = [];
-  const created = new Date(base.getTime() - 60 * DAY);
+  // Identidade fixa: os ids dos torcedores não dependem da --base. Com uma --base nova (renovação), a conta e o perfil
+  // continuam os mesmos, e o perfil novo não aponta para uma conta que o `account_external_uq` deixou de criar.
+  const created = FAN_EPOCH;
   for (const country of COUNTRIES) {
     const lang = LANG[country];
     const clubs = CLUBS.filter((c) => c.country === country && teamIds.has(c.apiId));
