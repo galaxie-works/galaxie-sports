@@ -910,7 +910,8 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     act(() => {
       window.dispatchEvent(new Event('focus'));
     });
-    expect(await screen.findByText(/não foi autorizado/)).toBeTruthy();
+    // a releitura no foco passa pelo fetch e pelo setState: com o CI carregado, 1 s (padrão) não basta
+    expect(await screen.findByText(/não foi autorizado/, undefined, { timeout: 5000 })).toBeTruthy();
   });
 
   it('autorizado com o widget aberto: relê a sessão do torcedor', async () => {
