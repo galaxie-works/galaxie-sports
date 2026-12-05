@@ -35,6 +35,8 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
     ['top-14', 14, 26, 5, true],
     ['handball-bundesliga', 18, 34, 2, true],
     ['nbb', 18, 34, 1, false],
+    ['superliga-masculina', 12, 22, 3, false],
+    ['superliga-feminina', 12, 22, 3, false],
   ] as const)('%s: %i times, %i jogos, até %i pontos por jogo', async (slug, teams, matches, max, draws) => {
     const r = await loadCompetitionRules(slug);
     expect(r.league).toMatchObject({ teams, matchesPerTeam: matches });
@@ -50,6 +52,21 @@ describe('regulamentos de liga de outros esportes (#1490)', () => {
       W: { min: 2, max: 3 },
       L: { min: 0, max: 1 },
     });
+  });
+
+  it('vôlei (Superliga): o 3 a 2 vale 2 para quem vence e 1 para quem perde', async () => {
+    const r = await loadCompetitionRules('superliga-masculina');
+    expect(pointsModel(r.standings.points).range).toMatchObject({
+      W: { min: 2, max: 3 },
+      L: { min: 0, max: 1 },
+    });
+  });
+
+  it('Superliga na última rodada: o 8º com 4 pontos de folga já está nos playoffs', async () => {
+    // Um jogo vale no máximo 3: com 4 de folga o 9º não alcança mais o 8º.
+    expect(await homeCodes('superliga-masculina', table(12, 21, 60, 4), 'T08', 'T12')).toContain(
+      'qualifies_for_quarter_finals',
+    );
   });
 
   it('SHL na última rodada: o 6º com 4 pontos de folga já tem a vaga direta, e o 7º ainda sonha com ela', async () => {
