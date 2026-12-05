@@ -81,7 +81,8 @@ export const COSMOS_LIMIT_KEYS: Readonly<
   estimatesPerMinute: { key: 'COSMOS_ESTIMATES_PER_MINUTE', min: 1, max: 600, services: ['demo'] },
   previewsPerMinute: { key: 'COSMOS_PREVIEWS_PER_MINUTE', min: 1, max: 60, services: ['demo'] },
   // o juntador da moderação roda na API (chat e Comunidades) e relê estes valores a cada 30 s
-  moderationBatchItems: { key: 'COSMOS_MODERATION_BATCH_ITEMS', min: 1, max: 100, services: ['api'] },
+  // teto 50: o prazo da chamada (ENGINE_LIMITS.batchTimeoutMs, 20 s) fica no código, e a saída cresce com o lote
+  moderationBatchItems: { key: 'COSMOS_MODERATION_BATCH_ITEMS', min: 1, max: 50, services: ['api'] },
   moderationBatchWaitMs: { key: 'COSMOS_MODERATION_BATCH_WAIT_MS', min: 100, max: 10_000, services: ['api'] },
   moderationConcurrentBatches: {
     key: 'COSMOS_MODERATION_CONCURRENT_BATCHES',
