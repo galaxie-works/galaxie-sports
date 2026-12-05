@@ -303,14 +303,20 @@ export function sameGroupRenamed(a: string, b: string): boolean {
 }
 
 /**
- * Grupos com outro nome mais novo na mesma temporada (`sameGroupRenamed`): sai o de linhas mais antigas. Empate
- * na data: fica o sem prefixo (o reservado do recálculo, `first_phase`, ou o nome antigo que a API já mostrava).
+ * Grupos com outro nome mais novo na mesma temporada (`sameGroupRenamed`) e os mesmos times: sai o de linhas mais
+ * antigas, e só quando todos os times dele estão no outro (o nome sozinho não basta: "Group A" da 1ª fase e
+ * "2nd Phase: Group A" são grupos diferentes, revisão do #1930). Empate na data: fica o sem prefixo (o reservado
+ * do recálculo, `first_phase`, ou o nome que a API já mostrava).
  */
-export function renamedGroups(rows: readonly { group: string; updatedAt: Date }[]): string[] {
+export function renamedGroups(
+  rows: readonly { group: string; participantId: string; updatedAt: Date }[],
+): string[] {
   const freshness = new Map<string, number>();
+  const teams = new Map<string, Set<string>>();
   for (const r of rows) {
     if (r.group === '' || r.group.startsWith(UNNAMED_GROUP_PREFIX)) continue;
     freshness.set(r.group, Math.max(freshness.get(r.group) ?? 0, r.updatedAt.getTime()));
+    teams.set(r.group, (teams.get(r.group) ?? new Set()).add(r.participantId));
   }
   const groups = [...freshness.keys()].sort();
   const out = new Set<string>();
@@ -320,7 +326,9 @@ export function renamedGroups(rows: readonly { group: string; updatedAt: Date }[
       const fa = freshness.get(a)!;
       const fb = freshness.get(b)!;
       const older = fa !== fb ? (fa < fb ? a : b) : prefixed(a) ? a : b;
-      out.add(older);
+      const newer = older === a ? b : a;
+      const kept = teams.get(newer)!;
+      if ([...teams.get(older)!].every((t) => kept.has(t))) out.add(older);
     }
   return [...out].sort();
 }

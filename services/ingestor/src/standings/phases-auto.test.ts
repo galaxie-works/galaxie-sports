@@ -339,22 +339,25 @@ describe('mesmo grupo com dois nomes (#1930)', () => {
     for (const [a, b] of different) expect(sameGroupRenamed(a, b), `${a} × ${b}`).toBe(false);
   });
 
-  it('sai o nome de linhas mais velhas; no empate, o prefixado', () => {
+  it('sai o nome de linhas mais velhas; no empate, o prefixado; só com os mesmos times', () => {
     const at = (d: number) => new Date(Date.UTC(2026, 10, d));
+    const rows = (group: string, d: number, teams = ['t1', 't2', 't3']) =>
+      teams.map((participantId) => ({ group, participantId, updatedAt: at(d) }));
     expect(
       renamedGroups([
-        { group: 'Apertura', updatedAt: at(1) },
-        { group: 'Primera Division: Apertura', updatedAt: at(20) },
-        { group: 'Clausura', updatedAt: at(20) },
-        { group: '', updatedAt: at(1) },
+        ...rows('Apertura', 1),
+        ...rows('Primera Division: Apertura', 20),
+        ...rows('Clausura', 20),
+        ...rows('', 1),
       ]),
     ).toEqual(['Apertura']);
+    expect(renamedGroups([...rows('first_phase', 5), ...rows('K-League: Regular season', 5)])).toEqual([
+      'K-League: Regular season',
+    ]);
+    // o mesmo nome, outros times: grupos de fases diferentes, nada sai
     expect(
-      renamedGroups([
-        { group: 'first_phase', updatedAt: at(5) },
-        { group: 'K-League: Regular season', updatedAt: at(5) },
-      ]),
-    ).toEqual(['K-League: Regular season']);
+      renamedGroups([...rows('Group A', 1, ['a', 'b']), ...rows('2nd Phase: Group A', 20, ['a', 'c'])]),
+    ).toEqual([]);
   });
 
   it('tabelas auxiliares não são grupo', () => {
