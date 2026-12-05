@@ -163,4 +163,30 @@ describe('jogos do dia em React Native', () => {
     n.rerender(tree('pk_com_modulo'));
     await waitFor(() => expect(n.queryByText('TV Exemplo')).not.toBeNull());
   });
+
+  it('trocar para uma chave sem onde assistir derruba os canais da chave anterior', async () => {
+    const base = preview();
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const key = new Headers(init?.headers).get(PUBLISHABLE_KEY_HEADER);
+      return String(input).includes('include=broadcasts') && key === 'pk_sem_modulo'
+        ? new Response('{}', { status: 403 })
+        : base(input, init);
+    });
+    const tree = (key: string) => (
+      <GalaxieNativeProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey={key}
+        fetch={fetchImpl as unknown as typeof fetch}
+      >
+        <LiveList sport="football" showChannels />
+      </GalaxieNativeProvider>
+    );
+    const n = render(tree('pk_com_modulo'));
+    await waitFor(() => expect(n.queryByText('TV Exemplo')).not.toBeNull());
+    n.rerender(tree('pk_sem_modulo'));
+    await waitFor(() => expect(n.queryByText('Clube Aurora')).not.toBeNull());
+    await waitFor(() => expect(n.queryByText('TV Exemplo')).toBeNull());
+    expect(String(fetchImpl.mock.calls.at(-1)![0])).not.toMatch(/include=/);
+    expect(n.queryByTestId('gs-error-403')).toBeNull();
+  });
 });
