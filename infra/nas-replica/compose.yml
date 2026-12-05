@@ -124,7 +124,8 @@ services:
   dumper:
     image: postgres:17-alpine
     restart: unless-stopped
-    mem_limit: 256m
+    # 512m: o ensaio mensal (drill.sh) sobe um Postgres temporário aqui dentro, com shared_buffers de 32 MB
+    mem_limit: 512m
     depends_on:
       - postgres
     environment:
@@ -168,6 +169,14 @@ services:
       OFFSITE_KEEP: ${OFFSITE_KEEP:-2}
       OFFSITE_ALLOW_PLAINTEXT: ${OFFSITE_ALLOW_PLAINTEXT:-false}
       RCLONE_CONFIG: /replica/rclone.conf
+      # ensaio de restauração no NAS (drill.sh, #1623): restaura o dump mais novo de daily/ num Postgres temporário e
+      # manda o resultado à VPS (job pg-restore-drill). Mensal, dia 2 às 05:00 UTC (depois do dump do dia); vazio desliga
+      DRILL_CRON: ${DRILL_CRON-0 5 2 * *}
+      DRILL_MIN_FREE_GB: ${DRILL_MIN_FREE_GB:-100}
+      # 0 desliga a conferência da última partida (enquanto a ingestão estiver parada, a base não anda)
+      DRILL_EVENT_MAX_AGE_H: ${DRILL_EVENT_MAX_AGE_H:-72}
+      # chave PRIVADA do ensaio (AGE-SECRET-KEY-1…), só se os dumps do NAS forem cifrados (DUMP_AGE_RECIPIENTS)
+      DRILL_AGE_IDENTITY: ${DRILL_AGE_IDENTITY:-}
     volumes:
       # a pasta de backups do NAS (a da stack galaxie-sports-backup-nas): daily/weekly/monthly, nas-lib.sh, ssh/receipt_ed25519
       - ${NAS_BACKUP_PATH:?defina NAS_BACKUP_PATH}:/data
@@ -184,7 +193,10 @@ services:
         # o crond não repassa o ambiente do container para os jobs; o /dump.sh (docker exec e cron) carrega o mesmo
         export -p > /etc/dumper.env
         printf '#!/bin/sh\n. /etc/dumper.env\nexec /bin/sh /replica/dump.sh "$$@"\n' > /dump.sh && chmod 755 /dump.sh
+        printf '#!/bin/sh\n. /etc/dumper.env\nexec /bin/sh /replica/drill.sh "$$@"\n' > /drill.sh && chmod 755 /drill.sh
         {
+          # ensaio de restauração mensal (drill.sh); DRILL_CRON vazio = desligado
+          [ -z "$$DRILL_CRON" ] || echo "$$DRILL_CRON /drill.sh >/proc/1/fd/1 2>&1"
           echo "$$DUMP_CRON /dump.sh >/proc/1/fd/1 2>&1"
           # pedido do deploy (DUMP_MODE=nas): a cada minuto, lê na VPS o pedido pela chave de recibo e, se houver, faz o
           # dump pre-migrate (sai calado sem pedido ou com outro dump rodando: a trava é a mesma do nas-pull.sh)

@@ -72,6 +72,17 @@ job_record() {
     where not exists (select 1 from ops.job_run where job = '$1' and started_at = '$2'::timestamptz)"
 }
 
+# Como o job_record, com o resultado: job_record_result <job> <quando ISO> <ok|error> <erro> <stats json>. É o ensaio de
+# restauração feito no NAS (recibo .nas_last_drill, #1623), que vira o job pg-restore-drill dos alertas
+# RestoreDrillFailed/RestoreDrillStale; uma linha por recibo.
+job_record_result() {
+  rr_error="null"
+  [ -n "$4" ] && rr_error="'$(printf '%s' "$4" | sed "s/'/''/g")'"
+  sql_quiet "insert into ops.job_run (job, status, started_at, finished_at, error, stats)
+    select '$1', '$3', '$2'::timestamptz, '$2'::timestamptz, $rr_error, '$5'::jsonb
+    where not exists (select 1 from ops.job_run where job = '$1' and started_at = '$2'::timestamptz)"
+}
+
 # Dumps do banco em BACKUP_DIR, do mais antigo ao mais recente (o nome leva o horário UTC: ordem de nome = ordem de tempo).
 # Cifrado (BACKUP_AGE_RECIPIENTS) o dump termina em .dump.age; os em claro de antes da cifragem continuam na lista.
 list_dumps() {
