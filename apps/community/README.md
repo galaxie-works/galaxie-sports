@@ -41,9 +41,9 @@ pnpm --filter @galaxie/community test
 ## Telas
 
 - `/`: as Comunidades do cliente, as do torcedor primeiro.
-- `/c/<id>`: Feed (widget `CommunityFeed`), Jogos (com a Sala do Jogo quando o módulo de chat está ligado), Membros
-  (só adultos na lista; menores contam no total) e Shopping (widget do Builder, nas Comunidades de time, campeonato ou
-  atleta, com o módulo `shopping`).
+- `/c/<id>`: Feed (widget `CommunityFeed`), Jogar (enquetes e trivia, widget `CommunityPlay`), Jogos (com a Sala do
+  Jogo quando o módulo de chat está ligado), Membros (só adultos na lista; menores contam no total) e Shopping (widget
+  do Builder, nas Comunidades de time, campeonato ou atleta, com o módulo `shopping`).
 - `/sala/<id do jogo>`: a Sala do Jogo (widget `LiveChat`).
 - `/eu`: Meu Perfil e, com a Gamificação, a estante de Conquistas e o Ranking.
 
