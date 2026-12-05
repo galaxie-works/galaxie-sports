@@ -815,7 +815,7 @@ export function AgeCheck({ fallback }: { fallback?: ReactNode }) {
         <>
           <label>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />{' '}
-            {t.consent}
+            {fillText(t.consent, { client: clientName })}
           </label>
           <button
             type="button"

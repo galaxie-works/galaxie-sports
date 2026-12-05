@@ -2,7 +2,7 @@ import { defineMessages } from '../define';
 
 /**
  * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
- * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-3` na API): a revisão por país fica no #1113 e nada vai
+ * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-4` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
 export default defineMessages(
@@ -57,7 +57,7 @@ export default defineMessages(
       noticeRights: 'Seus direitos e a política de privacidade:',
       noticePrivacyLink: 'política de privacidade de {client}',
       consent:
-        'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
+        'Concordo que a Didit, contratada pela Galaxie Sports para {client}, use os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para estimar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país e que posso desistir antes de terminar.',
       consentRequired: 'Marque a concordância para continuar.',
       button: 'Confirmar minha idade',
       opening: 'Abrindo…',
@@ -157,7 +157,7 @@ export default defineMessages(
         noticeRights: 'Your rights and the privacy policy:',
         noticePrivacyLink: "{client}'s privacy policy",
         consent:
-          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
+          'I agree that Didit, hired by Galaxie Sports for {client}, may use my biometric data (selfie, liveness check and, if needed, a match with my ID) only to estimate whether I am 18 or older. I know this data may be processed outside my country and that I can stop before finishing.',
         consentRequired: 'Tick the agreement to continue.',
         button: 'Confirm my age',
         opening: 'Opening…',
@@ -255,7 +255,7 @@ export default defineMessages(
         noticeRights: 'Sus derechos y la política de privacidad:',
         noticePrivacyLink: 'política de privacidad de {client}',
         consent:
-          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
+          'Acepto que Didit, contratada por Galaxie Sports para {client}, use mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para estimar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país y que puedo desistir antes de terminar.',
         consentRequired: 'Marque la aceptación para continuar.',
         button: 'Confirmar mi edad',
         opening: 'Abriendo…',

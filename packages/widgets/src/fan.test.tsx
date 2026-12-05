@@ -462,7 +462,7 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(posts).toHaveLength(1);
       expect(posts[0]).toMatchObject({
         returnUrl: 'https://site.exemplo/jogo',
-        consent: { textVersion: 'v2' },
+        consent: { textVersion: 'v3' },
       });
       expect(Date.parse((posts[0] as { consent: { givenAt: string } }).consent.givenAt)).not.toBeNaN();
     } finally {

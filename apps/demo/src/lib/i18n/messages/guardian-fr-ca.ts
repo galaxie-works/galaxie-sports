@@ -4,7 +4,7 @@ import type { Dictionary } from '../dictionary';
  * Página do responsável em francês do Québec (`fr-CA`), antecipada do #1024 por decisão do Wagner (05/12/2026): a demo
  * ainda não tem o francês, então só esta página o usa, quando o pedido vem de um Perfil em francês (`locale` da view).
  * Mesmo formato do pt-BR em `messages/guardian.ts` (o TypeScript recusa chave a mais ou a menos); texto ainda sem o aval
- * do advogado, como os outros (versão `2026-12-rascunho-3`, #1113).
+ * do advogado, como os outros (versão `2026-12-rascunho-4`, #1113).
  */
 const guardianFrCA: Dictionary['guardian'] = {
   meta: { title: 'Autorisation parentale' },
@@ -58,7 +58,7 @@ const guardianFrCA: Dictionary['guardian'] = {
     noticeRights: 'Vos droits et la politique de confidentialité :',
     noticePrivacyLink: 'politique de confidentialité de {client}',
     consent:
-      'J’autorise l’utilisation de mon image (égoportrait, preuve de vie et, au besoin, comparaison avec la pièce d’identité) seulement pour confirmer mon âge.',
+      'J’accepte que Didit, retenue par Galaxie Sports pour {client}, utilise mes données biométriques (égoportrait, preuve de vie et, au besoin, la comparaison avec ma pièce d’identité) seulement pour estimer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de mon pays et que je peux abandonner avant la fin.',
     consentRequired: 'Cochez le consentement pour continuer.',
     button: 'Confirmer mon âge',
     opening: 'Ouverture…',

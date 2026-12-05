@@ -3009,7 +3009,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidade de {client}',
         clientFallback: 'este site',
         consent:
-          'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
+          'Concordo que a Didit, contratada pela Galaxie Sports para {client}, use os meus dados biométricos (selfie, prova de vida e, se preciso, a comparação com o documento) só para estimar se tenho 18 anos ou mais. Sei que esses dados podem ser tratados fora do meu país e que posso desistir antes de terminar.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -3890,7 +3890,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'política de privacidad de {client}',
         clientFallback: 'este sitio',
         consent:
-          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
+          'Acepto que Didit, contratada por Galaxie Sports para {client}, use mis datos biométricos (selfie, prueba de vida y, si hace falta, la comparación con el documento) solo para estimar si tengo 18 años o más. Sé que estos datos pueden tratarse fuera de mi país y que puedo desistir antes de terminar.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -4779,7 +4779,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: "{client}'s privacy policy",
         clientFallback: 'this site',
         consent:
-          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
+          'I agree that Didit, hired by Galaxie Sports for {client}, may use my biometric data (selfie, liveness check and, if needed, a match with my ID) only to estimate whether I am 18 or older. I know this data may be processed outside my country and that I can stop before finishing.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -5658,7 +5658,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticePrivacyLink: 'politique de confidentialité de {client}',
         clientFallback: 'ce site',
         consent:
-          'J’autorise l’utilisation de mon image (égoportrait, preuve de vie et, au besoin, comparaison avec ma pièce d’identité) seulement pour confirmer mon âge.',
+          'J’accepte que Didit, retenue par Galaxie Sports pour {client}, utilise mes données biométriques (égoportrait, preuve de vie et, au besoin, la comparaison avec ma pièce d’identité) seulement pour estimer si j’ai 18 ans ou plus. Je sais que ces données peuvent être traitées hors de mon pays et que je peux abandonner avant la fin.',
         start: 'Vérifier mon âge',
         starting: 'Ouverture de la vérification…',
         pending: 'Vérification en cours. Cela prend quelques secondes.',
@@ -5701,7 +5701,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         voiceRequired: 'Dis-nous si tu veux participer.',
         limit: 'Trop de demandes en ce moment. Réessaie plus tard.',
         error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
-        alreadyGranted: 'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
+        alreadyGranted:
+          'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
       },
     },
     forbidden:
@@ -7119,7 +7120,7 @@ export type FanAgeStatus = (typeof FAN_AGE_STATUSES)[number];
 export const FAN_STATUS_EVENT = 'galaxie:fan-status';
 
 /** Versão do texto de consentimento biométrico (`texts.fan.ageCheck`); sobe quando o texto muda (#1109). */
-export const AGE_CHECK_CONSENT_VERSION = 'v2';
+export const AGE_CHECK_CONSENT_VERSION = 'v3';
 
 /** `GET /v1/fans/me/age-verification` e `POST` (o que o widget usa, #1109). */
 export interface GsAgeVerification {
