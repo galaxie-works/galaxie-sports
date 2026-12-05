@@ -232,6 +232,8 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     {
       languages: ['pt-BR'],
       guardianLinkRequiredUnder: 16,
+      // Valor em reais na vitrine reforça a leitura de promoção comercial (Lei 5.768): fica só no regulamento (#1884).
+      prizeCampaign: { ...structuredClone(BASE.prizeCampaign), showValueToFan: false },
       ageAssuranceMin: { social: 'estimated', restrictedContent: 'verified' },
     },
   ),
