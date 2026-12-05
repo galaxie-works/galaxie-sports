@@ -211,6 +211,10 @@ export const fanProfile = fan.table(
       .on(t.tenantId, t.accountId, t.externalProfileId)
       .where(sql`${t.externalProfileId} is not null`),
     index('profile_account_idx').on(t.tenantId, t.accountId),
+    // a varredura de hora em hora dos pedidos de comprovação de idade (dueAgeProofs, #1754): só quem tem pedido
+    index('profile_age_proof_idx')
+      .on(t.ageProofRequestedAt, t.id)
+      .where(sql`${t.ageProofRequestedAt} is not null and ${t.deletedAt} is null`),
     check('profile_age_band', sql`${t.ageBand} in ('under13', '13_17', '18plus')`),
     check('profile_country', sql`${t.country} ~ '^[A-Z]{2}$'`),
     check(
@@ -459,6 +463,12 @@ export type AgeVerificationStatus = (typeof AGE_VERIFICATION_STATUSES)[number];
 /** Por onde a decisão saiu: só a estimativa do rosto ou com o documento. É o que define a cobrança. */
 export const AGE_VERIFICATION_PATHS = ['estimate', 'document'] as const;
 export type AgeVerificationPath = (typeof AGE_VERIFICATION_PATHS)[number];
+/**
+ * Caminho que a pessoa escolheu ao abrir (#1842): `adaptive` (estimativa pelo rosto, documento na zona de dúvida) ou
+ * `document` (só documento, sem biometria facial: quem recusa o rosto também se verifica, LGPD art. 11).
+ */
+export const AGE_VERIFICATION_WORKFLOWS = ['adaptive', 'document'] as const;
+export type AgeVerificationWorkflow = (typeof AGE_VERIFICATION_WORKFLOWS)[number];
 
 export const fanAgeVerification = fan.table(
   'age_verification',
@@ -476,6 +486,7 @@ export const fanAgeVerification = fan.table(
     providerSessionId: text('provider_session_id').notNull(),
     status: text('status').$type<AgeVerificationStatus>().notNull().default('pending'),
     path: text('path').$type<AgeVerificationPath>(),
+    workflow: text('workflow').$type<AgeVerificationWorkflow>().notNull().default('adaptive'),
     /** Faixa que a decisão comprova: `18plus` quando aprovada; a de menor quando o documento recusou; senão null. */
     resultBand: text('result_band').$type<FanAgeBandDetail>(),
     /** Último evento do provedor aplicado (idempotência do webhook). */
@@ -513,6 +524,7 @@ export const fanAgeVerification = fan.table(
     check('age_verification_provider', inList('provider', AGE_VERIFICATION_PROVIDERS)),
     check('age_verification_status', inList('status', AGE_VERIFICATION_STATUSES)),
     check('age_verification_path', sql`path is null or ${inList('path', AGE_VERIFICATION_PATHS)}`),
+    check('age_verification_workflow', inList('workflow', AGE_VERIFICATION_WORKFLOWS)),
     check(
       'age_verification_result_band',
       sql`result_band is null or ${inList('result_band', FAN_AGE_BANDS_DETAIL)}`,

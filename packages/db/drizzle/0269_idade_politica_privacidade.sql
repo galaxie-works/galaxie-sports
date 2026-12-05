@@ -1,0 +1,1 @@
+ALTER TABLE "api"."tenant" ADD COLUMN "privacy_url" text;

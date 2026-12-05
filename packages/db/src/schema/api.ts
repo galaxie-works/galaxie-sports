@@ -145,6 +145,11 @@ export const tenant = api.table(
      * compatível (#1445). null = o padrão da API (`pt-BR`).
      */
     defaultLocale: text('default_locale'),
+    /**
+     * Política de privacidade do cliente (https), citada no aviso da verificação de idade e na página do responsável
+     * (#1855). null = o aviso sai sem o item de direitos e o painel avisa.
+     */
+    privacyUrl: text('privacy_url'),
     /** Fim do trial (plano `trial`): depois dele nenhuma chave do tenant autentica. null = sem prazo. */
     trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
     status: tenantStatus('status').notNull().default('active'),

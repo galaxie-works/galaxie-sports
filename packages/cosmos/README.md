@@ -38,6 +38,7 @@ devolvida ou vencida pelo `releaseExpired` não acerta mais (`reservation_closed
 | --- | --- |
 | `COSMOS_DAILY_USD_CEILING` (runtime setting, seção Cosmos AI) | Teto de segurança do dia UTC: custo real somado de todos os tenants. Alcançou, a reserva recusa com `safety_ceiling` |
 | `COSMOS_CREDIT_USD` (runtime setting) | US$ de custo que valem 1 crédito. Sem padrão no código; vazio, cada chamada cobra o mínimo da função |
+| `COSMOS_MODERATION_*` (runtime setting, seção Cosmos AI, #1442) | Juntador da moderação do chat e das Comunidades (`createModerationBatcher`): mensagens por lote, espera para juntar, lotes ao mesmo tempo e os tetos de espera (no processo, por cliente e do excedente). Relidos a cada 30 s, sem reiniciar a API. Prazo da chamada, tamanho do texto e tokens ficam em `ENGINE_LIMITS` |
 | `cosmos.wallet.multiplier` | Multiplicador por tenant (padrão 1) |
 | `cosmos.function_def` | Catálogo global: mínimo, permissão e tela de cada função (`upsertFunctionDef`) |
 

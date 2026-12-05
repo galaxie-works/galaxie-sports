@@ -36,7 +36,8 @@ jobs:
       # `full`: só uma perna roda o que não depende da versão do banco (formatação, lint, regras, typecheck, testes
       # unitários e as checagens de migration, que leem arquivos). A outra perna roda só o build e a integração, que é
       # o que muda entre as versões. Antes as duas repetiam tudo: ~5 min de runner a mais por PR e ~7 min por push na
-      # main, numa fila que espera até 20 min por runner (medição no #1378).
+      # main, numa fila que espera até 20 min por runner (medição no #1378). Todo passo estático novo (lint, formato,
+      # validador de arquivo) leva `if: matrix.full`; sem a condição ele roda nas duas pernas (#1823).
       matrix:
         include:
           - { postgres: 17, valkey: 8, full: true }
@@ -154,8 +155,10 @@ jobs:
         run: pnpm test:status-prs
 
       # Catálogo de Conquistas (#1275): formato, ids, Degraus, raridade, caminhos do contrato de dados e três idiomas.
-      # Roda sempre (menos de 1 s); o importador (`pnpm game:catalog:import`) roda o mesmo validador antes de gerar SQL.
+      # Menos de 1 s, só na perna completa (é estático); o importador (`pnpm game:catalog:import`) roda o mesmo
+      # validador antes de gerar SQL.
       - name: Catálogo da Gamificação
+        if: matrix.full
         run: node docs/gamificacao/catalogo/_validar.mjs
 
       - name: Build

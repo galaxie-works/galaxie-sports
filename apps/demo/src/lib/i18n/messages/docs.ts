@@ -33,7 +33,7 @@ export default defineMessages(
       lead: 'A Galaxie Sports API entrega metadados esportivos da América Latina e do mundo: catálogo, agenda, times, pessoas, onde assistir e contexto editorial, em 8 mercados e em inglês. Este guia leva da chave à primeira resposta.',
       baseUrl: {
         title: 'URL base e especificação',
-        body: 'Todas as rotas ficam sob <c>{apiUrl}</c>. A API canônica é versionada em <c>/v1</c> e orientada a evento: o mesmo formato serve a todos os esportes. Há também um espelho compatível (<c>{mirror}</c>) para quem já consome o formato do fornecedor de origem.',
+        body: 'Todas as rotas ficam sob <c>{apiUrl}</c>. A API canônica é versionada em <c>/v1</c> e orientada a evento: o mesmo formato serve a todos os esportes.',
         headResource: 'Recurso',
         headWhere: 'Onde',
         interactive: 'Referência interativa',
@@ -91,7 +91,7 @@ export default defineMessages(
       lead: 'Cada requisição leva a chave do seu contrato no header x-galaxie-key. A chave define o plano, os módulos, os mercados e o limite de uso.',
       key: {
         title: 'A chave no header',
-        body: 'Envie <c>x-galaxie-key: {key}</c> em todas as rotas <c>/v1</c> e <c>/mirror</c>. Só o <c>/openapi.json</c> e a referência <c>/docs</c> são públicos. Sem chave, ou com chave inválida, a resposta é <c>401 INVALID_KEY</c>.',
+        body: 'Envie <c>x-galaxie-key: {key}</c> em todas as rotas <c>/v1</c>. Só o <c>/openapi.json</c> e a referência <c>/docs</c> são públicos. Sem chave, ou com chave inválida, a resposta é <c>401 INVALID_KEY</c>.',
         headItem: 'Item',
         headHow: 'Como funciona',
         format: {
@@ -162,7 +162,7 @@ export default defineMessages(
         derbies:
           'Clássicos usam o slug: <c>{path}</c>. As rotas de semântica do time aceitam o UUID ou o slug do perfil (<c>/v1/teams/palmeiras/semantic</c>).',
         externalIds:
-          '<c>external_ids</c> (times, competições, pessoas) traz os IDs da fonte de origem, para cruzar com uma base que você já tenha.',
+          '<c>external_ids</c> (times, competições, pessoas) traz os IDs em fontes abertas (Wikidata, F1DB, FEI), para cruzar com uma base que você já tenha.',
         links:
           'As respostas se ligam pelos IDs: <c>participants[].id</c> do evento abre o time, <c>venue.id</c> abre o local, <c>competition.slug</c> abre a competição.',
       },
@@ -281,7 +281,7 @@ export default defineMessages(
         title: 'Módulos e rotas',
         coreData: {
           name: 'Core Data',
-          what: 'Catálogo, agenda, eventos, times, pessoas, locais, contexto da competição, tempo real de placar/status/lances e o espelho compatível.',
+          what: 'Catálogo, agenda, eventos, times, pessoas, locais, contexto da competição, tempo real de placar/status/lances.',
         },
         whereToWatch: {
           name: 'Onde assistir',
@@ -331,7 +331,7 @@ export default defineMessages(
           },
           age_verification: {
             name: 'Verificação de idade',
-            what: 'Comprovação da idade do torcedor feita pela Galaxie (rosto e, na dúvida, documento), cobrada por verificação.',
+            what: 'Comprovação da idade do torcedor feita pela Galaxie (rosto e, na dúvida, documento), cobrada por verificação. Indisponível nos EUA e no Canadá: lá o cliente manda a própria no token.',
           },
         },
       },
@@ -340,7 +340,7 @@ export default defineMessages(
         headSituation: 'Situação',
         headResponse: 'Resposta',
         module: 'Rota de um módulo não contratado',
-        sport: 'Esporte fora do contrato (agenda, espelho, stream)',
+        sport: 'Esporte fora do contrato (agenda, stream)',
         market: 'País fora dos mercados (ex.: onde assistir)',
         topic: 'Tópico de tempo real de módulo não contratado',
         example: 'Exemplo: o onde assistir exige o módulo <c>where_to_watch</c> e o país nos mercados.',
@@ -543,7 +543,7 @@ export default defineMessages(
         lead: 'The Galaxie Sports API delivers sports metadata for Latin America and the world: catalog, schedule, teams, people, where to watch and editorial context, in 8 markets plus English. This guide takes you from your key to your first response.',
         baseUrl: {
           title: 'Base URL and spec',
-          body: 'Every route lives under <c>{apiUrl}</c>. The canonical API is versioned under <c>/v1</c> and event-oriented: the same shape covers every sport. There is also a compatible mirror (<c>{mirror}</c>) for teams already consuming the upstream provider format.',
+          body: 'Every route lives under <c>{apiUrl}</c>. The canonical API is versioned under <c>/v1</c> and event-oriented: the same shape covers every sport.',
           headResource: 'Resource',
           headWhere: 'Where',
           interactive: 'Interactive reference',
@@ -601,7 +601,7 @@ export default defineMessages(
         lead: 'Every request carries your contract’s key in the x-galaxie-key header. The key determines your plan, modules, markets and rate limit.',
         key: {
           title: 'The key in the header',
-          body: 'Send <c>x-galaxie-key: {key}</c> on every <c>/v1</c> and <c>/mirror</c> route. Only <c>/openapi.json</c> and the <c>/docs</c> reference are public. With no key, or an invalid one, the response is <c>401 INVALID_KEY</c>.',
+          body: 'Send <c>x-galaxie-key: {key}</c> on every <c>/v1</c> route. Only <c>/openapi.json</c> and the <c>/docs</c> reference are public. With no key, or an invalid one, the response is <c>401 INVALID_KEY</c>.',
           headItem: 'Item',
           headHow: 'How it works',
           format: {
@@ -672,7 +672,7 @@ export default defineMessages(
           derbies:
             'Derbies use the slug: <c>{path}</c>. Team semantic routes accept the UUID or the profile slug (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (teams, competitions, people) carries the upstream source IDs, so you can match them against a database you already have.',
+            '<c>external_ids</c> (teams, competitions, people) carries the IDs at open data sources (Wikidata, F1DB, FEI), so you can match them against a database you already have.',
           links:
             'Responses link to each other through IDs: the event’s <c>participants[].id</c> opens the team, <c>venue.id</c> opens the venue, <c>competition.slug</c> opens the competition.',
         },
@@ -786,7 +786,7 @@ export default defineMessages(
           title: 'Modules and routes',
           coreData: {
             name: 'Core Data',
-            what: 'Catalog, schedule, events, teams, people, venues, competition context, real-time score/status/incidents and the compatible mirror.',
+            what: 'Catalog, schedule, events, teams, people, venues, competition context, real-time score/status/incidents.',
           },
           whereToWatch: {
             name: 'Where to watch',
@@ -836,7 +836,7 @@ export default defineMessages(
             },
             age_verification: {
               name: 'Age verification',
-              what: 'Fan age assurance run by Galaxie (face, with an ID document when in doubt), billed per check.',
+              what: 'Fan age assurance run by Galaxie (face, with an ID document when in doubt), billed per check. Not available in the US or Canada: there, the client sends its own in the token.',
             },
           },
         },
@@ -845,7 +845,7 @@ export default defineMessages(
           headSituation: 'Situation',
           headResponse: 'Response',
           module: 'Route from a module you haven’t licensed',
-          sport: 'Sport outside your contract (schedule, mirror, stream)',
+          sport: 'Sport outside your contract (schedule, stream)',
           market: 'Country outside your markets (e.g. where to watch)',
           topic: 'Real-time topic from a module you haven’t licensed',
           example:
@@ -1049,7 +1049,7 @@ export default defineMessages(
         lead: 'La API de Galaxie Sports entrega metadatos deportivos de América Latina y del mundo: catálogo, agenda, equipos, personas, dónde ver y contexto editorial, en 8 mercados y en inglés. Esta guía te lleva de la clave a la primera respuesta.',
         baseUrl: {
           title: 'URL base y especificación',
-          body: 'Todas las rutas están bajo <c>{apiUrl}</c>. La API canónica está versionada en <c>/v1</c> y orientada a eventos: el mismo formato sirve para todos los deportes. También hay un espejo compatible (<c>{mirror}</c>) para quienes ya consumen el formato del proveedor de origen.',
+          body: 'Todas las rutas están bajo <c>{apiUrl}</c>. La API canónica está versionada en <c>/v1</c> y orientada a eventos: el mismo formato sirve para todos los deportes.',
           headResource: 'Recurso',
           headWhere: 'Dónde',
           interactive: 'Referencia interactiva',
@@ -1108,7 +1108,7 @@ export default defineMessages(
         lead: 'Cada solicitud lleva la clave de tu contrato en el header x-galaxie-key. La clave define el plan, los módulos, los mercados y el límite de uso.',
         key: {
           title: 'La clave en el header',
-          body: 'Mandá <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c> y <c>/mirror</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
+          body: 'Mandá <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
           headItem: 'Ítem',
           headHow: 'Cómo funciona',
           format: {
@@ -1180,7 +1180,7 @@ export default defineMessages(
           derbies:
             'Los clásicos usan el slug: <c>{path}</c>. Las rutas de semántica del equipo aceptan el UUID o el slug del perfil (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs de la fuente de origen, para cruzarlos con una base que ya tengas.',
+            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
           links:
             'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competencia.',
         },
@@ -1300,7 +1300,7 @@ export default defineMessages(
           title: 'Módulos y rutas',
           coreData: {
             name: 'Core Data',
-            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas y el espejo compatible.',
+            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas.',
           },
           whereToWatch: {
             name: 'Dónde ver',
@@ -1350,7 +1350,7 @@ export default defineMessages(
             },
             age_verification: {
               name: 'Verificación de edad',
-              what: 'Comprobación de la edad del hincha hecha por Galaxie (rostro y, en la duda, documento), cobrada por verificación.',
+              what: 'Comprobación de la edad del hincha hecha por Galaxie (rostro y, en la duda, documento), cobrada por verificación. No disponible en EE. UU. ni en Canadá: allí el cliente envía la suya en el token.',
             },
           },
         },
@@ -1359,7 +1359,7 @@ export default defineMessages(
           headSituation: 'Situación',
           headResponse: 'Respuesta',
           module: 'Ruta de un módulo no contratado',
-          sport: 'Deporte fuera del contrato (agenda, espejo, stream)',
+          sport: 'Deporte fuera del contrato (agenda, stream)',
           market: 'País fuera de los mercados (por ej.: dónde ver)',
           topic: 'Tópico de tiempo real de un módulo no contratado',
           example:

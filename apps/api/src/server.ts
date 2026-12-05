@@ -160,6 +160,13 @@ import {
 export interface ServerOptions {
   db?: Database;
   /**
+   * Rota `/mirror/:sport/*` (espelho compatível com o formato do fornecedor de dados). Fora da superfície pública desde
+   * 04/12/2026 (#1845, decisão do Wagner: o fornecedor não pode ser dedutível pela API): padrão desligada; o `main.ts`
+   * liga só com `MIRROR_ROUTE=on` (uso interno; nenhum ambiente liga hoje). Desligada, a rota responde 404 e `/v1/sports`
+   * e `/v1/navigation` saem com `mirror: null`.
+   */
+  mirrorRoute?: boolean;
+  /**
    * Varreduras em segundo plano da Gamificação: pontuador (#942), antifraude (#934) e Campanhas (#941). Padrão:
    * ligadas, salvo `BACKGROUND_SWEEPS=off`. Os testes de integração desligam: a varredura do servidor do próprio
    * arquivo, com o relógio real, disputava com as chamadas diretas de relógio fixo do teste (#1744).
@@ -426,6 +433,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     ...(options.semantic ? { semantic: options.semantic } : {}),
     lineup: new Lineup(options.lineup),
     channelLists: new ClientChannelLists(),
+    mirrorRoute: options.mirrorRoute ?? false,
   };
   const usageBackend =
     options.usage === false
@@ -750,7 +758,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.register(async (instance) => {
     await docsRoutes(instance, { publicUrl: options.publicUrl });
     await v1Routes(instance, ctx);
-    await mirrorRoutes(instance, ctx);
+    if (ctx.mirrorRoute) await mirrorRoutes(instance, ctx);
     await internalWhereToWatchRoutes(instance, ctx);
     await internalShopRoutes(instance, ctx, { offers: shopOffers });
     await shopRoutes(instance, ctx, {
