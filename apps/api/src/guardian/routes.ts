@@ -184,7 +184,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const locale = guardianLocale(opened.locale);
       const mail = guardianEmail({
         locale,
-        country: fan.country,
+        // o país do Perfil, como a ficha e o idioma do pedido
+        country: opened.country,
         client: opened.client,
         // francês: a página abre em fr-CA já no carregamento, mesmo com o link vencido (#1113)
         url: `${pageUrl}${locale === 'fr-CA' ? '?lang=fr' : ''}#${opened.token}`,

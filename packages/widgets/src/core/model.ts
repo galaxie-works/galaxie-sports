@@ -2178,6 +2178,8 @@ export interface WidgetTexts {
       invalidEmail: string;
       voiceRequired: string;
       limit: string;
+      /** O responsável já autorizou (o widget relê a sessão; o que ele não liberou segue fechado). */
+      alreadyGranted: string;
       error: string;
     };
   };
@@ -3030,7 +3032,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notice: 'Para você participar, a lei pede a autorização de quem é responsável por você.',
         noticeEmail:
           'Vamos mandar um e-mail para essa pessoa. Ela vai ver o que você quer fazer aqui, sem o seu nome.',
-        noticeKeep: 'Guardamos só a sua faixa de idade e a resposta dela, nunca a sua data de nascimento.',
+        noticeKeep:
+          'Guardamos a sua faixa de idade, as respostas e um código feito a partir do e-mail. Nunca o e-mail em si nem a sua data de nascimento.',
         noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
         noticeCancel: 'Se mudar de ideia, peça a quem é responsável por você para cancelar pelo mesmo link.',
         emailLabel: 'E-mail de quem é responsável por você',
@@ -3045,8 +3048,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         denied: 'O pedido não foi autorizado. Você pode pedir de novo a partir de {date}.',
         invalidEmail: 'Confira o e-mail.',
         voiceRequired: 'Responda se você quer participar.',
-        limit: 'Muitos pedidos por hoje. Tente de novo amanhã.',
+        limit: 'Muitos pedidos agora. Tente de novo mais tarde.',
         error: 'Não deu para enviar agora. Tente de novo em instantes.',
+        alreadyGranted: 'Quem é responsável por você já autorizou. O que foi liberado já vale aqui.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3909,7 +3913,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notice: 'Para que participes, la ley pide la autorización de quien es responsable de ti.',
         noticeEmail:
           'Le vamos a mandar un correo a esa persona. Verá lo que quieres hacer aquí, sin tu nombre.',
-        noticeKeep: 'Solo guardamos tu rango de edad y su respuesta, nunca tu fecha de nacimiento.',
+        noticeKeep:
+          'Guardamos tu rango de edad, las respuestas y un código hecho a partir del correo. Nunca el correo en sí ni tu fecha de nacimiento.',
         noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
         noticeCancel:
           'Si cambias de idea, pídele a quien es responsable de ti que lo cancele con el mismo enlace.',
@@ -3926,8 +3931,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         denied: 'La solicitud no fue autorizada. Puedes pedirla de nuevo a partir del {date}.',
         invalidEmail: 'Revisa el correo.',
         voiceRequired: 'Responde si quieres participar.',
-        limit: 'Demasiadas solicitudes por hoy. Inténtalo mañana.',
+        limit: 'Demasiadas solicitudes ahora. Inténtalo de nuevo más tarde.',
         error: 'No se pudo enviar ahora. Inténtalo de nuevo en un momento.',
+        alreadyGranted: 'Quien es responsable de ti ya autorizó. Lo que se permitió ya vale aquí.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4795,7 +4801,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         title: 'Ask your parent or guardian for permission',
         notice: 'To take part, the law requires permission from your parent or guardian.',
         noticeEmail: "We'll email them. They'll see what you want to do here, without your name.",
-        noticeKeep: 'We keep only your age range and their answer, never your date of birth.',
+        noticeKeep:
+          'We keep your age range, the answers and a code made from the email address. Never the address itself or your date of birth.',
         noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
         noticeCancel: 'If you change your mind, ask your parent or guardian to cancel it with the same link.',
         emailLabel: "Your parent or guardian's email",
@@ -4810,8 +4817,9 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         denied: 'The request was not approved. You can ask again from {date}.',
         invalidEmail: 'Check the email address.',
         voiceRequired: 'Tell us whether you want to take part.',
-        limit: 'Too many requests today. Try again tomorrow.',
+        limit: 'Too many requests right now. Try again later.',
         error: "Couldn't send right now. Try again in a moment.",
+        alreadyGranted: 'Your parent or guardian has already said yes. What they allowed already works here.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
@@ -5672,25 +5680,28 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       guardianRequest: {
         title: 'Demande l’autorisation de ton parent ou tuteur',
         notice: 'Pour que tu participes, la loi demande l’autorisation de ton parent ou tuteur.',
-        noticeEmail: 'Nous allons lui envoyer un courriel qui explique ce que tu veux faire ici, sans ton nom.',
-        noticeKeep: 'Nous gardons seulement ta tranche d’âge et sa réponse, jamais ta date de naissance.',
+        noticeEmail:
+          'Nous allons lui envoyer un courriel qui explique ce que tu veux faire ici, sans ton nom.',
+        noticeKeep:
+          'Nous gardons ta tranche d’âge, les réponses et un code créé à partir du courriel. Jamais l’adresse elle-même ni ta date de naissance.',
         noticeLimits:
-          'Jusqu’à 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni acheter.',
+          'Avant tes 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni faire d’achats.',
         noticeCancel: 'Si tu changes d’idée, demande à ton parent ou tuteur d’annuler avec le même lien.',
-        emailLabel: 'Courriel de ton parent ou tuteur',
+        emailLabel: 'Adresse courriel de ton parent ou tuteur',
         voiceQuestion: 'Veux-tu participer?',
         voiceYes: 'Oui, je veux',
         voiceUnsure: 'Je ne sais pas encore',
         voiceHint: 'Ta réponse accompagne la demande.',
         send: 'Envoyer la demande',
-        sending: 'Envoi…',
+        sending: 'Envoi en cours…',
         pending: 'Demande envoyée. Dis-lui de vérifier ses courriels : le lien est valide jusqu’au {date}.',
-        otherEmail: 'Envoyer à un autre courriel',
-        denied: 'La demande n’a pas été autorisée. Tu pourras la refaire à partir du {date}.',
-        invalidEmail: 'Vérifie le courriel.',
+        otherEmail: 'Envoyer à une autre adresse courriel',
+        denied: 'La demande n’a pas été autorisée. Tu pourras refaire une demande à partir du {date}.',
+        invalidEmail: 'Vérifie l’adresse courriel.',
         voiceRequired: 'Dis-nous si tu veux participer.',
-        limit: 'Trop de demandes aujourd’hui. Réessaie demain.',
+        limit: 'Trop de demandes en ce moment. Réessaie plus tard.',
         error: 'Impossible d’envoyer pour le moment. Réessaie dans un instant.',
+        alreadyGranted: 'Ton parent ou tuteur a déjà donné son autorisation. Ce qui a été permis s’applique déjà ici.',
       },
     },
     forbidden:

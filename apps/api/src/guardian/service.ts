@@ -67,7 +67,15 @@ export const newGuardianToken = (): string => randomBytes(32).toString('base64ur
 export const isGuardianToken = (v: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(v);
 
 export type RequestOutcome =
-  | { ok: true; requestId: string; token: string; expiresAt: Date; locale: string; client: string }
+  | {
+      ok: true;
+      requestId: string;
+      token: string;
+      expiresAt: Date;
+      locale: string;
+      country: string;
+      client: string;
+    }
   | { ok: false; reason: GuardianRequestRefusal; retryAt?: Date }
   | { ok: false; reason: 'rate_limited'; retryAfterSec: number }
   | { ok: false; reason: 'no_profile' };
@@ -215,6 +223,7 @@ export async function openGuardianRequest(
       token,
       expiresAt,
       locale: profile.locale,
+      country: profile.country,
       client: profile.client,
     } as const;
   });

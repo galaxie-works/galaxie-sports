@@ -811,14 +811,16 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
   });
 
   it('com a prop: aviso curto, e-mail e pedido enviado mostram até quando o link vale', async () => {
-    const { fetchImpl, posts } = teenApi((init) =>
-      init?.method === 'POST'
+    let sent = false;
+    const { fetchImpl, posts } = teenApi((init) => {
+      if (init?.method === 'POST') sent = true;
+      return init?.method === 'POST'
         ? new Response(JSON.stringify({ data: req('pending') }), { status: 201 })
-        : new Response(JSON.stringify({ data: null }), { status: 200 }),
-    );
+        : new Response(JSON.stringify({ data: sent ? req('pending') : null }), { status: 200 });
+    });
     setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
     const email = await screen.findByLabelText('E-mail de quem é responsável por você');
-    expect(screen.getByText(/nunca a sua data de nascimento/)).toBeTruthy();
+    expect(screen.getByText(/Nunca o e-mail em si nem a sua data de nascimento/)).toBeTruthy();
     expect(screen.getByText(/não vai poder escrever texto livre/)).toBeTruthy();
     fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
@@ -829,7 +831,8 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
   it('a ficha do país pede a voz do menor: pergunta "você quer participar?" e manda junto', async () => {
     let calls = 0;
     const { fetchImpl, posts } = teenApi((init) => {
-      if (init?.method !== 'POST') return new Response(JSON.stringify({ data: null }), { status: 200 });
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ data: calls > 1 ? req('pending') : null }), { status: 200 });
       calls += 1;
       return calls === 1
         ? new Response(
@@ -923,6 +926,71 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     await waitFor(() => expect(me()).toBeGreaterThan(before));
   });
 
+  it('503 no envio (o e-mail não saiu): erro que dá para tentar de novo, sem sumir com o formulário', async () => {
+    const { fetchImpl } = teenApi((init) =>
+      init?.method === 'POST'
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify({ data: null }), { status: 200 }),
+    );
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    const email = await screen.findByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Não deu para enviar/);
+    expect(screen.getByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+  });
+
+  it('409 com a autorização já dada: avisa e relê a sessão; 429 avisa o limite', async () => {
+    let granted = false;
+    const { fetchImpl } = teenApi((init) => {
+      if (init?.method === 'POST') {
+        if ((JSON.parse(String(init.body)) as { guardianEmail: string }).guardianEmail.startsWith('muito'))
+          return new Response('{}', { status: 429 });
+        granted = true;
+        return new Response('{}', { status: 409 });
+      }
+      return new Response(JSON.stringify({ data: granted ? req('granted') : null }), { status: 200 });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    const email = await screen.findByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(email, { target: { value: 'muito@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Muitos pedidos/);
+    const me = () => fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me')).length;
+    const before = me();
+    fireEvent.change(email, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar o pedido' }));
+    expect(await screen.findByText(/já autorizou/)).toBeTruthy();
+    await waitFor(() => expect(me()).toBeGreaterThan(before));
+  });
+
+  it('dois widgets na página: o envio num faz o outro reler, sem oferecer um segundo envio', async () => {
+    let sent = false;
+    const { fetchImpl } = teenApi((init) => {
+      if (init?.method === 'POST') {
+        sent = true;
+        return new Response(JSON.stringify({ data: req('pending') }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ data: sent ? req('pending') : null }), { status: 200 });
+    });
+    setup(
+      <>
+        <Chat />
+        <Chat />
+      </>,
+      { fanToken: tokenFor('site'), guardianRequest: true },
+      fetchImpl,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('E-mail de quem é responsável por você')).toHaveLength(2),
+    );
+    const [first] = screen.getAllByLabelText('E-mail de quem é responsável por você');
+    fireEvent.change(first!, { target: { value: 'mae@exemplo.com' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar o pedido' })[0]!);
+    await waitFor(() => expect(screen.getAllByText(/Pedido enviado/)).toHaveLength(2));
+    expect(screen.queryByLabelText('E-mail de quem é responsável por você')).toBeNull();
+  });
+
   it('fluxo desligado no site (503): o aviso padrão no lugar do formulário', async () => {
     const { fetchImpl } = teenApi(() => new Response('{}', { status: 503 }));
     setup(<Chat />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
@@ -947,6 +1015,6 @@ describe('<GuardianRequest> (pedido ao responsável pelo widget, #1108/#1113)', 
     expect(guardianRequestStateOf(req('denied', { decided_at: '2098-11-01T00:00:00.000Z' }), now).step).toBe(
       'form',
     );
-    expect(guardianRequestStateOf(req('granted'), now).step).toBe('form');
+    expect(guardianRequestStateOf(req('granted'), now).step).toBe('granted');
   });
 });

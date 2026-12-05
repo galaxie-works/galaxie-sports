@@ -515,7 +515,8 @@ export function FanGate({ need = 'write', children }: { need?: FanCapability; ch
             ? texts.fan.readOnly
             : texts.fan.restricted;
   const canSignIn = (message === 'signIn' || message === 'expired') && fan.onSignIn;
-  if (asksGuardian) return <GuardianRequest fallback={<p>{text}</p>} />;
+  // a chave zera o estado quando troca o Perfil
+  if (asksGuardian) return <GuardianRequest key={fan.me?.profile_id} fallback={<p>{text}</p>} />;
   return (
     <div className="gs-state" data-gs-fan={message}>
       <p>{text}</p>
@@ -859,17 +860,21 @@ type GuardianRequestState =
   | { step: 'hidden' }
   | { step: 'form' }
   | { step: 'pending'; until: Date }
-  | { step: 'denied'; until: Date };
+  | { step: 'denied'; until: Date }
+  | { step: 'granted' };
 
 /** Negou: o adolescente só pede de novo depois de 30 dias (`GUARDIAN_DENIED_COOLDOWN_MS` no `@galaxie/engage`). */
 const GUARDIAN_COOLDOWN_MS = 30 * 86_400_000;
 /** Conferência do pedido pendente: a cada minuto, por até uma hora com o widget aberto. */
 const GUARDIAN_POLL_MS = 60_000;
 const GUARDIAN_POLL_MAX = 60;
+/** Pedido enviado num widget: os outros da página releem (não oferecem um segundo envio, que derruba o link). */
+const GUARDIAN_REQUEST_EVENT = 'galaxie:guardian-request';
 
 /** Estado do último pedido: pendente e ainda valendo, negado há menos de 30 dias ou nada (formulário). */
 export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date): GuardianRequestState {
   if (!req) return { step: 'form' };
+  if (req.status === 'granted') return { step: 'granted' };
   if (req.status === 'pending' && new Date(req.expires_at) > now)
     return { step: 'pending', until: new Date(req.expires_at) };
   if (req.status === 'denied' && req.decided_at) {
@@ -886,7 +891,7 @@ export function guardianRequestStateOf(req: GsGuardianRequest | null, now: Date)
  * configurado (503, 403), mostra o `fallback`.
  */
 export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
-  const { texts, fan, locale, market } = useGalaxieWidget();
+  const { texts, fan, locale, market, timeZone } = useGalaxieWidget();
   const t = texts.fan.guardianRequest;
   const [state, setState] = useState<GuardianRequestState>({ step: 'loading' });
   const [email, setEmail] = useState('');
@@ -897,6 +902,13 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
   const fetchRef = useRef(fan.fetch);
   fetchRef.current = fan.fetch;
   const id = useId();
+  // depois do envio, o foco vai para a confirmação (o botão some da tela)
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current && state.step === 'pending') statusRef.current?.focus();
+    sent.current = false;
+  }, [state.step]);
 
   // lê o último pedido; autorizado, relê a sessão (o portão libera sem recarregar a página)
   const refreshRef = useRef(fan.refresh);
@@ -919,8 +931,14 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
     void load().then((next) => {
       if (!cancelled) setState(next);
     });
+    const again = () =>
+      void load().then((next) => {
+        if (!cancelled) setState(next);
+      });
+    window.addEventListener(GUARDIAN_REQUEST_EVENT, again);
     return () => {
       cancelled = true;
+      window.removeEventListener(GUARDIAN_REQUEST_EVENT, again);
     };
   }, [load]);
 
@@ -965,7 +983,9 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
       if (res.status === 201) {
         const body = (await res.json()) as { data: GsGuardianRequest };
         setEmail('');
+        sent.current = true;
         setState(guardianRequestStateOf(body.data, new Date()));
+        window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
       } else if (res.status === 400) {
         const problem = (await res.json().catch(() => null)) as { errors?: { path?: string }[] } | null;
         const path = problem?.errors?.[0]?.path;
@@ -975,11 +995,13 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
           setError(t.voiceRequired);
         } else setError(t.invalidEmail);
       } else if (res.status === 409) {
-        // já autorizado ou negado há pouco: relê o estado
-        setState(await load());
-        fan.refresh();
+        // já autorizado (o load relê a sessão) ou negado há pouco: relê o estado
+        const next = await load();
+        setState(next);
+        if (next.step === 'form') setError(t.error);
       } else if (res.status === 429) setError(t.limit);
-      else if (res.status === 403 || res.status === 503) setState({ step: 'hidden' });
+      // 403: o módulo não está no plano. 503 pode ser o e-mail que não saiu: dá para tentar de novo
+      else if (res.status === 403) setState({ step: 'hidden' });
       else setError(t.error);
     } catch {
       setError(t.error);
@@ -988,13 +1010,26 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
   };
 
   const date = (d: Date) =>
-    new Intl.DateTimeFormat(intlLocale(locale, market), { dateStyle: 'long' }).format(d);
+    new Intl.DateTimeFormat(intlLocale(locale, market), { dateStyle: 'long', timeZone }).format(d);
   if (state.step === 'hidden') return <div className="gs-state">{fallback}</div>;
-  if (state.step === 'loading') return <div className="gs-state">{texts.loading}</div>;
+  if (state.step === 'loading')
+    return (
+      <div className="gs-state" role="status" aria-busy="true">
+        {texts.loading}
+      </div>
+    );
+  if (state.step === 'granted')
+    return (
+      <div className="gs-state" data-gs-guardian="granted" role="status">
+        <p>{t.alreadyGranted}</p>
+      </div>
+    );
   if (state.step === 'pending' || state.step === 'denied')
     return (
       <div className="gs-state" data-gs-guardian={state.step} role="status">
-        <p>{fillText(state.step === 'pending' ? t.pending : t.denied, { date: date(state.until) })}</p>
+        <p ref={statusRef} tabIndex={-1}>
+          {fillText(state.step === 'pending' ? t.pending : t.denied, { date: date(state.until) })}
+        </p>
         {state.step === 'pending' && (
           <button type="button" className="gs-button" onClick={() => setState({ step: 'form' })}>
             {t.otherEmail}
@@ -1029,6 +1064,8 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
         required
         maxLength={254}
         value={email}
+        aria-invalid={error === t.invalidEmail || undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         onChange={(e) => setEmail(e.currentTarget.value)}
       />
       {askVoice && (
@@ -1043,7 +1080,11 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
           <p>{t.voiceHint}</p>
         </fieldset>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" className="gs-button" disabled={sending || !email.trim()}>
         {sending ? t.sending : t.send}
       </button>

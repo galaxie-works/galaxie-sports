@@ -104,16 +104,24 @@ const ES_DEFAULT: SpanishTerms = {
   guardian: 'el representante legal',
 };
 const ES_TERMS: Record<string, SpanishTerms> = {
-  MX: { fans: 'aficionados', guardianOf: 'su madre, padre o tutor', guardian: 'su madre, padre o tutor' },
+  MX: {
+    fans: 'aficionados',
+    guardianOf: 'su madre, padre o tutor',
+    guardian: 'la madre, el padre o el tutor',
+  },
   CO: ES_DEFAULT,
   CL: {
     fans: 'hinchas',
     guardianOf: 'sus padres o su representante legal',
-    guardian: 'su padre, su madre o su representante legal',
+    guardian: 'el padre, la madre o el representante legal',
   },
-  PE: { fans: 'hinchas', guardianOf: 'sus padres o tutores', guardian: 'su padre, su madre o su tutor' },
-  AR: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'su madre, padre o tutor' },
-  UY: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'su madre, padre o tutor' },
+  PE: { fans: 'hinchas', guardianOf: 'sus padres o tutores', guardian: 'el padre, la madre o el tutor' },
+  AR: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'la madre, el padre o el tutor' },
+  UY: { fans: 'hinchas', guardianOf: 'su madre, padre o tutor', guardian: 'la madre, el padre o el tutor' },
+  // Paraguai, Bolívia e Venezuela (mercados do doc 06): o padrão neutro, até o advogado ver cada um
+  PY: ES_DEFAULT,
+  BO: ES_DEFAULT,
+  VE: ES_DEFAULT,
   EC: ES_DEFAULT,
   ES: {
     fans: 'aficionados',

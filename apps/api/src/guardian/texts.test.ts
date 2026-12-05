@@ -47,6 +47,8 @@ describe('textos do e-mail ao responsável', () => {
     });
     expect(mx.text).toContain('funciones para aficionados');
     expect(mx.text).toContain('su madre, padre o tutor');
+    // com artigo definido: "su madre" ao lado de "de este adolescente" leria como a mãe do adulto
+    expect(mx.text).toContain('Si usted no es la madre, el padre o el tutor de este adolescente');
     const es = guardianEmail({
       locale: 'es',
       country: 'ES',
@@ -59,9 +61,16 @@ describe('textos do e-mail ao responsável', () => {
     expect(none.text).toContain('su representante legal');
     expect(none.text).toContain('hinchas');
     // tratamento do adulto: sempre usted
-    for (const c of ['MX', 'CO', 'CL', 'PE', 'AR', 'UY', 'EC', 'ES'])
-      expect(
-        guardianEmail({ locale: 'es', country: c, client: 'C', url: 'https://x.test/#a', days: 7 }).text,
-      ).toMatch(/Si usted no es/);
+    for (const c of ['MX', 'CO', 'CL', 'PE', 'AR', 'UY', 'EC', 'ES', 'PY', 'BO', 'VE']) {
+      const text = guardianEmail({
+        locale: 'es',
+        country: c,
+        client: 'C',
+        url: 'https://x.test/#a',
+        days: 7,
+      }).text;
+      expect(text).toMatch(/Si usted no es/);
+      expect(text).not.toMatch(/Si usted no es su /);
+    }
   });
 });
