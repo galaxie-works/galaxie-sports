@@ -85,14 +85,14 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     },
   },
   'fr-CA': {
-    subject: (c) => `${c} : un adolescent demande votre autorisation`,
+    subject: (c) => `${c}\u00a0: un adolescent demande votre autorisation`,
     intro: (c) =>
       `Un adolescent a indiqué ce courriel comme celui de son parent ou tuteur légal et demande l’autorisation de participer aux fonctions pour les partisans de ${c}.`,
     why: 'Selon la loi de son pays ou de sa province, les mineurs de moins d’un certain âge ne peuvent participer qu’avec l’autorisation de leur parent ou tuteur légal.',
     action:
       'Ouvrez le lien ci-dessous pour voir ce qu’il pourra faire, quelles données sont conservées et pendant combien de temps. Vous choisissez fonction par fonction et pouvez tout refuser.',
     expires: (d) =>
-      `Vous avez ${d} jours pour décider. Si vous donnez votre autorisation, conservez ce courriel : le même lien permet de la retirer en tout temps.`,
+      `Vous avez ${d} jours pour décider. Si vous donnez votre autorisation, conservez ce courriel\u00a0: le même lien permet de la retirer en tout temps.`,
     ignore:
       'Si vous n’êtes pas le parent ou le tuteur légal de cet adolescent, ou si vous ne reconnaissez pas cette demande, ignorez ce courriel : rien ne sera autorisé. La demande et un code créé à partir de cette adresse sont supprimés 30 jours après l’expiration du lien.',
     features: {
