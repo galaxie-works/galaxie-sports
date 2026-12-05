@@ -30,7 +30,7 @@ interface Texts {
 
 const TEXTS: Record<GuardianLocale, Texts> = {
   'pt-BR': {
-    subject: (c) => `Pedido de autorização para um menor usar ${c}`,
+    subject: (c) => `${c}: um adolescente pede a sua autorização`,
     intro: (c) =>
       `Um adolescente informou este e-mail como o do responsável legal dele e pediu autorização para participar dos recursos de torcida de ${c}.`,
     why: 'Pela lei do país, menores de certa idade só podem participar com a autorização de quem é responsável por eles.',
@@ -48,7 +48,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     },
   },
   es: {
-    subject: (c) => `Solicitud de autorización para que un menor use ${c}`,
+    subject: (c) => `${c}: un adolescente pide su autorización`,
     intro: (c) =>
       `Un adolescente indicó este correo como el de su representante legal y pidió autorización para participar en las funciones para hinchas de ${c}.`,
     why: 'Según la ley del país, los menores de cierta edad solo pueden participar con la autorización de quien es responsable de ellos.',
@@ -66,7 +66,7 @@ const TEXTS: Record<GuardianLocale, Texts> = {
     },
   },
   en: {
-    subject: (c) => `Permission request for a minor to use ${c}`,
+    subject: (c) => `${c}: a teen is asking for your permission`,
     intro: (c) =>
       `A teenager entered this email as their parent or legal guardian's and asked for permission to join the fan features of ${c}.`,
     why: 'Under the law of their country, minors below a certain age can only take part with permission from a parent or legal guardian.',

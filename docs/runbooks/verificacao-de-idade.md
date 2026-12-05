@@ -4,7 +4,7 @@ Módulo `age_verification` (#1109, épico #1103). A Galaxie verifica a idade do 
 
 ## Aviso v2 (#1855)
 
-O aviso do widget (`<AgeCheck>`) e o da página do responsável dizem quem oferece a verificação (o nome do cliente), que a Didit faz a verificação **na União Europeia**, que só o resultado fica guardado e que o rosto não é obrigatório. A versão do consentimento gravada na prova é `v2` (`AGE_CHECK_CONSENT_VERSION`); o texto do responsável sobe para `2026-12-rascunho-2` (`GUARDIAN_TEXT_VERSION`).
+O aviso do widget (`<AgeCheck>`) e o da página do responsável dizem quem oferece a verificação (o nome do cliente), que a Didit faz a verificação **na União Europeia**, que só o resultado fica guardado e que o rosto não é obrigatório. A versão do consentimento gravada na prova é `v2` (`AGE_CHECK_CONSENT_VERSION`); o texto do responsável sobe para `2026-12-rascunho-3` (`GUARDIAN_TEXT_VERSION`).
 
 - **Política de privacidade do cliente:** o cliente informa a URL (https) em Integração → Chaves → Política de privacidade (`api.tenant.privacy_url`, migration 0269). Sem ela, o aviso sai sem o item "seus direitos e a política de privacidade" e o painel mostra um alerta para quem tem o módulo.
 - **Frase do documento:** "Se preferir, verifique só com um documento" só aparece quando o caminho só por documento está ligado (`DIDIT_DOCUMENT_WORKFLOW_ID`, #1842).

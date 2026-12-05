@@ -506,7 +506,7 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     const br = await fanToken(t.key, { country: 'BR', locale: 'pt-BR', ageBand: '14_15' });
     expect((await ask(br.token, { guardianEmail: 'mae@exemplo.com.br' })).statusCode).toBe(201);
     const mail = outbox.at(-1)!;
-    expect(mail.subject).toContain('Pedido de autorização');
+    expect(mail.subject).toContain('um adolescente pede a sua autorização');
     const secret = linkSecret(mail);
     expect((await view(secret)).json().data).toMatchObject({
       method: 'estimated',

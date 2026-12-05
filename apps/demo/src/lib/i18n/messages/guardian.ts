@@ -2,7 +2,7 @@ import { defineMessages } from '../define';
 
 /**
  * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
- * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-2` na API): a revisão por país fica no #1113 e nada vai
+ * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-3` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
 export default defineMessages(
@@ -17,7 +17,7 @@ export default defineMessages(
     intro:
       '{client} pede a sua autorização para que um adolescente sob a sua responsabilidade participe dos recursos de torcida. A lei do país pede essa autorização para a idade dele.',
     canTitle: 'O que você pode autorizar',
-    canHint: 'Marque só o que quiser liberar. Ler é a base: sem ele, nada vale.',
+    canHint: 'Marque só o que quiser liberar. Sem "Ler e reagir", os outros não funcionam.',
     features: {
       read: {
         label: 'Ler e reagir',
@@ -34,7 +34,7 @@ export default defineMessages(
     cannot:
       'Escrever texto livre, conversar em privado, comprar, resgatar prêmios ou receber publicidade. Essas regras não dependem da sua autorização.',
     dataTitle: 'O que fica guardado',
-    data: 'A faixa de idade (nunca a data de nascimento), esta autorização com a data, os recursos que você marcou, a versão deste texto e um código gerado a partir do seu e-mail. O seu e-mail em si não fica guardado.',
+    data: 'A faixa de idade (nunca a data de nascimento), esta autorização com a data, os recursos que você marcou, a versão deste texto e um código feito a partir do seu e-mail, que serve só para reconhecer um novo pedido para o mesmo endereço. Não guardamos o e-mail em texto.',
     retention:
       'A prova da autorização fica guardada enquanto ela valer e pelo prazo legal depois, só para demonstrar que ela existiu.',
     revoke:
@@ -43,13 +43,13 @@ export default defineMessages(
     legalGuardian: 'Declaro que sou o responsável legal por este adolescente.',
     adult: 'Declaro que tenho 18 anos ou mais.',
     estimated:
-      'Neste país, a lei pede que o responsável confirme a idade por uma estimativa facial antes de autorizar, e esse passo não está disponível para este pedido. Você pode não autorizar agora; o adolescente pode pedir a {client} outro caminho.',
+      'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar, e esse passo não está disponível agora para este pedido. Você pode não autorizar agora; o adolescente pode pedir a {client} outro caminho.',
     verify: {
       title: 'Confirme a sua idade',
       notice:
         'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar. Para isso, {client} usa a Galaxie Sports, que faz a verificação pela Didit, parceira especializada, na União Europeia.',
       noticeFace:
-        'A Didit pede uma selfie com prova de vida e estima a sua idade. Se ficar em dúvida, pede uma foto de documento e compara com a selfie.',
+        'A Didit pede uma selfie com prova de vida (um movimento rápido para mostrar que é uma pessoa real) e estima a sua idade. Se ficar em dúvida, pede uma foto de documento e compara com a selfie.',
       noticeKeep:
         'Ficamos só com o resultado (se você tem 18 anos ou mais). Data de nascimento, foto, documento e dados do rosto não são guardados: a Didit os apaga logo depois da decisão.',
       noticeOptional: 'Você não é obrigado a usar o rosto.',
@@ -67,7 +67,7 @@ export default defineMessages(
       done: 'Idade confirmada. Agora escolha o que autorizar.',
       documentTitle: 'Prefere não usar o rosto?',
       documentNotice:
-        'Você pode confirmar a idade só com um documento com foto, sem estimativa pelo rosto nem prova de vida. O fornecedor lê a data de nascimento e confere se o documento é válido. Guardamos só que a idade foi confirmada.',
+        'Você pode confirmar a idade só com um documento com foto, sem estimativa pelo rosto nem prova de vida. A Didit lê a data de nascimento e confere se o documento é válido. Guardamos só que a idade foi confirmada.',
       documentButton: 'Confirmar só com documento',
     },
     grant: 'Autorizar o que marquei',
@@ -100,7 +100,7 @@ export default defineMessages(
       declaration: 'Marque as duas declarações para autorizar.',
       features: 'Marque ao menos "Ler e reagir".',
       textChanged: 'O texto desta página mudou. Recarregue para ler a versão nova.',
-      verification: 'Neste país, autorizar exige a estimativa de idade do responsável.',
+      verification: 'Neste país, é preciso confirmar a sua idade antes de autorizar.',
       rateLimited: 'Muitas tentativas. Espere um minuto e tente de novo.',
       generic: 'Não foi possível registrar agora. Tente de novo em instantes.',
     },
@@ -117,7 +117,7 @@ export default defineMessages(
       intro:
         '{client} is asking for your permission for a teenager in your care to join its fan features. The law of their country requires this permission at their age.',
       canTitle: 'What you can allow',
-      canHint: 'Tick only what you want to allow. Reading is the basis: without it, nothing applies.',
+      canHint: 'Tick only what you want to allow. Without "Read and react", the others do not work.',
       features: {
         read: {
           label: 'Read and react',
@@ -134,7 +134,7 @@ export default defineMessages(
       cannot:
         'Write free text, chat privately, buy, redeem prizes or receive advertising. These rules do not depend on your permission.',
       dataTitle: 'What is kept',
-      data: 'The age band (never the date of birth), this permission with its date, the features you ticked, the version of this text and a code derived from your email. Your email itself is not stored.',
+      data: 'The age band (never the date of birth), this permission with its date, the features you ticked, the version of this text and a code derived from your email, used only to recognize a new request for the same address. We do not keep the email in plain text.',
       retention:
         'The record of this permission is kept while it is valid and for the legal period afterwards, only to show that it existed.',
       revoke:
@@ -143,13 +143,13 @@ export default defineMessages(
       legalGuardian: 'I declare that I am the parent or legal guardian of this teenager.',
       adult: 'I declare that I am 18 or older.',
       estimated:
-        'In this country the law requires the parent or guardian to confirm their age with a facial age estimate before giving permission, and that step is not available for this request. You can refuse now; the teen can ask {client} for another way.',
+        'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission, and that step is not available right now for this request. You can refuse now; the teen can ask {client} for another way.',
       verify: {
         title: 'Confirm your age',
         notice:
           'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission. For this, {client} uses Galaxie Sports, which runs the check through Didit, a specialist partner, in the European Union.',
         noticeFace:
-          'Didit asks for a selfie with a liveness check and estimates your age. If unsure, it asks for a photo of an ID document and compares it with the selfie.',
+          'Didit asks for a selfie with a liveness check (a quick movement to show you are a real person) and estimates your age. If unsure, it asks for a photo of an ID document and compares it with the selfie.',
         noticeKeep:
           'We keep only the result (whether you are 18 or older). Your date of birth, photo, document and face data are not stored: Didit deletes them right after the decision.',
         noticeOptional: "You don't have to use your face.",
@@ -166,7 +166,7 @@ export default defineMessages(
         done: 'Age confirmed. Now choose what to allow.',
         documentTitle: 'Prefer not to use your face?',
         documentNotice:
-          'You can confirm your age with a photo ID only, without a face estimate or liveness check. The provider reads the date of birth and checks that the document is valid. We keep only that your age was confirmed.',
+          'You can confirm your age with a photo ID only, without a face estimate or liveness check. Didit reads the date of birth and checks that the document is valid. We keep only that your age was confirmed.',
         documentButton: 'Confirm with ID only',
       },
       grant: 'Allow what I ticked',
@@ -199,7 +199,7 @@ export default defineMessages(
         declaration: 'Tick both declarations to give permission.',
         features: 'Tick at least "Read and react".',
         textChanged: 'The text on this page changed. Reload to read the new version.',
-        verification: 'In this country, giving permission requires confirming the guardian age first.',
+        verification: 'In this country, you need to confirm your age before giving permission.',
         rateLimited: 'Too many attempts. Wait a minute and try again.',
         generic: 'Could not record it right now. Try again in a moment.',
       },
@@ -215,7 +215,7 @@ export default defineMessages(
       intro:
         '{client} pide su autorización para que un adolescente a su cargo participe en las funciones para hinchas. La ley del país exige esta autorización para su edad.',
       canTitle: 'Lo que puede autorizar',
-      canHint: 'Marque solo lo que quiera habilitar. Leer es la base: sin eso, nada vale.',
+      canHint: 'Marque solo lo que quiera habilitar. Sin "Leer y reaccionar", las demás no funcionan.',
       features: {
         read: {
           label: 'Leer y reaccionar',
@@ -232,7 +232,7 @@ export default defineMessages(
       cannot:
         'Escribir texto libre, conversar en privado, comprar, canjear premios o recibir publicidad. Estas reglas no dependen de su autorización.',
       dataTitle: 'Lo que se guarda',
-      data: 'La franja de edad (nunca la fecha de nacimiento), esta autorización con la fecha, las funciones que marcó, la versión de este texto y un código generado a partir de su correo. Su correo en sí no se guarda.',
+      data: 'La franja de edad (nunca la fecha de nacimiento), esta autorización con la fecha, las funciones que marcó, la versión de este texto y un código hecho a partir de su correo, que sirve solo para reconocer una nueva solicitud para la misma dirección. No guardamos el correo en texto.',
       retention:
         'La prueba de la autorización se guarda mientras esté vigente y por el plazo legal después, solo para demostrar que existió.',
       revoke:
@@ -241,13 +241,13 @@ export default defineMessages(
       legalGuardian: 'Declaro que soy el representante legal de este adolescente.',
       adult: 'Declaro que tengo 18 años o más.',
       estimated:
-        'En este país la ley pide que el representante confirme su edad con una estimación facial antes de autorizar, y ese paso no está disponible para esta solicitud. Puede no autorizar ahora; el adolescente puede pedirle a {client} otro camino.',
+        'En este país la ley pide que el representante confirme que tiene 18 años o más antes de autorizar, y ese paso no está disponible ahora para esta solicitud. Puede no autorizar ahora; el adolescente puede pedirle a {client} otro camino.',
       verify: {
         title: 'Confirme su edad',
         notice:
           'En este país la ley pide que el representante confirme tener 18 años o más antes de autorizar. Para eso, {client} usa Galaxie Sports, que hace la verificación con Didit, socio especializado, en la Unión Europea.',
         noticeFace:
-          'Didit pide una selfie con prueba de vida y estima su edad. Si tiene dudas, pide una foto de un documento y la compara con la selfie.',
+          'Didit pide una selfie con prueba de vida (un movimiento rápido para mostrar que es una persona real) y estima su edad. Si tiene dudas, pide una foto de un documento y la compara con la selfie.',
         noticeKeep:
           'Solo nos quedamos con el resultado (si tiene 18 años o más). No se guardan la fecha de nacimiento, la foto, el documento ni los datos del rostro: Didit los borra apenas decide.',
         noticeOptional: 'No está obligado a usar su rostro.',
@@ -265,7 +265,7 @@ export default defineMessages(
         done: 'Edad confirmada. Ahora elija qué autorizar.',
         documentTitle: '¿Prefiere no usar su rostro?',
         documentNotice:
-          'Puede confirmar su edad solo con un documento con foto, sin estimación por el rostro ni prueba de vida. El proveedor lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos que la edad fue confirmada.',
+          'Puede confirmar su edad solo con un documento con foto, sin estimación por el rostro ni prueba de vida. Didit lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos que la edad fue confirmada.',
         documentButton: 'Confirmar solo con documento',
       },
       grant: 'Autorizar lo que marqué',
@@ -298,7 +298,7 @@ export default defineMessages(
         declaration: 'Marque las dos declaraciones para autorizar.',
         features: 'Marque al menos "Leer y reaccionar".',
         textChanged: 'El texto de esta página cambió. Recargue para leer la versión nueva.',
-        verification: 'En este país, autorizar exige la estimación de edad del representante.',
+        verification: 'En este país, hay que confirmar su edad antes de autorizar.',
         rateLimited: 'Demasiados intentos. Espere un minuto y vuelva a intentar.',
         generic: 'No se pudo registrar ahora. Intente de nuevo en unos instantes.',
       },
