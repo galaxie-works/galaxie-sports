@@ -1,0 +1,37 @@
+# Superliga Feminina de vôlei (Brasil), temporada 2026/27.
+# 12 clubes em turno e returno: 22 rodadas na fase classificatória (mesmo formato da masculina).
+# Pontos (regra da CBV/FIVB): vitória por 3 a 0 ou 3 a 1 vale 3; vitória por 3 a 2 vale 2 e a derrota por 2 a 3
+# vale 1; derrota por 0 a 3 ou 1 a 3 vale 0. Não há empate. O 3 a 2 entra como `overtime` (tie-break).
+# 1º–8º vão às quartas de final dos playoffs (melhor de três); a final é em jogo único desde 2025/26. O título
+# sai dos playoffs, não da tabela. Os dois últimos caem para a Superliga B (em 2025/26 foram dois na masculina).
+# Desempate: número de vitórias, depois razão de sets e de pontos (o motor não tem razão de sets nem de pontos,
+# então depois das vitórias fica só o sorteio, que ele trata como empate sem resolver).
+# A CONFERIR: regulamento oficial da CBV (cbv.com.br) para 2026/27, em especial o número de rebaixados; as
+# fontes abaixo são secundárias. Revise a cada temporada.
+slug: superliga-feminina
+name: Superliga Feminina
+format: league
+
+standings:
+  points: { win: 3, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } }
+  tie_breakers:
+    - wins
+    - drawing_of_lots
+
+league:
+  teams: 12
+  matches_per_team: 22
+  meetings_per_pair: 2
+  title: false
+  zones:
+    - { id: quarter_finals, kind: playoff, from: 1, to: 8 }
+    - { id: relegation, kind: relegation, from: 11, to: 12 }
+
+knockout: null
+
+sources:
+  - https://www.cbv.com.br
+  - https://www.lance.com.br/volei/sete-times-cinco-vagas-superliga-masculina-reta-final.html
+  - https://www.lance.com.br/volei/fla-garante-elite-veja-duelos-dos-playoffs-superliga.html
+  - https://www.lance.com.br/volei/superliga-distribuira-maior-premiacao-da-historia-em-2026-27.html
+  - https://www.cnnbrasil.com.br/esportes/volei/minas-e-praia-clube-decidem-final-da-superliga-feminina-em-jogo-unico/

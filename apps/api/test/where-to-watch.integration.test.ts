@@ -200,6 +200,45 @@ describe('GET /v1/events/{id}/where-to-watch', () => {
     expect(es.message).toBe('Todavía no tenemos la información de transmisión.');
   });
 
+  it('lista de eventos com include=broadcasts: canais de cada jogo sem uma chamada por jogo (#676)', async () => {
+    const day = KICKOFF.toISOString().slice(0, 10);
+    const url = (q: string) => `/v1/events?date=${day}&${q}`;
+    const res = await get(url('market=BR&include=broadcasts'));
+    expect(res.statusCode).toBe(200);
+    const ev = res.json().data.find((e: { id: string }) => e.id === eventId);
+    expect(ev.broadcasts).toMatchObject({ country: 'BR', status: 'confirmed' });
+    expect(ev.broadcasts.channels.map((c: { id: string; medium: string }) => [c.id, c.medium])).toEqual([
+      ['globo', 'free_tv'],
+      ['disney_plus', 'streaming_svod'],
+    ]);
+    expect(ev.broadcasts.channels[0]).toHaveProperty('logo');
+    expect(res.headers['surrogate-key']).toContain(`where_to_watch:${eventId}`);
+    // sem include, o campo não vem
+    const plain = (await get(url('market=BR'))).json().data.find((e: { id: string }) => e.id === eventId);
+    expect(plain).not.toHaveProperty('broadcasts');
+    // mercado sem nada gravado
+    const ar = (await get(url('market=AR&include=broadcasts'))).json();
+    expect(ar.data.find((e: { id: string }) => e.id === eventId).broadcasts).toEqual({
+      country: 'AR',
+      status: 'unknown',
+      channels: [],
+    });
+    // módulo, mercado do plano, mercado obrigatório e include desconhecido
+    expect((await get(url('market=BR&include=broadcasts'), keyNoModule)).json().code).toBe(
+      'MODULE_NOT_IN_PLAN',
+    );
+    expect((await get(url('market=BR&include=broadcasts'), keyArOnly)).json().code).toBe(
+      'MARKET_NOT_IN_PLAN',
+    );
+    expect((await get(url('include=broadcasts'))).statusCode).toBe(400);
+    // a lista ao vivo aceita o mesmo include (o jogo não está ao vivo: lista vazia, mas as regras valem)
+    expect((await get('/v1/events/live?market=BR&include=broadcasts')).statusCode).toBe(200);
+    expect((await get('/v1/events/live?market=BR&include=broadcasts', keyNoModule)).json().code).toBe(
+      'MODULE_NOT_IN_PLAN',
+    );
+    expect((await get(url('market=BR&include=odds'))).statusCode).toBe(400);
+  });
+
   it('plano, mercado, parâmetros e evento inexistente', async () => {
     expect((await get(`/v1/events/${eventId}/where-to-watch?country=BR`, keyNoModule)).json().code).toBe(
       'MODULE_NOT_IN_PLAN',

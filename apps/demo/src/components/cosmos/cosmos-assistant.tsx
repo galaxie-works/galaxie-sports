@@ -355,6 +355,16 @@ export function CosmosAssistant({
     try {
       const r = await askDataWithCosmos({ question: q, context: readScreenContext() });
       if (!r.ok) {
+        // a trava do estado da conta e o motivo da equipe (#1835) voltam já como frase traduzida, não como código
+        if (
+          !(r.error in T.errors) &&
+          r.error !== 'empty' &&
+          r.error !== 'tooLong' &&
+          r.error !== 'unreadable'
+        ) {
+          patch(answerId, { status: 'error', error: 'failed', errorMessage: r.error });
+          return;
+        }
         const code: AssistantErrorCode =
           r.error === 'empty' || r.error === 'tooLong'
             ? 'bad_request'

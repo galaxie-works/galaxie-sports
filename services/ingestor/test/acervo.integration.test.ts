@@ -188,7 +188,9 @@ describe('assets:acervo (importação idempotente)', () => {
     // os 6 times ligados (a sétima é a competição) saem do cache da API
     const linkedTeams = manifest.logos.filter((l) => l.kind === 'team' && l.match === 'auto');
     expect(new Set(await teamChanges())).toEqual(new Set(linkedTeams.map((l) => l.target_id)));
-  });
+    // renderizar e comprimir os tamanhos é CPU pura: no CI, com as outras suítes em paralelo, passa dos 30 s padrão
+    // (#1894); o tempo próprio evita que o import siga rodando por baixo do teste seguinte depois do estouro
+  }, 120_000);
 
   it('rodar de novo não regrava nada', async () => {
     const before = await db.select({ id: asset.id, createdAt: asset.createdAt }).from(asset);
@@ -198,6 +200,37 @@ describe('assets:acervo (importação idempotente)', () => {
     expect(await db.select({ id: asset.id, createdAt: asset.createdAt }).from(asset)).toEqual(before);
     expect(await teamChanges()).toHaveLength(published);
   });
+
+  it('tamanho apagado do storage é refeito; os outros são reaproveitados', async () => {
+    const [pal] = await db
+      .select({ variants: asset.variants })
+      .from(asset)
+      .where(eq(asset.sourceUrl, 'acervo://exemplo/teams/br/palmeiras.svg'));
+    const lost = pal!.variants!.sizes!['64']!.webp!.storage_key;
+    objects.objects.delete(lost);
+    const report = await importAcervo({ db, objects, manifest, dir: EXEMPLO });
+    expect(report).toMatchObject({ linked: 7, uploaded: 1, changed: 0 });
+    expect(objects.objects.has(lost)).toBe(true);
+  }, 120_000);
+
+  it('conjunto de tamanhos incompleto no banco (importação que falhou no meio) é refeito', async () => {
+    const source = 'acervo://exemplo/teams/br/palmeiras.svg';
+    const [pal] = await db
+      .select({ variants: asset.variants })
+      .from(asset)
+      .where(eq(asset.sourceUrl, source));
+    const { '512': _gone, ...partial } = pal!.variants!.sizes!;
+    await db
+      .update(asset)
+      .set({ variants: { ...pal!.variants!, sizes: partial } })
+      .where(eq(asset.sourceUrl, source));
+    await importAcervo({ db, objects, manifest, dir: EXEMPLO });
+    const [after] = await db
+      .select({ variants: asset.variants })
+      .from(asset)
+      .where(eq(asset.sourceUrl, source));
+    expect(Object.keys(after!.variants!.sizes ?? {}).sort()).toEqual(['128', '256', '512', '64']);
+  }, 120_000);
 
   it('logo que sai do manifesto desliga o time, mas o asset fica', async () => {
     const pal = manifest.logos.find((l) => l.key === 'teams/br/palmeiras')!;

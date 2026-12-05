@@ -25,6 +25,11 @@ export interface DiditConfig {
   apiKey: string;
   /** Workflow "Adaptive Age Verification" configurado no console, com idade mínima 18. */
   workflowId: string;
+  /**
+   * Workflow só de documento, sem selfie, liveness nem comparação facial (#1842): o caminho de quem recusa o rosto.
+   * Sem ele, a opção de documento não aparece.
+   */
+  documentWorkflowId?: string | undefined;
   baseUrl?: string;
   timeoutMs?: number;
 }
@@ -36,8 +41,13 @@ export interface DiditSessionInput {
   language: string;
   /** Para onde o torcedor volta ao terminar. */
   returnUrl: string;
-  /** Consentimento biométrico que o widget já colheu (a tela do provedor não pergunta de novo). */
-  consent: { givenAt: Date; textVersion: string };
+  /** Caminho escolhido (#1842); `adaptive` quando ausente. */
+  workflow?: 'adaptive' | 'document';
+  /**
+   * Consentimento biométrico que o widget já colheu (a tela do provedor não pergunta de novo). Só no caminho do rosto:
+   * o de documento não coleta biometria.
+   */
+  consent?: { givenAt: Date; textVersion: string } | undefined;
   /** Validade da sessão no provedor (3.600 a 2.419.200 s). */
   expiresInSec?: number;
 }
@@ -87,19 +97,39 @@ export class DiditClient {
     }
   }
 
+  /** O caminho só por documento está configurado (#1842). */
+  get hasDocumentWorkflow(): boolean {
+    return !!this.config.documentWorkflowId;
+  }
+
+  /** Id do workflow de cada caminho no provedor (null quando o caminho não está configurado). */
+  workflowIdOf(workflow: 'adaptive' | 'document'): string | null {
+    return workflow === 'document' ? (this.config.documentWorkflowId ?? null) : this.config.workflowId;
+  }
+
   async createSession(input: DiditSessionInput, now: Date = new Date()): Promise<DiditSession> {
     const expiresIn = Math.min(Math.max(input.expiresInSec ?? 3_600, 3_600), 2_419_200);
+    const workflow = input.workflow ?? 'adaptive';
+    const workflowId = this.workflowIdOf(workflow);
+    if (!workflowId) throw new DiditError('didit: caminho por documento não configurado', null);
+    if (workflow === 'adaptive' && !input.consent)
+      throw new DiditError('didit: caminho do rosto sem consentimento biométrico', null);
     const res = await this.call('POST', '/v3/session/', {
-      workflow_id: this.config.workflowId,
+      workflow_id: workflowId,
       vendor_data: input.ref,
       callback: input.returnUrl,
       callback_method: 'both',
       language: input.language,
       session_expiration_time: expiresIn,
-      biometric_consent: {
-        given_at: input.consent.givenAt.toISOString(),
-        text_version: input.consent.textVersion,
-      },
+      // o caminho do documento não leva consentimento biométrico: não há rosto
+      ...(workflow === 'adaptive' && input.consent
+        ? {
+            biometric_consent: {
+              given_at: input.consent.givenAt.toISOString(),
+              text_version: input.consent.textVersion,
+            },
+          }
+        : {}),
     });
     if (!res.ok) throw new DiditError(`didit: criar sessão: HTTP ${res.status}`, res.status);
     const body = (await res.json().catch(() => {

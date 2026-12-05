@@ -31,12 +31,18 @@ import { GUARDIAN_FEATURES, GUARDIAN_LINK_TTL_MS, normalizeGuardianEmail } from 
 import { isEngageModule, type Database } from '@galaxie/db';
 import {
   diditClientOf,
+  galaxieVerificationAllowed,
   tenantHasAgeVerification,
+  verificationNotInCountry,
   type AgeVerificationConfig,
 } from '../age-verification/routes.js';
 import { DiditError } from '../age-verification/didit.js';
 import { findFanByExternal } from '../engage/fans.js';
-import { startGuardianVerification } from '../age-verification/service.js';
+import {
+  GUARDIAN_VERIFICATION_LIMIT,
+  guardianVerificationAttempts,
+  startGuardianVerification,
+} from '../age-verification/service.js';
 import { problems } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { parseInput } from '../util.js';
@@ -300,26 +306,46 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
       const database = db();
       const out = await viewGuardianRequest(database, body.token, now());
       if (!out.ok) throw problems.notFound('Link');
+      const estimating = out.page.method === 'estimated' && !out.page.granted && !out.page.verified;
+      // #1751: a página espera a decisão (pending, review) e só mostra o botão com tentativa sobrando
+      const attempts = estimating
+        ? await guardianVerificationAttempts(database, out.page.tenantId, out.page.requestId)
+        : null;
+      const left = attempts ? Math.max(0, GUARDIAN_VERIFICATION_LIMIT - attempts.used) : 0;
+      const deciding = attempts?.last === 'pending' || attempts?.last === 'review';
       const verification =
         out.page.method !== 'estimated' || out.page.granted
           ? ('not_needed' as const)
           : out.page.verified
             ? ('done' as const)
-            : didit && pageUrl && (await tenantHasAgeVerification(database, out.page.tenantId))
+            : (left > 0 || deciding) &&
+                didit &&
+                pageUrl &&
+                (await tenantHasAgeVerification(database, out.page.tenantId)) &&
+                // desligada no país do Perfil (#1857): a página diz que não dá para concluir por aqui
+                (await galaxieVerificationAllowed(database, out.page.tenantId, out.page.country))
               ? ('required' as const)
               : ('unavailable' as const);
       reply.header('cache-control', 'no-store');
       const res: GuardianConsentView = {
         data: {
           client: out.page.client,
+          privacy_url: out.page.privacyUrl,
           country: out.page.country,
           locale: out.page.locale,
           method: out.page.method,
           verification,
+          verification_methods:
+            verification === 'required' && didit
+              ? didit.hasDocumentWorkflow
+                ? ['face', 'document']
+                : ['face']
+              : [],
           features: [...GUARDIAN_FEATURES],
           text_version: out.page.textVersion,
           expires_at: out.page.expiresAt.toISOString(),
           status: out.page.granted ? 'granted' : 'pending',
+          estimation: attempts ? { last: attempts.last, attempts_left: left } : null,
           granted: out.page.granted
             ? { at: out.page.granted.at.toISOString(), features: out.page.granted.features }
             : null,
@@ -342,7 +368,13 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     // cobrada do cliente como as outras verificações (decisão do Wagner, 02/12)
     if (!(await tenantHasAgeVerification(database, target.tenantId)))
       throw problems.moduleNotInPlan('age_verification');
+    // antes do provedor: nada abre nem é cobrado no país sem a verificação da Galaxie (#1857)
+    if (!(await galaxieVerificationAllowed(database, target.tenantId, target.country)))
+      throw verificationNotInCountry();
     if (!didit || !pageUrl) throw problems.degraded('Age estimate not configured.');
+    const workflow = body.method === 'document' ? 'document' : 'adaptive';
+    if (workflow === 'document' && !didit.hasDocumentWorkflow)
+      throw problems.degraded('Document-only age check not configured.');
     let started;
     try {
       started = await startGuardianVerification(database, didit, {
@@ -352,7 +384,12 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
         language: target.locale.slice(0, 2).toLowerCase(),
         // volta à página sem o segredo (o provedor não o recebe); a página guarda o segredo na aba até voltar
         returnUrl: pageUrl,
-        consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+        workflow,
+        // o caminho do documento não coleta biometria (#1842)
+        consent:
+          workflow === 'adaptive' && body.consent
+            ? { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion }
+            : undefined,
         now: at,
       });
     } catch (err) {
@@ -367,7 +404,8 @@ export async function guardianRoutes(app: FastifyInstance, deps: GuardianDeps): 
     }
     if (started === 'closed')
       throw problems.conflict('This request does not need the age estimate, or it was already approved.');
-    if (started === 'limit') throw problems.rateLimited(86_400);
+    // o limite por pedido não zera: não há o que esperar (#1751)
+    if (started === 'limit') throw problems.conflict('This request has no age estimate attempts left.');
     reply.header('cache-control', 'no-store');
     const res: GuardianConsentVerifyStart = {
       data: { url: started.url, expires_at: started.expiresAt.toISOString() },

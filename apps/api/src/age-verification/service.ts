@@ -18,6 +18,8 @@ import {
   fanAgeVerification,
   fanGuardianRequest,
   fanProfile,
+  type AgeVerificationStatus,
+  type AgeVerificationWorkflow,
   type Database,
   type FanAgeAssurance,
 } from '@galaxie/db';
@@ -56,7 +58,9 @@ export async function startAgeVerification(
     profileId: string;
     language: string;
     returnUrl: string;
-    consent: { givenAt: Date; textVersion: string };
+    /** Caminho escolhido (#1842); o do rosto pede o consentimento biométrico. */
+    workflow?: AgeVerificationWorkflow;
+    consent?: { givenAt: Date; textVersion: string } | undefined;
     now: Date;
   },
 ): Promise<{ id: string; url: string; expiresAt: Date; createdAt: Date } | null> {
@@ -79,7 +83,13 @@ export async function startAgeVerification(
     // a referência que vai ao provedor é o id da linha: nada do torcedor sai daqui
     const id = randomUUID();
     const session = await client.createSession(
-      { ref: id, language: input.language, returnUrl: input.returnUrl, consent: input.consent },
+      {
+        ref: id,
+        language: input.language,
+        returnUrl: input.returnUrl,
+        workflow: input.workflow ?? 'adaptive',
+        consent: input.consent,
+      },
       input.now,
     );
     const [row] = await tx
@@ -90,6 +100,7 @@ export async function startAgeVerification(
         profileId: input.profileId,
         provider: 'didit',
         providerSessionId: session.sessionId,
+        workflow: input.workflow ?? 'adaptive',
         expiresAt: session.expiresAt,
       })
       .returning({ createdAt: fanAgeVerification.createdAt });
@@ -114,7 +125,9 @@ export async function startGuardianVerification(
     profileId: string;
     language: string;
     returnUrl: string;
-    consent: { givenAt: Date; textVersion: string };
+    /** Caminho escolhido (#1842); o do rosto pede o consentimento biométrico. */
+    workflow?: AgeVerificationWorkflow;
+    consent?: { givenAt: Date; textVersion: string } | undefined;
     now: Date;
   },
 ): Promise<{ id: string; url: string; expiresAt: Date } | 'limit' | 'closed'> {
@@ -148,7 +161,13 @@ export async function startGuardianVerification(
     if ((opened?.n ?? 0) >= GUARDIAN_VERIFICATION_LIMIT) return 'limit';
     const id = randomUUID();
     const session = await client.createSession(
-      { ref: id, language: input.language, returnUrl: input.returnUrl, consent: input.consent },
+      {
+        ref: id,
+        language: input.language,
+        returnUrl: input.returnUrl,
+        workflow: input.workflow ?? 'adaptive',
+        consent: input.consent,
+      },
       input.now,
     );
     await tx.insert(fanAgeVerification).values({
@@ -158,10 +177,34 @@ export async function startGuardianVerification(
       guardianRequestId: input.requestId,
       provider: 'didit',
       providerSessionId: session.sessionId,
+      workflow: input.workflow ?? 'adaptive',
       expiresAt: session.expiresAt,
     });
     return { id, url: session.url, expiresAt: session.expiresAt };
   });
+}
+
+/**
+ * Como vai a estimativa do responsável num pedido (#1751): quantas sessões abriu e como terminou a última. A página
+ * mostra o botão só com tentativa sobrando, e espera a decisão enquanto alguma está `pending` ou em `review` (essa vem
+ * como `last` mesmo que haja uma tentativa mais nova já decidida).
+ */
+export async function guardianVerificationAttempts(
+  db: Database,
+  tenantId: string,
+  requestId: string,
+): Promise<{ used: number; last: AgeVerificationStatus | null }> {
+  const rows = await db
+    .select({ status: fanAgeVerification.status })
+    .from(fanAgeVerification)
+    .where(
+      and(eq(fanAgeVerification.tenantId, tenantId), eq(fanAgeVerification.guardianRequestId, requestId)),
+    )
+    .orderBy(desc(fanAgeVerification.createdAt), desc(fanAgeVerification.id));
+  // uma decisão ainda a caminho (sessão antiga em `pending` ou `review`) vale mais que uma recusa mais nova: o webhook
+  // ainda pode aprovar, e a página não deve dizer que acabou
+  const open = rows.find((r) => r.status === 'pending' || r.status === 'review');
+  return { used: rows.length, last: (open ?? rows[0])?.status ?? null };
 }
 
 /** Última verificação do Perfil (null sem nenhuma). */
@@ -215,7 +258,7 @@ export async function applyDiditEvent(
   db: Database,
   client: DiditClient,
   event: DiditWebhookEvent,
-  opts: { workflowId: string; meter?: ModuleUsageMeter | undefined; now: Date },
+  opts: { meter?: ModuleUsageMeter | undefined; now: Date },
 ): Promise<ApplyResult> {
   const [found] = await db
     .select({
@@ -223,6 +266,7 @@ export async function applyDiditEvent(
       id: fanAgeVerification.id,
       status: fanAgeVerification.status,
       lastEventId: fanAgeVerification.lastEventId,
+      workflow: fanAgeVerification.workflow,
     })
     .from(fanAgeVerification)
     .where(
@@ -237,10 +281,10 @@ export async function applyDiditEvent(
   // decidida de vez: só `pending` e `review` ainda mudam
   if (found.status !== 'pending' && found.status !== 'review') return { outcome: 'final' };
 
-  const outcome = diditOutcome(await client.decision(event.sessionId), {
-    workflowId: opts.workflowId,
-    now: opts.now,
-  });
+  // o workflow esperado é o do caminho que a sessão abriu (#1842): decisão de outro workflow não vale
+  // caminho que deixou de estar configurado: falha fechada (nenhum id confere, a aprovação vai para revisão)
+  const workflowId = client.workflowIdOf(found.workflow) ?? `unconfigured:${found.workflow}`;
+  const outcome = diditOutcome(await client.decision(event.sessionId), { workflowId, now: opts.now });
 
   const done = await db.transaction(async (tx) => {
     const [row] = await tx

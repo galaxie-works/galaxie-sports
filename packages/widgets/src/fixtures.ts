@@ -238,6 +238,30 @@ export interface PreviewFixtures {
 }
 
 const esporte = { id: 'esporte_exemplo', name: 'Esporte Exemplo 2', logo: null, logo_dark: null };
+
+/** Onde assistir de exemplo na lista: o 1º jogo com canal confirmado, o 2º só com os direitos. */
+function withPreviewBroadcasts(events: GsEvent[]): GsEvent[] {
+  return events.map((e, i) => ({
+    ...e,
+    broadcasts:
+      i === 0
+        ? {
+            country: 'BR',
+            status: 'confirmed' as const,
+            channels: [
+              { id: 'tv_exemplo', name: 'TV Exemplo', logo: null, logo_dark: null, medium: 'free_tv' },
+              { ...esporte, medium: 'pay_tv' },
+            ],
+          }
+        : i === 1
+          ? {
+              country: 'BR',
+              status: 'to_confirm' as const,
+              channels: [{ ...esporte, medium: 'pay_tv' }],
+            }
+          : { country: 'BR', status: 'unknown' as const, channels: [] },
+  }));
+}
 const play = { id: 'exemplo_play', name: 'Operadora Exemplo Play', logo: null, logo_dark: null };
 const platform = (
   slug: string,
@@ -1028,10 +1052,15 @@ function samplePreviewFetch(options: { now?: Date; sport?: string }): typeof fet
       if (path.endsWith('/events')) return json({ data: fights.fighterEvents, next_cursor: null });
       if (path.endsWith(teamId)) return json(fights.fighter);
     }
+    // onde assistir na lista (#676): `include=broadcasts` traz o resumo por jogo
+    const listed = (events: GsEvent[]) =>
+      (url.searchParams.get('include') ?? '').split(',').includes('broadcasts')
+        ? withPreviewBroadcasts(events)
+        : events;
     if (path.endsWith('/v1/events/live')) {
-      return json({ data: f.events.filter((e) => e.status === 'live' || e.status === 'break') });
+      return json({ data: listed(f.events.filter((e) => e.status === 'live' || e.status === 'break')) });
     }
-    if (path.endsWith('/v1/events')) return json({ data: f.events, next_cursor: null });
+    if (path.endsWith('/v1/events')) return json({ data: listed(f.events), next_cursor: null });
     const context = /\/v1\/events\/([^/]+)\/context$/.exec(path);
     if (context) {
       const id = decodeURIComponent(context[1]!);

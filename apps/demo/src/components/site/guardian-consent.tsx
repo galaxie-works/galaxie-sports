@@ -24,10 +24,19 @@ interface Request {
   client: string;
   method: 'self_declared' | 'estimated';
   verification: 'not_needed' | 'required' | 'done' | 'unavailable';
+  /** Caminhos da confirmação (#1842): `document` é o de quem recusa o rosto. Ausente na API antiga. */
+  verification_methods?: ('face' | 'document')[];
+  /** Política de privacidade do cliente (#1855); null ou ausente = o item de direitos não aparece. */
+  privacy_url?: string | null;
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
   granted?: { at: string; features: Feature[] } | null;
+  /** #1751: como terminou a última estimativa e quantas sobram (ausente em API antiga). */
+  estimation?: {
+    last: 'pending' | 'review' | 'approved' | 'declined' | 'abandoned' | 'expired' | null;
+    attempts_left: number;
+  } | null;
 }
 
 type State =
@@ -62,9 +71,16 @@ const store = {
     }
   },
 };
-/** Espera a decisão da estimativa: 20 leituras a cada 3 s depois de voltar do provedor. */
+/**
+ * Espera a decisão da estimativa enquanto a última está sem decisão (`pending`, ao voltar do provedor) ou com o
+ * documento em análise (`review`): leituras a cada 3 s por até 5 minutos. Depois disso a página avisa que a decisão
+ * ainda vai chegar, em vez de dizer que deu errado (#1751).
+ */
 const POLL_MS = 3_000;
-const POLL_TRIES = 20;
+const POLL_TRIES = 100;
+// sessão ainda `pending` ao voltar: o responsável pode ter fechado a tela do provedor sem terminar,
+// então espera pouco (~1 min) e devolve o botão enquanto houver tentativa
+const PENDING_POLL_TRIES = 20;
 
 const viewData = (status: number, json: unknown): Request | null =>
   status === 200 && json && typeof json === 'object' && 'data' in json
@@ -122,11 +138,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
   }, []);
 
   // de volta do provedor e a decisão ainda não chegou: relê o pedido por um tempo
-  const waiting =
+  const last = state.step === 'form' ? (state.request.estimation?.last ?? null) : null;
+  const deciding =
     state.step === 'form' &&
-    state.returning &&
     state.request.verification === 'required' &&
-    polls < POLL_TRIES;
+    // sem `estimation` (API antiga): espera como antes, ao voltar do provedor
+    (last === 'review' ||
+      (state.returning && (last === 'pending' || state.request.estimation === undefined)));
+  const left = state.step === 'form' ? state.request.estimation?.attempts_left : undefined;
+  const waiting = deciding && polls < (last === 'review' ? POLL_TRIES : PENDING_POLL_TRIES);
+  // depois da espera, só fica sem botão quando a decisão ainda vai chegar e não há como tentar de novo
+  const stuck = last === 'review' || (last === 'pending' && left === 0);
   useEffect(() => {
     if (!waiting || state.step !== 'form') return;
     const { token } = state;
@@ -276,15 +298,18 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
     }
   };
 
-  const startVerification = async () => {
+  const startVerification = async (method: 'face' | 'document' = 'face') => {
     setError(null);
-    if (!biometric) return setError(t.verify.consentRequired);
+    // o documento não usa biometria: não pede a concordância do rosto (#1842)
+    if (method === 'face' && !biometric) return setError(t.verify.consentRequired);
     setSending(true);
     try {
-      const { status, json } = await post('verify', {
-        token,
-        consent: { givenAt: new Date().toISOString(), textVersion: request.text_version },
-      });
+      const { status, json } = await post(
+        'verify',
+        method === 'document'
+          ? { token, method: 'document' }
+          : { token, consent: { givenAt: new Date().toISOString(), textVersion: request.text_version } },
+      );
       const url = (json as { data?: { url?: unknown } } | null)?.data?.url;
       if (status === 201 && typeof url === 'string' && url.startsWith('https://')) {
         store.set(token);
@@ -292,8 +317,17 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
         return;
       }
       if (status === 404) return setState({ step: 'invalid' });
-      if (status === 429) setError(t.verify.failed);
-      else setError(t.errors.generic);
+      if (status === 409) {
+        // 409 é "sem tentativa" ou "pedido já resolvido" (o webhook aprovou enquanto a página estava aberta):
+        // relê o pedido e redesenha pelo que a API diz agora
+        const again = await post('view', { token });
+        const fresh = viewData(again.status, again.json);
+        if (fresh) {
+          setState({ step: 'form', token, request: fresh, returning: false });
+          if (fresh.estimation?.attempts_left === 0 && fresh.verification !== 'done')
+            setError(t.verify.noAttempts);
+        } else setError(t.errors.generic);
+      } else setError(status === 429 ? t.errors.rateLimited : t.errors.generic);
     } catch {
       setError(t.errors.generic);
     }
@@ -362,20 +396,59 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
           </p>
         ) : null}
         {request.verification === 'unavailable' ? (
-          <p className="mt-3 rounded-md border p-4 leading-relaxed">{fill(t.estimated, client)}</p>
+          <p className="mt-3 rounded-md border p-4 leading-relaxed">
+            {request.estimation?.attempts_left === 0 ? t.verify.noAttempts : fill(t.estimated, client)}
+          </p>
         ) : request.verification === 'required' ? (
           <div className="mt-3 flex flex-col gap-4 rounded-md border p-4" aria-labelledby={`${id}-verify`}>
             <h3 id={`${id}-verify`} className="font-semibold">
               {t.verify.title}
             </h3>
-            <p className="leading-relaxed">{t.verify.notice}</p>
+            <p className="leading-relaxed">{fill(t.verify.notice, client)}</p>
+            {/* aviso v2 (#1855): o que é feito, o que fica, que o rosto não é obrigatório e onde ver os direitos */}
+            <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+              <li>{t.verify.noticeFace}</li>
+              <li>{t.verify.noticeKeep}</li>
+              <li>
+                {t.verify.noticeOptional}
+                {request.verification_methods?.includes('document') ? ` ${t.verify.noticeDocument}` : ''}
+              </li>
+              {request.privacy_url?.startsWith('https://') ? (
+                <li>
+                  {t.verify.noticeRights}{' '}
+                  <a
+                    href={request.privacy_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {fill(t.verify.noticePrivacyLink, client)}
+                  </a>
+                </li>
+              ) : null}
+            </ul>
             {waiting ? (
               <p role="status" className="text-muted-foreground">
-                {t.verify.waiting}
+                {last === 'review' ? t.verify.review : t.verify.waiting}
               </p>
+            ) : stuck ? (
+              // a decisão ainda vai chegar: sem botão (não gasta tentativa) e sem dizer que deu errado
+              <p role="status">{t.verify.slow}</p>
             ) : (
               <>
-                {state.returning ? <p role="status">{t.verify.failed}</p> : null}
+                {last === 'pending' ? (
+                  <p role="status">{t.verify.slow}</p>
+                ) : last === 'declined' ||
+                  last === 'abandoned' ||
+                  last === 'expired' ||
+                  last === 'approved' ? (
+                  <p role="status">
+                    {t.verify.failed}{' '}
+                    {fill(t.verify.left, { left: String(request.estimation?.attempts_left ?? 0) })}
+                  </p>
+                ) : state.returning && request.estimation === undefined ? (
+                  <p role="status">{t.verify.failed}</p>
+                ) : null}
                 <div className="flex items-start gap-3">
                   <Checkbox
                     id={`${id}-biometric`}
@@ -393,6 +466,21 @@ export function GuardianConsent({ t, locale }: { t: T; locale: Locale }) {
                 >
                   {sending ? t.verify.opening : t.verify.button}
                 </Button>
+                {request.verification_methods?.includes('document') ? (
+                  <div className="flex flex-col gap-2 border-t pt-4">
+                    <p className="font-semibold">{t.verify.documentTitle}</p>
+                    <p className="leading-relaxed">{t.verify.documentNotice}</p>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="self-start"
+                      disabled={sending}
+                      onClick={() => void startVerification('document')}
+                    >
+                      {t.verify.documentButton}
+                    </Button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>

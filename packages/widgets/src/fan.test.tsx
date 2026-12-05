@@ -449,7 +449,8 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
         return new Response(JSON.stringify({ data: null }), { status: 200 });
       });
       setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
-      expect(await screen.findByText(/Didit/)).toBeTruthy();
+      // sem o nome do cliente na resposta (API antiga): "este site"
+      expect(await screen.findByText(/este site usa a Galaxie Sports/)).toBeTruthy();
       const go = screen.getByRole('button', { name: 'Verificar idade' }) as HTMLButtonElement;
       expect(go.disabled).toBe(true);
       fireEvent.click(screen.getByRole('checkbox'));
@@ -459,12 +460,181 @@ describe('<AgeCheck> (verificação de idade da Galaxie, #1109)', () => {
       expect(posts).toHaveLength(1);
       expect(posts[0]).toMatchObject({
         returnUrl: 'https://site.exemplo/jogo',
-        consent: { textVersion: 'v1' },
+        consent: { textVersion: 'v2' },
       });
       expect(Date.parse((posts[0] as { consent: { givenAt: string } }).consent.givenAt)).not.toBeNaN();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('só documento (#1842): quem recusa o rosto vai ao provedor sem consentimento biométrico', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign });
+    try {
+      const posts: unknown[] = [];
+      const fetchImpl = ageApi((init) => {
+        if (init?.method === 'POST') {
+          posts.push(JSON.parse(String(init.body)));
+          return new Response(
+            JSON.stringify({
+              data: item('pending', {
+                url: 'https://verify.provedor.test/s/2',
+                expires_at: '2026-11-16T11:00:00.000Z',
+              }),
+            }),
+            { status: 201 },
+          );
+        }
+        return new Response(JSON.stringify({ methods: ['face', 'document'], data: null }), { status: 200 });
+      });
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      const doc = (await screen.findByRole('button', {
+        name: 'Verificar só com documento',
+      })) as HTMLButtonElement;
+      // sem marcar o consentimento do rosto
+      expect(doc.disabled).toBe(false);
+      fireEvent.click(doc);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('https://verify.provedor.test/s/2'));
+      expect(posts).toEqual([{ returnUrl: 'https://site.exemplo/jogo', method: 'document' }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('documento que deixou de estar configurado (503): mostra erro, não esconde o rosto', async () => {
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign: vi.fn() });
+    try {
+      const fetchImpl = ageApi((init) =>
+        init?.method === 'POST'
+          ? new Response('{}', { status: 503 })
+          : new Response(JSON.stringify({ methods: ['face', 'document'], data: null }), { status: 200 }),
+      );
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      fireEvent.click(await screen.findByRole('button', { name: 'Verificar só com documento' }));
+      expect(await screen.findByText(/indisponível agora/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('EUA e Canadá (#1857): não oferece a verificação e aponta o caminho do site', async () => {
+    const posts: unknown[] = [];
+    const fetchImpl = ageApi((init) => {
+      if (init?.method === 'POST') posts.push(init.body);
+      return new Response(JSON.stringify({ methods: [], available_in_country: false, data: null }), {
+        status: 200,
+      });
+    });
+    setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+    expect(await screen.findByText(/não está disponível no seu país/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it('403 not_in_country ao abrir (ficha mudou no meio): mostra o caminho do site', async () => {
+    vi.stubGlobal('location', { href: 'https://site.exemplo/jogo', assign: vi.fn() });
+    try {
+      const fetchImpl = ageApi((init) =>
+        init?.method === 'POST'
+          ? new Response(
+              JSON.stringify({
+                status: 403,
+                code: 'FAN_AGE_RESTRICTED',
+                age_gate: { reason: 'not_in_country' },
+              }),
+              { status: 403 },
+            )
+          : new Response(
+              JSON.stringify({ methods: ['face', 'document'], available_in_country: true, data: null }),
+              {
+                status: 200,
+              },
+            ),
+      );
+      setup(<Chat />, { fanToken: tokenFor('site') }, fetchImpl);
+      fireEvent.click(await screen.findByRole('button', { name: 'Verificar só com documento' }));
+      expect(await screen.findByText(/não está disponível no seu país/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('aviso v2 (#1855): nome do cliente, link da política e frase do documento só com o caminho ligado', async () => {
+    const body = (methods: string[], privacy: string | null) =>
+      JSON.stringify({
+        methods,
+        available_in_country: true,
+        client: { name: 'Clube Exemplo', privacy_url: privacy },
+        data: null,
+      });
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(
+        () => new Response(body(['face', 'document'], 'https://clube.exemplo/privacidade'), { status: 200 }),
+      ),
+    );
+    expect(await screen.findByText(/Clube Exemplo usa a Galaxie Sports/)).toBeTruthy();
+    expect(screen.getByText(/União Europeia/)).toBeTruthy();
+    expect(screen.getByText(/Se preferir, verifique só com um documento/)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'política de privacidade de Clube Exemplo' });
+    expect(link.getAttribute('href')).toBe('https://clube.exemplo/privacidade');
+    cleanup();
+    // sem o documento e sem a URL: nem a frase do documento nem o item de direitos
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(body(['face'], null), { status: 200 })),
+    );
+    expect(await screen.findByText(/Clube Exemplo usa a Galaxie Sports/)).toBeTruthy();
+    expect(screen.getByText(/Você não é obrigado a usar o rosto/)).toBeTruthy();
+    expect(screen.queryByText(/Se preferir, verifique só com um documento/)).toBeNull();
+    expect(screen.queryByText(/Seus direitos/)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('sem o caminho do documento configurado, só o rosto aparece', async () => {
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(JSON.stringify({ methods: ['face'], data: null }), { status: 200 })),
+    );
+    expect(await screen.findByRole('button', { name: 'Verificar idade' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
+  });
+
+  it('só o documento configurado: o rosto e o consentimento biométrico não aparecem', async () => {
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => new Response(JSON.stringify({ methods: ['document'], data: null }), { status: 200 })),
+    );
+    expect(await screen.findByRole('button', { name: 'Verificar só com documento' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('nenhum caminho configurado no país ligado: não oferece botão que só falharia no início', async () => {
+    let calls = 0;
+    setup(
+      <Chat />,
+      { fanToken: tokenFor('site') },
+      ageApi(() => {
+        calls += 1;
+        return new Response(JSON.stringify({ methods: [], available_in_country: true, data: null }), {
+          status: 200,
+        });
+      }),
+    );
+    await waitFor(() => expect(calls).toBeGreaterThan(0));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole('button', { name: 'Verificar idade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verificar só com documento' })).toBeNull();
   });
 
   it('na volta: confere até aprovar e relê o Perfil (libera escrever)', async () => {

@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import {
   LIVE_LIST_FIELD_DEFAULTS,
   LIVE_LIST_LIMIT,
@@ -14,6 +16,7 @@ import {
   sidesOf,
   stakeTags,
   type GsEvent,
+  type GsEventBroadcasts,
   type GsEventList,
   type GsParticipant,
   type LiveListOptions,
@@ -22,6 +25,7 @@ import {
   Crest,
   EmptyState,
   ErrorState,
+  type GalaxieWidgetError,
   LoadingState,
   StatusBadge,
   WidgetFrame,
@@ -74,8 +78,15 @@ export function LiveList({
   showStakes = LIVE_LIST_FIELD_DEFAULTS.showStakes,
   showReferee = LIVE_LIST_FIELD_DEFAULTS.showReferee,
   showPenalties = LIVE_LIST_FIELD_DEFAULTS.showPenalties,
+  showChannels = LIVE_LIST_FIELD_DEFAULTS.showChannels,
 }: LiveListProps) {
-  const { texts, timeZone, locale, market } = useGalaxieWidget();
+  const { texts, timeZone, locale, market, theme, baseUrl, publishableKey } = useGalaxieWidget();
+  // canais pedidos mas recusados pela API (plano sem o módulo, mercado fora do plano): a lista segue sem eles.
+  // A recusa vale só para a chave e o mercado em que aconteceu; trocar um dos dois pede os canais de novo.
+  const channelsKey = `${baseUrl}|${publishableKey ?? ''}|${market ?? ''}`;
+  const [refusal, setRefusal] = useState<{ key: string; error: GalaxieWidgetError } | null>(null);
+  const withChannels = showChannels && refusal?.key !== channelsKey;
+  const include = withChannels ? 'broadcasts' : undefined;
   const fmt = useFormatters();
   const today = isoDate(new Date(), timeZone ?? localTimeZone());
   const req = liveListRequest(
@@ -93,6 +104,7 @@ export function LiveList({
       market,
       limit,
       autoRefresh,
+      include,
     },
     today,
     texts,
@@ -100,12 +112,25 @@ export function LiveList({
   const { liveOnly, title } = req;
   const link = isEventLinkTemplate(eventLink) ? eventLink : null;
   const query = useGalaxieQuery<GsEventList>(req.path, req.params, req.refreshMs);
+  // ao trocar a chave, a URL ou o mercado, o erro que o hook ainda guarda é da configuração anterior: não
+  // vale como recusa da nova (só um erro que chegar depois dela)
+  const [errorKey, setErrorKey] = useState<{ key: string; stale: GalaxieWidgetError | null }>({
+    key: channelsKey,
+    stale: null,
+  });
+  if (errorKey.key !== channelsKey) setErrorKey({ key: channelsKey, stale: query.error });
+  const freshError = errorKey.key === channelsKey && query.error !== errorKey.stale ? query.error : null;
+  // ajuste no render (não em efeito): o erro da consulta com os canais não chega a aparecer
+  if (withChannels && !query.data && freshError && (freshError.status === 400 || freshError.status === 403))
+    setRefusal({ key: channelsKey, error: freshError });
+  // até a consulta sem os canais começar, o erro na mão ainda é o da recusa: mostra carregando
+  const retrying = refusal !== null && query.error === refusal.error;
 
   if (!query.data) {
     return (
       <WidgetFrame kind="live_list" busy={query.loading}>
         <h3 className="gs-title">{title}</h3>
-        {query.loading ? (
+        {query.loading || retrying ? (
           <LoadingState lines={5} />
         ) : (
           <ErrorState error={query.error} onRetry={query.retry} />
@@ -132,6 +157,9 @@ export function LiveList({
     stakes: showStakes,
     referee: showReferee,
     penalties: showPenalties,
+    channels: withChannels,
+    channelTexts: { label: texts.whereToWatch, toConfirm: texts.toConfirm },
+    dark: theme.mode === 'dark',
     shortNames: teamName === 'short',
     link,
     newTab: eventLinkNewTab,
@@ -194,6 +222,9 @@ function EventRow({
   referee,
   refereeLabel,
   penalties,
+  channels,
+  channelTexts,
+  dark,
   shortNames,
   link,
   newTab,
@@ -212,6 +243,10 @@ function EventRow({
   referee: boolean;
   refereeLabel: string;
   penalties: boolean;
+  /** Onde assistir na linha (`include=broadcasts`). */
+  channels: boolean;
+  channelTexts: { label: string; toConfirm: string };
+  dark: boolean;
   shortNames: boolean;
   link: string | null;
   newTab: boolean;
@@ -251,6 +286,9 @@ function EventRow({
             {ref ? <span data-gs-meta="referee">{`${refereeLabel}: ${ref}`}</span> : null}
           </div>
         ) : null}
+        {channels && event.broadcasts ? (
+          <Channels broadcasts={event.broadcasts} texts={channelTexts} dark={dark} />
+        ) : null}
         {derbyName || tags.length ? (
           <div className="gs-row-tags">
             {derbyName ? (
@@ -284,6 +322,50 @@ function EventRow({
         {content}
       </a>
     </li>
+  );
+}
+
+/** Até quatro canais do jogo (logo ou nome); só com os direitos, o aviso de canal a confirmar. */
+function Channels({
+  broadcasts,
+  texts,
+  dark,
+}: {
+  broadcasts: GsEventBroadcasts;
+  texts: { label: string; toConfirm: string };
+  dark: boolean;
+}) {
+  if (broadcasts.status === 'unknown' || broadcasts.channels.length === 0) return null;
+  return (
+    <div className="gs-row-channels" role="group" data-status={broadcasts.status} aria-label={texts.label}>
+      {broadcasts.channels.slice(0, 4).map((c) => (
+        <ChannelLogo key={c.id} name={c.name} src={dark ? (c.logo_dark ?? c.logo) : c.logo} />
+      ))}
+      {broadcasts.status === 'to_confirm' ? (
+        <span className="gs-row-channels-note">{texts.toConfirm}</span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Logo do canal; sem logo ou com o logo quebrado, o nome por extenso (iniciais dizem pouco num canal). */
+function ChannelLogo({ name, src }: { name: string; src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken)
+    return (
+      <span className="gs-row-tag" data-tag="channel">
+        {name}
+      </span>
+    );
+  return (
+    <img
+      className="gs-channel-logo"
+      src={src}
+      alt={name}
+      loading="lazy"
+      decoding="async"
+      onError={() => setBroken(true)}
+    />
   );
 }
 

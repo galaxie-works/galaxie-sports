@@ -2,7 +2,7 @@ import { defineMessages } from '../define';
 
 /**
  * Página do responsável legal (#1108, épico #1103): o link que o e-mail manda (decide uma vez e depois serve para revogar, #1112). Pública e sem sessão.
- * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-1` na API): a revisão por país fica no #1113 e nada vai
+ * Texto ainda sem o aval do advogado (versão `2026-12-rascunho-2` na API): a revisão por país fica no #1113 e nada vai
  * para produção antes do #1114. Linguagem simples: quem lê é o pai, a mãe ou o responsável, não o cliente.
  */
 export default defineMessages(
@@ -47,15 +47,33 @@ export default defineMessages(
     verify: {
       title: 'Confirme a sua idade',
       notice:
-        'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar. A confirmação é uma estimativa de idade pelo rosto, com prova de vida, feita pelo nosso fornecedor (Didit). Se a estimativa ficar em dúvida, ele pode pedir um documento. Nenhuma imagem, documento ou data de nascimento fica guardada: guardamos só que a idade foi confirmada.',
-      consent: 'Concordo com o uso do meu rosto só para estimar a minha idade.',
+        'Neste país, a lei pede que o responsável confirme ter 18 anos ou mais antes de autorizar. Para isso, {client} usa a Galaxie Sports, que faz a verificação pela Didit, parceira especializada, na União Europeia.',
+      noticeFace:
+        'A Didit pede uma selfie com prova de vida e estima a sua idade. Se ficar em dúvida, pede uma foto de documento e compara com a selfie.',
+      noticeKeep:
+        'Ficamos só com o resultado (se você tem 18 anos ou mais). Data de nascimento, foto, documento e dados do rosto não são guardados: a Didit os apaga logo depois da decisão.',
+      noticeOptional: 'Você não é obrigado a usar o rosto.',
+      noticeDocument: 'Se preferir, confirme só com um documento, sem selfie.',
+      noticeRights: 'Seus direitos e a política de privacidade:',
+      noticePrivacyLink: 'política de privacidade de {client}',
+      consent:
+        'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
       consentRequired: 'Marque a concordância para continuar.',
       button: 'Confirmar minha idade',
       opening: 'Abrindo…',
       waiting: 'Recebendo a confirmação da sua idade…',
-      failed:
-        'Não deu para confirmar a sua idade. Você pode tentar de novo (até 3 vezes por pedido) ou não autorizar.',
+      failed: 'Não deu para confirmar a sua idade. Você pode tentar de novo ou não autorizar.',
+      left: 'Tentativas que ainda restam neste pedido: {left}.',
+      review:
+        'O fornecedor está conferindo o seu documento. Isso pode levar alguns minutos; você pode deixar esta página aberta ou voltar depois pelo link do e-mail.',
+      slow: 'A confirmação da sua idade ainda não chegou. Volte daqui a pouco pelo link do e-mail para ver o resultado.',
+      noAttempts:
+        'Este pedido já usou as 3 tentativas de confirmar a idade. Você pode não autorizar agora; o adolescente pode fazer um pedido novo.',
       done: 'Idade confirmada. Agora escolha o que autorizar.',
+      documentTitle: 'Prefere não usar o rosto?',
+      documentNotice:
+        'Você pode confirmar a idade só com um documento com foto, sem estimativa pelo rosto nem prova de vida. O fornecedor lê a data de nascimento e confere se o documento é válido. Guardamos só que a idade foi confirmada.',
+      documentButton: 'Confirmar só com documento',
     },
     grant: 'Autorizar o que marquei',
     deny: 'Não autorizar',
@@ -134,14 +152,33 @@ export default defineMessages(
       verify: {
         title: 'Confirm your age',
         notice:
-          'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission. This is done with a facial age estimate, with a liveness check, run by our provider (Didit). If the estimate is unclear, it may ask for an ID document. No image, document or date of birth is kept: we only keep that your age was confirmed.',
-        consent: 'I agree to the use of my face only to estimate my age.',
+          'In this country the law requires the parent or guardian to confirm they are 18 or older before giving permission. For this, {client} uses Galaxie Sports, which runs the check through Didit, a specialist partner, in the European Union.',
+        noticeFace:
+          'Didit asks for a selfie with a liveness check and estimates your age. If unsure, it asks for a photo of an ID document and compares it with the selfie.',
+        noticeKeep:
+          'We keep only the result (whether you are 18 or older). Your date of birth, photo, document and face data are not stored: Didit deletes them right after the decision.',
+        noticeOptional: "You don't have to use your face.",
+        noticeDocument: 'If you prefer, confirm with an ID document only, without a selfie.',
+        noticeRights: 'Your rights and the privacy policy:',
+        noticePrivacyLink: "{client}'s privacy policy",
+        consent:
+          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
         consentRequired: 'Tick the agreement to continue.',
         button: 'Confirm my age',
         opening: 'Opening…',
         waiting: 'Receiving your age confirmation…',
-        failed: 'We could not confirm your age. You can try again (up to 3 times per request) or refuse.',
+        failed: 'We could not confirm your age. You can try again or refuse.',
+        left: 'Attempts left for this request: {left}.',
+        review:
+          'Our provider is checking your ID document. This can take a few minutes; you can keep this page open or come back later with the link in the e-mail.',
+        slow: 'Your age confirmation has not arrived yet. Come back shortly with the link in the e-mail to see the result.',
+        noAttempts:
+          'This request has used all 3 attempts to confirm your age. You can refuse now; the teenager can make a new request.',
         done: 'Age confirmed. Now choose what to allow.',
+        documentTitle: 'Prefer not to use your face?',
+        documentNotice:
+          'You can confirm your age with a photo ID only, without a face estimate or liveness check. The provider reads the date of birth and checks that the document is valid. We keep only that your age was confirmed.',
+        documentButton: 'Confirm with ID only',
       },
       grant: 'Allow what I ticked',
       deny: 'Do not allow',
@@ -219,15 +256,33 @@ export default defineMessages(
       verify: {
         title: 'Confirme su edad',
         notice:
-          'En este país la ley pide que el representante confirme tener 18 años o más antes de autorizar. La confirmación es una estimación de edad por el rostro, con prueba de vida, hecha por nuestro proveedor (Didit). Si la estimación queda en duda, puede pedir un documento. No se guarda ninguna imagen, documento ni fecha de nacimiento: solo guardamos que la edad fue confirmada.',
-        consent: 'Acepto el uso de mi rostro solo para estimar mi edad.',
+          'En este país la ley pide que el representante confirme tener 18 años o más antes de autorizar. Para eso, {client} usa Galaxie Sports, que hace la verificación con Didit, socio especializado, en la Unión Europea.',
+        noticeFace:
+          'Didit pide una selfie con prueba de vida y estima su edad. Si tiene dudas, pide una foto de un documento y la compara con la selfie.',
+        noticeKeep:
+          'Solo nos quedamos con el resultado (si tiene 18 años o más). No se guardan la fecha de nacimiento, la foto, el documento ni los datos del rostro: Didit los borra apenas decide.',
+        noticeOptional: 'No está obligado a usar su rostro.',
+        noticeDocument: 'Si prefiere, confirme solo con un documento, sin selfie.',
+        noticeRights: 'Sus derechos y la política de privacidad:',
+        noticePrivacyLink: 'política de privacidad de {client}',
+        consent:
+          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
         consentRequired: 'Marque la aceptación para continuar.',
         button: 'Confirmar mi edad',
         opening: 'Abriendo…',
         waiting: 'Recibiendo la confirmación de su edad…',
-        failed:
-          'No pudimos confirmar su edad. Puede intentar de nuevo (hasta 3 veces por solicitud) o no autorizar.',
+        failed: 'No pudimos confirmar su edad. Puede intentar de nuevo o no autorizar.',
+        left: 'Intentos que quedan en esta solicitud: {left}.',
+        review:
+          'Nuestro proveedor está revisando su documento. Puede tardar unos minutos; puede dejar esta página abierta o volver después con el enlace del correo.',
+        slow: 'La confirmación de su edad todavía no llegó. Vuelva en un rato con el enlace del correo para ver el resultado.',
+        noAttempts:
+          'Esta solicitud ya usó los 3 intentos para confirmar la edad. Puede no autorizar ahora; el adolescente puede hacer una nueva solicitud.',
         done: 'Edad confirmada. Ahora elija qué autorizar.',
+        documentTitle: '¿Prefiere no usar su rostro?',
+        documentNotice:
+          'Puede confirmar su edad solo con un documento con foto, sin estimación por el rostro ni prueba de vida. El proveedor lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos que la edad fue confirmada.',
+        documentButton: 'Confirmar solo con documento',
       },
       grant: 'Autorizar lo que marqué',
       deny: 'No autorizar',

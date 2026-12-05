@@ -35,7 +35,7 @@ import {
 } from '../ui.js';
 
 /** As mesmas opções do `LiveList` do web (`WIDGET_OPTIONS.live_list`), mais as ações do app. */
-export interface LiveListProps extends Omit<LiveListOptions, 'eventLinkNewTab'> {
+export interface LiveListProps extends Omit<LiveListOptions, 'eventLinkNewTab' | 'showChannels'> {
   /** UUID ou slug da competição; sem ela, todas as competições do plano. */
   competitionId?: string | undefined;
   /** UUID do time: só os jogos dele. */

@@ -18,6 +18,7 @@ export type AssistantErrorCode =
   | 'tenant_limit'
   | 'attachment'
   | 'attachment_unsupported'
+  | 'account_state'
   | 'failed';
 
 export type AssistantEvent =
@@ -42,6 +43,7 @@ const CODES: readonly AssistantErrorCode[] = [
   'tenant_limit',
   'attachment',
   'attachment_unsupported',
+  'account_state',
   'failed',
 ];
 
