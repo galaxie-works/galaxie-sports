@@ -48,3 +48,18 @@ export function standingGroupLabel(group: string, rules: Tables | null, locale: 
   const division = tables ? standingsDivisionTableOf(tables, group) : null;
   return (division && divisionGroupLabel(division, group, locale)) ?? defaultGroupLabel(group, locale);
 }
+
+/**
+ * Pontos bônus de cada linha (rúgbi, #786): o que sobra dos pontos depois do resultado, pelos pontos do
+ * regulamento. Null quando a linha não fecha (bônus negativo); sem bônus no regulamento, não há leitor.
+ */
+export function bonusPointsReader(
+  rules: Pick<CompetitionRules, 'standings'> | null,
+): ((st: { points: number; won: number; drawn: number; lost: number }) => number | null) | null {
+  const p = rules?.standings.points;
+  if (!p?.bonus) return null;
+  return (st) => {
+    const bonus = st.points - (st.won * p.win + st.drawn * p.draw + st.lost * p.loss);
+    return bonus >= 0 ? bonus : null;
+  };
+}
