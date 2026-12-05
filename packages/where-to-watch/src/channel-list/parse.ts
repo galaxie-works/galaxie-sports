@@ -61,10 +61,19 @@ function extinfName(line: string): string | null {
 
 const looksLikeUrl = (s: string) => /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(www\.|\/)/i.test(s);
 
-/** Id ou número do canal na operadora: sem controle, espaço e URL; vazio = ausente. */
+/**
+ * Id ou número do canal na operadora: sem controle e com os espaços juntados; nada com cara de endereço (URL, `www.`,
+ * caminho ou barra, como `cdn.exemplo.com/live/1.m3u8`); vazio = ausente.
+ */
 const ref = (s: string | null | undefined, max: number): string | undefined => {
   const v = clean(s ?? '').slice(0, max);
-  return v && !looksLikeUrl(v) ? v : undefined;
+  return v && !looksLikeUrl(v) && !/[/\\]/.test(v) ? v : undefined;
+};
+
+/** Grupo do canal: sem URL (o nome já passa pela mesma regra). */
+const groupOf = (s: string | null | undefined): string | null => {
+  const v = clean(s ?? '');
+  return v && !looksLikeUrl(v) ? v : null;
 };
 
 const operatorFields = (operatorId: string | null | undefined, number: string | null | undefined) => {
@@ -73,9 +82,13 @@ const operatorFields = (operatorId: string | null | undefined, number: string | 
   return { ...(id ? { operatorId: id } : {}), ...(n ? { number: n } : {}) };
 };
 
-/** Colunas do CSV reconhecidas no cabeçalho (sem acento, minúsculas). */
+/**
+ * Colunas do CSV reconhecidas no cabeçalho (sem acento, minúsculas). "Canal" e "channel" só são o nome quando não há
+ * coluna de nome explícita; com ela ("Canal;Nome;Grupo", comum nas grades), "Canal" é o número.
+ */
+const CSV_NAME_LOOSE = ['canal', 'channel'] as const;
 const CSV_COLUMNS = {
-  name: ['name', 'nome', 'nombre', 'canal', 'channel', 'channel_name', 'nome_do_canal', 'canal_nome'],
+  name: ['name', 'nome', 'nombre', 'channel_name', 'nome_do_canal', 'nombre_del_canal', 'canal_nome'],
   operatorId: ['id', 'tvg-id', 'tvg_id', 'channel_id', 'id_canal', 'id_do_canal', 'operator_id'],
   number: ['number', 'numero', 'num', 'tvg-chno', 'tvg_chno', 'channel_number', 'numero_do_canal', 'lcn'],
   group: ['group', 'grupo', 'group-title', 'group_title', 'categoria'],
@@ -107,16 +120,26 @@ function splitCsv(line: string, sep: string): string[] {
   return out.map((v) => v.trim());
 }
 
+/** Quantas vezes o separador aparece fora das aspas. */
+const countOutsideQuotes = (line: string, sep: string) => splitCsv(line, sep).length - 1;
+
 /** Separador e colunas do cabeçalho do CSV; null quando a 1ª linha não é um cabeçalho com a coluna do nome. */
 function csvHeader(line: string): { sep: string; cols: Record<keyof typeof CSV_COLUMNS, number> } | null {
-  for (const sep of [',', ';', '\t']) {
-    if (!line.includes(sep)) continue;
+  // o separador que mais aparece fora das aspas primeiro (";" com vírgula dentro de um campo entre aspas)
+  const seps = [',', ';', '\t']
+    .map((sep) => ({ sep, n: countOutsideQuotes(line, sep) }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+  for (const { sep } of seps) {
     const head = splitCsv(line, sep).map(fold);
     const at = (names: readonly string[]) => head.findIndex((h) => names.includes(h));
+    const explicit = at(CSV_COLUMNS.name);
+    const loose = at(CSV_NAME_LOOSE);
+    const number = at(CSV_COLUMNS.number);
     const cols = {
-      name: at(CSV_COLUMNS.name),
+      name: explicit >= 0 ? explicit : loose,
       operatorId: at(CSV_COLUMNS.operatorId),
-      number: at(CSV_COLUMNS.number),
+      number: number >= 0 ? number : explicit >= 0 ? loose : -1,
       group: at(CSV_COLUMNS.group),
     };
     if (cols.name >= 0 && (cols.operatorId >= 0 || cols.number >= 0 || cols.group >= 0)) return { sep, cols };
@@ -167,13 +190,13 @@ export function parseChannelList(text: string, format?: ChannelListFormat): Pars
     const { sep, cols } = header;
     const cell = (row: string[], i: number) => (i >= 0 ? (row[i] ?? null) : null);
     for (const l of lines.slice(lines.indexOf(firstLine) + 1)) {
-      if (!l.trim()) continue;
+      if (!l.trim() || l.trim().startsWith('#')) continue;
       const row = splitCsv(l, sep);
       const name = clean(cell(row, cols.name) ?? '');
       if (!name || looksLikeUrl(name)) continue;
       raw.push({
         name,
-        group: cell(row, cols.group) || null,
+        group: groupOf(cell(row, cols.group)),
         operatorId: cell(row, cols.operatorId),
         number: cell(row, cols.number),
       });
@@ -186,17 +209,25 @@ export function parseChannelList(text: string, format?: ChannelListFormat): Pars
   }
 
   const seen = new Set<string>();
+  const seenBase = new Set<string>();
   const channels: ClientChannel[] = [];
   let duplicates = 0;
   let truncated = 0;
   for (const r of raw) {
     if (!r.name) continue;
-    const key = `${r.name.toLowerCase()}\u0000${(r.group ?? '').toLowerCase()}`;
-    if (seen.has(key)) {
+    const group = groupOf(r.group);
+    const op = operatorFields(r.operatorId, r.number);
+    // mesmo nome com outro id ou número na operadora (SD e HD, duas praças) é outro canal; a linha repetida sem id
+    // nem número (cópia de reserva no M3U) é repetição do que já entrou
+    const base = `${r.name.toLowerCase()}\u0000${(group ?? '').toLowerCase()}`;
+    const key =
+      op.operatorId || op.number ? `${base}\u0000${op.operatorId ?? ''}\u0000${op.number ?? ''}` : base;
+    if (seen.has(key) || (key === base && seenBase.has(base))) {
       duplicates++;
       continue;
     }
     seen.add(key);
+    seenBase.add(base);
     if (channels.length >= CHANNEL_LIST_MAX_CHANNELS) {
       truncated++;
       continue;
@@ -204,8 +235,8 @@ export function parseChannelList(text: string, format?: ChannelListFormat): Pars
     channels.push({
       idx: channels.length,
       name: r.name,
-      group: r.group ? clean(r.group) || null : null,
-      ...operatorFields(r.operatorId, r.number),
+      group,
+      ...op,
     });
   }
   if (!channels.length) throw new ChannelListError('Nenhum nome de canal na lista.', 'no_channels');

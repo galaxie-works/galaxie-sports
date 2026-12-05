@@ -137,6 +137,45 @@ describe('lista do cliente (M3U ou nomes colados)', () => {
     ]);
   });
 
+  it('CSV de grade: "Canal" é o número quando há coluna Nome; ";" vence a vírgula entre aspas', () => {
+    const parsed = parseChannelList(
+      [
+        'Canal;"Nome, do canal";Grupo;Id',
+        '505;Globo HD;Abertos;globo.br',
+        '# comentário;x;y;z',
+        '506;Globo HD;Abertos;globo.br.sd',
+        '507;Globo HD;Abertos;globo.br.sd',
+        '508;SporTV;https://evil.example/g;cdn.example.com/live/1.m3u8',
+      ].join('\n'),
+    );
+    expect(parsed.format).toBe('csv');
+    // "Nome, do canal" não é um nome de coluna conhecido: "Canal" segue como o nome
+    expect(parsed.channels[0]).toMatchObject({ name: '505', operatorId: 'globo.br' });
+
+    const grade = parseChannelList(
+      [
+        'Canal;Nome;Grupo',
+        '505;Globo HD;Abertos',
+        '506;Globo HD;Abertos',
+        '506;Globo HD;Abertos',
+        '508;SporTV;https://evil.example/g',
+      ].join('\n'),
+    );
+    expect(grade.channels).toEqual([
+      { idx: 0, name: 'Globo HD', group: 'Abertos', number: '505' },
+      // mesmo nome com outro número é outro canal (SD e HD); o repetido de verdade sai
+      { idx: 1, name: 'Globo HD', group: 'Abertos', number: '506' },
+      // grupo com URL não é guardado
+      { idx: 2, name: 'SporTV', group: null, number: '508' },
+    ]);
+    expect(grade.duplicates).toBe(1);
+
+    // id com cara de endereço não é guardado
+    expect(parseChannelList('name;id\nESPN;cdn.example.com/live/1.m3u8\n').channels).toEqual([
+      { idx: 0, name: 'ESPN', group: null },
+    ]);
+  });
+
   it('CSV pedido sem cabeçalho reconhecido: erro claro; nomes com vírgula seguem como texto', () => {
     expect(() => parseChannelList('ESPN,FOX\n', 'csv')).toThrow(ChannelListError);
     const parsed = parseChannelList('FOX SPORTS, ARGENTINA\nESPN HD\n');

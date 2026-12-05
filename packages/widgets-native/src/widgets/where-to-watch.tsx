@@ -13,6 +13,7 @@ import {
   type GsAvailabilityLogo,
   type GsBroadcastMedium,
   type GsEvent,
+  type GsOperatorChannel,
   type GsPlatformAvailability,
   type GsWatchOption,
   type GsWatchToConfirm,
@@ -41,9 +42,9 @@ export interface WatchChoice {
    */
   operatorChannel: string | null;
   /** Id do canal na operadora, da lista de canais confirmada do cliente (`tvg-id`); null sem ele. */
-  operatorChannelId: string | null;
+  operatorChannelId?: string | null;
   /** Número do canal na grade da operadora, da lista de canais confirmada (`tvg-chno`); null sem ele. */
-  operatorChannelNumber: string | null;
+  operatorChannelNumber?: string | null;
   /** Link "assistir" da emissora ou do streaming, quando há e `showWatchLinks` está ligado. */
   watchUrl: string | null;
 }
@@ -79,6 +80,8 @@ export interface WhereToWatchProps {
 
 type ChoiceHandler = (
   choice: Omit<WatchChoice, 'operatorChannel' | 'operatorChannelId' | 'operatorChannelNumber'>,
+  /** O canal da operadora da própria opção (`operator_channel`), quando a linha é uma opção. */
+  own?: GsOperatorChannel | null,
 ) => (() => void) | undefined;
 
 /**
@@ -130,9 +133,9 @@ export function WhereToWatch({
   const logoOf = (o: { logo: string | null; logo_dark: string | null }) => watchLogo(o, dark);
   // canal da operadora pela lista de canais confirmada do cliente (#702): id e número por emissora
   const fromList = operatorChannels(query.data);
-  const pick: ChoiceHandler = (choice) => {
+  const pick: ChoiceHandler = (choice, own) => {
     if (!onChannelPress) return undefined;
-    const listed = choice.id ? fromList.get(choice.id) : undefined;
+    const listed = own !== undefined ? own : choice.id ? fromList.get(choice.id) : undefined;
     const operatorChannel =
       (choice.id ? channelMap?.[choice.id] : undefined) ?? listed?.number ?? listed?.id ?? null;
     return () =>
@@ -173,14 +176,18 @@ export function WhereToWatch({
               key={option.id}
               option={option}
               logo={logoOf(option)}
-              onPress={pick({
-                id: option.provider_id ?? option.id,
-                name: option.channel && option.channel !== option.provider ? option.channel : option.provider,
-                group: option.medium === 'free_tv' || option.medium === 'pay_tv' ? option.medium : 'other',
-                medium: option.medium,
-                watchUrl:
-                  option.watch_url && /^https?:\/\//i.test(option.watch_url) ? option.watch_url : null,
-              })}
+              onPress={pick(
+                {
+                  id: option.provider_id ?? option.id,
+                  name:
+                    option.channel && option.channel !== option.provider ? option.channel : option.provider,
+                  group: option.medium === 'free_tv' || option.medium === 'pay_tv' ? option.medium : 'other',
+                  medium: option.medium,
+                  watchUrl:
+                    option.watch_url && /^https?:\/\//i.test(option.watch_url) ? option.watch_url : null,
+                },
+                option.operator_channel,
+              )}
               autoFocus={isFirst(`option:${option.id}`)}
             />
           ))}

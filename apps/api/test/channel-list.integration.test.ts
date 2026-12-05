@@ -51,7 +51,11 @@ const wtw = async (country: string, key: string) => {
   const res = await req('GET', `/v1/events/${eventId}/where-to-watch?country=${country}`, key);
   expect(res.statusCode).toBe(200);
   return res.json() as {
-    options: { provider_id: string; client_channels?: { index: number; name: string; match: string }[] }[];
+    options: {
+      provider_id: string;
+      client_channels?: { index: number; name: string; match: string }[];
+      operator_channel?: { id: string | null; number: string | null } | null;
+    }[];
   };
 };
 const channelsOf = async (country: string, provider: string, key: string) =>
@@ -285,5 +289,8 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
       ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '505'),
     ]);
+    // e o canal da operadora que passa a opção, para o app sintonizar
+    const globo = (await wtw('BR', keys.praca)).options.find((o) => o.provider_id === 'globo');
+    expect(globo?.operator_channel).toEqual({ id: 'globo.sp', number: '505' });
   });
 });

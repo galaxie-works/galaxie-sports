@@ -126,6 +126,21 @@ export class ConfirmedChannels {
   }
 
   /**
+   * Canal da operadora que passa a opção (#702): o primeiro canal da lista no mesmo feed (`carrying`) com id ou
+   * número na operadora; null sem nenhum. O app sintoniza por ele sem cair num feed que não passa o jogo.
+   */
+  operatorChannel(
+    country: string,
+    broadcasterId: string | null,
+    channel?: string | null,
+  ): { id: string | null; number: string | null } | null {
+    const ref = this.carrying(country, broadcasterId, channel).find(
+      (r) => r.operator_channel_id || r.operator_channel_number,
+    );
+    return ref ? { id: ref.operator_channel_id ?? null, number: ref.operator_channel_number ?? null } : null;
+  }
+
+  /**
    * Canais da lista que passam a opção, para a grade (`/v1/widgets/{id}/channel-guide`): sem o canal na opção,
    * todos os da emissora no país; com o canal ("SporTV 2"), só os do mesmo feed, e o canal sem número conta
    * como o feed 1 ("SporTV HD" = "SporTV"). Feed que a lista não tem: nenhum (o jogo não passa em outro feed).

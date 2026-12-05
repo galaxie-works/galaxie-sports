@@ -129,7 +129,7 @@ describe('Onde assistir em React Native', () => {
     );
   });
 
-  it('sem mapa, o canal vem da lista de canais confirmada do cliente: id e número na operadora (#702)', async () => {
+  it('sem mapa, o canal vem da lista de canais confirmada do cliente (operator_channel da opção): id e número (#702)', async () => {
     const base = createPreviewFetch();
     let providerId = '';
     // a resposta sem o bloco `availability` (lista por mídia) e com o `client_channels` da 1ª opção
@@ -137,19 +137,12 @@ describe('Onde assistir em React Native', () => {
       const res = await base(input, init);
       if (!String(input).includes('/where-to-watch')) return res;
       const body = (await res.json()) as {
-        options: { provider_id?: string | null; client_channels?: unknown }[];
+        options: { provider_id?: string | null; client_channels?: unknown; operator_channel?: unknown }[];
         availability?: unknown;
       };
       const first = body.options.find((o) => o.provider_id)!;
       providerId = first.provider_id!;
       first.client_channels = [
-        {
-          index: 3,
-          name: 'BR: SEM ID',
-          match: 'exato',
-          operator_channel_id: null,
-          operator_channel_number: null,
-        },
         {
           index: 4,
           name: 'BR: GLOBO HD',
@@ -158,6 +151,8 @@ describe('Onde assistir em React Native', () => {
           operator_channel_number: '505',
         },
       ];
+      // a API escolhe o canal do mesmo feed da opção
+      first.operator_channel = { id: 'globo.br', number: '505' };
       return new Response(JSON.stringify({ ...body, availability: null }), {
         status: 200,
         headers: { 'content-type': 'application/json' },

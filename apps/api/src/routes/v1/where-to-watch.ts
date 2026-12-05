@@ -30,8 +30,14 @@ export async function whereToWatchRoutes(app: FastifyInstance, ctx: AppContext):
     // a lista de canais confirmada do tenant acrescenta `client_channels` (os canais dele com a emissora)
     const tenantId = request.tenant?.tenantId;
     const channels = ctx.db ? await ctx.channelLists.confirmedOf(ctx.db, tenantId) : null;
+    // e o canal da operadora que passa a opção (#702): o 1º da lista no mesmo feed com id ou número
     const clientChannels = (broadcasterId: string | null, channel?: string | null) =>
-      channels ? { client_channels: channels.forBroadcaster(query.country, broadcasterId, channel) } : {};
+      channels
+        ? {
+            client_channels: channels.forBroadcaster(query.country, broadcasterId, channel),
+            operator_channel: channels.operatorChannel(query.country, broadcasterId, channel),
+          }
+        : {};
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.whereToWatch,
       vary: [locale, tz, ...operatorVary(operator), ...channelListVary(tenantId, channels)],
