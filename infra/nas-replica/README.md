@@ -65,6 +65,11 @@ VPS (produção)                                   NAS (LAN do dono)
    (`infra/nas-dev`) continua lendo `daily/` como antes. Depois, o recibo `.nas_last_dump` na VPS
    (`<quando> <bytes> <arquivo>`), pela chave de recibo que o `nas-pull.sh` já usa: é o que o deploy com `DUMP_MODE=nas`
    e o verificador da VPS (`BACKUP_DUMP_SOURCE=nas`) conferem.
+4. **Ensaio de restauração** (`drill.sh`, #1623): também no `dumper`, mensal (`DRILL_CRON`, dia 2 às 05:00 UTC) ou com
+   `docker exec nas-replica-dumper-1 /drill.sh`. Restaura o dump mais novo de `daily/` num Postgres temporário (initdb
+   em `NAS_BACKUP_PATH/.drill-<data>`, só socket, apagado no fim), confere a sanidade como o `restore-drill.sh` da VPS
+   e manda o resultado pela chave de recibo (`.nas_last_drill`), que vira o job `pg-restore-drill` no verificador da VPS
+   ([runbook › Ensaio de restauração no NAS](../../docs/runbooks/replica-no-nas.md#ensaio-de-restauração-no-nas)).
 
 ## Variáveis (`env.example`)
 

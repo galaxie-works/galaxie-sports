@@ -95,10 +95,21 @@ export function WidgetFrame({
 }
 
 /** Linha com os filhos lado a lado. */
-export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Row({
+  children,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
   const { theme } = useGalaxieNative();
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: theme.gap / 2 }, style]}>
+    <View
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: theme.gap / 2 }, style]}
+      {...(testID ? { testID } : {})}
+    >
       {children}
     </View>
   );

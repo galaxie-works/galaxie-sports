@@ -138,6 +138,32 @@ describe('PublishableAuthenticator', () => {
     expect(await auth.isRegisteredOrigin('https://atacante.test')).toBe(false);
   });
 
+  it('origem do tenant (SSE com token, #1700): só as origens das chaves do próprio tenant, em cache', async () => {
+    const { s } = store({});
+    const asked: string[] = [];
+    const byTenant: Record<string, string[]> = {
+      't-1': ['https://a.exemplo.test', 'https://*.clube.test'],
+      't-2': ['https://outro.test'],
+    };
+    s.tenantOrigins = async (tenantId) => {
+      asked.push(tenantId);
+      return byTenant[tenantId] ?? [];
+    };
+    const auth = new PublishableAuthenticator(s);
+    expect(await auth.isTenantOrigin('t-1', 'https://a.exemplo.test')).toBe(true);
+    expect(await auth.isTenantOrigin('t-1', 'https://loja.clube.test')).toBe(true);
+    // origem de outro tenant não vale
+    expect(await auth.isTenantOrigin('t-1', 'https://outro.test')).toBe(false);
+    expect(await auth.isTenantOrigin('t-1', 'https://atacante.test')).toBe(false);
+    expect(await auth.isTenantOrigin('t-2', 'https://outro.test')).toBe(true);
+    expect(asked).toEqual(['t-1', 't-2']);
+  });
+
+  it('origem do tenant: loja sem a consulta por tenant nunca libera', async () => {
+    const auth = new PublishableAuthenticator(store({}).s);
+    expect(await auth.isTenantOrigin('t-1', 'https://a.exemplo.test')).toBe(false);
+  });
+
   it('chaves aleatórias do mesmo IP: limite antes da consulta ao banco (auditoria API-2)', async () => {
     const { key } = generatePublishableKey();
     const { s, calls } = store({ [key]: record() });

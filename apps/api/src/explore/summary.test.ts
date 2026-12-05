@@ -2,15 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExploreSnapshot } from '@galaxie/explore';
 import type { GeoConfig } from '@galaxie/geo';
 
-const { loadExploreSnapshot, computeExploreSnapshot } = vi.hoisted(() => ({
+const { loadExploreSnapshot, computeExploreSnapshot, saveExploreSnapshot } = vi.hoisted(() => ({
   loadExploreSnapshot: vi.fn(),
   computeExploreSnapshot: vi.fn(),
+  saveExploreSnapshot: vi.fn(),
 }));
 
 vi.mock('@galaxie/explore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@galaxie/explore')>()),
   loadExploreSnapshot,
   computeExploreSnapshot,
+  saveExploreSnapshot,
 }));
 
 const { exploreSnapshotFor } = await import('./summary.js');
@@ -39,6 +41,7 @@ describe('exploreSnapshotFor', () => {
   beforeEach(() => {
     loadExploreSnapshot.mockReset();
     computeExploreSnapshot.mockReset().mockResolvedValue(computed);
+    saveExploreSnapshot.mockReset().mockResolvedValue(1);
     warn.mockReset();
   });
 
@@ -96,5 +99,43 @@ describe('exploreSnapshotFor', () => {
     const r = await exploreSnapshotFor(bctx, geo, { warn });
     expect(r).toEqual({ snapshot: stored, source: 'precomputed' });
     expect(computeExploreSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('a conta da requisição é gravada como pré-calculado (#1889)', async () => {
+    loadExploreSnapshot.mockResolvedValue(snapshot(25 * HOUR));
+    await exploreSnapshotFor(bctx, geo, { warn });
+    expect(saveExploreSnapshot).toHaveBeenCalledWith(bctx.db, computed);
+  });
+
+  it('gravar a conta que falha só avisa: a resposta sai com a conta', async () => {
+    loadExploreSnapshot.mockResolvedValue(null);
+    saveExploreSnapshot.mockRejectedValue(new Error('lock timeout'));
+    const r = await exploreSnapshotFor(bctx, geo, { warn });
+    expect(r).toEqual({ snapshot: computed, source: 'computed' });
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ err: expect.any(Error) }),
+        expect.stringContaining('não deu para gravar'),
+      ),
+    );
+  });
+
+  it('conta que falha com pré-calculado velho na mão serve o velho, sem 500 (#1889)', async () => {
+    const stored = snapshot(25 * HOUR);
+    loadExploreSnapshot.mockResolvedValue(stored);
+    computeExploreSnapshot.mockRejectedValue(new Error('canceling statement due to statement timeout'));
+    const r = await exploreSnapshotFor(bctx, geo, { warn });
+    expect(r).toEqual({ snapshot: stored, source: 'precomputed' });
+    expect(saveExploreSnapshot).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ generated_at: stored.generatedAt.toISOString() }),
+      expect.stringContaining('servindo o pré-calculado velho'),
+    );
+  });
+
+  it('conta que falha sem nenhum pré-calculado devolve o erro', async () => {
+    loadExploreSnapshot.mockResolvedValue(null);
+    computeExploreSnapshot.mockRejectedValue(new Error('statement timeout'));
+    await expect(exploreSnapshotFor(bctx, geo, { warn })).rejects.toThrow('statement timeout');
   });
 });

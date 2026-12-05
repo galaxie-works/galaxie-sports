@@ -97,6 +97,24 @@ if [ "$BACKUP_NAS_RECEIPT" = true ]; then
 fi
 
 s3_age=-1
+# Ensaio de restauração feito no NAS (infra/nas-replica/drill.sh, #1623): o recibo .nas_last_drill
+# ("<quando> <ok|error> <segundos> <motivo>") vira uma linha do job pg-restore-drill em ops.job_run, com a hora real
+# do ensaio (uma por recibo). Os alertas RestoreDrillFailed/Stale leem dali, como no ensaio da VPS.
+drill_receipt="$BACKUP_DIR/.nas_last_drill"
+if [ -f "$drill_receipt" ]; then
+  read -r d_when d_status d_secs d_reason <"$drill_receipt" || true
+  if printf '%s' "${d_when:-}" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' &&
+    printf '%s' "${d_secs:-}" | grep -Eq '^[0-9]{1,9}$'; then
+    case "${d_status:-}" in
+      ok) job_record_result pg-restore-drill "$d_when" ok "" "{\"where\":\"nas\",\"duration_s\":$d_secs}" ;;
+      error) job_record_result pg-restore-drill "$d_when" error "no NAS: ${d_reason:-sem motivo}" "{\"where\":\"nas\",\"duration_s\":$d_secs}" ;;
+      *) log warn "recibo do ensaio do NAS ilegível: $drill_receipt" ;;
+    esac
+  else
+    log warn "recibo do ensaio do NAS ilegível: $drill_receipt"
+  fi
+fi
+
 s3_sync=false
 if s3_sync_enabled; then
   s3_sync=true

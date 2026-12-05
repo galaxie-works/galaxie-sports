@@ -26,7 +26,7 @@ cd "$WORK"
 cat > compose.yml <<'YML'
 services:
   traefik:
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false

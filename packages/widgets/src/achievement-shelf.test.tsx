@@ -231,6 +231,30 @@ describe('<AchievementShelf>', () => {
     await waitFor(() => expect(screen.getByText(`Você chegou a ${T.steps.platinum} em Fiel!`)).toBeTruthy());
   });
 
+  it('Conquista que o programa vai desligar mostra a data, na estante e no detalhe (#1726)', async () => {
+    const base = createPreviewFetch();
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (/\/v1\/achievements(\?|$)/.test(url)) {
+        const res = await base(input, init);
+        const body = (await res.json()) as { data: { achievements: GsAchievementCatalogEntry[] } };
+        body.data.achievements = body.data.achievements.map((a) =>
+          a.id === 'loyalty.watched' ? { ...a, ends_at: '2027-01-04T12:00:00.000Z' } : a,
+        );
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return base(input, init);
+    };
+    renderShelf({ view: 'shelf' }, fetchImpl);
+    const fiel = await screen.findByRole('button', { name: /^Fiel, .*Sai do programa em/ });
+    expect(fiel.querySelector('[data-gs-ach-ends]')?.textContent).toMatch(/04\/01\/27/);
+    fireEvent.click(fiel);
+    expect((await screen.findAllByText(/Sai do programa em 04\/01\/27/)).length).toBeGreaterThan(0);
+  });
+
   it('o Catálogo de exemplo e o torcedor de exemplo batem com os tipos', () => {
     expect(PREVIEW_FAN.capabilities).toContain('read');
     expect(PREVIEW_ACHIEVEMENT_CATALOG.every((a) => a.steps.length >= 1)).toBe(true);

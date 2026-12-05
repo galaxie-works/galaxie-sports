@@ -32,7 +32,7 @@ const tokenFor = (tenant: string, exp = Math.floor(Date.now() / 1000) + 900) =>
 const CAPS: Record<string, FanCapability[]> = {
   under13: [],
   '13_17': ['read', 'predict'],
-  '18plus': ['read', 'predict', 'write', 'redeem'],
+  '18plus': ['read', 'predict', 'write'],
 };
 
 /** API de mentira: token `gft_` do tenant `site` vale; de outro tenant, 401 (como a API real). */

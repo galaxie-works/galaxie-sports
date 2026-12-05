@@ -10,12 +10,20 @@
  * - Vitrine e Perfil público (#1747): `GET /v1/fans/me/showcase`, `PUT /v1/fans/me/profile/showcase` e
  *   `GET /v1/fans/profiles/{id}` (cosméticos equipados, com a privacidade campo a campo).
  *
- * Esportes do MVP: futebol, basquete (e NBA) e futebol americano. Menor de 13 fica fora (portão de idade da rota,
+ * - Pick'em semanal (#972): `GET /v1/pickem/{competitionId}` (jogos da semana com as escolhas do torcedor e o chute do
+ *   desempate) e `.../standings` (tabela da semana). As escolhas são Palpites comuns, gravados pelo PUT acima.
+ *
+ * Esportes: futebol, basquete (e NBA), futebol americano e beisebol. Menor de 13 fica fora (portão de idade da rota,
  * capacidade `predict`); 13 a 17 palpita e pontua.
  */
 import { AGE_MIN_PARTICIPATE } from '@galaxie/engage';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
+  PickemParams,
+  PickemQuery,
+  PickemStandingsQuery,
+  type PickemStandings,
+  type PickemWeek,
   PredictionEventParams,
   PredictionOpenQuery,
   PredictionsBody,
@@ -79,7 +87,11 @@ import {
   peakPoints,
   readWallets,
   readMyRanking,
+  readPickemGames,
+  readPickemPicks,
+  readPickemStandings,
   readPredictions,
+  competition,
   readProgramCatalog,
   readRanking,
   savePredictions,
@@ -87,8 +99,17 @@ import {
   type GamePredictionRow,
 } from '@galaxie/db';
 import {
+  PICKEM_NO_TIEBREAK_STATUSES,
+  PICKEM_SPORTS,
+  PICKEM_TIEBREAK_SUBJECT,
+  PICKEM_WEEK_TIME_ZONES,
   PREDICTION_SPORTS,
   countryTimeZone,
+  pickemWeekByKey,
+  pickemWeekOf,
+  shiftPickemWeek,
+  winnerOf,
+  type PickemWeek as PickemWeekRange,
   predictionSubject,
   quantityFloors,
   validatePrediction,
@@ -98,6 +119,7 @@ import { eq } from 'drizzle-orm';
 import { problems } from '../errors.js';
 import { cardArt, parseInput } from '../util.js';
 import { findFanByExternal, readFan } from '../engage/fans.js';
+import { policyForFan } from '../engage/moderation-routes.js';
 import { programCountryFor, resolveProgram, tenantHasGamification } from './program.js';
 
 /** Jogo que aceita Palpite enquanto não começa. */
@@ -148,6 +170,7 @@ function achievementsView(
   active: ActiveRows,
 ): FanAchievements['data']['achievements'] {
   const thresholds = new Map(active.map((a) => [a.id, a.thresholds]));
+  const endsAt = new Map(active.map((a) => [a.id, a.endsAt]));
   return rows.map((r) => ({
     achievement_id: r.achievementId,
     season: r.season,
@@ -155,6 +178,8 @@ function achievementsView(
     steps: r.steps,
     next_threshold: thresholds.get(r.achievementId)?.[r.steps] ?? null,
     rarity: r.rarity,
+    // desligamento agendado pelo cliente (#1726): o torcedor vê até quando conta
+    ends_at: endsAt.get(r.achievementId)?.toISOString() ?? null,
   }));
 }
 
@@ -261,7 +286,11 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       if (seen.has(key))
         errors.push({ path: `predictions.${i}`, message: 'Duplicate prediction in the same request.' });
       seen.add(key);
-      const rejection = validatePrediction(value, { now: now(), lockAt: ev.startsAt, floors });
+      const rejection = validatePrediction(value, {
+        now: now(),
+        lockAt: ev.startsAt,
+        floors,
+      });
       if (rejection === 'locked') return;
       if (rejection === 'below_floor')
         errors.push({
@@ -294,6 +323,143 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const out: SavedPredictions = { data: { event_id: eventId, predictions: saved.rows.map(view) } };
     return out;
   });
+
+  // ─── Pick'em semanal (#972) ───
+
+  /** Liga com pick'em e a semana pedida (ou a atual) no fuso do programa. */
+  async function pickemScope(competitionId: string, weekKey: string | undefined) {
+    const [comp] = await db()
+      .select({ id: competition.id, sport: competition.sport })
+      .from(competition)
+      .where(eq(competition.id, competitionId));
+    if (!comp || !PICKEM_SPORTS.includes(comp.sport))
+      throw problems.notFound("Competition with weekly pick'em");
+    // a semana é a da liga (fuso dela), igual para torcedores de qualquer país
+    const timeZone = PICKEM_WEEK_TIME_ZONES[comp.sport]!;
+    const week = weekKey ? pickemWeekByKey(weekKey, timeZone) : pickemWeekOf(now(), timeZone);
+    if (!week)
+      throw problems.invalidParams([{ path: 'week', message: 'The week starts on a Tuesday (YYYY-MM-DD).' }]);
+    return { sport: comp.sport, week, timeZone };
+  }
+
+  /** Jogo do desempate: o último da semana que ainda chega ao total (adiado, suspenso ou abandonado não). */
+  const tiebreakGame = <G extends { status: string }>(games: readonly G[]): G | null =>
+    games.findLast((g) => !PICKEM_NO_TIEBREAK_STATUSES.includes(g.status)) ?? null;
+
+  const weekView = (w: PickemWeekRange) => ({
+    key: w.key,
+    starts_at: w.startsAt.toISOString(),
+    ends_at: w.endsAt.toISOString(),
+    previous: shiftPickemWeek(w.key, -1),
+    next: shiftPickemWeek(w.key, 1),
+  });
+
+  const finalTotal = (g: { status: string; score: { home: number | null; away: number | null } | null }) =>
+    g.status === 'finished' && g.score && g.score.home !== null && g.score.away !== null
+      ? { home: g.score.home, away: g.score.away }
+      : null;
+
+  app.get('/v1/pickem/:competitionId', { config: { fan: true, age: 'predict' } }, async (request, reply) => {
+    const fan = request.fan!;
+    const { competitionId } = parseInput(PickemParams, request.params);
+    const { week: weekKey } = parseInput(PickemQuery, request.query);
+    const program = await fanProgram(fan.tenantId, fan.profileId);
+    const { sport, week, timeZone } = await pickemScope(competitionId, weekKey);
+    const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
+    const last = tiebreakGame(games);
+    const picks = await readPickemPicks(db(), {
+      ...program,
+      profileId: fan.profileId,
+      eventIds: games.map((g) => g.eventId),
+      tiebreakSubject: PICKEM_TIEBREAK_SUBJECT,
+    });
+    const winnerPick = new Map(
+      picks
+        .filter((p) => p.kind === 'winner')
+        .map((p) => [p.eventId, p.value.pick as 'home' | 'draw' | 'away']),
+    );
+    const guess = last
+      ? picks.find((p) => p.kind === 'quantity' && p.eventId === last.eventId)?.value.atLeast
+      : undefined;
+    const lastFinal = last ? finalTotal(last) : null;
+    const at = now();
+    reply.header('cache-control', 'no-store');
+    const out: PickemWeek = {
+      data: {
+        competition_id: competitionId,
+        program_country: program.programCountry,
+        time_zone: timeZone,
+        week: weekView(week),
+        games: games.map((g) => {
+          const fin = finalTotal(g);
+          return {
+            event_id: g.eventId,
+            starts_at: g.startsAt.toISOString(),
+            lock_at: g.startsAt.toISOString(),
+            status: g.status,
+            open: PREDICTABLE_STATUSES.has(g.status) && at < g.startsAt,
+            home: g.home ? { id: g.home.id, name: g.home.name, short_name: g.home.shortName } : null,
+            away: g.away ? { id: g.away.id, name: g.away.name, short_name: g.away.shortName } : null,
+            score: g.score,
+            pick: winnerPick.get(g.eventId) ?? null,
+            result: fin ? winnerOf(fin) : null,
+            is_tiebreak: g.eventId === last?.eventId,
+          };
+        }),
+        tiebreak: {
+          event_id: last?.eventId ?? null,
+          subject: 'total_score',
+          floor: quantityFloors(sport)[PICKEM_TIEBREAK_SUBJECT] ?? 1,
+          guess: typeof guess === 'number' ? guess : null,
+          total: lastFinal ? lastFinal.home + lastFinal.away : null,
+        },
+        server_time: at.toISOString(),
+      },
+    };
+    return out;
+  });
+
+  app.get(
+    '/v1/pickem/:competitionId/standings',
+    { config: { fan: true, age: 'read' } },
+    async (request, reply) => {
+      const fan = request.fan!;
+      const { competitionId } = parseInput(PickemParams, request.params);
+      const { week: weekKey, limit } = parseInput(PickemStandingsQuery, request.query);
+      const program = await fanProgram(fan.tenantId, fan.profileId);
+      const { week } = await pickemScope(competitionId, weekKey);
+      const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
+      const { rows, me } = await readPickemStandings(db(), {
+        ...program,
+        eventIds: games.map((g) => g.eventId),
+        tiebreakEventId: tiebreakGame(games)?.eventId ?? null,
+        tiebreakSubject: PICKEM_TIEBREAK_SUBJECT,
+        limit,
+        viewerProfileId: fan.profileId,
+      });
+      const row = (r: (typeof rows)[number]) => ({
+        position: r.position,
+        profile_id: r.profileId,
+        nickname: r.nickname,
+        correct: r.correct,
+        picks: r.picks,
+        tiebreak_guess: r.tiebreakGuess,
+        tiebreak_distance: r.tiebreakDistance,
+        is_me: r.profileId === fan.profileId,
+      });
+      reply.header('cache-control', 'private, max-age=30');
+      const out: PickemStandings = {
+        data: {
+          competition_id: competitionId,
+          program_country: program.programCountry,
+          week: weekView(week),
+          standings: rows.map(row),
+          me: me ? row(me) : null,
+        },
+      };
+      return out;
+    },
+  );
 
   app.get('/v1/rankings/:period', { config: { fan: true, age: 'read' } }, async (request, reply) => {
     const fan = request.fan!;
@@ -543,7 +709,6 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           profile_id: fan.profileId,
           program_country: program.programCountry,
           points: wallet?.points ?? 0,
-          balance: wallet?.balance ?? 0,
           level: { level: level.level, min_points: level.minPoints, next_min_points: level.nextMinPoints },
           achievements: achievementsView(rows, active),
           cards: cardsView(cards, deps.assetsBaseUrl),
@@ -605,6 +770,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           name: a.name,
           description: a.description,
           steps: a.steps.map((s) => ({ step: s.step, threshold: s.threshold, card_key: s.cardKey })),
+          ends_at: a.endsAt?.toISOString() ?? null,
         })),
       },
     };
@@ -644,7 +810,12 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   app.get('/v1/campaigns', { config: { fan: true, age: 'read' } }, async (request, reply) => {
     const fan = request.fan!;
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const rows = await listPublicCampaigns(db(), program);
+    const [rows, policy] = await Promise.all([
+      listPublicCampaigns(db(), program),
+      policyForFan(db(), fan.tenantId, program.programCountry),
+    ]);
+    // a ficha do país pode esconder o valor de referência na vitrine; o regulamento continua com ele (#1884)
+    const showValue = policy?.prizeCampaign.showValueToFan !== false;
     reply.header('cache-control', 'private, max-age=60');
     const out: Campaigns = {
       data: {
@@ -666,7 +837,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
             kind: p.kind,
             name: p.name,
             description: p.description,
-            unit_value: p.unitValue,
+            unit_value: showValue ? p.unitValue : null,
             trigger: p.trigger,
             rank_from: p.rankFrom,
             rank_to: p.rankTo,

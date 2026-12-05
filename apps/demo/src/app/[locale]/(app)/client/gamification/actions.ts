@@ -41,10 +41,13 @@ async function context() {
   // equipe Galaxie entra em toda área de qualquer cliente, com ou sem o módulo (regra do dono, 19/11, #1392)
   if (!(isStaffRole(ctx.role) || ctx.tenant.modules.includes('gamification')))
     return { t, error: t.errors.module } as const;
+  const staff = isStaffRole(ctx.role);
   return {
     t,
     tenantId: ctx.tenant.id,
-    actor: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
+    staff,
+    staffReason: ctx.staffReason,
+    actor: staff ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
   } as const;
 }
 
@@ -136,33 +139,40 @@ export const activateProgramAction = withStaffAudit(
   },
 );
 
-/** Liga ou desliga uma Conquista do Catálogo no programa do país. */
+/**
+ * Liga ou desliga uma Conquista do Catálogo no programa do país. Desligar fica agendado para 30 dias depois, com
+ * aviso ao torcedor (#1726); `immediate` só vale para a equipe Galaxie, com o motivo da sessão na auditoria.
+ */
 export const setAchievementEnabledAction = withStaffAudit(
   'gamification.achievement.toggle',
   async (input: {
     country: string;
     achievementId: string;
     enabled: boolean;
-  }): Promise<GamificationActionResult> => {
+    immediate?: boolean;
+  }): Promise<GamificationActionResult & { disableAt?: string | null }> => {
     const c = await context();
     if ('error' in c) return { ok: false, error: c.error };
     const country = String(input.country ?? '').toUpperCase();
     if (!COUNTRY.test(country) || !ACHIEVEMENT.test(String(input.achievementId ?? '')))
       return { ok: false, error: c.t.errors.notFound };
+    const immediate = input.immediate === true;
+    if (immediate && !c.staff) return { ok: false, error: c.t.errors.generic };
     try {
-      const ok = await setGameAchievementEnabled(gameDb(), {
+      const r = await setGameAchievementEnabled(gameDb(), {
         tenantId: c.tenantId,
         programCountry: country,
         achievementId: input.achievementId,
         enabled: input.enabled === true,
         changedBy: c.actor,
+        ...(immediate ? { immediate: true, reason: c.staffReason ?? 'galaxie' } : {}),
       });
-      if (!ok) return { ok: false, error: c.t.errors.notFound };
+      if (!r) return { ok: false, error: c.t.errors.notFound };
+      revalidatePath(PATH);
+      return { ok: true, disableAt: r.disableAt?.toISOString() ?? null };
     } catch (err) {
       console.error('[gamificação] ligar ou desligar Conquista falhou', err);
       return { ok: false, error: c.t.errors.generic };
     }
-    revalidatePath(PATH);
-    return { ok: true };
   },
 );

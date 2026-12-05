@@ -35,6 +35,7 @@ import {
   WidgetFrame,
   useFormatters,
 } from '../ui.js';
+import { Tag } from './shared.js';
 
 /** As mesmas opções do `LiveList` do web (`WIDGET_OPTIONS.live_list`), mais as ações do app. */
 export interface LiveListProps extends Omit<LiveListOptions, 'eventLinkNewTab'> {
@@ -357,22 +358,6 @@ function ChannelLogo({ name, src }: { name: string; src: string | null }) {
       style={{ height: h, width: h * 2.5 }}
       onError={() => setBroken(true)}
     />
-  );
-}
-
-function Tag({ children }: { children: string }) {
-  const { theme } = useGalaxieNative();
-  return (
-    <View
-      style={{
-        paddingHorizontal: theme.gap / 2,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-      }}
-    >
-      <T tone="small">{children}</T>
-    </View>
   );
 }
 

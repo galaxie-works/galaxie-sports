@@ -44,6 +44,10 @@ const catalog: CatalogItem[] = [
   // estadual sozinho não basta
   league('carioca', 'CL', 1, 60),
   { ...league('nbb', 'CL', 1, 80), sport: 'basketball' },
+  // EUA: o esporte principal é o futebol americano (config/geo), e a NFL passa a MLS; o Canadá não tem liga de hóquei
+  // no catálogo e fica com o futebol
+  { ...league('nfl', 'US', 1, 280), sport: 'american-football' },
+  league('canadian-premier-league', 'CA', 2, 112),
 ];
 
 describe('mainLeagues: países e liga principal a partir do catálogo', () => {
@@ -63,15 +67,19 @@ describe('mainLeagues: países e liga principal a partir do catálogo', () => {
     expect(mains.get('AR')?.slug).toBe('argentina-liga-profesional');
   });
 
-  it('países novos entram pela liga do catálogo: EUA com a MLS, Holanda com a Eredivisie, Arábia Saudita', () => {
-    expect(mains.get('US')?.slug).toBe('mls');
+  it('países novos entram pela liga do catálogo: Holanda com a Eredivisie, Arábia Saudita', () => {
     expect(mains.get('NL')?.slug).toBe('eredivisie');
     expect(mains.get('SA')?.slug).toBe('saudi-pro-league');
   });
 
+  it('esporte principal por país: EUA com a NFL; sem liga do esporte principal (Canadá), volta ao futebol', () => {
+    expect(mains.get('US')).toMatchObject({ slug: 'nfl', sport: 'american-football' });
+    expect(mains.get('CA')).toMatchObject({ slug: 'canadian-premier-league', sport: 'football' });
+  });
+
   it('fora: World, liga tier 3 (Bélgica), código que não é membro de confederação e outros esportes', () => {
     expect([...mains.keys()].sort()).toEqual(
-      ['AR', 'BO', 'BR', 'GB-ENG', 'MX', 'NL', 'PT', 'SA', 'US', 'VE'].sort(),
+      ['AR', 'BO', 'BR', 'CA', 'GB-ENG', 'MX', 'NL', 'PT', 'SA', 'US', 'VE'].sort(),
     );
   });
 });
