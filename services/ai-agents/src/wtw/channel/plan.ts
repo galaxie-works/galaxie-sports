@@ -3,7 +3,8 @@
  * (consulta semanal, retentativas, depois do jogo — windows.ts) e os encerrados há até 72 h, por mercado
  * com direitos conhecidos que DIVIDEM os jogos (exclusivo e todos os jogos já dizem o canal pela tabela),
  * com relevância ≥ WTW_MIN_RELEVANCE no mercado — ou da liga principal do país (futebol, tier 1, liga
- * nacional), que entra sempre e vai na frente da fila. Jogo × mercado com canal confirmado nunca entra.
+ * nacional), que entra sempre e vai na frente da fila. Jogo × mercado com canal confirmado de um detentor a
+ * alocar não entra antes do jogo; no pós-jogo, volta uma vez só atrás dos detentores que faltam (#1886).
  */
 import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { competition, event, matchChannel, season, stage, type Database } from '@galaxie/db';
@@ -228,7 +229,6 @@ export async function planChannelResearch(db: Database, opts: PlanChannelOptions
 
 export interface BuildChannelPlanOptions extends Omit<PlanChannelOptions, 'schedule' | 'filter'> {
   moments: ChannelMoments;
-  /** `evento:país` com canal confirmado. */
   /**
    * Jogos × países (`evento:país`) com canal confirmado. Com as emissoras (Map), o pós-jogo volta uma vez
    * atrás dos detentores que faltam (#1886); só as chaves (Set), o jogo × país sai da pesquisa.
@@ -238,8 +238,9 @@ export interface BuildChannelPlanOptions extends Omit<PlanChannelOptions, 'sched
 
 /**
  * Parte pura do plano: momento vigente de cada jogo e quem entra por mercado. Exclusivo e "todos os
- * jogos" saem pela tabela de direitos (`deterministic`) e nunca são pesquisados; com canal confirmado
- * no mercado, o jogo não volta à pesquisa — nem antes (retentativas) nem depois (pós-jogo).
+ * jogos" saem pela tabela de direitos (`deterministic`) e nunca são pesquisados; com canal confirmado de
+ * um detentor a alocar, o jogo não volta antes do jogo (retentativas); no pós-jogo volta uma vez, só com
+ * os detentores que faltam (`complement`). Emissora da tabela (todos os jogos) confirmada não conta.
  */
 export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanOptions): ChannelPlan {
   const { now, moments } = opts;
@@ -312,9 +313,14 @@ export function buildChannelPlan(events: ChannelEvent[], opts: BuildChannelPlanO
       }
       let holders = answer.toAllocate;
       let complement = false;
-      if (opts.confirmed.has(`${e.id}:${country}`)) {
+      const done = opts.confirmed instanceof Map ? opts.confirmed.get(`${e.id}:${country}`) : undefined;
+      // só conta canal de um detentor a alocar: o da tabela (ex.: Disney+ com todos os jogos) não responde
+      // quem dos outros passa o jogo
+      const confirmedHere = done
+        ? holders.some((h) => done.has(h))
+        : opts.confirmed.has(`${e.id}:${country}`);
+      if (confirmedHere) {
         // um canal confirmado basta antes do jogo; no pós-jogo, uma passada pelos detentores que faltam
-        const done = opts.confirmed instanceof Map ? opts.confirmed.get(`${e.id}:${country}`) : undefined;
         const missing = done ? holders.filter((h) => !done.has(h)) : [];
         if (!missing.length || due?.phase !== 'post') {
           skipped.already_confirmed++;

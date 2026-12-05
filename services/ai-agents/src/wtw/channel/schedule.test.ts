@@ -356,6 +356,14 @@ describe('quem entra em cada momento (plano puro)', () => {
     expect(plan.skipped.already_confirmed).toBe(1); // e2: todos os detentores confirmados
   });
 
+  it('canal confirmado de emissora fora dos detentores a alocar (a da tabela) não tira o jogo da pesquisa', () => {
+    const { researched } = build('2026-11-02T06:10:00Z', { confirmedBy: { e1: ['streaming_da_tabela'] } });
+    expect(researched).toEqual({
+      'liga-dividida|weekly': ['e1', 'e2'],
+      'liga-escolhida|weekly': ['e3', 'e4'],
+    });
+  });
+
   it('antes do jogo, uma emissora confirmada basta: as que faltam esperam o pós-jogo', () => {
     const { researched } = build('2026-11-02T06:10:00Z', {
       confirmedBy: { e1: ['emissora_a'], e3: ['streaming_b'], e4: ['emissora_a'] },
