@@ -9110,6 +9110,73 @@ export function derbyIntensityDots(intensity: number): string {
   return `${'●'.repeat(intensity)}${'○'.repeat(Math.max(0, 5 - intensity))}`;
 }
 
+/** O contexto de IA muda poucas vezes por jogo (cenário de véspera, resumo depois do apito): 5 minutos. */
+export const AI_CONTEXT_REFRESH_MS = 5 * 60_000;
+
+/**
+ * Qual texto do contexto de IA mostrar. `auto`: o resumo quando o jogo já começou e ele saiu, senão o cenário; com os
+ * dois prontos, o torcedor alterna (`picked`). Na F1, o nome do GP e a sessão no lugar de "casa x fora".
+ */
+export function aiContextView(
+  context: GsEventContext,
+  event: GsEvent | null | undefined,
+  show: 'auto' | 'scenario' | 'recap',
+  picked: 'scenario' | 'recap' | null,
+) {
+  const scenario = context.data.find((c) => c.kind === 'scenario') ?? null;
+  const recap = context.data.find((c) => c.kind === 'recap') ?? null;
+  const started = event ? STARTED_STATUSES.has(event.status) : Boolean(recap);
+  const preferred = show === 'auto' ? (started && recap ? 'recap' : 'scenario') : show;
+  const kind = show === 'auto' && picked ? picked : preferred;
+  const race = event?.sport === 'formula-1';
+  const { home, away } = event && !race ? sidesOf(event) : { home: undefined, away: undefined };
+  return {
+    kind,
+    current: kind === 'recap' ? recap : scenario,
+    both: Boolean(show === 'auto' && scenario && recap),
+    home,
+    away,
+    raceName: race
+      ? [event?.stage?.name ?? event?.competition?.name, event?.session?.name].filter(Boolean).join(' · ') ||
+        null
+      : null,
+  };
+}
+
+/** A linha embaixo do texto de IA: o aviso de texto gerado por IA e, se pedido, a hora em que foi escrito. */
+export function aiContextNote(
+  current: GsEventContextText,
+  showGeneratedAt: boolean,
+  aiNote: string,
+  writtenAt: (iso: string) => string,
+): string | null {
+  const parts = [
+    current.origin === 'llm' ? aiNote : null,
+    showGeneratedAt && current.generated_at ? writtenAt(current.generated_at) : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** Vídeos novos chegam nas horas depois do jogo: 10 minutos. */
+export const VIDEOS_REFRESH_MS = 10 * 60_000;
+
+/** Quantos vídeos pedir: de 1 a 24, padrão 6. */
+export function relatedVideosLimit(limit: number | undefined): number {
+  return Math.min(Math.max(Math.round(limit ?? 6) || 6, 1), 24);
+}
+
+/** A linha embaixo do título do vídeo: o canal e a data de publicação, conforme as opções. */
+export function relatedVideoMeta(
+  item: GsRelatedItem,
+  showChannel: boolean,
+  showDate: boolean,
+  date: (iso: string) => string,
+): string {
+  return [showChannel ? item.channel.title : null, showDate ? date(item.published_at) : null]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
 export function qrFits(text: string): boolean {
   return qrEncodeData(new TextEncoder().encode(text)) !== null;

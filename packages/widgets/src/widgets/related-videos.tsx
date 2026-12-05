@@ -3,8 +3,11 @@
 import { useState } from 'react';
 
 import {
+  VIDEOS_REFRESH_MS,
   durationText,
   fillText,
+  relatedVideoMeta,
+  relatedVideosLimit,
   safeEmbedUrl,
   safeImage,
   safeLink,
@@ -38,9 +41,6 @@ export interface RelatedVideosProps {
   showDate?: boolean | undefined;
 }
 
-/** Vídeos novos chegam nas horas depois do jogo: 10 minutos. */
-const VIDEOS_REFRESH_MS = 10 * 60_000;
-
 /**
  * Vídeos do jogo (melhores momentos, gols, entrevistas, reações) de canais oficiais, de detentores de
  * direitos e da imprensa, no idioma do país. O vídeo toca ali mesmo, no player oficial.
@@ -57,7 +57,7 @@ export function RelatedVideos({
   const { texts, market } = useGalaxieWidget();
   const fmt = useFormatters();
   const t = texts.videos;
-  const max = Math.min(Math.max(Math.round(limit) || 6, 1), 24);
+  const max = relatedVideosLimit(limit);
   const query = useGalaxieQuery<GsRelated>(
     eventId ? `/v1/events/${encodeURIComponent(eventId)}/related` : null,
     { limit: max, format, type: types, country: market },
@@ -115,9 +115,7 @@ export function RelatedVideos({
               item={item}
               label={fillText(t.play, { title: item.title })}
               showDuration={showDuration}
-              meta={[showChannel ? item.channel.title : null, showDate ? fmt.date(item.published_at) : null]
-                .filter(Boolean)
-                .join(' · ')}
+              meta={relatedVideoMeta(item, showChannel, showDate, fmt.date)}
               onPlay={() => setPlaying({ eventId, id: item.id })}
             />
           ))}
