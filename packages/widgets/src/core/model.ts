@@ -3049,7 +3049,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
           'Guardamos a sua faixa de idade, as respostas e um código feito a partir do e-mail. Nunca o e-mail em si nem a sua data de nascimento.',
         noticeLimits: 'Até os 18, você não vai poder escrever texto livre, conversar em privado nem comprar.',
         noticeCancel:
-          'Se mudar de ideia, você pode cancelar a autorização aqui no site, e quem é responsável por você pode cancelar pelo mesmo link.',
+          'Se mudar de ideia, quem é responsável por você pode cancelar pelo mesmo link, e você também pode cancelar aqui no site quando aparecer a opção.',
         emailLabel: 'E-mail de quem é responsável por você',
         voiceQuestion: 'Você quer participar?',
         voiceYes: 'Sim, quero',
@@ -3939,7 +3939,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
           'Guardamos tu rango de edad, las respuestas y un código hecho a partir del correo. Nunca el correo en sí ni tu fecha de nacimiento.',
         noticeLimits: 'Hasta los 18, no vas a poder escribir texto libre, chatear en privado ni comprar.',
         noticeCancel:
-          'Si cambias de idea, puedes cancelar la autorización aquí en el sitio, y quien es responsable de ti puede cancelarla con el mismo enlace.',
+          'Si cambias de idea, quien es responsable de ti puede cancelarla con el mismo enlace, y tú también puedes cancelarla aquí en el sitio cuando aparezca la opción.',
         emailLabel: 'Correo de quien es responsable de ti',
         voiceQuestion: '¿Quieres participar?',
         voiceYes: 'Sí, quiero',
@@ -4835,7 +4835,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
           'We keep your age range, the answers and a code made from the email address. Never the address itself or your date of birth.',
         noticeLimits: "Until you're 18, you can't write free text, chat in private or buy things.",
         noticeCancel:
-          'If you change your mind, you can cancel the permission here on the site, and your parent or guardian can cancel it with the same link.',
+          'If you change your mind, your parent or guardian can cancel it with the same link, and you can also cancel it here on the site when the option shows up.',
         emailLabel: "Your parent or guardian's email",
         voiceQuestion: 'Do you want to take part?',
         voiceYes: 'Yes, I do',
@@ -4851,7 +4851,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         limit: 'Too many requests right now. Try again later.',
         error: "Couldn't send right now. Try again in a moment.",
         alreadyGranted: 'Your parent or guardian has already said yes. What they allowed already works here.',
-        revoke: 'Cancel your parent or guardian’s permission',
+        revoke: "Cancel your parent or guardian's permission",
         revokeConfirm:
           'Cancel now? What was allowed stops working, and to get it back you need to make a new request.',
         revokeYes: 'Yes, cancel',
@@ -5727,7 +5727,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         noticeLimits:
           'Avant tes 18 ans, tu ne pourras pas écrire de texte libre, clavarder en privé ni faire d’achats.',
         noticeCancel:
-          'Si tu changes d’idée, tu peux annuler l’autorisation ici sur le site, et ton parent ou tuteur peut l’annuler avec le même lien.',
+          'Si tu changes d’idée, ton parent ou tuteur peut l’annuler avec le même lien, et tu peux aussi l’annuler ici sur le site quand l’option s’affiche.',
         emailLabel: 'Adresse courriel de ton parent ou tuteur',
         voiceQuestion: 'Veux-tu participer?',
         voiceYes: 'Oui, je veux',

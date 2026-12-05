@@ -259,7 +259,8 @@ export interface GuardianRequestState {
 
 /**
  * Último pedido do Perfil (o adolescente acompanha); pendente vencido aparece como `expired`, e autorizado cuja
- * autorização já não vale no Perfil (revogada, #1112/#1909) aparece como `revoked`.
+ * autorização já não vale no Perfil (revogada, caída com a troca de país ou trocada pela do cliente, #1112/#1909)
+ * aparece como `revoked`.
  */
 export async function latestGuardianRequest(
   db: Database,
@@ -274,20 +275,31 @@ export async function latestGuardianRequest(
       expiresAt: fanGuardianRequest.expiresAt,
       decidedAt: fanGuardianRequest.decidedAt,
       createdAt: fanGuardianRequest.createdAt,
+      consentId: fanGuardianRequest.consentId,
       profileStatus: fanProfile.guardianStatus,
+      profileConsentId: fanProfile.guardianConsentId,
     })
     .from(fanGuardianRequest)
     .innerJoin(
       fanProfile,
-      and(eq(fanProfile.tenantId, fanGuardianRequest.tenantId), eq(fanProfile.id, fanGuardianRequest.profileId)),
+      and(
+        eq(fanProfile.tenantId, fanGuardianRequest.tenantId),
+        eq(fanProfile.id, fanGuardianRequest.profileId),
+      ),
     )
     .where(and(eq(fanGuardianRequest.tenantId, tenantId), eq(fanGuardianRequest.profileId, profileId)))
     .orderBy(desc(fanGuardianRequest.createdAt))
     .limit(1);
   if (!row) return null;
-  const { profileStatus, ...state } = row;
+  const { consentId, profileStatus, profileConsentId, ...state } = row;
   if (state.status === 'pending' && state.expiresAt <= now) return { ...state, status: 'expired' };
-  if (state.status === 'granted' && profileStatus !== 'granted') return { ...state, status: 'revoked' };
+  // a autorização que vale no Perfil tem de ser a deste pedido: revogada, caída com a troca de país ou trocada pela
+  // do cliente, o pedido não vale mais
+  const current =
+    profileStatus === 'granted' &&
+    consentId !== null &&
+    profileConsentId === `${GALAXIE_CONSENT_PREFIX}${consentId}`;
+  if (state.status === 'granted' && !current) return { ...state, status: 'revoked' };
   return state;
 }
 

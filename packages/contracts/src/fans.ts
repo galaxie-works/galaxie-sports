@@ -519,7 +519,8 @@ const GuardianRequestItem = z.object({
     description:
       '`pending` until the guardian decides; `granted` = consent given; `denied` = refused (a new request only ' +
       'after 30 days); `expired` = the link expired (7 days) or was replaced by a newer request; `revoked` = ' +
-      'consent was given and later revoked by the guardian or the teen (a new request can be made right away).',
+      'consent was given but no longer applies (revoked by the guardian or the teen, dropped after a country ' +
+      "change, or replaced by the client's own consent); a new request can be made right away.",
   }),
   expires_at: z.iso.datetime(),
   decided_at: z.iso.datetime().nullable(),

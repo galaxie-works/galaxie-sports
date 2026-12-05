@@ -394,6 +394,25 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
     expect((await latest(fan.token)).json().data.status).toBe('pending');
   });
 
+  it('a autorização do cliente no lugar da da Galaxie: o pedido não vale mais e não há o que cancelar (#1909)', async () => {
+    const t = await tenantKey('guardiao-cliente');
+    const fan = await fanToken(t.key);
+    await ask(fan.token);
+    expect((await grant(linkSecret(outbox.at(-1)))).statusCode).toBe(200);
+    const same = { externalAccountId: `acc_${fanSeq}`, externalProfileId: `prof_${fanSeq}` };
+    await fanToken(t.key, { ...same, guardian: { status: 'revoked', linkedAccount: true } });
+    const client = await fanToken(t.key, {
+      ...same,
+      guardian: { status: 'granted', linkedAccount: true, consentId: 'cli-1' },
+    });
+    expect(client.profileId).toBe(fan.profileId);
+    const [profile] =
+      await sql`select guardian_status, guardian_consent_id from fan.profile where id = ${fan.profileId}`;
+    expect(profile).toMatchObject({ guardian_status: 'granted', guardian_consent_id: 'cli-1' });
+    expect((await latest(client.token)).json().data.status).toBe('revoked');
+    expect((await revokeMine(client.token)).statusCode).toBe(404);
+  });
+
   it('mudou o país: a autorização da Galaxie cai e o link aberto deixa de valer', async () => {
     const t = await tenantKey('guardiao-pais');
     const fan = await fanToken(t.key);
@@ -410,6 +429,8 @@ describe('autorização do responsável pelo fluxo da Galaxie (#1108)', () => {
       from fan.profile where id = ${fan.profileId}`;
     expect(profile).toMatchObject({ guardian_consent_id: null, guardian_features: null });
     expect(profile!.guardian_status).not.toBe('granted');
+    // o widget não oferece mais cancelar nem diz "já autorizou" (#1909)
+    expect((await latest(moved.token)).json().data.status).toBe('revoked');
 
     // pedido aberto num país e o Perfil mudou de país antes da decisão: o link não autoriza
     const other = await fanToken(t.key);

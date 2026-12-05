@@ -286,7 +286,10 @@ function useFanSessionState({
       try {
         token = await renew();
       } catch {
-        if (!stale()) setState((s) => (s.me ? s : { status: 'unavailable', me: null }));
+        // o site não respondeu a tempo: avisa e tenta de novo depois (a promessa antiga fica de lado)
+        if (stale()) return;
+        setState((s) => (s.me ? s : { status: 'unavailable', me: null }));
+        timer = setTimeout(() => void check(), FAN_TOKEN_TIMEOUT_MS);
         return;
       }
       if (stale()) return;
@@ -945,6 +948,11 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
   const [wants, setWants] = useState<'yes' | 'unsure' | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // acabou de cancelar a autorização no widget (#1909): a confirmação vem aqui, acima do formulário
+  const [revokedNotice, setRevokedNotice] = useState(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
   const fetchRef = useRef(fan.fetch);
   fetchRef.current = fan.fetch;
   const id = useId();
@@ -955,6 +963,9 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
     if (sent.current && state.step === 'pending') statusRef.current?.focus();
     sent.current = false;
   }, [state.step]);
+  useEffect(() => {
+    if (revokedNotice && state.step === 'form') noticeRef.current?.focus();
+  }, [revokedNotice, state.step]);
 
   // lê o último pedido; autorizado, relê a sessão (o portão libera sem recarregar a página)
   const refreshRef = useRef(fan.refresh);
@@ -966,6 +977,10 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
       if (!res.ok) return { step: 'form' };
       const body = (await res.json()) as { data: GsGuardianRequest | null };
       if (body.data?.status === 'granted') refreshRef.current();
+      if (body.data?.status === 'revoked' && justRevoked !== null && justRevoked === profileRef.current) {
+        justRevoked = null;
+        setRevokedNotice(true);
+      }
       return guardianRequestStateOf(body.data ?? null, new Date());
     } catch {
       return { step: 'form' };
@@ -1092,6 +1107,11 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
         void send();
       }}
     >
+      {revokedNotice && (
+        <p ref={noticeRef} tabIndex={-1} role="status" data-gs-guardian="revoked">
+          {t.revoked}
+        </p>
+      )}
       <p>
         <strong>{t.title}</strong>
       </p>
@@ -1138,6 +1158,9 @@ export function GuardianRequest({ fallback }: { fallback?: ReactNode }) {
   );
 }
 
+/** Perfil que acabou de cancelar no widget: o pedido que aparece em seguida confirma o cancelamento. */
+let justRevoked: string | null = null;
+
 /** Ação secundária com cara de link (o `.gs-link` é pílula de destaque). */
 const TEXT_BUTTON: CSSProperties = {
   background: 'none',
@@ -1156,14 +1179,19 @@ const TEXT_BUTTON: CSSProperties = {
 export function GuardianRevoke() {
   const { texts, fan } = useGalaxieWidget();
   const t = texts.fan.guardianRequest;
-  const [step, setStep] = useState<'hidden' | 'link' | 'confirm' | 'sending' | 'done'>('hidden');
+  const [step, setStep] = useState<'hidden' | 'link' | 'confirm' | 'sending'>('hidden');
   const [error, setError] = useState(false);
   const fetchRef = useRef(fan.fetch);
   fetchRef.current = fan.fetch;
   const refreshRef = useRef(fan.refresh);
   refreshRef.current = fan.refresh;
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const doneRef = useRef<HTMLParagraphElement>(null);
+  const profileRef = useRef(fan.me?.profile_id);
+  profileRef.current = fan.me?.profile_id;
+  const id = useId();
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const linkRef = useRef<HTMLButtonElement>(null);
+  // "voltar" devolve o foco ao link; abrir a confirmação leva o foco à pergunta (nunca direto ao "sim")
+  const back = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1183,8 +1211,9 @@ export function GuardianRevoke() {
     };
   }, []);
   useEffect(() => {
-    if (step === 'confirm') confirmRef.current?.focus();
-    if (step === 'done') doneRef.current?.focus();
+    if (step === 'confirm') questionRef.current?.focus();
+    if (step === 'link' && back.current) linkRef.current?.focus();
+    back.current = false;
   }, [step]);
 
   const revoke = async () => {
@@ -1192,9 +1221,11 @@ export function GuardianRevoke() {
     setStep('sending');
     try {
       const res = await fetchRef.current('/v1/fans/me/guardian-consent', { method: 'DELETE' });
-      // 404: já não havia autorização a cancelar (o responsável cancelou antes)
       if (res.ok || res.status === 404) {
-        setStep('done');
+        // cancelada: a sessão relida troca este portão pelo pedido, que mostra a confirmação. 404: não havia
+        // autorização da Galaxie a cancelar (o responsável cancelou antes ou vale a do cliente): só some
+        if (res.ok) justRevoked = profileRef.current ?? null;
+        setStep('hidden');
         window.dispatchEvent(new Event(GUARDIAN_REQUEST_EVENT));
         refreshRef.current();
         return;
@@ -1207,32 +1238,36 @@ export function GuardianRevoke() {
   };
 
   if (step === 'hidden') return null;
-  if (step === 'done')
-    return (
-      <p ref={doneRef} tabIndex={-1} role="status" data-gs-guardian="revoked">
-        {t.revoked}
-      </p>
-    );
   if (step === 'link')
     return (
-      <button type="button" style={TEXT_BUTTON} data-gs-guardian="revoke" onClick={() => setStep('confirm')}>
+      <button
+        ref={linkRef}
+        type="button"
+        style={TEXT_BUTTON}
+        data-gs-guardian="revoke"
+        onClick={() => setStep('confirm')}
+      >
         {t.revoke}
       </button>
     );
   return (
-    <div data-gs-guardian="revoke-confirm">
-      <p>{t.revokeConfirm}</p>
+    <div role="group" aria-labelledby={`${id}-q`} data-gs-guardian="revoke-confirm">
+      <p id={`${id}-q`} ref={questionRef} tabIndex={-1}>
+        {t.revokeConfirm}
+      </p>
       {error && <p role="alert">{t.error}</p>}
-      <button
-        ref={confirmRef}
-        type="button"
-        className="gs-button"
-        disabled={step === 'sending'}
-        onClick={() => void revoke()}
-      >
+      <button type="button" className="gs-button" disabled={step === 'sending'} onClick={() => void revoke()}>
         {t.revokeYes}
       </button>{' '}
-      <button type="button" style={TEXT_BUTTON} disabled={step === 'sending'} onClick={() => setStep('link')}>
+      <button
+        type="button"
+        style={TEXT_BUTTON}
+        disabled={step === 'sending'}
+        onClick={() => {
+          back.current = true;
+          setStep('link');
+        }}
+      >
         {t.revokeNo}
       </button>
     </div>

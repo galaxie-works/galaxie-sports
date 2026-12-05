@@ -1095,8 +1095,10 @@ describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#
       screen.getByRole('button', { name: 'Cancelar a autorização de quem é responsável por você' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
-    // a sessão relida volta ao pedido (needs_guardian, com o pedido ligado): o formulário aparece de novo
+    // a sessão relida volta ao pedido (needs_guardian, com o pedido ligado), com a confirmação em foco
     expect(await screen.findByLabelText('E-mail de quem é responsável por você')).toBeTruthy();
+    const done = await screen.findByText('Autorização cancelada.');
+    await waitFor(() => expect(document.activeElement).toBe(done));
     const deletes = fetchImpl.mock.calls.filter(
       ([, i]) => (i as RequestInit | undefined)?.method === 'DELETE',
     );
@@ -1120,6 +1122,75 @@ describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#
       expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith('/guardian-consent'))).toBe(true),
     );
     expect(screen.queryByRole('button', { name: /Cancelar a autorização/ })).toBeNull();
+  });
+
+  /** Adolescente autorizado (só leitura); `del` responde o DELETE. */
+  function grantedTeen(del: () => Response) {
+    return vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/v1/fans/me')) return teenMe('read_only', ['read', 'predict']);
+      if (u.endsWith('/v1/fans/me/guardian-consent'))
+        return init?.method === 'DELETE' ? del() : new Response(JSON.stringify({ data: granted }));
+      return new Response('{}', { status: 404 });
+    });
+  }
+  const openConfirm = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar a autorização de quem é responsável por você' }),
+    );
+    // o foco vai para a pergunta, nunca direto para o "sim"
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/Cancelar agora\?/));
+  };
+  const Write = () => (
+    <FanGate need="write">
+      <p>Escrever</p>
+    </FanGate>
+  );
+
+  it('cancelar falhou (5xx): avisa o erro e deixa tentar de novo; voltar devolve o foco ao link', async () => {
+    const fetchImpl = grantedTeen(() => new Response('{}', { status: 500 }));
+    setup(<Write />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    await openConfirm();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sim, cancelar' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    const link = await screen.findByRole('button', { name: /Cancelar a autorização/ });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+
+  it('nada a cancelar (404): o link some, sem dizer que cancelou', async () => {
+    const fetchImpl = grantedTeen(() => new Response('{}', { status: 404 }));
+    setup(<Write />, { fanToken: tokenFor('site'), guardianRequest: true }, fetchImpl);
+    await openConfirm();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sim, cancelar' })).toBeNull());
+    expect(screen.queryByText('Autorização cancelada.')).toBeNull();
+  });
+
+  it('chat ao vivo sem o pedido ligado: quem espera o responsável vê que falta a autorização', async () => {
+    const room = {
+      room_id: 'r1',
+      fixture_id: 'f1',
+      state: 'open',
+      opens_at: '2026-11-18T18:00:00Z',
+      closes_at: '2099-11-18T21:30:00Z',
+      settings: { slow_mode_seconds: 0, strictness: 'standard', max_chars: 280 },
+      messages: [],
+      pinned: null,
+      reactions: {},
+      game_messages: [],
+    };
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith('/v1/fans/me')
+        ? teenMe('needs_guardian', [])
+        : String(url).includes('/v1/chat/rooms/')
+          ? new Response(JSON.stringify({ data: room }))
+          : new Response('{}', { status: 404 }),
+    );
+    setup(<LiveChat eventId="f1" showSponsor={false} />, { fanToken: tokenFor('site') }, fetchImpl);
+    expect(await screen.findByText(/falta a autorização de quem é responsável por você/)).toBeTruthy();
+    expect(screen.queryByText(/menores de 13/)).toBeNull();
   });
 
   it('autorização revogada volta ao formulário (pode pedir de novo na hora)', () => {
@@ -1146,5 +1217,29 @@ describe('adolescente: aviso certo, cancelar a autorização e prazo do token (#
     });
     expect(await screen.findByText('Não foi possível carregar os dados agora.')).toBeTruthy();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('getFanToken que responde tarde: depois do prazo, tenta de novo e a sessão volta', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const getFanToken = () => {
+      calls += 1;
+      return calls === 1 ? new Promise<string>(() => undefined) : Promise.resolve(tokenFor('site'));
+    };
+    setup(
+      <FanGate need="read">
+        <p>Sala do jogo</p>
+      </FanGate>,
+      { getFanToken },
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(15_001);
+    });
+    expect(await screen.findByText('Não foi possível carregar os dados agora.')).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(15_001);
+    });
+    expect(await screen.findByText('Sala do jogo')).toBeTruthy();
+    expect(calls).toBe(2);
   });
 });
