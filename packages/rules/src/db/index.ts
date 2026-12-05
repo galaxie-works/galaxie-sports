@@ -174,6 +174,16 @@ export async function loadSeasonResults(
     const pen = r.score.penalty;
     if (typeof pen?.home === 'number' && typeof pen.away === 'number')
       m.penalties = { home: pen.home, away: pen.away };
+    // fora do futebol: prorrogação ou shootout nas parciais (hóquei); no empate do placar final, o shootout decide
+    const ot = r.score.periods?.ot;
+    const so = r.score.periods?.so;
+    if (ot || so) {
+      m.overtime = true;
+      if (m.homeGoals === m.awayGoals && typeof so?.home === 'number' && typeof so.away === 'number') {
+        if (so.home > so.away) m.homeGoals++;
+        else if (so.away > so.home) m.awayGoals++;
+      }
+    }
     const group = options.groupOf?.(r.homeId);
     if (group !== undefined) m.group = group;
     if (options.includeCards) {

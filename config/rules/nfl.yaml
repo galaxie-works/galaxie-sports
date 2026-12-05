@@ -50,6 +50,28 @@ tables:
     divisions: '^nfc (east|north|south|west)$'
     cross_group_matches: true
 
+# Divisões pelos nomes dos times (team_groups, #1891): com a api-sports no plano free, a tabela da temporada sai
+# do recálculo local, que não tem a divisão de cada time; a conferência continua sendo a soma das divisões
+# (merge_groups). Times pelo apelido, que não se repete na NFL. Expressão que casa com dois times, ou time com mais
+# de 3 jogos fora dos grupos, deixa a tabela parada e avisa. O Pro Bowl é amistoso e não entra.
+team_groups:
+  - group: AFC East
+    teams: ['\bbills$', '\bdolphins$', '\bpatriots$', '\bjets$']
+  - group: AFC North
+    teams: ['\bravens$', '\bbengals$', '\bbrowns$', '\bsteelers$']
+  - group: AFC South
+    teams: ['\btexans$', '\bcolts$', '\bjaguars$', '\btitans$']
+  - group: AFC West
+    teams: ['\bbroncos$', '\bchiefs$', '\braiders$', '\bchargers$']
+  - group: NFC East
+    teams: ['\bcowboys$', '\bgiants$', '\beagles$', '\bcommanders$']
+  - group: NFC North
+    teams: ['\bbears$', '\blions$', '\bpackers$', '\bvikings$']
+  - group: NFC South
+    teams: ['\bfalcons$', '\bpanthers$', '\bsaints$', '\bbuccaneers$']
+  - group: NFC West
+    teams: ['\bcardinals$', '\brams$', '\b49ers$', '\bseahawks$']
+
 knockout: null
 
 sources:

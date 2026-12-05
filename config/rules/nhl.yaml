@@ -49,6 +49,24 @@ overrides:
     league:
       matches_per_team: 82
 
+# Conferências e divisões pelos nomes dos times (team_groups, #1891): com a api-sports no plano free, a tabela da
+# temporada sai do recálculo local, que não tem a divisão de cada time. Times pelo apelido, que não se repete na
+# NHL; Utah pela cidade (Utah Hockey Club até 2024/25, Utah Mammoth depois). Expressão que casa com dois times, ou
+# time com mais de 3 jogos fora dos grupos, deixa a tabela parada e avisa.
+team_groups:
+  - group: Eastern Conference
+    teams: ['\bbruins$', '\bsabres$', '\bred wings$', '\bpanthers$', '\bcanadiens$', '\bsenators$', '\blightning$', '\bmaple leafs$', '\bhurricanes$', '\bblue jackets$', '\bdevils$', '\bislanders$', '\brangers$', '\bflyers$', '\bpenguins$', '\bcapitals$']
+  - group: Atlantic Division
+    teams: ['\bbruins$', '\bsabres$', '\bred wings$', '\bpanthers$', '\bcanadiens$', '\bsenators$', '\blightning$', '\bmaple leafs$']
+  - group: Metropolitan Division
+    teams: ['\bhurricanes$', '\bblue jackets$', '\bdevils$', '\bislanders$', '\brangers$', '\bflyers$', '\bpenguins$', '\bcapitals$']
+  - group: Western Conference
+    teams: ['^utah\b', '\bblackhawks$', '\bavalanche$', '\bstars$', '\bwild$', '\bpredators$', '\bblues$', '\bjets$', '\bducks$', '\bflames$', '\boilers$', '\bkings$', '\bsharks$', '\bkraken$', '\bcanucks$', '\bgolden knights$']
+  - group: Central Division
+    teams: ['^utah\b', '\bblackhawks$', '\bavalanche$', '\bstars$', '\bwild$', '\bpredators$', '\bblues$', '\bjets$']
+  - group: Pacific Division
+    teams: ['\bducks$', '\bflames$', '\boilers$', '\bkings$', '\bsharks$', '\bkraken$', '\bcanucks$', '\bgolden knights$']
+
 knockout: null
 
 sources:
