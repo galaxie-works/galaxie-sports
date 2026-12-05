@@ -6,7 +6,8 @@
  *   Perfil é `pontos × 2^16 + acertos em cheio`, então o desempate por Acerto em cheio vem do próprio sorted set.
  * - O pontuador chama `refresh` com os Perfis do jogo a cada rodada provisória e a cada fechamento. O valor gravado é
  *   absoluto (lido do banco por `readLiveRankingScores`), nunca um incremento: réplica repetida, rodada fora de ordem
- *   ou falha no meio não acumulam erro.
+ *   ou falha no meio não acumulam erro. Uma escrita pode se perder (a reconstrução de outra réplica troca a chave por
+ *   uma lida um instante antes); a rodada do jogo regrava todos os Perfis dele a cada minuto, então dura até 1 min.
  * - Reconstruível: sem o sorted set (Valkey reiniciado, despejo, primeira leitura), `read` reconstrói do banco. A
  *   varredura reconstrói a cada `rebuildMs` (cobre os Pontos que chegam por outro caminho, como a participação, e
  *   tira o Perfil excluído) e apaga os períodos que já não são os atuais.
@@ -69,12 +70,15 @@ export class LiveRanking {
   private key(s: LiveRankingScope, period: string) {
     return `${this.prefix}game:rank:${s.tenantId}:${s.programCountry}:${period}`;
   }
-  /** Hash `campo = cliente|país|período|fuso` → instante da última reconstrução. */
+  /**
+   * Hash `campo = cliente|país|período` → `instante da última reconstrução|fuso`. O fuso fica no valor, não no campo:
+   * o pontuador (fuso gravado no programa) e a rota (fuso do país) sempre acham o mesmo campo.
+   */
   private get builtKey() {
     return `${this.prefix}game:rank:built`;
   }
   private field(s: LiveRankingScope, period: string) {
-    return `${s.tenantId}|${s.programCountry}|${period}|${s.timeZone}`;
+    return `${s.tenantId}|${s.programCountry}|${period}`;
   }
 
   /** O período é um dos atuais do programa (só eles têm Ranking ao vivo). */
@@ -96,7 +100,7 @@ export class LiveRanking {
     const tx = this.redis.multi();
     if (rows.length > 0) tx.rename(tmp, key).persist(key);
     else tx.del(key);
-    tx.hset(this.builtKey, this.field(s, period), String(this.now()));
+    tx.hset(this.builtKey, this.field(s, period), `${this.now()}|${s.timeZone}`);
     await tx.exec();
   }
 
@@ -172,13 +176,9 @@ export class LiveRanking {
     const built = await this.redis.hgetall(this.builtKey);
     let rebuilt = 0;
     let dropped = 0;
-    for (const [field, at] of Object.entries(built)) {
-      const [tenantId, programCountry, period, timeZone] = field.split('|') as [
-        string,
-        string,
-        string,
-        string,
-      ];
+    for (const [field, value] of Object.entries(built)) {
+      const [tenantId, programCountry, period] = field.split('|') as [string, string, string];
+      const [at, timeZone = 'UTC'] = value.split('|') as [string, string | undefined];
       const s = { tenantId, programCountry, timeZone };
       if (!this.isCurrent(s, period)) {
         await this.redis.multi().del(this.key(s, period)).hdel(this.builtKey, field).exec();

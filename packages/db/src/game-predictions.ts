@@ -402,7 +402,8 @@ export async function readLiveRankingScores(
 ): Promise<GameLiveRankingScore[]> {
   const ids = key.profileIds ? [...new Set(key.profileIds)] : null;
   if (ids && ids.length === 0) return [];
-  const only = (col: string) => (ids ? sql`and ${sql.raw(col)} = any(${`{${ids.join(',')}}`}::uuid[])` : sql``);
+  const only = (col: string) =>
+    ids ? sql`and ${sql.raw(col)} = any(${`{${ids.join(',')}}`}::uuid[])` : sql``;
   const fmt = key.period.length === 4 ? 'YYYY' : 'YYYY-MM';
   const rows = await db.execute<{ profile_id: string; points: string; full_hits: string }>(sql`
     with base as (
@@ -416,6 +417,10 @@ export async function readLiveRankingScores(
        where p.tenant_id = ${key.tenantId} and p.program_country = ${key.programCountry}
          and p.state in ('open', 'locked') and (p.provisional_points <> 0 or p.full_hit)
          and to_char(e.starts_at at time zone ${key.timeZone}, ${fmt}) = ${key.period}
+         -- Perfil congelado pelo antifraude não soma no definitivo (finalizePrediction); no ao vivo também não
+         and not exists (
+           select 1 from game.profile_freeze z
+            where z.tenant_id = p.tenant_id and z.program_country = p.program_country and z.profile_id = p.profile_id)
          ${only('p.profile_id')}
        group by p.profile_id
     )

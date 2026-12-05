@@ -1642,6 +1642,16 @@ describe('Ranking provisório ao vivo no Valkey (#1371)', () => {
       });
       // o definitivo ainda não tem nada
       expect((await ranking(a.token, '')).json().data).toMatchObject({ provisional: false, entries: [] });
+      // Perfil congelado pelo antifraude não soma no definitivo, então também não aparece no ao vivo
+      await db.execute(sql`
+        insert into game.profile_freeze (tenant_id, program_country, profile_id, frozen_by)
+        select tenant_id, 'BR', id, 'galaxie:teste' from fan.profile
+         where tenant_id = ${t.id} and external_profile_id = ${a.profile}`);
+      await liveScorer.reconcile(ev);
+      expect(await points(b.token)).toEqual([]);
+      await db.execute(sql`delete from game.profile_freeze where tenant_id = ${t.id}`);
+      await liveScorer.reconcile(ev);
+      expect(await points(a.token)).toEqual([[120, 1, true]]);
 
       // virada: 1 x 2. A sai do ao vivo, B entra
       await setEvent(ev, { score: { home: 1, away: 2 } });

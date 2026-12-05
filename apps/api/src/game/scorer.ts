@@ -392,7 +392,9 @@ export class GameScorer {
       scored.map((s) => ({ tenantId: s.row.tenantId, id: s.row.id, points: s.points, fullHit: s.fullHit })),
     );
     const byId = new Map(rows.map((r) => [`${r.tenantId}|${r.id}`, r]));
-    await this.refreshLive(ev, changed.map((c) => byId.get(`${c.tenantId}|${c.id}`)!).filter(Boolean));
+    // todos os Perfis do jogo, não só os que mudaram: a varredura roda esta rodada a cada minuto nos jogos em andamento,
+    // então uma escrita perdida no Ranking ao vivo (reconstrução de outra réplica no meio) se corrige em até 1 min
+    await this.refreshLive(ev, rows);
     for (const c of changed) {
       if (!(c.before > 0 && c.after === 0)) continue;
       const r = byId.get(`${c.tenantId}|${c.id}`)!;
