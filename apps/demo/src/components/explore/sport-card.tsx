@@ -148,7 +148,7 @@ function CompetitionList({ items }: { items: ExploreCompetition[] }) {
 /**
  * Card de esporte: ícone animado (toca no hover), nome, competições e jogos da semana numa linha e os
  * logos das competições em destaque. O card grande (futebol) mostra os três contadores e a lista de
- * competições. Sem nada no banco, apresenta o espelho compatível.
+ * competições. Sem nada no banco, mostra só o nome.
  */
 export function SportCard({
   sport,
@@ -222,14 +222,7 @@ export function SportCard({
               {data.top_competitions.length ? <CompetitionLogos items={data.top_competitions} /> : null}
             </>
           )
-        ) : (
-          <div className="flex flex-col gap-1">
-            <span className="text-muted-foreground text-xs">{t.mirror}</span>
-            <code className="bg-muted text-muted-foreground w-fit rounded px-1.5 py-0.5 font-mono text-xs">
-              {`/mirror/${sport.slug}`}
-            </code>
-          </div>
-        )}
+        ) : null}
       </div>
     </Link>
   );

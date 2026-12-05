@@ -20,6 +20,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { problems } from '../errors.js';
 import type { ModuleUsageMeter } from '../engage/module-usage.js';
 import { readFan } from '../engage/fans.js';
+import { policyForFan } from '../engage/moderation-routes.js';
 import { parseInput } from '../util.js';
 import { DiditClient, DiditError, verifyDiditWebhook, type DiditFetch } from './didit.js';
 import {
@@ -37,6 +38,8 @@ const BODY_LIMIT = 512 * 1024;
 export interface AgeVerificationConfig {
   apiKey?: string | undefined;
   workflowId?: string | undefined;
+  /** Workflow só de documento, sem biometria facial (#1842). Opcional: sem ele, só o caminho do rosto. */
+  documentWorkflowId?: string | undefined;
   /** Segredos do destino do webhook; vários separados por vírgula na troca (o primeiro é o atual). */
   webhookSecrets?: readonly string[] | undefined;
   baseUrl?: string | undefined;
@@ -55,6 +58,7 @@ export function ageVerificationConfigFromEnv(env: NodeJS.ProcessEnv = process.en
   return {
     apiKey: env.DIDIT_API_KEY?.trim() || undefined,
     workflowId: env.DIDIT_WORKFLOW_ID?.trim() || undefined,
+    documentWorkflowId: env.DIDIT_DOCUMENT_WORKFLOW_ID?.trim() || undefined,
     webhookSecrets: (env.DIDIT_WEBHOOK_SECRET ?? '')
       .split(',')
       .map((s) => s.trim())
@@ -69,10 +73,47 @@ export function diditClientOf(config: AgeVerificationConfig): DiditClient | null
     {
       apiKey: config.apiKey,
       workflowId: config.workflowId,
+      // o mesmo id do rosto no caminho do documento abriria selfie sem consentimento: ignora (#1842)
+      ...(config.documentWorkflowId && config.documentWorkflowId !== config.workflowId
+        ? { documentWorkflowId: config.documentWorkflowId }
+        : {}),
       ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
     },
     config.fetch ?? fetch,
   );
+}
+
+/**
+ * A ficha do país do Perfil deixa abrir a verificação da Galaxie (#1857)? Desligada nos EUA e no Canadá até o aval
+ * jurídico: lá o cliente comprova a idade e manda o resultado no token. Sem ficha que sirva, também não abre.
+ */
+export async function galaxieVerificationAllowed(
+  db: Database,
+  tenantId: string,
+  country: string,
+): Promise<boolean> {
+  const policy = await policyForFan(db, tenantId, country);
+  return policy?.galaxieAgeVerification === true;
+}
+
+/** 403 da verificação desligada no país (#1857): o cliente usa a própria e manda o resultado no token. */
+export const verificationNotInCountry = () =>
+  problems.fanAgeRestricted(
+    "Age verification by Galaxie is not available in the fan's country: send your own result in the token (ageAssurance).",
+    { reason: 'not_in_country' },
+  );
+
+/** Nome do cliente e política de privacidade dele, para o aviso da verificação (#1855). */
+export async function tenantNotice(
+  db: Database,
+  tenantId: string,
+): Promise<{ name: string; privacy_url: string | null }> {
+  const [row] = await db
+    .select({ name: tenantTable.name, privacyUrl: tenantTable.privacyUrl })
+    .from(tenantTable)
+    .where(eq(tenantTable.id, tenantId))
+    .limit(1);
+  return { name: row?.name ?? '', privacy_url: row?.privacyUrl ?? null };
 }
 
 export async function tenantHasAgeVerification(db: Database, tenantId: string): Promise<boolean> {
@@ -118,7 +159,13 @@ export async function ageVerificationFanRoutes(
       if ((fan.ageBand !== '18plus' || profile.ageBand !== '18plus') && !frozenAdult)
         throw problems.fanAgeRestricted('Age verification only applies to Profiles declared as adults.');
       const body = parseInput(AgeVerificationStartBody, request.body);
+      // antes do provedor: nada é aberto nem cobrado no país sem a verificação da Galaxie (#1857)
+      if (!(await galaxieVerificationAllowed(database, fan.tenantId, fan.country)))
+        throw verificationNotInCountry();
       if (!client) throw problems.degraded('Age verification not configured.');
+      const workflow = body.method === 'document' ? 'document' : 'adaptive';
+      if (workflow === 'document' && !client.hasDocumentWorkflow)
+        throw problems.degraded('Document-only age verification not configured.');
       // só origem e caminho vão ao provedor: query e fragmento podem levar dado do torcedor
       const back = new URL(body.returnUrl);
       back.search = '';
@@ -131,7 +178,12 @@ export async function ageVerificationFanRoutes(
           profileId: fan.profileId,
           language: profile.locale.slice(0, 2).toLowerCase(),
           returnUrl: back.toString(),
-          consent: { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion },
+          workflow,
+          // o caminho do documento não coleta biometria: o consentimento do rosto não vai
+          consent:
+            workflow === 'adaptive' && body.consent
+              ? { givenAt: new Date(body.consent.givenAt), textVersion: body.consent.textVersion }
+              : undefined,
           now: at,
         });
       } catch (err) {
@@ -169,9 +221,17 @@ export async function ageVerificationFanRoutes(
       const database = db();
       if (!(await tenantHasAgeVerification(database, fan.tenantId)))
         throw problems.moduleNotInPlan('age_verification');
-      const row = await latestAgeVerification(database, fan.tenantId, fan.profileId);
+      const [row, allowed, notice] = await Promise.all([
+        latestAgeVerification(database, fan.tenantId, fan.profileId),
+        galaxieVerificationAllowed(database, fan.tenantId, fan.country),
+        tenantNotice(database, fan.tenantId),
+      ]);
       reply.header('cache-control', 'no-store');
       const res: AgeVerificationLatest = {
+        // vazio no país sem a verificação da Galaxie (#1857): o widget mostra o caminho do cliente
+        methods: client && allowed ? (client.hasDocumentWorkflow ? ['face', 'document'] : ['face']) : [],
+        available_in_country: allowed,
+        client: notice,
         data: row
           ? {
               verification_id: row.id,
@@ -221,7 +281,6 @@ export async function ageVerificationWebhookRoutes(
       let result;
       try {
         result = await applyDiditEvent(deps.db, client, event, {
-          workflowId: deps.config.workflowId,
           meter: deps.meter?.(),
           now,
         });

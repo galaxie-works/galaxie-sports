@@ -1,6 +1,6 @@
 {
   "id": "3198f5da-a8ad-41f2-905e-07b3f0248eb0",
-  "prevId": "e83891e2-c8a0-4db1-b5d8-f6a890df2e3c",
+  "prevId": "ccde3747-9276-45d9-a385-3d16c3790c5a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16053,6 +16053,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "privacy_url": {
+          "name": "privacy_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "trial_ends_at": {
           "name": "trial_ends_at",
           "type": "timestamp with time zone",
@@ -21330,6 +21336,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "workflow": {
+          "name": "workflow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'adaptive'"
+        },
         "result_band": {
           "name": "result_band",
           "type": "text",
@@ -21546,6 +21559,10 @@
         "age_verification_path": {
           "name": "age_verification_path",
           "value": "path is null or path in ('estimate', 'document')"
+        },
+        "age_verification_workflow": {
+          "name": "age_verification_workflow",
+          "value": "workflow in ('adaptive', 'document')"
         },
         "age_verification_result_band": {
           "name": "age_verification_result_band",
@@ -23046,6 +23063,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "profile_age_proof_idx": {
+          "name": "profile_age_proof_idx",
+          "columns": [
+            {
+              "expression": "age_proof_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"fan\".\"profile\".\"age_proof_requested_at\" is not null and \"fan\".\"profile\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -24355,6 +24394,28 @@
           ],
           "isUnique": false,
           "where": "\"engage\".\"moderation_case\".\"room\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "moderation_case_target_profile_idx": {
+          "name": "moderation_case_target_profile_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"engage\".\"moderation_case\".\"target_profile_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -120,6 +120,7 @@ export const LIVE_LIST_FIELDS = [
   'showStakes',
   'showReferee',
   'showPenalties',
+  'showChannels',
 ] as const;
 export type LiveListField = (typeof LIVE_LIST_FIELDS)[number];
 
@@ -133,6 +134,7 @@ export const LIVE_LIST_FIELD_DEFAULTS: Record<LiveListField, boolean> = {
   showStakes: false,
   showReferee: false,
   showPenalties: true,
+  showChannels: false,
 };
 
 /** Quais jogos entram: todos do dia, só ao vivo, só os que ainda vão começar ou só os encerrados. */
@@ -712,6 +714,16 @@ export interface GsEvent {
   session?: GsSession | null | undefined;
   /** MMA: card, categoria e desfecho da luta. */
   fight?: GsFight | null | undefined;
+  /** Onde assistir no mercado, quando a lista é pedida com `include=broadcasts` (#676). */
+  broadcasts?: GsEventBroadcasts | undefined;
+}
+
+/** Resumo do onde assistir de um jogo na lista (`include=broadcasts`). */
+export interface GsEventBroadcasts {
+  country: string;
+  /** `to_confirm`: só quem tem os direitos, sem o canal deste jogo confirmado. */
+  status: 'confirmed' | 'to_confirm' | 'unknown';
+  channels: (GsAvailabilityLogo & { medium: string })[];
 }
 
 /** Lance do minuto a minuto (`/v1/events/{id}/timeline`), só o que os widgets usam. */
@@ -1764,6 +1776,10 @@ export const WIDGET_CSS = `
 .gs-row-meta>span{display:inline-flex;align-items:center;gap:4px;min-width:0}
 .gs-row-meta>span+span::before{content:'·';margin-right:2px}
 .gs-row-tags{display:flex;flex-wrap:wrap;gap:4px}
+.gs-row-channels{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.72em;color:var(--gs-muted-foreground)}
+.gs-channel-logo{flex:none;width:44px;height:18px;object-fit:contain;object-position:left center}
+.gs-row-channels .gs-row-tag{font-size:1em}
+.gs-row-channels-note{font-style:italic}
 .gs-row-tag{padding:1px 7px;border:1px solid var(--gs-border);border-radius:999px;font-size:.72em;color:var(--gs-muted-foreground)}
 .gs-row-tag[data-tag=derby]{border-color:color-mix(in srgb,var(--gs-primary) 60%,transparent);color:var(--gs-primary);font-weight:700}
 .gs-row[data-linked]{display:block;padding:0}
@@ -2006,6 +2022,14 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-reactions{display:flex;flex-wrap:wrap;gap:4px}
 .gs-chat-reaction{appearance:none;display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;cursor:pointer}
 .gs-chat-reaction:disabled{cursor:default;opacity:.6}
+.gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
+.gs-chat-tv .gs-chat-log{overflow:hidden}
+.gs-chat-tv .gs-chat-avatar{width:1.4em;height:1.4em}
+.gs-chat-tv .gs-small{font-size:.8em}
+.gs-chat-reaction[data-gs-static]{cursor:default}
+.gs-chat-join{display:flex;align-items:center;gap:var(--gs-gap);margin:0}
+.gs-chat-join svg{flex:none;width:clamp(96px,8vw,160px);height:auto;border-radius:calc(var(--gs-radius)/1.5)}
+.gs-chat-join figcaption{font-weight:600}
 .gs-chat-poll{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)/1.5);background:var(--gs-background);font-size:.9em}
 .gs-chat-poll-q{font-weight:600}
 .gs-chat-poll-options{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
@@ -2084,7 +2108,19 @@ export interface WidgetTexts {
     /** Comprovação de idade feita pela Galaxie (#1109): aviso de biometria, consentimento e estados. */
     ageCheck: {
       title: string;
+      /** Aviso v2 (#1855): quem oferece (`{client}`), onde, o que fica e o que é apagado. */
       notice: string;
+      noticeFace: string;
+      noticeKeep: string;
+      noticeOptional: string;
+      /** Só com o caminho do documento ligado (#1842). */
+      noticeDocument: string;
+      noticeWithout: string;
+      /** Antes do link da política de privacidade do cliente; sem a URL, o item não aparece. */
+      noticeRights: string;
+      noticePrivacyLink: string;
+      /** `{client}` quando a API não diz o nome. */
+      clientFallback: string;
       consent: string;
       start: string;
       starting: string;
@@ -2096,6 +2132,12 @@ export interface WidgetTexts {
       retry: string;
       limit: string;
       error: string;
+      /** Caminho só por documento, sem rosto (#1842). */
+      documentTitle: string;
+      documentNotice: string;
+      documentStart: string;
+      /** Desligada no país do torcedor (#1857): a comprovação é a do site. */
+      notInCountry: string;
     };
   };
   retry: string;
@@ -2843,6 +2885,8 @@ export interface WidgetTexts {
     reconnecting: string;
     /** Modo multidão (#979): o lote traz só uma seleção. */
     crowd: string;
+    /** TV (#983): legenda do QR code que abre a sala no celular. */
+    tvJoin: string;
     cancelled: string;
     states: Record<GsChatRoomState, string>;
     /** Erro genérico ao enviar. */
@@ -2910,9 +2954,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirme que você tem 18 anos ou mais para participar.',
         notice:
-          'A verificação é feita pela Didit, parceira de verificação de idade. Ela usa uma selfie com prova de vida para estimar a sua idade. Se ficar em dúvida, pede um documento e compara o rosto do documento com a selfie. Guardamos só o resultado. A Didit apaga a foto, o documento e os dados do rosto depois da verificação.',
+          'Para confirmar que você tem 18 anos ou mais, {client} usa a Galaxie Sports, que faz a verificação pela Didit, parceira especializada, na União Europeia.',
+        noticeFace:
+          'A Didit pede uma selfie com prova de vida e estima a sua idade. Se ficar em dúvida, pede uma foto de documento e compara com a selfie.',
+        noticeKeep:
+          'Ficamos só com o resultado (se você tem 18 anos ou mais). Data de nascimento, foto, documento e dados do rosto não são guardados: a Didit os apaga logo depois da decisão.',
+        noticeOptional: 'Você não é obrigado a usar o rosto.',
+        noticeDocument: 'Se preferir, verifique só com um documento, sem selfie.',
+        noticeWithout: 'Sem verificar, você continua lendo e reagindo, mas não escreve nem recebe Prêmio.',
+        noticeRights: 'Seus direitos e a política de privacidade:',
+        noticePrivacyLink: 'política de privacidade de {client}',
+        clientFallback: 'este site',
         consent:
-          'Concordo com o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) para confirmar a minha idade.',
+          'Autorizo o uso da minha imagem (selfie, prova de vida e, se preciso, comparação com o documento) só para confirmar a minha idade.',
         start: 'Verificar idade',
         starting: 'Abrindo a verificação…',
         pending: 'Conferindo a sua verificação. Isso leva poucos segundos.',
@@ -2923,6 +2977,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Tentar de novo',
         limit: 'Você atingiu o limite de tentativas. Tente de novo mais tarde.',
         error: 'A verificação está indisponível agora. Tente de novo em instantes.',
+        documentTitle: 'Prefere não usar o rosto?',
+        documentNotice:
+          'Você pode confirmar a idade só com um documento com foto, sem selfie nem prova de vida. A Didit lê a data de nascimento e confere se o documento é válido. Guardamos só o resultado e a Didit apaga o documento depois.',
+        documentStart: 'Verificar só com documento',
+        notInCountry:
+          'A verificação de idade não está disponível no seu país. Para confirmar a sua idade, use o caminho do próprio site.',
       },
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
@@ -3684,6 +3744,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Torcedor',
       reconnecting: 'Reconectando…',
       crowd: 'Muita gente falando: mostrando uma seleção das mensagens.',
+      tvJoin: 'Participe pelo celular',
       cancelled: 'Anulado',
       states: {
         scheduled: 'A sala abre perto do início do jogo.',
@@ -3749,9 +3810,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirma que tienes 18 años o más para participar.',
         notice:
-          'La verificación la hace Didit, socio de verificación de edad. Usa una selfie con prueba de vida para estimar tu edad. Si tiene dudas, pide un documento y compara el rostro del documento con la selfie. Solo guardamos el resultado. Didit borra la foto, el documento y los datos del rostro después de la verificación.',
+          'Para confirmar que tienes 18 años o más, {client} usa Galaxie Sports, que hace la verificación con Didit, socio especializado, en la Unión Europea.',
+        noticeFace:
+          'Didit pide una selfie con prueba de vida y estima tu edad. Si tiene dudas, pide una foto de un documento y la compara con la selfie.',
+        noticeKeep:
+          'Solo nos quedamos con el resultado (si tienes 18 años o más). No se guardan la fecha de nacimiento, la foto, el documento ni los datos del rostro: Didit los borra apenas decide.',
+        noticeOptional: 'No estás obligado a usar tu rostro.',
+        noticeDocument: 'Si prefieres, verifica solo con un documento, sin selfie.',
+        noticeWithout: 'Sin verificar, sigues leyendo y reaccionando, pero no escribes ni recibes Premio.',
+        noticeRights: 'Tus derechos y la política de privacidad:',
+        noticePrivacyLink: 'política de privacidad de {client}',
+        clientFallback: 'este sitio',
         consent:
-          'Acepto el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) para confirmar mi edad.',
+          'Autorizo el uso de mi imagen (selfie, prueba de vida y, si hace falta, comparación con el documento) solo para confirmar mi edad.',
         start: 'Verificar edad',
         starting: 'Abriendo la verificación…',
         pending: 'Revisando tu verificación. Tarda unos segundos.',
@@ -3762,6 +3833,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Reintentar',
         limit: 'Alcanzaste el límite de intentos. Inténtalo de nuevo más tarde.',
         error: 'La verificación no está disponible ahora. Inténtalo de nuevo en unos instantes.',
+        documentTitle: '¿Prefieres no usar tu rostro?',
+        documentNotice:
+          'Puedes confirmar tu edad solo con un documento con foto, sin selfie ni prueba de vida. Didit lee la fecha de nacimiento y comprueba que el documento sea válido. Solo guardamos el resultado y Didit borra el documento después.',
+        documentStart: 'Verificar solo con documento',
+        notInCountry:
+          'La verificación de edad no está disponible en tu país. Para confirmar tu edad, usa el camino del propio sitio.',
       },
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
@@ -4528,6 +4605,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Hincha',
       reconnecting: 'Reconectando…',
       crowd: 'Mucha gente hablando: mostramos una selección de los mensajes.',
+      tvJoin: 'Participa desde el celular',
       cancelled: 'Anulado',
       states: {
         scheduled: 'La sala abre cerca del inicio del partido.',
@@ -4593,9 +4671,20 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ageCheck: {
         title: 'Confirm you are 18 or older to take part.',
         notice:
-          'Verification is done by Didit, our age verification partner. It uses a selfie with a liveness check to estimate your age. If unsure, it asks for an ID document and compares the face on it with the selfie. We keep only the result. Didit deletes the photo, the document and the face data after the check.',
+          'To confirm you are 18 or older, {client} uses Galaxie Sports, which runs the check through Didit, a specialist partner, in the European Union.',
+        noticeFace:
+          'Didit asks for a selfie with a liveness check and estimates your age. If unsure, it asks for a photo of an ID document and compares it with the selfie.',
+        noticeKeep:
+          'We keep only the result (whether you are 18 or older). Your date of birth, photo, document and face data are not stored: Didit deletes them right after the decision.',
+        noticeOptional: "You don't have to use your face.",
+        noticeDocument: 'If you prefer, verify with an ID document only, without a selfie.',
+        noticeWithout:
+          "Without verifying, you can keep reading and reacting, but you can't write or receive Prizes.",
+        noticeRights: 'Your rights and the privacy policy:',
+        noticePrivacyLink: "{client}'s privacy policy",
+        clientFallback: 'this site',
         consent:
-          'I agree to the use of my image (selfie, liveness check and, if needed, comparison with my ID) to confirm my age.',
+          'I authorize the use of my image (selfie, liveness check and, if needed, comparison with my ID) only to confirm my age.',
         start: 'Verify age',
         starting: 'Opening the verification…',
         pending: 'Checking your verification. This takes a few seconds.',
@@ -4606,6 +4695,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         retry: 'Try again',
         limit: "You've reached the attempt limit. Try again later.",
         error: 'Verification is unavailable right now. Try again in a moment.',
+        documentTitle: 'Prefer not to use your face?',
+        documentNotice:
+          'You can confirm your age with a photo ID only, without a selfie or liveness check. Didit reads the date of birth and checks that the document is valid. We keep only the result, and Didit deletes the document afterwards.',
+        documentStart: 'Verify with ID only',
+        notInCountry:
+          'Age verification is not available in your country. To confirm your age, use the site’s own process.',
       },
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
@@ -5365,6 +5460,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       unknownAuthor: 'Fan',
       reconnecting: 'Reconnecting…',
       crowd: 'Lots of people talking: showing a selection of messages.',
+      tvJoin: 'Join on your phone',
       cancelled: 'Disallowed',
       states: {
         scheduled: 'The room opens close to kickoff.',
@@ -5994,7 +6090,7 @@ export type FanAgeStatus = (typeof FAN_AGE_STATUSES)[number];
 export const FAN_STATUS_EVENT = 'galaxie:fan-status';
 
 /** Versão do texto de consentimento biométrico (`texts.fan.ageCheck`); sobe quando o texto muda (#1109). */
-export const AGE_CHECK_CONSENT_VERSION = 'v1';
+export const AGE_CHECK_CONSENT_VERSION = 'v2';
 
 /** `GET /v1/fans/me/age-verification` e `POST` (o que o widget usa, #1109). */
 export interface GsAgeVerification {
@@ -6890,4 +6986,333 @@ export function prizeWhen(
     step: metal ? texts.achievements.steps[metal] : String(prize.step ?? 1),
     name: achievementName || (prize.achievement_id ?? ''),
   });
+}
+
+// ─── QR code (#983) ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * QR code sem dependência (#983): só o que o widget usa, o endereço da sala em bytes UTF-8, correção nível M
+ * (15%), versões 1 a 10 (até 213 bytes). O algoritmo segue a norma ISO/IEC 18004: Reed-Solomon em GF(256), blocos
+ * intercalados, as oito máscaras com a pontuação de penalidade e a informação de formato e de versão em BCH.
+ */
+
+/** Matriz quadrada: `true` = módulo escuro. */
+export type QrMatrix = boolean[][];
+
+// nível M, versões 1 a 10: códigos de correção por bloco e número de blocos (tabela 9 da norma)
+const QR_ECC_PER_BLOCK = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
+const QR_BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+const QR_MAX_VERSION = 10;
+// bits do nível M no formato
+const QR_ECL_BITS = 0;
+
+function qrRawModules(version: number): number {
+  let n = (16 * version + 128) * version + 64;
+  if (version >= 2) {
+    const align = Math.floor(version / 7) + 2;
+    n -= (25 * align - 10) * align - 55;
+    if (version >= 7) n -= 36;
+  }
+  return n;
+}
+
+const qrDataCodewords = (version: number) =>
+  Math.floor(qrRawModules(version) / 8) - QR_ECC_PER_BLOCK[version - 1]! * QR_BLOCKS[version - 1]!;
+
+function qrGfMul(x: number, y: number): number {
+  let z = 0;
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11d);
+    z ^= ((y >>> i) & 1) * x;
+  }
+  return z & 0xff;
+}
+
+function qrRsDivisor(degree: number): number[] {
+  const result = new Array<number>(degree).fill(0);
+  result[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < degree; j++) {
+      result[j] = qrGfMul(result[j]!, root);
+      if (j + 1 < degree) result[j] = result[j]! ^ result[j + 1]!;
+    }
+    root = qrGfMul(root, 0x02);
+  }
+  return result;
+}
+
+function qrRsRemainder(data: readonly number[], divisor: readonly number[]): number[] {
+  const result = new Array<number>(divisor.length).fill(0);
+  for (const b of data) {
+    const factor = b ^ result.shift()!;
+    result.push(0);
+    divisor.forEach((coef, i) => (result[i] = result[i]! ^ qrGfMul(coef, factor)));
+  }
+  return result;
+}
+
+function qrAlignment(version: number): number[] {
+  if (version === 1) return [];
+  const count = Math.floor(version / 7) + 2;
+  const step = Math.floor((version * 8 + count * 3 + 5) / (count * 4 - 4)) * 2;
+  const result = [6];
+  for (let pos = version * 4 + 10; result.length < count; pos -= step) result.splice(1, 0, pos);
+  return result;
+}
+
+/** Bytes → palavras de dados com o cabeçalho, o terminador e o enchimento; null se não cabe até a versão 10. */
+function qrEncodeData(bytes: Uint8Array): { version: number; codewords: number[] } | null {
+  for (let version = 1; version <= QR_MAX_VERSION; version++) {
+    const countBits = version <= 9 ? 8 : 16;
+    const capacity = qrDataCodewords(version) * 8;
+    const used = 4 + countBits + bytes.length * 8;
+    if (used > capacity) continue;
+    const bits: number[] = [];
+    const push = (value: number, len: number) => {
+      for (let i = len - 1; i >= 0; i--) bits.push((value >>> i) & 1);
+    };
+    push(0b0100, 4);
+    push(bytes.length, countBits);
+    for (const b of bytes) push(b, 8);
+    push(0, Math.min(4, capacity - bits.length));
+    push(0, (8 - (bits.length % 8)) % 8);
+    for (let pad = 0xec; bits.length < capacity; pad ^= 0xec ^ 0x11) push(pad, 8);
+    const codewords: number[] = [];
+    for (let i = 0; i < bits.length; i += 8)
+      codewords.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    return { version, codewords };
+  }
+  return null;
+}
+
+/** Divide em blocos, calcula a correção de cada um e intercala (dados, depois correção). */
+function qrInterleave(version: number, data: readonly number[]): number[] {
+  const numBlocks = QR_BLOCKS[version - 1]!;
+  const eccLen = QR_ECC_PER_BLOCK[version - 1]!;
+  const raw = Math.floor(qrRawModules(version) / 8);
+  const shortBlocks = numBlocks - (raw % numBlocks);
+  const shortLen = Math.floor(raw / numBlocks);
+  const divisor = qrRsDivisor(eccLen);
+  const blocks: number[][] = [];
+  for (let i = 0, k = 0; i < numBlocks; i++) {
+    const len = shortLen - eccLen + (i < shortBlocks ? 0 : 1);
+    const dat = data.slice(k, k + len);
+    k += len;
+    const ecc = qrRsRemainder(dat, divisor);
+    // bloco curto ganha um buraco para alinhar a intercalação
+    if (i < shortBlocks) dat.push(-1);
+    blocks.push([...dat, ...ecc]);
+  }
+  const result: number[] = [];
+  for (let i = 0; i < blocks[0]!.length; i++)
+    blocks.forEach((block, j) => {
+      if (i !== shortLen - eccLen || j >= shortBlocks) result.push(block[i]!);
+    });
+  return result;
+}
+
+class QrGrid {
+  readonly size: number;
+  readonly dark: boolean[][];
+  readonly fixed: boolean[][];
+  constructor(readonly version: number) {
+    this.size = version * 4 + 17;
+    this.dark = Array.from({ length: this.size }, () => new Array<boolean>(this.size).fill(false));
+    this.fixed = Array.from({ length: this.size }, () => new Array<boolean>(this.size).fill(false));
+  }
+  set(x: number, y: number, dark: boolean) {
+    this.dark[y]![x] = dark;
+    this.fixed[y]![x] = true;
+  }
+  drawFunctionPatterns() {
+    const { size } = this;
+    for (let i = 0; i < size; i++) {
+      this.set(6, i, i % 2 === 0);
+      this.set(i, 6, i % 2 === 0);
+    }
+    this.finder(3, 3);
+    this.finder(size - 4, 3);
+    this.finder(3, size - 4);
+    const align = qrAlignment(this.version);
+    const n = align.length;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++)
+            this.set(align[i]! + dx, align[j]! + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    this.drawFormat(0);
+    this.drawVersion();
+  }
+  finder(cx: number, cy: number) {
+    for (let dy = -4; dy <= 4; dy++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || y < 0 || x >= this.size || y >= this.size) continue;
+        const d = Math.max(Math.abs(dx), Math.abs(dy));
+        this.set(x, y, d !== 2 && d !== 4);
+      }
+  }
+  drawFormat(mask: number) {
+    const data = (QR_ECL_BITS << 3) | mask;
+    let rem = data;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const bits = ((data << 10) | rem) ^ 0x5412;
+    const bit = (i: number) => ((bits >>> i) & 1) !== 0;
+    const { size } = this;
+    for (let i = 0; i <= 5; i++) this.set(8, i, bit(i));
+    this.set(8, 7, bit(6));
+    this.set(8, 8, bit(7));
+    this.set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) this.set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) this.set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) this.set(8, size - 15 + i, bit(i));
+    this.set(8, size - 8, true);
+  }
+  drawVersion() {
+    if (this.version < 7) return;
+    let rem = this.version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const bits = (this.version << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const dark = ((bits >>> i) & 1) !== 0;
+      const a = this.size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      this.set(a, b, dark);
+      this.set(b, a, dark);
+    }
+  }
+  drawCodewords(codewords: readonly number[]) {
+    const { size } = this;
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++)
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const upward = ((right + 1) & 2) === 0;
+          const y = upward ? size - 1 - vert : vert;
+          if (!this.fixed[y]![x] && i < codewords.length * 8) {
+            this.dark[y]![x] = ((codewords[i >>> 3]! >>> (7 - (i & 7))) & 1) !== 0;
+            i++;
+          }
+        }
+    }
+  }
+  applyMask(mask: number) {
+    for (let y = 0; y < this.size; y++)
+      for (let x = 0; x < this.size; x++) {
+        if (this.fixed[y]![x]) continue;
+        let invert: boolean;
+        switch (mask) {
+          case 0:
+            invert = (x + y) % 2 === 0;
+            break;
+          case 1:
+            invert = y % 2 === 0;
+            break;
+          case 2:
+            invert = x % 3 === 0;
+            break;
+          case 3:
+            invert = (x + y) % 3 === 0;
+            break;
+          case 4:
+            invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+            break;
+          case 5:
+            invert = ((x * y) % 2) + ((x * y) % 3) === 0;
+            break;
+          case 6:
+            invert = (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
+            break;
+          default:
+            invert = (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+        }
+        if (invert) this.dark[y]![x] = !this.dark[y]![x];
+      }
+  }
+  penalty(): number {
+    const { size, dark } = this;
+    let score = 0;
+    const line = (get: (i: number) => boolean) => {
+      // regra 1 (sequência de 5+ da mesma cor) e regra 3 (padrão parecido com o localizador)
+      let run = 0;
+      let color = false;
+      for (let i = 0; i < size; i++) {
+        const c = get(i);
+        if (i > 0 && c === color) run++;
+        else {
+          if (run >= 5) score += run - 2;
+          color = c;
+          run = 1;
+        }
+      }
+      if (run >= 5) score += run - 2;
+      const pattern = [true, false, true, true, true, false, true];
+      for (let i = 0; i + 7 <= size; i++) {
+        if (!pattern.every((p, k) => get(i + k) === p)) continue;
+        const before = [1, 2, 3, 4].every((k) => i - k < 0 || !get(i - k));
+        const after = [1, 2, 3, 4].every((k) => i + 6 + k >= size || !get(i + 6 + k));
+        if (before || after) score += 40;
+      }
+    };
+    for (let y = 0; y < size; y++) line((x) => dark[y]![x]!);
+    for (let x = 0; x < size; x++) line((y) => dark[y]![x]!);
+    // regra 2: blocos 2x2 da mesma cor
+    for (let y = 0; y < size - 1; y++)
+      for (let x = 0; x < size - 1; x++) {
+        const c = dark[y]![x];
+        if (c === dark[y]![x + 1] && c === dark[y + 1]![x] && c === dark[y + 1]![x + 1]) score += 3;
+      }
+    // regra 4: equilíbrio entre escuros e claros
+    const total = size * size;
+    const darkCount = dark.reduce((a, row) => a + row.filter(Boolean).length, 0);
+    score += Math.floor(Math.abs(darkCount * 20 - total * 10) / total) * 10;
+    return score;
+  }
+}
+
+/** Texto → matriz do QR code (nível M), ou null quando não cabe até a versão 10. */
+export function qrMatrix(text: string): QrMatrix | null {
+  const encoded = qrEncodeData(new TextEncoder().encode(text));
+  if (!encoded) return null;
+  const { version } = encoded;
+  const all = qrInterleave(version, encoded.codewords);
+  let best: QrGrid | null = null;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    const grid = new QrGrid(version);
+    grid.drawFunctionPatterns();
+    grid.drawCodewords(all);
+    grid.applyMask(mask);
+    grid.drawFormat(mask);
+    const score = grid.penalty();
+    if (score < bestScore) {
+      best = grid;
+      bestScore = score;
+    }
+  }
+  return best!.dark;
+}
+
+/** Caminho SVG dos módulos escuros (um retângulo por sequência na linha), com a margem de 4 módulos. */
+export function qrPath(matrix: QrMatrix, quiet = 4): string {
+  const parts: string[] = [];
+  matrix.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (!row[x]) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < row.length && row[x]) x++;
+      parts.push(`M${start + quiet} ${y + quiet}h${x - start}v1h${start - x}z`);
+    }
+  });
+  return parts.join('');
 }

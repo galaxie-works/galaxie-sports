@@ -273,6 +273,8 @@ export async function latestGuardianRequest(
 export interface GuardianPageData {
   tenantId: string;
   client: string;
+  /** Política de privacidade do cliente (#1855); null = não informada. */
+  privacyUrl: string | null;
   country: string;
   locale: string;
   method: GuardianMethod;
@@ -307,6 +309,7 @@ async function pendingByToken(
       expiresAt: fanGuardianRequest.expiresAt,
       verifiedAt: fanGuardianRequest.verifiedAt,
       client: tenantTable.name,
+      privacyUrl: tenantTable.privacyUrl,
     })
     .from(fanGuardianRequest)
     .innerJoin(tenantTable, eq(tenantTable.id, fanGuardianRequest.tenantId))
@@ -331,6 +334,7 @@ export async function viewGuardianRequest(db: Database, token: string, now: Date
     page: {
       tenantId: row.tenantId,
       client: row.client,
+      privacyUrl: row.privacyUrl,
       country: row.country,
       locale: row.locale,
       method: row.method,
@@ -351,7 +355,7 @@ export async function guardianVerificationTarget(
   token: string,
   now: Date,
 ): Promise<
-  | { ok: true; tenantId: string; requestId: string; profileId: string; locale: string }
+  | { ok: true; tenantId: string; requestId: string; profileId: string; locale: string; country: string }
   | { ok: false; reason: 'invalid_link' | 'not_needed' }
 > {
   if (!isGuardianToken(token)) return { ok: false, reason: 'invalid_link' };
@@ -364,6 +368,7 @@ export async function guardianVerificationTarget(
     requestId: row.id,
     profileId: row.profileId,
     locale: row.locale,
+    country: row.country,
   };
 }
 
