@@ -33,7 +33,10 @@ const GUARDIAN_API = '/api/guardian';
  * Login, o cadastro em autoatendimento (`/signup`, com o assistente em `/signup/organization`, que exige sessão por
  * conta própria) e a API do próprio auth: públicos com tudo o que vem abaixo deles.
  */
-const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
+/** Saída das docs depois do logout do console (#1699): roda já sem sessão. */
+export const DOCS_LOGOUT_ROUTE = '/docs-logout';
+
+const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API, DOCS_LOGOUT_ROUTE];
 
 /**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens

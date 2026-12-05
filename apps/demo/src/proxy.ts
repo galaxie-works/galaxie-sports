@@ -41,7 +41,7 @@ const SMOKE_ROUTE = '/api/settings/operations';
 const LEGACY_PASSWORD_PAGES = ['/definir-senha', '/esqueci-senha'];
 
 /** Rotas fora de `app/[locale]` que não são API nem arquivo: seguem sem o prefixo de idioma. */
-const LOCALELESS_ROUTES = ['/docs-handoff', '/community-handoff'];
+const LOCALELESS_ROUTES = ['/docs-handoff', '/docs-logout', '/community-handoff'];
 
 /** Páginas passam pelo segmento de idioma; API, arquivos, rotas internas do Next e as de cima, não. */
 const isPage = (pathname: string) =>
