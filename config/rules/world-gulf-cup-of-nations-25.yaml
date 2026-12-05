@@ -8,32 +8,44 @@ slug: world-gulf-cup-of-nations-25
 name: Arabian Gulf Cup
 format: groups_and_knockout
 
+# Antes da 26ª edição o regulamento não foi conferido: fica o desempate genérico, sem zonas.
 standings:
   points: { win: 3, draw: 1, loss: 0 }
-  h2h_reapply: true
-  fair_play: { yellow: 1, red: 3 }
   tie_breakers:
-    - h2h_points
-    - h2h_goal_difference
-    - h2h_goals_for
     - goal_difference
     - goals_for
-    - fair_play
+    - wins
     - drawing_of_lots
 
 league:
-  teams: 4
-  matches_per_team: 3
   meetings_per_pair: 1
   title: false
-  zones:
-    - { id: semi_finals, kind: qualification, from: 1, to: 2 }
-    - { id: elimination, kind: elimination, from: 3, to: 4 }
+  zones: []
 
 knockout:
   default: { legs: 1, extra_time: true, penalties: true }
   stages:
     final: { legs: 1, extra_time: true, penalties: true, neutral_venue: true, decides_title: true }
+
+overrides:
+  - seasons: { from: 2024 }
+    standings:
+      h2h_reapply: true
+      fair_play: { yellow: 1, red: 3 }
+      tie_breakers:
+        - h2h_points
+        - h2h_goal_difference
+        - h2h_goals_for
+        - goal_difference
+        - goals_for
+        - fair_play
+        - drawing_of_lots
+    league:
+      teams: 4
+      matches_per_team: 3
+      zones:
+        - { id: semi_finals, kind: qualification, from: 1, to: 2 }
+        - { id: elimination, kind: elimination, from: 3, to: 4 }
 
 sources:
   - https://en.wikipedia.org/wiki/27th_Arabian_Gulf_Cup

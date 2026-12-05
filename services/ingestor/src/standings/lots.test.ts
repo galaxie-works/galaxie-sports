@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadCompetitionRules } from '@galaxie/rules/config';
 import type { StandingRow, StandingsTable } from '@galaxie/rules';
-import { settleLotsByCurrent, type CurrentStandingRow } from './lots.js';
+import { rawStandingRows, settleLotsByCurrent, type CurrentStandingRow } from './lots.js';
 
 const row = (teamId: string, rank: number, extra: Partial<StandingRow> = {}): StandingRow =>
   ({
@@ -81,6 +81,34 @@ describe('settleLotsByCurrent: empate de sorteio segue a tabela gravada (#1187)'
   });
 });
 
+describe('rawStandingRows: linhas da /standings do raw', () => {
+  it('lê os grupos de response[].league.standings e ignora linha sem time ou posição', () => {
+    const body = {
+      response: [
+        {
+          league: {
+            standings: [
+              [
+                { rank: 1, group: 'Group A', team: { id: 23 }, all: { played: 3 } },
+                { rank: 2, group: 'Group A', team: { id: 1548 }, all: { played: 3 } },
+                { rank: 3, group: 'Group A', team: null },
+              ],
+              [{ rank: 1, group: 'Group B', team: { id: 7 }, all: { played: 3 } }],
+            ],
+          },
+        },
+      ],
+    };
+    expect(rawStandingRows(body).map((r) => [r.group, r.team?.id, r.rank])).toEqual([
+      ['Group A', 23, 1],
+      ['Group A', 1548, 2],
+      ['Group B', 7, 1],
+    ]);
+    expect(rawStandingRows(null)).toEqual([]);
+    expect(rawStandingRows({ response: [{ league: {} }] })).toEqual([]);
+  });
+});
+
 describe('regulamento da Copa do Golfo', () => {
   it('confronto direto antes do saldo, fair play e sorteio; dois primeiros na semifinal', async () => {
     const rules = await loadCompetitionRules('world-gulf-cup-of-nations-25', { season: 2026 });
@@ -94,5 +122,8 @@ describe('regulamento da Copa do Golfo', () => {
       'drawing_of_lots',
     ]);
     expect(rules.league?.zones[0]).toMatchObject({ id: 'semi_finals', from: 1, to: 2 });
+    const old = await loadCompetitionRules('world-gulf-cup-of-nations-25', { season: 2019 });
+    expect(old.standings.tieBreakers[0]!.criterion).toBe('goal_difference');
+    expect(old.league?.zones).toEqual([]);
   });
 });

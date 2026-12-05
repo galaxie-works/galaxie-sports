@@ -41,7 +41,7 @@ import {
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
-import { settleLotsByCurrent } from './lots.js';
+import { providerStandingOrder, settleLotsByCurrent } from './lots.js';
 import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
@@ -456,16 +456,8 @@ async function writeTables(
         detail: aheadDetail(ahead),
       });
   }
-  // empate que só o sorteio desfaz: fica a ordem da tabela gravada, que traz o resultado do sorteio (lots.ts)
-  const current = await db
-    .select({
-      group: standing.group,
-      participantId: standing.participantId,
-      rank: standing.rank,
-      played: standing.played,
-    })
-    .from(standing)
-    .where(eq(standing.seasonId, seasonId));
+  // empate que só o sorteio desfaz: fica a ordem do fornecedor, que traz o resultado do sorteio (lots.ts)
+  const current = await providerStandingOrder(db, seasonId);
   tables = settleLotsByCurrent(tables, current);
   const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
   await dropStaleComputedRows(db, seasonId, tables, extra.dropEmpty);
