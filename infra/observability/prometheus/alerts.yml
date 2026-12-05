@@ -194,11 +194,16 @@ groups:
       # O limite vem da métrica max_age, que a API calcula a cada coleta com os períodos do espelho do painel
       # (Ajustes → Operação → Espelho, docs/03 §11.5): o mesmo valor que o sync:mirror usa, sem número fixo aqui.
       # max/min por (sport, endpoint): a API roda em mais de uma instância durante o rolling swap.
+      # Só com o job que renova ligado (#1941): rotina desligada no painel (Ajustes → Rotinas) não tem quem busque, e o
+      # alerta abria dezenas de issues por um motivo já conhecido (api-sports no plano Free, #1711). A agenda vem de
+      # galaxie_job_expected_interval_seconds, que só tem os jobs ligados, com o nome do registro (sync-daily → sync:daily).
       - alert: RawEndpointOverdue
         expr: >-
           (time() - max by (sport, endpoint) (galaxie_raw_endpoint_last_fetched_timestamp_seconds))
             > on (sport, endpoint) group_left (job_name)
           max by (sport, endpoint, job_name) (galaxie_raw_endpoint_max_age_seconds)
+          and on (job_name)
+          label_replace(max by (job_name) (galaxie_job_expected_interval_seconds), "job_name", "sync:$1", "job_name", "sync-(.+)")
         for: 1h
         labels:
           severity: warning
