@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_MAX_TTL_SEC, edgeTtl, guardEdgeTtl, isEdgeEligible, type EdgeResponse } from './edge.js';
+import {
+  EDGE_LIVE_MICRO_SEC,
+  EDGE_MAX_TTL_SEC,
+  edgeTtl,
+  guardEdgeTtl,
+  isEdgeEligible,
+  type EdgeResponse,
+} from './edge.js';
 import { cacheControl } from './policy.js';
 
 const ok: EdgeResponse = {
@@ -41,7 +48,7 @@ describe('isEdgeEligible', () => {
     ['SSE do chat', { url: '/v1/chat/rooms/123/stream' }],
     ['sala do chat', { url: '/v1/chat/rooms/123' }],
     ['feed do chat com sufixo', { url: '/v1/chat/rooms/123/feed/x' }],
-    ['ao vivo', { url: '/v1/events/live' }],
+    ['ao vivo com sufixo', { url: '/v1/events/live/x' }],
     ['onde assistir', { url: '/v1/events/9/where-to-watch' }],
     ['guia de canais', { url: '/v1/widgets/abc/channel-guide' }],
     ['lista de canais', { url: '/v1/channel-list' }],
@@ -60,6 +67,33 @@ describe('feed do chat (#978)', () => {
     expect(isEdgeEligible({ ...ok, url: '/v1/chat/rooms/123/feed?tenant=t1' })).toBe(true);
     expect(guardEdgeTtl({ ...ok, url: '/v1/chat/rooms/123/feed?tenant=t1', value: '2' })).toBe(2);
     expect(isEdgeEligible({ ...ok, url: '/v1/chat/rooms/123/feed', hasAuthorization: true })).toBe(false);
+  });
+});
+
+describe('micro-cache da lista ao vivo (#1832)', () => {
+  const live = { ...ok, url: '/v1/events/live?locale=pt-BR&tz=UTC', cacheControl: cacheControl(10) };
+
+  it('vai à borda só pelo micro-cache, por 1 s', () => {
+    expect(EDGE_LIVE_MICRO_SEC).toBe(1);
+    expect(edgeTtl({ ...live, resourceTtl: 10, remainingTtl: 10 })).toBeUndefined();
+    expect(edgeTtl({ ...live, resourceTtl: 10, remainingTtl: 10, microSec: EDGE_LIVE_MICRO_SEC })).toBe(1);
+    // mesmo pedindo mais, ou com TTL longo, nunca passa de 1 s
+    expect(edgeTtl({ ...live, resourceTtl: 10, remainingTtl: 10, microSec: 30 })).toBe(1);
+    expect(edgeTtl({ ...live, resourceTtl: 86400, remainingTtl: 86400 })).toBe(1);
+    expect(guardEdgeTtl({ ...live, value: '900' })).toBe(1);
+  });
+
+  it('STALE, sem TTL restante, com token do torcedor ou erro: fica fora', () => {
+    const base = { ...live, resourceTtl: 10, microSec: 1 };
+    expect(edgeTtl({ ...base, remainingTtl: 0, cacheControl: cacheControl(0) })).toBeUndefined();
+    expect(edgeTtl({ ...base, remainingTtl: 10, hasAuthorization: true })).toBeUndefined();
+    expect(edgeTtl({ ...base, remainingTtl: 10, status: 403 })).toBeUndefined();
+  });
+
+  it('outra rota não usa o micro-cache sem estar liberada', () => {
+    expect(
+      edgeTtl({ ...ok, url: '/v1/events/1/where-to-watch', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
+    ).toBeUndefined();
   });
 });
 

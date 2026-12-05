@@ -14,6 +14,7 @@ import {
 } from '@galaxie/contracts';
 import { asset, event, eventParticipant, participant, stage, venue, venueDisplay } from '@galaxie/db';
 import { assertSport } from '../../auth/authenticator.js';
+import { EDGE_LIVE_MICRO_SEC } from '../../cache/edge.js';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL, STALE_SEC } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
@@ -162,6 +163,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.live,
       staleSec: STALE_SEC.live,
+      edgeMicroSec: EDGE_LIVE_MICRO_SEC,
       vary: [locale, tz, `market:${market ?? ''}`, ...(sports ?? []), ...stakesVary(query.stakes)],
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz, query.stakes);

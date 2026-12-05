@@ -353,6 +353,30 @@ describe('sendCached — marca da borda (x-galaxie-edge-ttl)', () => {
   });
 });
 
+describe('sendCached — micro-cache da lista ao vivo na borda (#1832)', () => {
+  it('a rota quente que pede leva a marca de 1 s; a resposta STALE não', async () => {
+    const cache = new MemoryResponseCache();
+    let n = 0;
+    const a = Fastify();
+    a.get('/v1/events/live', (request, reply) =>
+      sendCached(request, reply, cache, {
+        ttl: 10,
+        staleSec: 5,
+        edgeMicroSec: 1,
+        load: async () => ({ body: { n: ++n }, tags: ['event'] }),
+      }),
+    );
+    const miss = await a.inject({ url: '/v1/events/live?locale=pt-BR' });
+    expect(miss.headers[EDGE_TTL_HEADER]).toBe('1');
+    expect((await a.inject({ url: '/v1/events/live?locale=pt-BR' })).headers[EDGE_TTL_HEADER]).toBe('1');
+    await cache.purgeTags(['event']);
+    // purgada: quem recalcula leva a nova (com a marca); STALE só sai durante um recálculo e nunca vai à borda
+    const fresh = await a.inject({ url: '/v1/events/live?locale=pt-BR' });
+    expect(fresh.json()).toEqual({ n: 2 });
+    expect(fresh.headers[EDGE_TTL_HEADER]).toBe('1');
+  });
+});
+
 describe('sendCached — singleflight e stale-while-revalidate (rotas quentes)', () => {
   /** Load controlado pelo teste: cada chamada espera `release()` e devolve o valor da vez. */
   function gatedApp(cache: MemoryResponseCache, opts: { ttl?: number; staleSec?: number } = {}) {
