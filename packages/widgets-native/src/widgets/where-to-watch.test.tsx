@@ -12,7 +12,8 @@ import {
 } from '@galaxie/widgets';
 
 import { GalaxieNativeProvider } from '../provider.js';
-import { WhereToWatch } from './where-to-watch.js';
+import { WhereToWatch, firstFocusKey } from './where-to-watch.js';
+import { whereToWatchByMedium, whereToWatchGroups } from '@galaxie/widgets/model';
 
 /* Onde assistir em React Native (#722): o mesmo conteúdo do web e, no app, escolher o canal dispara a ação com o
  * canal da operadora (mapa de canais), sem navegador. */
@@ -193,5 +194,33 @@ describe('Onde assistir em React Native', () => {
     expect(textOf(n.container)).not.toMatch(/a partir de/);
     fireEvent.click(n.getByTestId('gs-platform-streaming').querySelector('[role="button"]')!);
     expect(onChannelPress).toHaveBeenCalledWith(expect.objectContaining({ watchUrl: null }));
+  });
+
+  it('lista por mídia: o grupo da escolha vem da mídia, como no agrupado (#1957)', async () => {
+    const onChannelPress = vi.fn();
+    const n = native(
+      <WhereToWatch eventId={PREVIEW_IDS.liveEvent} market="BR" onChannelPress={onChannelPress} />,
+      wtwWith({ availability: undefined }),
+    );
+    await waitFor(() => expect(n.queryAllByTestId('gs-watch-option').length).toBeGreaterThan(0));
+    for (const b of n.getAllByRole('button')) fireEvent.click(b);
+    const options = createPreviewFixtures().whereToWatch.options;
+    const groups = onChannelPress.mock.calls.map(([c]) => c.group);
+    expect(groups).toEqual(
+      whereToWatchByMedium(options).flatMap(([medium, list]) =>
+        list.map(() => (medium === 'free_tv' || medium === 'pay_tv' ? medium : 'other')),
+      ),
+    );
+    expect(groups).toContain('pay_tv');
+  });
+
+  it('foco inicial: o primeiro item na ordem da tela, o cartão antes dos demais meios (#1957)', () => {
+    const base = createPreviewFixtures().whereToWatch;
+    const data = { ...base, availability: { ...base.availability!, free_tv: [], pay_tv_channels: [] } };
+    const groups = whereToWatchGroups(data, data.availability);
+    expect(firstFocusKey(groups, [])).toBe(`platform:${groups.cards[0]!.platform.id}`);
+    expect(firstFocusKey(null, whereToWatchByMedium(base.options))).toBe(
+      `option:${whereToWatchByMedium(base.options)[0]![1][0]!.id}`,
+    );
   });
 });

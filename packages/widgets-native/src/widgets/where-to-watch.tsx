@@ -118,31 +118,27 @@ export function WhereToWatch({
   const { options, to_confirm: toConfirm, message, availability } = data;
   const dark = theme.mode === 'dark';
   const logoOf = (o: { logo: string | null; logo_dark: string | null }) => watchLogo(o, dark);
-  // o foco inicial vai para o primeiro item focável desenhado
-  let focusTaken = !autoFocus;
   const pick: ChoiceHandler = (choice) => {
     if (!onChannelPress) return undefined;
     const operatorChannel = choice.id ? (channelMap?.[choice.id] ?? null) : null;
     return () => onChannelPress({ ...choice, operatorChannel });
   };
-  const focusFirst = () => {
-    if (focusTaken || !onChannelPress) return false;
-    focusTaken = true;
-    return true;
-  };
   const groups = availability ? whereToWatchGroups(data, availability) : null;
+  const byMedium = whereToWatchByMedium(options);
+  // o foco inicial vai para o primeiro item focável na ordem da tela, escolhido antes de desenhar
+  const firstKey = !autoFocus || !onChannelPress ? null : firstFocusKey(groups, byMedium);
+  const isFirst = (key: string) => key === firstKey;
 
   if (groups && groups.count > 0) {
     return (
       <WidgetFrame kind="where_to_watch">
         <T tone="strong">{texts.whereToWatch}</T>
-        <Groups groups={groups} logoOf={logoOf} pick={pick} focusFirst={focusFirst} />
+        <Groups groups={groups} logoOf={logoOf} pick={pick} isFirst={isFirst} />
         {calendar}
       </WidgetFrame>
     );
   }
 
-  const byMedium = whereToWatchByMedium(options);
   return (
     <WidgetFrame kind="where_to_watch">
       <T tone="strong">{texts.whereToWatch}</T>
@@ -160,12 +156,12 @@ export function WhereToWatch({
               onPress={pick({
                 id: option.provider_id ?? option.id,
                 name: option.channel && option.channel !== option.provider ? option.channel : option.provider,
-                group: 'other',
+                group: option.medium === 'free_tv' || option.medium === 'pay_tv' ? option.medium : 'other',
                 medium: option.medium,
                 watchUrl:
                   option.watch_url && /^https?:\/\//i.test(option.watch_url) ? option.watch_url : null,
               })}
-              autoFocus={focusFirst()}
+              autoFocus={isFirst(`option:${option.id}`)}
             />
           ))}
         </View>
@@ -181,6 +177,22 @@ export function WhereToWatch({
       {calendar}
     </WidgetFrame>
   );
+}
+
+/** Chave do primeiro item focável na ordem da tela: TV aberta, canais pagos, cartões, demais; ou a lista por mídia. */
+export function firstFocusKey(
+  groups: WatchGroups | null,
+  byMedium: ReturnType<typeof whereToWatchByMedium>,
+): string | null {
+  if (groups && groups.count > 0) {
+    if (groups.freeTv[0]) return `tile:free_tv:${groups.freeTv[0].key}`;
+    if (groups.payTv[0]) return `tile:pay_tv:${groups.payTv[0].key}`;
+    if (groups.cards[0]) return `platform:${groups.cards[0].platform.id}`;
+    if (groups.others[0]) return `tile:other:${groups.others[0].key}`;
+    return null;
+  }
+  const option = byMedium[0]?.[1][0];
+  return option ? `option:${option.id}` : null;
 }
 
 // ─── agrupado (bloco `availability`) ─────────────────────────────────────────────────────────────
@@ -212,12 +224,12 @@ function Groups({
   groups,
   logoOf,
   pick,
-  focusFirst,
+  isFirst,
 }: {
   groups: WatchGroups;
   logoOf: (o: { logo: string | null; logo_dark: string | null }) => string | null;
   pick: ChoiceHandler;
-  focusFirst: () => boolean;
+  isFirst: (key: string) => boolean;
 }) {
   const { texts, theme } = useGalaxieNative();
   const t = texts.watchGroups;
@@ -230,7 +242,7 @@ function Groups({
           logo={logoOf(item)}
           toConfirm={groups.toConfirm}
           onPress={pick({ id: item.id, name: item.name, group, medium: item.medium, watchUrl: item.href })}
-          autoFocus={focusFirst()}
+          autoFocus={isFirst(`tile:${group}:${item.key}`)}
         />
       ))}
     </View>
@@ -263,7 +275,7 @@ function Groups({
                   }
                   logoOf={logoOf}
                   pick={pick}
-                  focusFirst={focusFirst}
+                  isFirst={isFirst}
                 />
               ))}
               {groups.others.length ? tiles(groups.others, 'other') : null}
@@ -312,14 +324,16 @@ function TileItem({
 
 function Chips({
   items,
+  keyPrefix,
   logoOf,
   pick,
-  focusFirst,
+  isFirst,
 }: {
   items: GsAvailabilityLogo[];
+  keyPrefix: string;
   logoOf: (o: { logo: string | null; logo_dark: string | null }) => string | null;
   pick: ChoiceHandler;
-  focusFirst: () => boolean;
+  isFirst: (key: string) => boolean;
 }) {
   const { theme } = useGalaxieNative();
   return (
@@ -328,7 +342,7 @@ function Chips({
         <Focusable
           key={c.id}
           onPress={pick({ id: c.id, name: c.name, group: 'plan_channel', medium: null, watchUrl: null })}
-          autoFocus={focusFirst()}
+          autoFocus={isFirst(`${keyPrefix}:${c.id}`)}
           label={c.name}
           testID="gs-chip"
         >
@@ -351,14 +365,14 @@ function PlatformCard({
   href,
   logoOf,
   pick,
-  focusFirst,
+  isFirst,
 }: {
   entry: GsPlatformAvailability;
   mine: boolean;
   href: string | null;
   logoOf: (o: { logo: string | null; logo_dark: string | null }) => string | null;
   pick: ChoiceHandler;
-  focusFirst: () => boolean;
+  isFirst: (key: string) => boolean;
 }) {
   const { texts, locale, theme } = useGalaxieNative();
   const t = texts.watchGroups;
@@ -386,7 +400,7 @@ function PlatformCard({
           medium: null,
           watchUrl: href,
         })}
-        autoFocus={focusFirst()}
+        autoFocus={isFirst(`platform:${platform.id}`)}
         label={platform.name}
       >
         <Row>
@@ -409,12 +423,24 @@ function PlatformCard({
               <Tag>{plan.access === 'included' ? t.included : t.addon}</Tag>
             </Row>
             {plan.via_channels.length ? (
-              <Chips items={plan.via_channels} logoOf={logoOf} pick={pick} focusFirst={focusFirst} />
+              <Chips
+                items={plan.via_channels}
+                keyPrefix={`chip:${platform.id}:${plan.id}`}
+                logoOf={logoOf}
+                pick={pick}
+                isFirst={isFirst}
+              />
             ) : null}
             {plan.included_services.length ? (
               <>
                 <T tone="small">{t.includedServices}</T>
-                <Chips items={plan.included_services} logoOf={logoOf} pick={noop} focusFirst={() => false} />
+                <Chips
+                  items={plan.included_services}
+                  keyPrefix="service"
+                  logoOf={logoOf}
+                  pick={noop}
+                  isFirst={() => false}
+                />
               </>
             ) : null}
           </View>
