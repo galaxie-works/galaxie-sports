@@ -1,6 +1,6 @@
 {
-  "id": "fbd0ca6e-6cb5-410e-91b5-38ce4b942a33",
-  "prevId": "13422e8d-41f4-468e-881d-1dc1f5171f44",
+  "id": "364531be-8c7e-4473-9373-d47b7f453848",
+  "prevId": "444dc96a-f995-41cc-8e6a-3ec820467337",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33696,6 +33696,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "disable_at": {
+          "name": "disable_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "thresholds": {
           "name": "thresholds",

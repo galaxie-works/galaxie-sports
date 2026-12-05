@@ -2837,6 +2837,8 @@ export interface WidgetTexts {
     seasonLabel: string;
     locked: string;
     complete: string;
+    /** "Sai do programa em {date}": o cliente desligou, com aviso de 30 dias (#1726). */
+    endsAt: string;
     /** "{count} de {next}". */
     progress: string;
     /** "{pct} dos torcedores têm". */
@@ -3747,6 +3749,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Período',
       locked: 'Bloqueada',
       complete: 'Completa',
+      endsAt: 'Sai do programa em {date}. O que você já ganhou fica.',
       progress: '{count} de {next}',
       rarity: '{pct} dos torcedores têm',
       earned: '{n} de {total} ganhas',
@@ -4650,6 +4653,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Período',
       locked: 'Bloqueado',
       complete: 'Completo',
+      endsAt: 'Sale del programa el {date}. Lo que ya ganaste se queda.',
       progress: '{count} de {next}',
       rarity: '{pct} de los hinchas lo tienen',
       earned: '{n} de {total} ganados',
@@ -5539,6 +5543,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Period',
       locked: 'Locked',
       complete: 'Complete',
+      endsAt: 'Leaves the program on {date}. What you already earned stays.',
       progress: '{count} of {next}',
       rarity: '{pct} of fans have it',
       earned: '{n} of {total} earned',
@@ -6463,6 +6468,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       seasonLabel: 'Période',
       locked: 'Verrouillée',
       complete: 'Complétée',
+      endsAt: 'Quitte le programme le {date}. Ce que vous avez déjà gagné reste.',
       progress: '{count} sur {next}',
       rarity: '{pct} des partisans l’ont',
       earned: '{n} sur {total} obtenues',
@@ -8145,6 +8151,8 @@ export interface GsAchievementCatalogEntry {
   name: GsGameI18n;
   description: GsGameI18n;
   steps: { step: number; threshold: number; card_key: string | null }[];
+  /** O programa tira a Conquista do ar nesta data (aviso de 30 dias, #1726). Ausente na API antiga. */
+  ends_at?: string | null;
 }
 
 /** Uma linha de `GET /v1/fans/me/achievements`. */
@@ -8941,6 +8949,232 @@ class QrGrid {
     score += Math.floor(Math.abs(darkCount * 20 - total * 10) / total) * 10;
     return score;
   }
+}
+
+// ─── Confronto direto, agenda do time e o que está em jogo (web e React Native) ─────────────────────
+
+/** O retrospecto muda só quando um confronto termina: 30 minutos. */
+export const H2H_REFRESH_MS = 30 * 60_000;
+
+/** Quantos confrontos listar: 1 a 20, padrão 5. */
+export function headToHeadLimit(limit: number | undefined): number {
+  return Math.min(Math.max(Math.round(limit ?? 5) || 5, 1), 20);
+}
+
+/**
+ * Números do confronto direto: o histórico geral curado quando há (clássico), senão o recorte da base. Esporte sem
+ * empate (basquete, vôlei, beisebol, hóquei) fica sem a coluna e a faixa de empates.
+ */
+export function headToHeadView(h2h: GsHeadToHead, max: number, texts: WidgetTexts) {
+  const t = texts.h2h;
+  const [a, b] = h2h.participants;
+  const all = h2h.all_time;
+  const total = all ? all.matches : h2h.summary.played;
+  const draws = all ? all.draws : h2h.summary.draws;
+  const winsOf = (id: string | undefined) =>
+    (all ? all.teams : h2h.summary.teams).find((x) => x.id === id)?.wins ?? 0;
+  const caption = all
+    ? fillText(t.allTime, { n: all.matches })
+    : h2h.summary.since
+      ? fillText(t.since, { n: h2h.summary.played, year: h2h.summary.since })
+      : fillText(t.played, { n: h2h.summary.played });
+  return {
+    a,
+    b,
+    total,
+    draws,
+    winsA: winsOf(a?.id),
+    winsB: winsOf(b?.id),
+    /** Fração (0 a 1) de cada parte da barra. */
+    share: (n: number) => (total ? n / total : 0),
+    caption,
+    derby: all?.derby?.name ?? null,
+    showDraws: draws > 0 || sportProfile(h2h.events[0]?.sport).draws,
+    events: h2h.events.slice(0, max),
+    empty: !a || !b || total === 0,
+  };
+}
+
+/** Janela da agenda do time: 45 dias para trás (resultados) e 60 para a frente (próximos jogos). */
+export const TEAM_SCHEDULE_PAST_DAYS = 45;
+export const TEAM_SCHEDULE_AHEAD_DAYS = 60;
+export const TEAM_SCHEDULE_REFRESH_MS = 15 * 60_000;
+const TEAM_SCHEDULE_LIVE_MS = 30_000;
+
+/** O pedido da agenda do time (`/v1/teams/{id}/events`) e o ritmo de atualização (30 s com jogo ao vivo). */
+export function teamScheduleRequest(
+  teamId: string,
+  competitionId: string | undefined,
+  now: number,
+  timeZone: string | undefined,
+) {
+  const day = 24 * 60 * 60_000;
+  return {
+    path: teamId ? `/v1/teams/${encodeURIComponent(teamId)}/events` : null,
+    params: {
+      from: isoDate(new Date(now - TEAM_SCHEDULE_PAST_DAYS * day), timeZone),
+      to: isoDate(new Date(now + TEAM_SCHEDULE_AHEAD_DAYS * day), timeZone),
+      limit: 100,
+      competition: competitionId,
+    },
+    refreshMs: (list: GsEventList) =>
+      list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
+        ? TEAM_SCHEDULE_LIVE_MS
+        : TEAM_SCHEDULE_REFRESH_MS,
+  };
+}
+
+/** Próximos jogos (o ao vivo no topo, sem cancelados), últimos resultados (do mais recente) e o próprio time. */
+export function teamScheduleView(events: GsEvent[], teamId: string, next: number, recent: number) {
+  const sorted = [...events].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+  return {
+    upcoming: sorted
+      .filter((e) => !STARTED_STATUSES.has(e.status) || LIVE_STATUSES.has(e.status))
+      .filter((e) => e.status !== 'cancelled')
+      .slice(0, Math.max(0, next)),
+    results: sorted
+      .filter((e) => e.status === 'finished')
+      .reverse()
+      .slice(0, Math.max(0, recent)),
+    team: sorted.flatMap((e) => e.participants).find((p) => p.id === teamId),
+  };
+}
+
+/** Um jogo da agenda do ponto de vista do time: adversário, mando, placar dele primeiro e V/E/D. */
+export function teamFixture(event: GsEvent, teamId: string) {
+  const me = event.participants.find((p) => p.id === teamId);
+  const rival = event.participants.find((p) => p.id !== teamId);
+  const home = me ? me.side === 'home' : true;
+  return {
+    rival,
+    home,
+    result: teamResult(event, teamId),
+    started: STARTED_STATUSES.has(event.status),
+    mine: home ? event.score.home : event.score.away,
+    theirs: home ? event.score.away : event.score.home,
+  };
+}
+
+/** Posição na tabela (do campeonato filtrado, ou o primeiro) e a forma dos últimos 5, do mais antigo. */
+export function teamStanding(overview: GsTeamOverview, competitionId: string | undefined) {
+  return {
+    standing:
+      overview.standings.find((s) => competitionId && s.competition.id === competitionId) ??
+      overview.standings[0],
+    form: [...overview.form].reverse().slice(-5),
+  };
+}
+
+/** A situação do campeonato muda com a rodada: 10 minutos. */
+export const STAKES_CONTEXT_REFRESH_MS = 10 * 60_000;
+
+/** As linhas do que está em jogo de um lado: da fase pedida, só as principais (ou todas), do time ou dos dois. */
+export function stakesOf(
+  stakes: GsStake[],
+  side: 'home' | 'away',
+  phase: GsStake['phase'],
+  all: boolean,
+): GsStake[] {
+  return stakes.filter(
+    (s) => s.phase === phase && (all || s.salient) && (s.team === side || s.team === 'both'),
+  );
+}
+
+/**
+ * O que está em jogo para cada lado. Encerrado, o que o placar mudou (quando a API traz e a opção pede); senão, o
+ * que estava em jogo.
+ */
+export function matchStakesView(
+  event: GsEvent,
+  opts: { all: boolean; showResultStakes: boolean; showFanTags: boolean; showCheer: boolean },
+) {
+  const { home, away } = sidesOf(event);
+  const stakes = event.stakes ?? [];
+  const phase: GsStake['phase'] =
+    opts.showResultStakes && stakes.some((s) => s.phase === 'result') ? 'result' : 'pre_match';
+  const sides = [
+    { side: 'home' as const, p: home },
+    { side: 'away' as const, p: away },
+  ]
+    .filter((s): s is { side: 'home' | 'away'; p: GsParticipant } => Boolean(s.p))
+    .map((s) => ({ ...s, lines: stakesOf(stakes, s.side, phase, opts.all) }));
+  const hasContent = sides.some(
+    ({ p, lines }) =>
+      (opts.showFanTags && (p.fan_tags?.length ?? 0) > 0) || (opts.showCheer && p.cheer) || lines.length > 0,
+  );
+  return { sides, hasContent };
+}
+
+/** Intensidade do clássico de 1 a 5 em bolinhas: "●●●○○". */
+export function derbyIntensityDots(intensity: number): string {
+  return `${'●'.repeat(intensity)}${'○'.repeat(Math.max(0, 5 - intensity))}`;
+}
+
+/** O contexto de IA muda poucas vezes por jogo (cenário de véspera, resumo depois do apito): 5 minutos. */
+export const AI_CONTEXT_REFRESH_MS = 5 * 60_000;
+
+/**
+ * Qual texto do contexto de IA mostrar. `auto`: o resumo quando o jogo já começou e ele saiu, senão o cenário; com os
+ * dois prontos, o torcedor alterna (`picked`). Na F1, o nome do GP e a sessão no lugar de "casa x fora".
+ */
+export function aiContextView(
+  context: GsEventContext,
+  event: GsEvent | null | undefined,
+  show: 'auto' | 'scenario' | 'recap',
+  picked: 'scenario' | 'recap' | null,
+) {
+  const scenario = context.data.find((c) => c.kind === 'scenario') ?? null;
+  const recap = context.data.find((c) => c.kind === 'recap') ?? null;
+  const started = event ? STARTED_STATUSES.has(event.status) : Boolean(recap);
+  const preferred = show === 'auto' ? (started && recap ? 'recap' : 'scenario') : show;
+  const kind = show === 'auto' && picked ? picked : preferred;
+  const race = event?.sport === 'formula-1';
+  const { home, away } = event && !race ? sidesOf(event) : { home: undefined, away: undefined };
+  return {
+    kind,
+    current: kind === 'recap' ? recap : scenario,
+    both: Boolean(show === 'auto' && scenario && recap),
+    home,
+    away,
+    raceName: race
+      ? [event?.stage?.name ?? event?.competition?.name, event?.session?.name].filter(Boolean).join(' · ') ||
+        null
+      : null,
+  };
+}
+
+/** A linha embaixo do texto de IA: o aviso de texto gerado por IA e, se pedido, a hora em que foi escrito. */
+export function aiContextNote(
+  current: GsEventContextText,
+  showGeneratedAt: boolean,
+  aiNote: string,
+  writtenAt: (iso: string) => string,
+): string | null {
+  const parts = [
+    current.origin === 'llm' ? aiNote : null,
+    showGeneratedAt && current.generated_at ? writtenAt(current.generated_at) : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** Vídeos novos chegam nas horas depois do jogo: 10 minutos. */
+export const VIDEOS_REFRESH_MS = 10 * 60_000;
+
+/** Quantos vídeos pedir: de 1 a 24, padrão 6. */
+export function relatedVideosLimit(limit: number | undefined): number {
+  return Math.min(Math.max(Math.round(limit ?? 6) || 6, 1), 24);
+}
+
+/** A linha embaixo do título do vídeo: o canal e a data de publicação, conforme as opções. */
+export function relatedVideoMeta(
+  item: GsRelatedItem,
+  showChannel: boolean,
+  showDate: boolean,
+  date: (iso: string) => string,
+): string {
+  return [showChannel ? item.channel.title : null, showDate ? date(item.published_at) : null]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */

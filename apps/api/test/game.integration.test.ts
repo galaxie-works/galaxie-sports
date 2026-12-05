@@ -254,6 +254,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(mine.find((x) => x.achievement_id === 'predictions.correct' && x.season === 'all')).toMatchObject({
       count: 3,
       steps: 1,
+      ends_at: null,
     });
     const cards = await app.inject({ method: 'GET', url: '/v1/fans/me/cards', headers: auth(a.token) });
     const keys = (cards.json().data.cards as { card_key: string; season: string }[])
@@ -338,6 +339,8 @@ describe('Palpite e Ranking (#942)', () => {
     const correct = all.find((x) => x.id === 'predictions.correct');
     expect(correct?.name.pt).toBeTruthy();
     expect(correct?.steps[0]).toMatchObject({ step: 1, threshold: 3, card_key: 'predictions.correct.1' });
+    // sem desligamento agendado pelo cliente (#1726)
+    expect(correct).toMatchObject({ ends_at: null });
     const football = await app.inject({
       method: 'GET',
       url: '/v1/achievements?sport=football',

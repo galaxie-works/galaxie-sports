@@ -9,6 +9,7 @@ import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ClientArea } from '@/components/client/client-area';
 import { GamificationPanel } from '@/components/client/gamification-panel';
 import { Button } from '@/components/ui/button';
+import { isStaffRole } from '@/lib/auth/roles';
 import { gamificationOverview } from '@/lib/client/gamification';
 import { getT } from '@/lib/i18n/server';
 
@@ -23,10 +24,10 @@ async function Gamification({ searchParams }: { searchParams: Promise<{ country?
   const country = typeof raw === 'string' ? raw.toUpperCase() : undefined;
   return (
     <ClientArea section="gamification">
-      {async ({ tenant }) => {
+      {async ({ tenant, role }) => {
         // O tenant vem da sessão (ClientArea): o cliente só vê e muda os programas dele.
         const data = await gamificationOverview(tenant.id, country);
-        return <GamificationPanel data={data} />;
+        return <GamificationPanel data={data} staff={isStaffRole(role)} />;
       }}
     </ClientArea>
   );

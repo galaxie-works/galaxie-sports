@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   broadcastOption,
   changeFeed,
+  createPublishableKey,
   changeFeedPrune,
   closeDb,
   competition,
@@ -416,6 +417,55 @@ describe('GET /v1/stream (SSE)', () => {
       (await fetch(`${baseA}/v1/stream/token?token=${encodeURIComponent(data.token)}`, { method: 'POST' }))
         .status,
     ).toBe(401);
+  });
+
+  it('token curto no navegador (#1700): CORS para as origens das chaves publicáveis do tenant', async () => {
+    const t = await upsertTenant(db, {
+      slug: 'site-cors',
+      name: 'Site',
+      plan: 'enterprise',
+      rateLimitPerMinute: 1000,
+    });
+    const k = (await createApiKey(db, t.id, { env: 'live' })).key;
+    await createPublishableKey(db, {
+      tenantId: t.id,
+      name: 'site',
+      allowedOrigins: ['https://torcida.exemplo.test'],
+    });
+    const outro = await upsertTenant(db, {
+      slug: 'outro-cors',
+      name: 'Outro',
+      plan: 'core_data',
+      rateLimitPerMinute: 1000,
+    });
+    await createPublishableKey(db, {
+      tenantId: outro.id,
+      name: 'outro',
+      allowedOrigins: ['https://outro.exemplo.test'],
+    });
+    const token = async () => {
+      const res = await fetch(`${baseA}/v1/stream/token`, {
+        method: 'POST',
+        headers: { 'x-galaxie-key': k },
+      });
+      return encodeURIComponent(((await res.json()) as { data: { token: string } }).data.token);
+    };
+    const id = await newEvent();
+
+    const site = await open(baseB, `/v1/stream?events=${id}&token=${await token()}`, {
+      origin: 'https://torcida.exemplo.test',
+    });
+    expect(site.status).toBe(200);
+    expect(site.headers['access-control-allow-origin']).toBe('https://torcida.exemplo.test');
+    site.close();
+
+    // origem de outro tenant ou de ninguém: o stream abre (o token vale), mas sem CORS, e o navegador bloqueia
+    for (const origin of ['https://outro.exemplo.test', 'https://atacante.test']) {
+      const c = await open(baseB, `/v1/stream?events=${id}&token=${await token()}`, { origin });
+      expect(c.status).toBe(200);
+      expect(c.headers['access-control-allow-origin']).toBeUndefined();
+      c.close();
+    }
   });
 
   it('limita conexões simultâneas por tenant em todas as instâncias', async () => {

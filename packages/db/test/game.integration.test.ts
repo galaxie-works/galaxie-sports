@@ -15,12 +15,14 @@ import {
   catalogCardsForArt,
   readFanCards,
   readFanCollections,
+  readProgramCatalog,
   reconcileCollections,
   setCatalogCardArt,
   runMigrations,
   type Database,
 } from '../src/index.js';
 import {
+  GAME_ACHIEVEMENT_NOTICE_DAYS,
   gameProgramReport,
   listGameCatalog,
   listGamePrograms,
@@ -317,17 +319,80 @@ describe('painel do cliente (#917)', () => {
     const programs = await listGamePrograms(db, tenantA);
     expect(programs.map((p) => p.country).sort()).toEqual(['AR', 'BR']);
     const key = { tenantId: tenantA, programCountry: 'BR' };
-    const before = await activeAchievements(db, key);
-    expect(before.some((a) => a.id === 'predictions.correct')).toBe(true);
+    const has = async (id: string) => (await activeAchievements(db, key)).some((a) => a.id === id);
+    expect(await has('predictions.correct')).toBe(true);
+    // o cliente desliga: fica agendado para 30 dias, segue valendo e o torcedor vê a data (#1726)
+    const t0 = Date.now();
+    const scheduled = await setGameAchievementEnabled(db, {
+      ...key,
+      achievementId: 'predictions.correct',
+      enabled: false,
+      changedBy: 'panel:1',
+    });
+    expect(scheduled?.enabled).toBe(true);
+    const due = scheduled!.disableAt!.getTime();
+    expect(due - t0).toBeGreaterThanOrEqual(GAME_ACHIEVEMENT_NOTICE_DAYS * 86_400_000 - 5_000);
+    expect(due - t0).toBeLessThanOrEqual(GAME_ACHIEVEMENT_NOTICE_DAYS * 86_400_000 + 5_000);
+    const live = (await activeAchievements(db, key)).find((a) => a.id === 'predictions.correct');
+    expect(live?.endsAt?.getTime()).toBe(due);
+    expect(
+      (await readProgramCatalog(db, key)).find((a) => a.id === 'predictions.correct')?.endsAt?.getTime(),
+    ).toBe(due);
+    expect((await listGameCatalog(db, key)).find((c) => c.id === 'predictions.correct')).toMatchObject({
+      enabled: true,
+    });
+    // pedir de novo não empurra a data
+    const again = await setGameAchievementEnabled(db, {
+      ...key,
+      achievementId: 'predictions.correct',
+      enabled: false,
+      changedBy: 'panel:1',
+    });
+    expect(again?.disableAt?.getTime()).toBe(due);
+    // ligar de novo cancela
     expect(
       await setGameAchievementEnabled(db, {
         ...key,
         achievementId: 'predictions.correct',
-        enabled: false,
+        enabled: true,
         changedBy: 'panel:1',
       }),
-    ).toBe(true);
-    expect((await activeAchievements(db, key)).some((a) => a.id === 'predictions.correct')).toBe(false);
+    ).toEqual({ enabled: true, disableAt: null });
+    expect(
+      (await activeAchievements(db, key)).find((a) => a.id === 'predictions.correct')?.endsAt,
+    ).toBeNull();
+    // passado o prazo, sai do ar sozinha
+    await setGameAchievementEnabled(db, {
+      ...key,
+      achievementId: 'predictions.correct',
+      enabled: false,
+      changedBy: 'panel:1',
+    });
+    await pg`update game.program_achievement set disable_at = now() - interval '1 minute'
+              where tenant_id = ${tenantA} and program_country = 'BR' and achievement_id = 'predictions.correct'`;
+    expect(await has('predictions.correct')).toBe(false);
+    expect((await readProgramCatalog(db, key)).some((a) => a.id === 'predictions.correct')).toBe(false);
+    expect((await listGameCatalog(db, key)).find((c) => c.id === 'predictions.correct')).toMatchObject({
+      enabled: false,
+      disableAt: null,
+    });
+    // a equipe Galaxie desliga na hora, com o motivo na auditoria
+    expect(
+      await setGameAchievementEnabled(db, {
+        ...key,
+        achievementId: 'predictions.exact_score',
+        enabled: false,
+        changedBy: 'galaxie:1',
+        immediate: true,
+        reason: 'pedido jurídico',
+      }),
+    ).toEqual({ enabled: false, disableAt: null });
+    expect(await has('predictions.exact_score')).toBe(false);
+    const [audit] = await pg<{ detail: Record<string, unknown> }[]>`
+      select detail from game.audit_log
+       where tenant_id = ${tenantA} and subject = 'achievement:predictions.exact_score'
+       order by created_at desc limit 1`;
+    expect(audit!.detail).toMatchObject({ enabled: false, immediate: true, reason: 'pedido jurídico' });
     // o outro país do mesmo cliente não muda
     expect(
       (await activeAchievements(db, { tenantId: tenantA, programCountry: 'AR' })).some(
@@ -350,7 +415,7 @@ describe('painel do cliente (#917)', () => {
         enabled: false,
         changedBy: 'panel:1',
       }),
-    ).toBe(false);
+    ).toBeNull();
     expect(
       await setGameAchievementEnabled(db, {
         tenantId: tenantB,
@@ -359,7 +424,7 @@ describe('painel do cliente (#917)', () => {
         enabled: false,
         changedBy: 'panel:1',
       }),
-    ).toBe(false);
+    ).toBeNull();
     const report = await gameProgramReport(db, key);
     expect(report.predictions).toBeGreaterThan(0);
   });
@@ -525,13 +590,14 @@ describe('Coleções (#1281)', () => {
       await earn('test.colecao.b');
       expect(await completed()).toEqual(['test.dupla:title.test_dupla']);
 
-      // o cliente desligou a D: mesmo com a Carta dela na mão, a Coleção não fecha
+      // a D saiu do ar: mesmo com a Carta dela na mão, a Coleção não fecha
       await earn('test.colecao.d');
       await setGameAchievementEnabled(db, {
         ...key,
         achievementId: 'test.colecao.d',
         enabled: false,
         changedBy: 'test',
+        immediate: true,
       });
       await earn('test.colecao.c');
       expect(await completed()).toEqual(['test.dupla:title.test_dupla']);

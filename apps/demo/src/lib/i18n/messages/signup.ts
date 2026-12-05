@@ -126,7 +126,8 @@ export default defineMessages(
         tierTrial: '{tier} no trial (o uso declarado pediria {declared})',
         trial: 'Trial até {date}',
         keysTitle: 'Suas chaves',
-        keysWarning: 'Copie agora: elas não aparecem de novo. Se perder, revogue e crie outra no painel.',
+        keysWarning:
+          'Copie agora: elas não aparecem de novo. Se perder uma chave secreta, fale com o suporte da Galaxie para emitir outra. A publicável você revoga e cria de novo em Chaves publicáveis, no painel.',
         keyLive: 'Chave secreta de produção',
         keyTest: 'Chave secreta de teste',
         keyPublishable: 'Chave publicável (widgets)',
@@ -279,7 +280,7 @@ export default defineMessages(
           trial: 'Trial until {date}',
           keysTitle: 'Your keys',
           keysWarning:
-            'Copy them now: they will not be shown again. If lost, revoke and create another in the panel.',
+            'Copy them now: they will not be shown again. If you lose a secret key, contact Galaxie support to issue a new one. The publishable key can be revoked and recreated under Publishable keys in the panel.',
           keyLive: 'Production secret key',
           keyTest: 'Test secret key',
           keyPublishable: 'Publishable key (widgets)',
@@ -431,7 +432,8 @@ export default defineMessages(
           tierTrial: '{tier} en la prueba (el uso declarado pediría {declared})',
           trial: 'Prueba hasta {date}',
           keysTitle: 'Sus claves',
-          keysWarning: 'Copie ahora: no vuelven a aparecer. Si las pierde, revoque y cree otra en el panel.',
+          keysWarning:
+            'Copie ahora: no vuelven a aparecer. Si pierde una clave secreta, contacte al soporte de Galaxie para emitir otra. La publicable la revoca y la vuelve a crear en Claves publicables, en el panel.',
           keyLive: 'Clave secreta de producción',
           keyTest: 'Clave secreta de prueba',
           keyPublishable: 'Clave publicable (widgets)',
