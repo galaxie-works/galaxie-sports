@@ -39,6 +39,9 @@ export {
 
 export { Focusable } from './focus.js';
 export { Crest, StatusBadge, WidgetFrame, useFormatters } from './ui.js';
+export { HeadToHead, type HeadToHeadProps } from './widgets/head-to-head.js';
 export { LiveList, type LiveListProps } from './widgets/live-list.js';
 export { MatchCard, type MatchCardProps } from './widgets/match-card.js';
+export { MatchStakes, type MatchStakesProps } from './widgets/match-stakes.js';
 export { StandingsTable, type StandingsTableProps } from './widgets/standings-table.js';
+export { TeamSchedule, type TeamScheduleProps } from './widgets/team-schedule.js';

@@ -8951,6 +8951,165 @@ class QrGrid {
   }
 }
 
+// ─── Confronto direto, agenda do time e o que está em jogo (web e React Native) ─────────────────────
+
+/** O retrospecto muda só quando um confronto termina: 30 minutos. */
+export const H2H_REFRESH_MS = 30 * 60_000;
+
+/** Quantos confrontos listar: 1 a 20, padrão 5. */
+export function headToHeadLimit(limit: number | undefined): number {
+  return Math.min(Math.max(Math.round(limit ?? 5) || 5, 1), 20);
+}
+
+/**
+ * Números do confronto direto: o histórico geral curado quando há (clássico), senão o recorte da base. Esporte sem
+ * empate (basquete, vôlei, beisebol, hóquei) fica sem a coluna e a faixa de empates.
+ */
+export function headToHeadView(h2h: GsHeadToHead, max: number, texts: WidgetTexts) {
+  const t = texts.h2h;
+  const [a, b] = h2h.participants;
+  const all = h2h.all_time;
+  const total = all ? all.matches : h2h.summary.played;
+  const draws = all ? all.draws : h2h.summary.draws;
+  const winsOf = (id: string | undefined) =>
+    (all ? all.teams : h2h.summary.teams).find((x) => x.id === id)?.wins ?? 0;
+  const caption = all
+    ? fillText(t.allTime, { n: all.matches })
+    : h2h.summary.since
+      ? fillText(t.since, { n: h2h.summary.played, year: h2h.summary.since })
+      : fillText(t.played, { n: h2h.summary.played });
+  return {
+    a,
+    b,
+    total,
+    draws,
+    winsA: winsOf(a?.id),
+    winsB: winsOf(b?.id),
+    /** Fração (0 a 1) de cada parte da barra. */
+    share: (n: number) => (total ? n / total : 0),
+    caption,
+    derby: all?.derby?.name ?? null,
+    showDraws: draws > 0 || sportProfile(h2h.events[0]?.sport).draws,
+    events: h2h.events.slice(0, max),
+    empty: !a || !b || total === 0,
+  };
+}
+
+/** Janela da agenda do time: 45 dias para trás (resultados) e 60 para a frente (próximos jogos). */
+export const TEAM_SCHEDULE_PAST_DAYS = 45;
+export const TEAM_SCHEDULE_AHEAD_DAYS = 60;
+export const TEAM_SCHEDULE_REFRESH_MS = 15 * 60_000;
+const TEAM_SCHEDULE_LIVE_MS = 30_000;
+
+/** O pedido da agenda do time (`/v1/teams/{id}/events`) e o ritmo de atualização (30 s com jogo ao vivo). */
+export function teamScheduleRequest(
+  teamId: string,
+  competitionId: string | undefined,
+  now: number,
+  timeZone: string | undefined,
+) {
+  const day = 24 * 60 * 60_000;
+  return {
+    path: teamId ? `/v1/teams/${encodeURIComponent(teamId)}/events` : null,
+    params: {
+      from: isoDate(new Date(now - TEAM_SCHEDULE_PAST_DAYS * day), timeZone),
+      to: isoDate(new Date(now + TEAM_SCHEDULE_AHEAD_DAYS * day), timeZone),
+      limit: 100,
+      competition: competitionId,
+    },
+    refreshMs: (list: GsEventList) =>
+      list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
+        ? TEAM_SCHEDULE_LIVE_MS
+        : TEAM_SCHEDULE_REFRESH_MS,
+  };
+}
+
+/** Próximos jogos (o ao vivo no topo, sem cancelados), últimos resultados (do mais recente) e o próprio time. */
+export function teamScheduleView(events: GsEvent[], teamId: string, next: number, recent: number) {
+  const sorted = [...events].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+  return {
+    upcoming: sorted
+      .filter((e) => !STARTED_STATUSES.has(e.status) || LIVE_STATUSES.has(e.status))
+      .filter((e) => e.status !== 'cancelled')
+      .slice(0, Math.max(0, next)),
+    results: sorted
+      .filter((e) => e.status === 'finished')
+      .reverse()
+      .slice(0, Math.max(0, recent)),
+    team: sorted.flatMap((e) => e.participants).find((p) => p.id === teamId),
+  };
+}
+
+/** Um jogo da agenda do ponto de vista do time: adversário, mando, placar dele primeiro e V/E/D. */
+export function teamFixture(event: GsEvent, teamId: string) {
+  const me = event.participants.find((p) => p.id === teamId);
+  const rival = event.participants.find((p) => p.id !== teamId);
+  const home = me ? me.side === 'home' : true;
+  return {
+    rival,
+    home,
+    result: teamResult(event, teamId),
+    started: STARTED_STATUSES.has(event.status),
+    mine: home ? event.score.home : event.score.away,
+    theirs: home ? event.score.away : event.score.home,
+  };
+}
+
+/** Posição na tabela (do campeonato filtrado, ou o primeiro) e a forma dos últimos 5, do mais antigo. */
+export function teamStanding(overview: GsTeamOverview, competitionId: string | undefined) {
+  return {
+    standing:
+      overview.standings.find((s) => competitionId && s.competition.id === competitionId) ??
+      overview.standings[0],
+    form: [...overview.form].reverse().slice(-5),
+  };
+}
+
+/** A situação do campeonato muda com a rodada: 10 minutos. */
+export const STAKES_CONTEXT_REFRESH_MS = 10 * 60_000;
+
+/** As linhas do que está em jogo de um lado: da fase pedida, só as principais (ou todas), do time ou dos dois. */
+export function stakesOf(
+  stakes: GsStake[],
+  side: 'home' | 'away',
+  phase: GsStake['phase'],
+  all: boolean,
+): GsStake[] {
+  return stakes.filter(
+    (s) => s.phase === phase && (all || s.salient) && (s.team === side || s.team === 'both'),
+  );
+}
+
+/**
+ * O que está em jogo para cada lado. Encerrado, o que o placar mudou (quando a API traz e a opção pede); senão, o
+ * que estava em jogo.
+ */
+export function matchStakesView(
+  event: GsEvent,
+  opts: { all: boolean; showResultStakes: boolean; showFanTags: boolean; showCheer: boolean },
+) {
+  const { home, away } = sidesOf(event);
+  const stakes = event.stakes ?? [];
+  const phase: GsStake['phase'] =
+    opts.showResultStakes && stakes.some((s) => s.phase === 'result') ? 'result' : 'pre_match';
+  const sides = [
+    { side: 'home' as const, p: home },
+    { side: 'away' as const, p: away },
+  ]
+    .filter((s): s is { side: 'home' | 'away'; p: GsParticipant } => Boolean(s.p))
+    .map((s) => ({ ...s, lines: stakesOf(stakes, s.side, phase, opts.all) }));
+  const hasContent = sides.some(
+    ({ p, lines }) =>
+      (opts.showFanTags && (p.fan_tags?.length ?? 0) > 0) || (opts.showCheer && p.cheer) || lines.length > 0,
+  );
+  return { sides, hasContent };
+}
+
+/** Intensidade do clássico de 1 a 5 em bolinhas: "●●●○○". */
+export function derbyIntensityDots(intensity: number): string {
+  return `${'●'.repeat(intensity)}${'○'.repeat(Math.max(0, 5 - intensity))}`;
+}
+
 /** O texto cabe num QR code nível M até a versão 10 (o que o `qrMatrix` desenha). */
 export function qrFits(text: string): boolean {
   return qrEncodeData(new TextEncoder().encode(text)) !== null;
