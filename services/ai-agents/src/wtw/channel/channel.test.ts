@@ -4,7 +4,7 @@ import { FakeLlmClient } from '../../llm/fake.js';
 import { strictSchemaProblems } from '../../llm/json-schema.js';
 import type { EventInfo } from '../event-info.js';
 import { MatchChannelAgent } from './agent.js';
-import { buildChannelUserPrompt, roundLabel } from './prompt.js';
+import { buildChannelSystemPrompt, buildChannelUserPrompt, roundLabel } from './prompt.js';
 import { buildChannelSchema } from './schema.js';
 
 const config = loadWtwConfig({ env: {} });
@@ -145,5 +145,15 @@ describe('agente do canal do jogo', () => {
         markets,
       }),
     ).rejects.toThrow(/schema/);
+  });
+});
+
+describe('prompt do canal do jogo (#1886)', () => {
+  it('pede todas as emissoras de cada jogo, antes e depois, e não só a primeira', () => {
+    for (const phase of ['pre', 'post'] as const) {
+      const p = buildChannelSystemPrompt(phase);
+      expect(p).toContain('TODAS as emissoras');
+      expect(p).toContain('não só a primeira');
+    }
   });
 });
