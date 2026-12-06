@@ -58,8 +58,12 @@ describe('motor de Conquistas', () => {
       sport: 'football',
     } as const;
     expect(ruleSupported(nil)).toBe(true);
-    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 0, away: 0 } })).toBe(true);
-    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 1, away: 0 } })).toBe(false);
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 0, away: 0 } as const })).toBe(
+      true,
+    );
+    expect(ruleMatches(nil, { ...base, value: { kind: 'exact_score', home: 1, away: 0 } as const })).toBe(
+      false,
+    );
     // sem o valor palpitado, não conta
     expect(ruleMatches(nil, base)).toBe(false);
     expect(ruleSupported({ ...nil, kind: 'winner' })).toBe(false);
