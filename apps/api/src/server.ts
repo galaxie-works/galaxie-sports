@@ -70,6 +70,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
+import { configureFanTenantAccess } from './engage/fan-tenant.js';
 import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
@@ -407,6 +408,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   }
   const store = options.tenantStore ?? (options.db ? new PgTenantStore(options.db) : undefined);
   const resolveEntitlements = entitlementsResolver(options, prefix, app.log);
+  // cliente do torcedor (#2005, #2014): direitos do acordo, módulos fechados e estado, guardados por 30 s
+  const fanTenant = options.db
+    ? configureFanTenantAccess(options.db, { rights: resolveEntitlements?.resolve, now: options.now })
+    : undefined;
+  const invalidateTenant =
+    resolveEntitlements || fanTenant
+      ? async (id: string) => {
+          fanTenant?.forget(id);
+          await resolveEntitlements?.invalidate(id);
+        }
+      : undefined;
   // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
   // (competição, evento) respondem 403 COMPETITION_NOT_IN_PLAN fora da cobertura; as listas filtram
   if (options.db && options.entitlements !== false) {
@@ -599,6 +611,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     limiter,
     windowMs,
     gate: fanAgeGate,
+    tenant: fanTenant ?? null,
   });
 
   // Autenticação, módulo do plano, uso e rate limit — rotas com `config.module` ou `config.authenticated`.
@@ -954,7 +967,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     db: options.db,
     webhookSecret: options.billingStripe?.webhookSecret ?? process.env.STRIPE_BILLING_WEBHOOK_SECRET,
     secretKey: options.billingStripe?.secretKey ?? process.env.STRIPE_SECRET_KEY,
-    ...(resolveEntitlements ? { invalidate: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    ...(invalidateTenant ? { invalidate: invalidateTenant } : {}),
     now: options.now,
     fetchImpl: options.billingStripe?.fetchImpl,
   });
@@ -967,7 +980,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       guard,
       plans,
       usage: usageBackend,
-      ...(resolveEntitlements ? { onTenantChanged: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+      ...(invalidateTenant ? { onTenantChanged: invalidateTenant } : {}),
     });
   }
 

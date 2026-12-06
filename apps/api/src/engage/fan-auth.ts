@@ -13,6 +13,7 @@ import { problems, ProblemError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { AGE_ADULT, isAgeCapability, type AgeGateReason } from '@galaxie/engage';
 import { AgeGateProfileGone, type FanAgeGate } from './age-gate.js';
+import type { FanTenantAccess } from './fan-tenant.js';
 import { FAN_TOKEN_PREFIX, FAN_TOKEN_TTL_S, type FanTokenSigner } from './fan-token.js';
 
 /** Perfis excluídos: os tokens já emitidos para eles param de valer. */
@@ -105,6 +106,8 @@ export interface FanAuthDeps {
   windowMs: number;
   /** Portão de idade (#1106); sem banco, as rotas que conferem idade respondem 503. */
   gate: FanAgeGate | null;
+  /** Estado do cliente do token (#2014): suspenso, cancelado ou trial vencido recusa já no token. Sem banco, não confere. */
+  tenant?: Pick<FanTenantAccess, 'stateProblem'> | null;
 }
 
 /** Texto da recusa do portão, para o detail do 403. */
@@ -162,6 +165,16 @@ export function registerFanAuth(app: FastifyInstance, deps: FanAuthDeps): void {
     // token de outro cliente na página deste: recusado
     if (siteTenant && siteTenant !== claims.tenantId)
       throw problems.invalidFanToken("Another client's token.");
+    // o token vale ~15 min: o estado do cliente é conferido a cada uso (guardado por 30 s), não só na emissão (#2014)
+    if (deps.tenant) {
+      let stateProblem: ProblemError | null = null;
+      try {
+        stateProblem = await deps.tenant.stateProblem(claims.tenantId);
+      } catch (err) {
+        request.log.warn({ err }, 'estado do cliente do torcedor indisponível');
+      }
+      if (stateProblem) throw stateProblem;
+    }
     try {
       if (await deps.revocations.isRevoked(claims.tenantId, claims.profileId))
         throw problems.invalidFanToken('Profile deleted.');

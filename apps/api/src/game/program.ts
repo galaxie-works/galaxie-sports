@@ -3,9 +3,10 @@
  * (`engage.tenant_country`); senão, o país principal do cliente. Cliente sem país cadastrado usa o do Perfil. O
  * programa nasce no primeiro uso, com a escala de Pontos da Galaxie em vigor.
  */
-import { ensureGameProgram, tenant, tenantCountry, type Database } from '@galaxie/db';
+import { ensureGameProgram, tenantCountry, type Database } from '@galaxie/db';
+import { fanTenantAccess } from '../engage/fan-tenant.js';
 import { DEFAULT_POINTS_SCALE, countryTimeZone } from '@galaxie/game-rules';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 export interface GameProgram {
   tenantId: string;
@@ -14,16 +15,9 @@ export interface GameProgram {
   timeZone: string;
 }
 
-/** O cliente tem o módulo Gamificação ligado e está ativo? */
-export async function tenantHasGamification(db: Database, tenantId: string): Promise<boolean> {
-  const [row] = await db
-    .select({
-      ok: sql<boolean>`'gamification' = any(${tenant.modules}) and ${tenant.state} in ('trial', 'active', 'past_due')`,
-    })
-    .from(tenant)
-    .where(eq(tenant.id, tenantId))
-    .limit(1);
-  return row?.ok === true;
+/** O cliente tem o módulo Gamificação pelos direitos do acordo e está ativo? (guardado por 30 s, #2005) */
+export function tenantHasGamification(db: Database, tenantId: string): Promise<boolean> {
+  return fanTenantAccess(db).hasModule(tenantId, 'gamification');
 }
 
 export async function programCountryFor(
