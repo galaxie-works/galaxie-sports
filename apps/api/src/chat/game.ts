@@ -240,6 +240,11 @@ export class ChatGameFeed {
       storedGoals,
     );
 
+    // nomes de times e jogadores numa ida só, antes do laço (#2018)
+    const [teams, players] = await Promise.all([
+      this.teams(desired.map((d) => d.participantId)),
+      this.players(desired.flatMap((d) => (d.personId ? [d.personId] : []))),
+    ]);
     const writes: { key: string; kind: ChatGameKind; data: ChatGameData }[] = [];
     for (const d of desired) {
       const prev = existing.find((r) => r.sourceKey === d.key);
@@ -250,8 +255,8 @@ export class ChatGameFeed {
           minute: d.minute,
           extra: d.extra,
           detail: d.detail ?? prev?.data.detail ?? null,
-          team: await this.team(d.participantId),
-          player: d.personId ? await this.player(d.personId) : (prev?.data.player ?? null),
+          team: d.participantId ? (teams.get(d.participantId) ?? null) : null,
+          player: d.personId ? (players.get(d.personId) ?? null) : (prev?.data.player ?? null),
           score: d.score,
           ...(d.cancelled ? { cancelled: true } : {}),
           ...(d.secondYellow ? { secondYellow: true } : {}),
@@ -284,19 +289,23 @@ export class ChatGameFeed {
     if (ft && !writes.some((w) => w.key === ft.sourceKey))
       writes.push({ key: ft.sourceKey, kind: 'full_time', data: { ...ft.data, score: eventScore } });
 
-    for (const w of writes) {
-      const exists = existing.some((r) => r.sourceKey === w.key);
-      if (!exists && !create) continue;
-      const [row] = await this.db
-        .insert(chatGameMessage)
-        .values({ eventId, sourceKey: w.key, kind: w.kind, data: w.data })
-        .onConflictDoUpdate({
-          target: [chatGameMessage.eventId, chatGameMessage.sourceKey],
-          set: { data: sql`excluded.data`, updatedAt: sql`now()` },
-          setWhere: sql`${chatGameMessage.data} is distinct from excluded.data`,
-        })
-        .returning(cols);
-      // nada mudou (ou outra instância já gravou igual): não publica de novo
+    const stored = new Set(existing.map((r) => r.sourceKey));
+    const pending = writes.filter((w) => create || stored.has(w.key));
+    if (!pending.length) return;
+    // um insert com todas as linhas (#2018); volta só o que mudou (ou outra instância já gravou igual)
+    const rows = await this.db
+      .insert(chatGameMessage)
+      .values(pending.map((w) => ({ eventId, sourceKey: w.key, kind: w.kind, data: w.data })))
+      .onConflictDoUpdate({
+        target: [chatGameMessage.eventId, chatGameMessage.sourceKey],
+        set: { data: sql`excluded.data`, updatedAt: sql`now()` },
+        setWhere: sql`${chatGameMessage.data} is distinct from excluded.data`,
+      })
+      .returning(cols);
+    const changed = new Map(rows.map((r) => [r.sourceKey, r]));
+    // publica na ordem das mensagens, só o que mudou
+    for (const w of pending) {
+      const row = changed.get(w.key);
       if (!row) continue;
       await this.hub.enqueue(gameRoomKey(eventId), gameView(row)).catch((err: unknown) => {
         this.options.logger?.warn({ err, event: eventId }, 'chat: lote do jogo indisponível');
@@ -306,23 +315,32 @@ export class ChatGameFeed {
         sourceKey: w.key,
         kind: row.kind,
         data: row.data,
-        created: !exists,
+        created: !stored.has(w.key),
       });
     }
   }
 
-  private async cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  /** Valor do cache de nomes ainda no prazo; `undefined` quando falta ou venceu (null é um valor: "não existe"). */
+  private fresh<T>(key: string): T | undefined {
     const hit = this.names.get(key);
-    if (hit && this.now() - hit.at < NAME_TTL_MS) return hit.value as T;
-    const value = await load();
-    if (this.names.size > 5_000) this.names.clear();
-    this.names.set(key, { at: this.now(), value });
-    return value;
+    return hit && this.now() - hit.at < NAME_TTL_MS ? (hit.value as T) : undefined;
   }
 
-  private team(id: string | null): Promise<ChatGameData['team']> {
-    if (!id) return Promise.resolve(null);
-    return this.cached(`t:${id}`, async () => {
+  private remember(key: string, value: unknown): void {
+    if (this.names.size > 5_000) this.names.clear();
+    this.names.set(key, { at: this.now(), value });
+  }
+
+  /** Times pelo id, com o cache de nomes; os que faltam vêm numa consulta só (#2018). */
+  private async teams(ids: (string | null)[]): Promise<Map<string, ChatGameData['team']>> {
+    const out = new Map<string, ChatGameData['team']>();
+    const missing: string[] = [];
+    for (const id of new Set(ids.filter((i): i is string => i !== null))) {
+      const hit = this.fresh<ChatGameData['team']>(`t:${id}`);
+      if (hit === undefined) missing.push(id);
+      else out.set(id, hit);
+    }
+    if (missing.length) {
       const rows = await this.db.execute<{
         id: string;
         name: string;
@@ -332,19 +350,44 @@ export class ChatGameFeed {
         select p.id, coalesce(p.short_name, p.name) as name, a.storage_key as key, a.source_url as url
           from core.participant p
           left join core.asset a on a.id = coalesce(p.custom_logo_asset_id, p.logo_asset_id)
-         where p.id = ${id}
-         limit 1`);
-      const r = rows[0];
-      return r
-        ? { id: r.id, name: r.name, crest_url: assetUrl(this.options.assetsBaseUrl, r.key, r.url) }
-        : null;
-    });
+         where p.id in (${sql.join(
+           missing.map((id) => sql`${id}`),
+           sql`, `,
+         )})`);
+      const found = new Map(rows.map((r) => [r.id, r]));
+      for (const id of missing) {
+        const r = found.get(id);
+        const team = r
+          ? { id: r.id, name: r.name, crest_url: assetUrl(this.options.assetsBaseUrl, r.key, r.url) }
+          : null;
+        this.remember(`t:${id}`, team);
+        out.set(id, team);
+      }
+    }
+    return out;
   }
 
-  private player(id: string): Promise<string | null> {
-    return this.cached(`p:${id}`, async () => {
-      const [r] = await this.db.select({ name: person.name }).from(person).where(eq(person.id, id)).limit(1);
-      return r?.name ?? null;
-    });
+  /** Nomes de jogadores pelo id, com o cache; os que faltam vêm numa consulta só (#2018). */
+  private async players(ids: string[]): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    const missing: string[] = [];
+    for (const id of new Set(ids)) {
+      const hit = this.fresh<string | null>(`p:${id}`);
+      if (hit === undefined) missing.push(id);
+      else out.set(id, hit);
+    }
+    if (missing.length) {
+      const rows = await this.db
+        .select({ id: person.id, name: person.name })
+        .from(person)
+        .where(inArray(person.id, missing));
+      const found = new Map(rows.map((r) => [r.id, r.name]));
+      for (const id of missing) {
+        const name = found.get(id) ?? null;
+        this.remember(`p:${id}`, name);
+        out.set(id, name);
+      }
+    }
+    return out;
   }
 }
