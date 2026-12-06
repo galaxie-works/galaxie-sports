@@ -423,8 +423,14 @@ describe('data-retention com o papel do ingestor', () => {
     try {
       const rawReport = await pruneRawLive(ingDb, { retentionDays: 30, now: NOW });
       expect(rawReport.deleted).toBeGreaterThan(0);
-      const ops = await pruneOpsTables(ingDb, { now: NOW, pauseMs: 0 });
-      const byKey = Object.fromEntries(ops.rows.map((r) => [r.key, r.deleted]));
+      // duas execuções ao mesmo tempo, em lotes de 1 (agendador + CLI à mão): cada linha sai uma vez só e o total
+      // diário dos cliques não dobra
+      const runs = await Promise.all([
+        pruneOpsTables(ingDb, { now: NOW, pauseMs: 0, batchSize: 1 }),
+        pruneOpsTables(ingDb, { now: NOW, pauseMs: 0, batchSize: 1 }),
+      ]);
+      const byKey: Record<string, number> = {};
+      for (const r of runs.flatMap((o) => o.rows)) byKey[r.key] = (byKey[r.key] ?? 0) + r.deleted;
       expect(byKey).toMatchObject({
         llmUsage: 1,
         webhookDelivered: 1,

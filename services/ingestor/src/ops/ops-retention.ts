@@ -232,10 +232,17 @@ async function pruneLlmUsage(
 }
 
 /**
- * Cliques da Loja (#2090): os dias em UTC anteriores ao corte viram linha em engage.shop_click_daily e as linhas saem,
- * um dia por transação. Somar e apagar na mesma transação: repetir depois de uma queda não conta duas vezes.
+ * Cliques da Loja (#2090): os cliques de dias UTC inteiros anteriores ao corte saem em lotes, e cada lote soma em
+ * engage.shop_click_daily SÓ o que o próprio DELETE apagou, no mesmo comando. Duas execuções ao mesmo tempo não contam
+ * o mesmo clique duas vezes: a segunda não apaga (nem soma) a linha que a primeira já levou.
  */
-async function pruneShopClicks(db: Database, cutoff: Date, dryRun: boolean): Promise<number> {
+async function pruneShopClicks(
+  db: Database,
+  cutoff: Date,
+  batch: number,
+  dryRun: boolean,
+  pause: () => Promise<void>,
+): Promise<number> {
   const day = cutoff.toISOString().slice(0, 10);
   const old = sql`clicked_at < (${day}::date)::timestamp at time zone 'UTC'`;
   if (dryRun) {
@@ -244,25 +251,30 @@ async function pruneShopClicks(db: Database, cutoff: Date, dryRun: boolean): Pro
     );
     return Number(row?.n ?? 0);
   }
-  const days = await db.execute<{ day: string }>(sql`
-    select distinct (clicked_at at time zone 'UTC')::date::text as day from engage.shop_click where ${old} order by 1`);
   let deleted = 0;
-  for (const { day: d } of days) {
-    deleted += await db.transaction(async (tx) => {
-      const inDay = sql`clicked_at >= (${d}::date)::timestamp at time zone 'UTC'
-        and clicked_at < (${d}::date + 1)::timestamp at time zone 'UTC'`;
-      await tx.execute(sql`
+  for (;;) {
+    const [r] = await db.execute<{ n: number }>(sql`
+      with gone as (
+        delete from engage.shop_click
+         where ctid in (select ctid from engage.shop_click where ${old} limit ${batch})
+        returning clicked_at, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
+                  country, locale
+      ), summed as (
         insert into engage.shop_click_daily (day, event_id, entity_kind, entity_id, product_id, store_id, origin,
                                              tenant_id, widget_id, country, locale, clicks)
-        select ${d}::date, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
-               country, locale, count(*)
-          from engage.shop_click where ${inDay}
-         group by event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id, country, locale
+        select (clicked_at at time zone 'UTC')::date, event_id, entity_kind, entity_id, product_id, store_id, origin,
+               tenant_id, widget_id, country, locale, count(*)
+          from gone
+         group by 1, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id, country,
+                  locale
         on conflict on constraint shop_click_daily_uq
-        do update set clicks = engage.shop_click_daily.clicks + excluded.clicks`);
-      const rows = await tx.execute(sql`delete from engage.shop_click where ${inDay} returning 1`);
-      return rows.length;
-    });
+        do update set clicks = engage.shop_click_daily.clicks + excluded.clicks
+      )
+      select count(*)::int as n from gone`);
+    const n = Number(r?.n ?? 0);
+    deleted += n;
+    if (n < batch) break;
+    await pause();
   }
   return deleted;
 }
@@ -307,6 +319,9 @@ export async function pruneOpsTables(
     deleted,
   });
   const report: OpsRetentionReport = { rows: [], llmDaysAggregated: 0, dryRun };
+  const pause = async () => {
+    if (options.pauseMs !== 0) await sleep(options.pauseMs ?? 100);
+  };
 
   const llmCutoff = cutoffOf(now, daysOf('llmUsage'));
   const llm = await pruneLlmUsage(db, llmCutoff, dryRun);
@@ -326,14 +341,14 @@ export async function pruneOpsTables(
           delete from ${sql.raw(t.table)} where ${sql.raw(t.pk)} in (${victims} limit ${batch}) returning 1`);
         deleted += rows.length;
         if (rows.length < batch) break;
-        if (options.pauseMs !== 0) await sleep(options.pauseMs ?? 100);
+        await pause();
       }
     }
     report.rows.push(row(t.key, cutoff, deleted));
   }
 
   const shopCutoff = cutoffOf(now, daysOf('shopClick'));
-  report.rows.push(row('shopClick', shopCutoff, await pruneShopClicks(db, shopCutoff, dryRun)));
+  report.rows.push(row('shopClick', shopCutoff, await pruneShopClicks(db, shopCutoff, batch, dryRun, pause)));
 
   const nfCutoff = cutoffOf(now, daysOf('normalizeFailure'));
   report.rows.push(

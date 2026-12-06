@@ -86,7 +86,9 @@ function where(tenantId: string, f: ShopReportFilter, withFilters = true) {
 
 /**
  * Cliques: os de até 13 meses, um por linha, e os mais velhos somados por dia em shop_click_daily (retenção, #2090).
- * O dia agregado vira o meio-dia UTC, então o relatório em outro fuso põe todo o dia na mesma data.
+ * O dia agregado vira o meio-dia UTC, então fica na mesma data de UTC−11 a UTC+11 (em +13/+14 cai no dia seguinte).
+ * O ramo diário filtra por `day` ($1 = cliente, $2 e $3 = período, sempre nessa ordem em `where`) para usar o índice
+ * (tenant_id, day); o filtro exato de `clicked_at` vem de fora.
  */
 const CLICKS = `(
   select clicked_at, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
@@ -96,6 +98,9 @@ const CLICKS = `(
   select (day::timestamp + interval '12 hours') at time zone 'UTC', event_id, entity_kind, entity_id, product_id,
          store_id, origin, tenant_id, widget_id, clicks
     from engage.shop_click_daily
+   where tenant_id = $1
+     and day >= ($2::timestamptz at time zone 'UTC')::date - 1
+     and day <= ($3::timestamptz at time zone 'UTC')::date + 1
 )`;
 const FROM = `${CLICKS} c left join core.event e on e.id = c.event_id`;
 
