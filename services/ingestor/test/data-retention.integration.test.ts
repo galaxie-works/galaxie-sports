@@ -405,6 +405,20 @@ describe('data-retention com o papel do ingestor', () => {
         values (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(100).toISOString()}::timestamptz),
                (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(3).toISOString()}::timestamptz)`);
     });
+    // auditoria da Gamificação: 5 anos (cartão do Wagner, 06/12)
+    await db.execute(sql`insert into game.audit_log (tenant_id, program_country, kind, subject, created_at)
+      values (${t!.id}, 'BR', 'prediction.scored', 'velho', ${daysAgo(1900).toISOString()}::timestamptz),
+             (${t!.id}, 'BR', 'prediction.scored', 'novo', ${daysAgo(1700).toISOString()}::timestamptz)`);
+    // cliques da Loja: 13 meses por clique; o dia vira total em shop_click_daily (cartão do Wagner, 06/12). Dois
+    // cliques iguais no mesmo dia somam 2; um terceiro em outra loja fica em linha própria; o recente não sai
+    const entity = '00000000-0000-4000-8000-000000002091';
+    const product = '00000000-0000-4000-8000-000000002092';
+    const old = new Date(daysAgo(400).toISOString().slice(0, 10) + 'T10:00:00Z');
+    await db.execute(sql`insert into engage.shop_click (clicked_at, entity_kind, entity_id, product_id, store_id, origin, tenant_id, country)
+      values (${old.toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR'),
+             (${new Date(old.getTime() + 3600_000).toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR'),
+             (${old.toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-b', 'client', ${t!.id}, 'BR'),
+             (${daysAgo(10).toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR')`);
 
     try {
       const rawReport = await pruneRawLive(ingDb, { retentionDays: 30, now: NOW });
@@ -418,7 +432,24 @@ describe('data-retention com o papel do ingestor', () => {
         accessErrors: 1,
         participationDaily: 1,
         momentCounted: 1,
+        gameAudit: 1,
+        shopClick: 3,
       });
+      const audit = await db.execute<{ subject: string }>(
+        sql`select subject from game.audit_log where tenant_id = ${t!.id}`,
+      );
+      expect(audit.map((a) => a.subject)).toEqual(['novo']);
+      const daily = await db.execute<{ day: string; store_id: string; clicks: number }>(sql`
+        select day::text as day, store_id, clicks::int as clicks from engage.shop_click_daily
+         where entity_id = ${entity} order by store_id`);
+      expect(daily).toEqual([
+        { day: day(old), store_id: 'loja-a', clicks: 2 },
+        { day: day(old), store_id: 'loja-b', clicks: 1 },
+      ]);
+      const rawClicks = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from engage.shop_click where entity_id = ${entity}`,
+      );
+      expect(rawClicks[0]!.n).toBe(1);
       const left = await db.execute<{ refs: string[]; moments: number }>(sql`select
         (select array_agg(ref) from game.participation_daily where profile_id = ${pid}) as refs,
         (select count(*)::int from game.moment_counted where profile_id = ${pid}) as moments`);

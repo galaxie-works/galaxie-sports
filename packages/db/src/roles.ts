@@ -320,6 +320,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'multisport',
       'equestrian',
       'billing.tenant_notification',
+      // total do dia dos cliques da Loja com mais de 13 meses (#2090, data-retention)
+      'engage.shop_click_daily',
     ],
     // Cosmos AI: manutenção da carteira (cosmos-upkeep: reservas vencidas, teste vencido, recarga automática)
     modify: ['cosmos.wallet', 'cosmos.recharge_attempt'],
@@ -335,12 +337,16 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.catalog_collection_card',
     ],
     append: ['cosmos.ledger', 'cosmos.balance_alert', 'billing.tenant_state_event'],
-    // #2090: participação diária e avaliação de momento depois da janela das varreduras (sem dado do torcedor além do id)
+    // #2090 (data-retention): participação diária e avaliação de momento depois da janela das varreduras (sem dado do
+    // torcedor além do id), auditoria da Gamificação com mais de 5 anos e cliques da Loja com mais de 13 meses (o total
+    // do dia fica em shop_click_daily)
     prune: [
       'api.webhook_delivery',
       'api.access_error_daily',
       'game.participation_daily',
       'game.moment_counted',
+      'game.audit_log',
+      'engage.shop_click',
     ],
   },
   // agentes de IA (mesma imagem do ingestor, perfil agents)

@@ -15,14 +15,17 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
+  date,
   index,
   jsonb,
   integer,
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -260,5 +263,49 @@ export const shopClick = engage.table(
     check('shop_click_country', sql`${t.country} is null or ${t.country} ~ '^[A-Z]{2}$'`),
     check('shop_click_locale', sql`${t.locale} is null or length(${t.locale}) between 2 and 10`),
     check('shop_click_widget_len', sql`${t.widgetId} is null or length(${t.widgetId}) between 1 and 80`),
+  ],
+);
+
+/**
+ * Total do dia dos cliques com mais de 13 meses (#2090, decisão do Wagner): o job `data-retention` soma o dia em UTC
+ * com as mesmas dimensões de `shop_click` e apaga as linhas. O relatório do cliente lê as duas tabelas juntas.
+ */
+export const shopClickDaily = engage.table(
+  'shop_click_daily',
+  {
+    id: pkUuidV7(),
+    /** Dia do clique em UTC. */
+    day: date('day', { mode: 'string' }).notNull(),
+    eventId: uuid('event_id'),
+    entityKind: text('entity_kind').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    productId: uuid('product_id').notNull(),
+    storeId: text('store_id').notNull(),
+    origin: text('origin').notNull(),
+    tenantId: uuid('tenant_id'),
+    widgetId: text('widget_id'),
+    country: text('country'),
+    locale: text('locale'),
+    clicks: bigint('clicks', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    // uma linha por dia e combinação; nulo conta como valor (cliente sem widget, clique sem jogo)
+    unique('shop_click_daily_uq')
+      .on(
+        t.day,
+        t.eventId,
+        t.entityKind,
+        t.entityId,
+        t.productId,
+        t.storeId,
+        t.origin,
+        t.tenantId,
+        t.widgetId,
+        t.country,
+        t.locale,
+      )
+      .nullsNotDistinct(),
+    index('shop_click_daily_tenant_idx').on(t.tenantId, t.day),
+    check('shop_click_daily_clicks', sql`${t.clicks} > 0`),
   ],
 );

@@ -13,6 +13,8 @@
  * | api.access_error_daily  | 30 dias (por `day`; o diagnóstico de chaves olha a última semana)          |
  * | game.participation_daily | 90 dias (por `day`; teto do dia e "já contou?" olham no máximo 48 h)      |
  * | game.moment_counted     | 90 dias (por `counted_at`; a varredura de momento olha 48 h para trás)     |
+ * | game.audit_log          | 5 anos (por `created_at`; prova de como a regra pontuou e de quem ganhou)  |
+ * | engage.shop_click       | 13 meses por clique; antes de apagar, o dia vira linha em shop_click_daily |
  *
  * O `ops.change_feed` tem job próprio (`change-feed-prune`, change-feed-retention.ts) e o `raw.api_response` está
  * em raw-retention.ts. Ficam para sempre, de propósito: `core.event_state_log` (a API pública mostra o histórico
@@ -57,6 +59,12 @@ export const OPS_RETENTION = {
     table: 'game.moment_counted',
     days: 90,
     rule: 'jogo já avaliado para Conquista de momento',
+  },
+  gameAudit: { table: 'game.audit_log', days: 1826, rule: 'auditoria da Gamificação (5 anos)' },
+  shopClick: {
+    table: 'engage.shop_click',
+    days: 396,
+    rule: 'cliques da Loja (13 meses); o dia fica em engage.shop_click_daily',
   },
 } as const satisfies Record<string, RetentionPolicy>;
 
@@ -172,6 +180,15 @@ const TARGETS: Target[] = [
       select m.ctid from game.moment_counted m
        where m.counted_at < ${iso(cutoff)}`,
   },
+  {
+    key: 'gameAudit',
+    table: 'game.audit_log',
+    // PK (cliente, id): sai pelo ctid; índice audit_log_retention_idx (#2090)
+    pk: 'ctid',
+    victims: (cutoff) => sql`
+      select a.ctid from game.audit_log a
+       where a.created_at < ${iso(cutoff)}`,
+  },
 ];
 
 const cutoffOf = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -212,6 +229,42 @@ async function pruneLlmUsage(
     });
   }
   return { deleted, days: days.length };
+}
+
+/**
+ * Cliques da Loja (#2090): os dias em UTC anteriores ao corte viram linha em engage.shop_click_daily e as linhas saem,
+ * um dia por transação. Somar e apagar na mesma transação: repetir depois de uma queda não conta duas vezes.
+ */
+async function pruneShopClicks(db: Database, cutoff: Date, dryRun: boolean): Promise<number> {
+  const day = cutoff.toISOString().slice(0, 10);
+  const old = sql`clicked_at < (${day}::date)::timestamp at time zone 'UTC'`;
+  if (dryRun) {
+    const [row] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from engage.shop_click where ${old}`,
+    );
+    return Number(row?.n ?? 0);
+  }
+  const days = await db.execute<{ day: string }>(sql`
+    select distinct (clicked_at at time zone 'UTC')::date::text as day from engage.shop_click where ${old} order by 1`);
+  let deleted = 0;
+  for (const { day: d } of days) {
+    deleted += await db.transaction(async (tx) => {
+      const inDay = sql`clicked_at >= (${d}::date)::timestamp at time zone 'UTC'
+        and clicked_at < (${d}::date + 1)::timestamp at time zone 'UTC'`;
+      await tx.execute(sql`
+        insert into engage.shop_click_daily (day, event_id, entity_kind, entity_id, product_id, store_id, origin,
+                                             tenant_id, widget_id, country, locale, clicks)
+        select ${d}::date, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
+               country, locale, count(*)
+          from engage.shop_click where ${inDay}
+         group by event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id, country, locale
+        on conflict on constraint shop_click_daily_uq
+        do update set clicks = engage.shop_click_daily.clicks + excluded.clicks`);
+      const rows = await tx.execute(sql`delete from engage.shop_click where ${inDay} returning 1`);
+      return rows.length;
+    });
+  }
+  return deleted;
 }
 
 async function pruneNormalizeFailures(db: Database, cutoff: Date, batch: number, dryRun: boolean) {
@@ -278,6 +331,9 @@ export async function pruneOpsTables(
     }
     report.rows.push(row(t.key, cutoff, deleted));
   }
+
+  const shopCutoff = cutoffOf(now, daysOf('shopClick'));
+  report.rows.push(row('shopClick', shopCutoff, await pruneShopClicks(db, shopCutoff, dryRun)));
 
   const nfCutoff = cutoffOf(now, daysOf('normalizeFailure'));
   report.rows.push(

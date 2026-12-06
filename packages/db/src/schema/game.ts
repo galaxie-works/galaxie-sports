@@ -911,6 +911,8 @@ export const gameAuditLog = game.table(
     primaryKey({ name: 'audit_log_pkey', columns: [t.tenantId, t.id] }),
     index('audit_log_program_idx').on(t.tenantId, t.programCountry, t.createdAt),
     index('audit_log_profile_idx').on(t.tenantId, t.profileId, t.createdAt),
+    // retenção de 5 anos (#2090, data-retention)
+    index('audit_log_retention_idx').on(t.createdAt),
     check('audit_log_kind', inList('kind', GAME_AUDIT_KINDS)),
     check('audit_log_subject_len', sql`length(${t.subject}) between 1 and 200`),
   ],
