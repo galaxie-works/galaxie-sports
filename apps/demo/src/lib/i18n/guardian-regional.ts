@@ -1,0 +1,20 @@
+/**
+ * Espanhol do país do pedido na página do responsável (#2096). O site fala es-AR ("hinchas"); o e-mail já troca os
+ * termos pelo país (`apps/api/src/guardian/texts.ts`), e a página acompanha onde o termo muda: no México e na
+ * Espanha, "aficionados". As declarações legais ficam como estão (mudam com a versão do texto, com o advogado).
+ */
+const FANS_BY_COUNTRY: Record<string, string> = { MX: 'aficionados', ES: 'aficionados' };
+
+function swap<T>(value: T, from: RegExp, to: string): T {
+  if (typeof value === 'string') return value.replace(from, to) as T;
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swap(v, from, to)])) as T;
+  return value;
+}
+
+/** Os textos da página com o termo do país do pedido; fora do espanhol ou sem troca, os mesmos textos. */
+export function guardianSpanishFor<T>(t: T, locale: string, country: string | undefined): T {
+  if (!locale.startsWith('es') || !country) return t;
+  const fans = FANS_BY_COUNTRY[country.toUpperCase()];
+  return fans ? swap(t, /\bhinchas\b/g, fans) : t;
+}
