@@ -292,6 +292,10 @@ describe('schema game', () => {
     const p = await profile(tenantA);
     await predict(tenantA, 'BR', p, randomUUID(), 1);
     await pg`insert into game.period_points (tenant_id, program_country, period, profile_id, points) values (${tenantA}, 'BR', '2026-11', ${p}, 40)`;
+    // os dois países do programa saem (#2087: o DELETE filtra pelos países para o índice servir); outro Perfil fica
+    const other = await profile(tenantA);
+    await pg`insert into game.period_points (tenant_id, program_country, period, profile_id, points) values
+      (${tenantA}, 'AR', '2026', ${p}, 7), (${tenantA}, 'AR', '2026', ${other}, 9)`;
     await appendGameAudit(db, {
       tenantId: tenantA,
       programCountry: 'BR',
@@ -309,8 +313,9 @@ describe('schema game', () => {
       (select count(*) from game.prediction where profile_id = ${p})::int as preds,
       (select count(*) from game.period_points where profile_id = ${p})::int as pts,
       (select count(*) from game.collection_completed where profile_id = ${p})::int as cols,
-      (select count(*) from game.audit_log where profile_id = ${p})::int as audit`;
-    expect(left).toEqual({ preds: 0, pts: 0, cols: 0, audit: 1 });
+      (select count(*) from game.audit_log where profile_id = ${p})::int as audit,
+      (select count(*) from game.period_points where profile_id = ${other})::int as others`;
+    expect(left).toEqual({ preds: 0, pts: 0, cols: 0, audit: 1, others: 1 });
   });
 });
 

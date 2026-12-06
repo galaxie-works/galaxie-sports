@@ -276,6 +276,8 @@ export const gamePeriodPoints = game.table(
       sql`${t.fullHits} desc`,
       t.reachedAt,
     ),
+    // apagar o torcedor (#2087): a PK tem o período antes do Perfil, e sem este índice o DELETE varre o cliente
+    index('period_points_profile_idx').on(t.tenantId, t.profileId),
     check('period_points_period', sql`${t.period} ~ '^[0-9]{4}(-(0[1-9]|1[0-2]))?$'`),
     check('period_points_nonneg', sql`${t.points} >= 0 and ${t.fullHits} >= 0`),
   ],
