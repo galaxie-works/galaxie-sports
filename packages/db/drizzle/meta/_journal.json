@@ -1373,6 +1373,13 @@
       "when": 1796502875972,
       "tag": "0281_ficha_br_valor_premio",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796502909063,
+      "tag": "0282_game_campanha_liga",
+      "breakpoints": true
     }
   ]
 }

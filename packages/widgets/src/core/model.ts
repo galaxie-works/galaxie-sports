@@ -8781,6 +8781,8 @@ export interface GsCampaign {
   description: GsGameI18n;
   currency: string;
   sponsor_id: string | null;
+  /** Liga da Campanha de Ranking (#1962): o Ranking conta só os Palpites dos jogos dela. Nula = programa inteiro. */
+  competition_id?: string | null;
   prizes: GsCampaignPrize[];
 }
 

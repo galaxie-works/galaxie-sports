@@ -877,6 +877,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           description: c.description,
           currency: c.currency,
           sponsor_id: c.sponsorId,
+          competition_id: c.competitionId,
           prizes: c.prizes.map((p) => ({
             id: p.id,
             kind: p.kind,

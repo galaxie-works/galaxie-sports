@@ -37,7 +37,7 @@ export default defineMessages(
         'Comece pelo tipo e pelo período. Os Prêmios, o passo jurídico e o regulamento vêm depois.',
       template: 'Modelo',
       templateHint:
-        'Preenche tipo, mês e nome. O Ranking conta todos os Palpites do programa no país, não só os da liga.',
+        'Preenche tipo, mês, nome e a liga. Com liga, o Ranking conta só os Palpites dos jogos dela.',
       noTemplate: 'Começar do zero',
       leagueTemplate: 'Desafio do mês: {league}',
       yearTemplate: 'Ranking do ano',
@@ -50,12 +50,17 @@ export default defineMessages(
       nameHint: 'Preencha pelo menos um idioma.',
       sponsor: 'Patrocinador',
       noSponsor: 'Sem patrocinador',
+      league: 'Liga do Ranking',
+      noLeague: 'Todas (Ranking do programa)',
+      leagueHint:
+        'Com liga, só os Palpites dos jogos dela no período contam. Pontos de Conquista e de jogo assistido ficam de fora.',
       submit: 'Criar rascunho',
       created: 'Rascunho criado.',
     },
     detail: {
       period: 'Período',
       sponsor: 'Patrocinador',
+      league: 'Liga',
       close: 'Fechar',
       cancel: 'Cancelar Campanha',
       cancelAsk:
@@ -188,6 +193,7 @@ export default defineMessages(
       rank_overlap: 'Duas faixas de posição se sobrepõem.',
       invalid_code: 'Envie de 1 a 10.000 códigos, cada um com até 200 caracteres.',
       invalid_sponsor: 'Patrocinador não encontrado.',
+      invalid_competition: 'Liga não encontrada ou sem Palpite. Só a Campanha de Ranking tem liga.',
       codes_not_allowed: 'Só Prêmio de cupom ou ingresso leva código.',
       campaign_closed: 'A Campanha já fechou ou foi cancelada: não recebe mais códigos.',
       period_ended: 'O período desta Campanha já terminou. Escolha um período que ainda não acabou.',
@@ -228,7 +234,7 @@ export default defineMessages(
         description: 'Start with the type and period. Prizes, the legal step and the rules come next.',
         template: 'Template',
         templateHint:
-          "Fills in type, month and name. The Ranking counts every Prediction in the country's program, not only the league's.",
+          "Fills in type, month, name and league. With a league, the Ranking counts only Predictions on that league's games.",
         noTemplate: 'Start from scratch',
         leagueTemplate: 'Monthly challenge: {league}',
         yearTemplate: 'Ranking of the year',
@@ -241,12 +247,17 @@ export default defineMessages(
         nameHint: 'Fill in at least one language.',
         sponsor: 'Sponsor',
         noSponsor: 'No sponsor',
+        league: 'Ranking league',
+        noLeague: 'All (program Ranking)',
+        leagueHint:
+          "With a league, only Predictions on that league's games in the period count. Achievement and watched-match Points are left out.",
         submit: 'Create draft',
         created: 'Draft created.',
       },
       detail: {
         period: 'Period',
         sponsor: 'Sponsor',
+        league: 'League',
         close: 'Close',
         cancel: 'Cancel Campaign',
         cancelAsk:
@@ -375,6 +386,7 @@ export default defineMessages(
         rank_overlap: 'Two position ranges overlap.',
         invalid_code: 'Send 1 to 10,000 codes, each up to 200 characters.',
         invalid_sponsor: 'Sponsor not found.',
+        invalid_competition: 'League not found or without Predictions. Only a Ranking Campaign has a league.',
         codes_not_allowed: 'Only coupon or ticket prizes take codes.',
         campaign_closed: 'The Campaign is closed or cancelled: it takes no more codes.',
         period_ended: 'This Campaign period has already ended. Choose a period that is not over yet.',
@@ -415,7 +427,7 @@ export default defineMessages(
           'Empieza por el tipo y el período. Los Premios, el paso jurídico y el reglamento vienen después.',
         template: 'Plantilla',
         templateHint:
-          'Completa tipo, mes y nombre. El Ranking cuenta todos los Pronósticos del programa en el país, no solo los de la liga.',
+          'Completa tipo, mes, nombre y la liga. Con liga, el Ranking cuenta solo los Pronósticos de sus partidos.',
         noTemplate: 'Empezar de cero',
         leagueTemplate: 'Desafío del mes: {league}',
         yearTemplate: 'Ranking del año',
@@ -428,12 +440,17 @@ export default defineMessages(
         nameHint: 'Completa al menos un idioma.',
         sponsor: 'Patrocinador',
         noSponsor: 'Sin patrocinador',
+        league: 'Liga del Ranking',
+        noLeague: 'Todas (Ranking del programa)',
+        leagueHint:
+          'Con liga, solo cuentan los Pronósticos de sus partidos en el período. Los Puntos de Logros y de partido visto quedan fuera.',
         submit: 'Crear borrador',
         created: 'Borrador creado.',
       },
       detail: {
         period: 'Período',
         sponsor: 'Patrocinador',
+        league: 'Liga',
         close: 'Cerrar',
         cancel: 'Cancelar Campaña',
         cancelAsk:
@@ -568,6 +585,8 @@ export default defineMessages(
         rank_overlap: 'Dos rangos de posición se superponen.',
         invalid_code: 'Envía de 1 a 10.000 códigos, cada uno de hasta 200 caracteres.',
         invalid_sponsor: 'No se encontró el patrocinador.',
+        invalid_competition:
+          'No se encontró la liga o no tiene Pronósticos. Solo la Campaña de Ranking tiene liga.',
         codes_not_allowed: 'Solo los premios de cupón o entrada llevan código.',
         campaign_closed: 'La Campaña ya cerró o fue cancelada: no recibe más códigos.',
         period_ended:
