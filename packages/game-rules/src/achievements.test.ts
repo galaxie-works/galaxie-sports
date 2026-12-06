@@ -95,6 +95,35 @@ describe('motor de Conquistas', () => {
     expect(ruleMatches({ input: 'participation', action: 'watched' }, watched)).toBe(true);
   });
 
+  it('trivia conta só resposta certa (#2078)', () => {
+    const rule = INITIAL_CATALOG.find((e) => e.id === 'knowledge.trivia')!.rule as never;
+    const answer = (correct?: boolean) =>
+      ({
+        type: 'participation',
+        action: 'trivia',
+        sport: null,
+        ...(correct === undefined ? {} : { correct }),
+      }) as const;
+    expect(ruleMatches(rule, answer(true))).toBe(true);
+    expect(ruleMatches(rule, answer(false))).toBe(false);
+    // sem dizer se acertou, não conta (na dúvida, nada)
+    expect(ruleMatches(rule, answer())).toBe(false);
+    // a entrada aceita o campo e recusa valor que não seja booleano
+    expect(parseAchievementInput({ type: 'participation', action: 'trivia', correct: true })).toMatchObject({
+      correct: true,
+    });
+    expect(
+      parseAchievementInput({ type: 'participation', action: 'trivia', correct: 'sim' }),
+    ).not.toHaveProperty('correct');
+    // as outras participações não dependem do campo
+    expect(
+      ruleMatches(
+        { input: 'participation', action: 'poll' },
+        { type: 'participation', action: 'poll', sport: null },
+      ),
+    ).toBe(true);
+  });
+
   it('Catálogo: ids únicos, Degraus válidos, Carta por Degrau, textos nos três idiomas', () => {
     const ids = INITIAL_CATALOG.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

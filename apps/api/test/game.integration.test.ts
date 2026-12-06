@@ -164,6 +164,25 @@ describe('Palpite e Ranking (#942)', () => {
     expect((await open(f.token, await game())).statusCode).toBe(403);
   });
 
+  it('basquete não empata: sem a opção de empate e empate recusado (#2079)', async () => {
+    await db.execute(
+      sql`insert into core.sport (slug, name) values ('nba', '{"pt-BR":"NBA"}') on conflict do nothing`,
+    );
+    const t = await tenantKey('game-nodraw', ['core_data', 'gamification']);
+    const f = await fan(t.key);
+    const nba = await game({ sport: 'nba' });
+    expect((await open(f.token, nba)).json().data.winner_picks).toEqual(['home', 'away']);
+    const draw = await put(f.token, nba, [{ kind: 'winner', pick: 'draw' }]);
+    expect(draw.statusCode).toBe(400);
+    expect(JSON.stringify(draw.json())).toContain('never end in a draw');
+    expect((await put(f.token, nba, [{ kind: 'exact_score', home: 100, away: 100 }])).statusCode).toBe(400);
+    expect((await put(f.token, nba, [{ kind: 'winner', pick: 'home' }])).statusCode).toBe(200);
+    // o futebol segue com empate
+    const ft = await game();
+    expect((await open(f.token, ft)).json().data.winner_picks).toEqual(['home', 'draw', 'away']);
+    expect((await put(f.token, ft, [{ kind: 'winner', pick: 'draw' }])).statusCode).toBe(200);
+  });
+
   it('palpita, recusa abaixo do Piso, pontua no ao vivo e fecha no Ranking', async () => {
     const t = await tenantKey('game-a', ['core_data', 'gamification']);
     const [a, b, c] = [await fan(t.key), await fan(t.key, '13_17'), await fan(t.key)];
