@@ -1,6 +1,6 @@
 /** Retenção do raw e das tabelas de operação (job `data-retention`) e compactação do histórico do raw. */
 import { randomBytes } from 'node:crypto';
-import { asc } from 'drizzle-orm';
+import { asc, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -393,13 +393,36 @@ describe('data-retention com o papel do ingestor', () => {
     ]);
     await raw('papel-live', daysAgo(40), { retention: 'live', body: 'p1' });
     await raw('papel-live', daysAgo(35), { retention: 'live', body: 'p2' });
+    // Gamificação (#2090): participação e momento além dos 90 dias saem, o recente fica. Sem Perfil nem programa de
+    // verdade: as chaves estrangeiras ficam de fora só para montar o cenário
+    const pid = '00000000-0000-4000-8000-000000002090';
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.execute(sql`insert into game.participation_daily (tenant_id, program_country, profile_id, day, action, ref)
+        values (${t!.id}, 'BR', ${pid}, ${day(daysAgo(100))}, 'poll', 'velho'),
+               (${t!.id}, 'BR', ${pid}, ${day(daysAgo(3))}, 'poll', 'novo')`);
+      await tx.execute(sql`insert into game.moment_counted (tenant_id, program_country, profile_id, event_id, rule_version, counted_at)
+        values (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(100).toISOString()}::timestamptz),
+               (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(3).toISOString()}::timestamptz)`);
+    });
 
     try {
       const rawReport = await pruneRawLive(ingDb, { retentionDays: 30, now: NOW });
       expect(rawReport.deleted).toBeGreaterThan(0);
       const ops = await pruneOpsTables(ingDb, { now: NOW, pauseMs: 0 });
       const byKey = Object.fromEntries(ops.rows.map((r) => [r.key, r.deleted]));
-      expect(byKey).toMatchObject({ llmUsage: 1, webhookDelivered: 1, webhookDead: 1, accessErrors: 1 });
+      expect(byKey).toMatchObject({
+        llmUsage: 1,
+        webhookDelivered: 1,
+        webhookDead: 1,
+        accessErrors: 1,
+        participationDaily: 1,
+        momentCounted: 1,
+      });
+      const left = await db.execute<{ refs: string[]; moments: number }>(sql`select
+        (select array_agg(ref) from game.participation_daily where profile_id = ${pid}) as refs,
+        (select count(*)::int from game.moment_counted where profile_id = ${pid}) as moments`);
+      expect(left[0]).toEqual({ refs: ['novo'], moments: 1 });
       expect((await db.select().from(webhookDelivery)).map((d) => d.status)).toEqual(['pending']);
       expect((await db.select().from(accessErrorDaily)).map((a) => a.day)).toEqual([day(daysAgo(2))]);
     } finally {

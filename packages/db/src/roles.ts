@@ -335,7 +335,13 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'game.catalog_collection_card',
     ],
     append: ['cosmos.ledger', 'cosmos.balance_alert', 'billing.tenant_state_event'],
-    prune: ['api.webhook_delivery', 'api.access_error_daily'],
+    // #2090: participação diária e avaliação de momento depois da janela das varreduras (sem dado do torcedor além do id)
+    prune: [
+      'api.webhook_delivery',
+      'api.access_error_daily',
+      'game.participation_daily',
+      'game.moment_counted',
+    ],
   },
   // agentes de IA (mesma imagem do ingestor, perfil agents)
   agents: {

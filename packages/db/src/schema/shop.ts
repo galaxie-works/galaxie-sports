@@ -252,6 +252,8 @@ export const shopClick = engage.table(
     index('shop_click_entity_idx').on(t.entityKind, t.entityId, t.clickedAt),
     index('shop_click_store_idx').on(t.storeId, t.clickedAt),
     index('shop_click_tenant_idx').on(t.tenantId, t.clickedAt),
+    // retenção (#2090, data-retention): os cliques velhos saem em lotes sem varrer a tabela
+    index('shop_click_retention_idx').on(t.clickedAt),
     check('shop_click_origin', inList('origin', SHOP_CLICK_ORIGINS)),
     check('shop_click_entity_kind', inList('entity_kind', SHOP_ENTITY_KINDS)),
     check('shop_click_client_tenant', sql`(${t.origin} = 'client') = (${t.tenantId} is not null)`),

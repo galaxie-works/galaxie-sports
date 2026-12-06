@@ -837,6 +837,8 @@ export const gameParticipationDaily = game.table(
     index('participation_daily_day_idx').on(t.tenantId, t.programCountry, t.profileId, t.day),
     // "já contou?" sem o país do programa (as varreduras de enquete das Comunidades, #947, e do jogo assistido)
     index('participation_daily_ref_idx').on(t.tenantId, t.profileId, t.action, t.ref),
+    // retenção (#2090, data-retention): os dias velhos saem em lotes sem varrer a tabela
+    index('participation_daily_retention_idx').on(t.day),
     check('participation_daily_action', inList('action', GAME_PARTICIPATION_ACTIONS)),
     check('participation_daily_points', sql`${t.points} >= 0`),
     check('participation_daily_ref_len', sql`length(${t.ref}) between 1 and 200`),
@@ -880,6 +882,8 @@ export const gameMomentCounted = game.table(
     }).onDelete('cascade'),
     // "já avaliou?" sem o país do programa, como no jogo assistido
     index('moment_counted_event_idx').on(t.tenantId, t.profileId, t.eventId),
+    // retenção (#2090, data-retention)
+    index('moment_counted_retention_idx').on(t.countedAt),
   ],
 );
 
