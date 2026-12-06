@@ -49,6 +49,12 @@ describe('máscara de dado pessoal na tela (#2064)', () => {
     expect(maskPersonalData(screen)).toBe(screen);
   });
 
+  it('telefone seguido de outro número da tela: só o telefone sai (Codex, #2245)', () => {
+    expect(maskPersonalData('Telefone +5491123456789\n2026')).toBe(`Telefone ${MASK_PHONE}\n2026`);
+    expect(maskPersonalData('Telefone +5491123456789 12 pedidos')).toBe(`Telefone ${MASK_PHONE} 12 pedidos`);
+    expect(maskPersonalData('+55 11 98765-4321 12 pedidos')).toBe(`${MASK_PHONE} 12 pedidos`);
+  });
+
   it('é idempotente', () => {
     const once = maskPersonalData('a@b.co e +55 11 98765-4321');
     expect(maskPersonalData(once)).toBe(once);
