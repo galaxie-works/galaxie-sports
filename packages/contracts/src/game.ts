@@ -735,6 +735,10 @@ export const Campaigns = z
           description: GameI18nView,
           currency: z.string().length(3),
           sponsor_id: z.uuid().nullable(),
+          competition_id: z.uuid().nullable().meta({
+            description:
+              "League of a Ranking Campaign: its Ranking counts only Predictions on that league's games in the period. Null = the whole program Ranking.",
+          }),
           prizes: z.array(CampaignPrizeView),
         }),
       ),

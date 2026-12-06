@@ -142,6 +142,9 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'community',
       ...GAME_API_WRITE,
       'billing.subscription_item',
+      // Explorar (#1889/#1940): sem resumo gravado, a API calcula na hora e grava em segundo plano (saveExploreSnapshot
+      // troca o resumo inteiro: SELECT, DELETE e INSERT); sem o GRANT, cada Home fria recalculava e avisava no log
+      'core.explore_summary',
     ],
     // Cosmos AI: só o webhook do Stripe (applyStripeEvent: crédito da compra e da recarga automática, #993/#994)
     // Assinatura no Stripe (F4 #1638, applyBillingStripeEvent): o espelho da assinatura e dos itens e o registro dos

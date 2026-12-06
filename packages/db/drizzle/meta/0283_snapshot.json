@@ -1,6 +1,6 @@
 {
-  "id": "0c0cc4d0-837d-4078-a7d7-07702662856c",
-  "prevId": "445d96a3-f232-4de4-978f-42be754b4013",
+  "id": "d55ec17a-773c-42f3-803e-2cb06a481647",
+  "prevId": "252807ae-2e9b-41c6-9cd1-f57249cef154",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30520,6 +30520,12 @@
         "period": {
           "name": "period",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competition_id": {
+          "name": "competition_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
