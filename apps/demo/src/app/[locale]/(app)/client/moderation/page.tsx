@@ -116,7 +116,12 @@ async function Moderation({
         return (
           <ModerationArea
             tab={tab}
-            queue={<ReviewQueue items={rows} module={module} />}
+            queue={
+              // apelidos e mensagens denunciadas não vão ao assistente da Cosmos (#2064)
+              <div data-cosmos-ignore className="contents">
+                <ReviewQueue items={rows} module={module} />
+              </div>
+            }
             history={
               decisions ? (
                 <DecisionHistory

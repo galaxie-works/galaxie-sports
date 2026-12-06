@@ -121,6 +121,24 @@ describe('custo real com cache', () => {
     expect(p.fixed).not.toContain('Rota: /x');
     expect(p.screen).toContain('<tela>');
   });
+
+  it('e-mail e telefone da tela não vão ao provedor (#2064)', () => {
+    const p = buildPrompt({
+      question: 'quem denunciou?',
+      context: {
+        route: '/client/moderation',
+        title: 'Fila de ana@clube.com',
+        visible: 'Denúncia de bia@x.io, tel +55 11 98765-4321. Placar 2-1',
+      },
+      docs: [],
+      history: [],
+      locale: 'pt-BR',
+    });
+    expect(p.screen).not.toMatch(/@|98765/);
+    expect(p.screen).toContain('[e-mail]');
+    expect(p.screen).toContain('[telefone]');
+    expect(p.screen).toContain('Placar 2-1');
+  });
 });
 
 describe('resposta em fluxo', () => {
