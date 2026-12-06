@@ -12,8 +12,12 @@ import type { ResolveRights } from '../auth/entitlements.js';
 
 /** Quanto tempo o cliente do torcedor fica na memória (ms): ligar ou desligar um módulo vale em até 30 s. */
 export const FAN_TENANT_MEMO_MS = 30_000;
+/** Com os direitos indisponíveis (valem as colunas), a memória dura bem menos: o acordo volta a valer logo. */
+export const FAN_TENANT_FALLBACK_MEMO_MS = 5_000;
 
 interface Snapshot {
+  /** Montado com as colunas porque os direitos falharam: guardado por pouco tempo. */
+  fallback: boolean;
   state: string;
   trialEndsAt: Date | null;
   modules: readonly ApiModule[];
@@ -41,7 +45,10 @@ export class FanTenantAccess {
 
   /** A recusa que o estado do tenant impõe (a mesma da chave), ou null com acesso. Tenant inexistente: recusado. */
   async stateProblem(tenantId: string): Promise<ProblemError | null> {
-    const snap = await this.snapshot(tenantId);
+    return this.problemOf(await this.snapshot(tenantId));
+  }
+
+  private problemOf(snap: Snapshot | null): ProblemError | null {
     if (!snap) return tenantStateProblem({ state: 'cancelled', trialEndsAt: null }, this.now());
     return tenantStateProblem(
       {
@@ -56,7 +63,7 @@ export class FanTenantAccess {
   async hasModule(tenantId: string, module: ApiModule): Promise<boolean> {
     const snap = await this.snapshot(tenantId);
     if (!snap) return false;
-    if ((await this.stateProblem(tenantId)) !== null) return false;
+    if (this.problemOf(snap) !== null) return false;
     return snap.modules.includes(module);
   }
 
@@ -71,9 +78,19 @@ export class FanTenantAccess {
     if (hit && t - hit.at < this.memoMs) return hit.value;
     if (this.memo.size >= 10_000) this.memo.clear();
     const value = this.load(tenantId);
+    const entry = { at: t, value };
+    const mine = () => this.memo.get(tenantId) === entry;
     // falha do banco não fica guardada: a próxima requisição tenta de novo
-    value.catch(() => this.memo.delete(tenantId));
-    this.memo.set(tenantId, { at: t, value });
+    value.then(
+      (snap) => {
+        // com os direitos fora, as colunas valem só pelo prazo curto
+        if (snap?.fallback && mine()) entry.at = Date.now() - this.memoMs + FAN_TENANT_FALLBACK_MEMO_MS;
+      },
+      () => {
+        if (mine()) this.memo.delete(tenantId);
+      },
+    );
+    this.memo.set(tenantId, entry);
     return value;
   }
 
@@ -90,16 +107,19 @@ export class FanTenantAccess {
       .limit(1);
     if (!row) return null;
     let modules: readonly ApiModule[] = row.modules as ApiModule[];
+    let fallback = false;
     if (this.options.rights) {
       try {
         const ent = await this.options.rights(tenantId);
         if (ent) modules = ent.modules;
       } catch {
         // direitos indisponíveis: segue com as colunas do tenant (fail-open, como a chave)
+        fallback = true;
       }
     }
     // o torcedor chega pela chave publicável do site (ou sem chave): os módulos fechados não passam
     return {
+      fallback,
       state: row.state,
       trialEndsAt: row.trialEndsAt,
       modules: withoutClosedModules(modules, row.slug, 'publishable'),

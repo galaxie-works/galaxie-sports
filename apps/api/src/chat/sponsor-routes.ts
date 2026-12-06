@@ -132,7 +132,6 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
       return value;
     };
   };
-  const liveChat = cache(30_000, (tenantId) => tenantHasLiveChat(db(), tenantId));
   const eventExists = cache(30_000, async (fixtureId) => (await readChatEvent(db(), fixtureId)) !== null);
   const candidates = cache(15_000, (k) => {
     const [tenantId, fixtureId] = k.split(':') as [string, string];
@@ -184,7 +183,8 @@ export async function chatSponsorRoutes(app: FastifyInstance, deps: ChatSponsorR
     viewer: Viewer | null,
     viewerKey: string,
   ): Promise<ChatSponsor> {
-    if (!(await liveChat(tenantId))) throw problems.moduleNotInPlan('live_chat');
+    // já guardado por 30 s e esquecido quando o tenant muda (#2005)
+    if (!(await tenantHasLiveChat(db(), tenantId))) throw problems.moduleNotInPlan('live_chat');
     if (!(await eventExists(fixtureId))) throw problems.notFound('Game');
     const list = await candidates(`${tenantId}:${fixtureId}`);
     if (!list.length || !viewer) return { data: null };

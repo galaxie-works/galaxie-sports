@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ApiModule, Database } from '@galaxie/db';
 import { FanTenantAccess } from './fan-tenant.js';
 
@@ -94,5 +94,25 @@ describe('FanTenantAccess (#2005, #2014)', () => {
     a2.forget('t');
     await a2.hasModule('t', 'live_chat');
     expect(cached.calls.n).toBe(2);
+  });
+
+  it('com os direitos fora, as colunas ficam guardadas só pelo prazo curto', async () => {
+    const { db, calls } = fakeDb(base);
+    let t = 1_000_000;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => t);
+    try {
+      const access = new FanTenantAccess(db, {
+        rights: async () => {
+          throw new Error('valkey fora');
+        },
+      });
+      await access.hasModule('t', 'live_chat');
+      await Promise.resolve();
+      t += 6_000; // passou do prazo curto (5 s), ainda dentro dos 30 s
+      await access.hasModule('t', 'live_chat');
+      expect(calls.n).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

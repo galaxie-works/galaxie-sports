@@ -70,7 +70,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
-import { configureFanTenantAccess } from './engage/fan-tenant.js';
+import { configureFanTenantAccess, fanTenantAccess } from './engage/fan-tenant.js';
 import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
@@ -415,8 +415,15 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   const invalidateTenant =
     resolveEntitlements || fanTenant
       ? async (id: string) => {
-          fanTenant?.forget(id);
+          // antes e depois de apagar os direitos no Valkey: quem ler no meio não fica com o direito velho por 30 s.
+          // O acesso registrado para este banco pode ser o de outro servidor no mesmo processo (testes): esquece os dois.
+          const forget = () => {
+            fanTenant?.forget(id);
+            if (options.db) fanTenantAccess(options.db).forget(id);
+          };
+          forget();
           await resolveEntitlements?.invalidate(id);
+          forget();
         }
       : undefined;
   // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
