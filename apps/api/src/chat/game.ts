@@ -93,7 +93,8 @@ export async function gameMessages(db: Database, eventId: string, limit = 100): 
     .select(cols)
     .from(chatGameMessage)
     .where(eq(chatGameMessage.eventId, eventId))
-    .orderBy(desc(chatGameMessage.id))
+    // created_at primeiro: as linhas de um mesmo lote têm o mesmo milissegundo, e o v7 é aleatório dentro dele (#2018)
+    .orderBy(desc(chatGameMessage.createdAt), desc(chatGameMessage.id))
     .limit(limit);
   return rows.reverse().map(gameView);
 }
@@ -297,7 +298,16 @@ export class ChatGameFeed {
     // um insert com todas as linhas (#2018); volta só o que mudou (ou outra instância já gravou igual)
     const rows = await this.db
       .insert(chatGameMessage)
-      .values(pending.map((w) => ({ eventId, sourceKey: w.key, kind: w.kind, data: w.data })))
+      // um microssegundo por linha na ordem das mensagens: o histórico e o widget ordenam por created_at
+      .values(
+        pending.map((w, i) => ({
+          eventId,
+          sourceKey: w.key,
+          kind: w.kind,
+          data: w.data,
+          createdAt: sql`now() + make_interval(secs => ${i} / 1000000.0)` as never,
+        })),
+      )
       .onConflictDoUpdate({
         target: [chatGameMessage.eventId, chatGameMessage.sourceKey],
         set: { data: sql`excluded.data`, updatedAt: sql`now()` },
