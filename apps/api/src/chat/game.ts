@@ -290,7 +290,9 @@ export class ChatGameFeed {
       writes.push({ key: ft.sourceKey, kind: 'full_time', data: { ...ft.data, score: eventScore } });
 
     const stored = new Set(existing.map((r) => r.sourceKey));
-    const pending = writes.filter((w) => create || stored.has(w.key));
+    // a mesma chave duas vezes (VAR em dobro, sinal de estado repetido) derrubaria o insert de várias linhas: vale a última, como no upsert por linha
+    const last = new Map(writes.map((w, i) => [w.key, i]));
+    const pending = writes.filter((w, i) => last.get(w.key) === i && (create || stored.has(w.key)));
     if (!pending.length) return;
     // um insert com todas as linhas (#2018); volta só o que mudou (ou outra instância já gravou igual)
     const rows = await this.db
