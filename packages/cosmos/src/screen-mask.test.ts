@@ -12,9 +12,14 @@ describe('máscara de dado pessoal na tela (#2064)', () => {
       '(11) 98765-4321',
       '(212) 555-0100',
       '11 98765-4321',
+      '11 98765 4321',
+      '11 3333-4444',
+      '+55 (11) 98765-4321',
+      '+55 11 3333-4444',
       '212-555-0100',
     ])
       expect(maskPersonalData(`tel ${phone} fim`), phone).toBe(`tel ${MASK_PHONE} fim`);
+    expect(maskPersonalData('joão.silva@clube.com.br')).toBe(MASK_EMAIL);
     expect(maskPersonalData('CPF 123.456.789-09')).toBe(`CPF ${MASK_DOCUMENT}`);
     expect(maskPersonalData('CNPJ 12.345.678/0001-90')).toBe(`CNPJ ${MASK_DOCUMENT}`);
   });
@@ -32,6 +37,14 @@ describe('máscara de dado pessoal na tela (#2064)', () => {
       "23' Gol (Estêvão). 1-0",
       '45+2',
       'R$ 1.234.567,89',
+      // linha de classificação: saldo com + e as colunas seguintes (o squeeze troca a tabulação por espaço)
+      'Flamengo +5 12 3 1 2024',
+      'Saldo +12 38 20 10 8',
+      '+10 000 000 torcedores',
+      'crescimento +12.345.678',
+      'Jogos (38) 2025-2026',
+      'Partidas (12) 2024 2025',
+      'Requisições (120) 1500 2300',
     ].join('\n');
     expect(maskPersonalData(screen)).toBe(screen);
   });

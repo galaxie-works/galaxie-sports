@@ -124,14 +124,17 @@ async function Moderation({
             }
             history={
               decisions ? (
-                <DecisionHistory
-                  key={JSON.stringify(filters)}
-                  items={decisions.items}
-                  next={decisions.next}
-                  filters={filters}
-                  // caso já fechado que se revela abuso infantil (#1296): só o admin do cliente e a Galaxie denunciam
-                  canReport={ctx.actor?.kind === 'galaxie_staff' || canSomewhere(ctx, 'moderation.ban')}
-                />
+                <div data-cosmos-ignore className="contents">
+                  {/* apelido do punido e motivo do moderador: fora do assistente da Cosmos (#2064) */}
+                  <DecisionHistory
+                    key={JSON.stringify(filters)}
+                    items={decisions.items}
+                    next={decisions.next}
+                    filters={filters}
+                    // caso já fechado que se revela abuso infantil (#1296): só o admin do cliente e a Galaxie denunciam
+                    canReport={ctx.actor?.kind === 'galaxie_staff' || canSomewhere(ctx, 'moderation.ban')}
+                  />
+                </div>
               ) : (
                 <SafetyNote>{t.moderation.history.denied}</SafetyNote>
               )
