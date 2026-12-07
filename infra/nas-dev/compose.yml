@@ -129,7 +129,7 @@ services:
   # Cria o bucket de assets com leitura pública e o privado das tarefas (os mesmos do infra/docker-compose.yml) e encerra. Num s3data novo sem ele
   # o bucket não existe e os jobs de assets falham; num volume que já tem o bucket, só reaplica a mesma política.
   s3-init:
-    image: amazon/aws-cli:2.42.6
+    image: amazon/aws-cli:2.43.2
     depends_on:
       - s3
     environment:
