@@ -9,9 +9,10 @@
  *   que entrou por UPDATE no fornecedor (sem lance novo) aparece na mudança de placar seguinte.
  * - **Fila por jogo:** mudanças do mesmo jogo são processadas uma de cada vez (a que chega durante uma rodada só pede
  *   outra rodada).
- * - **Portão:** só cria mensagem com o jogo ao vivo (ou no intervalo) e quando algum cliente tem o `live_chat`; jogo
- *   encerrado só atualiza o que já existe (e ganha o "fim de jogo" se foi acompanhado ao vivo). Detalhe que chega
- *   horas depois do fim não despeja gols antigos no chat.
+ * - **Portão:** só cria mensagem com o jogo ao vivo (ou no intervalo) e quando algum cliente tem o `live_chat` pelos
+ *   direitos do acordo e em estado com acesso (`FanTenantAccess`, #2409); jogo encerrado só atualiza o que já existe
+ *   (e ganha o "fim de jogo" se foi acompanhado ao vivo). Detalhe que chega horas depois do fim não despeja gols
+ *   antigos no chat.
  * - **VAR:** gol anulado continua, marcado como anulado; o gol que volta (o VAR inferido some) deixa de estar anulado.
  *
  * As mensagens do jogo são iguais para todos os clientes e não têm dado de torcedor; cada stream filtra pelos tipos
@@ -24,16 +25,17 @@ import {
   eventIncident,
   eventParticipant,
   person,
-  tenant,
   type ChatGameData,
   type ChatGameKind,
   type Database,
 } from '@galaxie/db';
 import { desiredGameMessages, gameText, statusSignal, type GameText } from '@galaxie/engage';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { fanTenantAccess, type FanTenantAccess } from '../engage/fan-tenant.js';
 import { assetUrl } from '../util.js';
 import type { GameMessageWrite } from './cosmos-host.js';
 import type { ChatHub } from './hub.js';
+import { liveChatTenantIds } from './tenants.js';
 
 /** Mensagem do jogo como sai para o widget. */
 export interface GameMessageView {
@@ -118,6 +120,8 @@ export class ChatGameFeed {
       now?: () => number;
       /** Cada mensagem do jogo gravada ou mudada por esta cópia (a Cosmos anfitriã, #1828). Não deve lançar. */
       onWrite?: (w: GameMessageWrite) => Promise<void>;
+      /** Direitos e estado dos clientes (testes); padrão, o registro da API (#2409). */
+      access?: FanTenantAccess;
     } = {},
   ) {}
 
@@ -163,20 +167,14 @@ export class ChatGameFeed {
     }
   }
 
-  /** Algum cliente ativo tem o `live_chat`? (relido a cada minuto). */
+  /**
+   * Algum cliente tem o `live_chat` pelos direitos do acordo e em estado com acesso? (`FanTenantAccess`, #2409;
+   * relido a cada minuto).
+   */
   private async anyLiveChat(): Promise<boolean> {
     if (this.now() - this.enabledAt < 60_000) return this.enabled;
-    const [row] = await this.db
-      .select({ ok: sql<boolean>`true` })
-      .from(tenant)
-      .where(
-        and(
-          sql`'live_chat' = any(${tenant.modules})`,
-          sql`${tenant.state} in ('trial', 'active', 'past_due')`,
-        ),
-      )
-      .limit(1);
-    this.enabled = !!row;
+    const ids = await liveChatTenantIds(this.db, this.options.access ?? fanTenantAccess(this.db));
+    this.enabled = ids.length > 0;
     this.enabledAt = this.now();
     return this.enabled;
   }

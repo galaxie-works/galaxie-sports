@@ -650,7 +650,7 @@ export class GameScorer {
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
-    const rows = await pollVoteCandidates(this.db, { since });
+    const rows = await pollVoteCandidates(this.db, { since, tenantIds: await this.gamifiedTenants() });
     return this.sweepParticipation(
       'poll',
       rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
@@ -664,7 +664,7 @@ export class GameScorer {
    */
   async sweepTrivia(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
-    const rows = await triviaAnswerCandidates(this.db, { since });
+    const rows = await triviaAnswerCandidates(this.db, { since, tenantIds: await this.gamifiedTenants() });
     return this.sweepParticipation(
       'trivia',
       rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
