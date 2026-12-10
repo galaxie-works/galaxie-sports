@@ -14,8 +14,9 @@
  * origens permitidas da chave publicável, como no componente instalado pelo registry.
  *
  * Torcedor logado (#1020): o servidor do site emite o token `gft_` (`POST /v1/fans/tokens`, chave secreta) e a
- * página o entrega ao widget pelo atributo `fan-token` ou, melhor, por uma função que busca um token novo
- * (renovado um minuto antes de vencer):
+ * página o entrega ao widget pela propriedade `el.fanToken`, pelo atributo `fan-token` (lido e apagado na hora, para
+ * não ficar no DOM ao alcance de outros scripts, #2201; `fan-token=""` sai da conta) ou, melhor, por uma função que
+ * busca um token novo (renovado um minuto antes de vencer):
  *
  * ```html
  * <script>
@@ -189,6 +190,50 @@ export function parseEmbedConfig(raw: unknown): EmbedConfig | null {
     liveList: parseLiveListOptions(c.liveList),
     options: parseWidgetOptions(c.kind as WidgetKind, c.options),
   } as EmbedConfig;
+}
+
+/** Domínio do produto: a API dele vale de qualquer origem do script. */
+const PRODUCT_DOMAIN = 'galaxiesports.com';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** O domínio pai (`platform.exemplo.com` → `exemplo.com`); null quando não sobra um domínio com ponto. */
+function parentDomain(host: string): string | null {
+  const labels = host.split('.');
+  return labels.length >= 3 ? labels.slice(1).join('.') : null;
+}
+
+const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+/**
+ * A base da API da configuração, se for confiável para receber a chave publicável e o token do torcedor (#2184).
+ * Vale só `https:` (ou `http:` em localhost, com o script também em localhost), num destes hosts: o domínio do
+ * produto, o próprio host do script ou outro host do mesmo domínio pai do script (`platform.x.com` → `api.x.com`).
+ * Qualquer outra base, mesmo vinda de uma configuração adulterada no cache, é recusada.
+ */
+export function trustedApiBase(apiBaseUrl: string, scriptOrigin: string): string | null {
+  const parse = (u: string) => {
+    try {
+      return u ? new URL(u) : null;
+    } catch {
+      return null;
+    }
+  };
+  const api = parse(apiBaseUrl);
+  if (!api) return null;
+  const script = parse(scriptOrigin);
+  if (api.username || api.password) return null;
+  const host = api.hostname.toLowerCase();
+  if (api.protocol === 'http:') {
+    const local = LOCAL_HOSTS.has(host) && !!script && LOCAL_HOSTS.has(script.hostname.toLowerCase());
+    return local ? apiBaseUrl : null;
+  }
+  if (api.protocol !== 'https:') return null;
+  if (within(host, PRODUCT_DOMAIN)) return apiBaseUrl;
+  if (!script) return null;
+  const scriptHost = script.hostname.toLowerCase();
+  if (host === scriptHost) return apiBaseUrl;
+  const parent = parentDomain(scriptHost);
+  return parent && within(host, parent) ? apiBaseUrl : null;
 }
 
 /** Espelha no elemento o estado de idade do torcedor (atributo `fan-status` e evento `galaxie:fan-status`). */
@@ -400,6 +445,8 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
     const pending = fetchImpl(`${baseOrigin}/e/${encodeURIComponent(id)}.json`, { credentials: 'omit' })
       .then((res) => (res.ok ? res.json() : null))
       .then(parseEmbedConfig)
+      // a chave e o token do torcedor só vão para uma API confiável (#2184)
+      .then((config) => (config && trustedApiBase(config.apiBaseUrl, baseOrigin) ? config : null))
       .catch(() => null)
       .then((config) => {
         if (!config) configs.delete(id);
@@ -415,6 +462,20 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
     private mount: HTMLDivElement | null = null;
     private renderId = 0;
     private fanGetter: FanTokenGetter | undefined;
+    /** O token entregue pelo atributo ou pela propriedade (o atributo é apagado logo depois de lido, #2201). */
+    private fanTokenValue: string | null = null;
+    private removingFanToken = false;
+
+    /** Token do torcedor entregue por script (não fica no DOM). `null` sai da conta. */
+    get fanToken(): string | null {
+      return this.fanTokenValue;
+    }
+    set fanToken(token: string | null | undefined) {
+      const next = typeof token === 'string' ? token.trim() || null : null;
+      if (next === this.fanTokenValue) return;
+      this.fanTokenValue = next;
+      if (this.root) void this.update().then(() => this.refreshFanToken());
+    }
 
     /** Função que busca um token novo do torcedor (vale mais que o atributo e que a da página). */
     get getFanToken(): FanTokenGetter | undefined {
@@ -439,7 +500,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
      */
     private readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
       const fn = this.fanGetter ?? pageFanTokenGetter();
-      return fn ? fn() : this.getAttribute('fan-token')?.trim() || null;
+      return fn ? fn() : this.fanTokenValue;
     };
 
     connectedCallback() {
@@ -461,7 +522,20 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       if (root) queueMicrotask(() => root.unmount());
     }
 
-    attributeChangedCallback() {
+    attributeChangedCallback(name: string, _old: string | null, value: string | null) {
+      if (name === 'fan-token') {
+        // a remoção feita aqui mesmo não é "saiu da conta"
+        if (value === null && this.removingFanToken) {
+          this.removingFanToken = false;
+          return;
+        }
+        if (value !== null) {
+          this.removingFanToken = true;
+          this.removeAttribute('fan-token');
+        }
+        this.fanToken = value;
+        return;
+      }
       if (this.root) void this.update();
     }
 
@@ -493,7 +567,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           locale={locale}
           market={market}
           fetch={options.fetch}
-          fanToken={this.getAttribute('fan-token')?.trim() || null}
+          fanToken={this.fanTokenValue}
           getFanToken={this.currentFanToken}
           guardianRequest={
             this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'

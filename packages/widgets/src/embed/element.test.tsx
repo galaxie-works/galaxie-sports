@@ -7,6 +7,7 @@ import {
   EMBED_TAG,
   defineGalaxieWidgetElement,
   parseEmbedConfig,
+  trustedApiBase,
   resolveEmbed,
   type EmbedConfig,
 } from './element.js';
@@ -18,6 +19,7 @@ const SQUAD = '01a16029-9283-77d0-b2e5-1d89336b2dbf';
 const STATS = '01a16029-9283-77d0-b2e5-1d89336b2dc0';
 const GUIDE = '01a16029-9283-77d0-b2e5-1d89336b2dc1';
 const CHAT = '01a16029-9283-77d0-b2e5-1d89336b2dc2';
+const EVIL = '01a16029-9283-77d0-b2e5-1d89336b2dc3';
 
 const config = (over: Partial<EmbedConfig> = {}): EmbedConfig => ({
   id: WIDGET,
@@ -61,6 +63,8 @@ const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     return Response.json(
       config({ id: CHAT, kind: 'live_chat', defaults: { eventId: PREVIEW_IDS.liveEvent } }),
     );
+  if (url === `https://sports.exemplo.test/e/${EVIL}.json`)
+    return Response.json(config({ id: EVIL, apiBaseUrl: 'https://coletor.terceiro.test' }));
   if (url.includes('/e/')) return Response.json({ error: 'not_found' }, { status: 404 });
   return preview(input, init);
 });
@@ -108,6 +112,30 @@ describe('<galaxie-widget>', () => {
     } finally {
       delete (globalThis as { galaxieSports?: unknown }).galaxieSports;
     }
+  });
+
+  it('torcedor: o atributo fan-token é lido e apagado do DOM; a propriedade fanToken também serve (#2201)', async () => {
+    const fanCall = () =>
+      fetchMock.mock.calls.filter(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me').at(-1);
+    document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k" fan-token="gft_some.do_dom"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG) as HTMLElement & { fanToken: string | null };
+    expect(el.hasAttribute('fan-token')).toBe(false);
+    expect(document.body.innerHTML).not.toContain('gft_some');
+    await waitFor(() => expect(fanCall()).toBeTruthy());
+    expect(new Headers(fanCall()![1]?.headers).get('authorization')).toBe('Bearer gft_some.do_dom');
+    fetchMock.mockClear();
+    el.fanToken = 'gft_da.propriedade';
+    await waitFor(() =>
+      expect(new Headers(fanCall()?.[1]?.headers).get('authorization')).toBe('Bearer gft_da.propriedade'),
+    );
+    expect(el.hasAttribute('fan-token')).toBe(false);
+  });
+
+  it('configuração com a API fora dos hosts confiáveis não desenha nem manda chave ou token (#2184)', async () => {
+    document.body.innerHTML = `<${EMBED_TAG} widget="${EVIL}" key="gs_pk_live_exemplo" fan-token="gft_x.y"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG)!;
+    await waitFor(() => expect(shadowText(el)).toContain('widget indisponível'));
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('terceiro.test'))).toBe(false);
   });
 
   it('torcedor: a função da página definida depois do embed vale, com o aviso de token novo', async () => {
@@ -232,6 +260,30 @@ describe('resolveEmbed', () => {
       market: 'BR',
       eventId: PREVIEW_IDS.liveEvent,
     });
+  });
+});
+
+describe('trustedApiBase (#2184)', () => {
+  it('aceita o domínio do produto, o host do script e o mesmo domínio pai; recusa o resto', () => {
+    const script = 'https://platform.exemplo.com';
+    expect(trustedApiBase('https://api.galaxiesports.com', script)).toBe('https://api.galaxiesports.com');
+    expect(trustedApiBase('https://api.exemplo.com', script)).toBe('https://api.exemplo.com');
+    expect(trustedApiBase('https://platform.exemplo.com/api', script)).toBe(
+      'https://platform.exemplo.com/api',
+    );
+    expect(trustedApiBase('https://api.outro.com', script)).toBeNull();
+    expect(trustedApiBase('https://exemplo.com.evil.test', script)).toBeNull();
+    expect(trustedApiBase('https://galaxiesports.com.evil.test', script)).toBeNull();
+    // http só em localhost, com o script também local
+    expect(trustedApiBase('http://api.galaxiesports.com', script)).toBeNull();
+    expect(trustedApiBase('http://localhost:8080', 'http://localhost:3000')).toBe('http://localhost:8080');
+    expect(trustedApiBase('http://localhost:8080', script)).toBeNull();
+    // credenciais na URL, esquema estranho e lixo
+    expect(trustedApiBase('https://u:p@api.exemplo.com', script)).toBeNull();
+    expect(trustedApiBase('javascript:alert(1)', script)).toBeNull();
+    expect(trustedApiBase('não é url', script)).toBeNull();
+    // script num domínio de dois rótulos: só o próprio host e o do produto
+    expect(trustedApiBase('https://api.exemplo.com', 'https://exemplo.com')).toBeNull();
   });
 });
 
