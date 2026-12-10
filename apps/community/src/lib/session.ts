@@ -4,6 +4,8 @@
  */
 export const SESSION_COOKIE = 'gca_session';
 export const PROFILE_COOKIE = 'gca_profile';
+/** Idioma do Perfil escolhido (#2092): o app abre nele quando a pessoa não escolheu outro no rodapé. */
+export const PROFILE_LOCALE_COOKIE = 'gca_profile_locale';
 /**
  * Marca curta de "esta pessoa pediu para entrar por aqui" (`/login`, #1807). O mesmo valor vai no `return_to` que o
  * cliente devolve ao `/entrar`; só entra direto quem tem o cookie e o código com o mesmo valor.

@@ -49,6 +49,16 @@ describe('/entrar', () => {
     expect(cookies).toMatch(/gca_login=;/);
   });
 
+  it('um Perfil: guarda também o idioma dele, para o app abrir nele (#2092)', async () => {
+    client.redeem.mockResolvedValue({
+      session: 'gcs_s',
+      expires_at: '2027-01-01T00:00:00Z',
+      profiles: [{ ...P1, locale: 'es-EC' }],
+    });
+    const res = await GET(req('?code=gch_c&return_to=%2F%3Fgca_login%3Dn0nce'));
+    expect(res.headers.getSetCookie().join('\n')).toMatch(/gca_profile_locale=es-EC;.*HttpOnly/i);
+  });
+
   it('mais de um Perfil: pergunta qual usar', async () => {
     client.redeem.mockResolvedValue({
       session: 'gcs_s',

@@ -1,6 +1,7 @@
 /**
- * Idiomas do App da Comunidade: pt-BR, es e en. A pessoa escolhe (cookie); sem escolha, vale o `Accept-Language`
- * que o app conhece e, por último, o idioma padrão do cliente.
+ * Idiomas do App da Comunidade: pt-BR, es e en. A pessoa escolhe (cookie); sem escolha, vale o idioma do Perfil
+ * do torcedor com sessão (#2092), depois o `Accept-Language` que o app conhece e, por último, o idioma padrão do
+ * cliente.
  */
 export const LOCALES = ['pt-BR', 'es', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -21,8 +22,11 @@ export function resolveLocale(
   cookie: string | undefined,
   acceptLanguage: string | null,
   siteDefault: string,
+  profileLocale?: string | null,
 ): Locale {
   if (isLocale(cookie)) return cookie;
+  const fromProfile = profileLocale ? fromTag(profileLocale) : null;
+  if (fromProfile) return fromProfile;
   const tags = (acceptLanguage ?? '')
     .split(',')
     .map((part) => {

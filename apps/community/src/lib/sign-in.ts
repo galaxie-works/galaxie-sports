@@ -11,6 +11,7 @@ import {
   LOGIN_COOKIE,
   PENDING_COOKIE,
   PROFILE_COOKIE,
+  PROFILE_LOCALE_COOKIE,
   SESSION_COOKIE,
   cookieOptions,
   hereUrl,
@@ -32,8 +33,14 @@ export function signInResponse(
   const only = entry.profiles.length === 1 ? entry.profiles[0]! : null;
   const res = redirectTo(request, only ? returnTo : `/perfil?return_to=${encodeURIComponent(returnTo)}`);
   res.cookies.set(SESSION_COOKIE, entry.session, cookieOptions(entry.expires));
-  if (only) res.cookies.set(PROFILE_COOKIE, only.profile_id, cookieOptions(entry.expires));
-  else res.cookies.delete(PROFILE_COOKIE);
+  if (only) {
+    res.cookies.set(PROFILE_COOKIE, only.profile_id, cookieOptions(entry.expires));
+    if (only.locale) res.cookies.set(PROFILE_LOCALE_COOKIE, only.locale, cookieOptions(entry.expires));
+    else res.cookies.delete(PROFILE_LOCALE_COOKIE);
+  } else {
+    res.cookies.delete(PROFILE_COOKIE);
+    res.cookies.delete(PROFILE_LOCALE_COOKIE);
+  }
   res.cookies.delete(LOGIN_COOKIE);
   res.cookies.delete(PENDING_COOKIE);
   return res;
