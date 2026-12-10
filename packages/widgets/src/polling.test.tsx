@@ -10,12 +10,15 @@ afterEach(() => {
 });
 
 describe('polling dos widgets (#2178, #2187)', () => {
-  it('pollDelayMs: adianta até 15% (no máximo 30 s), nunca atrasa, e o max-age é o mínimo', () => {
+  it('pollDelayMs: adianta até 15% (no máximo 30 s) e nunca fica abaixo do max-age', () => {
     expect(pollDelayMs(null)).toBeNull();
     expect(pollDelayMs(30_000, null, () => 0)).toBe(30_000);
     expect(pollDelayMs(30_000, null, () => 1)).toBe(25_500);
     expect(pollDelayMs(120 * 60_000, null, () => 1)).toBe(120 * 60_000 - 30_000);
     expect(pollDelayMs(30_000, 60_000, () => 0)).toBe(60_000);
+    // o jitter nunca cai abaixo do max-age (a leitura sairia do cache com o mesmo dado)
+    expect(pollDelayMs(10_000, 10_000, () => 1)).toBe(10_000);
+    expect(pollDelayMs(30_000, 10_000, () => 1)).toBe(25_500);
   });
 
   it('queryRetryMs: 5 s dobrando até 5 min, entre a metade e o cheio, Retry-After como mínimo', () => {
@@ -92,5 +95,28 @@ describe('polling dos widgets (#2178, #2187)', () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000);
     });
     expect(missing).toHaveBeenCalledTimes(1);
+  });
+
+  it('com o placar na tela, um 403 passageiro não para o polling; 200 sem JSON é erro', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const edge = vi.fn(async () =>
+      ++calls === 2 ? json({ title: 'Forbidden' }, { status: 403 }) : json({ v: calls }),
+    );
+    render(tree(edge as typeof fetch, ['a']));
+    expect(await screen.findByText('v1')).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(edge).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(await screen.findByText('v3')).toBeTruthy();
+
+    cleanup();
+    const html = vi.fn(async () => new Response('<!doctype html><p>app</p>', { status: 200 }));
+    render(tree(html as typeof fetch, ['b']));
+    expect(await screen.findByText('erro 200')).toBeTruthy();
   });
 });

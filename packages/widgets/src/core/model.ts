@@ -8175,8 +8175,9 @@ export function pollDelayMs(
   random: () => number = Math.random,
 ): number | null {
   if (ms === null) return null;
-  const base = Math.max(ms, maxAgeMs ?? 0);
-  return Math.round(base - Math.min(base * 0.15, POLL_JITTER_MAX_MS) * random());
+  const early = Math.round(ms - Math.min(ms * 0.15, POLL_JITTER_MAX_MS) * random());
+  // antes do max-age a leitura sairia do cache com o mesmo dado e a novidade só viria no ciclo seguinte
+  return Math.max(early, maxAgeMs ?? 0);
 }
 
 /** Primeira espera depois de um erro e o teto do recuo (#2187). */

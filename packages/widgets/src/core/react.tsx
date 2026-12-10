@@ -1317,10 +1317,14 @@ interface SharedResponse {
   maxAgeMs: number | null;
 }
 
+/** Pedido compartilhado que passa disto é abortado e conta como falha (com recuo). */
+const SHARED_GET_TIMEOUT_MS = 20_000;
+
 /**
  * Pedidos em voo por `fetch` (cada provider pode ter o seu) e por URL + chave: o cartão do jogo, a timeline e
  * a faixa de placares do mesmo jogo fazem um GET só quando batem juntos. Sai do mapa ao terminar; entre um
- * ciclo e outro quem segura a resposta é o cache HTTP do navegador, pelo `max-age` da borda.
+ * ciclo e outro quem segura a resposta é o cache HTTP do navegador, pelo `max-age` da borda. Todos recebem o
+ * MESMO objeto: widget nenhum muta o `data` (ordene e filtre cópias).
  */
 const inflight = new WeakMap<typeof fetch, Map<string, Promise<SharedResponse>>>();
 
@@ -1335,19 +1339,27 @@ function sharedGet(
   const pending = byUrl.get(key);
   if (pending) return pending;
   const request = (async (): Promise<SharedResponse> => {
-    const res = await fetchFn(url, {
-      headers: publishableKey
-        ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
-        : { accept: 'application/json' },
-    });
-    const body: unknown = await res.json().catch(() => null);
-    return {
-      ok: res.ok,
-      status: res.status,
-      body,
-      retryAfter: res.headers?.get?.('retry-after') ?? null,
-      maxAgeMs: maxAgeMs(res.headers?.get?.('cache-control') ?? null),
-    };
+    // conexão pendurada não pode prender todos os widgets da URL (nem o "tentar de novo")
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SHARED_GET_TIMEOUT_MS);
+    try {
+      const res = await fetchFn(url, {
+        headers: publishableKey
+          ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
+          : { accept: 'application/json' },
+        signal: controller.signal,
+      });
+      const body: unknown = await res.json().catch(() => null);
+      return {
+        ok: res.ok,
+        status: res.status,
+        body,
+        retryAfter: res.headers?.get?.('retry-after') ?? null,
+        maxAgeMs: maxAgeMs(res.headers?.get?.('cache-control') ?? null),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
   })().finally(() => byUrl.delete(key));
   byUrl.set(key, request);
   return request;
@@ -1444,6 +1456,8 @@ export function useGalaxieQuery<T>(
           const problem = res.body as { title?: string } | null;
           throw new GalaxieWidgetError(res.status, problem?.title ?? `HTTP ${res.status}`, res.retryAfter);
         }
+        // 200 sem JSON (HTML de um proxy ou base errada) não é dado
+        if (res.body === null) throw new GalaxieWidgetError(res.status, 'invalid_response');
         if (cancelled) return;
         const data = res.body as T;
         failures = 0;
@@ -1458,8 +1472,12 @@ export function useGalaxieQuery<T>(
             : new GalaxieWidgetError(0, err instanceof Error ? err.message : String(err));
         setState((s) => ({ data: s.data, error, loading: false }));
         // erro passageiro: os dados (ou o aviso de erro) ficam na tela e a próxima tentativa vem sozinha,
-        // recuando de 5 s a 5 min (#2187); chave inválida ou recurso inexistente não melhoram sozinhos
-        if (error.status === 401 || error.status === 403 || error.status === 404) return;
+        // recuando de 5 s a 5 min (#2187)
+        // sem nada na tela, chave inválida e recurso inexistente não insistem; com o placar na tela, um 403/404
+        // passageiro (borda, WAF) não pode congelá-lo
+        const permanent =
+          error.status === 401 || error.status === 403 || error.status === 404 || error.status === 410;
+        if (permanent && !hasData.current) return;
         failures += 1;
         schedule(queryRetryMs(failures, error.retryAfter));
       }
