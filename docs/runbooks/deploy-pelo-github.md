@@ -289,8 +289,8 @@ contêiner das docs.
 
 Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
 de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s entre elas (`SSH_TRIES` e `SSH_RETRY_S`).
-Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
-Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2420).
+Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão é de uns 8,5 min. Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
 
 ## Repositório público: o que não vaza
 

@@ -78,7 +78,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 shift
-# SSH fora do ar (#2420): com SSH_FALHAS=<arquivo com um número N>, as N próximas conexões dão timeout (exit 255)
+# SSH fora do ar (#2418): com SSH_FALHAS=<arquivo com um número N>, as N próximas conexões dão timeout (exit 255)
 if [ -n "${SSH_FALHAS:-}" ] && [ -s "$SSH_FALHAS" ]; then
   n=$(cat "$SSH_FALHAS")
   if [ "$n" -gt 0 ]; then
@@ -970,7 +970,7 @@ expect_rc 1
 expect_log "^FAIL  DUMP_MODE='fita' inválido"
 expect_recreated "$before"
 
-echo "── SSH da VPS fora do ar: tenta de novo com espera e só desiste depois de SSH_TRIES (#2420)"
+echo "── SSH da VPS fora do ar: tenta de novo com espera e só desiste depois de SSH_TRIES (#2418)"
 echo 2 > "$WORK/ssh-falhas"
 deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0
 expect_rc 0
