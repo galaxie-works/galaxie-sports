@@ -7626,10 +7626,18 @@ function wakeJitterMs(id: string | undefined): number {
   return (h >>> 0) % SCHEDULED_WAKE_JITTER_MS;
 }
 
+/** Jogo interrompido (chuva, briga): volta a qualquer momento, sem o custo dos 30 s de bola rolando. */
+const SUSPENDED_REFRESH_MS = 3 * MINUTE;
+/** Suspenso há muito (retomada noutro dia, fornecedor que não fecha o status): confere devagar. */
+const SUSPENDED_STALE_AFTER_MS = 6 * 60 * MINUTE;
+/** Jogo adiado: a data nova costuma sair em horas; depois dela segue o despertar do agendado. */
+const POSTPONED_REFRESH_MS = 30 * MINUTE;
+
 /**
  * Polling do placar: 30 s com bola rolando, 1 min perto do início, nada depois do fim. Jogo agendado
  * mais longe acorda quando entra na janela de 30 min (até 2 min antes, conforme o id; no máximo a cada
- * 6 h), para não ficar parado.
+ * 6 h), para não ficar parado. Suspenso confere de 3 em 3 min (de 30 em 30 depois de 6 h do início) e adiado de
+ * 30 em 30 min (#2180): os dois ainda mudam (retomada, data nova). Encerrado, cancelado e abandonado param.
  */
 export function eventRefreshMs(
   event: Pick<GsEvent, 'status' | 'starts_at'> & { id?: string | undefined },
@@ -7643,6 +7651,14 @@ export function eventRefreshMs(
     const wake = until - 30 * MINUTE - wakeJitterMs(event.id);
     return Math.min(Math.max(wake, MINUTE), SCHEDULED_WAKE_MAX_MS);
   }
+  if (event.status === 'suspended') {
+    const since = now - Date.parse(event.starts_at);
+    return Number.isFinite(since) && since > SUSPENDED_STALE_AFTER_MS
+      ? POSTPONED_REFRESH_MS - wakeJitterMs(event.id)
+      : SUSPENDED_REFRESH_MS;
+  }
+  // a mesma antecipação do agendado espalha os widgets de uma rodada inteira adiada
+  if (event.status === 'postponed') return POSTPONED_REFRESH_MS - wakeJitterMs(event.id);
   return null;
 }
 
