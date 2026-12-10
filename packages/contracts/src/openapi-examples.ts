@@ -1541,6 +1541,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       lock_at: '2026-11-29T22:00:00.000Z',
       open: true,
       kinds: ['exact_score', 'winner', 'quantity'],
+      winner_picks: ['home', 'draw', 'away'],
       floors: { corners: 8, cards: 3 },
       predictions: [exactScore],
       server_time: '2026-11-29T18:00:00.000Z',

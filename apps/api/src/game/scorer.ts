@@ -724,7 +724,13 @@ export class GameScorer {
                 points: rec.points,
               });
           }
-          const input = { type: 'participation' as const, action, sport: null };
+          // a trivia só traz acertos (`triviaAnswerCandidates` filtra `correct`); a regra exige o `correct: true`
+          const input = {
+            type: 'participation' as const,
+            action,
+            sport: null,
+            ...(action === 'trivia' ? { correct: true } : {}),
+          };
           const matched = ofInput(await activeAchievements(tx, key), 'participation').filter(
             (a) => entryAppliesTo(a, null) && ruleMatches(a.rule as AchievementRule, input),
           );
