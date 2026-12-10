@@ -285,6 +285,19 @@ no GHCR (até o CD automático, issue #2 de lá). Um deploy do monorepo não der
 compartilhado: trocou em `/docker/galaxie-sports/.env`, troque também em `/docker/galaxie-docs/.env` e recrie o
 contêiner das docs.
 
+## Purge do /embed.js na Cloudflare
+
+O script do embed dos widgets tem URL fixa (`<SMOKE_SITE_URL>/embed.js`), e a Cloudflare guarda o script na borda. Quando
+o deploy troca o `site`, o passo "Purge do /embed.js na Cloudflare" purga essa URL antes do smoke
+(`infra/vps-telemetry/purge-embed.sh`, #2419). Para ligar, uma vez, no ambiente `producao`:
+
+1. Na Cloudflare, crie um token só com a permissão **Zone › Cache Purge**, restrito à zona `galaxiesports.com`.
+2. Grave o token: `gh secret set CLOUDFLARE_PURGE_TOKEN --env producao` (ele é colado no prompt e não vai para o histórico).
+3. Grave a zona: `gh variable set CLOUDFLARE_ZONE_ID --env producao --body <id da zona>` (fica na visão geral da zona).
+
+Sem o token ou a zona, o passo só avisa (`::warning::`) e o deploy segue. O purge limpa a borda, mas não o navegador de
+quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sobrepõe ao `max-age=3600` da origem.
+
 ## Repositório público: o que não vaza
 
 - Nenhum segredo nos workflows nem nos logs. A chave SSH e o `known_hosts` ficam no ambiente `producao` (o GitHub

@@ -246,6 +246,18 @@ jobs:
             case "$pair" in api=in-* | demo=in-*) echo "$pair" >> "$GITHUB_OUTPUT" ;; esac
           done
 
+      # O /embed.js tem URL fixa e a Cloudflare guarda o script na borda: trocou o site, purga a URL antes do smoke, para a
+      # correção do widget chegar aos portais já (#2419). Token só com Zone › Cache Purge (secret CLOUDFLARE_PURGE_TOKEN e var
+      # CLOUDFLARE_ZONE_ID do ambiente producao); sem eles, ou com a Cloudflare recusando, só avisa.
+      - name: Purge do /embed.js na Cloudflare
+        if: steps.deploy.outputs.result == 'deployed'
+        env:
+          SWAPPED: ${{ steps.deploy.outputs.swapped }}
+          SITE_URL: ${{ vars.SMOKE_SITE_URL }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: bash infra/vps-telemetry/purge-embed.sh
+
       - name: Notas de versão
         if: steps.deploy.outputs.result == 'deployed'
         env:
