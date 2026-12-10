@@ -30,6 +30,12 @@ describe('pollView (#2094)', () => {
     expect(pollView(row(), 'es').question_i18n?.es).toBe('¿Quién anota primero?');
   });
 
+  it('craque do jogo (gravado sem pergunta) ganha o texto no idioma de quem lê', () => {
+    const mom = row({ autoKind: 'man_of_match', question: null });
+    expect(pollView(mom, 'es').question).toBe('¿Quién fue la figura del partido?');
+    expect(pollView(mom).question).toBeNull();
+  });
+
   it('sem idioma, fica a gravada; enquete da equipe nunca muda o texto', () => {
     expect(pollView(row()).question).toBe('Quem marca primeiro?');
     const staff = row({ autoKind: null, question: 'Melhor reforço?' });

@@ -75,7 +75,8 @@ function autoTextLocale(locale: string): 'pt-BR' | 'es' | 'en' {
 
 /**
  * A enquete na resposta. Na automática do jogo (#947), `question` sai no idioma de quem lê (o do Perfil do torcedor
- * ou o do pedido, #2094); sem idioma, fica a gravada (pt-BR). `question_i18n` traz os três.
+ * ou o do pedido, #2094); sem idioma (chave secreta, feed da sala), fica a gravada (pt-BR, ou null no craque do jogo).
+ * `question_i18n` traz os três.
  */
 export function pollView(p: CommunityPollRow, locale?: string): CommunityPoll {
   const i18n = autoPollQuestion(p.autoKind);
