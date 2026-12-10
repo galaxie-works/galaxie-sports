@@ -130,7 +130,7 @@ describe('seedSemantic', () => {
     const result = await seedSemantic(db, kb, { gitSha: 'abc123' });
     for (const s of [result.teams, result.derbies, result.competitions, result.copyTemplates])
       expect(s).toMatchObject({ inserted: 0, updated: 0, removed: 0 });
-    expect(result.teams.unchanged).toBe(218);
+    expect(result.teams.unchanged).toBe(265);
     const after = await db
       .select({ slug: teamProfile.slug, updatedAt: teamProfile.updatedAt })
       .from(teamProfile);
