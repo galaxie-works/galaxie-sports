@@ -7,6 +7,7 @@
  * (COSMOS_<PROVEDOR>_API_KEY). Busca por palavras na documentação, sem embeddings. O cliente nunca vê o modelo nem o
  * custo técnico: só créditos.
  */
+import { maskPersonalData } from './screen-mask.js';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import {
   createCompletionClient,
@@ -155,7 +156,8 @@ export function buildPrompt(input: {
     .filter(Boolean)
     .join('\n\n');
   const screen = [
-    `<tela>\nRota: ${input.context.route}\nTítulo: ${input.context.title}\n${input.context.visible}\n</tela>`,
+    // e-mail, telefone e documento que sobraram na tela não vão ao provedor (#2064)
+    `<tela>\nRota: ${input.context.route}\nTítulo: ${maskPersonalData(input.context.title)}\n${maskPersonalData(input.context.visible)}\n</tela>`,
     destinations ? `Destinos que você pode sugerir (cite a rota):\n${destinations}` : '',
   ]
     .filter(Boolean)

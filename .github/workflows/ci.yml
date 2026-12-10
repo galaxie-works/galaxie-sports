@@ -254,6 +254,8 @@ jobs:
             mapfile -t generated < <(git ls-files --others --exclude-standard -- 'drizzle/*.sql')
             if [ "${#generated[@]}" -gt 0 ] && [ "$(git status --porcelain drizzle | grep -vc '^?? .*drizzle/[^/]*\.sql$')" -le 2 ] \
               && node dist/pending-drops-cli.js pending-drops.txt "${generated[@]}"; then
+              # tira a migration de conferência: senão os testes de integração a aplicam e derrubam a coluna pendente
+              git checkout -- drizzle && git clean -fdq -- drizzle
               exit 0
             fi
             echo "::error::O schema Drizzle mudou sem migration versionada. Rode 'pnpm db:generate' e commite a pasta drizzle/."

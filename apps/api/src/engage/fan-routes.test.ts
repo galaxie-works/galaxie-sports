@@ -288,3 +288,27 @@ describe('portão de idade em toda rota do torcedor (#1106)', () => {
     await app.close();
   });
 });
+
+describe('CORS_ORIGINS nas rotas do torcedor (#2013)', () => {
+  const origin = 'https://app.cliente.test';
+  const preflight = (url: string, method: string) =>
+    buildServer({ usage: false, cors: { origins: [origin] } }).inject({
+      method: 'OPTIONS',
+      url,
+      headers: { origin, 'access-control-request-method': method },
+    });
+
+  it('preflight libera PUT e DELETE das rotas do torcedor para a origem configurada', async () => {
+    const put = await preflight('/v1/predictions/123', 'PUT');
+    expect(put.statusCode).toBe(204);
+    expect(put.headers['access-control-allow-origin']).toBe(origin);
+    expect(String(put.headers['access-control-allow-methods'])).toContain('PUT');
+    const del = await preflight('/v1/fans/me/blocks/abc', 'DELETE');
+    expect(String(del.headers['access-control-allow-methods'])).toContain('DELETE');
+  });
+
+  it('rota que não é do torcedor segue sem PUT e DELETE', async () => {
+    const del = await preflight('/v1/sports', 'DELETE');
+    expect(del.headers['access-control-allow-methods']).toBeUndefined();
+  });
+});

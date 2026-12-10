@@ -138,9 +138,11 @@ export function registerCors(
     reply.headers(headers);
     if (request.method === 'OPTIONS') {
       const method = String(request.headers['access-control-request-method'] ?? '').toUpperCase();
-      if (ALLOWED_METHODS.includes(method)) {
+      // rota do torcedor com PUT ou DELETE (palpite, apagar, moderar) também passa pelas origens de CORS_ORIGINS (#2013)
+      const methods = [...new Set([...ALLOWED_METHODS, ...(fanMethods(request.url) ?? [])])];
+      if (methods.includes(method)) {
         reply
-          .header('access-control-allow-methods', ALLOWED_METHODS.join(', '))
+          .header('access-control-allow-methods', methods.join(', '))
           .header('access-control-allow-headers', ALLOWED_HEADERS.join(', '))
           .header('access-control-max-age', maxAge);
       }

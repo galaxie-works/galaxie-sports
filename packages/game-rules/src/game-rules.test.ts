@@ -12,6 +12,8 @@ import {
   stepsReached,
   validatePointsScale,
   validatePrediction,
+  allowsDraw,
+  winnerPicks,
   validateSteps,
 } from './index.js';
 
@@ -106,6 +108,27 @@ describe('pontuação do Palpite', () => {
     expect(validatePrediction({ kind: 'exact_score', home: -1, away: 0 }, { now: before, lockAt })).toBe(
       'invalid_value',
     );
+  });
+
+  it('empate só onde o esporte empata (#2079)', () => {
+    const lockAt = new Date('2026-11-16T19:00:00Z');
+    const now = new Date('2026-11-16T18:00:00Z');
+    const nba = { now, lockAt, allowsDraw: allowsDraw('nba') };
+    expect(allowsDraw('basketball')).toBe(false);
+    expect(validatePrediction({ kind: 'winner', pick: 'draw' }, nba)).toBe('draw_not_allowed');
+    expect(validatePrediction({ kind: 'exact_score', home: 101, away: 101 }, nba)).toBe('draw_not_allowed');
+    expect(validatePrediction({ kind: 'winner', pick: 'home' }, nba)).toBeNull();
+    expect(validatePrediction({ kind: 'exact_score', home: 101, away: 99 }, nba)).toBeNull();
+    expect(winnerPicks('nba')).toEqual(['home', 'away']);
+    // futebol, futebol americano e beisebol empatam
+    for (const sport of ['football', 'american-football', 'baseball']) {
+      expect(winnerPicks(sport)).toEqual(['home', 'draw', 'away']);
+      expect(
+        validatePrediction({ kind: 'winner', pick: 'draw' }, { now, lockAt, allowsDraw: allowsDraw(sport) }),
+      ).toBeNull();
+    }
+    // sem dizer o esporte, nada muda
+    expect(validatePrediction({ kind: 'winner', pick: 'draw' }, { now, lockAt })).toBeNull();
   });
 });
 

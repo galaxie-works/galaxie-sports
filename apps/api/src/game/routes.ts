@@ -113,7 +113,9 @@ import {
   winnerOf,
   type PickemWeek as PickemWeekRange,
   predictionSubject,
+  allowsDraw,
   quantityFloors,
+  winnerPicks,
   validatePrediction,
   type PredictionValue,
 } from '@galaxie/game-rules';
@@ -295,6 +297,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         lock_at: ev.startsAt.toISOString(),
         open: PREDICTABLE_STATUSES.has(ev.status) && at < ev.startsAt,
         kinds: Object.keys(floors).length ? ['exact_score', 'winner', 'quantity'] : ['exact_score', 'winner'],
+        winner_picks: [...winnerPicks(ev.sport)],
         floors: { ...floors },
         predictions: rows.map(view),
         server_time: at.toISOString(),
@@ -325,6 +328,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
         now: now(),
         lockAt: ev.startsAt,
         floors,
+        allowsDraw: allowsDraw(ev.sport),
       });
       if (rejection === 'locked') return;
       if (rejection === 'below_floor')
@@ -337,6 +341,8 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
           path: `predictions.${i}.subject`,
           message: 'This sport has no quantity prediction for this subject.',
         });
+      else if (rejection === 'draw_not_allowed')
+        errors.push({ path: `predictions.${i}`, message: 'Games in this sport never end in a draw.' });
       else if (rejection === 'invalid_value')
         errors.push({ path: `predictions.${i}`, message: 'Invalid prediction.' });
     });

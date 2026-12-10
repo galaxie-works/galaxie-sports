@@ -4,7 +4,7 @@
  * dados, só parâmetros do contrato, só o plano do tenant), o corte das respostas e a conferência dos números: número
  * da resposta que não está nos dados consultados (nem na pergunta) derruba a resposta. Sem banco e sem rede.
  */
-import { parseModelJson, type TaskAsk } from '@galaxie/cosmos';
+import { maskPersonalData, parseModelJson, type TaskAsk } from '@galaxie/cosmos';
 
 import { ENTITY_TYPES } from '@/lib/builder/config';
 import type { WidgetEntityType, WidgetKind } from '@/lib/builder/types';
@@ -276,7 +276,7 @@ export function dataPrompt(input: {
     )
     .join('\n');
   const message = [
-    `<tela>\nRota: ${escapeMarks(input.context.route)}\nTítulo: ${escapeMarks(input.context.title)}\n</tela>`,
+    `<tela>\nRota: ${escapeMarks(input.context.route)}\nTítulo: ${escapeMarks(maskPersonalData(input.context.title))}\n</tela>`,
     `<pergunta>\n${escapeMarks(input.question)}\n</pergunta>`,
     results,
   ]

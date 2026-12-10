@@ -5,6 +5,7 @@
  */
 export * from './assistant-attachments.js';
 export * from './assistant.js';
+export * from './screen-mask.js';
 export * from './assistant-run.js';
 export * from './balance.js';
 export * from './brand-voice.js';

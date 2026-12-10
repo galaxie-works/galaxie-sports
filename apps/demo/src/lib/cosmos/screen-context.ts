@@ -39,7 +39,7 @@ export function readScreenContext(doc: Document = document): ScreenContext {
     // fora do contexto: o próprio assistente, campos de formulário, scripts e o que está escondido
     copy
       .querySelectorAll(
-        '[data-cosmos-assistant], script, style, input, textarea, select, [hidden], [aria-hidden="true"]',
+        '[data-cosmos-assistant], [data-cosmos-ignore], script, style, input, textarea, select, [hidden], [aria-hidden="true"]',
       )
       .forEach((el) => el.remove());
     visible = squeeze(copy.innerText ?? copy.textContent ?? '').slice(0, VISIBLE_MAX);
