@@ -289,13 +289,13 @@ contêiner das docs.
 
 O script do embed dos widgets tem URL fixa (`<SMOKE_SITE_URL>/embed.js`), e a Cloudflare guarda o script na borda. Quando
 o deploy troca o `site`, o passo "Purge do /embed.js na Cloudflare" purga essa URL antes do smoke
-(`infra/vps-telemetry/purge-embed.sh`, #2419). Para ligar, uma vez, no ambiente `producao`:
+(`infra/vps-telemetry/purge-embed.sh`, #2417). Para ligar, uma vez, no ambiente `producao`:
 
 1. Na Cloudflare, crie um token só com a permissão **Zone › Cache Purge**, restrito à zona `galaxiesports.com`.
 2. Grave o token: `gh secret set CLOUDFLARE_PURGE_TOKEN --env producao` (ele é colado no prompt e não vai para o histórico).
 3. Grave a zona: `gh variable set CLOUDFLARE_ZONE_ID --env producao --body <id da zona>` (fica na visão geral da zona).
 
-Sem o token ou a zona, o passo só avisa (`::warning::`) e o deploy segue. O purge limpa a borda, mas não o navegador de
+Sem o token ou a zona, o passo só avisa (`::warning::`) e o deploy segue. Para refazer um purge que falhou (ou que ficou para trás num deploy parcial, que não chega ao passo), rode o Deploy de novo com `force=1`: o redeploy forçado purga mesmo sem trocar nada. O purge limpa a borda, mas não o navegador de
 quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sobrepõe ao `max-age=3600` da origem.
 
 ## Repositório público: o que não vaza
