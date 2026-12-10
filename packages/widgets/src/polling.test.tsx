@@ -27,6 +27,7 @@ describe('polling dos widgets (#2178, #2187)', () => {
     expect(queryRetryMs(3, null, () => 1)).toBe(20_000);
     expect(queryRetryMs(20, null, () => 1)).toBe(5 * 60_000);
     expect(queryRetryMs(1, '120', () => 1)).toBe(120_000);
+    expect(queryRetryMs(1, '3600', () => 1)).toBe(3_600_000); // cota diária: o servidor manda
     expect(queryRetryMs(1, 'Wed, 21 Oct 2026 07:28:00 GMT', () => 1)).toBe(5_000);
   });
 

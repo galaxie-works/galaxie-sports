@@ -8183,11 +8183,13 @@ export function pollDelayMs(
 /** Primeira espera depois de um erro e o teto do recuo (#2187). */
 const QUERY_RETRY_FIRST_MS = 5_000;
 const QUERY_RETRY_MAX_MS = 5 * 60_000;
+/** Teto do `Retry-After` aceito (um valor absurdo não deixa o widget parado para sempre). */
+const RETRY_AFTER_MAX_MS = 24 * 60 * 60_000;
 
 /**
  * Espera depois de uma falha da API, com ou sem dados na tela (#2187): 5 s dobrando até 5 min, sorteada
  * entre a metade e o valor cheio, para os clientes não voltarem todos juntos depois de uma queda da origem.
- * O `Retry-After` do servidor (segundos) é o mínimo.
+ * O `Retry-After` do servidor (segundos) é o mínimo, mesmo acima do nosso teto (cota diária esgotada).
  */
 export function queryRetryMs(
   failures: number,
@@ -8197,7 +8199,8 @@ export function queryRetryMs(
   const base = Math.min(QUERY_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1), QUERY_RETRY_MAX_MS);
   const wait = Math.round(base / 2 + (base / 2) * random());
   const server = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter) * 1000 : 0;
-  return Math.max(wait, Math.min(server, QUERY_RETRY_MAX_MS * 2));
+  // o servidor manda mais que o nosso teto (cota diária até a meia-noite): vale o dele, até 1 dia
+  return Math.max(wait, Math.min(server, RETRY_AFTER_MAX_MS));
 }
 
 /** `max-age` do `Cache-Control` em ms (null sem ele, com `no-store`/`no-cache` ou valor inválido). */
