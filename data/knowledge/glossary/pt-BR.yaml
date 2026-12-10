@@ -40,3 +40,950 @@ terms:
     note: "Uso lúdico e informal; só para rival declarado pelo usuário, nunca como ofensa (docs/06 §4.2)."
     sources: ["https://pt.wiktionary.org/wiki/secar", "https://github.com/galaxie-works/galaxie-sports/blob/main/docs/06-semantica-e-conteudo.md"]
     review_status: draft
+  - key: apoiar
+    term: "apoiar"
+    meaning: "Estar ao lado do time, com presença e incentivo, na vitória e na derrota."
+    example: "Bora apoiar o time até o fim!"
+    category: support
+    copy_intents: [cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/apoiar"]
+    review_status: draft
+  - key: vibrar
+    term: "vibrar"
+    meaning: "Comemorar com emoção um lance, um gol ou uma vitória."
+    example: "A torcida vibrou com a virada."
+    category: support
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/vibrar"]
+    review_status: draft
+  - key: empurrar-o-time
+    term: "empurrar o time"
+    meaning: "Incentivar o time com canto e barulho para que ele pressione o adversário."
+    example: "Hoje é dia de empurrar o time!"
+    category: support
+    copy_intents: [anticipate, cheer]
+    requires: declared_affinity
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt"]
+    review_status: draft
+  - key: jogar-junto
+    term: "jogar junto"
+    meaning: "Torcer com tanta entrega que a torcida parece fazer parte do time em campo."
+    example: "A arquibancada vai jogar junto hoje."
+    category: support
+    copy_intents: [anticipate, cheer]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: fazer-festa
+    term: "fazer festa"
+    meaning: "Transformar o estádio numa celebração com cantos, bandeiras e cores do time."
+    example: "A torcida fez festa antes da bola rolar."
+    category: fans
+    copy_intents: [inform, anticipate]
+    sources: ["https://dicionario.priberam.org/festa"]
+    review_status: draft
+  - key: mosaico
+    term: "mosaico"
+    meaning: "Imagem formada por cartões ou bandeiras erguidos pela torcida na arquibancada."
+    example: "Que mosaico bonito na entrada do time!"
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/mosaico"]
+    review_status: draft
+  - key: bandeirao
+    term: "bandeirão"
+    meaning: "Bandeira gigante estendida pela torcida sobre a arquibancada."
+    example: "O bandeirão cobriu o setor inteiro."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/bandeir%C3%A3o"]
+    review_status: draft
+  - key: casa-cheia
+    term: "casa cheia"
+    meaning: "Estádio lotado, com ingressos esgotados."
+    example: "Casa cheia para a decisão!"
+    category: fans
+    copy_intents: [inform, anticipate]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: arquibancada
+    term: "arquibancada"
+    meaning: "Setor de assentos do estádio onde a torcida acompanha o jogo."
+    example: "A arquibancada não parou de cantar."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/arquibancada"]
+    review_status: draft
+  - key: torcida
+    term: "torcida"
+    meaning: "Conjunto dos torcedores de um time."
+    example: "A torcida lotou o estádio."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/torcida"]
+    review_status: draft
+  - key: torcida-organizada
+    term: "torcida organizada"
+    meaning: "Associação de torcedores que se organiza para apoiar o time com cantos, bandeiras e viagens."
+    example: "A organizada chegou cedo ao estádio."
+    category: fans
+    copy_intents: [inform]
+    note: "Usar só em contexto de apoio e festa."
+    sources: ["https://dicionario.priberam.org/organizada"]
+    review_status: draft
+  - key: socio-torcedor
+    term: "sócio-torcedor"
+    meaning: "Torcedor que paga mensalidade ao clube e tem benefícios como prioridade na compra de ingressos."
+    example: "Sócio-torcedor tem prioridade nos ingressos da final."
+    category: fans
+    copy_intents: [inform, urgency]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: mandante
+    term: "mandante"
+    meaning: "Time que joga em casa, com o mando de campo."
+    example: "O mandante começou pressionando."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/mandante"]
+    review_status: draft
+  - key: visitante
+    term: "visitante"
+    meaning: "Time que joga fora de casa."
+    example: "O visitante segurou o empate."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/visitante"]
+    review_status: draft
+  - key: fator-casa
+    term: "fator casa"
+    meaning: "Vantagem de jogar no próprio estádio, com a torcida a favor."
+    example: "O fator casa pode pesar hoje."
+    category: match
+    copy_intents: [inform, anticipate]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: camisa-pesa
+    term: "a camisa pesa"
+    meaning: "Expressão de que a tradição do clube faz diferença em jogo grande."
+    example: "Em decisão, a camisa pesa."
+    category: support
+    copy_intents: [anticipate, cheer]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: time-de-guerreiros
+    term: "time guerreiro"
+    meaning: "Time que luta até o fim, sem desistir do resultado."
+    example: "Time guerreiro não desiste!"
+    category: support
+    copy_intents: [cheer]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: raca
+    term: "raça"
+    meaning: "Garra e entrega em campo."
+    example: "Vitória na raça!"
+    category: support
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/ra%C3%A7a"]
+    review_status: draft
+  - key: gol-de-placa
+    term: "gol de placa"
+    meaning: "Gol tão bonito que merecia uma placa no estádio; a expressão nasceu de um gol de Pelé no Maracanã em 1961."
+    example: "Foi gol de placa!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt", "https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: bicicleta
+    term: "bicicleta"
+    meaning: "Chute acrobático com o corpo no ar e as pernas por cima da cabeça."
+    example: "Gol de bicicleta no fim do jogo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/bicicleta"]
+    review_status: draft
+  - key: voleio
+    term: "voleio"
+    meaning: "Chute na bola antes que ela toque o chão."
+    example: "Que voleio no ângulo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/voleio"]
+    review_status: draft
+  - key: peixinho
+    term: "peixinho"
+    meaning: "Cabeceio com o corpo projetado para a frente, quase rente ao chão."
+    example: "Gol de peixinho na pequena área."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/peixinho"]
+    review_status: draft
+  - key: chapeu
+    term: "chapéu"
+    meaning: "Drible em que a bola passa por cima da cabeça do adversário."
+    example: "Deu um chapéu no zagueiro e saiu jogando."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/chap%C3%A9u"]
+    review_status: draft
+  - key: lencol
+    term: "lençol"
+    meaning: "Drible em que a bola é levantada por cima do adversário; o mesmo que chapéu."
+    example: "Lençol e chute cruzado!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/len%C3%A7ol"]
+    review_status: draft
+  - key: caneta
+    term: "caneta"
+    meaning: "Drible em que a bola passa entre as pernas do adversário."
+    example: "Que caneta no meio-campo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/caneta"]
+    review_status: draft
+  - key: elastico
+    term: "elástico"
+    meaning: "Drible em que o jogador leva a bola para um lado e volta rápido para o outro com o mesmo pé."
+    example: "Elástico e arrancada pela esquerda."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/el%C3%A1stico"]
+    review_status: draft
+  - key: pedalada
+    term: "pedalada"
+    meaning: "Drible em que o jogador passa os pés por cima da bola, em sequência, para enganar o marcador."
+    example: "Pedalada na linha de fundo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/pedalada"]
+    review_status: draft
+  - key: carretilha
+    term: "carretilha"
+    meaning: "Drible em que o jogador prende a bola entre os pés e a joga por cima do adversário, por trás do corpo."
+    example: "Carretilha e torcida de pé!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/carretilha"]
+    review_status: draft
+  - key: drible-da-vaca
+    term: "drible da vaca"
+    meaning: "Drible em que a bola vai por um lado do adversário e o jogador corre pelo outro."
+    example: "Drible da vaca na entrada da área!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt"]
+    review_status: draft
+  - key: tabelinha
+    term: "tabelinha"
+    meaning: "Troca rápida de passes curtos entre dois jogadores para passar pela marcação."
+    example: "Tabelinha e gol!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/tabelinha"]
+    review_status: draft
+  - key: enfiada
+    term: "enfiada de bola"
+    meaning: "Passe que deixa o companheiro na cara do gol, entre os defensores."
+    example: "Que enfiada de bola!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: assistencia
+    term: "assistência"
+    meaning: "Passe que resulta diretamente em gol."
+    example: "Assistência perfeita para o centroavante."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/assist%C3%AAncia"]
+    review_status: draft
+  - key: cruzamento
+    term: "cruzamento"
+    meaning: "Passe pelo alto, da lateral para a área."
+    example: "Cruzamento na medida para a cabeçada."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/cruzamento"]
+    review_status: draft
+  - key: de-primeira
+    term: "de primeira"
+    meaning: "Chute ou passe dado sem dominar a bola."
+    example: "Bateu de primeira, sem chance."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: cavadinha
+    term: "cavadinha"
+    meaning: "Toque por baixo da bola que a levanta suavemente por cima do goleiro."
+    example: "Gol de cavadinha!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/cavadinha"]
+    review_status: draft
+  - key: paradinha
+    term: "paradinha"
+    meaning: "Pausa na corrida antes de cobrar o pênalti, para tirar o goleiro do tempo."
+    example: "Paradinha e bola no canto."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/paradinha"]
+    review_status: draft
+  - key: gol-olimpico
+    term: "gol olímpico"
+    meaning: "Gol marcado direto da cobrança de escanteio."
+    example: "Gol olímpico, raridade!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt"]
+    review_status: draft
+  - key: no-angulo
+    term: "no ângulo"
+    meaning: "Chute que entra no canto superior do gol, entre a trave e o travessão."
+    example: "Bateu no ângulo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: onde-a-coruja-dorme
+    term: "onde a coruja dorme"
+    meaning: "Expressão para o chute que entra bem no ângulo do gol."
+    example: "Colocou onde a coruja dorme!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt", "https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: na-gaveta
+    term: "na gaveta"
+    meaning: "Chute que entra no alto do gol, junto ao ângulo."
+    example: "Bola na gaveta!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: balancar-as-redes
+    term: "balançar as redes"
+    meaning: "Fazer gol."
+    example: "Ele voltou a balançar as redes."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: abrir-o-placar
+    term: "abrir o placar"
+    meaning: "Fazer o primeiro gol do jogo."
+    example: "Abriu o placar logo cedo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: ampliar
+    term: "ampliar"
+    meaning: "Aumentar a vantagem no placar."
+    example: "Ampliou no segundo tempo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/ampliar"]
+    review_status: draft
+  - key: virada
+    term: "virada"
+    meaning: "Vitória de quem estava perdendo o jogo."
+    example: "Que virada histórica!"
+    category: match
+    copy_intents: [inform, decisive]
+    sources: ["https://dicionario.priberam.org/virada"]
+    review_status: draft
+  - key: goleada
+    term: "goleada"
+    meaning: "Vitória por grande diferença de gols."
+    example: "Goleada no fim de semana."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/goleada"]
+    review_status: draft
+  - key: banho-de-bola
+    term: "banho de bola"
+    meaning: "Atuação muito superior de um time sobre o outro."
+    example: "Que banho de bola no primeiro tempo!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt"]
+    review_status: draft
+  - key: show-de-bola
+    term: "show de bola"
+    meaning: "Atuação brilhante, de encher os olhos."
+    example: "Show de bola do camisa 10!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: jogo-truncado
+    term: "jogo truncado"
+    meaning: "Partida com muitas faltas e pouca troca de passes."
+    example: "Jogo truncado no meio-campo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: pressao
+    term: "pressão"
+    meaning: "Momento em que um time ataca sem parar e prende o adversário no campo de defesa."
+    example: "Pressão total nos minutos finais!"
+    category: match
+    copy_intents: [inform, urgency]
+    sources: ["https://dicionario.priberam.org/press%C3%A3o"]
+    review_status: draft
+  - key: abafa
+    term: "abafa"
+    meaning: "Pressão desesperada no fim do jogo, com o time todo no ataque."
+    example: "Foi no abafa que saiu o empate."
+    category: match
+    copy_intents: [inform, urgency]
+    sources: ["https://dicionario.priberam.org/abafa"]
+    review_status: draft
+  - key: retranca
+    term: "retranca"
+    meaning: "Esquema muito defensivo, com o time recuado para segurar o resultado."
+    example: "O visitante veio de retranca."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/retranca"]
+    review_status: draft
+  - key: contra-ataque
+    term: "contra-ataque"
+    meaning: "Ataque rápido logo depois de recuperar a bola."
+    example: "Gol em contra-ataque fulminante."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/contra-ataque"]
+    review_status: draft
+  - key: bola-parada
+    term: "bola parada"
+    meaning: "Lance que recomeça com a bola parada, como falta e escanteio."
+    example: "Gol de bola parada."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: acrescimos
+    term: "acréscimos"
+    meaning: "Tempo extra dado pelo árbitro no fim de cada tempo."
+    example: "Gol nos acréscimos!"
+    category: match
+    copy_intents: [inform, urgency]
+    sources: ["https://dicionario.priberam.org/acr%C3%A9scimo"]
+    review_status: draft
+  - key: prorrogacao
+    term: "prorrogação"
+    meaning: "Tempo extra de jogo depois do empate em partida eliminatória."
+    example: "Vai ter prorrogação!"
+    category: match
+    copy_intents: [inform, urgency, decisive]
+    sources: ["https://dicionario.priberam.org/prorroga%C3%A7%C3%A3o"]
+    review_status: draft
+  - key: disputa-de-penaltis
+    term: "disputa de pênaltis"
+    meaning: "Série de cobranças de pênalti que decide o jogo empatado em mata-mata."
+    example: "Decisão nos pênaltis!"
+    category: match
+    copy_intents: [inform, decisive]
+    sources: ["https://dicionario.priberam.org/p%C3%AAnalti"]
+    review_status: draft
+  - key: apito-final
+    term: "apito final"
+    meaning: "Fim do jogo, marcado pelo árbitro."
+    example: "Apito final e festa!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/apito"]
+    review_status: draft
+  - key: defesaca
+    term: "defesaça"
+    meaning: "Defesa difícil e espetacular do goleiro."
+    example: "Que defesaça!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/defesa%C3%A7a"]
+    review_status: draft
+  - key: milagre
+    term: "milagre"
+    meaning: "Defesa que parecia impossível."
+    example: "O goleiro fez milagre no fim."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: paredao
+    term: "paredão"
+    meaning: "Goleiro que defende tudo numa partida."
+    example: "O goleiro virou paredão."
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/pared%C3%A3o"]
+    review_status: draft
+  - key: salvar-em-cima-da-linha
+    term: "salvar em cima da linha"
+    meaning: "Tirar a bola quando ela já ia entrar no gol."
+    example: "O zagueiro salvou em cima da linha!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: craque
+    term: "craque"
+    meaning: "Jogador de muita habilidade, acima da média."
+    example: "O craque decidiu de novo."
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/craque"]
+    review_status: draft
+  - key: camisa-10
+    term: "camisa 10"
+    meaning: "O meia criativo do time, que organiza o jogo; por extensão, o craque."
+    example: "O camisa 10 comandou o meio-campo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: artilheiro
+    term: "artilheiro"
+    meaning: "Quem marca mais gols numa competição ou num time."
+    example: "O artilheiro do campeonato marcou de novo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/artilheiro"]
+    review_status: draft
+  - key: matador
+    term: "matador"
+    meaning: "Atacante que aproveita as chances e faz muitos gols."
+    example: "Matador não perdoa!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/matador"]
+    review_status: draft
+  - key: garcom
+    term: "garçom"
+    meaning: "Jogador que dá muitos passes para gol."
+    example: "O garçom do time serviu mais uma."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/gar%C3%A7om"]
+    review_status: draft
+  - key: maestro
+    term: "maestro"
+    meaning: "Meia que dita o ritmo do time."
+    example: "O maestro do meio-campo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/maestro"]
+    review_status: draft
+  - key: xerife
+    term: "xerife"
+    meaning: "Zagueiro que lidera e impõe respeito na defesa."
+    example: "O xerife da zaga não deixou passar nada."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/xerife"]
+    review_status: draft
+  - key: muralha
+    term: "muralha"
+    meaning: "Defesa ou goleiro que não deixa a bola passar."
+    example: "A defesa virou uma muralha."
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/muralha"]
+    review_status: draft
+  - key: centroavante
+    term: "centroavante"
+    meaning: "Atacante que joga pelo meio, mais perto do gol."
+    example: "O centroavante marcou de cabeça."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/centroavante"]
+    review_status: draft
+  - key: volante
+    term: "volante"
+    meaning: "Meio-campista que protege a defesa e sai jogando."
+    example: "O volante roubou a bola e lançou."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/volante"]
+    review_status: draft
+  - key: ponta
+    term: "ponta"
+    meaning: "Atacante que joga aberto pelos lados do campo."
+    example: "O ponta passou pelo lateral."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/ponta"]
+    review_status: draft
+  - key: cria-da-base
+    term: "cria da base"
+    meaning: "Jogador formado nas categorias de base do próprio clube."
+    example: "Gol do cria da base!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: revelacao
+    term: "revelação"
+    meaning: "Jovem jogador que se destaca e surpreende."
+    example: "A revelação da temporada."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/revela%C3%A7%C3%A3o"]
+    review_status: draft
+  - key: dono-do-jogo
+    term: "dono do jogo"
+    meaning: "Jogador que domina a partida e decide."
+    example: "Foi o dono do jogo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: professor
+    term: "professor"
+    meaning: "Forma carinhosa de chamar o técnico do time."
+    example: "O professor mexeu bem no intervalo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/professor"]
+    review_status: draft
+  - key: rodada
+    term: "rodada"
+    meaning: "Conjunto de jogos de uma mesma etapa do campeonato."
+    example: "Rodada decisiva no fim de semana."
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://dicionario.priberam.org/rodada"]
+    review_status: draft
+  - key: tabela
+    term: "tabela"
+    meaning: "Classificação do campeonato."
+    example: "Subiu na tabela!"
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/tabela"]
+    review_status: draft
+  - key: lideranca
+    term: "liderança"
+    meaning: "Primeiro lugar na classificação."
+    example: "Assumiu a liderança!"
+    category: competition
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/lideran%C3%A7a"]
+    review_status: draft
+  - key: g4
+    term: "G-4"
+    meaning: "Grupo das quatro primeiras posições, que costuma dar vaga em competição continental."
+    example: "Briga pelo G-4."
+    category: competition
+    copy_intents: [inform, urgency]
+    note: "O número muda com o regulamento (G-6, G-8); confira as vagas da temporada."
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: z4
+    term: "Z-4"
+    meaning: "Zona das quatro últimas posições, a de rebaixamento."
+    example: "Jogo para sair do Z-4."
+    category: competition
+    copy_intents: [inform, urgency]
+    note: "Tom informativo; nunca como provocação ao torcedor."
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: rebaixamento
+    term: "rebaixamento"
+    meaning: "Queda para a divisão de baixo."
+    example: "Luta contra o rebaixamento."
+    category: competition
+    copy_intents: [inform, urgency]
+    note: "Tom informativo; nunca como provocação ao torcedor."
+    sources: ["https://dicionario.priberam.org/rebaixamento"]
+    review_status: draft
+  - key: acesso
+    term: "acesso"
+    meaning: "Subida para a divisão de cima."
+    example: "Rumo ao acesso!"
+    category: competition
+    copy_intents: [inform, cheer, decisive]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/acesso"]
+    review_status: draft
+  - key: mata-mata
+    term: "mata-mata"
+    meaning: "Fase eliminatória, em que quem perde sai."
+    example: "Começa o mata-mata!"
+    category: competition
+    copy_intents: [inform, anticipate, decisive]
+    sources: ["https://dicionario.priberam.org/mata-mata"]
+    review_status: draft
+  - key: pontos-corridos
+    term: "pontos corridos"
+    meaning: "Sistema em que todos jogam contra todos e o campeão é quem soma mais pontos."
+    example: "Nos pontos corridos, cada rodada vale."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: jogo-de-seis-pontos
+    term: "jogo de seis pontos"
+    meaning: "Confronto direto entre times próximos na tabela: quem vence ganha 3 e tira 3 do rival."
+    example: "Jogo de seis pontos na briga pelo G-4."
+    category: competition
+    copy_intents: [inform, urgency]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: reta-final
+    term: "reta final"
+    meaning: "Últimas rodadas do campeonato."
+    example: "Reta final do Brasileirão."
+    category: competition
+    copy_intents: [inform, urgency]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: decisao
+    term: "decisão"
+    meaning: "Jogo que define título ou classificação."
+    example: "Dia de decisão!"
+    category: competition
+    copy_intents: [anticipate, decisive]
+    sources: ["https://dicionario.priberam.org/decis%C3%A3o"]
+    review_status: draft
+  - key: caneco
+    term: "caneco"
+    meaning: "Taça; o troféu do campeonato."
+    example: "O caneco é nosso!"
+    category: competition
+    copy_intents: [cheer, decisive]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/caneco"]
+    review_status: draft
+  - key: levantar-a-taca
+    term: "levantar a taça"
+    meaning: "Ser campeão e erguer o troféu."
+    example: "Hora de levantar a taça!"
+    category: competition
+    copy_intents: [cheer, decisive]
+    requires: declared_affinity
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: titulo-antecipado
+    term: "título antecipado"
+    meaning: "Título garantido antes da última rodada."
+    example: "Título antecipado com duas rodadas de folga."
+    category: competition
+    copy_intents: [inform, decisive]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: bi-tri
+    term: "bi, tri, tetra"
+    meaning: "Segundo, terceiro e quarto título de uma mesma competição."
+    example: "É tri!"
+    category: competition
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dicionario.priberam.org/tri"]
+    review_status: draft
+  - key: brasileirao
+    term: "Brasileirão"
+    meaning: "Campeonato Brasileiro de futebol."
+    example: "Rodada do Brasileirão."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://pt.wikipedia.org/wiki/Campeonato_Brasileiro_de_Futebol"]
+    review_status: draft
+  - key: estadual
+    term: "estadual"
+    meaning: "Campeonato disputado pelos clubes de um estado."
+    example: "Começa o estadual!"
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/estadual"]
+    review_status: draft
+  - key: liberta
+    term: "Liberta"
+    meaning: "Forma curta e informal de chamar a Libertadores da América."
+    example: "Noite de Liberta!"
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: classico
+    term: "clássico"
+    meaning: "Jogo entre rivais tradicionais."
+    example: "Domingo tem clássico!"
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://dicionario.priberam.org/cl%C3%A1ssico"]
+    review_status: draft
+  - key: zebra
+    term: "zebra"
+    meaning: "Resultado inesperado, a vitória do time menos cotado."
+    example: "Deu zebra!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/zebra"]
+    review_status: draft
+  - key: fregues
+    term: "freguês"
+    meaning: "Time que costuma perder para outro em confrontos diretos."
+    example: "Freguês é freguês!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Brincadeira entre rivais; só para rival declarado pelo usuário."
+    sources: ["https://dicionario.priberam.org/fregu%C3%AAs"]
+    review_status: draft
+  - key: freguesia
+    term: "freguesia"
+    meaning: "Sequência de vitórias de um time sobre o mesmo adversário."
+    example: "A freguesia continua!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Brincadeira entre rivais; só para rival declarado pelo usuário."
+    sources: ["https://dicionario.priberam.org/freguesia"]
+    review_status: draft
+  - key: chocolate
+    term: "chocolate"
+    meaning: "Vitória com goleada e atuação muito superior."
+    example: "Deu chocolate no clássico!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Brincadeira entre rivais; só para rival declarado pelo usuário."
+    sources: ["https://dicionario.priberam.org/chocolate", "https://www.ufrgs.br/tesauros/index.php/thesa/terms_from_to/305/txt"]
+    review_status: draft
+  - key: quebrar-o-tabu
+    term: "quebrar o tabu"
+    meaning: "Vencer um adversário depois de longa sequência sem vitórias contra ele."
+    example: "Tabu quebrado!"
+    category: rivalry
+    copy_intents: [rivalry, decisive]
+    requires: declared_rival
+    note: "Só para rival declarado pelo usuário."
+    sources: ["https://dicionario.priberam.org/tabu"]
+    review_status: draft
+  - key: dono-do-classico
+    term: "dono do clássico"
+    meaning: "Time que vence o clássico com frequência."
+    example: "Quem é o dono do clássico?"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Só para rival declarado pelo usuário."
+    sources: ["https://www.repositorio.ufpa.br/jspui/bitstream/2011/12301/2/Tese_EstudoFraseologiaFutebol_V2.pdf"]
+    review_status: draft
+  - key: zoeira
+    term: "zoeira"
+    meaning: "Brincadeira bem-humorada entre torcedores rivais."
+    example: "A zoeira está liberada!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Só para rival declarado; nunca ofensa nem ataque pessoal."
+    sources: ["https://dicionario.priberam.org/zoeira"]
+    review_status: draft
+  - key: peleia
+    term: "peleia"
+    meaning: "No Rio Grande do Sul, jogo muito disputado e brigado, no bom sentido."
+    example: "Gre-Nal é peleia!"
+    category: match
+    copy_intents: [inform, anticipate]
+    regions: [BR-RS]
+    note: "Gaúcho."
+    sources: ["https://dicionario.priberam.org/peleia"]
+    review_status: draft
+  - key: pelear
+    term: "pelear"
+    meaning: "No Rio Grande do Sul, lutar com garra pelo resultado."
+    example: "O time peleou até o fim."
+    category: support
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    regions: [BR-RS]
+    note: "Gaúcho."
+    sources: ["https://dicionario.priberam.org/pelear"]
+    review_status: draft
+  - key: guri
+    term: "guri"
+    meaning: "No Sul, menino; para o jogador jovem que surge no time."
+    example: "O guri da base decidiu!"
+    category: match
+    copy_intents: [inform]
+    regions: [BR-RS, BR-SC, BR-PR]
+    sources: ["https://dicionario.priberam.org/guri"]
+    review_status: draft
+  - key: bagual
+    term: "bagual"
+    meaning: "No Rio Grande do Sul, pessoa forte e valente; elogio ao jogador de garra."
+    example: "Zagueiro bagual!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    regions: [BR-RS]
+    note: "Gaúcho; usar como elogio."
+    sources: ["https://dicionario.priberam.org/bagual"]
+    review_status: draft
+  - key: arretado
+    term: "arretado"
+    meaning: "No Nordeste, muito bom, excelente."
+    example: "Gol arretado!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    regions: [BR-PE, BR-CE, BR-BA, BR-PB, BR-RN, BR-AL, BR-SE, BR-PI, BR-MA]
+    note: "Nordestino."
+    sources: ["https://dicionario.priberam.org/arretado"]
+    review_status: draft
+  - key: massa
+    term: "massa"
+    meaning: "No Nordeste, ótimo, legal."
+    example: "Que jogo massa!"
+    category: match
+    copy_intents: [inform]
+    regions: [BR-PE, BR-CE, BR-BA, BR-PB, BR-RN, BR-AL, BR-SE, BR-PI, BR-MA]
+    note: "Nordestino e informal."
+    sources: ["https://dicionario.priberam.org/massa"]
+    review_status: draft
+  - key: maraca
+    term: "Maraca"
+    meaning: "Apelido carinhoso do Maracanã."
+    example: "Noite de Maraca lotado!"
+    category: fans
+    copy_intents: [inform, anticipate]
+    regions: [BR-RJ]
+    sources: ["https://pt.wikipedia.org/wiki/Est%C3%A1dio_do_Maracan%C3%A3"]
+    review_status: draft
+  - key: trem-bao
+    term: "trem bão"
+    meaning: "Em Minas Gerais, coisa muito boa."
+    example: "Que trem bão esse jogo!"
+    category: match
+    copy_intents: [inform]
+    regions: [BR-MG]
+    note: "Mineiro e informal."
+    sources: ["https://dicionario.priberam.org/trem"]
+    review_status: draft
+  - key: varzea
+    term: "várzea"
+    meaning: "Futebol amador jogado em campos de bairro."
+    example: "Craque que veio da várzea."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://dicionario.priberam.org/v%C3%A1rzea"]
+    review_status: draft

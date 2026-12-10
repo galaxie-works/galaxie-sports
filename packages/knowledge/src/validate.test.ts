@@ -32,8 +32,8 @@ describe('validateKnowledge — base real', () => {
     const report = await validateKnowledge(await loadKnowledge());
     expect(report.errors).toEqual([]);
     // futebol 187 times/seleções e 82 clássicos + basquete, vôlei e F1 (issue #44)
-    expect(report.counts.teams).toBe(218);
-    expect(report.counts.derbies).toBe(93);
+    expect(report.counts.teams).toBe(265);
+    expect(report.counts.derbies).toBe(97);
     expect(report.counts.competitions).toBe(58);
     expect(report.counts.copyTemplates).toBeGreaterThanOrEqual(8 * 24);
     expect(report.counts.glossaryTerms).toBeGreaterThanOrEqual(8 * 3);
@@ -289,6 +289,17 @@ competitions:
     expect(codes(report.errors)).toEqual(
       expect.arrayContaining(['copy-permission', 'duplicate-key', 'file-name']),
     );
+  });
+
+  it('glossário: região precisa ser do país do locale', async () => {
+    const ok = await validateFiles({
+      'glossary/pt-BR.yaml': glossary('pt-BR', term('peleia', '    regions: [BR-RS]\n')),
+    });
+    expect(ok.errors).toEqual([]);
+    const bad = await validateFiles({
+      'glossary/pt-BR.yaml': glossary('pt-BR', term('peleia', '    regions: [AR-B]\n')),
+    });
+    expect(codes(bad.errors)).toContain('glossary-region');
   });
 
   it('glossário: termo de torcida sem restrição é aviso', async () => {

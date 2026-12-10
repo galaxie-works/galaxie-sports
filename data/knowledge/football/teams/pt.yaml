@@ -180,6 +180,8 @@ teams:
   stadium:
     name: Estádio Municipal de Braga
     city: Braga
+  rivals:
+  - {team: vitoria-guimaraes, derby: classico-do-minho, intensity: 4}
   identity:
   - Fundado em 19 de janeiro de 1921.
   - O apelido "Arsenalistas" vem do uniforme vermelho e branco semelhante ao do Arsenal inglês, mudança atribuída ao técnico húngaro József Szabó.
@@ -203,3 +205,324 @@ teams:
   - https://pt.wikipedia.org/wiki/Sporting_Clube_de_Braga
   - https://es.wikipedia.org/wiki/Sporting_Clube_de_Braga
   review_status: approved
+- slug: academico-viseu
+  names:
+    official: "Académico de Viseu Futebol Clube"
+    short: "Académico de Viseu"
+    abbreviation: ACV
+  labels: {pt-BR: "Académico de Viseu", es: "Académico de Viseu", en: "Académico de Viseu"}
+  api_sports:
+    team_id: 238
+    match: {name: "Academico Viseu", country: Portugal}
+  founded: 1974-09-01
+  city: "Viseu"
+  nicknames:
+  - "Académico"
+  - "Viriatos"
+  stadium:
+    name: "Estádio do Fontelo"
+    city: "Viseu"
+  sources:
+  - https://en.wikipedia.org/wiki/Acad%C3%A9mico_de_Viseu_F.C.
+  - https://pt.wikipedia.org/wiki/Acad%C3%A9mico_de_Viseu_Futebol_Clube
+  - https://es.wikipedia.org/wiki/Acad%C3%A9mico_de_Viseu_Futebol_Clube
+  - https://www.wikidata.org/wiki/Q2410944
+  review_status: draft
+- slug: alverca
+  names:
+    official: "Futebol Clube de Alverca"
+    short: "Alverca"
+    abbreviation: ALV
+  labels: {pt-BR: "Alverca", es: "Alverca", en: "Alverca"}
+  api_sports:
+    team_id: 4724
+    match: {name: "Alverca", country: Portugal}
+  founded: null
+  city: "Alverca do Ribatejo"
+  nicknames:
+  - "Alverca"
+  sources:
+  - https://en.wikipedia.org/wiki/F.C._Alverca
+  - https://pt.wikipedia.org/wiki/Futebol_Clube_de_Alverca
+  - https://es.wikipedia.org/wiki/Futebol_Clube_de_Alverca
+  - https://www.wikidata.org/wiki/Q1386850
+  review_status: draft
+- slug: arouca
+  names:
+    official: "Futebol Clube de Arouca"
+    short: "Arouca"
+    abbreviation: ARO
+  labels: {pt-BR: "Arouca", es: "Arouca", en: "Arouca"}
+  api_sports:
+    team_id: 240
+    match: {name: "Arouca", country: Portugal}
+  founded: null
+  city: "Arouca"
+  colors:
+  - amarelo
+  nicknames:
+  - "Arouquenses"
+  stadium:
+    name: "Estádio Municipal de Arouca"
+    city: "Arouca"
+  sources:
+  - https://en.wikipedia.org/wiki/F.C._Arouca
+  - https://pt.wikipedia.org/wiki/Futebol_Clube_de_Arouca
+  - https://es.wikipedia.org/wiki/Futebol_Clube_de_Arouca
+  - https://www.wikidata.org/wiki/Q1386869
+  review_status: draft
+- slug: casa-pia
+  names:
+    official: "Casa Pia Atlético Clube"
+    short: "Casa Pia"
+    abbreviation: CPI
+  labels: {pt-BR: "Casa Pia", es: "Casa Pia", en: "Casa Pia"}
+  api_sports:
+    team_id: 4716
+    match: {name: "Casa Pia", country: Portugal}
+  founded: null
+  city: "Lisboa"
+  nicknames:
+  - "Gansos"
+  sources:
+  - https://en.wikipedia.org/wiki/Casa_Pia_A.C.
+  - https://pt.wikipedia.org/wiki/Casa_Pia_Atl%C3%A9tico_Clube
+  - https://es.wikipedia.org/wiki/Casa_Pia_Atl%C3%A9tico_Clube
+  - https://www.wikidata.org/wiki/Q1046440
+  review_status: draft
+- slug: estoril
+  names:
+    official: "Grupo Desportivo Estoril Praia"
+    short: "Estoril"
+    abbreviation: EST
+  labels: {pt-BR: "Estoril", es: "Estoril", en: "Estoril"}
+  api_sports:
+    team_id: 230
+    match: {name: "Estoril", country: Portugal}
+  founded: 1939-05-17
+  city: "Estoril"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Canarinhos"
+  stadium:
+    name: "Estádio António Coimbra da Mota"
+    city: "Estoril"
+  sources:
+  - https://en.wikipedia.org/wiki/G.D._Estoril_Praia
+  - https://pt.wikipedia.org/wiki/Grupo_Desportivo_Estoril_Praia
+  - https://es.wikipedia.org/wiki/Grupo_Desportivo_Estoril_Praia
+  - https://www.wikidata.org/wiki/Q634829
+  review_status: draft
+- slug: estrela-amadora
+  names:
+    official: "Club Football Estrela da Amadora"
+    short: "Estrela da Amadora"
+    abbreviation: EAM
+  labels: {pt-BR: "Estrela da Amadora", es: "Estrela da Amadora", en: "Estrela da Amadora"}
+  api_sports:
+    team_id: 15130
+    match: {name: "Estrela", country: Portugal}
+  founded: null
+  city: "Amadora"
+  nicknames:
+  - "Estrela"
+  stadium:
+    name: "Estádio José Gomes"
+    city: "Amadora"
+  sources:
+  - https://en.wikipedia.org/wiki/C.F._Estrela_da_Amadora
+  - https://pt.wikipedia.org/wiki/Club_Football_Estrela_da_Amadora
+  - https://es.wikipedia.org/wiki/Club_Football_Estrela_da_Amadora
+  - https://www.wikidata.org/wiki/Q838134
+  review_status: draft
+- slug: famalicao
+  names:
+    official: "Futebol Clube de Famalicão"
+    short: "Famalicão"
+    abbreviation: FAM
+  labels: {pt-BR: "Famalicão", es: "Famalicão", en: "Famalicão"}
+  api_sports:
+    team_id: 242
+    match: {name: "Famalicao", country: Portugal}
+  founded: null
+  city: "Vila Nova de Famalicão"
+  nicknames:
+  - "Famalicenses"
+  stadium:
+    name: "Estádio Municipal 22 de Junho"
+    city: "Vila Nova de Famalicão"
+  sources:
+  - https://en.wikipedia.org/wiki/F.C._Famalic%C3%A3o
+  review_status: draft
+- slug: gil-vicente
+  names:
+    official: "Gil Vicente Futebol Clube"
+    short: "Gil Vicente"
+    abbreviation: GIL
+  labels: {pt-BR: "Gil Vicente", es: "Gil Vicente", en: "Gil Vicente"}
+  api_sports:
+    team_id: 762
+    match: {name: "GIL Vicente", country: Portugal}
+  founded: null
+  city: "Barcelos"
+  nicknames:
+  - "Galos"
+  stadium:
+    name: "Estádio Cidade de Barcelos"
+    city: "Barcelos"
+  sources:
+  - https://en.wikipedia.org/wiki/Gil_Vicente_F.C.
+  - https://pt.wikipedia.org/wiki/Gil_Vicente_Futebol_Clube
+  - https://es.wikipedia.org/wiki/Gil_Vicente_Futebol_Clube
+  - https://www.wikidata.org/wiki/Q926438
+  review_status: draft
+- slug: maritimo
+  names:
+    official: "Club Sport Marítimo"
+    short: "Marítimo"
+    abbreviation: MAR
+  labels: {pt-BR: "Marítimo", es: "Marítimo", en: "Marítimo"}
+  api_sports:
+    team_id: 214
+    match: {name: "Maritimo", country: Portugal}
+  founded: null
+  city: "Funchal"
+  colors:
+  - verde
+  - vermelho
+  nicknames:
+  - "Verde-rubros"
+  stadium:
+    name: "Estádio do Marítimo"
+    city: "Funchal"
+  rivals:
+  - {team: nacional-pt, derby: derby-da-madeira, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/C.S._Mar%C3%ADtimo
+  - https://pt.wikipedia.org/wiki/Club_Sport_Mar%C3%ADtimo
+  - https://es.wikipedia.org/wiki/Club_Sport_Mar%C3%ADtimo
+  - https://www.wikidata.org/wiki/Q216503
+  review_status: draft
+- slug: moreirense
+  names:
+    official: "Moreirense Futebol Clube"
+    short: "Moreirense"
+    abbreviation: MOR
+  labels: {pt-BR: "Moreirense", es: "Moreirense", en: "Moreirense"}
+  api_sports:
+    team_id: 215
+    match: {name: "Moreirense", country: Portugal}
+  founded: null
+  city: "Moreira de Cónegos"
+  nicknames:
+  - "Cónegos"
+  stadium:
+    name: "Estádio Comendador Joaquim de Almeida Freitas"
+    city: "Moreira de Cónegos"
+  sources:
+  - https://en.wikipedia.org/wiki/Moreirense_F.C.
+  - https://pt.wikipedia.org/wiki/Moreirense_Futebol_Clube
+  - https://es.wikipedia.org/wiki/Moreirense_Futebol_Clube
+  - https://www.wikidata.org/wiki/Q1346314
+  review_status: draft
+- slug: nacional-pt
+  names:
+    official: "Clube Desportivo Nacional"
+    short: "Nacional"
+    abbreviation: NAC
+  labels: {pt-BR: "Nacional", es: "Nacional", en: "Nacional"}
+  api_sports:
+    team_id: 225
+    match: {name: "Nacional", country: Portugal}
+  founded: null
+  city: "Funchal"
+  colors:
+  - preto
+  - branco
+  nicknames:
+  - "Alvinegros"
+  stadium:
+    name: "Estádio da Madeira"
+    city: "Funchal"
+  rivals:
+  - {team: maritimo, derby: derby-da-madeira, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/C.D._Nacional
+  - https://pt.wikipedia.org/wiki/Clube_Desportivo_Nacional
+  - https://es.wikipedia.org/wiki/Clube_Desportivo_Nacional
+  - https://www.wikidata.org/wiki/Q216459
+  review_status: draft
+- slug: rio-ave
+  names:
+    official: "Rio Ave Futebol Clube"
+    short: "Rio Ave"
+    abbreviation: RAV
+  labels: {pt-BR: "Rio Ave", es: "Rio Ave", en: "Rio Ave"}
+  api_sports:
+    team_id: 226
+    match: {name: "Rio Ave", country: Portugal}
+  founded: 1939-01-18
+  city: "Vila do Conde"
+  nicknames:
+  - "Vilacondenses"
+  stadium:
+    name: "Estádio do Rio Ave FC"
+    city: "Vila do Conde"
+  sources:
+  - https://en.wikipedia.org/wiki/Rio_Ave_F.C.
+  - https://pt.wikipedia.org/wiki/Rio_Ave_Futebol_Clube
+  - https://es.wikipedia.org/wiki/Rio_Ave_Futebol_Clube
+  - https://www.wikidata.org/wiki/Q622432
+  review_status: draft
+- slug: santa-clara
+  names:
+    official: "Clube Desportivo Santa Clara"
+    short: "Santa Clara"
+    abbreviation: SCL
+  labels: {pt-BR: "Santa Clara", es: "Santa Clara", en: "Santa Clara"}
+  api_sports:
+    team_id: 227
+    match: {name: "Santa Clara", country: Portugal}
+  founded: 1927-05-12
+  city: "Ponta Delgada"
+  nicknames:
+  - "Açorianos"
+  stadium:
+    name: "Estádio de São Miguel"
+    city: "Ponta Delgada"
+  sources:
+  - https://en.wikipedia.org/wiki/C.D._Santa_Clara
+  - https://pt.wikipedia.org/wiki/Clube_Desportivo_Santa_Clara
+  - https://es.wikipedia.org/wiki/Clube_Desportivo_Santa_Clara
+  - https://www.wikidata.org/wiki/Q740637
+  review_status: draft
+- slug: vitoria-guimaraes
+  names:
+    official: "Vitória Sport Clube"
+    short: "Vitória de Guimarães"
+    abbreviation: VSC
+  labels: {pt-BR: "Vitória de Guimarães", es: "Vitória de Guimarães", en: "Vitória de Guimarães"}
+  api_sports:
+    team_id: 224
+    match: {name: "Vitória SC", country: Portugal}
+  founded: 1922-09-22
+  city: "Guimarães"
+  colors:
+  - branco
+  - preto
+  nicknames:
+  - "Conquistadores"
+  - "Vimaranenses"
+  stadium:
+    name: "Estádio D. Afonso Henriques"
+    city: "Guimarães"
+  rivals:
+  - {team: braga, derby: classico-do-minho, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Vit%C3%B3ria_S.C.
+  - https://pt.wikipedia.org/wiki/Vit%C3%B3ria_Sport_Clube
+  - https://es.wikipedia.org/wiki/Vit%C3%B3ria_Sport_Clube
+  - https://www.wikidata.org/wiki/Q223450
+  review_status: draft

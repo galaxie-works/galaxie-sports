@@ -316,6 +316,16 @@ export const COPY_INTENTS = ['inform', 'anticipate', 'cheer', 'rivalry', 'urgenc
 
 export const GlossaryQuery = ReviewQuery.extend({
   category: z.enum(GLOSSARY_CATEGORIES).optional(),
+  region: z
+    .string()
+    .regex(/^[A-Za-z]{2}-[A-Za-z0-9]{1,3}$/)
+    .transform((v) => v.toUpperCase())
+    .optional()
+    .meta({
+      description:
+        'ISO 3166-2 subdivision (e.g. BR-RS). Returns the nationwide terms plus the ones used in that region; without it, every term comes back.',
+      example: 'BR-RS',
+    }),
 });
 export type GlossaryQuery = z.input<typeof GlossaryQuery>;
 
@@ -331,6 +341,10 @@ export const GlossaryTerm = z
       .enum(['declared_rival', 'declared_affinity'])
       .nullable()
       .meta({ description: 'copy_permission restriction.' }),
+    regions: z.array(z.string()).meta({
+      description: 'ISO 3166-2 subdivisions where the term is used; empty when it is used nationwide.',
+      example: ['BR-RS'],
+    }),
     note: z.string().nullable(),
     sources: z.array(z.string()),
     review_status: ReviewStatusField,
