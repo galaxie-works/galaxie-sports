@@ -2,8 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 
 import type { WidgetsConfig } from '@/components/app-widgets';
 
-import { appContext, type AppContext } from './context';
-import { galaxie, type AppProfile } from './galaxie';
+import { appContext, sessionProfiles, type AppContext } from './context';
+import type { AppProfile } from './galaxie';
 import { appLoginPath, safeReturnTo } from './session';
 
 export interface SignedIn extends AppContext {
@@ -27,7 +27,7 @@ export async function signedIn(path: string): Promise<SignedIn> {
   const ctx = await appContext();
   if (!ctx) notFound();
   if (!ctx.session) redirect(appLoginPath(path));
-  const profiles = await galaxie().profiles(ctx.host, ctx.session);
+  const profiles = await sessionProfiles(ctx.host, ctx.session);
   if (!profiles) redirect(appLoginPath(path));
   const profile = profiles.find((p) => p.profile_id === ctx.profileId);
   if (!profile) redirect(`/perfil?return_to=${encodeURIComponent(safeReturnTo(path))}`);
