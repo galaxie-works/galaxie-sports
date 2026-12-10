@@ -21,12 +21,17 @@ export class GeoConfigError extends Error {
   }
 }
 
+/** Esporte da liga principal de um país sem `main_sport` (#1454). */
+export const DEFAULT_MAIN_SPORT = 'football';
+
 /** País membro de uma confederação (config/geo/confederations.yaml). */
 export interface GeoCountry {
   code: string;
   ioc: string | null;
   name: I18nName;
   confederation: string;
+  /** Esporte da liga principal e dos clubes em destaque no Explorar (`main_sport`, padrão futebol). */
+  mainSport: string;
 }
 
 export interface GeoConfederation {
@@ -115,7 +120,13 @@ export class GeoConfig {
       for (const m of c.members) {
         const prev = this.countries.get(m.code);
         if (prev) throw new GeoConfigError(`país ${m.code} aparece em ${prev.confederation} e em ${c.code}.`);
-        this.countries.set(m.code, { code: m.code, ioc: m.ioc ?? null, name: m.name, confederation: c.code });
+        this.countries.set(m.code, {
+          code: m.code,
+          ioc: m.ioc ?? null,
+          name: m.name,
+          confederation: c.code,
+          mainSport: m.main_sport ?? DEFAULT_MAIN_SPORT,
+        });
       }
     }
 
@@ -160,6 +171,10 @@ export class GeoConfig {
     if (new Set(geo.navigation.sports.map((s) => s.slug)).size !== geo.navigation.sports.length)
       throw new GeoConfigError('navegação: esporte repetido.');
     this.navigationSports = geo.navigation.sports;
+    const menu = new Set(geo.navigation.sports.map((s) => s.slug));
+    for (const c of this.countries.values())
+      if (!menu.has(c.mainSport))
+        throw new GeoConfigError(`país ${c.code}: main_sport ${c.mainSport} não é esporte do menu.`);
 
     const validConf = new Set([...confCodes, GLOBAL_CONFEDERATION]);
     for (const [sport, def] of Object.entries(scope.sports)) {
@@ -256,6 +271,14 @@ export class GeoConfig {
 
   confederation(code: string): GeoConfederation | undefined {
     return this.confederations.find((c) => c.code === code);
+  }
+
+  /**
+   * Esporte da liga principal do país no Explorar (#1454): o `main_sport` do país em confederations.yaml; fora das
+   * confederações ou sem o campo, futebol.
+   */
+  mainSport(code: string): string {
+    return this.country(code)?.mainSport ?? DEFAULT_MAIN_SPORT;
   }
 
   /** Todos os países membros, na ordem das confederações. */

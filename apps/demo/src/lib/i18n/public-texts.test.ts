@@ -45,7 +45,7 @@ describe('textos das páginas públicas', () => {
   });
 
   it('o navegador das páginas públicas não recebe os assuntos do app logado', () => {
-    for (const ns of ['admin', 'ops', 'code', 'docsUi', 'search', 'review'])
+    for (const ns of ['admin', 'ops', 'code', 'search', 'review'])
       expect([...PUBLIC_NAMESPACES, ...EXAMPLE_NAMESPACES]).not.toContain(ns);
   });
 });

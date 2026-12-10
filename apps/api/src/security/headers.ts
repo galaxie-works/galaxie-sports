@@ -25,6 +25,8 @@ const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; fo
  * só bloqueamos o enquadramento (clickjacking) e mantemos os demais headers.
  */
 const DOCS_CSP = "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+/** Imagens da rota `/media` (#1844): carregadas em sites de terceiros; um SVG aberto direto não roda script. */
+const MEDIA_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /**
  * Headers de segurança no estilo helmet, sem dependência extra. Aplicados a toda resposta
@@ -47,6 +49,11 @@ export function registerSecurityHeaders(app: FastifyInstance, options: SecurityH
       'origin-agent-cluster': '?1',
       'content-security-policy': contentType.startsWith('text/html') ? DOCS_CSP : API_CSP,
     };
+    // as imagens de /media vão em <img> de qualquer site (widgets, portais do cliente)
+    if (request.url.startsWith('/media/')) {
+      headers['cross-origin-resource-policy'] = 'cross-origin';
+      headers['content-security-policy'] = MEDIA_CSP;
+    }
     if (hsts) headers['strict-transport-security'] = hsts;
     // rotas internas nunca devem ser indexadas nem guardadas por intermediários
     if (request.url.startsWith('/internal/')) headers['x-robots-tag'] = 'noindex, nofollow';

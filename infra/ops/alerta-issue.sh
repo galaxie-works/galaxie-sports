@@ -52,7 +52,7 @@ since="$(when "$(field startsAt)")"
 until_="$(when "$(field endsAt)")"
 
 # só issues abertas do rótulo; o corpo é lido aqui (a busca do GitHub demora a indexar a issue recém-aberta)
-open_issue="$(gh issue list -R "$REPO" --label alerta --state open --limit 200 --json number,body |
+open_issue="$(gh issue list -R "$REPO" --label alerta --state open --limit 1000 --json number,body |
   jq -r --arg m "$marker" '[.[] | select(.body | contains($m))][0].number // empty')"
 
 if [ "$status" = resolved ]; then

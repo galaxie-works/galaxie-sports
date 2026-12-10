@@ -96,10 +96,10 @@ async function Content({ params, searchParams }: PageProps<'/[locale]/countries/
   );
   const countOf = (s: (typeof data.sports)[number]) =>
     s.groups.reduce((n, g) => n + g.competitions.length, 0);
-  // futebol primeiro quando houver (o esporte que a pessoa mais procura); `?sport=` escolhe outro
+  // o esporte principal do país primeiro (a API já o põe no início: futebol no Brasil, NFL nos EUA, #1454);
+  // `?sport=` escolhe outro
   const requested = data.sports.find((s) => s.sport.slug === query[SPORT_PARAM]);
-  const selected = (requested ?? data.sports.find((s) => s.sport.slug === 'football') ?? data.sports[0])
-    ?.sport.slug;
+  const selected = (requested ?? data.sports[0])?.sport.slug;
 
   return (
     <>

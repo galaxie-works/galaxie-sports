@@ -61,6 +61,7 @@ const WIDGETS = {
   fan_achievements: { file: 'src/widgets/achievement-shelf.tsx', component: 'AchievementShelf' },
   fan_cards: { file: 'src/widgets/card-album.tsx', component: 'CardAlbum' },
   community_feed: { file: 'src/widgets/community-feed.tsx', component: 'CommunityFeed' },
+  community_play: { file: 'src/widgets/community-play.tsx', component: 'CommunityPlay' },
   fan_campaigns: { file: 'src/widgets/campaign-board.tsx', component: 'CampaignBoard' },
 };
 

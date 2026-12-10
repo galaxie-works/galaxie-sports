@@ -14,6 +14,7 @@ import {
   legacyRouteTarget,
   legacyTarget,
 } from './legacy-routes';
+import { docsRedirectTarget } from './docs-redirect';
 
 const APP = join(__dirname, '..', 'app');
 
@@ -137,8 +138,11 @@ describe('rotas antigas → novas (#630)', () => {
     for (const [, to] of LEGACY_ROUTES) expect(legacyRouteTarget(to), to).toBeNull();
   });
 
-  it('cada destino existe em app/ (os itens "Em breve" de Ajustes caem na página de espera)', () => {
-    const missing = LEGACY_ROUTES.map(([, to]) => to).filter((to) => !routeExists(to));
+  it('cada destino existe em app/ ou sai para o site de docs (os itens "Em breve" de Ajustes caem na página de espera)', () => {
+    // /docs/* não mora mais no app: o proxy manda para docs.galaxiesports.com (#1485).
+    const missing = LEGACY_ROUTES.map(([, to]) => to).filter(
+      (to) => !routeExists(to) && !docsRedirectTarget(to, 'en', 'https://docs.example'),
+    );
     expect(missing).toEqual([]);
   });
 });

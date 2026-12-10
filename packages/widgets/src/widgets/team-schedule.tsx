@@ -3,11 +3,13 @@
 import {
   LIVE_STATUSES,
   PROBLEM_STATUSES,
-  STARTED_STATUSES,
+  TEAM_SCHEDULE_REFRESH_MS,
   fillText,
-  isoDate,
   localTimeZone,
-  teamResult,
+  teamFixture,
+  teamScheduleRequest,
+  teamScheduleView,
+  teamStanding,
   type GsEvent,
   type GsEventList,
   type GsTeamOverview,
@@ -56,13 +58,6 @@ interface FixtureMeta {
   calendar: boolean;
 }
 
-const DAY_MS = 24 * 60 * 60_000;
-/** Janela da agenda: 45 dias para trás (resultados) e 60 para a frente (próximos jogos). */
-const PAST_DAYS = 45;
-const AHEAD_DAYS = 60;
-const LIVE_REFRESH_MS = 30_000;
-const SCHEDULE_REFRESH_MS = 15 * 60_000;
-
 /** Agenda do time: os próximos jogos (com o ao vivo no topo) e os últimos resultados, com V/E/D. */
 export function TeamSchedule({
   teamId,
@@ -80,25 +75,13 @@ export function TeamSchedule({
   const fmt = useFormatters();
   const t = texts.schedule;
   const tz = timeZone ?? localTimeZone();
-  const now = Date.now();
-  const query = useGalaxieQuery<GsEventList>(
-    teamId ? `/v1/teams/${encodeURIComponent(teamId)}/events` : null,
-    {
-      from: isoDate(new Date(now - PAST_DAYS * DAY_MS), tz),
-      to: isoDate(new Date(now + AHEAD_DAYS * DAY_MS), tz),
-      limit: 100,
-      competition: competitionId,
-    },
-    (list) =>
-      list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
-        ? LIVE_REFRESH_MS
-        : SCHEDULE_REFRESH_MS,
-  );
+  const req = teamScheduleRequest(teamId, competitionId, Date.now(), tz);
+  const query = useGalaxieQuery<GsEventList>(req.path, req.params, req.refreshMs);
 
   const overview = useGalaxieQuery<GsTeamOverview>(
     teamId && showStanding ? `/v1/teams/${encodeURIComponent(teamId)}/overview` : null,
     {},
-    () => SCHEDULE_REFRESH_MS,
+    () => TEAM_SCHEDULE_REFRESH_MS,
   );
   const meta: FixtureMeta = {
     competitionLogo: showCompetitionLogo,
@@ -121,16 +104,7 @@ export function TeamSchedule({
     );
   }
 
-  const events = [...query.data.data].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
-  const upcoming = events
-    .filter((e) => !STARTED_STATUSES.has(e.status) || LIVE_STATUSES.has(e.status))
-    .filter((e) => e.status !== 'cancelled')
-    .slice(0, Math.max(0, next));
-  const results = events
-    .filter((e) => e.status === 'finished')
-    .reverse()
-    .slice(0, Math.max(0, recent));
-  const team = events.flatMap((e) => e.participants).find((p) => p.id === teamId);
+  const { upcoming, results, team } = teamScheduleView(query.data.data, teamId, next, recent);
 
   return (
     <WidgetFrame kind="team_schedule">
@@ -194,14 +168,8 @@ function Fixture({
 }) {
   const { texts } = useGalaxieWidget();
   const t = texts.schedule;
-  const me = event.participants.find((p) => p.id === teamId);
-  const rival = event.participants.find((p) => p.id !== teamId);
+  const { rival, home, result, started, mine, theirs } = teamFixture(event, teamId);
   if (!rival) return null;
-  const home = me ? me.side === 'home' : true;
-  const result = teamResult(event, teamId);
-  const started = STARTED_STATUSES.has(event.status);
-  const mine = home ? event.score.home : event.score.away;
-  const theirs = home ? event.score.away : event.score.home;
   const place = [meta.venue ? event.venue?.name : null, meta.city ? event.venue?.city : null].filter(Boolean);
   const details = [meta.round ? event.stage?.name : null, place.join(', ')].filter(Boolean) as string[];
   return (
@@ -251,10 +219,7 @@ function Standing({
   competitionId: string | undefined;
 }) {
   const { texts } = useGalaxieWidget();
-  const standing =
-    overview.standings.find((s) => competitionId && s.competition.id === competitionId) ??
-    overview.standings[0];
-  const form = [...overview.form].reverse().slice(-5);
+  const { standing, form } = teamStanding(overview, competitionId);
   return (
     <span className="gs-line gs-small" style={{ marginLeft: 'auto' }}>
       {standing && standing.rank ? (

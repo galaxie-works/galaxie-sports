@@ -32,7 +32,7 @@ export default defineMessages(
     catalog: {
       title: 'Conquistas do programa {country}',
       description:
-        'O Catálogo é da Galaxie. Aqui você liga ou desliga cada Conquista no seu programa; a mudança vale para o que vem depois, e o que já foi ganho continua com o torcedor.',
+        'O Catálogo é da Galaxie. Aqui você liga ou desliga cada Conquista no seu programa. Ligar vale na hora; desligar vale 30 dias depois, com aviso ao torcedor no app, como dizem as regras do programa. O que já foi ganho continua com o torcedor.',
       name: 'Conquista',
       family: 'Família',
       steps: 'Degraus',
@@ -42,6 +42,12 @@ export default defineMessages(
       unavailableHint: 'Em breve: a Galaxie ainda não liberou esta Conquista.',
       empty: 'O Catálogo ainda está vazio.',
       saved: 'Conquista atualizada.',
+      scheduled: 'Desligamento agendado para {date}. O torcedor já vê o aviso no app.',
+      endsAt: 'Sai do ar em {date}. Ligue de novo para cancelar.',
+      disableNow: 'Desligar agora',
+      disableNowHint:
+        'Só a equipe Galaxie, por lei, segurança ou erro. O motivo da sessão fica na auditoria.',
+      disabledNow: 'Conquista desligada na hora.',
       families: {
         community: 'Comunidade',
         consumption: 'Consumo',
@@ -121,7 +127,7 @@ export default defineMessages(
       catalog: {
         title: 'Achievements in program {country}',
         description:
-          'The catalog belongs to Galaxie. Here you turn each achievement on or off in your program; the change applies from now on, and what fans already earned stays with them.',
+          'The catalog belongs to Galaxie. Here you turn each achievement on or off in your program. Turning on applies right away; turning off applies 30 days later, with a notice to fans in the app, as the program rules say. What fans already earned stays with them.',
         name: 'Achievement',
         family: 'Family',
         steps: 'Steps',
@@ -131,6 +137,12 @@ export default defineMessages(
         unavailableHint: 'Coming soon: Galaxie has not released this achievement yet.',
         empty: 'The catalog is still empty.',
         saved: 'Achievement updated.',
+        scheduled: 'Switch-off scheduled for {date}. Fans already see the notice in the app.',
+        endsAt: 'Leaves on {date}. Turn it back on to cancel.',
+        disableNow: 'Turn off now',
+        disableNowHint:
+          'Galaxie staff only, for legal, security or error reasons. The session reason goes to the audit log.',
+        disabledNow: 'Achievement turned off right away.',
         families: {
           community: 'Community',
           consumption: 'Consumption',
@@ -209,7 +221,7 @@ export default defineMessages(
       catalog: {
         title: 'Logros del programa {country}',
         description:
-          'El catálogo es de Galaxie. Aquí activas o desactivas cada logro en tu programa; el cambio vale desde ahora, y lo que el aficionado ya ganó sigue con él.',
+          'El catálogo es de Galaxie. Aquí activas o desactivas cada logro en tu programa. Activar vale de inmediato; desactivar vale 30 días después, con aviso al aficionado en la app, como dicen las reglas del programa. Lo que el aficionado ya ganó sigue con él.',
         name: 'Logro',
         family: 'Familia',
         steps: 'Escalones',
@@ -219,6 +231,12 @@ export default defineMessages(
         unavailableHint: 'Próximamente: Galaxie todavía no liberó este logro.',
         empty: 'El catálogo todavía está vacío.',
         saved: 'Logro actualizado.',
+        scheduled: 'Desactivación programada para el {date}. El aficionado ya ve el aviso en la app.',
+        endsAt: 'Sale el {date}. Actívalo de nuevo para cancelar.',
+        disableNow: 'Desactivar ahora',
+        disableNowHint:
+          'Solo el equipo Galaxie, por ley, seguridad o error. El motivo de la sesión queda en la auditoría.',
+        disabledNow: 'Logro desactivado de inmediato.',
         families: {
           community: 'Comunidad',
           consumption: 'Consumo',

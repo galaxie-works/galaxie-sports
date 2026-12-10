@@ -42,8 +42,8 @@ describe('ficha por país: idade e responsável (#1104)', () => {
       ['AR', 'BR', 'CA', 'CL', 'CO', 'DEFAULT', 'LATAM', 'MX', 'PE', 'US'].sort(),
     );
     expect(by.get('BR')).toMatchObject({
-      // 2 com a idade (0100) e 3 com apostas, marketing e guarda legal (0152)
-      version: 3,
+      // 2 com a idade (0100), 3 com apostas, marketing e guarda legal (0152) e 4 sem o valor do Prêmio na vitrine (0281)
+      version: 4,
       policy: {
         currency: 'BRL',
         minAgeParticipate: 13,
@@ -52,8 +52,10 @@ describe('ficha por país: idade e responsável (#1104)', () => {
         ageAssuranceMin: { social: 'estimated', restrictedContent: 'verified' },
         hearMinor: false,
         consentRenewalDays: null,
+        prizeCampaign: { showValueToFan: false },
       },
     });
+    expect(by.get('AR')!.policy).not.toHaveProperty('prizeCampaign.showValueToFan');
     expect(by.get('CO')!.policy).toMatchObject({ parentalConsentUnder: 18, hearMinor: true });
     expect(by.get('US')!.policy).toMatchObject({ parentalConsentUnder: 13 });
     for (const r of rows) expect(r.policy, r.country).toHaveProperty('parentalConsentUnder');
@@ -80,6 +82,7 @@ describe('ficha por país: idade e responsável (#1104)', () => {
       { country: 'BR', version: 1, reason: 'fichas iniciais (#954)' },
       { country: 'BR', version: 2, reason: 'idade e responsável (#1104)' },
       { country: 'BR', version: 3, reason: 'apostas, marketing e guarda legal (#1115)' },
+      { country: 'BR', version: 4, reason: 'valor do Prêmio fora da vitrine do torcedor no Brasil (#1884)' },
       { country: 'DEFAULT', version: 1, reason: 'ficha DEFAULT (#1104)' },
       { country: 'DEFAULT', version: 2, reason: 'apostas, marketing e guarda legal (#1115)' },
     ]);

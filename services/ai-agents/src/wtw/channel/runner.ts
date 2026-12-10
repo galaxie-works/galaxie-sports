@@ -1,6 +1,7 @@
 /**
  * Job do canal do jogo (`wtw-channel`, docs/07 §2.2.4). Para cada grupo devido (competição × rodada ×
- * momento — consulta semanal, retentativa ou pós-jogo, só com os jogos × mercados sem canal confirmado):
+ * momento — consulta semanal, retentativa ou pós-jogo, só com os jogos × mercados sem canal confirmado
+ * ou, no pós-jogo, só com os detentores que faltam — `complement`, #1886):
  *
  *   1. importação (sem LLM): as opções salvas pelo agente com fonte de jogo (alocação por rodada,
  *      revalidação) passam pelo validador do canal com a página buscada de novo — o que ele aceitar
@@ -387,15 +388,20 @@ export class MatchChannelRunner {
       report.targets.push({ eventId: t.event.id, country: t.country, source: 'research', report: r });
       for (const a of r.accepted) accepted[a.sourceKind] = (accepted[a.sourceKind] ?? 0) + 1;
       for (const x of r.rejected) rejected[x.reason] = (rejected[x.reason] ?? 0) + 1;
-      if (r.accepted.length) {
+      // pesquisa das que faltam: a já confirmada que o modelo repetir não é regravada
+      const toApply = t.complement
+        ? r.accepted.filter((a) => t.holders.includes(a.broadcasterId))
+        : r.accepted;
+      if (toApply.length) {
         const applied = await applyMatchChannels(db, {
           eventId: t.event.id,
           country: t.country,
-          accepted: r.accepted,
+          accepted: toApply,
           phase: group.window.phase,
           window: group.window.window,
           researchId,
           now: this.now(),
+          ...(t.retractScope ? { retractScope: t.retractScope } : {}),
         });
         report.applied.inserted += applied.inserted;
         report.applied.updated += applied.updated;
@@ -474,23 +480,26 @@ export class MatchChannelRunner {
       requirePageVerified: true,
     });
     report.targets.push({ eventId: t.event.id, country: t.country, source: 'import', report: r });
-    if (!r.accepted.length) return null;
+    // pesquisa das que faltam: só elas são gravadas (a já confirmada não é regravada como importação)
+    const found = t.complement ? r.accepted.filter((a) => t.holders.includes(a.broadcasterId)) : r.accepted;
+    if (!found.length) return null;
     if (!dryRun) {
       const applied = await applyMatchChannels(db, {
         eventId: t.event.id,
         country: t.country,
-        accepted: r.accepted,
+        accepted: found,
         // a fonte das opções salvas é a escala de antes do jogo
         phase: 'pre',
         window: 'import',
         researchId: null,
         now: this.now(),
+        ...(t.retractScope ? { retractScope: t.retractScope } : {}),
       });
       report.applied.inserted += applied.inserted;
       report.applied.updated += applied.updated;
       report.applied.retracted += applied.retracted;
     }
-    return r.accepted.some((a) => a.sourceKind === 'official') ? 'official' : 'press';
+    return found.some((a) => a.sourceKind === 'official') ? 'official' : 'press';
   }
 
   /**

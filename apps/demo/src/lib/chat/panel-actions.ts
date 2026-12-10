@@ -28,6 +28,7 @@ import {
   AUTHOR_ACTION_RULE,
   ROOM_ACTION_RULE,
   authorActionSeconds,
+  authorActionTarget,
   isAuthorAction,
   isSlowModeOption,
   sanctionOf,
@@ -322,10 +323,12 @@ export const authorAction = withStaffAudit(
     const seconds = authorActionSeconds(input.action, input.amount);
     if (seconds === null) return { ok: false, error: T.invalid };
     const { level, hidden } = sanctionOf(input.action);
-    const gate = allowed(ctx, AUTHOR_ACTION_RULE[input.action], {
-      room: fixtureId,
-      ...(level === 'mute' ? { durationSec: seconds } : {}),
-    });
+    // suspensão e banimento valem no cliente inteiro: quem tem escopo só de algumas salas não os aplica (#1994)
+    const gate = allowed(
+      ctx,
+      AUTHOR_ACTION_RULE[input.action],
+      authorActionTarget(input.action, fixtureId, level === 'mute' ? seconds : undefined),
+    );
     if (!gate.ok) return { ok: false, error: T.role };
     // a ação vale para quem está na sala da ação (o moderador de uma sala não pune por id de qualquer torcedor)
     const roomId = await roomIdOf(ctx.tenant.id, fixtureId);

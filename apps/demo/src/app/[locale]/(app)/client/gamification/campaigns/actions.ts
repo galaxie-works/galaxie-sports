@@ -20,12 +20,12 @@ import {
   type CampaignError,
   type PrizeInput,
 } from '@galaxie/db/game';
-import { countryTimeZone } from '@galaxie/game-rules';
+import { countryTimeZone, PREDICTION_SPORTS } from '@galaxie/game-rules';
 import { revalidatePath } from 'next/cache';
 
 import { pool } from '@/lib/auth/db';
 import { isStaffRole } from '@/lib/auth/roles';
-import { campaignPolicy, regulationTexts, sponsorsOf } from '@/lib/client/campaigns';
+import { campaignLeagues, campaignPolicy, regulationTexts, sponsorsOf } from '@/lib/client/campaigns';
 import { gameDb } from '@/lib/client/gamification';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
@@ -147,6 +147,8 @@ export const createCampaignAction = withStaffAudit(
     title: Record<string, string>;
     description?: Record<string, string>;
     sponsorId?: string;
+    /** Liga da Campanha de Ranking (#1962); vazio = Ranking do programa inteiro. */
+    competitionId?: string;
   }): Promise<CampaignActionResult & { id?: string }> => {
     const c = await context();
     if ('error' in c) return { ok: false, error: c.error };
@@ -156,6 +158,9 @@ export const createCampaignAction = withStaffAudit(
       return { ok: false, error: c.t.errors.generic };
     const sponsorId = input.sponsorId ? String(input.sponsorId) : null;
     if (sponsorId && !UUID.test(sponsorId)) return failure(c, 'invalid_sponsor');
+    const competitionId =
+      input.basis !== 'achievements' && input.competitionId ? String(input.competitionId) : null;
+    if (competitionId && !UUID.test(competitionId)) return failure(c, 'invalid_competition');
     const tz = countryTimeZone(country);
     try {
       const policy = await campaignPolicy(c.tenantId, country);
@@ -173,6 +178,8 @@ export const createCampaignAction = withStaffAudit(
         description: i18n(input.description),
         currency: policy.currency,
         sponsorId,
+        competitionId,
+        predictionSports: PREDICTION_SPORTS,
         actor: c.actor,
       });
       if (!r.ok) return failure(c, r.error);
@@ -346,10 +353,11 @@ export const publishCampaignAction = withStaffAudit(
       const country = await campaignCountry(c.tenantId, input.campaignId);
       if (!country) return failure(c, 'campaign_not_found');
       const key = { tenantId: c.tenantId, programCountry: country };
-      const [policy, sponsors, catalog] = await Promise.all([
+      const [policy, sponsors, catalog, leagues] = await Promise.all([
         campaignPolicy(c.tenantId, country),
         sponsorsOf(c.tenantId),
         listGameCatalog(db, key),
+        campaignLeagues(c.tenantId),
       ]);
       if (policy.missing) return { ok: false, error: c.t.errors.noPolicy };
       const achievementNames = Object.fromEntries(catalog.map((a) => [a.id, a.name]));
@@ -360,14 +368,19 @@ export const publishCampaignAction = withStaffAudit(
         actor: c.actor,
         policy,
         confirmed,
-        regulation: (campaign) =>
-          regulationTexts({
+        regulation: (campaign) => {
+          const league = leagues.find((x) => x.id === campaign.competitionId)?.names ?? null;
+          // Campanha com liga sem o nome dela sairia com o regulamento do Ranking geral: não publica (#1962)
+          if (campaign.competitionId && !league) return {};
+          return regulationTexts({
             campaign,
             organizer: c.tenant.organizationName ?? c.tenant.name,
             sponsor: sponsors.find((s) => s.id === campaign.sponsorId)?.name ?? null,
+            league,
             excludedRegions: policy.excludedRegions,
             achievementNames,
-          }),
+          });
+        },
       });
       if (!r.ok) return failure(c, r.error);
       revalidatePath(PATH);

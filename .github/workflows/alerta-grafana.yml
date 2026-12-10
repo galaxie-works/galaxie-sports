@@ -1,6 +1,7 @@
 name: Alerta do Grafana
 
-# Alerta do Grafana vira issue com o rótulo `alerta` (e fecha quando resolve): infra/ops/alerta-issue.sh. Quem dispara
+# Alerta do Grafana vira issue com o rótulo `alerta` (e fecha quando resolve): infra/ops/alerta-lote.sh passa cada alerta
+# do envio ao infra/ops/alerta-issue.sh. Quem dispara
 # é o contato issue-github do Grafana (infra/observability/grafana/alerting/github.yml), pela API de
 # workflow_dispatch, com o token ALERT_GITHUB_TOKEN do .env da VPS. Também roda à mão para testar: Actions → Alerta do
 # Grafana → Run workflow, com um payload como o do runbook (docs/runbooks/alertas-e-monitoramento.md).
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       payload:
-        description: JSON do alerta (template galaxie.github.payload do Grafana)
+        description: JSON do envio do Grafana (template galaxie.github.payload) ou de um alerta só
         required: true
 
 permissions:
@@ -18,16 +19,18 @@ permissions:
   actions: write
 
 concurrency:
-  # um por alerta, em ordem: o "resolvido" espera o "disparou" do mesmo alerta terminar de abrir a issue. queue: max
-  # guarda até 100 na fila; o padrão (single) deixaria só um esperando e o mais novo cancelaria o "disparou" pendente
-  group: alerta-grafana-${{ fromJSON(inputs.payload).fingerprint }}
+  # uma fila só para todos os envios (#1976): cada envio traz todos os alertas de um nome (o contato agrupa por
+  # alertname), e um run por vez não ocupa vários runners na frente do CI numa rajada. queue: max guarda até 100 na
+  # fila, em ordem: o "resolvido" espera o "disparou" do mesmo alerta terminar de abrir a issue
+  group: alerta-grafana
   queue: max
 
 jobs:
   issue:
     name: Abrir ou fechar a issue
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # um envio pode trazer dezenas de alertas (uma busca de issues por alerta)
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,4 +42,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ALERTA_PAYLOAD: ${{ inputs.payload }}
-        run: bash infra/ops/alerta-issue.sh
+        run: bash infra/ops/alerta-lote.sh

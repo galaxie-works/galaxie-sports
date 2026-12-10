@@ -16,6 +16,10 @@
       "types": "./dist/core/model.d.ts",
       "default": "./dist/core/model.js"
     },
+    "./fixtures": {
+      "types": "./dist/fixtures.d.ts",
+      "default": "./dist/fixtures.js"
+    },
     "./registry": {
       "types": "./dist/registry/index.d.ts",
       "default": "./dist/registry/index.js"

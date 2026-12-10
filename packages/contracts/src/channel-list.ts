@@ -4,8 +4,9 @@ import type { ZodOpenApiPathsObject } from 'zod-openapi';
 import { Problem } from './common.js';
 
 /**
- * Lista de canais do cliente casada com os direitos de transmissão (docs/05 §4.2, docs/07 §2.2.3). Só
- * nomes de canais: nunca EPG (o guia de programação é licenciado ao cliente pelo fornecedor dele).
+ * Lista de canais do cliente casada com os direitos de transmissão (docs/05 §4.2, docs/07 §2.2.3). Nomes
+ * de canais e, quando o cliente manda, o id e o número do canal na operadora (#702); nunca a programação
+ * do EPG (licenciada ao cliente pelo fornecedor dele).
  */
 
 export const CHANNEL_MATCH_KINDS = [
@@ -21,6 +22,27 @@ const MATCH_DESCRIPTION =
   "operator) · `feed_generico` = pan-regional or another country's feed, with no feed for the country in " +
   'the list · `nome_divergente` = same brand with a different suffix (check it) · `sem_canal_na_lista`.';
 
+const operatorChannelId = z
+  .string()
+  .nullable()
+  .optional()
+  .meta({
+    example: 'globo.sp',
+    description:
+      'Channel ID in your operator (the `tvg-id` of the M3U or the `id` column of the CSV), so your app can ' +
+      'tune in; null when your list does not have it (absent in responses cached before this field).',
+  });
+const operatorChannelNumber = z
+  .string()
+  .nullable()
+  .optional()
+  .meta({
+    example: '505',
+    description:
+      'Channel number in your lineup (the `tvg-chno` of the M3U or the `number` column of the CSV); null ' +
+      'when your list does not have it.',
+  });
+
 /** Canal da lista do cliente que leva a emissora (no onde assistir, em `client_channels`). */
 export const ClientChannelRef = z
   .object({
@@ -31,6 +53,8 @@ export const ClientChannelRef = z
       .meta({ description: 'Position of the channel in the uploaded list (starting at 0).' }),
     name: z.string().meta({ example: 'BR: |SP| GLOBO HD', description: 'Name as it appears in your list.' }),
     match: z.enum(CHANNEL_LINK_KINDS).meta({ description: MATCH_DESCRIPTION }),
+    operator_channel_id: operatorChannelId,
+    operator_channel_number: operatorChannelNumber,
   })
   .meta({ id: 'ClientChannelRef' });
 export type ClientChannelRef = z.infer<typeof ClientChannelRef>;
@@ -43,12 +67,18 @@ export const ChannelListBody = z
       .max(2 * 1024 * 1024)
       .meta({
         description:
-          'M3U file or channel names, one per line. Only the name is read: URLs and EPG are discarded.',
+          'M3U file, CSV with a header row or channel names, one per line. Read: the name, the group and ' +
+          'the channel ID and number in your operator (M3U `tvg-id`/`tvg-chno`; CSV columns `name`, `id`, ' +
+          '`number`, `group`). Stream URLs, logos and EPG programmes are discarded.',
       }),
     format: z
-      .enum(['m3u', 'text'])
+      .enum(['m3u', 'csv', 'text'])
       .optional()
-      .meta({ description: 'Default: detected from the content (`#EXTM3U`/`#EXTINF` = m3u).' }),
+      .meta({
+        description:
+          'Default: detected from the content (`#EXTM3U`/`#EXTINF` = m3u; a first row with a `name` column ' +
+          'and an `id`, `number` or `group` column = csv).',
+      }),
     default_country: z
       .string()
       .regex(/^[A-Za-z]{2}$/)
@@ -61,7 +91,13 @@ export const ChannelListBody = z
 export type ChannelListBody = z.infer<typeof ChannelListBody>;
 
 export const ChannelListChannel = z
-  .object({ index: z.number().int(), name: z.string(), group: z.string().nullable() })
+  .object({
+    index: z.number().int(),
+    name: z.string(),
+    group: z.string().nullable(),
+    operator_channel_id: operatorChannelId,
+    operator_channel_number: operatorChannelNumber,
+  })
   .meta({ id: 'ChannelListChannel' });
 
 export const ChannelListMatch = z
@@ -71,7 +107,14 @@ export const ChannelListMatch = z
     provider: z.string(),
     access: z.enum(['linear', 'streaming']),
     match: z.enum(CHANNEL_MATCH_KINDS).meta({ description: MATCH_DESCRIPTION }),
-    channels: z.array(z.object({ index: z.number().int(), name: z.string() })),
+    channels: z.array(
+      z.object({
+        index: z.number().int(),
+        name: z.string(),
+        operator_channel_id: operatorChannelId,
+        operator_channel_number: operatorChannelNumber,
+      }),
+    ),
     origin: z.enum(['codigo', 'ia', 'cliente']).meta({
       description:
         '`codigo` = broadcaster dictionary · `ia` = leftovers, checked by the validator · `cliente` = ' +
@@ -93,7 +136,8 @@ export const ChannelList = z
     ai_status: z.enum(['not_needed', 'pending', 'done', 'failed']).meta({
       description: 'AI only checks the leftovers of the code-based matching; `pending` = not checked yet.',
     }),
-    source: z.enum(['m3u', 'text']),
+    // um CSV aparece como `text` (o enum da resposta não cresce: o contrato /v1 é só aditivo)
+    source: z.enum(['m3u', 'text']).meta({ description: '`m3u` or `text` (pasted names or CSV).' }),
     default_country: z.string().nullable(),
     markets: z.array(z.string()).meta({ description: 'Rights countries considered.' }),
     processed_at: z.string(),

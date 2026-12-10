@@ -129,6 +129,14 @@ confere "pedido malformado não é repassado" '[ "$r" = 0 ] && [ "$(cat "$work/o
 printf '2026-11-17T04:00:00Z x\n' >"$work/backups/.nas_dump_request"
 recibo "dump 2026-11-17T04:30:00Z 4500000000 galaxie_sports_pre-migrate_20261117T040500Z_x.dump" && r=0 || r=$?
 confere "recibo dump apaga o pedido atendido" '[ "$r" = 0 ] && [ ! -f "$work/backups/.nas_dump_request" ]'
+recibo "drill 2026-12-02T05:20:00Z ok 1830 galaxie_sports_20261202T033000Z.dump" && r=0 || r=$?
+confere "recibo drill ok grava .nas_last_drill" '[ "$r" = 0 ] && [ "$(cat "$work/backups/.nas_last_drill")" = "2026-12-02T05:20:00Z ok 1830 galaxie_sports_20261202T033000Z.dump" ] && grep -q "recibo drill ok" "$work/out.log"'
+recibo "drill 2026-12-02T05:20:00Z error 12 pg_restore falhou" && r=0 || r=$?
+confere "recibo drill de erro guarda o motivo" '[ "$r" = 0 ] && [ "$(cat "$work/backups/.nas_last_drill")" = "2026-12-02T05:20:00Z error 12 pg_restore falhou" ]'
+recibo "drill 2026-12-02T05:20:00Z talvez 12" && r=0 || r=$?
+confere "recibo drill com resultado inválido é recusado" '[ "$r" = 1 ] && grep -q "error 12" "$work/backups/.nas_last_drill"'
+recibo "drill 2026-12-02T05:20:00Z error 12 x;rm" && r=0 || r=$?
+confere "recibo drill com motivo inválido é recusado" '[ "$r" = 1 ] && grep -q "error 12 pg_restore" "$work/backups/.nas_last_drill"'
 recibo "pull *" && r=0 || r=$?
 confere "glob no comando não é expandido (set -f): recusado como comando desconhecido" '[ "$r" = 1 ]'
 

@@ -1,6 +1,12 @@
 'use client';
 
-import { countryTimeZone } from '@galaxie/game-rules';
+import {
+  CAMPAIGN_TEMPLATES,
+  campaignTemplate,
+  countryTimeZone,
+  templatePeriod,
+  templateTitle,
+} from '@galaxie/game-rules';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -177,6 +183,7 @@ export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
           {policy.maxValue === null
             ? T.noCap
             : fill(T.cap, { value: money(policy.maxValue, policy.currency) })}
+          {policy.showValueToFan ? null : ` ${T.valueHidden}`}
         </p>
       ) : null}
 
@@ -271,8 +278,9 @@ function CreateCampaign({
   run: Run;
   onCreated: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const T = t.campaigns;
+  const lang = UI_LANG[locale] ?? 'pt';
   const now = new Date();
   const [basis, setBasis] = useState<(typeof BASES)[number]>('ranking_month');
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
@@ -281,6 +289,38 @@ function CreateCampaign({
   const [endsAt, setEndsAt] = useState('');
   const [title, setTitle] = useState<Record<Lang, string>>({ pt: '', es: '', en: '' });
   const [sponsor, setSponsor] = useState('');
+  const [league, setLeague] = useState('');
+  const [template, setTemplate] = useState('');
+
+  /** Modelo (#972): preenche tipo, período e nome; o cliente ainda pode mudar tudo antes de criar. */
+  const applyTemplate = (id: string) => {
+    setTemplate(id);
+    const tpl = campaignTemplate(id);
+    if (!tpl) return;
+    // mês de hoje no fuso do país do programa
+    const [y, m] = new Intl.DateTimeFormat('en-CA', {
+      timeZone: countryTimeZone(data.selected ?? 'US'),
+      year: 'numeric',
+      month: '2-digit',
+    })
+      .format(now)
+      .split('-')
+      .map(Number) as [number, number];
+    const period = templatePeriod(tpl, { year: y, month: m });
+    setBasis(tpl.basis);
+    if (tpl.basis === 'ranking_month') setMonth(period);
+    else setYear(period);
+    setTitle(templateTitle(tpl, period));
+    // a liga do modelo, se estiver na lista (#1962); o modelo do ano fica com o Ranking do programa
+    setLeague(
+      tpl.league
+        ? (data.leagues.find(
+            (l) =>
+              l.sport === tpl.sport && (l.slug === tpl.league!.toLowerCase() || l.names.en === tpl.league),
+          )?.id ?? '')
+        : '',
+    );
+  };
 
   return (
     <Frame>
@@ -304,12 +344,29 @@ function CreateCampaign({
                   endsAt: endsAt || undefined,
                   title,
                   sponsorId: sponsor || undefined,
+                  competitionId: basis !== 'achievements' && league ? league : undefined,
                 }),
               T.create.created,
               (r) => (r as CampaignActionResult & { id?: string }).id && onCreated((r as { id: string }).id),
             );
           }}
         >
+          <Field id="campaign-template" label={T.create.template} hint={T.create.templateHint}>
+            <Choice
+              id="campaign-template"
+              value={template}
+              items={[
+                { value: '', label: T.create.noTemplate },
+                ...CAMPAIGN_TEMPLATES.map((tpl) => ({
+                  value: tpl.id,
+                  label: tpl.league
+                    ? fill(T.create.leagueTemplate, { league: tpl.league })
+                    : T.create.yearTemplate,
+                })),
+              ]}
+              onChange={applyTemplate}
+            />
+          </Field>
           <Field id="campaign-basis" label={T.create.basis}>
             <Choice
               id="campaign-basis"
@@ -383,6 +440,19 @@ function CreateCampaign({
               onChange={setSponsor}
             />
           </Field>
+          {basis !== 'achievements' ? (
+            <Field id="campaign-league" label={T.create.league} hint={T.create.leagueHint}>
+              <Choice
+                id="campaign-league"
+                value={league}
+                items={[
+                  { value: '', label: T.create.noLeague },
+                  ...data.leagues.map((l) => ({ value: l.id, label: l.names[lang] })),
+                ]}
+                onChange={setLeague}
+              />
+            </Field>
+          ) : null}
           <div className="flex items-end justify-end md:col-span-2">
             <Button type="submit" disabled={pending || data.policy?.missing}>
               {T.create.submit}
@@ -432,6 +502,9 @@ function CampaignDetail({
         ? fill(P.where.level, { n: String(p.level) })
         : fill(P.where.step, { name: achievementName(p.achievementId), n: String(p.step) });
   const sponsor = data.sponsors.find((s) => s.id === c.sponsorId)?.name ?? null;
+  const league = c.competitionId
+    ? (data.leagues.find((l) => l.id === c.competitionId)?.names[lang] ?? null)
+    : null;
   const prizeName = (id: string) => pick(c.prizes.find((p) => p.id === id)?.name ?? {}) || id.slice(0, 8);
 
   const [codes, setCodes] = useState<Record<string, string>>({});
@@ -460,6 +533,7 @@ function CampaignDetail({
               <FrameDescription>
                 {T.basis[c.basis]} · {T.detail.period}: <span className="tabular-nums">{periodLabel}</span>
                 {sponsor ? ` · ${T.detail.sponsor}: ${sponsor}` : ''}
+                {league ? ` · ${T.detail.league}: ${league}` : ''}
               </FrameDescription>
             </div>
             <div className="flex gap-2">

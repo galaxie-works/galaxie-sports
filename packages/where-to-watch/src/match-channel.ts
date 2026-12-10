@@ -560,6 +560,12 @@ export interface ApplyMatchChannelsInput {
   window: string;
   researchId: string | null;
   now: Date;
+  /**
+   * Emissoras que esta pesquisa procurou. Com fonte oficial, só o canal da imprensa dentro dela sai: na
+   * pesquisa só das emissoras que faltam (#1886), o canal já confirmado de outra emissora fica.
+   * Sem ela, todas as emissoras do jogo.
+   */
+  retractScope?: readonly string[] | undefined;
 }
 
 export interface ApplyMatchChannelsResult {
@@ -635,8 +641,10 @@ export async function applyMatchChannels(
     }
     if (input.accepted.some((a) => a.sourceKind === 'official')) {
       const keep = new Set(input.accepted.map((a) => a.broadcasterId));
+      const scope = input.retractScope ? new Set(input.retractScope) : null;
       for (const r of current) {
         if (keep.has(r.broadcasterId) || r.status !== 'confirmed' || r.sourceKind !== 'press') continue;
+        if (scope && !scope.has(r.broadcasterId)) continue;
         await tx
           .update(matchChannel)
           .set({

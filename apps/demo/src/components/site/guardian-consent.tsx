@@ -62,7 +62,7 @@ type State =
   | { step: 'loading' }
   | { step: 'invalid' }
   | { step: 'form'; token: string; request: Request; returning: boolean }
-  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' };
+  | { step: 'done'; decision: 'granted' | 'denied' | 'revoked' | 'ended' };
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** O segredo na aba enquanto o responsável faz a estimativa no provedor (some ao decidir ou ao fechar a aba). */
@@ -169,7 +169,14 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   useEffect(() => {
     const fromLink = window.location.hash.slice(1);
     // o segredo sai da barra de endereço (e do histórico) assim que lido
-    window.history.replaceState(null, '', window.location.pathname);
+    // só o `?lang=` fica (o idioma do pedido, que o proxy lê de novo num recarregamento, #1983); o que o provedor
+    // pendura na volta sai junto com o segredo
+    const lang = new URLSearchParams(window.location.search).get('lang');
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + (lang ? `?${new URLSearchParams({ lang })}` : ''),
+    );
     // sem fragmento: a volta da tela do provedor, com o segredo guardado na aba
     const token = TOKEN.test(fromLink) ? fromLink : store.get();
     const returning = !TOKEN.test(fromLink) && token !== null;
@@ -184,9 +191,11 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
           if (request.locale?.toLowerCase().startsWith('fr')) setFrench(true);
           setState({ step: 'form', token, request, returning });
         } else {
-          // só o link que a API diz não existir sai da aba; erro passageiro (429, 503) guarda para tentar de novo
-          if (status === 404) store.clear();
-          setState({ step: 'invalid' });
+          // só o link que a API diz não existir (ou não valer mais) sai da aba; erro passageiro (429, 503) guarda
+          // para tentar de novo
+          if (status === 404 || status === 409) store.clear();
+          // 409: a autorização dada por este link acabou (#1983); a página diz isso, não "link inválido"
+          setState(status === 409 ? { step: 'done', decision: 'ended' } : { step: 'invalid' });
         }
       })
       .catch(() => setState({ step: 'invalid' }));
@@ -213,12 +222,13 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
           const request = viewData(status, json);
           if (!request) {
             // erro passageiro (limite por IP do proxy, 503): conta como tentativa e relê depois
-            if (status !== 404) {
+            if (status !== 404 && status !== 409) {
               setPolls((n) => n + 1);
               return;
             }
             store.clear();
-            setState({ step: 'invalid' });
+            // 409: a autorização dada por este link acabou (#1983)
+            setState(status === 409 ? { step: 'done', decision: 'ended' } : { step: 'invalid' });
             return;
           }
           setState((prev) => (prev.step === 'form' ? { ...prev, request } : prev));
@@ -244,7 +254,13 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
     );
   if (state.step === 'done') {
     const done =
-      state.decision === 'granted' ? t.granted : state.decision === 'revoked' ? t.revoked : t.denied;
+      state.decision === 'granted'
+        ? t.granted
+        : state.decision === 'revoked'
+          ? t.revoked
+          : state.decision === 'ended'
+            ? t.ended
+            : t.denied;
     return (
       <section className="max-w-2xl py-12 sm:py-16" role="status">
         <h1 className="text-3xl font-semibold tracking-tight">{done.title}</h1>
