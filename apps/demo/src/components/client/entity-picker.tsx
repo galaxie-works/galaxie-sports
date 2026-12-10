@@ -154,7 +154,10 @@ export function EntityPicker({
                       })
                     : e.entityEmpty}
                 {/* só jogos: o nome de um time não acha jogo fora da janela (#2363) */}
-                {debounced.length >= MIN_CHARS && !search.isError && types.includes('event') ? (
+                {debounced.length >= MIN_CHARS &&
+                !search.isFetching &&
+                !search.isError &&
+                types.includes('event') ? (
                   <span className="text-muted-foreground mt-1 block text-xs">{e.entityEventsHint}</span>
                 ) : null}
               </CommandEmpty>
