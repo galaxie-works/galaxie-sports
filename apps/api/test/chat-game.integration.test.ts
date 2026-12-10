@@ -234,6 +234,24 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(games(late).map((g) => g.kind)).toEqual(['goal', 'var']);
   });
 
+  it('dois VAR iguais no mesmo minuto não travam o jogo do chat (#2018: insert de várias linhas)', async () => {
+    const key = await tenantKey('jogo-var-dobro');
+    const fixture = await game();
+    const reader = await stream(key, fixture);
+    // gol já anulado na origem e dois VAR de anulação no mesmo minuto e time: a mesma chave duas vezes
+    await incident(fixture, 'goal', 'Goal Disallowed', home, scorer, 67);
+    await incident(fixture, 'var', 'Goal cancelled', home, null, 67);
+    await incident(fixture, 'var', 'Goal Disallowed - offside', home, null, 67);
+    await reader.waitFor(() => games(reader).some((g) => g.kind === 'var'), 4_000);
+    // o próximo gol continua chegando
+    await db
+      .update(event)
+      .set({ score: { home: 1, away: 0 } })
+      .where(eq(event.id, fixture));
+    await incident(fixture, 'goal', 'Normal Goal', home, scorer, 70);
+    await reader.waitFor(() => games(reader).some((g) => g.kind === 'goal' && !g.cancelled), 4_000);
+  });
+
   it('cliente que desliga cartões não recebe cartão; amarelo nunca vira mensagem', async () => {
     const noCards = await tenantKey('jogo-sem-cartao', ['goal', 'var', 'kickoff', 'half_time', 'full_time']);
     const all = await tenantKey('jogo-com-cartao');
