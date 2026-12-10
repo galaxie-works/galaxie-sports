@@ -69,8 +69,13 @@ const derbyOf = async (eventId: string) =>
 describe('seedSemantic', () => {
   it('carrega toda a base de data/knowledge', async () => {
     const result = await seedSemantic(db, kb, { gitSha: 'abc123' });
-    expect(result.teams).toMatchObject({ total: 218, inserted: 218, updated: 0, removed: 0 });
-    expect(result.derbies).toMatchObject({ total: 93, inserted: 93 });
+    expect(result.teams).toMatchObject({
+      total: kb.teams.length,
+      inserted: kb.teams.length,
+      updated: 0,
+      removed: 0,
+    });
+    expect(result.derbies).toMatchObject({ total: kb.derbies.length, inserted: kb.derbies.length });
     expect(result.competitions).toMatchObject({ total: 58, inserted: 58 });
     expect(result.copyTemplates.inserted).toBeGreaterThanOrEqual(8 * 24);
 
@@ -113,7 +118,12 @@ describe('seedSemantic', () => {
     expect(pair.map((p) => p.teamSlug).sort()).toEqual(['palmeiras', 'sao-paulo']);
 
     const [run] = await db.select().from(loadRun);
-    expect(run).toMatchObject({ gitSha: 'abc123', teams: 218, derbies: 93, competitions: 58 });
+    expect(run).toMatchObject({
+      gitSha: 'abc123',
+      teams: kb.teams.length,
+      derbies: kb.derbies.length,
+      competitions: 58,
+    });
     const copies = await db.select().from(copyTemplate).where(eq(copyTemplate.key, 'pt-BR.rivalry-3'));
     expect(copies[0]).toMatchObject({
       locale: 'pt-BR',
@@ -130,7 +140,7 @@ describe('seedSemantic', () => {
     const result = await seedSemantic(db, kb, { gitSha: 'abc123' });
     for (const s of [result.teams, result.derbies, result.competitions, result.copyTemplates])
       expect(s).toMatchObject({ inserted: 0, updated: 0, removed: 0 });
-    expect(result.teams.unchanged).toBe(218);
+    expect(result.teams.unchanged).toBe(kb.teams.length);
     const after = await db
       .select({ slug: teamProfile.slug, updatedAt: teamProfile.updatedAt })
       .from(teamProfile);
