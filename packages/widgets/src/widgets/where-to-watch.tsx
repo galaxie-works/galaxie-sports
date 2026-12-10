@@ -4,6 +4,7 @@ import {
   addonText,
   intlLocale,
   matchChannelNotice,
+  safeLink,
   watchLogo,
   whereToWatchByMedium,
   whereToWatchData,
@@ -271,6 +272,7 @@ function PlatformCard({
   const { platform, plans } = entry;
   const addons = entry.addons ?? [];
   const credit = platform.logo_credit ?? null;
+  const creditHref = safeLink(credit?.page_url);
   return (
     <div className="gs-platform" data-gs-platform={platform.kind} {...(mine ? { 'data-mine': '' } : {})}>
       <div className="gs-platform-head">
@@ -324,9 +326,14 @@ function PlatformCard({
         </div>
       ) : null}
       {credit?.attribution_required ? (
-        <a className="gs-credit" href={credit.page_url} target="_blank" rel="noopener noreferrer">
-          {credit.text}
-        </a>
+        // o crédito vem do fornecedor: sem http(s), fica só o texto (#2183)
+        creditHref ? (
+          <a className="gs-credit" href={creditHref} target="_blank" rel="noopener noreferrer">
+            {credit.text}
+          </a>
+        ) : (
+          <span className="gs-credit">{credit.text}</span>
+        )
       ) : null}
     </div>
   );
