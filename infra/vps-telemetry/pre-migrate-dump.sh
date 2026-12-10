@@ -74,7 +74,7 @@ fail() {
 }
 # imagem de antes da cifragem (sem age_enabled no lib.sh): dump em claro, como os diários dela
 if type age_enabled >/dev/null 2>&1 && age_enabled; then
-  recipients=$(age_recipients_file) || fail "BACKUP_AGE_RECIPIENTS inválido: use chaves públicas do age (age1…)"
+  recipients=$(age_recipients_file) || fail "BACKUP_AGE_RECIPIENTS inválido: use chaves públicas do age, todas age1pq1… ou todas age1… (o age não mistura)"
   [ -n "${BACKUP_AGE_IDENTITY:-}" ] || fail "BACKUP_AGE_RECIPIENTS sem BACKUP_AGE_IDENTITY para conferir o dump cifrado"
   name="$name.age"
 fi
