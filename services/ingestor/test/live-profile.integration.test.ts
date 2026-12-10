@@ -378,7 +378,9 @@ describe('perfil live com duas cópias do scheduler', () => {
     const service = new SchedulerService({
       profile: 'live',
       jobs: jobsForProfile('live', {}),
-      env: { SCHEDULE_LIVE_RUN: 'off' },
+      // events-clock roda no cron de todo minuto: se o tique cai junto da partida, o pedido do painel acha o job
+      // rodando e termina como skipped (already_running). Fora da agenda, ele só roda pelo pedido, que é o que o teste mede.
+      env: { SCHEDULE_LIVE_RUN: 'off', SCHEDULE_EVENTS_CLOCK: 'off' },
       db: liveDb,
       // O padrão relê a cada 30 s, o mesmo prazo do waitFor: se a primeira leitura dos pedidos falha (o papel recém-
       // criado às vezes ainda não conecta no PG18), a segunda vinha tarde demais e o teste caía por tempo (#1496).
