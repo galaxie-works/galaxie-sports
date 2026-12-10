@@ -114,6 +114,15 @@ describe('MatchCard', () => {
         ms,
       ]);
     }
+
+    // suspenso há mais de 6 h do início confere devagar; com id, o intervalo tem a antecipação do jogo
+    const old = new Date(now - 8 * 60 * 60_000).toISOString();
+    expect(eventRefreshMs({ status: 'suspended', starts_at: old }, now)).toBe(30 * 60_000);
+    const spread = ['e1', 'e2', 'e3'].map((id) =>
+      eventRefreshMs({ status: 'postponed', starts_at, id }, now)!,
+    );
+    for (const w of spread) expect(w).toBeGreaterThan(28 * 60_000);
+    expect(new Set(spread).size).toBeGreaterThan(1);
   });
 
   it('jogo agendado longe: acorda na janela de 30 min do início em vez de parar', async () => {
