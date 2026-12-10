@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES, PUBLISHABLE_KEY_HEADER, eventRefreshMs, type WidgetLocale } from './core/model.js';
+import {
+  DEFAULT_THEMES,
+  PUBLISHABLE_KEY_HEADER,
+  eventRefreshMs,
+  type GsEventStatus,
+  type WidgetLocale,
+} from './core/model.js';
 import { GalaxieWidgetProvider, needsPublishableKey } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch, createPreviewFixtures } from './fixtures.js';
 import { AiContext } from './widgets/ai-context.js';
@@ -88,6 +94,28 @@ describe('MatchCard', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('polling por status: suspenso e adiado continuam conferindo, fim de jogo para (#2180)', () => {
+    const now = Date.parse('2026-10-25T12:00:00Z');
+    const starts_at = new Date(now - 60 * 60_000).toISOString();
+    const expected: Record<GsEventStatus, number | null> = {
+      scheduled: 60_000,
+      starting: 30_000,
+      live: 30_000,
+      break: 30_000,
+      suspended: 3 * 60_000,
+      postponed: 30 * 60_000,
+      finished: null,
+      cancelled: null,
+      abandoned: null,
+    };
+    for (const [status, ms] of Object.entries(expected)) {
+      expect([status, eventRefreshMs({ status: status as GsEventStatus, starts_at }, now)]).toEqual([
+        status,
+        ms,
+      ]);
+    }
+  });
+
   it('jogo agendado longe: acorda na janela de 30 min do início em vez de parar', async () => {
     const now = Date.parse('2026-10-25T12:00:00Z');
     const at = (min: number) => ({
@@ -99,7 +127,6 @@ describe('MatchCard', () => {
     expect(eventRefreshMs(at(30), now)).toBe(60_000);
     expect(eventRefreshMs(at(3 * 24 * 60), now)).toBe(6 * 60 * 60_000); // teto de 6 h
     expect(eventRefreshMs({ status: 'scheduled', starts_at: 'sem data' }, now)).toBeNull();
-    expect(eventRefreshMs({ status: 'postponed', starts_at: at(150).starts_at }, now)).toBeNull();
     // com id: até 2 min antes, sempre o mesmo para o mesmo jogo, diferente entre jogos da rodada
     const wakes = ['e1', 'e2', 'e3', 'e4'].map((id) => eventRefreshMs({ ...at(150), id }, now)!);
     for (const w of wakes) expect(w).toBeGreaterThan(118 * 60_000);
