@@ -326,6 +326,8 @@ export async function communityAppSessionProfiles(
     if (!r) return [];
     // foto só aprovada e nunca de menor (#1107): o seletor de Perfil é a primeira tela do app
     const avatar = r.age_band === '18plus' && r.avatar_status === 'visible' ? r.avatar_url : null;
-    return [{ profileId: r.id, nickname: r.nickname, avatarUrl: avatar, ageBand: r.age_band, locale: r.locale }];
+    return [
+      { profileId: r.id, nickname: r.nickname, avatarUrl: avatar, ageBand: r.age_band, locale: r.locale },
+    ];
   });
 }
