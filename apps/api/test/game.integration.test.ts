@@ -630,6 +630,51 @@ describe('Palpite e Ranking (#942)', () => {
     expect(levels!.n).toBe(LEVELS.length);
   });
 
+  it('jogo assistido de cliente com trial vencido não dá Pontos, mesmo com a Gamificação na coluna (#2409)', async () => {
+    const t = await tenantKey('game-watch-trial', ['core_data', 'gamification']);
+    const f = await fan(t.key);
+    const start = new Date(Date.now() - 3 * 3_600_000);
+    const end = new Date(start.getTime() + 90 * 60_000);
+    const [row] = await db
+      .insert(event)
+      .values({
+        sport: 'football',
+        startsAt: start,
+        endsAtExpected: end,
+        status: 'finished',
+        score: { home: 1, away: 0 },
+      })
+      .returning({ id: event.id });
+    await db.execute(sql`
+      insert into fan.presence_window (tenant_id, profile_id, event_id, started_at, last_seen_at, last_interaction_at)
+      select p.tenant_id, p.id, ${row!.id}::uuid, ${start.toISOString()}::timestamptz,
+             ${new Date(start.getTime() + 80 * 60_000).toISOString()}::timestamptz, ${start.toISOString()}::timestamptz
+        from fan.profile p where p.tenant_id = ${t.id} and p.external_profile_id = ${f.profile}`);
+    // o painel renova os direitos e a memória do cliente
+    const touch = async () =>
+      expect(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/internal/admin/tenants/${t.id}`,
+            remoteAddress: '10.1.2.3',
+            headers: { 'x-galaxie-admin-key': ADMIN_KEY },
+            payload: { name: 'game-watch-trial' },
+          })
+        ).statusCode,
+      ).toBe(200);
+    await db.execute(
+      sql`update api.tenant set state = 'trial', trial_ends_at = now() - interval '1 day' where id = ${t.id}`,
+    );
+    await touch();
+    clock = Date.now() + 120_000;
+    expect((await scorer.sweep()).watched).toBe(0);
+    // trial renovado: o jogo (ainda na janela) passa a contar
+    await db.execute(sql`update api.tenant set trial_ends_at = now() + interval '7 days' where id = ${t.id}`);
+    await touch();
+    expect((await scorer.sweep()).watched).toBe(1);
+  });
+
   it('jogo assistido: presença em pelo menos 2/3 do jogo dá Pontos e a Conquista "Fiel"', async () => {
     const t = await tenantKey('game-watch', ['core_data', 'gamification']);
     const [full, half] = [await fan(t.key), await fan(t.key)];

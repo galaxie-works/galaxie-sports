@@ -910,6 +910,16 @@ const FAVORITE_PERSON_FOR_EVENT = (startsAt: SQL) =>
   sql`case when p.favorite_person_since is null or p.favorite_person_since <= ${startsAt}
            then p.favorite_person_id end`;
 
+/** Filtro de cliente das varreduras: a lista que a API decidiu (#2409) ou, sem ela, a coluna do tenant. */
+function gamifiedTenantFilter(tenantIds: readonly string[] | undefined): SQL {
+  return tenantIds
+    ? sql`w.tenant_id = any(array[${sql.join(
+        tenantIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )}]::uuid[])`
+    : sql`'gamification' = any(t.modules) and (t.state <> 'trial' or t.trial_ends_at is null or t.trial_ends_at > now())`;
+}
+
 /**
  * Perfis que assistiram a jogos encerrados entre `since` e `until` (a janela de correção), nos clientes com a
  * Gamificação ligada, e que ainda não ganharam o "jogo assistido" daquele jogo.
@@ -922,8 +932,18 @@ const FAVORITE_PERSON_FOR_EVENT = (startsAt: SQL) =>
  */
 export async function watchedCandidates(
   db: Pick<Database, 'execute'>,
-  window: { since: Date; until: Date; minFraction: number },
+  window: {
+    since: Date;
+    until: Date;
+    minFraction: number;
+    /**
+     * Os clientes com a Gamificação pelos direitos do acordo e pelo estado (a API decide, #2409). Sem a lista, vale a
+     * coluna `api.tenant.modules`; lista vazia não devolve nada.
+     */
+    tenantIds?: readonly string[];
+  },
 ): Promise<GameWatchedCandidate[]> {
+  if (window.tenantIds && !window.tenantIds.length) return [];
   // a presença de um jogo que terminou em `since` pode ter acabado até 12 h antes (jogo longo, F1 com bandeira vermelha)
   const presenceSince = new Date(window.since.getTime() - 12 * 3_600_000);
   const rows = await db.execute<{
@@ -965,7 +985,8 @@ export async function watchedCandidates(
       join fan.presence_window w on w.event_id = d.id
       join fan.profile p on p.tenant_id = w.tenant_id and p.id = w.profile_id
                         and p.deleted_at is null and p.age_band <> 'under13'
-      join api.tenant t on t.id = w.tenant_id and t.status = 'active' and 'gamification' = any(t.modules)
+      join api.tenant t on t.id = w.tenant_id and ${gamifiedTenantFilter(window.tenantIds)}
+                       and t.state in ('trial', 'active', 'past_due')
      where not exists (
          select 1 from game.participation_daily pd
           where pd.tenant_id = w.tenant_id and pd.profile_id = w.profile_id
@@ -1136,8 +1157,18 @@ export type GameMomentCandidate = GameWatchedCandidate;
  */
 export async function momentCandidates(
   db: Pick<Database, 'execute'>,
-  window: { since: Date; until: Date; sports?: readonly string[] },
+  window: {
+    since: Date;
+    until: Date;
+    sports?: readonly string[];
+    /**
+     * Os clientes com a Gamificação pelos direitos do acordo e pelo estado (a API decide, #2409). Sem a lista, vale a
+     * coluna `api.tenant.modules`; lista vazia não devolve nada.
+     */
+    tenantIds?: readonly string[];
+  },
 ): Promise<GameMomentCandidate[]> {
+  if (window.tenantIds && !window.tenantIds.length) return [];
   const presenceSince = new Date(window.since.getTime() - 12 * 3_600_000);
   const sports = window.sports ?? ['football'];
   const rows = await db.execute<{
@@ -1185,7 +1216,8 @@ export async function momentCandidates(
       join fan.presence_window w on w.event_id = d.id
       join fan.profile p on p.tenant_id = w.tenant_id and p.id = w.profile_id
                         and p.deleted_at is null and p.age_band <> 'under13'
-      join api.tenant t on t.id = w.tenant_id and t.status = 'active' and 'gamification' = any(t.modules)
+      join api.tenant t on t.id = w.tenant_id and ${gamifiedTenantFilter(window.tenantIds)}
+                       and t.state in ('trial', 'active', 'past_due')
      where not exists (
          select 1 from game.moment_counted mc
           where mc.tenant_id = w.tenant_id and mc.profile_id = w.profile_id and mc.event_id = d.id)

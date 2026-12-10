@@ -466,7 +466,12 @@ export class GameScorer {
     const since = new Date(until.getTime() - 48 * 3_600_000);
     let counted = 0;
     const events = new Map<string, GameWhereEvent | null>();
-    for (const c of await watchedCandidates(this.db, { since, until, minFraction: WATCHED_MIN_FRACTION })) {
+    for (const c of await watchedCandidates(this.db, {
+      since,
+      until,
+      minFraction: WATCHED_MIN_FRACTION,
+      tenantIds: await this.gamifiedTenants(),
+    })) {
       // o corte já vem do SQL; a regra pura confere de novo
       if (!watchedEnough(c.presentMs, c.eventMs)) continue;
       try {
@@ -564,7 +569,12 @@ export class GameScorer {
     const matches = new Map<string, FootballMatch | null>();
     const events = new Map<string, GameWhereEvent | null>();
     let counted = 0;
-    for (const c of await momentCandidates(this.db, { since, until, sports: MOMENT_SPORTS })) {
+    for (const c of await momentCandidates(this.db, {
+      since,
+      until,
+      sports: MOMENT_SPORTS,
+      tenantIds: await this.gamifiedTenants(),
+    })) {
       try {
         if (!matches.has(c.eventId))
           matches.set(c.eventId, withFootballStats(await momentMatch(this.db, c.eventId)));
