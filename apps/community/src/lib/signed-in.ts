@@ -2,9 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 
 import type { WidgetsConfig } from '@/components/app-widgets';
 
-import { appContext, type AppContext } from './context';
-import { dictionary, resolveLocale } from './i18n';
-import { galaxie, type AppProfile } from './galaxie';
+import { appContext, sessionProfiles, type AppContext } from './context';
+import type { AppProfile } from './galaxie';
 import { appLoginPath, safeReturnTo } from './session';
 
 export interface SignedIn extends AppContext {
@@ -28,15 +27,10 @@ export async function signedIn(path: string): Promise<SignedIn> {
   const ctx = await appContext();
   if (!ctx) notFound();
   if (!ctx.session) redirect(appLoginPath(path));
-  const profiles = await galaxie().profiles(ctx.host, ctx.session);
+  const profiles = await sessionProfiles(ctx.host, ctx.session);
   if (!profiles) redirect(appLoginPath(path));
   const profile = profiles.find((p) => p.profile_id === ctx.profileId);
   if (!profile) redirect(`/perfil?return_to=${encodeURIComponent(safeReturnTo(path))}`);
-  // o idioma do Perfil vem fresco da API (o cookie guarda o da escolha); a escolha do rodapé continua vencendo
-  if (!ctx.localeChosen && profile.locale) {
-    const locale = resolveLocale(undefined, null, ctx.locale, profile.locale);
-    if (locale !== ctx.locale) Object.assign(ctx, { locale, t: dictionary(locale) });
-  }
   const widgets: WidgetsConfig | null = ctx.site.publishable_key
     ? {
         apiUrl: publicApiUrl(),
