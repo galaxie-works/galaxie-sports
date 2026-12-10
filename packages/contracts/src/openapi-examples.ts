@@ -132,6 +132,8 @@ import {
   FanShowcase,
   MyRanking,
   OpenPredictions,
+  PickemStandings,
+  PickemWeek,
   Ranking,
   SavedPredictions,
 } from './game.js';
@@ -162,6 +164,18 @@ const ID = {
   maracana: '01a15fd0-1b2c-7d3e-8f40-000000000002',
   veiga: '01a15fe0-7a8b-7c9d-8e0f-000000000023',
   coach: '01a15fe0-7a8b-7c9d-8e0f-000000000100',
+  nfl: '01a15fb0-3c2e-7a10-8a01-5b3e0f7c2d30',
+  chiefs: '01a15fc2-0000-7000-8000-000000000030',
+  broncos: '01a15fc2-0000-7000-8000-000000000031',
+  packers: '01a15fc2-0000-7000-8000-000000000032',
+  bears: '01a15fc2-0000-7000-8000-000000000033',
+};
+const pickemWeek = {
+  key: '2026-12-08',
+  starts_at: '2026-12-08T05:00:00.000Z',
+  ends_at: '2026-12-15T05:00:00.000Z',
+  previous: '2026-12-01',
+  next: '2026-12-15',
 };
 const BR = { code: 'BR', name: 'Brazil' };
 const teamLogo = (id: string) => `${ASSETS}/acervo/football/teams/${id}.png`;
@@ -875,7 +889,9 @@ const channelMatch = {
   provider: 'Premiere',
   access: 'linear' as const,
   match: 'exato' as const,
-  channels: [{ index: 12, name: 'Premiere FC HD' }],
+  channels: [
+    { index: 12, name: 'Premiere FC HD', operator_channel_id: 'premiere.fc', operator_channel_number: '121' },
+  ],
   origin: 'codigo' as const,
   note: null,
 };
@@ -940,8 +956,20 @@ const channelListBase = {
   processed_at: '2026-11-28T12:00:00.000Z',
   confirmed_at: null,
   channels: [
-    { index: 11, name: 'Globo SP HD', group: 'Open TV' },
-    { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+    {
+      index: 11,
+      name: 'Globo SP HD',
+      group: 'Open TV',
+      operator_channel_id: 'globo.sp',
+      operator_channel_number: '5',
+    },
+    {
+      index: 12,
+      name: 'Premiere FC HD',
+      group: 'Sports',
+      operator_channel_id: 'premiere.fc',
+      operator_channel_number: '121',
+    },
   ],
   matches: [channelMatch],
   confirmed_matches: [],
@@ -958,6 +986,7 @@ const fanAchievement = {
   steps: 2,
   next_threshold: 20,
   rarity: 0.18,
+  ends_at: null,
 };
 const fanCard = {
   card_key: 'football.loyalty.favorite_games.2',
@@ -1202,6 +1231,7 @@ const rankingNov = {
   data: {
     period: '2026-11',
     program_country: 'BR',
+    provisional: false,
     entries: [
       { position: 1, profile_id: FAN_ID, nickname: 'verdao_92', points: 1840, full_hits: 9 },
       {
@@ -1457,6 +1487,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
             { step: 2, threshold: 10, card_key: 'football.loyalty.favorite_games.2' },
             { step: 3, threshold: 20, card_key: 'football.loyalty.favorite_games.3' },
           ],
+          ends_at: null,
         },
       ],
     },
@@ -1494,7 +1525,14 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   }),
   'GET /v1/rankings/{period}': ex(Ranking, rankingNov),
   'GET /v1/rankings/{period}/me': ex(MyRanking, {
-    data: { period: '2026-11', program_country: 'BR', position: 1, points: 1840, full_hits: 9 },
+    data: {
+      period: '2026-11',
+      program_country: 'BR',
+      position: 1,
+      points: 1840,
+      full_hits: 9,
+      provisional: false,
+    },
   }),
   'GET /v1/predictions/open': ex(OpenPredictions, {
     data: {
@@ -1508,6 +1546,73 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       server_time: '2026-11-29T18:00:00.000Z',
     },
   }),
+  'GET /v1/pickem/{competitionId}': ex(PickemWeek, {
+    data: {
+      competition_id: ID.nfl,
+      program_country: 'US',
+      time_zone: 'America/New_York',
+      week: pickemWeek,
+      games: [
+        {
+          event_id: ID.event,
+          starts_at: '2026-12-11T01:15:00.000Z',
+          lock_at: '2026-12-11T01:15:00.000Z',
+          status: 'finished',
+          open: false,
+          home: { id: ID.chiefs, name: 'Kansas City Chiefs', short_name: 'Chiefs' },
+          away: { id: ID.broncos, name: 'Denver Broncos', short_name: 'Broncos' },
+          score: { home: 27, away: 20 },
+          pick: 'home',
+          result: 'home',
+          is_tiebreak: false,
+        },
+        {
+          event_id: ID.event2,
+          starts_at: '2026-12-15T01:15:00.000Z',
+          lock_at: '2026-12-15T01:15:00.000Z',
+          status: 'scheduled',
+          open: true,
+          home: { id: ID.packers, name: 'Green Bay Packers', short_name: 'Packers' },
+          away: { id: ID.bears, name: 'Chicago Bears', short_name: 'Bears' },
+          score: null,
+          pick: 'away',
+          result: null,
+          is_tiebreak: true,
+        },
+      ],
+      tiebreak: { event_id: ID.event2, subject: 'total_score', floor: 20, guess: 44, total: null },
+      server_time: '2026-12-12T15:00:00.000Z',
+    },
+  }),
+  'GET /v1/pickem/{competitionId}/standings': ex(PickemStandings, {
+    data: {
+      competition_id: ID.nfl,
+      program_country: 'US',
+      week: pickemWeek,
+      standings: [
+        {
+          position: 1,
+          profile_id: FAN_ID,
+          nickname: 'blitz88',
+          correct: 12,
+          picks: 16,
+          tiebreak_guess: 44,
+          tiebreak_distance: 3,
+          is_me: true,
+        },
+      ],
+      me: {
+        position: 1,
+        profile_id: FAN_ID,
+        nickname: 'blitz88',
+        correct: 12,
+        picks: 16,
+        tiebreak_guess: 44,
+        tiebreak_distance: 3,
+        is_me: true,
+      },
+    },
+  }),
   'PUT /v1/predictions/{eventId}': ex(SavedPredictions, {
     data: { event_id: ID.event2, predictions: [exactScore] },
   }),
@@ -1516,7 +1621,6 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       profile_id: FAN_ID,
       program_country: 'BR',
       points: 1840,
-      balance: 1840,
       level: level4,
       achievements: [fanAchievement],
       cards: [fanCard],
@@ -1541,6 +1645,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
           },
           currency: 'BRL',
           sponsor_id: null,
+          competition_id: null,
           prizes: [
             {
               id: '01a17630-0000-7000-8000-000000000001',
@@ -1601,7 +1706,6 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       {
         program_country: 'BR',
         points: 1840,
-        balance: 1840,
         level: { level: 4, min_points: 1500, next_min_points: 2500 },
       },
     ],
@@ -1612,9 +1716,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         id: '01a17510-0000-7000-8000-000000000002',
         reason: 'prediction',
         points_delta: 30,
-        balance_delta: 30,
         points_after: 1840,
-        balance_after: 1840,
         reverts_id: null,
         note: null,
         created_at: '2026-11-23T00:05:00.000Z',
@@ -1623,9 +1725,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         id: '01a17510-0000-7000-8000-000000000001',
         reason: 'presence',
         points_delta: 10,
-        balance_delta: 10,
         points_after: 1810,
-        balance_after: 1810,
         reverts_id: null,
         note: null,
         created_at: '2026-11-22T23:55:00.000Z',
@@ -1684,8 +1784,20 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     processed_at: '2026-11-28T12:00:00.000Z',
     confirmed_at: null,
     channels: [
-      { index: 11, name: 'Globo SP HD', group: 'Open TV' },
-      { index: 12, name: 'Premiere FC HD', group: 'Sports' },
+      {
+        index: 11,
+        name: 'Globo SP HD',
+        group: 'Open TV',
+        operator_channel_id: 'globo.sp',
+        operator_channel_number: '5',
+      },
+      {
+        index: 12,
+        name: 'Premiere FC HD',
+        group: 'Sports',
+        operator_channel_id: 'premiere.fc',
+        operator_channel_number: '121',
+      },
     ],
     matches: [channelMatch],
     confirmed_matches: [],

@@ -375,9 +375,14 @@ describe('canal do jogo (wtw-channel) com o provedor falso', () => {
       schedule,
     });
     expect(plan.groups.map((g) => [g.window.window, g.window.phase])).toEqual([['post', 'post']]);
-    // 1º jogo (canal da escala) e 3º (importado) já têm canal: só o 2º entra
-    expect(plan.groups[0]!.targets.map((t) => t.event.id)).toEqual([ids[1]]);
-    expect(plan.skipped.already_confirmed).toBe(2);
+    // 1º jogo (canal da escala, os dois detentores) fica de fora; o 2º entra inteiro e o 3º (importado, um
+    // detentor só) volta uma vez atrás do que falta (#1886)
+    const targets = plan.groups[0]!.targets;
+    expect(targets.map((t) => t.event.id)).toEqual([ids[1], ids[2]]);
+    expect(targets[0]!.complement).toBeUndefined();
+    expect(targets[1]).toMatchObject({ complement: true });
+    expect(targets[1]!.holders).toHaveLength(1);
+    expect(plan.skipped.already_confirmed).toBe(1);
 
     const POS = 'https://emissora-a.example/transmissoes';
     const llm = new FakeLlmClient(() => ({

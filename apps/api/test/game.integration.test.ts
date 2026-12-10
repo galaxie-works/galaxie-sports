@@ -11,6 +11,7 @@ import {
   creditPoints,
   detectFraudSignals,
   event,
+  fanNicknames,
   fanProfile,
   footballFixture,
   isProfileFrozen,
@@ -23,12 +24,21 @@ import {
   type Database,
 } from '@galaxie/db';
 import { GOAL_CANCELLING_VAR_DETAIL as CONTRACT_VAR_DETAIL } from '@galaxie/contracts';
-import { GOAL_CANCELLING_VAR_DETAIL, INITIAL_CATALOG, LEVELS } from '@galaxie/game-rules';
+import {
+  GOAL_CANCELLING_VAR_DETAIL,
+  INITIAL_CATALOG,
+  LEVELS,
+  pickemWeekByKey,
+  pickemWeekOf,
+  shiftPickemWeek,
+} from '@galaxie/game-rules';
 import { eq, sql } from 'drizzle-orm';
 import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { eraseFan } from '../src/engage/fans.js';
+import { Redis } from 'ioredis';
+import { LiveRanking } from '../src/game/live-ranking.js';
 import { GameScorer } from '../src/game/scorer.js';
 import { buildServer } from '../src/server.js';
 
@@ -254,6 +264,7 @@ describe('Palpite e Ranking (#942)', () => {
     expect(mine.find((x) => x.achievement_id === 'predictions.correct' && x.season === 'all')).toMatchObject({
       count: 3,
       steps: 1,
+      ends_at: null,
     });
     const cards = await app.inject({ method: 'GET', url: '/v1/fans/me/cards', headers: auth(a.token) });
     const keys = (cards.json().data.cards as { card_key: string; season: string }[])
@@ -338,6 +349,8 @@ describe('Palpite e Ranking (#942)', () => {
     const correct = all.find((x) => x.id === 'predictions.correct');
     expect(correct?.name.pt).toBeTruthy();
     expect(correct?.steps[0]).toMatchObject({ step: 1, threshold: 3, card_key: 'predictions.correct.1' });
+    // sem desligamento agendado pelo cliente (#1726)
+    expect(correct).toMatchObject({ ends_at: null });
     const football = await app.inject({
       method: 'GET',
       url: '/v1/achievements?sport=football',
@@ -1434,6 +1447,177 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
   });
 });
 
+describe("Pick'em semanal e beisebol (#972)", () => {
+  it('beisebol: Palpite com Piso do total', async () => {
+    await db
+      .insert(sport)
+      .values({ slug: 'baseball', name: { 'pt-BR': 'Beisebol' } })
+      .onConflictDoNothing();
+    const t = await tenantKey('game-baseball', ['core_data', 'gamification']);
+    const f = await fan(t.key);
+    const ev = await game({ sport: 'baseball' });
+    const o = await open(f.token, ev);
+    expect(o.statusCode).toBe(200);
+    expect(o.json().data).toMatchObject({ floors: { total_score: 5 } });
+    expect(
+      (await put(f.token, ev, [{ kind: 'quantity', subject: 'total_score', atLeast: 4 }])).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await put(f.token, ev, [
+          { kind: 'winner', pick: 'home' },
+          { kind: 'quantity', subject: 'total_score', atLeast: 9 },
+        ])
+      ).statusCode,
+    ).toBe(200);
+  });
+
+  it('semana da NFL: escolhas, chute do desempate e tabela da semana', async () => {
+    await db
+      .insert(sport)
+      .values({ slug: 'american-football', name: { 'pt-BR': 'Futebol americano' } })
+      .onConflictDoNothing();
+    const t = await tenantKey('game-pickem', ['core_data', 'gamification']);
+    const fans = [await fan(t.key), await fan(t.key), await fan(t.key)];
+    const teams = await db
+      .insert(participant)
+      .values(
+        ['Lobos', 'Touros', 'Falcões', 'Ursos', 'Tubarões', 'Raios'].map((name) => ({
+          sport: 'american-football',
+          kind: 'club' as const,
+          name,
+        })),
+      )
+      .returning({ id: participant.id });
+    const [nfl, soccer] = await db
+      .insert(competition)
+      .values([
+        { sport: 'american-football', slug: 'liga-972', name: 'Liga 972', type: 'league' },
+        { sport: 'football', slug: 'futebol-972', name: 'Futebol 972', type: 'league' },
+      ])
+      .returning({ id: competition.id });
+    // semana que vem (no fuso da liga, Nova York, mesmo com o torcedor no Brasil): todos os jogos ainda abertos
+    const tz = 'America/New_York';
+    const key = shiftPickemWeek(pickemWeekOf(new Date(), tz).key, 1);
+    const week = pickemWeekByKey(key, tz)!;
+    const day = 86_400_000;
+    const games: string[] = [];
+    for (const [i, offset] of [2, 5, 6].entries()) {
+      const startsAt = new Date(week.startsAt.getTime() + offset * day + 20 * 3_600_000);
+      const [row] = await db
+        .insert(event)
+        .values({
+          sport: 'american-football',
+          competitionId: nfl!.id,
+          startsAt,
+          endsAtExpected: new Date(startsAt.getTime() + 3 * 3_600_000),
+          status: 'scheduled',
+        })
+        .returning({ id: event.id });
+      await db.execute(sql`insert into core.event_participant (event_id, participant_id, side)
+        values (${row!.id}, ${teams[2 * i]!.id}, 'home'), (${row!.id}, ${teams[2 * i + 1]!.id}, 'away')`);
+      games.push(row!.id);
+    }
+    // jogo de outra semana não entra
+    await db.insert(event).values({
+      sport: 'american-football',
+      competitionId: nfl!.id,
+      startsAt: new Date(week.endsAt.getTime() + day),
+      endsAtExpected: new Date(week.endsAt.getTime() + day + 3 * 3_600_000),
+      status: 'scheduled',
+    });
+    const [g1, g2, g3] = games as [string, string, string];
+    const picks: [string, string, string][] = [
+      ['home', 'away', 'home'],
+      ['home', 'away', 'home'],
+      ['away', 'away', 'home'],
+    ];
+    const guesses = [44, 50, 47];
+    for (const [i, f] of fans.entries()) {
+      for (const [j, ev] of games.entries())
+        expect((await put(f.token, ev, [{ kind: 'winner', pick: picks[i]![j] }])).statusCode).toBe(200);
+      if (i < 2)
+        expect(
+          (await put(f.token, g3, [{ kind: 'quantity', subject: 'total_score', atLeast: guesses[i] }]))
+            .statusCode,
+        ).toBe(200);
+    }
+    // abaixo do Piso do futebol americano (20) não vale como chute
+    expect(
+      (await put(fans[2]!.token, g3, [{ kind: 'quantity', subject: 'total_score', atLeast: 19 }])).statusCode,
+    ).toBe(400);
+    expect(
+      (await put(fans[2]!.token, g3, [{ kind: 'quantity', subject: 'total_score', atLeast: 47 }])).statusCode,
+    ).toBe(200);
+
+    const get = (token: string, url: string) => app.inject({ method: 'GET', url, headers: auth(token) });
+    const w = await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${key}`);
+    expect(w.statusCode).toBe(200);
+    const data = w.json().data;
+    expect(data.week).toMatchObject({
+      key,
+      starts_at: week.startsAt.toISOString(),
+      previous: shiftPickemWeek(key, -1),
+      next: shiftPickemWeek(key, 1),
+    });
+    expect(data.games.map((g: { event_id: string }) => g.event_id)).toEqual(games);
+    expect(data.games.map((g: { pick: string }) => g.pick)).toEqual(picks[0]);
+    expect(data.games.map((g: { is_tiebreak: boolean }) => g.is_tiebreak)).toEqual([false, false, true]);
+    expect(data.games[0]).toMatchObject({ open: true, home: { name: 'Lobos' }, away: { name: 'Touros' } });
+    expect(data.tiebreak).toEqual({
+      event_id: g3,
+      subject: 'total_score',
+      floor: 20,
+      guess: 44,
+      total: null,
+    });
+
+    // fim de semana: 24-17, 10-20 e 27-20 (total do último jogo: 47)
+    for (const [ev, home, away] of [
+      [g1, 24, 17],
+      [g2, 10, 20],
+      [g3, 27, 20],
+    ] as const)
+      await setEvent(ev, { status: 'finished', score: { home, away } });
+    const after = (await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${key}`)).json().data;
+    expect(after.games.map((g: { result: string }) => g.result)).toEqual(['home', 'away', 'home']);
+    expect(after.games.every((g: { open: boolean }) => !g.open)).toBe(true);
+    expect(after.tiebreak.total).toBe(47);
+
+    // 1º e 2º acertaram os 3 e chutaram a 3 do total: dividem a posição; o 3º acertou 2 (o chute exato não basta)
+    const st = (await get(fans[2]!.token, `/v1/pickem/${nfl!.id}/standings?week=${key}`)).json().data;
+    expect(
+      st.standings.map((r: { position: number; correct: number; tiebreak_distance: number | null }) => [
+        r.position,
+        r.correct,
+        r.tiebreak_distance,
+      ]),
+    ).toEqual([
+      [1, 3, 3],
+      [1, 3, 3],
+      [3, 2, 0],
+    ]);
+    expect(st.me).toMatchObject({ position: 3, is_me: true, picks: 3, tiebreak_guess: 47 });
+    // fora do top, a própria linha vem só no `me`
+    const top1 = (await get(fans[2]!.token, `/v1/pickem/${nfl!.id}/standings?week=${key}&limit=1`)).json()
+      .data;
+    expect(top1.standings).toHaveLength(1);
+    expect(top1.me).toMatchObject({ position: 3 });
+
+    // terça é obrigatória; liga sem pick'em é 404
+    // último jogo adiado: o desempate passa para o jogo anterior que ainda chega ao total
+    await setEvent(g3, { status: 'postponed' });
+    const moved = (await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${key}`)).json().data;
+    expect(moved.tiebreak.event_id).toBe(g2);
+    expect(moved.games.map((g: { is_tiebreak: boolean }) => g.is_tiebreak)).toEqual([false, true, false]);
+    expect(moved.time_zone).toBe('America/New_York');
+
+    const wednesday = new Date(Date.parse(`${key}T00:00:00Z`) + day).toISOString().slice(0, 10);
+    expect((await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${wednesday}`)).statusCode).toBe(400);
+    expect((await get(fans[0]!.token, `/v1/pickem/${soccer!.id}`)).statusCode).toBe(404);
+  });
+});
+
 describe('Antifraude (#934)', () => {
   it('Palpites iguais em bloco na mesma Conta viram alerta; confirmar congela e liberar solta', async () => {
     const t = await tenantKey('game-fraude', ['core_data', 'gamification']);
@@ -1470,6 +1654,10 @@ describe('Antifraude (#934)', () => {
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ kind: 'prediction_burst', programCountry: 'BR' });
     expect(open[0]!.profileIds).toHaveLength(3);
+    // apelidos de quem está no alerta, para o painel do cliente (#1948)
+    const names = await fanNicknames(db, t.id, open[0]!.profileIds);
+    expect(names.size).toBe(3);
+    expect([...names.values()].every((v) => typeof v === 'string')).toBe(true);
     // outro cliente não vê o alerta
     const other = await tenantKey('game-fraude-b', ['core_data', 'gamification']);
     expect(await listFraudSignals(db, { tenantId: other.id })).toEqual([]);
@@ -1569,5 +1757,119 @@ describe('Antifraude (#934)', () => {
     const open = await listFraudSignals(db, { tenantId: t.id, status: 'open' });
     expect(open).toHaveLength(1);
     expect(open[0]!.profileIds).toHaveLength(3);
+  });
+});
+
+describe('Ranking provisório ao vivo no Valkey (#1371)', () => {
+  it('soma o provisório dos jogos em andamento, acompanha a virada e fecha igual ao definitivo', async () => {
+    const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: 1 });
+    const prefix = `gs-test-live-${randomBytes(4).toString('hex')}:`;
+    const liveApp = buildServer({
+      db,
+      redis,
+      keyPrefix: prefix,
+      usagePersist: false,
+      moduleUsage: false,
+      authenticator: { cacheTtlMs: 0 },
+      fanTokens: new FanTokenSigner({ secret: 's'.repeat(48) }),
+    });
+    await liveApp.ready();
+    const live = new LiveRanking(redis, prefix, { now: () => clock, rebuildMs: 60_000 });
+    const liveScorer = new GameScorer(db, {
+      now: () => clock,
+      correctionWindowMs: 60_000,
+      throttleMs: 0,
+      liveRanking: live,
+    });
+    try {
+      const t = await tenantKey('game-live', ['core_data', 'gamification']);
+      const [a, b] = [await fan(t.key), await fan(t.key)];
+      const ev = await game();
+      expect((await put(a.token, ev, [{ kind: 'exact_score', home: 2, away: 1 }])).statusCode).toBe(200);
+      expect((await put(b.token, ev, [{ kind: 'winner', pick: 'away' }])).statusCode).toBe(200);
+      clock = Date.now();
+      const ranking = (token: string, q = '?live=true', period = 'current-month') =>
+        liveApp.inject({ method: 'GET', url: `/v1/rankings/${period}${q}`, headers: auth(token) });
+      const mine = (token: string) =>
+        liveApp.inject({
+          method: 'GET',
+          url: '/v1/rankings/current-month/me?live=true',
+          headers: auth(token),
+        });
+      const points = async (token: string, q?: string) =>
+        (
+          (await ranking(token, q)).json().data.entries as {
+            points: number;
+            full_hits: number;
+            is_me: boolean;
+          }[]
+        ).map((e) => [e.points, e.full_hits, e.is_me]);
+
+      // ainda sem jogo: o ao vivo nasce vazio (reconstruído do banco na primeira leitura)
+      expect((await ranking(a.token)).json().data).toMatchObject({ provisional: true, entries: [] });
+
+      await setEvent(ev, {
+        startsAt: new Date(Date.now() - 60_000),
+        status: 'live',
+        score: { home: 2, away: 1 },
+      });
+      await liveScorer.reconcile(ev);
+      expect(await points(a.token)).toEqual([[120, 1, true]]);
+      expect((await mine(a.token)).json().data).toMatchObject({
+        position: 1,
+        points: 120,
+        full_hits: 1,
+        provisional: true,
+      });
+      // o definitivo ainda não tem nada
+      expect((await ranking(a.token, '')).json().data).toMatchObject({ provisional: false, entries: [] });
+      // Perfil congelado pelo antifraude não soma no definitivo, então também não aparece no ao vivo
+      await db.execute(sql`
+        insert into game.profile_freeze (tenant_id, program_country, profile_id, frozen_by)
+        select tenant_id, 'BR', id, 'galaxie:teste' from fan.profile
+         where tenant_id = ${t.id} and external_profile_id = ${a.profile}`);
+      await liveScorer.reconcile(ev);
+      expect(await points(b.token)).toEqual([]);
+      await db.execute(sql`delete from game.profile_freeze where tenant_id = ${t.id}`);
+      await liveScorer.reconcile(ev);
+      expect(await points(a.token)).toEqual([[120, 1, true]]);
+
+      // virada: 1 x 2. A sai do ao vivo, B entra
+      await setEvent(ev, { score: { home: 1, away: 2 } });
+      await liveScorer.reconcile(ev);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+      expect((await mine(a.token)).json().data).toMatchObject({
+        position: null,
+        points: 0,
+        provisional: true,
+      });
+
+      // fim: fecha no definitivo, e o ao vivo fica igual a ele
+      await setEvent(ev, { status: 'finished' });
+      clock = Date.now() + 120_000;
+      // a varredura fecha também os jogos de outros testes do arquivo (o pick'em deixa 6 encerrados): pelo menos os 2 daqui
+      expect((await liveScorer.sweep()).finalized).toBeGreaterThanOrEqual(2);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+      expect(await points(b.token, '')).toEqual([[40, 0, true]]);
+
+      // sem o sorted set (Valkey reiniciado), a leitura reconstrói do banco
+      await redis.del(`${prefix}game:rank:built`);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+
+      // sorted set despejado com a marca de pé (allkeys-lru): a leitura também reconstrói
+      const sets = (await redis.keys(`${prefix}game:rank:*`)).filter((k) => !k.endsWith(':built'));
+      expect(sets.length).toBeGreaterThan(0);
+      await redis.del(...sets);
+      expect(await points(b.token)).toEqual([[40, 0, true]]);
+
+      // período passado não tem ao vivo: responde o definitivo
+      const past = await ranking(b.token, '?live=true', '2020-01');
+      expect(past.json().data).toMatchObject({ provisional: false, entries: [] });
+    } finally {
+      const keys = await redis.keys(`${prefix}*`);
+      if (keys.length > 0) await redis.del(...keys);
+      await liveApp.close();
+      redis.disconnect();
+    }
   });
 });

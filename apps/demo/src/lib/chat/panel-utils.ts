@@ -36,6 +36,20 @@ export const ROOM_ACTION_RULE: TenantAction = 'moderation.slow_mode';
 /** Conduzir a sala como anfitrião (#968): destaques e enquetes. Por cargo, no quadro de cargos. */
 export const ROOM_HOST_RULE: TenantAction = 'chat.host';
 
+/**
+ * Sobre o que a punição recai, para conferir o cargo: o silêncio vale na sala (com o teto de duração do cargo); a
+ * suspensão e o banimento valem no cliente inteiro, então vão sem alvo e só passam para quem tem escopo do cliente
+ * inteiro. O moderador de algumas salas não suspende nem bane (#1994).
+ */
+export function authorActionTarget(
+  action: AuthorAction,
+  room: string,
+  durationSec?: number,
+): { room?: string; durationSec?: number } {
+  if (action === 'suspend' || action === 'ban') return {};
+  return { room, ...(durationSec !== undefined ? { durationSec } : {}) };
+}
+
 export const isAuthorAction = (v: unknown): v is AuthorAction =>
   typeof v === 'string' && (AUTHOR_ACTIONS as readonly string[]).includes(v);
 

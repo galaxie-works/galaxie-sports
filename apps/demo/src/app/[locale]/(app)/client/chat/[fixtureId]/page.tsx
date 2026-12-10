@@ -23,6 +23,7 @@ import {
   ROOM_ACTION_RULE,
   ROOM_HOST_RULE,
   SUSPEND_DAYS,
+  authorActionTarget,
   roomTitle,
 } from '@/lib/chat/panel-utils';
 import { chatSponsorOptions, listChatSponsorships } from '@/lib/chat/sponsorship';
@@ -91,8 +92,11 @@ async function Room({ fixtureId }: { fixtureId: string }) {
           room: allowed(ctx, ROOM_ACTION_RULE, place).ok,
           muteMinutes: minutesFor(AUTHOR_ACTION_RULE.mute),
           shadowMinutes: minutesFor(AUTHOR_ACTION_RULE.shadow_mute),
-          suspendDays: allowed(ctx, AUTHOR_ACTION_RULE.suspend, place).ok ? [...SUSPEND_DAYS] : [],
-          ban: allowed(ctx, AUTHOR_ACTION_RULE.ban, place).ok,
+          // suspensão e banimento valem no cliente inteiro: só para quem tem escopo do cliente inteiro (#1994)
+          suspendDays: allowed(ctx, AUTHOR_ACTION_RULE.suspend, authorActionTarget('suspend', fixtureId)).ok
+            ? [...SUSPEND_DAYS]
+            : [],
+          ban: allowed(ctx, AUTHOR_ACTION_RULE.ban, authorActionTarget('ban', fixtureId)).ok,
         };
         return (
           <>

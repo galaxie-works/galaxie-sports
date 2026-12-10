@@ -30,6 +30,8 @@ export interface RegulationInput {
   endsAt?: Date | null;
   currency: string;
   sponsor?: string | null;
+  /** Nome da liga da Campanha de Ranking (#1962): o Ranking conta só os Palpites dos jogos dela. */
+  league?: string | null;
   legalClassification?: string | null;
   /** Estados ou regiões em que a Campanha não vale (ficha do país, #1730). */
   excludedRegions?: readonly string[];
@@ -59,6 +61,10 @@ const T = {
       '4. Como se classifica. Os Pontos vêm dos Palpites, das Conquistas e da participação real nos jogos, pela ' +
       'escala da Galaxie, igual para todos. O desempate é, nesta ordem: mais Acertos em cheio e quem chegou ' +
       'primeiro ao total. Nunca há sorteio.',
+    howLeague: (l: string) =>
+      `4. Como se classifica. Valem só os Pontos dos Palpites nos jogos da liga ${l} que começam no período, pela ` +
+      'escala da Galaxie, igual para todos. Pontos de outras ligas, de Conquistas e de participação nos jogos não ' +
+      'contam. O desempate é, nesta ordem: mais Acertos em cheio e quem chegou primeiro ao total. Nunca há sorteio.',
     howAch:
       '4. Como se ganha. O Prêmio sai quando o participante alcança o Nível ou o Degrau de Conquista indicado, ' +
       'durante o período, por ordem de chegada até acabar a quantidade. Nunca há sorteio.',
@@ -108,6 +114,11 @@ const T = {
       '4. Cómo se clasifica. Los Puntos vienen de los Pronósticos, los Logros y la participación real en los ' +
       'partidos, con la escala de Galaxie, igual para todos. El desempate es, en este orden: más Aciertos plenos y ' +
       'quien llegó primero al total. Nunca hay sorteo.',
+    howLeague: (l: string) =>
+      `4. Cómo se clasifica. Solo cuentan los Puntos de los Pronósticos en los partidos de la liga ${l} que ` +
+      'empiezan en el período, con la escala de Galaxie, igual para todos. No cuentan los Puntos de otras ligas, de ' +
+      'Logros ni de participación en los partidos. El desempate es, en este orden: más Aciertos plenos y quien llegó ' +
+      'primero al total. Nunca hay sorteo.',
     howAch:
       '4. Cómo se gana. El Premio se otorga cuando el participante alcanza el Nivel o el Escalón de Logro indicado, ' +
       'durante el período, por orden de llegada hasta agotar la cantidad. Nunca hay sorteo.',
@@ -155,6 +166,11 @@ const T = {
       '4. Ranking. Points come from Predictions, Achievements and real participation in matches, on the Galaxie ' +
       'scale, the same for everyone. Ties are broken, in this order, by more exact hits and by who reached the total ' +
       'first. There is never a drawing.',
+    howLeague: (l: string) =>
+      `4. Ranking. Only Points from Predictions on ${l} games that start in the period count, on the Galaxie ` +
+      'scale, the same for everyone. Points from other leagues, Achievements and match participation do not count. ' +
+      'Ties are broken, in this order, by more exact hits and by who reached the total first. There is never a ' +
+      'drawing.',
     howAch:
       '4. How to win. A Prize is awarded when the participant reaches the stated Level or Achievement Step during ' +
       'the period, first come, first served, while quantities last. There is never a drawing.',
@@ -230,7 +246,7 @@ export function buildRegulation(input: RegulationInput, locale: RegulationLocale
     '',
     period,
     '',
-    input.basis === 'achievements' ? t.howAch : t.howRank,
+    input.basis === 'achievements' ? t.howAch : input.league ? t.howLeague(input.league) : t.howRank,
     '',
     t.prizes,
     ...prizes,

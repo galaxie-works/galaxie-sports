@@ -11,3 +11,5 @@ export * from './count.js';
 export * from './score-moments.js';
 export * from './football-stats.js';
 export * from './regulation.js';
+export * from './pickem.js';
+export * from './campaign-templates.js';

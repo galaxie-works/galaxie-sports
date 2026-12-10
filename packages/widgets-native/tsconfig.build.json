@@ -5,7 +5,9 @@
     "outDir": "dist",
     "jsx": "react-jsx",
     "lib": ["ES2023"],
-    "types": []
+    "types": [],
+    "sourceMap": false,
+    "declarationMap": false
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-setup.ts"]

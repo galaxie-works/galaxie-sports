@@ -121,8 +121,7 @@ function api(
             age_band: opts.band ?? '18plus',
             country: 'BR',
             locale: 'pt-BR',
-            capabilities:
-              opts.band === '13_17' ? ['read', 'predict'] : ['read', 'predict', 'write', 'redeem'],
+            capabilities: opts.band === '13_17' ? ['read', 'predict'] : ['read', 'predict', 'write'],
           },
         }),
         { status: 200 },

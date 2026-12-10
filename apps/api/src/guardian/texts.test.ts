@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GUARDIAN_LOCALES, guardianEmail, guardianLocale, guardianTexts } from './texts.js';
+import { GUARDIAN_LOCALES, guardianEmail, guardianLocale, guardianPageLang, guardianTexts } from './texts.js';
 
 describe('textos do e-mail ao responsável', () => {
   it('escolhe o idioma pelo Perfil; francês vai em fr-CA (#1113) e o resto sem tradução, em inglês', () => {
@@ -72,5 +72,13 @@ describe('textos do e-mail ao responsável', () => {
       expect(text).toMatch(/Si usted no es/);
       expect(text).not.toMatch(/Si usted no es su /);
     }
+  });
+});
+
+describe('idioma da página do responsável (#1983)', () => {
+  it('o `?lang=` do link segue o idioma do pedido', () => {
+    expect(GUARDIAN_LOCALES.map(guardianPageLang)).toEqual(
+      GUARDIAN_LOCALES.map((l) => ({ 'pt-BR': 'pt', en: 'en', es: 'es', 'fr-CA': 'fr' })[l]),
+    );
   });
 });

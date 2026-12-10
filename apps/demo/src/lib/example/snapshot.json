@@ -35938,6 +35938,10 @@
     "groups": [
       {
         "name": "Group A",
+        "display_name": "Fase de grupos · Grupo A",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36027,6 +36031,10 @@
       },
       {
         "name": "Group B",
+        "display_name": "Fase de grupos · Grupo B",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36116,6 +36124,10 @@
       },
       {
         "name": "Group C",
+        "display_name": "Fase de grupos · Grupo C",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36205,6 +36217,10 @@
       },
       {
         "name": "Group D",
+        "display_name": "Fase de grupos · Grupo D",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36294,6 +36310,10 @@
       },
       {
         "name": "Group E",
+        "display_name": "Fase de grupos · Grupo E",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36383,6 +36403,10 @@
       },
       {
         "name": "Group F",
+        "display_name": "Fase de grupos · Grupo F",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36472,6 +36496,10 @@
       },
       {
         "name": "Group G",
+        "display_name": "Fase de grupos · Grupo G",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36561,6 +36589,10 @@
       },
       {
         "name": "Group H",
+        "display_name": "Fase de grupos · Grupo H",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36658,6 +36690,10 @@
     "groups": [
       {
         "name": "Group A",
+        "display_name": "Fase de grupos · Grupo A",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36747,6 +36783,10 @@
       },
       {
         "name": "Group B",
+        "display_name": "Fase de grupos · Grupo B",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36836,6 +36876,10 @@
       },
       {
         "name": "Group C",
+        "display_name": "Fase de grupos · Grupo C",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -36925,6 +36969,10 @@
       },
       {
         "name": "Group D",
+        "display_name": "Fase de grupos · Grupo D",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -37014,6 +37062,10 @@
       },
       {
         "name": "Group E",
+        "display_name": "Fase de grupos · Grupo E",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -37103,6 +37155,10 @@
       },
       {
         "name": "Group F",
+        "display_name": "Fase de grupos · Grupo F",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -37192,6 +37248,10 @@
       },
       {
         "name": "Group G",
+        "display_name": "Fase de grupos · Grupo G",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -37281,6 +37341,10 @@
       },
       {
         "name": "Group H",
+        "display_name": "Fase de grupos · Grupo H",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
         "rows": [
           {
             "rank": 1,
@@ -49056,5 +49120,757 @@
     "venue_timezone": "America/Sao_Paulo",
     "data_freshness": { "last_valid_at": "2026-10-23T15:36:02Z", "is_stale": false },
     "generated_at": "2026-10-23T17:25:19Z"
+  },
+  "getStandings(\"01a15fba-b44e-7ba9-86d0-50dc8e4044a1\",2026,\"en\")": {
+    "competition_id": "01a15fba-b44e-7ba9-86d0-50dc8e4044a1",
+    "season": { "year": 2026, "label": "2026" },
+    "groups": [
+      {
+        "name": "Group A",
+        "display_name": "Group stage · Group A",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fba-ec17-75ee-a3bf-38fb2e3e70cc",
+              "name": "Flamengo",
+              "short_name": null,
+              "logo": "/example/img/77e76d327c1088b2.png"
+            },
+            "points": 16,
+            "played": 6,
+            "won": 5,
+            "drawn": 1,
+            "lost": 0,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 14,
+            "goals_against": 2,
+            "goal_diff": 12,
+            "form": "WDWWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fc2-a0d1-76e1-a025-6686aed2ec3e",
+              "name": "Estudiantes L.P.",
+              "short_name": null,
+              "logo": "/example/img/2efff2dd3fba859a.png"
+            },
+            "points": 9,
+            "played": 6,
+            "won": 2,
+            "drawn": 3,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 5,
+            "goal_diff": 1,
+            "form": "WDDLW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fc2-a39e-7e64-ac98-fab8663d7a6b",
+              "name": "Independiente Medellin",
+              "short_name": null,
+              "logo": "/example/img/7d7f6de2eaad839d.png"
+            },
+            "points": 7,
+            "played": 6,
+            "won": 2,
+            "drawn": 1,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 11,
+            "goal_diff": -5,
+            "form": "LWLWL",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a163b8-7c64-7b7c-bf27-08ac1a7e4161",
+              "name": "Cusco",
+              "short_name": null,
+              "logo": "/example/img/dd284ece7bb30566.png"
+            },
+            "points": 1,
+            "played": 6,
+            "won": 0,
+            "drawn": 1,
+            "lost": 5,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 4,
+            "goals_against": 12,
+            "goal_diff": -8,
+            "form": "LLDLL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group B",
+        "display_name": "Group stage · Group B",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fc2-a39e-7e77-b5bf-5817362bcdfb",
+              "name": "Coquimbo Unido",
+              "short_name": null,
+              "logo": "/example/img/78357cca90dee38f.png"
+            },
+            "points": 10,
+            "played": 6,
+            "won": 3,
+            "drawn": 1,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 6,
+            "goal_diff": 2,
+            "form": "WLWWL",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fc2-a39e-7a63-9f17-47200f4fdcba",
+              "name": "Deportes Tolima",
+              "short_name": null,
+              "logo": "/example/img/2e326cf72828ead7.png"
+            },
+            "points": 8,
+            "played": 6,
+            "won": 2,
+            "drawn": 2,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 6,
+            "goal_diff": 1,
+            "form": "LWWLD",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fc2-a0d2-7415-8a40-6044c86d1d49",
+              "name": "Club Nacional",
+              "short_name": null,
+              "logo": "/example/img/d6cff0bffa5df0ca.png"
+            },
+            "points": 8,
+            "played": 6,
+            "won": 2,
+            "drawn": 2,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 9,
+            "goal_diff": -2,
+            "form": "WLLDW",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d2-7e0c-a64b-ff7e804accad",
+              "name": "Universitario",
+              "short_name": null,
+              "logo": "/example/img/e09961907bcf2545.png"
+            },
+            "points": 6,
+            "played": 6,
+            "won": 1,
+            "drawn": 3,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 5,
+            "goals_against": 6,
+            "goal_diff": -1,
+            "form": "LWLDD",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group C",
+        "display_name": "Group stage · Group C",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a163b8-61c9-70f7-b2a4-bf319ba9b2f5",
+              "name": "Independ. Rivadavia",
+              "short_name": null,
+              "logo": "/example/img/ade3866b28cd8611.png"
+            },
+            "points": 16,
+            "played": 6,
+            "won": 5,
+            "drawn": 1,
+            "lost": 0,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 15,
+            "goals_against": 6,
+            "goal_diff": 9,
+            "form": "WWDWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fba-ec17-7b5e-b642-bfa9b2bc0872",
+              "name": "Fluminense",
+              "short_name": null,
+              "logo": "/example/img/fba76126ea295ae3.png"
+            },
+            "points": 8,
+            "played": 6,
+            "won": 2,
+            "drawn": 2,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 7,
+            "goal_diff": 0,
+            "form": "LLDWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fba-f504-76a2-a61a-920a3554d65e",
+              "name": "Bolívar",
+              "short_name": null,
+              "logo": "/example/img/5943dc04ca82e7f0.png"
+            },
+            "points": 5,
+            "played": 6,
+            "won": 1,
+            "drawn": 2,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 8,
+            "goal_diff": -2,
+            "form": "DWDLL",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fba-f504-755a-9147-39f61764bb75",
+              "name": "Deportivo La Guaira",
+              "short_name": null,
+              "logo": "/example/img/db454e55ca245c64.png"
+            },
+            "points": 3,
+            "played": 6,
+            "won": 0,
+            "drawn": 3,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 13,
+            "goal_diff": -7,
+            "form": "DLDLL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group D",
+        "display_name": "Group stage · Group D",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fc2-a39e-7524-9a8c-4c6d2daa0c85",
+              "name": "U. Catolica",
+              "short_name": null,
+              "logo": "/example/img/0f17469304225149.png"
+            },
+            "points": 13,
+            "played": 6,
+            "won": 4,
+            "drawn": 1,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 4,
+            "goal_diff": 4,
+            "form": "WWDWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fba-ec17-7076-afd3-f30ba0cb5436",
+              "name": "Cruzeiro",
+              "short_name": null,
+              "logo": "/example/img/a402b0390d8604a9.png"
+            },
+            "points": 11,
+            "played": 6,
+            "won": 3,
+            "drawn": 2,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 3,
+            "goal_diff": 5,
+            "form": "LWDDW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fba-f502-7216-9b60-c64a9bd52098",
+              "name": "Boca Juniors",
+              "short_name": null,
+              "logo": "/example/img/520808b8ee069cf4.png"
+            },
+            "points": 7,
+            "played": 6,
+            "won": 2,
+            "drawn": 1,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 5,
+            "goal_diff": 1,
+            "form": "WLLDL",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d1-7d68-8939-aae2b4f8841e",
+              "name": "Barcelona SC",
+              "short_name": null,
+              "logo": "/example/img/47fa4f0bc489b1fc.png"
+            },
+            "points": 3,
+            "played": 6,
+            "won": 1,
+            "drawn": 0,
+            "lost": 5,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 2,
+            "goals_against": 12,
+            "goal_diff": -10,
+            "form": "LLWLL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group E",
+        "display_name": "Group stage · Group E",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fba-ec17-748b-abfb-cc188267f5e5",
+              "name": "Corinthians",
+              "short_name": null,
+              "logo": "/example/img/92e8a4d0055e7e55.png"
+            },
+            "points": 11,
+            "played": 6,
+            "won": 3,
+            "drawn": 2,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 4,
+            "goal_diff": 4,
+            "form": "WWDDL",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a163b8-61c9-700e-b786-9c649f3c3f2d",
+              "name": "Platense",
+              "short_name": null,
+              "logo": "/example/img/d4e2f8fa6143d5a7.png"
+            },
+            "points": 10,
+            "played": 6,
+            "won": 3,
+            "drawn": 1,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 7,
+            "goal_diff": 1,
+            "form": "WWDLW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fba-f504-7524-8658-8914c312ec26",
+              "name": "Santa Fe",
+              "short_name": null,
+              "logo": "/example/img/db218796d6c0aa60.png"
+            },
+            "points": 8,
+            "played": 6,
+            "won": 2,
+            "drawn": 2,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 7,
+            "goal_diff": -1,
+            "form": "LLDWW",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d2-7d60-ac7d-9331868501bc",
+              "name": "Penarol",
+              "short_name": null,
+              "logo": "/example/img/6aa8e49c7887ab84.png"
+            },
+            "points": 3,
+            "played": 6,
+            "won": 0,
+            "drawn": 3,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 4,
+            "goals_against": 8,
+            "goal_diff": -4,
+            "form": "LLDDL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group F",
+        "display_name": "Group stage · Group F",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fc2-a0d1-7d9f-aedf-ef73106dc666",
+              "name": "Cerro Porteno",
+              "short_name": null,
+              "logo": "/example/img/0fb9e6f58dc96df5.png"
+            },
+            "points": 13,
+            "played": 6,
+            "won": 4,
+            "drawn": 1,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 2,
+            "goal_diff": 4,
+            "form": "WDWWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fba-ec17-7d8b-90d7-47b3ccbe967e",
+              "name": "Palmeiras",
+              "short_name": null,
+              "logo": "/example/img/a9a3c17338b764e8.png"
+            },
+            "points": 11,
+            "played": 6,
+            "won": 3,
+            "drawn": 2,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 10,
+            "goals_against": 5,
+            "goal_diff": 5,
+            "form": "WDWLW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fc2-a0d2-7bc0-85fe-1e56e81dcecf",
+              "name": "Sporting Cristal",
+              "short_name": null,
+              "logo": "/example/img/d5d017392a899835.png"
+            },
+            "points": 6,
+            "played": 6,
+            "won": 2,
+            "drawn": 0,
+            "lost": 4,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 6,
+            "goals_against": 9,
+            "goal_diff": -3,
+            "form": "LWLLL",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d1-7a8f-b841-833bcfb72294",
+              "name": "Junior",
+              "short_name": null,
+              "logo": "/example/img/ab211969de63e3dd.png"
+            },
+            "points": 4,
+            "played": 6,
+            "won": 1,
+            "drawn": 1,
+            "lost": 4,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 5,
+            "goals_against": 11,
+            "goal_diff": -6,
+            "form": "LLLWL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group G",
+        "display_name": "Group stage · Group G",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fc2-a0d1-7957-a30c-f0d267aeb240",
+              "name": "LDU de Quito",
+              "short_name": null,
+              "logo": "/example/img/c633d03e6e5a81f7.png"
+            },
+            "points": 12,
+            "played": 6,
+            "won": 4,
+            "drawn": 0,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 8,
+            "goals_against": 5,
+            "goal_diff": 3,
+            "form": "WLLWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fba-ff9b-7119-ab18-6ccafba991a7",
+              "name": "Mirassol",
+              "short_name": null,
+              "logo": "/example/img/15ff17cc8129f780.png"
+            },
+            "points": 12,
+            "played": 6,
+            "won": 4,
+            "drawn": 0,
+            "lost": 2,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 4,
+            "goal_diff": 3,
+            "form": "LWWWL",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a15fc2-a39e-7cd8-8240-c1e1f0ae3300",
+              "name": "Lanus",
+              "short_name": null,
+              "logo": "/example/img/2ea716ef55af7743.png"
+            },
+            "points": 9,
+            "played": 6,
+            "won": 3,
+            "drawn": 0,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 3,
+            "goals_against": 7,
+            "goal_diff": -4,
+            "form": "WWLLW",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d2-7cc2-9f7d-e9cd00cc5355",
+              "name": "Always Ready",
+              "short_name": null,
+              "logo": "/example/img/76a91f64fc439c3e.png"
+            },
+            "points": 3,
+            "played": 6,
+            "won": 1,
+            "drawn": 0,
+            "lost": 5,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 9,
+            "goal_diff": -2,
+            "form": "LLWLL",
+            "description": "elimination"
+          }
+        ]
+      },
+      {
+        "name": "Group H",
+        "display_name": "Group stage · Group H",
+        "table": "phase",
+        "table_key": "group_stage",
+        "current": true,
+        "rows": [
+          {
+            "rank": 1,
+            "participant": {
+              "id": "01a15fc2-a0d1-789c-ac8f-e16aec663f3d",
+              "name": "Rosario Central",
+              "short_name": null,
+              "logo": "/example/img/6d0bc34e7224ec04.png"
+            },
+            "points": 13,
+            "played": 6,
+            "won": 4,
+            "drawn": 1,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 9,
+            "goals_against": 1,
+            "goal_diff": 8,
+            "form": "WWWWL",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 2,
+            "participant": {
+              "id": "01a15fc2-a0d1-71f0-a951-de28645630b4",
+              "name": "Independiente del Valle",
+              "short_name": null,
+              "logo": "/example/img/b8e879be14badb20.png"
+            },
+            "points": 13,
+            "played": 6,
+            "won": 4,
+            "drawn": 1,
+            "lost": 1,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 11,
+            "goals_against": 6,
+            "goal_diff": 5,
+            "form": "WWLWW",
+            "description": "round_of_16"
+          },
+          {
+            "rank": 3,
+            "participant": {
+              "id": "01a163b8-7c64-719e-ab08-5d69401d65ec",
+              "name": "UCV",
+              "short_name": null,
+              "logo": "/example/img/13b381e719b55216.png"
+            },
+            "points": 9,
+            "played": 6,
+            "won": 3,
+            "drawn": 0,
+            "lost": 3,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 7,
+            "goals_against": 11,
+            "goal_diff": -4,
+            "form": "LLWLW",
+            "description": "sudamericana_knockout_playoff"
+          },
+          {
+            "rank": 4,
+            "participant": {
+              "id": "01a15fc2-a0d1-7cc3-942c-96173f47144d",
+              "name": "Libertad Asuncion",
+              "short_name": null,
+              "logo": "/example/img/aae180c7647e22b1.png"
+            },
+            "points": 0,
+            "played": 6,
+            "won": 0,
+            "drawn": 0,
+            "lost": 6,
+            "ot_won": null,
+            "ot_lost": null,
+            "goals_for": 4,
+            "goals_against": 13,
+            "goal_diff": -9,
+            "form": "LLLLL",
+            "description": "elimination"
+          }
+        ]
+      }
+    ],
+    "source": "computed",
+    "updated_at": "2026-10-23T12:35:11-03:00"
   }
 }

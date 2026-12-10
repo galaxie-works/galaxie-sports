@@ -230,6 +230,13 @@ describe('papéis por serviço', () => {
     await denied(conn('demo')`insert into core.sport (slug, name) values ('x', '{}')`);
   });
 
+  it('api: grava o resumo do Explorar (#1889) e nada mais em core', async () => {
+    const api = conn('api');
+    await api`insert into core.explore_summary (sport, market, data, generated_at) values ('papel', '*', '{}', now())`;
+    await api`delete from core.explore_summary where sport = 'papel'`;
+    await denied(api`insert into core.sport (slug, name) values ('x', '{}')`);
+  });
+
   it('demo: escreve só as tabelas da Cosmos do painel; o registro de eventos do Stripe é só da API', async () => {
     const demo = conn('demo');
     await denied(

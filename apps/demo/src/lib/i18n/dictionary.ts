@@ -14,7 +14,6 @@ import countryPolicies from './messages/country-policies';
 import cosmosStaff from './messages/cosmos-staff';
 import crests from './messages/crests';
 import docs from './messages/docs';
-import docsUi from './messages/docs-ui';
 import email from './messages/email';
 import eventCorrections from './messages/event-corrections';
 import landing from './messages/landing';
@@ -69,7 +68,6 @@ export const NAMESPACES = {
   cosmosStaff,
   crests,
   docs,
-  docsUi,
   email,
   equestrian,
   eventCorrections,
@@ -139,7 +137,6 @@ export const CLIENT_NAMESPACES = [
   'cosmos',
   'cosmosStaff',
   'crests',
-  'docsUi',
   'eventCorrections',
   'feedback',
   'lineup',

@@ -87,6 +87,7 @@ export const GAME_AUDIT_KINDS = [
   'program.rules_changed',
   'program.achievement_changed',
   'fraud.flagged',
+  'collection.completed',
 ] as const;
 export type GameAuditKind = (typeof GAME_AUDIT_KINDS)[number];
 
@@ -410,6 +411,11 @@ export const gameProgramAchievement = game.table(
     programCountry: programCountry(),
     achievementId: text('achievement_id').notNull(),
     enabled: boolean('enabled').notNull().default(true),
+    /**
+     * Desligamento agendado pelo cliente (#1726): a Conquista segue valendo até esta data, com aviso ao torcedor, e
+     * sai do ar sozinha depois dela. Vale de fato `enabled and (disable_at is null or disable_at > now())`.
+     */
+    disableAt: timestamp('disable_at', { withTimezone: true }),
     /** Limites dos Degraus ajustados pelo cliente; null = os do Catálogo. */
     thresholds: integer('thresholds').array(),
     custom: boolean('custom').notNull().default(false),
@@ -992,6 +998,11 @@ export const gameCampaign = game.table(
     basis: text('basis').$type<GameCampaignBasis>().notNull(),
     /** Período do Ranking (`AAAA-MM` ou `AAAA`); nulo na Campanha de Conquistas. */
     period: text('period'),
+    /**
+     * Liga da Campanha de Ranking (#1962, `core.competition.id`, sem chave estrangeira): o Ranking dela conta só os
+     * Palpites dos jogos dessa liga no período. Nula = Ranking do programa inteiro.
+     */
+    competitionId: uuid('competition_id'),
     /** Janela da Campanha de Conquistas (nas de Ranking, o período manda). */
     startsAt: timestamp('starts_at', { withTimezone: true }),
     endsAt: timestamp('ends_at', { withTimezone: true }),

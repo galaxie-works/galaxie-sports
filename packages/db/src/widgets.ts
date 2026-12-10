@@ -89,6 +89,8 @@ export const WIDGET_KIND_MODULES: Record<WidgetKind, readonly ApiModule[]> = {
   fan_cards: ['core_data', 'gamification'],
   // Feed da Comunidade (#939)
   community_feed: ['core_data', 'communities'],
+  // Enquetes e trivia da Comunidade (#1936)
+  community_play: ['core_data', 'communities'],
   // Campanhas e Prêmios do torcedor (#941, #945)
   fan_campaigns: ['core_data', 'gamification'],
 };
@@ -895,10 +897,14 @@ export async function touchPublishableKey(db: Database, id: string, at = new Dat
 }
 
 /** Origens de todas as chaves ativas — a API usa para responder ao preflight CORS (que não traz chave). */
-export async function listActivePublishableOrigins(db: Database): Promise<string[]> {
+export async function listActivePublishableOrigins(db: Database, tenantId?: string): Promise<string[]> {
   const rows = await db
     .selectDistinct({ origin: sql<string>`unnest(${publishableKey.allowedOrigins})` })
     .from(publishableKey)
-    .where(isNull(publishableKey.revokedAt));
+    .where(
+      tenantId
+        ? and(isNull(publishableKey.revokedAt), eq(publishableKey.tenantId, tenantId))
+        : isNull(publishableKey.revokedAt),
+    );
   return rows.map((r) => r.origin);
 }

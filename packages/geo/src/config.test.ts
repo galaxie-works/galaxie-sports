@@ -55,6 +55,13 @@ describe('config/geo do repositório', () => {
     expect(geo.country('BR')).toMatchObject({ confederation: 'CONMEBOL', ioc: 'BRA' });
   });
 
+  it('esporte principal por país (#1454): EUA futebol americano, Canadá hóquei, o resto e fora da lista futebol', () => {
+    expect(geo.mainSport('US')).toBe('american-football');
+    expect(geo.mainSport('ca')).toBe('hockey');
+    expect(geo.mainSport('BR')).toBe('football');
+    expect(geo.mainSport('XX')).toBe('football');
+  });
+
   it('todo membro tem nome em pt-BR e es (qualquer um pode entrar na navegação pelo catálogo)', () => {
     const missing = geo.allCountries().filter((c) => !c.name['pt-BR'] || !c.name.es);
     expect(missing.map((c) => c.code)).toEqual([]);
@@ -405,6 +412,19 @@ describe('parseGeoConfig', () => {
     ],
     ['região com confederação inexistente', geo({ regions: { EUROPE: 'XYZ' } }), scope()],
     ['código de país inválido', geo({ markets: ['bra'] }), scope()],
+    [
+      'esporte principal fora do menu',
+      geo({
+        confederations: [
+          {
+            code: 'CONMEBOL',
+            name: { en: 'X', 'pt-BR': 'X', es: 'X' },
+            members: [{ code: 'BR', name: { en: 'X' }, main_sport: 'hockey' }],
+          },
+        ],
+      }),
+      scope(),
+    ],
   ])('rejeita %s', (_label, g, s) => {
     expect(() => parseGeoConfig(g, s)).toThrow(GeoConfigError);
   });

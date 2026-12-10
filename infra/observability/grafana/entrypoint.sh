@@ -100,11 +100,13 @@ policies:
 EOF
     if [ -n "$github" ]; then
       cat <<EOF
-      # uma issue por alerta: agrupar por todos os rótulos põe um alerta só em cada envio. Sai na hora e de novo
-      # quando resolve (o workflow fecha a issue); o repetido de 12 h só reabre se alguém fechou a issue antes
+      # uma issue por alerta, mas um envio por nome de alerta (#1976): o envio traz todos os alertas do grupo e o
+      # workflow abre, comenta ou fecha cada issue num laço. Agrupar por todos os rótulos fazia um workflow_dispatch
+      # por alerta: em 05/12, 96 RawEndpointOverdue resolvendo juntos viraram 96 runs na frente do CI. Sai depois de
+      # 1 min, junta o que mudar em 5 min; o repetido de 12 h só reabre se alguém fechou a issue antes
       - receiver: $github
-        group_by: ['...']
-        group_wait: 30s
+        group_by: ['alertname', 'prometheus_alert']
+        group_wait: 1m
         group_interval: 5m
         repeat_interval: 12h
         continue: true
