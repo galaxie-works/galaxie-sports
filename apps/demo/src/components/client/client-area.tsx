@@ -97,7 +97,7 @@ export async function ClientArea({
               <span className="text-sm font-medium">{tenant.name}</span>
             ) : null}
             {tenant?.state === 'trial' && tenant.trialEndsAt ? (
-              <span className="text-muted-foreground text-xs">
+              <span className="text-muted-foreground text-xs" data-volatile>
                 {fill(t.client.tenant.trialUntil, { date: fmt.date(tenant.trialEndsAt) })}
               </span>
             ) : null}

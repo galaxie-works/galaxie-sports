@@ -41,7 +41,7 @@ fail() {
 
 # destinatário inválido não vira dump em claro: o backup falha (e o alerta do job dispara)
 if age_enabled; then
-  recipients=$(age_recipients_file) || fail "BACKUP_AGE_RECIPIENTS inválido: use chaves públicas do age (age1…)"
+  recipients=$(age_recipients_file) || fail "BACKUP_AGE_RECIPIENTS inválido: use chaves públicas do age, todas age1pq1… ou todas age1… (o age não mistura)"
   # sem a chave do ensaio, o dump cifrado só se mostraria indecifrável no ensaio do mês seguinte
   [ -n "${BACKUP_AGE_IDENTITY:-}" ] ||
     fail "BACKUP_AGE_RECIPIENTS sem BACKUP_AGE_IDENTITY: a chave do ensaio confere cada dump cifrado (docs/runbooks/exercicio-dr.md)"
