@@ -205,7 +205,7 @@ tmp="$plain"
 if [ -n "$DUMP_AGE_RECIPIENTS" ]; then
   recipients=$(mktemp)
   printf '%s\n' "$DUMP_AGE_RECIPIENTS" | tr ', \t' '\n\n\n' | sed '/^$/d' >"$recipients"
-  if [ ! -s "$recipients" ] || grep -qv '^age1[02-9ac-hj-np-z]\{58\}$' "$recipients"; then
+  if [ ! -s "$recipients" ] || grep -qvE '^age1([02-9ac-hj-np-z]{58}|pq1[02-9ac-hj-np-z]+)$' "$recipients"; then
     fail "DUMP_AGE_RECIPIENTS inválido: use chaves públicas do age (age1…)"
   fi
   name="$name.age"
