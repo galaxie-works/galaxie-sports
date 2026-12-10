@@ -97,6 +97,46 @@ describe('widget Shopping (#925)', () => {
     expect(empty.container.textContent).not.toContain('comissão');
   });
 
+  it('link e imagem fora de http(s) somem: nada de javascript: no site do cliente (#2183)', async () => {
+    const product = {
+      id: 'p1',
+      product_type: 'home_kit',
+      title: 'Camisa I',
+      season: null,
+      price: null,
+      currency: null,
+      fetched_at: null,
+      source: 'curated',
+    } as const;
+    const shop: GsShopEntity = {
+      entity: { kind: 'participant', id: PREVIEW_IDS.team },
+      stores: [
+        {
+          store: { id: 'a', name: 'Loja A', country: 'BR' },
+          display: 'link',
+          products: [
+            { ...product, image_url: 'javascript:alert(1)', buy_url: 'javascript:alert(1)' },
+            { ...product, id: 'p2', image_url: 'https://loja.test/p2.jpg', buy_url: 'https://loja.test/p2' },
+          ],
+        },
+      ],
+      disclosure: 'affiliate',
+    } as GsShopEntity;
+    const { container } = setup(
+      <ShopTheGame widgetId={W} teamId={PREVIEW_IDS.team} />,
+      (async () =>
+        new Response(JSON.stringify(shop), {
+          headers: { 'content-type': 'application/json' },
+        })) as typeof fetch,
+    );
+    await waitFor(() => expect(container.querySelectorAll('.gs-shop-item')).toHaveLength(2));
+    expect(container.innerHTML).not.toContain('javascript:');
+    const [bad, good] = container.querySelectorAll('.gs-shop-item');
+    expect(bad!.querySelector('a, img')).toBeNull();
+    expect(good!.querySelector('a.gs-button')!.getAttribute('href')).toBe('https://loja.test/p2');
+    expect(good!.querySelector('img')!.getAttribute('src')).toBe('https://loja.test/p2.jpg');
+  });
+
   it('falha da API não vira catálogo vazio: a coluna mostra o erro', async () => {
     const { container } = setup(
       <ShopTheGame widgetId={W} teamId={PREVIEW_IDS.team} />,
