@@ -153,7 +153,8 @@ CD="cd $DIR && export PULL_POLICY=missing"
 DADOS_DC="docker compose -f compose.dados.yml"
 MIGRATIONS_SQL="cd $DIR && $DADOS_DC exec -T postgres sh -c 'psql -X -q -t -A -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"select count(*) from drizzle.__drizzle_migrations\"' </dev/null"
 
-ssh() { command ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"; }
+# ConnectionAttempts refaz só a conexão (o comando roda uma vez): um soluço de rede no meio do deploy não o derruba (#2420)
+ssh() { command ssh -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"; }
 
 echo "deploy ${SHA:0:7} (GitHub Actions)"
 
@@ -240,6 +241,7 @@ case "$DUMP_MODE" in
 esac
 EARLY_MIG="" # migrations aplicadas antes da troca
 CAND_UP=""
+VPS_REACHED="" # 1 depois que o SSH da VPS respondeu (sem isso, a limpeza do fim não tenta)
 TROCA="" # serviços que trocam neste deploy (deploy-plan.sh)
 LOCK_ID="gha-$RUN_ID-$(date +%s)"
 
@@ -280,6 +282,8 @@ on_exit() {
     ssh -o ConnectTimeout=20 "$VPS" "cd $DIR && bash -s -- down ${CAND_LIST:-}" < "$HERE/candidate.sh" ||
       echo "WARN  candidato não foi removido; confira: ssh $VPS 'cd $DIR && docker compose --profile candidate ps -a'"
   fi
+  # sem nunca ter falado com a VPS (SSH fora do ar), não há o que limpar lá
+  [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
   ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
@@ -289,6 +293,23 @@ trap on_exit EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+
+# ── a VPS responde ao SSH? (#2420) ─────────────────────────────────────────────────────────────────────────
+# Timeout na porta 22 acontece (10/12, duas vezes): antes da trava, tenta de novo com espera crescente
+# (SSH_RETRY_S, 2×, 3×...) até SSH_TRIES vezes. Nada foi tocado até aqui, então desistir é seguro.
+ssh_tries="${SSH_TRIES:-5}"
+ssh_try=1
+until ssh "$VPS" true; do
+  if [ "$ssh_try" -ge "$ssh_tries" ]; then
+    echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
+    exit 1
+  fi
+  ssh_wait=$((${SSH_RETRY_S:-20} * ssh_try))
+  echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"
+  sleep "$ssh_wait"
+  ssh_try=$((ssh_try + 1))
+done
+VPS_REACHED=1
 
 # ── trava na VPS (a mesma do deploy.sh) ─────────────────────────────────────────────────────────────────────
 owner="$LOCK_ID ${SHA:0:7} $(date -u +%FT%TZ)"

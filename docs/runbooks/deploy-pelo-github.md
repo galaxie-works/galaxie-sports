@@ -285,6 +285,13 @@ no GHCR (até o CD automático, issue #2 de lá). Um deploy do monorepo não der
 compartilhado: trocou em `/docker/galaxie-sports/.env`, troque também em `/docker/galaxie-docs/.env` e recrie o
 contêiner das docs.
 
+## SSH da VPS fora do ar
+
+Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
+de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s entre elas (`SSH_TRIES` e `SSH_RETRY_S`).
+Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2420).
+
 ## Repositório público: o que não vaza
 
 - Nenhum segredo nos workflows nem nos logs. A chave SSH e o `known_hosts` ficam no ambiente `producao` (o GitHub
