@@ -117,6 +117,9 @@ describe('widget Shopping (#925)', () => {
           products: [
             { ...product, image_url: 'javascript:alert(1)', buy_url: 'javascript:alert(1)' },
             { ...product, id: 'p2', image_url: 'https://loja.test/p2.jpg', buy_url: 'https://loja.test/p2' },
+            // sem publicUrl a API manda só o caminho da rota de cliques: vale contra a base da API
+            { ...product, id: 'p3', image_url: null, buy_url: '/go/shop/p3?origin=x' },
+            { ...product, id: 'p4', image_url: null, buy_url: '//terceiro.test/x' },
           ],
         },
       ],
@@ -129,12 +132,16 @@ describe('widget Shopping (#925)', () => {
           headers: { 'content-type': 'application/json' },
         })) as typeof fetch,
     );
-    await waitFor(() => expect(container.querySelectorAll('.gs-shop-item')).toHaveLength(2));
+    await waitFor(() => expect(container.querySelectorAll('.gs-shop-item')).toHaveLength(4));
     expect(container.innerHTML).not.toContain('javascript:');
-    const [bad, good] = container.querySelectorAll('.gs-shop-item');
+    const [bad, good, relative, protocolRelative] = container.querySelectorAll('.gs-shop-item');
     expect(bad!.querySelector('a, img')).toBeNull();
     expect(good!.querySelector('a.gs-button')!.getAttribute('href')).toBe('https://loja.test/p2');
     expect(good!.querySelector('img')!.getAttribute('src')).toBe('https://loja.test/p2.jpg');
+    expect(relative!.querySelector('a.gs-button')!.getAttribute('href')).toBe(
+      'https://api.exemplo.test/go/shop/p3?origin=x',
+    );
+    expect(protocolRelative!.querySelector('a')).toBeNull();
   });
 
   it('falha da API não vira catálogo vazio: a coluna mostra o erro', async () => {

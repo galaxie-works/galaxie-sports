@@ -144,7 +144,7 @@ function ShopColumn({
   showPrice: boolean;
   onEmpty: (empty: boolean) => void;
 }) {
-  const { texts, locale } = useGalaxieWidget();
+  const { texts, locale, baseUrl } = useGalaxieWidget();
   const t = texts.shop;
   const fmt = useFormatters();
   const query = useGalaxieQuery<GsShopEntity>(
@@ -180,7 +180,7 @@ function ShopColumn({
           const value = showPrice ? price(p) : null;
           // a loja vem de cadastro externo: só http(s) vira imagem ou link (nada de `javascript:`, #2183)
           const image = safeImage(p.image_url);
-          const buy = p.qr ? null : p.buy_url === '#' ? '#' : safeLink(p.buy_url); // `#`: prévia do Builder
+          const buy = p.qr ? null : buyLink(p.buy_url, baseUrl);
           return (
             <li key={p.id} className="gs-shop-item">
               {image ? (
@@ -213,4 +213,17 @@ function ShopColumn({
 function useReport(isEmpty: boolean, onEmpty: (empty: boolean) => void) {
   // o pai ignora a repetição do mesmo valor (sem nova renderização)
   useEffect(() => onEmpty(isEmpty), [isEmpty, onEmpty]);
+}
+
+/**
+ * Link do botão Comprar (#2183). A API manda a rota de cliques absoluta ou, sem `publicUrl`, só o caminho
+ * (`/go/shop/…`), que vale contra a base da API do widget (vazia no proxy da mesma origem). `#` é a prévia do
+ * Builder. Qualquer outra coisa fora de http(s) some.
+ */
+function buyLink(url: string, apiBase: string): string | null {
+  if (url === '#') return url;
+  if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) {
+    return apiBase ? safeLink(`${apiBase.replace(/\/+$/, '')}${url}`) : url;
+  }
+  return safeLink(url);
 }
