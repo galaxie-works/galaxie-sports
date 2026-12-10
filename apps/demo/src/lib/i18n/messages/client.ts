@@ -733,6 +733,9 @@ export default defineMessages(
       entityPlaceholder: 'Buscar…',
       entitySearch: 'Buscar competição, time ou jogo (time x time)',
       entityEmpty: 'Nada encontrado.',
+      entityEventsHint:
+        'Pelo nome de um time aparecem só os jogos ao vivo e dos próximos 14 dias. Para um jogo já disputado, busque o confronto: Flamengo x Palmeiras.',
+      entityError: 'A busca falhou ({status}). Tente de novo em instantes.',
       entityMin: 'Digite ao menos 2 letras.',
       entityClear: 'Tirar o padrão',
       preview: 'Pré-visualização',
@@ -2005,6 +2008,9 @@ export default defineMessages(
         entityPlaceholder: 'Search…',
         entitySearch: 'Search for a competition, team or match (team vs team)',
         entityEmpty: 'Nothing found.',
+        entityEventsHint:
+          'A team name only finds live matches and those in the next 14 days. For a past match, search the fixture: Arsenal x Chelsea.',
+        entityError: 'Search failed ({status}). Try again shortly.',
         entityMin: 'Type at least 2 letters.',
         entityClear: 'Remove default',
         preview: 'Preview',
@@ -3292,6 +3298,9 @@ export default defineMessages(
         entityPlaceholder: 'Buscar…',
         entitySearch: 'Buscar competición, equipo o partido (equipo vs equipo)',
         entityEmpty: 'No se encontró nada.',
+        entityEventsHint:
+          'Con el nombre de un equipo solo aparecen los partidos en vivo y de los próximos 14 días. Para un partido ya jugado, busque el enfrentamiento: Boca x River.',
+        entityError: 'La búsqueda falló ({status}). Intente de nuevo en unos instantes.',
         entityMin: 'Escribí al menos 2 letras.',
         entityClear: 'Quitar el valor por defecto',
         preview: 'Vista previa',
