@@ -29,6 +29,9 @@ import {
   fillText,
   isFanToken,
   PUBLISHABLE_KEY_HEADER,
+  maxAgeMs,
+  pollDelayMs,
+  queryRetryMs,
   WIDGET_CSS,
   apiLocale,
   intlLocale,
@@ -1288,6 +1291,8 @@ export class GalaxieWidgetError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** `Retry-After` da resposta (429, 503), quando veio. */
+    readonly retryAfter: string | null = null,
   ) {
     super(message);
     this.name = 'GalaxieWidgetError';
@@ -1303,8 +1308,50 @@ export interface GalaxieQueryState<T> {
 
 type QueryParams = Record<string, string | number | undefined>;
 
-/** Depois de um erro com dados na tela, tenta de novo neste intervalo. */
-const ERROR_RETRY_MS = 60_000;
+/** Resposta lida uma vez e entregue a todos os widgets que pediram a mesma URL ao mesmo tempo (#2178). */
+interface SharedResponse {
+  ok: boolean;
+  status: number;
+  body: unknown;
+  retryAfter: string | null;
+  maxAgeMs: number | null;
+}
+
+/**
+ * Pedidos em voo por `fetch` (cada provider pode ter o seu) e por URL + chave: o cartão do jogo, a timeline e
+ * a faixa de placares do mesmo jogo fazem um GET só quando batem juntos. Sai do mapa ao terminar; entre um
+ * ciclo e outro quem segura a resposta é o cache HTTP do navegador, pelo `max-age` da borda.
+ */
+const inflight = new WeakMap<typeof fetch, Map<string, Promise<SharedResponse>>>();
+
+function sharedGet(
+  fetchFn: typeof fetch,
+  url: string,
+  publishableKey: string | undefined,
+): Promise<SharedResponse> {
+  let byUrl = inflight.get(fetchFn);
+  if (!byUrl) inflight.set(fetchFn, (byUrl = new Map()));
+  const key = `${url}|${publishableKey ?? ''}`;
+  const pending = byUrl.get(key);
+  if (pending) return pending;
+  const request = (async (): Promise<SharedResponse> => {
+    const res = await fetchFn(url, {
+      headers: publishableKey
+        ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
+        : { accept: 'application/json' },
+    });
+    const body: unknown = await res.json().catch(() => null);
+    return {
+      ok: res.ok,
+      status: res.status,
+      body,
+      retryAfter: res.headers?.get?.('retry-after') ?? null,
+      maxAgeMs: maxAgeMs(res.headers?.get?.('cache-control') ?? null),
+    };
+  })().finally(() => byUrl.delete(key));
+  byUrl.set(key, request);
+  return request;
+}
 
 /**
  * Sem chave publicável, o widget só chama uma base da mesma origem da página (caminho relativo ou a
@@ -1377,8 +1424,8 @@ export function useGalaxieQuery<T>(
 
     let cancelled = false;
     let waitingVisible = false;
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let controller: AbortController | undefined;
     const doc = typeof document === 'undefined' ? null : document;
 
     const schedule = (ms: number | null) => {
@@ -1390,33 +1437,31 @@ export function useGalaxieQuery<T>(
     };
 
     const load = async () => {
-      controller?.abort();
-      controller = new AbortController();
+      clearTimeout(timer);
       try {
-        const res = await (fetchImpl ?? globalThis.fetch)(url, {
-          headers: publishableKey
-            ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
-            : { accept: 'application/json' },
-          signal: controller.signal,
-        });
+        const res = await sharedGet(fetchImpl ?? globalThis.fetch, url, publishableKey);
         if (!res.ok) {
-          const problem = (await res.json().catch(() => null)) as { title?: string } | null;
-          throw new GalaxieWidgetError(res.status, problem?.title ?? `HTTP ${res.status}`);
+          const problem = res.body as { title?: string } | null;
+          throw new GalaxieWidgetError(res.status, problem?.title ?? `HTTP ${res.status}`, res.retryAfter);
         }
-        const data = (await res.json()) as T;
         if (cancelled) return;
+        const data = res.body as T;
+        failures = 0;
         hasData.current = true;
         setState({ data, error: null, loading: false });
-        schedule(refreshRef.current?.(data) ?? null);
+        schedule(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs));
       } catch (err) {
-        if (cancelled || (err instanceof Error && err.name === 'AbortError')) return;
+        if (cancelled) return;
         const error =
           err instanceof GalaxieWidgetError
             ? err
             : new GalaxieWidgetError(0, err instanceof Error ? err.message : String(err));
         setState((s) => ({ data: s.data, error, loading: false }));
-        // erro passageiro no polling: os dados continuam na tela e a próxima tentativa vem sozinha
-        if (hasData.current) schedule(ERROR_RETRY_MS);
+        // erro passageiro: os dados (ou o aviso de erro) ficam na tela e a próxima tentativa vem sozinha,
+        // recuando de 5 s a 5 min (#2187); chave inválida ou recurso inexistente não melhoram sozinhos
+        if (error.status === 401 || error.status === 403 || error.status === 404) return;
+        failures += 1;
+        schedule(queryRetryMs(failures, error.retryAfter));
       }
     };
 
@@ -1432,7 +1477,6 @@ export function useGalaxieQuery<T>(
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      controller?.abort();
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
   }, [url, baseUrl, publishableKey, fetchImpl, attempt]);
