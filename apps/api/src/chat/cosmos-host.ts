@@ -19,6 +19,9 @@
  *   só com a frase pronta. Roda fora do reconcile (o modelo demora): o lance a lance não espera. Cada sala toma a vez
  *   antes da chamada (duas cópias da API não cobram duas vezes), e um lance corrigido depois (placar acertado, gol
  *   anulado) tira do ar o resumo escrito com os fatos velhos e pede outro.
+ * - **Quem recebe (#2409):** os clientes com o `live_chat` pelos direitos do acordo e em estado com acesso
+ *   (`FanTenantAccess`), não pelas colunas do tenant: módulo retirado ou trial vencido não recebe destaque, enquete
+ *   nem resumo; módulo concedido recebe.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -52,6 +55,7 @@ import {
 import { cosmosMomentPoll, gameText } from '@galaxie/engage';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
+import { fanTenantAccess, type FanTenantAccess } from '../engage/fan-tenant.js';
 import {
   COSMOS_SUMMARY_FUNCTION,
   COSMOS_SUMMARY_KINDS,
@@ -63,6 +67,7 @@ import {
   summaryPrompt,
   type SummaryFacts,
 } from './cosmos-summary.js';
+import { liveChatTenantIds } from './tenants.js';
 
 /**
  * Quem pede o resumo na reserva e no extrato (não é uma pessoa): um por jogo, para o limite por minuto das tarefas
@@ -112,8 +117,15 @@ export class ChatCosmosHost {
       summarySettleMs?: number;
       /** Resumos escritos ao mesmo tempo (testes). */
       summaryConcurrency?: number;
+      /** Direitos e estado dos clientes (testes); padrão, o registro da API (#2409). */
+      access?: FanTenantAccess;
     } = {},
   ) {}
+
+  /** Os clientes com o `live_chat` pelos direitos e pelo estado (#2409): só eles recebem a Cosmos anfitriã. */
+  private liveChatTenants(): Promise<string[]> {
+    return liveChatTenantIds(this.db, this.options.access ?? fanTenantAccess(this.db));
+  }
 
   private readonly pending = new Set<Promise<void>>();
 
@@ -198,8 +210,10 @@ export class ChatCosmosHost {
         return;
       }
       const text = gameText({ kind: w.kind, ...w.data });
+      const tenantIds = await this.liveChatTenants();
       await this.db.transaction(async (tx) => {
         await postCosmosHighlights(tx as unknown as Database, {
+          tenantIds,
           eventId: w.eventId,
           cosmosKey: w.sourceKey,
           kind: w.kind,
@@ -306,13 +320,20 @@ export class ChatCosmosHost {
   private async summarize(eventId: string, sourceKeys: readonly string[]): Promise<void> {
     for (const sourceKey of sourceKeys) {
       try {
+        const tenantIds = await this.liveChatTenants();
         const claimed = await this.db.transaction(async (raw) => {
           const tx = raw as unknown as Database;
           await lockCosmosSummary(tx, eventId, sourceKey);
           const m = await this.momentFacts(tx, eventId, sourceKey);
           if (!m) return null;
           await retireStaleCosmosSummaries(tx, { eventId, sourceKey, factsHash: m.hash });
-          const rooms = await cosmosSummaryRooms(tx, { eventId, kind: m.kind, sourceKey, factsHash: m.hash });
+          const rooms = await cosmosSummaryRooms(tx, {
+            eventId,
+            kind: m.kind,
+            sourceKey,
+            factsHash: m.hash,
+            tenantIds,
+          });
           const mine = [];
           for (const room of rooms)
             if (
@@ -396,6 +417,8 @@ export class ChatCosmosHost {
       { ...this.options.task, settings },
     );
     if (!r.ok || !r.usable) return;
+    // o cliente pode ter perdido o módulo (ou o trial venceu) enquanto o modelo escrevia
+    const tenantIds = await this.liveChatTenants();
     await this.db.transaction(async (raw) => {
       const tx = raw as unknown as Database;
       await lockCosmosSummary(tx, eventId, sourceKey);
@@ -409,6 +432,7 @@ export class ChatCosmosHost {
         factsHash: m.hash,
         minute: m.data.minute,
         body: r.value,
+        tenantIds,
       });
     });
   }
@@ -426,6 +450,7 @@ export class ChatCosmosHost {
       // sem os dois times não há opções (corrida, luta sem cantos)
       if (!home || !away) return;
       await postCosmosPolls(this.db, {
+        tenantIds: await this.liveChatTenants(),
         eventId: w.eventId,
         kind: w.kind,
         sourceKey: w.sourceKey,
