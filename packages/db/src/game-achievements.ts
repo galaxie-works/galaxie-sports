@@ -917,7 +917,7 @@ function gamifiedTenantFilter(tenantIds: readonly string[] | undefined): SQL {
         tenantIds.map((id) => sql`${id}::uuid`),
         sql`, `,
       )}]::uuid[])`
-    : sql`'gamification' = any(t.modules)`;
+    : sql`'gamification' = any(t.modules) and (t.state <> 'trial' or t.trial_ends_at is null or t.trial_ends_at > now())`;
 }
 
 /**
