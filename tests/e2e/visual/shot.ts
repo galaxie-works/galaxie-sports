@@ -23,6 +23,8 @@ export function volatile(page: Page): Locator[] {
   return [
     page.locator('time'),
     page.locator('[data-live], [data-gs-live], [aria-live="polite"] [data-time]'),
+    // texto que muda com o dia sem ser só uma data (o fim do teste: "Teste até 19 de dez. de 2026")
+    page.locator('[data-volatile]'),
     page.getByText(DATE_TEXT),
     page.getByText(RELATIVE_TEXT),
     // texto de chave: nunca numa referência versionada

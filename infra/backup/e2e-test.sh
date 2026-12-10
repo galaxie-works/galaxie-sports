@@ -121,13 +121,16 @@ run_role env BACKUP_KEEP_DAILY=2 backup.sh
 [ -z "$(run sh -c 'ls /backups/*_202001*.dump 2>/dev/null')" ]
 
 echo "10) dumps cifrados (age): sai só o .age, o ensaio e o --verify decifram com a chave do ensaio"
-# duas chaves, como na produção: a do ensaio (privada na VPS) e a de recuperação (privada só com o Wagner)
+# duas chaves, como na produção: a do ensaio (privada na VPS) e a de recuperação (privada só com o Wagner). O age 1.4
+# gera chave pós-quântica (AGE-SECRET-KEY-PQ-1…, age1pq1…); a pública sai do age-keygen -y, que serve aos dois formatos
 drill_keys=$(run age-keygen 2>/dev/null)
-drill_id=$(printf '%s\n' "$drill_keys" | grep '^AGE-SECRET-KEY-1')
-drill_pub=$(printf '%s\n' "$drill_keys" | sed -n 's/^# public key: //p')
+drill_id=$(printf '%s\n' "$drill_keys" | grep '^AGE-SECRET-KEY-')
+# shellcheck disable=SC2016 # expandido dentro do contêiner
+drill_pub=$(run env ID="$drill_id" sh -c 'printf "%s\n" "$ID" | age-keygen -y')
 recovery_keys=$(run age-keygen 2>/dev/null)
-recovery_id=$(printf '%s\n' "$recovery_keys" | grep '^AGE-SECRET-KEY-1')
-recovery_pub=$(printf '%s\n' "$recovery_keys" | sed -n 's/^# public key: //p')
+recovery_id=$(printf '%s\n' "$recovery_keys" | grep '^AGE-SECRET-KEY-')
+# shellcheck disable=SC2016 # expandido dentro do contêiner
+recovery_pub=$(run env ID="$recovery_id" sh -c 'printf "%s\n" "$ID" | age-keygen -y')
 cipher() { run env BACKUP_AGE_RECIPIENTS="$drill_pub, $recovery_pub" BACKUP_AGE_IDENTITY="$drill_id" "$@"; }
 # sobra em claro de um backup morto no meio (mais velha que 12 h) sai no backup seguinte
 run touch -t 202001010000 "/backups/${E2E_DB}_20200101T000000Z.dump.partial"
