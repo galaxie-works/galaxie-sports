@@ -29,6 +29,7 @@ import { periodKeys } from '@galaxie/game-rules';
 import { loadSeasonBracket } from '../competitions/bracket-load.js';
 import type { AppContext } from '../context.js';
 import { resolveProgram } from '../game/program.js';
+import { fanTenantAccess } from './fan-tenant.js';
 
 type Log = { warn: (obj: unknown, msg: string) => void; error?: (obj: unknown, msg: string) => void };
 
@@ -193,6 +194,8 @@ export class BracketScorer {
       round,
     });
     const ref = `bracket:${contest.id}:${round + 1}`;
+    // os Pontos seguem os direitos do acordo e o estado do cliente, não a coluna do tenant (#2409)
+    const gamification = await fanTenantAccess(db).hasModule(contest.tenantId, 'gamification');
     let scored = 0;
     let failed = 0;
     for (const e of entries) {
@@ -208,7 +211,7 @@ export class BracketScorer {
             hits,
             points,
           });
-          if (!ok || points === 0 || !e.gamification) return ok;
+          if (!ok || points === 0 || !gamification) return ok;
           const pk = e.profileCountry;
           if (!programs.has(pk)) programs.set(pk, resolveProgram(db, contest.tenantId, pk));
           const program = await programs.get(pk)!;

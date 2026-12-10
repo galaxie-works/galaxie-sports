@@ -78,6 +78,7 @@ import {
   footballStatsFromDetail,
 } from '@galaxie/game-rules';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { fanTenantAccess, type FanTenantAccess } from '../engage/fan-tenant.js';
 import type { LiveRanking } from './live-ranking.js';
 import { resolveProgram } from './program.js';
 
@@ -251,6 +252,8 @@ export interface GameScorerOptions {
   correctionWindowMs?: number;
   /** Ranking provisório ao vivo no Valkey (#1371); sem ele, só o definitivo. */
   liveRanking?: LiveRanking;
+  /** Quem decide se o cliente tem a Gamificação (direitos do acordo e estado). Padrão: o do banco (#2409). */
+  access?: FanTenantAccess;
 }
 
 interface EventRow {
@@ -637,7 +640,7 @@ export class GameScorer {
    */
   async sweepPolls(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
-    const rows = await pollVoteCandidates(this.db, { since });
+    const rows = await pollVoteCandidates(this.db, { since, tenantIds: await this.gamifiedTenants() });
     return this.sweepParticipation(
       'poll',
       rows.map((c) => ({ ...c, at: c.votedAt, ref: `poll:${c.pollId}`, note: 'Voto em enquete' })),
@@ -651,11 +654,25 @@ export class GameScorer {
    */
   async sweepTrivia(): Promise<number> {
     const since = new Date(this.now() - 48 * 3_600_000);
-    const rows = await triviaAnswerCandidates(this.db, { since });
+    const rows = await triviaAnswerCandidates(this.db, { since, tenantIds: await this.gamifiedTenants() });
     return this.sweepParticipation(
       'trivia',
       rows.map((c) => ({ ...c, at: c.answeredAt, ref: `trivia:${c.questionId}`, note: 'Acerto na trivia' })),
     );
+  }
+
+  /**
+   * Os clientes com a Gamificação pelos direitos do acordo e pelo estado (trial vencido fora), não pela coluna do
+   * tenant (#2409). Os candidatos são só os clientes em estado com acesso (poucos); a resposta fica na memória curta.
+   */
+  private async gamifiedTenants(): Promise<string[]> {
+    const access = this.options.access ?? fanTenantAccess(this.db);
+    const rows = await this.db.execute<{ id: string }>(
+      sql`select id from api.tenant where state in ('trial', 'active', 'past_due')`,
+    );
+    const out: string[] = [];
+    for (const r of rows) if (await access.hasModule(r.id, 'gamification')) out.push(r.id);
+    return out;
   }
 
   /** Sinal de participação das Comunidades (enquete, trivia): Pontos com o teto diário, Ranking e Conquista. */
