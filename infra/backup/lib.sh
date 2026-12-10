@@ -111,7 +111,8 @@ prune_dumps() {
 }
 
 # ── Cifragem dos dumps (age) ─────────────────────────────────────────────────────────────────────────────────────
-# BACKUP_AGE_RECIPIENTS: chaves públicas do age (age1… ou age1pq1…, pós-quântica, padrão do age 1.4), separadas por vírgula, espaço ou quebra de linha. Com ela, o
+# BACKUP_AGE_RECIPIENTS: chaves públicas do age (age1… ou age1pq1…, pós-quântica, padrão do age 1.4;
+# todas do mesmo tipo), separadas por vírgula, espaço ou quebra de linha. Com ela, o
 # dump sai do contêiner (volume, NAS, S3) só cifrado: a chave de recuperação do Wagner (privada fora da VPS) e a do
 # ensaio. BACKUP_AGE_IDENTITY: a chave PRIVADA do ensaio (AGE-SECRET-KEY-1… ou AGE-SECRET-KEY-PQ-1…), que fica só no .env da VPS e decifra o
 # dump no ensaio mensal e no restore. docs/runbooks/exercicio-dr.md › Dumps cifrados.
@@ -123,7 +124,9 @@ age_enabled() {
 age_recipients_file() {
   f=$(mktemp)
   printf '%s\n' "$BACKUP_AGE_RECIPIENTS" | tr ', \t' '\n\n\n' | sed '/^$/d' >"$f"
-  if [ ! -s "$f" ] || grep -qvE '^age1([02-9ac-hj-np-z]{58}|pq1[02-9ac-hj-np-z]+)$' "$f"; then
+  # o age recusa misturar chave pós-quântica (age1pq1…) com a antiga na mesma cifragem: barra aqui, com mensagem clara
+  if [ ! -s "$f" ] || grep -qvE '^age1([02-9ac-hj-np-z]{58}|pq1[02-9ac-hj-np-z]+)$' "$f" ||
+    { grep -q '^age1pq1' "$f" && grep -qv '^age1pq1' "$f"; }; then
     rm -f "$f"
     return 1
   fi
