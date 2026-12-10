@@ -106,7 +106,7 @@ export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictio
                       </span>
                     ) : null}
                     {item.state === 'trial' && item.trialEndsAt ? (
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-muted-foreground text-xs" data-volatile>
                         {fill(p.trialEnds, { date: fmt.date(item.trialEndsAt) })}
                       </span>
                     ) : null}
