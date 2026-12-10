@@ -66,6 +66,20 @@ Valkey da produção).
    nela). Sem o Worker de cache publicado (#1257), todo feed vai à origem: 90 mil leitores a cada 2 s são 45 mil
    pedidos por segundo na API. Nesse caso, rode só o ensaio pequeno, ou `FEED_SHARE=0`.
 
+   Os limites por chave valem no ensaio (#980, 06/12): a publicável aceita 60 pedidos por minuto **por IP**, que é um
+   leitor de verdade, e a secreta, o `rateLimitPerMinute` do tenant (3.000 no galaxie). Cada leitor do feed pede 30
+   por minuto. De uma máquina só:
+   - use a chave secreta no feed (sem `FEED_KEY`) e suba o `rateLimitPerMinute` do tenant de teste para pelo menos
+     `30 × leitores do feed × 1,2` durante o ensaio (450 leitores: 16.200), voltando ao valor de antes no fim;
+   - a publicável com `FEED_ORIGIN` só faz sentido com os leitores espalhados por IPs (várias máquinas de carga), ou
+     para conferir a borda com poucos leitores.
+
+   O roteiro escolhe o cabeçalho pela chave (`gs_pk_…` vai em `x-galaxie-publishable-key`). O k6 falha se mais de 1%
+   do feed voltar 429 (`chat_feed_limited`): nesse caso o ensaio não mediu o feed.
+
+   Centenas de conexões SSE longas não saem de uma rede doméstica (o sistema recusa novas conexões antes da API
+   sentir). Para o SSE em escala, use uma máquina de carga com rede de datacenter.
+
    O k6 mede também `chat_feed_delivery_ms` (aceite do #978: p95 até 4 s) e `chat_feed_edge`, a fração de respostas
    do feed servidas pela borda (`x-galaxie-edge-cache: HIT`, o cabeçalho que o Worker de cache grava). Com o Worker
    ligado, ela fica perto de 100%: a origem recebe cerca de 1 pedido por sala, por site e por data center a cada 2 s.
