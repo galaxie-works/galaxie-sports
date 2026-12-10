@@ -13,6 +13,9 @@
  * - **Enquetes automáticas (#947):** "quem marca primeiro?" nas 24 h antes (fecha no início) e o craque do jogo no fim
  *   (aberto 12 h, com a escalação), nas Comunidades e nas Salas do Jogo. O cliente desliga por Comunidade
  *   (`auto_polls`) e nas salas (`chat.tenant_config.auto_polls`).
+ * - **Módulos (#2348):** quem recebe é decidido pelos direitos do acordo e pelo estado do cliente (`FanTenantAccess`,
+ *   o mesmo das rotas do torcedor), não pelas colunas do tenant: módulo retirado ou trial vencido não recebe, módulo
+ *   concedido recebe.
  */
 import type { RealtimeChange } from '@galaxie/contracts';
 import {
@@ -34,6 +37,7 @@ import {
 } from '@galaxie/engage';
 import { buildLineups } from '../events/detail.js';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { fanTenantAccess, type FanTenantAccess } from './fan-tenant.js';
 
 const TOPICS = new Set(['event.incident_added', 'event.score_changed', 'event.status_changed']);
 /** Post automático segue a guarda de 2 anos do que sai no Feed. */
@@ -44,7 +48,10 @@ interface Logger {
   info?(obj: object, msg?: string): void;
 }
 
-/** Comunidades ativas, em cliente com o módulo, cuja Âncora está no jogo. */
+/**
+ * Comunidades ativas cuja Âncora está no jogo, em cliente que não está cancelado nem suspenso. O módulo e o trial
+ * vencido são conferidos depois, pelos direitos (`allowedCommunities`).
+ */
 const matchedCommunities = (eventId: string) => sql`
   with ev as (select id, competition_id, season_id, starts_at from core.event where id = ${eventId}::uuid),
   parts as (select participant_id from core.event_participant where event_id = ${eventId}::uuid),
@@ -66,16 +73,51 @@ const matchedCommunities = (eventId: string) => sql`
     join anchors a on a.t = c.anchor_type and a.id = c.anchor_id
     join api.tenant t on t.id = c.tenant_id
    where c.state = 'active'
-     and 'communities' = any(t.modules)
      and t.state in ('trial', 'active', 'past_due')`;
+
+const uuids = (ids: readonly string[]) =>
+  sql`array[${sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )}]::uuid[]`;
+
+/** As Comunidades da lista (nunca vazia), como linhas `(tenant_id, id)` para o SQL. */
+const communityRows = (list: readonly Matched[]) => sql`
+  select * from unnest(${uuids(list.map((m) => m.tenant_id))}, ${uuids(list.map((m) => m.id))}) as m(tenant_id, id)`;
+
+type Matched = {
+  tenant_id: string;
+  id: string;
+};
 
 export class CommunityAutoPosts {
   private readonly running = new Map<string, { pending: boolean }>();
 
   constructor(
     private readonly db: Database,
-    private readonly options: { logger?: Logger; now?: () => number } = {},
+    private readonly options: { logger?: Logger; now?: () => number; access?: FanTenantAccess } = {},
   ) {}
+
+  private get access(): FanTenantAccess {
+    return this.options.access ?? fanTenantAccess(this.db);
+  }
+
+  /** Só os clientes que têm o módulo pelos direitos e estão em estado com acesso. */
+  private async withModule<T extends { tenant_id: string }>(
+    rows: readonly T[],
+    module: 'communities' | 'live_chat',
+  ): Promise<T[]> {
+    const ok = new Map<string, boolean>();
+    for (const tenantId of new Set(rows.map((r) => r.tenant_id)))
+      ok.set(tenantId, await this.access.hasModule(tenantId, module));
+    return rows.filter((r) => ok.get(r.tenant_id));
+  }
+
+  /** As Comunidades do jogo cujo cliente tem o módulo `communities`. */
+  private async allowedCommunities(eventId: string): Promise<Matched[]> {
+    const rows = await this.db.execute<Matched>(matchedCommunities(eventId));
+    return this.withModule([...rows], 'communities');
+  }
 
   private now(): number {
     return this.options.now?.() ?? Date.now();
@@ -130,18 +172,17 @@ export class CommunityAutoPosts {
       .from(eventParticipant)
       .innerJoin(participant, eq(participant.id, eventParticipant.participantId))
       .where(and(eq(eventParticipant.eventId, eventId), inArray(eventParticipant.side, ['home', 'away'])));
+    const matched = await this.allowedCommunities(eventId);
     // nenhuma Comunidade no jogo: nem lê a linha do tempo
-    const [any] = await this.db.execute<{ n: number }>(
-      sql`select count(*)::int as n from (${matchedCommunities(eventId)}) m`,
-    );
-    const posts = any?.n ? await this.reconcilePosts(eventId, ev, teams) : 0;
-    return posts + (await this.reconcilePolls(eventId, ev, teams));
+    const posts = matched.length ? await this.reconcilePosts(eventId, ev, teams, matched) : 0;
+    return posts + (await this.reconcilePolls(eventId, ev, teams, matched));
   }
 
   private async reconcilePosts(
     eventId: string,
     ev: { status: string; score: { home?: number | null; away?: number | null } | null; startsAt: Date },
     teams: { id: string; name: string; side: string }[],
+    matched: readonly Matched[],
   ): Promise<number> {
     const home = teams.find((t) => t.side === 'home');
     const away = teams.find((t) => t.side === 'away');
@@ -236,7 +277,7 @@ export class CommunityAutoPosts {
           (tenant_id, community_id, author, auto_kind, data, attachment_type, attachment_id, purge_at)
         select m.tenant_id, m.id, 'system', ${p.key}, ${data}::jsonb, 'event', ${eventId}::uuid,
                now() + make_interval(days => ${AUTO_RETENTION_DAYS})
-          from (${matchedCommunities(eventId)}) m
+          from (${communityRows(matched)}) m
         on conflict (tenant_id, community_id, auto_kind, attachment_id) where auto_kind is not null
         do update set data = excluded.data, updated_at = now()
            where community.post.data is distinct from excluded.data
@@ -255,6 +296,7 @@ export class CommunityAutoPosts {
     eventId: string,
     ev: { sport: string; status: string; startsAt: Date; updatedAt: Date },
     teams: { id: string; name: string; side: string }[],
+    matched: readonly Matched[],
   ): Promise<number> {
     const home = teams.find((t) => t.side === 'home');
     const away = teams.find((t) => t.side === 'away');
@@ -266,19 +308,24 @@ export class CommunityAutoPosts {
       hasTeams: !!home && !!away,
     });
     if (!wanted.length) return 0;
-    const communities = await this.db.execute<{ tenant_id: string; id: string }>(sql`
-      select m.tenant_id, m.id from (${matchedCommunities(eventId)}) m
+    const communities = matched.length
+      ? await this.db.execute<Matched>(sql`
+      select m.tenant_id, m.id from (${communityRows(matched)}) m
         join community.community c on c.tenant_id = m.tenant_id and c.id = m.id
-       where c.auto_polls`);
-    const rooms = await this.db.execute<{ tenant_id: string }>(sql`
+       where c.auto_polls`)
+      : [];
+    const communityTenants = [...new Set(matched.map((m) => m.tenant_id))];
+    const rooms = await this.withModule(
+      await this.db.execute<{ tenant_id: string }>(sql`
       select t.id as tenant_id
         from api.tenant t
         left join chat.tenant_config tc on tc.tenant_id = t.id
-       where 'live_chat' = any(t.modules)
-         and t.state in ('trial', 'active', 'past_due')
+       where t.state in ('trial', 'active', 'past_due')
          and tc.auto_polls is distinct from false
          and (exists (select 1 from chat.room r where r.tenant_id = t.id and r.event_id = ${eventId}::uuid)
-              or exists (select 1 from (${matchedCommunities(eventId)}) m where m.tenant_id = t.id))`);
+              ${communityTenants.length ? sql`or t.id = any(${uuids(communityTenants)})` : sql``})`),
+      'live_chat',
+    );
     const targets = [
       ...communities.map((c) => ({ tenantId: c.tenant_id, scope: 'community' as const, communityId: c.id })),
       ...rooms.map((r) => ({ tenantId: r.tenant_id, scope: 'room' as const, communityId: null })),
