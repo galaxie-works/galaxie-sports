@@ -114,12 +114,12 @@ describe('<galaxie-widget>', () => {
     }
   });
 
-  it('torcedor: o atributo fan-token é lido e apagado do DOM; a propriedade fanToken também serve (#2201)', async () => {
+  it('torcedor: o atributo fan-token é lido e esvaziado no DOM; a propriedade fanToken também serve (#2201)', async () => {
     const fanCall = () =>
       fetchMock.mock.calls.filter(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me').at(-1);
     document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k" fan-token="gft_some.do_dom"></${EMBED_TAG}>`;
     const el = document.querySelector(EMBED_TAG) as HTMLElement & { fanToken: string | null };
-    expect(el.hasAttribute('fan-token')).toBe(false);
+    expect(el.getAttribute('fan-token')).toBe('');
     expect(document.body.innerHTML).not.toContain('gft_some');
     await waitFor(() => expect(fanCall()).toBeTruthy());
     expect(new Headers(fanCall()![1]?.headers).get('authorization')).toBe('Bearer gft_some.do_dom');
@@ -128,7 +128,20 @@ describe('<galaxie-widget>', () => {
     await waitFor(() =>
       expect(new Headers(fanCall()?.[1]?.headers).get('authorization')).toBe('Bearer gft_da.propriedade'),
     );
-    expect(el.hasAttribute('fan-token')).toBe(false);
+    expect(el.getAttribute('fan-token')).toBe('');
+    expect(document.body.innerHTML).not.toContain('gft_da');
+  });
+
+  it('torcedor: tirar o atributo fan-token continua saindo da conta (#2201)', async () => {
+    document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k" fan-token="gft_entra.sai"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG) as HTMLElement & { fanToken: string | null };
+    expect(el.fanToken).toBe('gft_entra.sai');
+    el.removeAttribute('fan-token');
+    expect(el.fanToken).toBeNull();
+    el.setAttribute('fan-token', 'gft_de.novo');
+    expect(el.fanToken).toBe('gft_de.novo');
+    el.setAttribute('fan-token', '');
+    expect(el.fanToken).toBeNull();
   });
 
   it('configuração com a API fora dos hosts confiáveis não desenha nem manda chave ou token (#2184)', async () => {
@@ -284,6 +297,16 @@ describe('trustedApiBase (#2184)', () => {
     expect(trustedApiBase('não é url', script)).toBeNull();
     // script num domínio de dois rótulos: só o próprio host e o do produto
     expect(trustedApiBase('https://api.exemplo.com', 'https://exemplo.com')).toBeNull();
+    // o pai não pode ser sufixo público, hospedagem compartilhada nem IP
+    expect(trustedApiBase('https://outro.com.br', 'https://clube.com.br')).toBeNull();
+    expect(trustedApiBase('https://ataque.co.uk', 'https://clube.co.uk')).toBeNull();
+    expect(trustedApiBase('https://api.clube.com.br', 'https://platform.clube.com.br')).toBe(
+      'https://api.clube.com.br',
+    );
+    expect(trustedApiBase('https://ataque.github.io', 'https://clube.github.io')).toBeNull();
+    expect(trustedApiBase('https://ataque.vercel.app', 'https://demo-abc.vercel.app')).toBeNull();
+    expect(trustedApiBase('https://9.2.3.4', 'https://1.2.3.4')).toBeNull();
+    expect(trustedApiBase('https://1.2.3.4', 'https://1.2.3.4')).toBe('https://1.2.3.4');
   });
 });
 
