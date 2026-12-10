@@ -291,6 +291,17 @@ competitions:
     );
   });
 
+  it('glossário: região precisa ser do país do locale', async () => {
+    const ok = await validateFiles({
+      'glossary/pt-BR.yaml': glossary('pt-BR', term('peleia', '    regions: [BR-RS]\n')),
+    });
+    expect(ok.errors).toEqual([]);
+    const bad = await validateFiles({
+      'glossary/pt-BR.yaml': glossary('pt-BR', term('peleia', '    regions: [AR-B]\n')),
+    });
+    expect(codes(bad.errors)).toContain('glossary-region');
+  });
+
   it('glossário: termo de torcida sem restrição é aviso', async () => {
     const report = await validateFiles({
       'glossary/es-AR.yaml': glossary('es-AR', term('alentar', '    copy_intents: [cheer]\n')),

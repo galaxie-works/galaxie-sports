@@ -267,7 +267,7 @@ Campos opcionais restringem o template: `null` vale para qualquer valor do pedid
 
 ## `glossary/<locale>.yaml`
 
-Termos esportivos **positivos** de cada mercado (docs/06 §4.3), servidos por `GET /v1/glossary?locale=`.
+Termos esportivos **positivos** de cada mercado (docs/06 §4.3), servidos por `GET /v1/glossary?locale=` (com `region=BR-RS`, só os termos nacionais e os daquela região).
 
 ```yaml
 schema_version: 1
@@ -281,12 +281,13 @@ terms:
     category: rivalry              # support | rivalry | fans | match | competition
     copy_intents: [rivalry]        # opcional: intenções de copy em que o termo cabe
     requires: declared_rival       # opcional: declared_rival | declared_affinity (copy_permission)
+    regions: [BR-RS]               # opcional: subdivisões ISO 3166-2 do país do locale onde o termo é usado; sem o campo, vale no país todo
     note: "Uso lúdico; só para rival declarado."     # opcional
     sources: ["https://..."]       # dicionário ou referência
     review_status: draft
 ```
 
-Regras do validador: termo de rivalidade (`category: rivalry` ou `copy_intents` com `rivalry`) exige `requires: declared_rival` (erro); termo de torcida (`cheer`) sem `requires` gera aviso; chave única por locale; `locale` igual ao nome do arquivo; heurística de letra em `meaning`, `note` e `example`.
+Regras do validador: termo de rivalidade (`category: rivalry` ou `copy_intents` com `rivalry`) exige `requires: declared_rival` (erro); termo de torcida (`cheer`) sem `requires` gera aviso; chave única por locale; `regions` só com subdivisões do país do locale (`glossary-region`); `locale` igual ao nome do arquivo; heurística de letra em `meaning`, `note` e `example`.
 
 ## `i18n/<locale>.yaml`
 
