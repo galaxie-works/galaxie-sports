@@ -737,6 +737,27 @@ describe('WhereToWatch', () => {
     expect(link.getAttribute('href')).toBe(credit.page_url);
   });
 
+  it('crédito com endereço fora de http(s) fica só no texto (#2183)', async () => {
+    const base = createPreviewFixtures().whereToWatch;
+    const [first, ...rest] = base.availability!.platforms;
+    const credit = {
+      text: 'Logo: Fulano · CC BY-SA 4.0',
+      page_url: 'javascript:alert(1)',
+      attribution_required: true,
+    };
+    const { container } = setup(<WhereToWatch eventId={PREVIEW_IDS.liveEvent} market="BR" />, {
+      fetchImpl: wtwWith({
+        availability: {
+          ...base.availability!,
+          platforms: [{ ...first!, platform: { ...first!.platform, logo_credit: credit } }, ...rest],
+        },
+      }),
+    });
+    expect(await screen.findByText(credit.text)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: credit.text })).toBeNull();
+    expect(container.innerHTML).not.toContain('javascript:');
+  });
+
   it.each([
     ['en', 'Also available on', 'Pay TV operator'],
     ['es', 'Disponible también en', 'Operadora de TV paga'],

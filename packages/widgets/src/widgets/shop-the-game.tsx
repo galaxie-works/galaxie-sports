@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { fillText, sidesOf, type GsEvent, type GsShopEntity, type GsShopEntityKind } from '../core/model.js';
+import {
+  fillText,
+  safeImage,
+  safeLink,
+  sidesOf,
+  type GsEvent,
+  type GsShopEntity,
+  type GsShopEntityKind,
+} from '../core/model.js';
 import {
   EmptyState,
   ErrorState,
@@ -170,17 +178,14 @@ function ShopColumn({
       <ul className="gs-shop-list">
         {products.map((p) => {
           const value = showPrice ? price(p) : null;
+          // a loja vem de cadastro externo: só http(s) vira imagem ou link (nada de `javascript:`, #2183)
+          const image = safeImage(p.image_url);
+          const buy = p.qr ? null : p.buy_url === '#' ? '#' : safeLink(p.buy_url); // `#`: prévia do Builder
           return (
             <li key={p.id} className="gs-shop-item">
-              {p.image_url ? (
+              {image ? (
                 // imagem servida pela própria loja, nunca copiada
-                <img
-                  className="gs-shop-img"
-                  src={p.image_url}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
+                <img className="gs-shop-img" src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
               ) : null}
               <div className="gs-shop-info">
                 <span className="gs-truncate">{p.title}</span>
@@ -192,11 +197,11 @@ function ShopColumn({
                     : ''}
                 </span>
               </div>
-              {!p.qr && (
-                <a className="gs-button" href={p.buy_url} target="_blank" rel="sponsored noopener noreferrer">
+              {buy ? (
+                <a className="gs-button" href={buy} target="_blank" rel="sponsored noopener noreferrer">
                   {t.buy}
                 </a>
-              )}
+              ) : null}
             </li>
           );
         })}
