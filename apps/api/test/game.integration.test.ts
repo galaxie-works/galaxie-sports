@@ -740,6 +740,63 @@ describe('Palpite e Ranking (#942)', () => {
     expect(await shelf()).toMatchObject({ steps: 1 });
   });
 
+  it('trivia de cliente com trial vencido não dá Pontos, mesmo com a Gamificação na coluna (#2409)', async () => {
+    const t = await tenantKey('game-trivia-trial', ['core_data', 'gamification']);
+    const player = await fan(t.key);
+    const [p] = await db.execute<{ id: string }>(
+      sql`select id from fan.profile where tenant_id = ${t.id} and external_profile_id = ${player.profile}`,
+    );
+    const at = new Date(Date.now() - 60_000);
+    const q = await createTrivia(db, {
+      tenantId: t.id,
+      scope: 'room',
+      communityId: null,
+      eventId: randomUUID(),
+      question: 'Pergunta?',
+      options: ['A', 'B'],
+      correctIndex: 0,
+      explanation: null,
+      source: 'staff',
+      draft: false,
+      closesAt: null,
+      createdBy: 'tenant:x',
+      now: at,
+    });
+    await answerTrivia(db, { tenantId: t.id, questionId: q.id, profileId: p!.id, optionIndex: 0, now: at });
+    // o painel renova os direitos e a memória do cliente
+    const touch = async () =>
+      expect(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/internal/admin/tenants/${t.id}`,
+            remoteAddress: '10.1.2.3',
+            headers: { 'x-galaxie-admin-key': ADMIN_KEY },
+            payload: { name: 'game-trivia-trial' },
+          })
+        ).statusCode,
+      ).toBe(200);
+    await db.execute(
+      sql`update api.tenant set state = 'trial', trial_ends_at = now() - interval '1 day' where id = ${t.id}`,
+    );
+    await touch();
+    clock = Date.now() + 1_000;
+    await scorer.sweep();
+    const counted = async () =>
+      (
+        await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from game.participation_daily
+               where tenant_id = ${t.id} and profile_id = ${p!.id} and action = 'trivia'`,
+        )
+      )[0]!.n;
+    expect(await counted()).toBe(0);
+    // trial renovado: o acerto (ainda nas 48 h) passa a contar
+    await db.execute(sql`update api.tenant set trial_ends_at = now() + interval '7 days' where id = ${t.id}`);
+    await touch();
+    await scorer.sweep();
+    expect(await counted()).toBe(1);
+  });
+
   it('jogo cancelado anula os Palpites, sem Pontos', async () => {
     const t = await tenantKey('game-c', ['core_data', 'gamification']);
     const f = await fan(t.key);
