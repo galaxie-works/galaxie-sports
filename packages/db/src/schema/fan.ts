@@ -310,6 +310,16 @@ export type FanPointsSource = (typeof FAN_POINTS_SOURCES)[number];
 const inList = (col: unknown, list: readonly string[]) =>
   sql.raw(`${String(col)} in (${list.map((v) => `'${v}'`).join(', ')})`);
 
+/**
+ * Saldo (#1632): `fan.wallet.balance`, `fan.points_ledger.balance_delta` e `balance_after` já saíram do schema e esperam
+ * o DROP do PR `contrair` do #1733 (`pending-drops.txt`), para nenhum insert da versão no ar nomear coluna que some
+ * (#1928). As CHECKs que citam essas colunas continuam no banco até lá: o schema as repete pelo nome, com o mesmo
+ * texto, e elas saem junto com as colunas.
+ */
+const WALLET_BALANCE = sql.raw('"fan"."wallet"."balance"');
+const LEDGER_BALANCE_DELTA = sql.raw('"fan"."points_ledger"."balance_delta"');
+const LEDGER_BALANCE_AFTER = sql.raw('"fan"."points_ledger"."balance_after"');
+
 export const fanWallet = fan.table(
   'wallet',
   {
@@ -318,8 +328,6 @@ export const fanWallet = fan.table(
     /** País do programa (ISO 3166-1 alfa-2): Pontos e Ranking são por cliente e país. */
     programCountry: text('program_country').notNull(),
     points: bigint('points', { mode: 'number' }).notNull().default(0),
-    /** Saldo (#1632): o código não lê nem grava mais; sai no PR `contrair` do #1733. */
-    balance: bigint('balance', { mode: 'number' }).notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -332,7 +340,7 @@ export const fanWallet = fan.table(
     }).onDelete('cascade'),
     check('wallet_country', sql`${t.programCountry} ~ '^[A-Z]{2}$'`),
     check('wallet_points_nonneg', sql`${t.points} >= 0`),
-    check('wallet_balance_nonneg', sql`${t.balance} >= 0`),
+    check('wallet_balance_nonneg', sql`${WALLET_BALANCE} >= 0`),
   ],
 );
 
@@ -351,10 +359,7 @@ export const fanPointsLedger = fan.table(
     /** Lançamento que este estorna (só em `revert`). */
     revertsId: uuid('reverts_id'),
     pointsDelta: bigint('points_delta', { mode: 'number' }).notNull(),
-    /** Saldo (#1632, sai no PR `contrair` do #1733): o código não grava mais; nulo nos lançamentos novos. */
-    balanceDelta: bigint('balance_delta', { mode: 'number' }),
     pointsAfter: bigint('points_after', { mode: 'number' }).notNull(),
-    balanceAfter: bigint('balance_after', { mode: 'number' }),
     /** Texto curto para o extrato, sem dado pessoal. */
     note: text('note'),
     createdAt: createdAt(),
@@ -388,15 +393,15 @@ export const fanPointsLedger = fan.table(
     }).onDelete('cascade'),
     check('points_ledger_reason', inList('reason', FAN_POINTS_REASONS)),
     check('points_ledger_source', inList('source', FAN_POINTS_SOURCES)),
-    check('points_ledger_nonzero', sql`${t.pointsDelta} <> 0 or ${t.balanceDelta} <> 0`),
+    check('points_ledger_nonzero', sql`${t.pointsDelta} <> 0 or ${LEDGER_BALANCE_DELTA} <> 0`),
     // Pontos só caem por estorno; o resgate gasta só o Saldo
     check(
       'points_ledger_shape',
-      sql`(${t.reason} = 'revert' and ${t.revertsId} is not null and ${t.pointsDelta} <= 0 and ${t.balanceDelta} <= 0)
-        or (${t.reason} = 'redeem' and ${t.revertsId} is null and ${t.pointsDelta} = 0 and ${t.balanceDelta} < 0)
-        or (${t.reason} not in ('revert', 'redeem') and ${t.revertsId} is null and ${t.pointsDelta} > 0 and ${t.balanceDelta} = ${t.pointsDelta})`,
+      sql`(${t.reason} = 'revert' and ${t.revertsId} is not null and ${t.pointsDelta} <= 0 and ${LEDGER_BALANCE_DELTA} <= 0)
+        or (${t.reason} = 'redeem' and ${t.revertsId} is null and ${t.pointsDelta} = 0 and ${LEDGER_BALANCE_DELTA} < 0)
+        or (${t.reason} not in ('revert', 'redeem') and ${t.revertsId} is null and ${t.pointsDelta} > 0 and ${LEDGER_BALANCE_DELTA} = ${t.pointsDelta})`,
     ),
-    check('points_ledger_after_nonneg', sql`${t.pointsAfter} >= 0 and ${t.balanceAfter} >= 0`),
+    check('points_ledger_after_nonneg', sql`${t.pointsAfter} >= 0 and ${LEDGER_BALANCE_AFTER} >= 0`),
     check('points_ledger_event_len', sql`length(${t.sourceEvent}) between 1 and 200`),
     check('points_ledger_note_len', sql`${t.note} is null or length(${t.note}) <= 200`),
   ],
