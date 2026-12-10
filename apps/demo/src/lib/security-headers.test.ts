@@ -38,4 +38,15 @@ describe('cabeçalhos de segurança', () => {
     expect(directives.get('base-uri')).toEqual(["'self'"]);
     expect(directives.get('frame-ancestors')).toEqual(["'self'"]);
   });
+
+  it('libera o beacon do Cloudflare Web Analytics que a borda injeta (#2366)', () => {
+    const directives = new Map(
+      CONTENT_SECURITY_POLICY.split('; ').map((d) => {
+        const [name, ...values] = d.split(' ');
+        return [name!, values];
+      }),
+    );
+    expect(directives.get('script-src')).toContain('https://static.cloudflareinsights.com');
+    expect(directives.get('connect-src')).toEqual(["'self'", 'https://cloudflareinsights.com']);
+  });
 });
