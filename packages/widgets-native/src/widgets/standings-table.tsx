@@ -189,7 +189,7 @@ export function StandingsTable({
                 }}
                 zoneLabel={(r) => {
                   const z = zone(r);
-                  return z ? standingsZoneLabel(z, texts.zones) : undefined;
+                  return (z && standingsZoneLabel(z, texts.zones)) || undefined;
                 }}
                 crest={(r) => r.participant.logo}
                 name={(r) => r.participant.short_name ?? r.participant.name}
