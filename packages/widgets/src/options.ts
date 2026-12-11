@@ -24,6 +24,8 @@ interface OptionBase {
   sports?: readonly string[];
   /** Rótulo pela unidade do placar do esporte ("Pontos pró" no basquete, "Sets vencidos" no vôlei). */
   unitLabel?: Partial<Record<SportScoreUnit, Label>>;
+  /** Rótulo por esporte, acima do `unitLabel` ("Destacar um piloto ou equipe" na F1). */
+  sportLabel?: Partial<Record<string, Label>>;
 }
 
 export type WidgetOptionSpec =
@@ -429,6 +431,14 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
       key: 'highlightTeamId',
       type: 'team',
       label: l('Destacar um time', 'Destacar un equipo', 'Highlight a team'),
+      // na F1 a linha é um piloto (ou a equipe, na dos construtores); a busca acha os dois
+      sportLabel: {
+        'formula-1': l(
+          'Destacar um piloto ou equipe',
+          'Destacar un piloto o escudería',
+          'Highlight a driver or team',
+        ),
+      },
     },
     bool(
       'showDecisive',
@@ -1604,5 +1614,8 @@ export function optionProps(kind: WidgetKind, options: WidgetOptions | undefined
 export function widgetOptionsFor(kind: WidgetKind, sport: string | null | undefined, unit?: SportScoreUnit) {
   return (WIDGET_OPTIONS[kind] ?? [])
     .filter((spec) => !sport || !spec.sports || spec.sports.includes(sport))
-    .map((spec) => (unit && spec.unitLabel?.[unit] ? { ...spec, label: spec.unitLabel[unit]! } : spec));
+    .map((spec) => {
+      const label = (sport && spec.sportLabel?.[sport]) || (unit && spec.unitLabel?.[unit]);
+      return label ? { ...spec, label } : spec;
+    });
 }
