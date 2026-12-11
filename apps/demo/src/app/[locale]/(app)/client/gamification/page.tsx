@@ -11,7 +11,7 @@ import { GamificationPanel } from '@/components/client/gamification-panel';
 import { Button } from '@/components/ui/button';
 import { isStaffRole } from '@/lib/auth/roles';
 import { gamificationOverview } from '@/lib/client/gamification';
-import { getT } from '@/lib/i18n/server';
+import { getT, getTimeZone } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -26,8 +26,8 @@ async function Gamification({ searchParams }: { searchParams: Promise<{ country?
     <ClientArea section="gamification">
       {async ({ tenant, role }) => {
         // O tenant vem da sessão (ClientArea): o cliente só vê e muda os programas dele.
-        const data = await gamificationOverview(tenant.id, country);
-        return <GamificationPanel data={data} staff={isStaffRole(role)} />;
+        const [data, timeZone] = await Promise.all([gamificationOverview(tenant.id, country), getTimeZone()]);
+        return <GamificationPanel data={data} timeZone={timeZone} staff={isStaffRole(role)} />;
       }}
     </ClientArea>
   );
