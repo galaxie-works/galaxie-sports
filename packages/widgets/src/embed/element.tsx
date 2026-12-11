@@ -149,6 +149,24 @@ function pageFanTokenGetter(): FanTokenGetter | undefined {
   return typeof g === 'function' ? (g as FanTokenGetter) : undefined;
 }
 
+/**
+ * Pedido de token em voo na função da página: N elementos que montam juntos esperam a mesma resposta (#2200).
+ * Só enquanto está em voo: depois de responder, o próximo pedido (renovação depois de um 401) chama de novo.
+ */
+const pageTokenInFlight = new WeakMap<FanTokenGetter, Promise<Awaited<ReturnType<FanTokenGetter>>>>();
+
+function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> {
+  const pending = pageTokenInFlight.get(fn);
+  if (pending) return pending;
+  const promise = Promise.resolve()
+    .then(() => fn())
+    .finally(() => {
+      if (pageTokenInFlight.get(fn) === promise) pageTokenInFlight.delete(fn);
+    });
+  pageTokenInFlight.set(fn, promise);
+  return promise;
+}
+
 export interface EmbedOverrides {
   locale?: string | null;
   market?: string | null;
@@ -594,8 +612,9 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
      * pode vir depois do embed.js) ou o atributo `fan-token`.
      */
     private readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
-      const fn = this.fanGetter ?? pageFanTokenGetter();
-      return fn ? fn() : this.fanTokenValue;
+      if (this.fanGetter) return this.fanGetter();
+      const page = pageFanTokenGetter();
+      return page ? sharedPageToken(page) : this.fanTokenValue;
     };
 
     /** Valor posto na propriedade antes de o elemento ser definido (embed `async`) escondia o accessor. */

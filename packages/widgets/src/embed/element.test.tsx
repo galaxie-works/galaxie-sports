@@ -169,6 +169,31 @@ describe('<galaxie-widget>', () => {
     }
   });
 
+  it('torcedor: vários elementos da página pedem o token e a sessão uma vez só (#2200)', async () => {
+    // o site busca o token no servidor dele: os três elementos esperam a mesma resposta
+    const getFanToken = vi.fn(() => new Promise<string>((r) => setTimeout(() => r('gft_pagina.unica'), 50)));
+    (globalThis as { galaxieSports?: unknown }).galaxieSports = { getFanToken };
+    try {
+      document.body.innerHTML = [1, 2, 3]
+        .map(() => `<${EMBED_TAG} widget="${WIDGET}" key="k"></${EMBED_TAG}>`)
+        .join('');
+      const els = [...document.querySelectorAll(EMBED_TAG)];
+      await waitFor(() => {
+        for (const el of els) expect(shadowText(el)).toContain('2 – 1');
+      });
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me')).toBe(
+          true,
+        ),
+      );
+      expect(getFanToken).toHaveBeenCalledTimes(1);
+      const mes = fetchMock.mock.calls.filter(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me');
+      expect(mes).toHaveLength(1);
+    } finally {
+      delete (globalThis as { galaxieSports?: unknown }).galaxieSports;
+    }
+  });
+
   it('mover o elemento no DOM no mesmo tick não deixa o widget em branco (#2186)', async () => {
     document.body.innerHTML = `<div id="a"><${EMBED_TAG} widget="${WIDGET}"></${EMBED_TAG}></div><div id="b"></div>`;
     const el = document.querySelector(EMBED_TAG)!;

@@ -198,6 +198,48 @@ export function GalaxieWidgetProvider({
 
 // ─── torcedor ────────────────────────────────────────────────────────────────────────────────────
 
+/** Quanto a resposta do `GET /v1/fans/me` vale para outro widget da mesma página com o mesmo token (#2200). */
+const FAN_ME_SHARE_MS = 5_000;
+
+type FanMeResult = { status: number; ok: boolean; body: unknown };
+
+/**
+ * `GET /v1/fans/me` compartilhado na página: N widgets (N elementos do embed, N providers) com o mesmo fetch,
+ * API, chave e token fazem um pedido só, e a resposta vale por alguns segundos. Erro de rede não fica guardado.
+ */
+const fanMeShared = new WeakMap<
+  object,
+  Map<string, { at: number; seq: number; promise: Promise<FanMeResult> }>
+>();
+/** Ordem dos pedidos e dos refresh() na página (o relógio repete o mesmo milissegundo). */
+let fanMeSeq = 0;
+const nextFanMeSeq = () => ++fanMeSeq;
+
+function sharedFanMe(
+  fetcher: object,
+  key: string,
+  load: () => Promise<Response>,
+  /** Resposta pedida antes deste refresh() não serve (login, logout ou verificação). */
+  since: number,
+  now = Date.now(),
+): Promise<FanMeResult> {
+  let shared = fanMeShared.get(fetcher);
+  if (!shared) fanMeShared.set(fetcher, (shared = new Map()));
+  for (const [k, v] of shared) if (now - v.at > FAN_ME_SHARE_MS) shared.delete(k);
+  const hit = shared.get(key);
+  if (hit && hit.seq > since) return hit.promise;
+  const promise = load().then(async (res) => ({
+    status: res.status,
+    ok: res.ok,
+    body: res.ok ? await res.json().catch(() => null) : null,
+  }));
+  shared.set(key, { at: now, seq: nextFanMeSeq(), promise });
+  promise.catch(() => {
+    if (shared.get(key)?.promise === promise) shared.delete(key);
+  });
+  return promise;
+}
+
 function useFanSessionState({
   baseUrl,
   publishableKey,
@@ -223,6 +265,8 @@ function useFanSessionState({
   const renewRef = useRef<Promise<string | null> | null>(null);
   // sobe a cada refresh(): pedido de token iniciado antes do login ou logout não vale mais
   const generationRef = useRef(0);
+  // quando foi o último refresh(): o `me` compartilhado de antes dele não vale (#2200)
+  const refreshedAtRef = useRef(0);
   // de quem é o `me` na tela (cliente:Perfil do token), para não mostrar o Perfil anterior com o token novo
   const meSubjectRef = useRef<string | null>(null);
   const [state, setState] = useState<{ status: FanStatus; me: GsFanMe | null }>(() => ({
@@ -312,7 +356,14 @@ function useFanSessionState({
         setState({ status: 'checking', me: null });
       }
       try {
-        let res = await call(token, '/v1/fans/me');
+        const me = (t: string) =>
+          sharedFanMe(
+            fetchImpl ?? globalThis.fetch,
+            `${baseUrl}\n${publishableKey}\n${t}`,
+            () => call(t, '/v1/fans/me'),
+            refreshedAtRef.current,
+          );
+        let res = await me(token);
         if (stale()) return;
         if (res.status === 403) {
           // não é a sessão: a chave não leva o torcedor (presa a um widget) ou o recurso está fechado
@@ -331,7 +382,7 @@ function useFanSessionState({
               meSubjectRef.current = null;
               setState({ status: 'checking', me: null });
             }
-            res = await call(fresh, '/v1/fans/me');
+            res = await me(fresh);
             if (stale()) return;
           }
         }
@@ -343,8 +394,7 @@ function useFanSessionState({
           return;
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = (await res.json()) as { data?: GsFanMe };
-        if (stale()) return;
+        const body = (res.body ?? {}) as { data?: GsFanMe };
         const ok = Boolean(body.data && Array.isArray(body.data.capabilities));
         meSubjectRef.current = ok ? fanTokenSubject(token) : null;
         setState(ok ? { status: 'ready', me: body.data! } : { status: 'unavailable', me: null });
@@ -418,6 +468,7 @@ function useFanSessionState({
   const refresh = useCallback(() => {
     // descarta o pedido de token em voo: ele começou antes do login ou do logout
     generationRef.current += 1;
+    refreshedAtRef.current = nextFanMeSeq();
     renewRef.current = null;
     // até a conferência terminar, nada sai com o token de quem entrou ou saiu antes
     tokenRef.current = null;

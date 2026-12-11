@@ -136,6 +136,28 @@ describe('<FanGate> e a sessão do torcedor', () => {
     expect(await screen.findByText(/menores de 13 anos/)).toBeTruthy();
   });
 
+  it('vários widgets da página com o mesmo token pedem a sessão uma vez só (#2200)', async () => {
+    const fetchImpl = api();
+    const token = tokenFor('site');
+    const provider = (key: string) => (
+      <GalaxieWidgetProvider
+        key={key}
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gs_pk_test_site"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+        fetch={fetchImpl}
+        fanToken={token}
+      >
+        <Chat />
+      </GalaxieWidgetProvider>
+    );
+    render(<>{['a', 'b', 'c'].map(provider)}</>);
+    expect(await screen.findAllByRole('button', { name: 'Enviar mensagem' })).toHaveLength(3);
+    const mes = fetchImpl.mock.calls.filter(([u]) => String(u).endsWith('/v1/fans/me'));
+    expect(mes).toHaveLength(1);
+  });
+
   it('token de outro cliente é recusado: o widget não deixa participar', async () => {
     setup(<Chat />, { fanToken: tokenFor('outro') });
     expect(await screen.findByText(/sessão terminou/)).toBeTruthy();
