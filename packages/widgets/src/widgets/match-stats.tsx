@@ -17,6 +17,7 @@ import {
   WidgetFrame,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface MatchStatsProps {
@@ -190,12 +191,12 @@ export function MatchStats({
       {showTeams && home && away ? (
         <div className="gs-mstats-teams">
           <span className="gs-mstats-team">
-            <Crest src={home.logo} name={home.name} size="sm" />
+            <Crest decorative={nameShown(home)} src={home.logo} name={home.name} size="sm" />
             <span className="gs-truncate">{home.short_name ?? home.name}</span>
           </span>
           <span className="gs-mstats-team" data-side="away">
             <span className="gs-truncate">{away.short_name ?? away.name}</span>
-            <Crest src={away.logo} name={away.name} size="sm" />
+            <Crest decorative={nameShown(away)} src={away.logo} name={away.name} size="sm" />
           </span>
         </div>
       ) : null}

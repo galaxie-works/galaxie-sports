@@ -93,12 +93,14 @@ function wantedAnchor(p: CommunityPlayProps): { type: AnchorType; id: string } |
   return null;
 }
 
-/** O enunciado da enquete: o texto, ou o da enquete automática no idioma de quem lê (o francês lê o inglês). */
+/**
+ * O enunciado da enquete: na automática do jogo, o texto no idioma de quem lê (o francês lê o inglês; a gravada é a
+ * de pt-BR, #2094); na da equipe, o texto dela.
+ */
 function pollQuestion(poll: Poll, locale: WidgetLocale, fallback: string): string {
-  if (poll.question) return poll.question;
   const i18n = poll.question_i18n;
-  if (i18n) return i18n[locale === 'fr' ? 'en' : locale] ?? i18n['pt-BR'];
-  return fallback;
+  if (i18n) return i18n[locale === 'fr' ? 'en' : locale] ?? poll.question ?? i18n['pt-BR'];
+  return poll.question ?? fallback;
 }
 
 const optionLabel = (o: PollOption) => o.label ?? o.person?.name ?? o.team?.name ?? '?';

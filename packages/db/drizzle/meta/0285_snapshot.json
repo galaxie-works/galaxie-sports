@@ -1,6 +1,6 @@
 {
   "id": "11dd3a7c-9594-4b98-ba5a-778e7c5d8b40",
-  "prevId": "252807ae-2e9b-41c6-9cd1-f57249cef154",
+  "prevId": "d55ec17a-773c-42f3-803e-2cb06a481647",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28956,6 +28956,218 @@
         "tenant_state_event_cause": {
           "name": "tenant_state_event_cause",
           "value": "\"billing\".\"tenant_state_event\".\"cause\" in ('signup', 'provision', 'review', 'payment', 'clock', 'admin', 'request', 'migration')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "billing.usage_statement": {
+      "name": "usage_statement",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used": {
+          "name": "used",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tier_limit": {
+          "name": "tier_limit",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overage": {
+          "name": "overage",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "price_id": {
+          "name": "price_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meter_event_name": {
+          "name": "meter_event_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meter_identifier": {
+          "name": "meter_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_error": {
+          "name": "report_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_uncertain": {
+          "name": "report_uncertain",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "usage_statement_tenant_month_key_uq": {
+          "name": "usage_statement_tenant_month_key_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_statement_meter_identifier_uq": {
+          "name": "usage_statement_meter_identifier_uq",
+          "columns": [
+            {
+              "expression": "meter_identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_statement_month_idx": {
+          "name": "usage_statement_month_idx",
+          "columns": [
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_statement_tenant_id_tenant_id_fk": {
+          "name": "usage_statement_tenant_id_tenant_id_fk",
+          "tableFrom": "usage_statement",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "usage_statement_price_id_price_id_fk": {
+          "name": "usage_statement_price_id_price_id_fk",
+          "tableFrom": "usage_statement",
+          "tableTo": "price",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "price_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_statement_overage_nonnegative": {
+          "name": "usage_statement_overage_nonnegative",
+          "value": "\"billing\".\"usage_statement\".\"overage\" >= 0"
         }
       },
       "isRLSEnabled": false

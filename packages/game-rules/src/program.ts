@@ -6,7 +6,7 @@
  * padrão. Só entram assuntos que o placar já traz: o total de pontos (gols, cestas, pontos) do jogo.
  */
 import { referenceTimeZone } from '@galaxie/geo/country';
-import type { MatchOutcome } from './prediction.js';
+import { WINNER_PICKS, type MatchOutcome, type WinnerPick } from './prediction.js';
 
 /** Total de pontos do jogo (gols no futebol, pontos no basquete e no futebol americano, corridas no beisebol). */
 export const TOTAL_SCORE = 'total_score';
@@ -23,6 +23,19 @@ export const QUANTITY_FLOORS: Readonly<Record<string, Readonly<Record<string, nu
 
 /** Esportes com Palpite. */
 export const PREDICTION_SPORTS: readonly string[] = Object.freeze(Object.keys(QUANTITY_FLOORS));
+
+/**
+ * Esportes com Palpite em que o jogo nunca termina empatado: o basquete vai para a prorrogação até alguém vencer
+ * (#2079). Futebol empata; futebol americano (NFL na temporada regular) e beisebol (NPB, KBO) também podem empatar.
+ */
+export const DRAWLESS_SPORTS: readonly string[] = Object.freeze(['basketball', 'nba']);
+
+/** O jogo do esporte pode terminar empatado? Esporte desconhecido: sim (na dúvida, não recusa o Palpite). */
+export const allowsDraw = (sport: string): boolean => !DRAWLESS_SPORTS.includes(sport);
+
+/** Opções do Palpite de vencedor no esporte: sem empate onde ele não existe. */
+export const winnerPicks = (sport: string): readonly WinnerPick[] =>
+  allowsDraw(sport) ? WINNER_PICKS : WINNER_PICKS.filter((p) => p !== 'draw');
 
 export const quantityFloors = (sport: string): Readonly<Record<string, number>> =>
   QUANTITY_FLOORS[sport] ?? {};

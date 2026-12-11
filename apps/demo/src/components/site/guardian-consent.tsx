@@ -8,13 +8,14 @@
  * chegar pelo webhook. Sem o módulo do cliente, só deixa negar. Depois de autorizar, o mesmo link mostra o que vale e
  * deixa revogar (#1112).
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
 import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
+import { guardianSpanishFor } from '@/lib/i18n/guardian-regional';
 import { fill } from '@/lib/i18n/text';
 
 type T = Dictionary['guardian'];
@@ -31,6 +32,8 @@ interface Request {
   verification_methods?: ('face' | 'document')[];
   /** Política de privacidade do cliente (#1855); null ou ausente = o item de direitos não aparece. */
   privacy_url?: string | null;
+  /** País do Perfil (ISO 3166-1 alfa-2): escolhe os termos do espanhol (#2096). */
+  country?: string;
   text_version: string;
   expires_at: string;
   status?: 'pending' | 'granted';
@@ -127,7 +130,12 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   const [state, setState] = useState<State>({ step: 'loading' });
   // o pedido de um Perfil em francês abre a página em fr-CA, mesmo com a demo em outro idioma (#1113, decisão de 05/12)
   const [french, setFrench] = useState(false);
-  const t = french ? guardianFrCA : siteT;
+  // espanhol: o termo do país do pedido, como no e-mail (#2096)
+  const country = state.step === 'form' ? state.request.country : undefined;
+  const t = useMemo(
+    () => (french ? guardianFrCA : guardianSpanishFor(siteT, siteLocale, country)),
+    [french, siteT, siteLocale, country],
+  );
   const locale: string = french ? 'fr-CA' : siteLocale;
   useEffect(() => {
     // `?lang=fr` no link do e-mail: francês desde o carregamento, inclusive no link vencido; guardado na aba para a

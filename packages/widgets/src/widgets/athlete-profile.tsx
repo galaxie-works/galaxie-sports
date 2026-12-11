@@ -8,6 +8,7 @@ import {
   type GsEventList,
   type GsRaceCareer,
   type GsTeam,
+  ordinal,
 } from '../core/model.js';
 import {
   Crest,
@@ -117,7 +118,7 @@ function RacingProfile({
   showCareer: boolean;
   showCurrent: boolean;
 }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, locale } = useGalaxieWidget();
   const t = texts.racing;
   const career = useGalaxieQuery<GsRaceCareer>(
     `/v1/teams/${encodeURIComponent(team.id)}/career`,
@@ -148,7 +149,7 @@ function RacingProfile({
               <div className="gs-group-title">{fillText(t.season, { year: current.year })}</div>
               <Stats
                 items={[
-                  [t.position, current.position ? `${current.position}º` : null],
+                  [t.position, current.position ? ordinal(current.position, locale) : null],
                   [t.points, current.points],
                   [t.wins, current.wins],
                   [t.podiums, current.podiums],

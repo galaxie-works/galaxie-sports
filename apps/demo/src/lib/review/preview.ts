@@ -149,6 +149,7 @@ export function previewFor(
         category: c.category as GlossaryTerm['category'],
         copy_intents: list(c.copy_intents) as GlossaryTerm['copy_intents'],
         requires: (str(c.requires) as GlossaryTerm['requires']) ?? null,
+        regions: list(c.regions),
         note: str(c.note),
         sources: list(c.sources),
         review_status: 'approved',

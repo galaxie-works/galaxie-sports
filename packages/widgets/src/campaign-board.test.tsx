@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_THEMES,
   englishOrdinal,
+  ordinal,
   prizeWhen,
   sortCampaigns,
   textsFor,
@@ -204,5 +205,15 @@ describe('<CampaignBoard>', () => {
     renderBoard({}, minorFetch());
     expect(await screen.findByText(T.adultsOnly)).toBeTruthy();
     expect(screen.queryByText('Craque do Palpite de Dezembro')).toBeNull();
+  });
+});
+
+describe('ordinal no idioma do widget (#2195)', () => {
+  it('3º, 3.º, 3rd e 3e; 1er no francês', () => {
+    expect(ordinal(3, 'pt-BR')).toBe('3º');
+    expect(ordinal(3, 'es')).toBe('3.º');
+    expect([1, 2, 3, 11, 22].map((n) => ordinal(n, 'en'))).toEqual(['1st', '2nd', '3rd', '11th', '22nd']);
+    expect(ordinal(1, 'fr')).toBe('1er');
+    expect(ordinal(3, 'fr')).toBe('3e');
   });
 });

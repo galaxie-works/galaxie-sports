@@ -38,16 +38,15 @@ import {
   memberStanding,
   readTerms,
   storedRoomStates,
-  tenant,
   type CommunityFanView,
   type CommunityRow,
   type Database,
 } from '@galaxie/db';
 import { decideJoin, inviteUsable, needsNewAcceptance, roomWindow } from '@galaxie/engage';
-import { eq, sql } from 'drizzle-orm';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { readTenantConfig, tenantHasLiveChat } from '../chat/rooms.js';
+import { fanTenantAccess } from './fan-tenant.js';
 import { ChatSettings } from '../chat/settings.js';
 
 export interface CommunityRoutesDeps {
@@ -84,9 +83,8 @@ export function communitySummary(c: CommunityRow, view: CommunityFanView | undef
   };
 }
 
-/** Módulo do cliente (guardado por 10 s: ligar e desligar vale em até 10 s) e a Comunidade ativa. */
+/** Módulo do cliente pelos direitos do acordo (guardado por 30 s, #2005) e a Comunidade ativa. */
 export class CommunityGate {
-  private readonly modules = new Map<string, { at: number; value: Promise<boolean> }>();
   constructor(private readonly database: Database | undefined) {}
 
   db(): Database {
@@ -95,23 +93,8 @@ export class CommunityGate {
   }
 
   async requireModule(tenantId: string): Promise<void> {
-    const hit = this.modules.get(tenantId);
-    let value = hit && Date.now() - hit.at < 10_000 ? hit.value : undefined;
-    if (!value) {
-      value = this.db()
-        // módulo ligado e tenant em estado com acesso (F3, máquina de estados): trial, active e past_due
-        .select({
-          ok: sql<boolean>`'communities' = any(${tenant.modules}) and ${tenant.state} in ('trial', 'active', 'past_due')`,
-        })
-        .from(tenant)
-        .where(eq(tenant.id, tenantId))
-        .limit(1)
-        .then(([row]) => row?.ok === true);
-      value.catch(() => this.modules.delete(tenantId));
-      if (this.modules.size > 10_000) this.modules.clear();
-      this.modules.set(tenantId, { at: Date.now(), value });
-    }
-    if (!(await value)) throw problems.moduleNotInPlan('communities');
+    if (!(await fanTenantAccess(this.db()).hasModule(tenantId, 'communities')))
+      throw problems.moduleNotInPlan('communities');
   }
 
   /** A Comunidade ativa do cliente, senão 404 (arquivada e suspensa não aparecem). */

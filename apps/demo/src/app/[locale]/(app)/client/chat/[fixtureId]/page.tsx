@@ -109,15 +109,18 @@ async function Room({ fixtureId }: { fixtureId: string }) {
               </Link>
             </div>
             {stats ? <RoomStatsSummary stats={stats} locale={locale} timeZone={timeZone} t={t} /> : null}
-            <ChatRoomPanel
-              fixtureId={fixtureId}
-              title={title}
-              state={room?.state ?? null}
-              slowModeSeconds={room?.slowModeSeconds ?? null}
-              initial={messages}
-              can={can}
-              timeZone={timeZone}
-            />
+            <div data-cosmos-ignore className="contents">
+              {/* mensagens e apelidos da sala: fora do assistente da Cosmos (#2064) */}
+              <ChatRoomPanel
+                fixtureId={fixtureId}
+                title={title}
+                state={room?.state ?? null}
+                slowModeSeconds={room?.slowModeSeconds ?? null}
+                initial={messages}
+                can={can}
+                timeZone={timeZone}
+              />
+            </div>
             {highlights ? (
               <RoomHighlightsPanel
                 fixtureId={fixtureId}
@@ -132,12 +135,15 @@ async function Room({ fixtureId }: { fixtureId: string }) {
             ) : null}
             {/* relatório de fim de jogo (#981): motivos, reincidentes, picos colados num lance e gasto da Cosmos */}
             {reportData ? (
-              <RoomReportPanel
-                report={buildRoomReport(reportData)}
-                T={T.report}
-                unknown={T.room.author.unknown}
-                f={f}
-              />
+              <div data-cosmos-ignore className="contents">
+                {/* reincidentes por apelido: fora do assistente da Cosmos (#2064) */}
+                <RoomReportPanel
+                  report={buildRoomReport(reportData)}
+                  T={T.report}
+                  unknown={T.room.author.unknown}
+                  f={f}
+                />
+              </div>
             ) : null}
             {sponsorship ? (
               <ChatSponsorshipPanel

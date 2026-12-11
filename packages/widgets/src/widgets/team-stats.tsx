@@ -84,7 +84,7 @@ export function TeamStats({
 
   const header = (
     <header className="gs-header">
-      {team.data ? <Crest src={team.data.logo} name={team.data.name} size="sm" /> : null}
+      {team.data ? <Crest decorative src={team.data.logo} name={team.data.name} size="sm" /> : null}
       <span className="gs-grow" style={{ minWidth: 0 }}>
         <h3 className="gs-title gs-truncate">{team.data ? team.data.name : t.title}</h3>
         {s ? (
@@ -93,7 +93,9 @@ export function TeamStats({
           </span>
         ) : null}
       </span>
-      {s?.competition.logo ? <Crest src={s.competition.logo} name={s.competition.name} size="sm" /> : null}
+      {s?.competition.logo ? (
+        <Crest decorative src={s.competition.logo} name={s.competition.name} size="sm" />
+      ) : null}
     </header>
   );
 

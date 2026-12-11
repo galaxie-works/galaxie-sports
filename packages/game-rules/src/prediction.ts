@@ -92,23 +92,32 @@ export function predictionSubject(value: PredictionValue): string {
   return value.kind === 'quantity' ? value.subject : '';
 }
 
-export type PredictionRejection = 'locked' | 'below_floor' | 'unknown_subject' | 'invalid_value';
+export type PredictionRejection =
+  | 'locked'
+  | 'below_floor'
+  | 'unknown_subject'
+  | 'invalid_value'
+  /** Empate (vencedor `draw` ou placar igual) num esporte sem empate (#2079). */
+  | 'draw_not_allowed';
 
 /**
  * Confere o Palpite antes de gravar. `now` e `lockAt` vêm do servidor. `floors` = Piso do Catálogo por assunto do
- * Palpite de quantidade, para o esporte do jogo (assunto sem Piso não é aceito).
+ * Palpite de quantidade, para o esporte do jogo (assunto sem Piso não é aceito). `allowsDraw` = o esporte pode
+ * empatar (`allowsDraw` do programa); com `false`, empate no vencedor ou no placar exato é recusado.
  */
 export function validatePrediction(
   value: PredictionValue,
-  ctx: { now: Date; lockAt: Date; floors?: Readonly<Record<string, number>> },
+  ctx: { now: Date; lockAt: Date; floors?: Readonly<Record<string, number>>; allowsDraw?: boolean },
 ): PredictionRejection | null {
   if (ctx.now.getTime() >= ctx.lockAt.getTime()) return 'locked';
   const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999;
   switch (value.kind) {
     case 'exact_score':
-      return isCount(value.home) && isCount(value.away) ? null : 'invalid_value';
+      if (!isCount(value.home) || !isCount(value.away)) return 'invalid_value';
+      return ctx.allowsDraw === false && value.home === value.away ? 'draw_not_allowed' : null;
     case 'winner':
-      return (WINNER_PICKS as readonly string[]).includes(value.pick) ? null : 'invalid_value';
+      if (!(WINNER_PICKS as readonly string[]).includes(value.pick)) return 'invalid_value';
+      return ctx.allowsDraw === false && value.pick === 'draw' ? 'draw_not_allowed' : null;
     case 'quantity': {
       if (!isCount(value.atLeast) || value.atLeast < 1) return 'invalid_value';
       const floor = ctx.floors?.[value.subject];

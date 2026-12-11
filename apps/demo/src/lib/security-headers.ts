@@ -25,14 +25,16 @@ export interface SecurityHeadersOptions {
 /** CSP completa da demo (produção; ver o comentário do módulo). */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  // IFrame Player API do YouTube (carregada ao abrir o player) e o script que ela puxa
-  "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com",
+  // IFrame Player API do YouTube (carregada ao abrir o player) e o script que ela puxa; o beacon do Cloudflare Web
+  // Analytics, que a borda injeta no HTML (#2366, liberado pelo Wagner em 10/12)
+  "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   // escudos, bandeiras, fotos e miniaturas vêm de URLs da API (CDN de assets, YouTube, Commons)
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  // o navegador só fala com a própria demo (a API passa pelo proxy /api/galaxie, inclusive o SSE)
-  "connect-src 'self'",
+  // o navegador só fala com a própria demo (a API passa pelo proxy /api/galaxie, inclusive o SSE) e com o coletor do
+  // Cloudflare Web Analytics (#2366)
+  "connect-src 'self' https://cloudflareinsights.com",
   "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

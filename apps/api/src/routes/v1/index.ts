@@ -25,6 +25,7 @@ import { leadersRoutes } from './leaders.js';
 import { teamStatisticsRoutes } from './team-statistics.js';
 import { marketsRoutes } from './markets.js';
 import { transferRoutes } from './transfers.js';
+import { widgetViewRoutes } from './widget-views.js';
 
 /**
  * Rotas /v1. Cada grupo é um módulo próprio:
@@ -46,6 +47,8 @@ export async function v1Routes(app: FastifyInstance, ctx: AppContext): Promise<v
   await channelListRoutes(app, ctx);
   // grade de esportes nos canais do cliente `/v1/widgets/{id}/channel-guide` (#834) — módulo where_to_watch
   await channelGuideRoutes(app, ctx);
+  // sinal de visualização do widget `/v1/widgets/views` (#1138): mede a faixa de capacidade, fora do OpenAPI
+  await widgetViewRoutes(app);
   await contextRoutes(app, ctx);
   // galeria de campeões `/v1/competitions/{id}/champions` (#831) — módulo core_data
   await championRoutes(app, ctx);

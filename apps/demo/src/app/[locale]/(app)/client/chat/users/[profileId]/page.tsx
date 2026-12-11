@@ -185,7 +185,10 @@ async function UserFilePage({
         ]}
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
-        <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
+        {/* ficha do torcedor: fora do contexto do assistente da Cosmos (#2064) */}
+        <div data-cosmos-ignore className="contents">
+          <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
+        </div>
       </div>
     </>
   );
