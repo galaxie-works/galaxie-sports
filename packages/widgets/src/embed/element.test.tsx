@@ -169,6 +169,27 @@ describe('<galaxie-widget>', () => {
     }
   });
 
+  it('mover o elemento no DOM no mesmo tick não deixa o widget em branco (#2186)', async () => {
+    document.body.innerHTML = `<div id="a"><${EMBED_TAG} widget="${WIDGET}"></${EMBED_TAG}></div><div id="b"></div>`;
+    const el = document.querySelector(EMBED_TAG)!;
+    await waitFor(() => expect(shadowText(el)).toContain('2 – 1'));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // framework que move o nó: sai e volta antes do microtask
+    document.getElementById('b')!.append(el);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(shadowText(el)).toContain('2 – 1');
+    // e continua vivo para mudanças de atributo
+    el.setAttribute('locale', 'en');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(shadowText(el)).toContain('2 – 1');
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    // tirar de vez desmonta
+    el.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(el.shadowRoot!.querySelector('.gs-root')).toBeNull();
+  });
+
   it('dois elementos do mesmo widget leem a configuração uma vez só', async () => {
     document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k"></${EMBED_TAG}><${EMBED_TAG} widget="${WIDGET}" key="k"></${EMBED_TAG}>`;
     const [a, b] = document.querySelectorAll(EMBED_TAG);

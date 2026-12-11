@@ -623,10 +623,15 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
     }
 
     disconnectedCallback() {
-      // o React desmonta fora do ciclo do elemento (desmontar durante o callback gera aviso)
+      // o React desmonta fora do ciclo do elemento (desmontar durante o callback gera aviso). Framework que
+      // move o nó desconecta e reconecta no mesmo tick: aí a raiz fica e é reaproveitada (#2186)
       const root = this.root;
-      this.root = null;
-      if (root) queueMicrotask(() => root.unmount());
+      if (!root) return;
+      queueMicrotask(() => {
+        if (this.isConnected || this.root !== root) return;
+        this.root = null;
+        root.unmount();
+      });
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null) {
