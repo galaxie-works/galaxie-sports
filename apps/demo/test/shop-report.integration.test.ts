@@ -96,6 +96,34 @@ describe('relatório do Shopping do cliente (#930)', () => {
     expect(r.byDay.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.day))).toBe(true);
   });
 
+  it('mais de 13 meses: o total do dia (shop_click_daily) soma com os cliques de linha (#2090)', async () => {
+    const T4 = randomUUID();
+    const oldDay = new Date(now - 500 * 86_400_000).toISOString().slice(0, 10);
+    await db.sql.query(
+      `insert into engage.shop_click_daily (day, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id, clicks)
+       values ($1, 'participant', $2, $3, 'loja_a', 'client', $4, $5, 5)`,
+      [oldDay, team, productA, T4, W1],
+    );
+    await db.sql.query(
+      `insert into engage.shop_click (entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id)
+       values ('participant', $1, $2, 'loja_a', 'client', $3, $4)`,
+      [team, productA, T4, W1],
+    );
+    const twoYears = { from: new Date(now - 730 * 86_400_000), to: period.to };
+    const r = await report.shopClientReport(
+      T4,
+      report.shopReportFilter({ ...twoYears, timeZone: 'America/Sao_Paulo' }, {}),
+    );
+    expect(r.total).toBe(6);
+    expect(r.byStore.map((s) => [s.id, s.clicks])).toEqual([['loja_a', 6]]);
+    // o dia agregado fica na mesma data também no fuso de quem olha
+    expect(r.byDay.find((d) => d.day === oldDay)?.clicks).toBe(5);
+    const rows = await report.shopClientReportRows(T4, report.shopReportFilter(twoYears, {}));
+    expect(rows.reduce((a, x) => a + x.clicks, 0)).toBe(6);
+    // no período recente, só o clique de linha
+    expect((await report.shopClientReport(T4, report.shopReportFilter(period, {}))).total).toBe(1);
+  });
+
   it('CSV: uma linha por grupo, sem fórmula de planilha', async () => {
     const rows = await report.shopClientReportRows(T1, report.shopReportFilter(period, {}));
     expect(rows.reduce((a, r) => a + r.clicks, 0)).toBe(3);

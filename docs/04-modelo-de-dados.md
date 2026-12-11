@@ -59,6 +59,10 @@ Decisão de 28/10/2026 (lote 6 da auditoria de produção). Operação: [runbook
 | `ops.normalize_failure` | 90 dias depois de resolvida | Pendente e poison ficam |
 | `api.webhook_delivery` | entregue: 30 dias; `dead`: 90 dias | Pendente fica |
 | `api.access_error_daily` | 30 dias (por `day`) | Erros de acesso por tenant, para o diagnóstico de chaves (#1007) |
+| `game.participation_daily` | 90 dias (por `day`) | Participação da Gamificação; o teto do dia e o "já contou?" das varreduras olham no máximo 48 h, e o progresso fica em `achievement_progress` (#2090) |
+| `game.moment_counted` | 90 dias (por `counted_at`) | Jogo já avaliado para Conquista de momento; a varredura olha 48 h para trás (#2090) |
+| `game.audit_log` | 5 anos (por `created_at`) | Auditoria da Gamificação: como a regra pontuou e quem ganhou; prazo decidido pelo Wagner em 06/12/2026 (#2090) |
+| `engage.shop_click` | 13 meses por clique | Antes de apagar, cada dia (UTC) vira linha em `engage.shop_click_daily` com o total por jogo, entidade, produto, loja, origem, cliente, widget, país e idioma; o relatório da Loja lê os dois (#2090) |
 
 Ficam para sempre, de propósito: `core.event_state_log` (a API pública mostra o histórico de estados do jogo; cresce com o número de jogos, não com o tempo), `ops.runtime_setting_log`, `api.api_key_event` e `semantic.review_log` (auditoria), `enrich.wtw_run` (o `run_key` é a trava que impede rodar de novo a mesma janela) e `enrich.related_run` (uma linha por jogo e janela). `ops.quality_*` é podado pelo próprio job `data-quality`.
 

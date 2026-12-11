@@ -1,6 +1,6 @@
 /** Retenção do raw e das tabelas de operação (job `data-retention`) e compactação do histórico do raw. */
 import { randomBytes } from 'node:crypto';
-import { asc } from 'drizzle-orm';
+import { asc, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -393,13 +393,73 @@ describe('data-retention com o papel do ingestor', () => {
     ]);
     await raw('papel-live', daysAgo(40), { retention: 'live', body: 'p1' });
     await raw('papel-live', daysAgo(35), { retention: 'live', body: 'p2' });
+    // Gamificação (#2090): participação e momento além dos 90 dias saem, o recente fica. Sem Perfil nem programa de
+    // verdade: as chaves estrangeiras ficam de fora só para montar o cenário
+    const pid = '00000000-0000-4000-8000-000000002090';
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.execute(sql`insert into game.participation_daily (tenant_id, program_country, profile_id, day, action, ref)
+        values (${t!.id}, 'BR', ${pid}, ${day(daysAgo(100))}, 'poll', 'velho'),
+               (${t!.id}, 'BR', ${pid}, ${day(daysAgo(3))}, 'poll', 'novo')`);
+      await tx.execute(sql`insert into game.moment_counted (tenant_id, program_country, profile_id, event_id, rule_version, counted_at)
+        values (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(100).toISOString()}::timestamptz),
+               (${t!.id}, 'BR', ${pid}, gen_random_uuid(), 1, ${daysAgo(3).toISOString()}::timestamptz)`);
+    });
+    // auditoria da Gamificação: 5 anos (cartão do Wagner, 06/12)
+    await db.execute(sql`insert into game.audit_log (tenant_id, program_country, kind, subject, created_at)
+      values (${t!.id}, 'BR', 'prediction.scored', 'velho', ${daysAgo(1900).toISOString()}::timestamptz),
+             (${t!.id}, 'BR', 'prediction.scored', 'novo', ${daysAgo(1700).toISOString()}::timestamptz)`);
+    // cliques da Loja: 13 meses por clique; o dia vira total em shop_click_daily (cartão do Wagner, 06/12). Dois
+    // cliques iguais no mesmo dia somam 2; um terceiro em outra loja fica em linha própria; o recente não sai
+    const entity = '00000000-0000-4000-8000-000000002091';
+    const product = '00000000-0000-4000-8000-000000002092';
+    const old = new Date(daysAgo(400).toISOString().slice(0, 10) + 'T10:00:00Z');
+    await db.execute(sql`insert into engage.shop_click (clicked_at, entity_kind, entity_id, product_id, store_id, origin, tenant_id, country)
+      values (${old.toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR'),
+             (${new Date(old.getTime() + 3600_000).toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR'),
+             (${old.toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-b', 'client', ${t!.id}, 'BR'),
+             (${daysAgo(10).toISOString()}::timestamptz, 'participant', ${entity}, ${product}, 'loja-a', 'client', ${t!.id}, 'BR')`);
 
     try {
       const rawReport = await pruneRawLive(ingDb, { retentionDays: 30, now: NOW });
       expect(rawReport.deleted).toBeGreaterThan(0);
-      const ops = await pruneOpsTables(ingDb, { now: NOW, pauseMs: 0 });
-      const byKey = Object.fromEntries(ops.rows.map((r) => [r.key, r.deleted]));
-      expect(byKey).toMatchObject({ llmUsage: 1, webhookDelivered: 1, webhookDead: 1, accessErrors: 1 });
+      // duas execuções ao mesmo tempo, em lotes de 1 (agendador + CLI à mão): cada linha sai uma vez só e o total
+      // diário dos cliques não dobra
+      const runs = await Promise.all([
+        pruneOpsTables(ingDb, { now: NOW, pauseMs: 0, batchSize: 1 }),
+        pruneOpsTables(ingDb, { now: NOW, pauseMs: 0, batchSize: 1 }),
+      ]);
+      const byKey: Record<string, number> = {};
+      for (const r of runs.flatMap((o) => o.rows)) byKey[r.key] = (byKey[r.key] ?? 0) + r.deleted;
+      expect(byKey).toMatchObject({
+        llmUsage: 1,
+        webhookDelivered: 1,
+        webhookDead: 1,
+        accessErrors: 1,
+        participationDaily: 1,
+        momentCounted: 1,
+        gameAudit: 1,
+        shopClick: 3,
+      });
+      const audit = await db.execute<{ subject: string }>(
+        sql`select subject from game.audit_log where tenant_id = ${t!.id}`,
+      );
+      expect(audit.map((a) => a.subject)).toEqual(['novo']);
+      const daily = await db.execute<{ day: string; store_id: string; clicks: number }>(sql`
+        select day::text as day, store_id, clicks::int as clicks from engage.shop_click_daily
+         where entity_id = ${entity} order by store_id`);
+      expect(daily).toEqual([
+        { day: day(old), store_id: 'loja-a', clicks: 2 },
+        { day: day(old), store_id: 'loja-b', clicks: 1 },
+      ]);
+      const rawClicks = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from engage.shop_click where entity_id = ${entity}`,
+      );
+      expect(rawClicks[0]!.n).toBe(1);
+      const left = await db.execute<{ refs: string[]; moments: number }>(sql`select
+        (select array_agg(ref) from game.participation_daily where profile_id = ${pid}) as refs,
+        (select count(*)::int from game.moment_counted where profile_id = ${pid}) as moments`);
+      expect(left[0]).toEqual({ refs: ['novo'], moments: 1 });
       expect((await db.select().from(webhookDelivery)).map((d) => d.status)).toEqual(['pending']);
       expect((await db.select().from(accessErrorDaily)).map((a) => a.day)).toEqual([day(daysAgo(2))]);
     } finally {

@@ -3,7 +3,7 @@
  * a primeira versão de regra, troca de regra que só vale para o que vem depois, registro de auditoria só de acréscimo
  * e a exclusão do torcedor. Pontos continuam na carteira da base (`fan-wallet`, #938).
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import {
   gameAchievementProgress,
@@ -132,6 +132,14 @@ export async function appendGameAudit(
  * transação do `eraseFan`. O registro de auditoria fica, com o id interno do Perfil, que já não liga a ninguém.
  */
 export async function eraseGame(tx: Executor, tenantId: string, profileId: string): Promise<void> {
+  // as chaves começam por (cliente, país, Perfil) e o Postgres não pula colunas do índice: sem o país, cada DELETE
+  // varreria o cliente inteiro (#2087). Toda linha de game tem chave estrangeira para o programa, então a lista é exata.
+  const programs = await tx
+    .select({ country: gameProgram.programCountry })
+    .from(gameProgram)
+    .where(eq(gameProgram.tenantId, tenantId));
+  if (!programs.length) return;
+  const countries = programs.map((p) => p.country);
   for (const table of [
     gamePrediction,
     gamePeriodPoints,
@@ -144,6 +152,14 @@ export async function eraseGame(tx: Executor, tenantId: string, profileId: strin
     gameCollectionCompleted,
     gameCosmeticEquip,
   ] as const) {
-    await tx.delete(table).where(and(eq(table.tenantId, tenantId), eq(table.profileId, profileId)));
+    await tx
+      .delete(table)
+      .where(
+        and(
+          eq(table.tenantId, tenantId),
+          inArray(table.programCountry, countries),
+          eq(table.profileId, profileId),
+        ),
+      );
   }
 }

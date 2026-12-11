@@ -276,6 +276,8 @@ export const gamePeriodPoints = game.table(
       sql`${t.fullHits} desc`,
       t.reachedAt,
     ),
+    // apagar o torcedor (#2087): a PK tem o período antes do Perfil, e sem este índice o DELETE varre o cliente
+    index('period_points_profile_idx').on(t.tenantId, t.profileId),
     check('period_points_period', sql`${t.period} ~ '^[0-9]{4}(-(0[1-9]|1[0-2]))?$'`),
     check('period_points_nonneg', sql`${t.points} >= 0 and ${t.fullHits} >= 0`),
   ],
@@ -835,6 +837,8 @@ export const gameParticipationDaily = game.table(
     index('participation_daily_day_idx').on(t.tenantId, t.programCountry, t.profileId, t.day),
     // "já contou?" sem o país do programa (as varreduras de enquete das Comunidades, #947, e do jogo assistido)
     index('participation_daily_ref_idx').on(t.tenantId, t.profileId, t.action, t.ref),
+    // retenção (#2090, data-retention): os dias velhos saem em lotes sem varrer a tabela
+    index('participation_daily_retention_idx').on(t.day),
     check('participation_daily_action', inList('action', GAME_PARTICIPATION_ACTIONS)),
     check('participation_daily_points', sql`${t.points} >= 0`),
     check('participation_daily_ref_len', sql`length(${t.ref}) between 1 and 200`),
@@ -878,6 +882,8 @@ export const gameMomentCounted = game.table(
     }).onDelete('cascade'),
     // "já avaliou?" sem o país do programa, como no jogo assistido
     index('moment_counted_event_idx').on(t.tenantId, t.profileId, t.eventId),
+    // retenção (#2090, data-retention)
+    index('moment_counted_retention_idx').on(t.countedAt),
   ],
 );
 
@@ -905,6 +911,8 @@ export const gameAuditLog = game.table(
     primaryKey({ name: 'audit_log_pkey', columns: [t.tenantId, t.id] }),
     index('audit_log_program_idx').on(t.tenantId, t.programCountry, t.createdAt),
     index('audit_log_profile_idx').on(t.tenantId, t.profileId, t.createdAt),
+    // retenção de 5 anos (#2090, data-retention)
+    index('audit_log_retention_idx').on(t.createdAt),
     check('audit_log_kind', inList('kind', GAME_AUDIT_KINDS)),
     check('audit_log_subject_len', sql`length(${t.subject}) between 1 and 200`),
   ],
