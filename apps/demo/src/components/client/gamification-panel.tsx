@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { GamificationOverview } from '@/lib/client/gamification';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { settleAction } from '@/lib/settle-action';
 
 /** Idioma dos textos do Catálogo (gravados em pt, es e en). */
 const CATALOG_LANG: Record<string, 'pt' | 'es' | 'en'> = { 'pt-BR': 'pt', en: 'en', 'es-AR': 'es' };
@@ -57,12 +58,13 @@ export function GamificationPanel({
     ok: string | ((r: R) => string),
   ) {
     start(async () => {
-      const r = await action();
+      const r = await settleAction(action);
       if (!r.ok) {
         toast.error(r.error ?? T.errors.generic);
         return;
       }
-      toast.success(typeof ok === 'string' ? ok : ok(r));
+      // com ok, o resultado é o da própria ação (a falha do settleAction sempre tem ok = false)
+      toast.success(typeof ok === 'string' ? ok : ok(r as R));
       router.refresh();
     });
   }

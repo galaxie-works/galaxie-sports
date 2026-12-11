@@ -8,7 +8,7 @@ import { canAssign, canReceive, isTenantAction, isTenantRole, type TenantRole } 
 import { revalidatePath } from 'next/cache';
 
 import { pool } from '@/lib/auth/db';
-import { sendInvite } from '@/lib/auth/invite';
+import { loginUrl, sendInvite } from '@/lib/auth/invite';
 import { auth } from '@/lib/auth/server';
 import {
   addOrganizationMember,
@@ -61,10 +61,28 @@ async function manager() {
   return { ctx, tenant: ctx.tenant, who: ctx.actor, actor, m, locale } as const;
 }
 
+/**
+ * Erro conhecido vira a mensagem dele; o resto vira falha sem mensagem (a tela mostra a genérica) com o original no
+ * log, nunca exceção (#2121).
+ */
 const memberError = (m: Awaited<ReturnType<typeof texts>>['m'], err: unknown): MemberActionResult => {
   if (err instanceof MemberError) return { ok: false, error: m.errors[err.code] };
-  throw err;
+  console.error('[members] ação falhou', err);
+  return { ok: false };
 };
+
+/**
+ * Manda o convite sem deixar a exceção derrubar a ação: o membro já foi gravado, então a falha do envio volta como
+ * o link da tela de login para a pessoa mandar à mão, igual ao e-mail que não saiu (#2121).
+ */
+async function inviteOrLink(userId: string): Promise<{ link: string | null }> {
+  try {
+    return await sendInvite(userId);
+  } catch (err) {
+    console.error('[members] convite falhou', err);
+    return { link: loginUrl() };
+  }
+}
 
 const done = () => revalidatePath('/client/users');
 
@@ -140,7 +158,7 @@ export const inviteMember = withStaffAudit(
     } catch (err) {
       return memberError(m, err);
     }
-    const sent = await sendInvite(userId);
+    const sent = await inviteOrLink(userId);
     done();
     return { ok: true, link: sent.link };
   },
@@ -250,7 +268,7 @@ export const reinviteMember = withStaffAudit(
     } catch (err) {
       return memberError(m, err);
     }
-    const sent = await sendInvite(userId);
+    const sent = await inviteOrLink(userId);
     done();
     return { ok: true, link: sent.link };
   },
@@ -285,7 +303,7 @@ export const inviteOrganizationMember = withStaffAudit(
     } catch (err) {
       return memberError(m, err);
     }
-    const sent = await sendInvite(user.userId);
+    const sent = await inviteOrLink(user.userId);
     done();
     return { ok: true, link: sent.link };
   },
@@ -360,7 +378,7 @@ export const reinviteOrganizationMemberAction = withStaffAudit(
     } catch (err) {
       return memberError(m, err);
     }
-    const sent = await sendInvite(userId);
+    const sent = await inviteOrLink(userId);
     done();
     return { ok: true, link: sent.link };
   },
