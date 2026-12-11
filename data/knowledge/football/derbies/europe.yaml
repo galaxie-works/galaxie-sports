@@ -775,3 +775,35 @@ derbies:
   - https://en.wikipedia.org/wiki/Derby_du_Nord
   - https://fr.wikipedia.org/wiki/Derby_du_Nord
   review_status: draft
+- slug: m23-derby
+  name: M23 derby
+  aliases:
+  - Brighton x Crystal Palace
+  - Dérbi da M23
+  labels: {pt-BR: Dérbi da M23, es: Derbi de la M23, en: M23 derby}
+  teams:
+  - brighton
+  - crystal-palace
+  scope: state
+  intensity: 4
+  first_match: null
+  origin: Rivalidade entre Brighton e Crystal Palace, que nasceu nos anos 1970 e leva o nome da rodovia que liga as duas cidades.
+  sources:
+  - https://en.wikipedia.org/wiki/M23_derby
+  review_status: draft
+- slug: roses-rivalry
+  name: Roses rivalry
+  aliases:
+  - Leeds x Manchester United
+  - Rivalidade das Rosas
+  labels: {pt-BR: Rivalidade das Rosas, es: Rivalidad de las Rosas, en: Roses rivalry}
+  teams:
+  - leeds-united
+  - manchester-united
+  scope: national
+  intensity: 4
+  first_match: null
+  origin: Rivalidade entre Leeds United e Manchester United, que ecoa a antiga disputa entre os condados de Yorkshire e Lancashire.
+  sources:
+  - https://en.wikipedia.org/wiki/Leeds_United_F.C.%E2%80%93Manchester_United_F.C._rivalry
+  review_status: draft
