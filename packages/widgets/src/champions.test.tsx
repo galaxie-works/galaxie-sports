@@ -130,6 +130,37 @@ describe('Galeria de campeões (#831)', () => {
     expect(container.querySelector('[data-gs-champions-ranking] img')).toBeNull();
   });
 
+  it('plural de títulos pelo idioma (#2191): 1 título, 1 title, 1 titre', async () => {
+    const body = {
+      competition: { id: 'c1', slug: 'copa', sport: 'football', name: 'Copa', logo: null },
+      editions: [
+        {
+          season_year: 2025,
+          season_label: '2025',
+          champion: null,
+          champion_name: 'Clube Um',
+          runner_up: null,
+        },
+      ],
+      total_editions: 1,
+      ranking: [{ rank: 1, name: 'Clube Um', participant: null, titles: 1, seasons: ['2025'] }],
+      ranking_complete: true,
+    };
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify(body), {
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+    for (const [locale, text] of [
+      ['pt-BR', '1 título'],
+      ['en', '1 title'],
+      ['fr', '1 titre'],
+    ] as const) {
+      const { unmount } = setup(<ChampionsGallery competitionId="copa" />, locale, fetchImpl);
+      expect(await screen.findByText(text)).toBeTruthy();
+      unmount();
+    }
+  });
+
   it('catálogo, opções e registry: competição obrigatória, opções conferidas e a competição gravada', () => {
     const entry = WIDGET_CATALOG.champions_gallery;
     expect(entry.requiredProps).toEqual(['competitionId']);
