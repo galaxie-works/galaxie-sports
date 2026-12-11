@@ -458,3 +458,288 @@ teams:
   - https://pt.wikipedia.org/wiki/Torino_Football_Club
   - https://es.wikipedia.org/wiki/Torino_Football_Club
   review_status: approved
+- slug: bologna
+  names:
+    official: "Bologna Football Club 1909"
+    short: "Bologna"
+    abbreviation: BOL
+  labels: {pt-BR: "Bologna", es: "Bologna", en: "Bologna"}
+  api_sports:
+    team_id: 500
+    match: {name: "Bologna", country: Italy}
+  founded: 1909-10-03
+  city: "Bolonha"
+  colors:
+  - vermelho
+  - azul
+  nicknames:
+  - "Rossoblù"
+  - "Felsinei"
+  stadium:
+    name: "Renato Dall'Ara"
+    city: "Bolonha"
+  sources:
+  - https://en.wikipedia.org/wiki/Bologna_FC_1909
+  - https://pt.wikipedia.org/wiki/Bologna_Football_Club_1909
+  - https://es.wikipedia.org/wiki/Bologna_Football_Club_1909
+  - https://www.wikidata.org/wiki/Q1893
+  review_status: draft
+- slug: cagliari
+  names:
+    official: "Cagliari Calcio"
+    short: "Cagliari"
+    abbreviation: CAG
+  labels: {pt-BR: "Cagliari", es: "Cagliari", en: "Cagliari"}
+  api_sports:
+    team_id: 490
+    match: {name: "Cagliari", country: Italy}
+  founded: null
+  city: "Cagliari"
+  colors:
+  - vermelho
+  - azul
+  nicknames:
+  - "Rossoblù"
+  - "Isolani"
+  stadium:
+    name: "Unipol Domus"
+    city: "Cagliari"
+  sources:
+  - https://en.wikipedia.org/wiki/Cagliari_Calcio
+  - https://pt.wikipedia.org/wiki/Cagliari_Calcio
+  - https://es.wikipedia.org/wiki/Cagliari_Calcio
+  - https://www.wikidata.org/wiki/Q1900
+  review_status: draft
+- slug: como
+  names:
+    official: "Como 1907"
+    short: "Como"
+    abbreviation: COM
+  labels: {pt-BR: "Como", es: "Como", en: "Como"}
+  api_sports:
+    team_id: 895
+    match: {name: "Como", country: Italy}
+  founded: 1907-05-25
+  city: "Como"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Lariani"
+  stadium:
+    name: "Giuseppe Sinigaglia"
+    city: "Como"
+  sources:
+  - https://en.wikipedia.org/wiki/Como_1907
+  - https://pt.wikipedia.org/wiki/Como_1907
+  - https://es.wikipedia.org/wiki/Como_1907
+  - https://www.wikidata.org/wiki/Q1120838
+  review_status: draft
+- slug: frosinone
+  names:
+    official: "Frosinone Calcio"
+    short: "Frosinone"
+    abbreviation: FRO
+  labels: {pt-BR: "Frosinone", es: "Frosinone", en: "Frosinone"}
+  api_sports:
+    team_id: 512
+    match: {name: "Frosinone", country: Italy}
+  founded: 1928-09-19
+  city: "Frosinone"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Canarini"
+  - "Ciociari"
+  stadium:
+    name: "Benito Stirpe"
+    city: "Frosinone"
+  sources:
+  - https://en.wikipedia.org/wiki/Frosinone_Calcio
+  - https://pt.wikipedia.org/wiki/Frosinone_Calcio
+  - https://es.wikipedia.org/wiki/Frosinone_Calcio
+  - https://www.wikidata.org/wiki/Q845043
+  review_status: draft
+- slug: genoa
+  names:
+    official: "Genoa Cricket and Football Club"
+    short: "Genoa"
+    abbreviation: GEN
+  labels: {pt-BR: "Genoa", es: "Genoa", en: "Genoa"}
+  api_sports:
+    team_id: 495
+    match: {name: "Genoa", country: Italy}
+  founded: 1893-09-07
+  city: "Gênova"
+  colors:
+  - vermelho
+  - azul
+  nicknames:
+  - "Grifone"
+  - "Rossoblù"
+  stadium:
+    name: "Luigi Ferraris"
+    city: "Gênova"
+  sources:
+  - https://en.wikipedia.org/wiki/Genoa_CFC
+  - https://pt.wikipedia.org/wiki/Genoa_Cricket_and_Football_Club
+  - https://es.wikipedia.org/wiki/Genoa_Cricket_%26_Football_Club
+  - https://www.wikidata.org/wiki/Q2074
+  review_status: draft
+- slug: lecce
+  names:
+    official: "Unione Sportiva Lecce"
+    short: "Lecce"
+    abbreviation: LEC
+  labels: {pt-BR: "Lecce", es: "Lecce", en: "Lecce"}
+  api_sports:
+    team_id: 867
+    match: {name: "Lecce", country: Italy}
+  founded: null
+  city: "Lecce"
+  colors:
+  - amarelo
+  - vermelho
+  nicknames:
+  - "Giallorossi"
+  - "Salentini"
+  stadium:
+    name: "Via del Mare"
+    city: "Lecce"
+  sources:
+  - https://en.wikipedia.org/wiki/US_Lecce
+  - https://pt.wikipedia.org/wiki/Unione_Sportiva_Lecce
+  - https://es.wikipedia.org/wiki/Unione_Sportiva_Lecce
+  - https://www.wikidata.org/wiki/Q13391
+  review_status: draft
+- slug: monza
+  names:
+    official: "Associazione Calcio Monza"
+    short: "Monza"
+    abbreviation: MON
+  labels: {pt-BR: "Monza", es: "Monza", en: "Monza"}
+  api_sports:
+    team_id: 1579
+    match: {name: "Monza", country: Italy}
+  founded: 1912-09-01
+  city: "Monza"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Brianzoli"
+  - "Biancorossi"
+  stadium:
+    name: "Stadio Brianteo"
+    city: "Monza"
+  sources:
+  - https://en.wikipedia.org/wiki/AC_Monza
+  - https://pt.wikipedia.org/wiki/Associazione_Calcio_Monza
+  - https://es.wikipedia.org/wiki/Associazione_Calcio_Monza
+  - https://www.wikidata.org/wiki/Q289482
+  review_status: draft
+- slug: parma
+  names:
+    official: "Parma Calcio 1913"
+    short: "Parma"
+    abbreviation: PAR
+  labels: {pt-BR: "Parma", es: "Parma", en: "Parma"}
+  api_sports:
+    team_id: 523
+    match: {name: "Parma", country: Italy}
+  founded: null
+  city: "Parma"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Crociati"
+  - "Gialloblù"
+  stadium:
+    name: "Ennio Tardini"
+    city: "Parma"
+  sources:
+  - https://en.wikipedia.org/wiki/Parma_Calcio_1913
+  - https://pt.wikipedia.org/wiki/Parma_Calcio_1913
+  - https://es.wikipedia.org/wiki/Parma_Calcio_1913
+  - https://www.wikidata.org/wiki/Q2693
+  review_status: draft
+- slug: sassuolo
+  names:
+    official: "Unione Sportiva Sassuolo Calcio"
+    short: "Sassuolo"
+    abbreviation: SAS
+  labels: {pt-BR: "Sassuolo", es: "Sassuolo", en: "Sassuolo"}
+  api_sports:
+    team_id: 488
+    match: {name: "Sassuolo", country: Italy}
+  founded: null
+  city: "Sassuolo"
+  colors:
+  - verde
+  - preto
+  nicknames:
+  - "Neroverdi"
+  stadium:
+    name: "Mapei Stadium"
+    city: "Reggio Emilia"
+  sources:
+  - https://en.wikipedia.org/wiki/US_Sassuolo_Calcio
+  - https://pt.wikipedia.org/wiki/Unione_Sportiva_Sassuolo_Calcio
+  - https://es.wikipedia.org/wiki/Unione_Sportiva_Sassuolo_Calcio
+  - https://www.wikidata.org/wiki/Q8603
+  review_status: draft
+- slug: udinese
+  names:
+    official: "Udinese Calcio"
+    short: "Udinese"
+    abbreviation: UDI
+  labels: {pt-BR: "Udinese", es: "Udinese", en: "Udinese"}
+  api_sports:
+    team_id: 494
+    match: {name: "Udinese", country: Italy}
+  founded: null
+  city: "Udine"
+  colors:
+  - branco
+  - preto
+  nicknames:
+  - "Bianconeri"
+  - "Friulani"
+  stadium:
+    name: "Stadio Friuli"
+    city: "Udine"
+  sources:
+  - https://en.wikipedia.org/wiki/Udinese_Calcio
+  - https://pt.wikipedia.org/wiki/Udinese_Calcio
+  - https://es.wikipedia.org/wiki/Udinese_Calcio
+  - https://www.wikidata.org/wiki/Q2798
+  review_status: draft
+- slug: venezia
+  names:
+    official: "Venezia Football Club"
+    short: "Venezia"
+    abbreviation: VEN
+  labels: {pt-BR: "Venezia", es: "Venezia", en: "Venezia"}
+  api_sports:
+    team_id: 517
+    match: {name: "Venezia", country: Italy}
+  founded: 1907-12-14
+  city: "Veneza"
+  colors:
+  - laranja
+  - preto
+  - verde
+  nicknames:
+  - "Arancioneroverdi"
+  - "Lagunari"
+  stadium:
+    name: "Pier Luigi Penzo"
+    city: "Veneza"
+  sources:
+  - https://en.wikipedia.org/wiki/Venezia_FC
+  - https://pt.wikipedia.org/wiki/Venezia_Football_Club
+  - https://es.wikipedia.org/wiki/Venezia_Football_Club
+  - https://www.wikidata.org/wiki/Q501245
+  review_status: draft
