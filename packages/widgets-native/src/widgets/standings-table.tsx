@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import {
@@ -6,6 +7,7 @@ import {
   standingsCells,
   standingsForm,
   standingsGroupTitle,
+  standingsCut,
   standingsView,
   standingsZoneColor,
   standingsZoneLabel,
@@ -101,7 +103,9 @@ export function StandingsTable({
   if (data.sport === 'formula-1') {
     const t = texts.racing;
     const groups = raceStandingsGroups(data, raceTable, texts);
-    const raceRows = (rows: GsStandingRow[]) => (opts.limit ? rows.slice(0, opts.limit) : rows);
+    // corte do limit com o piloto ou a equipe destacada depois das reticências, como no web (#2427)
+    const raceCut = (rows: GsStandingRow[]) => standingsCut(rows, opts.limit, highlightTeamId);
+    const raceRows = (rows: GsStandingRow[]) => raceCut(rows).rows;
     const raceTarget = focusTarget(
       groups.map((g) => raceRows(g.group.rows)),
       focusId,
@@ -127,7 +131,7 @@ export function StandingsTable({
                   ]
                 : []),
             ];
-            const rows = raceRows(g.rows);
+            const { rows, gapBefore } = raceCut(g.rows);
             return (
               <View
                 key={g.name ?? i}
@@ -139,6 +143,8 @@ export function StandingsTable({
                   teamLabel={g.name === 'constructors' ? t.team : t.driver}
                   cells={cells}
                   rows={rows}
+                  gapBefore={gapBefore}
+                  gapLabel={texts.standingsGap}
                   leader={g.rows[0]}
                   highlightTeamId={highlightTeamId}
                   zoneColor={(r) => r.season_team?.livery?.primary ?? null}
@@ -158,7 +164,7 @@ export function StandingsTable({
     );
   }
 
-  const view = standingsView(data, opts, texts);
+  const view = standingsView(data, { ...opts, highlightTeamId }, texts);
   const cells = standingsCells(view, texts);
   const target = focusTarget(
     view.groups.map((g) => view.shown(g.rows)),
@@ -173,7 +179,7 @@ export function StandingsTable({
       ) : (
         view.groups.map((group, i) => {
           const title = standingsGroupTitle(group, view.groups.length);
-          const rows = view.shown(group.rows);
+          const { rows, gapBefore } = view.cut(group.rows);
           return (
             <View key={group.name ?? i} style={{ gap: theme.gap / 2 }} testID="gs-group">
               {title ? <T tone="small">{title}</T> : null}
@@ -181,6 +187,8 @@ export function StandingsTable({
                 teamLabel={texts.columns.team}
                 cells={cells}
                 rows={rows}
+                gapBefore={gapBefore}
+                gapLabel={texts.standingsGap}
                 leader={group.rows[0]}
                 highlightTeamId={highlightTeamId}
                 zoneColor={(r) => {
@@ -227,6 +235,8 @@ function Table({
   teamLabel,
   cells,
   rows,
+  gapBefore,
+  gapLabel,
   leader,
   highlightTeamId,
   zoneColor,
@@ -241,6 +251,9 @@ function Table({
   teamLabel: string;
   cells: StandingsCell[];
   rows: GsStandingRow[];
+  /** Índice da linha que vem depois das reticências (time destacado abaixo do corte), ou null. */
+  gapBefore: number | null;
+  gapLabel: string;
   leader: GsStandingRow | undefined;
   highlightTeamId: string | undefined;
   zoneColor: (row: GsStandingRow) => string | null;
@@ -276,42 +289,55 @@ function Table({
             {teamLabel}
           </T>
         </View>
-        {rows.map((r) => {
+        {rows.map((r, idx) => {
           const color = zoneColor(r);
           const label = zoneLabel(r);
           const highlight = !!highlightTeamId && r.participant.id === highlightTeamId;
           return (
-            <Focusable
-              key={r.participant.id}
-              onPress={onTeamPress ? () => onTeamPress(r) : undefined}
-              autoFocus={autoFocusId === r.participant.id}
-              label={name(r)}
-              testID={`gs-standing-${r.participant.id}`}
-              style={lineStyle(highlight)}
-            >
-              <View
-                style={{
-                  width: rank,
-                  borderLeftWidth: color ? 3 : 0,
-                  borderLeftColor: color ?? 'transparent',
-                  paddingLeft: color ? 4 : 0,
-                }}
-                {...(label ? { accessibilityLabel: label } : {})}
-              >
-                <T tone="strong">{r.rank}</T>
-              </View>
-              <Row style={{ width: team }}>
-                <Crest src={crest(r)} name={r.participant.name} size="sm" />
-                <View style={{ flex: 1 }}>
-                  <T lines={1}>{name(r)}</T>
-                  {sub(r) ? (
-                    <T tone="small" lines={1}>
-                      {sub(r)}
-                    </T>
-                  ) : null}
+            <Fragment key={r.participant.id}>
+              {idx === gapBefore ? (
+                <View
+                  style={lineStyle(false)}
+                  accessible
+                  accessibilityLabel={gapLabel}
+                  testID="gs-standing-gap"
+                >
+                  <T tone="muted" style={{ width: rank }}>
+                    …
+                  </T>
                 </View>
-              </Row>
-            </Focusable>
+              ) : null}
+              <Focusable
+                onPress={onTeamPress ? () => onTeamPress(r) : undefined}
+                autoFocus={autoFocusId === r.participant.id}
+                label={name(r)}
+                testID={`gs-standing-${r.participant.id}`}
+                style={lineStyle(highlight)}
+              >
+                <View
+                  style={{
+                    width: rank,
+                    borderLeftWidth: color ? 3 : 0,
+                    borderLeftColor: color ?? 'transparent',
+                    paddingLeft: color ? 4 : 0,
+                  }}
+                  {...(label ? { accessibilityLabel: label } : {})}
+                >
+                  <T tone="strong">{r.rank}</T>
+                </View>
+                <Row style={{ width: team }}>
+                  <Crest src={crest(r)} name={r.participant.name} size="sm" />
+                  <View style={{ flex: 1 }}>
+                    <T lines={1}>{name(r)}</T>
+                    {sub(r) ? (
+                      <T tone="small" lines={1}>
+                        {sub(r)}
+                      </T>
+                    ) : null}
+                  </View>
+                </Row>
+              </Focusable>
+            </Fragment>
           );
         })}
       </View>
@@ -329,29 +355,31 @@ function Table({
               </T>
             ) : null}
           </View>
-          {rows.map((r) => (
-            <View
-              key={r.participant.id}
-              style={lineStyle(!!highlightTeamId && r.participant.id === highlightTeamId)}
-              testID="gs-standing-cells"
-            >
-              {cells.map((c) => (
-                <T
-                  key={c.key}
-                  tone={c.strong ? 'strong' : 'normal'}
-                  style={{ width: num, textAlign: 'center' }}
-                >
-                  {c.value(r, leader)}
-                </T>
-              ))}
-              {form ? (
-                <Row style={{ gap: 2, paddingHorizontal: theme.gap / 2 }}>
-                  {standingsForm(r).map((res, i) => (
-                    <ResultBadge key={i} result={res} />
-                  ))}
-                </Row>
-              ) : null}
-            </View>
+          {rows.map((r, idx) => (
+            <Fragment key={r.participant.id}>
+              {idx === gapBefore ? <View style={lineStyle(false)} /> : null}
+              <View
+                style={lineStyle(!!highlightTeamId && r.participant.id === highlightTeamId)}
+                testID="gs-standing-cells"
+              >
+                {cells.map((c) => (
+                  <T
+                    key={c.key}
+                    tone={c.strong ? 'strong' : 'normal'}
+                    style={{ width: num, textAlign: 'center' }}
+                  >
+                    {c.value(r, leader)}
+                  </T>
+                ))}
+                {form ? (
+                  <Row style={{ gap: 2, paddingHorizontal: theme.gap / 2 }}>
+                    {standingsForm(r).map((res, i) => (
+                      <ResultBadge key={i} result={res} />
+                    ))}
+                  </Row>
+                ) : null}
+              </View>
+            </Fragment>
           ))}
         </View>
       </ScrollView>

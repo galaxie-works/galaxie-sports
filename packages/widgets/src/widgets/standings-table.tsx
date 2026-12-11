@@ -158,6 +158,11 @@ export function StandingsTable({
   );
   const c = texts.columns;
   const ct = texts.columnTitles;
+  const ut = ct.units[profile.unit];
+  const pctTitle =
+    profile.percentage === 'wins' ? ct.winPct : profile.percentage === 'ratio' ? ct.ratio : ct.percentage;
+  // #, time, J, V e D sempre; o resto conforme as colunas da tabela
+  const columnCount = 5 + Object.values(cols).filter(Boolean).length;
   const abbr = (short: string, full: string) => (short === full ? short : <abbr title={full}>{short}</abbr>);
   const x = texts.extra;
   return (
@@ -204,13 +209,41 @@ export function StandingsTable({
                     <th scope="col" aria-label={ct.lost}>
                       {abbr(c.lost, ct.lost)}
                     </th>
-                    {cols.otLosses ? <th scope="col">{texts.sport.otLosses}</th> : null}
-                    {cols.goalsFor ? <th scope="col">{u.for}</th> : null}
-                    {cols.goalsAgainst ? <th scope="col">{u.against}</th> : null}
-                    {cols.goalDiff ? <th scope="col">{u.diff}</th> : null}
-                    {cols.bonus ? <th scope="col">{texts.sport.bonusPoints}</th> : null}
-                    {cols.percentage ? <th scope="col">{pctLabel}</th> : null}
-                    {cols.gamesBehind ? <th scope="col">{texts.sport.gamesBehind}</th> : null}
+                    {cols.otLosses ? (
+                      <th scope="col" aria-label={ct.otLosses}>
+                        {abbr(texts.sport.otLosses, ct.otLosses)}
+                      </th>
+                    ) : null}
+                    {cols.goalsFor ? (
+                      <th scope="col" aria-label={ut.for}>
+                        {abbr(u.for, ut.for)}
+                      </th>
+                    ) : null}
+                    {cols.goalsAgainst ? (
+                      <th scope="col" aria-label={ut.against}>
+                        {abbr(u.against, ut.against)}
+                      </th>
+                    ) : null}
+                    {cols.goalDiff ? (
+                      <th scope="col" aria-label={ut.diff}>
+                        {abbr(u.diff, ut.diff)}
+                      </th>
+                    ) : null}
+                    {cols.bonus ? (
+                      <th scope="col" aria-label={ct.bonusPoints}>
+                        {abbr(texts.sport.bonusPoints, ct.bonusPoints)}
+                      </th>
+                    ) : null}
+                    {cols.percentage ? (
+                      <th scope="col" aria-label={pctTitle}>
+                        {abbr(pctLabel, pctTitle)}
+                      </th>
+                    ) : null}
+                    {cols.gamesBehind ? (
+                      <th scope="col" aria-label={ct.gamesBehind}>
+                        {abbr(texts.sport.gamesBehind, ct.gamesBehind)}
+                      </th>
+                    ) : null}
                     {cols.form ? <th scope="col">{x.form}</th> : null}
                   </tr>
                 </thead>
@@ -219,7 +252,9 @@ export function StandingsTable({
                     const view = cut(group.rows);
                     return view.rows.map((row, idx) => (
                       <Fragment key={row.participant.id}>
-                        {idx === view.gapBefore ? <GapRow label={texts.standingsGap} /> : null}
+                        {idx === view.gapBefore ? (
+                          <GapRow label={texts.standingsGap} columns={columnCount} />
+                        ) : null}
                         <Row
                           row={row}
                           texts={texts}
@@ -254,11 +289,12 @@ export function StandingsTable({
 }
 
 /** Reticências entre o corte do `limit` e a linha do time destacado. */
-function GapRow({ label }: { label: string }) {
+function GapRow({ label, columns }: { label: string; columns: number }) {
   return (
     <tr className="gs-gap">
-      <td colSpan={99} aria-label={label}>
+      <td colSpan={columns}>
         <span aria-hidden="true">…</span>
+        <span className="gs-sr-only">{label}</span>
       </td>
     </tr>
   );
@@ -385,7 +421,7 @@ function RaceStandings({
                       const gap = !!limit && idx === limit && idx === all.length - 1;
                       return (
                         <Fragment key={row.participant.id}>
-                          {gap ? <GapRow label={texts.standingsGap} /> : null}
+                          {gap ? <GapRow label={texts.standingsGap} columns={podiums ? 5 : 4} /> : null}
                           <tr className={highlightTeamId === row.participant.id ? 'gs-highlight' : undefined}>
                             <td
                               className="gs-left gs-rank"
