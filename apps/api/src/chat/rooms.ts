@@ -242,9 +242,23 @@ export async function hiddenMessageIds(
   ids: readonly string[],
   window: number,
 ): Promise<string[]> {
+  return (await hiddenMessages(db, tenantId, roomId, ids, window)).map((m) => m.id);
+}
+
+/**
+ * O mesmo de `hiddenMessageIds`, dizendo qual está em `shadow` (só o autor vê, #2179): o autor guarda a dele na tela
+ * como "só você vê", então a reconexão do stream não pode tirá-la de lá. Perfil excluído nunca conta como shadow.
+ */
+export async function hiddenMessages(
+  db: Database,
+  tenantId: string,
+  roomId: string,
+  ids: readonly string[],
+  window: number,
+): Promise<{ id: string; shadow: boolean }[]> {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const asked = [...new Set(ids)].filter((id) => uuid.test(id)).slice(0, 2_000);
-  const rows = await db.execute<{ id: string }>(sql`
+  const rows = await db.execute<{ id: string; shadow: boolean }>(sql`
     with recent as (
       select m.id, m.profile_id, m.visibility from chat.message m
        where m.tenant_id = ${tenantId} and m.room_id = ${roomId}
@@ -257,11 +271,11 @@ export async function hiddenMessageIds(
          and m.id = any(${`{${asked.join(',')}}`}::uuid[])
     ),
     seen as (select * from recent union select * from asked)
-    select s.id from seen s
+    select s.id, (s.visibility = 'shadow' and p.deleted_at is null) as shadow from seen s
       left join fan.profile p on p.tenant_id = ${tenantId} and p.id = s.profile_id
      where s.visibility <> 'public' or p.deleted_at is not null
      order by s.id`);
-  return rows.map((r) => r.id);
+  return rows.map((r) => ({ id: r.id, shadow: r.shadow === true }));
 }
 
 /** A mensagem fixada da sala, se ainda é pública e o autor não foi excluído (#973). */
