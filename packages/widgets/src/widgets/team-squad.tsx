@@ -1,6 +1,13 @@
 'use client';
 
-import { SQUAD_POSITIONS, fillText, type GsSquad, type GsSquadMember, type GsTeam } from '../core/model.js';
+import {
+  SQUAD_POSITIONS,
+  fillText,
+  type GsSquad,
+  type GsSquadMember,
+  type GsTeam,
+  type WidgetLocale,
+} from '../core/model.js';
 import {
   Crest,
   EmptyState,
@@ -34,9 +41,10 @@ export interface TeamSquadProps {
 const REFRESH_MS = 6 * 60 * 60_000;
 
 /** Ordem na lista: posição (goleiro primeiro), número da camisa (sem número no fim) e nome. */
-function byShirt(a: GsSquadMember, b: GsSquadMember): number {
+function byShirt(a: GsSquadMember, b: GsSquadMember, locale: WidgetLocale): number {
+  // Nome em ordem alfabética no idioma do widget (#2196).
   return (
-    (a.number ?? Infinity) - (b.number ?? Infinity) || a.person.name.localeCompare(b.person.name, 'pt-BR')
+    (a.number ?? Infinity) - (b.number ?? Infinity) || a.person.name.localeCompare(b.person.name, locale)
   );
 }
 
@@ -63,7 +71,7 @@ export function TeamSquad({
   showNationality = true,
   showCoaches = true,
 }: TeamSquadProps) {
-  const { texts } = useGalaxieWidget();
+  const { texts, locale } = useGalaxieWidget();
   const t = texts.squad;
   const id = teamId ? encodeURIComponent(teamId) : null;
   const query = useGalaxieQuery<GsSquad>(id ? `/v1/teams/${id}/squad` : null, { season }, () => REFRESH_MS);
@@ -104,7 +112,7 @@ export function TeamSquad({
   }
 
   const players = [...query.data.players].sort(
-    (a, b) => positionRank(a.position) - positionRank(b.position) || byShirt(a, b),
+    (a, b) => positionRank(a.position) - positionRank(b.position) || byShirt(a, b, locale),
   );
   const groups: { key: string; label: string | null; members: GsSquadMember[] }[] = [];
   if (groupByPosition) {
