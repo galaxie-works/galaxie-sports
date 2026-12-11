@@ -506,6 +506,37 @@ describe('StandingsTable', () => {
     expect(screen.getByRole('img', { name: 'Clube Aurora' })).toBeTruthy();
   });
 
+  it('time destacado abaixo do corte do limit aparece depois das reticências (#2202)', async () => {
+    const vale = '0199a5c0-0000-7000-8000-0000000000a6';
+    const { container } = setup(
+      <StandingsTable competitionId={PREVIEW_IDS.competition} limit={3} highlightTeamId={vale} />,
+    );
+    await screen.findByText('Aurora');
+    const rows = [...container.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(5); // 3 do topo + reticências + o destacado
+    expect(rows[3]!.classList.contains('gs-gap')).toBe(true);
+    expect(rows[3]!.querySelector('td')!.getAttribute('aria-label')).toBe('Posições omitidas');
+    expect(rows[4]!.classList.contains('gs-highlight')).toBe(true);
+    expect(within(rows[4] as HTMLElement).getByText('6')).toBeTruthy();
+    // destacado dentro do corte: nada de reticências
+    cleanup();
+    const top = setup(
+      <StandingsTable competitionId={PREVIEW_IDS.competition} limit={3} highlightTeamId={PREVIEW_IDS.team} />,
+    );
+    await screen.findByText('Aurora');
+    expect(top.container.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(top.container.querySelector('.gs-gap')).toBeNull();
+  });
+
+  it('siglas do cabeçalho têm o nome por extenso (#2202)', async () => {
+    setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
+    await screen.findByText('Aurora');
+    expect(screen.getByRole('columnheader', { name: 'Posição' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Pontos' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Jogos' })).toBeTruthy();
+    expect(screen.getByTitle('Vitórias').textContent).toBe('V');
+  });
+
   it('desenha a classificação com a zona marcada', async () => {
     const { container, fetchImpl } = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
     expect(await screen.findByText('Aurora')).toBeTruthy();
