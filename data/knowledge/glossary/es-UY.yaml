@@ -39,3 +39,476 @@ terms:
     copy_intents: [inform]
     sources: ["https://es.wiktionary.org/wiki/golazo"]
     review_status: draft
+  - key: gol
+    term: "gol"
+    meaning: "Acción de meter el balón en el arco o la portería rival."
+    example: "¡Gol en el primer minuto!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/gol"]
+    review_status: draft
+  - key: golear
+    term: "golear"
+    meaning: "Ganar por una diferencia amplia de goles."
+    example: "El equipo goleó de local."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/golear"]
+    review_status: draft
+  - key: goleada
+    term: "goleada"
+    meaning: "Victoria con muchos goles de diferencia."
+    example: "¡Qué goleada el fin de semana!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/goleada"]
+    review_status: draft
+  - key: goleador
+    term: "goleador"
+    meaning: "Jugador que marca muchos goles; el máximo anotador del torneo."
+    example: "El goleador volvió a marcar."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/goleador"]
+    review_status: draft
+  - key: chilena
+    term: "chilena"
+    meaning: "Remate acrobático de espaldas al arco, con el cuerpo en el aire y las piernas por encima de la cabeza."
+    example: "¡Gol de chilena en el descuento!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/chilena"]
+    review_status: draft
+  - key: cabezazo
+    term: "cabezazo"
+    meaning: "Golpe dado al balón con la cabeza."
+    example: "Cabezazo al ángulo tras el córner."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/cabezazo"]
+    review_status: draft
+  - key: volea
+    term: "volea"
+    meaning: "Remate al balón antes de que toque el suelo."
+    example: "Le pegó de volea y adentro."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/volea"]
+    review_status: draft
+  - key: tiro-libre
+    term: "tiro libre"
+    meaning: "Lanzamiento a balón parado que se cobra tras una falta."
+    example: "Tiro libre al ángulo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/tiro"]
+    review_status: draft
+  - key: penal
+    term: "penal"
+    meaning: "Falta dentro del área que se cobra con un tiro desde el punto penal."
+    example: "¡Penal a favor en el final!"
+    category: match
+    copy_intents: [inform, urgency]
+    sources: ["https://dle.rae.es/penal"]
+    review_status: draft
+  - key: asistencia
+    term: "asistencia"
+    meaning: "Pase que termina directamente en gol."
+    example: "Asistencia perfecta para el nueve."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/asistencia"]
+    review_status: draft
+  - key: contragolpe
+    term: "contragolpe"
+    meaning: "Ataque rápido aprovechando que el rival está adelantado."
+    example: "Gol de contragolpe."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/contragolpe"]
+    review_status: draft
+  - key: remontada
+    term: "remontada"
+    meaning: "Victoria del equipo que iba perdiendo el partido."
+    example: "¡Qué remontada histórica!"
+    category: match
+    copy_intents: [inform, decisive]
+    sources: ["https://dle.rae.es/remontada"]
+    review_status: draft
+  - key: clasico
+    term: "clásico"
+    meaning: "Partido entre rivales tradicionales."
+    example: "¡Este domingo hay clásico!"
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/cl%C3%A1sico"]
+    review_status: draft
+  - key: local
+    term: "local"
+    meaning: "Equipo que juega en su propio estadio."
+    example: "El local salió a presionar."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/local"]
+    review_status: draft
+  - key: visitante
+    term: "visitante"
+    meaning: "Equipo que juega fuera de casa."
+    example: "El visitante aguantó el empate."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/visitante"]
+    review_status: draft
+  - key: estadio-lleno
+    term: "estadio lleno"
+    meaning: "Estadio con todas las entradas vendidas."
+    example: "¡Estadio lleno para la final!"
+    category: fans
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/lleno"]
+    review_status: draft
+  - key: hacer-la-ola
+    term: "hacer la ola"
+    meaning: "Movimiento del público que se levanta por sectores y forma una onda en las tribunas."
+    example: "La tribuna hizo la ola."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/ola"]
+    review_status: draft
+  - key: ponerse-la-camiseta
+    term: "ponerse la camiseta"
+    meaning: "Comprometerse con el equipo y defender sus colores."
+    example: "¡Hoy hay que ponerse la camiseta!"
+    category: support
+    copy_intents: [anticipate, cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/camiseta"]
+    review_status: draft
+  - key: garra
+    term: "garra"
+    meaning: "Entrega y fuerza para luchar por el resultado."
+    example: "Ganaron con garra."
+    category: support
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/garra"]
+    review_status: draft
+  - key: crack
+    term: "crack"
+    meaning: "Jugador de gran calidad, figura del equipo."
+    example: "¡Qué crack el diez!"
+    category: match
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/crack"]
+    review_status: draft
+  - key: figura
+    term: "figura del partido"
+    meaning: "Jugador que más se destacó en el encuentro."
+    example: "El arquero fue la figura del partido."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/figura"]
+    review_status: draft
+  - key: tiempo-de-descuento
+    term: "tiempo de descuento"
+    meaning: "Minutos que el árbitro agrega al final de cada tiempo."
+    example: "Gol en el tiempo de descuento."
+    category: match
+    copy_intents: [inform, urgency]
+    sources: ["https://dle.rae.es/descuento"]
+    review_status: draft
+  - key: final
+    term: "final"
+    meaning: "Último partido de un torneo, que define al campeón."
+    example: "¡Se viene la final!"
+    category: competition
+    copy_intents: [inform, anticipate, decisive]
+    sources: ["https://dle.rae.es/final"]
+    review_status: draft
+  - key: campeon
+    term: "campeón"
+    meaning: "Equipo que gana el torneo."
+    example: "¡Campeón!"
+    category: competition
+    copy_intents: [inform, cheer, decisive]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/campe%C3%B3n"]
+    review_status: draft
+  - key: titulo
+    term: "título"
+    meaning: "Trofeo o campeonato ganado por un equipo."
+    example: "Va por un nuevo título."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/t%C3%ADtulo"]
+    review_status: draft
+  - key: vuelta-olimpica
+    term: "vuelta olímpica"
+    meaning: "Vuelta a la cancha que dan los campeones para festejar con su gente."
+    example: "¡Vuelta olímpica en casa!"
+    category: competition
+    copy_intents: [inform, cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/vuelta"]
+    review_status: draft
+  - key: invicto
+    term: "invicto"
+    meaning: "Equipo que no pierde desde hace varios partidos."
+    example: "Sigue invicto en el torneo."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/invicto"]
+    review_status: draft
+  - key: racha
+    term: "racha"
+    meaning: "Serie seguida de resultados, buenos o malos."
+    example: "Buena racha de local."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/racha"]
+    review_status: draft
+  - key: clasificar
+    term: "clasificar"
+    meaning: "Conseguir el pase a la siguiente fase o a un torneo."
+    example: "¡Clasificó a la final!"
+    category: competition
+    copy_intents: [inform, decisive]
+    sources: ["https://dle.rae.es/clasificar"]
+    review_status: draft
+  - key: eliminatorias
+    term: "eliminatorias"
+    meaning: "Torneo clasificatorio de las selecciones para el Mundial."
+    example: "Fecha de eliminatorias."
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/eliminatorio"]
+    review_status: draft
+  - key: mundial
+    term: "Mundial"
+    meaning: "Copa del Mundo de fútbol."
+    example: "¡Rumbo al Mundial!"
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/mundial"]
+    review_status: draft
+  - key: libertadores
+    term: "la Libertadores"
+    meaning: "Forma corta de llamar a la Copa Libertadores de América."
+    example: "¡Noche de Libertadores!"
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://es.wikipedia.org/wiki/Copa_Libertadores_de_Am%C3%A9rica"]
+    review_status: draft
+  - key: sudamericana
+    term: "la Sudamericana"
+    meaning: "Forma corta de llamar a la Copa Sudamericana."
+    example: "Se juega la Sudamericana."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://es.wikipedia.org/wiki/Copa_Sudamericana"]
+    review_status: draft
+  - key: paternidad
+    term: "paternidad"
+    meaning: "Dominio histórico de un equipo sobre un rival en los enfrentamientos directos."
+    example: "¡La paternidad sigue!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Broma entre rivales; solo con rival declarado por el usuario."
+    sources: ["https://dle.rae.es/paternidad"]
+    review_status: draft
+  - key: cortar-la-racha
+    term: "cortar la racha"
+    meaning: "Ganarle a un rival después de una larga serie sin victorias ante él."
+    example: "¡Se cortó la racha!"
+    category: rivalry
+    copy_intents: [rivalry, decisive]
+    requires: declared_rival
+    note: "Solo con rival declarado por el usuario."
+    sources: ["https://dle.rae.es/racha"]
+    review_status: draft
+  - key: ganar-el-clasico
+    term: "ganar el clásico"
+    meaning: "Vencer al rival de siempre en el partido más esperado."
+    example: "¡El clásico es nuestro!"
+    category: rivalry
+    copy_intents: [rivalry, decisive]
+    requires: declared_rival
+    note: "Solo con rival declarado por el usuario."
+    sources: ["https://dle.rae.es/cl%C3%A1sico"]
+    review_status: draft
+  - key: hinchada
+    term: "hinchada"
+    meaning: "Conjunto de los hinchas de un equipo."
+    example: "La hinchada llenó la tribuna."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/hinchada"]
+    review_status: draft
+  - key: garra-charrua
+    term: "garra charrúa"
+    meaning: "Entrega y coraje que identifican al fútbol uruguayo."
+    example: "¡Con garra charrúa!"
+    category: support
+    copy_intents: [cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/charr%C3%BAa"]
+    review_status: draft
+  - key: cuadro
+    term: "cuadro"
+    meaning: "Equipo de fútbol."
+    example: "Mi cuadro juega hoy."
+    category: support
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/cuadro"]
+    review_status: draft
+  - key: la-celeste
+    term: "la Celeste"
+    meaning: "Nombre con que se conoce a la selección uruguaya."
+    example: "¡Juega la Celeste!"
+    category: support
+    copy_intents: [inform, anticipate]
+    sources: ["https://es.wikipedia.org/wiki/Selecci%C3%B3n_de_f%C3%BAtbol_de_Uruguay"]
+    review_status: draft
+  - key: botija
+    term: "botija"
+    meaning: "Niño, muchacho; el jugador joven del equipo."
+    example: "El botija metió el gol."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/botija"]
+    review_status: draft
+  - key: cancha
+    term: "cancha"
+    meaning: "Campo de juego; también el estadio."
+    example: "Nos vemos en la cancha."
+    category: fans
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/cancha"]
+    review_status: draft
+  - key: gambeta
+    term: "gambeta"
+    meaning: "Regate, movimiento para eludir al rival sin perder la pelota."
+    example: "Gambeta corta y remate."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/gambeta"]
+    review_status: draft
+  - key: cano
+    term: "caño"
+    meaning: "Pase de la pelota entre las piernas del rival."
+    example: "¡Caño en la línea!"
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/ca%C3%B1o"]
+    review_status: draft
+  - key: sombrerito
+    term: "sombrerito"
+    meaning: "Jugada en la que se pasa la pelota por encima de la cabeza del rival."
+    example: "Sombrerito al zaguero."
+    category: match
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/sombrero"]
+    review_status: draft
+  - key: picado
+    term: "picado"
+    meaning: "Partido informal entre amigos."
+    example: "Picado en la rambla."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://www.asale.org/damer/picado"]
+    review_status: draft
+  - key: tribuna
+    term: "tribuna"
+    meaning: "Sector del estadio donde se ubica el público."
+    example: "La tribuna cantó todo el partido."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/tribuna"]
+    review_status: draft
+  - key: recibimiento
+    term: "recibimiento"
+    meaning: "Fiesta de la hinchada cuando el equipo sale a la cancha."
+    example: "Gran recibimiento en el Centenario."
+    category: fans
+    copy_intents: [inform, anticipate]
+    sources: ["https://dle.rae.es/recibimiento"]
+    review_status: draft
+  - key: aguante
+    term: "aguante"
+    meaning: "Apoyo incondicional al equipo."
+    example: "¡Aguante el cuadro!"
+    category: support
+    copy_intents: [cheer]
+    requires: declared_affinity
+    sources: ["https://www.asale.org/damer/aguante"]
+    review_status: draft
+  - key: dar-la-vuelta
+    term: "dar la vuelta"
+    meaning: "Salir campeón y festejar con la vuelta olímpica."
+    example: "¡A dar la vuelta!"
+    category: competition
+    copy_intents: [anticipate, cheer]
+    requires: declared_affinity
+    sources: ["https://dle.rae.es/vuelta"]
+    review_status: draft
+  - key: cabala
+    term: "cábala"
+    meaning: "Costumbre o superstición del hincha para que el equipo gane."
+    example: "La cábala del termo."
+    category: fans
+    copy_intents: [inform]
+    sources: ["https://dle.rae.es/c%C3%A1bala"]
+    review_status: draft
+  - key: apertura
+    term: "Apertura"
+    meaning: "Primer torneo de la temporada uruguaya."
+    example: "Arranca el Apertura."
+    category: competition
+    copy_intents: [inform, anticipate]
+    sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Uruguay"]
+    review_status: draft
+  - key: clausura
+    term: "Clausura"
+    meaning: "Torneo de la segunda mitad de la temporada uruguaya."
+    example: "Final del Clausura."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Uruguay"]
+    review_status: draft
+  - key: intermedio
+    term: "Intermedio"
+    meaning: "Torneo corto que se juega entre el Apertura y el Clausura."
+    example: "Se define el Intermedio."
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Uruguay"]
+    review_status: draft
+  - key: uruguayo
+    term: "el Uruguayo"
+    meaning: "Forma de llamar al Campeonato Uruguayo de primera división."
+    example: "¡Campeón uruguayo!"
+    category: competition
+    copy_intents: [inform]
+    sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Uruguay"]
+    review_status: draft
+  - key: bo
+    term: "bo"
+    meaning: "Muletilla uruguaya para llamar la atención de alguien."
+    example: "¡Bo, qué golazo!"
+    category: match
+    copy_intents: [inform]
+    note: "Informal."
+    sources: ["https://www.asale.org/damer/bo"]
+    review_status: draft
+  - key: hijos
+    term: "ser hijos"
+    meaning: "Expresión para el equipo que pierde casi siempre contra su rival."
+    example: "¡Siguen siendo hijos!"
+    category: rivalry
+    copy_intents: [rivalry]
+    requires: declared_rival
+    note: "Broma entre rivales; solo con rival declarado."
+    sources: ["https://www.asale.org/damer/hijo"]
+    review_status: draft
