@@ -28960,6 +28960,218 @@
       },
       "isRLSEnabled": false
     },
+    "billing.usage_statement": {
+      "name": "usage_statement",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used": {
+          "name": "used",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tier_limit": {
+          "name": "tier_limit",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overage": {
+          "name": "overage",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "price_id": {
+          "name": "price_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meter_event_name": {
+          "name": "meter_event_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meter_identifier": {
+          "name": "meter_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_error": {
+          "name": "report_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_uncertain": {
+          "name": "report_uncertain",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "usage_statement_tenant_month_key_uq": {
+          "name": "usage_statement_tenant_month_key_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_statement_meter_identifier_uq": {
+          "name": "usage_statement_meter_identifier_uq",
+          "columns": [
+            {
+              "expression": "meter_identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_statement_month_idx": {
+          "name": "usage_statement_month_idx",
+          "columns": [
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_statement_tenant_id_tenant_id_fk": {
+          "name": "usage_statement_tenant_id_tenant_id_fk",
+          "tableFrom": "usage_statement",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "usage_statement_price_id_price_id_fk": {
+          "name": "usage_statement_price_id_price_id_fk",
+          "tableFrom": "usage_statement",
+          "tableTo": "price",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "price_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_statement_overage_nonnegative": {
+          "name": "usage_statement_overage_nonnegative",
+          "value": "\"billing\".\"usage_statement\".\"overage\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "engage.shop_click": {
       "name": "shop_click",
       "schema": "engage",
@@ -29174,143 +29386,6 @@
         "shop_click_widget_len": {
           "name": "shop_click_widget_len",
           "value": "\"engage\".\"shop_click\".\"widget_id\" is null or length(\"engage\".\"shop_click\".\"widget_id\") between 1 and 80"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "engage.shop_click_daily": {
-      "name": "shop_click_daily",
-      "schema": "engage",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "public.uuid_generate_v7()"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "entity_kind": {
-          "name": "entity_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "product_id": {
-          "name": "product_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "store_id": {
-          "name": "store_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "widget_id": {
-          "name": "widget_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "country": {
-          "name": "country",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clicks": {
-          "name": "clicks",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "shop_click_daily_tenant_idx": {
-          "name": "shop_click_daily_tenant_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "shop_click_daily_uq": {
-          "name": "shop_click_daily_uq",
-          "nullsNotDistinct": true,
-          "columns": [
-            "day",
-            "event_id",
-            "entity_kind",
-            "entity_id",
-            "product_id",
-            "store_id",
-            "origin",
-            "tenant_id",
-            "widget_id",
-            "country",
-            "locale"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "shop_click_daily_clicks": {
-          "name": "shop_click_daily_clicks",
-          "value": "\"engage\".\"shop_click_daily\".\"clicks\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -38163,6 +38238,143 @@
         "trivia_question_published": {
           "name": "trivia_question_published",
           "value": "(\"community\".\"trivia_question\".\"status\" = 'draft') = (\"community\".\"trivia_question\".\"published_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "engage.shop_click_daily": {
+      "name": "shop_click_daily",
+      "schema": "engage",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entity_kind": {
+          "name": "entity_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widget_id": {
+          "name": "widget_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clicks": {
+          "name": "clicks",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "shop_click_daily_tenant_idx": {
+          "name": "shop_click_daily_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "shop_click_daily_uq": {
+          "name": "shop_click_daily_uq",
+          "nullsNotDistinct": true,
+          "columns": [
+            "day",
+            "event_id",
+            "entity_kind",
+            "entity_id",
+            "product_id",
+            "store_id",
+            "origin",
+            "tenant_id",
+            "widget_id",
+            "country",
+            "locale"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "shop_click_daily_clicks": {
+          "name": "shop_click_daily_clicks",
+          "value": "\"engage\".\"shop_click_daily\".\"clicks\" > 0"
         }
       },
       "isRLSEnabled": false

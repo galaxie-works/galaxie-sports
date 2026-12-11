@@ -1396,16 +1396,16 @@
       "breakpoints": true
     },
     {
-      "idx": 198,
+      "idx": 199,
       "version": "7",
-      "when": 1796526194904,
+      "when": 1796928510622,
       "tag": "0286_game_loja_indices_retencao",
       "breakpoints": true
     },
     {
-      "idx": 199,
+      "idx": 200,
       "version": "7",
-      "when": 1796582942218,
+      "when": 1796928570622,
       "tag": "0287_loja_cliques_por_dia",
       "breakpoints": true
     }
