@@ -82,6 +82,7 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/', owner: 'site' },
   { path: '/about', owner: 'site' },
   { path: '/terms', owner: 'site' },
+  { path: '/api-terms', owner: 'site' },
   { path: '/privacy', owner: 'site' },
   // página do responsável legal (#1108) e o proxy dela para a API, sem sessão
   { path: '/guardian', owner: 'site' },
