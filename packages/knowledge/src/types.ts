@@ -243,6 +243,11 @@ export interface GlossaryTermEntry {
   copy_intents?: CopyIntent[];
   /** Restrição de uso: só com rival declarado / só com afinidade declarada. */
   requires?: 'declared_rival' | 'declared_affinity' | null;
+  /**
+   * Subdivisões ISO 3166-2 do país do locale onde o termo é usado (ex.: `BR-RS` para "colorado" como torcedor
+   * do Internacional). Ausente: vale no país todo.
+   */
+  regions?: string[] | null;
   /** Observação editorial curta (ex.: variante regional, cuidado de tom). */
   note?: string | null;
   sources: string[];

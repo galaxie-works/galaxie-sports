@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { fillText, sidesOf, type GsEvent, type GsShopEntity, type GsShopEntityKind } from '../core/model.js';
+import {
+  fillText,
+  safeImage,
+  safeLink,
+  sidesOf,
+  type GsEvent,
+  type GsShopEntity,
+  type GsShopEntityKind,
+} from '../core/model.js';
 import {
   EmptyState,
   ErrorState,
@@ -136,7 +144,7 @@ function ShopColumn({
   showPrice: boolean;
   onEmpty: (empty: boolean) => void;
 }) {
-  const { texts, locale } = useGalaxieWidget();
+  const { texts, locale, baseUrl } = useGalaxieWidget();
   const t = texts.shop;
   const fmt = useFormatters();
   const query = useGalaxieQuery<GsShopEntity>(
@@ -170,17 +178,14 @@ function ShopColumn({
       <ul className="gs-shop-list">
         {products.map((p) => {
           const value = showPrice ? price(p) : null;
+          // a loja vem de cadastro externo: só http(s) vira imagem ou link (nada de `javascript:`, #2183)
+          const image = safeImage(p.image_url);
+          const buy = p.qr ? null : buyLink(p.buy_url, baseUrl);
           return (
             <li key={p.id} className="gs-shop-item">
-              {p.image_url ? (
+              {image ? (
                 // imagem servida pela própria loja, nunca copiada
-                <img
-                  className="gs-shop-img"
-                  src={p.image_url}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
+                <img className="gs-shop-img" src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
               ) : null}
               <div className="gs-shop-info">
                 <span className="gs-truncate">{p.title}</span>
@@ -192,11 +197,11 @@ function ShopColumn({
                     : ''}
                 </span>
               </div>
-              {!p.qr && (
-                <a className="gs-button" href={p.buy_url} target="_blank" rel="sponsored noopener noreferrer">
+              {buy ? (
+                <a className="gs-button" href={buy} target="_blank" rel="sponsored noopener noreferrer">
                   {t.buy}
                 </a>
-              )}
+              ) : null}
             </li>
           );
         })}
@@ -208,4 +213,17 @@ function ShopColumn({
 function useReport(isEmpty: boolean, onEmpty: (empty: boolean) => void) {
   // o pai ignora a repetição do mesmo valor (sem nova renderização)
   useEffect(() => onEmpty(isEmpty), [isEmpty, onEmpty]);
+}
+
+/**
+ * Link do botão Comprar (#2183). A API manda a rota de cliques absoluta ou, sem `publicUrl`, só o caminho
+ * (`/go/shop/…`), que vale contra a base da API do widget (vazia no proxy da mesma origem). `#` é a prévia do
+ * Builder. Qualquer outra coisa fora de http(s) some.
+ */
+function buyLink(url: string, apiBase: string): string | null {
+  if (url === '#') return url;
+  if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) {
+    return apiBase ? safeLink(`${apiBase.replace(/\/+$/, '')}${url}`) : url;
+  }
+  return safeLink(url);
 }

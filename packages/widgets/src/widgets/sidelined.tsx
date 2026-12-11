@@ -115,7 +115,7 @@ export function Sidelined({
             <div className="gs-group" key={g.team.id ?? i}>
               {byTeam ? (
                 <div className="gs-group-title">
-                  <Crest src={g.team.logo} name={g.team.name ?? ''} size="xs" />
+                  <Crest decorative src={g.team.logo} name={g.team.name ?? ''} size="xs" />
                   <span className="gs-truncate">{g.team.name}</span>
                 </div>
               ) : null}

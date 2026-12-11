@@ -144,6 +144,18 @@ async function tenantKey(slug: string, modules: string[]): Promise<{ id: string;
   return { id: res.json().tenant.id, key: res.json().key.key };
 }
 
+/** Muda o tenant pelo painel, que renova os direitos e a memória do cliente (mesmo sem mudar nada). */
+async function patchTenant(id: string, payload: Record<string, unknown>): Promise<void> {
+  const res = await app.inject({
+    method: 'PATCH',
+    url: `/internal/admin/tenants/${id}`,
+    remoteAddress: '10.1.2.3',
+    headers: { 'x-galaxie-admin-key': ADMIN_KEY },
+    payload,
+  });
+  expect(res.statusCode).toBe(200);
+}
+
 let fanSeq = 0;
 const fan = async (key: string, ageBand = '18plus') => {
   fanSeq += 1;
@@ -1794,8 +1806,39 @@ describe('Posts automáticos do jogo no Feed (#1367)', () => {
     expect(await feed.reconcile(ev!.id)).toBe(0);
     // ao vivo, mas o cliente desligou o módulo
     await db.execute(sql`update core.event set status = 'live' where id = ${ev!.id}`);
-    await db.execute(sql`update api.tenant set modules = array['core_data'] where id = ${t.id}`);
+    // pelo painel: os direitos e a memória do cliente são renovados (#2348)
+    await patchTenant(t.id, { modules: ['core_data'] });
     expect(await feed.reconcile(ev!.id)).toBe(0);
+  });
+
+  it('trial vencido não recebe posts nem enquetes, mesmo com o módulo nas colunas (#2348)', async () => {
+    const t = await tenantKey('auto-trial', ['core_data', 'communities', 'live_chat']);
+    const lg = await league('liga-auto-trial', ['Tres FC', 'Quatro FC']);
+    await addScopeRule(db, {
+      limitDef,
+      tenantId: t.id,
+      kind: 'competition',
+      target: lg.id,
+      actor: 'tenant:x',
+    });
+    const [ev] = await db.execute<{ id: string }>(
+      sql`select e.id from core.event e where e.competition_id = ${lg.id} limit 1`,
+    );
+    await db.execute(sql`update core.event set status = 'live', starts_at = now() - interval '10 minutes'
+                          where id = ${ev!.id}`);
+    await db.execute(sql`update api.tenant set state = 'trial', trial_ends_at = now() - interval '1 day'
+                          where id = ${t.id}`);
+    await patchTenant(t.id, { name: 'auto-trial' });
+    const feed = new CommunityAutoPosts(db);
+    expect(await feed.reconcile(ev!.id)).toBe(0);
+    const [n] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from community.post where tenant_id = ${t.id} and auto_kind is not null`,
+    );
+    expect(n!.n).toBe(0);
+    // o trial renovado volta a receber
+    await db.execute(sql`update api.tenant set trial_ends_at = now() + interval '7 days' where id = ${t.id}`);
+    await patchTenant(t.id, { name: 'auto-trial' });
+    expect(await feed.reconcile(ev!.id)).toBeGreaterThan(0);
   });
 });
 

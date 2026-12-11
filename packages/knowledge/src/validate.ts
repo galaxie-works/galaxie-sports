@@ -908,6 +908,16 @@ function validateGlossary(
     if (keys.has(fullKey))
       add('error', 'duplicate-key', t.file, line, `termo de glossário duplicado: ${e.key}`);
     keys.add(fullKey);
+    const country = t.locale.split('-')[1];
+    for (const region of Array.isArray(e.regions) ? e.regions : [])
+      if (!country || !region.startsWith(`${country}-`))
+        add(
+          'error',
+          'glossary-region',
+          t.file,
+          at(t.file, ['terms', t.index, 'regions']),
+          `${e.key}: região ${region} fora do país do locale ${t.locale}`,
+        );
     const intents = Array.isArray(e.copy_intents) ? e.copy_intents : [];
     if ((e.category === 'rivalry' || intents.includes('rivalry')) && e.requires !== 'declared_rival')
       add(

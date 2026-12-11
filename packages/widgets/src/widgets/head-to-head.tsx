@@ -158,7 +158,7 @@ function Meeting({
         {date}
         {showCompetition && event.competition ? (
           <span className="gs-line gs-meta" data-gs-meta="competition">
-            <Crest src={event.competition.logo} name={event.competition.name} size="xs" />
+            <Crest decorative src={event.competition.logo} name={event.competition.name} size="xs" />
             <span className="gs-truncate">
               {[event.competition.name, event.stage?.name].filter(Boolean).join(' · ')}
             </span>

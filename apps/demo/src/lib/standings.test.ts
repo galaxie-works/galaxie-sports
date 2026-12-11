@@ -82,16 +82,68 @@ describe('zoneLabel', () => {
   });
 
   it('código desconhecido vira texto, nunca snake_case; texto do fornecedor fica com o destino', () => {
-    expect(zoneLabel('knockout_round_playoff', pt)).toBe('Knockout round playoff');
+    expect(zoneLabel('knockout_round_playoff', pt)).toBe('Playoffs do mata-mata');
+    expect(zoneLabel('mystery_cup', pt)).toBe('Mystery cup');
     expect(zoneLabel('Promotion - CONMEBOL Libertadores', pt)).toBe('CONMEBOL Libertadores');
-    expect(zoneLabel('Promotion - Champions League (League phase: )', pt)).toBe(
-      'Champions League (League phase)',
-    );
-    expect(zoneLabel('Promotion - Paulista (Play Offs: Quarter-finals)', pt)).toBe(
-      'Paulista (Play Offs: Quarter-finals)',
-    );
     expect(zoneLabel('Relegation - Championship', pt)).toBe('Rebaixamento');
     expect(zoneLabel('Bundesliga (Relegation: )', es)).toBe('Repechaje por el descenso');
+  });
+
+  it('traduz as fases genéricas do fornecedor (#2189)', () => {
+    expect(zoneLabel('Promotion - Champions League (League phase: )', pt)).toBe(
+      'Champions League (Fase de liga)',
+    );
+    expect(zoneLabel('Promotion - Copa Sudamericana (Group Stage: )', es)).toBe(
+      'Copa Sudamericana (Fase de grupos)',
+    );
+    expect(zoneLabel('Promotion - Paulista (Play Offs: Quarter-finals)', pt)).toBe(
+      'Paulista (Playoffs · Quartas de final)',
+    );
+    expect(zoneLabel('Promotion - Championship (Play Offs: )', pt)).toBe('Championship (Playoffs)');
+    expect(zoneLabel('Promotion - Copa Libertadores (Qualification: )', es)).toBe(
+      'Copa Libertadores (Fase previa)',
+    );
+    expect(zoneLabel('Group Stage', pt)).toBe('Fase de grupos');
+    expect(zoneLabel('League phase', es)).toBe('Fase liga');
+    expect(zoneLabel('Play Offs', pt)).toBe('Playoffs');
+    expect(zoneLabel('Relegation Round', pt)).toBe('Grupo do rebaixamento');
+    expect(zoneLabel('Championship Round', pt)).toBe('Grupo do título');
+    expect(zoneLabel('Promotion - Champions League (League phase: )', sport.en.standings.zones)).toBe(
+      'Champions League (League phase)',
+    );
+  });
+
+  it('fase só com palavras genéricas sai do parêntese; destino assim vira o nome da faixa ou nada', () => {
+    expect(zoneLabel('Promotion - Serie A (Upper Stage: )', pt)).toBe('Serie A');
+    expect(zoneLabel('Promotion - Second Stage', pt)).toBe('Classificação');
+    expect(zoneLabel('Upper Play Offs', pt)).toBe('Classificação');
+    expect(zoneLabel('Lower Group', pt)).toBe('');
+    expect(zoneLabel('Final Four', pt)).toBe('');
+  });
+
+  it('nome próprio com a fase colada fica, com a fase traduzida', () => {
+    expect(zoneLabel('Promotion - Copa Libertadores Group Stage', pt)).toBe(
+      'Copa Libertadores (Fase de grupos)',
+    );
+    expect(zoneLabel('Promotion - NBA - Play Offs', pt)).toBe('NBA (Playoffs)');
+    expect(zoneLabel('Promotion - Western Conference Finals', pt)).toBe('Western Conference (Final)');
+    expect(zoneLabel('Promotion - Eredivisie (Conference League Play-offs: )', pt)).toBe(
+      'Eredivisie (Conference League · Playoffs)',
+    );
+    expect(zoneLabel('Promotion - Primera B (Promotion Play-offs: )', es)).toBe('Primera B (Playoffs)');
+  });
+
+  it('em inglês (idioma do fornecedor) nada se perde', () => {
+    const en = sport.en.standings.zones;
+    expect(zoneLabel('Final Four', en)).toBe('Final Four');
+    expect(zoneLabel('Promotion - Western Conference Finals', en)).toBe('Western Conference Finals');
+    expect(zoneLabel('Promotion - Group A', en)).toBe('Group A');
+    expect(zoneLabel('Promotion - Eredivisie (Conference League Play-offs: )', en)).toBe(
+      'Eredivisie (Conference League Play-offs)',
+    );
+    expect(zoneLabel('Promotion - Paulista (Play Offs: Quarter-finals)', en)).toBe(
+      'Paulista (Play-offs · Quarter-finals)',
+    );
   });
 });
 

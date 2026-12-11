@@ -7,6 +7,8 @@ import {
   EMBED_TAG,
   defineGalaxieWidgetElement,
   parseEmbedConfig,
+  trustedApiBase,
+  unavailableLocale,
   resolveEmbed,
   type EmbedConfig,
 } from './element.js';
@@ -18,6 +20,7 @@ const SQUAD = '01a16029-9283-77d0-b2e5-1d89336b2dbf';
 const STATS = '01a16029-9283-77d0-b2e5-1d89336b2dc0';
 const GUIDE = '01a16029-9283-77d0-b2e5-1d89336b2dc1';
 const CHAT = '01a16029-9283-77d0-b2e5-1d89336b2dc2';
+const EVIL = '01a16029-9283-77d0-b2e5-1d89336b2dc3';
 
 const config = (over: Partial<EmbedConfig> = {}): EmbedConfig => ({
   id: WIDGET,
@@ -61,6 +64,8 @@ const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     return Response.json(
       config({ id: CHAT, kind: 'live_chat', defaults: { eventId: PREVIEW_IDS.liveEvent } }),
     );
+  if (url === `https://sports.exemplo.test/e/${EVIL}.json`)
+    return Response.json(config({ id: EVIL, apiBaseUrl: 'https://coletor.terceiro.test' }));
   if (url.includes('/e/')) return Response.json({ error: 'not_found' }, { status: 404 });
   return preview(input, init);
 });
@@ -108,6 +113,43 @@ describe('<galaxie-widget>', () => {
     } finally {
       delete (globalThis as { galaxieSports?: unknown }).galaxieSports;
     }
+  });
+
+  it('torcedor: o atributo fan-token é lido e esvaziado no DOM; a propriedade fanToken também serve (#2201)', async () => {
+    const fanCall = () =>
+      fetchMock.mock.calls.filter(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me').at(-1);
+    document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k" fan-token="gft_some.do_dom"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG) as HTMLElement & { fanToken: string | null };
+    expect(el.getAttribute('fan-token')).toBe('');
+    expect(document.body.innerHTML).not.toContain('gft_some');
+    await waitFor(() => expect(fanCall()).toBeTruthy());
+    expect(new Headers(fanCall()![1]?.headers).get('authorization')).toBe('Bearer gft_some.do_dom');
+    fetchMock.mockClear();
+    el.fanToken = 'gft_da.propriedade';
+    await waitFor(() =>
+      expect(new Headers(fanCall()?.[1]?.headers).get('authorization')).toBe('Bearer gft_da.propriedade'),
+    );
+    expect(el.getAttribute('fan-token')).toBe('');
+    expect(document.body.innerHTML).not.toContain('gft_da');
+  });
+
+  it('torcedor: tirar o atributo fan-token continua saindo da conta (#2201)', async () => {
+    document.body.innerHTML = `<${EMBED_TAG} widget="${WIDGET}" key="k" fan-token="gft_entra.sai"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG) as HTMLElement & { fanToken: string | null };
+    expect(el.fanToken).toBe('gft_entra.sai');
+    el.removeAttribute('fan-token');
+    expect(el.fanToken).toBeNull();
+    el.setAttribute('fan-token', 'gft_de.novo');
+    expect(el.fanToken).toBe('gft_de.novo');
+    el.setAttribute('fan-token', '');
+    expect(el.fanToken).toBeNull();
+  });
+
+  it('configuração com a API fora dos hosts confiáveis não desenha nem manda chave ou token (#2184)', async () => {
+    document.body.innerHTML = `<${EMBED_TAG} widget="${EVIL}" key="gs_pk_live_exemplo" fan-token="gft_x.y"></${EMBED_TAG}>`;
+    const el = document.querySelector(EMBED_TAG)!;
+    await waitFor(() => expect(shadowText(el)).toContain('widget indisponível'));
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('terceiro.test'))).toBe(false);
   });
 
   it('torcedor: a função da página definida depois do embed vale, com o aviso de token novo', async () => {
@@ -161,6 +203,12 @@ describe('<galaxie-widget>', () => {
     // fora do modo TV o join-url não faz nada
     await waitFor(() => expect(site!.shadowRoot!.querySelector('.gs-chat')).toBeTruthy());
     expect(site!.shadowRoot!.querySelector('[data-gs-join]')).toBeNull();
+  });
+
+  it('o aviso de indisponível sai no idioma do trecho da página (#2192)', async () => {
+    document.body.innerHTML = `<div lang="es"><${EMBED_TAG} widget="nao-existe-es"></${EMBED_TAG}></div>`;
+    const el = document.querySelector(EMBED_TAG)!;
+    await waitFor(() => expect(shadowText(el)).toContain('widget no disponible'));
   });
 
   it('widget inexistente mostra um aviso curto no lugar', async () => {
@@ -235,6 +283,40 @@ describe('resolveEmbed', () => {
   });
 });
 
+describe('trustedApiBase (#2184)', () => {
+  it('aceita o domínio do produto, o host do script e o mesmo domínio pai; recusa o resto', () => {
+    const script = 'https://platform.exemplo.com';
+    expect(trustedApiBase('https://api.galaxiesports.com', script)).toBe('https://api.galaxiesports.com');
+    expect(trustedApiBase('https://api.exemplo.com', script)).toBe('https://api.exemplo.com');
+    expect(trustedApiBase('https://platform.exemplo.com/api', script)).toBe(
+      'https://platform.exemplo.com/api',
+    );
+    expect(trustedApiBase('https://api.outro.com', script)).toBeNull();
+    expect(trustedApiBase('https://exemplo.com.evil.test', script)).toBeNull();
+    expect(trustedApiBase('https://galaxiesports.com.evil.test', script)).toBeNull();
+    // http só em localhost, com o script também local
+    expect(trustedApiBase('http://api.galaxiesports.com', script)).toBeNull();
+    expect(trustedApiBase('http://localhost:8080', 'http://localhost:3000')).toBe('http://localhost:8080');
+    expect(trustedApiBase('http://localhost:8080', script)).toBeNull();
+    // credenciais na URL, esquema estranho e lixo
+    expect(trustedApiBase('https://u:p@api.exemplo.com', script)).toBeNull();
+    expect(trustedApiBase('javascript:alert(1)', script)).toBeNull();
+    expect(trustedApiBase('não é url', script)).toBeNull();
+    // script num domínio de dois rótulos: só o próprio host e o do produto
+    expect(trustedApiBase('https://api.exemplo.com', 'https://exemplo.com')).toBeNull();
+    // o pai não pode ser sufixo público, hospedagem compartilhada nem IP
+    expect(trustedApiBase('https://outro.com.br', 'https://clube.com.br')).toBeNull();
+    expect(trustedApiBase('https://ataque.co.uk', 'https://clube.co.uk')).toBeNull();
+    expect(trustedApiBase('https://api.clube.com.br', 'https://platform.clube.com.br')).toBe(
+      'https://api.clube.com.br',
+    );
+    expect(trustedApiBase('https://ataque.github.io', 'https://clube.github.io')).toBeNull();
+    expect(trustedApiBase('https://ataque.vercel.app', 'https://demo-abc.vercel.app')).toBeNull();
+    expect(trustedApiBase('https://9.2.3.4', 'https://1.2.3.4')).toBeNull();
+    expect(trustedApiBase('https://1.2.3.4', 'https://1.2.3.4')).toBe('https://1.2.3.4');
+  });
+});
+
 describe('parseEmbedConfig', () => {
   it('recusa o que não tem o formato da rota /e/<id>.json', () => {
     expect(parseEmbedConfig(config())).toMatchObject({ kind: 'match_card' });
@@ -274,5 +356,34 @@ describe('parseEmbedConfig', () => {
     });
     // liveOnly antigo vira o modo ao vivo
     expect(parsed?.liveList).toEqual({ mode: 'live', showVenue: true });
+  });
+});
+
+describe('aviso de widget indisponível no idioma do site (#2192)', () => {
+  const el = (html: string) => {
+    document.body.innerHTML = html;
+    return document.querySelector('x-probe')!;
+  };
+  afterEach(() => {
+    document.documentElement.removeAttribute('lang');
+    document.body.innerHTML = '';
+  });
+
+  it('atributo locale, lang mais próximo, html lang; idioma desconhecido cai no inglês', () => {
+    expect(unavailableLocale(el('<x-probe locale="es"></x-probe>'))).toBe('es');
+    expect(unavailableLocale(el('<div lang="en-GB"><x-probe></x-probe></div>'))).toBe('en');
+    expect(unavailableLocale(el('<x-probe lang="fr-CA"></x-probe>'))).toBe('fr');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');
+    document.documentElement.setAttribute('lang', 'es-MX');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('es');
+    document.documentElement.setAttribute('lang', 'pt-PT');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');
+    document.documentElement.setAttribute('lang', 'de');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('en');
+    // dentro do shadow root de outro componente: o lang do host vale
+    const host = el('<div lang="es"></div><x-probe></x-probe>').previousElementSibling as HTMLElement;
+    const inner = document.createElement('x-probe');
+    host.attachShadow({ mode: 'open' }).append(inner);
+    expect(unavailableLocale(inner)).toBe('es');
   });
 });

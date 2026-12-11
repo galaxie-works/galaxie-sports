@@ -117,7 +117,7 @@ export function TransferMarket({
   return (
     <WidgetFrame kind="transfer_market">
       <header className="gs-header">
-        <Crest src={scope.logo} name={scope.name} size="sm" />
+        <Crest decorative src={scope.logo} name={scope.name} size="sm" />
         <h3 className="gs-title gs-truncate">{fillText(t.titleOf, { name: scope.name })}</h3>
       </header>
       {data.length === 0 ? <EmptyState>{t.empty}</EmptyState> : null}
@@ -188,10 +188,10 @@ function TransferRow({
             </>
           ) : (
             <>
-              <Crest src={x.from.logo} name={x.from.name} size="xs" />
+              <Crest decorative src={x.from.logo} name={x.from.name} size="xs" />
               <span className="gs-truncate">{x.from.name}</span>
               <span aria-hidden="true">→</span>
-              <Crest src={x.to.logo} name={x.to.name} size="xs" />
+              <Crest decorative src={x.to.logo} name={x.to.name} size="xs" />
               <span className="gs-truncate">{x.to.name}</span>
             </>
           )}

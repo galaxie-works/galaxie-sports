@@ -146,3 +146,340 @@ teams:
   - https://es.wikipedia.org/wiki/Feyenoord
   - https://rotterdammakeithappen.nl/en/brand-partners/feyenoord
   review_status: approved
+- slug: ado-den-haag
+  names:
+    official: "ADO Den Haag"
+    short: "ADO Den Haag"
+    abbreviation: ADO
+  labels: {pt-BR: "ADO Den Haag", es: "ADO Den Haag", en: "ADO Den Haag"}
+  api_sports:
+    team_id: 198
+    match: {name: "ADO Den Haag", country: Netherlands}
+  founded: 1905-02-01
+  city: "Haia"
+  nicknames:
+  - "De Ooievaars"
+  sources:
+  - https://en.wikipedia.org/wiki/ADO_Den_Haag
+  - https://pt.wikipedia.org/wiki/Haaglandse_Football_Club_Alles_Door_Oefening_Den_Haag
+  - https://es.wikipedia.org/wiki/ADO_La_Haya
+  - https://www.wikidata.org/wiki/Q24904
+  review_status: draft
+- slug: az-alkmaar
+  names:
+    official: "Alkmaar Zaanstreek"
+    short: "AZ"
+    abbreviation: AZ
+  labels: {pt-BR: "AZ", es: "AZ", en: "AZ"}
+  api_sports:
+    team_id: 201
+    match: {name: "AZ Alkmaar", country: Netherlands}
+  founded: 1967-05-10
+  city: "Alkmaar"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Kaaskoppen"
+  stadium:
+    name: "AFAS Stadion"
+    city: "Alkmaar"
+  sources:
+  - https://en.wikipedia.org/wiki/AZ_Alkmaar
+  - https://pt.wikipedia.org/wiki/Alkmaar_Zaanstreek
+  - https://es.wikipedia.org/wiki/AZ_Alkmaar
+  - https://www.wikidata.org/wiki/Q191264
+  review_status: draft
+- slug: cambuur
+  names:
+    official: "Sportclub Cambuur"
+    short: "Cambuur"
+    abbreviation: CAM
+  labels: {pt-BR: "Cambuur", es: "Cambuur", en: "Cambuur"}
+  api_sports:
+    team_id: 420
+    match: {name: "Cambuur", country: Netherlands}
+  founded: 1964-06-19
+  city: "Leeuwarden"
+  nicknames:
+  - "Cambuur"
+  stadium:
+    name: "Cambuur Stadion"
+    city: "Leeuwarden"
+  sources:
+  - https://en.wikipedia.org/wiki/SC_Cambuur
+  - https://pt.wikipedia.org/wiki/Sportclub_Cambuur
+  - https://es.wikipedia.org/wiki/Sportclub_Cambuur_Leeuwarden
+  - https://www.wikidata.org/wiki/Q875120
+  review_status: draft
+- slug: excelsior
+  names:
+    official: "Excelsior Rotterdam"
+    short: "Excelsior"
+    abbreviation: EXC
+  labels: {pt-BR: "Excelsior", es: "Excelsior", en: "Excelsior"}
+  api_sports:
+    team_id: 196
+    match: {name: "Excelsior", country: Netherlands}
+  founded: 1902-07-23
+  city: "Roterdã"
+  nicknames:
+  - "Kralingers"
+  stadium:
+    name: "Woudestein"
+    city: "Roterdã"
+  sources:
+  - https://en.wikipedia.org/wiki/Excelsior_Rotterdam
+  - https://pt.wikipedia.org/wiki/Excelsior_Rotterdam
+  - https://es.wikipedia.org/wiki/Excelsior_R%C3%B3terdam
+  - https://www.wikidata.org/wiki/Q370712
+  review_status: draft
+- slug: fortuna-sittard
+  names:
+    official: "Fortuna Sittardia Combinatie"
+    short: "Fortuna Sittard"
+    abbreviation: FOR
+  labels: {pt-BR: "Fortuna Sittard", es: "Fortuna Sittard", en: "Fortuna Sittard"}
+  api_sports:
+    team_id: 205
+    match: {name: "Fortuna Sittard", country: Netherlands}
+  founded: 1968-07-01
+  city: "Sittard"
+  nicknames:
+  - "Fortuna"
+  stadium:
+    name: "Fortuna Sittard Stadion"
+    city: "Sittard"
+  sources:
+  - https://en.wikipedia.org/wiki/Fortuna_Sittard
+  - https://pt.wikipedia.org/wiki/Fortuna_Sittardia_Combinatie
+  - https://es.wikipedia.org/wiki/Fortuna_Sittard
+  - https://www.wikidata.org/wiki/Q854167
+  review_status: draft
+- slug: go-ahead-eagles
+  names:
+    official: "Go Ahead Eagles"
+    short: "Go Ahead Eagles"
+    abbreviation: GAE
+  labels: {pt-BR: "Go Ahead Eagles", es: "Go Ahead Eagles", en: "Go Ahead Eagles"}
+  api_sports:
+    team_id: 410
+    match: {name: "GO Ahead Eagles", country: Netherlands}
+  founded: null
+  city: "Deventer"
+  nicknames:
+  - "Eagles"
+  - "Kowet"
+  stadium:
+    name: "De Adelaarshorst"
+    city: "Deventer"
+  sources:
+  - https://en.wikipedia.org/wiki/Go_Ahead_Eagles
+  - https://pt.wikipedia.org/wiki/Go_Ahead_Eagles
+  - https://es.wikipedia.org/wiki/Go_Ahead_Eagles
+  - https://www.wikidata.org/wiki/Q749589
+  review_status: draft
+- slug: groningen
+  names:
+    official: "Football Club Groningen"
+    short: "Groningen"
+    abbreviation: GRO
+  labels: {pt-BR: "Groningen", es: "Groningen", en: "Groningen"}
+  api_sports:
+    team_id: 202
+    match: {name: "Groningen", country: Netherlands}
+  founded: null
+  city: "Groningen"
+  nicknames:
+  - "Trots van het Noorden"
+  stadium:
+    name: "Euroborg"
+    city: "Groningen"
+  sources:
+  - https://en.wikipedia.org/wiki/FC_Groningen
+  - https://pt.wikipedia.org/wiki/Football_Club_Groningen
+  - https://es.wikipedia.org/wiki/Football_Club_Groningen
+  - https://www.wikidata.org/wiki/Q24711
+  review_status: draft
+- slug: heerenveen
+  names:
+    official: "Sportclub Heerenveen"
+    short: "Heerenveen"
+    abbreviation: HEE
+  labels: {pt-BR: "Heerenveen", es: "Heerenveen", en: "Heerenveen"}
+  api_sports:
+    team_id: 210
+    match: {name: "Heerenveen", country: Netherlands}
+  founded: 1920-07-20
+  city: "Heerenveen"
+  nicknames:
+  - "Superfriezen"
+  stadium:
+    name: "Abe Lenstra Stadion"
+    city: "Heerenveen"
+  sources:
+  - https://en.wikipedia.org/wiki/SC_Heerenveen
+  - https://pt.wikipedia.org/wiki/Sportclub_Heerenveen
+  - https://es.wikipedia.org/wiki/Sportclub_Heerenveen
+  - https://www.wikidata.org/wiki/Q200321
+  review_status: draft
+- slug: nec
+  names:
+    official: "Nijmegen Eendracht Combinatie"
+    short: "NEC"
+    abbreviation: NEC
+  labels: {pt-BR: "NEC", es: "NEC", en: "NEC"}
+  api_sports:
+    team_id: 413
+    match: {name: "NEC Nijmegen", country: Netherlands}
+  founded: null
+  city: "Nijmegen"
+  nicknames:
+  - "NEC"
+  stadium:
+    name: "Goffert"
+    city: "Nijmegen"
+  sources:
+  - https://en.wikipedia.org/wiki/NEC_Nijmegen
+  - https://pt.wikipedia.org/wiki/Nijmegen_Eendracht_Combinatie
+  - https://es.wikipedia.org/wiki/NEC_Nimega
+  - https://www.wikidata.org/wiki/Q318348
+  review_status: draft
+- slug: pec-zwolle
+  names:
+    official: "Prins Hendrik Ende Desespereert Nimmer Combinatie Zwolle"
+    short: "PEC Zwolle"
+    abbreviation: PEC
+  labels: {pt-BR: "PEC Zwolle", es: "PEC Zwolle", en: "PEC Zwolle"}
+  api_sports:
+    team_id: 193
+    match: {name: "PEC Zwolle", country: Netherlands}
+  founded: null
+  city: "Zwolle"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Blauwvingers"
+  stadium:
+    name: "MAC³PARK stadion"
+    city: "Zwolle"
+  sources:
+  - https://en.wikipedia.org/wiki/PEC_Zwolle
+  - https://pt.wikipedia.org/wiki/Prins_Hendrik_Ende_Desespereert_Nimmer_Combinatie_Zwolle
+  - https://es.wikipedia.org/wiki/PEC_Zwolle
+  - https://www.wikidata.org/wiki/Q269151
+  review_status: draft
+- slug: sparta-rotterdam
+  names:
+    official: "Sparta Rotterdam"
+    short: "Sparta Rotterdam"
+    abbreviation: SPA
+  labels: {pt-BR: "Sparta Rotterdam", es: "Sparta Rotterdam", en: "Sparta Rotterdam"}
+  api_sports:
+    team_id: 426
+    match: {name: "Sparta Rotterdam", country: Netherlands}
+  founded: 1888-04-01
+  city: "Roterdã"
+  nicknames:
+  - "Kasteelheren"
+  stadium:
+    name: "Het Kasteel"
+    city: "Roterdã"
+  sources:
+  - https://en.wikipedia.org/wiki/Sparta_Rotterdam
+  - https://pt.wikipedia.org/wiki/Sparta_Rotterdam
+  - https://es.wikipedia.org/wiki/Sparta_de_R%C3%B3terdam
+  - https://www.wikidata.org/wiki/Q209895
+  review_status: draft
+- slug: telstar
+  names:
+    official: "Stormvogels Telstar"
+    short: "Telstar"
+    abbreviation: TEL
+  labels: {pt-BR: "Telstar", es: "Telstar", en: "Telstar"}
+  api_sports:
+    team_id: 427
+    match: {name: "Telstar", country: Netherlands}
+  founded: null
+  city: "Velsen"
+  nicknames:
+  - "Witte Leeuwen"
+  stadium:
+    name: "BUKO Stadion"
+    city: "Velsen"
+  sources:
+  - https://en.wikipedia.org/wiki/SC_Telstar
+  - https://pt.wikipedia.org/wiki/Stormvogels_Telstar
+  - https://es.wikipedia.org/wiki/Sportclub_Telstar
+  - https://www.wikidata.org/wiki/Q1071713
+  review_status: draft
+- slug: twente
+  names:
+    official: "Football Club Twente"
+    short: "Twente"
+    abbreviation: TWE
+  labels: {pt-BR: "Twente", es: "Twente", en: "Twente"}
+  api_sports:
+    team_id: 415
+    match: {name: "Twente", country: Netherlands}
+  founded: 1965-07-01
+  city: "Enschede"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Tukkers"
+  stadium:
+    name: "De Grolsch Veste"
+    city: "Enschede"
+  sources:
+  - https://en.wikipedia.org/wiki/FC_Twente
+  - https://pt.wikipedia.org/wiki/Football_Club_Twente
+  - https://es.wikipedia.org/wiki/Football_Club_Twente
+  - https://www.wikidata.org/wiki/Q19603
+  review_status: draft
+- slug: utrecht
+  names:
+    official: "Football Club Utrecht"
+    short: "Utrecht"
+    abbreviation: UTR
+  labels: {pt-BR: "Utrecht", es: "Utrecht", en: "Utrecht"}
+  api_sports:
+    team_id: 207
+    match: {name: "Utrecht", country: Netherlands}
+  founded: 1970-07-01
+  city: "Utrecht"
+  nicknames:
+  - "Domstedelingen"
+  stadium:
+    name: "Stadion Galgenwaard"
+    city: "Utrecht"
+  sources:
+  - https://en.wikipedia.org/wiki/FC_Utrecht
+  - https://pt.wikipedia.org/wiki/Football_Club_Utrecht
+  - https://es.wikipedia.org/wiki/Football_Club_Utrecht
+  - https://www.wikidata.org/wiki/Q24680
+  review_status: draft
+- slug: willem-ii
+  names:
+    official: "Willem II Tilburg"
+    short: "Willem II"
+    abbreviation: WII
+  labels: {pt-BR: "Willem II", es: "Willem II", en: "Willem II"}
+  api_sports:
+    team_id: 195
+    match: {name: "Willem II", country: Netherlands}
+  founded: 1896-08-12
+  city: "Tilburg"
+  nicknames:
+  - "Tricolores"
+  stadium:
+    name: "Koning Willem II Stadion"
+    city: "Tilburg"
+  sources:
+  - https://en.wikipedia.org/wiki/Willem_II_Tilburg
+  - https://pt.wikipedia.org/wiki/Willem_II_Tilburg
+  - https://es.wikipedia.org/wiki/Willem_II_Tilburg
+  - https://www.wikidata.org/wiki/Q332664
+  review_status: draft

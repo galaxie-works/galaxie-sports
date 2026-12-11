@@ -277,7 +277,7 @@ function EventRow({
           <div className="gs-row-meta">
             {comp ? (
               <span data-gs-meta="competition">
-                {competitionLogo ? <Crest src={comp.logo} name={comp.name} size="xs" /> : null}
+                {competitionLogo ? <Crest decorative src={comp.logo} name={comp.name} size="xs" /> : null}
                 <span className="gs-truncate">{comp.name}</span>
               </span>
             ) : null}

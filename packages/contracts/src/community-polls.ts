@@ -54,9 +54,16 @@ export const CommunityPoll = z
     community_id: z.uuid().nullable(),
     fixture_id: z.uuid().nullable(),
     kind: z.enum(COMMUNITY_POLL_KIND_VALUES),
-    question: z.string().nullable().meta({
-      description: 'Question; null for player of the match (the text is rendered in the screen language).',
-    }),
+    question: z
+      .string()
+      .nullable()
+      .meta({
+        description:
+          "Question. On an automatic match poll (`auto_kind`), fan routes return it in the reader's language " +
+          '(the fan profile language; on the match room list, the request language). Routes and streams without a ' +
+          'reader language return the stored text (pt-BR, or null for player of the match): use `question_i18n` ' +
+          'to show it in your screen language.',
+      }),
     auto_kind: z
       .enum(['first_scorer', 'man_of_match'])
       .nullable()

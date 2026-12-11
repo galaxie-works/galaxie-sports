@@ -18,6 +18,11 @@ declare module 'fastify' {
     module?: ApiModule;
     /** Exige chave de tenant válida sem exigir módulo (ex.: /v1/account). */
     authenticated?: boolean;
+    /**
+     * Sinal de medição do widget (`/v1/widgets/views`, #1138): fica fora da cota diária e do uso por rota (medir não
+     * pode gastar a cota que mede), mas no rate limit da chave.
+     */
+    meterBeacon?: boolean;
     /** Rota administrativa (/internal/admin), protegida pelo AdminGuard. */
     admin?: boolean;
     /** Rota pública declarada explicitamente (auditoria de autenticação). */

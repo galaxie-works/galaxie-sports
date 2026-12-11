@@ -44,6 +44,7 @@ import { requireModule, type TenantContext } from '../auth/authenticator.js';
 import { tenantHasLiveChat } from '../chat/rooms.js';
 import { ProblemError, problems } from '../errors.js';
 import { buildLineups } from '../events/detail.js';
+import { requestLocale } from '../i18n.js';
 import { parseInput } from '../util.js';
 import { CommunityGate } from './community-routes.js';
 import { ModerationLists } from './moderation.js';
@@ -66,16 +67,28 @@ const refuse = (refusal: string, detail: string) =>
     errors: [{ path: 'refusal', message: refusal }],
   });
 
-export function pollView(p: CommunityPollRow): CommunityPoll {
+/** O idioma do texto automático (`es-EC` → `es`; fora de pt, es e en, o inglês). */
+function autoTextLocale(locale: string): 'pt-BR' | 'es' | 'en' {
+  const lang = locale.toLowerCase().split('-')[0];
+  return lang === 'pt' ? 'pt-BR' : lang === 'es' ? 'es' : 'en';
+}
+
+/**
+ * A enquete na resposta. Na automática do jogo (#947), `question` sai no idioma de quem lê (o do Perfil do torcedor
+ * ou o do pedido, #2094); sem idioma (chave secreta, feed da sala), fica a gravada (pt-BR, ou null no craque do jogo).
+ * `question_i18n` traz os três.
+ */
+export function pollView(p: CommunityPollRow, locale?: string): CommunityPoll {
+  const i18n = autoPollQuestion(p.autoKind);
   return {
     id: p.id,
     scope: p.scope,
     community_id: p.communityId,
     fixture_id: p.eventId,
     kind: p.kind,
-    question: p.question,
+    question: i18n && locale ? i18n[autoTextLocale(locale)] : p.question,
     auto_kind: p.autoKind === 'first_scorer' || p.autoKind === 'man_of_match' ? p.autoKind : null,
-    question_i18n: autoPollQuestion(p.autoKind),
+    question_i18n: i18n,
     open: p.open,
     closes_at: p.closesAt?.toISOString() ?? null,
     total_votes: p.totalVotes,
@@ -236,7 +249,7 @@ export async function communityPollRoutes(
       const { pollId } = parseInput(PollParams, request.params);
       const poll = await fanPoll(fan, pollId);
       reply.header('x-robots-tag', 'noindex, nofollow');
-      return { data: pollView(poll) };
+      return { data: pollView(poll, fan.locale) };
     },
   );
 
@@ -273,7 +286,7 @@ export async function communityPollRoutes(
     }
     const after = (await readPoll(db(), fan.tenantId, pollId, fan.profileId, now()))!;
     if (after.scope === 'room') deps.roomPolls?.changed(fan.tenantId, pollId);
-    const out: CommunityPollResponse = { data: pollView(after) };
+    const out: CommunityPollResponse = { data: pollView(after, fan.locale) };
     return reply.code(201).send(out);
   });
 
@@ -297,7 +310,10 @@ export async function communityPollRoutes(
         now: now(),
       });
       reply.header('x-robots-tag', 'noindex, nofollow');
-      return { data: rows.map(pollView), next: rows.length === q.limit ? rows[rows.length - 1]!.id : null };
+      return {
+        data: rows.map((r) => pollView(r, fan.locale)),
+        next: rows.length === q.limit ? rows[rows.length - 1]!.id : null,
+      };
     },
   );
 
@@ -316,7 +332,11 @@ export async function communityPollRoutes(
         now: now(),
       });
       reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow');
-      return { data: rows.map(pollView), next: rows.length === q.limit ? rows[rows.length - 1]!.id : null };
+      const locale = requestLocale(request, undefined);
+      return {
+        data: rows.map((r) => pollView(r, locale)),
+        next: rows.length === q.limit ? rows[rows.length - 1]!.id : null,
+      };
     },
   );
 }

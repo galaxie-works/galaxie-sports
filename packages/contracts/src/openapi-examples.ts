@@ -2451,6 +2451,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
         category: 'rivalry',
         copy_intents: ['rivalry'],
         requires: 'declared_rival',
+        regions: [],
         note: null,
         sources: ['editorial'],
         review_status: 'approved',

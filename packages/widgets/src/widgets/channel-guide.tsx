@@ -224,7 +224,7 @@ function Line({ p, goals }: { p: GsParticipant | undefined; goals: number | null
   if (!p) return null;
   return (
     <div className="gs-line" data-lost={p.winner === false || undefined}>
-      <Crest src={p.logo} name={p.name} size="sm" />
+      <Crest decorative src={p.logo} name={p.name} size="sm" />
       <span className="gs-truncate">{p.name}</span>
       {goals !== null ? <span className="gs-line-score">{goals}</span> : null}
     </div>

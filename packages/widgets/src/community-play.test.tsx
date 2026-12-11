@@ -32,6 +32,8 @@ function fakeApi(
     answerRefusal?: string;
     teen?: string[];
     voteStatus?: number;
+    /** Enquete automática do jogo: a gravada vem em pt-BR, com os três idiomas em `question_i18n`. */
+    autoPoll?: boolean;
   } = {},
 ) {
   const calls: { method: string; path: string; body: unknown }[] = [];
@@ -42,9 +44,11 @@ function fakeApi(
     community_id: CID,
     fixture_id: null,
     kind: 'free',
-    question: 'Melhor reforço da temporada?',
-    auto_kind: null,
-    question_i18n: null,
+    question: opts.autoPoll ? 'Quem marca primeiro?' : 'Melhor reforço da temporada?',
+    auto_kind: opts.autoPoll ? 'first_scorer' : null,
+    question_i18n: opts.autoPoll
+      ? { 'pt-BR': 'Quem marca primeiro?', es: '¿Quién anota primero?', en: 'Who scores first?' }
+      : null,
     open: true,
     closes_at: null,
     total_votes: mine ? 4 : 3,
@@ -139,13 +143,18 @@ function fakeApi(
   return { impl, calls };
 }
 
-function renderPlay(props: CommunityPlayProps, impl: typeof fetch, token: string | null = PREVIEW_FAN_TOKEN) {
+function renderPlay(
+  props: CommunityPlayProps,
+  impl: typeof fetch,
+  token: string | null = PREVIEW_FAN_TOKEN,
+  locale: 'pt-BR' | 'es' | 'en' = 'pt-BR',
+) {
   return render(
     <GalaxieWidgetProvider
       baseUrl="https://api.test"
       publishableKey="pk_test"
       theme={DEFAULT_THEMES.light}
-      locale="pt-BR"
+      locale={locale}
       fetch={impl}
       fanToken={token}
     >
@@ -179,6 +188,12 @@ describe('<CommunityPlay>', () => {
     expect(screen.getByText('75%')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Votar em Goleiro' })).toBeNull();
     expect(api.calls.find((c) => c.path.endsWith('/votes'))?.body).toEqual({ option_id: OPT(1) });
+  });
+
+  it('enquete automática do jogo no idioma de quem lê, não no pt-BR gravado (#2094)', async () => {
+    renderPlay({ teamId: TEAM, show: 'polls' }, fakeApi({ autoPoll: true }).impl, PREVIEW_FAN_TOKEN, 'es');
+    expect(await screen.findByText('¿Quién anota primero?')).toBeTruthy();
+    expect(screen.queryByText('Quem marca primeiro?')).toBeNull();
   });
 
   it('responde a trivia e vê a certa e a explicação', async () => {

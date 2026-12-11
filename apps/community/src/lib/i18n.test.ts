@@ -11,6 +11,14 @@ describe('idioma do App da Comunidade', () => {
     expect(resolveLocale(undefined, null, 'qualquer')).toBe('pt-BR');
   });
 
+  it('com sessão, o idioma do Perfil vence o navegador; a escolha do rodapé vence o Perfil (#2092)', () => {
+    expect(resolveLocale(undefined, 'en-US,en;q=0.9', 'pt-BR', 'es-EC')).toBe('es');
+    expect(resolveLocale('pt-BR', 'en-US', 'es', 'es-EC')).toBe('pt-BR');
+    // Perfil num idioma que o app não tem: segue o navegador
+    expect(resolveLocale(undefined, 'en-US', 'pt-BR', 'fr-CA')).toBe('en');
+    expect(resolveLocale(undefined, 'en-US', 'pt-BR', null)).toBe('en');
+  });
+
   it('os três dicionários têm as mesmas chaves, sem texto vazio', () => {
     const keys = Object.keys(dictionary('pt-BR')).sort();
     for (const l of LOCALES) {

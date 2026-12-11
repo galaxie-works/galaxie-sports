@@ -253,6 +253,48 @@ export const TENANT_LIFECYCLE = defineTaskType({
   maxAttempts: 3,
 });
 
+/**
+ * Avisos de uso do mês contra a faixa (plataforma comercial F6, #1138): de hora em hora (o scheduler enfileira), manda
+ * o aviso de 80%, 100% e excedente de cada faixa, um de cada por faixa e por mês, registrado em
+ * `billing.tenant_notification` antes do envio. Avisa, nunca desliga. Sem prévia: só manda e-mail.
+ */
+export const BILLING_USAGE_ALERTS = defineTaskType({
+  type: 'billing.usage_alerts',
+  descricao:
+    'Avisos de uso do mês: 80%, 100% e excedente de cada faixa contratada, aos Donos e ao Financeiro. Avisa, nunca desliga.',
+  params: z.object({
+    now: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Instante de referência (ISO 8601); padrão: agora. Só para ensaio.'),
+  }),
+  previa: false,
+  destrutiva: false,
+  maxAttempts: 3,
+});
+
+/**
+ * Fechamento do mês (plataforma comercial F6, #1138): uma vez por dia (o scheduler enfileira), grava o extrato do mês
+ * anterior de cada marca com uso (`billing.usage_statement`, uma vez) e manda o excedente com preço medido ao Billing
+ * Meter do Stripe, com identificador único por marca, mês e faixa. Nunca apaga nem desliga. Sem prévia: o extrato é
+ * o registro do que aconteceu.
+ */
+export const BILLING_CLOSE_MONTH = defineTaskType({
+  type: 'billing.close_month',
+  descricao:
+    'Fechamento do mês: extrato de uso de cada marca por faixa e o excedente com preço medido no Billing Meter do Stripe. Nunca apaga.',
+  params: z.object({
+    now: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Instante de referência (ISO 8601); padrão: agora (fecha o mês anterior a ele).'),
+    ensaio: z.boolean().optional().describe('Só calcula o extrato: nada é gravado nem enviado ao Stripe.'),
+  }),
+  previa: false,
+  destrutiva: false,
+  maxAttempts: 3,
+});
+
 export type TaskRegistry = readonly TaskTypeDef[];
 
 /** Todos os tipos conhecidos. */
@@ -265,6 +307,8 @@ export const TASK_TYPES: TaskRegistry = [
   BACKFILL_TABELAS,
   TENANT_VERIFY_DOMAIN,
   TENANT_LIFECYCLE,
+  BILLING_USAGE_ALERTS,
+  BILLING_CLOSE_MONTH,
 ] as unknown as TaskRegistry;
 
 /**

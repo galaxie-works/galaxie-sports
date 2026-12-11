@@ -78,6 +78,15 @@ while [ $# -gt 0 ]; do
   esac
 done
 shift
+# SSH fora do ar (#2418): com SSH_FALHAS=<arquivo com um número N>, as N próximas conexões dão timeout (exit 255)
+if [ -n "${SSH_FALHAS:-}" ] && [ -s "$SSH_FALHAS" ]; then
+  n=$(cat "$SSH_FALHAS")
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) > "$SSH_FALHAS"
+    echo "ssh: connect to host vps-falsa port 22: Connection timed out" >&2
+    exit 255
+  fi
+fi
 # segredo gravado à mão no .env durante o deploy: antes da troca (GRAVA_NO_DEPLOY) e depois dela (GRAVA_POS_TROCA)
 if [ -n "${GRAVA_NO_DEPLOY:-}" ] && [ -e "$VPS_DIR/.env.next" ] && ! grep -q '^NO_DEPLOY=' "$VPS_DIR/.env"; then
   echo "NO_DEPLOY=$GRAVA_NO_DEPLOY" >> "$VPS_DIR/.env"
@@ -959,6 +968,22 @@ before="$(created)"
 deploy "$C15" DUMP_MODE=fita FORCE=1
 expect_rc 1
 expect_log "^FAIL  DUMP_MODE='fita' inválido"
+expect_recreated "$before"
+
+echo "── SSH da VPS fora do ar: tenta de novo com espera e só desiste depois de SSH_TRIES (#2418)"
+echo 2 > "$WORK/ssh-falhas"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0
+expect_rc 0
+expect_log '^WARN  SSH da VPS não respondeu \(tentativa 1 de 5\)'
+expect_log '^WARN  SSH da VPS não respondeu \(tentativa 2 de 5\)'
+expect_log '^PASS  '
+before="$(created)"
+echo 99 > "$WORK/ssh-falhas"
+deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 SSH_TRIES=3
+expect_rc 1
+expect_log '^FAIL  a VPS não respondeu ao SSH em 3 tentativas; nada foi tocado'
+expect_eq "só as 3 tentativas, sem a limpeza do fim" "$(cat "$WORK/ssh-falhas")" 96
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
 
 [ "$fail" = 0 ] && echo "PASS  deploy só do que mudou, transição para três projetos, a divisão em site e console e o DUMP_MODE=nas"
