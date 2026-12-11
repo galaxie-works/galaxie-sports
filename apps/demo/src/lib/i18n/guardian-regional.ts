@@ -1,3 +1,5 @@
+import { iberianLanguage } from '@galaxie/geo/language';
+
 /**
  * Espanhol do país do pedido na página do responsável (#2096). O site fala es-AR ("hinchas"); o e-mail já troca os
  * termos pelo país (`apps/api/src/guardian/texts.ts`), e a página acompanha onde o termo muda: no México e na
@@ -21,7 +23,7 @@ export function guardianSpanishFor<T>(t: T, locale: string, country: string | un
 
 /**
  * `lang` do conteúdo da página (#2439): `fr-CA` no pedido em francês; com o site em espanhol, o espanhol do país do
- * pedido (`es-MX`); senão nada (fica o do site).
+ * pedido hispânico (`es-MX`); senão nada (fica o do site).
  */
 export function guardianContentLang(
   french: boolean,
@@ -29,7 +31,8 @@ export function guardianContentLang(
   country: string | undefined,
 ): string | null {
   if (french) return 'fr-CA';
-  if (!locale.startsWith('es') || !country || !/^[A-Za-z]{2}$/.test(country)) return null;
+  // só país hispânico: pedido do Brasil ou dos EUA com o site em espanhol fica no lang do site
+  if (!locale.startsWith('es') || iberianLanguage(country) !== 'es') return null;
   const tag = `es-${country.toUpperCase()}`;
   return tag === locale ? null : tag;
 }

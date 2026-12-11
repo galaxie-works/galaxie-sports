@@ -30,6 +30,9 @@ describe('lang do conteúdo da página do responsável (#2439)', () => {
     expect(guardianContentLang(false, 'es-AR', undefined)).toBeNull();
     expect(guardianContentLang(false, 'es-AR', 'x"><')).toBeNull();
     expect(guardianContentLang(false, 'pt-BR', 'MX')).toBeNull();
+    // pedido de país que não fala espanhol, ou código que não existe: fica o do site
+    for (const country of ['BR', 'US', 'PT', 'XX'])
+      expect(guardianContentLang(false, 'es-AR', country)).toBeNull();
   });
 
   it('pedido em francês: fr-CA, qualquer que seja o site', () => {
