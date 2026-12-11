@@ -226,3 +226,236 @@ teams:
       - "https://es.wikipedia.org/wiki/Sociedad_Deportivo_Quito"
       - "https://futboltotal.futbol/teams/deportivo-quito"
     review_status: approved
+
+  - slug: delfin
+    names:
+      official: Delfín Sporting Club
+      short: Delfín
+      abbreviation: DEL
+    api_sports:
+      team_id: 1149
+      match: { name: "Delfin SC", country: "Ecuador" }
+    founded: null
+    city: Manta
+    region: Manabí
+    colors: [azul, amarillo]
+    nicknames: [El Cetáceo, Los Cetáceos]
+    stadium:
+      name: Estadio Jocay
+      city: Manta
+    sources:
+      - "https://es.wikipedia.org/wiki/Delf%C3%ADn_Sporting_Club"
+      - "https://en.wikipedia.org/wiki/Delf%C3%ADn_S.C."
+      - "https://pt.wikipedia.org/wiki/Delf%C3%ADn_Sporting_Club"
+      - "https://www.wikidata.org/wiki/Q5253709"
+    review_status: draft
+
+  - slug: deportivo-cuenca
+    names:
+      official: Club Deportivo Cuenca
+      short: Deportivo Cuenca
+      abbreviation: CUE
+    api_sports:
+      team_id: 1154
+      match: { name: "Deportivo Cuenca", country: "Ecuador" }
+    founded: 1971-03-04
+    city: Cuenca
+    region: Azuay
+    colors: [rojo]
+    nicknames: [El Expreso Austral, Los Morlacos]
+    stadium:
+      name: Estadio Alejandro Serrano Aguilar
+      city: Cuenca
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Cuenca_%28Ecuador%29"
+      - "https://en.wikipedia.org/wiki/Deportivo_Cuenca"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Cuenca"
+      - "https://www.wikidata.org/wiki/Q248765"
+    review_status: draft
+
+  - slug: guayaquil-city
+    names:
+      official: Guayaquil City Fútbol Club
+      short: Guayaquil City
+      abbreviation: GCI
+    api_sports:
+      team_id: 1159
+      match: { name: "Guayaquil City FC", country: "Ecuador" }
+    founded: 2007-09-07
+    city: Guayaquil
+    region: Guayas
+    colors: [celeste, blanco]
+    nicknames: [Los Ciudadanos]
+    sources:
+      - "https://es.wikipedia.org/wiki/Guayaquil_City_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Guayaquil_City_F.C."
+      - "https://pt.wikipedia.org/wiki/Guayaquil_City_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q5136217"
+    review_status: draft
+
+  - slug: leones-ec
+    names:
+      official: Leones Fútbol Club
+      short: Leones
+      abbreviation: LEO
+    api_sports:
+      team_id: 19034
+      match: { name: "Leones del Norte", country: "Ecuador" }
+    founded: null
+    city: Atuntaqui
+    region: Imbabura
+    nicknames: [Leones]
+    sources:
+      - "https://es.wikipedia.org/wiki/Leones_F%C3%BAtbol_Club"
+    review_status: draft
+
+  - slug: libertad-ec
+    names:
+      official: Libertad Fútbol Club
+      short: Libertad
+      abbreviation: LIB
+    api_sports:
+      team_id: 18762
+      match: { name: "Libertad", country: "Ecuador" }
+    founded: null
+    city: Loja
+    region: Loja
+    nicknames: [Libertad]
+    sources:
+      - "https://es.wikipedia.org/wiki/Libertad_F%C3%BAtbol_Club_(Ecuador)"
+    review_status: draft
+
+  - slug: macara
+    names:
+      official: Club Social y Deportivo Macará
+      short: Macará
+      abbreviation: MAC
+    api_sports:
+      team_id: 1155
+      match: { name: "Macara", country: "Ecuador" }
+    founded: null
+    city: Ambato
+    region: Tungurahua
+    colors: [celeste, blanco]
+    nicknames: [El Ídolo de Ambato, Los Celestes]
+    stadium:
+      name: Estadio Bellavista
+      city: Ambato
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Social_y_Deportivo_Macar%C3%A1"
+    review_status: draft
+
+  - slug: manta-fc
+    names:
+      official: Manta Fútbol Club
+      short: Manta
+      abbreviation: MAN
+    api_sports:
+      team_id: 1980
+      match: { name: "Manta FC", country: "Ecuador" }
+    founded: null
+    city: Manta
+    region: Manabí
+    colors: [celeste, rojo]
+    nicknames: [El Atunero]
+    stadium:
+      name: Estadio Jocay
+      city: Manta
+    sources:
+      - "https://es.wikipedia.org/wiki/Manta_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Manta_F.C."
+      - "https://pt.wikipedia.org/wiki/Manta_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q2501106"
+    review_status: draft
+
+  - slug: mushuc-runa
+    names:
+      official: Mushuc Runa Sporting Club
+      short: Mushuc Runa
+      abbreviation: MUS
+    api_sports:
+      team_id: 1162
+      match: { name: "Mushuc Runa SC", country: "Ecuador" }
+    founded: null
+    city: Ambato
+    region: Tungurahua
+    colors: [rojo, blanco]
+    nicknames: [El Ponchito]
+    stadium:
+      name: Estadio Bellavista
+      city: Ambato
+    sources:
+      - "https://es.wikipedia.org/wiki/Mushuc_Runa_Sporting_Club"
+      - "https://en.wikipedia.org/wiki/Mushuc_Runa"
+      - "https://pt.wikipedia.org/wiki/Mushuc_Runa_Sporting_Club"
+      - "https://www.wikidata.org/wiki/Q6034679"
+    review_status: draft
+
+  - slug: orense
+    names:
+      official: Orense Sporting Club
+      short: Orense
+      abbreviation: ORE
+    api_sports:
+      team_id: 1992
+      match: { name: "Orense SC", country: "Ecuador" }
+    founded: null
+    city: Machala
+    region: El Oro
+    colors: [verde, blanco]
+    nicknames: [Los Bananeros]
+    stadium:
+      name: Estadio 9 de Mayo
+      city: Machala
+    sources:
+      - "https://es.wikipedia.org/wiki/Orense_Sporting_Club"
+      - "https://en.wikipedia.org/wiki/Orense_S.C."
+      - "https://pt.wikipedia.org/wiki/Orense_Sporting_Club"
+      - "https://www.wikidata.org/wiki/Q6052286"
+    review_status: draft
+
+  - slug: tecnico-universitario
+    names:
+      official: Club Técnico Universitario
+      short: Técnico Universitario
+      abbreviation: TEC
+    api_sports:
+      team_id: 1151
+      match: { name: "Tecnico Universitario", country: "Ecuador" }
+    founded: 1971-03-26
+    city: Ambato
+    region: Tungurahua
+    colors: [rojo, blanco]
+    nicknames: [El Rodillo Rojo]
+    stadium:
+      name: Estadio Bellavista
+      city: Ambato
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_T%C3%A9cnico_Universitario"
+      - "https://en.wikipedia.org/wiki/C.D._T%C3%A9cnico_Universitario"
+      - "https://pt.wikipedia.org/wiki/Club_T%C3%A9cnico_Universitario"
+      - "https://www.wikidata.org/wiki/Q332866"
+    review_status: draft
+
+  - slug: universidad-catolica-ec
+    names:
+      official: Club Deportivo Universidad Católica del Ecuador
+      short: Universidad Católica
+      abbreviation: UCA
+    api_sports:
+      team_id: 1157
+      match: { name: "Universidad Catolica", country: "Ecuador" }
+    founded: null
+    city: Quito
+    region: Pichincha
+    colors: [celeste, azul]
+    nicknames: [Los Camaratas, La Chatoleta]
+    stadium:
+      name: Estadio Olímpico Atahualpa
+      city: Quito
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Universidad_Cat%C3%B3lica_%28Ecuador%29"
+      - "https://en.wikipedia.org/wiki/C.D._Universidad_Cat%C3%B3lica_%28Ecuador%29"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Universidad_Cat%C3%B3lica_%28Equador%29"
+      - "https://www.wikidata.org/wiki/Q2308911"
+    review_status: draft

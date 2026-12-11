@@ -128,3 +128,177 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Guaraní"
       - "https://futboltotal.futbol/teams/club-guarani"
     review_status: approved
+
+  - slug: 2-de-mayo
+    names:
+      official: Club Sportivo 2 de Mayo
+      short: 2 de Mayo
+      abbreviation: DDM
+    api_sports:
+      team_id: 2140
+      match: { name: "2 de Mayo", country: "Paraguay" }
+    founded: 1935-12-06
+    city: Pedro Juan Caballero
+    region: Amambay
+    colors: [azul, blanco]
+    nicknames: [El Gallo Norteño]
+    stadium:
+      name: Estadio Río Parapití
+      city: Pedro Juan Caballero
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_2_de_Mayo"
+      - "https://en.wikipedia.org/wiki/Club_2_de_Mayo"
+      - "https://pt.wikipedia.org/wiki/Club_Sportivo_2_de_Mayo"
+      - "https://www.wikidata.org/wiki/Q1926287"
+    review_status: draft
+
+  - slug: sportivo-san-lorenzo
+    names:
+      official: Club Sportivo San Lorenzo
+      short: Sportivo San Lorenzo
+      abbreviation: SSL
+    api_sports:
+      team_id: 2125
+      match: { name: "Club Sp. San Lorenzo", country: "Paraguay" }
+    founded: null
+    city: San Lorenzo
+    region: Central
+    colors: [rojo, negro]
+    nicknames: [El Rayadito]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_San_Lorenzo"
+    review_status: draft
+
+  - slug: deportivo-recoleta
+    names:
+      official: Club Deportivo Recoleta
+      short: Deportivo Recoleta
+      abbreviation: REC
+    api_sports:
+      team_id: 10476
+      match: { name: "Deportivo Recoleta", country: "Paraguay" }
+    founded: 1931-02-12
+    city: Asunción
+    region: Asunción
+    nicknames: [Recoleta]
+    sources:
+      - "https://es.wikipedia.org/wiki/Recoleta_Football_Club"
+      - "https://en.wikipedia.org/wiki/Recoleta_FC"
+      - "https://pt.wikipedia.org/wiki/Recoleta_Football_Club"
+      - "https://www.wikidata.org/wiki/Q1637661"
+    review_status: draft
+
+  - slug: nacional-py
+    names:
+      official: Club Nacional
+      short: Nacional
+      abbreviation: NAC
+    api_sports:
+      team_id: 1175
+      match: { name: "Nacional Asuncion", country: "Paraguay" }
+    founded: null
+    city: Asunción
+    region: Asunción
+    colors: [blanco, azul, rojo]
+    nicknames: [La Academia, El Tricolor]
+    stadium:
+      name: Estadio Arsenio Erico
+      city: Asunción
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Nacional_%28Paraguay%29"
+      - "https://en.wikipedia.org/wiki/Club_Nacional"
+      - "https://pt.wikipedia.org/wiki/Club_Nacional"
+      - "https://www.wikidata.org/wiki/Q603101"
+    review_status: draft
+
+  - slug: rubio-nu
+    names:
+      official: Club Rubio Ñu
+      short: Rubio Ñu
+      abbreviation: RUB
+    api_sports:
+      team_id: 1185
+      match: { name: "Rubio NU", country: "Paraguay" }
+    founded: 1913-08-24
+    city: Asunción
+    region: Asunción
+    colors: [blanco, verde]
+    nicknames: [El Albiverde]
+    stadium:
+      name: Estadio La Arboleda
+      city: Asunción
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Rubio_%C3%91u"
+      - "https://en.wikipedia.org/wiki/Club_Rubio_%C3%91u"
+      - "https://pt.wikipedia.org/wiki/Club_Rubio_%C3%91u"
+      - "https://www.wikidata.org/wiki/Q603085"
+    review_status: draft
+
+  - slug: sportivo-ameliano
+    names:
+      official: Club Sportivo Ameliano
+      short: Sportivo Ameliano
+      abbreviation: AME
+    api_sports:
+      team_id: 10487
+      match: { name: "Sportivo Ameliano", country: "Paraguay" }
+    founded: 1936-01-06
+    city: Asunción
+    region: Asunción
+    colors: [blanco, azul]
+    nicknames: [El Ameliano]
+    stadium:
+      name: Estadio José Tomás Silva
+      city: Asunción
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_Ameliano"
+      - "https://en.wikipedia.org/wiki/Sportivo_Ameliano"
+      - "https://pt.wikipedia.org/wiki/Club_Sportivo_Ameliano"
+      - "https://www.wikidata.org/wiki/Q15294976"
+    review_status: draft
+
+  - slug: sportivo-luqueno
+    names:
+      official: Club Sportivo Luqueño
+      short: Sportivo Luqueño
+      abbreviation: LUQ
+    api_sports:
+      team_id: 1183
+      match: { name: "Sportivo Luqueno", country: "Paraguay" }
+    founded: null
+    city: Luque
+    region: Central
+    colors: [amarillo, azul]
+    nicknames: [El Kure Luque, Los Auriazules]
+    stadium:
+      name: Estadio Feliciano Cáceres
+      city: Luque
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_Luque%C3%B1o"
+      - "https://en.wikipedia.org/wiki/Sportivo_Luque%C3%B1o"
+      - "https://pt.wikipedia.org/wiki/Club_Sportivo_Luque%C3%B1o"
+      - "https://www.wikidata.org/wiki/Q602515"
+    review_status: draft
+
+  - slug: sportivo-trinidense
+    names:
+      official: Club Sportivo Trinidense
+      short: Sportivo Trinidense
+      abbreviation: TRI
+    api_sports:
+      team_id: 1187
+      match: { name: "Sportivo Trinidense", country: "Paraguay" }
+    founded: 1935-08-11
+    city: Asunción
+    region: Asunción
+    colors: [rojo, blanco]
+    nicknames: [El Trinidense]
+    stadium:
+      name: Estadio Martín Torres
+      city: Asunción
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_Trinidense"
+      - "https://en.wikipedia.org/wiki/Sportivo_Trinidense"
+      - "https://pt.wikipedia.org/wiki/Club_Sportivo_Trinidense"
+      - "https://www.wikidata.org/wiki/Q2980011"
+    review_status: draft
