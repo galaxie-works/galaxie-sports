@@ -11,9 +11,11 @@ import {
   missingReleases,
   nextTag,
   orderByHistory,
+  parseCommit,
   parseRemoteTags,
   parseSubject,
   renderSections,
+  rewritePrList,
   previousVersions,
   servicesSection,
   titleOf,
@@ -47,9 +49,138 @@ describe('parseSubject', () => {
     });
   });
 
+  it('prefixo que não é tipo convencional ("Carteira:") fica no título, em Outros', () => {
+    assert.deepEqual(parseSubject('Carteira: contrair do Saldo (#2405)'), {
+      type: 'outros',
+      scopes: [],
+      title: 'Carteira: contrair do Saldo',
+      number: '2405',
+    });
+  });
+
   it('commit sem número de PR no fim fica de fora', () => {
     assert.equal(parseSubject('feat(api): direto na main'), null);
     assert.equal(parseSubject('Merge pull request #12 from fork/branch'), null);
+  });
+});
+
+describe('parseCommit', () => {
+  it('squash merge: lê só o assunto, como o parseSubject', () => {
+    assert.deepEqual(
+      parseCommit('fix(api): cache (#11)', 'corpo qualquer'),
+      parseSubject('fix(api): cache (#11)'),
+    );
+  });
+
+  it('merge commit de PR: número do assunto, título da primeira linha do corpo', () => {
+    assert.deepEqual(
+      parseCommit(
+        'Merge pull request #2355 from galaxie-works/claude/auditoria-2090',
+        '\nfeat(retencao): poda da Gamificação com total diário (#2090)\n\nmais texto',
+      ),
+      {
+        type: 'feat',
+        scopes: ['retencao'],
+        title: 'poda da Gamificação com total diário (#2090)',
+        number: '2355',
+      },
+    );
+    assert.deepEqual(parseCommit('Merge pull request #9 from fork/branch', 'Ajuste do placar'), {
+      type: 'outros',
+      scopes: [],
+      title: 'Ajuste do placar',
+      number: '9',
+    });
+  });
+
+  it('merge commit sem corpo usa o nome do branch; merge que não é de PR fica de fora', () => {
+    assert.deepEqual(parseCommit('Merge pull request #12 from fork/claude/infra-x', ''), {
+      type: 'outros',
+      scopes: [],
+      title: 'claude/infra-x',
+      number: '12',
+    });
+    assert.equal(parseCommit("Merge branch 'main' into claude/x", ''), null);
+    assert.equal(parseCommit('feat(api): direto na main', ''), null);
+  });
+});
+
+describe('rewritePrList', () => {
+  const OLD = [
+    'Publicado na produção: `e0714b7` · 1 PR(s) desde `deploy-2026-12-11.5`.',
+    '',
+    '## Serviços publicados',
+    '',
+    '| `api` | `in-a` → `in-b` | trocada |',
+    '',
+    '## Correções',
+    '### API',
+    '- Escudos ([#2432](x))',
+    '',
+    '<!-- galaxie-versions: api=in-b -->',
+    '',
+  ].join('\n');
+
+  it('troca a contagem e as seções de PRs e guarda serviços e marcador', () => {
+    const out = rewritePrList(
+      OLD,
+      3,
+      ['## Novidades', '- Poda ([#2355](x))', '', '## Correções', '- Escudos ([#2432](x))', ''],
+      '_refeita_',
+    );
+    assert.equal(
+      out,
+      [
+        'Publicado na produção: `e0714b7` · 3 PR(s) desde `deploy-2026-12-11.5`.',
+        '',
+        '_refeita_',
+        '',
+        '## Serviços publicados',
+        '',
+        '| `api` | `in-a` → `in-b` | trocada |',
+        '',
+        '## Novidades',
+        '- Poda ([#2355](x))',
+        '',
+        '## Correções',
+        '- Escudos ([#2432](x))',
+        '',
+        '<!-- galaxie-versions: api=in-b -->',
+      ].join('\n'),
+    );
+    // de novo: o aviso não se repete
+    assert.equal(
+      rewritePrList(
+        out,
+        3,
+        ['## Novidades', '- Poda ([#2355](x))', '', '## Correções', '- Escudos ([#2432](x))', ''],
+        '_refeita_',
+      ),
+      out,
+    );
+  });
+
+  it('sem marcador nem serviços (notas antigas) e fora do formato', () => {
+    assert.equal(
+      rewritePrList('Publicado na produção: `abc` · 1 PR(s) desde `x`.\n\n## Outros\n- A ([#1](x))\n', 2, [
+        '## Outros',
+        '- A',
+        '- B',
+        '',
+      ]),
+      'Publicado na produção: `abc` · 2 PR(s) desde `x`.\n\n## Outros\n- A\n- B',
+    );
+    assert.equal(rewritePrList('texto escrito à mão', 1, []), null);
+    assert.match(
+      rewritePrList(
+        'Publicado na produção: `abc` · 1 PR(s) desde `abc1234`.\n\n## Outros\n- A',
+        1,
+        ['## Outros', '- A', ''],
+        undefined,
+        'deploy-x.1',
+      ),
+      /desde `deploy-x\.1`/,
+    );
   });
 });
 
@@ -279,8 +410,8 @@ if (a[0] === 'release' && a[1] === 'view') {
   console.log(process.env.GH_PREV_BODY);
   process.exit(0);
 }
-if (a[0] === 'release' && a[1] === 'create') {
-  fs.appendFileSync(process.env.GH_FAKE_LOG, JSON.stringify({ args: a.slice(2), body: fs.readFileSync(0, 'utf8') }) + '\\n');
+if (a[0] === 'release' && (a[1] === 'create' || a[1] === 'edit')) {
+  fs.appendFileSync(process.env.GH_FAKE_LOG, JSON.stringify({ cmd: a[1], args: a.slice(2), body: fs.readFileSync(0, 'utf8') }) + '\\n');
   process.exit(0);
 }
 process.exit(2);
@@ -444,6 +575,71 @@ process.exit(2);
       const [semAnterior, comAnterior] = calls();
       assert.match(semAnterior.body, /trocada \(anterior não registrada\)/);
       assert.match(comAnterior.body, /`in-velha12` → `in-nova123` \| trocada/);
+    }));
+
+  it('PR que entra por merge commit (pilha) aparece com o título do corpo; os commits do branch não', () =>
+    withRepo(({ git, cli, calls, setReleased }) => {
+      git('tag', 'deploy-2026-10-20.2');
+      git('checkout', '-q', '-b', 'claude/pilha');
+      git('commit', '-q', '--allow-empty', '-m', 'perf(db): passo do branch (#90)');
+      git('checkout', '-q', 'main');
+      git('commit', '-q', '--allow-empty', '-m', 'feat(api): busca (#4)');
+      git(
+        ...['merge', '--no-ff', '-q', 'claude/pilha'],
+        ...[
+          '-m',
+          'Merge pull request #5 from exemplo/claude/pilha',
+          '-m',
+          'perf(db): apagar sem varrer (#87)',
+        ],
+      );
+      git('push', '-q', 'origin', 'HEAD:main', 'deploy-2026-10-20.2');
+      setReleased(['deploy-2026-10-20.1', 'deploy-2026-10-21.1', 'deploy-2026-10-20.2']);
+      cli('--to', git('rev-parse', 'HEAD'));
+      const [created, ...rest] = calls();
+      assert.equal(rest.length, 0);
+      assert.match(created.body, /2 PR\(s\) desde `deploy-2026-10-20\.2`/);
+      assert.match(created.body, /Busca/);
+      assert.match(created.body, /Apagar sem varrer \(#87\) \(\[#5\]/);
+      assert.doesNotMatch(created.body, /#90/);
+    }));
+
+  it('--rewrite refaz a lista de uma release publicada com o PR de merge commit que faltava', () =>
+    withRepo(({ git, cli, calls, setPreviousBody }) => {
+      git('checkout', '-q', '-b', 'claude/pilha');
+      git('commit', '-q', '--allow-empty', '-m', 'perf(db): passo do branch (#90)');
+      git('checkout', '-q', 'main');
+      git(
+        ...['merge', '--no-ff', '-q', 'claude/pilha'],
+        ...[
+          '-m',
+          'Merge pull request #5 from exemplo/claude/pilha',
+          '-m',
+          'perf(db): apagar sem varrer (#87)',
+        ],
+      );
+      git('tag', 'deploy-2026-10-22.1');
+      git('push', '-q', 'origin', 'HEAD:main', 'deploy-2026-10-22.1');
+      setPreviousBody(
+        'Publicado na produção: `abc1234` · 1 PR(s) desde `deploy-2026-10-21.1`.\n\n## Outros\n- Sobre o jogo: contexto ([#3](x))\n\n<!-- galaxie-versions: api=in-a -->',
+      );
+      assert.match(cli('--rewrite', 'deploy-2026-10-22.1'), /deploy-2026-10-22\.1: lista refeita, 2 PR\(s\)/);
+      const [edited, ...rest] = calls();
+      assert.equal(rest.length, 0);
+      assert.equal(edited.cmd, 'edit');
+      assert.equal(edited.args[0], 'deploy-2026-10-22.1');
+      assert.match(
+        edited.body,
+        /^Publicado na produção: `abc1234` · 2 PR\(s\) desde `deploy-2026-10-21\.1`\.\n\n_Lista de PRs refeita/,
+      );
+      assert.match(edited.body, /## Bastidores\n### Infra e qualidade\n- Apagar sem varrer \(#87\) \(\[#5\]/);
+      assert.match(edited.body, /## Outros\n- Sobre o jogo: contexto/);
+      assert.match(edited.body, /<!-- galaxie-versions: api=in-a -->$/);
+      assert.doesNotMatch(edited.body, /#90/);
+      setPreviousBody(edited.body);
+      assert.match(cli('--rewrite', 'deploy-2026-10-22.1'), /lista já completa \(2 PR\(s\)\)/);
+      assert.equal(calls().length, 1);
+      assert.throws(() => cli('--rewrite', 'deploy-2026-10-20.1'), /não tem tag anterior/);
     }));
 
   it('com --dry só imprime; redeploy do mesmo commit não gera release nova', () =>
