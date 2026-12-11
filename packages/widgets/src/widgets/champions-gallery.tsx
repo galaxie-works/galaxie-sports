@@ -238,7 +238,7 @@ export function ChampionsGallery({
                   <td className="gs-left">
                     <div className="gs-line">
                       {r.participant ? (
-                        <Crest src={r.participant.logo} name={r.participant.name} size="xs" />
+                        <Crest decorative src={r.participant.logo} name={r.participant.name} size="xs" />
                       ) : null}
                       <span className="gs-truncate gs-strong">{r.participant?.name ?? r.name}</span>
                     </div>

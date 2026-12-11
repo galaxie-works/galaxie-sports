@@ -14,6 +14,7 @@ import {
   ErrorState,
   LoadingState,
   WidgetFrame,
+  nameShown,
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
@@ -86,7 +87,7 @@ export function HeadToHead({
         <>
           <div className="gs-h2h" data-no-draws={showDraws ? undefined : ''}>
             <div className="gs-stat">
-              <Crest src={a.logo} name={a.name} size="sm" />
+              <Crest decorative src={a.logo} name={a.name} size="sm" />
               <strong>{winsA}</strong>
               <span className="gs-muted gs-small gs-truncate">{a.name}</span>
             </div>
@@ -97,7 +98,7 @@ export function HeadToHead({
               </div>
             ) : null}
             <div className="gs-stat">
-              <Crest src={b.logo} name={b.name} size="sm" />
+              <Crest decorative src={b.logo} name={b.name} size="sm" />
               <strong>{winsB}</strong>
               <span className="gs-muted gs-small gs-truncate">{b.name}</span>
             </div>
@@ -166,7 +167,7 @@ function Meeting({
         ) : null}
       </time>
       <span className="gs-meeting">
-        <Crest src={home.logo} name={home.name} size="xs" />
+        <Crest decorative={nameShown(home)} src={home.logo} name={home.name} size="xs" />
         <span className="gs-truncate" data-lost={home.winner === false || undefined}>
           {home.short_name ?? home.name}
         </span>
@@ -181,7 +182,7 @@ function Meeting({
         <span className="gs-truncate" data-lost={away.winner === false || undefined}>
           {away.short_name ?? away.name}
         </span>
-        <Crest src={away.logo} name={away.name} size="xs" />
+        <Crest decorative={nameShown(away)} src={away.logo} name={away.name} size="xs" />
       </span>
     </li>
   );

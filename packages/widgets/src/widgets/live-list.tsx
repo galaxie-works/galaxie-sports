@@ -182,7 +182,9 @@ export function LiveList({
             <div key={group.key} className="gs-group">
               {header ? (
                 <div className="gs-group-title">
-                  {showCompetitionLogo ? <Crest src={group.logo} name={group.name} size="xs" /> : null}
+                  {showCompetitionLogo ? (
+                    <Crest decorative src={group.logo} name={group.name} size="xs" />
+                  ) : null}
                   <span className="gs-truncate">
                     {showRound && sharedRound ? `${group.name} · ${sharedRound}` : group.name}
                   </span>
@@ -384,7 +386,7 @@ function Line({
   const name = short ? p.short_name || p.name : p.name;
   return (
     <div className="gs-line" data-lost={p.winner === false || undefined}>
-      <Crest src={p.logo} name={p.name} size="sm" />
+      <Crest decorative={name === p.name} src={p.logo} name={p.name} size="sm" />
       <span className="gs-truncate" title={name === p.name ? undefined : p.name}>
         {name}
       </span>
