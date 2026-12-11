@@ -19,6 +19,13 @@ const FOLD: Record<string, string> = {
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
 
+/** Ponto de código que vira texto: fora o 0, os controles C0/C1 e as metades de surrogate (#2450). */
+function validCodePoint(code: number): boolean {
+  if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return false;
+  if (code >= 0xd800 && code <= 0xdfff) return false;
+  return code <= 0x10ffff;
+}
+
 /**
  * Entidades HTML que o fornecedor às vezes deixa no nome ("Inter&amp;Co Stadium"), às vezes escapadas duas
  * vezes ("N&amp;apos;Guessan", #2444). Decodifica até ficar estável (no máximo 3 passadas).
@@ -28,7 +35,7 @@ export function decodeEntities(name: string): string {
   for (let i = 0; i < 3 && out.includes('&'); i++) {
     const next = out.replace(/&(?:#(\d{1,6})|#x([\da-f]{1,6})|([a-z]+));/gi, (m, dec, hex, word) => {
       const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
-      if (code != null) return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+      if (code != null) return validCodePoint(code) ? (code === 0xa0 ? ' ' : String.fromCodePoint(code)) : m;
       return ENTITY[String(word).toLowerCase()] ?? m;
     });
     if (next === out) break;
