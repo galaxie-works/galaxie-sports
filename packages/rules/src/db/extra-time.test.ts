@@ -16,10 +16,10 @@ describe('markExtraTime (#1988)', () => {
     expect(tieBreak.overtime).toBe(true);
     const direto = jogo(3, 1);
     markExtraTime(direto, { periods: { s1: { home: 25, away: 20 }, s4: { home: 25, away: 22 } } });
-    expect(direto.overtime).toBeUndefined();
+    expect(direto.overtime).toBe(false);
     const vazio = jogo(3, 0);
     markExtraTime(vazio, { periods: { s5: { home: 0, away: 0 } } });
-    expect(vazio.overtime).toBeUndefined();
+    expect(vazio.overtime).toBe(false);
   });
 
   it('hóquei: prorrogação marca; o shootout marca e desempata o placar', () => {
@@ -31,7 +31,7 @@ describe('markExtraTime (#1988)', () => {
     expect(so).toMatchObject({ overtime: true, homeGoals: 2, awayGoals: 3 });
   });
 
-  it('futebol (sem parciais de prorrogação) fica como está', () => {
+  it('sem parciais não se sabe: fica em aberto', () => {
     const m = jogo(3, 2);
     markExtraTime(m, { periods: null });
     expect(m.overtime).toBeUndefined();

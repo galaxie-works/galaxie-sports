@@ -483,6 +483,13 @@ export function prepareFinishedLeagueMatch(input: PrepareFinishedInput): Finishe
   // nos resultados (1 × 0); a punição deixa menos e é preservada como ajuste, então só a sobra é recusada
   const ot = input.rules.standings.points.overtime;
   if (ot) {
+    // jogo decidido sem parciais: não se sabe se foi na prorrogação ou no tie-break, e totais que se compensam
+    // (dois 3 a 2 entre os mesmos times) passariam na conta dos pontos
+    const unknown = results.find((m) => m.homeGoals !== m.awayGoals && m.overtime === undefined);
+    if (unknown)
+      throw new LeagueInputError(
+        `Jogo ${unknown.id ?? `${unknown.homeId} x ${unknown.awayId}`} sem parciais: não se sabe se foi decidido na prorrogação.`,
+      );
     const pr = input.rules.standings.points;
     const pts = new Map<TeamId, number>();
     const add = (id: TeamId, n: number) => pts.set(id, (pts.get(id) ?? 0) + n);

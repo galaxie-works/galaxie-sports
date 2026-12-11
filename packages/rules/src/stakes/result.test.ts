@@ -309,7 +309,15 @@ describe('tablesAroundMatch e prepareFinishedLeagueMatch', () => {
         overtime: true,
         playedAt: '2026-01-01T00:00:00Z',
       },
-      { id: 'm2', homeId: 'C', awayId: 'D', homeGoals: 3, awayGoals: 0, playedAt: '2026-01-01T01:00:00Z' },
+      {
+        id: 'm2',
+        homeId: 'C',
+        awayId: 'D',
+        homeGoals: 3,
+        awayGoals: 0,
+        overtime: false,
+        playedAt: '2026-01-01T01:00:00Z',
+      },
       {
         id: 'm3',
         homeId: 'B',
@@ -319,7 +327,15 @@ describe('tablesAroundMatch e prepareFinishedLeagueMatch', () => {
         overtime: true,
         playedAt: '2026-01-02T00:00:00Z',
       },
-      { id: 'm4', homeId: 'D', awayId: 'A', homeGoals: 3, awayGoals: 1, playedAt: '2026-01-02T01:00:00Z' },
+      {
+        id: 'm4',
+        homeId: 'D',
+        awayId: 'A',
+        homeGoals: 3,
+        awayGoals: 1,
+        overtime: false,
+        playedAt: '2026-01-02T01:00:00Z',
+      },
     ];
     const pts = (rows: ReturnType<typeof computeTable>) =>
       Object.fromEntries(rows.map((r) => [r.teamId, r.points]));
@@ -348,6 +364,31 @@ describe('tablesAroundMatch e prepareFinishedLeagueMatch', () => {
       );
       expect(pts(out.before).C).toBe(pts(tabela(jogos.slice(0, 2))).C! - 3);
       expect(pts(out.after).C).toBe(pts(tabela(jogos.slice(0, 3))).C! - 3);
+    });
+
+    it('dois 3 a 2 que se compensam, sem parciais, não passam pela conta dos pontos', () => {
+      const ida: MatchResult = {
+        id: 'x1',
+        homeId: 'A',
+        awayId: 'B',
+        homeGoals: 3,
+        awayGoals: 2,
+        playedAt: '2026-01-01T00:00:00Z',
+      };
+      const volta: MatchResult = {
+        id: 'x2',
+        homeId: 'B',
+        awayId: 'A',
+        homeGoals: 3,
+        awayGoals: 2,
+        playedAt: '2026-01-02T00:00:00Z',
+      };
+      const dois = ['A', 'B'].map((teamId) => ({ teamId }));
+      // 3 pontos para cada um, como na tabela de verdade (2 + 1): só a falta das parciais denuncia
+      const atual = computeTable({ rules: volei, matches: [ida, volta], teams: dois });
+      expect(() =>
+        prepareFinishedLeagueMatch({ rules: volei, current: atual, results: [ida, volta], matchId: 'x2' }),
+      ).toThrow(/parciais/);
     });
 
     it('sem a marca do tie-break nos resultados, os pontos não batem e não há tabela de antes', () => {

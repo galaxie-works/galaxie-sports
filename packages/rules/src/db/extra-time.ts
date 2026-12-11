@@ -19,6 +19,9 @@ export function markExtraTime(m: MatchResult, score: ScoreWithPeriods | null | u
   // quinto set vazio mandado como 0 a 0 não marca nada)
   const tieBreakSet = score?.periods?.s5 && m.homeGoals + m.awayGoals === 5;
   if (ot || so || tieBreakSet) m.overtime = true;
+  // com parciais e sem prorrogação: decidido no tempo normal. Sem parciais fica em aberto (`undefined`), e quem
+  // depende da marca (`points.overtime`) não reconstrói a tabela com ela
+  else if (score?.periods && Object.keys(score.periods).length) m.overtime = false;
   if (m.homeGoals === m.awayGoals && typeof so?.home === 'number' && typeof so.away === 'number') {
     if (so.home > so.away) m.homeGoals++;
     else if (so.away > so.home) m.awayGoals++;
