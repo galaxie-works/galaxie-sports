@@ -1387,6 +1387,13 @@
       "when": 1796524830703,
       "tag": "0283_extrato_do_mes",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796928390622,
+      "tag": "0284_fan_saldo_contrair",
+      "breakpoints": true
     }
   ]
 }

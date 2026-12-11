@@ -1,7 +1,7 @@
 /**
  * Serviço da carteira de pontos (#938, B6), usado pelos módulos de engajamento: `credit` e `revert` (estorno do
  * evento de origem). O resgate do Saldo saiu do produto (#1632) e o código não lê nem grava mais o Saldo (#1733): as
- * colunas `balance*` saem num PR `contrair`. Cada lançamento trava a linha da carteira
+ * colunas saíram do banco na 0284. Cada lançamento trava a linha da carteira
  * (`for update`), grava o extrato com o valor depois do lançamento e é idempotente: repetir o mesmo evento devolve o
  * lançamento que já existe.
  *

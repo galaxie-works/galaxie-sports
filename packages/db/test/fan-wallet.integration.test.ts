@@ -68,7 +68,7 @@ const key = (profileId: string, programCountry = 'BR', tenant = tenantId) => ({
 });
 
 describe('carteira de pontos (B6, #938)', () => {
-  it('credita Pontos e Saldo juntos e o extrato guarda o valor depois de cada lançamento', async () => {
+  it('credita Pontos e o extrato guarda o valor depois de cada lançamento', async () => {
     const p = await profile('18plus');
     const a = await creditPoints(db, {
       ...key(p),
@@ -91,10 +91,10 @@ describe('carteira de pontos (B6, #938)', () => {
       ['achievement', 12, 42],
       ['prediction', 30, 30],
     ]);
-    // o Saldo saiu (#1733): o lançamento novo não grava mais as colunas antigas
-    const [raw] = await pg<{ n: number }[]>`select count(*)::int as n from fan.points_ledger
-      where profile_id = ${p} and (balance_delta is not null or balance_after is not null)`;
-    expect(raw!.n).toBe(0);
+    // o Saldo saiu do banco (#1733, 0284)
+    const [cols] = await pg<{ n: number }[]>`select count(*)::int as n from information_schema.columns
+      where table_schema = 'fan' and table_name in ('wallet', 'points_ledger') and column_name like 'balance%'`;
+    expect(cols!.n).toBe(0);
   });
 
   it('reprocessar o mesmo evento não duplica', async () => {
@@ -233,27 +233,6 @@ describe('carteira de pontos (B6, #938)', () => {
     expect(await readWallets(db, tenantId, p)).toEqual([]);
   });
 
-  it('estorno de carteira com Saldo de antes do #1733 tira só os Pontos', async () => {
-    const p = await profile('18plus');
-    await creditPoints(db, {
-      ...key(p),
-      amount: 100,
-      reason: 'achievement',
-      source: 'gamification',
-      sourceEvent: 'c:1',
-    });
-    // carteira com Saldo gasto num resgate de antes de o resgate sair do produto
-    await pg`update fan.wallet set balance = 30 where tenant_id = ${tenantId} and profile_id = ${p}`;
-    const r = await revertPoints(db, {
-      ...key(p),
-      reason: 'achievement',
-      source: 'gamification',
-      sourceEvent: 'c:1',
-    });
-    expect(r.ok && r.entry.pointsDelta === -100).toBe(true);
-    expect(await readWallets(db, tenantId, p)).toEqual([{ programCountry: 'BR', points: 0 }]);
-  });
-
   it('13 a 17 ganha Pontos; menor de 13 fica fora (D1)', async () => {
     const teen = await profile('13_17');
     const kid = await profile('under13');
@@ -312,10 +291,31 @@ describe('carteira de pontos (B6, #938)', () => {
     });
     await expect(
       pg`insert into fan.points_ledger (tenant_id, profile_id, program_country, reason, source, source_event,
-          points_delta, balance_delta, points_after, balance_after)
-        values (${tenantId}, ${p}, 'BR', 'achievement', 'shopping', 'compra:3', 5, 5, 6, 6)`,
+          points_delta, points_after)
+        values (${tenantId}, ${p}, 'BR', 'achievement', 'shopping', 'compra:3', 5, 6)`,
     ).rejects.toThrow(/points_ledger_source/);
     expect((await readWallets(db, tenantId, p))[0]!.points).toBe(1);
+  });
+
+  it('o extrato só aceita lançamento com efeito em Pontos (#2093)', async () => {
+    const p = await profile('18plus');
+    await creditPoints(db, {
+      ...key(p),
+      amount: 2,
+      reason: 'poll',
+      source: 'communities',
+      sourceEvent: 'base',
+    });
+    const insert = (reason: string, delta: number, revertsId: string | null = null) =>
+      pg`insert into fan.points_ledger (tenant_id, profile_id, program_country, reason, source, source_event,
+          reverts_id, points_delta, points_after)
+        values (${tenantId}, ${p}, 'BR', ${reason}, 'communities', ${`e:${reason}:${delta}`}, ${revertsId}, ${delta}, 2)`;
+    await expect(insert('poll', 0)).rejects.toThrow(/points_ledger_nonzero/);
+    await expect(insert('redeem', -1)).rejects.toThrow(/points_ledger_shape/);
+    await expect(insert('poll', -1)).rejects.toThrow(/points_ledger_shape/);
+    await expect(insert('revert', -1)).rejects.toThrow(/points_ledger_shape/);
+    const [base] = await pg<{ id: string }[]>`select id from fan.points_ledger where profile_id = ${p}`;
+    await expect(insert('revert', 1, base!.id)).rejects.toThrow(/points_ledger_shape/);
   });
 
   it('extrato é append-only', async () => {
@@ -337,9 +337,9 @@ describe('carteira de pontos (B6, #938)', () => {
     });
     await expect(
       pg`insert into fan.points_ledger (tenant_id, profile_id, program_country, reason, source, source_event,
-          reverts_id, points_delta, balance_delta, points_after, balance_after)
+          reverts_id, points_delta, points_after)
         values (${tenantId}, ${other}, 'BR', 'revert', 'communities', 'x',
-          (select id from fan.points_ledger where profile_id = ${p} limit 1), -1, -1, 2, 2)`,
+          (select id from fan.points_ledger where profile_id = ${p} limit 1), -1, 2)`,
     ).rejects.toThrow(/points_ledger_reverts_fk/);
     // a marca de estorno também só aceita origem e motivo de crédito
     await expect(
