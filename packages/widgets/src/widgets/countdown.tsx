@@ -11,6 +11,7 @@ import {
   sidesOf,
   type GsEvent,
   type GsWhereToWatch,
+  scoreText,
 } from '../core/model.js';
 import {
   Crest,
@@ -137,9 +138,7 @@ export function Countdown({
         </div>
         {started && hasScore ? (
           <div className="gs-score" data-live={live || undefined} aria-live={live ? 'polite' : undefined}>
-            <span>
-              {score.home ?? 0} – {score.away ?? 0}
-            </span>
+            <span>{scoreText(score)}</span>
           </div>
         ) : fightResult ? (
           <span className="gs-versus" data-gs-fight="">
