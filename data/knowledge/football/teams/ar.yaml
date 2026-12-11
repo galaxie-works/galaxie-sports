@@ -618,3 +618,256 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Social_y_Deportivo_Defensa_y_Justicia"
       - "https://futboltotal.futbol/league/liga-profesional-argentina/clasificacion"
     review_status: approved
+
+  - slug: aldosivi
+    names:
+      official: Club Atlético Aldosivi
+      short: Aldosivi
+      abbreviation: ALD
+    api_sports:
+      team_id: 463
+      match: { name: "Aldosivi", country: "Argentina" }
+    founded: 1913-03-29
+    city: Mar del Plata
+    region: Buenos Aires
+    colors: [verde, amarillo]
+    nicknames: [El Tiburón]
+    stadium:
+      name: Estadio José María Minella
+      city: Mar del Plata
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Aldosivi"
+      - "https://en.wikipedia.org/wiki/Club_Atl%C3%A9tico_Aldosivi"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Aldosivi"
+      - "https://www.wikidata.org/wiki/Q971490"
+    review_status: draft
+
+  - slug: atletico-tucuman
+    names:
+      official: Club Atlético Tucumán
+      short: Atlético Tucumán
+      abbreviation: ATU
+    api_sports:
+      team_id: 455
+      match: { name: "Atletico Tucuman", country: "Argentina" }
+    founded: null
+    city: San Miguel de Tucumán
+    region: Tucumán
+    colors: [celeste, blanco]
+    nicknames: [El Decano]
+    stadium:
+      name: Estadio Monumental José Fierro
+      city: San Miguel de Tucumán
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Tucum%C3%A1n"
+      - "https://en.wikipedia.org/wiki/Atl%C3%A9tico_Tucum%C3%A1n"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Tucum%C3%A1n"
+      - "https://www.wikidata.org/wiki/Q757470"
+    review_status: draft
+
+  - slug: barracas-central
+    names:
+      official: Club Atlético Barracas Central
+      short: Barracas Central
+      abbreviation: BAR
+    api_sports:
+      team_id: 2432
+      match: { name: "Barracas Central", country: "Argentina" }
+    founded: null
+    city: Buenos Aires
+    region: CABA
+    colors: [rojo, blanco]
+    nicknames: [El Guapo]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Barracas_Central"
+    review_status: draft
+
+  - slug: central-cordoba-sde
+    names:
+      official: Club Atlético Central Córdoba
+      short: Central Córdoba
+      abbreviation: CCO
+    api_sports:
+      team_id: 1065
+      match: { name: "Central Cordoba de Santiago", country: "Argentina" }
+    founded: null
+    city: Santiago del Estero
+    region: Santiago del Estero
+    colors: [rojo, negro]
+    nicknames: [El Ferroviario]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Central_C%C3%B3rdoba_(Santiago_del_Estero)"
+    review_status: draft
+
+  - slug: deportivo-riestra
+    names:
+      official: Club Deportivo Riestra
+      short: Riestra
+      abbreviation: RIE
+    api_sports:
+      team_id: 476
+      match: { name: "Deportivo Riestra", country: "Argentina" }
+    founded: 1931-02-22
+    city: Buenos Aires
+    region: CABA
+    colors: [negro, blanco]
+    nicknames: [Los Malevos]
+    stadium:
+      name: Estadio Guillermo Laza
+      city: Buenos Aires
+    sources:
+      - "https://es.wikipedia.org/wiki/Deportivo_Riestra"
+      - "https://en.wikipedia.org/wiki/Deportivo_Riestra"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Riestra"
+      - "https://www.wikidata.org/wiki/Q4382304"
+    review_status: draft
+
+  - slug: estudiantes-rio-cuarto
+    names:
+      official: Asociación Atlética Estudiantes
+      short: Estudiantes de Río Cuarto
+      abbreviation: ERC
+    api_sports:
+      team_id: 2424
+      match: { name: "Estudiantes de Rio Cuarto", country: "Argentina" }
+    founded: null
+    city: Río Cuarto
+    region: Córdoba
+    colors: [celeste, blanco]
+    nicknames: [El Celeste]
+    sources:
+      - "https://es.wikipedia.org/wiki/Asociaci%C3%B3n_Atl%C3%A9tica_Estudiantes"
+    review_status: draft
+
+  - slug: gimnasia-mendoza
+    names:
+      official: Club Gimnasia y Esgrima
+      short: Gimnasia de Mendoza
+      abbreviation: GYM
+    api_sports:
+      team_id: 1066
+      match: { name: "Gimnasia M.", country: "Argentina" }
+    founded: 1908-08-30
+    city: Mendoza
+    region: Mendoza
+    colors: [blanco, negro]
+    nicknames: [El Lobo mendocino]
+    stadium:
+      name: Estadio Víctor Legrotaglie
+      city: Mendoza
+    rivals:
+      - { team: independiente-rivadavia, derby: clasico-mendocino, intensity: 4 }
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Gimnasia_y_Esgrima_%28Mendoza%29"
+      - "https://en.wikipedia.org/wiki/Gimnasia_y_Esgrima_de_Mendoza"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Gimnasia_y_Esgrima_%28Mendoza%29"
+      - "https://www.wikidata.org/wiki/Q2707037"
+    review_status: draft
+
+  - slug: independiente-rivadavia
+    names:
+      official: Club Sportivo Independiente Rivadavia
+      short: Independiente Rivadavia
+      abbreviation: IRI
+    api_sports:
+      team_id: 473
+      match: { name: "Independ. Rivadavia", country: "Argentina" }
+    founded: 1913-01-24
+    city: Mendoza
+    region: Mendoza
+    colors: [azul]
+    nicknames: [La Lepra]
+    stadium:
+      name: Estadio Bautista Gargantini
+      city: Mendoza
+    rivals:
+      - { team: gimnasia-mendoza, derby: clasico-mendocino, intensity: 4 }
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sportivo_Independiente_Rivadavia"
+      - "https://en.wikipedia.org/wiki/Independiente_Rivadavia"
+      - "https://pt.wikipedia.org/wiki/Club_Sportivo_Independiente_Rivadavia"
+      - "https://www.wikidata.org/wiki/Q2454482"
+    review_status: draft
+
+  - slug: instituto
+    names:
+      official: Instituto Atlético Central Córdoba
+      short: Instituto
+      abbreviation: INS
+    api_sports:
+      team_id: 478
+      match: { name: "Instituto Cordoba", country: "Argentina" }
+    founded: 1918-08-08
+    city: Córdoba
+    region: Córdoba
+    colors: [rojo, blanco]
+    nicknames: [La Gloria]
+    stadium:
+      name: Estadio Juan Domingo Perón
+      city: Córdoba
+    sources:
+      - "https://es.wikipedia.org/wiki/Instituto_Atl%C3%A9tico_Central_C%C3%B3rdoba"
+      - "https://en.wikipedia.org/wiki/Instituto_Atl%C3%A9tico_Central_C%C3%B3rdoba"
+      - "https://pt.wikipedia.org/wiki/Instituto_Atl%C3%A9tico_Central_C%C3%B3rdoba"
+      - "https://www.wikidata.org/wiki/Q1421829"
+    review_status: draft
+
+  - slug: platense
+    names:
+      official: Club Atlético Platense
+      short: Platense
+      abbreviation: PLA
+    api_sports:
+      team_id: 1064
+      match: { name: "Platense", country: "Argentina" }
+    founded: null
+    city: Vicente López
+    region: Buenos Aires
+    colors: [marrón, blanco]
+    nicknames: [El Calamar]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Platense"
+    review_status: draft
+
+  - slug: sarmiento-junin
+    names:
+      official: Club Atlético Sarmiento
+      short: Sarmiento
+      abbreviation: SAR
+    api_sports:
+      team_id: 474
+      match: { name: "Sarmiento Junin", country: "Argentina" }
+    founded: null
+    city: Junín
+    region: Buenos Aires
+    colors: [verde, blanco]
+    nicknames: [El Verde]
+    stadium:
+      name: Estadio Eva Perón
+      city: Junín
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Sarmiento_(Jun%C3%ADn)"
+    review_status: draft
+
+  - slug: tigre
+    names:
+      official: Club Atlético Tigre
+      short: Tigre
+      abbreviation: TIG
+    api_sports:
+      team_id: 452
+      match: { name: "Tigre", country: "Argentina" }
+    founded: 1902-08-03
+    city: Victoria
+    region: Buenos Aires
+    colors: [azul, rojo]
+    nicknames: [El Matador]
+    stadium:
+      name: Estadio José Dellagiovanna
+      city: Victoria
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Tigre"
+      - "https://en.wikipedia.org/wiki/Club_Atl%C3%A9tico_Tigre"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Tigre"
+      - "https://www.wikidata.org/wiki/Q80886"
+    review_status: draft
