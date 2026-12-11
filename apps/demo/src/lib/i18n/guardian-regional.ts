@@ -32,7 +32,7 @@ export function guardianContentLang(
 ): string | null {
   if (french) return 'fr-CA';
   // só país hispânico: pedido do Brasil ou dos EUA com o site em espanhol fica no lang do site
-  if (!locale.startsWith('es') || iberianLanguage(country) !== 'es') return null;
+  if (!country || !locale.startsWith('es') || iberianLanguage(country) !== 'es') return null;
   const tag = `es-${country.toUpperCase()}`;
   return tag === locale ? null : tag;
 }
