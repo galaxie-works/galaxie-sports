@@ -75,4 +75,27 @@ describe('replay do SSE (#2008, #2009)', () => {
     const r = await replay(db, ids[3]!, filter, 2, () => true);
     expect(r).toEqual({ lastId: ids[5], truncated: null });
   });
+
+  it('escopo estreito não varre o feed inteiro: no máximo max × 10 linhas lidas', async () => {
+    const extra = await db
+      .insert(changeFeed)
+      .values(
+        Array.from({ length: 12 }, () => ({
+          topic: 'event.score_changed',
+          entityType: 'event',
+          entityId: 'fora',
+          payload: { event_id: 'fora' },
+        })),
+      )
+      .returning({ id: changeFeed.id });
+    const extraIds = extra.map((r) => r.id).sort((a, b) => a - b);
+    let calls = 0;
+    // teto 1 e tudo fora do escopo: lê 10 linhas, para e devolve a décima
+    const r = await replay(db, ids[5]!, filter, 1, () => {
+      calls += 1;
+      return false;
+    });
+    expect(calls).toBe(10);
+    expect(r).toEqual({ lastId: extraIds[9], truncated: 'max_replay' });
+  });
 });

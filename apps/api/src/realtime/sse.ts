@@ -406,12 +406,16 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
   return open;
 }
 
+/** Linhas lidas no replay por linha entregue, no máximo: o escopo é filtrado em memória (#2009). */
+const REPLAY_SCAN_FACTOR = 10;
+
 /**
  * Reenvia as mudanças após `afterId` (Last-Event-ID), em ordem, até `max` entregues. `send` diz se entregou: o
  * que o escopo do cliente descarta não conta no teto (#2009). `truncated`: `max_replay` se parou no teto;
  * `retention` se `afterId` está abaixo da marca da poda (`ops.change_feed_prune`), ou seja, parte do que veio
  * depois dele já foi apagado pela retenção (o que restou é reenviado mesmo assim). `lastId` é a última linha
- * tratada (entregue ou descartada), nunca a que ficou de fora no teto (#2008).
+ * tratada (entregue ou descartada), nunca a que ficou de fora no teto (#2008). Para não varrer o feed inteiro
+ * com um escopo estreito, o replay lê no máximo `max × 10` linhas; passou disso, também é `max_replay`.
  */
 export async function replay(
   db: Database,
@@ -427,6 +431,8 @@ export async function replay(
   const pruned = mark != null && afterId < mark.maxDeletedId;
   let cursor = afterId;
   let sent = 0;
+  let scanned = 0;
+  const maxScan = max * REPLAY_SCAN_FACTOR;
   const events = filter.events?.size ? [...filter.events] : undefined;
   for (;;) {
     const rows = await db
@@ -443,7 +449,9 @@ export async function replay(
       .limit(500);
     for (const row of rows) {
       const change = toRealtimeChange(row);
-      if (change && sent >= max) return { lastId: cursor, truncated: 'max_replay' };
+      // teto do que foi entregue e, para o escopo estreito não ler o feed inteiro, das linhas lidas
+      if ((change && sent >= max) || scanned >= maxScan) return { lastId: cursor, truncated: 'max_replay' };
+      scanned += 1;
       cursor = row.id;
       if (change && send(change)) sent += 1;
     }
