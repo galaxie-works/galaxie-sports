@@ -10,6 +10,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface MatchPredictionProps {
@@ -95,11 +96,11 @@ export function MatchPrediction({
       </header>
       {home && away ? (
         <div className="gs-line" data-gs-teams>
-          <Crest decorative src={home.logo} name={home.name} size="sm" />
+          <Crest decorative={nameShown(home)} src={home.logo} name={home.name} size="sm" />
           <span className="gs-truncate">{nameOf('home')}</span>
           <span className="gs-spacer" />
           <span className="gs-truncate">{nameOf('away')}</span>
-          <Crest src={away.logo} name={away.name} size="sm" />
+          <Crest decorative={nameShown(away)} src={away.logo} name={away.name} size="sm" />
         </div>
       ) : null}
       {!p ? (

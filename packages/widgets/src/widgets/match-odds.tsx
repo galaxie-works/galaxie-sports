@@ -17,6 +17,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface MatchOddsProps {
@@ -165,11 +166,11 @@ export function MatchOdds({
       </header>
       {d.home && d.away ? (
         <div className="gs-line" data-gs-teams>
-          <Crest decorative src={d.home.logo} name={d.home.name} size="sm" />
+          <Crest decorative={nameShown(d.home)} src={d.home.logo} name={d.home.name} size="sm" />
           <span className="gs-truncate">{home}</span>
           <span className="gs-spacer" />
           <span className="gs-truncate">{away}</span>
-          <Crest src={d.away.logo} name={d.away.name} size="sm" />
+          <Crest decorative={nameShown(d.away)} src={d.away.logo} name={d.away.name} size="sm" />
         </div>
       ) : null}
       {!markets.length ? (

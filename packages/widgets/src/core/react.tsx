@@ -1529,6 +1529,16 @@ export function WidgetFrame({
 }
 
 /** Escudo, logo ou bandeira com as iniciais como reserva (sem logo ou com a imagem quebrada). */
+/**
+ * O texto ao lado do escudo já diz o nome completo? Com sigla ("FLA") o escudo continua
+ * sendo a única fonte de "Flamengo" para o leitor de tela e não pode ficar mudo (#2194).
+ */
+export function nameShown(
+  team: { name?: string | null; short_name?: string | null } | null | undefined,
+): boolean {
+  return !team?.short_name || team.short_name === team.name;
+}
+
 export function Crest({
   src,
   name,
@@ -1545,7 +1555,8 @@ export function Crest({
 }) {
   const [broken, setBroken] = useState(false);
   // Sem nome de verdade ("?" de reserva) o leitor de tela não anuncia nada.
-  const hidden = decorative || !name.trim() || name.trim() === '?';
+  const label = name.trim();
+  const hidden = decorative || !label || label === '?';
   if (!src || broken) {
     return hidden ? (
       <span className={`${className} gs-initials`} data-size={size} aria-hidden="true">

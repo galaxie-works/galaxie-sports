@@ -500,6 +500,12 @@ describe('LiveList', () => {
 });
 
 describe('StandingsTable', () => {
+  it('com só a sigla na linha, o escudo segue dizendo o nome completo (#2194)', async () => {
+    setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
+    await screen.findByText('Aurora');
+    expect(screen.getByRole('img', { name: 'Clube Aurora' })).toBeTruthy();
+  });
+
   it('desenha a classificação com a zona marcada', async () => {
     const { container, fetchImpl } = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
     expect(await screen.findByText('Aurora')).toBeTruthy();

@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { Crest } from './core/react.js';
+import { Crest, nameShown } from './core/react.js';
 
 afterEach(cleanup);
 
@@ -46,5 +46,12 @@ describe('Crest e o leitor de tela (#2194)', () => {
     const span = render(<Crest src={null} name="Flamengo" />).container.querySelector('.gs-initials')!;
     expect(span.getAttribute('role')).toBe('img');
     expect(span.getAttribute('aria-label')).toBe('Flamengo');
+  });
+
+  it('nameShown: com sigla ao lado o escudo segue anunciando o nome completo', () => {
+    expect(nameShown({ name: 'Flamengo', short_name: 'FLA' })).toBe(false);
+    expect(nameShown({ name: 'Flamengo', short_name: null })).toBe(true);
+    expect(nameShown({ name: 'Flamengo', short_name: 'Flamengo' })).toBe(true);
+    expect(nameShown(null)).toBe(true);
   });
 });

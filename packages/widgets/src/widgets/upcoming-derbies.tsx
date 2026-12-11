@@ -160,7 +160,7 @@ function DerbyRow({
           <span className="gs-truncate">{home.name}</span>
           <span className="gs-muted">{texts.versus}</span>
           <span className="gs-truncate">{away.name}</span>
-          <Crest src={away.logo} name={away.name} size="xs" />
+          <Crest decorative src={away.logo} name={away.name} size="xs" />
         </span>
       </div>
       {showCompetition && item.competition ? (

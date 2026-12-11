@@ -217,7 +217,7 @@ export function ChampionsGallery({
                   {showRunnerUp && e.runner_up ? (
                     <span className="gs-line gs-meta" data-gs-runner-up="">
                       <Trophy tone="silver" label={t.runnerUpLabel} />
-                      <Crest src={e.runner_up.logo} name={e.runner_up.name} size="xs" />
+                      <Crest decorative src={e.runner_up.logo} name={e.runner_up.name} size="xs" />
                       <span className="gs-truncate">{fillText(t.runnerUp, { name: e.runner_up.name })}</span>
                     </span>
                   ) : null}

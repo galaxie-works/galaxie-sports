@@ -21,6 +21,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface CountdownProps {
@@ -124,7 +125,7 @@ export function Countdown({
           data-lost={(started && home?.winner === false) || undefined}
           data-won={(event.fight && home?.winner === true) || undefined}
         >
-          <Crest decorative src={home?.logo} name={home?.name ?? '?'} />
+          <Crest decorative={nameShown(home)} src={home?.logo} name={home?.name ?? '?'} />
           <span>{home?.short_name ?? home?.name}</span>
         </div>
         {started && hasScore ? (
@@ -145,7 +146,7 @@ export function Countdown({
           data-lost={(started && away?.winner === false) || undefined}
           data-won={(event.fight && away?.winner === true) || undefined}
         >
-          <Crest decorative src={away?.logo} name={away?.name ?? '?'} />
+          <Crest decorative={nameShown(away)} src={away?.logo} name={away?.name ?? '?'} />
           <span>{away?.short_name ?? away?.name}</span>
         </div>
       </div>

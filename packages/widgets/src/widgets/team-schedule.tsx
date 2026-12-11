@@ -25,6 +25,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface TeamScheduleProps {
@@ -180,7 +181,7 @@ function Fixture({
       </time>
       <span className="gs-grow" style={{ minWidth: 0 }}>
         <span className="gs-line">
-          <Crest decorative src={rival.logo} name={rival.name} size="xs" />
+          <Crest decorative={nameShown(rival)} src={rival.logo} name={rival.name} size="xs" />
           <span className="gs-truncate">{rival.short_name ?? rival.name}</span>
           <span className="gs-muted gs-small">{home ? t.home : t.away}</span>
         </span>
