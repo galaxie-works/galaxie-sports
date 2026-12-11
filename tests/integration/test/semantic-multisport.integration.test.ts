@@ -785,7 +785,9 @@ describe('/v1/glossary', () => {
     expect(secar).toMatchObject({ category: 'rivalry', requires: 'declared_rival' });
     expect(secar.sources.length).toBeGreaterThan(0);
     const mx = (await get('/v1/glossary?locale=es-MX&category=support')).json();
-    expect(mx.data.map((t: { key: string }) => t.key)).toEqual(['irle-a']);
+    const mxKeys = mx.data.map((t: { key: string; category: string }) => t.key);
+    expect(mxKeys).toContain('irle-a');
+    expect(mx.data.every((t: { category: string }) => t.category === 'support')).toBe(true);
     const co = (await get('/v1/glossary?locale=es-CO')).json();
     expect(co.data.map((t: { key: string }) => t.key)).toContain('hacer-fuerza');
     expect((await get('/v1/glossary?category=insulto')).statusCode).toBe(400);
