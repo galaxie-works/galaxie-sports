@@ -50,13 +50,22 @@ pnpm exec vitest run --root infra/cloudflare/api-edge-cache       # funções pu
 pnpm exec tsc -p infra/cloudflare/api-edge-cache/tsconfig.json    # typecheck
 ```
 
-## Deploy (à mão; nada aqui roda sozinho)
+## Deploy (manual; push e PR nunca publicam)
 
 Pré-requisito: a API em produção já com a versão que emite `x-galaxie-edge-ttl` e `Cache-Tag`.
 
-1. Entrar na conta: `npx wrangler login` (ou `CLOUDFLARE_API_TOKEN` com a permissão **Workers Scripts: Edit** na conta
-   e **Workers Routes: Edit** na zona; não é o token de purge da API).
-2. Nesta pasta: `npx wrangler deploy`. O `wrangler.toml` cria a rota `api.galaxiesports.com/v1/*` na zona
+**Pelo GitHub (recomendado, #2204):** Actions → "Worker de cache de borda" → **Run workflow** na `main`. Roda os
+testes, espera a aprovação do ambiente `producao` e publica com `EDGE_VERSION` = SHA do commit. Precisa, no ambiente
+`producao`, do secret `CLOUDFLARE_WORKERS_TOKEN` (**Workers Scripts: Edit** na conta e **Workers Routes: Edit** na
+zona; não é o `CLOUDFLARE_PURGE_TOKEN`) e da var `CLOUDFLARE_ACCOUNT_ID`. Sem eles o job para com erro.
+
+**Qual versão está no ar:** toda resposta que passa pelo Worker leva `x-galaxie-edge-version: <sha>` (HIT, MISS e o que
+passa direto). Sem o header, o Worker no ar é anterior ao #2204 ou foi publicado à mão sem `--var`.
+
+**À mão (alternativa):**
+
+1. Entrar na conta: `npx wrangler login` (ou `CLOUDFLARE_API_TOKEN` com as permissões acima).
+2. Nesta pasta: `npx wrangler deploy --var EDGE_VERSION:$(git rev-parse HEAD)`. O `wrangler.toml` cria a rota `api.galaxiesports.com/v1/*` na zona
    `galaxiesports.com`.
 3. No painel (Workers Routes da zona), editar a rota e escolher **Fail open (proceed)**: passado o limite diário do
    plano Free dos Workers (100 mil requisições por dia, zera à meia-noite UTC), a requisição vai direto para a origem

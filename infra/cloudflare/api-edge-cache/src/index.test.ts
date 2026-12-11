@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handle, type Deps, type EdgeCache } from './index.js';
+import worker, { handle, withVersion, type Deps, type EdgeCache } from './index.js';
 
 const API = 'https://api.galaxiesports.com';
 const KEY = 'chave-de-teste';
@@ -386,5 +386,33 @@ describe('Worker de cache de borda', () => {
     const res = await run(get('/v1/competitions', { 'if-none-match': '"v1"' }));
     expect(res.status).toBe(304);
     expect(res.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+  });
+
+  it('a versão do deploy vai no x-galaxie-edge-version; sem a var, nada muda (#2204)', async () => {
+    const marked = withVersion(new Response('ok', { status: 201, headers: { etag: '"a"' } }), 'abc1234');
+    expect(marked.status).toBe(201);
+    expect(marked.headers.get('x-galaxie-edge-version')).toBe('abc1234');
+    expect(marked.headers.get('etag')).toBe('"a"');
+    expect(await marked.text()).toBe('ok');
+    const plain = new Response('ok');
+    expect(withVersion(plain, undefined)).toBe(plain);
+  });
+
+  it('o fetch do Worker marca a versão também no que passa direto', async () => {
+    const original = globalThis.fetch;
+    const g = globalThis as unknown as { caches?: unknown };
+    g.caches = { default: new MemoryCache() };
+    globalThis.fetch = vi.fn(async () => new Response('ok')) as typeof fetch;
+    try {
+      const res = await worker.fetch(
+        new Request(`${API}/v1/competitions`),
+        { EDGE_VERSION: 'abc1234' },
+        { waitUntil: () => {} },
+      );
+      expect(res.headers.get('x-galaxie-edge-version')).toBe('abc1234');
+    } finally {
+      globalThis.fetch = original;
+      delete g.caches;
+    }
   });
 });
