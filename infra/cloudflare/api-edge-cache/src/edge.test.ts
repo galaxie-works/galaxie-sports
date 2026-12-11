@@ -16,6 +16,8 @@ import {
   storedHeaders,
   SUPPORTED_LOCALES,
   tagsOf,
+  freshnessOf,
+  swrOf,
 } from './edge.js';
 
 const API = 'https://api.galaxiesports.com';
@@ -258,5 +260,27 @@ describe('originHeaders', () => {
     const r = req('/v1/x', { 'if-none-match': '"abc"', 'if-modified-since': 'x' });
     expect(originHeaders(r, undefined, true).get('if-none-match')).toBeNull();
     expect(originHeaders(r, undefined, false).get('if-none-match')).toBe('"abc"');
+  });
+});
+
+describe('cópia velha (#2181)', () => {
+  it('swrOf lê o stale-while-revalidate da origem, com o teto de 60 s', () => {
+    expect(swrOf('public, max-age=300, s-maxage=86400, stale-while-revalidate=60')).toBe(60);
+    expect(swrOf('public, stale-while-revalidate=600')).toBe(60);
+    expect(swrOf('public, max-age=2, stale-while-revalidate=2')).toBe(2);
+    expect(swrOf('public, max-age=300')).toBe(0);
+    expect(swrOf(null)).toBe(0);
+  });
+
+  it('freshnessOf separa fresca, velha na janela e vencida; cópia antiga sem marcas conta como fresca', () => {
+    const h = storedHeaders(new Headers(), 900, ['t'], 0, 60);
+    expect(h.get('cache-control')).toBe('public, max-age=960');
+    expect(freshnessOf(h, 899_999)).toEqual({ state: 'fresh', age: 899 });
+    expect(freshnessOf(h, 900_000)).toEqual({ state: 'stale', age: 900 });
+    expect(freshnessOf(h, 960_000)).toEqual({ state: 'expired', age: 960 });
+    expect(freshnessOf(new Headers({ 'cache-control': 'public, max-age=900' }), 5)).toEqual({
+      state: 'fresh',
+      age: undefined,
+    });
   });
 });

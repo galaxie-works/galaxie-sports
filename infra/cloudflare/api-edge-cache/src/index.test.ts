@@ -18,12 +18,16 @@ class MemoryCache implements EdgeCache {
       headers: new Headers(response.headers),
     });
   }
+  async delete(request: Request): Promise<boolean> {
+    return this.entries.delete(request.url);
+  }
 }
 
-function setup(originResponse: (request: Request) => Response) {
+function setup(originResponse: (request: Request) => Response | Promise<Response>) {
   const cache = new MemoryCache();
   const pending: Promise<unknown>[] = [];
   const seen: Request[] = [];
+  const clock = { now: 1_000_000 };
   const deps: Deps = {
     cache,
     fetch: vi.fn(async (request: Request) => {
@@ -31,13 +35,15 @@ function setup(originResponse: (request: Request) => Response) {
       return originResponse(request);
     }),
     waitUntil: (p) => pending.push(p),
+    now: () => clock.now,
+    inflight: new Map(),
   };
   const run = async (request: Request) => {
     const res = await handle(request, deps);
     await Promise.all(pending);
     return res;
   };
-  return { cache, seen, run, deps };
+  return { cache, seen, run, deps, clock, pending };
 }
 
 const catalog = () =>
@@ -66,7 +72,7 @@ describe('Worker de cache de borda', () => {
     expect(cache.entries.size).toBe(1);
     const stored = [...cache.entries.values()][0]!;
     expect(stored.headers.get('cache-tag')).toBe('competition,competition:1');
-    expect(stored.headers.get('cache-control')).toBe('public, max-age=900');
+    expect(stored.headers.get('cache-control')).toBe('public, max-age=960');
     expect(stored.headers.get('x-ratelimit-remaining')).toBeNull();
 
     const second = await run(get('/v1/competitions'));
@@ -156,9 +162,100 @@ describe('Worker de cache de borda', () => {
     deps.cache = {
       match: () => Promise.reject(new Error('cache fora')),
       put: () => Promise.reject(new Error('cache fora')),
+      delete: () => Promise.reject(new Error('cache fora')),
     };
     const res = await handle(get('/v1/competitions'), deps);
     expect(res.status).toBe(200);
     expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+  });
+
+  it('HIT manda o Age: o navegador não guarda além do que a borda guardou (#2198)', async () => {
+    const { clock, run } = setup(catalog);
+    await run(get('/v1/competitions'));
+    clock.now += 120_000;
+    const hit = await run(get('/v1/competitions'));
+    expect(hit.headers.get('x-galaxie-edge-cache')).toBe('HIT');
+    expect(hit.headers.get('age')).toBe('120');
+    for (const name of ['x-galaxie-edge-stored-at', 'x-galaxie-edge-fresh', 'x-galaxie-edge-swr'])
+      expect(hit.headers.get(name)).toBeNull();
+  });
+
+  it('cópia vencida na janela do stale-while-revalidate: serve a velha e revalida em segundo plano (#2181)', async () => {
+    let version = 1;
+    const origin = () => {
+      const res = catalog();
+      return new Response(JSON.stringify({ data: [version] }), { headers: res.headers });
+    };
+    const { cache, seen, clock, run } = setup(origin);
+    await run(get('/v1/competitions'));
+    version = 2;
+    clock.now += 930_000; // 900 s frescos + 30 s na janela de 60 s
+    const stale = await run(get('/v1/competitions'));
+    expect(stale.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+    expect(await stale.json()).toEqual({ data: [1] });
+    expect(stale.headers.get('age')).toBe('930');
+    expect(seen).toHaveLength(2);
+    const stored = [...cache.entries.values()][0]!;
+    expect(stored.body).toBe(JSON.stringify({ data: [2] }));
+
+    const fresh = await run(get('/v1/competitions'));
+    expect(fresh.headers.get('x-galaxie-edge-cache')).toBe('HIT');
+    expect(await fresh.json()).toEqual({ data: [2] });
+    expect(seen).toHaveLength(2);
+  });
+
+  it('passada a janela, a cópia velha não é servida: vai à origem', async () => {
+    const { seen, clock, run } = setup(catalog);
+    await run(get('/v1/competitions'));
+    clock.now += 961_000;
+    const res = await run(get('/v1/competitions'));
+    expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+    expect(seen).toHaveLength(2);
+  });
+
+  it('revalidação que a origem não deixa guardar (chave revogada) apaga a cópia', async () => {
+    let revoked = false;
+    const { cache, clock, run } = setup(() => (revoked ? new Response('{}', { status: 401 }) : catalog()));
+    await run(get('/v1/competitions'));
+    revoked = true;
+    clock.now += 910_000;
+    const stale = await run(get('/v1/competitions'));
+    expect(stale.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+    expect(cache.entries.size).toBe(0);
+    const next = await run(get('/v1/competitions'));
+    expect(next.status).toBe(401);
+  });
+
+  it('várias requisições da mesma chave sem cópia: uma ida à origem só (#2181)', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { seen, deps, pending } = setup(async () => {
+      await gate;
+      return catalog();
+    });
+    const all = Promise.all([1, 2, 3].map(() => handle(get('/v1/competitions'), deps)));
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    const responses = await all;
+    await Promise.all(pending);
+    expect(seen).toHaveLength(1);
+    expect(responses.map((r) => r.headers.get('x-galaxie-edge-cache'))).toEqual(['MISS', 'HIT', 'HIT']);
+    for (const r of responses) expect(await r.json()).toEqual({ data: [1] });
+    expect(responses[1]!.headers.get('x-ratelimit-remaining')).toBeNull();
+  });
+
+  it('quem esperou uma ida que não pode ser guardada vai à origem sozinho', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { seen, deps } = setup(async () => {
+      await gate;
+      return new Response('{}', { status: 503 });
+    });
+    const all = Promise.all([1, 2].map(() => handle(get('/v1/competitions'), deps)));
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    const responses = await all;
+    expect(responses.map((r) => r.status)).toEqual([503, 503]);
+    expect(seen).toHaveLength(2);
   });
 });
