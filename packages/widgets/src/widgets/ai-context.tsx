@@ -21,6 +21,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface AiContextProps {
@@ -94,11 +95,11 @@ export function AiContext({
       </header>
       {showHeader && home && away && event.data ? (
         <div className="gs-line">
-          <Crest src={home.logo} name={home.name} size="sm" />
+          <Crest decorative={nameShown(home)} src={home.logo} name={home.name} size="sm" />
           <span className="gs-truncate">
             {home.short_name ?? home.name} {texts.versus} {away.short_name ?? away.name}
           </span>
-          <Crest src={away.logo} name={away.name} size="sm" />
+          <Crest decorative={nameShown(away)} src={away.logo} name={away.name} size="sm" />
           <span className="gs-spacer" />
           <StatusBadge event={event.data} />
         </div>
