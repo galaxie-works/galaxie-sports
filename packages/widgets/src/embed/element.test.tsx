@@ -92,6 +92,11 @@ describe('<galaxie-widget>', () => {
     const el = document.querySelector(EMBED_TAG)!;
     await waitFor(() => expect(shadowText(el)).toContain('2 – 1'));
     expect(el.shadowRoot!.querySelector('.gs-root')).toBeTruthy();
+    // a folha dos widgets fica dentro do shadow root (a página não alcança) (#2199)
+    expect(el.shadowRoot!.querySelector('style[data-href="galaxie-widgets"]')?.textContent).toContain(
+      '.gs-root',
+    );
+    expect(document.head.querySelector('style[data-href="galaxie-widgets"]')).toBeNull();
     // nada vaza para o DOM da página
     expect(document.body.querySelector('.gs-root')).toBeNull();
     const api = fetchMock.mock.calls.find(([u]) =>
