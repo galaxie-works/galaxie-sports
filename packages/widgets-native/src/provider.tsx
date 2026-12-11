@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 import {
   DEFAULT_THEMES,
+  normalizeLocale,
   textsFor,
   type WidgetLocale,
   type WidgetTexts,
@@ -71,7 +72,7 @@ export function GalaxieNativeProvider({
       publishableKey: publishableKey || undefined,
       origin: origin || undefined,
       fetchImpl,
-      locale,
+      locale: normalizeLocale(locale),
       market,
       timeZone,
       texts: textsFor(locale),
