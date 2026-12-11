@@ -7,6 +7,7 @@
 import type { SponsorInput, SponsorIssue } from '@galaxie/engage';
 import { revalidatePath } from 'next/cache';
 
+import { isStaffRole } from '@/lib/auth/roles';
 import { can } from '@/lib/client/permissions';
 import { withStaffAudit } from '@/lib/client/staff';
 import { readClientContext } from '@/lib/client/session';
@@ -32,7 +33,9 @@ async function context() {
   if (!ctx.tenant) return { t, error: dict.client.errors.noTenant } as const;
   // cadastro do tenant: cargo com settings.manage (#1019)
   if (!can(ctx, 'settings.manage')) return { t, error: dict.client.errors.role } as const;
-  return { t, tenantId: ctx.tenant.id, actor: ctx.email } as const;
+  // ator no formato comum da auditoria, sem dado pessoal: equipe Galaxie ou alguém do painel do cliente (#2131)
+  const actor = isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`;
+  return { t, tenantId: ctx.tenant.id, actor } as const;
 }
 
 function failure(err: unknown, t: Awaited<ReturnType<typeof context>>['t']): SponsorActionResult {
