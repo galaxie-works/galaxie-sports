@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 
-import { apiLocale, builderLocale, intlLocale, textsFor, type WidgetLocale } from './core/model.js';
+import {
+  apiLocale,
+  builderLocale,
+  gameText,
+  intlLocale,
+  normalizeLocale,
+  ordinal,
+  textsFor,
+  type WidgetLocale,
+} from './core/model.js';
 import { createPreviewFetch } from './fixtures.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,6 +42,36 @@ describe('apiLocale', () => {
     expect(intlLocale('es', 'CL')).toBe('es-CL');
     expect(intlLocale('en', 'BR')).toBe('en');
     expect(intlLocale('pt-BR')).toBe('pt-BR');
+  });
+});
+
+describe('normalizeLocale (#2466)', () => {
+  const raw = (v: string) => v as unknown as WidgetLocale;
+
+  it('mantém os idiomas da lista e reduz variantes ao idioma base', () => {
+    for (const l of ['pt-BR', 'es', 'en', 'fr'] as const) expect(normalizeLocale(l)).toBe(l);
+    expect(normalizeLocale('pt')).toBe('pt-BR');
+    expect(normalizeLocale('pt-PT')).toBe('pt-BR');
+    expect(normalizeLocale('es-MX')).toBe('es');
+    expect(normalizeLocale('EN_us')).toBe('en');
+    expect(normalizeLocale('fr-CA')).toBe('fr');
+  });
+
+  it('o resto, e o que nem é texto, cai no inglês', () => {
+    expect(normalizeLocale('de')).toBe('en');
+    expect(normalizeLocale('')).toBe('en');
+    expect(normalizeLocale(undefined)).toBe('en');
+  });
+
+  it('variante chega aos textos, à API, às datas, ao Catálogo e aos ordinais pelo idioma base', () => {
+    expect(textsFor(raw('pt-PT'))).toBe(textsFor('pt-BR'));
+    expect(apiLocale(raw('es-MX'), 'MX')).toBe('es-MX');
+    expect(apiLocale(raw('de'), 'MX')).toBe('en');
+    expect(intlLocale(raw('de'))).toBe('en');
+    expect(intlLocale(raw('pt-PT'))).toBe('pt-BR');
+    expect(gameText({ pt: 'Ouro', es: 'Oro', en: 'Gold' }, raw('de'))).toBe('Gold');
+    expect(ordinal(3, raw('de'))).toBe('3rd');
+    expect(ordinal(3, raw('es-AR'))).toBe('3.º');
   });
 });
 
