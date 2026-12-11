@@ -75,7 +75,24 @@ describe('GalaxieWidgetProvider', () => {
     expect(root.dataset.gsMode).toBe('light');
     expect(root.style.getPropertyValue('--gs-primary')).toBe(DEFAULT_THEMES.sunset.primary);
     expect(root.style.getPropertyValue('--gs-radius')).toBe('18px');
-    expect(root.querySelector('style')?.textContent).toContain('.gs-card');
+    const style = document.querySelector<HTMLStyleElement>('style[data-href="galaxie-widgets"]');
+    expect(style?.textContent).toContain('.gs-card');
+  });
+
+  it('vários providers na página: uma cópia só da folha dos widgets (#2199)', () => {
+    const provider = (key: string) => (
+      <GalaxieWidgetProvider
+        key={key}
+        baseUrl="https://api.exemplo.test"
+        theme={{ ...DEFAULT_THEMES.sunset }}
+        locale="pt-BR"
+      >
+        <span>{key}</span>
+      </GalaxieWidgetProvider>
+    );
+    render(<>{['a', 'b', 'c'].map(provider)}</>);
+    expect(document.querySelectorAll('style[data-href="galaxie-widgets"]')).toHaveLength(1);
+    expect(document.querySelectorAll('.gs-root')).toHaveLength(3);
   });
 });
 

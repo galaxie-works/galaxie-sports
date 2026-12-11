@@ -167,11 +167,14 @@ export function GalaxieWidgetProvider({
     getFanToken,
     onFanSignIn,
   });
+  // tema passado inline (objeto novo a cada render do pai) não re-renderiza a árvore toda: vale o conteúdo (#2199)
+  const themeKey = JSON.stringify(theme);
+  const stableTheme = useMemo(() => theme, [themeKey]);
   const value = useMemo<GalaxieWidgetContextValue>(
     () => ({
       baseUrl: baseUrl.replace(/\/+$/, ''),
       publishableKey,
-      theme,
+      theme: stableTheme,
       locale,
       market: market?.toUpperCase(),
       timeZone,
@@ -180,16 +183,19 @@ export function GalaxieWidgetProvider({
       fan,
       guardianRequest,
     }),
-    [baseUrl, publishableKey, theme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
+    [baseUrl, publishableKey, stableTheme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
       <div
         className={className ? `gs-root ${className}` : 'gs-root'}
-        data-gs-mode={theme.mode}
-        style={themeToCssVars(theme) as CSSProperties}
+        data-gs-mode={stableTheme.mode}
+        style={themeToCssVars(stableTheme) as CSSProperties}
       >
-        <style>{WIDGET_CSS}</style>
+        {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
+        <style href="galaxie-widgets" precedence="default">
+          {WIDGET_CSS}
+        </style>
         {children}
       </div>
     </GalaxieWidgetContext.Provider>
