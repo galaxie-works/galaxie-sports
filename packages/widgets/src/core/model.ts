@@ -66,6 +66,20 @@ export const WIDGET_LOCALES = ['pt-BR', 'es', 'en', 'fr'] as const;
 export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
 
 /**
+ * Idioma que o widget fala para um valor qualquer (#2466): o exato da lista; senão o idioma base (`pt-PT` e `pt`
+ * viram pt-BR; `es-MX`, `en-US` e `fr-CA` viram es, en e fr); fora disso, o inglês. É o mesmo critério do aviso
+ * de widget indisponível no embed.
+ */
+export function normalizeLocale(value: unknown): WidgetLocale {
+  if (typeof value !== 'string') return 'en';
+  if ((WIDGET_LOCALES as readonly string[]).includes(value)) return value as WidgetLocale;
+  const base = value.trim().toLowerCase().split(/[-_]/)[0];
+  if (base === 'pt') return 'pt-BR';
+  if (base === 'es' || base === 'en' || base === 'fr') return base;
+  return 'en';
+}
+
+/**
  * Idiomas do Builder e do catálogo (o painel do cliente): sem o francês por enquanto. Um widget em `fr` usa os
  * rótulos em inglês ali.
  */
@@ -7214,8 +7228,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
 };
 
 export function textsFor(locale: WidgetLocale): WidgetTexts {
-  // locale fora da lista (config antiga, atributo cru): o idioma neutro é o inglês, não o português (#2205)
-  return TEXTS[locale] ?? TEXTS.en;
+  // locale fora da lista (config antiga, atributo cru): o idioma base, senão o inglês, nunca o português (#2205, #2466)
+  return TEXTS[normalizeLocale(locale)];
 }
 
 // ─── locale, fuso e datas ────────────────────────────────────────────────────────────────────────
@@ -7231,7 +7245,8 @@ const SPANISH_MARKETS = ['AR', 'MX', 'CO', 'CL', 'PE', 'UY', 'EC'];
  * Locale pedido à API (`?locale`): o espanhol segue o mercado; o inglês vai como `en` (sem `locale` a
  * API responde no padrão, pt-BR, e o widget em inglês mostrava nomes, fases e posições em português).
  */
-export function apiLocale(locale: WidgetLocale, market?: string | undefined): string {
+export function apiLocale(raw: WidgetLocale, market?: string | undefined): string {
+  const locale = normalizeLocale(raw);
   if (locale === 'es') {
     const m = market?.toUpperCase() ?? '';
     return SPANISH_MARKETS.includes(m) ? `es-${m}` : 'es-AR';
@@ -7242,7 +7257,9 @@ export function apiLocale(locale: WidgetLocale, market?: string | undefined): st
 }
 
 /** Locale do `Intl` (datas e horas). */
-export function intlLocale(locale: WidgetLocale, market?: string | undefined): string {
+export function intlLocale(raw: WidgetLocale, market?: string | undefined): string {
+  // locale desconhecido não vai cru ao Intl: as datas seguem o idioma dos textos (#2466)
+  const locale = normalizeLocale(raw);
   if (locale === 'fr') return 'fr-CA';
   return locale === 'es' ? apiLocale(locale, market) : locale;
 }
@@ -8922,8 +8939,9 @@ export interface GsAchievementEarners {
 }
 
 /** Texto do Catálogo no idioma do widget, com o português e depois qualquer um como reserva. */
-export function gameText(text: GsGameI18n | null | undefined, locale: WidgetLocale): string {
+export function gameText(text: GsGameI18n | null | undefined, raw: WidgetLocale): string {
   if (!text) return '';
+  const locale = normalizeLocale(raw);
   // o Catálogo ainda não tem o francês: o widget em francês usa o inglês (#1113)
   const lang = locale === 'pt-BR' ? 'pt' : locale === 'fr' ? 'en' : locale;
   return text[lang] ?? text.pt ?? text.es ?? text.en ?? '';
@@ -9358,7 +9376,8 @@ export function sortCampaigns(
  * Posição ordinal no idioma do widget (#2195): 3º em português, 3.º em espanhol, 3rd em inglês, 3e em
  * francês (1er).
  */
-export function ordinal(n: number, locale: WidgetLocale): string {
+export function ordinal(n: number, raw: WidgetLocale): string {
+  const locale = normalizeLocale(raw);
   if (locale === 'en') return `${n}${englishOrdinal(n)}`;
   if (locale === 'fr') return n === 1 ? '1er' : `${n}e`;
   if (locale === 'es') return `${n}.º`;

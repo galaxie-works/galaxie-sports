@@ -20,6 +20,7 @@ export {
   WIDGET_CSS,
   WIDGET_KINDS,
   WIDGET_LOCALES,
+  normalizeLocale,
   BUILDER_LOCALES,
   builderLocale,
   parseLiveListOptions,
