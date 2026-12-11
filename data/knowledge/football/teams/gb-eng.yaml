@@ -88,6 +88,7 @@ teams:
   rivals:
   - {team: manchester-city, derby: manchester-derby, intensity: 5}
   - {team: liverpool, derby: north-west-derby, intensity: 5}
+  - {team: leeds-united, derby: roses-rivalry, intensity: 4}
   identity:
   - Fundado em 5 de março de 1878 como Newton Heath LYR F.C.; passou a se chamar Manchester United em 1902.
   - '"Busby Babes" é o apelido histórico da geração formada por Matt Busby nos anos 1950.'
@@ -544,3 +545,260 @@ teams:
   - https://pt.wikipedia.org/wiki/Sunderland_Association_Football_Club
   - https://es.wikipedia.org/wiki/Sunderland_Association_Football_Club
   review_status: approved
+- slug: bournemouth
+  names:
+    official: "Athletic Football Club Bournemouth"
+    short: "Bournemouth"
+    abbreviation: BOU
+  labels: {pt-BR: "Bournemouth", es: "Bournemouth", en: "Bournemouth"}
+  api_sports:
+    team_id: 35
+    match: {name: "Bournemouth", country: England}
+  founded: null
+  city: "Bournemouth"
+  colors:
+  - vermelho
+  - preto
+  nicknames:
+  - "The Cherries"
+  stadium:
+    name: "Vitality Stadium"
+    city: "Bournemouth"
+  sources:
+  - https://en.wikipedia.org/wiki/AFC_Bournemouth
+  - https://pt.wikipedia.org/wiki/AFC_Bournemouth
+  - https://es.wikipedia.org/wiki/AFC_Bournemouth
+  - https://www.wikidata.org/wiki/Q19568
+  review_status: draft
+- slug: brentford
+  names:
+    official: "Brentford Football Club"
+    short: "Brentford"
+    abbreviation: BRE
+  labels: {pt-BR: "Brentford", es: "Brentford", en: "Brentford"}
+  api_sports:
+    team_id: 55
+    match: {name: "Brentford", country: England}
+  founded: 1889-10-10
+  city: "Londres"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "The Bees"
+  stadium:
+    name: "Gtech Community Stadium"
+    city: "Londres"
+  sources:
+  - https://en.wikipedia.org/wiki/Brentford_F.C.
+  - https://pt.wikipedia.org/wiki/Brentford_Football_Club
+  - https://es.wikipedia.org/wiki/Brentford_Football_Club
+  - https://www.wikidata.org/wiki/Q19571
+  review_status: draft
+- slug: brighton
+  names:
+    official: "Brighton & Hove Albion Football Club"
+    short: "Brighton"
+    abbreviation: BHA
+  labels: {pt-BR: "Brighton", es: "Brighton", en: "Brighton"}
+  api_sports:
+    team_id: 51
+    match: {name: "Brighton", country: England}
+  founded: 1901-06-24
+  city: "Brighton"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "The Seagulls"
+  - "Albion"
+  stadium:
+    name: "Amex Stadium"
+    city: "Brighton"
+  rivals:
+  - {team: crystal-palace, derby: m23-derby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Brighton_%26_Hove_Albion_F.C.
+  - https://pt.wikipedia.org/wiki/Brighton_%26_Hove_Albion_Football_Club
+  - https://es.wikipedia.org/wiki/Brighton_%26_Hove_Albion_Football_Club
+  - https://www.wikidata.org/wiki/Q19453
+  review_status: draft
+- slug: coventry-city
+  names:
+    official: "Coventry City Football Club"
+    short: "Coventry"
+    abbreviation: COV
+  labels: {pt-BR: "Coventry", es: "Coventry", en: "Coventry"}
+  api_sports:
+    team_id: 1346
+    match: {name: "Coventry", country: England}
+  founded: 1883-08-13
+  city: "Coventry"
+  colors:
+  - azul-celeste
+  nicknames:
+  - "The Sky Blues"
+  stadium:
+    name: "Coventry Building Society Arena"
+    city: "Coventry"
+  sources:
+  - https://en.wikipedia.org/wiki/Coventry_City_F.C.
+  - https://pt.wikipedia.org/wiki/Coventry_City_Football_Club
+  - https://es.wikipedia.org/wiki/Coventry_City_Football_Club
+  - https://www.wikidata.org/wiki/Q19580
+  review_status: draft
+- slug: crystal-palace
+  names:
+    official: "Crystal Palace Football Club"
+    short: "Crystal Palace"
+    abbreviation: CRY
+  labels: {pt-BR: "Crystal Palace", es: "Crystal Palace", en: "Crystal Palace"}
+  api_sports:
+    team_id: 52
+    match: {name: "Crystal Palace", country: England}
+  founded: 1905-09-10
+  city: "Londres"
+  colors:
+  - vermelho
+  - azul
+  nicknames:
+  - "The Eagles"
+  stadium:
+    name: "Selhurst Park"
+    city: "Londres"
+  rivals:
+  - {team: brighton, derby: m23-derby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Crystal_Palace_F.C.
+  - https://pt.wikipedia.org/wiki/Crystal_Palace_Football_Club
+  - https://es.wikipedia.org/wiki/Crystal_Palace_Football_Club
+  - https://www.wikidata.org/wiki/Q19467
+  review_status: draft
+- slug: fulham
+  names:
+    official: "Fulham Football Club"
+    short: "Fulham"
+    abbreviation: FUL
+  labels: {pt-BR: "Fulham", es: "Fulham", en: "Fulham"}
+  api_sports:
+    team_id: 36
+    match: {name: "Fulham", country: England}
+  founded: null
+  city: "Londres"
+  colors:
+  - branco
+  - preto
+  nicknames:
+  - "The Cottagers"
+  stadium:
+    name: "Craven Cottage"
+    city: "Londres"
+  sources:
+  - https://en.wikipedia.org/wiki/Fulham_F.C.
+  - https://pt.wikipedia.org/wiki/Fulham_Football_Club
+  - https://es.wikipedia.org/wiki/Fulham_Football_Club
+  - https://www.wikidata.org/wiki/Q18708
+  review_status: draft
+- slug: hull-city
+  names:
+    official: "Hull City Association Football Club"
+    short: "Hull City"
+    abbreviation: HUL
+  labels: {pt-BR: "Hull City", es: "Hull City", en: "Hull City"}
+  api_sports:
+    team_id: 64
+    match: {name: "Hull City", country: England}
+  founded: null
+  city: "Kingston upon Hull"
+  colors:
+  - âmbar
+  - preto
+  nicknames:
+  - "The Tigers"
+  stadium:
+    name: "MKM Stadium"
+    city: "Kingston upon Hull"
+  sources:
+  - https://en.wikipedia.org/wiki/Hull_City_A.F.C.
+  - https://pt.wikipedia.org/wiki/Hull_City_Association_Football_Club
+  - https://es.wikipedia.org/wiki/Hull_City_Association_Football_Club
+  - https://www.wikidata.org/wiki/Q19477
+  review_status: draft
+- slug: ipswich-town
+  names:
+    official: "Ipswich Town Football Club"
+    short: "Ipswich Town"
+    abbreviation: IPS
+  labels: {pt-BR: "Ipswich Town", es: "Ipswich Town", en: "Ipswich Town"}
+  api_sports:
+    team_id: 57
+    match: {name: "Ipswich", country: England}
+  founded: null
+  city: "Ipswich"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "The Tractor Boys"
+  stadium:
+    name: "Portman Road"
+    city: "Ipswich"
+  sources:
+  - https://en.wikipedia.org/wiki/Ipswich_Town_F.C.
+  - https://pt.wikipedia.org/wiki/Ipswich_Town_F.C.
+  - https://es.wikipedia.org/wiki/Ipswich_Town_Football_Club
+  - https://www.wikidata.org/wiki/Q9653
+  review_status: draft
+- slug: leeds-united
+  names:
+    official: "Leeds United Football Club"
+    short: "Leeds United"
+    abbreviation: LEE
+  labels: {pt-BR: "Leeds United", es: "Leeds United", en: "Leeds United"}
+  api_sports:
+    team_id: 63
+    match: {name: "Leeds", country: England}
+  founded: null
+  city: "Leeds"
+  colors:
+  - branco
+  nicknames:
+  - "The Whites"
+  - "The Peacocks"
+  stadium:
+    name: "Elland Road"
+    city: "Leeds"
+  rivals:
+  - {team: manchester-united, derby: roses-rivalry, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Leeds_United_F.C.
+  - https://pt.wikipedia.org/wiki/Leeds_United_Football_Club
+  - https://es.wikipedia.org/wiki/Leeds_United_Football_Club
+  - https://www.wikidata.org/wiki/Q1128631
+  review_status: draft
+- slug: nottingham-forest
+  names:
+    official: "Nottingham Forest Football Club"
+    short: "Nottingham Forest"
+    abbreviation: NFO
+  labels: {pt-BR: "Nottingham Forest", es: "Nottingham Forest", en: "Nottingham Forest"}
+  api_sports:
+    team_id: 65
+    match: {name: "Nottingham Forest", country: England}
+  founded: null
+  city: "Nottingham"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Forest"
+  - "The Reds"
+  stadium:
+    name: "City Ground"
+    city: "West Bridgford"
+  sources:
+  - https://en.wikipedia.org/wiki/Nottingham_Forest_F.C.
+  - https://pt.wikipedia.org/wiki/Nottingham_Forest_Football_Club
+  - https://es.wikipedia.org/wiki/Nottingham_Forest_Football_Club
+  - https://www.wikidata.org/wiki/Q19490
+  review_status: draft

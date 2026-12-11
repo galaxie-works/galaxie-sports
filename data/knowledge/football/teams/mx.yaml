@@ -457,3 +457,92 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Tijuana"
       - "https://futboltotal.futbol/league/liga-mx/clasificacion"
     review_status: approved
+
+  - slug: atlante
+    names:
+      official: Atlante Fútbol Club
+      short: Atlante
+      abbreviation: ATL
+    api_sports:
+      team_id: 2312
+      match: { name: "Atlante FC", country: "Mexico" }
+    founded: null
+    city: Ciudad de México
+    region: Ciudad de México
+    colors: [azul, rojo]
+    nicknames: [Los Potros de Hierro]
+    stadium:
+      name: Estadio Ciudad de los Deportes
+      city: Ciudad de México
+    sources:
+      - "https://es.wikipedia.org/wiki/Atlante_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Atlante_F.C."
+      - "https://pt.wikipedia.org/wiki/Atlante_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q849949"
+    review_status: draft
+
+  - slug: atletico-san-luis
+    names:
+      official: Atlético de San Luis
+      short: Atlético de San Luis
+      abbreviation: ASL
+    api_sports:
+      team_id: 2314
+      match: { name: "Atletico San Luis", country: "Mexico" }
+    founded: null
+    city: San Luis Potosí
+    region: San Luis Potosí
+    colors: [rojo, blanco]
+    nicknames: [Los Rojiblancos]
+    stadium:
+      name: Estadio Alfonso Lastras Ramírez
+      city: San Luis Potosí
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_de_San_Luis"
+      - "https://en.wikipedia.org/wiki/Atl%C3%A9tico_San_Luis"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_de_San_Luis"
+      - "https://www.wikidata.org/wiki/Q13408349"
+    review_status: draft
+
+  - slug: queretaro
+    names:
+      official: Querétaro Fútbol Club
+      short: Querétaro
+      abbreviation: QRO
+    api_sports:
+      team_id: 2290
+      match: { name: "Club Queretaro", country: "Mexico" }
+    founded: null
+    city: Santiago de Querétaro
+    region: Querétaro
+    colors: [azul, negro]
+    nicknames: [Los Gallos Blancos]
+    stadium:
+      name: Estadio Corregidora
+      city: Santiago de Querétaro
+    sources:
+      - "https://es.wikipedia.org/wiki/Quer%C3%A9taro_F%C3%BAtbol_Club"
+    review_status: draft
+
+  - slug: fc-juarez
+    names:
+      official: Fútbol Club Juárez
+      short: FC Juárez
+      abbreviation: JUA
+    api_sports:
+      team_id: 2298
+      match: { name: "FC Juarez", country: "Mexico" }
+    founded: null
+    city: Ciudad Juárez
+    region: Chihuahua
+    colors: [rojo, verde]
+    nicknames: [Los Bravos]
+    stadium:
+      name: Estadio Olímpico Benito Juárez
+      city: Ciudad Juárez
+    sources:
+      - "https://es.wikipedia.org/wiki/F%C3%BAtbol_Club_Ju%C3%A1rez"
+      - "https://en.wikipedia.org/wiki/FC_Ju%C3%A1rez"
+      - "https://pt.wikipedia.org/wiki/F%C3%BAtbol_Club_Ju%C3%A1rez"
+      - "https://www.wikidata.org/wiki/Q20051399"
+    review_status: draft

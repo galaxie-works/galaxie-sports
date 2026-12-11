@@ -692,5 +692,119 @@ derbies:
   first_match: null
   origin: Confronto entre Anderlecht, de Bruxelas, e Standard, de Liège, os dois clubes mais vitoriosos da Bélgica e de regiões de línguas diferentes.
   sources:
-  - https://en.wikipedia.org/wiki/Belgian_Clasico
+  - https://en.wikipedia.org/wiki/RSC_Anderlecht
+  - https://en.wikipedia.org/wiki/Standard_Li%C3%A8ge
+  review_status: draft
+- slug: derbi-gallego
+  name: Derbi gallego
+  aliases:
+  - Celta x Deportivo
+  labels: {pt-BR: Dérbi galego, es: Derbi gallego, en: Galician derby}
+  teams:
+  - celta-vigo
+  - deportivo-la-coruna
+  scope: state
+  intensity: 5
+  first_match: null
+  origin: Clássico entre os dois maiores clubes da Galiza, o Celta, de Vigo, e o Deportivo, da Corunha.
+  sources:
+  - https://en.wikipedia.org/wiki/Galician_derby
+  - https://es.wikipedia.org/wiki/Derbi_gallego
+  review_status: draft
+- slug: derbi-barcelones
+  name: Derbi barcelonés
+  aliases:
+  - Barcelona x Espanyol
+  - Derbi barceloní
+  labels: {pt-BR: Dérbi de Barcelona, es: Derbi barcelonés, en: Barcelona derby}
+  teams:
+  - barcelona
+  - espanyol
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes de Barcelona com mais tempo na elite, o Barcelona e o Espanyol.
+  sources:
+  - https://es.wikipedia.org/wiki/Derbi_barcelon%C3%A9s
+  review_status: draft
+- slug: derbi-valenciano
+  name: Derbi valenciano
+  aliases:
+  - Valencia x Levante
+  labels: {pt-BR: Dérbi de Valência, es: Derbi valenciano, en: Valencia derby}
+  teams:
+  - valencia
+  - levante
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes da cidade de Valência, o Valencia e o Levante.
+  sources:
+  - https://es.wikipedia.org/wiki/Derbi_valenciano
+  review_status: draft
+- slug: nordderby
+  name: Nordderby
+  aliases:
+  - Hamburgo x Werder Bremen
+  - Dérbi do Norte
+  labels: {pt-BR: Dérbi do Norte, es: Derbi del Norte, en: North derby}
+  teams:
+  - hamburgo
+  - werder-bremen
+  scope: national
+  intensity: 4
+  first_match: null
+  origin: Clássico entre Hamburgo e Werder Bremen, os dois clubes mais tradicionais do norte da Alemanha.
+  sources:
+  - https://en.wikipedia.org/wiki/Nordderby
+  - https://de.wikipedia.org/wiki/Nordderby
+  review_status: draft
+- slug: derby-du-nord
+  name: Derby du Nord
+  aliases:
+  - Lens x Lille
+  - Dérbi do Norte (França)
+  labels: {pt-BR: Dérbi do Norte da França, es: Derbi del Norte de Francia, en: Derby du Nord}
+  teams:
+  - lens
+  - lille
+  scope: state
+  intensity: 5
+  first_match: null
+  origin: Clássico entre Lens e Lille, os dois grandes clubes da região de Nord-Pas-de-Calais.
+  sources:
+  - https://en.wikipedia.org/wiki/Derby_du_Nord
+  - https://fr.wikipedia.org/wiki/Derby_du_Nord
+  review_status: draft
+- slug: m23-derby
+  name: M23 derby
+  aliases:
+  - Brighton x Crystal Palace
+  - Dérbi da M23
+  labels: {pt-BR: Dérbi da M23, es: Derbi de la M23, en: M23 derby}
+  teams:
+  - brighton
+  - crystal-palace
+  scope: state
+  intensity: 4
+  first_match: null
+  origin: Rivalidade entre Brighton e Crystal Palace, que nasceu nos anos 1970 e leva o nome da rodovia que liga as duas cidades.
+  sources:
+  - https://en.wikipedia.org/wiki/M23_derby
+  review_status: draft
+- slug: roses-rivalry
+  name: Roses rivalry
+  aliases:
+  - Leeds x Manchester United
+  - Rivalidade das Rosas
+  labels: {pt-BR: Rivalidade das Rosas, es: Rivalidad de las Rosas, en: Roses rivalry}
+  teams:
+  - leeds-united
+  - manchester-united
+  scope: national
+  intensity: 4
+  first_match: null
+  origin: Rivalidade entre Leeds United e Manchester United, que ecoa a antiga disputa entre os condados de Yorkshire e Lancashire.
+  sources:
+  - https://en.wikipedia.org/wiki/Leeds_United_F.C.%E2%80%93Manchester_United_F.C._rivalry
   review_status: draft
