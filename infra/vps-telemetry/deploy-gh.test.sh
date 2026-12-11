@@ -972,16 +972,19 @@ expect_recreated "$before"
 
 echo "── SSH da VPS fora do ar: tenta de novo com espera e só desiste depois de SSH_TRIES (#2418)"
 echo 2 > "$WORK/ssh-falhas"
-deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0
+printf 'fl=1\nip=203.0.113.7\nts=1\n' > "$WORK/trace"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 EGRESS_IP_URL="file://$WORK/trace"
 expect_rc 0
+expect_log '^WARN  IP de saída deste executor: 203\.0\.113\.7 '
 expect_log '^WARN  SSH da VPS não respondeu \(tentativa 1 de 5\)'
 expect_log '^WARN  SSH da VPS não respondeu \(tentativa 2 de 5\)'
 expect_log '^PASS  '
 before="$(created)"
 echo 99 > "$WORK/ssh-falhas"
-deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 SSH_TRIES=3
+deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 SSH_TRIES=3 EGRESS_IP_URL=
 expect_rc 1
 expect_log '^FAIL  a VPS não respondeu ao SSH em 3 tentativas; nada foi tocado'
+if grep -q '^WARN  IP de saída' "$LAST_OUT"; then bad "EGRESS_IP_URL vazio não deveria buscar o IP"; else ok "EGRESS_IP_URL vazio não busca o IP"; fi
 expect_eq "só as 3 tentativas, sem a limpeza do fim" "$(cat "$WORK/ssh-falhas")" 96
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"

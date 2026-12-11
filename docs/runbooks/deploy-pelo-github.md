@@ -292,6 +292,11 @@ de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s en
 Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão é de uns 8,5 min. Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
 
+Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
+(`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de
+fora, costuma ser bloqueio desse IP na VPS (fail2ban, CrowdSec ou o firewall do provedor). Confira esse IP lá com os
+comandos da #2446, antes de mexer em qualquer regra. Redisparar o workflow costuma resolver, porque cai em outro executor.
+
 ## Purge do /embed.js na Cloudflare
 
 O script do embed dos widgets tem URL fixa (`<SMOKE_SITE_URL>/embed.js`), e a Cloudflare guarda o script na borda. Quando

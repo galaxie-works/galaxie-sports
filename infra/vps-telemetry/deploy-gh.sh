@@ -13,7 +13,8 @@
 # ghcr.io/galaxie-works/galaxie-sports); GHCR_USER e GHCR_TOKEN (token que lê os pacotes; vazio = pacotes públicos);
 # FORCE=1 publica de novo um SHA que já está no ar; ON_SKIP=fail faz o SHA já no ar sem FORCE sair com 1 em vez de 0
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
-# healthy. SSH_TRIES (padrão 5) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH
+# healthy. SSH_TRIES (padrão 5) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH;
+# EGRESS_IP_URL (padrão: o /cdn-cgi/trace da Cloudflare; vazio desliga) diz o IP de saída do executor na primeira falha
 # antes da trava (#2418). A chave SSH e o known_hosts vêm do workflow.
 #
 # Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_COMMUNITY, TAG_BACKUP,
@@ -296,7 +297,7 @@ trap 'exit 130' INT
 trap 'exit 129' HUP
 
 # ── a VPS responde ao SSH? (#2418) ─────────────────────────────────────────────────────────────────────────
-# Timeout na porta 22 acontece (10/12, duas vezes): antes da trava, tenta de novo com espera crescente
+# Timeout na porta 22 acontece (10 e 11/12, três vezes, cada uma num executor inteiro: suspeita de bloqueio por IP, #2446): antes da trava, tenta de novo com espera crescente
 # (SSH_RETRY_S, 2×, 3×...) até SSH_TRIES vezes. Nada foi tocado até aqui, então desistir é seguro.
 # Cada tentativa já faz até 3 conexões de 20 s (ConnectionAttempts): no pior caso, com o padrão, ~8,5 min antes de desistir.
 ssh_tries="${SSH_TRIES:-5}"
@@ -307,6 +308,12 @@ until ssh "$VPS" true; do
   if [ "$ssh_try" -ge "$ssh_tries" ]; then
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
     exit 1
+  fi
+  if [ "$ssh_try" = 1 ] && [ -n "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" ]; then
+    # o timeout costuma ser bloqueio do IP de saída deste executor na VPS (#2446): o IP vai para o log, para conferir
+    # no firewall e no fail2ban de lá. É o IP do executor (do GitHub ou do PC), nunca o da VPS
+    egress=$(curl -fsS -m 5 "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" 2>/dev/null | sed -n 's/^ip=//p' | head -n 1 || true)
+    echo "WARN  IP de saída deste executor: ${egress:-desconhecido} (confira se está bloqueado na VPS, #2446)"
   fi
   ssh_wait=$((ssh_retry_s * ssh_try))
   echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"
