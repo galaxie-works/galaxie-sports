@@ -12,6 +12,7 @@ import {
   type GsEvent,
   type GsEventList,
   type GsParticipant,
+  ordinal,
 } from '../core/model.js';
 import { Crest, WidgetFrame, useFormatters, useGalaxieQuery, useGalaxieWidget } from '../core/react.js';
 
@@ -316,7 +317,7 @@ function TickerItem({
   short: boolean;
   time: string;
 }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, locale } = useGalaxieWidget();
   const live = LIVE_STATUSES.has(event.status) || event.status === 'starting';
   const started = STARTED_STATUSES.has(event.status);
   const status = live
@@ -332,7 +333,7 @@ function TickerItem({
       <span className="gs-ticker-item" data-gs-event={event.id} data-live={live || undefined}>
         <span className="gs-ticker-status">{status}</span>
         <span>{[event.stage?.name, event.session?.name].filter(Boolean).join(' · ')}</span>
-        {leader ? <strong>{`1º ${nameOf(leader, short)}`}</strong> : null}
+        {leader ? <strong>{`${ordinal(1, locale)} ${nameOf(leader, short)}`}</strong> : null}
       </span>
     );
   }
