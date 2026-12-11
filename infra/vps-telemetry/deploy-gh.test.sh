@@ -972,7 +972,7 @@ expect_recreated "$before"
 
 echo "── SSH da VPS fora do ar: tenta de novo com espera e só desiste depois de SSH_TRIES (#2418)"
 echo 2 > "$WORK/ssh-falhas"
-deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0
 expect_rc 0
 expect_log '^WARN  SSH da VPS não respondeu \(tentativa 1 de 5\)'
 expect_log '^WARN  SSH da VPS não respondeu \(tentativa 2 de 5\)'
