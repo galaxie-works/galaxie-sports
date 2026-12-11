@@ -8897,6 +8897,17 @@ export function sortCampaigns(
   return [...open, ...closed];
 }
 
+/**
+ * Posição ordinal no idioma do widget (#2195): 3º em português, 3.º em espanhol, 3rd em inglês, 3e em
+ * francês (1er).
+ */
+export function ordinal(n: number, locale: WidgetLocale): string {
+  if (locale === 'en') return `${n}${englishOrdinal(n)}`;
+  if (locale === 'fr') return n === 1 ? '1er' : `${n}e`;
+  if (locale === 'es') return `${n}.º`;
+  return `${n}º`;
+}
+
 /** Sufixo ordinal em inglês (1st, 2nd, 3rd, 4th, 11th...). */
 export function englishOrdinal(n: number): string {
   const mod100 = n % 100;
