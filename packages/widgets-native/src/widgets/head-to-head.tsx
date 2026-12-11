@@ -8,6 +8,7 @@ import {
   sidesOf,
   type GsEvent,
   type GsHeadToHead,
+  scoreText,
 } from '@galaxie/widgets/model';
 
 import { Focusable } from '../focus.js';
@@ -187,11 +188,7 @@ function Meeting({
         <Crest src={home.logo} name={home.name} size="xs" />
         {name(home)}
         {/* sem placar (MMA, por exemplo): o vencedor fica no nome; nada de um 0 – 0 inventado */}
-        {hasScore ? (
-          <T tone="strong">{`${event.score.home ?? 0} – ${event.score.away ?? 0}`}</T>
-        ) : (
-          <T tone="muted">{texts.versus}</T>
-        )}
+        {hasScore ? <T tone="strong">{scoreText(event.score)}</T> : <T tone="muted">{texts.versus}</T>}
         {name(away)}
         <Crest src={away.logo} name={away.name} size="xs" />
       </Row>

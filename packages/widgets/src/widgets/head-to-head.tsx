@@ -7,6 +7,7 @@ import {
   sidesOf,
   type GsEvent,
   type GsHeadToHead,
+  scoreText,
 } from '../core/model.js';
 import {
   Crest,
@@ -173,9 +174,7 @@ function Meeting({
         </span>
         {/* sem placar (MMA, por exemplo): o vencedor fica no nome; nada de um 0 – 0 inventado */}
         {event.score.home !== null || event.score.away !== null ? (
-          <strong>
-            {event.score.home ?? 0} – {event.score.away ?? 0}
-          </strong>
+          <strong>{scoreText(event.score)}</strong>
         ) : (
           <span className="gs-muted">{versus}</span>
         )}

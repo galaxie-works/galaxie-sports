@@ -8256,6 +8256,20 @@ export function venueTimeText(
   }
 }
 
+/** O par com os dois lados (#2182): intervalo, agregado e pênaltis só aparecem inteiros; com um lado faltando, null. */
+export function fullPair(pair: GsSidePair | null | undefined): { home: number; away: number } | null {
+  return pair && pair.home !== null && pair.away !== null ? { home: pair.home, away: pair.away } : null;
+}
+
+/** Lado do placar sem número (#2182). */
+export const SCORE_MISSING = '-';
+
+/** Placar principal (#2182): com um lado faltando, traço nos dois, nunca um "1 – 0" inventado. */
+export function scoreText(pair: GsSidePair): string {
+  const full = fullPair(pair);
+  return full ? `${full.home} – ${full.away}` : `${SCORE_MISSING} – ${SCORE_MISSING}`;
+}
+
 export function fillText(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
