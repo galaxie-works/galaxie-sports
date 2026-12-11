@@ -124,7 +124,7 @@ export function Countdown({
           data-lost={(started && home?.winner === false) || undefined}
           data-won={(event.fight && home?.winner === true) || undefined}
         >
-          <Crest src={home?.logo} name={home?.name ?? '?'} />
+          <Crest decorative src={home?.logo} name={home?.name ?? '?'} />
           <span>{home?.short_name ?? home?.name}</span>
         </div>
         {started && hasScore ? (
@@ -145,7 +145,7 @@ export function Countdown({
           data-lost={(started && away?.winner === false) || undefined}
           data-won={(event.fight && away?.winner === true) || undefined}
         >
-          <Crest src={away?.logo} name={away?.name ?? '?'} />
+          <Crest decorative src={away?.logo} name={away?.name ?? '?'} />
           <span>{away?.short_name ?? away?.name}</span>
         </div>
       </div>
@@ -178,7 +178,12 @@ export function Countdown({
             <ul className="gs-chips">
               {channels.map((c) => (
                 <li key={c.key} className="gs-chip" title={c.name}>
-                  <Crest src={dark ? (c.logoDark ?? c.logo) : c.logo} name={c.name} className="gs-logo" />
+                  <Crest
+                    decorative
+                    src={dark ? (c.logoDark ?? c.logo) : c.logo}
+                    name={c.name}
+                    className="gs-logo"
+                  />
                   <span className="gs-truncate">{c.name}</span>
                 </li>
               ))}

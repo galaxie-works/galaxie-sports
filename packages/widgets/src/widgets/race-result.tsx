@@ -119,7 +119,7 @@ export function RaceResult({
                     <td className="gs-left gs-rank">{p.position ?? '–'}</td>
                     <td className="gs-left">
                       <div className="gs-line">
-                        <Crest src={p.photo?.url ?? p.logo} name={p.name} size="sm" />
+                        <Crest decorative src={p.photo?.url ?? p.logo} name={p.name} size="sm" />
                         <span className="gs-truncate">{p.name}</span>
                         {fastest?.participant_id === p.id ? (
                           <span className="gs-tag" title={t.fastestLap} aria-label={t.fastestLap}>
@@ -132,7 +132,7 @@ export function RaceResult({
                       <td className="gs-left">
                         {r?.team ? (
                           <div className="gs-line">
-                            <Crest src={r.team.logo} name={r.team.name} size="xs" />
+                            <Crest decorative src={r.team.logo} name={r.team.name} size="xs" />
                             <span className="gs-truncate gs-muted">{r.team.name}</span>
                           </div>
                         ) : (

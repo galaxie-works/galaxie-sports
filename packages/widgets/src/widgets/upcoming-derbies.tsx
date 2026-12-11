@@ -156,7 +156,7 @@ function DerbyRow({
           </time>
         )}
         <span className="gs-meeting">
-          <Crest src={home.logo} name={home.name} size="xs" />
+          <Crest decorative src={home.logo} name={home.name} size="xs" />
           <span className="gs-truncate">{home.name}</span>
           <span className="gs-muted">{texts.versus}</span>
           <span className="gs-truncate">{away.name}</span>
@@ -269,7 +269,7 @@ function DerbyWatch({ eventId }: { eventId: string }) {
       <ul className="gs-chips">
         {items.map((c) => (
           <li key={c.name} className="gs-chip" title={c.name}>
-            <Crest src={c.logo} name={c.name} className="gs-logo" />
+            <Crest decorative src={c.logo} name={c.name} className="gs-logo" />
             <span className="gs-truncate">{c.name}</span>
           </li>
         ))}

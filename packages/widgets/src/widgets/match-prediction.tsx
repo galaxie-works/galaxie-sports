@@ -95,7 +95,7 @@ export function MatchPrediction({
       </header>
       {home && away ? (
         <div className="gs-line" data-gs-teams>
-          <Crest src={home.logo} name={home.name} size="sm" />
+          <Crest decorative src={home.logo} name={home.name} size="sm" />
           <span className="gs-truncate">{nameOf('home')}</span>
           <span className="gs-spacer" />
           <span className="gs-truncate">{nameOf('away')}</span>

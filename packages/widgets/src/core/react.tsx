@@ -1534,15 +1534,24 @@ export function Crest({
   name,
   size = 'md',
   className = 'gs-crest',
+  decorative = false,
 }: {
   src: string | null | undefined;
   name: string;
   size?: 'lg' | 'md' | 'sm' | 'xs';
   className?: string;
+  /** O nome já aparece em texto ao lado: o escudo não é lido de novo (#2194). */
+  decorative?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  // Sem nome de verdade ("?" de reserva) o leitor de tela não anuncia nada.
+  const hidden = decorative || !name.trim() || name.trim() === '?';
   if (!src || broken) {
-    return (
+    return hidden ? (
+      <span className={`${className} gs-initials`} data-size={size} aria-hidden="true">
+        {initials(name)}
+      </span>
+    ) : (
       <span className={`${className} gs-initials`} data-size={size} role="img" aria-label={name}>
         {initials(name)}
       </span>
@@ -1553,7 +1562,8 @@ export function Crest({
       className={className}
       data-size={size}
       src={src}
-      alt={name}
+      alt={hidden ? '' : name}
+      aria-hidden={hidden || undefined}
       loading="lazy"
       decoding="async"
       onError={() => setBroken(true)}

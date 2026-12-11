@@ -194,7 +194,7 @@ export function MatchCard({
           data-lost={home?.winner === false || undefined}
           data-won={(event.fight && home?.winner === true) || undefined}
         >
-          <Crest src={home?.logo} name={home?.name ?? '?'} />
+          <Crest decorative src={home?.logo} name={home?.name ?? '?'} />
           <span>{home?.short_name ?? home?.name}</span>
           {formations[0] ? <span className="gs-meta">{formations[0]}</span> : null}
         </div>
@@ -252,7 +252,7 @@ export function MatchCard({
           data-lost={away?.winner === false || undefined}
           data-won={(event.fight && away?.winner === true) || undefined}
         >
-          <Crest src={away?.logo} name={away?.name ?? '?'} />
+          <Crest decorative src={away?.logo} name={away?.name ?? '?'} />
           <span>{away?.short_name ?? away?.name}</span>
           {formations[1] ? <span className="gs-meta">{formations[1]}</span> : null}
         </div>

@@ -190,7 +190,7 @@ export function MatchStats({
       {showTeams && home && away ? (
         <div className="gs-mstats-teams">
           <span className="gs-mstats-team">
-            <Crest src={home.logo} name={home.name} size="sm" />
+            <Crest decorative src={home.logo} name={home.name} size="sm" />
             <span className="gs-truncate">{home.short_name ?? home.name}</span>
           </span>
           <span className="gs-mstats-team" data-side="away">
