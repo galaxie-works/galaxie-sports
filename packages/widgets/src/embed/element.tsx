@@ -163,6 +163,29 @@ export interface EmbedOverrides {
 
 const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
 
+/** Aviso de widget indisponível no idioma do site (#2192): sem a configuração, não há o idioma salvo. */
+const UNAVAILABLE: Record<WidgetLocale, string> = {
+  'pt-BR': 'Galaxie Sports: widget indisponível.',
+  es: 'Galaxie Sports: widget no disponible.',
+  en: 'Galaxie Sports: widget unavailable.',
+  fr: 'Galaxie Sports : widget indisponible.',
+};
+
+/**
+ * Idioma do aviso de erro: o atributo `locale` do elemento, senão o `lang` mais próximo (o do elemento, de um
+ * ancestral ou do `<html>`). Idioma que o widget não fala cai no inglês; página sem `lang`, no português.
+ */
+export function unavailableLocale(el: Element): WidgetLocale {
+  const own = el.getAttribute('locale');
+  if (isLocale(own)) return own;
+  const lang = (el.closest('[lang]')?.getAttribute('lang') ?? '').trim().toLowerCase();
+  if (!lang) return 'pt-BR';
+  const base = lang.split(/[-_]/)[0];
+  if (base === 'pt') return 'pt-BR';
+  if (base === 'es' || base === 'en' || base === 'fr') return base;
+  return 'en';
+}
+
 /** Configuração salva + atributos do elemento → idioma, mercado e props do componente. */
 export function resolveEmbed(config: EmbedConfig, overrides: EmbedOverrides = {}) {
   const locale = isLocale(overrides.locale) ? overrides.locale : config.locale;
@@ -617,7 +640,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       const config = id ? await loadConfig(id) : null;
       if (ticket !== this.renderId || !this.root) return;
       if (!config) {
-        this.root.render(<p className="gs-embed-error">Galaxie Sports: widget indisponível.</p>);
+        this.root.render(<p className="gs-embed-error">{UNAVAILABLE[unavailableLocale(this)]}</p>);
         return;
       }
       const overrides: EmbedOverrides = {
