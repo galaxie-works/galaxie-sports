@@ -22,6 +22,8 @@ import {
   type GsLineups,
   type GsTimeline,
   type GsTimelineIncident,
+  fullPair,
+  scoreText,
 } from '../core/model.js';
 import {
   CalendarButton,
@@ -143,9 +145,9 @@ export function MatchCard({
   const { home, away } = sidesOf(event);
   const { score } = event;
   const hasScore = score.home !== null || score.away !== null;
-  const penalty = score.penalty && score.penalty.home !== null ? score.penalty : null;
-  const ht = showHalftime && started && score.halftime?.home != null ? score.halftime : null;
-  const agg = showAggregate && score.aggregate?.home != null ? score.aggregate : null;
+  const penalty = fullPair(score.penalty);
+  const ht = showHalftime && started ? fullPair(score.halftime) : null;
+  const agg = showAggregate ? fullPair(score.aggregate) : null;
   const profile = sportProfile(event.sport);
   const periods =
     (showPeriods ?? profile.periods) && started
@@ -214,9 +216,7 @@ export function MatchCard({
         </div>
         {started && hasScore ? (
           <div className="gs-score" data-live={live || undefined} aria-live={live ? 'polite' : undefined}>
-            <span>
-              {score.home ?? 0} – {score.away ?? 0}
-            </span>
+            <span>{scoreText(score)}</span>
             {afl ? (
               <small>
                 {aflScoreText(afl, 'home', null)} – {aflScoreText(afl, 'away', null)}
@@ -227,11 +227,9 @@ export function MatchCard({
                 ({penalty.home} – {penalty.away} {texts.penalties})
               </small>
             ) : null}
-            {ht ? (
-              <small>{fillText(texts.extra.halftime, { home: ht.home ?? 0, away: ht.away ?? 0 })}</small>
-            ) : null}
+            {ht ? <small>{fillText(texts.extra.halftime, { home: ht.home, away: ht.away })}</small> : null}
             {agg ? (
-              <small>{fillText(texts.extra.aggregate, { home: agg.home ?? 0, away: agg.away ?? 0 })}</small>
+              <small>{fillText(texts.extra.aggregate, { home: agg.home, away: agg.away })}</small>
             ) : null}
           </div>
         ) : fightResult ? (
@@ -256,7 +254,7 @@ export function MatchCard({
             {texts.versus}
             {agg ? (
               <small className="gs-meta">
-                {fillText(texts.extra.aggregate, { home: agg.home ?? 0, away: agg.away ?? 0 })}
+                {fillText(texts.extra.aggregate, { home: agg.home, away: agg.away })}
               </small>
             ) : null}
           </span>

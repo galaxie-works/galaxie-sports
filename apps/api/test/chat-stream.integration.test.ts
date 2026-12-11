@@ -269,6 +269,53 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('reconexão pelo Last-Event-ID não devolve o que saiu do ar e tira da tela o que o widget já tinha (#2179)', async () => {
+    const key = await tenantKey('lote-reconexao-moderada');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const first = await stream(baseA, key, fixture);
+    await first.waitFor((m) => m.event === 'ready');
+    await send(baseB, token, fixture, 'antes');
+    const b1 = await first.waitFor((m) => m.event === 'chat.batch', 3_000);
+    // a aba escondida fecha o stream; a moderação age na janela fora
+    first.close();
+    await send(baseB, token, fixture, 'fica');
+    await new Promise((r) => setTimeout(r, 1_300));
+    await send(baseB, token, fixture, 'sai');
+    await new Promise((r) => setTimeout(r, 1_300));
+    // a moderação tira 'antes' do ar; 'sai' vira só do autor (shadow)
+    const [hidden] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'hidden'
+           where tenant_id = ${tenantId} and body = 'antes' returning id`,
+    );
+    const [shadowed] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'shadow'
+           where tenant_id = ${tenantId} and body = 'sai' returning id`,
+    );
+
+    const back = await stream(baseB, key, fixture, { 'last-event-id': b1.id! });
+    await back.waitFor((m) => m.event === 'ready');
+    expect(batches(back).flatMap((b) => b.messages.map((m) => m.body))).toEqual(['fica']);
+    const removed = back.messages
+      .filter((m) => m.event === 'chat.removed')
+      .map((m) => JSON.parse(m.data) as { ids: string[]; shadow?: boolean });
+    // a tirada do ar sai para todos; a shadow vai marcada (o autor guarda a dele como "só você vê")
+    expect(removed).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
+    expect(back.messages.some((m) => m.event === 'chat.reset')).toBe(false);
+
+    // fora do histórico curto: chat.reset (o widget relê a sala, que só soma) e as remoções mesmo assim
+    await redis.del(`${keyPrefix}chat:h:${tenantId}:${fixture}`);
+    const lost = await stream(baseA, key, fixture, { 'last-event-id': b1.id! });
+    await lost.waitFor((m) => m.event === 'ready');
+    expect(lost.messages.some((m) => m.event === 'chat.reset')).toBe(true);
+    expect(
+      lost.messages
+        .filter((m) => m.event === 'chat.removed')
+        .map((m) => JSON.parse(m.data) as { ids: string[]; shadow?: boolean }),
+    ).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
+  });
+
   it('sequência perdida no Valkey: a conexão aberta recebe chat.reset e segue recebendo', async () => {
     const key = await tenantKey('lote-epoca');
     const fixture = await game();

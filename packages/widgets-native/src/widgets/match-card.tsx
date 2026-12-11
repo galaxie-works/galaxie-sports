@@ -22,6 +22,8 @@ import {
   type GsLineups,
   type GsParticipant,
   type GsTimeline,
+  fullPair,
+  scoreText,
 } from '@galaxie/widgets/model';
 
 import { Focusable } from '../focus.js';
@@ -127,9 +129,9 @@ export function MatchCard({
   const { home, away } = sidesOf(event);
   const { score } = event;
   const hasScore = score.home !== null || score.away !== null;
-  const penalty = score.penalty && score.penalty.home !== null ? score.penalty : null;
-  const ht = showHalftime && started && score.halftime?.home != null ? score.halftime : null;
-  const agg = showAggregate && score.aggregate?.home != null ? score.aggregate : null;
+  const penalty = fullPair(score.penalty);
+  const ht = showHalftime && started ? fullPair(score.halftime) : null;
+  const agg = showAggregate ? fullPair(score.aggregate) : null;
   const profile = sportProfile(event.sport);
   const periods =
     (showPeriods ?? profile.periods) && started
@@ -213,14 +215,12 @@ export function MatchCard({
                   fontVariant: ['tabular-nums'],
                 }}
               >
-                {`${score.home ?? 0} – ${score.away ?? 0}`}
+                {scoreText(score)}
               </T>
               {afl ? small(`${aflScoreText(afl, 'home', null)} – ${aflScoreText(afl, 'away', null)}`) : null}
               {penalty ? small(`(${penalty.home} – ${penalty.away} ${texts.penalties})`) : null}
-              {ht ? small(fillText(texts.extra.halftime, { home: ht.home ?? 0, away: ht.away ?? 0 })) : null}
-              {agg
-                ? small(fillText(texts.extra.aggregate, { home: agg.home ?? 0, away: agg.away ?? 0 }))
-                : null}
+              {ht ? small(fillText(texts.extra.halftime, { home: ht.home, away: ht.away })) : null}
+              {agg ? small(fillText(texts.extra.aggregate, { home: agg.home, away: agg.away })) : null}
             </View>
           ) : fightResult ? (
             <View style={{ alignItems: 'center', maxWidth: '40%' }}>
@@ -242,9 +242,7 @@ export function MatchCard({
           ) : (
             <View style={{ alignItems: 'center' }}>
               <T tone="muted">{texts.versus}</T>
-              {agg
-                ? small(fillText(texts.extra.aggregate, { home: agg.home ?? 0, away: agg.away ?? 0 }))
-                : null}
+              {agg ? small(fillText(texts.extra.aggregate, { home: agg.home, away: agg.away })) : null}
             </View>
           )}
           {team(away, formations[1])}
