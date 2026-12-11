@@ -1,12 +1,13 @@
 'use client';
 
-import { fillText, type WidgetLocale } from '../core/model.js';
+import { fillText, pluralText } from '../core/model.js';
 import {
   Crest,
   EmptyState,
   ErrorState,
   LoadingState,
   WidgetFrame,
+  useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
 } from '../core/react.js';
@@ -53,67 +54,6 @@ interface GsChampions {
   }[];
   ranking_complete: boolean;
 }
-
-const TEXTS: Record<
-  WidgetLocale,
-  {
-    title: string;
-    champion: string;
-    runnerUpLabel: string;
-    runnerUp: string;
-    ranking: string;
-    titleOne: string;
-    titleMany: string;
-    empty: string;
-    /** "Últimas {n} de {total} edições". */
-    shown: string;
-  }
-> = {
-  'pt-BR': {
-    title: 'Galeria de campeões',
-    champion: 'Campeão',
-    runnerUpLabel: 'Vice',
-    runnerUp: 'Vice: {name}',
-    ranking: 'Mais títulos',
-    titleOne: '1 título',
-    titleMany: '{n} títulos',
-    empty: 'Ainda não temos a lista de campeões desta competição.',
-    shown: 'Últimas {n} de {total} edições',
-  },
-  es: {
-    title: 'Galería de campeones',
-    champion: 'Campeón',
-    runnerUpLabel: 'Subcampeón',
-    runnerUp: 'Subcampeón: {name}',
-    ranking: 'Más títulos',
-    titleOne: '1 título',
-    titleMany: '{n} títulos',
-    empty: 'Todavía no tenemos la lista de campeones de esta competición.',
-    shown: 'Últimas {n} de {total} ediciones',
-  },
-  en: {
-    title: 'Roll of honour',
-    champion: 'Champion',
-    runnerUpLabel: 'Runner-up',
-    runnerUp: 'Runner-up: {name}',
-    ranking: 'Most titles',
-    titleOne: '1 title',
-    titleMany: '{n} titles',
-    empty: 'We don’t have the list of champions for this competition yet.',
-    shown: 'Latest {n} of {total} editions',
-  },
-  fr: {
-    title: 'Galerie des champions',
-    champion: 'Champion',
-    runnerUpLabel: 'Finaliste',
-    runnerUp: 'Finaliste : {name}',
-    ranking: 'Le plus de titres',
-    titleOne: '1 titre',
-    titleMany: '{n} titres',
-    empty: 'Nous n’avons pas encore la liste des champions de cette compétition.',
-    shown: '{n} dernières éditions sur {total}',
-  },
-};
 
 const REFRESH_MS = 24 * 60 * 60_000;
 
@@ -162,8 +102,9 @@ export function ChampionsGallery({
   rankingLimit = 5,
   showRunnerUp = false,
 }: ChampionsGalleryProps) {
-  const { locale } = useGalaxieWidget();
-  const t = TEXTS[locale] ?? TEXTS['pt-BR'];
+  const { texts } = useGalaxieWidget();
+  const fmt = useFormatters();
+  const t = texts.champions;
   const query = useGalaxieQuery<GsChampions>(
     competitionId ? `/v1/competitions/${encodeURIComponent(competitionId)}/champions` : null,
     showRunnerUp ? { runner_up: 'true' } : {},
@@ -244,7 +185,7 @@ export function ChampionsGallery({
                     </div>
                   </td>
                   <td className="gs-strong" title={r.seasons.join(', ')}>
-                    {r.titles === 1 ? t.titleOne : fillText(t.titleMany, { n: r.titles })}
+                    {pluralText(t.titles, r.titles, fmt.intl, fmt.integer)}
                   </td>
                 </tr>
               ))}
