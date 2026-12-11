@@ -10,6 +10,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface CompetitionLeadersProps {
@@ -123,7 +124,12 @@ export function CompetitionLeaders({
                       <div className="gs-truncate gs-strong">{r.person.name}</div>
                       {showTeam && r.team ? (
                         <div className="gs-leader-team">
-                          <Crest src={r.team.logo} name={r.team.name} size="xs" />
+                          <Crest
+                            decorative={nameShown(r.team)}
+                            src={r.team.logo}
+                            name={r.team.name}
+                            size="xs"
+                          />
                           <span className="gs-truncate">{r.team.short_name ?? r.team.name}</span>
                         </div>
                       ) : null}

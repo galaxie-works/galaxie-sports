@@ -25,6 +25,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface TeamScheduleProps {
@@ -109,7 +110,7 @@ export function TeamSchedule({
   return (
     <WidgetFrame kind="team_schedule">
       <header className="gs-header">
-        {team ? <Crest src={team.logo} name={team.name} size="sm" /> : null}
+        {team ? <Crest decorative src={team.logo} name={team.name} size="sm" /> : null}
         <h3 className="gs-title gs-truncate">{team ? team.name : t.title}</h3>
         {showStanding && overview.data ? (
           <Standing overview={overview.data} competitionId={competitionId} />
@@ -180,7 +181,7 @@ function Fixture({
       </time>
       <span className="gs-grow" style={{ minWidth: 0 }}>
         <span className="gs-line">
-          <Crest src={rival.logo} name={rival.name} size="xs" />
+          <Crest decorative={nameShown(rival)} src={rival.logo} name={rival.name} size="xs" />
           <span className="gs-truncate">{rival.short_name ?? rival.name}</span>
           <span className="gs-muted gs-small">{home ? t.home : t.away}</span>
         </span>

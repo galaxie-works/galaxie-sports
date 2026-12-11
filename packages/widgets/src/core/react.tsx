@@ -1529,20 +1529,41 @@ export function WidgetFrame({
 }
 
 /** Escudo, logo ou bandeira com as iniciais como reserva (sem logo ou com a imagem quebrada). */
+/**
+ * O texto ao lado do escudo já diz o nome completo? Com sigla ("FLA") o escudo continua
+ * sendo a única fonte de "Flamengo" para o leitor de tela e não pode ficar mudo (#2194).
+ */
+export function nameShown(
+  team: { name?: string | null; short_name?: string | null } | null | undefined,
+): boolean {
+  // `short_name ?? name` só cai no nome com null/undefined: sigla vazia ('') não mostra nada.
+  return team?.short_name == null || team.short_name === team.name;
+}
+
 export function Crest({
   src,
   name,
   size = 'md',
   className = 'gs-crest',
+  decorative = false,
 }: {
   src: string | null | undefined;
   name: string;
   size?: 'lg' | 'md' | 'sm' | 'xs';
   className?: string;
+  /** O nome já aparece em texto ao lado: o escudo não é lido de novo (#2194). */
+  decorative?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  // Sem nome de verdade ("?" de reserva) o leitor de tela não anuncia nada.
+  const label = name.trim();
+  const hidden = decorative || !label || label === '?';
   if (!src || broken) {
-    return (
+    return hidden ? (
+      <span className={`${className} gs-initials`} data-size={size} aria-hidden="true">
+        {initials(name)}
+      </span>
+    ) : (
       <span className={`${className} gs-initials`} data-size={size} role="img" aria-label={name}>
         {initials(name)}
       </span>
@@ -1553,7 +1574,8 @@ export function Crest({
       className={className}
       data-size={size}
       src={src}
-      alt={name}
+      alt={hidden ? '' : name}
+      aria-hidden={hidden || undefined}
       loading="lazy"
       decoding="async"
       onError={() => setBroken(true)}

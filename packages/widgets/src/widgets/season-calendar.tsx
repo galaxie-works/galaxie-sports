@@ -124,7 +124,7 @@ export function SeasonCalendar({
   return (
     <WidgetFrame kind="season_calendar">
       <header className="gs-header">
-        <Crest src={c.logo} name={c.name} size="sm" />
+        <Crest decorative src={c.logo} name={c.name} size="sm" />
         <h3 className="gs-title gs-truncate">{c.name}</h3>
         <span className="gs-spacer" />
         {mode === 'season' ? <span>{season?.label ?? year}</span> : null}

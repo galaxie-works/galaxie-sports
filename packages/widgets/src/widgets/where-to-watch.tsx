@@ -219,7 +219,7 @@ function TileItem({ item, logo, toConfirm }: { item: WatchTile; logo: string | n
   const { texts } = useGalaxieWidget();
   const body = (
     <>
-      <Crest src={logo} name={item.name} className="gs-logo" />
+      <Crest decorative src={logo} name={item.name} className="gs-logo" />
       <span>{item.name}</span>
       {item.medium ? <span className="gs-muted gs-small">{texts.media[item.medium]}</span> : null}
       {item.region ? <span className="gs-muted gs-small">{item.region}</span> : null}
@@ -246,7 +246,7 @@ function Chips({ items, logoOf }: { items: GsAvailabilityLogo[]; logoOf: (o: Log
     <ul className="gs-chips">
       {items.map((c) => (
         <li key={c.id} className="gs-chip" title={c.name}>
-          <Crest src={logoOf(c)} name={c.name} className="gs-logo" />
+          <Crest decorative src={logoOf(c)} name={c.name} className="gs-logo" />
           <span className="gs-truncate">{c.name}</span>
         </li>
       ))}
