@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LOCALES } from '@galaxie/contracts';
 
-import { apiLocale, builderLocale, intlLocale, textsFor } from './core/model.js';
+import { apiLocale, builderLocale, intlLocale, textsFor, type WidgetLocale } from './core/model.js';
 import { createPreviewFetch } from './fixtures.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,6 +20,13 @@ describe('apiLocale', () => {
     expect(apiLocale('es', 'mx')).toBe('es-MX');
     expect(apiLocale('es', 'BR')).toBe('es-AR');
     expect(apiLocale('es')).toBe('es-AR');
+  });
+
+  it('locale fora da lista cai no inglês, nos textos e na API (#2205)', () => {
+    const unknown = 'de' as unknown as WidgetLocale;
+    expect(textsFor(unknown)).toBe(textsFor('en'));
+    expect(apiLocale(unknown)).toBe('en');
+    expect(apiLocale('fr')).toBe('en');
   });
 
   it('intlLocale usa a variante do mercado só no espanhol', () => {
