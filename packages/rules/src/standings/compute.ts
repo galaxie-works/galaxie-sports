@@ -83,8 +83,10 @@ function criterionValues(
     const set = new Set(scope);
     const mini = new Map<TeamId, { pts: number; gf: number; ga: number; away: number }>();
     for (const id of scope) mini.set(id, { pts: 0, gf: 0, ga: 0, away: 0 });
-    const { win, draw, loss, shootout } = ctx.rules.points;
+    const { draw, shootout, overtime } = ctx.rules.points;
     for (const m of between(ctx, set)) {
+      // decidido na prorrogação ou no tie-break do vôlei: os pontos de `points.overtime` também no confronto
+      const { win, loss } = m.overtime && overtime ? overtime : ctx.rules.points;
       const h = mini.get(m.homeId)!;
       const a = mini.get(m.awayId)!;
       h.gf += m.homeGoals;

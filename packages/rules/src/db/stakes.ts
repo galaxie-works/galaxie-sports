@@ -20,6 +20,7 @@ import { leagueMatchStakes, type Fixture, type LeagueTeamInput } from '../stakes
 import { finishedLeagueMatchStakes, leagueInputOf, prepareFinishedLeagueMatch } from '../stakes/result.js';
 import { salienceStanding, type SalienceStanding } from '../stakes/salience.js';
 import type { MatchResult } from '../standings/types.js';
+import { markExtraTime } from './extra-time.js';
 import { knockoutSeed } from '../standings/tables.js';
 import {
   crossTableStakes,
@@ -364,7 +365,7 @@ export async function loadLeagueResults(
     if (!r.seasonId || typeof r.score?.home !== 'number' || typeof r.score.away !== 'number') continue;
     if (rounds && !rounds.test(r.label ?? '')) continue;
     const list = out.get(r.seasonId) ?? [];
-    list.push({
+    const m: LeagueResult = {
       id: r.id,
       homeId: r.homeId,
       awayId: r.awayId,
@@ -373,7 +374,10 @@ export async function loadLeagueResults(
       playedAt: r.startsAt.toISOString(),
       roundLabel: r.label,
       stageKind: r.kind,
-    });
+    };
+    // prorrogação, shootout ou tie-break: outros pontos com `points.overtime` (a tabela de antes os desfaz)
+    markExtraTime(m, r.score);
+    list.push(m);
     out.set(r.seasonId, list);
   }
   return out;
@@ -484,7 +488,7 @@ async function leagueContext(
   if (league.teams !== null && table.length !== league.teams)
     return { stakes: [], rules, reason: `tabela incompleta (${table.length} de ${league.teams} times)` };
   if (isFinishedWithScore(core)) {
-    // prorrogação e bônus mudam os pontos de um jogo sem aparecer no placar: a tabela de antes não sai dele
+    // pênaltis no lugar do empate e bônus mudam os pontos sem aparecer no placar: a tabela de antes não sai dele
     const blocker = finishedTableBlocker(rules);
     if (blocker) return { stakes: [], rules, reason: blocker };
     return finishedLeagueContext(db, core, rules, table, options, phase, all);

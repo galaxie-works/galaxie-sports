@@ -493,3 +493,49 @@ describe('validação de entrada', () => {
     );
   });
 });
+
+describe('confronto direto com points.overtime (#1988)', () => {
+  it('vitória na prorrogação vale os pontos de overtime no h2h_points', () => {
+    const r = rulesFrom({
+      standings: {
+        points: { win: 3, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } },
+        tie_breakers: ['h2h_points'],
+      },
+      league: { teams: 2, matches_per_team: 3, title: false, zones: [] },
+    });
+    // A vence dois 3 a 2 na prorrogação (2 + 2), B vence um 2 a 0 no tempo normal (1 + 1 + 3)
+    const matches: MatchResult[] = [
+      {
+        id: '1',
+        homeId: 'A',
+        awayId: 'B',
+        homeGoals: 3,
+        awayGoals: 2,
+        overtime: true,
+        playedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: '2',
+        homeId: 'B',
+        awayId: 'A',
+        homeGoals: 2,
+        awayGoals: 3,
+        overtime: true,
+        playedAt: '2026-01-02T00:00:00Z',
+      },
+      {
+        id: '3',
+        homeId: 'B',
+        awayId: 'A',
+        homeGoals: 2,
+        awayGoals: 0,
+        overtime: false,
+        playedAt: '2026-01-03T00:00:00Z',
+      },
+    ];
+    // empatados no total (o ajuste iguala os pontos do campeonato): decide o confronto, 5 × 4 para B
+    const t = computeTable({ rules: r, matches, adjustments: [{ teamId: 'A', points: -3 }] });
+    expect(order(t)).toEqual(['B', 'A']);
+    expect(t[1]!.decidedBy).toBe('h2h_points');
+  });
+});

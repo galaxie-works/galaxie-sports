@@ -25,7 +25,8 @@ export interface MatchResult {
   penalties?: { home: number; away: number };
   /**
    * Decidido depois do tempo normal (prorrogação ou disputa de pênaltis/shootout, `score.periods.ot`/`so`). Só a
-   * tabela por campanha usa (`points.overtime`, NHL, #1891); o motor do futebol ignora.
+   * tabela por campanha usa (`points.overtime`, NHL, #1891); o motor do futebol ignora. `false`: as parciais
+   * mostram que acabou no tempo normal; ausente: não se sabe (sem parciais).
    */
   overtime?: boolean;
 }
