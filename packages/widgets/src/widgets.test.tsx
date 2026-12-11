@@ -551,7 +551,10 @@ describe('StandingsTable', () => {
     const rows = [...container.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(5); // 3 do topo + reticências + o destacado
     expect(rows[3]!.classList.contains('gs-gap')).toBe(true);
-    expect(rows[3]!.querySelector('td')!.getAttribute('aria-label')).toBe('Posições omitidas');
+    const gap = rows[3]!.querySelector('td')!;
+    expect(gap.querySelector('.gs-sr-only')!.textContent).toBe('Posições omitidas');
+    // ocupa a largura real da tabela (uma célula por coluna do cabeçalho)
+    expect(gap.colSpan).toBe(container.querySelectorAll('thead th').length);
     expect(rows[4]!.classList.contains('gs-highlight')).toBe(true);
     expect(within(rows[4] as HTMLElement).getByText('6')).toBeTruthy();
     // destacado dentro do corte: nada de reticências
@@ -571,6 +574,14 @@ describe('StandingsTable', () => {
     expect(screen.getByRole('columnheader', { name: 'Pontos' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Jogos' })).toBeTruthy();
     expect(screen.getByTitle('Vitórias').textContent).toBe('V');
+  });
+
+  it('pró, contra, saldo e aproveitamento também têm o nome por extenso, na unidade do esporte (#2427)', async () => {
+    setup(<StandingsTable competitionId={PREVIEW_IDS.competition} showGoalsFor showGoalsAgainst />);
+    await screen.findByText('Aurora');
+    expect(screen.getByRole('columnheader', { name: 'Gols pró' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Gols contra' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Saldo de gols' })).toBeTruthy();
   });
 
   it('desenha a classificação com a zona marcada', async () => {
