@@ -180,7 +180,12 @@ export function MatchCard({
     <WidgetFrame kind="match_card">
       <header className="gs-header">
         {competition && showCompetitionLogo ? (
-          <Crest src={competition.logo} name={competition.name} size="sm" />
+          <Crest
+            decorative={showCompetition && !event.fight?.card?.name}
+            src={competition.logo}
+            name={competition.name}
+            size="sm"
+          />
         ) : null}
         {showCountry && competition?.country?.flag ? (
           <Crest src={competition.country.flag} name={competition.country.name} size="xs" />

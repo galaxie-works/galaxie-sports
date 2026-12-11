@@ -54,6 +54,18 @@ const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('MatchCard', () => {
+  it('escudo da competição não repete o nome que já está no cabeçalho (#2194)', async () => {
+    setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} />);
+    await screen.findByText('2 – 1');
+    expect(screen.queryByRole('img', { name: 'Liga Exemplo' })).toBeNull();
+    expect(screen.getByText(/Liga Exemplo/)).toBeTruthy();
+    // sem a competição no texto, o escudo volta a dizer o nome
+    cleanup();
+    setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} showCompetition={false} />);
+    await screen.findByText('2 – 1');
+    expect(screen.getByRole('img', { name: 'Liga Exemplo' })).toBeTruthy();
+  });
+
   it('mostra escudos, placar, minuto ao vivo e competição, com a chave publicável no header', async () => {
     const { fetchImpl } = setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} />);
     expect(screen.getByRole('status')).toBeTruthy(); // carregando

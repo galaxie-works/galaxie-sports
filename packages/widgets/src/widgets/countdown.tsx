@@ -114,7 +114,14 @@ export function Countdown({
   return (
     <WidgetFrame kind="countdown">
       <header className="gs-header">
-        {competition ? <Crest src={competition.logo} name={competition.name} size="sm" /> : null}
+        {competition ? (
+          <Crest
+            decorative={!event.fight?.card?.name}
+            src={competition.logo}
+            name={competition.name}
+            size="sm"
+          />
+        ) : null}
         <span className="gs-truncate">{title}</span>
         <span className="gs-spacer" />
         {waiting ? <span>{fmt.dateTime(event.starts_at)}</span> : <StatusBadge event={event} />}
