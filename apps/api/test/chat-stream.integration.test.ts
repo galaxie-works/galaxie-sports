@@ -303,6 +303,17 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     // a tirada do ar sai para todos; a shadow vai marcada (o autor guarda a dele como "só você vê")
     expect(removed).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
     expect(back.messages.some((m) => m.event === 'chat.reset')).toBe(false);
+
+    // fora do histórico curto: chat.reset (o widget relê a sala, que só soma) e as remoções mesmo assim
+    await redis.del(`${keyPrefix}chat:h:${tenantId}:${fixture}`);
+    const lost = await stream(baseA, key, fixture, { 'last-event-id': b1.id! });
+    await lost.waitFor((m) => m.event === 'ready');
+    expect(lost.messages.some((m) => m.event === 'chat.reset')).toBe(true);
+    expect(
+      lost.messages
+        .filter((m) => m.event === 'chat.removed')
+        .map((m) => JSON.parse(m.data) as { ids: string[]; shadow?: boolean }),
+    ).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
   });
 
   it('sequência perdida no Valkey: a conexão aberta recebe chat.reset e segue recebendo', async () => {

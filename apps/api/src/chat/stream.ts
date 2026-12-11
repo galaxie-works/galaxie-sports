@@ -433,22 +433,35 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
           ...(overflow ? { reason: 'peak' } : {}),
         }),
       );
+      // Reconexão (#2179): o que saiu do ar enquanto o stream estava fechado. Os ids do replay e as mais novas da sala;
+      // sem a conferência (ou com o banco fora), nada
+      const hiddenOf = (ids: readonly string[]) =>
+        deps.hiddenIds && resume
+          ? deps.hiddenIds(tenant.tenantId, fixtureId, ids).catch((err: unknown) => {
+              request.log.warn({ err }, 'chat SSE: conferência do que saiu do ar indisponível');
+              return [] as { id: string; shadow: boolean }[];
+            })
+          : Promise.resolve([] as { id: string; shadow: boolean }[]);
+      const sendRemoved = (hidden: readonly { id: string; shadow: boolean }[]) => {
+        const removed = hidden.filter((m) => !m.shadow).map((m) => m.id);
+        const shadow = hidden.filter((m) => m.shadow).map((m) => m.id);
+        if (removed.length) conn.write(formatSse('chat.removed', { ids: removed }));
+        // a do autor fica na tela dele ("só você vê"); para os outros, sai
+        if (shadow.length) conn.write(formatSse('chat.removed', { ids: shadow, shadow: true }));
+      };
       try {
         if (resume) {
           const r = await deps.hub.since(room, resume);
           if (!r.complete) {
             reset('Some messages since the last batch left the short history; reload the room with GET.');
             cursor = r.latest;
+            // a releitura da sala só soma: o que saiu do ar enquanto o stream estava fechado sai da tela por aqui
+            sendRemoved(await hiddenOf([]));
           } else {
             const ids = r.batches.flatMap((b) =>
               (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
             );
-            const hidden = deps.hiddenIds
-              ? await deps.hiddenIds(tenant.tenantId, fixtureId, ids).catch((err: unknown) => {
-                  request.log.warn({ err }, 'chat SSE: conferência do que saiu do ar indisponível');
-                  return [] as { id: string; shadow: boolean }[];
-                })
-              : [];
+            const hidden = await hiddenOf(ids);
             const gone = new Set(hidden.map((m) => m.id));
             for (const b of r.batches)
               write(
@@ -461,17 +474,16 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
                     }
                   : b,
               );
-            const removed = hidden.filter((m) => !m.shadow).map((m) => m.id);
-            const shadow = hidden.filter((m) => m.shadow).map((m) => m.id);
-            if (removed.length) conn.write(formatSse('chat.removed', { ids: removed }));
-            // a do autor fica na tela dele ("só você vê"); para os outros, sai
-            if (shadow.length) conn.write(formatSse('chat.removed', { ids: shadow, shadow: true }));
+            sendRemoved(hidden);
           }
         } else cursor = await deps.hub.latest(room);
       } catch (err) {
         // Valkey fora: a conexão fica (sem tempestade de reconexão no banco); o cliente relê a sala e segue ao vivo
         request.log.warn({ err }, 'chat SSE: histórico indisponível');
-        if (resume) reset('The short history is unavailable; reload the room with GET.');
+        if (resume) {
+          reset('The short history is unavailable; reload the room with GET.');
+          sendRemoved(await hiddenOf([]));
+        }
         cursor = { epoch: '', id: 0 };
       }
       try {
