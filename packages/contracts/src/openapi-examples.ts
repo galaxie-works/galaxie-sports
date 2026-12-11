@@ -18,6 +18,7 @@ import { FanAppealResponse, FanBlocks, FanSanctions, ModerationReportResponse } 
 import { EventPresence, FanPresenceResponse } from './presence.js';
 import { ChannelGuide } from './channel-guide.js';
 import { ChannelList, ChannelListUpload } from './channel-list.js';
+import { Broadcast, BroadcastList } from './broadcasts.js';
 import { ShopEntity } from './shop.js';
 import { ExploreAgenda, ExploreSummary } from './explore.js';
 import { DriverEditorial, DriverTraits } from './driver-profile.js';
@@ -149,6 +150,20 @@ import { StreamToken } from './realtime.js';
  * contrato quebra o build. Dados ilustrativos, coerentes entre si (Série A 2026, Palmeiras × Flamengo).
  */
 const ex = <T extends z.ZodType>(_schema: T, value: z.input<T>): z.input<T> => value;
+
+const broadcastExample = {
+  id: 'gsb_019b0e7c4d2a7f3e9a1b2c3d4e5f6a7b',
+  event_id: '019b0e7c-0000-7000-8000-00000000e001',
+  country: 'BR',
+  broadcaster_id: 'globo',
+  channel: 'TV Globo',
+  status: 'confirmed' as const,
+  confidence: 0.95,
+  first_confirmed_at: '2026-12-08T12:00:00Z',
+  confirmed_at: '2026-12-13T09:00:00Z',
+  post_match_confirmed: false,
+  external_ids: [{ scheme: 'tenant' as const, value: 'EP-2026-12-14-FLAxPAL' }],
+};
 
 const ASSETS = 'https://assets.galaxiesports.com';
 const ID = {
@@ -1675,6 +1690,27 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       body: '# Regulamento\n\n1. Participam torcedores maiores de 18 anos com Perfil no Brasil.\n2. …',
     },
   }),
+  'GET /v1/broadcasts': ex(BroadcastList, {
+    event_id: '019b0e7c-0000-7000-8000-00000000e001',
+    country: 'BR',
+    data: [
+      {
+        id: 'gsb_019b0e7c4d2a7f3e9a1b2c3d4e5f6a7b',
+        event_id: '019b0e7c-0000-7000-8000-00000000e001',
+        country: 'BR',
+        broadcaster_id: 'globo',
+        channel: 'TV Globo',
+        status: 'confirmed',
+        confidence: 0.95,
+        first_confirmed_at: '2026-12-08T12:00:00Z',
+        confirmed_at: '2026-12-13T09:00:00Z',
+        post_match_confirmed: false,
+        external_ids: [{ scheme: 'tenant', value: 'EP-2026-12-14-FLAxPAL' }],
+      },
+    ],
+  }),
+  'GET /v1/broadcasts/{id}': ex(Broadcast, broadcastExample),
+  'PUT /v1/broadcasts/{id}/external-ids': ex(Broadcast, broadcastExample),
   'PUT /v1/channel-list': ex(ChannelListUpload, { ...channelListBase, duplicates: 0, truncated: 0 }),
   'POST /v1/channel-list/reprocess': ex(ChannelList, channelListBase),
   'POST /v1/channel-list/confirm': ex(ChannelList, {

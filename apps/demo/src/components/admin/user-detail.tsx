@@ -75,6 +75,7 @@ import { internalPath } from '@/lib/internal-path';
 import { useI18n } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/config';
 import { fill, plural, rich } from '@/lib/i18n/text';
+import { settleAction } from '@/lib/settle-action';
 
 import { TenantSelect, useAccessPresets, useRoles } from './invite-dialog';
 import { LocaleSelect, RoleBadge, StatusBadge, useAdminFormat } from './user-badges';
@@ -86,7 +87,7 @@ function useAction() {
   const [pending, startTransition] = useTransition();
   const run = (fn: () => Promise<ActionResult>, ok: string, after?: () => void) =>
     startTransition(async () => {
-      const res = await fn();
+      const res = await settleAction(fn);
       if (!res.ok) return void toast.error(res.error ?? t.admin.feedback.failed);
       if (res.emailSent === false && res.link) {
         void navigator.clipboard.writeText(res.link);

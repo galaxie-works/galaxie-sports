@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Authenticator } from '../auth/authenticator.js';
 import { memoryTenant } from '../test-helpers.js';
-import { STREAM_TOKEN_PREFIX, StreamTokenSigner } from './stream-token.js';
+import { STREAM_TOKEN_PREFIX, StreamTokenSigner, streamTokenSecretFromEnv } from './stream-token.js';
 
 const claims = { tenantId: 't1', keyPrefix: 'abc123', keyId: 'k1' };
 
@@ -78,5 +78,23 @@ describe('Authenticator.authenticateProvenKey (revalidação do stream aberto co
       status: 402,
       code: 'SUBSCRIPTION_SUSPENDED',
     });
+  });
+});
+
+describe('streamTokenSecretFromEnv (#2019)', () => {
+  it('em produção, segredo vazio derruba o boot', () => {
+    for (const STREAM_TOKEN_SECRET of [undefined, '', '   '])
+      expect(() => streamTokenSecretFromEnv({ NODE_ENV: 'production', STREAM_TOKEN_SECRET })).toThrow(
+        /STREAM_TOKEN_SECRET vazio em produção/,
+      );
+  });
+
+  it('com segredo, devolve o valor sem espaços; fora de produção, vazio vira aleatório por processo', () => {
+    const secret = 'y'.repeat(32);
+    expect(streamTokenSecretFromEnv({ NODE_ENV: 'production', STREAM_TOKEN_SECRET: ` ${secret} ` })).toBe(
+      secret,
+    );
+    expect(streamTokenSecretFromEnv({ NODE_ENV: 'development', STREAM_TOKEN_SECRET: '' })).toBeUndefined();
+    expect(streamTokenSecretFromEnv({})).toBeUndefined();
   });
 });

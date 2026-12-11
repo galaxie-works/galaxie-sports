@@ -8,8 +8,8 @@
  * - vale só para o tenant e a chave que o pediram (leva o prefixo público e o id da chave, nunca o segredo);
  * - expira em 5 minutos para ABRIR o stream; o stream aberto continua e é revalidado pela chave a cada
  *   heartbeat (chave revogada encerra em até 60 s, como antes);
- * - é assinado com HMAC-SHA256 (`STREAM_TOKEN_SECRET`; sem ele, um segredo aleatório por processo: o token
- *   não vale depois de reiniciar nem em outra instância — o cliente pede outro, como faz ao expirar).
+ * - é assinado com HMAC-SHA256 (`STREAM_TOKEN_SECRET`; sem ele, só fora de produção, um segredo aleatório por
+ *   processo: o token não vale depois de reiniciar nem em outra instância — o cliente pede outro).
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -43,6 +43,20 @@ export interface StreamTokenSignerOptions {
   secret?: string | undefined;
   ttlSeconds?: number;
   now?: () => number;
+}
+
+/**
+ * Segredo do token do SSE lido do ambiente. Em produção (`NODE_ENV=production`) vazio derruba o boot (#2019): com o
+ * segredo aleatório por processo, o token emitido por uma réplica não abre o stream em outra. O deploy gera o valor
+ * no `.env` da VPS quando falta (infra/vps-telemetry/ensure-secrets.sh).
+ */
+export function streamTokenSecretFromEnv(env: NodeJS.ProcessEnv): string | undefined {
+  const secret = env.STREAM_TOKEN_SECRET?.trim() || undefined;
+  if (!secret && env.NODE_ENV === 'production')
+    throw new Error(
+      'STREAM_TOKEN_SECRET vazio em produção: defina o mesmo valor (openssl rand -hex 32) em todas as instâncias da API',
+    );
+  return secret;
 }
 
 export class StreamTokenSigner {

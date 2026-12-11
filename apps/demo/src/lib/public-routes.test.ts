@@ -6,6 +6,7 @@ describe('rotas públicas', () => {
   it.each([
     '/about',
     '/terms',
+    '/api-terms',
     '/privacy',
     '/login',
     '/api/auth/get-session',

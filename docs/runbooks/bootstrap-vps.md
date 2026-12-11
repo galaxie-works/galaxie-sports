@@ -138,6 +138,7 @@ docker compose run --rm --no-deps -v /root/restore:/restore:ro \
   -e DB_URL_BACKUP="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB" \
   backup sh -ec 'cp /restore/*.dump.age /restore/*.dump.age.sha256 /backups/ && restore.sh --yes "$(basename /restore/*.dump.age)"'
 shred -u /root/restore/galaxie-backup-recuperacao.key
+bash ensure-secrets.sh .env   # infra/vps-telemetry/ensure-secrets.sh: gera os segredos internos vazios (a API não sobe sem STREAM_TOKEN_SECRET)
 docker compose up -d
 docker compose ps        # migrate e s3-init: Exited (0); o resto: Up/healthy
 ```

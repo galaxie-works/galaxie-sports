@@ -30,6 +30,7 @@ describe('dono de cada rota', () => {
     '/',
     '/about',
     '/terms',
+    '/api-terms',
     '/privacy',
     '/sitemap.xml',
     '/example/match',

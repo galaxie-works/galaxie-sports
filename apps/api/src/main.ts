@@ -11,6 +11,7 @@ import { hardeningFromEnv } from './config.js';
 import type { ReviewStatus } from './context.js';
 import { FanTokenSigner } from './engage/fan-token.js';
 import { chatStreamOptionsFromEnv } from './chat/stream-env.js';
+import { streamTokenSecretFromEnv } from './realtime/stream-token.js';
 import { buildServer } from './server.js';
 import { mediaProxyFromEnv } from './routes/media.js';
 
@@ -113,8 +114,8 @@ const app = buildServer({
     maxConnectionsPerTenant: Number(process.env.SSE_MAX_CONNECTIONS_PER_TENANT ?? 100),
     // teto do processo (todos os tenants): acima dele, 503 com Retry-After em vez de estourar o mem_limit
     maxConnections: Number(process.env.SSE_MAX_CONNECTIONS ?? 1000),
-    // segredo do token curto do SSE: o mesmo em todas as instâncias (sem ele, um aleatório por processo)
-    streamTokenSecret: process.env.STREAM_TOKEN_SECRET,
+    // segredo do token curto do SSE: o mesmo em todas as instâncias; vazio em produção derruba o boot (#2019)
+    streamTokenSecret: streamTokenSecretFromEnv(process.env),
   },
   // stream do chat (#1708): teto de conexões por cópia e os outros ajustes, com o padrão de chat/stream.ts
   chat: { stream: chatStreamOptionsFromEnv(process.env) },

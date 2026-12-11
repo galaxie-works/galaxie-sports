@@ -151,6 +151,9 @@ describe('transporte da entrega (auditoria API-15)', () => {
     await expect(postWebhook(`http://127.0.0.1:${port}/x`, post)).rejects.toThrow(BlockedTargetError);
     await expect(postWebhook(`http://localhost:${port}/x`, post)).rejects.toThrow(/rede privada/);
     await expect(postWebhook('http://[::ffff:169.254.169.254]/x', post)).rejects.toThrow(BlockedTargetError);
+    // nome interno (sem ponto, .local, .internal) recusado antes do DNS, como nas outras buscas (#2017)
+    for (const name of ['intranet', 'impressora.local', 'metadata.google.internal', 'localhost.'])
+      await expect(postWebhook(`http://${name}:${port}/x`, post), name).rejects.toThrow(BlockedTargetError);
     expect(bodies).toHaveLength(0);
   });
 
@@ -254,6 +257,13 @@ describe('validação do cadastro', () => {
     expect(validateWebhookUrl('http://cliente.example/x', true)).toBe('http://cliente.example/x');
     expect(() => validateWebhookUrl('https://u:p@cliente.example/x')).toThrow(WebhookInputError);
     expect(() => validateWebhookUrl('ftp://cliente.example')).toThrow(WebhookInputError);
+    for (const url of [
+      'https://intranet/x',
+      'https://impressora.local/x',
+      'https://x.corp.internal/',
+      'https://localhost./x',
+    ])
+      expect(() => validateWebhookUrl(url), url).toThrow(/nome interno/);
   });
 
   it('recusa IP literal privado, link-local (metadata) ou reservado (auditoria API-15)', () => {

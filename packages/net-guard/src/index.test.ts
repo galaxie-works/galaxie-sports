@@ -21,6 +21,7 @@ describe('isPublicAddress / isPublicHttpUrl', () => {
     '100.64.0.1',
     '::1',
     '::ffff:127.0.0.1',
+    '::ffff:0:a00:1',
     'fd00:ec2::254',
     'fe80::1',
     '64:ff9b::a9fe:a9fe',

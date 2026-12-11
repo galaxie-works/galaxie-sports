@@ -24,6 +24,7 @@ import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 import { decideCase, flagChildSafetyAction, reportAuthoritiesAction } from '@/lib/moderation/queue-actions';
 import type { QueueItem } from '@/lib/moderation/queue-data';
+import { settleAction } from '@/lib/settle-action';
 import {
   dueState,
   MUTE_HOURS,
@@ -84,13 +85,15 @@ export function ReviewQueue({ items, module }: { items: QueueRow[]; module: stri
   const confirm = () =>
     deciding &&
     startTransition(async () => {
-      const r = await decideCase({
-        caseId: deciding.item.id,
-        decision: deciding.decision,
-        ...(deciding.decision === 'mute' || deciding.decision === 'suspend' ? { duration } : {}),
-        ...(note.trim() ? { note } : {}),
-      });
-      if (!r.ok) toast.error(r.error);
+      const r = await settleAction(() =>
+        decideCase({
+          caseId: deciding.item.id,
+          decision: deciding.decision,
+          ...(deciding.decision === 'mute' || deciding.decision === 'suspend' ? { duration } : {}),
+          ...(note.trim() ? { note } : {}),
+        }),
+      );
+      if (!r.ok) toast.error(r.error ?? T.errors.generic);
       else toast.success(T.done);
       setDeciding(null);
       router.refresh();
@@ -99,14 +102,15 @@ export function ReviewQueue({ items, module }: { items: QueueRow[]; module: stri
   const confirmAuthority = () =>
     authority &&
     startTransition(async () => {
-      const r =
+      const r = await settleAction(() =>
         authority.mode === 'flag'
-          ? await flagChildSafetyAction({ caseId: authority.item.id })
-          : await reportAuthoritiesAction({
+          ? flagChildSafetyAction({ caseId: authority.item.id })
+          : reportAuthoritiesAction({
               caseId: authority.item.id,
               ...(reference.trim() ? { reference } : {}),
-            });
-      if (!r.ok) toast.error(r.error);
+            }),
+      );
+      if (!r.ok) toast.error(r.error ?? T.errors.generic);
       else toast.success(authority.mode === 'flag' ? T.authority.flagged : T.authority.recorded);
       setAuthority(null);
       router.refresh();
