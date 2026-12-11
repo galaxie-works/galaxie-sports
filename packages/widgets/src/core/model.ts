@@ -8161,6 +8161,55 @@ export function chatRetryMs(
   return Math.round(base + base * random());
 }
 
+/** Teto da antecipação: o despertar longo do agendado já tem a sua (`wakeJitterMs`). */
+const POLL_JITTER_MAX_MS = 30_000;
+
+/**
+ * Próximo polling com jitter (#2178): até 15% (no máximo 30 s) ANTES do intervalo pedido, para os widgets abertos no mesmo
+ * segundo (apito inicial) se espalharem sem nunca atrasar o placar. Respeita o `max-age` da resposta como
+ * mínimo: antes dele a borda devolveria a mesma resposta.
+ */
+export function pollDelayMs(
+  ms: number | null,
+  maxAgeMs: number | null = null,
+  random: () => number = Math.random,
+): number | null {
+  if (ms === null) return null;
+  const early = Math.round(ms - Math.min(ms * 0.15, POLL_JITTER_MAX_MS) * random());
+  // antes do max-age a leitura sairia do cache com o mesmo dado e a novidade só viria no ciclo seguinte
+  return Math.max(early, maxAgeMs ?? 0);
+}
+
+/** Primeira espera depois de um erro e o teto do recuo (#2187). */
+const QUERY_RETRY_FIRST_MS = 5_000;
+const QUERY_RETRY_MAX_MS = 5 * 60_000;
+/** Teto do `Retry-After` aceito (um valor absurdo não deixa o widget parado para sempre). */
+const RETRY_AFTER_MAX_MS = 24 * 60 * 60_000;
+
+/**
+ * Espera depois de uma falha da API, com ou sem dados na tela (#2187): 5 s dobrando até 5 min, sorteada
+ * entre a metade e o valor cheio, para os clientes não voltarem todos juntos depois de uma queda da origem.
+ * O `Retry-After` do servidor (segundos) é o mínimo, mesmo acima do nosso teto (cota diária esgotada).
+ */
+export function queryRetryMs(
+  failures: number,
+  retryAfter: string | null,
+  random: () => number = Math.random,
+): number {
+  const base = Math.min(QUERY_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1), QUERY_RETRY_MAX_MS);
+  const wait = Math.round(base / 2 + (base / 2) * random());
+  const server = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter) * 1000 : 0;
+  // o servidor manda mais que o nosso teto (cota diária até a meia-noite): vale o dele, até 1 dia
+  return Math.max(wait, Math.min(server, RETRY_AFTER_MAX_MS));
+}
+
+/** `max-age` do `Cache-Control` em ms (null sem ele, com `no-store`/`no-cache` ou valor inválido). */
+export function maxAgeMs(cacheControl: string | null): number | null {
+  if (!cacheControl || /no-store|no-cache/i.test(cacheControl)) return null;
+  const m = /(?:^|[,\s])max-age=(\d+)/i.exec(cacheControl);
+  return m ? Number(m[1]) * 1000 : null;
+}
+
 /** Imagem de terceiros só por https (avatar do torcedor); qualquer outra coisa some. */
 export function safeImageUrl(url: string | null | undefined): string | null {
   if (!url) return null;
