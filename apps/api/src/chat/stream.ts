@@ -66,6 +66,13 @@ interface Deps {
     roomKey(tenantId: string, fixtureId: string): string;
     snapshot(tenantId: string, fixtureId: string): Promise<object[]>;
   };
+  /**
+   * Mensagens fora do ar (moderação, Perfil excluído) entre os ids pedidos e as mais novas da sala. Na reconexão pelo
+   * Last-Event-ID (#2179: o widget fecha o stream com a aba escondida), o `chat.removed` da janela fora não volta: o
+   * histórico reenvia o lote como saiu. Com ele, o replay sai sem as que saíram do ar e um `chat.removed` tira da tela
+   * as que o widget já tinha. Sem ele (ou com o banco fora), o replay sai como foi gravado.
+   */
+  hiddenIds?: (tenantId: string, fixtureId: string, ids: readonly string[]) => Promise<string[]>;
   /** Destaques do anfitrião (#968): a lista no ar, para quem entra e a cada mudança. */
   highlights?: {
     roomKey(tenantId: string, fixtureId: string): string;
@@ -427,7 +434,31 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
           if (!r.complete) {
             reset('Some messages since the last batch left the short history; reload the room with GET.');
             cursor = r.latest;
-          } else for (const b of r.batches) write(b);
+          } else {
+            const ids = r.batches.flatMap((b) =>
+              (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
+            );
+            const gone = new Set(
+              deps.hiddenIds
+                ? await deps.hiddenIds(tenant.tenantId, fixtureId, ids).catch((err: unknown) => {
+                    request.log.warn({ err }, 'chat SSE: conferência do que saiu do ar indisponível');
+                    return [] as string[];
+                  })
+                : [],
+            );
+            for (const b of r.batches)
+              write(
+                gone.size
+                  ? {
+                      ...b,
+                      messages: (b.messages as { id?: unknown }[]).filter(
+                        (m) => typeof m.id !== 'string' || !gone.has(m.id),
+                      ),
+                    }
+                  : b,
+              );
+            if (gone.size) conn.write(formatSse('chat.removed', { ids: [...gone] }));
+          }
         } else cursor = await deps.hub.latest(room);
       } catch (err) {
         // Valkey fora: a conexão fica (sem tempestade de reconexão no banco); o cliente relê a sala e segue ao vivo

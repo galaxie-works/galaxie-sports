@@ -808,6 +808,9 @@ describe('chat ao vivo: aba escondida (#2179)', () => {
   afterEach(() => {
     vi.useRealTimers();
     setVisibility('visible');
+    // volta às propriedades do jsdom
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+    delete (document as unknown as Record<string, unknown>).hidden;
   });
 
   /** Stream que manda um lote e fica aberto até a conexão ser cortada. */

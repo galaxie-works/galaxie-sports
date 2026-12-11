@@ -488,6 +488,8 @@ function LiveChatRoom({
       controller.abort();
       clearTimeout(timer);
       liveHighlights.current = false;
+      // fechado de propósito (aba escondida, chat recolhido): o aviso de reconexão não fica preso na tela
+      setReconnecting(false);
     };
   }, [
     mounted,

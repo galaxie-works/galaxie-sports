@@ -1062,6 +1062,11 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
       roomKey: highlightRoomKey,
       snapshot: (tenantId: string, fixtureId: string) => cachedHighlights(`${tenantId}:${fixtureId}`),
     },
+    // reconexão pelo Last-Event-ID (#2179): o replay sai sem o que a moderação tirou do ar na janela fora
+    hiddenIds: async (tenantId, fixtureId, ids) => {
+      const room = await readRoom(db(), tenantId, fixtureId);
+      return room ? hiddenMessageIds(db(), tenantId, room.id, ids, FEED_REMOVED_WINDOW) : [];
+    },
   });
 
   // pico das salas (#987): o que o Valkey mediu vai para chat.room_stats e só então sai do conjunto (confirmação);
