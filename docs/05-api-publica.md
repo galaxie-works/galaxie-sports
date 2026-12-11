@@ -866,8 +866,8 @@ cache-control: no-store
 ```
 
 - O token só abre o `/v1/stream` do tenant e da chave que o pediram. Não serve para outra rota, não emite outro token
-  e não leva o segredo da chave. É assinado pela API: o `STREAM_TOKEN_SECRET` é o mesmo em todas as instâncias; sem
-  ele, cada processo sorteia o seu, e o token deixa de valer depois de um deploy.
+  e não leva o segredo da chave. É assinado pela API: o `STREAM_TOKEN_SECRET` é o mesmo em todas as instâncias. Em
+  produção a API não sobe sem ele; fora dela, cada processo sorteia o seu, e o token deixa de valer ao reiniciar.
 - Os 5 minutos são para **abrir** o stream. O stream aberto continua e é revalidado pela chave a cada heartbeat, como
   com o header: chave revogada encerra em até 60 s.
 - **Reconexão.** Depois de um erro, o `EventSource` tenta de novo com a mesma URL, e um token vencido recebe 401 (o

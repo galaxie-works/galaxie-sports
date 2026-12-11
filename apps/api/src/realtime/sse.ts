@@ -45,7 +45,7 @@ export interface SseOptions {
   maxReplay?: number;
   /** Sugestão de espera para reconexão (campo `retry:`). Padrão 3 s. */
   retryMs?: number;
-  /** Segredo do HMAC do token curto (STREAM_TOKEN_SECRET); ausente = aleatório por processo. */
+  /** Segredo do HMAC do token curto (STREAM_TOKEN_SECRET); ausente = aleatório por processo (só fora de produção: ver streamTokenSecretFromEnv). */
   streamTokenSecret?: string | undefined;
 }
 
