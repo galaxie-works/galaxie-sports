@@ -408,13 +408,13 @@ terms:
     copy_intents: [inform, anticipate]
     sources: ["https://dle.rae.es/cancha"]
     review_status: draft
-  - key: cano
-    term: "caño"
+  - key: huacha
+    term: "huacha"
     meaning: "Pase de la pelota entre las piernas del rival."
-    example: "¡Qué caño!"
+    example: "¡Qué huacha en la mitad de la cancha!"
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/ca%C3%B1o"]
+    sources: ["https://www.asale.org/damer/huacha"]
     review_status: draft
   - key: tribuna
     term: "tribuna"

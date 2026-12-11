@@ -401,7 +401,7 @@ terms:
     example: "¡Caño en la línea!"
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/ca%C3%B1o"]
+    sources: ["https://es.wikipedia.org/wiki/Regate"]
     review_status: draft
   - key: sombrerito
     term: "sombrerito"
@@ -409,7 +409,7 @@ terms:
     example: "Sombrerito al zaguero."
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/sombrero"]
+    sources: ["https://es.wikipedia.org/wiki/Regate"]
     review_status: draft
   - key: picado
     term: "picado"
@@ -442,7 +442,8 @@ terms:
     category: support
     copy_intents: [cheer]
     requires: declared_affinity
-    sources: ["https://www.asale.org/damer/aguante"]
+    note: "Solo como \"¡Aguante [equipo]!\"; nunca \"tener aguante\" ni nada de barras."
+    sources: ["https://es.wikipedia.org/wiki/Hinchada"]
     review_status: draft
   - key: dar-la-vuelta
     term: "dar la vuelta"
@@ -492,23 +493,4 @@ terms:
     category: competition
     copy_intents: [inform]
     sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Uruguay"]
-    review_status: draft
-  - key: bo
-    term: "bo"
-    meaning: "Muletilla uruguaya para llamar la atención de alguien."
-    example: "¡Bo, qué golazo!"
-    category: match
-    copy_intents: [inform]
-    note: "Informal."
-    sources: ["https://www.asale.org/damer/bo"]
-    review_status: draft
-  - key: hijos
-    term: "ser hijos"
-    meaning: "Expresión para el equipo que pierde casi siempre contra su rival."
-    example: "¡Siguen siendo hijos!"
-    category: rivalry
-    copy_intents: [rivalry]
-    requires: declared_rival
-    note: "Broma entre rivales; solo con rival declarado."
-    sources: ["https://www.asale.org/damer/hijo"]
     review_status: draft

@@ -353,7 +353,8 @@ terms:
     category: support
     copy_intents: [cheer]
     requires: declared_affinity
-    sources: ["https://www.asale.org/damer/aguante"]
+    note: "Solo como \"¡Aguante [equipo]!\"; nunca \"tener aguante\" ni nada de barras."
+    sources: ["https://es.wikipedia.org/wiki/Hinchada"]
     review_status: draft
   - key: banderazo
     term: "banderazo"
@@ -361,7 +362,7 @@ terms:
     example: "Banderazo antes de la final."
     category: fans
     copy_intents: [inform, anticipate]
-    sources: ["https://www.asale.org/damer/banderazo"]
+    sources: ["https://es.wikipedia.org/wiki/Hinchada"]
     review_status: draft
   - key: recibimiento
     term: "recibimiento"
@@ -377,7 +378,8 @@ terms:
     example: "Los trapos cubrieron la popular."
     category: fans
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/trapo"]
+    note: "Solo la bandera en la tribuna; nunca \"trapos robados\"."
+    sources: ["https://es.wikipedia.org/wiki/Hinchada"]
     review_status: draft
   - key: popular
     term: "la popular"
@@ -409,7 +411,7 @@ terms:
     example: "¡Qué caño en la mitad de la cancha!"
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/ca%C3%B1o"]
+    sources: ["https://es.wikipedia.org/wiki/Regate"]
     review_status: draft
   - key: sombrerito
     term: "sombrerito"
@@ -417,7 +419,7 @@ terms:
     example: "Sombrerito y a cobrar."
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/sombrero"]
+    sources: ["https://es.wikipedia.org/wiki/Regate"]
     review_status: draft
   - key: rabona
     term: "rabona"
@@ -497,28 +499,8 @@ terms:
   - key: promedios
     term: "promedios"
     meaning: "Tabla que define los descensos según los puntos de las últimas temporadas."
-    example: "Mira la tabla de promedios."
+    example: "Mirá la tabla de promedios."
     category: competition
     copy_intents: [inform]
     sources: ["https://es.wikipedia.org/wiki/Primera_Divisi%C3%B3n_de_Argentina"]
-    review_status: draft
-  - key: gastar
-    term: "gastar"
-    meaning: "Burlarse con humor del hincha rival después de un triunfo."
-    example: "Mañana toca gastar en la oficina."
-    category: rivalry
-    copy_intents: [rivalry]
-    requires: declared_rival
-    note: "Broma; solo con rival declarado y nunca ofensa personal."
-    sources: ["https://www.asale.org/damer/gastar"]
-    review_status: draft
-  - key: hijos
-    term: "ser hijos"
-    meaning: "Expresión para el equipo que pierde casi siempre contra su rival."
-    example: "¡Siguen siendo hijos!"
-    category: rivalry
-    copy_intents: [rivalry]
-    requires: declared_rival
-    note: "Broma entre rivales; solo con rival declarado."
-    sources: ["https://www.asale.org/damer/hijo"]
     review_status: draft

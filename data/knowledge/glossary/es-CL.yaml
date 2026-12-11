@@ -403,7 +403,7 @@ terms:
     example: "¡Qué caño!"
     category: match
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/ca%C3%B1o"]
+    sources: ["https://es.wikipedia.org/wiki/Regate"]
     review_status: draft
   - key: galeria
     term: "galería"
@@ -488,7 +488,7 @@ terms:
     category: competition
     copy_intents: [inform, anticipate]
     regions: [CL-RM]
-    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_universitario_(Chile)"]
+    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_Universitario"]
     review_status: draft
   - key: papa
     term: "ser el papá"
@@ -499,14 +499,4 @@ terms:
     requires: declared_rival
     note: "Broma entre rivales; solo con rival declarado."
     sources: ["https://dle.rae.es/pap%C3%A1"]
-    review_status: draft
-  - key: chaquetear
-    term: "chaquetear"
-    meaning: "Burlarse del rival o celebrar su derrota."
-    example: "A no chaquetear, que el fútbol da vueltas."
-    category: rivalry
-    copy_intents: [rivalry]
-    requires: declared_rival
-    note: "Solo con rival declarado y en tono de broma."
-    sources: ["https://www.asale.org/damer/chaquetear"]
     review_status: draft

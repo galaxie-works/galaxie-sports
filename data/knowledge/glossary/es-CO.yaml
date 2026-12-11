@@ -372,8 +372,7 @@ terms:
     example: "¡Vamos, parcero, a alentar!"
     category: fans
     copy_intents: [inform]
-    regions: [CO-ANT]
-    note: "Informal, sobre todo en Antioquia."
+    note: "Informal, sobre todo en Antioquia y el Eje Cafetero."
     sources: ["https://www.asale.org/damer/parcero"]
     review_status: draft
   - key: berraco
@@ -385,16 +384,6 @@ terms:
     requires: declared_affinity
     note: "Informal; usar como elogio."
     sources: ["https://www.asale.org/damer/berraco"]
-    review_status: draft
-  - key: berraquera
-    term: "berraquera"
-    meaning: "Coraje, empuje para salir adelante."
-    example: "Ganaron con berraquera."
-    category: support
-    copy_intents: [inform, cheer]
-    requires: declared_affinity
-    note: "Informal."
-    sources: ["https://www.asale.org/damer/berraquera"]
     review_status: draft
   - key: la-tricolor
     term: "la Tricolor"
@@ -418,7 +407,7 @@ terms:
     example: "El pelao de las inferiores marcó."
     category: match
     copy_intents: [inform]
-    note: "Informal."
+    note: "Informal, sobre todo en la costa Caribe."
     sources: ["https://www.asale.org/damer/pelado"]
     review_status: draft
   - key: tunel
@@ -512,7 +501,7 @@ terms:
     category: competition
     copy_intents: [inform, anticipate]
     regions: [CO-DC]
-    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_capitalino_(Colombia)"]
+    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_bogotano"]
     review_status: draft
   - key: papa
     term: "ser el papá"

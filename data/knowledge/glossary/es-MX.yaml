@@ -260,14 +260,6 @@ terms:
     copy_intents: [inform]
     sources: ["https://dle.rae.es/racha"]
     review_status: draft
-  - key: clasificar
-    term: "clasificar"
-    meaning: "Conseguir el pase a la siguiente fase o a un torneo."
-    example: "¡Clasificó a la final!"
-    category: competition
-    copy_intents: [inform, decisive]
-    sources: ["https://dle.rae.es/clasificar"]
-    review_status: draft
   - key: eliminatorias
     term: "eliminatorias"
     meaning: "Torneo clasificatorio de las selecciones para el Mundial."
@@ -384,6 +376,14 @@ terms:
     note: "Informal."
     sources: ["https://www.asale.org/damer/padre"]
     review_status: draft
+  - key: calificar
+    term: "calificar"
+    meaning: "Conseguir el pase a la siguiente fase o a un torneo."
+    example: "¡Calificó a la Liguilla!"
+    category: competition
+    copy_intents: [inform, decisive]
+    sources: ["https://www.asale.org/damer/calificar"]
+    review_status: draft
   - key: cascarita
     term: "cascarita"
     meaning: "Partido informal entre amigos."
@@ -444,7 +444,7 @@ terms:
   - key: campeon-de-goleo
     term: "campeón de goleo"
     meaning: "Jugador que termina el torneo como máximo goleador."
-    example: "Va por el campeonato de goleo."
+    example: "Va por el título de goleo."
     category: competition
     copy_intents: [inform]
     sources: ["https://dle.rae.es/goleo"]
@@ -481,7 +481,7 @@ terms:
     category: competition
     copy_intents: [inform, anticipate]
     regions: [MX-JAL]
-    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_tapat%C3%ADo"]
+    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_Tapat%C3%ADo"]
     review_status: draft
   - key: cabala
     term: "cábala"

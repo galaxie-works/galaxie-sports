@@ -389,7 +389,7 @@ terms:
     example: "El guambra de las formativas marcó."
     category: match
     copy_intents: [inform]
-    regions: [EC-P, EC-A, EC-T, EC-I, EC-C, EC-H]
+    regions: [EC-P, EC-A, EC-T, EC-I, EC-C, EC-H, EC-X, EC-B, EC-F, EC-L]
     note: "Informal, de la Sierra."
     sources: ["https://www.asale.org/damer/guambra"]
     review_status: draft
@@ -411,21 +411,13 @@ terms:
     note: "Informal."
     sources: ["https://www.asale.org/damer/full"]
     review_status: draft
-  - key: pichanga
-    term: "pichanga"
-    meaning: "Partido informal entre amigos."
-    example: "Pichanga con los panas."
-    category: competition
-    copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/pichanga"]
-    review_status: draft
   - key: indor
     term: "indor"
     meaning: "Fútbol de salón jugado en canchas pequeñas de barrio."
     example: "Campeonato de indor del barrio."
     category: competition
     copy_intents: [inform]
-    sources: ["https://www.asale.org/damer/indor"]
+    sources: ["https://es.wikipedia.org/wiki/F%C3%BAtbol_sala"]
     review_status: draft
   - key: cancha
     term: "cancha"
@@ -500,7 +492,7 @@ terms:
     category: competition
     copy_intents: [inform, anticipate]
     regions: [EC-P]
-    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_capitalino_(Ecuador)"]
+    sources: ["https://es.wikipedia.org/wiki/Cl%C3%A1sico_Capitalino_(Ecuador)"]
     review_status: draft
   - key: papa
     term: "ser el papá"
