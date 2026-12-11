@@ -112,7 +112,10 @@ export function CalendarButton({
   const { texts, theme } = useGalaxieNative();
   if (event.status !== 'scheduled') return null;
   return (
-    <Focusable onPress={() => onAddToCalendar(event, eventIcs(event))} label={texts.extra.addToCalendar}>
+    <Focusable
+      onPress={() => onAddToCalendar(event, eventIcs(event, { versus: texts.versus }))}
+      label={texts.extra.addToCalendar}
+    >
       <View
         testID="gs-calendar"
         style={{
