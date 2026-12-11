@@ -430,7 +430,7 @@ teams:
   review_status: draft
 - slug: nice
   names:
-    official: "Olympique Gymnaste Club Nice Côte d'Azur"
+    official: "Olympique Gymnaste Club de Nice Côte d'Azur"
     short: "Nice"
     abbreviation: NIC
   labels: {pt-BR: "Nice", es: "Nice", en: "Nice"}

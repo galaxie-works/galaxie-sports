@@ -631,7 +631,9 @@ teams:
   - "Brianzoli"
   - "Biancorossi"
   stadium:
-    name: "Stadio Brianteo"
+    name: "U-Power Stadium"
+    nicknames:
+    - "Brianteo"
     city: "Monza"
   sources:
   - https://en.wikipedia.org/wiki/AC_Monza
@@ -708,7 +710,9 @@ teams:
   - "Bianconeri"
   - "Friulani"
   stadium:
-    name: "Stadio Friuli"
+    name: "Bluenergy Stadium"
+    nicknames:
+    - "Stadio Friuli"
     city: "Udine"
   sources:
   - https://en.wikipedia.org/wiki/Udinese_Calcio

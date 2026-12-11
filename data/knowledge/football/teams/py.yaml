@@ -163,7 +163,7 @@ teams:
     founded: null
     city: San Lorenzo
     region: Central
-    colors: [rojo, negro]
+    colors: [rojo, blanco]
     nicknames: [El Rayadito]
     sources:
       - "https://es.wikipedia.org/wiki/Club_Sportivo_San_Lorenzo"
@@ -291,8 +291,7 @@ teams:
     founded: 1935-08-11
     city: Asunción
     region: Asunción
-    colors: [rojo, blanco]
-    nicknames: [El Trinidense]
+    nicknames: [El Triqui]
     stadium:
       name: Estadio Martín Torres
       city: Asunción

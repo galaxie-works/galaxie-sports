@@ -553,7 +553,9 @@ teams:
   nicknames:
   - "SVE"
   stadium:
-    name: "Waldstadion an der Kaiserlinde"
+    name: "URSAPHARM-Arena an der Kaiserlinde"
+    nicknames:
+    - "Waldstadion an der Kaiserlinde"
     city: "Spiesen-Elversberg"
   sources:
   - https://en.wikipedia.org/wiki/SV_Elversberg

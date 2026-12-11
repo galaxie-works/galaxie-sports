@@ -381,9 +381,6 @@ teams:
     region: Tungurahua
     colors: [rojo, blanco]
     nicknames: [El Ponchito]
-    stadium:
-      name: Estadio Bellavista
-      city: Ambato
     sources:
       - "https://es.wikipedia.org/wiki/Mushuc_Runa_Sporting_Club"
       - "https://en.wikipedia.org/wiki/Mushuc_Runa"

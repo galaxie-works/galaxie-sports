@@ -356,7 +356,7 @@ teams:
     founded: 1935-12-24
     city: Las Piedras
     region: Canelones
-    colors: [blanco, verde]
+    colors: [azul, blanco]
     nicknames: [La Juve]
     stadium:
       name: Estadio Parque Artigas
