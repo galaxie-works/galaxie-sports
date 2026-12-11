@@ -97,6 +97,7 @@ export function WidgetOptionsEditor({
               value={value[spec.key]}
               entity={entities[spec.key] ?? null}
               channels={channels}
+              sport={sport ?? null}
               texts={o}
               locale={wl}
               onChange={(v, entity) => put(spec.key, v, entity)}
@@ -142,6 +143,7 @@ function Choice({
   value,
   entity,
   channels,
+  sport,
   texts,
   locale,
   onChange,
@@ -152,6 +154,8 @@ function Choice({
   value: string | number | boolean | undefined;
   entity: EntityValue | LookupValue | null;
   channels: readonly string[];
+  /** Esporte do widget: o seletor de time e de campeonato só busca nele. */
+  sport: string | null;
   texts: {
     all: string;
     none: string;
@@ -308,6 +312,7 @@ function Choice({
           <FieldLabel>{label}</FieldLabel>
           <EntityPicker
             types={[spec.type]}
+            sport={sport}
             value={
               (entity?.type === 'lookup' ? null : entity) ??
               (typeof value === 'string' ? { type: spec.type, id: value, label: value } : null)
