@@ -1536,7 +1536,8 @@ export function WidgetFrame({
 export function nameShown(
   team: { name?: string | null; short_name?: string | null } | null | undefined,
 ): boolean {
-  return !team?.short_name || team.short_name === team.name;
+  // `short_name ?? name` só cai no nome com null/undefined: sigla vazia ('') não mostra nada.
+  return team?.short_name == null || team.short_name === team.name;
 }
 
 export function Crest({

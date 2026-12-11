@@ -53,5 +53,6 @@ describe('Crest e o leitor de tela (#2194)', () => {
     expect(nameShown({ name: 'Flamengo', short_name: null })).toBe(true);
     expect(nameShown({ name: 'Flamengo', short_name: 'Flamengo' })).toBe(true);
     expect(nameShown(null)).toBe(true);
+    expect(nameShown({ name: 'Flamengo', short_name: '' })).toBe(false); // `'' ?? name` mostra vazio
   });
 });
