@@ -17,12 +17,24 @@ const FOLD: Record<string, string> = {
   þ: 'th',
 };
 
-/** Entidades HTML que o fornecedor às vezes deixa no nome ("Inter&amp;Co Stadium"). */
+const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
+
+/**
+ * Entidades HTML que o fornecedor às vezes deixa no nome ("Inter&amp;Co Stadium"), às vezes escapadas duas
+ * vezes ("N&amp;apos;Guessan", #2444). Decodifica até ficar estável (no máximo 3 passadas).
+ */
 export function decodeEntities(name: string): string {
-  return name
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'");
+  let out = name;
+  for (let i = 0; i < 3 && out.includes('&'); i++) {
+    const next = out.replace(/&(?:#(\d{1,6})|#x([\da-f]{1,6})|([a-z]+));/gi, (m, dec, hex, word) => {
+      const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
+      if (code != null) return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+      return ENTITY[String(word).toLowerCase()] ?? m;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
 
 /** Chave de comparação de nomes: sem caixa, acentos e pontuação ("Estádio X" = "estadio x"). */

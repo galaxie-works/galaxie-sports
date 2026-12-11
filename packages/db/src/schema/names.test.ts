@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { venueDisplay, venueFormerNames, type VenueCuration } from './core.js';
-import { nameKey, sameName } from './names.js';
+import { decodeEntities, nameKey, sameName } from './names.js';
 
 const curated: VenueCuration = {
   name: 'Nubank Parque',
@@ -16,6 +16,15 @@ describe('nomes de estádios', () => {
     expect(nameKey('Estádio  Cícero-Pompeu')).toBe('estadio cicero pompeu');
     expect(nameKey('Yıldız Stadyumu')).toBe('yildiz stadyumu');
     expect(nameKey('Inter&amp;Co Stadium')).toBe('inter co stadium');
+  });
+
+  it('entidades HTML do fornecedor, mesmo escapadas duas vezes (#2444)', () => {
+    expect(decodeEntities('A. N&amp;apos;Guessan')).toBe("A. N'Guessan");
+    expect(decodeEntities('N&apos;Golo')).toBe("N'Golo");
+    expect(decodeEntities('O&#039;Brien &amp; Co')).toBe("O'Brien & Co");
+    expect(decodeEntities('M&#xFC;ller &lt;3')).toBe('Müller <3');
+    expect(decodeEntities('AT&T &foo; &#0;')).toBe('AT&T &foo; &#0;');
+    expect(decodeEntities('&amp;amp;amp;amp;')).toBe('&amp;');
   });
 
   it('grafias do mesmo nome × troca de nome', () => {
