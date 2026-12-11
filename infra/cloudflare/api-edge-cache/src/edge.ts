@@ -17,6 +17,15 @@ export const EDGE_STATUS_HEADER = 'x-galaxie-edge-cache';
 /** Headers da cópia guardada que guardam o original (a Cache API lê `Cache-Control` e considera o `Vary`). */
 export const ORIGIN_CACHE_CONTROL_HEADER = 'x-galaxie-origin-cache-control';
 export const ORIGIN_VARY_HEADER = 'x-galaxie-origin-vary';
+/**
+ * Marcas internas da cópia (#2181): quando foi gravada (ms), quantos segundos ela vale fresca e quantos segundos
+ * depois disso ainda pode ser servida velha enquanto a borda revalida (`stale-while-revalidate` da origem).
+ */
+export const STORED_AT_HEADER = 'x-galaxie-edge-stored-at';
+export const FRESH_HEADER = 'x-galaxie-edge-fresh';
+export const SWR_HEADER = 'x-galaxie-edge-swr';
+/** Teto da janela de cópia velha: a origem emite no máximo 60 s; uma chave revogada sai em até 15 min + 60 s. */
+export const EDGE_MAX_SWR_SEC = 60;
 
 export const SECRET_KEY_HEADER = 'x-galaxie-key';
 export const PUBLISHABLE_KEY_HEADER = 'x-galaxie-publishable-key';
@@ -209,7 +218,13 @@ export function tagsOf(headers: Headers): string[] {
  * (o que a Cache API lê para o TTL), o `Cache-Tag` do purge e, à parte, o `Cache-Control` e o `Vary` originais,
  * que voltam no HIT. O `Vary` sai da cópia porque a Cache API o consideraria no `match` da chave sintética.
  */
-export function storedHeaders(origin: Headers, ttl: number, tags: string[]): Headers {
+export function storedHeaders(
+  origin: Headers,
+  ttl: number,
+  tags: string[],
+  storedAt = Date.now(),
+  swr = 0,
+): Headers {
   const h = new Headers(origin);
   for (const name of PER_REQUEST_HEADERS) h.delete(name);
   h.delete(EDGE_TTL_HEADER);
@@ -219,22 +234,66 @@ export function storedHeaders(origin: Headers, ttl: number, tags: string[]): Hea
   const vary = origin.get('vary');
   if (vary) h.set(ORIGIN_VARY_HEADER, vary);
   h.delete('vary');
-  h.set('cache-control', `public, max-age=${ttl}`);
+  // a Cache API guarda a cópia pelo tempo fresco + a janela de cópia velha; quem decide o que é velho é o Worker
+  h.set('cache-control', `public, max-age=${ttl + swr}`);
   h.set('cache-tag', tags.join(','));
+  h.set(STORED_AT_HEADER, String(storedAt));
+  h.set(FRESH_HEADER, String(ttl));
+  h.set(SWR_HEADER, String(swr));
   return h;
 }
 
-/** Headers da resposta ao cliente: os originais (no HIT, restaurados da cópia), sem as marcas internas. */
-export function servedHeaders(source: Headers, status: 'HIT' | 'MISS'): Headers {
+/** `stale-while-revalidate` do `Cache-Control` da origem, em segundos inteiros, com o teto da borda (0 sem ele). */
+export function swrOf(cacheControl: string | null): number {
+  const m = /(?:^|,)\s*stale-while-revalidate\s*=\s*"?(\d+)"?/i.exec(cacheControl ?? '');
+  if (!m) return 0;
+  return Math.min(Number(m[1]), EDGE_MAX_SWR_SEC);
+}
+
+/**
+ * Situação da cópia agora: `fresh` dentro do TTL, `stale` na janela de cópia velha (serve e revalida), `expired`
+ * depois (vai à origem, como se não houvesse cópia). Cópia gravada antes das marcas (#2181) conta como fresca, sem
+ * idade: a Cache API a tira no fim do TTL antigo.
+ */
+export function freshnessOf(
+  headers: Headers,
+  now: number,
+): { state: 'fresh' | 'stale' | 'expired'; age: number | undefined } {
+  const storedAt = Number(headers.get(STORED_AT_HEADER));
+  const fresh = Number(headers.get(FRESH_HEADER));
+  if (!headers.has(STORED_AT_HEADER) || !Number.isFinite(storedAt) || !Number.isFinite(fresh))
+    return { state: 'fresh', age: undefined };
+  const swr = Number(headers.get(SWR_HEADER)) || 0;
+  const age = Math.max(0, Math.floor((now - storedAt) / 1000));
+  if (age < fresh) return { state: 'fresh', age };
+  if (age < fresh + swr) return { state: 'stale', age };
+  return { state: 'expired', age };
+}
+
+/**
+ * Headers da resposta ao cliente: os originais (no HIT e no STALE, restaurados da cópia), sem as marcas internas.
+ * Com a idade da cópia, vai o `Age`: o navegador desconta do `max-age` e não guarda além do que a borda guardou
+ * (#2198).
+ */
+export function servedHeaders(source: Headers, status: 'HIT' | 'STALE' | 'MISS', age?: number): Headers {
   const h = new Headers(source);
-  if (status === 'HIT') {
+  if (status !== 'MISS') {
     const cc = h.get(ORIGIN_CACHE_CONTROL_HEADER);
     if (cc) h.set('cache-control', cc);
     const vary = h.get(ORIGIN_VARY_HEADER);
     if (vary) h.set('vary', vary);
   }
-  for (const name of [ORIGIN_CACHE_CONTROL_HEADER, ORIGIN_VARY_HEADER, EDGE_TTL_HEADER, 'cache-tag'])
+  for (const name of [
+    ORIGIN_CACHE_CONTROL_HEADER,
+    ORIGIN_VARY_HEADER,
+    EDGE_TTL_HEADER,
+    STORED_AT_HEADER,
+    FRESH_HEADER,
+    SWR_HEADER,
+    'cache-tag',
+  ])
     h.delete(name);
+  if (age !== undefined) h.set('age', String(age));
   h.set(EDGE_STATUS_HEADER, status);
   return h;
 }
