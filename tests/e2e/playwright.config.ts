@@ -13,6 +13,7 @@
  * num processo só), nas portas do `src/env.ts`. Os dois precisam estar construídos antes (`pnpm build`, ou o passo de
  * build do job `e2e`). `E2E_REUSE_SERVERS=1` usa servidores que já estejam no ar nessas portas.
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
@@ -157,6 +158,8 @@ export default defineConfig({
         // a base semântica da fixture ainda não passou por revisão editorial
         SEMANTIC_MIN_REVIEW_STATUS: 'draft',
         UPGRADE_URL_BASE: `${DEMO_URL}/client/plans`,
+        // em produção a API não sobe sem ele (#2019); um por execução
+        STREAM_TOKEN_SECRET: randomBytes(32).toString('hex'),
       },
     },
     {

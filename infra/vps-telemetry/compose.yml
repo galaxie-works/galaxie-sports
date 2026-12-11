@@ -84,8 +84,8 @@ services:
       API_PORT: '8080'
       # Bearer exigido em /metrics (o Prometheus da stack manda o mesmo): sem ele, qualquer contêiner da rede lia as métricas
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
-      # token curto do SSE (POST /v1/stream/token): mesmo segredo em todas as instâncias; vazio = aleatório por
-      # processo (o token emitido antes de um deploy não abre o stream depois dele; o cliente pede outro)
+      # token curto do SSE (POST /v1/stream/token): mesmo segredo em todas as instâncias; vazio derruba o boot da API
+      # em produção (#2019). O deploy gera o valor quando falta (ensure-secrets.sh)
       STREAM_TOKEN_SECRET: ${STREAM_TOKEN_SECRET:-}
       FAN_TOKEN_SECRET: ${FAN_TOKEN_SECRET:-}
       FAN_TOKEN_SECRET_PREVIOUS: ${FAN_TOKEN_SECRET_PREVIOUS:-}
