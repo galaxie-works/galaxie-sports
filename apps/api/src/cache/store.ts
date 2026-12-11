@@ -111,6 +111,8 @@ return n
 `;
 /** Chaves por chamada do script do purge (cada regravação copia a entrada inteira: corpo de até ~100 KB mais as versões br e gzip em base64). */
 const PURGE_BATCH = 50;
+/** Membros por página do SSCAN do conjunto da tag. */
+const TAG_SCAN_COUNT = 500;
 const PURGE_COMMAND = 'galaxieCachePurge';
 type CachePurgeCommand = (numKeys: number, ...keys: string[]) => Promise<number>;
 
@@ -191,14 +193,22 @@ export class RedisResponseCache implements ResponseCache {
     // marca em vez de apagar (#1831): a rota com staleSec serve a anterior só enquanto um recálculo roda
     const command = (this.redis as unknown as Record<string, CachePurgeCommand>)[PURGE_COMMAND]!;
     let purged = 0;
+    // a tag larga é lida aos poucos (SSCAN) e apagada fora do laço principal (UNLINK): nada segura o Valkey (#2203)
     for (const tag of unique) {
       const tk = this.tagKey(tag);
-      const members = await this.redis.smembers(tk);
-      for (let i = 0; i < members.length; i += PURGE_BATCH) {
-        const batch = members.slice(i, i + PURGE_BATCH);
-        purged += await command.call(this.redis, batch.length, ...batch);
-      }
-      await this.redis.del(tk);
+      const seen = new Set<string>(); // o SSCAN pode repetir membros entre páginas
+      let cursor = '0';
+      do {
+        const [next, members] = await this.redis.sscan(tk, cursor, 'COUNT', TAG_SCAN_COUNT);
+        cursor = next;
+        const fresh = members.filter((m) => !seen.has(m));
+        for (const m of fresh) seen.add(m);
+        for (let i = 0; i < fresh.length; i += PURGE_BATCH) {
+          const batch = fresh.slice(i, i + PURGE_BATCH);
+          purged += await command.call(this.redis, batch.length, ...batch);
+        }
+      } while (cursor !== '0');
+      await this.redis.unlink(tk);
     }
     return purged;
   }
