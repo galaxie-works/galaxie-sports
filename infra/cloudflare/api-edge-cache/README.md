@@ -28,8 +28,11 @@ a chave ele mesmo e usa a Cache API.
 - **Purge:** a cópia guarda o `Cache-Tag`; o `CloudflareCdnPurger` da API purga por tag quando o dado muda.
 - **Cópia velha e rebanho (#2181):** a cópia guarda a hora em que foi gravada. Vencido o TTL, dentro do
   `stale-while-revalidate` da origem (no máximo 60 s), a borda serve a cópia velha (`STALE`) e revalida em segundo
-  plano; se a origem não deixar mais guardar (chave revogada, erro), a cópia é apagada. Requisições da mesma chave sem
-  cópia, no mesmo isolate, esperam uma ida só à origem. O purge apaga a cópia: depois dele não há cópia velha.
+  plano; se a origem não deixar mais guardar (chave recusada, recurso sumido, 200 sem marca), a cópia é apagada; com
+  erro passageiro (5xx, 429, rede) ela fica até o fim da janela. Numa chave que já deu cópia (vencida ou purgada),
+  as requisições do mesmo isolate esperam uma ida só à origem (até 10 s; depois, ou se a ida falhar ou não puder ser
+  guardada, cada uma vai sozinha). Chaves que nunca deram cópia (ao vivo, agenda) não esperam umas pelas outras. O
+  purge apaga a cópia: depois dele não há cópia velha.
 - **`Age` (#2198):** HIT e STALE mandam a idade da cópia; o navegador desconta do `max-age` da origem.
 - **Cliente:** IP (`x-real-ip`, que vira o `CF-Connecting-IP` da sub-requisição) e país (`CF-IPCountry`, lido pelo
   Shopping) seguem até a origem. Limite por minuto e cota não são contados no HIT (decisão de 16/11: sem limite de

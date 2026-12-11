@@ -37,6 +37,7 @@ function setup(originResponse: (request: Request) => Response | Promise<Response
     waitUntil: (p) => pending.push(p),
     now: () => clock.now,
     inflight: new Map(),
+    cacheable: new Map(),
   };
   const run = async (request: Request) => {
     const res = await handle(request, deps);
@@ -226,36 +227,141 @@ describe('Worker de cache de borda', () => {
     expect(next.status).toBe(401);
   });
 
-  it('várias requisições da mesma chave sem cópia: uma ida à origem só (#2181)', async () => {
+  /** Origem que segura as respostas até `release()`; `mode` decide o que ela devolve. */
+  function gated(mode: { kind: 'ok' | '503' | 'reject' }) {
     let release: () => void = () => {};
-    const gate = new Promise<void>((r) => (release = r));
-    const { seen, deps, pending } = setup(async () => {
+    let gate = Promise.resolve();
+    const hold = () => (gate = new Promise<void>((r) => (release = r)));
+    const origin = async () => {
       await gate;
+      if (mode.kind === 'reject') throw new Error('origem caiu');
+      if (mode.kind === '503') return new Response('{}', { status: 503 });
       return catalog();
-    });
-    const all = Promise.all([1, 2, 3].map(() => handle(get('/v1/competitions'), deps)));
-    await new Promise((r) => setTimeout(r, 0));
-    release();
+    };
+    return { origin, hold, release: () => release() };
+  }
+
+  /** Grava a cópia e a deixa vencer de vez (a chave fica conhecida como guardável). */
+  async function primed(mode: { kind: 'ok' | '503' | 'reject' }) {
+    const g = gated(mode);
+    const ctx = setup(g.origin);
+    await ctx.run(get('/v1/competitions'));
+    ctx.clock.now += 1_000_000;
+    ctx.seen.length = 0;
+    return { ...ctx, ...g };
+  }
+
+  const tick = () => new Promise((r) => setTimeout(r, 20));
+
+  it('cópia vencida ou purgada: várias requisições da mesma chave fazem uma ida só à origem (#2181)', async () => {
+    const ctx = await primed({ kind: 'ok' });
+    ctx.cache.entries.clear(); // purge
+    ctx.hold();
+    const all = Promise.all([1, 2, 3].map(() => handle(get('/v1/competitions'), ctx.deps)));
+    await tick();
+    ctx.release();
     const responses = await all;
-    await Promise.all(pending);
-    expect(seen).toHaveLength(1);
-    expect(responses.map((r) => r.headers.get('x-galaxie-edge-cache'))).toEqual(['MISS', 'HIT', 'HIT']);
+    await Promise.all(ctx.pending);
+    expect(ctx.seen).toHaveLength(1);
+    expect(responses.map((r) => r.headers.get('x-galaxie-edge-cache')).sort()).toEqual([
+      'HIT',
+      'HIT',
+      'MISS',
+    ]);
     for (const r of responses) expect(await r.json()).toEqual({ data: [1] });
-    expect(responses[1]!.headers.get('x-ratelimit-remaining')).toBeNull();
+    for (const r of responses.filter((x) => x.headers.get('x-galaxie-edge-cache') === 'HIT'))
+      expect(r.headers.get('x-ratelimit-remaining')).toBeNull();
+  });
+
+  it('chave que nunca deu cópia (ao vivo) não faz uma requisição esperar a outra', async () => {
+    const g = gated({ kind: 'ok' });
+    const live = async () => {
+      await g.origin();
+      return new Response('{}', { headers: { 'cache-control': 'public, max-age=10' } });
+    };
+    const { seen, deps } = setup(live);
+    g.hold();
+    const all = Promise.all([1, 2].map(() => handle(get('/v1/events/live'), deps)));
+    await tick();
+    expect(seen).toHaveLength(2);
+    g.release();
+    await all;
   });
 
   it('quem esperou uma ida que não pode ser guardada vai à origem sozinho', async () => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((r) => (release = r));
-    const { seen, deps } = setup(async () => {
-      await gate;
-      return new Response('{}', { status: 503 });
-    });
-    const all = Promise.all([1, 2].map(() => handle(get('/v1/competitions'), deps)));
-    await new Promise((r) => setTimeout(r, 0));
-    release();
+    const mode = { kind: 'ok' as 'ok' | '503' | 'reject' };
+    const ctx = await primed(mode);
+    mode.kind = '503';
+    ctx.hold();
+    const all = Promise.all([1, 2].map(() => handle(get('/v1/competitions'), ctx.deps)));
+    await tick();
+    ctx.release();
     const responses = await all;
     expect(responses.map((r) => r.status)).toEqual([503, 503]);
-    expect(seen).toHaveLength(2);
+    expect(ctx.seen).toHaveLength(2);
+  });
+
+  it('a ida que falhou na rede derruba só quem foi buscar; quem esperava tenta sozinho', async () => {
+    const ctx = await primed({ kind: 'ok' });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    ctx.deps.fetch = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        await gate;
+        throw new Error('origem caiu');
+      }
+      return catalog();
+    });
+    const leader = handle(get('/v1/competitions'), ctx.deps);
+    const follower = handle(get('/v1/competitions'), ctx.deps);
+    await tick();
+    release();
+    await expect(leader).rejects.toThrow('origem caiu');
+    const res = await follower;
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+    expect(calls).toBe(2);
+  });
+
+  it('quem espera uma ida que não termina vai sozinho no prazo, e a ida sai do mapa', async () => {
+    const ctx = await primed({ kind: 'ok' });
+    ctx.deps.followWaitMs = 30;
+    ctx.deps.inflightMaxMs = 60;
+    let calls = 0;
+    ctx.deps.fetch = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return new Promise<Response>(() => {});
+      return catalog();
+    });
+    void handle(get('/v1/competitions'), ctx.deps);
+    const res = await handle(get('/v1/competitions'), ctx.deps);
+    expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+    expect(calls).toBe(2);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(ctx.deps.inflight!.size).toBe(0);
+  });
+
+  it('revalidação com erro passageiro (5xx) mantém a cópia velha até o fim da janela', async () => {
+    let fail = false;
+    const { cache, clock, run } = setup(() => (fail ? new Response('{}', { status: 503 }) : catalog()));
+    await run(get('/v1/competitions'));
+    fail = true;
+    clock.now += 910_000;
+    const stale = await run(get('/v1/competitions'));
+    expect(stale.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+    expect(cache.entries.size).toBe(1);
+    const again = await run(get('/v1/competitions'));
+    expect(again.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+  });
+
+  it('STALE com If-None-Match igual: 304', async () => {
+    const { clock, run } = setup(catalog);
+    await run(get('/v1/competitions'));
+    clock.now += 910_000;
+    const res = await run(get('/v1/competitions', { 'if-none-match': '"v1"' }));
+    expect(res.status).toBe(304);
+    expect(res.headers.get('x-galaxie-edge-cache')).toBe('STALE');
   });
 });
