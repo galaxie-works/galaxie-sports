@@ -28,10 +28,19 @@ const CATALOG_LANG: Record<string, 'pt' | 'es' | 'en'> = { 'pt-BR': 'pt', en: 'e
  * do Catálogo da Galaxie, que o cliente liga ou desliga no programa. Desligar fica agendado para 30 dias depois, com
  * aviso ao torcedor (#1726); só a equipe Galaxie desliga na hora. O servidor confere tudo de novo ao gravar.
  */
-export function GamificationPanel({ data, staff = false }: { data: GamificationOverview; staff?: boolean }) {
+export function GamificationPanel({
+  data,
+  timeZone,
+  staff = false,
+}: {
+  data: GamificationOverview;
+  /** Fuso de quem vê (getTimeZone): alerta antifraude, congelamento e fim agendado saem nele, como no resto do painel (#2119). */
+  timeZone: string;
+  staff?: boolean;
+}) {
   const { t, locale } = useI18n();
   const T = t.gamification;
-  const f = useFormatters('UTC');
+  const f = useFormatters(timeZone);
   const router = useRouter();
   const [pending, start] = useTransition();
   const lang = CATALOG_LANG[locale] ?? 'pt';
