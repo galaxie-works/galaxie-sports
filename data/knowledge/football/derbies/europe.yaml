@@ -692,7 +692,8 @@ derbies:
   first_match: null
   origin: Confronto entre Anderlecht, de Bruxelas, e Standard, de Liège, os dois clubes mais vitoriosos da Bélgica e de regiões de línguas diferentes.
   sources:
-  - https://en.wikipedia.org/wiki/Belgian_Clasico
+  - https://en.wikipedia.org/wiki/RSC_Anderlecht
+  - https://en.wikipedia.org/wiki/Standard_Li%C3%A8ge
   review_status: draft
 - slug: derbi-gallego
   name: Derbi gallego
