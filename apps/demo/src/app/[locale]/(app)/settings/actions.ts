@@ -20,6 +20,7 @@ import { getDictionary, type Dictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { getTenantOperator, lineupDb } from '@/lib/lineup/store';
 import { emailMatchesDomains } from '@/lib/lineup/types';
+import { adminAuthErrorKey } from '@/lib/admin/auth-error';
 
 export interface ActionResult {
   ok: boolean;
@@ -72,12 +73,13 @@ async function texts() {
   return { errors: dict.admin.errors, unknown: dict.common.unknownError };
 }
 
+/** Erro conhecido sai traduzido; o resto vira `common.unknownError`, com o original só no log (#2120). */
 async function message(err: unknown) {
   const { errors, unknown } = await texts();
-  const e = err as { body?: { message?: string; code?: string }; message?: string };
-  if (e?.body?.code === 'USER_ALREADY_EXISTS' || /already exists/i.test(e?.body?.message ?? ''))
-    return errors.userExists;
-  return e?.body?.message ?? e?.message ?? unknown;
+  const key = adminAuthErrorKey(err);
+  if (key) return errors[key];
+  console.error('[settings/users] ação falhou', err);
+  return unknown;
 }
 
 const fail = async (key: keyof Dictionary['admin']['errors']): Promise<ActionResult> => ({
