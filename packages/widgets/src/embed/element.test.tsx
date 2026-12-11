@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES, PUBLISHABLE_KEY_HEADER } from '../core/model.js';
+import { DEFAULT_THEMES, FAN_TOKEN_TIMEOUT_MS, PUBLISHABLE_KEY_HEADER } from '../core/model.js';
 import { PREVIEW_IDS, createPreviewFetch } from '../fixtures.js';
 import {
   EMBED_TAG,
@@ -10,6 +10,7 @@ import {
   trustedApiBase,
   unavailableLocale,
   resolveEmbed,
+  sharedPageToken,
   type EmbedConfig,
 } from './element.js';
 
@@ -431,5 +432,31 @@ describe('aviso de widget indisponível no idioma do site (#2192)', () => {
     const inner = document.createElement('x-probe');
     host.attachShadow({ mode: 'open' }).append(inner);
     expect(unavailableLocale(inner)).toBe('es');
+  });
+});
+
+describe('token da página compartilhado (#2200)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('pedidos ao mesmo tempo esperam uma chamada só; depois de responder, o próximo chama de novo', async () => {
+    const getter = vi.fn(async () => 'tok');
+    const [a, b] = await Promise.all([sharedPageToken(getter), sharedPageToken(getter)]);
+    expect([a, b]).toEqual(['tok', 'tok']);
+    expect(getter).toHaveBeenCalledTimes(1);
+    await sharedPageToken(getter);
+    expect(getter).toHaveBeenCalledTimes(2);
+  });
+
+  it('getter da página que nunca responde não prende as tentativas seguintes', async () => {
+    vi.useFakeTimers();
+    const getter = vi.fn(() => new Promise<string | null>(() => {}));
+    void sharedPageToken(getter);
+    void sharedPageToken(getter);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getter).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(FAN_TOKEN_TIMEOUT_MS);
+    void sharedPageToken(getter);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getter).toHaveBeenCalledTimes(2);
   });
 });

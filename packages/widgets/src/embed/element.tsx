@@ -37,6 +37,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { WidgetDefaults, WidgetKind, WidgetLocale, WidgetTheme } from '../core/model.js';
+import { FAN_TOKEN_TIMEOUT_MS } from '../core/model.js';
 import { useEffect } from 'react';
 import {
   FAN_STATUS_EVENT,
@@ -155,14 +156,18 @@ function pageFanTokenGetter(): FanTokenGetter | undefined {
  */
 const pageTokenInFlight = new WeakMap<FanTokenGetter, Promise<Awaited<ReturnType<FanTokenGetter>>>>();
 
-function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> {
+export function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> {
   const pending = pageTokenInFlight.get(fn);
   if (pending) return pending;
+  const release = () => {
+    clearTimeout(timer);
+    if (pageTokenInFlight.get(fn) === promise) pageTokenInFlight.delete(fn);
+  };
+  // getter da página que nunca responde não prende as novas tentativas: passado o prazo do widget, o próximo pedido chama de novo
+  const timer = setTimeout(release, FAN_TOKEN_TIMEOUT_MS);
   const promise = Promise.resolve()
     .then(() => fn())
-    .finally(() => {
-      if (pageTokenInFlight.get(fn) === promise) pageTokenInFlight.delete(fn);
-    });
+    .finally(release);
   pageTokenInFlight.set(fn, promise);
   return promise;
 }
