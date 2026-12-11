@@ -102,6 +102,12 @@ const MAX_MESSAGES = 200;
 const HIDDEN_KEY = 'gs-live-chat-hidden';
 /** Releitura da sala (estado, fixada) enquanto o stream não manda a mudança: a cada minuto. */
 const ROOM_REFRESH_MS = 60_000;
+/**
+ * Aba escondida por mais que isto fecha o stream do torcedor (#2179): num jogo grande a maior parte das abas fica em
+ * segundo plano, e cada stream aberto prende uma conexão longa na origem. Ao voltar, reabre emendando pelo
+ * Last-Event-ID. A releitura da sala já para sozinha com a aba escondida (useGalaxieQuery).
+ */
+export const STREAM_HIDDEN_CLOSE_MS = 45_000;
 // o modo multidão dura 60 s depois do último ciclo cheio no servidor
 const CROWD_NOTICE_MS = 60_000;
 /** Leitor sem login e TV releem o feed cacheável (#978) neste ritmo (o cache guarda 2 s). */
@@ -129,6 +135,27 @@ function writeHidden(hidden: boolean): void {
   } catch {
     // armazenamento bloqueado: o botão vale só nesta visita
   }
+}
+
+/** A aba está escondida há mais de `ms`; volta a falso assim que a aba aparece. */
+function useHiddenFor(ms: number): boolean {
+  const [asleep, setAsleep] = useState(false);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === 'hidden') timer = setTimeout(() => setAsleep(true), ms);
+      else setAsleep(false);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [ms]);
+  return asleep;
 }
 
 /** Quando reler a sala: na abertura (sala ainda fechada), no fim da janela, ou a cada minuto. */
@@ -259,6 +286,8 @@ function LiveChatRoom({
   const lastIdRef = useRef<string | null>(null);
   const connectedOnce = useRef(false);
   const retryRoom = query.retry;
+  // aba escondida há um tempo: o stream fecha e reabre ao voltar (o cursor acima emenda)
+  const asleep = useHiddenFor(STREAM_HIDDEN_CLOSE_MS);
 
   const feedCursorRef = useRef<ChatFeedCursor | null>(null);
   useEffect(() => {
@@ -342,7 +371,7 @@ function LiveChatRoom({
   }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
 
   useEffect(() => {
-    if (!mounted || !path || hidden || !roomLoaded || !sessionKnown || viaFeed) return;
+    if (!mounted || !path || hidden || asleep || !roomLoaded || !sessionKnown || viaFeed) return;
     const controller = new AbortController();
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -464,6 +493,7 @@ function LiveChatRoom({
     mounted,
     path,
     hidden,
+    asleep,
     roomLoaded,
     sessionKnown,
     viaFeed,

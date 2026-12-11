@@ -24,7 +24,7 @@ import {
   type GsChatSponsor,
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
-import { LiveChat, chatJoinUrl } from './widgets/live-chat.js';
+import { LiveChat, STREAM_HIDDEN_CLOSE_MS, chatJoinUrl } from './widgets/live-chat.js';
 
 afterEach(() => {
   cleanup();
@@ -796,6 +796,73 @@ describe('chat ao vivo: feed cacheável (#978)', () => {
     setup(fetchImpl as unknown as typeof fetch, { readOnly: true });
     await screen.findByText('pelo cache');
     expect(calls.some((c) => c.url.includes('/stream'))).toBe(false);
+  });
+});
+
+describe('chat ao vivo: aba escondida (#2179)', () => {
+  const setVisibility = (state: 'hidden' | 'visible') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => state === 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    setVisibility('visible');
+  });
+
+  /** Stream que manda um lote e fica aberto até a conexão ser cortada. */
+  function longStream() {
+    const { fetchImpl: base, calls } = api();
+    const signals: AbortSignal[] = [];
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(url).includes('/stream')) return base(url, init);
+      calls.push({ url: String(url), init });
+      const signal = init!.signal!;
+      signals.push(signal);
+      const body = new ReadableStream({
+        start(c) {
+          c.enqueue(
+            new TextEncoder().encode('event: chat.batch\nid: 7-3\ndata: {"batch_id":3,"messages":[]}\n\n'),
+          );
+          signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError')));
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    });
+    const streams = () => calls.filter((c) => c.url.includes('/stream'));
+    return { fetchImpl, streams, signals };
+  }
+
+  it('fecha o stream depois de um tempo escondida e reabre ao voltar, emendando pelo Last-Event-ID', async () => {
+    const { fetchImpl, streams, signals } = longStream();
+    setup(fetchImpl as unknown as typeof fetch);
+    await waitFor(() => expect(streams()).toHaveLength(1));
+    vi.useFakeTimers();
+    act(() => setVisibility('hidden'));
+    act(() => vi.advanceTimersByTime(STREAM_HIDDEN_CLOSE_MS - 1_000));
+    expect(signals[0]!.aborted).toBe(false);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(signals[0]!.aborted).toBe(true);
+    // escondida, nada reabre
+    act(() => vi.advanceTimersByTime(5 * 60_000));
+    expect(streams()).toHaveLength(1);
+    vi.useRealTimers();
+    act(() => setVisibility('visible'));
+    await waitFor(() => expect(streams()).toHaveLength(2));
+    expect((streams()[1]!.init?.headers as Record<string, string>)['last-event-id']).toBe('7-3');
+  });
+
+  it('escondida por pouco tempo, o stream segue aberto', async () => {
+    const { fetchImpl, streams, signals } = longStream();
+    setup(fetchImpl as unknown as typeof fetch);
+    await waitFor(() => expect(streams()).toHaveLength(1));
+    vi.useFakeTimers();
+    act(() => setVisibility('hidden'));
+    act(() => vi.advanceTimersByTime(STREAM_HIDDEN_CLOSE_MS / 2));
+    act(() => setVisibility('visible'));
+    act(() => vi.advanceTimersByTime(STREAM_HIDDEN_CLOSE_MS));
+    expect(signals[0]!.aborted).toBe(false);
+    expect(streams()).toHaveLength(1);
   });
 });
 
