@@ -8026,6 +8026,30 @@ export function watchRefreshMs(
   return Math.min(Math.max(wake, MINUTE), cap);
 }
 
+/** Escalação: a janela antes do jogo em que ela costuma sair e o intervalo de consulta (#2188). */
+const LINEUPS_WINDOW_MS = 90 * MINUTE;
+const LINEUPS_REFRESH_MS = 5 * MINUTE;
+
+/**
+ * Próxima consulta da escalação (formação no `match_card`). Com a escalação dos dois times: para (substituição
+ * não muda a formação divulgada). Sem ela: de 5 em 5 min nos 90 min antes do jogo e durante ele; antes dessa
+ * janela, acorda quando ela abre (conforme o id; no máximo a cada 6 h). Encerrado, adiado ou cancelado: para.
+ */
+export function lineupsRefreshMs(
+  event: Pick<GsEvent, 'status' | 'starts_at'> & { id?: string | undefined },
+  announced: boolean,
+  now = Date.now(),
+): number | null {
+  if (announced) return null;
+  if (event.status === 'starting' || LIVE_STATUSES.has(event.status)) return LINEUPS_REFRESH_MS;
+  if (event.status !== 'scheduled') return null;
+  const until = Date.parse(event.starts_at) - now;
+  if (!Number.isFinite(until)) return null;
+  if (until <= LINEUPS_WINDOW_MS) return LINEUPS_REFRESH_MS;
+  const wake = until - LINEUPS_WINDOW_MS - wakeJitterMs(event.id);
+  return Math.min(Math.max(wake, MINUTE), SCHEDULED_WAKE_MAX_MS);
+}
+
 /**
  * Partes da contagem regressiva (widget `countdown`) para `ms` até o início. Arredonda para cima, para
  * zerar só na hora do jogo: com segundos, 1,5 s vira 2 s; sem eles, 30 s ainda é 1 min.

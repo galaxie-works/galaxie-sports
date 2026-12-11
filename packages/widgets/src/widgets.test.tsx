@@ -6,6 +6,7 @@ import {
   DEFAULT_THEMES,
   PUBLISHABLE_KEY_HEADER,
   eventRefreshMs,
+  lineupsRefreshMs,
   type GsEventStatus,
   type WidgetLocale,
 } from './core/model.js';
@@ -167,6 +168,29 @@ describe('MatchCard', () => {
       await vi.advanceTimersByTimeAsync(4 * 60_000);
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('escalações: 5 min perto do jogo até saírem as duas, acorda 90 min antes e para depois do fim', () => {
+    const now = Date.parse('2026-10-25T12:00:00Z');
+    const at = (min: number, status: GsEventStatus = 'scheduled', id?: string) => ({
+      status,
+      starts_at: new Date(now + min * 60_000).toISOString(),
+      ...(id ? { id } : {}),
+    });
+    expect(lineupsRefreshMs(at(60), false, now)).toBe(5 * 60_000);
+    expect(lineupsRefreshMs(at(60), true, now)).toBeNull(); // já saíram: não busca de novo
+    expect(lineupsRefreshMs(at(-10, 'live'), false, now)).toBe(5 * 60_000);
+    expect(lineupsRefreshMs(at(5, 'starting'), false, now)).toBe(5 * 60_000);
+    expect(lineupsRefreshMs(at(-120, 'finished'), false, now)).toBeNull();
+    expect(lineupsRefreshMs(at(0, 'postponed'), false, now)).toBeNull();
+    expect(lineupsRefreshMs({ status: 'scheduled', starts_at: 'sem data' }, false, now)).toBeNull();
+    // longe: acorda na janela de 90 min, com o teto de 6 h e antecipação por jogo
+    expect(lineupsRefreshMs(at(150), false, now)).toBe(60 * 60_000);
+    expect(lineupsRefreshMs(at(3 * 24 * 60), false, now)).toBe(6 * 60 * 60_000);
+    expect(lineupsRefreshMs(at(91), false, now)).toBe(60_000); // nunca menos de 1 min
+    const wakes = ['e1', 'e2', 'e3'].map((id) => lineupsRefreshMs(at(150, 'scheduled', id), false, now)!);
+    for (const w of wakes) expect(w).toBeGreaterThan(58 * 60_000);
+    for (const w of wakes) expect(w).toBeLessThanOrEqual(60 * 60_000);
   });
 
   it('entidade some das props: limpa o placar antigo', async () => {

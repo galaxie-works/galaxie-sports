@@ -8,6 +8,7 @@ import {
   aflScoreText,
   eventRefreshMs,
   fillText,
+  lineupsRefreshMs,
   incidentSide,
   intlLocale,
   localTimeZone,
@@ -100,10 +101,17 @@ export function MatchCard({
     {},
     detailMs,
   );
+  // a escalação sai ~1 h antes do jogo: consulta na janela até chegar e depois para (#2188)
   const lineups = useGalaxieQuery<GsLineups>(
     event && showFormation ? `/v1/events/${enc(event.id)}/lineups` : null,
     {},
-    detailMs,
+    (data) =>
+      event
+        ? lineupsRefreshMs(
+            event,
+            data.available && data.lineups.length >= 2 && data.lineups.every((l) => l.formation),
+          )
+        : null,
   );
   if (!event) {
     return (
