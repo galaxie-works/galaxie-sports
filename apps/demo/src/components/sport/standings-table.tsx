@@ -60,14 +60,16 @@ export async function StandingsTable({
   const noDraws =
     sets || byPoints || runs || ((sport === 'hockey' || ot != null) && rows.every((r) => r.drawn === 0));
   const bonus = rugby ? rugbyBonusPoints(rows) : null;
-  // zona sem nome no idioma (inglês genérico do fornecedor) fica só com a cor, fora da legenda
+  // uma entrada por nome exibido (como no widget); zona sem nome no idioma fica só com a cor, fora da legenda
   const zones = [
     ...new Map(
       rows
-        .filter((r) => r.description && zoneLabel(r.description, standings.zones))
-        .map((r) => [r.description!, r]),
-    ).keys(),
-  ];
+        .filter((r) => r.description)
+        .map((r) => [zoneLabel(r.description!, standings.zones), r.description!] as const)
+        .filter(([label]) => label)
+        .reverse(),
+    ).values(),
+  ].reverse();
 
   return (
     <div className="flex flex-col gap-3">

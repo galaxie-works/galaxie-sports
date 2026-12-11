@@ -1445,6 +1445,8 @@ const ZONE_PHRASE: Record<string, string> = {
   'league stage': 'league_phase',
   playoff: 'playoffs',
   playoffs: 'playoffs',
+  'promotion playoff': 'playoffs',
+  'promotion playoffs': 'playoffs',
   'knockout playoff': 'knockout_playoff',
   'knockout playoffs': 'knockout_playoff',
   'knockout round playoff': 'knockout_playoff',
@@ -1490,17 +1492,50 @@ function zonePhrase(text: string, labels: Record<string, string>): string | null
   return (code && labels[code]) || null;
 }
 
-/** Sobrou inglês genérico do fornecedor ("Upper Play Offs", "Second Stage"): não vai para a legenda. */
-const GENERIC_EN =
-  /\b(stage|phase|round|play ?-?offs?|play ?-?in|qualif\w*|preliminar(y|ies)|group|promotion|relegation|knockout|finals?|series|next|upper|lower)\b/i;
+/** Palavra que só diz a fase ("Upper Group A", "Second Stage", "Final Four"), nunca um nome próprio. */
+const GENERIC_WORD =
+  /^(stage|phase|round|rounds|play|playoffs?|offs?|in|group|groups|finals?|four|upper|lower|next|first|second|third|qualif\w*|preliminar\w*|promotion|relegation|knockout|series|of|the|[a-z]|\d+)$/i;
+
+/**
+ * Texto livre do fornecedor: a frase conhecida, traduzida; "Nome + frase" ("Copa Libertadores Group Stage",
+ * "NBA - Play Offs") vira o nome com a frase traduzida; só palavras genéricas sem tradução → null; o resto
+ * (nome próprio) como veio. Com `keep` (dicionário no idioma do fornecedor) nada se perde: o que não é frase
+ * conhecida fica como veio.
+ */
+function zoneFree(
+  text: string,
+  labels: Record<string, string>,
+  keep: boolean,
+): { name: string | null; phases: string[] } | null {
+  const t = text.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return { name: null, phases: [] };
+  const whole = zonePhrase(t, labels);
+  if (whole) return { name: null, phases: [whole] };
+  if (keep) return { name: t, phases: [] };
+  const words = t.split(' ');
+  const generic = (w: string[]) => w.every((x) => GENERIC_WORD.test(x.replace(/[^\p{L}\p{N}-]/gu, '')));
+  for (let k = Math.min(4, words.length - 1); k >= 1; k--) {
+    const phrase = zonePhrase(words.slice(-k).join(' '), labels);
+    if (!phrase) continue;
+    const prefix = words
+      .slice(0, -k)
+      .join(' ')
+      .replace(/[\s\-–:]+$/, '');
+    if (!prefix) break;
+    if (generic(prefix.split(' '))) return null;
+    return { name: prefix, phases: [phrase] };
+  }
+  return generic(words) ? null : { name: t, phases: [] };
+}
 
 /**
  * Nome da zona na legenda, no idioma do widget: o código da regra pelo dicionário; texto do fornecedor
  * (em inglês, formato da api-sports) com as frases genéricas traduzidas ("Promotion - Paulista (Play Offs:
  * Quarter-finals)" vira "Paulista (Playoffs · Quartas de final)"), sem tirar o destino (um acesso ao Paulista
- * não vira "Libertadores"); queda pura vira "Rebaixamento". Fase que o dicionário não conhece sai do parêntese;
- * texto que ainda ficaria em inglês genérico vira o nome da faixa ("Classificação"), e sem faixa, "" (a linha
- * fica só com a cor, sem entrada na legenda).
+ * não vira "Libertadores"); queda pura vira "Rebaixamento". Fase só com palavras genéricas sem tradução sai do
+ * parêntese; destino assim vira o nome da faixa ("Classificação"), e sem faixa, "" (a linha fica só com a cor,
+ * sem entrada na legenda). Dicionário com `provider_text: 'keep'` (inglês, o idioma do fornecedor) não perde
+ * nada: o texto desconhecido fica como veio.
  */
 export function standingsZoneLabel(description: string, labels: Record<string, string>): string {
   const text = description.trim();
@@ -1514,21 +1549,22 @@ export function standingsZoneLabel(description: string, labels: Record<string, s
     return labels.relegation;
   if (tone === 'relegationPlayoff' && labels.relegation_playoff && /relegation/.test(lower))
     return labels.relegation_playoff;
+  const keep = labels.provider_text === 'keep';
   const promoted = /^promotion\s*-\s*(.+)$/i.exec(text);
   const core = (promoted ? promoted[1]! : text).replace(/\s+/g, ' ').trim();
   // "Destino (Fase: Detalhe)", "Destino (Fase: )"
   const paren = /^(.*?)\s*\(([^():]*?)(?::\s*([^()]*?))?\s*\)$/.exec(core);
-  const dest = (paren ? paren[1]! : core).trim();
-  const destPhrase = zonePhrase(dest, labels);
-  const destText = destPhrase ?? dest.replace(/_/g, ' ');
+  const dest = zoneFree(paren ? paren[1]! : core, labels, keep);
   const phases = paren
-    ? [paren[2], paren[3]]
-        .map((p) => p?.trim())
-        .filter((p): p is string => Boolean(p))
-        .map((p) => zonePhrase(p, labels))
-        .filter((p): p is string => Boolean(p))
+    ? [paren[2], paren[3]].flatMap((p) => {
+        const part = p?.trim() ? zoneFree(p, labels, keep) : null;
+        if (!part) return [];
+        return part.name ? [[part.name, ...part.phases].join(' · ')] : part.phases;
+      })
     : [];
-  if (!destText || (!destPhrase && GENERIC_EN.test(destText))) {
+  const all = dest ? [...dest.phases, ...phases] : phases;
+  const name = dest?.name ?? (dest ? all.shift() : undefined);
+  if (!name) {
     const generic =
       tone === 'relegation'
         ? labels.relegation
@@ -1539,7 +1575,7 @@ export function standingsZoneLabel(description: string, labels: Record<string, s
             : undefined;
     return generic ?? '';
   }
-  const label = phases.length ? `${destText} (${phases.join(' · ')})` : destText;
+  const label = all.length ? `${name} (${all.join(' · ')})` : name;
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -3319,6 +3355,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       tone_qualifying: 'Fase preliminar',
       tone_second: 'Segunda copa continental',
       tone_third: 'Terceira copa continental',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'TV aberta',
@@ -4272,6 +4309,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       tone_qualifying: 'Fase previa',
       tone_second: 'Segunda copa continental',
       tone_third: 'Tercera copa continental',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'TV abierta',
@@ -5225,7 +5263,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       final_series: 'Final series',
       next_round: 'Next round',
       relegation_round: 'Relegation round',
-      tone_direct: 'Qualification',
+      tone_direct: 'Direct qualification',
+      provider_text: 'keep',
       tone_qualifying: 'Qualifying round',
       tone_second: 'Second continental cup',
       tone_third: 'Third continental cup',
@@ -6193,6 +6232,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       tone_qualifying: 'Tours préliminaires',
       tone_second: 'Deuxième coupe continentale',
       tone_third: 'Troisième coupe continentale',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'Télé gratuite',
