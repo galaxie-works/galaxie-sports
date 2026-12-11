@@ -1967,6 +1967,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-form{display:inline-flex;gap:2px}
 .gs-form .gs-result{min-width:16px;height:16px;font-size:.65em}
 .gs-highlight td{background:color-mix(in srgb,var(--gs-primary) 12%,transparent)}
+.gs-gap td{text-align:center;color:var(--gs-muted-foreground);padding-block:0;line-height:1.2}
+.gs-table abbr{text-decoration:none;cursor:help}
 .gs-flag{font-size:1.1em;line-height:1}
 .gs-medal{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:999px;font-size:.75em;font-weight:800;color:#1a1a1a}
 .gs-medal[data-medal=G]{background:#e6c24a}
@@ -2267,6 +2269,10 @@ export interface WidgetTexts {
     lost: string;
     goalDiff: string;
   };
+  /** Nome por extenso das siglas do cabeçalho da classificação, para o `<abbr>` e o leitor de tela (#2202). */
+  columnTitles: { rank: string; points: string; played: string; won: string; drawn: string; lost: string };
+  /** Linha das reticências antes do time destacado que ficou abaixo do corte. */
+  standingsGap: string;
   /** Legenda da tabela pelo código da regra (`config/rules`); código desconhecido vira texto. */
   zones: Record<string, string>;
   media: Record<GsBroadcastMedium, string>;
@@ -3184,6 +3190,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Assistir',
     updated: 'Atualizado',
     columns: { team: 'Time', points: 'P', played: 'J', won: 'V', drawn: 'E', lost: 'D', goalDiff: 'SG' },
+    columnTitles: {
+      rank: 'Posição',
+      points: 'Pontos',
+      played: 'Jogos',
+      won: 'Vitórias',
+      drawn: 'Empates',
+      lost: 'Derrotas',
+    },
+    standingsGap: 'Posições omitidas',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (fase de grupos)',
@@ -4116,6 +4131,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Ver',
     updated: 'Actualizado',
     columns: { team: 'Equipo', points: 'Pts', played: 'PJ', won: 'G', drawn: 'E', lost: 'P', goalDiff: 'DG' },
+    columnTitles: {
+      rank: 'Posición',
+      points: 'Puntos',
+      played: 'Partidos jugados',
+      won: 'Ganados',
+      drawn: 'Empatados',
+      lost: 'Perdidos',
+    },
+    standingsGap: 'Posiciones omitidas',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (fase de grupos)',
@@ -5052,6 +5076,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Watch',
     updated: 'Updated',
     columns: { team: 'Team', points: 'Pts', played: 'P', won: 'W', drawn: 'D', lost: 'L', goalDiff: 'GD' },
+    columnTitles: {
+      rank: 'Position',
+      points: 'Points',
+      played: 'Played',
+      won: 'Won',
+      drawn: 'Drawn',
+      lost: 'Lost',
+    },
+    standingsGap: 'Positions not shown',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (group stage)',
@@ -5995,6 +6028,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       lost: 'D',
       goalDiff: 'Diff.',
     },
+    columnTitles: {
+      rank: 'Position',
+      points: 'Points',
+      played: 'Matchs joués',
+      won: 'Victoires',
+      drawn: 'Matchs nuls',
+      lost: 'Défaites',
+    },
+    standingsGap: 'Positions masquées',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (phase de groupes)',
@@ -7386,6 +7428,23 @@ export interface StandingsViewOptions {
   showGoalDiff?: boolean | undefined;
   showForm?: boolean | undefined;
   showPercentage?: boolean | undefined;
+  /** Time destacado: fora do corte do `limit`, a linha dele vem depois das reticências (#2202). */
+  highlightTeamId?: string | undefined;
+}
+
+/**
+ * As `limit` primeiras linhas; se o time destacado ficou abaixo do corte, a linha dele vem no fim (a tabela
+ * desenha as reticências antes dela). O torcedor sempre acha o próprio time (#2202).
+ */
+export function standingsCut<T extends { participant: { id: string } }>(
+  rows: T[],
+  limit: number | null | undefined,
+  highlightTeamId?: string | null,
+): { rows: T[]; gapBefore: number | null } {
+  if (!limit || rows.length <= limit) return { rows, gapBefore: null };
+  const top = rows.slice(0, limit);
+  const own = highlightTeamId ? rows.findIndex((r) => r.participant.id === highlightTeamId) : -1;
+  return own >= limit ? { rows: [...top, rows[own]!], gapBefore: limit } : { rows: top, gapBefore: null };
 }
 
 /**
@@ -7424,7 +7483,8 @@ export function standingsView(data: GsStandings, opts: StandingsViewOptions, tex
         ? texts.sport.ratio
         : texts.extra.percentage;
   const limit = opts.limit;
-  const shown = (rows: GsStandingRow[]) => (limit ? rows.slice(0, limit) : rows);
+  const cut = (rows: GsStandingRow[]) => standingsCut(rows, limit, opts.highlightTeamId);
+  const shown = (rows: GsStandingRow[]) => cut(rows).rows;
   const legend = new Map<string, string>();
   if (opts.showLegend ?? true) {
     for (const group of groups) {
@@ -7436,7 +7496,7 @@ export function standingsView(data: GsStandings, opts: StandingsViewOptions, tex
       }
     }
   }
-  return { groups, cols, profile, units, pctLabel, shown, legend: [...legend] };
+  return { groups, cols, profile, units, pctLabel, shown, cut, legend: [...legend] };
 }
 
 /**

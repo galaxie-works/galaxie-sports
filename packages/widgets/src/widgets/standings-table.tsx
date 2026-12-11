@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 
 import type {
   GsCompetitionContext,
@@ -18,6 +18,7 @@ import {
   standingPercentage,
   standingsForm,
   standingsGroupTitle,
+  standingsCut,
   standingsView,
   standingsZoneColor,
   standingsZoneLabel,
@@ -136,7 +137,7 @@ export function StandingsTable({
     profile,
     units: u,
     pctLabel,
-    shown,
+    cut,
     legend,
   } = standingsView(
     query.data,
@@ -150,10 +151,13 @@ export function StandingsTable({
       showGoalDiff,
       showForm,
       showPercentage,
+      highlightTeamId,
     },
     texts,
   );
   const c = texts.columns;
+  const ct = texts.columnTitles;
+  const abbr = (short: string, full: string) => (short === full ? short : <abbr title={full}>{short}</abbr>);
   const x = texts.extra;
   return (
     <WidgetFrame kind="standings">
@@ -174,17 +178,31 @@ export function StandingsTable({
               <table className="gs-table">
                 <thead>
                   <tr>
-                    <th className="gs-left" scope="col">
-                      #
+                    <th className="gs-left" scope="col" aria-label={ct.rank}>
+                      {abbr('#', ct.rank)}
                     </th>
                     <th className="gs-left" scope="col">
                       {c.team}
                     </th>
-                    {cols.points ? <th scope="col">{c.points}</th> : null}
-                    <th scope="col">{c.played}</th>
-                    <th scope="col">{c.won}</th>
-                    {cols.drawn ? <th scope="col">{c.drawn}</th> : null}
-                    <th scope="col">{c.lost}</th>
+                    {cols.points ? (
+                      <th scope="col" aria-label={ct.points}>
+                        {abbr(c.points, ct.points)}
+                      </th>
+                    ) : null}
+                    <th scope="col" aria-label={ct.played}>
+                      {abbr(c.played, ct.played)}
+                    </th>
+                    <th scope="col" aria-label={ct.won}>
+                      {abbr(c.won, ct.won)}
+                    </th>
+                    {cols.drawn ? (
+                      <th scope="col" aria-label={ct.drawn}>
+                        {abbr(c.drawn, ct.drawn)}
+                      </th>
+                    ) : null}
+                    <th scope="col" aria-label={ct.lost}>
+                      {abbr(c.lost, ct.lost)}
+                    </th>
                     {cols.otLosses ? <th scope="col">{texts.sport.otLosses}</th> : null}
                     {cols.goalsFor ? <th scope="col">{u.for}</th> : null}
                     {cols.goalsAgainst ? <th scope="col">{u.against}</th> : null}
@@ -196,18 +214,23 @@ export function StandingsTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {shown(group.rows).map((row) => (
-                    <Row
-                      key={row.participant.id}
-                      row={row}
-                      texts={texts}
-                      zoneColors={zoneColors}
-                      cols={cols}
-                      profile={profile}
-                      leader={group.rows[0]}
-                      highlight={!!highlightTeamId && row.participant.id === highlightTeamId}
-                    />
-                  ))}
+                  {(() => {
+                    const view = cut(group.rows);
+                    return view.rows.map((row, idx) => (
+                      <Fragment key={row.participant.id}>
+                        {idx === view.gapBefore ? <GapRow label={texts.standingsGap} /> : null}
+                        <Row
+                          row={row}
+                          texts={texts}
+                          zoneColors={zoneColors}
+                          cols={cols}
+                          profile={profile}
+                          leader={group.rows[0]}
+                          highlight={!!highlightTeamId && row.participant.id === highlightTeamId}
+                        />
+                      </Fragment>
+                    ));
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -226,6 +249,17 @@ export function StandingsTable({
       ) : null}
       {showDecisive && context.data ? <CompetitionSituation context={context.data} /> : null}
     </WidgetFrame>
+  );
+}
+
+/** Reticências entre o corte do `limit` e a linha do time destacado. */
+function GapRow({ label }: { label: string }) {
+  return (
+    <tr className="gs-gap">
+      <td colSpan={99} aria-label={label}>
+        <span aria-hidden="true">…</span>
+      </td>
+    </tr>
   );
 }
 
@@ -340,37 +374,40 @@ function RaceStandings({
                     </tr>
                   </thead>
                   <tbody>
-                    {(limit ? g.rows.slice(0, limit) : g.rows).map((row) => {
+                    {standingsCut(g.rows, limit, highlightTeamId).rows.map((row, idx, all) => {
                       const color = row.season_team?.livery?.primary;
+                      const gap = !!limit && idx === limit && idx === all.length - 1;
                       return (
-                        <tr
-                          key={row.participant.id}
-                          className={highlightTeamId === row.participant.id ? 'gs-highlight' : undefined}
-                        >
-                          <td
-                            className="gs-left gs-rank"
-                            data-zone={color ? '' : undefined}
-                            style={color ? zoneStyle(color) : undefined}
-                          >
-                            {row.rank}
-                          </td>
-                          <td className="gs-left">
-                            <div className="gs-line">
-                              <Crest
-                                src={row.photo?.url ?? row.participant.logo}
-                                name={row.participant.name}
-                                size="sm"
-                              />
-                              <span className="gs-truncate">{row.participant.name}</span>
-                              {g.name !== 'constructors' && row.season_team ? (
-                                <span className="gs-truncate gs-muted gs-small">{row.season_team.name}</span>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="gs-strong">{row.points}</td>
-                          <td>{row.won}</td>
-                          {podiums ? <td>{row.podiums ?? '–'}</td> : null}
-                        </tr>
+                        <Fragment key={row.participant.id}>
+                          {gap ? <GapRow label={texts.standingsGap} /> : null}
+                          <tr className={highlightTeamId === row.participant.id ? 'gs-highlight' : undefined}>
+                            <td
+                              className="gs-left gs-rank"
+                              data-zone={color ? '' : undefined}
+                              style={color ? zoneStyle(color) : undefined}
+                            >
+                              {row.rank}
+                            </td>
+                            <td className="gs-left">
+                              <div className="gs-line">
+                                <Crest
+                                  src={row.photo?.url ?? row.participant.logo}
+                                  name={row.participant.name}
+                                  size="sm"
+                                />
+                                <span className="gs-truncate">{row.participant.name}</span>
+                                {g.name !== 'constructors' && row.season_team ? (
+                                  <span className="gs-truncate gs-muted gs-small">
+                                    {row.season_team.name}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td className="gs-strong">{row.points}</td>
+                            <td>{row.won}</td>
+                            {podiums ? <td>{row.podiums ?? '–'}</td> : null}
+                          </tr>
+                        </Fragment>
                       );
                     })}
                   </tbody>
