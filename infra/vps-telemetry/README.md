@@ -356,6 +356,7 @@ VPS nova do zero (SSH, Docker, firewall, Traefik e a ordem de restauração do b
 mkdir -p /docker/galaxie-sports && cd /docker/galaxie-sports
 # compose.yml deste diretório, no commit mergeado; .env a partir de env.example (chmod 600)
 docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'  # 172.30.50.0/24 livre?
+bash ensure-secrets.sh .env   # ensure-secrets.sh do repositório: gera os segredos internos vazios (a API não sobe sem STREAM_TOKEN_SECRET)
 docker compose pull
 docker compose up -d
 docker compose ps        # migrate e s3-init: Exited (0); demais: Up/healthy
