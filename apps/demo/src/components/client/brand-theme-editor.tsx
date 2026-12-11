@@ -33,7 +33,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { NAME_MAX } from '@/lib/builder/config';
+import { NAME_MAX, toWidgetLocale } from '@/lib/builder/config';
 import type { BrandThemeItem, WidgetTheme } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
@@ -55,7 +55,7 @@ export function BrandThemePreview({ theme }: { theme: WidgetTheme }) {
         publishableKey=""
         fetch={sampleFetch}
         theme={theme}
-        locale={locale === 'es-AR' ? 'es' : locale}
+        locale={toWidgetLocale(locale)}
         market="BR"
       >
         <div className="flex flex-col gap-4">
