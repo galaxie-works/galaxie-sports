@@ -70,6 +70,7 @@ import type { FanTokenSigner } from './engage/fan-token.js';
 import { AdminGuard, type AdminGuardOptions } from './admin/guard.js';
 import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
+import { configureFanTenantAccess, fanTenantAccess } from './engage/fan-tenant.js';
 import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
@@ -316,7 +317,9 @@ export interface ServerOptions {
 }
 
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
-export const TEST_KEY_RATE_LIMIT_PER_MINUTE = 60;
+export /** Sinais de visualização do widget por chave publicável × IP por minuto (#1138). */
+const BEACON_RATE_LIMIT_PER_MINUTE = 6;
+const TEST_KEY_RATE_LIMIT_PER_MINUTE = 60;
 
 /** Rota no contador de uso: as de chave de teste ganham o prefixo `test:` (contadas à parte). */
 export const usageRoute = (env: 'live' | 'test', route: string) => (env === 'test' ? `test:${route}` : route);
@@ -407,6 +410,24 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   }
   const store = options.tenantStore ?? (options.db ? new PgTenantStore(options.db) : undefined);
   const resolveEntitlements = entitlementsResolver(options, prefix, app.log);
+  // cliente do torcedor (#2005, #2014): direitos do acordo, módulos fechados e estado, guardados por 30 s
+  const fanTenant = options.db
+    ? configureFanTenantAccess(options.db, { rights: resolveEntitlements?.resolve, now: options.now })
+    : undefined;
+  const invalidateTenant =
+    resolveEntitlements || fanTenant
+      ? async (id: string) => {
+          // antes e depois de apagar os direitos no Valkey: quem ler no meio não fica com o direito velho por 30 s.
+          // O acesso registrado para este banco pode ser o de outro servidor no mesmo processo (testes): esquece os dois.
+          const forget = () => {
+            fanTenant?.forget(id);
+            if (options.db) fanTenantAccess(options.db).forget(id);
+          };
+          forget();
+          await resolveEntitlements?.invalidate(id);
+          forget();
+        }
+      : undefined;
   // cobertura por pacotes (#1763): competições do tenant com recorte; sem banco, nada é filtrado. As rotas de um item
   // (competição, evento) respondem 403 COMPETITION_NOT_IN_PLAN fora da cobertura; as listas filtram
   if (options.db && options.entitlements !== false) {
@@ -599,6 +620,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     limiter,
     windowMs,
     gate: fanAgeGate,
+    tenant: fanTenant ?? null,
   });
 
   // Autenticação, módulo do plano, uso e rate limit — rotas com `config.module` ou `config.authenticated`.
@@ -694,7 +716,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
     // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
     // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
-    if (quota && tenant.env === 'live' && tenant.dailyRequestQuota) {
+    const beacon = request.routeOptions.config?.meterBeacon === true;
+    if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
       const enforce = tenant.keyKind === 'secret';
       try {
         const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
@@ -716,11 +739,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       }
     }
     // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
-    usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
+    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
     // publicável: limite próprio por chave × IP (o tráfego vem de muitos torcedores, não do backend);
     // secreta de teste: balde próprio por rota, com limite fixo (não consome o da produção)
-    const [limitKey, limit] =
-      tenant.keyKind === 'publishable'
+    // sinal de visualização do widget: balde próprio e apertado por chave × IP (uma página manda um ou dois por carga)
+    const [limitKey, limit] = beacon
+      ? [
+          `beacon:${tenant.keyId}:${request.ip}`,
+          Math.min(BEACON_RATE_LIMIT_PER_MINUTE, tenant.rateLimitPerMinute),
+        ]
+      : tenant.keyKind === 'publishable'
         ? [`pk:${tenant.keyId}:${request.ip}`, Math.min(publishableLimit, tenant.rateLimitPerMinute)]
         : tenant.env === 'test'
           ? [
@@ -954,7 +982,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     db: options.db,
     webhookSecret: options.billingStripe?.webhookSecret ?? process.env.STRIPE_BILLING_WEBHOOK_SECRET,
     secretKey: options.billingStripe?.secretKey ?? process.env.STRIPE_SECRET_KEY,
-    ...(resolveEntitlements ? { invalidate: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+    ...(invalidateTenant ? { invalidate: invalidateTenant } : {}),
     now: options.now,
     fetchImpl: options.billingStripe?.fetchImpl,
   });
@@ -967,7 +995,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       guard,
       plans,
       usage: usageBackend,
-      ...(resolveEntitlements ? { onTenantChanged: (id: string) => resolveEntitlements.invalidate(id) } : {}),
+      ...(invalidateTenant ? { onTenantChanged: invalidateTenant } : {}),
     });
   }
 

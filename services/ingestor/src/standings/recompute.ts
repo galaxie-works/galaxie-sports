@@ -37,6 +37,8 @@ import {
   components,
   joinNamedGroups,
   planPhases,
+  AUXILIARY_TABLE_NAME,
+  renamedGroups,
   RESERVE_TABLE_NAME,
   UNNAMED_GROUP_PREFIX,
   type TableSet,
@@ -265,6 +267,7 @@ export async function recomputeSeasonStandings(
       group: standing.group,
       source: standing.source,
       updatedAt: standing.updatedAt,
+      played: standing.played,
     })
     .from(standing)
     .where(eq(standing.seasonId, seasonId));
@@ -292,8 +295,14 @@ export async function recomputeSeasonStandings(
     includeCards: true,
     ...(stageIds ? { stageIds } : {}),
   });
+  // o mesmo grupo com dois nomes (o fornecedor passou a prefixar a liga: "Apertura" e "Primera Division:
+  // Apertura"): o nome mais velho sai do core, senão cada time fica em dois grupos e a tabela para (#1930). As
+  // tabelas auxiliares (ranking dos melhores terceiros, turnos) ficam no core, mas não definem grupo
+  // (o nome velho só sai do core quando a tabela é gravada, em `writeTables`)
+  const renamed = renamedGroups(tableRows);
+  const liveRows = tableRows.filter((r) => !renamed.includes(r.group) && !AUXILIARY_TABLE_NAME.test(r.group));
   const groupsOfTeam = new Map<string, Set<string>>();
-  for (const r of tableRows) {
+  for (const r of liveRows) {
     const set = groupsOfTeam.get(r.participantId) ?? new Set<string>();
     set.add(r.group.startsWith(UNNAMED_GROUP_PREFIX) ? '' : r.group);
     groupsOfTeam.set(r.participantId, set);
@@ -323,6 +332,7 @@ export async function recomputeSeasonStandings(
     return writeTables(db, seasonId, info.competitionId, tables, options, report, {
       results,
       dropEmpty: true,
+      renamed,
       maxRound:
         info.tier >= PARTIAL_MIN_TIER ? maxRoundNumber(all.map((m) => labels.get(m.id!)?.label)) : null,
     });
@@ -343,13 +353,13 @@ export async function recomputeSeasonStandings(
   // mesmos times da regular, e tratá-la como sombra jogava os jogos dela na tabela da fase regular (revisão do
   // #855). Sem o nome de reserva, o time em dois grupos com nome continua em `no_groups` e a do fornecedor fica
   const computedNamed = new Set(
-    tableRows
+    liveRows
       .filter((r) => r.source === 'computed' && r.group !== '' && !r.group.startsWith(UNNAMED_GROUP_PREFIX))
       .map((r) => r.group),
   );
-  const inComputed = new Set(tableRows.filter((r) => computedNamed.has(r.group)).map((r) => r.participantId));
+  const inComputed = new Set(liveRows.filter((r) => computedNamed.has(r.group)).map((r) => r.participantId));
   const teamsOfGroup = new Map<string, string[]>();
-  for (const r of tableRows)
+  for (const r of liveRows)
     if (r.group !== '' && !computedNamed.has(r.group) && !r.group.startsWith(UNNAMED_GROUP_PREFIX))
       teamsOfGroup.set(r.group, [...(teamsOfGroup.get(r.group) ?? []), r.participantId]);
   const shadow = new Set(
@@ -407,6 +417,7 @@ export async function recomputeSeasonStandings(
   return writeTables(db, seasonId, info.competitionId, tables, options, report, {
     results: set.matches.length,
     dropEmpty: false,
+    renamed,
     maxRound:
       info.tier >= PARTIAL_MIN_TIER ? maxRoundNumber(set.matches.map((m) => labels.get(m.id!)?.label)) : null,
   });
@@ -429,7 +440,13 @@ async function writeTables(
   tables: StandingsTable[],
   options: RecomputeOptions,
   report: (outcome: StandingsOutcome, extra?: Partial<SeasonStandingsReport>) => SeasonStandingsReport,
-  extra: { results: number; dropEmpty: boolean; maxRound?: number | null },
+  extra: {
+    results: number;
+    dropEmpty: boolean;
+    maxRound?: number | null;
+    /** Grupos com o nome antigo de um grupo renomeado pelo fornecedor: saem do core depois da gravação (#1930). */
+    renamed?: readonly string[];
+  },
 ): Promise<SeasonStandingsReport> {
   // o banco só tem as últimas rodadas da temporada (liga sem carga histórica): a tabela sairia com 1 ou 2 jogos
   // por time e sem quem não jogou nessas rodadas. Não publica; a calculada que houver sai também
@@ -461,7 +478,12 @@ async function writeTables(
   tables = settleLotsByCurrent(tables, current);
   const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
   await dropStaleComputedRows(db, seasonId, tables, extra.dropEmpty);
-  if (options.publish !== false && rows > 0) {
+  const renamed = extra.renamed ?? [];
+  if (renamed.length)
+    await db
+      .delete(standing)
+      .where(and(eq(standing.seasonId, seasonId), inArray(standing.group, [...renamed])));
+  if (options.publish !== false && (rows > 0 || renamed.length > 0)) {
     await publishChange(db, {
       topic: 'standings',
       entityType: 'season',
@@ -477,6 +499,7 @@ async function writeTables(
   return report('written', {
     results: extra.results,
     rows,
+    ...(renamed.length ? { superseded: [...renamed] } : {}),
     ...(ahead.length ? { providerAhead: ahead, detail: aheadDetail(ahead) } : {}),
   });
 }

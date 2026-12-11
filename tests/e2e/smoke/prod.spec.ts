@@ -37,7 +37,10 @@ const test = base.extend<{ getOnly: void }>({
     async ({ page }, use) => {
       const others: string[] = [];
       page.on('request', (req) => {
-        const host = new URL(req.url()).host;
+        const { host, pathname } = new URL(req.url());
+        // /cdn-cgi/ é a borda do Cloudflare, não a nossa origem: o beacon do Web Analytics (liberado na CSP no #2367)
+        // manda o POST /cdn-cgi/rum do próprio navegador, e isso não escreve nada na produção
+        if (pathname.startsWith('/cdn-cgi/')) return;
         if (HOSTS.has(host) && !['GET', 'HEAD'].includes(req.method()))
           others.push(`${req.method()} ${req.url()}`);
       });

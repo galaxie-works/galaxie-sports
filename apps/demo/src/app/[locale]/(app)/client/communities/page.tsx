@@ -21,7 +21,12 @@ async function Communities() {
       {async ({ tenant, role }) => {
         // O tenant vem da sessão (ClientArea): o cliente só vê e muda as Comunidades dele.
         const data = await communitiesOverview(tenant.id, locale);
-        return <CommunitiesPanel data={data} galaxie={role === 'admin'} timeZone={timeZone} />;
+        return (
+          // feed e membros com apelido e texto do torcedor: fora do assistente da Cosmos (#2064)
+          <div data-cosmos-ignore className="contents">
+            <CommunitiesPanel data={data} galaxie={role === 'admin'} timeZone={timeZone} />
+          </div>
+        );
       }}
     </ClientArea>
   );

@@ -25,6 +25,8 @@ export interface AppProfile {
   nickname: string;
   avatar_url: string | null;
   age_band: '13_17' | '18plus';
+  /** Idioma do Perfil (pt-BR, es-xx, en); ausente em API antiga. */
+  locale?: string;
 }
 
 export interface IssuedToken {

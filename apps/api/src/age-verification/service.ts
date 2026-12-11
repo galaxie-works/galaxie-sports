@@ -523,12 +523,15 @@ export async function meterPending(
       path: fanAgeVerification.path,
       decidedAt: fanAgeVerification.decidedAt,
     });
-  let metered = 0;
-  for (const c of claimed) {
-    if (!c.path) continue;
-    const ok = await meterOne(db, meter, c.tenantId, c.id, c.path as AgeCheckPath, now, c.decidedAt ?? now);
-    if (ok) metered += 1;
-  }
+  // as somas saem juntas, não uma por vez (#2018); cada uma desfaz só a própria marca se falhar
+  const results = await Promise.all(
+    claimed.map((c) =>
+      c.path
+        ? meterOne(db, meter, c.tenantId, c.id, c.path as AgeCheckPath, now, c.decidedAt ?? now)
+        : Promise.resolve(false),
+    ),
+  );
+  const metered = results.filter(Boolean).length;
   return { metered, failed: claimed.length - metered };
 }
 

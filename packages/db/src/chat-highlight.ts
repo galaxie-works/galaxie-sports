@@ -188,15 +188,31 @@ export const COSMOS_HOST = 'cosmos';
 export const COSMOS_HUMAN_PRIORITY_MS = 10 * 60_000;
 
 /**
+ * Os clientes com o `live_chat` (alias `t`): a lista que a API decidiu pelos direitos e pelo estado (#2409) ou, sem
+ * ela, a coluna `modules` do tenant. O drizzle expande um array JS em `($1, $2)`, então a lista vira `array[...]`.
+ */
+const liveChatTenants = (tenantIds: readonly string[] | undefined) =>
+  tenantIds
+    ? sql`t.id = any(array[${sql.join(
+        tenantIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )}]::uuid[])`
+    : sql`'live_chat' = any(t.modules)`;
+
+/**
  * `from ... where` das salas do jogo em que a Cosmos é anfitriã agora (alias `t` = cliente): cliente ativo com o
  * `live_chat`, a Cosmos ligada na sala (ou no padrão do cliente, se a sala não diz), o tipo de lance ligado nas salas
  * do cliente e ninguém da equipe agindo na sala (destaque ou enquete) nos últimos 10 min.
+ *
+ * Quem tem o `live_chat` (#2409): com `tenantIds`, só esses clientes (a API decide pelos direitos do acordo e pelo
+ * estado, `FanTenantAccess`: módulo retirado ou trial vencido fica de fora, módulo concedido entra). Sem a lista, vale
+ * a coluna `modules` do tenant.
  */
-const cosmosHostRooms = (eventId: string, kind: string) => sql`
+const cosmosHostRooms = (eventId: string, kind: string, tenantIds: readonly string[] | undefined) => sql`
       from api.tenant t
       left join chat.tenant_config tc on tc.tenant_id = t.id
       left join chat.room r on r.tenant_id = t.id and r.event_id = ${eventId}::uuid
-     where 'live_chat' = any(t.modules)
+     where ${liveChatTenants(tenantIds)}
        and t.state in ('trial', 'active', 'past_due')
        and coalesce(r.cosmos_host, tc.cosmos_host, false)
        and (tc.event_kinds is null or ${kind} = any(tc.event_kinds))
@@ -259,8 +275,14 @@ export async function postCosmosHighlights(
      * regravação não acha nada, e esta cópia publicaria o placar velho para sempre.
      */
     render?: (data: ChatGameData) => { minute: number | null; text: CosmosHighlightText };
+    /**
+     * Os clientes com o `live_chat` pelos direitos e pelo estado (`FanTenantAccess`, #2409). Lista vazia: nenhum. Sem
+     * ela, vale a coluna `modules` do tenant.
+     */
+    tenantIds?: readonly string[];
   },
 ): Promise<{ tenantId: string; highlightId: string }[]> {
+  if (input.tenantIds && !input.tenantIds.length) return [];
   await lockCosmosKey(db, input.eventId, input.cosmosKey);
   let { minute: rawMinute, text } = input;
   if (input.render) {
@@ -278,7 +300,7 @@ export async function postCosmosHighlights(
     select t.id, ${input.eventId}::uuid, ${cosmosBody(text)},
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${input.cosmosKey}
-      ${cosmosHostRooms(input.eventId, input.kind)}
+      ${cosmosHostRooms(input.eventId, input.kind, input.tenantIds)}
        -- o lance ainda vale agora (a outra cópia pode ter anulado o gol depois desta ler o lance)
        and not exists (
          select 1 from chat.game_message gm
@@ -359,11 +381,17 @@ export async function postCosmosPolls(
     away: { id: string; name: string };
     extra: { position: 'middle' | 'last'; label: CosmosHighlightText };
     closesAt: Date;
+    /**
+     * Os clientes com o `live_chat` pelos direitos e pelo estado (`FanTenantAccess`, #2409). Lista vazia: nenhum. Sem
+     * ela, vale a coluna `modules` do tenant.
+     */
+    tenantIds?: readonly string[];
   },
 ): Promise<{ tenantId: string; pollId: string }[]> {
+  if (input.tenantIds && !input.tenantIds.length) return [];
   const rooms = await db.execute<{ id: string; default_locale: string | null }>(sql`
     select t.id, t.default_locale
-      ${cosmosHostRooms(input.eventId, input.kind)}
+      ${cosmosHostRooms(input.eventId, input.kind, input.tenantIds)}
        and tc.auto_polls is distinct from false
        and not exists (${openCosmosPoll(sql`t.id`, input.eventId)})`);
   const out: { tenantId: string; pollId: string }[] = [];
@@ -500,11 +528,22 @@ export interface CosmosSummaryRoom {
  */
 export async function cosmosSummaryRooms(
   db: Db,
-  input: { eventId: string; kind: string; sourceKey: string; factsHash: string },
+  input: {
+    eventId: string;
+    kind: string;
+    sourceKey: string;
+    factsHash: string;
+    /**
+     * Os clientes com o `live_chat` pelos direitos e pelo estado (`FanTenantAccess`, #2409). Lista vazia: nenhum. Sem
+     * ela, vale a coluna `modules` do tenant.
+     */
+    tenantIds?: readonly string[];
+  },
 ): Promise<CosmosSummaryRoom[]> {
+  if (input.tenantIds && !input.tenantIds.length) return [];
   const result = await db.execute<{ tenant_id: string; default_locale: string | null }>(sql`
     select t.id as tenant_id, t.default_locale
-      ${cosmosHostRooms(input.eventId, input.kind)}
+      ${cosmosHostRooms(input.eventId, input.kind, input.tenantIds)}
        and not exists (
          select 1 from chat.cosmos_summary s
           where s.tenant_id = t.id and s.event_id = ${input.eventId}::uuid and s.source_key = ${input.sourceKey}
@@ -607,8 +646,14 @@ export async function postCosmosSummary(
     factsHash: string;
     minute: number | null;
     body: string;
+    /**
+     * Os clientes com o `live_chat` pelos direitos e pelo estado (`FanTenantAccess`, #2409). Lista vazia: nenhum. Sem
+     * ela, vale a coluna `modules` do tenant.
+     */
+    tenantIds?: readonly string[];
   },
 ): Promise<string | null> {
+  if (input.tenantIds && !input.tenantIds.length) return null;
   const body = input.body.trim().slice(0, ROOM_HIGHLIGHT_MAX);
   if (!body) return null;
   const key = cosmosSummaryKey(input.sourceKey);
@@ -619,7 +664,7 @@ export async function postCosmosSummary(
     select t.id, ${input.eventId}::uuid, ${body},
            coalesce(nullif(left(btrim(t.name), ${ROOM_HIGHLIGHT_LABEL_MAX}), ''), 'Host'),
            ${minute}, ${COSMOS_HOST}, ${key}
-      ${cosmosHostRooms(input.eventId, input.kind)}
+      ${cosmosHostRooms(input.eventId, input.kind, input.tenantIds)}
        and t.id = ${input.tenantId}::uuid
        and exists (
          select 1 from chat.game_message gm

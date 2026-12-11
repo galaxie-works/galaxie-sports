@@ -195,6 +195,24 @@ describe('destaques do anfitrião (#968)', () => {
       expect((await listRoomHighlights(db, on, ev))[0]!.body).toBe(text['pt-BR']);
     });
 
+    it('com a lista da API (#2409), só os clientes dela; lista vazia, nenhum', async () => {
+      const ev = randomUUID();
+      const only = (tenantIds: string[], key: string) =>
+        postCosmosHighlights(db, { eventId: ev, cosmosKey: key, kind: 'goal', minute: 12, text, tenantIds });
+      expect(await only([], 'goal:a:p:12')).toEqual([]);
+      // a coluna diz live_chat nos dois, mas a API tirou o espanhol (trial vencido, módulo retirado)
+      const rows = await only([on], 'goal:a:p:13');
+      expect(mine(rows, on)).toHaveLength(1);
+      expect(mine(rows, spanish)).toHaveLength(0);
+      // e entra quem a API pôs, mesmo sem o live_chat na coluna (módulo concedido no acordo)
+      await pg`update api.tenant set modules = ${['core_data']} where id = ${spanish}`;
+      try {
+        expect(mine(await only([on, spanish], 'goal:a:p:14'), spanish)).toHaveLength(1);
+      } finally {
+        await pg`update api.tenant set modules = ${['live_chat']} where id = ${spanish}`;
+      }
+    });
+
     it('a sala manda no padrão do cliente', async () => {
       const ev = randomUUID();
       await pg`insert into chat.room (tenant_id, event_id, cosmos_host) values (${on}, ${ev}, false), (${off}, ${ev}, true)`;

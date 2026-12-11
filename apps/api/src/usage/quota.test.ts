@@ -16,6 +16,7 @@ class SlowUsageBackend extends MemoryUsageBackend {
   }
 }
 import { QuotaGuard } from './quota.js';
+import { MemoryModuleUsageMeter } from '../engage/module-usage.js';
 
 describe('QuotaGuard (cota diária, docs/politica-de-chaves.md §4)', () => {
   it('aviso a partir de 80%, bloqueio acima de 110%; rotas de teste não contam', async () => {
@@ -115,6 +116,28 @@ describe('cota no servidor', () => {
     // cota 3: passam 3 (3,3 arredonda para baixo) e as outras 17 levam 429
     expect(res.filter((r) => r.statusCode === 429)).toHaveLength(17);
     expect(backend.reads).toBe(1);
+    await app.close();
+  });
+
+  it('sinal de visualização do widget (#1138): mede, não gasta a cota e passa com a cota esgotada', async () => {
+    const live = await memoryTenant({ id: 'tenant-v', dailyRequestQuota: 1, rateLimitPerMinute: 1000 });
+    const meter = new MemoryModuleUsageMeter();
+    const app = buildServer({ tenantStore: live.store, usage: new MemoryUsageBackend(), moduleUsage: meter });
+    const headers = { 'x-galaxie-key': live.key };
+    const view = () =>
+      app.inject({ method: 'GET', url: '/v1/widgets/views?v=match_card:2,where_to_watch:1', headers });
+    const first = await view();
+    expect(first.statusCode).toBe(204);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.headers['x-galaxie-quota-limit']).toBeUndefined();
+    // a cota (1) segue inteira para a API de verdade
+    expect((await app.inject({ method: 'GET', url: '/v1/sports', headers })).statusCode).not.toBe(429);
+    expect((await view()).statusCode).toBe(204);
+    await new Promise((r) => setTimeout(r, 10));
+    const r = await meter.read(new Date().toISOString().slice(0, 7));
+    const v = (module: string) => r.find((x) => x.module === module && x.metric === 'widget_views')?.value;
+    expect(v('core_data')).toBe(4);
+    expect(v('where_to_watch')).toBe(2);
     await app.close();
   });
 

@@ -287,6 +287,7 @@ export async function communityAppInternalRoutes(
         nickname: p.nickname,
         avatar_url: p.avatarUrl,
         age_band: p.ageBand,
+        locale: p.locale,
       }));
 
   app.register(async (scoped) => {

@@ -1338,6 +1338,18 @@ derbies:
     trivia:
       - "El primer encuentro fue en Róterdam."
     review_status: approved
+  - slug: classico-do-minho
+    origin: "Rivalidad entre las dos mayores ciudades del Miño, Braga y Guimarães, que se disputan la condición de capital histórica de la región."
+    review_status: draft
+  - slug: derby-da-madeira
+    origin: "Clásico entre los dos clubes de Funchal, la capital de la isla de Madeira."
+    review_status: draft
+  - slug: brugse-derby
+    origin: "Clásico entre los dos clubes de Brujas, que comparten el mismo estadio, el Jan Breydel."
+    review_status: draft
+  - slug: clasico-belga
+    origin: "Duelo entre el Anderlecht, de Bruselas, y el Standard, de Lieja, los dos clubes más ganadores de Bélgica y de regiones de lenguas distintas."
+    review_status: draft
 
   # ── volleyball/derbies/br.yaml ───────────────────────────────────────────────────────────────────
   - slug: volleyball-classico-mineiro-masculino

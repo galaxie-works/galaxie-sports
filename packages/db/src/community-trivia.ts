@@ -356,8 +356,23 @@ export interface TriviaAnswerCandidate {
  */
 export async function triviaAnswerCandidates(
   db: Pick<Database, 'execute'>,
-  window: { since: Date; limit?: number },
+  window: {
+    since: Date;
+    limit?: number;
+    /**
+     * Os clientes com a Gamificação pelos direitos do acordo e pelo estado (a API decide, #2409). Sem a lista, vale a
+     * coluna `api.tenant.modules`; lista vazia não devolve nada.
+     */
+    tenantIds?: readonly string[];
+  },
 ): Promise<TriviaAnswerCandidate[]> {
+  if (window.tenantIds && !window.tenantIds.length) return [];
+  const allowed = window.tenantIds
+    ? sql`a.tenant_id = any(array[${sql.join(
+        window.tenantIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )}]::uuid[])`
+    : sql`'gamification' = any(t.modules)`;
   const rows = await db.execute<{
     tenant_id: string;
     profile_id: string;
@@ -369,7 +384,7 @@ export async function triviaAnswerCandidates(
       from community.trivia_answer a
       join fan.profile p on p.tenant_id = a.tenant_id and p.id = a.profile_id
                         and p.deleted_at is null and p.age_band <> 'under13'
-      join api.tenant t on t.id = a.tenant_id and 'gamification' = any(t.modules)
+      join api.tenant t on t.id = a.tenant_id and ${allowed}
                        and t.state in ('trial', 'active', 'past_due')
      where a.correct and a.created_at >= ${window.since.toISOString()}::timestamptz
        and not exists (

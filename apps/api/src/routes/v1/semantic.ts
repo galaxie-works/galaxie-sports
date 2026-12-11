@@ -566,7 +566,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
-      vary: [locale, min],
+      vary: [locale, min, query.category ?? '', query.region ?? ''],
       load: async () => {
         // o glossário vem do YAML; as edições aprovadas fora dele (review_override) e o status aprovado
         // pelo painel de revisão valem por cima, nessa ordem (docs/06 §2.1)
@@ -587,6 +587,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         const data: GlossaryTerm[] = terms
           .filter((t) => meetsReview(t.entry.review_status, min))
           .filter((t) => !query.category || t.entry.category === query.category)
+          .filter((t) => !query.region || !t.entry.regions?.length || t.entry.regions.includes(query.region))
           .map(({ entry: e }) => ({
             key: e.key,
             term: e.term,
@@ -595,6 +596,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
             category: e.category,
             copy_intents: e.copy_intents ?? [],
             requires: e.requires ?? null,
+            regions: e.regions ?? [],
             note: e.note ?? null,
             sources: e.sources,
             review_status: e.review_status,

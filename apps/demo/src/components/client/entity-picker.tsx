@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Spinner } from '@/components/ui/spinner';
 import type { WidgetEntityType } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 import { apiLocale } from '@/lib/i18n/config';
 
 export interface EntityValue {
@@ -29,6 +30,13 @@ export interface EntityValue {
 }
 
 const MIN_CHARS = 2;
+
+/** Falha da busca com o status HTTP, para a tela dizer que falhou em vez de "nada encontrado". */
+class SearchError extends Error {
+  constructor(readonly status: number) {
+    super(`search ${status}`);
+  }
+}
 
 /** Dia do jogo no resultado: com "time x time" vêm vários jogos entre os mesmos times (passados e futuros). */
 function eventDay(startsAt: string, locale: string): string {
@@ -78,7 +86,7 @@ export function EntityPicker({
         ...(sport ? { sport } : {}),
       });
       const res = await fetch(`/api/galaxie/v1/search?${qs}`, { signal });
-      if (!res.ok) throw new Error(`search ${res.status}`);
+      if (!res.ok) throw new SearchError(res.status);
       return (await res.json()) as SearchResponse;
     },
   });
@@ -137,7 +145,22 @@ export function EntityPicker({
                   <Spinner />
                 </div>
               ) : null}
-              <CommandEmpty>{debounced.length < MIN_CHARS ? e.entityMin : e.entityEmpty}</CommandEmpty>
+              <CommandEmpty>
+                {debounced.length < MIN_CHARS
+                  ? e.entityMin
+                  : search.isError
+                    ? fill(e.entityError, {
+                        status: search.error instanceof SearchError ? search.error.status : '—',
+                      })
+                    : e.entityEmpty}
+                {/* só jogos: o nome de um time não acha jogo fora da janela (#2363) */}
+                {debounced.length >= MIN_CHARS &&
+                !search.isFetching &&
+                !search.isError &&
+                types.includes('event') ? (
+                  <span className="text-muted-foreground mt-1 block text-xs">{e.entityEventsHint}</span>
+                ) : null}
+              </CommandEmpty>
               {results.length ? (
                 <CommandGroup>
                   {results.map((r) => (

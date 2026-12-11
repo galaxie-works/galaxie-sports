@@ -18,6 +18,7 @@ import {
 } from './changes.js';
 import type { ConnectionLimiter } from './connection-limiter.js';
 import type { StreamTokenSigner } from './stream-token.js';
+import { meterRequest } from '../usage/meter.js';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -308,6 +309,12 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
       });
       open.add(conn);
       metrics?.connections(open.size);
+      // pico de conexões de stream ao mesmo tempo no mês (#1138; são do backend do cliente): todas as instâncias
+      const limiter = deps.limiter;
+      if (limiter.size)
+        meterRequest(request, async (m, tenantId) =>
+          m.peak(tenantId, 'core_data', 'peak_connections', await limiter.size!(tenantId)),
+        );
 
       let replaying = true;
       const backlog: RealtimeChange[] = [];

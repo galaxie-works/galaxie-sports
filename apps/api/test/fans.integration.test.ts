@@ -142,6 +142,18 @@ describe('identidade do torcedor (#937)', () => {
     expect(count[0]!.n).toBe(1);
   });
 
+  it('token de um cliente suspenso é recusado já no uso, não só na emissão (#2014)', async () => {
+    const t = await tenantKey('fans-suspenso', ['core_data', 'live_chat']);
+    const first = await issue(t.key, { ...base, holderAdult: 'yes' });
+    const { token } = first.json().data;
+    const sql = postgres(testUrl, { max: 1 });
+    await sql`update api.tenant set status = 'suspended', state = 'suspended' where id = ${t.id}`;
+    await sql.end();
+    const read = await me(token);
+    expect(read.statusCode).toBe(402);
+    expect(read.json().code).toBe('SUBSCRIPTION_SUSPENDED');
+  });
+
   it('faixa fina, comprovação e responsável (#1105): o estado sai da ficha do país', async () => {
     const t = await tenantKey('fans-idade', ['core_data', 'live_chat']);
     const teen = {

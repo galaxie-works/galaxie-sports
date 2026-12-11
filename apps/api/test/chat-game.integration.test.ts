@@ -23,6 +23,7 @@ import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { ChatCosmosHost } from '../src/chat/cosmos-host.js';
+import { FanTenantAccess } from '../src/engage/fan-tenant.js';
 import { buildServer } from '../src/server.js';
 import { openSse, type SseClient, type SseMessage } from './sse-client.js';
 
@@ -234,6 +235,24 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     expect(games(late).map((g) => g.kind)).toEqual(['goal', 'var']);
   });
 
+  it('dois VAR iguais no mesmo minuto não travam o jogo do chat (#2018: insert de várias linhas)', async () => {
+    const key = await tenantKey('jogo-var-dobro');
+    const fixture = await game();
+    const reader = await stream(key, fixture);
+    // gol já anulado na origem e dois VAR de anulação no mesmo minuto e time: a mesma chave duas vezes
+    await incident(fixture, 'goal', 'Goal Disallowed', home, scorer, 67);
+    await incident(fixture, 'var', 'Goal cancelled', home, null, 67);
+    await incident(fixture, 'var', 'Goal Disallowed - offside', home, null, 67);
+    await reader.waitFor(() => games(reader).some((g) => g.kind === 'var'), 4_000);
+    // o próximo gol continua chegando
+    await db
+      .update(event)
+      .set({ score: { home: 1, away: 0 } })
+      .where(eq(event.id, fixture));
+    await incident(fixture, 'goal', 'Normal Goal', home, scorer, 70);
+    await reader.waitFor(() => games(reader).some((g) => g.kind === 'goal' && !g.cancelled), 4_000);
+  });
+
   it('cliente que desliga cartões não recebe cartão; amarelo nunca vira mensagem', async () => {
     const noCards = await tenantKey('jogo-sem-cartao', ['goal', 'var', 'kickoff', 'half_time', 'full_time']);
     const all = await tenantKey('jogo-com-cartao');
@@ -390,6 +409,60 @@ describe('Chat ao vivo: o jogo dentro do chat (#965)', () => {
     await host.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data: v2, created: true });
     expect(await bodies()).toEqual([gameText({ kind: 'goal', ...v2 })['pt-BR']]);
   });
+  it('Cosmos anfitriã segue os direitos e o estado do cliente (#2409): trial vencido não recebe, concedido recebe', async () => {
+    await tenantKey('jogo-cosmos-trial');
+    await tenantKey('jogo-cosmos-pago');
+    await db.execute(sql`
+      insert into chat.tenant_config (tenant_id, cosmos_host, updated_by)
+      select id, true, 'test' from api.tenant where slug in ('jogo-cosmos-trial', 'jogo-cosmos-pago')
+      on conflict (tenant_id) do update set cosmos_host = true`);
+    // a coluna segue com o live_chat, mas o trial venceu
+    await db.execute(sql`update api.tenant set state = 'trial', trial_ends_at = now() - interval '1 day'
+      where slug = 'jogo-cosmos-trial'`);
+    const fixture = await game();
+    const host = new ChatCosmosHost(db, { access: new FanTenantAccess(db) });
+    const data = {
+      minute: 31,
+      extra: null,
+      detail: 'Normal Goal',
+      team: { id: home, name: 'Palmeiras', crest_url: null },
+      player: 'Estêvão',
+      score: { home: 1, away: 0 },
+    };
+    const write = async (key: string, h: ChatCosmosHost) => {
+      await db.execute(sql`insert into chat.game_message (event_id, source_key, kind, data)
+        values (${fixture}::uuid, ${key}, 'goal', ${JSON.stringify(data)}::jsonb)`);
+      await h.handle({ eventId: fixture, sourceKey: key, kind: 'goal', data, created: true });
+      await h.drain();
+    };
+    const count = async (slug: string, table: 'chat.room_highlight' | 'community.poll') =>
+      (
+        await db.execute<{ n: number }>(sql`
+          select count(*)::int as n from ${sql.raw(table)} x join api.tenant t on t.id = x.tenant_id
+           where t.slug = ${slug} and x.event_id = ${fixture}::uuid`)
+      )[0]!.n;
+    await write('goal:t:p:31', host);
+    expect(await count('jogo-cosmos-pago', 'chat.room_highlight')).toBe(1);
+    expect(await count('jogo-cosmos-pago', 'community.poll')).toBe(1);
+    expect(await count('jogo-cosmos-trial', 'chat.room_highlight')).toBe(0);
+    expect(await count('jogo-cosmos-trial', 'community.poll')).toBe(0);
+
+    // módulo concedido no acordo, fora da coluna: recebe (a decisão é dos direitos, não da coluna)
+    await db.execute(sql`update api.tenant set state = 'active', trial_ends_at = null, modules = array['core_data']
+      where slug = 'jogo-cosmos-trial'`);
+    const [granted] = await db.execute<{ id: string }>(
+      sql`select id from api.tenant where slug = 'jogo-cosmos-trial'`,
+    );
+    const rights = {
+      hasModule: async (tenantId: string, module: string) =>
+        tenantId === granted!.id && module === 'live_chat',
+    } as unknown as FanTenantAccess;
+    await write('goal:t:p:32', new ChatCosmosHost(db, { access: rights }));
+    expect(await count('jogo-cosmos-trial', 'chat.room_highlight')).toBe(1);
+    // e o pago, sem o módulo nos direitos, não recebe o segundo
+    expect(await count('jogo-cosmos-pago', 'chat.room_highlight')).toBe(1);
+  });
+
   it('Cosmos anfitriã (#1828 parte 3): resumo do intervalo pelo LLM, conferido e cobrado de quem tem saldo', async () => {
     await tenantKey('jogo-cosmos-resumo');
     await db.execute(sql`

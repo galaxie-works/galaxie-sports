@@ -295,6 +295,8 @@ export interface CommunityAppProfile {
   nickname: string;
   avatarUrl: string | null;
   ageBand: 'under13' | '13_17' | '18plus';
+  /** Idioma do Perfil (pt-BR, es-xx, en): o app abre nele quando a pessoa não escolheu outro (#2092). */
+  locale: string;
 }
 
 /** Os Perfis da sessão que ainda existem, na ordem em que o cliente mandou. */
@@ -309,8 +311,9 @@ export async function communityAppSessionProfiles(
     avatar_url: string | null;
     avatar_status: string | null;
     age_band: CommunityAppProfile['ageBand'];
+    locale: string;
   }>(sql`
-    select id, nickname, avatar_url, avatar_status, age_band from fan.profile
+    select id, nickname, avatar_url, avatar_status, age_band, locale from fan.profile
      where tenant_id = ${input.tenantId} and account_id = ${input.accountId} and deleted_at is null
        and nickname is not null
        and id in (${sql.join(
@@ -323,6 +326,8 @@ export async function communityAppSessionProfiles(
     if (!r) return [];
     // foto só aprovada e nunca de menor (#1107): o seletor de Perfil é a primeira tela do app
     const avatar = r.age_band === '18plus' && r.avatar_status === 'visible' ? r.avatar_url : null;
-    return [{ profileId: r.id, nickname: r.nickname, avatarUrl: avatar, ageBand: r.age_band }];
+    return [
+      { profileId: r.id, nickname: r.nickname, avatarUrl: avatar, ageBand: r.age_band, locale: r.locale },
+    ];
   });
 }

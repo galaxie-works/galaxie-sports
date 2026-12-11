@@ -232,11 +232,11 @@ function MatchLine({ event, score }: { event: GsEvent; score: GsTimeline['score'
   const a = score?.away ?? event.score.away;
   return (
     <div className="gs-tl-match" data-live={LIVE_STATUSES.has(event.status) || undefined}>
-      <Crest src={home?.logo} name={home?.name ?? '?'} size="sm" />
+      <Crest decorative src={home?.logo} name={home?.name ?? '?'} size="sm" />
       <span className="gs-truncate">{home?.name ?? '?'}</span>
       <span className="gs-tl-score">{h === null || a === null ? '–' : `${h} – ${a}`}</span>
       <span className="gs-truncate">{away?.name ?? '?'}</span>
-      <Crest src={away?.logo} name={away?.name ?? '?'} size="sm" />
+      <Crest decorative src={away?.logo} name={away?.name ?? '?'} size="sm" />
     </div>
   );
 }
