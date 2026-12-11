@@ -44,6 +44,7 @@ import {
   FAN_TOKEN_CHANGED_EVENT,
   WIDGET_KINDS,
   WIDGET_LOCALES,
+  normalizeLocale,
   parseLiveListOptions,
   parseStandingsOptions,
 } from '../core/model.js';
@@ -242,7 +243,9 @@ export function unavailableLocale(el: Element): WidgetLocale {
 
 /** Configuração salva + atributos do elemento → idioma, mercado e props do componente. */
 export function resolveEmbed(config: EmbedConfig, overrides: EmbedOverrides = {}) {
-  const locale = isLocale(overrides.locale) ? overrides.locale : config.locale;
+  // atributo `locale` fora da lista vai ao idioma base ou ao inglês, nunca é descartado em silêncio (#2485)
+  const attr = typeof overrides.locale === 'string' ? overrides.locale.trim() : '';
+  const locale = attr ? normalizeLocale(attr) : config.locale;
   const market = (
     /^[A-Za-z]{2}$/.test(overrides.market ?? '') ? overrides.market! : config.market
   ).toUpperCase();
@@ -258,10 +261,14 @@ export function parseEmbedConfig(raw: unknown): EmbedConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Partial<EmbedConfig>;
   if (typeof c.id !== 'string' || !(WIDGET_KINDS as readonly unknown[]).includes(c.kind)) return null;
-  if (!c.theme || typeof c.theme !== 'object' || !isLocale(c.locale)) return null;
+  if (!c.theme || typeof c.theme !== 'object') return null;
+  if (c.locale !== undefined && typeof c.locale !== 'string') return null;
   if (typeof c.market !== 'string' || typeof c.apiBaseUrl !== 'string') return null;
   return {
     ...c,
+    // locale salvo fora da lista (config antiga, valor cru) renderiza no idioma base ou em inglês, em vez de
+    // derrubar o widget com "indisponível" (#2485)
+    locale: normalizeLocale(c.locale),
     defaults: c.defaults && typeof c.defaults === 'object' ? c.defaults : {},
     standings: parseStandingsOptions(c.standings),
     liveList: parseLiveListOptions(c.liveList),

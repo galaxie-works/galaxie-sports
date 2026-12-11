@@ -336,8 +336,11 @@ describe('resolveEmbed', () => {
       market: 'AR',
       eventId: 'outro',
     });
+    // atributo fora da lista vai ao idioma base ou ao inglês (#2485); vazio fica com o salvo
+    expect(resolveEmbed(config(), { locale: 'es-MX' })).toMatchObject({ locale: 'es' });
+    expect(resolveEmbed(config(), { locale: '' })).toMatchObject({ locale: 'pt-BR' });
     expect(resolveEmbed(config(), { locale: 'de', market: 'ARG' })).toMatchObject({
-      locale: 'pt-BR',
+      locale: 'en',
       market: 'BR',
       eventId: PREVIEW_IDS.liveEvent,
     });
@@ -382,7 +385,12 @@ describe('parseEmbedConfig', () => {
   it('recusa o que não tem o formato da rota /e/<id>.json', () => {
     expect(parseEmbedConfig(config())).toMatchObject({ kind: 'match_card' });
     expect(parseEmbedConfig({ ...config(), kind: 'outro' })).toBeNull();
-    expect(parseEmbedConfig({ ...config(), locale: 'de' })).toBeNull();
+    // locale fora da lista não derruba o widget: idioma base, senão inglês (#2485)
+    expect(parseEmbedConfig({ ...config(), locale: 'de' })).toMatchObject({ locale: 'en' });
+    expect(parseEmbedConfig({ ...config(), locale: 'de-DE' })).toMatchObject({ locale: 'en' });
+    expect(parseEmbedConfig({ ...config(), locale: 'pt-PT' })).toMatchObject({ locale: 'pt-BR' });
+    expect(parseEmbedConfig({ ...config(), locale: undefined })).toMatchObject({ locale: 'en' });
+    expect(parseEmbedConfig({ ...config(), locale: 42 })).toBeNull();
     // francês do Québec (#1113)
     expect(parseEmbedConfig({ ...config(), locale: 'fr' })).toMatchObject({ locale: 'fr' });
     expect(parseEmbedConfig(null)).toBeNull();
