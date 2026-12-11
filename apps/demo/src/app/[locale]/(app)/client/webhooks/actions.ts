@@ -118,6 +118,8 @@ export const rotateWebhookSecret = withStaffAudit(
     try {
       const secret = await rotateTenantWebhookSecret(builderDb(), r.tenant.id, id, secrets);
       if (!secret) return { ok: false, error: r.t.errors.notFound };
+      // a lista mostra quando o segredo mudou: a página não fica com o estado antigo (#2130)
+      revalidatePath(PATH);
       return { ok: true, secret };
     } catch (err) {
       return { ok: false, error: portalError(err, r.t) };
