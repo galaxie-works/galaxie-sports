@@ -6,12 +6,14 @@ import { Badge } from '@/components/reui/badge';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
 import { Progress } from '@/components/ui/progress';
 import { getEngageModules, getTenantUsage, type TenantInfo } from '@/lib/client/tenants';
+import { getTierUsage } from '@/lib/client/tier-usage';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
 import { countryName } from '@/lib/navigation';
 
 import { EngageModules } from './engage-modules';
+import { TierUsage } from './tier-usage';
 
 type Texts = Dictionary['client']['overview'];
 
@@ -43,7 +45,12 @@ export async function TenantOverview({
   locale: Locale;
   t: Dictionary;
 }) {
-  const [usage, engage] = await Promise.all([getTenantUsage(tenant.id, 30), getEngageModules(tenant)]);
+  const [usage, engage, tiers] = await Promise.all([
+    getTenantUsage(tenant.id, 30),
+    getEngageModules(tenant),
+    // falha da leitura das faixas não derruba a visão geral: o painel some
+    getTierUsage(tenant.id).catch(() => null),
+  ]);
   const o: Texts = t.client.overview;
   const num = new Intl.NumberFormat(locale);
   const plan = o.plans[tenant.plan as keyof Texts['plans']] ?? tenant.plan;
@@ -137,6 +144,8 @@ export async function TenantOverview({
           )}
         </FramePanel>
       </Frame>
+
+      <TierUsage view={tiers} locale={locale} t={t} />
 
       <EngageModules modules={engage} locale={locale} t={t} />
 

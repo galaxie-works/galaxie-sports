@@ -19,6 +19,7 @@ import { buildEvents } from '../../events/builder.js';
 import { civilDate, dayRange } from '../../time.js';
 import { parseInput } from '../../util.js';
 import { buildCtx, localeOf } from './events.js';
+import { meterRequest, meterableCountry } from '../../usage/meter.js';
 
 const MODULE = { module: 'where_to_watch' } as const;
 
@@ -82,7 +83,7 @@ export async function channelGuideRoutes(app: FastifyInstance, ctx: AppContext):
     const date = query.date ?? civilDate(ctx.now(), tz);
     const list = await ctx.channelLists.confirmedOf(db, tenant.tenantId);
     reply.header('content-language', locale);
-    return sendCached(request, reply, ctx.cache, {
+    const sent = await sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.whereToWatch,
       staleSec: STALE_SEC.live,
       vary: [
@@ -154,5 +155,12 @@ export async function channelGuideRoutes(app: FastifyInstance, ctx: AppContext):
         };
       },
     });
+    // país ativo no mês (#1138), só depois de uma resposta 200: a faixa de países do Where to Watch
+    const market = reply.statusCode === 200 ? meterableCountry(country) : null;
+    if (market)
+      meterRequest(request, (m, tenantId) =>
+        m.distinct(tenantId, 'where_to_watch', 'active_markets', market),
+      );
+    return sent;
   });
 }

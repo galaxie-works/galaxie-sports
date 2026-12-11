@@ -81,8 +81,11 @@ export const MODULE_USAGE_METRICS = {
   credits: 'count',
   /** Visualizações de widget (sinal do widget; soma de todos os módulos = visualizações da faixa de capacidade). */
   widget_views: 'count',
-  /** Jogos enriquecidos no mês (Live Intelligence: franquia do plano e add-on medido acima dela). */
-  enriched_games: 'count',
+  /**
+   * Jogos distintos enriquecidos no mês (Live Intelligence: franquia do plano e add-on medido acima dela). HyperLogLog:
+   * o mesmo jogo lido mil vezes conta uma.
+   */
+  enriched_games: 'distinct',
   /** Países distintos com uso no mês (Where to Watch: faixa de países). HyperLogLog. */
   active_markets: 'distinct',
   /** Verificações de idade cobradas pelo provedor e resolvidas só pela estimativa do rosto (#1109). */
