@@ -297,7 +297,7 @@ trap 'exit 130' INT
 trap 'exit 129' HUP
 
 # ── a VPS responde ao SSH? (#2418) ─────────────────────────────────────────────────────────────────────────
-# Timeout na porta 22 acontece (10 e 11/12, três vezes, cada uma num executor inteiro: suspeita de bloqueio por IP, #2446): antes da trava, tenta de novo com espera crescente
+# Timeout na porta 22 acontece (10 e 11/12, três vezes, cada uma num executor inteiro: suspeita de bloqueio por IP, #2445): antes da trava, tenta de novo com espera crescente
 # (SSH_RETRY_S, 2×, 3×...) até SSH_TRIES vezes. Nada foi tocado até aqui, então desistir é seguro.
 # Cada tentativa já faz até 3 conexões de 20 s (ConnectionAttempts): no pior caso, com o padrão, ~8,5 min antes de desistir.
 ssh_tries="${SSH_TRIES:-5}"
@@ -310,10 +310,10 @@ until ssh "$VPS" true; do
     exit 1
   fi
   if [ "$ssh_try" = 1 ] && [ -n "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" ]; then
-    # o timeout costuma ser bloqueio do IP de saída deste executor na VPS (#2446): o IP vai para o log, para conferir
+    # o timeout costuma ser bloqueio do IP de saída deste executor na VPS (#2445): o IP vai para o log, para conferir
     # no firewall e no fail2ban de lá. É o IP do executor (do GitHub ou do PC), nunca o da VPS
     egress=$(curl -fsS -m 5 "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" 2>/dev/null | sed -n 's/^ip=//p' | head -n 1 || true)
-    echo "WARN  IP de saída deste executor: ${egress:-desconhecido} (confira se está bloqueado na VPS, #2446)"
+    echo "WARN  IP de saída deste executor: ${egress:-desconhecido} (confira se está bloqueado na VPS, #2445)"
   fi
   ssh_wait=$((ssh_retry_s * ssh_try))
   echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"

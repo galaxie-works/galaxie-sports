@@ -295,7 +295,7 @@ Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `Conn
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de
 fora, costuma ser bloqueio desse IP na VPS (fail2ban, CrowdSec ou o firewall do provedor). Confira esse IP lá com os
-comandos da #2446, antes de mexer em qualquer regra. Redisparar o workflow costuma resolver, porque cai em outro executor.
+comandos da #2445, antes de mexer em qualquer regra. Redisparar o workflow costuma resolver, porque cai em outro executor.
 
 ## Purge do /embed.js na Cloudflare
 
