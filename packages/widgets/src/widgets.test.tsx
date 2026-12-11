@@ -85,6 +85,30 @@ describe('MatchCard', () => {
     expect((init?.headers as Record<string, string>)[PUBLISHABLE_KEY_HEADER]).toBe('pk_test_exemplo');
   });
 
+  it('placar com um lado faltando mostra traço nos dois; intervalo e agregado incompletos somem (#2182)', async () => {
+    const base = createPreviewFetch();
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const res = await base(url, init);
+      if (!String(url).includes(`/v1/events/${PREVIEW_IDS.liveEvent}?`)) return res;
+      const body = (await res.json()) as { score: Record<string, unknown> };
+      body.score = {
+        ...body.score,
+        home: 1,
+        away: null,
+        halftime: { home: 1, away: null },
+        aggregate: { home: 3, away: null },
+        penalty: { home: 4, away: null },
+      };
+      return jsonResponse(body);
+    }) as unknown as typeof fetch;
+    const { container } = setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} showHalftime showAggregate />, {
+      fetchImpl,
+    });
+    expect(await screen.findByText('- – -')).toBeTruthy();
+    const score = container.querySelector('.gs-score')!;
+    expect(score.textContent).not.toMatch(/\d/);
+  });
+
   it('faz polling leve enquanto o jogo está ao vivo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { fetchImpl } = setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} />);
