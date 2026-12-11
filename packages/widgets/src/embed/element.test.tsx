@@ -181,8 +181,11 @@ describe('<galaxie-widget>', () => {
   });
 
   it('torcedor: vários elementos da página pedem o token e a sessão uma vez só (#2200)', async () => {
-    // o site busca o token no servidor dele: os três elementos esperam a mesma resposta
-    const getFanToken = vi.fn(() => new Promise<string>((r) => setTimeout(() => r('gft_pagina.unica'), 50)));
+    // o site busca o token no servidor dele: os três elementos esperam a mesma resposta. A resposta só sai
+    // depois que os três montaram (um prazo fixo deixava o terceiro chegar tarde no CI lento e pedir de novo)
+    let answer: (token: string) => void = () => {};
+    const tokenReady = new Promise<string>((r) => (answer = r));
+    const getFanToken = vi.fn(() => tokenReady);
     (globalThis as { galaxieSports?: unknown }).galaxieSports = { getFanToken };
     try {
       document.body.innerHTML = [1, 2, 3]
@@ -192,6 +195,7 @@ describe('<galaxie-widget>', () => {
       await waitFor(() => {
         for (const el of els) expect(shadowText(el)).toContain('2 – 1');
       });
+      answer('gft_pagina.unica');
       await waitFor(() =>
         expect(fetchMock.mock.calls.some(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me')).toBe(
           true,
