@@ -1,75 +1,37 @@
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { request as httpRequest, type OutgoingHttpHeaders } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { isIP } from 'node:net';
+import { guardedLookup, isNotPublicError, isPrivateName, isPublicAddress } from '@galaxie/net-guard';
 
 /**
- * Faixas que um webhook nunca alcança (SSRF): loopback, redes privadas, link-local (inclui o metadata
- * 169.254.169.254 das nuvens), CGNAT, multicast, reservadas, de documentação (TEST-NET) e equivalentes IPv6,
- * inclusive os formatos que embutem um IPv4 (compatível, traduzido, NAT64, 6to4). IPv4 mapeado em IPv6
- * (`::ffff:10.0.0.1`) cai nas faixas IPv4.
+ * Destinos que um webhook nunca alcança (SSRF) vêm de `@galaxie/net-guard`, a mesma regra das outras buscas de
+ * URL de fora: loopback, redes privadas, link-local (metadata 169.254.169.254 das nuvens), CGNAT, multicast,
+ * reservadas, de documentação e os formatos IPv6 que embutem um IPv4 (mapeado, compatível, traduzido, NAT64,
+ * 6to4, Teredo).
  */
-const BLOCKED = new BlockList();
-for (const [net, prefix] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24], // TEST-NET-1
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24], // TEST-NET-2
-  ['203.0.113.0', 24], // TEST-NET-3
-  ['224.0.0.0', 4],
-  ['240.0.0.0', 4],
-] as const)
-  BLOCKED.addSubnet(net, prefix, 'ipv4');
-for (const [net, prefix] of [
-  ['::', 96], // IPv4-compatível (inclui :: e ::1)
-  ['::ffff:0:0:0', 96], // IPv4-traduzido (SIIT)
-  ['64:ff9b::', 96], // NAT64
-  ['64:ff9b:1::', 48], // NAT64 local
-  ['2002::', 16], // 6to4 (embute um IPv4 qualquer)
-  ['2001:db8::', 32], // documentação
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
-] as const)
-  BLOCKED.addSubnet(net, prefix, 'ipv6');
 
-/** O endereço (IP literal) está numa faixa privada/reservada? */
+/** O endereço (IP literal) está numa faixa privada/reservada? Nome de host: false (conferido no socket). */
 export function isBlockedAddress(address: string): boolean {
-  const family = isIP(address);
-  if (!family) return false;
-  return BLOCKED.check(address, family === 6 ? 'ipv6' : 'ipv4');
+  return isIP(address) !== 0 && !isPublicAddress(address);
 }
 
 /** O endereço resolvido não entra na mensagem (ela vai para `last_error`, que o operador e o cliente veem). */
 export class BlockedTargetError extends Error {
   constructor(host: string) {
-    super(`destino ${host} em rede privada ou reservada`);
+    super(`destino ${host} interno ou em rede privada ou reservada`);
     this.name = 'BlockedTargetError';
   }
 }
 
 /**
- * `lookup` do socket que recusa endereços bloqueados. A checagem é feita no endereço que o socket vai
- * de fato usar (sem janela entre "resolver para validar" e "resolver para conectar": DNS rebinding).
+ * `lookup` do socket que recusa o host se QUALQUER endereço resolvido for bloqueado. A checagem é feita no
+ * endereço que o socket vai de fato usar (sem janela entre "resolver para validar" e "resolver para conectar":
+ * DNS rebinding).
  */
-const guardedLookup: LookupFunction = (hostname, options, callback) => {
-  dnsLookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
-    if (err) return callback(err, '', 0);
-    const blocked = addresses.find((a) => isBlockedAddress(a.address));
-    if (blocked) return callback(new BlockedTargetError(hostname), '', 0);
-    if (options.all) return (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, addresses);
-    const first = addresses[0];
-    if (!first) return callback(new Error(`sem endereço para ${hostname}`), '', 0);
-    callback(null, first.address, first.family);
-  });
-};
+const webhookLookup = guardedLookup();
+
+/** Host que nunca recebe entrega: IP literal bloqueado ou nome interno (localhost, .local, nome sem ponto…). */
+const blockedHost = (host: string): boolean => (isIP(host) ? !isPublicAddress(host) : isPrivateName(host));
 
 export interface WebhookPost {
   headers: OutgoingHttpHeaders;
@@ -112,8 +74,8 @@ export function webhookExcerpt(raw: Buffer): string {
 export function postWebhookResponse(url: string, post: WebhookPost): Promise<WebhookResponse> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
-    const host = target.hostname.replace(/^\[|\]$/g, '');
-    if (!post.allowPrivateTargets && isBlockedAddress(host)) return reject(new BlockedTargetError(host));
+    const host = target.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+    if (!post.allowPrivateTargets && blockedHost(host)) return reject(new BlockedTargetError(host));
     const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
     const req = send(
       target,
@@ -121,7 +83,9 @@ export function postWebhookResponse(url: string, post: WebhookPost): Promise<Web
         method: 'POST',
         headers: { ...post.headers, 'content-length': Buffer.byteLength(post.body) },
         signal: AbortSignal.timeout(post.timeoutMs),
-        ...(post.allowPrivateTargets ? {} : { lookup: guardedLookup }),
+        // conexão própria: um socket do pool global aberto sem o `lookup` conferido nunca é reaproveitado
+        agent: false,
+        ...(post.allowPrivateTargets ? {} : { lookup: webhookLookup }),
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -159,7 +123,8 @@ export function postWebhookResponse(url: string, post: WebhookPost): Promise<Web
         res.on('close', finish);
       },
     );
-    req.on('error', reject);
+    // recusa do `lookup` (nome que resolve para rede privada) vira o erro de sempre, sem o IP resolvido
+    req.on('error', (err) => reject(isNotPublicError(err) ? new BlockedTargetError(host) : err));
     req.end(post.body);
   });
 }
