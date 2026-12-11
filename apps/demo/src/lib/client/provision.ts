@@ -70,6 +70,7 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { AUTH_SCHEMA } from '@/lib/auth/db';
+import { toWidgetLocale } from '@/lib/builder/config';
 import { organizationLocale, sendWelcomeEmail } from '@/lib/client/welcome-email';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { emailDomain, isFreeEmailDomain } from '@/lib/signup/email-domain';
@@ -475,7 +476,7 @@ export async function ensureSampleWidget(db: Database, input: SampleWidgetInput)
     theme: DEFAULT_THEMES.dark,
     ...(input.brandThemeId ? { brandThemeId: input.brandThemeId } : {}),
     // o widget fala pt-BR, es ou en (o Builder reduz `es-AR` a `es`)
-    locale: locale === 'es-AR' ? 'es' : locale,
+    locale: toWidgetLocale(locale),
     market: input.market.toUpperCase(),
     defaults: input.sport ? { sport: input.sport } : {},
     liveList: { groupByCompetition: true, autoRefresh: true, limit: 10 },

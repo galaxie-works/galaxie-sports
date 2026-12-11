@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { FanProfileDialog } from '@/components/app-shell/fan-profile-dialog';
 import { authClient } from '@/lib/auth/client';
+import { toWidgetLocale } from '@/lib/builder/config';
 import { getDemoFanToken } from '@/lib/fan/client';
 import type { FanProfile } from '@/lib/fan/profile';
 import { useI18n } from '@/lib/i18n/client';
@@ -45,7 +46,7 @@ export function EventLiveChat({ eventId, market }: { eventId: string; market?: s
         publishableKey=""
         fetch={sameOriginFetch}
         theme={DEMO_WIDGET_THEME}
-        locale={locale === 'es-AR' ? 'es' : locale}
+        locale={toWidgetLocale(locale)}
         market={market}
         getFanToken={() => getDemoFanToken()}
         onFanSignIn={() => setProfileOpen(true)}
