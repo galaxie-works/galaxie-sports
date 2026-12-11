@@ -1,7 +1,12 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES, FAN_TOKEN_TIMEOUT_MS, PUBLISHABLE_KEY_HEADER } from '../core/model.js';
+import {
+  DEFAULT_THEMES,
+  FAN_TOKEN_CHANGED_EVENT,
+  FAN_TOKEN_TIMEOUT_MS,
+  PUBLISHABLE_KEY_HEADER,
+} from '../core/model.js';
 import { PREVIEW_IDS, createPreviewFetch } from '../fixtures.js';
 import {
   EMBED_TAG,
@@ -445,6 +450,21 @@ describe('token da página compartilhado (#2200)', () => {
     expect(getter).toHaveBeenCalledTimes(1);
     await sharedPageToken(getter);
     expect(getter).toHaveBeenCalledTimes(2);
+  });
+
+  it('troca de sessão no meio de um pedido: a nova sessão chama o getter de novo (#2200)', async () => {
+    let answer: (v: string) => void = () => {};
+    const getter = vi
+      .fn<() => Promise<string | null>>()
+      .mockImplementationOnce(() => new Promise<string>((r) => (answer = r)))
+      .mockResolvedValueOnce('nova');
+    const old = sharedPageToken(getter);
+    await Promise.resolve();
+    document.dispatchEvent(new CustomEvent(FAN_TOKEN_CHANGED_EVENT));
+    await expect(sharedPageToken(getter)).resolves.toBe('nova');
+    expect(getter).toHaveBeenCalledTimes(2);
+    answer('velha');
+    await expect(old).resolves.toBe('velha');
   });
 
   it('getter da página que nunca responde não prende as tentativas seguintes', async () => {

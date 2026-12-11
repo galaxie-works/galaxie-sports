@@ -154,9 +154,27 @@ function pageFanTokenGetter(): FanTokenGetter | undefined {
  * Pedido de token em voo na função da página: N elementos que montam juntos esperam a mesma resposta (#2200).
  * Só enquanto está em voo: depois de responder, o próximo pedido (renovação depois de um 401) chama de novo.
  */
-const pageTokenInFlight = new WeakMap<FanTokenGetter, Promise<Awaited<ReturnType<FanTokenGetter>>>>();
+let pageTokenInFlight = new WeakMap<FanTokenGetter, Promise<Awaited<ReturnType<FanTokenGetter>>>>();
+let pageTokenWatching = false;
+
+/**
+ * Sessão trocada (`galaxie:fan-token-changed`, logout ou outra conta): o pedido em voo é da sessão anterior e não
+ * serve para a nova. Escuta na captura para limpar antes de qualquer widget pedir de novo.
+ */
+function watchPageTokenChanges(): void {
+  if (pageTokenWatching || typeof document === 'undefined') return;
+  pageTokenWatching = true;
+  document.addEventListener(
+    FAN_TOKEN_CHANGED_EVENT,
+    () => {
+      pageTokenInFlight = new WeakMap();
+    },
+    true,
+  );
+}
 
 export function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> {
+  watchPageTokenChanges();
   const pending = pageTokenInFlight.get(fn);
   if (pending) return pending;
   const release = () => {
