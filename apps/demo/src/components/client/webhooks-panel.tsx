@@ -61,6 +61,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { settleAction } from '@/lib/settle-action';
 
 import { CodeSnippet } from './code-snippet';
 
@@ -153,7 +154,9 @@ function CreateWebhookDialog({
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await createWebhook({ url, label, topics, sports, competitions, events });
+      const res = await settleAction(() =>
+        createWebhook({ url, label, topics, sports, competitions, events }),
+      );
       if (!res.ok || !res.secret) return void setError(res.error ?? w.errors.generic);
       setSecret(res.secret);
       router.refresh();
@@ -305,7 +308,7 @@ function useDeliveries(id: string) {
     startTransition(async () => {
       setRows(null);
       setError(null);
-      const res = await listWebhookDeliveries(id);
+      const res = await settleAction(() => listWebhookDeliveries(id));
       if (!res.ok) setError(res.error ?? t.webhooks.errors.generic);
       else setRows(res.rows ?? []);
     });
@@ -421,7 +424,7 @@ function RowActions({
 
   const run = (action: () => Promise<WebhookActionResult>, ok: (r: WebhookActionResult) => string | null) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await settleAction(action);
       if (!res.ok) return void toast.error(res.error ?? t.webhooks.errors.generic);
       const msg = ok(res);
       if (msg) toast.success(msg);
@@ -530,7 +533,7 @@ function RowActions({
                     () => a.removed,
                   );
                 startTransition(async () => {
-                  const res = await rotateWebhookSecret(row.id);
+                  const res = await settleAction(() => rotateWebhookSecret(row.id));
                   if (!res.ok || !res.secret) return void toast.error(res.error ?? t.webhooks.errors.generic);
                   setSecret(res.secret);
                 });

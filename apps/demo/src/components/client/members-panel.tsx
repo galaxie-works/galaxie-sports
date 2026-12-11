@@ -49,6 +49,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { InviteStatus, MemberEvent, OrganizationMemberRole } from '@/lib/client/members';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { settleAction } from '@/lib/settle-action';
 
 export interface MemberRow {
   memberId: string;
@@ -123,7 +124,7 @@ function InviteDialog<R extends string>({
           onSubmit={(e) => {
             e.preventDefault();
             startTransition(async () => {
-              const res = await onSubmit({ email, name, role });
+              const res = await settleAction(() => onSubmit({ email, name, role }));
               if (!res.ok) return void toast.error(res.error ?? t.client.errors.generic);
               toast.success(fill(m.invited, { email }));
               if (res.link) toast.info(fill(m.inviteLink, { link: res.link }), { duration: 30_000 });
@@ -223,7 +224,7 @@ function RoleSelect<R extends string>({
         v &&
         v !== value &&
         startTransition(async () => {
-          const res = await onChange(v as R);
+          const res = await settleAction(() => onChange(v as R));
           if (!res.ok) return void toast.error(res.error ?? t.client.errors.generic);
           toast.success(m.changed);
           router.refresh();
@@ -274,7 +275,7 @@ function RemoveButton({
             variant="destructive"
             onClick={() =>
               startTransition(async () => {
-                const res = await onRemove();
+                const res = await settleAction(onRemove);
                 if (!res.ok) return void toast.error(res.error ?? t.client.errors.generic);
                 toast.success(m.removed);
                 router.refresh();
@@ -308,7 +309,7 @@ function ReinviteButton({
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          const res = await onReinvite();
+          const res = await settleAction(onReinvite);
           if (!res.ok) return void toast.error(res.error ?? t.client.errors.generic);
           toast.success(fill(m.invited, { email }));
           if (res.link) toast.info(fill(m.inviteLink, { link: res.link }), { duration: 30_000 });

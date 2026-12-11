@@ -111,7 +111,8 @@ export const decideCase = withStaffAudit(
       clocks = await clocksFor(ctx.tenant.id, c.targetProfileId, now);
     } catch (err) {
       if (err instanceof NoPolicyError) return { ok: false, error: T.noPolicy };
-      throw err;
+      console.error('[moderation] relógios do caso falharam', err);
+      return { ok: false, error: T.generic };
     }
 
     // abuso infantil: a denúncia às autoridades é obrigatória antes de fechar ou desfazer (#1289)
@@ -291,7 +292,8 @@ export const flagChildSafetyAction = withStaffAudit(
       clocks = await clocksFor(ctx.tenant.id, c.targetProfileId, now);
     } catch (err) {
       if (err instanceof NoPolicyError) return { ok: false, error: T.noPolicy };
-      throw err;
+      console.error('[moderation] relógios do caso falharam', err);
+      return { ok: false, error: T.generic };
     }
     const holdUntil = await holdFrom(ctx.tenant.id, c.targetProfileId, now);
     const ok = await db.transaction((tx) =>
@@ -329,7 +331,8 @@ export const reportAuthoritiesAction = withStaffAudit(
       clocks = await clocksFor(ctx.tenant.id, c.targetProfileId, now);
     } catch (err) {
       if (err instanceof NoPolicyError) return { ok: false, error: T.noPolicy };
-      throw err;
+      console.error('[moderation] relógios do caso falharam', err);
+      return { ok: false, error: T.generic };
     }
     const holdUntil = await holdFrom(ctx.tenant.id, c.targetProfileId, now);
     const ok = await db.transaction((tx) =>
