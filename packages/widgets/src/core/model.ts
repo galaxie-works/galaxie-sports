@@ -1437,28 +1437,146 @@ export function parseLiveListOptions(raw: unknown): LiveListOptions | undefined 
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Frase genérica do fornecedor (em inglês) → chave do dicionário de zonas. */
+const ZONE_PHRASE: Record<string, string> = {
+  'group stage': 'group_stage',
+  'group phase': 'group_stage',
+  'league phase': 'league_phase',
+  'league stage': 'league_phase',
+  playoff: 'playoffs',
+  playoffs: 'playoffs',
+  'promotion playoff': 'playoffs',
+  'promotion playoffs': 'playoffs',
+  'knockout playoff': 'knockout_playoff',
+  'knockout playoffs': 'knockout_playoff',
+  'knockout round playoff': 'knockout_playoff',
+  'knockout round playoffs': 'knockout_playoff',
+  qualification: 'qualification',
+  qualifying: 'qualification',
+  'qualifying round': 'qualification',
+  'qualification round': 'qualification',
+  'preliminary round': 'qualification',
+  preliminaries: 'qualification',
+  'round of 16': 'round_of_16',
+  'round of 32': 'round_of_32',
+  'quarter finals': 'quarter_finals',
+  quarterfinals: 'quarter_finals',
+  'semi finals': 'semi_finals',
+  semifinals: 'semi_finals',
+  final: 'final',
+  finals: 'final',
+  'final round': 'final_round',
+  'final series': 'final_series',
+  'next round': 'next_round',
+  'relegation round': 'relegation_round',
+  'relegation group': 'relegation_round',
+  'championship round': 'championship_group',
+  'championship group': 'championship_group',
+  promotion: 'promotion',
+  relegation: 'relegation',
+  'relegation playoff': 'relegation_playoff',
+  'relegation playoffs': 'relegation_playoff',
+  'play in': 'play_in',
+  elimination: 'elimination',
+};
+
+/** Frase genérica conhecida, no idioma do dicionário; senão null. */
+function zonePhrase(text: string, labels: Record<string, string>): string | null {
+  const key = text
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\bplay (offs?|in)\b/g, (_, rest: string) => (rest === 'in' ? 'play in' : `play${rest}`))
+    .replace(/\s+/g, ' ')
+    .trim();
+  const code = Object.hasOwn(ZONE_PHRASE, key) ? ZONE_PHRASE[key]! : null;
+  return (code && labels[code]) || null;
+}
+
+/** Palavra que só diz a fase ("Upper Group A", "Second Stage", "Final Four"), nunca um nome próprio. */
+const GENERIC_WORD =
+  /^(stage|phase|round|rounds|play|playoffs?|offs?|in|group|groups|finals?|four|upper|lower|next|first|second|third|qualif\w*|preliminar\w*|promotion|relegation|knockout|series|of|the|[a-z]|\d+)$/i;
+
 /**
- * Nome da zona na legenda, no idioma do widget sempre que dá: o código da regra pelo dicionário; texto do
- * fornecedor que só diz a queda ("Relegation - Serie B") vira "Rebaixamento"; "Promotion - X (Fase: )" vira
- * "X (Fase)", sem tirar o destino (um acesso ao Paulista não vira "Libertadores"). O resto fica como veio.
+ * Texto livre do fornecedor: a frase conhecida, traduzida; "Nome + frase" ("Copa Libertadores Group Stage",
+ * "NBA - Play Offs") vira o nome com a frase traduzida; só palavras genéricas sem tradução → null; o resto
+ * (nome próprio) como veio. Com `keep` (dicionário no idioma do fornecedor) nada se perde: o que não é frase
+ * conhecida fica como veio.
+ */
+function zoneFree(
+  text: string,
+  labels: Record<string, string>,
+  keep: boolean,
+): { name: string | null; phases: string[] } | null {
+  const t = text.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return { name: null, phases: [] };
+  const whole = zonePhrase(t, labels);
+  if (whole) return { name: null, phases: [whole] };
+  if (keep) return { name: t, phases: [] };
+  const words = t.split(' ');
+  const generic = (w: string[]) => w.every((x) => GENERIC_WORD.test(x.replace(/[^\p{L}\p{N}-]/gu, '')));
+  for (let k = Math.min(4, words.length - 1); k >= 1; k--) {
+    const phrase = zonePhrase(words.slice(-k).join(' '), labels);
+    if (!phrase) continue;
+    const prefix = words
+      .slice(0, -k)
+      .join(' ')
+      .replace(/[\s\-–:]+$/, '');
+    if (!prefix) break;
+    if (generic(prefix.split(' '))) return null;
+    return { name: prefix, phases: [phrase] };
+  }
+  return generic(words) ? null : { name: t, phases: [] };
+}
+
+/**
+ * Nome da zona na legenda, no idioma do widget: o código da regra pelo dicionário; texto do fornecedor
+ * (em inglês, formato da api-sports) com as frases genéricas traduzidas ("Promotion - Paulista (Play Offs:
+ * Quarter-finals)" vira "Paulista (Playoffs · Quartas de final)"), sem tirar o destino (um acesso ao Paulista
+ * não vira "Libertadores"); queda pura vira "Rebaixamento". Fase só com palavras genéricas sem tradução sai do
+ * parêntese; destino assim vira o nome da faixa ("Classificação"), e sem faixa, "" (a linha fica só com a cor,
+ * sem entrada na legenda). Dicionário com `provider_text: 'keep'` (inglês, o idioma do fornecedor) não perde
+ * nada: o texto desconhecido fica como veio.
  */
 export function standingsZoneLabel(description: string, labels: Record<string, string>): string {
   const text = description.trim();
   const lower = text.toLowerCase();
   const byCode = Object.hasOwn(labels, lower) ? labels[lower] : undefined;
   if (byCode) return byCode;
+  const whole = zonePhrase(text, labels);
+  if (whole) return whole;
   const tone = standingsZoneTone(text);
   if (tone === 'relegation' && labels.relegation && /^(relegation|descenso)\b/.test(lower))
     return labels.relegation;
   if (tone === 'relegationPlayoff' && labels.relegation_playoff && /relegation/.test(lower))
     return labels.relegation_playoff;
+  const keep = labels.provider_text === 'keep';
   const promoted = /^promotion\s*-\s*(.+)$/i.exec(text);
-  const core = (promoted ? promoted[1]! : text)
-    .replace(/\(([^():]+):\s*\)/g, '($1)')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const words = core.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  const core = (promoted ? promoted[1]! : text).replace(/\s+/g, ' ').trim();
+  // "Destino (Fase: Detalhe)", "Destino (Fase: )"
+  const paren = /^(.*?)\s*\(([^():]*?)(?::\s*([^()]*?))?\s*\)$/.exec(core);
+  const dest = zoneFree(paren ? paren[1]! : core, labels, keep);
+  const phases = paren
+    ? [paren[2], paren[3]].flatMap((p) => {
+        const part = p?.trim() ? zoneFree(p, labels, keep) : null;
+        if (!part) return [];
+        return part.name ? [[part.name, ...part.phases].join(' · ')] : part.phases;
+      })
+    : [];
+  const all = dest ? [...dest.phases, ...phases] : phases;
+  const name = dest?.name ?? (dest ? all.shift() : undefined);
+  if (!name) {
+    const generic =
+      tone === 'relegation'
+        ? labels.relegation
+        : tone === 'relegationPlayoff'
+          ? labels.relegation_playoff
+          : tone
+            ? labels[`tone_${tone}`]
+            : undefined;
+    return generic ?? '';
+  }
+  const label = all.length ? `${name} (${all.join(' · ')})` : name;
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 export const BROADCAST_MEDIA = [
@@ -3225,6 +3343,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       quadrangulars: 'Quadrangulares',
       championship_group: 'Grupo do título',
       play_in: 'Play-in',
+      group_stage: 'Fase de grupos',
+      league_phase: 'Fase de liga',
+      qualification: 'Fase preliminar',
+      final: 'Final',
+      final_round: 'Fase final',
+      final_series: 'Série final',
+      next_round: 'Próxima fase',
+      relegation_round: 'Grupo do rebaixamento',
+      tone_direct: 'Classificação',
+      tone_qualifying: 'Fase preliminar',
+      tone_second: 'Segunda copa continental',
+      tone_third: 'Terceira copa continental',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'TV aberta',
@@ -4166,6 +4297,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       quadrangulars: 'Cuadrangulares',
       championship_group: 'Grupo por el título',
       play_in: 'Play-in',
+      group_stage: 'Fase de grupos',
+      league_phase: 'Fase liga',
+      qualification: 'Fase previa',
+      final: 'Final',
+      final_round: 'Fase final',
+      final_series: 'Serie final',
+      next_round: 'Siguiente fase',
+      relegation_round: 'Grupo por la permanencia',
+      tone_direct: 'Clasificación',
+      tone_qualifying: 'Fase previa',
+      tone_second: 'Segunda copa continental',
+      tone_third: 'Tercera copa continental',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'TV abierta',
@@ -5111,6 +5255,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       quadrangulars: 'Quadrangulars',
       championship_group: 'Championship group',
       play_in: 'Play-in',
+      group_stage: 'Group stage',
+      league_phase: 'League phase',
+      qualification: 'Qualification',
+      final: 'Final',
+      final_round: 'Final round',
+      final_series: 'Final series',
+      next_round: 'Next round',
+      relegation_round: 'Relegation round',
+      tone_direct: 'Direct qualification',
+      provider_text: 'keep',
+      tone_qualifying: 'Qualifying round',
+      tone_second: 'Second continental cup',
+      tone_third: 'Third continental cup',
     },
     media: {
       free_tv: 'Free-to-air TV',
@@ -6063,6 +6220,19 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       quadrangulars: 'Quadrangulaires',
       championship_group: 'Groupe du championnat',
       play_in: 'Tournoi de qualification',
+      group_stage: 'Phase de groupes',
+      league_phase: 'Phase de ligue',
+      qualification: 'Tours préliminaires',
+      final: 'Finale',
+      final_round: 'Phase finale',
+      final_series: 'Série finale',
+      next_round: 'Tour suivant',
+      relegation_round: 'Poule de relégation',
+      tone_direct: 'Qualification',
+      tone_qualifying: 'Tours préliminaires',
+      tone_second: 'Deuxième coupe continentale',
+      tone_third: 'Troisième coupe continentale',
+      provider_text: 'translate',
     },
     media: {
       free_tv: 'Télé gratuite',
@@ -7491,7 +7661,7 @@ export function standingsView(data: GsStandings, opts: StandingsViewOptions, tex
       for (const row of shown(group.rows)) {
         if (!row.description?.trim()) continue;
         const label = standingsZoneLabel(row.description, texts.zones);
-        if (legend.has(label)) continue;
+        if (!label || legend.has(label)) continue;
         legend.set(label, standingsZoneColor(standingsZoneTone(row.description), opts.zoneColors));
       }
     }
