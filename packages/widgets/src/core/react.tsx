@@ -1809,7 +1809,9 @@ export function CalendarButton({ event, compact = false }: { event: GsEvent; com
   if (event.status !== 'scheduled') return null;
   const download = () => {
     if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return;
-    const url = URL.createObjectURL(new Blob([eventIcs(event)], { type: 'text/calendar;charset=utf-8' }));
+    const url = URL.createObjectURL(
+      new Blob([eventIcs(event, { versus: texts.versus })], { type: 'text/calendar;charset=utf-8' }),
+    );
     const a = document.createElement('a');
     a.href = url;
     a.download = `${event.id}.ics`;

@@ -7953,20 +7953,46 @@ const icsDate = (d: Date) =>
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '');
 
+/** Dobra linha do iCalendar com mais de 75 octetos (UTF-8) sem partir caractere (RFC 5545 §3.1). */
+function icsFold(line: string): string {
+  const encoder = new TextEncoder();
+  const out: string[] = [];
+  let current = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const size = encoder.encode(ch).length;
+    if (bytes + size > 75) {
+      out.push(current);
+      current = ' ';
+      bytes = 1;
+    }
+    current += ch;
+    bytes += size;
+  }
+  out.push(current);
+  return out.join('\r\n');
+}
+
 /**
  * Arquivo de calendário de um jogo (VCALENDAR com um VEVENT, horários em UTC), montado no navegador: o
  * `.ics` da API pede a chave no header, e um link de download não manda header. Duração estimada: 2 horas.
+ * O separador dos times vem do idioma do widget (`texts.versus`: "x", "vs", "c."); o PRODID é neutro.
+ * O segundo argumento aceita o `Date` antigo (só o agora) ou as opções.
  */
-export function eventIcs(event: GsEvent, now: Date = new Date()): string {
+export function eventIcs(
+  event: GsEvent,
+  opts: Date | { versus?: string | undefined; now?: Date | undefined } = {},
+): string {
+  const { versus = 'vs', now = new Date() } = opts instanceof Date ? { now: opts } : opts;
   const start = new Date(event.starts_at);
   const end = new Date(start.getTime() + 2 * 3_600_000);
-  const names = event.participants.map((p) => p.name).join(' x ');
+  const names = event.participants.map((p) => p.name).join(` ${versus.trim() || 'vs'} `);
   const summary = event.competition ? `${names} (${event.competition.name})` : names;
   const location = event.venue ? [event.venue.name, event.venue.city].filter(Boolean).join(', ') : '';
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Galaxie Sports//Widgets//PT',
+    'PRODID:-//Galaxie Sports//Widgets//EN',
     'BEGIN:VEVENT',
     `UID:${event.id}@galaxiesports.com`,
     `DTSTAMP:${icsDate(now)}`,
@@ -7976,8 +8002,10 @@ export function eventIcs(event: GsEvent, now: Date = new Date()): string {
     ...(location ? [`LOCATION:${icsText(location)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+  ]
+    .map(icsFold)
+    .join('\r\n')
+    .concat('\r\n');
 }
 
 /** Bandeira em emoji a partir do código ISO de 2 letras (sem código: vazio). */
