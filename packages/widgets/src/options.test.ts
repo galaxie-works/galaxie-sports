@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { WIDGET_KINDS } from './core/model.js';
-import { WIDGET_OPTIONS, optionProps, parseOptionUrl, parseWidgetOptions } from './options.js';
+import {
+  WIDGET_OPTIONS,
+  optionProps,
+  parseOptionUrl,
+  parseWidgetOptions,
+  widgetOptionsFor,
+} from './options.js';
 import { WIDGET_CATALOG } from './catalog.js';
 
 describe('opções de conteúdo dos widgets', () => {
@@ -75,5 +81,20 @@ describe('opções de conteúdo dos widgets', () => {
     expect(parseOptionUrl(`https://x.y/${'a'.repeat(190)}/{event}`)).toBeUndefined();
     // desligado é o padrão: não fica salvo
     expect(parseWidgetOptions('live_chat', { tv: false })).toBeUndefined();
+  });
+
+  it('destaque da classificação vale em todo esporte, com o rótulo do esporte (#2430)', () => {
+    const highlight = (sport: string, unit?: 'goals' | 'points') =>
+      widgetOptionsFor('standings', sport, unit).find((o) => o.key === 'highlightTeamId');
+    expect(highlight('formula-1')?.label['pt-BR']).toBe('Destacar um piloto ou equipe');
+    expect(highlight('formula-1')?.label.en).toBe('Highlight a driver or team');
+    expect(highlight('basketball', 'points')?.label['pt-BR']).toBe('Destacar um time');
+    expect(highlight('football', 'goals')?.label.es).toBe('Destacar un equipo');
+    // o rótulo por unidade segue valendo nas outras opções
+    expect(
+      widgetOptionsFor('standings', 'basketball', 'points').find((o) => o.key === 'showGoalsFor')?.label[
+        'pt-BR'
+      ],
+    ).toBe('Pontos pró');
   });
 });

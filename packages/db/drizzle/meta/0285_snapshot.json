@@ -1,6 +1,6 @@
 {
   "id": "11dd3a7c-9594-4b98-ba5a-778e7c5d8b40",
-  "prevId": "d55ec17a-773c-42f3-803e-2cb06a481647",
+  "prevId": "67c3e3d0-83ef-4ee4-ad8c-f1c02610fe58",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -22593,23 +22593,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "balance_delta": {
-          "name": "balance_delta",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "points_after": {
           "name": "points_after",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "balance_after": {
-          "name": "balance_after",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         },
         "note": {
           "name": "note",
@@ -22820,15 +22808,15 @@
         },
         "points_ledger_nonzero": {
           "name": "points_ledger_nonzero",
-          "value": "\"fan\".\"points_ledger\".\"points_delta\" <> 0 or \"fan\".\"points_ledger\".\"balance_delta\" <> 0"
+          "value": "\"fan\".\"points_ledger\".\"points_delta\" <> 0"
         },
         "points_ledger_shape": {
           "name": "points_ledger_shape",
-          "value": "(\"fan\".\"points_ledger\".\"reason\" = 'revert' and \"fan\".\"points_ledger\".\"reverts_id\" is not null and \"fan\".\"points_ledger\".\"points_delta\" <= 0 and \"fan\".\"points_ledger\".\"balance_delta\" <= 0)\n        or (\"fan\".\"points_ledger\".\"reason\" = 'redeem' and \"fan\".\"points_ledger\".\"reverts_id\" is null and \"fan\".\"points_ledger\".\"points_delta\" = 0 and \"fan\".\"points_ledger\".\"balance_delta\" < 0)\n        or (\"fan\".\"points_ledger\".\"reason\" not in ('revert', 'redeem') and \"fan\".\"points_ledger\".\"reverts_id\" is null and \"fan\".\"points_ledger\".\"points_delta\" > 0 and \"fan\".\"points_ledger\".\"balance_delta\" = \"fan\".\"points_ledger\".\"points_delta\")"
+          "value": "(\"fan\".\"points_ledger\".\"reason\" = 'revert' and \"fan\".\"points_ledger\".\"reverts_id\" is not null and \"fan\".\"points_ledger\".\"points_delta\" < 0)\n        or (\"fan\".\"points_ledger\".\"reason\" not in ('revert', 'redeem') and \"fan\".\"points_ledger\".\"reverts_id\" is null and \"fan\".\"points_ledger\".\"points_delta\" > 0)"
         },
         "points_ledger_after_nonneg": {
           "name": "points_ledger_after_nonneg",
-          "value": "\"fan\".\"points_ledger\".\"points_after\" >= 0 and \"fan\".\"points_ledger\".\"balance_after\" >= 0"
+          "value": "\"fan\".\"points_ledger\".\"points_after\" >= 0"
         },
         "points_ledger_event_len": {
           "name": "points_ledger_event_len",
@@ -23372,13 +23360,6 @@
           "notNull": true,
           "default": 0
         },
-        "balance": {
-          "name": "balance",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23447,10 +23428,6 @@
         "wallet_points_nonneg": {
           "name": "wallet_points_nonneg",
           "value": "\"fan\".\"wallet\".\"points\" >= 0"
-        },
-        "wallet_balance_nonneg": {
-          "name": "wallet_balance_nonneg",
-          "value": "\"fan\".\"wallet\".\"balance\" >= 0"
         }
       },
       "isRLSEnabled": false

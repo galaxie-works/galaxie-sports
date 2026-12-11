@@ -1391,6 +1391,13 @@
     {
       "idx": 198,
       "version": "7",
+      "when": 1796928390622,
+      "tag": "0284_fan_saldo_contrair",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
       "when": 1796928450622,
       "tag": "0285_game_indice_perfil_pontos",
       "breakpoints": true
