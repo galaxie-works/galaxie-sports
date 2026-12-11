@@ -13,7 +13,8 @@
 # ghcr.io/galaxie-works/galaxie-sports); GHCR_USER e GHCR_TOKEN (token que lê os pacotes; vazio = pacotes públicos);
 # FORCE=1 publica de novo um SHA que já está no ar; ON_SKIP=fail faz o SHA já no ar sem FORCE sair com 1 em vez de 0
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
-# healthy. A chave SSH e o known_hosts vêm do workflow.
+# healthy. SSH_TRIES (padrão 5) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH
+# antes da trava (#2418). A chave SSH e o known_hosts vêm do workflow.
 #
 # Só troca o que mudou. Cada imagem tem a própria tag no .env da VPS (TAG_API, TAG_DEMO, TAG_INGESTOR, TAG_COMMUNITY, TAG_BACKUP,
 # TAG_PROMETHEUS, TAG_GRAFANA), sempre o in-<hash> da entrada dela no SHA (infra/ops/image-hash.sh, a mesma fórmula do
@@ -153,7 +154,8 @@ CD="cd $DIR && export PULL_POLICY=missing"
 DADOS_DC="docker compose -f compose.dados.yml"
 MIGRATIONS_SQL="cd $DIR && $DADOS_DC exec -T postgres sh -c 'psql -X -q -t -A -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"select count(*) from drizzle.__drizzle_migrations\"' </dev/null"
 
-ssh() { command ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"; }
+# ConnectionAttempts refaz só a conexão (o comando roda uma vez): um soluço de rede no meio do deploy não o derruba (#2418)
+ssh() { command ssh -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$@"; }
 
 echo "deploy ${SHA:0:7} (GitHub Actions)"
 
@@ -240,6 +242,7 @@ case "$DUMP_MODE" in
 esac
 EARLY_MIG="" # migrations aplicadas antes da troca
 CAND_UP=""
+VPS_REACHED="" # 1 depois que o SSH da VPS respondeu (sem isso, a limpeza do fim não tenta)
 TROCA="" # serviços que trocam neste deploy (deploy-plan.sh)
 LOCK_ID="gha-$RUN_ID-$(date +%s)"
 
@@ -280,6 +283,8 @@ on_exit() {
     ssh -o ConnectTimeout=20 "$VPS" "cd $DIR && bash -s -- down ${CAND_LIST:-}" < "$HERE/candidate.sh" ||
       echo "WARN  candidato não foi removido; confira: ssh $VPS 'cd $DIR && docker compose --profile candidate ps -a'"
   fi
+  # sem nunca ter falado com a VPS (SSH fora do ar), não há o que limpar lá
+  [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
   ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
@@ -289,6 +294,26 @@ trap on_exit EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+
+# ── a VPS responde ao SSH? (#2418) ─────────────────────────────────────────────────────────────────────────
+# Timeout na porta 22 acontece (10/12, duas vezes): antes da trava, tenta de novo com espera crescente
+# (SSH_RETRY_S, 2×, 3×...) até SSH_TRIES vezes. Nada foi tocado até aqui, então desistir é seguro.
+# Cada tentativa já faz até 3 conexões de 20 s (ConnectionAttempts): no pior caso, com o padrão, ~8,5 min antes de desistir.
+ssh_tries="${SSH_TRIES:-5}"
+ssh_retry_s="${SSH_RETRY_S:-20}"
+[[ "$ssh_tries" =~ ^[1-9][0-9]*$ && "$ssh_retry_s" =~ ^[0-9]+$ ]] || { echo "FAIL  SSH_TRIES='$ssh_tries' ou SSH_RETRY_S='$ssh_retry_s' inválido (número)"; exit 1; }
+ssh_try=1
+until ssh "$VPS" true; do
+  if [ "$ssh_try" -ge "$ssh_tries" ]; then
+    echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
+    exit 1
+  fi
+  ssh_wait=$((ssh_retry_s * ssh_try))
+  echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"
+  sleep "$ssh_wait"
+  ssh_try=$((ssh_try + 1))
+done
+VPS_REACHED=1
 
 # ── trava na VPS (a mesma do deploy.sh) ─────────────────────────────────────────────────────────────────────
 owner="$LOCK_ID ${SHA:0:7} $(date -u +%FT%TZ)"
