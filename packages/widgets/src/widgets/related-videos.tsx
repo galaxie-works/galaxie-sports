@@ -102,6 +102,9 @@ export function RelatedVideos({
           title={playing.title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
+          // Defesa em profundidade (#2193): o player só roda script e fala com a própria
+          // origem; pode abrir o vídeo no YouTube em aba nova, mas nunca navegar o site.
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : null}

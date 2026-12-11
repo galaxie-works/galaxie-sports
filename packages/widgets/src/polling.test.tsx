@@ -7,6 +7,7 @@ import { GalaxieWidgetProvider, useGalaxieQuery } from './core/react.js';
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('polling dos widgets (#2178, #2187)', () => {
@@ -100,6 +101,9 @@ describe('polling dos widgets (#2178, #2187)', () => {
 
   it('com o placar na tela, um 403 passageiro não para o polling; 200 sem JSON é erro', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Sem sorteio: com jitter máximo (poll em 25,5 s) e retry mínimo (2,5 s), o retry
+    // do 403 cairia dentro dos 30 s e o teste contaria 3 chamadas em vez de 2.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     let calls = 0;
     const edge = vi.fn(async () =>
       ++calls === 2 ? json({ title: 'Forbidden' }, { status: 403 }) : json({ v: calls }),
