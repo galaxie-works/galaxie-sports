@@ -227,7 +227,7 @@ export function ScoreTicker({
               <li key={group.key} className="gs-ticker-group">
                 {showCompetition && group.name && !single ? (
                   <span className="gs-ticker-competition">
-                    {showCrests ? <Crest src={group.logo} name={group.name} size="xs" /> : null}
+                    {showCrests ? <Crest decorative src={group.logo} name={group.name} size="xs" /> : null}
                     <span>{group.name}</span>
                   </span>
                 ) : null}

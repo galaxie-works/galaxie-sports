@@ -114,7 +114,7 @@ export function MatchStakes({
             return (
               <section key={p.id} className="gs-side" data-gs-side={side}>
                 <div className="gs-side-head">
-                  <Crest src={p.logo} name={p.name} size="sm" />
+                  <Crest decorative src={p.logo} name={p.name} size="sm" />
                   <span className="gs-truncate">{p.short_name ?? p.name}</span>
                 </div>
                 {showFanTags && p.fan_tags?.length ? (

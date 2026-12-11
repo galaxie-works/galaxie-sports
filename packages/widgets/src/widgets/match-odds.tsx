@@ -165,7 +165,7 @@ export function MatchOdds({
       </header>
       {d.home && d.away ? (
         <div className="gs-line" data-gs-teams>
-          <Crest src={d.home.logo} name={d.home.name} size="sm" />
+          <Crest decorative src={d.home.logo} name={d.home.name} size="sm" />
           <span className="gs-truncate">{home}</span>
           <span className="gs-spacer" />
           <span className="gs-truncate">{away}</span>

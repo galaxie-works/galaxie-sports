@@ -191,7 +191,7 @@ export function ChampionsGallery({
   return (
     <WidgetFrame kind="champions_gallery">
       <header className="gs-header">
-        <Crest src={data.competition.logo} name={data.competition.name} size="sm" />
+        <Crest decorative src={data.competition.logo} name={data.competition.name} size="sm" />
         <h3 className="gs-title gs-truncate">{data.competition.name}</h3>
         <span className="gs-spacer" />
         <span className="gs-muted gs-small">{t.title}</span>
@@ -209,7 +209,9 @@ export function ChampionsGallery({
                   <span className="gs-line" data-gs-champion="">
                     <Trophy tone="gold" label={t.champion} />
                     {/* campeão fora do catálogo (clube extinto): só o nome, sem escudo */}
-                    {champion ? <Crest src={champion.logo} name={champion.name} size="xs" /> : null}
+                    {champion ? (
+                      <Crest decorative src={champion.logo} name={champion.name} size="xs" />
+                    ) : null}
                     <span className="gs-truncate gs-strong">{champion?.name ?? e.champion_name}</span>
                   </span>
                   {showRunnerUp && e.runner_up ? (

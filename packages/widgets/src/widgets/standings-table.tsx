@@ -260,7 +260,7 @@ function Row({
       </td>
       <td className="gs-left">
         <div className="gs-line">
-          <Crest src={row.participant.logo} name={row.participant.name} size="sm" />
+          <Crest decorative src={row.participant.logo} name={row.participant.name} size="sm" />
           <span className="gs-truncate">{row.participant.short_name ?? row.participant.name}</span>
         </div>
       </td>

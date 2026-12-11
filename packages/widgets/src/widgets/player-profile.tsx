@@ -107,7 +107,7 @@ export function PlayerProfile({
           </div>
           {o.current_team ? (
             <div className="gs-line gs-meta" data-gs-current-team={o.current_team.id}>
-              <Crest src={o.current_team.logo} name={o.current_team.name} size="xs" />
+              <Crest decorative src={o.current_team.logo} name={o.current_team.name} size="xs" />
               <span className="gs-truncate gs-strong">{o.current_team.name}</span>
             </div>
           ) : null}
@@ -216,12 +216,12 @@ export function PlayerProfile({
               <li key={`${x.date}-${x.type}-${x.from.name}-${x.to.name}-${i}`} className="gs-fixture">
                 <span className="gs-grow" style={{ minWidth: 0 }}>
                   <span className="gs-line">
-                    <Crest src={x.from.logo} name={x.from.name} size="xs" />
+                    <Crest decorative src={x.from.logo} name={x.from.name} size="xs" />
                     <span className="gs-truncate">{x.from.name}</span>
                     <span className="gs-muted" aria-hidden>
                       →
                     </span>
-                    <Crest src={x.to.logo} name={x.to.name} size="xs" />
+                    <Crest decorative src={x.to.logo} name={x.to.name} size="xs" />
                     <span className="gs-truncate gs-strong">{x.to.name}</span>
                   </span>
                   <span className="gs-line gs-meta gs-small">
