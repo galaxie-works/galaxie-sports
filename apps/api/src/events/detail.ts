@@ -228,7 +228,7 @@ export async function buildTimeline(
     incidents: rows.map((r) => {
       const data = (r.i.data ?? {}) as IncidentData;
       const team = r.i.participantId ? teams.get(r.i.participantId) : undefined;
-      const providerTeam = data.team?.name ?? null;
+      const providerTeam = data.team?.name ? decodeEntities(data.team.name) : null;
       return {
         sequence: r.i.sequence,
         minute: r.i.minute,
@@ -363,7 +363,7 @@ async function fixtureDetail(db: Database, eventId: string) {
 
 function teamRefFrom(ourId: string | null, ref: ApiRef | undefined, teams: Map<string, TeamRef>): TeamRef {
   const known = ourId ? teams.get(ourId) : undefined;
-  return known ?? { id: ourId, name: ref?.name ?? null, side: null, logo: null };
+  return known ?? { id: ourId, name: ref?.name ? decodeEntities(ref.name) : null, side: null, logo: null };
 }
 
 /** Escalações a partir do detalhe da partida (`core.football_fixture.detail.lineups`). */

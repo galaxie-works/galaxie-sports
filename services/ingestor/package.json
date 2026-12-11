@@ -29,6 +29,7 @@
     "multisport:qa": "node --env-file-if-exists=../../.env dist/cli/multisport-qa.js",
     "normalize:football": "node --env-file-if-exists=../../.env dist/cli/normalize-football.js",
     "names:derive": "node --env-file-if-exists=../../.env dist/cli/derive-names.js",
+    "names:decode": "node --env-file-if-exists=../../.env dist/cli/names-decode.js",
     "normalize:sports": "node --env-file-if-exists=../../.env dist/cli/normalize-sports.js",
     "normalize:markets": "node --env-file-if-exists=../../.env dist/cli/normalize-markets.js",
     "events:clock": "node --env-file-if-exists=../../.env dist/cli/events-clock.js",

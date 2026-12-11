@@ -25,6 +25,9 @@ describe('nomes de estádios', () => {
     expect(decodeEntities('M&#xFC;ller &lt;3')).toBe('Müller <3');
     expect(decodeEntities('AT&T &foo; &#0;')).toBe('AT&T &foo; &#0;');
     expect(decodeEntities('&amp;amp;amp;amp;')).toBe('&amp;');
+    // controles, surrogate solto e espaço sem quebra (#2450)
+    expect(decodeEntities('A&#1;B &#x9f; &#xD800;')).toBe('A&#1;B &#x9f; &#xD800;');
+    expect(decodeEntities('Van&#160;Dijk Van&#xA0;Persie')).toBe('Van Dijk Van Persie');
   });
 
   it('grafias do mesmo nome × troca de nome', () => {
