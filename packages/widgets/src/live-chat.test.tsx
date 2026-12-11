@@ -817,6 +817,7 @@ describe('chat ao vivo: aba escondida (#2179)', () => {
   function longStream() {
     const { fetchImpl: base, calls } = api();
     const signals: AbortSignal[] = [];
+    const controllers: ReadableStreamDefaultController[] = [];
     const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (!String(url).includes('/stream')) return base(url, init);
       calls.push({ url: String(url), init });
@@ -824,6 +825,7 @@ describe('chat ao vivo: aba escondida (#2179)', () => {
       signals.push(signal);
       const body = new ReadableStream({
         start(c) {
+          controllers.push(c);
           c.enqueue(
             new TextEncoder().encode('event: chat.batch\nid: 7-3\ndata: {"batch_id":3,"messages":[]}\n\n'),
           );
@@ -833,8 +835,36 @@ describe('chat ao vivo: aba escondida (#2179)', () => {
       return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
     });
     const streams = () => calls.filter((c) => c.url.includes('/stream'));
-    return { fetchImpl, streams, signals };
+    /** Manda um evento na conexão aberta mais nova. */
+    const push = (event: string, data: object) =>
+      controllers
+        .at(-1)!
+        .enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    return { fetchImpl, streams, signals, push };
   }
+
+  it('remoção `shadow` da reconexão não tira do autor a mensagem dele retida; a remoção comum tira', async () => {
+    const { fetchImpl, streams, push } = longStream();
+    setup(fetchImpl as unknown as typeof fetch);
+    await waitFor(() => expect(streams()).toHaveLength(1));
+    const box = await screen.findByLabelText(T.placeholder);
+    fireEvent.change(box, { target: { value: 'Bora!' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: T.send }));
+    });
+    expect(await screen.findByText('Bora!')).toBeTruthy();
+    const mine = '00000000-0000-7000-8000-0000000000aa';
+    await act(async () => {
+      push('chat.removed', { ids: [mine], shadow: true });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.getByText('Bora!')).toBeTruthy();
+    await act(async () => {
+      push('chat.removed', { ids: [mine] });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await waitFor(() => expect(screen.queryByText('Bora!')).toBeNull());
+  });
 
   it('fecha o stream depois de um tempo escondida e reabre ao voltar, emendando pelo Last-Event-ID', async () => {
     const { fetchImpl, streams, signals } = longStream();

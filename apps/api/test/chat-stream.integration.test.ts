@@ -284,17 +284,24 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     await new Promise((r) => setTimeout(r, 1_300));
     await send(baseB, token, fixture, 'sai');
     await new Promise((r) => setTimeout(r, 1_300));
-    const hide = await db.execute<{ id: string }>(
+    // a moderação tira 'antes' do ar; 'sai' vira só do autor (shadow)
+    const [hidden] = await db.execute<{ id: string }>(
       sql`update chat.message set visibility = 'hidden'
-           where tenant_id = ${tenantId} and body in ('antes', 'sai') returning id`,
+           where tenant_id = ${tenantId} and body = 'antes' returning id`,
     );
-    expect(hide).toHaveLength(2);
+    const [shadowed] = await db.execute<{ id: string }>(
+      sql`update chat.message set visibility = 'shadow'
+           where tenant_id = ${tenantId} and body = 'sai' returning id`,
+    );
 
     const back = await stream(baseB, key, fixture, { 'last-event-id': b1.id! });
     await back.waitFor((m) => m.event === 'ready');
     expect(batches(back).flatMap((b) => b.messages.map((m) => m.body))).toEqual(['fica']);
-    const removed = back.messages.find((m) => m.event === 'chat.removed');
-    expect((JSON.parse(removed!.data) as { ids: string[] }).ids.sort()).toEqual(hide.map((r) => r.id).sort());
+    const removed = back.messages
+      .filter((m) => m.event === 'chat.removed')
+      .map((m) => JSON.parse(m.data) as { ids: string[]; shadow?: boolean });
+    // a tirada do ar sai para todos; a shadow vai marcada (o autor guarda a dele como "só você vê")
+    expect(removed).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
     expect(back.messages.some((m) => m.event === 'chat.reset')).toBe(false);
   });
 

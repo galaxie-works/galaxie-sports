@@ -70,9 +70,14 @@ interface Deps {
    * Mensagens fora do ar (moderação, Perfil excluído) entre os ids pedidos e as mais novas da sala. Na reconexão pelo
    * Last-Event-ID (#2179: o widget fecha o stream com a aba escondida), o `chat.removed` da janela fora não volta: o
    * histórico reenvia o lote como saiu. Com ele, o replay sai sem as que saíram do ar e um `chat.removed` tira da tela
-   * as que o widget já tinha. Sem ele (ou com o banco fora), o replay sai como foi gravado.
+   * as que o widget já tinha. As em `shadow` vão num `chat.removed` com `shadow: true`: o autor (o stream não sabe
+   * quem é) guarda a dele como "só você vê". Sem ele (ou com o banco fora), o replay sai como foi gravado.
    */
-  hiddenIds?: (tenantId: string, fixtureId: string, ids: readonly string[]) => Promise<string[]>;
+  hiddenIds?: (
+    tenantId: string,
+    fixtureId: string,
+    ids: readonly string[],
+  ) => Promise<{ id: string; shadow: boolean }[]>;
   /** Destaques do anfitrião (#968): a lista no ar, para quem entra e a cada mudança. */
   highlights?: {
     roomKey(tenantId: string, fixtureId: string): string;
@@ -438,14 +443,13 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
             const ids = r.batches.flatMap((b) =>
               (b.messages as { id?: unknown }[]).flatMap((m) => (typeof m.id === 'string' ? [m.id] : [])),
             );
-            const gone = new Set(
-              deps.hiddenIds
-                ? await deps.hiddenIds(tenant.tenantId, fixtureId, ids).catch((err: unknown) => {
-                    request.log.warn({ err }, 'chat SSE: conferência do que saiu do ar indisponível');
-                    return [] as string[];
-                  })
-                : [],
-            );
+            const hidden = deps.hiddenIds
+              ? await deps.hiddenIds(tenant.tenantId, fixtureId, ids).catch((err: unknown) => {
+                  request.log.warn({ err }, 'chat SSE: conferência do que saiu do ar indisponível');
+                  return [] as { id: string; shadow: boolean }[];
+                })
+              : [];
+            const gone = new Set(hidden.map((m) => m.id));
             for (const b of r.batches)
               write(
                 gone.size
@@ -457,7 +461,11 @@ export function registerChatStream(app: FastifyInstance, deps: Deps): void {
                     }
                   : b,
               );
-            if (gone.size) conn.write(formatSse('chat.removed', { ids: [...gone] }));
+            const removed = hidden.filter((m) => !m.shadow).map((m) => m.id);
+            const shadow = hidden.filter((m) => m.shadow).map((m) => m.id);
+            if (removed.length) conn.write(formatSse('chat.removed', { ids: removed }));
+            // a do autor fica na tela dele ("só você vê"); para os outros, sai
+            if (shadow.length) conn.write(formatSse('chat.removed', { ids: shadow, shadow: true }));
           }
         } else cursor = await deps.hub.latest(room);
       } catch (err) {

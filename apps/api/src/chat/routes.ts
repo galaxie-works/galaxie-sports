@@ -70,6 +70,7 @@ import {
   ensureRoom,
   insertMessage,
   hiddenMessageIds,
+  hiddenMessages,
   lastSentAt,
   patchRoom,
   readRoom,
@@ -1065,7 +1066,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     // reconexão pelo Last-Event-ID (#2179): o replay sai sem o que a moderação tirou do ar na janela fora
     hiddenIds: async (tenantId, fixtureId, ids) => {
       const room = await readRoom(db(), tenantId, fixtureId);
-      return room ? hiddenMessageIds(db(), tenantId, room.id, ids, FEED_REMOVED_WINDOW) : [];
+      return room ? hiddenMessages(db(), tenantId, room.id, ids, FEED_REMOVED_WINDOW) : [];
     },
   });
 

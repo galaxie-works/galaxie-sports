@@ -238,6 +238,9 @@ function LiveChatRoom({
 
   const [messages, setMessages] = useState<GsChatMessage[]>([]);
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  // o stream lê as retidas do autor sem recriar a conexão
+  const heldRef = useRef(held);
+  heldRef.current = held;
   const [game, setGame] = useState<GsChatGameMessage[]>([]);
   const [reactions, setReactions] = useState<Partial<Record<GsChatReaction, number>>>({});
   const [state, setState] = useState<GsChatRoomState | null>(null);
@@ -402,7 +405,9 @@ function LiveChatRoom({
       } else if (event === 'chat.removed' && p && Array.isArray(p.ids)) {
         // tirada do ar depois de entregue (moderação): sai da tela
         const gone = new Set((p.ids as unknown[]).filter((id): id is string => typeof id === 'string'));
-        setMessages((cur) => cur.filter((m) => !gone.has(m.id)));
+        // `shadow` (reconexão, #2179): só o autor vê; a dele fica na tela como "só você vê"
+        const keep = p.shadow === true ? heldRef.current : new Set<string>();
+        setMessages((cur) => cur.filter((m) => !gone.has(m.id) || keep.has(m.id)));
       } else if (event === 'chat.game' && p && Array.isArray(p.messages)) {
         const list = p.messages as GsChatGameMessage[];
         // a abertura manda a lista inteira: troca (o lance que saiu da linha do tempo some)
