@@ -1344,6 +1344,15 @@ derbies:
   - slug: derby-da-madeira
     origin: "Clásico entre los dos clubes de Funchal, la capital de la isla de Madeira."
     review_status: draft
+  - slug: derbi-gallego
+    origin: "Clásico entre los dos clubes más grandes de Galicia, el Celta, de Vigo, y el Deportivo, de La Coruña."
+    review_status: draft
+  - slug: derbi-barcelones
+    origin: "Clásico entre los dos clubes de Barcelona con más tiempo en la élite, el Barcelona y el Espanyol."
+    review_status: draft
+  - slug: derbi-valenciano
+    origin: "Clásico entre los dos clubes de la ciudad de Valencia, el Valencia y el Levante."
+    review_status: draft
   - slug: brugse-derby
     origin: "Clásico entre los dos clubes de Brujas, que comparten el mismo estadio, el Jan Breydel."
     review_status: draft

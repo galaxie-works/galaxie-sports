@@ -694,3 +694,50 @@ derbies:
   sources:
   - https://en.wikipedia.org/wiki/Belgian_Clasico
   review_status: draft
+- slug: derbi-gallego
+  name: Derbi gallego
+  aliases:
+  - Celta x Deportivo
+  labels: {pt-BR: Dérbi galego, es: Derbi gallego, en: Galician derby}
+  teams:
+  - celta-vigo
+  - deportivo-la-coruna
+  scope: state
+  intensity: 5
+  first_match: null
+  origin: Clássico entre os dois maiores clubes da Galiza, o Celta, de Vigo, e o Deportivo, da Corunha.
+  sources:
+  - https://en.wikipedia.org/wiki/Galician_derby
+  - https://es.wikipedia.org/wiki/Derbi_gallego
+  review_status: draft
+- slug: derbi-barcelones
+  name: Derbi barcelonés
+  aliases:
+  - Barcelona x Espanyol
+  - Derbi barceloní
+  labels: {pt-BR: Dérbi de Barcelona, es: Derbi barcelonés, en: Barcelona derby}
+  teams:
+  - barcelona
+  - espanyol
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes de Barcelona com mais tempo na elite, o Barcelona e o Espanyol.
+  sources:
+  - https://es.wikipedia.org/wiki/Derbi_barcelon%C3%A9s
+  review_status: draft
+- slug: derbi-valenciano
+  name: Derbi valenciano
+  aliases:
+  - Valencia x Levante
+  labels: {pt-BR: Dérbi de Valência, es: Derbi valenciano, en: Valencia derby}
+  teams:
+  - valencia
+  - levante
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes da cidade de Valência, o Valencia e o Levante.
+  sources:
+  - https://es.wikipedia.org/wiki/Derbi_valenciano
+  review_status: draft
