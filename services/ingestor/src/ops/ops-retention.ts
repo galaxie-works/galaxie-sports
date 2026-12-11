@@ -11,12 +11,17 @@
  * | ops.normalize_failure   | 90 dias depois de resolvida (pendente e poison ficam)                      |
  * | api.webhook_delivery    | entregue: 30 dias; DLQ (`dead`): 90 dias; pendente fica                    |
  * | api.access_error_daily  | 30 dias (por `day`; o diagnóstico de chaves olha a última semana)          |
+ * | game.participation_daily | 90 dias (por `day`; teto do dia e "já contou?" olham no máximo 48 h)      |
+ * | game.moment_counted     | 90 dias (por `counted_at`; a varredura de momento olha 48 h para trás)     |
+ * | game.audit_log          | 5 anos (por `created_at`; prova de como a regra pontuou e de quem ganhou)  |
+ * | engage.shop_click       | 13 meses por clique; antes de apagar, o dia vira linha em shop_click_daily |
  *
  * O `ops.change_feed` tem job próprio (`change-feed-prune`, change-feed-retention.ts) e o `raw.api_response` está
  * em raw-retention.ts. Ficam para sempre, de propósito: `core.event_state_log` (a API pública mostra o histórico
  * de estados do jogo), `ops.runtime_setting_log`, `api.api_key_event` e `semantic.review_log` (auditoria),
  * `enrich.wtw_run` (o `run_key` é a trava que impede rodar de novo a mesma janela) e `enrich.related_run`
- * (pequenas: uma linha por jogo e janela). `ops.quality_*` já é podado pelo próprio job `data-quality`.
+ * (pequenas: uma linha por jogo e janela). `ops.quality_*` já é podado pelo próprio job `data-quality` (falhas 30
+ * dias, execuções e resultados 180).
  *
  * Cada DELETE vai em lotes curtos (uma transação por lote), dentro do statement_timeout do perfil `job`.
  */
@@ -45,6 +50,22 @@ export const OPS_RETENTION = {
   webhookDelivered: { table: 'api.webhook_delivery', days: 30, rule: 'entregues' },
   webhookDead: { table: 'api.webhook_delivery', days: 90, rule: 'DLQ (dead)' },
   accessErrors: { table: 'api.access_error_daily', days: 30, rule: 'erros de acesso por dia (diagnóstico)' },
+  participationDaily: {
+    table: 'game.participation_daily',
+    days: 90,
+    rule: 'participação por dia; o progresso da Conquista fica em achievement_progress',
+  },
+  momentCounted: {
+    table: 'game.moment_counted',
+    days: 90,
+    rule: 'jogo já avaliado para Conquista de momento',
+  },
+  gameAudit: { table: 'game.audit_log', days: 1826, rule: 'auditoria da Gamificação (5 anos)' },
+  shopClick: {
+    table: 'engage.shop_click',
+    days: 396,
+    rule: 'cliques da Loja (13 meses); o dia fica em engage.shop_click_daily',
+  },
 } as const satisfies Record<string, RetentionPolicy>;
 
 export type OpsRetentionKey = keyof typeof OPS_RETENTION;
@@ -142,6 +163,32 @@ const TARGETS: Target[] = [
       select a.ctid from api.access_error_daily a
        where a.day < ${cutoff.toISOString().slice(0, 10)}::date`,
   },
+  {
+    key: 'participationDaily',
+    table: 'game.participation_daily',
+    // PK composta: sai pelo ctid, como access_error_daily; índice participation_daily_retention_idx (#2090)
+    pk: 'ctid',
+    victims: (cutoff) => sql`
+      select p.ctid from game.participation_daily p
+       where p.day < ${cutoff.toISOString().slice(0, 10)}::date`,
+  },
+  {
+    key: 'momentCounted',
+    table: 'game.moment_counted',
+    pk: 'ctid',
+    victims: (cutoff) => sql`
+      select m.ctid from game.moment_counted m
+       where m.counted_at < ${iso(cutoff)}`,
+  },
+  {
+    key: 'gameAudit',
+    table: 'game.audit_log',
+    // PK (cliente, id): sai pelo ctid; índice audit_log_retention_idx (#2090)
+    pk: 'ctid',
+    victims: (cutoff) => sql`
+      select a.ctid from game.audit_log a
+       where a.created_at < ${iso(cutoff)}`,
+  },
 ];
 
 const cutoffOf = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -184,6 +231,54 @@ async function pruneLlmUsage(
   return { deleted, days: days.length };
 }
 
+/**
+ * Cliques da Loja (#2090): os cliques de dias UTC inteiros anteriores ao corte saem em lotes, e cada lote soma em
+ * engage.shop_click_daily SÓ o que o próprio DELETE apagou, no mesmo comando. Duas execuções ao mesmo tempo não contam
+ * o mesmo clique duas vezes: a segunda não apaga (nem soma) a linha que a primeira já levou.
+ */
+async function pruneShopClicks(
+  db: Database,
+  cutoff: Date,
+  batch: number,
+  dryRun: boolean,
+  pause: () => Promise<void>,
+): Promise<number> {
+  const day = cutoff.toISOString().slice(0, 10);
+  const old = sql`clicked_at < (${day}::date)::timestamp at time zone 'UTC'`;
+  if (dryRun) {
+    const [row] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from engage.shop_click where ${old}`,
+    );
+    return Number(row?.n ?? 0);
+  }
+  let deleted = 0;
+  for (;;) {
+    const [r] = await db.execute<{ n: number }>(sql`
+      with gone as (
+        delete from engage.shop_click
+         where ctid in (select ctid from engage.shop_click where ${old} limit ${batch})
+        returning clicked_at, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
+                  country, locale
+      ), summed as (
+        insert into engage.shop_click_daily (day, event_id, entity_kind, entity_id, product_id, store_id, origin,
+                                             tenant_id, widget_id, country, locale, clicks)
+        select (clicked_at at time zone 'UTC')::date, event_id, entity_kind, entity_id, product_id, store_id, origin,
+               tenant_id, widget_id, country, locale, count(*)
+          from gone
+         group by 1, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id, country,
+                  locale
+        on conflict on constraint shop_click_daily_uq
+        do update set clicks = engage.shop_click_daily.clicks + excluded.clicks
+      )
+      select count(*)::int as n from gone`);
+    const n = Number(r?.n ?? 0);
+    deleted += n;
+    if (n < batch) break;
+    await pause();
+  }
+  return deleted;
+}
+
 async function pruneNormalizeFailures(db: Database, cutoff: Date, batch: number, dryRun: boolean) {
   const victims = sql`
     select provider, sport, raw_id from ops.normalize_failure
@@ -224,6 +319,9 @@ export async function pruneOpsTables(
     deleted,
   });
   const report: OpsRetentionReport = { rows: [], llmDaysAggregated: 0, dryRun };
+  const pause = async () => {
+    if (options.pauseMs !== 0) await sleep(options.pauseMs ?? 100);
+  };
 
   const llmCutoff = cutoffOf(now, daysOf('llmUsage'));
   const llm = await pruneLlmUsage(db, llmCutoff, dryRun);
@@ -243,11 +341,14 @@ export async function pruneOpsTables(
           delete from ${sql.raw(t.table)} where ${sql.raw(t.pk)} in (${victims} limit ${batch}) returning 1`);
         deleted += rows.length;
         if (rows.length < batch) break;
-        if (options.pauseMs !== 0) await sleep(options.pauseMs ?? 100);
+        await pause();
       }
     }
     report.rows.push(row(t.key, cutoff, deleted));
   }
+
+  const shopCutoff = cutoffOf(now, daysOf('shopClick'));
+  report.rows.push(row('shopClick', shopCutoff, await pruneShopClicks(db, shopCutoff, batch, dryRun, pause)));
 
   const nfCutoff = cutoffOf(now, daysOf('normalizeFailure'));
   report.rows.push(

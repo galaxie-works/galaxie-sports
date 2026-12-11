@@ -1401,6 +1401,20 @@
       "when": 1796928450622,
       "tag": "0285_game_indice_perfil_pontos",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1796928510622,
+      "tag": "0286_game_loja_indices_retencao",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796928570622,
+      "tag": "0287_loja_cliques_por_dia",
+      "breakpoints": true
     }
   ]
 }

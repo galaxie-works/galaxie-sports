@@ -84,7 +84,25 @@ function where(tenantId: string, f: ShopReportFilter, withFilters = true) {
   return { sql: conds.join(' and '), params };
 }
 
-const FROM = `engage.shop_click c left join core.event e on e.id = c.event_id`;
+/**
+ * Cliques: os de até 13 meses, um por linha, e os mais velhos somados por dia em shop_click_daily (retenção, #2090).
+ * O dia agregado vira o meio-dia UTC, então fica na mesma data de UTC−11 a UTC+11 (em +13/+14 cai no dia seguinte).
+ * O ramo diário filtra por `day` ($1 = cliente, $2 e $3 = período, sempre nessa ordem em `where`) para usar o índice
+ * (tenant_id, day); o filtro exato de `clicked_at` vem de fora.
+ */
+const CLICKS = `(
+  select clicked_at, event_id, entity_kind, entity_id, product_id, store_id, origin, tenant_id, widget_id,
+         1::bigint as clicks
+    from engage.shop_click
+  union all
+  select (day::timestamp + interval '12 hours') at time zone 'UTC', event_id, entity_kind, entity_id, product_id,
+         store_id, origin, tenant_id, widget_id, clicks
+    from engage.shop_click_daily
+   where tenant_id = $1
+     and day >= ($2::timestamptz at time zone 'UTC')::date - 1
+     and day <= ($3::timestamptz at time zone 'UTC')::date + 1
+)`;
+const FROM = `${CLICKS} c left join core.event e on e.id = c.event_id`;
 
 /** Campeonato do clique: o do jogo ou, na página do campeonato, a própria entidade. */
 const COMPETITION = `coalesce(e.competition_id, case when c.entity_kind = 'competition' then c.entity_id end)`;
@@ -122,40 +140,40 @@ export async function shopClientReport(tenantId: string, f: ShopReportFilter): P
                 (select string_agg(p.name, ' x ' order by (ep.side = 'away')) from core.event_participant ep
                    join core.participant p on p.id = ep.participant_id
                   where ep.event_id = c.event_id and ep.side in ('home', 'away')) as title,
-                count(*) as clicks
+                sum(c.clicks) as clicks
            from ${FROM} left join core.competition co on co.id = e.competition_id
           where ${w.sql} and c.event_id is not null
-          group by c.event_id, e.starts_at, co.name order by count(*) desc, e.starts_at desc limit 20`,
+          group by c.event_id, e.starts_at, co.name order by sum(c.clicks) desc, e.starts_at desc limit 20`,
         ),
       () =>
         q<{ id: string; label: string | null; clicks: string }>(
-          `select c.entity_id as id, p.name as label, count(*) as clicks
+          `select c.entity_id as id, p.name as label, sum(c.clicks) as clicks
            from ${FROM} left join core.participant p on p.id = c.entity_id
           where ${w.sql} and c.entity_kind = 'participant'
-          group by c.entity_id, p.name order by count(*) desc limit 20`,
+          group by c.entity_id, p.name order by sum(c.clicks) desc limit 20`,
         ),
       () =>
         q<{ id: string; label: string | null; clicks: string }>(
-          `select c.store_id as id, s.name as label, count(*) as clicks
+          `select c.store_id as id, s.name as label, sum(c.clicks) as clicks
            from ${FROM} left join engage.shop_store s on s.id = c.store_id
-          where ${w.sql} group by c.store_id, s.name order by count(*) desc`,
+          where ${w.sql} group by c.store_id, s.name order by sum(c.clicks) desc`,
         ),
       () =>
         q<{ id: string | null; label: string | null; clicks: string }>(
-          `select c.widget_id as id, wd.name as label, count(*) as clicks
+          `select c.widget_id as id, wd.name as label, sum(c.clicks) as clicks
            from ${FROM} left join ops.widget wd on wd.id::text = c.widget_id and wd.tenant_id = c.tenant_id
-          where ${w.sql} group by c.widget_id, wd.name order by count(*) desc`,
+          where ${w.sql} group by c.widget_id, wd.name order by sum(c.clicks) desc`,
         ),
       () =>
         q<{ id: string; label: string | null; store: string | null; clicks: string }>(
-          `select c.product_id as id, pr.title as label, s.name as store, count(*) as clicks
+          `select c.product_id as id, pr.title as label, s.name as store, sum(c.clicks) as clicks
            from ${FROM} left join engage.shop_product pr on pr.id = c.product_id
                         left join engage.shop_store s on s.id = c.store_id
-          where ${w.sql} group by c.product_id, pr.title, s.name order by count(*) desc limit 10`,
+          where ${w.sql} group by c.product_id, pr.title, s.name order by sum(c.clicks) desc limit 10`,
         ),
       () =>
         q<{ day: string; clicks: string }>(
-          `select ${DAY(day.length)} as day, count(*) as clicks
+          `select ${DAY(day.length)} as day, sum(c.clicks) as clicks
            from ${FROM} where ${w.sql} group by 1 order by 1`,
           day,
         ),
@@ -227,7 +245,7 @@ export async function shopClientReportRows(tenantId: string, f: ShopReportFilter
                join core.participant p on p.id = ep.participant_id
               where ep.event_id = c.event_id and ep.side in ('home', 'away')) as event,
             co.name as competition, tp.name as team, s.name as store, wd.name as widget, pr.title as product,
-            count(*) as clicks
+            sum(c.clicks) as clicks
        from ${FROM}
        left join core.competition co on co.id = ${COMPETITION}
        left join core.participant tp on c.entity_kind = 'participant' and tp.id = c.entity_id
@@ -236,7 +254,7 @@ export async function shopClientReportRows(tenantId: string, f: ShopReportFilter
        left join engage.shop_product pr on pr.id = c.product_id
       where ${w.sql}
       group by 1, c.event_id, co.name, tp.name, s.name, wd.name, pr.title
-      order by 1, count(*) desc
+      order by 1, sum(c.clicks) desc
       limit ${Math.max(1, Math.min(50_000, Math.floor(limit)))}`,
     params,
   );
