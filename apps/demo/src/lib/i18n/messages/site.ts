@@ -83,7 +83,7 @@ export default defineMessages(
           },
           use: {
             title: 'Uso permitido',
-            body: 'O cliente pode exibir, guardar em cache, combinar com outros dados e publicar os dados factuais nos próprios sites, aplicativos, serviços de TV conectada, notificações e materiais editoriais, com a marca dele. Matérias já publicadas podem continuar no ar depois do fim do contrato. O conteúdo criado pela Galaxie deixa de ser exibido em até 30 dias depois do fim, salvo trechos incorporados a matérias já publicadas.',
+            body: 'O cliente pode exibir, guardar em cache, combinar com outros dados e publicar os dados factuais nos próprios sites, aplicativos, serviços de TV conectada, notificações e materiais editoriais, com a marca dele. Matérias já publicadas podem continuar no ar depois do fim do contrato. O cliente deixa de exibir o conteúdo criado pela Galaxie em até 30 dias depois do fim, salvo trechos incorporados a matérias já publicadas.',
           },
           limits: {
             title: 'O que não é permitido',
@@ -91,23 +91,23 @@ export default defineMessages(
           },
           images: {
             title: 'Imagens',
-            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. Cada imagem informa a origem e a situação de licença. Sobre uma imagem marcada como licenciada, o cliente pode exibi-la nos próprios produtos, no limite da licença que a Galaxie tem do titular. As demais imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em produto à venda, nem sugerir patrocínio, endosso ou vínculo oficial. O cliente pode desligar o envio de imagens para a conta dele.',
+            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. Cada imagem informa a origem e a situação de licença. Quando a imagem estiver marcada como licenciada, o cliente pode exibi-la nos próprios produtos, no limite da licença que a Galaxie tem do titular. As demais imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em mercadorias, nem sugerir patrocínio, endosso ou vínculo oficial. O cliente pode desligar o envio de imagens para a conta dele.',
           },
           takedown: {
             title: 'Remoção mediante aviso',
-            body: 'Titulares de direitos podem pedir a retirada de um dado, texto ou imagem pelo e-mail <email>{email}</email>, com a identificação do item e do direito. A Galaxie analisa o pedido e, se ele for procedente, retira a imagem da API em até 2 dias úteis. O cliente avisado retira o item dos próprios produtos, inclusive do cache, em até 5 dias úteis.',
+            body: 'Titulares de direitos podem pedir a retirada de um dado, texto ou imagem pelo e-mail <email>{email}</email>, com a identificação do item e do direito. A Galaxie analisa o pedido e, se ele for procedente, retira o item da API em até 2 dias úteis. O cliente avisado retira o item dos próprios produtos, inclusive do cache, em até 5 dias úteis.',
           },
           sources: {
             title: 'Fontes e qualidade',
-            body: 'A Galaxie obtém dados factuais de fornecedores licenciados e de fontes públicas e registra a origem de cada dado. Pode trocar ou somar fontes mantendo cobertura e qualidade equivalentes, com aviso de 30 dias quando a mudança afetar o que o cliente recebe. Os dados são entregues como recebidos das fontes: placares e eventos ao vivo podem ter atraso ou correção posterior.',
+            body: 'A Galaxie obtém dados factuais de fornecedores de dados e de fontes públicas e registra a origem de cada dado. Pode trocar ou somar fontes nas condições do contrato, buscando manter cobertura e qualidade equivalentes, com aviso de 30 dias quando a mudança afetar o que o cliente recebe. Os dados são entregues como recebidos das fontes: placares e eventos ao vivo podem ter atraso ou correção posterior.',
           },
           ai: {
             title: 'Conteúdo gerado por IA',
-            body: 'Textos e cenários gerados com IA saem marcados com fontes, nível de confiança e situação de revisão. A decisão de publicar é do cliente. A Galaxie corrige o que for apontado e não usa dados do cliente nem dos usuários dele para treinar modelos.',
+            body: 'Textos e cenários gerados com IA saem marcados com fontes, nível de confiança e situação de revisão. A decisão de publicar é do cliente. A Galaxie analisa o que for apontado, corrige os erros confirmados e não usa dados do cliente nem dos usuários dele para treinar modelos.',
           },
           keys: {
             title: 'Chaves, limites e disponibilidade',
-            body: 'A Galaxie entrega chaves de teste e de produção, com escopo pelos módulos contratados, e o cliente responde pelo uso feito com elas. Os limites de requisição e o nível de serviço (SLA) são os do plano contratado. Mudanças que quebrem a compatibilidade da API são avisadas com 90 dias de antecedência, com a versão anterior mantida nesse período.',
+            body: 'A Galaxie entrega chaves de teste e de produção, com escopo pelos módulos contratados, e o cliente responde pelo uso feito com elas. Os limites de requisição e o nível de serviço (SLA) são os do plano contratado. Mudanças que quebrem a compatibilidade da API são avisadas com 90 dias de antecedência, com a versão anterior mantida nesse período, salvo por segurança, exigência legal ou mudança de uma fonte de dados.',
           },
           privacy: {
             title: 'Dados pessoais',
@@ -115,7 +115,7 @@ export default defineMessages(
           },
           liability: {
             title: 'Responsabilidade',
-            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com as exceções previstas no contrato. A Galaxie defende o cliente contra alegações de que a API, o conteúdo criado por ela ou uma imagem marcada como licenciada violam direitos de terceiros, quando o uso segue o contrato. O cliente responde pelos próprios produtos, pelas imagens usadas fora destes termos e pelo uso fora do contrato.',
+            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com o limite e as exceções previstos no contrato. A Galaxie defende o cliente contra alegações de que o software da API, o conteúdo criado por ela ou uma imagem marcada como licenciada violam direitos de terceiros, quando o uso segue o contrato, dentro do limite e nas condições do contrato. O cliente responde pelos próprios produtos, pelas imagens usadas fora destes termos e pelo uso fora do contrato.',
           },
           ip: {
             title: 'Propriedade intelectual',
@@ -239,11 +239,11 @@ export default defineMessages(
           sections: {
             scope: {
               title: 'What is licensed',
-              body: 'Galaxie gives the customer access to the API and a non-exclusive, non-transferable, non-sublicensable license to use factual sports data (schedules, results, scores, lineups, statistics, standings and registries) and the content Galaxie creates (where to watch, derbies and rivalries, AI-generated text, translations). The license runs for the term of the contract, in the countries and modules contracted.',
+              body: 'Galaxie gives the customer access to the API and a non-exclusive, non-transferable, non-sublicensable license to use factual sports data (schedules, results, scores, lineups, statistics, standings and reference data) and the content Galaxie creates (where to watch, derbies and rivalries, AI-generated text, translations). The license runs for the term of the contract, in the countries and modules contracted.',
             },
             use: {
               title: 'Permitted use',
-              body: 'The customer may display, cache, combine with other data and publish the factual data in its own websites, apps, connected TV services, notifications and editorial materials, under its own brand. Articles already published may stay online after the contract ends. Content created by Galaxie stops being displayed within 30 days of the end, except excerpts in articles already published.',
+              body: 'The customer may display, cache, combine with other data and publish the factual data in its own websites, apps, connected TV services, notifications and editorial materials, under its own brand. Articles already published may stay online after the contract ends. The customer stops displaying content created by Galaxie within 30 days of the end, except excerpts in articles already published.',
             },
             limits: {
               title: 'What is not allowed',
@@ -251,23 +251,23 @@ export default defineMessages(
             },
             images: {
               title: 'Images',
-              body: "The API delivers crests, logos, photos and channel logos together with the data. Each image states its source and license status. For an image marked as licensed, the customer may display it in its own products, within the license Galaxie holds from the rights holder. Other images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or in products for sale, or suggest sponsorship, endorsement or official affiliation. The customer may turn image delivery off for its account.",
+              body: "The API delivers crests, logos, photos and channel logos together with the data. Each image states its source and license status. For an image marked as licensed, the customer may display it in its own products, within the license Galaxie holds from the rights holder. Other images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or on merchandise, or suggest sponsorship, endorsement or official affiliation. The customer may turn image delivery off for its account.",
             },
             takedown: {
               title: 'Notice and takedown',
-              body: 'Rights holders may request removal of a data item, text or image by email at <email>{email}</email>, identifying the item and the right. Galaxie reviews the request and, if it is valid, removes the image from the API within 2 business days. A customer that is notified removes the item from its own products, cache included, within 5 business days.',
+              body: 'Rights holders may request removal of a data item, text or image by email at <email>{email}</email>, identifying the item and the right. Galaxie reviews the request and, if it is valid, removes the item from the API within 2 business days. A customer that is notified removes the item from its own products, cache included, within 5 business days.',
             },
             sources: {
               title: 'Sources and quality',
-              body: "Galaxie obtains factual data from licensed providers and public sources and records the source of each item. It may change or add sources while keeping equivalent coverage and quality, with 30 days' notice when the change affects what the customer receives. Data is delivered as received from the sources: live scores and events may be delayed or later corrected.",
+              body: "Galaxie obtains factual data from data providers and public sources and records the source of each item. It may change or add sources under the terms of the contract, using reasonable efforts to keep equivalent coverage and quality, with 30 days' notice when the change affects what the customer receives. Data is delivered as received from the sources: live scores and events may be delayed or later corrected.",
             },
             ai: {
               title: 'AI-generated content',
-              body: "AI-generated text and scenarios are labeled with sources, confidence level and review status. The decision to publish is the customer's. Galaxie corrects what is reported and does not use the customer's or its users' data to train models.",
+              body: "AI-generated text and scenarios are labeled with sources, confidence level and review status. The decision to publish is the customer's. Galaxie reviews reports, corrects confirmed errors and does not use the customer's or its users' data to train models.",
             },
             keys: {
               title: 'Keys, limits and availability',
-              body: 'Galaxie issues test and production keys scoped to the contracted modules, and the customer is responsible for use made with them. Rate limits and the service level (SLA) are those of the contracted plan. Breaking changes to the API are announced 90 days in advance, with the previous version kept during that period.',
+              body: 'Galaxie issues test and production keys scoped to the contracted modules, and the customer is responsible for use made with them. Rate limits and the service level (SLA) are those of the contracted plan. Breaking changes to the API are announced 90 days in advance, with the previous version kept during that period, except for security reasons, a legal requirement or a change by a data source.',
             },
             privacy: {
               title: 'Personal data',
@@ -275,7 +275,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Liability',
-              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the exceptions set out in the contract. Galaxie defends the customer against claims that the API, the content it creates or an image marked as licensed infringe third-party rights, when use follows the contract. The customer is responsible for its own products, for images used outside these terms and for use outside the contract.",
+              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the cap and the exceptions set out in the contract. Galaxie defends the customer against claims that the API software, the content it creates or an image marked as licensed infringe third-party rights, when use follows the contract, within the cap and on the terms of the contract. The customer is responsible for its own products, for images used outside these terms and for use outside the contract.",
             },
             ip: {
               title: 'Intellectual property',
@@ -402,7 +402,7 @@ export default defineMessages(
             },
             use: {
               title: 'Uso permitido',
-              body: 'El cliente puede mostrar, guardar en caché, combinar con otros datos y publicar los datos fácticos en sus propios sitios, aplicaciones, servicios de TV conectada, notificaciones y materiales editoriales, con su marca. Las notas ya publicadas pueden seguir en línea después del fin del contrato. El contenido creado por Galaxie deja de mostrarse dentro de los 30 días posteriores al fin, salvo fragmentos incorporados a notas ya publicadas.',
+              body: 'El cliente puede mostrar, guardar en caché, combinar con otros datos y publicar los datos fácticos en sus propios sitios, aplicaciones, servicios de TV conectada, notificaciones y materiales editoriales, con su marca. Las notas ya publicadas pueden seguir en línea después del fin del contrato. El cliente deja de mostrar el contenido creado por Galaxie dentro de los 30 días posteriores al fin, salvo fragmentos incorporados a notas ya publicadas.',
             },
             limits: {
               title: 'Lo que no está permitido',
@@ -410,23 +410,23 @@ export default defineMessages(
             },
             images: {
               title: 'Imágenes',
-              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Cada imagen informa su origen y su situación de licencia. Sobre una imagen marcada como licenciada, el cliente puede mostrarla en sus propios productos, dentro de la licencia que Galaxie tiene del titular. Las demás imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en productos a la venta, ni sugerir patrocinio, aval o vínculo oficial. El cliente puede desactivar el envío de imágenes para su cuenta.',
+              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Cada imagen informa su origen y su situación de licencia. Sobre una imagen marcada como licenciada, el cliente puede mostrarla en sus propios productos, dentro de la licencia que Galaxie tiene del titular. Las demás imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en mercadería, ni sugerir patrocinio, aval o vínculo oficial. El cliente puede desactivar el envío de imágenes para su cuenta.',
             },
             takedown: {
               title: 'Retiro previo aviso',
-              body: 'Los titulares de derechos pueden pedir el retiro de un dato, texto o imagen por correo a <email>{email}</email>, identificando el elemento y el derecho. Galaxie analiza el pedido y, si corresponde, retira la imagen de la API dentro de los 2 días hábiles. El cliente avisado retira el elemento de sus propios productos, caché incluida, dentro de los 5 días hábiles.',
+              body: 'Los titulares de derechos pueden pedir el retiro de un dato, texto o imagen por correo a <email>{email}</email>, identificando el elemento y el derecho. Galaxie analiza el pedido y, si corresponde, retira el elemento de la API dentro de los 2 días hábiles. El cliente avisado retira el elemento de sus propios productos, caché incluida, dentro de los 5 días hábiles.',
             },
             sources: {
               title: 'Fuentes y calidad',
-              body: 'Galaxie obtiene datos fácticos de proveedores licenciados y de fuentes públicas y registra el origen de cada dato. Puede cambiar o sumar fuentes manteniendo cobertura y calidad equivalentes, con aviso de 30 días cuando el cambio afecte lo que recibe el cliente. Los datos se entregan tal como llegan de las fuentes: los marcadores y eventos en vivo pueden tener demora o corrección posterior.',
+              body: 'Galaxie obtiene datos fácticos de proveedores de datos y de fuentes públicas y registra el origen de cada dato. Puede cambiar o sumar fuentes en las condiciones del contrato, procurando mantener cobertura y calidad equivalentes, con aviso de 30 días cuando el cambio afecte lo que recibe el cliente. Los datos se entregan tal como llegan de las fuentes: los marcadores y eventos en vivo pueden tener demora o corrección posterior.',
             },
             ai: {
               title: 'Contenido generado con IA',
-              body: 'Los textos y escenarios generados con IA salen marcados con fuentes, nivel de confianza y estado de revisión. La decisión de publicar es del cliente. Galaxie corrige lo que se le señala y no usa datos del cliente ni de sus usuarios para entrenar modelos.',
+              body: 'Los textos y escenarios generados con IA salen marcados con fuentes, nivel de confianza y estado de revisión. La decisión de publicar es del cliente. Galaxie analiza lo que se le señala, corrige los errores confirmados y no usa datos del cliente ni de sus usuarios para entrenar modelos.',
             },
             keys: {
               title: 'Claves, límites y disponibilidad',
-              body: 'Galaxie entrega claves de prueba y de producción, con alcance según los módulos contratados, y el cliente responde por el uso que se haga con ellas. Los límites de solicitudes y el nivel de servicio (SLA) son los del plan contratado. Los cambios que rompan la compatibilidad de la API se avisan con 90 días de anticipación, manteniendo la versión anterior durante ese período.',
+              body: 'Galaxie entrega claves de prueba y de producción, con alcance según los módulos contratados, y el cliente responde por el uso que se haga con ellas. Los límites de solicitudes y el nivel de servicio (SLA) son los del plan contratado. Los cambios que rompan la compatibilidad de la API se avisan con 90 días de anticipación, manteniendo la versión anterior durante ese período, salvo por seguridad, exigencia legal o cambio de una fuente de datos.',
             },
             privacy: {
               title: 'Datos personales',
@@ -434,7 +434,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Responsabilidad',
-              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con las excepciones previstas en el contrato. Galaxie defiende al cliente frente a reclamos de que la API, el contenido creado por ella o una imagen marcada como licenciada violan derechos de terceros, cuando el uso sigue el contrato. El cliente responde por sus propios productos, por las imágenes usadas fuera de estos términos y por el uso fuera del contrato.',
+              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con el límite y las excepciones previstos en el contrato. Galaxie defiende al cliente frente a reclamos de que el software de la API, el contenido creado por ella o una imagen marcada como licenciada violan derechos de terceros, cuando el uso sigue el contrato, dentro del límite y en las condiciones del contrato. El cliente responde por sus propios productos, por las imágenes usadas fuera de estos términos y por el uso fuera del contrato.',
             },
             ip: {
               title: 'Propiedad intelectual',
