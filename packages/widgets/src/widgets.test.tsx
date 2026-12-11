@@ -596,9 +596,9 @@ describe('StandingsTable', () => {
     });
     await screen.findByText('Aurora');
     const zone = container.querySelector<HTMLElement>('[data-zone]')!;
-    expect(zone.title).toBe('Paulista (Play Offs: Quarter-finals)');
+    expect(zone.title).toBe('Paulista (Playoffs · Quartas de final)');
     expect(zone.style.getPropertyValue('--gs-zone')).toBe('var(--gs-primary)');
-    expect(container.querySelector('.gs-legend')!.textContent).toBe('Paulista (Play Offs: Quarter-finals)');
+    expect(container.querySelector('.gs-legend')!.textContent).toBe('Paulista (Playoffs · Quartas de final)');
   });
 
   it('esconde a legenda com showLegend={false}', async () => {

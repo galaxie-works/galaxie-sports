@@ -289,7 +289,7 @@ function Row({
         className="gs-left gs-rank"
         data-zone={zone ? '' : undefined}
         style={zone ? zoneStyle(standingsZoneColor(standingsZoneTone(zone), zoneColors)) : undefined}
-        title={zone ? standingsZoneLabel(zone, texts.zones) : undefined}
+        title={(zone && standingsZoneLabel(zone, texts.zones)) || undefined}
       >
         {row.rank}
       </td>

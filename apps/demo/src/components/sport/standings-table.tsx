@@ -60,7 +60,14 @@ export async function StandingsTable({
   const noDraws =
     sets || byPoints || runs || ((sport === 'hockey' || ot != null) && rows.every((r) => r.drawn === 0));
   const bonus = rugby ? rugbyBonusPoints(rows) : null;
-  const zones = [...new Map(rows.filter((r) => r.description).map((r) => [r.description!, r])).keys()];
+  // zona sem nome no idioma (inglês genérico do fornecedor) fica só com a cor, fora da legenda
+  const zones = [
+    ...new Map(
+      rows
+        .filter((r) => r.description && zoneLabel(r.description, standings.zones))
+        .map((r) => [r.description!, r]),
+    ).keys(),
+  ];
 
   return (
     <div className="flex flex-col gap-3">
@@ -146,7 +153,7 @@ export async function StandingsTable({
               <TableCell className="relative text-right tabular-nums">
                 <span
                   className={cn('absolute inset-y-1 left-0 w-0.5 rounded-full', zoneClass(r.description))}
-                  title={r.description ? zoneLabel(r.description, standings.zones) : undefined}
+                  title={(r.description && zoneLabel(r.description, standings.zones)) || undefined}
                 />
                 {r.rank}
               </TableCell>
