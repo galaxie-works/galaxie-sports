@@ -8,6 +8,7 @@ import {
   defineGalaxieWidgetElement,
   parseEmbedConfig,
   trustedApiBase,
+  unavailableLocale,
   resolveEmbed,
   type EmbedConfig,
 } from './element.js';
@@ -204,6 +205,12 @@ describe('<galaxie-widget>', () => {
     expect(site!.shadowRoot!.querySelector('[data-gs-join]')).toBeNull();
   });
 
+  it('o aviso de indisponível sai no idioma do trecho da página (#2192)', async () => {
+    document.body.innerHTML = `<div lang="es"><${EMBED_TAG} widget="nao-existe-es"></${EMBED_TAG}></div>`;
+    const el = document.querySelector(EMBED_TAG)!;
+    await waitFor(() => expect(shadowText(el)).toContain('widget no disponible'));
+  });
+
   it('widget inexistente mostra um aviso curto no lugar', async () => {
     document.body.innerHTML = `<${EMBED_TAG} widget="nao-existe"></${EMBED_TAG}>`;
     const el = document.querySelector(EMBED_TAG)!;
@@ -349,5 +356,34 @@ describe('parseEmbedConfig', () => {
     });
     // liveOnly antigo vira o modo ao vivo
     expect(parsed?.liveList).toEqual({ mode: 'live', showVenue: true });
+  });
+});
+
+describe('aviso de widget indisponível no idioma do site (#2192)', () => {
+  const el = (html: string) => {
+    document.body.innerHTML = html;
+    return document.querySelector('x-probe')!;
+  };
+  afterEach(() => {
+    document.documentElement.removeAttribute('lang');
+    document.body.innerHTML = '';
+  });
+
+  it('atributo locale, lang mais próximo, html lang; idioma desconhecido cai no inglês', () => {
+    expect(unavailableLocale(el('<x-probe locale="es"></x-probe>'))).toBe('es');
+    expect(unavailableLocale(el('<div lang="en-GB"><x-probe></x-probe></div>'))).toBe('en');
+    expect(unavailableLocale(el('<x-probe lang="fr-CA"></x-probe>'))).toBe('fr');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');
+    document.documentElement.setAttribute('lang', 'es-MX');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('es');
+    document.documentElement.setAttribute('lang', 'pt-PT');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');
+    document.documentElement.setAttribute('lang', 'de');
+    expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('en');
+    // dentro do shadow root de outro componente: o lang do host vale
+    const host = el('<div lang="es"></div><x-probe></x-probe>').previousElementSibling as HTMLElement;
+    const inner = document.createElement('x-probe');
+    host.attachShadow({ mode: 'open' }).append(inner);
+    expect(unavailableLocale(inner)).toBe('es');
   });
 });
