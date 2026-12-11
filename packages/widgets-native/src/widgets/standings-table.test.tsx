@@ -104,6 +104,25 @@ describe('tabela em React Native', () => {
     expect(onTeamPress.mock.calls[0]![0].participant.id).toBe(PREVIEW_IDS.team);
   });
 
+  it('time destacado abaixo do corte do limit vem depois das reticências, como no web (#2427)', async () => {
+    const vale = '0199a5c0-0000-7000-8000-0000000000a6';
+    const n = native({ competitionId: PREVIEW_IDS.competition, limit: 3, highlightTeamId: vale });
+    await waitFor(() => expect(n.queryAllByTestId('gs-standing-cells').length).toBeGreaterThan(0));
+    expect(n.getAllByTestId('gs-standing-cells')).toHaveLength(4); // 3 do topo + o destacado
+    expect(n.getByTestId('gs-standing-gap').getAttribute('aria-label')).toBe('Posições omitidas');
+    expect(n.getByTestId(`gs-standing-${vale}`)).toBeTruthy();
+    cleanup();
+    // destacado dentro do corte: nada de reticências
+    const top = native({
+      competitionId: PREVIEW_IDS.competition,
+      limit: 3,
+      highlightTeamId: PREVIEW_IDS.team,
+    });
+    await waitFor(() => expect(top.queryAllByTestId('gs-standing-cells').length).toBeGreaterThan(0));
+    expect(top.getAllByTestId('gs-standing-cells')).toHaveLength(3);
+    expect(top.queryByTestId('gs-standing-gap')).toBeNull();
+  });
+
   it('líder e jogos decisivos só com showDecisive, como no web', async () => {
     const n = native({ competitionId: PREVIEW_IDS.competition, showDecisive: true });
     await waitFor(() => expect(n.queryByTestId('gs-decisive')).not.toBeNull());

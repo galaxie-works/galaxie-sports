@@ -2388,7 +2388,25 @@ export interface WidgetTexts {
     goalDiff: string;
   };
   /** Nome por extenso das siglas do cabeçalho da classificação, para o `<abbr>` e o leitor de tela (#2202). */
-  columnTitles: { rank: string; points: string; played: string; won: string; drawn: string; lost: string };
+  /**
+   * Nome por extenso de cada coluna da tabela, para o `<abbr title>` e o leitor de tela. Pró, contra e saldo
+   * por unidade do placar.
+   */
+  columnTitles: {
+    rank: string;
+    points: string;
+    played: string;
+    won: string;
+    drawn: string;
+    lost: string;
+    otLosses: string;
+    bonusPoints: string;
+    percentage: string;
+    winPct: string;
+    ratio: string;
+    gamesBehind: string;
+    units: Record<SportScoreUnit, { for: string; against: string; diff: string }>;
+  };
   /** Linha das reticências antes do time destacado que ficou abaixo do corte. */
   standingsGap: string;
   /** Legenda da tabela pelo código da regra (`config/rules`); código desconhecido vira texto. */
@@ -3201,8 +3219,8 @@ export interface WidgetTexts {
     /** Títulos do clube no ranking ("1 título", "{n} títulos"). */
     titles: PluralText;
     empty: string;
-    /** "Últimas {n} de {total} edições". */
-    shown: string;
+    /** "Últimas {n} de {total} edições", com singular ("Última edição de {total}"). */
+    shown: PluralText;
   };
   /** Escalações (#2191). */
   lineups: {
@@ -3342,6 +3360,18 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       won: 'Vitórias',
       drawn: 'Empates',
       lost: 'Derrotas',
+      otLosses: 'Derrotas na prorrogação ou nos pênaltis',
+      bonusPoints: 'Pontos bônus',
+      percentage: 'Aproveitamento',
+      winPct: 'Aproveitamento de vitórias',
+      ratio: 'Percentual (pontos pró ÷ contra)',
+      gamesBehind: 'Jogos atrás do líder',
+      units: {
+        goals: { for: 'Gols pró', against: 'Gols contra', diff: 'Saldo de gols' },
+        points: { for: 'Pontos pró', against: 'Pontos contra', diff: 'Saldo de pontos' },
+        runs: { for: 'Corridas anotadas', against: 'Corridas sofridas', diff: 'Saldo de corridas' },
+        sets: { for: 'Sets vencidos', against: 'Sets perdidos', diff: 'Saldo de sets' },
+      },
     },
     standingsGap: 'Posições omitidas',
     zones: {
@@ -4180,7 +4210,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Mais títulos',
       titles: { one: '{n} título', other: '{n} títulos' },
       empty: 'Ainda não temos a lista de campeões desta competição.',
-      shown: 'Últimas {n} de {total} edições',
+      shown: { one: 'Última edição de {total}', other: 'Últimas {n} de {total} edições' },
     },
     lineups: {
       title: 'Escalações',
@@ -4316,6 +4346,18 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       won: 'Ganados',
       drawn: 'Empatados',
       lost: 'Perdidos',
+      otLosses: 'Derrotas en prórroga o penales',
+      bonusPoints: 'Puntos bonus',
+      percentage: 'Rendimiento',
+      winPct: 'Porcentaje de victorias',
+      ratio: 'Porcentaje (puntos a favor ÷ en contra)',
+      gamesBehind: 'Juegos detrás del líder',
+      units: {
+        goals: { for: 'Goles a favor', against: 'Goles en contra', diff: 'Diferencia de goles' },
+        points: { for: 'Puntos a favor', against: 'Puntos en contra', diff: 'Diferencia de puntos' },
+        runs: { for: 'Carreras anotadas', against: 'Carreras permitidas', diff: 'Diferencia de carreras' },
+        sets: { for: 'Sets ganados', against: 'Sets perdidos', diff: 'Diferencia de sets' },
+      },
     },
     standingsGap: 'Posiciones omitidas',
     zones: {
@@ -5159,7 +5201,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Más títulos',
       titles: { one: '{n} título', other: '{n} títulos' },
       empty: 'Todavía no tenemos la lista de campeones de esta competición.',
-      shown: 'Últimas {n} de {total} ediciones',
+      shown: { one: 'Última edición de {total}', other: 'Últimas {n} de {total} ediciones' },
     },
     lineups: {
       title: 'Alineaciones',
@@ -5294,6 +5336,18 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       won: 'Won',
       drawn: 'Drawn',
       lost: 'Lost',
+      otLosses: 'Overtime and shootout losses',
+      bonusPoints: 'Bonus points',
+      percentage: 'Points percentage',
+      winPct: 'Win percentage',
+      ratio: 'Percentage (points for ÷ against)',
+      gamesBehind: 'Games behind the leader',
+      units: {
+        goals: { for: 'Goals for', against: 'Goals against', diff: 'Goal difference' },
+        points: { for: 'Points for', against: 'Points against', diff: 'Point differential' },
+        runs: { for: 'Runs scored', against: 'Runs allowed', diff: 'Run differential' },
+        sets: { for: 'Sets won', against: 'Sets lost', diff: 'Set difference' },
+      },
     },
     standingsGap: 'Positions not shown',
     zones: {
@@ -6130,7 +6184,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Most titles',
       titles: { one: '{n} title', other: '{n} titles' },
       empty: 'We don’t have the list of champions for this competition yet.',
-      shown: 'Latest {n} of {total} editions',
+      shown: { one: 'Latest edition of {total}', other: 'Latest {n} of {total} editions' },
     },
     lineups: {
       title: 'Lineups',
@@ -6279,6 +6333,18 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       won: 'Victoires',
       drawn: 'Matchs nuls',
       lost: 'Défaites',
+      otLosses: 'Défaites en prolongation ou aux tirs au but',
+      bonusPoints: 'Points de bonus',
+      percentage: 'Pourcentage de points',
+      winPct: 'Pourcentage de victoires',
+      ratio: 'Pourcentage (points pour ÷ contre)',
+      gamesBehind: 'Matchs de retard sur le leader',
+      units: {
+        goals: { for: 'Buts pour', against: 'Buts contre', diff: 'Différence de buts' },
+        points: { for: 'Points pour', against: 'Points contre', diff: 'Différence de points' },
+        runs: { for: 'Points marqués', against: 'Points accordés', diff: 'Différence de points' },
+        sets: { for: 'Sets gagnés', against: 'Sets perdus', diff: 'Différence de sets' },
+      },
     },
     standingsGap: 'Positions masquées',
     zones: {
@@ -7132,7 +7198,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Le plus de titres',
       titles: { one: '{n} titre', other: '{n} titres' },
       empty: 'Nous n’avons pas encore la liste des champions de cette compétition.',
-      shown: '{n} dernières éditions sur {total}',
+      shown: { one: 'Dernière édition sur {total}', other: '{n} dernières éditions sur {total}' },
     },
     lineups: {
       title: 'Alignements',

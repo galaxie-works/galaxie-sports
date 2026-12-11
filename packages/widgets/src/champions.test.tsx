@@ -49,6 +49,12 @@ describe('Galeria de campeões (#831)', () => {
     expect(container.querySelector('[data-gs-runner-up]')).toBeNull();
   });
 
+  it('uma edição só: o rodapé fica no singular (#2443)', async () => {
+    setup(<ChampionsGallery competitionId={PREVIEW_IDS.competition} limit={1} />);
+    expect(await screen.findByText('Liga Exemplo')).toBeTruthy();
+    expect(screen.getByText('Última edição de 12')).toBeTruthy();
+  });
+
   it('com o vice ligado, pede runner_up à API e mostra o vice de cada edição', async () => {
     const urls: string[] = [];
     const preview = createPreviewFetch();
