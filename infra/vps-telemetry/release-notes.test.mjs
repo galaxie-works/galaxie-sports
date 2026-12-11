@@ -49,6 +49,15 @@ describe('parseSubject', () => {
     });
   });
 
+  it('prefixo que não é tipo convencional ("Carteira:") fica no título, em Outros', () => {
+    assert.deepEqual(parseSubject('Carteira: contrair do Saldo (#2405)'), {
+      type: 'outros',
+      scopes: [],
+      title: 'Carteira: contrair do Saldo',
+      number: '2405',
+    });
+  });
+
   it('commit sem número de PR no fim fica de fora', () => {
     assert.equal(parseSubject('feat(api): direto na main'), null);
     assert.equal(parseSubject('Merge pull request #12 from fork/branch'), null);
@@ -159,9 +168,19 @@ describe('rewritePrList', () => {
         '- B',
         '',
       ]),
-      'Publicado na produção: `abc` · 2 PR(s) desde `x`.\n\n## Outros\n- A\n- B\n',
+      'Publicado na produção: `abc` · 2 PR(s) desde `x`.\n\n## Outros\n- A\n- B',
     );
     assert.equal(rewritePrList('texto escrito à mão', 1, []), null);
+    assert.match(
+      rewritePrList(
+        'Publicado na produção: `abc` · 1 PR(s) desde `abc1234`.\n\n## Outros\n- A',
+        1,
+        ['## Outros', '- A', ''],
+        undefined,
+        'deploy-x.1',
+      ),
+      /desde `deploy-x\.1`/,
+    );
   });
 });
 
@@ -617,6 +636,9 @@ process.exit(2);
       assert.match(edited.body, /## Outros\n- Sobre o jogo: contexto/);
       assert.match(edited.body, /<!-- galaxie-versions: api=in-a -->$/);
       assert.doesNotMatch(edited.body, /#90/);
+      setPreviousBody(edited.body);
+      assert.match(cli('--rewrite', 'deploy-2026-10-22.1'), /lista já completa \(2 PR\(s\)\)/);
+      assert.equal(calls().length, 1);
       assert.throws(() => cli('--rewrite', 'deploy-2026-10-20.1'), /não tem tag anterior/);
     }));
 

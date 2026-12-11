@@ -35,7 +35,9 @@ export function parseSubject(subject) {
   if (!pr) return null;
   const [, text, number] = pr;
   const m = text.match(/^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$/);
-  if (!m) return { type: 'outros', scopes: [], title: text.trim(), number };
+  // só tipo convencional conhecido; "Carteira: …" ou "API: …" é título, não tipo, e fica inteiro
+  if (!m || !KINDS.some(([, types]) => types.includes(m[1])))
+    return { type: 'outros', scopes: [], title: text.trim(), number };
   return { type: m[1], scopes: (m[2] ?? '').split(',').map((s) => s.trim()), title: m[3], number };
 }
 
@@ -153,12 +155,16 @@ const PR_SECTION = /^## (Novidades|Correções|Bastidores|Outros)$/;
 /**
  * Notas de uma release já publicada com a lista de PRs refeita (`--rewrite`): troca a contagem da primeira linha
  * ("· N PR(s) desde") e as seções de PRs, e guarda o resto (serviços publicados, avisos, marcador de versões). `note`
- * entra uma vez, depois da primeira linha. Sem a primeira linha no formato do gerador → null (não mexe).
+ * entra uma vez, depois da primeira linha; `fromLabel` troca o "desde `…`" (a lista é refeita desde essa tag). Sai sem
+ * espaço no fim, para comparar com o corpo antigo. Sem a primeira linha no formato do gerador → null (não mexe).
  */
-export function rewritePrList(body, count, sections, note) {
+export function rewritePrList(body, count, sections, note, fromLabel) {
   const lines = body.replace(/\s+$/, '').split('\n');
-  if (!/· \d+ PR\(s\) desde /.test(lines[0])) return null;
-  const head = lines[0].replace(/· \d+ PR\(s\) desde /, `· ${count} PR(s) desde `);
+  if (!/· \d+ PR\(s\) desde `[^`]*`/.test(lines[0])) return null;
+  const head = lines[0].replace(
+    /· \d+ PR\(s\) desde `([^`]*)`/,
+    (_, label) => `· ${count} PR(s) desde \`${fromLabel ?? label}\``,
+  );
   const markerAt = lines.findIndex((l) => l.startsWith('<!-- galaxie-versions:'));
   const end = markerAt < 0 ? lines.length : markerAt;
   const startAt = lines.findIndex((l, i) => i > 0 && i < end && PR_SECTION.test(l));
@@ -166,7 +172,9 @@ export function rewritePrList(body, count, sections, note) {
   const before = lines.slice(1, start);
   while (before.length && before.at(-1) === '') before.pop();
   if (note && !before.includes(note)) before.unshift('', note);
-  return [head, ...before, '', ...sections, ...(markerAt < 0 ? [] : lines.slice(markerAt))].join('\n');
+  return [head, ...before, '', ...sections, ...(markerAt < 0 ? [] : lines.slice(markerAt))]
+    .join('\n')
+    .replace(/\s+$/, '');
 }
 
 /**

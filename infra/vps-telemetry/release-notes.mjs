@@ -46,7 +46,13 @@ const opt = (name) => {
 };
 const dry = args.includes('--dry');
 const run = (cmd, a, input) =>
-  execFileSync(cmd, a, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  // maxBuffer: o log traz o corpo dos commits (a descrição do PR no squash), mais de 1 MiB em ~150 PRs
+  execFileSync(cmd, a, {
+    encoding: 'utf8',
+    input,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 const git = (...a) => run('git', a);
 
 const repo = run('gh', ['repo', 'view', '--json', 'url', '--jq', '.url']);
@@ -106,27 +112,43 @@ if (opt('rewrite')) {
       continue;
     }
     const prs = prsBetween(previous.sha, tags[i].sha);
-    const old = run('gh', ['release', 'view', name, '--json', 'body', '--jq', '.body']);
-    const body = rewritePrList(
-      old,
-      prs.length,
-      renderSections(prs, repo),
-      opt('note') ??
-        '_Lista de PRs refeita depois do deploy: os PRs que entraram por merge commit tinham ficado de fora._',
-    );
-    if (body === null) {
-      console.error(`release: ${name} não tem as notas no formato do gerador; nada alterado`);
+    if (!prs.length) {
+      console.error(`release: nenhum PR entre ${previous.name} e ${name}; nada alterado`);
       failed++;
       continue;
     }
-    if (body === old.replace(/\s+$/, '')) {
-      console.log(`release ${name}: lista já completa (${prs.length} PR(s))`);
-      continue;
-    }
-    if (dry) console.log(`${name}\n\n${body}\n`);
-    else {
-      run('gh', ['release', 'edit', name, '--notes-file', '-'], body);
-      console.log(`release ${name}: lista refeita, ${prs.length} PR(s)`);
+    const sections = renderSections(prs, repo);
+    const note =
+      opt('note') ??
+      '_Lista de PRs refeita depois do deploy: os PRs que entraram por merge commit tinham ficado de fora._';
+    try {
+      const old = run('gh', ['release', 'view', name, '--json', 'body', '--jq', '.body']).replace(/\s+$/, '');
+      // sem o aviso primeiro: lista igual à publicada não leva edição nem aviso falso
+      const same = rewritePrList(old, prs.length, sections, undefined, previous.name);
+      if (same === null) {
+        console.error(`release: ${name} não tem as notas no formato do gerador; nada alterado`);
+        failed++;
+        continue;
+      }
+      if (same === old) {
+        console.log(`release ${name}: lista já completa (${prs.length} PR(s))`);
+        continue;
+      }
+      const body = rewritePrList(old, prs.length, sections, note, previous.name);
+      if (dry) console.log(`${name}\n\n${body}\n`);
+      else {
+        run('gh', ['release', 'edit', name, '--notes-file', '-'], body);
+        console.log(`release ${name}: lista refeita, ${prs.length} PR(s)`);
+      }
+    } catch (err) {
+      console.error(
+        `release: ${name} falhou (${
+          String(err.stderr || err.message)
+            .trim()
+            .split('\n')[0]
+        })`,
+      );
+      failed++;
     }
   }
   process.exit(failed ? 1 : 0);
