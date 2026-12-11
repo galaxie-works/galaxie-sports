@@ -32,6 +32,7 @@ import { communityTriviaPaths } from './community-trivia.js';
 import { ChampionsParams, ChampionsQuery, CompetitionChampions } from './champions.js';
 import { ChannelGuide, ChannelGuideParams, ChannelGuideQuery } from './channel-guide.js';
 import { channelListPaths } from './channel-list.js';
+import { broadcastPaths } from './broadcasts.js';
 import { LocaleQuery, list, page } from './common.js';
 import { webhookPaths } from './webhook-topics-openapi.js';
 import { CompetitionContext, ContextParams, ContextQuery } from './context.js';
@@ -699,6 +700,7 @@ export function openApiPaths(): ZodOpenApiPathsObject {
     ...communityBracketPaths,
     ...communityAppPaths,
     ...channelListPaths,
+    ...broadcastPaths,
     ...relatedPaths,
   });
   for (const path of HIDDEN_PATHS) delete paths[path];

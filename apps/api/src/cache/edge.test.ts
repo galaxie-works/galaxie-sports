@@ -52,6 +52,7 @@ describe('isEdgeEligible', () => {
     ['onde assistir', { url: '/v1/events/9/where-to-watch' }],
     ['guia de canais', { url: '/v1/widgets/abc/channel-guide' }],
     ['lista de canais', { url: '/v1/channel-list' }],
+    ['transmissões (IDs do cliente)', { url: '/v1/broadcasts/gsb_x' }],
     ['grade das plataformas', { url: '/v1/platforms/3/lineup' }],
     ['agenda do dia do multiesporte', { url: '/v1/multisport/games/paris-2024/today/BRA' }],
     ['conta', { url: '/v1/account/usage' }],

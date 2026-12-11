@@ -30,6 +30,7 @@ const EDGE_EXCLUDED_PATHS: readonly RegExp[] = [
   /\/presence(\/|$)/,
   /\/where-to-watch(\/|$)/,
   /\/channel-(guide|list)(\/|$)/,
+  /^\/v1\/broadcasts(\/|$)/,
   /^\/v1\/platforms(\/|$)/,
   /^\/v1\/(account|fans|chat|moderation|shop)(\/|$)/,
 ];

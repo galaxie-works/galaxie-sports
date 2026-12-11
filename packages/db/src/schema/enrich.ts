@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -846,5 +847,39 @@ export const matchChannel = enrich.table(
   (t) => [
     uniqueIndex('match_channel_event_country_broadcaster_uq').on(t.eventId, t.countryCode, t.broadcasterId),
     index('match_channel_event_country_idx').on(t.eventId, t.countryCode, t.status),
+  ],
+);
+
+/** Esquemas de ID externo de uma transmissão (#2392): grade do cliente, Gracenote/TMS, EIDR e SDX. */
+export const BROADCAST_ID_SCHEMES = ['tenant', 'tms', 'eidr', 'sdx'] as const;
+export type BroadcastIdScheme = (typeof BROADCAST_ID_SCHEMES)[number];
+
+/**
+ * Equivalência entre o ID permanente da transmissão (`match_channel.id`, público como `gsb_…`) e IDs de
+ * fora (#2392, épico #2374). Linha com `tenant_id` só aparece para aquele tenant; sem `tenant_id` é
+ * curadoria nossa e vale para todos. Um ID por esquema, transmissão e tenant: gravar de novo substitui.
+ * `tenant_id` sem FK (o schema `api` já depende de `enrich`). Só expande.
+ */
+export const broadcastExternalId = enrich.table(
+  'broadcast_external_id',
+  {
+    id: pkUuidV7(),
+    broadcastId: uuid('broadcast_id')
+      .notNull()
+      .references(() => matchChannel.id, { onDelete: 'cascade' }),
+    scheme: text('scheme').$type<BroadcastIdScheme>().notNull(),
+    value: text('value').notNull(),
+    tenantId: uuid('tenant_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('broadcast_external_id_value_uq').on(t.scheme, t.value, t.tenantId).nullsNotDistinct(),
+    unique('broadcast_external_id_broadcast_uq').on(t.broadcastId, t.scheme, t.tenantId).nullsNotDistinct(),
+    index('broadcast_external_id_tenant_idx').on(t.tenantId, t.broadcastId),
+    check('broadcast_external_id_scheme', sql`${t.scheme} in ('tenant', 'tms', 'eidr', 'sdx')`),
+    check('broadcast_external_id_tenant_scheme', sql`${t.scheme} <> 'tenant' or ${t.tenantId} is not null`),
+    check('broadcast_external_id_value_len', sql`length(${t.value}) between 1 and 200`),
   ],
 );

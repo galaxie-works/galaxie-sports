@@ -4,6 +4,7 @@ import { catalogRoutes } from './catalog.js';
 import { whereToWatchRoutes } from './where-to-watch.js';
 import { broadcasterRoutes } from './broadcasters.js';
 import { platformRoutes } from './platforms.js';
+import { broadcastRoutes } from './broadcasts.js';
 import { channelListRoutes } from './channel-list.js';
 import { channelGuideRoutes } from './channel-guide.js';
 import { contextRoutes } from './context.js';
@@ -45,6 +46,7 @@ export async function v1Routes(app: FastifyInstance, ctx: AppContext): Promise<v
   await platformRoutes(app, ctx);
   // lista de canais do cliente `/v1/channel-list` (casamento com os direitos) — módulo where_to_watch
   await channelListRoutes(app, ctx);
+  await broadcastRoutes(app, ctx);
   // grade de esportes nos canais do cliente `/v1/widgets/{id}/channel-guide` (#834) — módulo where_to_watch
   await channelGuideRoutes(app, ctx);
   // sinal de visualização do widget `/v1/widgets/views` (#1138): mede a faixa de capacidade, fora do OpenAPI
