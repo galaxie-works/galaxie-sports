@@ -47,6 +47,17 @@ export interface MailTexts {
   module_trial_ending: LifecycleMailText;
   suspended: LifecycleMailText;
   cancelled: LifecycleMailText;
+  /** Uso do mês contra a faixa (#1138): 80%, 100% e acima. Variáveis `{used}`, `{limit}`, `{overage}`, `{metric}`, `{module}`. */
+  usage_warn: LifecycleMailText;
+  usage_full: LifecycleMailText;
+  usage_over: LifecycleMailText;
+  /** Nome da medida no texto do aviso de uso; `other` para a que não tem nome próprio. */
+  usageMetrics: Record<
+    'widget_views' | 'peak_connections' | 'active_markets' | 'enriched_games' | 'other',
+    string
+  >;
+  /** O que aparece no lugar do módulo nas faixas de capacidade (visualizações e pico de toda a conta). */
+  capacity: string;
 }
 
 export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
@@ -106,6 +117,33 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
       body: 'Para voltar, fale com o time da Galaxie pelo console.',
       action: 'console',
     },
+    usage_warn: {
+      subject: 'A marca {brand} já usou 80% da faixa de {metric} do mês',
+      intro: 'A marca {brand} está em {used} de {limit} {metric} ({module}) neste mês.',
+      body: 'Nada sai do ar: a API e os widgets continuam respondendo. Se o uso passar da faixa, o que exceder entra como excedente no fechamento do mês. Para mudar a faixa, abra Planos e módulos.',
+      action: 'store',
+    },
+    usage_full: {
+      subject: 'A marca {brand} chegou à faixa de {metric} do mês',
+      intro: 'A marca {brand} chegou a {used} de {limit} {metric} ({module}) neste mês.',
+      body: 'Nada sai do ar: a API e os widgets continuam respondendo. Daqui em diante, o que passar da faixa entra como excedente no fechamento do mês. Para subir a faixa, abra Planos e módulos.',
+      action: 'store',
+    },
+    usage_over: {
+      subject: 'A marca {brand} passou da faixa de {metric} do mês',
+      intro:
+        'A marca {brand} está em {used} de {limit} {metric} ({module}) neste mês: {overage} acima da faixa.',
+      body: 'Nada sai do ar: a API e os widgets continuam respondendo. O excedente entra no fechamento do mês. Para subir a faixa e evitar excedente nos próximos meses, abra Planos e módulos.',
+      action: 'store',
+    },
+    usageMetrics: {
+      widget_views: 'visualizações de widget',
+      peak_connections: 'conexões ao mesmo tempo',
+      active_markets: 'países',
+      enriched_games: 'jogos enriquecidos',
+      other: 'de uso',
+    },
+    capacity: 'capacidade',
   },
   en: {
     greeting: 'Hi, {name}!',
@@ -162,6 +200,32 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
       body: 'To come back, contact the Galaxie team through the console.',
       action: 'console',
     },
+    usage_warn: {
+      subject: '{brand} has used 80% of its monthly {metric} tier',
+      intro: '{brand} is at {used} of {limit} {metric} ({module}) this month.',
+      body: 'Nothing goes offline: the API and the widgets keep responding. If usage goes past the tier, the excess is billed as overage when the month closes. To change the tier, open Plans and modules.',
+      action: 'store',
+    },
+    usage_full: {
+      subject: '{brand} has reached its monthly {metric} tier',
+      intro: '{brand} has reached {used} of {limit} {metric} ({module}) this month.',
+      body: 'Nothing goes offline: the API and the widgets keep responding. From here on, anything past the tier is billed as overage when the month closes. To raise the tier, open Plans and modules.',
+      action: 'store',
+    },
+    usage_over: {
+      subject: '{brand} has gone past its monthly {metric} tier',
+      intro: '{brand} is at {used} of {limit} {metric} ({module}) this month: {overage} above the tier.',
+      body: 'Nothing goes offline: the API and the widgets keep responding. The overage is billed when the month closes. To raise the tier and avoid overage in the coming months, open Plans and modules.',
+      action: 'store',
+    },
+    usageMetrics: {
+      widget_views: 'widget views',
+      peak_connections: 'concurrent connections',
+      active_markets: 'countries',
+      enriched_games: 'enriched games',
+      other: 'usage',
+    },
+    capacity: 'capacity',
   },
   es: {
     greeting: '¡Hola, {name}!',
@@ -219,6 +283,33 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
       body: 'Para volver, habla con el equipo de Galaxie desde la consola.',
       action: 'console',
     },
+    usage_warn: {
+      subject: 'La marca {brand} ya usó el 80% de su franja de {metric} del mes',
+      intro: 'La marca {brand} está en {used} de {limit} {metric} ({module}) este mes.',
+      body: 'Nada se apaga: la API y los widgets siguen respondiendo. Si el uso pasa de la franja, lo que exceda entra como excedente en el cierre del mes. Para cambiar la franja, abre Planes y módulos.',
+      action: 'store',
+    },
+    usage_full: {
+      subject: 'La marca {brand} llegó a su franja de {metric} del mes',
+      intro: 'La marca {brand} llegó a {used} de {limit} {metric} ({module}) este mes.',
+      body: 'Nada se apaga: la API y los widgets siguen respondiendo. A partir de ahora, lo que pase de la franja entra como excedente en el cierre del mes. Para subir la franja, abre Planes y módulos.',
+      action: 'store',
+    },
+    usage_over: {
+      subject: 'La marca {brand} pasó su franja de {metric} del mes',
+      intro:
+        'La marca {brand} está en {used} de {limit} {metric} ({module}) este mes: {overage} por encima de la franja.',
+      body: 'Nada se apaga: la API y los widgets siguen respondiendo. El excedente entra en el cierre del mes. Para subir la franja y evitar excedente en los próximos meses, abre Planes y módulos.',
+      action: 'store',
+    },
+    usageMetrics: {
+      widget_views: 'vistas de widget',
+      peak_connections: 'conexiones simultáneas',
+      active_markets: 'países',
+      enriched_games: 'partidos enriquecidos',
+      other: 'de uso',
+    },
+    capacity: 'capacidad',
   },
 };
 

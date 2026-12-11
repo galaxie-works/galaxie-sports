@@ -24,6 +24,8 @@ import { cargaHistorica } from './carga.js';
 import { tenantVerifyDomain } from './domain.js';
 import { assetsEspelhar } from './espelho.js';
 import { tenantLifecycle } from './lifecycle.js';
+import { billingUsageAlerts } from './usage-alerts.js';
+import { billingCloseMonth } from './close-month.js';
 
 export { TaskInterruptedError, TaskRefusedError };
 
@@ -109,6 +111,8 @@ export const TASK_HANDLERS: Readonly<Record<string, TaskHandler>> = {
   'backfill.standings': backfillTabelas(),
   'tenant.verify_domain': tenantVerifyDomain(),
   'tenant.lifecycle': tenantLifecycle(),
+  'billing.usage_alerts': billingUsageAlerts(),
+  'billing.close_month': billingCloseMonth(),
 };
 
 /** Os tipos que este worker sabe rodar, pelo nome atual (as vagas do worker; o `takeNext` soma os antigos). */
