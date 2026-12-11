@@ -12,6 +12,24 @@ export const DEPLOY_TIME_ZONE = 'America/Sao_Paulo';
  * número do PR no fim ("Sobre o jogo: ... (#274)"), vira tipo `outros` e cai em "Outros". Sem `(#N)` no fim
  * (commit direto na main) → null.
  */
+/**
+ * PR pelo commit inteiro, assunto e corpo. Squash merge: o assunto já traz "título (#N)" (parseSubject). Merge commit
+ * ("Merge pull request #N from dono/branch", o jeito de as pilhas entrarem na main): o número vem do assunto e o
+ * título da primeira linha do corpo, onde o GitHub grava o título do PR. Sem corpo, o título vira o nome do branch.
+ * Outros merges ("Merge branch 'main' into …") → null.
+ */
+export function parseCommit(subject, body = '') {
+  const merge = subject.match(/^Merge pull request #(\d+) from \S+?\/(\S+)\s*$/);
+  if (!merge) return parseSubject(subject);
+  const [, number, branch] = merge;
+  const first = body
+    .split('\n')
+    .map((l) => l.trim())
+    .find(Boolean);
+  if (!first) return { type: 'outros', scopes: [], title: branch, number };
+  return parseSubject(`${first} (#${number})`);
+}
+
 export function parseSubject(subject) {
   const pr = subject.match(/^(.*?)\s*\(#(\d+)\)$/);
   if (!pr) return null;
@@ -127,6 +145,28 @@ export function orderByHistory(tags, history) {
   return tags
     .filter((t) => pos.has(t.sha))
     .sort((a, b) => pos.get(a.sha) - pos.get(b.sha) || byTagDesc(a, b));
+}
+
+/** Títulos das seções de PRs nas notas (renderSections); a lista vai do primeiro deles até o marcador de versões. */
+const PR_SECTION = /^## (Novidades|Correções|Bastidores|Outros)$/;
+
+/**
+ * Notas de uma release já publicada com a lista de PRs refeita (`--rewrite`): troca a contagem da primeira linha
+ * ("· N PR(s) desde") e as seções de PRs, e guarda o resto (serviços publicados, avisos, marcador de versões). `note`
+ * entra uma vez, depois da primeira linha. Sem a primeira linha no formato do gerador → null (não mexe).
+ */
+export function rewritePrList(body, count, sections, note) {
+  const lines = body.replace(/\s+$/, '').split('\n');
+  if (!/· \d+ PR\(s\) desde /.test(lines[0])) return null;
+  const head = lines[0].replace(/· \d+ PR\(s\) desde /, `· ${count} PR(s) desde `);
+  const markerAt = lines.findIndex((l) => l.startsWith('<!-- galaxie-versions:'));
+  const end = markerAt < 0 ? lines.length : markerAt;
+  const startAt = lines.findIndex((l, i) => i > 0 && i < end && PR_SECTION.test(l));
+  const start = startAt < 0 ? end : startAt;
+  const before = lines.slice(1, start);
+  while (before.length && before.at(-1) === '') before.pop();
+  if (note && !before.includes(note)) before.unshift('', note);
+  return [head, ...before, '', ...sections, ...(markerAt < 0 ? [] : lines.slice(markerAt))].join('\n');
 }
 
 /**

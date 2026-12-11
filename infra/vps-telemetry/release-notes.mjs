@@ -2,7 +2,8 @@
 /**
  * Notas de versão do deploy: publica no GitHub uma release com a tag `deploy-AAAA-MM-DD.N` (data em Brasília) no
  * commit publicado, com os PRs que entraram desde a tag anterior, agrupados em novidades e correções e por área. O
- * texto é o título de cada PR (squash merge: o assunto do commit), sem edição à mão. Lógica pura em
+ * texto é o título de cada PR (squash merge: o assunto do commit; merge commit de pilha: a primeira linha do corpo), sem
+ * edição à mão. Lógica pura em
  * release-notes-lib.mjs.
  *
  *   node infra/vps-telemetry/release-notes.mjs --to <sha>                        # chamado pelo deploy.sh
@@ -10,6 +11,7 @@
  *   node infra/vps-telemetry/release-notes.mjs --to <sha> --dry                  # só imprime as notas
  *   ... --versions "api=in-abc demo=in-def" --swapped "demo"                     # o deploy: seção "Serviços publicados"
  *   ... --previous "api=in-xyz demo=in-def"                                      # versões do deploy anterior (padrão: as da release dele)
+ *   node infra/vps-telemetry/release-notes.mjs --rewrite deploy-A,deploy-B [--dry]   # refaz a lista de PRs de releases já publicadas
  *
  * - Tag e release saem juntas (`gh release create --target`, a tag nasce no GitHub): sem tag local, nem tag
  *   publicada sem release se a criação falhar. Tags e numeração vêm do GitHub (`git ls-remote`), não do clone;
@@ -27,9 +29,10 @@ import {
   missingReleases,
   nextTag,
   orderByHistory,
+  parseCommit,
   parseRemoteTags,
-  parseSubject,
   renderSections,
+  rewritePrList,
   titleOf,
   previousVersions,
   servicesSection,
@@ -48,10 +51,20 @@ const git = (...a) => run('git', a);
 
 const repo = run('gh', ['repo', 'view', '--json', 'url', '--jq', '.url']);
 
+/** PRs que entraram na main em from..to (first-parent): squash merge e merge commit de pilha. */
+const prsBetween = (from, to) =>
+  // assunto e corpo de cada commit (separados por \x1f, commits por \x1e): o merge commit de uma pilha traz o
+  // título do PR no corpo, não no assunto
+  git('log', '--first-parent', '--format=%s%x1f%b%x1e', `${from}..${to}`)
+    .split('\x1e')
+    .map((c) => c.replace(/^\n+/, ''))
+    .filter(Boolean)
+    .map((c) => parseCommit(...c.split('\x1f')))
+    .filter(Boolean);
+
 /** Publica (ou, com --dry, imprime) a release de `tag` com os PRs de from..to. */
 const publish = ({ tag, title, from, fromLabel, to, existingTag, note, marker }) => {
-  const log = git('log', '--first-parent', '--format=%s', `${from}..${to}`).split('\n').filter(Boolean);
-  const prs = log.map(parseSubject).filter(Boolean);
+  const prs = prsBetween(from, to);
   if (!prs.length) {
     console.log(`release: nenhum PR entre ${fromLabel} e ${to.slice(0, 7)}; sem tag nem release`);
     return;
@@ -79,6 +92,45 @@ const remoteTags = parseRemoteTags(git('ls-remote', '--tags', 'origin', 'refs/ta
 // anterior = a tag mais nova no histórico do commit publicado (o nome não serve: as antigas têm data UTC)
 const history = git('log', '--first-parent', '--format=%H', to).split('\n').filter(Boolean);
 const tags = orderByHistory(remoteTags, history);
+
+// --rewrite tag1,tag2: refaz a lista de PRs de releases já publicadas (notas antigas sem os PRs de merge commit,
+// #2437), cada uma desde a tag anterior no histórico. Mexe só na contagem e nas seções de PRs; com --dry só imprime.
+if (opt('rewrite')) {
+  let failed = 0;
+  for (const name of opt('rewrite').split(',').filter(Boolean)) {
+    const i = tags.findIndex((t) => t.name === name);
+    const previous = tags[i + 1];
+    if (i < 0 || !previous) {
+      console.error(`release: ${name} não está no histórico de ${to.slice(0, 7)} ou não tem tag anterior`);
+      failed++;
+      continue;
+    }
+    const prs = prsBetween(previous.sha, tags[i].sha);
+    const old = run('gh', ['release', 'view', name, '--json', 'body', '--jq', '.body']);
+    const body = rewritePrList(
+      old,
+      prs.length,
+      renderSections(prs, repo),
+      opt('note') ??
+        '_Lista de PRs refeita depois do deploy: os PRs que entraram por merge commit tinham ficado de fora._',
+    );
+    if (body === null) {
+      console.error(`release: ${name} não tem as notas no formato do gerador; nada alterado`);
+      failed++;
+      continue;
+    }
+    if (body === old.replace(/\s+$/, '')) {
+      console.log(`release ${name}: lista já completa (${prs.length} PR(s))`);
+      continue;
+    }
+    if (dry) console.log(`${name}\n\n${body}\n`);
+    else {
+      run('gh', ['release', 'edit', name, '--notes-file', '-'], body);
+      console.log(`release ${name}: lista refeita, ${prs.length} PR(s)`);
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}
 
 // tags publicadas sem release (no fluxo antigo, o `gh release create` falhava depois do push da tag): todas são
 // concluídas, da mais velha à mais nova, antes da nova. Uma lista só de releases, não uma chamada por tag.
