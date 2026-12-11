@@ -3201,8 +3201,8 @@ export interface WidgetTexts {
     /** Títulos do clube no ranking ("1 título", "{n} títulos"). */
     titles: PluralText;
     empty: string;
-    /** "Últimas {n} de {total} edições". */
-    shown: string;
+    /** "Últimas {n} de {total} edições", com singular ("Última edição de {total}"). */
+    shown: PluralText;
   };
   /** Escalações (#2191). */
   lineups: {
@@ -4180,7 +4180,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Mais títulos',
       titles: { one: '{n} título', other: '{n} títulos' },
       empty: 'Ainda não temos a lista de campeões desta competição.',
-      shown: 'Últimas {n} de {total} edições',
+      shown: { one: 'Última edição de {total}', other: 'Últimas {n} de {total} edições' },
     },
     lineups: {
       title: 'Escalações',
@@ -5159,7 +5159,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Más títulos',
       titles: { one: '{n} título', other: '{n} títulos' },
       empty: 'Todavía no tenemos la lista de campeones de esta competición.',
-      shown: 'Últimas {n} de {total} ediciones',
+      shown: { one: 'Última edición de {total}', other: 'Últimas {n} de {total} ediciones' },
     },
     lineups: {
       title: 'Alineaciones',
@@ -6130,7 +6130,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Most titles',
       titles: { one: '{n} title', other: '{n} titles' },
       empty: 'We don’t have the list of champions for this competition yet.',
-      shown: 'Latest {n} of {total} editions',
+      shown: { one: 'Latest edition of {total}', other: 'Latest {n} of {total} editions' },
     },
     lineups: {
       title: 'Lineups',
@@ -7132,7 +7132,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       ranking: 'Le plus de titres',
       titles: { one: '{n} titre', other: '{n} titres' },
       empty: 'Nous n’avons pas encore la liste des champions de cette compétition.',
-      shown: '{n} dernières éditions sur {total}',
+      shown: { one: 'Dernière édition sur {total}', other: '{n} dernières éditions sur {total}' },
     },
     lineups: {
       title: 'Alignements',
