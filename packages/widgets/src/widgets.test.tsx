@@ -942,6 +942,12 @@ describe('RelatedVideos', () => {
     fireEvent.click(await screen.findByRole('button', { name: `Assistir: ${a!.title}` }));
     const iframe = container.querySelector('iframe')!;
     expect(iframe.getAttribute('src')).toBe('https://www.youtube.com/embed/abc?autoplay=1&rel=0');
+    const sandbox = iframe.getAttribute('sandbox')!.split(' ');
+    expect(sandbox).toEqual(
+      expect.arrayContaining(['allow-scripts', 'allow-same-origin', 'allow-presentation']),
+    );
+    expect(sandbox).not.toContain('allow-top-navigation');
+    expect(iframe.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
     const link = screen.getByRole('link', { name: `Assistir: ${b!.title}` });
     expect(link.getAttribute('href')).toBe('https://www.youtube.com/watch?v=x');
     expect(link.getAttribute('rel')).toContain('noopener');
