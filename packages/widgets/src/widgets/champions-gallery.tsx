@@ -195,7 +195,11 @@ export function ChampionsGallery({
       ) : null}
       {shown.length > 0 && shown.length < editions.length ? (
         <footer className="gs-footer">
-          <span>{fillText(t.shown, { n: shown.length, total: editions.length })}</span>
+          <span>
+            {fillText(pluralText(t.shown, shown.length, fmt.intl, fmt.integer), {
+              total: fmt.integer(editions.length),
+            })}
+          </span>
         </footer>
       ) : null}
     </WidgetFrame>
