@@ -341,6 +341,15 @@ describe('tablesAroundMatch e prepareFinishedLeagueMatch', () => {
       expect(pts(out.after)).toEqual(pts(tabela(jogos.slice(0, 2))));
     });
 
+    it('punição na tabela atual continua valendo antes e depois', () => {
+      const atual = tabela(jogos).map((r) => (r.teamId === 'C' ? { ...r, points: r.points - 3 } : r));
+      const out = tablesAroundMatch(
+        prepareFinishedLeagueMatch({ rules: volei, current: atual, results: jogos, matchId: 'm3' }),
+      );
+      expect(pts(out.before).C).toBe(pts(tabela(jogos.slice(0, 2))).C! - 3);
+      expect(pts(out.after).C).toBe(pts(tabela(jogos.slice(0, 3))).C! - 3);
+    });
+
     it('sem a marca do tie-break nos resultados, os pontos não batem e não há tabela de antes', () => {
       const semMarca = jogos.map(({ overtime: _ot, ...m }) => m);
       expect(() =>

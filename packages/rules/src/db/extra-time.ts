@@ -15,8 +15,9 @@ export interface ScoreWithPeriods {
 export function markExtraTime(m: MatchResult, score: ScoreWithPeriods | null | undefined): void {
   const ot = score?.periods?.ot;
   const so = score?.periods?.so;
-  // `s5` só existe no vôlei: o quinto set é o tie-break, jogado só no 2 a 2
-  const tieBreakSet = score?.periods?.s5;
+  // `s5` só existe no vôlei: o quinto set é o tie-break, jogado só no 2 a 2 (o placar em sets fecha em 3 a 2; um
+  // quinto set vazio mandado como 0 a 0 não marca nada)
+  const tieBreakSet = score?.periods?.s5 && m.homeGoals + m.awayGoals === 5;
   if (ot || so || tieBreakSet) m.overtime = true;
   if (m.homeGoals === m.awayGoals && typeof so?.home === 'number' && typeof so.away === 'number') {
     if (so.home > so.away) m.homeGoals++;

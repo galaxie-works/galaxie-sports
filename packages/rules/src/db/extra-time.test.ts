@@ -17,6 +17,9 @@ describe('markExtraTime (#1988)', () => {
     const direto = jogo(3, 1);
     markExtraTime(direto, { periods: { s1: { home: 25, away: 20 }, s4: { home: 25, away: 22 } } });
     expect(direto.overtime).toBeUndefined();
+    const vazio = jogo(3, 0);
+    markExtraTime(vazio, { periods: { s5: { home: 0, away: 0 } } });
+    expect(vazio.overtime).toBeUndefined();
   });
 
   it('hóquei: prorrogação marca; o shootout marca e desempata o placar', () => {

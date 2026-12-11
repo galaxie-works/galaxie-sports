@@ -479,7 +479,8 @@ export function prepareFinishedLeagueMatch(input: PrepareFinishedInput): Finishe
       );
   }
   // com `points.overtime` os pontos dependem da marca de prorrogação/tie-break dos resultados: sem ela (parciais
-  // faltando) a tabela de antes sairia errada, então os pontos da tabela atual têm de bater com os resultados
+  // faltando) a tabela de antes sairia errada. Uma marca faltando deixa o perdedor com mais pontos na tabela do que
+  // nos resultados (1 × 0); a punição deixa menos e é preservada como ajuste, então só a sobra é recusada
   const ot = input.rules.standings.points.overtime;
   if (ot) {
     const pr = input.rules.standings.points;
@@ -495,7 +496,7 @@ export function prepareFinishedLeagueMatch(input: PrepareFinishedInput): Finishe
         add(id, gf > ga ? (extra ? ot.win : pr.win) : gf < ga ? (extra ? ot.loss : pr.loss) : pr.draw);
     }
     for (const r of input.current)
-      if ((pts.get(r.teamId) ?? 0) !== r.points)
+      if (r.points > (pts.get(r.teamId) ?? 0))
         throw new LeagueInputError(
           `Os pontos da tabela atual não batem com os resultados encerrados (time ${r.teamId}: ${r.points} × ${pts.get(r.teamId) ?? 0}).`,
         );
