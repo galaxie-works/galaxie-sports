@@ -1,0 +1,442 @@
+# Base semântica — clubes da Bélgica (schema v1, ver data/knowledge/SCHEMA.md)
+# Perfil leve (piloto da expansão, #2375): fatos estruturados do Wikidata (CC0) conferidos à mão; tudo em rascunho até a revisão.
+schema_version: 1
+country: BE
+teams:
+- slug: anderlecht
+  names:
+    official: "Royal Sporting Club Anderlecht"
+    short: "Anderlecht"
+    abbreviation: AND
+  labels: {pt-BR: "Anderlecht", es: "Anderlecht", en: "Anderlecht"}
+  api_sports:
+    team_id: 554
+    match: {name: "Anderlecht", country: Belgium}
+  founded: 1908-05-27
+  city: "Anderlecht"
+  colors:
+  - roxo
+  - branco
+  nicknames:
+  - "Mauves"
+  - "Paars-wit"
+  stadium:
+    name: "Lotto Park"
+    city: "Anderlecht"
+  rivals:
+  - {team: standard-liege, derby: clasico-belga, intensity: 5}
+  sources:
+  - https://en.wikipedia.org/wiki/RSC_Anderlecht
+  - https://pt.wikipedia.org/wiki/Royal_Sporting_Club_Anderlecht
+  - https://es.wikipedia.org/wiki/Royal_Sporting_Club_Anderlecht
+  - https://www.wikidata.org/wiki/Q187528
+  review_status: draft
+- slug: antwerp
+  names:
+    official: "Royal Antwerp Football Club"
+    short: "Antwerp"
+    abbreviation: ANT
+  labels: {pt-BR: "Antwerp", es: "Antwerp", en: "Antwerp"}
+  api_sports:
+    team_id: 740
+    match: {name: "Antwerp", country: Belgium}
+  founded: null
+  city: "Antuérpia"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "The Great Old"
+  stadium:
+    name: "Bosuil"
+    city: "Antuérpia"
+  sources:
+  - https://en.wikipedia.org/wiki/Royal_Antwerp_FC
+  - https://pt.wikipedia.org/wiki/Royal_Antwerp_FC
+  - https://es.wikipedia.org/wiki/Royal_Antwerp_Football_Club
+  - https://www.wikidata.org/wiki/Q732002
+  review_status: draft
+- slug: cercle-brugge
+  names:
+    official: "Cercle Brugge Koninklijke Sportvereniging"
+    short: "Cercle Brugge"
+    abbreviation: CER
+  labels: {pt-BR: "Cercle Brugge", es: "Cercle Brugge", en: "Cercle Brugge"}
+  api_sports:
+    team_id: 741
+    match: {name: "Cercle Brugge", country: Belgium}
+  founded: 1899-04-09
+  city: "Bruges"
+  colors:
+  - verde
+  - preto
+  nicknames:
+  - "De Vereniging"
+  - "Groen-zwart"
+  stadium:
+    name: "Jan Breydelstadion"
+    city: "Bruges"
+  rivals:
+  - {team: club-brugge, derby: brugse-derby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Cercle_Brugge_KSV
+  - https://pt.wikipedia.org/wiki/Cercle_Brugge_Koninklijke_Sportvereniging
+  - https://es.wikipedia.org/wiki/C%C3%ADrculo_de_Brujas
+  - https://www.wikidata.org/wiki/Q364698
+  review_status: draft
+- slug: charleroi
+  names:
+    official: "Royal Charleroi Sporting Club"
+    short: "Charleroi"
+    abbreviation: CHA
+  labels: {pt-BR: "Charleroi", es: "Charleroi", en: "Charleroi"}
+  api_sports:
+    team_id: 736
+    match: {name: "Charleroi", country: Belgium}
+  founded: null
+  city: "Charleroi"
+  colors:
+  - preto
+  - branco
+  nicknames:
+  - "Zèbres"
+  stadium:
+    name: "Stade du Pays de Charleroi"
+    city: "Charleroi"
+  sources:
+  - https://en.wikipedia.org/wiki/R._Charleroi_S.C.
+  review_status: draft
+- slug: club-brugge
+  names:
+    official: "Club Brugge Koninklijke Voetbalvereniging"
+    short: "Club Brugge"
+    abbreviation: BRU
+  labels: {pt-BR: "Club Brugge", es: "Club Brugge", en: "Club Brugge"}
+  api_sports:
+    team_id: 569
+    match: {name: "Club Brugge KV", country: Belgium}
+  founded: 1891-11-13
+  city: "Bruges"
+  colors:
+  - azul
+  - preto
+  nicknames:
+  - "Blauw-Zwart"
+  stadium:
+    name: "Jan Breydelstadion"
+    city: "Bruges"
+  rivals:
+  - {team: cercle-brugge, derby: brugse-derby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Club_Brugge_KV
+  - https://pt.wikipedia.org/wiki/Club_Brugge_KV
+  - https://es.wikipedia.org/wiki/Club_Brujas
+  - https://www.wikidata.org/wiki/Q190916
+  review_status: draft
+- slug: genk
+  names:
+    official: "Koninklijke Racing Club Genk"
+    short: "Genk"
+    abbreviation: GNK
+  labels: {pt-BR: "Genk", es: "Genk", en: "Genk"}
+  api_sports:
+    team_id: 742
+    match: {name: "Genk", country: Belgium}
+  founded: null
+  city: "Genk"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Smurfen"
+  stadium:
+    name: "Cegeka Arena"
+    city: "Genk"
+  sources:
+  - https://en.wikipedia.org/wiki/KRC_Genk
+  - https://pt.wikipedia.org/wiki/Koninklijke_Racing_Club_Genk
+  - https://es.wikipedia.org/wiki/K._R._C._Genk
+  - https://www.wikidata.org/wiki/Q216032
+  review_status: draft
+- slug: gent
+  names:
+    official: "Koninklijke Atletiek Associatie Gent"
+    short: "Gent"
+    abbreviation: GNT
+  labels: {pt-BR: "Gent", es: "Gent", en: "Gent"}
+  api_sports:
+    team_id: 631
+    match: {name: "Gent", country: Belgium}
+  founded: null
+  city: "Gante"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Buffalos"
+  sources:
+  - https://en.wikipedia.org/wiki/KAA_Gent
+  - https://pt.wikipedia.org/wiki/K.A.A._Gent
+  - https://es.wikipedia.org/wiki/K._A._A._Gante
+  - https://www.wikidata.org/wiki/Q18232
+  review_status: draft
+- slug: kv-mechelen
+  names:
+    official: "Koninklijke Voetbalclub Mechelen"
+    short: "KV Mechelen"
+    abbreviation: KVM
+  labels: {pt-BR: "KV Mechelen", es: "KV Mechelen", en: "KV Mechelen"}
+  api_sports:
+    team_id: 266
+    match: {name: "KV Mechelen", country: Belgium}
+  founded: null
+  city: "Mechelen"
+  colors:
+  - amarelo
+  - vermelho
+  nicknames:
+  - "Malinwa"
+  stadium:
+    name: "AFAS Stadion"
+    city: "Mechelen"
+  sources:
+  - https://en.wikipedia.org/wiki/KV_Mechelen
+  - https://pt.wikipedia.org/wiki/KV_Mechelen
+  - https://es.wikipedia.org/wiki/KV_Malinas
+  - https://www.wikidata.org/wiki/Q113000
+  review_status: draft
+- slug: westerlo
+  names:
+    official: "Koninklijke Voetbalclub Westerlo"
+    short: "Westerlo"
+    abbreviation: WES
+  labels: {pt-BR: "Westerlo", es: "Westerlo", en: "Westerlo"}
+  api_sports:
+    team_id: 261
+    match: {name: "KVC Westerlo", country: Belgium}
+  founded: 1933-09-05
+  city: "Westerlo"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Kemphanen"
+  stadium:
+    name: "Het Kuipje"
+    city: "Westerlo"
+  sources:
+  - https://en.wikipedia.org/wiki/KVC_Westerlo
+  - https://pt.wikipedia.org/wiki/KVC_Westerlo
+  - https://es.wikipedia.org/wiki/KVC_Westerlo
+  - https://www.wikidata.org/wiki/Q849544
+  review_status: draft
+- slug: kortrijk
+  names:
+    official: "Koninklijke Voetbalclub Kortrijk"
+    short: "Kortrijk"
+    abbreviation: KOR
+  labels: {pt-BR: "Kortrijk", es: "Kortrijk", en: "Kortrijk"}
+  api_sports:
+    team_id: 734
+    match: {name: "Kortrijk", country: Belgium}
+  founded: null
+  city: "Kortrijk"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Kerels"
+  stadium:
+    name: "Guldensporen Stadion"
+    city: "Kortrijk"
+  sources:
+  - https://en.wikipedia.org/wiki/KV_Kortrijk
+  - https://pt.wikipedia.org/wiki/KV_Kortrijk
+  - https://es.wikipedia.org/wiki/Koninklijke_Voetbalclub_Kortrijk
+  - https://www.wikidata.org/wiki/Q618620
+  review_status: draft
+- slug: lommel
+  names:
+    official: "Lommel Sportkring"
+    short: "Lommel"
+    abbreviation: LOM
+  labels: {pt-BR: "Lommel", es: "Lommel", en: "Lommel"}
+  api_sports:
+    team_id: 259
+    match: {name: "Lommel United", country: Belgium}
+  founded: null
+  city: "Lommel"
+  nicknames:
+  - "Lommel"
+  sources:
+  - https://en.wikipedia.org/wiki/Lommel_SK
+  - https://es.wikipedia.org/wiki/Lommel_Sportkring
+  - https://www.wikidata.org/wiki/Q1668203
+  review_status: draft
+- slug: oh-leuven
+  names:
+    official: "Oud-Heverlee Leuven"
+    short: "OH Leuven"
+    abbreviation: OHL
+  labels: {pt-BR: "OH Leuven", es: "OH Leuven", en: "OH Leuven"}
+  api_sports:
+    team_id: 260
+    match: {name: "OH Leuven", country: Belgium}
+  founded: null
+  city: "Lovaina"
+  nicknames:
+  - "OHL"
+  stadium:
+    name: "Den Dreef"
+    city: "Lovaina"
+  sources:
+  - https://en.wikipedia.org/wiki/Oud-Heverlee_Leuven
+  - https://pt.wikipedia.org/wiki/Oud-Heverlee_Leuven
+  - https://es.wikipedia.org/wiki/Oud-Heverlee_Leuven
+  - https://www.wikidata.org/wiki/Q916199
+  review_status: draft
+- slug: la-louviere
+  names:
+    official: "Royale Association Athlétique Louviéroise"
+    short: "La Louvière"
+    abbreviation: RAL
+  labels: {pt-BR: "La Louvière", es: "La Louvière", en: "La Louvière"}
+  api_sports:
+    team_id: 5902
+    match: {name: "RAAL La Louvière", country: Belgium}
+  founded: null
+  city: "La Louvière"
+  nicknames:
+  - "Loups"
+  sources:
+  - https://en.wikipedia.org/wiki/RAAL_La_Louvi%C3%A8re
+  - https://es.wikipedia.org/wiki/RAAL_La_Louvi%C3%A8re
+  - https://www.wikidata.org/wiki/Q536651
+  review_status: draft
+- slug: beveren
+  names:
+    official: "Sportkring Beveren"
+    short: "Beveren"
+    abbreviation: BEV
+  labels: {pt-BR: "Beveren", es: "Beveren", en: "Beveren"}
+  api_sports:
+    team_id: 738
+    match: {name: "SK Beveren", country: Belgium}
+  founded: null
+  city: "Beveren"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Beveren"
+  stadium:
+    name: "Freethiel Stadion"
+    city: "Beveren"
+  sources:
+  - https://en.wikipedia.org/wiki/SK_Beveren
+  - https://pt.wikipedia.org/wiki/Waasland-Beveren
+  - https://es.wikipedia.org/wiki/SK_Beveren_%284068%29
+  - https://www.wikidata.org/wiki/Q509170
+  review_status: draft
+- slug: sint-truiden
+  names:
+    official: "Sint-Truidense Voetbalvereniging"
+    short: "Sint-Truiden"
+    abbreviation: STV
+  labels: {pt-BR: "Sint-Truiden", es: "Sint-Truiden", en: "Sint-Truiden"}
+  api_sports:
+    team_id: 735
+    match: {name: "St. Truiden", country: Belgium}
+  founded: 1924-02-23
+  city: "Sint-Truiden"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Kanaries"
+  stadium:
+    name: "Stayen"
+    city: "Sint-Truiden"
+  sources:
+  - https://en.wikipedia.org/wiki/Sint-Truidense_VV
+  - https://pt.wikipedia.org/wiki/Sint-Truidense_Voetbalvereniging
+  - https://es.wikipedia.org/wiki/Sint-Truidense
+  - https://www.wikidata.org/wiki/Q138248
+  review_status: draft
+- slug: standard-liege
+  names:
+    official: "Royal Standard de Liège"
+    short: "Standard de Liège"
+    abbreviation: STA
+  labels: {pt-BR: "Standard de Liège", es: "Standard de Liège", en: "Standard de Liège"}
+  api_sports:
+    team_id: 733
+    match: {name: "Standard Liege", country: Belgium}
+  founded: null
+  city: "Liège"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Rouches"
+  stadium:
+    name: "Stade Maurice Dufrasne"
+    city: "Liège"
+  rivals:
+  - {team: anderlecht, derby: clasico-belga, intensity: 5}
+  sources:
+  - https://en.wikipedia.org/wiki/Standard_Li%C3%A8ge
+  - https://pt.wikipedia.org/wiki/Standard_de_Li%C3%A8ge
+  - https://es.wikipedia.org/wiki/Standard_de_Lieja
+  - https://www.wikidata.org/wiki/Q190561
+  review_status: draft
+- slug: union-saint-gilloise
+  names:
+    official: "Royale Union Saint-Gilloise"
+    short: "Union Saint-Gilloise"
+    abbreviation: USG
+  labels: {pt-BR: "Union Saint-Gilloise", es: "Union Saint-Gilloise", en: "Union Saint-Gilloise"}
+  api_sports:
+    team_id: 1393
+    match: {name: "Union St. Gilloise", country: Belgium}
+  founded: 1897-11-01
+  city: "Bruxelas"
+  colors:
+  - amarelo
+  - azul
+  nicknames:
+  - "Unionistes"
+  stadium:
+    name: "Stade Joseph Marien"
+    city: "Bruxelas"
+  sources:
+  - https://en.wikipedia.org/wiki/Royale_Union_Saint-Gilloise
+  - https://pt.wikipedia.org/wiki/Royale_Union_Saint-Gilloise
+  - https://es.wikipedia.org/wiki/Royale_Union_Saint-Gilloise
+  - https://www.wikidata.org/wiki/Q196160
+  review_status: draft
+- slug: zulte-waregem
+  names:
+    official: "Sportvereniging Zulte Waregem"
+    short: "Zulte Waregem"
+    abbreviation: ZWA
+  labels: {pt-BR: "Zulte Waregem", es: "Zulte Waregem", en: "Zulte Waregem"}
+  api_sports:
+    team_id: 600
+    match: {name: "Zulte Waregem", country: Belgium}
+  founded: 2001-07-01
+  city: "Waregem"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Essevee"
+  stadium:
+    name: "Elindus Arena"
+    city: "Waregem"
+  sources:
+  - https://en.wikipedia.org/wiki/SV_Zulte_Waregem
+  - https://pt.wikipedia.org/wiki/Sportvereniging_Zulte_Waregem
+  - https://es.wikipedia.org/wiki/SV_Zulte_Waregem
+  - https://www.wikidata.org/wiki/Q376635
+  review_status: draft

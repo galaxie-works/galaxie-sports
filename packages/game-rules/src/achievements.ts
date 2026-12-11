@@ -27,6 +27,8 @@ export type AchievementInput =
       type: 'participation';
       action: 'watched' | 'poll' | 'trivia' | 'consumption';
       sport: string | null;
+      /** Na trivia, se a resposta estava certa (#2078). A Conquista de trivia só conta com `true`. */
+      correct?: boolean;
       context?: WhereContext;
     };
 
@@ -73,6 +75,7 @@ export function parseAchievementInput(raw: unknown): AchievementInput | null {
       type: 'participation',
       action: r.action as 'watched',
       sport: typeof r.sport === 'string' ? r.sport : null,
+      ...(typeof r.correct === 'boolean' ? { correct: r.correct } : {}),
     };
   }
   return null;
@@ -127,9 +130,10 @@ export function ruleMatches(rule: AchievementRule, input: AchievementInput): boo
     }
     return whereMatches(rule.where, input.context);
   }
-  return (
-    input.type === 'participation' && input.action === rule.action && whereMatches(rule.where, input.context)
-  );
+  if (input.type !== 'participation' || input.action !== rule.action) return false;
+  // trivia conta acerto, nunca resposta (#2078): sem `correct: true` explícito, não conta
+  if (rule.action === 'trivia' && input.correct !== true) return false;
+  return whereMatches(rule.where, input.context);
 }
 
 export interface CatalogStep {

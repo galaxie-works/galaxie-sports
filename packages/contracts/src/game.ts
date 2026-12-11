@@ -80,6 +80,10 @@ export const OpenPredictions = z
       lock_at: z.string().meta({ description: 'Prediction deadline (ISO 8601), by the server clock.' }),
       open: z.boolean(),
       kinds: z.array(z.enum(['exact_score', 'winner', 'quantity'])),
+      winner_picks: z.array(z.enum(['home', 'draw', 'away'])).meta({
+        description:
+          'Valid options for the winner Prediction in this sport. No `draw` where games never end tied (basketball); there, an exact score with equal sides is refused too.',
+      }),
       floors: z
         .record(z.string(), z.number().int())
         .meta({ description: 'Floor per subject for the quantity Prediction.' }),

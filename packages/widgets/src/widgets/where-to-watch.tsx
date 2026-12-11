@@ -4,6 +4,7 @@ import {
   addonText,
   intlLocale,
   matchChannelNotice,
+  safeLink,
   watchLogo,
   whereToWatchByMedium,
   whereToWatchData,
@@ -218,7 +219,7 @@ function TileItem({ item, logo, toConfirm }: { item: WatchTile; logo: string | n
   const { texts } = useGalaxieWidget();
   const body = (
     <>
-      <Crest src={logo} name={item.name} className="gs-logo" />
+      <Crest decorative src={logo} name={item.name} className="gs-logo" />
       <span>{item.name}</span>
       {item.medium ? <span className="gs-muted gs-small">{texts.media[item.medium]}</span> : null}
       {item.region ? <span className="gs-muted gs-small">{item.region}</span> : null}
@@ -245,7 +246,7 @@ function Chips({ items, logoOf }: { items: GsAvailabilityLogo[]; logoOf: (o: Log
     <ul className="gs-chips">
       {items.map((c) => (
         <li key={c.id} className="gs-chip" title={c.name}>
-          <Crest src={logoOf(c)} name={c.name} className="gs-logo" />
+          <Crest decorative src={logoOf(c)} name={c.name} className="gs-logo" />
           <span className="gs-truncate">{c.name}</span>
         </li>
       ))}
@@ -271,6 +272,7 @@ function PlatformCard({
   const { platform, plans } = entry;
   const addons = entry.addons ?? [];
   const credit = platform.logo_credit ?? null;
+  const creditHref = safeLink(credit?.page_url);
   return (
     <div className="gs-platform" data-gs-platform={platform.kind} {...(mine ? { 'data-mine': '' } : {})}>
       <div className="gs-platform-head">
@@ -324,9 +326,14 @@ function PlatformCard({
         </div>
       ) : null}
       {credit?.attribution_required ? (
-        <a className="gs-credit" href={credit.page_url} target="_blank" rel="noopener noreferrer">
-          {credit.text}
-        </a>
+        // o crédito vem do fornecedor: sem http(s), fica só o texto (#2183)
+        creditHref ? (
+          <a className="gs-credit" href={creditHref} target="_blank" rel="noopener noreferrer">
+            {credit.text}
+          </a>
+        ) : (
+          <span className="gs-credit">{credit.text}</span>
+        )
       ) : null}
     </div>
   );

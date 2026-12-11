@@ -23,6 +23,9 @@ const SSE_READERS = READERS - FEED_READERS;
 // o feed é o da chave publicável do site, com a origem cadastrada nela (o Worker guarda uma cópia por chave e origem)
 const TENANT = __ENV.TENANT_ID;
 const FEED_KEY = __ENV.FEED_KEY || KEY;
+// a publicável (`gs_pk_…`) vai no cabeçalho do navegador; a secreta, no do backend (a API recusa a troca com 401)
+const FEED_KEY_HEADER =
+  FEED_KEY && FEED_KEY.startsWith('gs_pk_') ? 'x-galaxie-publishable-key' : 'x-galaxie-key';
 const FEED_ORIGIN = __ENV.FEED_ORIGIN;
 const FEED_EVERY_S = 2;
 const WRITERS = Number(__ENV.WRITERS || 2000);
@@ -49,6 +52,11 @@ const sent = new Counter('chat_sent');
 const refused = new Counter('chat_refused');
 /** Resposta do feed servida pela borda (cache da Cloudflare) ou pela origem: o aceite do #978 pede quase tudo na borda. */
 const feedEdge = new Rate('chat_feed_edge');
+/**
+ * Feed recusado pelo limite da chave (429). Acima de 1% o ensaio não mede o feed: o leitor perde as releituras e a
+ * entrega sai inflada. A publicável tem limite por IP, então de uma máquina só use a secreta (veja o runbook).
+ */
+const feedLimited = new Rate('chat_feed_limited');
 
 /** Leitores sobem em RAMP, ficam HOLD e descem em 2 min. */
 function readersScenario(fn, target) {
@@ -81,7 +89,7 @@ export const options = {
     // critério de aceite do #980
     chat_delivery_ms: ['p(95)<3000'],
     // aceite do #978: leitor sem login vê a mensagem em até 4 s
-    ...(FEED_READERS > 0 && { chat_feed_delivery_ms: ['p(95)<4000'] }),
+    ...(FEED_READERS > 0 && { chat_feed_delivery_ms: ['p(95)<4000'], chat_feed_limited: ['rate<0.01'] }),
     'http_req_failed{scenario:writers}': ['rate<0.02'],
     checks: ['rate>0.98'],
   },
@@ -166,12 +174,13 @@ let lastBatches = null;
  * resposta veio da borda (`x-galaxie-edge-cache: HIT`, que o Worker de cache grava) ou da origem.
  */
 export function feedReader() {
-  const headers = { 'x-galaxie-key': FEED_KEY };
+  const headers = { [FEED_KEY_HEADER]: FEED_KEY };
   if (FEED_ORIGIN) headers.origin = FEED_ORIGIN;
   const res = http.get(`${BASE}/v1/chat/rooms/${FIXTURE}/feed?tenant=${encodeURIComponent(TENANT)}`, {
     headers,
     tags: { name: 'feed' },
   });
+  feedLimited.add(res.status === 429);
   if (check(res, { 'feed lido': (r) => r.status === 200 })) {
     feedEdge.add(res.headers['X-Galaxie-Edge-Cache'] === 'HIT');
     const now = Date.now();

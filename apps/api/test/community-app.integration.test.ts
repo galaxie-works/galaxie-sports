@@ -192,6 +192,8 @@ describe('App da Comunidade', () => {
       adult.profileId,
       teen.profileId,
     ]);
+    // o idioma do Perfil vai junto: o app abre nele (#2092)
+    expect(s.json().data.profiles[0].locale).toBe('pt-BR');
     expect((await internal('sessions', { host: `clube-a.${BASE}`, code })).statusCode).toBe(400);
 
     // a sessão de um cliente não vale no site do outro

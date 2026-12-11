@@ -10,7 +10,6 @@ import {
   event,
   fanAvatarPublicUrl,
   fanProfile,
-  tenant,
   type ChatGameKind,
   type ChatMessageVisibility,
   type ChatRoomStoredState,
@@ -18,6 +17,7 @@ import {
   type Database,
 } from '@galaxie/db';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { fanTenantAccess } from '../engage/fan-tenant.js';
 
 export interface ChatEventRow {
   id: string;
@@ -166,16 +166,12 @@ export async function writeTenantConfig(
     .onConflictDoUpdate({ target: chatTenantConfig.tenantId, set: { ...set, updatedBy: by } });
 }
 
-/** O cliente tem o módulo `live_chat` ligado e está ativo? (o token do torcedor não traz os módulos). */
-export async function tenantHasLiveChat(db: Database, tenantId: string): Promise<boolean> {
-  const [row] = await db
-    .select({
-      ok: sql<boolean>`'live_chat' = any(${tenant.modules}) and ${tenant.state} in ('trial', 'active', 'past_due')`,
-    })
-    .from(tenant)
-    .where(eq(tenant.id, tenantId))
-    .limit(1);
-  return row?.ok === true;
+/**
+ * O cliente tem o módulo `live_chat` pelos direitos do acordo e está ativo? (o token do torcedor não traz os módulos;
+ * guardado em memória por 30 s, #2005).
+ */
+export function tenantHasLiveChat(db: Database, tenantId: string): Promise<boolean> {
+  return fanTenantAccess(db).hasModule(tenantId, 'live_chat');
 }
 
 export interface ChatMessageRow {

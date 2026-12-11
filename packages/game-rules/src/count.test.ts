@@ -152,7 +152,7 @@ describe('contagem distinct e streak (#1280)', () => {
       sport: 'nba',
     } as const;
     expect(streakScopeMatches(rule, wrong)).toBe(true);
-    expect(streakScopeMatches(rule, { ...wrong, kind: 'exact_score' })).toBe(false);
+    expect(streakScopeMatches(rule, { ...wrong, kind: 'exact_score' as const })).toBe(false);
     const nbaOnly = { ...rule, where: { sport: ['nba'] } };
     const football = {
       ...wrong,

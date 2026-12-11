@@ -629,3 +629,68 @@ derbies:
   - https://pt.wikipedia.org/wiki/De_Klassieker
   - https://es.wikipedia.org/wiki/De_Klassieker
   review_status: approved
+- slug: classico-do-minho
+  name: Clássico do Minho
+  aliases:
+  - Dérbi do Minho
+  - Braga x Vitória
+  labels: {pt-BR: Clássico do Minho, es: Clásico del Miño, en: Minho derby}
+  teams:
+  - braga
+  - vitoria-guimaraes
+  scope: state
+  intensity: 4
+  first_match: null
+  origin: Rivalidade entre as duas maiores cidades do Minho, Braga e Guimarães, que disputam a condição de capital histórica da região.
+  sources:
+  - https://en.wikipedia.org/wiki/Minho_derby
+  - https://pt.wikipedia.org/wiki/Cl%C3%A1ssico_do_Minho
+  review_status: draft
+- slug: derby-da-madeira
+  name: Dérbi da Madeira
+  aliases:
+  - Marítimo x Nacional
+  labels: {pt-BR: Dérbi da Madeira, es: Derbi de Madeira, en: Madeira derby}
+  teams:
+  - maritimo
+  - nacional-pt
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes de Funchal, a capital da ilha da Madeira.
+  sources:
+  - https://pt.wikipedia.org/wiki/Clube_Desportivo_Nacional
+  - https://pt.wikipedia.org/wiki/Club_Sport_Mar%C3%ADtimo
+  review_status: draft
+- slug: brugse-derby
+  name: Brugse derby
+  aliases:
+  - Dérbi de Bruges
+  - Club Brugge x Cercle Brugge
+  labels: {pt-BR: Dérbi de Bruges, es: Derbi de Brujas, en: Bruges derby}
+  teams:
+  - club-brugge
+  - cercle-brugge
+  scope: city
+  intensity: 4
+  first_match: null
+  origin: Clássico entre os dois clubes de Bruges, que dividem o mesmo estádio, o Jan Breydel.
+  sources:
+  - https://en.wikipedia.org/wiki/Bruges_derby
+  review_status: draft
+- slug: clasico-belga
+  name: Le Clasico
+  aliases:
+  - Clássico belga
+  - Anderlecht x Standard
+  labels: {pt-BR: Clássico belga, es: Clásico belga, en: Belgian Clasico}
+  teams:
+  - anderlecht
+  - standard-liege
+  scope: national
+  intensity: 5
+  first_match: null
+  origin: Confronto entre Anderlecht, de Bruxelas, e Standard, de Liège, os dois clubes mais vitoriosos da Bélgica e de regiões de línguas diferentes.
+  sources:
+  - https://en.wikipedia.org/wiki/Belgian_Clasico
+  review_status: draft

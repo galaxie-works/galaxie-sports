@@ -232,7 +232,7 @@ export function Lineups({
               {subs ? <PlayerList title={t.substitutes} players={l.substitutes} texts={t} /> : null}
               {coach ? (
                 <div className="gs-lu-coach">
-                  <Crest src={coach.photo} name={coach.name} size="sm" />
+                  <Crest decorative src={coach.photo} name={coach.name} size="sm" />
                   <span className="gs-truncate">{coach.name}</span>
                   <span className="gs-lu-pos">{t.coach}</span>
                 </div>
@@ -374,7 +374,7 @@ function PitchBar({ lineup, color }: { lineup: GsTeamLineup; color: string }) {
   return (
     <div className="gs-lu-bar" style={{ ['--gs-lu-color' as string]: color }}>
       <span className="gs-lu-dot" aria-hidden="true" />
-      <Crest src={lineup.team.logo} name={lineup.team.name ?? ''} size="xs" />
+      <Crest decorative src={lineup.team.logo} name={lineup.team.name ?? ''} size="xs" />
       <span className="gs-truncate">{lineup.team.name}</span>
       {lineup.formation ? <span className="gs-lu-formation">{lineup.formation}</span> : null}
     </div>
@@ -410,7 +410,7 @@ function PitchLines({ half }: { half: boolean }) {
 function TeamHeading({ lineup, formation = true }: { lineup: GsTeamLineup; formation?: boolean }) {
   return (
     <div className="gs-lu-team-head">
-      <Crest src={lineup.team.logo} name={lineup.team.name ?? ''} size="sm" />
+      <Crest decorative src={lineup.team.logo} name={lineup.team.name ?? ''} size="sm" />
       <span className="gs-truncate">{lineup.team.name}</span>
       {formation && lineup.formation ? <span className="gs-lu-formation">{lineup.formation}</span> : null}
     </div>

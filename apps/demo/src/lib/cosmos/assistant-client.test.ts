@@ -72,6 +72,7 @@ describe('contexto da tela', () => {
         <textarea>rascunho</textarea>
         <div data-cosmos-assistant>conversa anterior</div>
         <span aria-hidden="true">decorativo</span>
+        <table data-cosmos-ignore><tr><td>torcedor_ana</td></tr></table>
       </main>`;
     history.replaceState(null, '', '/pt-BR/client/webhooks');
     const ctx = readScreenContext();
@@ -82,6 +83,8 @@ describe('contexto da tela', () => {
     expect(ctx.visible).not.toContain('rascunho');
     expect(ctx.visible).not.toContain('conversa anterior');
     expect(ctx.visible).not.toContain('decorativo');
+    // lista de torcedores marcada com data-cosmos-ignore (#2064)
+    expect(ctx.visible).not.toContain('torcedor_ana');
     expect(ctx.destinations).toEqual([
       { label: 'Painel', href: '/client' },
       { label: 'Docs', href: '/docs' },

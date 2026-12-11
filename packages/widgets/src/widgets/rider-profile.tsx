@@ -6,6 +6,7 @@ import {
   type GsEqOverview,
   type GsEqResult,
   type GsPage,
+  ordinal,
 } from '../core/model.js';
 import {
   ErrorState,
@@ -33,7 +34,7 @@ const PROFILE_REFRESH_MS = 60 * 60_000;
 
 /** Perfil do cavaleiro: país, números da carreira na base, os cavalos, o ranking e os últimos resultados. */
 export function RiderProfile({ athleteId, horses = 3, recent = 5, showRankings = true }: RiderProfileProps) {
-  const { texts } = useGalaxieWidget();
+  const { texts, locale } = useGalaxieWidget();
   const fmt = useFormatters();
   const t = texts.equestrian;
   const overview = useGalaxieQuery<GsEqOverview>(
@@ -82,7 +83,11 @@ export function RiderProfile({ athleteId, horses = 3, recent = 5, showRankings =
             <span className="gs-truncate">{a.country?.name ?? a.country?.code}</span>
           </div>
         </div>
-        {ranking ? <span className="gs-tag">{`${ranking.rank}º · ${ranking.ranking}`}</span> : null}
+        {ranking ? (
+          <span className="gs-tag">
+            {ranking.rank == null ? ranking.ranking : `${ordinal(ranking.rank, locale)} · ${ranking.ranking}`}
+          </span>
+        ) : null}
       </header>
       <StatGrid
         items={[

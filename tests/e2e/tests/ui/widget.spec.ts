@@ -244,7 +244,8 @@ test('arquivar o widget no Builder: /e/<id>.json responde 404 e o portal mostra 
 }) => {
   test.skip(!widgetId, 'depende do widget do primeiro teste');
   await owner.goto('/client/builder');
-  const row = owner.getByRole('row', { name: /Placar do portal/ });
+  // pelo id, não pelo nome: o retry do Playwright refaz o primeiro teste e cria outro "Placar do portal"
+  const row = owner.getByRole('row').filter({ has: owner.locator(`a[href$="/client/builder/${widgetId}"]`) });
   await row.getByRole('button', { name: 'Arquivar' }).click();
   await owner.getByRole('alertdialog').getByRole('button', { name: 'Arquivar' }).click();
   await expect(owner.getByText('Widget arquivado').first()).toBeVisible();

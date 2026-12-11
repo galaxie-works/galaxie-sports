@@ -1967,6 +1967,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-form{display:inline-flex;gap:2px}
 .gs-form .gs-result{min-width:16px;height:16px;font-size:.65em}
 .gs-highlight td{background:color-mix(in srgb,var(--gs-primary) 12%,transparent)}
+.gs-gap td{text-align:center;color:var(--gs-muted-foreground);padding-block:0;line-height:1.2}
+.gs-table abbr{text-decoration:none;cursor:help}
 .gs-flag{font-size:1.1em;line-height:1}
 .gs-medal{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:999px;font-size:.75em;font-weight:800;color:#1a1a1a}
 .gs-medal[data-medal=G]{background:#e6c24a}
@@ -2267,6 +2269,10 @@ export interface WidgetTexts {
     lost: string;
     goalDiff: string;
   };
+  /** Nome por extenso das siglas do cabeçalho da classificação, para o `<abbr>` e o leitor de tela (#2202). */
+  columnTitles: { rank: string; points: string; played: string; won: string; drawn: string; lost: string };
+  /** Linha das reticências antes do time destacado que ficou abaixo do corte. */
+  standingsGap: string;
   /** Legenda da tabela pelo código da regra (`config/rules`); código desconhecido vira texto. */
   zones: Record<string, string>;
   media: Record<GsBroadcastMedium, string>;
@@ -3184,6 +3190,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Assistir',
     updated: 'Atualizado',
     columns: { team: 'Time', points: 'P', played: 'J', won: 'V', drawn: 'E', lost: 'D', goalDiff: 'SG' },
+    columnTitles: {
+      rank: 'Posição',
+      points: 'Pontos',
+      played: 'Jogos',
+      won: 'Vitórias',
+      drawn: 'Empates',
+      lost: 'Derrotas',
+    },
+    standingsGap: 'Posições omitidas',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (fase de grupos)',
@@ -4116,6 +4131,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Ver',
     updated: 'Actualizado',
     columns: { team: 'Equipo', points: 'Pts', played: 'PJ', won: 'G', drawn: 'E', lost: 'P', goalDiff: 'DG' },
+    columnTitles: {
+      rank: 'Posición',
+      points: 'Puntos',
+      played: 'Partidos jugados',
+      won: 'Ganados',
+      drawn: 'Empatados',
+      lost: 'Perdidos',
+    },
+    standingsGap: 'Posiciones omitidas',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (fase de grupos)',
@@ -5052,6 +5076,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     watch: 'Watch',
     updated: 'Updated',
     columns: { team: 'Team', points: 'Pts', played: 'P', won: 'W', drawn: 'D', lost: 'L', goalDiff: 'GD' },
+    columnTitles: {
+      rank: 'Position',
+      points: 'Points',
+      played: 'Played',
+      won: 'Won',
+      drawn: 'Drawn',
+      lost: 'Lost',
+    },
+    standingsGap: 'Positions not shown',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (group stage)',
@@ -5995,6 +6028,15 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       lost: 'D',
       goalDiff: 'Diff.',
     },
+    columnTitles: {
+      rank: 'Position',
+      points: 'Points',
+      played: 'Matchs joués',
+      won: 'Victoires',
+      drawn: 'Matchs nuls',
+      lost: 'Défaites',
+    },
+    standingsGap: 'Positions masquées',
     zones: {
       libertadores: 'Libertadores',
       libertadores_group_stage: 'Libertadores (phase de groupes)',
@@ -7386,6 +7428,23 @@ export interface StandingsViewOptions {
   showGoalDiff?: boolean | undefined;
   showForm?: boolean | undefined;
   showPercentage?: boolean | undefined;
+  /** Time destacado: fora do corte do `limit`, a linha dele vem depois das reticências (#2202). */
+  highlightTeamId?: string | undefined;
+}
+
+/**
+ * As `limit` primeiras linhas; se o time destacado ficou abaixo do corte, a linha dele vem no fim (a tabela
+ * desenha as reticências antes dela). O torcedor sempre acha o próprio time (#2202).
+ */
+export function standingsCut<T extends { participant: { id: string } }>(
+  rows: T[],
+  limit: number | null | undefined,
+  highlightTeamId?: string | null,
+): { rows: T[]; gapBefore: number | null } {
+  if (!limit || rows.length <= limit) return { rows, gapBefore: null };
+  const top = rows.slice(0, limit);
+  const own = highlightTeamId ? rows.findIndex((r) => r.participant.id === highlightTeamId) : -1;
+  return own >= limit ? { rows: [...top, rows[own]!], gapBefore: limit } : { rows: top, gapBefore: null };
 }
 
 /**
@@ -7424,7 +7483,8 @@ export function standingsView(data: GsStandings, opts: StandingsViewOptions, tex
         ? texts.sport.ratio
         : texts.extra.percentage;
   const limit = opts.limit;
-  const shown = (rows: GsStandingRow[]) => (limit ? rows.slice(0, limit) : rows);
+  const cut = (rows: GsStandingRow[]) => standingsCut(rows, limit, opts.highlightTeamId);
+  const shown = (rows: GsStandingRow[]) => cut(rows).rows;
   const legend = new Map<string, string>();
   if (opts.showLegend ?? true) {
     for (const group of groups) {
@@ -7436,7 +7496,7 @@ export function standingsView(data: GsStandings, opts: StandingsViewOptions, tex
       }
     }
   }
-  return { groups, cols, profile, units, pctLabel, shown, legend: [...legend] };
+  return { groups, cols, profile, units, pctLabel, shown, cut, legend: [...legend] };
 }
 
 /**
@@ -7626,10 +7686,18 @@ function wakeJitterMs(id: string | undefined): number {
   return (h >>> 0) % SCHEDULED_WAKE_JITTER_MS;
 }
 
+/** Jogo interrompido (chuva, briga): volta a qualquer momento, sem o custo dos 30 s de bola rolando. */
+const SUSPENDED_REFRESH_MS = 3 * MINUTE;
+/** Suspenso há muito (retomada noutro dia, fornecedor que não fecha o status): confere devagar. */
+const SUSPENDED_STALE_AFTER_MS = 6 * 60 * MINUTE;
+/** Jogo adiado: a data nova costuma sair em horas; depois dela segue o despertar do agendado. */
+const POSTPONED_REFRESH_MS = 30 * MINUTE;
+
 /**
  * Polling do placar: 30 s com bola rolando, 1 min perto do início, nada depois do fim. Jogo agendado
  * mais longe acorda quando entra na janela de 30 min (até 2 min antes, conforme o id; no máximo a cada
- * 6 h), para não ficar parado.
+ * 6 h), para não ficar parado. Suspenso confere de 3 em 3 min (de 30 em 30 depois de 6 h do início) e adiado de
+ * 30 em 30 min (#2180): os dois ainda mudam (retomada, data nova). Encerrado, cancelado e abandonado param.
  */
 export function eventRefreshMs(
   event: Pick<GsEvent, 'status' | 'starts_at'> & { id?: string | undefined },
@@ -7643,6 +7711,14 @@ export function eventRefreshMs(
     const wake = until - 30 * MINUTE - wakeJitterMs(event.id);
     return Math.min(Math.max(wake, MINUTE), SCHEDULED_WAKE_MAX_MS);
   }
+  if (event.status === 'suspended') {
+    const since = now - Date.parse(event.starts_at);
+    return Number.isFinite(since) && since > SUSPENDED_STALE_AFTER_MS
+      ? POSTPONED_REFRESH_MS - wakeJitterMs(event.id)
+      : SUSPENDED_REFRESH_MS;
+  }
+  // a mesma antecipação do agendado espalha os widgets de uma rodada inteira adiada
+  if (event.status === 'postponed') return POSTPONED_REFRESH_MS - wakeJitterMs(event.id);
   return null;
 }
 
@@ -8143,6 +8219,55 @@ export function chatRetryMs(
   const server = retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : null;
   const base = server ?? Math.min(1_000 * 2 ** Math.max(0, failures - 1), 30_000);
   return Math.round(base + base * random());
+}
+
+/** Teto da antecipação: o despertar longo do agendado já tem a sua (`wakeJitterMs`). */
+const POLL_JITTER_MAX_MS = 30_000;
+
+/**
+ * Próximo polling com jitter (#2178): até 15% (no máximo 30 s) ANTES do intervalo pedido, para os widgets abertos no mesmo
+ * segundo (apito inicial) se espalharem sem nunca atrasar o placar. Respeita o `max-age` da resposta como
+ * mínimo: antes dele a borda devolveria a mesma resposta.
+ */
+export function pollDelayMs(
+  ms: number | null,
+  maxAgeMs: number | null = null,
+  random: () => number = Math.random,
+): number | null {
+  if (ms === null) return null;
+  const early = Math.round(ms - Math.min(ms * 0.15, POLL_JITTER_MAX_MS) * random());
+  // antes do max-age a leitura sairia do cache com o mesmo dado e a novidade só viria no ciclo seguinte
+  return Math.max(early, maxAgeMs ?? 0);
+}
+
+/** Primeira espera depois de um erro e o teto do recuo (#2187). */
+const QUERY_RETRY_FIRST_MS = 5_000;
+const QUERY_RETRY_MAX_MS = 5 * 60_000;
+/** Teto do `Retry-After` aceito (um valor absurdo não deixa o widget parado para sempre). */
+const RETRY_AFTER_MAX_MS = 24 * 60 * 60_000;
+
+/**
+ * Espera depois de uma falha da API, com ou sem dados na tela (#2187): 5 s dobrando até 5 min, sorteada
+ * entre a metade e o valor cheio, para os clientes não voltarem todos juntos depois de uma queda da origem.
+ * O `Retry-After` do servidor (segundos) é o mínimo, mesmo acima do nosso teto (cota diária esgotada).
+ */
+export function queryRetryMs(
+  failures: number,
+  retryAfter: string | null,
+  random: () => number = Math.random,
+): number {
+  const base = Math.min(QUERY_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1), QUERY_RETRY_MAX_MS);
+  const wait = Math.round(base / 2 + (base / 2) * random());
+  const server = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter) * 1000 : 0;
+  // o servidor manda mais que o nosso teto (cota diária até a meia-noite): vale o dele, até 1 dia
+  return Math.max(wait, Math.min(server, RETRY_AFTER_MAX_MS));
+}
+
+/** `max-age` do `Cache-Control` em ms (null sem ele, com `no-store`/`no-cache` ou valor inválido). */
+export function maxAgeMs(cacheControl: string | null): number | null {
+  if (!cacheControl || /no-store|no-cache/i.test(cacheControl)) return null;
+  const m = /(?:^|[,\s])max-age=(\d+)/i.exec(cacheControl);
+  return m ? Number(m[1]) * 1000 : null;
 }
 
 /** Imagem de terceiros só por https (avatar do torcedor); qualquer outra coisa some. */
@@ -8830,6 +8955,17 @@ export function sortCampaigns(
     ? campaigns.filter((c) => c.status === 'closed').sort((a, b) => end(b).localeCompare(end(a)))
     : [];
   return [...open, ...closed];
+}
+
+/**
+ * Posição ordinal no idioma do widget (#2195): 3º em português, 3.º em espanhol, 3rd em inglês, 3e em
+ * francês (1er).
+ */
+export function ordinal(n: number, locale: WidgetLocale): string {
+  if (locale === 'en') return `${n}${englishOrdinal(n)}`;
+  if (locale === 'fr') return n === 1 ? '1er' : `${n}e`;
+  if (locale === 'es') return `${n}.º`;
+  return `${n}º`;
 }
 
 /** Sufixo ordinal em inglês (1st, 2nd, 3rd, 4th, 11th...). */

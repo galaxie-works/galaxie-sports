@@ -19,6 +19,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  nameShown,
 } from '../core/react.js';
 
 export interface TeamCardProps {
@@ -144,7 +145,7 @@ export function TeamCard({
                 className="gs-fixture"
                 data-gs-competition={c.competition.id}
               >
-                <Crest src={c.competition.logo} name={c.competition.name} size="xs" />
+                <Crest decorative src={c.competition.logo} name={c.competition.name} size="xs" />
                 <span className="gs-grow gs-truncate">{c.competition.name}</span>
                 <span className="gs-muted gs-small gs-truncate" style={{ maxWidth: '55%' }}>
                   {localized(c.campaign.label, locale)}
@@ -215,7 +216,7 @@ function NextMatch({ event, teamId }: { event: GsEvent; teamId: string }) {
       </time>
       <span className="gs-grow" style={{ minWidth: 0 }}>
         <span className="gs-line">
-          <Crest src={rival.logo} name={rival.name} size="xs" />
+          <Crest decorative={nameShown(rival)} src={rival.logo} name={rival.name} size="xs" />
           <span className="gs-truncate">{rival.short_name ?? rival.name}</span>
           <span className="gs-muted gs-small">{home ? t.home : t.away}</span>
         </span>

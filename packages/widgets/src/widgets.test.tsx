@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES, PUBLISHABLE_KEY_HEADER, eventRefreshMs, type WidgetLocale } from './core/model.js';
+import {
+  DEFAULT_THEMES,
+  PUBLISHABLE_KEY_HEADER,
+  eventRefreshMs,
+  type GsEventStatus,
+  type WidgetLocale,
+} from './core/model.js';
 import { GalaxieWidgetProvider, needsPublishableKey } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch, createPreviewFixtures } from './fixtures.js';
 import { AiContext } from './widgets/ai-context.js';
@@ -48,6 +54,18 @@ const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('MatchCard', () => {
+  it('escudo da competição não repete o nome que já está no cabeçalho (#2194)', async () => {
+    setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} />);
+    await screen.findByText('2 – 1');
+    expect(screen.queryByRole('img', { name: 'Liga Exemplo' })).toBeNull();
+    expect(screen.getByText(/Liga Exemplo/)).toBeTruthy();
+    // sem a competição no texto, o escudo volta a dizer o nome
+    cleanup();
+    setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} showCompetition={false} />);
+    await screen.findByText('2 – 1');
+    expect(screen.getByRole('img', { name: 'Liga Exemplo' })).toBeTruthy();
+  });
+
   it('mostra escudos, placar, minuto ao vivo e competição, com a chave publicável no header', async () => {
     const { fetchImpl } = setup(<MatchCard eventId={PREVIEW_IDS.liveEvent} />);
     expect(screen.getByRole('status')).toBeTruthy(); // carregando
@@ -88,6 +106,37 @@ describe('MatchCard', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('polling por status: suspenso e adiado continuam conferindo, fim de jogo para (#2180)', () => {
+    const now = Date.parse('2026-10-25T12:00:00Z');
+    const starts_at = new Date(now - 60 * 60_000).toISOString();
+    const expected: Record<GsEventStatus, number | null> = {
+      scheduled: 60_000,
+      starting: 30_000,
+      live: 30_000,
+      break: 30_000,
+      suspended: 3 * 60_000,
+      postponed: 30 * 60_000,
+      finished: null,
+      cancelled: null,
+      abandoned: null,
+    };
+    for (const [status, ms] of Object.entries(expected)) {
+      expect([status, eventRefreshMs({ status: status as GsEventStatus, starts_at }, now)]).toEqual([
+        status,
+        ms,
+      ]);
+    }
+
+    // suspenso há mais de 6 h do início confere devagar; com id, o intervalo tem a antecipação do jogo
+    const old = new Date(now - 8 * 60 * 60_000).toISOString();
+    expect(eventRefreshMs({ status: 'suspended', starts_at: old }, now)).toBe(30 * 60_000);
+    const spread = ['e1', 'e2', 'e3'].map((id) =>
+      eventRefreshMs({ status: 'postponed', starts_at, id }, now)!,
+    );
+    for (const w of spread) expect(w).toBeGreaterThan(28 * 60_000);
+    expect(new Set(spread).size).toBeGreaterThan(1);
+  });
+
   it('jogo agendado longe: acorda na janela de 30 min do início em vez de parar', async () => {
     const now = Date.parse('2026-10-25T12:00:00Z');
     const at = (min: number) => ({
@@ -99,7 +148,6 @@ describe('MatchCard', () => {
     expect(eventRefreshMs(at(30), now)).toBe(60_000);
     expect(eventRefreshMs(at(3 * 24 * 60), now)).toBe(6 * 60 * 60_000); // teto de 6 h
     expect(eventRefreshMs({ status: 'scheduled', starts_at: 'sem data' }, now)).toBeNull();
-    expect(eventRefreshMs({ status: 'postponed', starts_at: at(150).starts_at }, now)).toBeNull();
     // com id: até 2 min antes, sempre o mesmo para o mesmo jogo, diferente entre jogos da rodada
     const wakes = ['e1', 'e2', 'e3', 'e4'].map((id) => eventRefreshMs({ ...at(150), id }, now)!);
     for (const w of wakes) expect(w).toBeGreaterThan(118 * 60_000);
@@ -464,6 +512,43 @@ describe('LiveList', () => {
 });
 
 describe('StandingsTable', () => {
+  it('com só a sigla na linha, o escudo segue dizendo o nome completo (#2194)', async () => {
+    setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
+    await screen.findByText('Aurora');
+    expect(screen.getByRole('img', { name: 'Clube Aurora' })).toBeTruthy();
+  });
+
+  it('time destacado abaixo do corte do limit aparece depois das reticências (#2202)', async () => {
+    const vale = '0199a5c0-0000-7000-8000-0000000000a6';
+    const { container } = setup(
+      <StandingsTable competitionId={PREVIEW_IDS.competition} limit={3} highlightTeamId={vale} />,
+    );
+    await screen.findByText('Aurora');
+    const rows = [...container.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(5); // 3 do topo + reticências + o destacado
+    expect(rows[3]!.classList.contains('gs-gap')).toBe(true);
+    expect(rows[3]!.querySelector('td')!.getAttribute('aria-label')).toBe('Posições omitidas');
+    expect(rows[4]!.classList.contains('gs-highlight')).toBe(true);
+    expect(within(rows[4] as HTMLElement).getByText('6')).toBeTruthy();
+    // destacado dentro do corte: nada de reticências
+    cleanup();
+    const top = setup(
+      <StandingsTable competitionId={PREVIEW_IDS.competition} limit={3} highlightTeamId={PREVIEW_IDS.team} />,
+    );
+    await screen.findByText('Aurora');
+    expect(top.container.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(top.container.querySelector('.gs-gap')).toBeNull();
+  });
+
+  it('siglas do cabeçalho têm o nome por extenso (#2202)', async () => {
+    setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
+    await screen.findByText('Aurora');
+    expect(screen.getByRole('columnheader', { name: 'Posição' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Pontos' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Jogos' })).toBeTruthy();
+    expect(screen.getByTitle('Vitórias').textContent).toBe('V');
+  });
+
   it('desenha a classificação com a zona marcada', async () => {
     const { container, fetchImpl } = setup(<StandingsTable competitionId={PREVIEW_IDS.competition} />);
     expect(await screen.findByText('Aurora')).toBeTruthy();
@@ -737,6 +822,27 @@ describe('WhereToWatch', () => {
     expect(link.getAttribute('href')).toBe(credit.page_url);
   });
 
+  it('crédito com endereço fora de http(s) fica só no texto (#2183)', async () => {
+    const base = createPreviewFixtures().whereToWatch;
+    const [first, ...rest] = base.availability!.platforms;
+    const credit = {
+      text: 'Logo: Fulano · CC BY-SA 4.0',
+      page_url: 'javascript:alert(1)',
+      attribution_required: true,
+    };
+    const { container } = setup(<WhereToWatch eventId={PREVIEW_IDS.liveEvent} market="BR" />, {
+      fetchImpl: wtwWith({
+        availability: {
+          ...base.availability!,
+          platforms: [{ ...first!, platform: { ...first!.platform, logo_credit: credit } }, ...rest],
+        },
+      }),
+    });
+    expect(await screen.findByText(credit.text)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: credit.text })).toBeNull();
+    expect(container.innerHTML).not.toContain('javascript:');
+  });
+
   it.each([
     ['en', 'Also available on', 'Pay TV operator'],
     ['es', 'Disponible también en', 'Operadora de TV paga'],
@@ -885,6 +991,12 @@ describe('RelatedVideos', () => {
     fireEvent.click(await screen.findByRole('button', { name: `Assistir: ${a!.title}` }));
     const iframe = container.querySelector('iframe')!;
     expect(iframe.getAttribute('src')).toBe('https://www.youtube.com/embed/abc?autoplay=1&rel=0');
+    const sandbox = iframe.getAttribute('sandbox')!.split(' ');
+    expect(sandbox).toEqual(
+      expect.arrayContaining(['allow-scripts', 'allow-same-origin', 'allow-presentation']),
+    );
+    expect(sandbox).not.toContain('allow-top-navigation');
+    expect(iframe.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
     const link = screen.getByRole('link', { name: `Assistir: ${b!.title}` });
     expect(link.getAttribute('href')).toBe('https://www.youtube.com/watch?v=x');
     expect(link.getAttribute('rel')).toContain('noopener');

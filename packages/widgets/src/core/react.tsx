@@ -29,6 +29,9 @@ import {
   fillText,
   isFanToken,
   PUBLISHABLE_KEY_HEADER,
+  maxAgeMs,
+  pollDelayMs,
+  queryRetryMs,
   WIDGET_CSS,
   apiLocale,
   intlLocale,
@@ -1288,6 +1291,8 @@ export class GalaxieWidgetError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** `Retry-After` da resposta (429, 503), quando veio. */
+    readonly retryAfter: string | null = null,
   ) {
     super(message);
     this.name = 'GalaxieWidgetError';
@@ -1303,8 +1308,62 @@ export interface GalaxieQueryState<T> {
 
 type QueryParams = Record<string, string | number | undefined>;
 
-/** Depois de um erro com dados na tela, tenta de novo neste intervalo. */
-const ERROR_RETRY_MS = 60_000;
+/** Resposta lida uma vez e entregue a todos os widgets que pediram a mesma URL ao mesmo tempo (#2178). */
+interface SharedResponse {
+  ok: boolean;
+  status: number;
+  body: unknown;
+  retryAfter: string | null;
+  maxAgeMs: number | null;
+}
+
+/** Pedido compartilhado que passa disto é abortado e conta como falha (com recuo). */
+const SHARED_GET_TIMEOUT_MS = 20_000;
+
+/**
+ * Pedidos em voo por `fetch` (cada provider pode ter o seu) e por URL + chave: o cartão do jogo, a timeline e
+ * a faixa de placares do mesmo jogo fazem um GET só quando batem juntos. Sai do mapa ao terminar; entre um
+ * ciclo e outro quem segura a resposta é o cache HTTP do navegador, pelo `max-age` da borda. Todos recebem o
+ * MESMO objeto: widget nenhum muta o `data` (ordene e filtre cópias).
+ */
+const inflight = new WeakMap<typeof fetch, Map<string, Promise<SharedResponse>>>();
+
+function sharedGet(
+  fetchFn: typeof fetch,
+  url: string,
+  publishableKey: string | undefined,
+): Promise<SharedResponse> {
+  let byUrl = inflight.get(fetchFn);
+  if (!byUrl) inflight.set(fetchFn, (byUrl = new Map()));
+  const key = `${url}|${publishableKey ?? ''}`;
+  const pending = byUrl.get(key);
+  if (pending) return pending;
+  const request = (async (): Promise<SharedResponse> => {
+    // conexão pendurada não pode prender todos os widgets da URL (nem o "tentar de novo")
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SHARED_GET_TIMEOUT_MS);
+    try {
+      const res = await fetchFn(url, {
+        headers: publishableKey
+          ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
+          : { accept: 'application/json' },
+        signal: controller.signal,
+      });
+      const body: unknown = await res.json().catch(() => null);
+      return {
+        ok: res.ok,
+        status: res.status,
+        body,
+        retryAfter: res.headers?.get?.('retry-after') ?? null,
+        maxAgeMs: maxAgeMs(res.headers?.get?.('cache-control') ?? null),
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  })().finally(() => byUrl.delete(key));
+  byUrl.set(key, request);
+  return request;
+}
 
 /**
  * Sem chave publicável, o widget só chama uma base da mesma origem da página (caminho relativo ou a
@@ -1377,8 +1436,8 @@ export function useGalaxieQuery<T>(
 
     let cancelled = false;
     let waitingVisible = false;
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let controller: AbortController | undefined;
     const doc = typeof document === 'undefined' ? null : document;
 
     const schedule = (ms: number | null) => {
@@ -1390,33 +1449,37 @@ export function useGalaxieQuery<T>(
     };
 
     const load = async () => {
-      controller?.abort();
-      controller = new AbortController();
+      clearTimeout(timer);
       try {
-        const res = await (fetchImpl ?? globalThis.fetch)(url, {
-          headers: publishableKey
-            ? { accept: 'application/json', [PUBLISHABLE_KEY_HEADER]: publishableKey }
-            : { accept: 'application/json' },
-          signal: controller.signal,
-        });
+        const res = await sharedGet(fetchImpl ?? globalThis.fetch, url, publishableKey);
         if (!res.ok) {
-          const problem = (await res.json().catch(() => null)) as { title?: string } | null;
-          throw new GalaxieWidgetError(res.status, problem?.title ?? `HTTP ${res.status}`);
+          const problem = res.body as { title?: string } | null;
+          throw new GalaxieWidgetError(res.status, problem?.title ?? `HTTP ${res.status}`, res.retryAfter);
         }
-        const data = (await res.json()) as T;
+        // 200 sem JSON (HTML de um proxy ou base errada) não é dado
+        if (res.body === null) throw new GalaxieWidgetError(res.status, 'invalid_response');
         if (cancelled) return;
+        const data = res.body as T;
+        failures = 0;
         hasData.current = true;
         setState({ data, error: null, loading: false });
-        schedule(refreshRef.current?.(data) ?? null);
+        schedule(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs));
       } catch (err) {
-        if (cancelled || (err instanceof Error && err.name === 'AbortError')) return;
+        if (cancelled) return;
         const error =
           err instanceof GalaxieWidgetError
             ? err
             : new GalaxieWidgetError(0, err instanceof Error ? err.message : String(err));
         setState((s) => ({ data: s.data, error, loading: false }));
-        // erro passageiro no polling: os dados continuam na tela e a próxima tentativa vem sozinha
-        if (hasData.current) schedule(ERROR_RETRY_MS);
+        // erro passageiro: os dados (ou o aviso de erro) ficam na tela e a próxima tentativa vem sozinha,
+        // recuando de 5 s a 5 min (#2187)
+        // sem nada na tela, chave inválida e recurso inexistente não insistem; com o placar na tela, um 403/404
+        // passageiro (borda, WAF) não pode congelá-lo
+        const permanent =
+          error.status === 401 || error.status === 403 || error.status === 404 || error.status === 410;
+        if (permanent && !hasData.current) return;
+        failures += 1;
+        schedule(queryRetryMs(failures, error.retryAfter));
       }
     };
 
@@ -1432,7 +1495,6 @@ export function useGalaxieQuery<T>(
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      controller?.abort();
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
   }, [url, baseUrl, publishableKey, fetchImpl, attempt]);
@@ -1536,20 +1598,41 @@ export function WidgetFrame({
 }
 
 /** Escudo, logo ou bandeira com as iniciais como reserva (sem logo ou com a imagem quebrada). */
+/**
+ * O texto ao lado do escudo já diz o nome completo? Com sigla ("FLA") o escudo continua
+ * sendo a única fonte de "Flamengo" para o leitor de tela e não pode ficar mudo (#2194).
+ */
+export function nameShown(
+  team: { name?: string | null; short_name?: string | null } | null | undefined,
+): boolean {
+  // `short_name ?? name` só cai no nome com null/undefined: sigla vazia ('') não mostra nada.
+  return team?.short_name == null || team.short_name === team.name;
+}
+
 export function Crest({
   src,
   name,
   size = 'md',
   className = 'gs-crest',
+  decorative = false,
 }: {
   src: string | null | undefined;
   name: string;
   size?: 'lg' | 'md' | 'sm' | 'xs';
   className?: string;
+  /** O nome já aparece em texto ao lado: o escudo não é lido de novo (#2194). */
+  decorative?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  // Sem nome de verdade ("?" de reserva) o leitor de tela não anuncia nada.
+  const label = name.trim();
+  const hidden = decorative || !label || label === '?';
   if (!src || broken) {
-    return (
+    return hidden ? (
+      <span className={`${className} gs-initials`} data-size={size} aria-hidden="true">
+        {initials(name)}
+      </span>
+    ) : (
       <span className={`${className} gs-initials`} data-size={size} role="img" aria-label={name}>
         {initials(name)}
       </span>
@@ -1560,7 +1643,8 @@ export function Crest({
       className={className}
       data-size={size}
       src={src}
-      alt={name}
+      alt={hidden ? '' : name}
+      aria-hidden={hidden || undefined}
       loading="lazy"
       decoding="async"
       onError={() => setBroken(true)}
