@@ -168,17 +168,30 @@ const UNAVAILABLE: Record<WidgetLocale, string> = {
   'pt-BR': 'Galaxie Sports: widget indisponível.',
   es: 'Galaxie Sports: widget no disponible.',
   en: 'Galaxie Sports: widget unavailable.',
-  fr: 'Galaxie Sports : widget indisponible.',
+  fr: 'Galaxie Sports\u202f: widget indisponible.',
 };
 
 /**
  * Idioma do aviso de erro: o atributo `locale` do elemento, senão o `lang` mais próximo (o do elemento, de um
- * ancestral ou do `<html>`). Idioma que o widget não fala cai no inglês; página sem `lang`, no português.
+ * ancestral, inclusive fora de um shadow root, ou do `<html>`). Idioma que o widget não fala cai no inglês;
+ * página sem `lang` (ou `lang=""`, "desconhecido" no HTML), no português. `locale` só no formato exato.
  */
+function inheritedLang(el: Element): string {
+  // sobe também pelos shadow roots (widget dentro de um componente Lit/Stencil) até o <html>
+  let node: Element | null = el;
+  while (node) {
+    const found: Element | null = node.closest('[lang]');
+    if (found) return found.getAttribute('lang') ?? '';
+    const root = node.getRootNode();
+    node = root instanceof ShadowRoot ? root.host : null;
+  }
+  return '';
+}
+
 export function unavailableLocale(el: Element): WidgetLocale {
   const own = el.getAttribute('locale');
   if (isLocale(own)) return own;
-  const lang = (el.closest('[lang]')?.getAttribute('lang') ?? '').trim().toLowerCase();
+  const lang = inheritedLang(el).trim().toLowerCase();
   if (!lang) return 'pt-BR';
   const base = lang.split(/[-_]/)[0];
   if (base === 'pt') return 'pt-BR';

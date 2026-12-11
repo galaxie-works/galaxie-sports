@@ -380,5 +380,10 @@ describe('aviso de widget indisponível no idioma do site (#2192)', () => {
     expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');
     document.documentElement.setAttribute('lang', 'de');
     expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('en');
+    // dentro do shadow root de outro componente: o lang do host vale
+    const host = el('<div lang="es"></div><x-probe></x-probe>').previousElementSibling as HTMLElement;
+    const inner = document.createElement('x-probe');
+    host.attachShadow({ mode: 'open' }).append(inner);
+    expect(unavailableLocale(inner)).toBe('es');
   });
 });
