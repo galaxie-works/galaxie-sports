@@ -119,7 +119,9 @@ export function CompetitionLeaders({
                 <td className="gs-left gs-rank">{r.rank}</td>
                 <td className="gs-left">
                   <div className="gs-line">
-                    {showPhoto ? <Crest src={r.person.photo} name={r.person.name} size="sm" /> : null}
+                    {showPhoto ? (
+                      <Crest decorative src={r.person.photo} name={r.person.name} size="sm" />
+                    ) : null}
                     <div className="gs-grow" style={{ minWidth: 0 }}>
                       <div className="gs-truncate gs-strong">{r.person.name}</div>
                       {showTeam && r.team ? (

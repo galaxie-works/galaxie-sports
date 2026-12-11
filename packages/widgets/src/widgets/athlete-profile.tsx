@@ -79,12 +79,12 @@ function Head({
 }) {
   return (
     <header className="gs-profile">
-      <Crest src={photo ?? team.logo} name={team.name} size="lg" />
+      <Crest decorative src={photo ?? team.logo} name={team.name} size="lg" />
       <div className="gs-grow" style={{ minWidth: 0 }}>
         <h3 className="gs-title gs-truncate">{team.name}</h3>
         <div className="gs-line gs-meta">
           {team.country_ref?.flag ? (
-            <Crest src={team.country_ref.flag} name={team.country_ref.name} size="xs" />
+            <Crest decorative src={team.country_ref.flag} name={team.country_ref.name} size="xs" />
           ) : null}
           <span className="gs-truncate">
             {[team.country_ref?.name, subtitle].filter(Boolean).join(' · ')}
@@ -248,7 +248,7 @@ function FighterProfile({
             <div className="gs-group">
               <div className="gs-group-title">{texts.racing.next}</div>
               <div className="gs-line">
-                <Crest src={opponent(next)?.logo} name={opponent(next)?.name ?? '?'} size="xs" />
+                <Crest decorative src={opponent(next)?.logo} name={opponent(next)?.name ?? '?'} size="xs" />
                 <span className="gs-truncate">
                   {fillText(t.versus, { name: opponent(next)?.name ?? '?' })}
                 </span>

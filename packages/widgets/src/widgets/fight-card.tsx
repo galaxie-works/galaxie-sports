@@ -129,7 +129,7 @@ function Bout({
     <li className="gs-bout" data-gs-event={fight.id} data-live={LIVE_STATUSES.has(fight.status) || undefined}>
       {meta ? <span className="gs-meta gs-small">{meta}</span> : null}
       <div className="gs-meeting">
-        <Crest src={home?.logo} name={home?.name ?? '?'} size="xs" />
+        <Crest decorative src={home?.logo} name={home?.name ?? '?'} size="xs" />
         <span
           className="gs-truncate"
           data-won={home?.winner === true || undefined}
@@ -145,7 +145,7 @@ function Bout({
         >
           {away?.name ?? '?'}
         </span>
-        <Crest src={away?.logo} name={away?.name ?? '?'} size="xs" />
+        <Crest decorative src={away?.logo} name={away?.name ?? '?'} size="xs" />
         {LIVE_STATUSES.has(fight.status) ? <StatusBadge event={fight} /> : null}
       </div>
       {how ? <span className="gs-meta gs-small">{how}</span> : null}

@@ -1049,6 +1049,20 @@ describe('HeadToHead', () => {
     expect(screen.getByText('Clássico da Serra')).toBeTruthy();
     expect(container.querySelectorAll('.gs-fixture')).toHaveLength(3);
     expect(container.querySelector('.gs-fixture')!.textContent).toContain('1 – 2');
+    // escudo ao lado do nome escrito não repete o nome no leitor de tela (#2194); com sigla, segue anunciado
+    const announced = (root: ParentNode) =>
+      [...root.querySelectorAll('img[alt]:not([alt=""]), [role="img"][aria-label]')].map(
+        (n) => n.getAttribute('alt') ?? n.getAttribute('aria-label'),
+      );
+    expect(announced(container.querySelector('.gs-stat')!.parentElement!)).toEqual([]);
+    const h2h = createPreviewFixtures().h2h;
+    const abbreviated = h2h.events
+      .slice(0, 3)
+      .flatMap((e) => e.participants)
+      .filter((p) => p.short_name != null && p.short_name !== p.name)
+      .map((p) => p.name);
+    const meetings = [...container.querySelectorAll('.gs-meeting')].flatMap((m) => announced(m));
+    expect(meetings.sort()).toEqual(abbreviated.sort());
   });
 
   it('confronto sem placar (MMA): sem 0 – 0, o vencedor no nome', async () => {

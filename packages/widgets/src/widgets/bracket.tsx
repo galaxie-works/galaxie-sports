@@ -240,7 +240,12 @@ function TieBox({
     const name = team ? (team.short_name ?? team.name) : t.tbd;
     return (
       <div className="gs-tie-line" data-won={won || undefined} data-lost={lost || undefined}>
-        <Crest src={team?.logo} name={team?.name ?? t.tbd} size="xs" />
+        <Crest
+          decorative={!team || name === team.name}
+          src={team?.logo}
+          name={team?.name ?? t.tbd}
+          size="xs"
+        />
         <span className="gs-truncate" title={team?.name}>
           {name}
         </span>
