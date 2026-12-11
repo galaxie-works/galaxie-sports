@@ -7214,7 +7214,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
 };
 
 export function textsFor(locale: WidgetLocale): WidgetTexts {
-  return TEXTS[locale] ?? TEXTS['pt-BR'];
+  // locale fora da lista (config antiga, atributo cru): o idioma neutro é o inglês, não o português (#2205)
+  return TEXTS[locale] ?? TEXTS.en;
 }
 
 // ─── locale, fuso e datas ────────────────────────────────────────────────────────────────────────
@@ -7236,7 +7237,8 @@ export function apiLocale(locale: WidgetLocale, market?: string | undefined): st
     return SPANISH_MARKETS.includes(m) ? `es-${m}` : 'es-AR';
   }
   // a API ainda não tem o francês: os dados vêm em inglês (#1113)
-  return locale === 'en' || locale === 'fr' ? 'en' : 'pt-BR';
+  // locale fora da lista cai no inglês, como os textos (#2205)
+  return locale === 'pt-BR' ? 'pt-BR' : 'en';
 }
 
 /** Locale do `Intl` (datas e horas). */
