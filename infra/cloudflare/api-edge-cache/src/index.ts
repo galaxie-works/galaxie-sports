@@ -7,7 +7,7 @@ import {
   originHeaders,
   servedHeaders,
   storedHeaders,
-  swrOf,
+  edgeSwrOf,
   tagsOf,
 } from './edge.js';
 
@@ -95,7 +95,7 @@ async function fromOrigin(request: IncomingRequest, key: Request, deps: Deps): P
     ttl,
     tags,
     now,
-    swrOf(response.headers.get('cache-control')),
+    edgeSwrOf(response.headers.get('cache-control'), ttl),
   );
   rememberCacheable(deps, key.url);
   deps.waitUntil(

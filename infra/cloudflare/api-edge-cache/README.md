@@ -27,7 +27,8 @@ a chave ele mesmo e usa a Cache API.
   menos de 2 s com a mesma chave e `Origin` → a segunda `HIT`.
 - **Purge:** a cópia guarda o `Cache-Tag`; o `CloudflareCdnPurger` da API purga por tag quando o dado muda.
 - **Cópia velha e rebanho (#2181):** a cópia guarda a hora em que foi gravada. Vencido o TTL, dentro do
-  `stale-while-revalidate` da origem (no máximo 60 s), a borda serve a cópia velha (`STALE`) e revalida em segundo
+  `stale-while-revalidate` da origem (no máximo 60 s e nunca maior que o TTL; os microcaches com TTL abaixo de
+  60 s, como o placar ao vivo e o feed do chat, ficam sem janela), a borda serve a cópia velha (`STALE`) e revalida em segundo
   plano; se a origem não deixar mais guardar (chave recusada, recurso sumido, 200 sem marca), a cópia é apagada; com
   erro passageiro (5xx, 429, rede) ela fica até o fim da janela. Numa chave que já deu cópia (vencida ou purgada),
   as requisições do mesmo isolate esperam uma ida só à origem (até 10 s; depois, ou se a ida falhar ou não puder ser

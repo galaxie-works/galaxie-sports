@@ -314,14 +314,19 @@ describe('Worker de cache de borda', () => {
       }
       return catalog();
     });
-    const leader = handle(get('/v1/competitions'), ctx.deps);
-    const follower = handle(get('/v1/competitions'), ctx.deps);
+    // quem vira líder depende da ordem dos hashes da chave: vale o resultado, não a ordem
+    const both = Promise.allSettled([1, 2].map(() => handle(get('/v1/competitions'), ctx.deps)));
     await tick();
     release();
-    await expect(leader).rejects.toThrow('origem caiu');
-    const res = await follower;
-    expect(res.status).toBe(200);
-    expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+    const [a, b] = await both;
+    const settled = [a!, b!];
+    const failed = settled.filter((r) => r.status === 'rejected');
+    const ok = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    expect(failed).toHaveLength(1);
+    expect(String((failed[0] as PromiseRejectedResult).reason)).toContain('origem caiu');
+    expect(ok).toHaveLength(1);
+    expect(ok[0]!.status).toBe(200);
+    expect(ok[0]!.headers.get('x-galaxie-edge-cache')).toBe('MISS');
     expect(calls).toBe(2);
   });
 
@@ -335,8 +340,8 @@ describe('Worker de cache de borda', () => {
       if (calls === 1) return new Promise<Response>(() => {});
       return catalog();
     });
-    void handle(get('/v1/competitions'), ctx.deps);
-    const res = await handle(get('/v1/competitions'), ctx.deps);
+    // a que vira líder fica presa na origem; a outra desiste no prazo e vai sozinha
+    const res = await Promise.race([1, 2].map(() => handle(get('/v1/competitions'), ctx.deps)));
     expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
     expect(calls).toBe(2);
     await new Promise((r) => setTimeout(r, 80));
@@ -354,6 +359,24 @@ describe('Worker de cache de borda', () => {
     expect(cache.entries.size).toBe(1);
     const again = await run(get('/v1/competitions'));
     expect(again.headers.get('x-galaxie-edge-cache')).toBe('STALE');
+  });
+
+  it('placar ao vivo (1 s na borda) não ganha janela de cópia velha', async () => {
+    const live = () =>
+      new Response('{}', {
+        headers: {
+          'cache-control': 'public, max-age=10, s-maxage=10, stale-while-revalidate=10',
+          'surrogate-key': 'live',
+          'x-galaxie-edge-ttl': '1',
+        },
+      });
+    const { cache, seen, clock, run } = setup(live);
+    await run(get('/v1/events/live'));
+    expect([...cache.entries.values()][0]!.headers.get('cache-control')).toBe('public, max-age=1');
+    clock.now += 1_500;
+    const res = await run(get('/v1/events/live'));
+    expect(res.headers.get('x-galaxie-edge-cache')).toBe('MISS');
+    expect(seen).toHaveLength(2);
   });
 
   it('STALE com If-None-Match igual: 304', async () => {

@@ -243,6 +243,21 @@ export function storedHeaders(
   return h;
 }
 
+/**
+ * TTL mínimo da cópia para ganhar a janela de cópia velha. Os microcaches (placar ao vivo com 1 s, feed do chat com
+ * 2 s) ficam sem ela: a origem limita a idade deles de propósito.
+ */
+export const EDGE_SWR_MIN_TTL_SEC = 60;
+
+/**
+ * Janela de cópia velha na borda: o `stale-while-revalidate` da origem, com o teto da borda e nunca maior que o TTL;
+ * 0 para os microcaches (TTL abaixo de `EDGE_SWR_MIN_TTL_SEC`).
+ */
+export function edgeSwrOf(cacheControl: string | null, ttl: number): number {
+  if (ttl < EDGE_SWR_MIN_TTL_SEC) return 0;
+  return Math.min(swrOf(cacheControl), ttl);
+}
+
 /** `stale-while-revalidate` do `Cache-Control` da origem, em segundos inteiros, com o teto da borda (0 sem ele). */
 export function swrOf(cacheControl: string | null): number {
   const m = /(?:^|,)\s*stale-while-revalidate\s*=\s*"?(\d+)"?/i.exec(cacheControl ?? '');

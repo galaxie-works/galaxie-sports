@@ -16,6 +16,7 @@ import {
   storedHeaders,
   SUPPORTED_LOCALES,
   tagsOf,
+  edgeSwrOf,
   freshnessOf,
   swrOf,
 } from './edge.js';
@@ -270,6 +271,15 @@ describe('cópia velha (#2181)', () => {
     expect(swrOf('public, max-age=2, stale-while-revalidate=2')).toBe(2);
     expect(swrOf('public, max-age=300')).toBe(0);
     expect(swrOf(null)).toBe(0);
+  });
+
+  it('edgeSwrOf: microcache (placar ao vivo, feed do chat) fica sem janela; nunca maior que o TTL', () => {
+    const cc = 'public, max-age=10, s-maxage=10, stale-while-revalidate=10';
+    expect(edgeSwrOf(cc, 1)).toBe(0);
+    expect(edgeSwrOf(cc, 2)).toBe(0);
+    expect(edgeSwrOf('public, stale-while-revalidate=60', 900)).toBe(60);
+    expect(edgeSwrOf('public, stale-while-revalidate=60', 60)).toBe(60);
+    expect(edgeSwrOf('public, max-age=300', 900)).toBe(0);
   });
 
   it('freshnessOf separa fresca, velha na janela e vencida; cópia antiga sem marcas conta como fresca', () => {
