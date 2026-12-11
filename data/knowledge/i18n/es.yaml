@@ -1353,6 +1353,12 @@ derbies:
   - slug: derbi-valenciano
     origin: "Clásico entre los dos clubes de la ciudad de Valencia, el Valencia y el Levante."
     review_status: draft
+  - slug: nordderby
+    origin: "Clásico entre el Hamburgo y el Werder Bremen, los dos clubes más tradicionales del norte de Alemania."
+    review_status: draft
+  - slug: derby-du-nord
+    origin: "Clásico entre el Lens y el Lille, los dos grandes clubes de la región de Nord-Pas-de-Calais."
+    review_status: draft
   - slug: brugse-derby
     origin: "Clásico entre los dos clubes de Brujas, que comparten el mismo estadio, el Jan Breydel."
     review_status: draft

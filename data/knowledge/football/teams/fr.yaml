@@ -245,8 +245,332 @@ teams:
       - Los Dogos
       cheer:
       - ¡Vamos, Lille!
+  rivals:
+  - {team: lens, derby: derby-du-nord, intensity: 5}
   sources:
   - https://en.wikipedia.org/wiki/Lille_OSC
   - https://pt.wikipedia.org/wiki/Lille_Olympique_Sporting_Club
   - https://es.wikipedia.org/wiki/Lille_Olympique_Sporting_Club
   review_status: approved
+- slug: angers
+  names:
+    official: "Angers Sporting Club de l'Ouest"
+    short: "Angers"
+    abbreviation: ANG
+  labels: {pt-BR: "Angers", es: "Angers", en: "Angers"}
+  api_sports:
+    team_id: 77
+    match: {name: "Angers", country: France}
+  founded: null
+  city: "Angers"
+  colors:
+  - preto
+  - branco
+  nicknames:
+  - "Le SCO"
+  stadium:
+    name: "Stade Raymond-Kopa"
+    city: "Angers"
+  sources:
+  - https://en.wikipedia.org/wiki/Angers_SCO
+  - https://pt.wikipedia.org/wiki/Angers_Sporting_Club_de_l%27Ouest
+  - https://es.wikipedia.org/wiki/Angers_Sporting_Club_Ouest
+  - https://www.wikidata.org/wiki/Q845137
+  review_status: draft
+- slug: auxerre
+  names:
+    official: "Association de la Jeunesse Auxerroise"
+    short: "Auxerre"
+    abbreviation: AJA
+  labels: {pt-BR: "Auxerre", es: "Auxerre", en: "Auxerre"}
+  api_sports:
+    team_id: 108
+    match: {name: "Auxerre", country: France}
+  founded: null
+  city: "Auxerre"
+  colors:
+  - branco
+  - azul
+  nicknames:
+  - "L'AJA"
+  stadium:
+    name: "Stade de l'Abbé-Deschamps"
+    city: "Auxerre"
+  sources:
+  - https://en.wikipedia.org/wiki/AJ_Auxerre
+  - https://pt.wikipedia.org/wiki/Association_de_la_Jeunesse_Auxerroise
+  - https://es.wikipedia.org/wiki/Association_de_la_Jeunesse_Auxerroise
+  - https://www.wikidata.org/wiki/Q182876
+  review_status: draft
+- slug: troyes
+  names:
+    official: "Espérance Sportive Troyes Aube Champagne"
+    short: "Troyes"
+    abbreviation: ETR
+  labels: {pt-BR: "Troyes", es: "Troyes", en: "Troyes"}
+  api_sports:
+    team_id: 110
+    match: {name: "Estac Troyes", country: France}
+  founded: null
+  city: "Troyes"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "L'ESTAC"
+  stadium:
+    name: "Stade de l'Aube"
+    city: "Troyes"
+  sources:
+  - https://en.wikipedia.org/wiki/ES_Troyes_AC
+  - https://pt.wikipedia.org/wiki/Esp%C3%A9rance_Sportive_Troyes_Aube_Champagne
+  - https://es.wikipedia.org/wiki/Esp%C3%A9rance_Sportive_Troyes_Aube_Champagne
+  - https://www.wikidata.org/wiki/Q501693
+  review_status: draft
+- slug: le-havre
+  names:
+    official: "Le Havre Athletic Club"
+    short: "Le Havre"
+    abbreviation: HAC
+  labels: {pt-BR: "Le Havre", es: "Le Havre", en: "Le Havre"}
+  api_sports:
+    team_id: 111
+    match: {name: "Le Havre", country: France}
+  founded: null
+  city: "Le Havre"
+  colors:
+  - azul-celeste
+  - azul-marinho
+  nicknames:
+  - "Le Doyen"
+  - "Les Ciel et Marine"
+  stadium:
+    name: "Stade Océane"
+    city: "Le Havre"
+  sources:
+  - https://en.wikipedia.org/wiki/Le_Havre_AC
+  - https://pt.wikipedia.org/wiki/Havre_Athletic_Club
+  - https://es.wikipedia.org/wiki/Le_Havre_Athletic_Club
+  - https://www.wikidata.org/wiki/Q328658
+  review_status: draft
+- slug: le-mans
+  names:
+    official: "Le Mans Football Club"
+    short: "Le Mans"
+    abbreviation: LMF
+  labels: {pt-BR: "Le Mans", es: "Le Mans", en: "Le Mans"}
+  api_sports:
+    team_id: 1298
+    match: {name: "Le Mans", country: France}
+  founded: null
+  city: "Le Mans"
+  nicknames:
+  - "Les Manceaux"
+  stadium:
+    name: "Stade Marie-Marvingt"
+    city: "Le Mans"
+  sources:
+  - https://en.wikipedia.org/wiki/Le_Mans_FC
+  - https://pt.wikipedia.org/wiki/Le_Mans_Football_Club
+  - https://es.wikipedia.org/wiki/Le_Mans_Football_Club
+  - https://www.wikidata.org/wiki/Q210864
+  review_status: draft
+- slug: lens
+  names:
+    official: "Racing Club de Lens"
+    short: "Lens"
+    abbreviation: RCL
+  labels: {pt-BR: "Lens", es: "Lens", en: "Lens"}
+  api_sports:
+    team_id: 116
+    match: {name: "Lens", country: France}
+  founded: null
+  city: "Lens"
+  colors:
+  - vermelho
+  - amarelo
+  nicknames:
+  - "Sang et Or"
+  - "Les Lensois"
+  stadium:
+    name: "Stade Bollaert-Delelis"
+    city: "Lens"
+  rivals:
+  - {team: lille, derby: derby-du-nord, intensity: 5}
+  sources:
+  - https://en.wikipedia.org/wiki/RC_Lens
+  - https://pt.wikipedia.org/wiki/Racing_Club_de_Lens
+  - https://es.wikipedia.org/wiki/Racing_Club_de_Lens
+  - https://www.wikidata.org/wiki/Q191843
+  review_status: draft
+- slug: lorient
+  names:
+    official: "Football Club Lorient-Bretagne Sud"
+    short: "Lorient"
+    abbreviation: FCL
+  labels: {pt-BR: "Lorient", es: "Lorient", en: "Lorient"}
+  api_sports:
+    team_id: 97
+    match: {name: "Lorient", country: France}
+  founded: null
+  city: "Lorient"
+  colors:
+  - laranja
+  - preto
+  nicknames:
+  - "Les Merlus"
+  stadium:
+    name: "Stade du Moustoir"
+    city: "Lorient"
+  sources:
+  - https://en.wikipedia.org/wiki/FC_Lorient
+  - https://pt.wikipedia.org/wiki/Football_Club_de_Lorient
+  - https://es.wikipedia.org/wiki/Football_Club_Lorient
+  - https://www.wikidata.org/wiki/Q48911
+  review_status: draft
+- slug: nice
+  names:
+    official: "Olympique Gymnaste Club Nice Côte d'Azur"
+    short: "Nice"
+    abbreviation: NIC
+  labels: {pt-BR: "Nice", es: "Nice", en: "Nice"}
+  api_sports:
+    team_id: 84
+    match: {name: "Nice", country: France}
+  founded: null
+  city: "Nice"
+  colors:
+  - vermelho
+  - preto
+  nicknames:
+  - "Les Aiglons"
+  stadium:
+    name: "Allianz Riviera"
+    city: "Nice"
+  sources:
+  - https://en.wikipedia.org/wiki/OGC_Nice
+  - https://pt.wikipedia.org/wiki/Olympique_Gymnaste_Club_Nice
+  - https://es.wikipedia.org/wiki/Olympique_Gymnaste_Club_de_Niza
+  - https://www.wikidata.org/wiki/Q185163
+  review_status: draft
+- slug: paris-fc
+  names:
+    official: "Paris Football Club"
+    short: "Paris FC"
+    abbreviation: PFC
+  labels: {pt-BR: "Paris FC", es: "Paris FC", en: "Paris FC"}
+  api_sports:
+    team_id: 114
+    match: {name: "Paris FC", country: France}
+  founded: 1969-08-01
+  city: "Paris"
+  nicknames:
+  - "PFC"
+  stadium:
+    name: "Stade Jean-Bouin"
+    city: "Paris"
+  sources:
+  - https://en.wikipedia.org/wiki/Paris_FC
+  - https://www.wikidata.org/wiki/Q1051013
+  review_status: draft
+- slug: rennes
+  names:
+    official: "Stade Rennais Football Club"
+    short: "Rennes"
+    abbreviation: REN
+  labels: {pt-BR: "Rennes", es: "Rennes", en: "Rennes"}
+  api_sports:
+    team_id: 94
+    match: {name: "Rennes", country: France}
+  founded: 1901-03-10
+  city: "Rennes"
+  colors:
+  - vermelho
+  - preto
+  nicknames:
+  - "Les Rouge et Noir"
+  stadium:
+    name: "Roazhon Park"
+    city: "Rennes"
+  sources:
+  - https://en.wikipedia.org/wiki/Stade_Rennais_FC
+  - https://pt.wikipedia.org/wiki/Stade_Rennais_Football_Club
+  - https://es.wikipedia.org/wiki/Stade_Rennes_Football_Club
+  - https://www.wikidata.org/wiki/Q19509
+  review_status: draft
+- slug: brest
+  names:
+    official: "Stade Brestois 29"
+    short: "Brest"
+    abbreviation: BRE
+  labels: {pt-BR: "Brest", es: "Brest", en: "Brest"}
+  api_sports:
+    team_id: 106
+    match: {name: "Stade Brestois 29", country: France}
+  founded: null
+  city: "Brest"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Les Pirates"
+  stadium:
+    name: "Stade Francis-Le Blé"
+    city: "Brest"
+  sources:
+  - https://en.wikipedia.org/wiki/Stade_Brestois_29
+  - https://pt.wikipedia.org/wiki/Stade_Brestois_29
+  - https://es.wikipedia.org/wiki/Stade_Brestois_29
+  - https://www.wikidata.org/wiki/Q218372
+  review_status: draft
+- slug: strasbourg
+  names:
+    official: "Racing Club de Strasbourg Alsace"
+    short: "Strasbourg"
+    abbreviation: RCS
+  labels: {pt-BR: "Strasbourg", es: "Strasbourg", en: "Strasbourg"}
+  api_sports:
+    team_id: 95
+    match: {name: "Strasbourg", country: France}
+  founded: null
+  city: "Estrasburgo"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Le Racing"
+  stadium:
+    name: "Stade de la Meinau"
+    city: "Estrasburgo"
+  sources:
+  - https://en.wikipedia.org/wiki/RC_Strasbourg_Alsace
+  - https://pt.wikipedia.org/wiki/Racing_Club_de_Strasbourg_Alsace
+  - https://es.wikipedia.org/wiki/Racing_Club_de_Estrasburgo_Alsacia
+  - https://www.wikidata.org/wiki/Q126334
+  review_status: draft
+- slug: toulouse
+  names:
+    official: "Toulouse Football Club"
+    short: "Toulouse"
+    abbreviation: TFC
+  labels: {pt-BR: "Toulouse", es: "Toulouse", en: "Toulouse"}
+  api_sports:
+    team_id: 96
+    match: {name: "Toulouse", country: France}
+  founded: null
+  city: "Toulouse"
+  colors:
+  - violeta
+  - branco
+  nicknames:
+  - "Les Violets"
+  - "Le Téfécé"
+  stadium:
+    name: "Stadium de Toulouse"
+    city: "Toulouse"
+  sources:
+  - https://en.wikipedia.org/wiki/Toulouse_FC
+  - https://pt.wikipedia.org/wiki/Toulouse_Football_Club
+  - https://es.wikipedia.org/wiki/Toulouse_Football_Club
+  - https://www.wikidata.org/wiki/Q19518
+  review_status: draft

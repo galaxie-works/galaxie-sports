@@ -741,3 +741,37 @@ derbies:
   sources:
   - https://es.wikipedia.org/wiki/Derbi_valenciano
   review_status: draft
+- slug: nordderby
+  name: Nordderby
+  aliases:
+  - Hamburgo x Werder Bremen
+  - Dérbi do Norte
+  labels: {pt-BR: Dérbi do Norte, es: Derbi del Norte, en: North derby}
+  teams:
+  - hamburgo
+  - werder-bremen
+  scope: national
+  intensity: 4
+  first_match: null
+  origin: Clássico entre Hamburgo e Werder Bremen, os dois clubes mais tradicionais do norte da Alemanha.
+  sources:
+  - https://en.wikipedia.org/wiki/Nordderby
+  - https://de.wikipedia.org/wiki/Nordderby
+  review_status: draft
+- slug: derby-du-nord
+  name: Derby du Nord
+  aliases:
+  - Lens x Lille
+  - Dérbi do Norte (França)
+  labels: {pt-BR: Dérbi do Norte da França, es: Derbi del Norte de Francia, en: Derby du Nord}
+  teams:
+  - lens
+  - lille
+  scope: state
+  intensity: 5
+  first_match: null
+  origin: Clássico entre Lens e Lille, os dois grandes clubes da região de Nord-Pas-de-Calais.
+  sources:
+  - https://en.wikipedia.org/wiki/Derby_du_Nord
+  - https://fr.wikipedia.org/wiki/Derby_du_Nord
+  review_status: draft

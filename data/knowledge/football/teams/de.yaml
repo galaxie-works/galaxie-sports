@@ -328,3 +328,290 @@ teams:
   - https://pt.wikipedia.org/wiki/Eintracht_Frankfurt
   - https://es.wikipedia.org/wiki/Eintracht_Fr%C3%A1ncfort
   review_status: approved
+- slug: koln
+  names:
+    official: "1. Fußball-Club Köln 01/07"
+    short: "Köln"
+    abbreviation: KOE
+  labels: {pt-BR: "Colônia", es: "Colonia", en: "Köln"}
+  api_sports:
+    team_id: 192
+    match: {name: "1. FC Köln", country: Germany}
+  founded: 1948-02-13
+  city: "Colônia"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Geißböcke"
+  - "Die Domstädter"
+  stadium:
+    name: "RheinEnergieStadion"
+    city: "Colônia"
+  sources:
+  - https://en.wikipedia.org/wiki/1._FC_K%C3%B6ln
+  - https://pt.wikipedia.org/wiki/1._FC_K%C3%B6ln
+  - https://es.wikipedia.org/wiki/1._F.C._K%C3%B6ln
+  - https://www.wikidata.org/wiki/Q104770
+  review_status: draft
+- slug: hoffenheim
+  names:
+    official: "Turn- und Sportgemeinschaft 1899 Hoffenheim"
+    short: "Hoffenheim"
+    abbreviation: HOF
+  labels: {pt-BR: "Hoffenheim", es: "Hoffenheim", en: "Hoffenheim"}
+  api_sports:
+    team_id: 167
+    match: {name: "1899 Hoffenheim", country: Germany}
+  founded: null
+  city: "Sinsheim"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Kraichgauer"
+  stadium:
+    name: "PreZero Arena"
+    city: "Sinsheim"
+  sources:
+  - https://en.wikipedia.org/wiki/TSG_1899_Hoffenheim
+  - https://pt.wikipedia.org/wiki/TSG_1899_Hoffenheim
+  - https://es.wikipedia.org/wiki/TSG_1899_Hoffenheim
+  - https://www.wikidata.org/wiki/Q22707
+  review_status: draft
+- slug: borussia-monchengladbach
+  names:
+    official: "Borussia VfL 1900 Mönchengladbach"
+    short: "Borussia Mönchengladbach"
+    abbreviation: BMG
+  labels: {pt-BR: "Borussia Mönchengladbach", es: "Borussia Mönchengladbach", en: "Borussia Mönchengladbach"}
+  api_sports:
+    team_id: 163
+    match: {name: "Borussia Mönchengladbach", country: Germany}
+  founded: null
+  city: "Mönchengladbach"
+  colors:
+  - preto
+  - branco
+  - verde
+  nicknames:
+  - "Die Fohlen"
+  - "Gladbach"
+  stadium:
+    name: "Borussia-Park"
+    city: "Mönchengladbach"
+  sources:
+  - https://en.wikipedia.org/wiki/Borussia_M%C3%B6nchengladbach
+  - https://pt.wikipedia.org/wiki/Borussia_M%C3%B6nchengladbach
+  - https://es.wikipedia.org/wiki/Borussia_M%C3%B6nchengladbach
+  - https://www.wikidata.org/wiki/Q101959
+  review_status: draft
+- slug: augsburg
+  names:
+    official: "Fußball-Club Augsburg 1907"
+    short: "Augsburg"
+    abbreviation: FCA
+  labels: {pt-BR: "Augsburg", es: "Augsburg", en: "Augsburg"}
+  api_sports:
+    team_id: 170
+    match: {name: "FC Augsburg", country: Germany}
+  founded: null
+  city: "Augsburgo"
+  colors:
+  - vermelho
+  - verde
+  - branco
+  nicknames:
+  - "Fuggerstädter"
+  stadium:
+    name: "WWK Arena"
+    city: "Augsburgo"
+  sources:
+  - https://en.wikipedia.org/wiki/FC_Augsburg
+  - https://pt.wikipedia.org/wiki/FC_Augsburg
+  - https://es.wikipedia.org/wiki/F._C._Augsburgo
+  - https://www.wikidata.org/wiki/Q15755
+  review_status: draft
+- slug: mainz-05
+  names:
+    official: "1. Fußball- und Sportverein Mainz 05"
+    short: "Mainz 05"
+    abbreviation: M05
+  labels: {pt-BR: "Mainz 05", es: "Mainz 05", en: "Mainz 05"}
+  api_sports:
+    team_id: 164
+    match: {name: "FSV Mainz 05", country: Germany}
+  founded: 1905-03-16
+  city: "Mainz"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Nullfünfer"
+  stadium:
+    name: "Mewa Arena"
+    city: "Mainz"
+  sources:
+  - https://en.wikipedia.org/wiki/1._FSV_Mainz_05
+  - https://pt.wikipedia.org/wiki/1._FSV_Mainz_05
+  - https://es.wikipedia.org/wiki/1._F.S.V._Mainz_05
+  - https://www.wikidata.org/wiki/Q105254
+  review_status: draft
+- slug: hamburgo
+  names:
+    official: "Hamburger Sport-Verein"
+    short: "Hamburger SV"
+    abbreviation: HSV
+  labels: {pt-BR: "Hamburgo", es: "Hamburgo", en: "Hamburg"}
+  api_sports:
+    team_id: 175
+    match: {name: "Hamburger SV", country: Germany}
+  founded: 1887-09-29
+  city: "Hamburgo"
+  colors:
+  - azul
+  - preto
+  - branco
+  nicknames:
+  - "Rothosen"
+  - "Der Dino"
+  stadium:
+    name: "Volksparkstadion"
+    city: "Hamburgo"
+  rivals:
+  - {team: werder-bremen, derby: nordderby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Hamburger_SV
+  - https://pt.wikipedia.org/wiki/Hamburger_Sport-Verein
+  - https://es.wikipedia.org/wiki/Hamburgo_S.V.
+  - https://www.wikidata.org/wiki/Q51974
+  review_status: draft
+- slug: freiburg
+  names:
+    official: "Sport-Club Freiburg"
+    short: "Freiburg"
+    abbreviation: SCF
+  labels: {pt-BR: "Freiburg", es: "Freiburg", en: "Freiburg"}
+  api_sports:
+    team_id: 160
+    match: {name: "SC Freiburg", country: Germany}
+  founded: null
+  city: "Friburgo"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Breisgau-Brasilianer"
+  stadium:
+    name: "Europa-Park Stadion"
+    city: "Friburgo"
+  sources:
+  - https://en.wikipedia.org/wiki/SC_Freiburg
+  - https://pt.wikipedia.org/wiki/Sport-Club_Freiburg
+  - https://es.wikipedia.org/wiki/SC_Friburgo
+  - https://www.wikidata.org/wiki/Q106394
+  review_status: draft
+- slug: paderborn
+  names:
+    official: "Sport-Club Paderborn 07"
+    short: "Paderborn"
+    abbreviation: SCP
+  labels: {pt-BR: "Paderborn", es: "Paderborn", en: "Paderborn"}
+  api_sports:
+    team_id: 185
+    match: {name: "SC Paderborn 07", country: Germany}
+  founded: null
+  city: "Paderborn"
+  colors:
+  - azul
+  - preto
+  nicknames:
+  - "SCP"
+  stadium:
+    name: "Home Deluxe Arena"
+    city: "Paderborn"
+  sources:
+  - https://en.wikipedia.org/wiki/SC_Paderborn_07
+  - https://pt.wikipedia.org/wiki/SC_Paderborn_07
+  - https://es.wikipedia.org/wiki/SC_Paderborn_07
+  - https://www.wikidata.org/wiki/Q160532
+  review_status: draft
+- slug: elversberg
+  names:
+    official: "Sportvereinigung 07 Elversberg"
+    short: "Elversberg"
+    abbreviation: SVE
+  labels: {pt-BR: "Elversberg", es: "Elversberg", en: "Elversberg"}
+  api_sports:
+    team_id: 1660
+    match: {name: "SV Elversberg", country: Germany}
+  founded: null
+  city: "Spiesen-Elversberg"
+  colors:
+  - branco
+  - preto
+  nicknames:
+  - "SVE"
+  stadium:
+    name: "Waldstadion an der Kaiserlinde"
+    city: "Spiesen-Elversberg"
+  sources:
+  - https://en.wikipedia.org/wiki/SV_Elversberg
+  - https://pt.wikipedia.org/wiki/SpVgg_07_Elversberg_Saar
+  - https://es.wikipedia.org/wiki/SV_Elversberg
+  - https://www.wikidata.org/wiki/Q692691
+  review_status: draft
+- slug: union-berlin
+  names:
+    official: "1. Fußballclub Union Berlin"
+    short: "Union Berlin"
+    abbreviation: FCU
+  labels: {pt-BR: "Union Berlin", es: "Union Berlin", en: "Union Berlin"}
+  api_sports:
+    team_id: 182
+    match: {name: "Union Berlin", country: Germany}
+  founded: 1966-01-20
+  city: "Berlim"
+  colors:
+  - vermelho
+  - branco
+  nicknames:
+  - "Eisern Union"
+  - "Die Eisernen"
+  stadium:
+    name: "Stadion An der Alten Försterei"
+    city: "Berlim"
+  sources:
+  - https://en.wikipedia.org/wiki/1._FC_Union_Berlin
+  - https://pt.wikipedia.org/wiki/1._FC_Union_Berlin
+  - https://es.wikipedia.org/wiki/F._C._Union_Berlin
+  - https://www.wikidata.org/wiki/Q141971
+  review_status: draft
+- slug: werder-bremen
+  names:
+    official: "Sport-Verein Werder Bremen von 1899"
+    short: "Werder Bremen"
+    abbreviation: SVW
+  labels: {pt-BR: "Werder Bremen", es: "Werder Bremen", en: "Werder Bremen"}
+  api_sports:
+    team_id: 162
+    match: {name: "Werder Bremen", country: Germany}
+  founded: null
+  city: "Bremen"
+  colors:
+  - verde
+  - branco
+  nicknames:
+  - "Werderaner"
+  - "Die Grün-Weißen"
+  stadium:
+    name: "Weserstadion"
+    city: "Bremen"
+  rivals:
+  - {team: hamburgo, derby: nordderby, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/SV_Werder_Bremen
+  - https://pt.wikipedia.org/wiki/Sportverein_Werder_Bremen
+  - https://es.wikipedia.org/wiki/Werder_Bremen
+  - https://www.wikidata.org/wiki/Q51976
+  review_status: draft
