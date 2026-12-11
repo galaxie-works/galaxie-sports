@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { fillText, sidesOf, type GsEvent, type GsEventStatus, type WidgetLocale } from '../core/model.js';
+import { fillText, sidesOf, type GsEvent, type GsEventStatus, type WidgetTexts } from '../core/model.js';
 import {
   Crest,
   EmptyState,
@@ -57,59 +57,7 @@ export interface GsEventLineups {
   lineups: GsTeamLineup[];
 }
 
-interface LineupTexts {
-  title: string;
-  starters: string;
-  substitutes: string;
-  coach: string;
-  notAnnounced: string;
-  notAnnouncedHint: string;
-  pitchLabel: string;
-  positions: Record<string, string>;
-}
-
-const LINEUP_TEXTS: Record<WidgetLocale, LineupTexts> = {
-  'pt-BR': {
-    title: 'Escalações',
-    starters: 'Titulares',
-    substitutes: 'Reservas',
-    coach: 'Técnico',
-    notAnnounced: 'Escalação ainda não divulgada.',
-    notAnnouncedHint: 'Os times costumam divulgar cerca de uma hora antes do jogo.',
-    pitchLabel: 'Escalação no campo: {teams}',
-    positions: { G: 'GOL', D: 'DEF', M: 'MEI', F: 'ATA' },
-  },
-  es: {
-    title: 'Alineaciones',
-    starters: 'Titulares',
-    substitutes: 'Suplentes',
-    coach: 'Entrenador',
-    notAnnounced: 'Alineación aún no confirmada.',
-    notAnnouncedHint: 'Los equipos suelen confirmarla una hora antes del partido.',
-    pitchLabel: 'Alineación en la cancha: {teams}',
-    positions: { G: 'POR', D: 'DEF', M: 'MED', F: 'DEL' },
-  },
-  en: {
-    title: 'Lineups',
-    starters: 'Starting XI',
-    substitutes: 'Substitutes',
-    coach: 'Head coach',
-    notAnnounced: 'Lineups not announced yet.',
-    notAnnouncedHint: 'Teams usually announce them about an hour before kick-off.',
-    pitchLabel: 'Lineup on the pitch: {teams}',
-    positions: { G: 'GK', D: 'DF', M: 'MF', F: 'FW' },
-  },
-  fr: {
-    title: 'Alignements',
-    starters: 'Titulaires',
-    substitutes: 'Remplaçants',
-    coach: 'Entraîneur',
-    notAnnounced: 'Alignements pas encore annoncés.',
-    notAnnouncedHint: 'Les équipes les annoncent habituellement environ une heure avant le match.',
-    pitchLabel: 'Alignement sur le terrain : {teams}',
-    positions: { G: 'G', D: 'DÉF', M: 'MIL', F: 'ATT' },
-  },
-};
+type LineupTexts = WidgetTexts['lineups'];
 
 /** Escalação divulgada: a API ainda pode trazer um time sem titulares, que conta como não divulgado. */
 const PENDING_REFRESH_MS = 5 * 60_000;
@@ -154,8 +102,8 @@ export function Lineups({
   showCoach = true,
   team = 'both',
 }: LineupsProps) {
-  const { locale } = useGalaxieWidget();
-  const t = LINEUP_TEXTS[locale] ?? LINEUP_TEXTS['pt-BR'];
+  const { texts } = useGalaxieWidget();
+  const t = texts.lineups;
   const enc = encodeURIComponent;
   // jogo encerrado ou cancelado: o que não saiu até aqui não sai mais, então para de consultar
   const ended = useRef(false);

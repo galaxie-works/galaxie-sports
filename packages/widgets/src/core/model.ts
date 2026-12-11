@@ -3190,6 +3190,33 @@ export interface WidgetTexts {
       voted: string;
     };
   };
+  /** Galeria de campeões (#2191). */
+  champions: {
+    title: string;
+    champion: string;
+    runnerUpLabel: string;
+    /** "Vice: {name}". */
+    runnerUp: string;
+    ranking: string;
+    /** Títulos do clube no ranking ("1 título", "{n} títulos"). */
+    titles: PluralText;
+    empty: string;
+    /** "Últimas {n} de {total} edições". */
+    shown: string;
+  };
+  /** Escalações (#2191). */
+  lineups: {
+    title: string;
+    starters: string;
+    substitutes: string;
+    coach: string;
+    notAnnounced: string;
+    notAnnouncedHint: string;
+    /** Rótulo do campo para o leitor de tela: "Escalação no campo: {teams}". */
+    pitchLabel: string;
+    /** Sigla da posição no campo e na lista (goleiro, defesa, meio, ataque). */
+    positions: Record<string, string>;
+  };
 }
 
 const TEXTS: Record<WidgetLocale, WidgetTexts> = {
@@ -4144,6 +4171,26 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notAllowed: 'Você não pode votar nesta enquete agora.',
         voted: 'Voto registrado.',
       },
+    },
+    champions: {
+      title: 'Galeria de campeões',
+      champion: 'Campeão',
+      runnerUpLabel: 'Vice',
+      runnerUp: 'Vice: {name}',
+      ranking: 'Mais títulos',
+      titles: { one: '{n} título', other: '{n} títulos' },
+      empty: 'Ainda não temos a lista de campeões desta competição.',
+      shown: 'Últimas {n} de {total} edições',
+    },
+    lineups: {
+      title: 'Escalações',
+      starters: 'Titulares',
+      substitutes: 'Reservas',
+      coach: 'Técnico',
+      notAnnounced: 'Escalação ainda não divulgada.',
+      notAnnouncedHint: 'Os times costumam divulgar cerca de uma hora antes do jogo.',
+      pitchLabel: 'Escalação no campo: {teams}',
+      positions: { G: 'GOL', D: 'DEF', M: 'MEI', F: 'ATA' },
     },
   },
   es: {
@@ -5104,6 +5151,26 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         voted: 'Voto registrado.',
       },
     },
+    champions: {
+      title: 'Galería de campeones',
+      champion: 'Campeón',
+      runnerUpLabel: 'Subcampeón',
+      runnerUp: 'Subcampeón: {name}',
+      ranking: 'Más títulos',
+      titles: { one: '{n} título', other: '{n} títulos' },
+      empty: 'Todavía no tenemos la lista de campeones de esta competición.',
+      shown: 'Últimas {n} de {total} ediciones',
+    },
+    lineups: {
+      title: 'Alineaciones',
+      starters: 'Titulares',
+      substitutes: 'Suplentes',
+      coach: 'Entrenador',
+      notAnnounced: 'Alineación aún no confirmada.',
+      notAnnouncedHint: 'Los equipos suelen confirmarla una hora antes del partido.',
+      pitchLabel: 'Alineación en la cancha: {teams}',
+      positions: { G: 'POR', D: 'DEF', M: 'MED', F: 'DEL' },
+    },
   },
   en: {
     status: {
@@ -6054,6 +6121,26 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notAllowed: "You can't vote in this poll right now.",
         voted: 'Vote counted.',
       },
+    },
+    champions: {
+      title: 'Roll of honour',
+      champion: 'Champion',
+      runnerUpLabel: 'Runner-up',
+      runnerUp: 'Runner-up: {name}',
+      ranking: 'Most titles',
+      titles: { one: '{n} title', other: '{n} titles' },
+      empty: 'We don’t have the list of champions for this competition yet.',
+      shown: 'Latest {n} of {total} editions',
+    },
+    lineups: {
+      title: 'Lineups',
+      starters: 'Starting XI',
+      substitutes: 'Substitutes',
+      coach: 'Head coach',
+      notAnnounced: 'Lineups not announced yet.',
+      notAnnouncedHint: 'Teams usually announce them about an hour before kick-off.',
+      pitchLabel: 'Lineup on the pitch: {teams}',
+      positions: { G: 'GK', D: 'DF', M: 'MF', F: 'FW' },
     },
   },
   fr: {
@@ -7036,6 +7123,26 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         notAllowed: 'Vous ne pouvez pas voter dans ce sondage pour le moment.',
         voted: 'Vote compté.',
       },
+    },
+    champions: {
+      title: 'Galerie des champions',
+      champion: 'Champion',
+      runnerUpLabel: 'Finaliste',
+      runnerUp: 'Finaliste : {name}',
+      ranking: 'Le plus de titres',
+      titles: { one: '{n} titre', other: '{n} titres' },
+      empty: 'Nous n’avons pas encore la liste des champions de cette compétition.',
+      shown: '{n} dernières éditions sur {total}',
+    },
+    lineups: {
+      title: 'Alignements',
+      starters: 'Titulaires',
+      substitutes: 'Remplaçants',
+      coach: 'Entraîneur',
+      notAnnounced: 'Alignements pas encore annoncés.',
+      notAnnouncedHint: 'Les équipes les annoncent habituellement environ une heure avant le match.',
+      pitchLabel: 'Alignement sur le terrain : {teams}',
+      positions: { G: 'G', D: 'DÉF', M: 'MIL', F: 'ATT' },
     },
   },
 };
