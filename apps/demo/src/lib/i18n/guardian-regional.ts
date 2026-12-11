@@ -18,3 +18,18 @@ export function guardianSpanishFor<T>(t: T, locale: string, country: string | un
   const fans = FANS_BY_COUNTRY[country.toUpperCase()];
   return fans ? swap(t, /\bhinchas\b/g, fans) : t;
 }
+
+/**
+ * `lang` do conteúdo da página (#2439): `fr-CA` no pedido em francês; com o site em espanhol, o espanhol do país do
+ * pedido (`es-MX`); senão nada (fica o do site).
+ */
+export function guardianContentLang(
+  french: boolean,
+  locale: string,
+  country: string | undefined,
+): string | null {
+  if (french) return 'fr-CA';
+  if (!locale.startsWith('es') || !country || !/^[A-Za-z]{2}$/.test(country)) return null;
+  const tag = `es-${country.toUpperCase()}`;
+  return tag === locale ? null : tag;
+}

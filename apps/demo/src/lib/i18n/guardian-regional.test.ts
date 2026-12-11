@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { guardianSpanishFor } from './guardian-regional';
+import { guardianContentLang, guardianSpanishFor } from './guardian-regional';
 import { getDictionary } from './dictionary';
 
 describe('espanhol do país do pedido na página do responsável (#2096)', () => {
@@ -19,5 +19,21 @@ describe('espanhol do país do pedido na página do responsável (#2096)', () =>
     expect(guardianSpanishFor(es, 'es-AR', undefined)).toBe(es);
     const pt = getDictionary('pt-BR').guardian;
     expect(guardianSpanishFor(pt, 'pt-BR', 'MX')).toBe(pt);
+  });
+});
+
+describe('lang do conteúdo da página do responsável (#2439)', () => {
+  it('espanhol: o do país do pedido; o mesmo do site, sem país ou fora do espanhol fica o do site', () => {
+    expect(guardianContentLang(false, 'es-AR', 'MX')).toBe('es-MX');
+    expect(guardianContentLang(false, 'es-AR', 'co')).toBe('es-CO');
+    expect(guardianContentLang(false, 'es-AR', 'AR')).toBeNull();
+    expect(guardianContentLang(false, 'es-AR', undefined)).toBeNull();
+    expect(guardianContentLang(false, 'es-AR', 'x"><')).toBeNull();
+    expect(guardianContentLang(false, 'pt-BR', 'MX')).toBeNull();
+  });
+
+  it('pedido em francês: fr-CA, qualquer que seja o site', () => {
+    expect(guardianContentLang(true, 'es-AR', 'MX')).toBe('fr-CA');
+    expect(guardianContentLang(true, 'pt-BR', undefined)).toBe('fr-CA');
   });
 });
