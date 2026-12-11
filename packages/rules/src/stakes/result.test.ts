@@ -270,6 +270,90 @@ describe('tablesAroundMatch e prepareFinishedLeagueMatch', () => {
     }
   });
 
+  describe('vôlei: o 3 a 2 (tie-break) vale 2 e 1 (#1988)', () => {
+    const volei = rulesFrom({
+      standings: {
+        points: { win: 3, draw: 0, loss: 0, draws: false, overtime: { win: 2, loss: 1 } },
+        tie_breakers: ['wins'],
+      },
+      league: { teams: 4, matches_per_team: 6, title: false, zones: [] },
+    });
+    const four = ['A', 'B', 'C', 'D'].map((teamId) => ({ teamId }));
+    // a tabela de verdade do vôlei: vitória 3 (2 no tie-break), derrota 0 (1 no tie-break)
+    const pontos = (ms: MatchResult[]) => {
+      const p = new Map<string, number>();
+      for (const m of ms) {
+        const [w, l] = m.homeGoals > m.awayGoals ? [m.homeId, m.awayId] : [m.awayId, m.homeId];
+        p.set(w, (p.get(w) ?? 0) + (m.overtime ? 2 : 3));
+        p.set(l, (p.get(l) ?? 0) + (m.overtime ? 1 : 0));
+      }
+      return p;
+    };
+    const tabela = (ms: MatchResult[]) => {
+      const p = pontos(ms);
+      const base = computeTable({ rules: volei, matches: ms, teams: four });
+      return computeTable({
+        rules: volei,
+        matches: ms,
+        teams: four,
+        adjustments: base.map((r) => ({ teamId: r.teamId, points: (p.get(r.teamId) ?? 0) - r.points })),
+      });
+    };
+    const jogos: MatchResult[] = [
+      {
+        id: 'm1',
+        homeId: 'A',
+        awayId: 'B',
+        homeGoals: 3,
+        awayGoals: 2,
+        overtime: true,
+        playedAt: '2026-01-01T00:00:00Z',
+      },
+      { id: 'm2', homeId: 'C', awayId: 'D', homeGoals: 3, awayGoals: 0, playedAt: '2026-01-01T01:00:00Z' },
+      {
+        id: 'm3',
+        homeId: 'B',
+        awayId: 'C',
+        homeGoals: 2,
+        awayGoals: 3,
+        overtime: true,
+        playedAt: '2026-01-02T00:00:00Z',
+      },
+      { id: 'm4', homeId: 'D', awayId: 'A', homeGoals: 3, awayGoals: 1, playedAt: '2026-01-02T01:00:00Z' },
+    ];
+    const pts = (rows: ReturnType<typeof computeTable>) =>
+      Object.fromEntries(rows.map((r) => [r.teamId, r.points]));
+
+    it('antes e depois de um 3 a 2 com os pontos do tie-break', () => {
+      const out = tablesAroundMatch(
+        prepareFinishedLeagueMatch({ rules: volei, current: tabela(jogos), results: jogos, matchId: 'm3' }),
+      );
+      expect(pts(out.before)).toEqual(pts(tabela(jogos.slice(0, 2))));
+      expect(pts(out.after)).toEqual(pts(tabela(jogos.slice(0, 3))));
+      expect(pts(out.after)).toMatchObject({ A: 2, B: 2, C: 5, D: 0 });
+    });
+
+    it('antes e depois de um 3 a 0 com tie-breaks posteriores desfeitos', () => {
+      const out = tablesAroundMatch(
+        prepareFinishedLeagueMatch({ rules: volei, current: tabela(jogos), results: jogos, matchId: 'm2' }),
+      );
+      expect(pts(out.before)).toEqual(pts(tabela(jogos.slice(0, 1))));
+      expect(pts(out.after)).toEqual(pts(tabela(jogos.slice(0, 2))));
+    });
+
+    it('sem a marca do tie-break nos resultados, os pontos não batem e não há tabela de antes', () => {
+      const semMarca = jogos.map(({ overtime: _ot, ...m }) => m);
+      expect(() =>
+        prepareFinishedLeagueMatch({
+          rules: volei,
+          current: tabela(jogos),
+          results: semMarca,
+          matchId: 'm3',
+        }),
+      ).toThrow(LeagueInputError);
+    });
+  });
+
   it('preserva ajuste de pontos (punição) já aplicado na tabela atual', () => {
     const played: MatchResult[] = [
       { id: 'm1', homeId: 'A', awayId: 'B', homeGoals: 1, awayGoals: 0, playedAt: '2026-01-01T00:00:00Z' },

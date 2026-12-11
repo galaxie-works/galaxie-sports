@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { event, eventIncident, eventParticipant, standing, type Database } from '@galaxie/db';
 import { formString } from '../standings/accumulate.js';
+import { markExtraTime } from './extra-time.js';
 import type { BaselineRow, MatchResult, StandingsTable } from '../standings/types.js';
 
 /**
@@ -174,16 +175,8 @@ export async function loadSeasonResults(
     const pen = r.score.penalty;
     if (typeof pen?.home === 'number' && typeof pen.away === 'number')
       m.penalties = { home: pen.home, away: pen.away };
-    // fora do futebol: prorrogação ou shootout nas parciais (hóquei); no empate do placar final, o shootout decide
-    const ot = r.score.periods?.ot;
-    const so = r.score.periods?.so;
-    if (ot || so) {
-      m.overtime = true;
-      if (m.homeGoals === m.awayGoals && typeof so?.home === 'number' && typeof so.away === 'number') {
-        if (so.home > so.away) m.homeGoals++;
-        else if (so.away > so.home) m.awayGoals++;
-      }
-    }
+    // fora do futebol: prorrogação ou shootout (hóquei) e o tie-break do vôlei
+    markExtraTime(m, r.score);
     const group = options.groupOf?.(r.homeId);
     if (group !== undefined) m.group = group;
     if (options.includeCards) {

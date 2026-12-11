@@ -285,13 +285,14 @@ const played = (g: readonly LeagueTableRow[]) => g.reduce((sum, r) => sum + r.pl
 
 /**
  * Por que a tabela de antes de um jogo encerrado não sai do placar com este regulamento (null quando sai):
- * prorrogação, pênaltis e bônus mudam os pontos sem aparecer no placar, e a tabela por aproveitamento não é
- * a soma de pontos que o recálculo faz. Usada pelos stakes do motor e pelo montador de eventos da API.
+ * pênaltis no lugar do empate e bônus mudam os pontos sem aparecer no placar, e a tabela por aproveitamento não
+ * é a soma de pontos que o recálculo faz. A prorrogação e o tie-break do vôlei (`points.overtime`) saem das
+ * parciais (`MatchResult.overtime`), e `prepareFinishedLeagueMatch` confere os pontos (#1988). Usada pelos stakes
+ * do motor e pelo montador de eventos da API.
  */
 export function finishedTableBlocker(rules: Pick<CompetitionRules, 'standings'>): string | null {
   const pr = rules.standings.points;
-  if (pr.overtime || pr.bonus || pr.shootout)
-    return 'os pontos do jogo não saem só do placar (prorrogação, pênaltis ou bônus)';
+  if (pr.bonus || pr.shootout) return 'os pontos do jogo não saem só do placar (pênaltis ou bônus)';
   if (rules.standings.order === 'win_percentage')
     return 'tabela por aproveitamento: a de antes do jogo não sai da soma de vitórias';
   if (rules.standings.pointsFromRecord)
