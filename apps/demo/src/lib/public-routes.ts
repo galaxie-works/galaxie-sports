@@ -8,7 +8,7 @@
 import { EXAMPLE_PAGES } from './example/pages';
 
 /** Páginas públicas com conteúdo (entram no sitemap). A primeira é a apresentação. */
-export const PUBLIC_PAGES = ['/about', '/terms', '/privacy'] as const;
+export const PUBLIC_PAGES = ['/about', '/terms', '/api-terms', '/privacy'] as const;
 
 /** Página que a raiz mostra para quem não tem sessão. */
 export const LANDING_PAGE = PUBLIC_PAGES[0];

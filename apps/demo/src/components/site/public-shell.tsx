@@ -103,6 +103,9 @@ export async function PublicShell({
               <a href="/terms" className="hover:text-foreground">
                 {t.nav.terms}
               </a>
+              <a href="/api-terms" className="hover:text-foreground">
+                {t.nav.apiTerms}
+              </a>
               <a href="/privacy" className="hover:text-foreground">
                 {t.nav.privacy}
               </a>

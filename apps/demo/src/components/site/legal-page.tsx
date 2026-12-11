@@ -4,7 +4,10 @@ import { getT } from '@/lib/i18n/server';
 import { rich } from '@/lib/i18n/text';
 import { CONTACT_EMAIL, SITE_HOST } from '@/lib/site';
 
-type LegalDoc = Dictionary['site']['legal']['terms'] | Dictionary['site']['legal']['privacy'];
+type LegalDoc =
+  | Dictionary['site']['legal']['terms']
+  | Dictionary['site']['legal']['privacy']
+  | Dictionary['site']['legal']['apiTerms'];
 
 const external = (href: string) => (chunk: string) => (
   <a
@@ -29,14 +32,14 @@ const mail = (chunk: string) => (
   </a>
 );
 
-/** Texto legal curto (termos de uso, privacidade): título, data da versão, introdução e seções. */
+/** Texto legal curto (termos de uso, termos da API, privacidade): título, data da versão, introdução e seções. */
 export async function LegalPage({ doc }: { doc: LegalDoc }) {
   const t = (await getT()).site.legal;
   return (
     <PublicShell>
       <article className="max-w-3xl py-12 sm:py-16">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{doc.title}</h1>
-        <p className="text-muted-foreground mt-3 text-sm">{t.updated}</p>
+        <p className="text-muted-foreground mt-3 text-sm">{'updated' in doc ? doc.updated : t.updated}</p>
         <p className="text-muted-foreground mt-6 text-lg leading-relaxed">
           {rich(doc.intro, {}, { site: SITE_HOST })}
         </p>
