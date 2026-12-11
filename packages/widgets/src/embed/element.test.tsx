@@ -1,7 +1,12 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES, PUBLISHABLE_KEY_HEADER } from '../core/model.js';
+import {
+  DEFAULT_THEMES,
+  FAN_TOKEN_CHANGED_EVENT,
+  FAN_TOKEN_TIMEOUT_MS,
+  PUBLISHABLE_KEY_HEADER,
+} from '../core/model.js';
 import { PREVIEW_IDS, createPreviewFetch } from '../fixtures.js';
 import {
   EMBED_TAG,
@@ -10,6 +15,7 @@ import {
   trustedApiBase,
   unavailableLocale,
   resolveEmbed,
+  sharedPageToken,
   type EmbedConfig,
 } from './element.js';
 
@@ -164,6 +170,31 @@ describe('<galaxie-widget>', () => {
       el.refreshFanToken();
       await waitFor(() => expect(fanCall()).toBeTruthy());
       expect(new Headers(fanCall()![1]?.headers).get('authorization')).toBe('Bearer gft_depois.pagina');
+    } finally {
+      delete (globalThis as { galaxieSports?: unknown }).galaxieSports;
+    }
+  });
+
+  it('torcedor: vários elementos da página pedem o token e a sessão uma vez só (#2200)', async () => {
+    // o site busca o token no servidor dele: os três elementos esperam a mesma resposta
+    const getFanToken = vi.fn(() => new Promise<string>((r) => setTimeout(() => r('gft_pagina.unica'), 50)));
+    (globalThis as { galaxieSports?: unknown }).galaxieSports = { getFanToken };
+    try {
+      document.body.innerHTML = [1, 2, 3]
+        .map(() => `<${EMBED_TAG} widget="${WIDGET}" key="k"></${EMBED_TAG}>`)
+        .join('');
+      const els = [...document.querySelectorAll(EMBED_TAG)];
+      await waitFor(() => {
+        for (const el of els) expect(shadowText(el)).toContain('2 – 1');
+      });
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.some(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me')).toBe(
+          true,
+        ),
+      );
+      expect(getFanToken).toHaveBeenCalledTimes(1);
+      const mes = fetchMock.mock.calls.filter(([u]) => String(u) === 'https://api.exemplo.test/v1/fans/me');
+      expect(mes).toHaveLength(1);
     } finally {
       delete (globalThis as { galaxieSports?: unknown }).galaxieSports;
     }
@@ -406,5 +437,46 @@ describe('aviso de widget indisponível no idioma do site (#2192)', () => {
     const inner = document.createElement('x-probe');
     host.attachShadow({ mode: 'open' }).append(inner);
     expect(unavailableLocale(inner)).toBe('es');
+  });
+});
+
+describe('token da página compartilhado (#2200)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('pedidos ao mesmo tempo esperam uma chamada só; depois de responder, o próximo chama de novo', async () => {
+    const getter = vi.fn(async () => 'tok');
+    const [a, b] = await Promise.all([sharedPageToken(getter), sharedPageToken(getter)]);
+    expect([a, b]).toEqual(['tok', 'tok']);
+    expect(getter).toHaveBeenCalledTimes(1);
+    await sharedPageToken(getter);
+    expect(getter).toHaveBeenCalledTimes(2);
+  });
+
+  it('troca de sessão no meio de um pedido: a nova sessão chama o getter de novo (#2200)', async () => {
+    let answer: (v: string) => void = () => {};
+    const getter = vi
+      .fn<() => Promise<string | null>>()
+      .mockImplementationOnce(() => new Promise<string>((r) => (answer = r)))
+      .mockResolvedValueOnce('nova');
+    const old = sharedPageToken(getter);
+    await Promise.resolve();
+    document.dispatchEvent(new CustomEvent(FAN_TOKEN_CHANGED_EVENT));
+    await expect(sharedPageToken(getter)).resolves.toBe('nova');
+    expect(getter).toHaveBeenCalledTimes(2);
+    answer('velha');
+    await expect(old).resolves.toBe('velha');
+  });
+
+  it('getter da página que nunca responde não prende as tentativas seguintes', async () => {
+    vi.useFakeTimers();
+    const getter = vi.fn(() => new Promise<string | null>(() => {}));
+    void sharedPageToken(getter);
+    void sharedPageToken(getter);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getter).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(FAN_TOKEN_TIMEOUT_MS);
+    void sharedPageToken(getter);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getter).toHaveBeenCalledTimes(2);
   });
 });

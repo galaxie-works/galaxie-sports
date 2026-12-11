@@ -37,6 +37,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { WidgetDefaults, WidgetKind, WidgetLocale, WidgetTheme } from '../core/model.js';
+import { FAN_TOKEN_TIMEOUT_MS } from '../core/model.js';
 import { useEffect } from 'react';
 import {
   FAN_STATUS_EVENT,
@@ -147,6 +148,46 @@ type FanTokenGetter = () => string | null | undefined | Promise<string | null | 
 function pageFanTokenGetter(): FanTokenGetter | undefined {
   const g = (globalThis as { galaxieSports?: { getFanToken?: unknown } }).galaxieSports?.getFanToken;
   return typeof g === 'function' ? (g as FanTokenGetter) : undefined;
+}
+
+/**
+ * Pedido de token em voo na função da página: N elementos que montam juntos esperam a mesma resposta (#2200).
+ * Só enquanto está em voo: depois de responder, o próximo pedido (renovação depois de um 401) chama de novo.
+ */
+let pageTokenInFlight = new WeakMap<FanTokenGetter, Promise<Awaited<ReturnType<FanTokenGetter>>>>();
+let pageTokenWatching = false;
+
+/**
+ * Sessão trocada (`galaxie:fan-token-changed`, logout ou outra conta): o pedido em voo é da sessão anterior e não
+ * serve para a nova. Escuta na captura para limpar antes de qualquer widget pedir de novo.
+ */
+function watchPageTokenChanges(): void {
+  if (pageTokenWatching || typeof document === 'undefined') return;
+  pageTokenWatching = true;
+  document.addEventListener(
+    FAN_TOKEN_CHANGED_EVENT,
+    () => {
+      pageTokenInFlight = new WeakMap();
+    },
+    true,
+  );
+}
+
+export function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> {
+  watchPageTokenChanges();
+  const pending = pageTokenInFlight.get(fn);
+  if (pending) return pending;
+  const release = () => {
+    clearTimeout(timer);
+    if (pageTokenInFlight.get(fn) === promise) pageTokenInFlight.delete(fn);
+  };
+  // getter da página que nunca responde não prende as novas tentativas: passado o prazo do widget, o próximo pedido chama de novo
+  const timer = setTimeout(release, FAN_TOKEN_TIMEOUT_MS);
+  const promise = Promise.resolve()
+    .then(() => fn())
+    .finally(release);
+  pageTokenInFlight.set(fn, promise);
+  return promise;
 }
 
 export interface EmbedOverrides {
@@ -594,8 +635,9 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
      * pode vir depois do embed.js) ou o atributo `fan-token`.
      */
     private readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
-      const fn = this.fanGetter ?? pageFanTokenGetter();
-      return fn ? fn() : this.fanTokenValue;
+      if (this.fanGetter) return this.fanGetter();
+      const page = pageFanTokenGetter();
+      return page ? sharedPageToken(page) : this.fanTokenValue;
     };
 
     /** Valor posto na propriedade antes de o elemento ser definido (embed `async`) escondia o accessor. */
