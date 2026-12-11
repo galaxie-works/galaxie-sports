@@ -7,6 +7,7 @@ import { coachPersonId } from '@galaxie/providers';
 import {
   asset,
   competition,
+  decodeEntities,
   event,
   eventIncident,
   eventParticipant,
@@ -194,13 +195,15 @@ export async function buildTimeline(
       const info = lineup.get(p.id);
       return {
         id: p.id,
-        name: p.name,
+        name: decodeEntities(p.name),
         photo: info?.photo ?? assetUrl(assetsBaseUrl, photo?.key ?? null, photo?.url ?? null),
         number: info?.number ?? null,
         position: info?.position ?? null,
       };
     }
-    return fallback ? { id: null, name: fallback, photo: null, number: null, position: null } : null;
+    return fallback
+      ? { id: null, name: decodeEntities(fallback), photo: null, number: null, position: null }
+      : null;
   };
   const detailOf = (payload: unknown) => {
     const d = (payload as { statusDetail?: unknown } | null)?.statusDetail;
@@ -333,7 +336,8 @@ async function resolveProviderRefs(
     const info = ours ? personInfo.get(ours) : undefined;
     return {
       id: ours ?? null,
-      name: info?.name ?? ref?.name ?? '',
+      // nome do fornecedor às vezes vem com entidade HTML ("N&amp;apos;Guessan", #2444)
+      name: decodeEntities(info?.name ?? ref?.name ?? ''),
       photo: info?.photo ?? ref?.photo ?? null,
     };
   };

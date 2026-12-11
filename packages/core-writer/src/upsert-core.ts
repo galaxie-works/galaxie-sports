@@ -13,6 +13,7 @@ import {
   asset,
   competition,
   country,
+  decodeEntities,
   event,
   eventIncident,
   eventParticipant,
@@ -551,8 +552,8 @@ export async function upsertBatchInTx(
         sport: batch.sport,
         // tipo desconhecido entra como clube e não sobrescreve um tipo já conhecido
         kind: p.kind ?? 'club',
-        name: tidyParticles(p.name),
-        shortName: tidyParticles(p.shortName),
+        name: tidyParticles(decodeEntities(p.name)),
+        shortName: tidyParticles(p.shortName == null ? p.shortName : decodeEntities(p.shortName)),
         code: p.code,
         countryCode: await refs.countryCode(p.countryCode, p.countryName),
         founded: p.founded,
@@ -630,9 +631,10 @@ export async function upsertBatchInTx(
   const personRows = persons.map((p) => ({
     reference: !!p.reference,
     id: personIds.ids.get(p.id)!,
-    name: p.name,
-    firstName: p.firstName,
-    lastName: p.lastName,
+    // entidade HTML do fornecedor no nome ("N&amp;apos;Guessan", #2444)
+    name: decodeEntities(p.name),
+    firstName: p.firstName == null ? p.firstName : decodeEntities(p.firstName),
+    lastName: p.lastName == null ? p.lastName : decodeEntities(p.lastName),
     birthDate: p.birthDate,
     nationality: p.nationality,
     heightCm: p.heightCm,
