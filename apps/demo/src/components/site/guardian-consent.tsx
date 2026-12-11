@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
 import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
-import { guardianSpanishFor } from '@/lib/i18n/guardian-regional';
+import { guardianContentLang, guardianSpanishFor } from '@/lib/i18n/guardian-regional';
 import { fill } from '@/lib/i18n/text';
 
 type T = Dictionary['guardian'];
@@ -148,18 +148,20 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
       // sem sessionStorage: o idioma vem do pedido
     }
   }, []);
+  // idioma do conteúdo: fr-CA no pedido em francês; no espanhol, o do país do pedido (es-MX...), não o es-AR do site (#2439)
+  const contentLang = guardianContentLang(french, siteLocale, country);
   useEffect(() => {
-    if (!french) return;
-    // leitores de tela pronunciam o conteúdo em francês; cabeçalho e rodapé seguem no idioma do site
+    if (!contentLang) return;
+    // leitores de tela pronunciam o conteúdo no idioma do pedido; cabeçalho e rodapé seguem no idioma do site
     const main = document.getElementById('conteudo');
     if (!main) return;
     const before = main.getAttribute('lang');
-    main.setAttribute('lang', 'fr-CA');
+    main.setAttribute('lang', contentLang);
     return () => {
       if (before === null) main.removeAttribute('lang');
       else main.setAttribute('lang', before);
     };
-  }, [french]);
+  }, [contentLang]);
   const [features, setFeatures] = useState<Set<Feature>>(new Set(['read']));
   const [legalGuardian, setLegalGuardian] = useState(false);
   const [adult, setAdult] = useState(false);
