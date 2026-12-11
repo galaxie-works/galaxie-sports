@@ -18,7 +18,7 @@ export function isBlockedAddress(address: string): boolean {
 /** O endereço resolvido não entra na mensagem (ela vai para `last_error`, que o operador e o cliente veem). */
 export class BlockedTargetError extends Error {
   constructor(host: string) {
-    super(`destino ${host} em rede privada ou reservada`);
+    super(`destino ${host} interno ou em rede privada ou reservada`);
     this.name = 'BlockedTargetError';
   }
 }
@@ -74,7 +74,7 @@ export function webhookExcerpt(raw: Buffer): string {
 export function postWebhookResponse(url: string, post: WebhookPost): Promise<WebhookResponse> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
-    const host = target.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    const host = target.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
     if (!post.allowPrivateTargets && blockedHost(host)) return reject(new BlockedTargetError(host));
     const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
     const req = send(
@@ -83,6 +83,8 @@ export function postWebhookResponse(url: string, post: WebhookPost): Promise<Web
         method: 'POST',
         headers: { ...post.headers, 'content-length': Buffer.byteLength(post.body) },
         signal: AbortSignal.timeout(post.timeoutMs),
+        // conexão própria: um socket do pool global aberto sem o `lookup` conferido nunca é reaproveitado
+        agent: false,
         ...(post.allowPrivateTargets ? {} : { lookup: webhookLookup }),
       },
       (res) => {

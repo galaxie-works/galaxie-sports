@@ -257,6 +257,13 @@ describe('validação do cadastro', () => {
     expect(validateWebhookUrl('http://cliente.example/x', true)).toBe('http://cliente.example/x');
     expect(() => validateWebhookUrl('https://u:p@cliente.example/x')).toThrow(WebhookInputError);
     expect(() => validateWebhookUrl('ftp://cliente.example')).toThrow(WebhookInputError);
+    for (const url of [
+      'https://intranet/x',
+      'https://impressora.local/x',
+      'https://x.corp.internal/',
+      'https://localhost./x',
+    ])
+      expect(() => validateWebhookUrl(url), url).toThrow(/nome interno/);
   });
 
   it('recusa IP literal privado, link-local (metadata) ou reservado (auditoria API-15)', () => {

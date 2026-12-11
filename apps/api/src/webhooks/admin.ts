@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   PLANS_WITHOUT_REALTIME,
@@ -11,6 +12,7 @@ import {
 } from '@galaxie/db';
 import { isWebhookTopic, resolveTopic, WEBHOOK_TOPICS } from '@galaxie/contracts';
 import { WEBHOOK_KEK_ENV, type WebhookSecretBox } from './secret-box.js';
+import { isPrivateName } from '@galaxie/net-guard';
 import { generateWebhookSecret } from './signature.js';
 import { isBlockedAddress } from './transport.js';
 
@@ -44,8 +46,14 @@ export function validateWebhookUrl(raw: string, allowInsecure = false): string {
   if (url.username || url.password) throw new WebhookInputError('A URL não pode conter credenciais.');
   // IP literal em rede privada, link-local (metadata) ou reservada: recusado já no cadastro (loopback só em
   // desenvolvimento). Nomes de DNS são checados na entrega, no endereço que o socket usa.
-  if (!LOCAL_HOSTS.has(url.hostname) && isBlockedAddress(url.hostname.replace(/^\[|\]$/g, '')))
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (!LOCAL_HOSTS.has(url.hostname) && isBlockedAddress(host))
     throw new WebhookInputError('A URL não pode apontar para IP privado, link-local ou reservado.');
+  // nome interno (sem ponto, .local, .internal…): a entrega recusa sempre, então o cadastro também (#2017)
+  if (!LOCAL_HOSTS.has(url.hostname) && !isIP(host) && isPrivateName(host))
+    throw new WebhookInputError(
+      'A URL não pode apontar para um nome interno (localhost, .local, .internal ou sem domínio).',
+    );
   return url.toString();
 }
 
