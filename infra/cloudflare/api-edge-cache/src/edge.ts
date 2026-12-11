@@ -12,6 +12,8 @@
 export const EDGE_TTL_HEADER = 'x-galaxie-edge-ttl';
 /** Teto da cópia, o mesmo da origem: uma chave revogada para de receber cópias em no máximo 15 min. */
 export const EDGE_MAX_TTL_SEC = 15 * 60;
+/** Versão do Worker no ar (o commit do deploy pelo workflow, #2204). */
+export const EDGE_VERSION_HEADER = 'x-galaxie-edge-version';
 /** Resultado do Worker na resposta ao cliente: HIT, MISS ou BYPASS. */
 export const EDGE_STATUS_HEADER = 'x-galaxie-edge-cache';
 /** Headers da cópia guardada que guardam o original (a Cache API lê `Cache-Control` e considera o `Vary`). */

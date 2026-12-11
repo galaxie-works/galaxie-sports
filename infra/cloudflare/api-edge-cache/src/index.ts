@@ -1,4 +1,5 @@
 import {
+  EDGE_VERSION_HEADER,
   bypassReason,
   cacheKeyUrl,
   edgeTtlOf,
@@ -231,9 +232,30 @@ export async function handle(request: IncomingRequest, deps: Deps): Promise<Resp
   );
 }
 
+/** Env do Worker: `EDGE_VERSION` vem do deploy pelo workflow (`--var`, o commit publicado, #2204). */
+export interface Env {
+  EDGE_VERSION?: string;
+}
+
+/**
+ * Marca a resposta com a versão do Worker no ar (`x-galaxie-edge-version`), para saber qual commit está publicado.
+ * Sem a var (deploy à mão sem ela), a resposta sai como veio.
+ */
+export function withVersion(response: Response, version: string | undefined): Response {
+  if (!version) return response;
+  const marked = new Response(response.body, response);
+  marked.headers.set(EDGE_VERSION_HEADER, version);
+  return marked;
+}
+
 export default {
-  async fetch(request: IncomingRequest, _env: unknown, ctx: { waitUntil(promise: Promise<unknown>): void }) {
+  async fetch(request: IncomingRequest, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }) {
     const cache = (globalThis as unknown as { caches: { default: EdgeCache } }).caches.default;
-    return handle(request, { cache, fetch: (r) => fetch(r), waitUntil: (p) => ctx.waitUntil(p) });
+    const response = await handle(request, {
+      cache,
+      fetch: (r) => fetch(r),
+      waitUntil: (p) => ctx.waitUntil(p),
+    });
+    return withVersion(response, env?.EDGE_VERSION);
   },
 };
