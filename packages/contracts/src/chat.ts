@@ -403,6 +403,14 @@ const keyErrors = {
   ),
   '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
+/** Ajustes que valem para as salas no ar: a chave de teste também fica de fora (#2015). */
+const liveWriteErrors = {
+  ...keyErrors,
+  '403': problem(
+    '`live_chat` module not in your plan (MODULE_NOT_IN_PLAN), publishable key used outside reads ' +
+      '(PUBLISHABLE_KEY_NOT_ALLOWED) or test key on a live setting (LIVE_KEY_REQUIRED)',
+  ),
+};
 
 /** Paths do Chat ao vivo para o documento OpenAPI. */
 export const chatPaths: ZodOpenApiPathsObject = {
@@ -435,7 +443,7 @@ export const chatPaths: ZodOpenApiPathsObject = {
         '200': { description: 'Room adjusted', content: json(ChatRoom) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '404': problem('Match not found (NOT_FOUND)'),
-        ...keyErrors,
+        ...liveWriteErrors,
       },
     },
   },
@@ -645,7 +653,7 @@ export const chatPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': { description: 'OK', content: json(ChatConfig) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
-        ...keyErrors,
+        ...liveWriteErrors,
       },
     },
   },

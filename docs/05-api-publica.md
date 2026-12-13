@@ -1007,7 +1007,7 @@ Formato RFC 9457 (`application/problem+json`):
 | 403 `COMPETITION_NOT_IN_PLAN` | Competição (ou evento dela) fora da cobertura de dados do plano e dos pacotes (§1.1, Cobertura); listas não dão erro, só filtram |
 | 403 `ORIGIN_NOT_ALLOWED` | Chave publicável usada de uma origem fora da lista dela (ou sem `Origin`/`Referer`), §1.3 |
 | 403 `PUBLISHABLE_KEY_NOT_ALLOWED` | Chave publicável em rota que ela não alcança (escrita, `/v1/account`, SSE, espelho), §1.3 |
-| 403 `LIVE_KEY_REQUIRED` | Chave secreta de teste numa escrita de configuração que vale no ar: lista de canais, ID externo de transmissão, `PUT /v1/chat/config`, `PATCH /v1/chat/rooms/{jogo}` (#2015) |
+| 403 `LIVE_KEY_REQUIRED` | Chave secreta de teste numa escrita de configuração que vale no ar: lista de canais, ID externo de transmissão, `PUT /v1/chat/config`, `PATCH /v1/chat/rooms/{jogo}`, `PUT /v1/community-app/site` (#2015). Conteúdo (enquetes, trivia, bolões) segue aceitando a chave de teste |
 | 403 `FAN_AGE_RESTRICTED` | O portão de idade recusou a ação (faixa, comprovação ou responsável contra a ficha do país); o motivo vem em `age_gate`, §9 |
 | 404 `NOT_FOUND` | Entidade inexistente |
 | 409 `CONFLICT` | Conflito com o estado atual (ex.: slug de tenant já existente; rotas internas de correção quando a versão corrigida não é mais a vigente) |

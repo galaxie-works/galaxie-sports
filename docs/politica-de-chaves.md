@@ -37,7 +37,7 @@ anômalo (§5).
   - uso gravado como `test:<rota>` (`apps/api/src/server.ts`), separado do de produção e fora da cota;
   - lê o mesmo que a de produção, mas não muda a configuração que os widgets e as salas servem no ar: enviar,
     reprocessar ou confirmar a lista de canais, gravar ID externo de transmissão, `PUT /v1/chat/config` e
-    `PATCH /v1/chat/rooms/{jogo}` respondem 403 `LIVE_KEY_REQUIRED` (#2015; `assertLiveKey` em
+    `PATCH /v1/chat/rooms/{jogo}` e `PUT /v1/community-app/site` respondem 403 `LIVE_KEY_REQUIRED` (#2015; `assertLiveKey` em
     `apps/api/src/auth/live-key.ts`). Como não há dado separado de teste, uma escrita de homologação trocaria o que o
     torcedor vê em produção.
 - **Publicável de teste:**

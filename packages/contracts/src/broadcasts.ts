@@ -172,6 +172,10 @@ export const broadcastPaths: ZodOpenApiPathsObject = {
         '404': problem('Unknown broadcast (NOT_FOUND)'),
         '409': problem('This ID already points to another broadcast (CONFLICT)'),
         ...common,
+        '403': problem(
+          '`where_to_watch` module or country not in your plan, publishable key, or test key ' +
+            '(MODULE_NOT_IN_PLAN / MARKET_NOT_IN_PLAN / PUBLISHABLE_KEY_NOT_ALLOWED / LIVE_KEY_REQUIRED)',
+        ),
       },
     },
   },

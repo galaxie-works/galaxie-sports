@@ -41,6 +41,7 @@ import {
   type Database,
 } from '@galaxie/db';
 import type { AdminGuard } from '../admin/guard.js';
+import { assertLiveKey } from '../auth/live-key.js';
 import { problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import type { FanRevocations, FanTokenTtl } from './fan-auth.js';
@@ -113,6 +114,7 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
 
   app.put('/v1/community-app/site', { config: { authenticated: true } }, async (request, reply) => {
     const tenant = communitiesTenant(request);
+    assertLiveKey(tenant); // o site é o do app no ar (#2015)
     const body = parseInput(CommunityAppSiteBody, request.body);
     if (body.publishable_key !== null) {
       // a chave vai para o navegador: tem de ser deste cliente, de produção, sem widget e aceitar a origem do app
