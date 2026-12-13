@@ -8,7 +8,7 @@
 import { CheckCircle2, Eye, ListPlus, RotateCcw, XCircle } from 'lucide-react';
 import { canonicalTaskType } from '@galaxie/db/queue-types';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -409,11 +409,14 @@ function TaskSheet({
   const [task, setTask] = useState<TaskDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, startLoading] = useTransition();
+  // tarefa aberta agora: a resposta de um pedido anterior (troca rápida de tarefa) é descartada (#2128)
+  const current = useRef<string | null>(null);
 
   const reload = useCallback(
     (target: string) =>
       startLoading(async () => {
         const res = await loadTask(target);
+        if (current.current !== target) return;
         if ('task' in res) {
           setTask(res.task);
           setError(null);
@@ -426,6 +429,7 @@ function TaskSheet({
   );
 
   useEffect(() => {
+    current.current = id;
     if (id) reload(id);
     else setTask(null);
   }, [id, reload]);
