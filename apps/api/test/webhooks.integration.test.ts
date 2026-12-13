@@ -463,7 +463,13 @@ describe('webhooks assinados', () => {
     });
     // o controle (mesmo lote, tenant com o módulo) recebe; o tenant com o módulo tirado, não
     await expect.poll(() => hits('/controle-2001').length, { timeout: 5_000 }).toBe(1);
-    await new Promise((r) => setTimeout(r, 300));
+    // os dois endpoints estão no mesmo lote: o controle entregue prova que o lote já foi enfileirado
+    const revoked = await db
+      .select({ id: webhookDelivery.id })
+      .from(webhookDelivery)
+      .innerJoin(webhookEndpoint, eq(webhookEndpoint.id, webhookDelivery.endpointId))
+      .where(eq(webhookEndpoint.url, `${base}/revogado`));
+    expect(revoked).toHaveLength(0);
     expect(hits('/revogado')).toHaveLength(0);
   });
 

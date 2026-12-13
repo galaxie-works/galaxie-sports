@@ -1,5 +1,6 @@
-import { entitlements, loadCatalog, type Catalog, type Entitlements } from '@galaxie/billing';
+import { entitlements, loadCatalog, type Catalog } from '@galaxie/billing';
 import { withoutClosedModules } from '../auth/authenticator.js';
+import { memoResolver } from '../auth/entitlements.js';
 import { competitionCoverageIndex, type CompetitionCoverageIndex } from '../data-coverage/scope.js';
 import { and, asc, eq, gt, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import {
@@ -77,7 +78,7 @@ export interface WebhookWorkerOptions {
   /**
    * Módulos dos direitos do tenant (#1137, #2001): os mesmos que valem na API e no SSE (`withEntitlements`), sempre
    * sem os módulos fechados. null = sem direitos resolvidos (valem as colunas do tenant). Padrão: direitos pelo
-   * catálogo (`@galaxie/billing`), com memória de 60 s por tenant.
+   * catálogo (`@galaxie/billing`), com memória de 5 s por tenant.
    */
   tenantModules?: (tenantId: string) => Promise<readonly ApiModule[] | null>;
   /**
@@ -120,6 +121,10 @@ export interface DeliveryStats {
 }
 
 const BATCH = 500;
+/** Teto de espera pelos direitos de um tenant no lote (#2001): passou disso, valem as colunas. */
+const RIGHTS_TIMEOUT_MS = 1_000;
+/** Tenants resolvidos ao mesmo tempo (o pool do worker tem 5 conexões, uma presa na transação do cursor). */
+const RIGHTS_PARALLEL = 2;
 /** Carência da subida antes de cifrar os segredos legados (`sealDelayMs`). */
 const WEBHOOK_SEAL_DELAY_MS = 120_000;
 const USER_AGENT = 'galaxie-sports-webhooks/0.1';
@@ -186,39 +191,28 @@ export class WebhookWorker {
 
   private readonly coverageMemo = new Map<string, { at: number; value: ReadonlySet<string> | null }>();
   private coverageIndex: CompetitionCoverageIndex | null = null;
-  private readonly entitlementsMemo = new Map<string, { at: number; value: Promise<Entitlements | null> }>();
-  private readonly modulesMemo = new Map<string, { at: number; value: readonly ApiModule[] | null }>();
-
-  /** Direitos do tenant pelo catálogo, com memória de 60 s (a cobertura e os módulos leem a mesma resposta). */
-  private rightsOf(tenantId: string): Promise<Entitlements | null> {
-    const hit = this.entitlementsMemo.get(tenantId);
-    if (hit && Date.now() - hit.at < 60_000) return hit.value;
-    const catalog = (this.catalog ??= loadCatalog());
-    const value = entitlements({ db: this.db, catalog }, tenantId);
-    if (this.entitlementsMemo.size > 10_000) this.entitlementsMemo.clear();
-    this.entitlementsMemo.set(tenantId, { at: Date.now(), value });
-    // falha não fica na memória: a próxima leitura tenta de novo
-    value.catch(() => this.entitlementsMemo.delete(tenantId));
-    return value;
-  }
-
   /**
-   * Módulos dos direitos do tenant (#2001), com memória curta; falha ou tenant sem direitos = null (valem as colunas,
-   * fail-open como a API). Os módulos fechados saem depois, sempre.
+   * Módulos dos direitos do tenant (#2001), com a memória curta e o teto de espera da API (`memoResolver`: 5 s e
+   * `RIGHTS_TIMEOUT_MS`): mudança de plano, módulos ou exceções vale em segundos, e uma consulta lenta não segura a
+   * transação do cursor. Falha ou demora = null (valem as colunas, fail-open como a API), guardada pelo mesmo prazo.
    */
+  private readonly rights = memoResolver(
+    (tenantId) =>
+      this.options.tenantModules
+        ? this.options
+            .tenantModules(tenantId)
+            .then((modules) => (modules ? { modules: [...modules], features: [] } : null))
+        : entitlements({ db: this.db, catalog: (this.catalog ??= loadCatalog()) }, tenantId),
+    { timeoutMs: RIGHTS_TIMEOUT_MS },
+  );
+
   private async modulesFor(tenantId: string): Promise<readonly ApiModule[] | null> {
-    const hit = this.modulesMemo.get(tenantId);
-    if (hit && Date.now() - hit.at < 60_000) return hit.value;
-    let value: readonly ApiModule[] | null = null;
     try {
-      if (this.options.tenantModules) value = await this.options.tenantModules(tenantId);
-      else value = (await this.rightsOf(tenantId))?.modules ?? null;
+      return (await this.rights.resolve(tenantId))?.modules ?? null;
     } catch (err) {
       this.options.logger?.warn({ err, tenantId }, 'webhooks: direitos do tenant indisponíveis');
+      return null;
     }
-    if (this.modulesMemo.size > 10_000) this.modulesMemo.clear();
-    this.modulesMemo.set(tenantId, { at: Date.now(), value });
-    return value;
   }
 
   /** Competições cobertas do tenant (#1763), com memória curta; falha = todas (fail-open, como os direitos na API). */
@@ -229,10 +223,9 @@ export class WebhookWorker {
     try {
       if (this.options.coveredCompetitions) value = await this.options.coveredCompetitions(tenantId);
       else {
-        const ent = await this.rightsOf(tenantId);
-        this.coverageIndex ??= competitionCoverageIndex(this.db, {
-          catalog: (this.catalog ??= loadCatalog()),
-        });
+        const catalog = (this.catalog ??= loadCatalog());
+        const ent = await entitlements({ db: this.db, catalog }, tenantId);
+        this.coverageIndex ??= competitionCoverageIndex(this.db, { catalog });
         value = ent ? await this.coverageIndex.idsFor(ent.coverage) : null;
       }
     } catch (err) {
@@ -440,13 +433,15 @@ export class WebhookWorker {
             )
         ).map(({ endpoint, tenant: t }) => ({ endpoint, t }));
         // módulos efetivos (#2001): os dos direitos (exceções do acordo) e nunca os fechados, como na API e no SSE
+        const tenants = [...new Map(list.map(({ t }) => [t.id, t])).values()];
         const modulesOf = new Map<string, readonly ApiModule[]>();
-        for (const { t } of list)
-          if (!modulesOf.has(t.id))
-            modulesOf.set(
-              t.id,
-              withoutClosedModules((await this.modulesFor(t.id)) ?? t.modules, t.slug, 'secret'),
-            );
+        for (let i = 0; i < tenants.length; i += RIGHTS_PARALLEL)
+          await Promise.all(
+            tenants.slice(i, i + RIGHTS_PARALLEL).map(async (t) => {
+              const modules = (await this.modulesFor(t.id)) ?? t.modules;
+              modulesOf.set(t.id, withoutClosedModules(modules, t.slug, 'secret'));
+            }),
+          );
         const endpoints = list.map(({ endpoint, t }) => {
           const modules = modulesOf.get(t.id)!;
           const scope: TenantScope = { modules, markets: t.markets, sports: t.sports };
