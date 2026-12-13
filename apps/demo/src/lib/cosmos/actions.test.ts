@@ -21,6 +21,8 @@ const cosmos = {
 vi.mock('@/lib/client/session', () => ({ readClientContext: () => readClientContext() }));
 const cookieGet = vi.fn();
 const query = vi.fn();
+const revalidatePath = vi.fn();
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => cookieGet(name) }) }));
 vi.mock('@/lib/auth/db', () => ({ pool: { query: (...a: unknown[]) => query(...a) } }));
 vi.mock('@/lib/i18n/server', () => ({
@@ -68,6 +70,7 @@ const manageCalls = () => [
 
 beforeEach(() => {
   readClientContext.mockReset();
+  revalidatePath.mockReset();
   for (const fn of Object.values(cosmos)) fn.mockReset();
   cosmos.listPackages.mockResolvedValue([]);
   cosmos.getPurchaseIntent.mockResolvedValue({ status: 'paid', credits: 100 });
@@ -102,6 +105,10 @@ describe('cosmos.manage: comprar, recarga automática, ligar e desligar', () => 
     expect(cosmos.configureAutoRecharge).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ tenantId: TENANT.id, userId: 'u-cliente' }),
+    );
+    // cada escrita revalida a Visão geral e a tela da equipe (#2139)
+    expect(revalidatePath.mock.calls.map(([p]) => p)).toEqual(
+      Array.from({ length: 3 }, () => ['/client/cosmos', '/settings/cosmos']).flat(),
     );
   });
 
