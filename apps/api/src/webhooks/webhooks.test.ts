@@ -149,7 +149,9 @@ describe('transporte da entrega (auditoria API-15)', () => {
 
   it('bloqueia IP privado na URL e nome que resolve para rede privada (no socket)', async () => {
     await expect(postWebhook(`http://127.0.0.1:${port}/x`, post)).rejects.toThrow(BlockedTargetError);
-    await expect(postWebhook(`http://localhost:${port}/x`, post)).rejects.toThrow(/rede privada/);
+    await expect(postWebhook(`http://localhost:${port}/x`, post)).rejects.toThrow(
+      /^target_blocked: .*private/,
+    );
     await expect(postWebhook('http://[::ffff:169.254.169.254]/x', post)).rejects.toThrow(BlockedTargetError);
     // nome interno (sem ponto, .local, .internal) recusado antes do DNS, como nas outras buscas (#2017)
     for (const name of ['intranet', 'impressora.local', 'metadata.google.internal', 'localhost.'])

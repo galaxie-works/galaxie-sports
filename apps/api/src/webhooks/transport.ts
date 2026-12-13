@@ -18,7 +18,7 @@ export function isBlockedAddress(address: string): boolean {
 /** O endereço resolvido não entra na mensagem (ela vai para `last_error`, que o operador e o cliente veem). */
 export class BlockedTargetError extends Error {
   constructor(host: string) {
-    super(`destino ${host} interno ou em rede privada ou reservada`);
+    super(`target_blocked: ${host} resolves to an internal, private or reserved address`);
     this.name = 'BlockedTargetError';
   }
 }

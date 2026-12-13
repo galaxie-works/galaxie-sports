@@ -148,6 +148,23 @@ export function retryDelayMs(attempt: number, baseMs: number, maxMs: number, ran
  * 2. **Entrega**: reivindica entregas vencidas (`FOR UPDATE SKIP LOCKED` + lease), faz o POST assinado
  *    e registra o resultado. Falha → retentativa exponencial; após `maxAttempts`, `dead` (DLQ).
  */
+
+/**
+ * Motivo gravado em `webhook_delivery.last_error` quando a entrega vai para a DLQ sem envio (#2004): o cliente lê esse
+ * campo no painel e na API, então vai um código estável seguido de uma frase em inglês, como os erros da API.
+ */
+export const DELIVERY_SKIPPED = {
+  endpointDisabled: 'endpoint_disabled: the endpoint is disabled',
+  tenantSuspended: 'tenant_suspended: the account is suspended',
+  tenantTrial: 'tenant_trial: webhooks are not available during the trial',
+  tenantInactive: 'tenant_inactive: the account has no access',
+  planWithoutWebhooks: 'plan_without_webhooks: the plan does not include webhooks',
+} as const;
+
+/** Falha nossa ao abrir o segredo do endpoint (#2004): o detalhe interno fica no log, não no `last_error`. */
+export const SECRET_UNAVAILABLE =
+  'secret_unavailable: the endpoint secret could not be read on our side; this is not a failure of your endpoint';
+
 export class WebhookWorker {
   private cursor: GapCursor | undefined;
   private timer: NodeJS.Timeout | undefined;
@@ -612,15 +629,15 @@ export class WebhookWorker {
     // plano sem webhooks (ex.: passou a trial) depois do enfileiramento: nada é enviado, e a entrega fica na DLQ com
     // o motivo
     const off = !d.active
-      ? 'endpoint desativado'
+      ? DELIVERY_SKIPPED.endpointDisabled
       : !(TENANT_STATES_WITH_WEBHOOKS as readonly string[]).includes(d.tenant_state)
         ? d.tenant_state === 'suspended'
-          ? 'tenant suspenso'
+          ? DELIVERY_SKIPPED.tenantSuspended
           : d.tenant_state === 'trial'
-            ? 'tenant em trial: sem webhooks'
-            : `tenant sem acesso (${d.tenant_state})`
+            ? DELIVERY_SKIPPED.tenantTrial
+            : `${DELIVERY_SKIPPED.tenantInactive} (${d.tenant_state})`
         : PLANS_WITHOUT_REALTIME.includes(d.tenant_plan)
-          ? 'plano sem webhooks'
+          ? DELIVERY_SKIPPED.planWithoutWebhooks
           : null;
     if (off) {
       await this.db
@@ -688,7 +705,15 @@ export class WebhookWorker {
       }
       error = `HTTP ${responseCode}`;
     } catch (err) {
-      error = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      if (ours)
+        this.options.logger?.warn({ err, endpoint: d.endpoint_id }, 'webhooks: segredo do endpoint não abre');
+      // segredo que não abre é falha nossa: o texto do cliente diz isso em inglês, sem o detalhe interno; o prefixo
+      // `WebhookSecretError` fica (o circuit breaker o reconhece no last_error)
+      error = ours
+        ? `WebhookSecretError: ${SECRET_UNAVAILABLE}`
+        : err instanceof Error
+          ? `${err.name}: ${err.message}`
+          : String(err);
     }
     const durationMs = elapsed();
 

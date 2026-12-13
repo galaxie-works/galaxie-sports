@@ -489,7 +489,7 @@ describe('webhooks assinados', () => {
     expect((await deliveries()).filter((d) => d.status === 'pending')).toHaveLength(0);
     expect(hits('/off')).toHaveLength(0);
     for (const d of await deliveries()) {
-      expect(d).toMatchObject({ status: 'dead', lastError: 'endpoint desativado' });
+      expect(d).toMatchObject({ status: 'dead', lastError: 'endpoint_disabled: the endpoint is disabled' });
     }
 
     await expect(create({ tenantSlug: 'portal', url: 'http://cliente.example/hook' })).rejects.toThrow(
@@ -610,7 +610,7 @@ describe('webhooks assinados', () => {
       .poll(async () => (await listDeadDeliveries(db, { endpointId: ep.id })).length, { timeout: 10_000 })
       .toBe(1);
     const [dead] = await listDeadDeliveries(db, { endpointId: ep.id });
-    expect(dead!.lastError).toMatch(/^WebhookSecretError: .*KEK/);
+    expect(dead!.lastError).toMatch(/^WebhookSecretError: secret_unavailable: /);
     expect(hits('/wrong-kek')).toHaveLength(0);
     // seal-secrets: a linha que não abre é reportada, sem abortar a migração das demais
     const legacySecret = generateWebhookSecret();
@@ -659,7 +659,7 @@ describe('webhooks assinados', () => {
       .poll(async () => (await db.select().from(webhookDelivery).where(eq(webhookDelivery.id, row!.id)))[0], {
         timeout: 5_000,
       })
-      .toMatchObject({ status: 'dead', lastError: 'tenant suspenso' });
+      .toMatchObject({ status: 'dead', lastError: 'tenant_suspended: the account is suspended' });
     expect(hits('/susp')).toHaveLength(0);
   });
 
@@ -685,7 +685,10 @@ describe('webhooks assinados', () => {
       .poll(async () => (await db.select().from(webhookDelivery).where(eq(webhookDelivery.id, row!.id)))[0], {
         timeout: 5_000,
       })
-      .toMatchObject({ status: 'dead', lastError: 'tenant em trial: sem webhooks' });
+      .toMatchObject({
+        status: 'dead',
+        lastError: 'tenant_trial: webhooks are not available during the trial',
+      });
     expect(hits('/trial-state')).toHaveLength(0);
   });
 
@@ -719,7 +722,10 @@ describe('webhooks assinados', () => {
             timeout: 5_000,
           },
         )
-        .toMatchObject({ status: 'dead', lastError: 'plano sem webhooks' });
+        .toMatchObject({
+          status: 'dead',
+          lastError: 'plan_without_webhooks: the plan does not include webhooks',
+        });
     expect(hits('/rebaixado')).toHaveLength(0);
   });
 
