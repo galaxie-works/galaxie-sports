@@ -193,6 +193,9 @@ export function cacheKeyFor(request: FastifyRequest, vary: string[] = []): strin
   // ligas). Quem vê tudo fica com a chave de sempre
   const cov = coverageVary(request);
   if (cov) vary = [...vary, cov];
+  // esportes do plano (#2000): as listas filtram por eles; quem vê todos fica com a chave de sempre
+  const sports = request.tenant?.sports;
+  if (sports?.length) vary = [...vary, `sports:${[...sports].sort().join(',')}`];
   const [path] = request.url.split('?');
   const parsed = validatedInput(request.query);
   const query = Object.entries((parsed ?? request.query ?? {}) as Record<string, unknown>)

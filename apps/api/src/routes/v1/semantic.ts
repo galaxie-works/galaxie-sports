@@ -1,5 +1,6 @@
 import { competitionScope } from '../../data-coverage/scope.js';
-import { competitionsCond } from '../../events/queries.js';
+import { assertSport } from '../../auth/authenticator.js';
+import { competitionsCond, sportScope } from '../../events/queries.js';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -53,6 +54,7 @@ import {
   type LocatedGlossaryTerm,
   type ReviewDecisionRef,
   type ReviewOverrideRef,
+  sportOfKnowledgeFile,
 } from '@galaxie/knowledge';
 import { sendCached } from '../../cache/http.js';
 import { actuallyLiveCond, IN_PLAY } from '../../events/queries.js';
@@ -274,6 +276,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const query = parseInput(DerbiesQuery, request.query);
     const locale = localeOf(request, query);
     const min = effectiveMinReview(ctx, query.min_review_status);
+    // esportes do plano (#2000): clássico de esporte fora do plano some da lista
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
@@ -289,6 +293,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         const all = await loadDerbies(db, min);
         const data = all
           .filter((d) => !teamSlug || d.teams.some((t) => t.slug === teamSlug))
+          .filter((d) => inPlan(planned, d.row.sourceFile))
           .filter((d) => !query.country || d.teams.some((t) => t.countryCode === query.country))
           .sort((a, b) => b.row.intensity - a.row.intensity || a.row.slug.localeCompare(b.row.slug))
           .map((d) => derbySummary(d, locale));
@@ -304,6 +309,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const tz = query.tz ?? 'UTC';
     const min = effectiveMinReview(ctx, query.min_review_status);
     const covered = await competitionScope(request);
+    // esportes do plano (#2000)
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
@@ -330,6 +337,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
               sql`${event.derbyId} is not null`,
               // cobertura por pacotes (#1763)
               covered ? competitionsCond(covered) : undefined,
+              planned ? inArray(event.sport, planned) : undefined,
               // o clássico em andamento continua na lista até o apito final (o widget mostra o selo ao vivo)
               or(
                 gte(event.startsAt, now),
@@ -386,6 +394,9 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         const db = requireDb(ctx);
         const [row] = await db.select().from(derby).where(eq(derby.slug, params.slug)).limit(1);
         if (!row) throw problems.notFound('Derby');
+        // esportes do plano (#2000): a chave do cache já separa por esportes do tenant
+        const derbySport = sportOfDerby(row.sourceFile);
+        if (request.tenant && derbySport) assertSport(request.tenant, derbySport);
         if (!meetsReview(row.reviewStatus, min)) throw notPublished('Derby', min);
         // os dois perfis também passam pelo piso: clássico aprovado com perfil em rascunho não sai
         const [d] = await loadDerbies(db, min, row.id);
@@ -636,6 +647,18 @@ interface LoadedDerby {
 }
 
 /** Clássicos (com os dois perfis) acima do status mínimo, clássico e perfis; `id` restringe a um clássico. */
+/** Esporte do clássico pelo arquivo de onde ele veio (`data/knowledge/<esporte>/derbies/…`); null se o caminho não diz. */
+function sportOfDerby(sourceFile: string): string | null {
+  return sportOfKnowledgeFile(sourceFile.replace(/^data\/knowledge\//, ''));
+}
+
+/** O clássico é de um esporte do plano? Sem recorte (null) ou sem esporte no caminho: sim. */
+function inPlan(planned: string[] | null, sourceFile: string): boolean {
+  if (!planned) return true;
+  const sport = sportOfDerby(sourceFile);
+  return !sport || planned.includes(sport);
+}
+
 async function loadDerbies(db: Database, min: ReviewStatus, id?: string): Promise<LoadedDerby[]> {
   const rows = await db
     .select({ d: derby, slug: derbyTeam.teamSlug })

@@ -13,6 +13,7 @@ import {
 } from '@galaxie/contracts';
 import { broadcastExternalId, matchChannel, type Database } from '@galaxie/db';
 import { assertMarket } from '../../auth/authenticator.js';
+import { assertResourceSport } from '../../auth/sport-guard.js';
 import { requireDb, type AppContext } from '../../context.js';
 import { problems } from '../../errors.js';
 import { formatInstant } from '../../i18n.js';
@@ -147,10 +148,11 @@ export async function broadcastRoutes(app: FastifyInstance, ctx: AppContext): Pr
     const db = requireDb(ctx);
     const row = await resolve(db, params.id, tenantId);
     if (!row) throw problems.notFound('Broadcast');
-    // fora dos mercados do plano: 404, sem confirmar que a transmissão existe
+    // fora dos mercados ou dos esportes do plano (#2000): 404, sem confirmar que a transmissão existe
     if (request.tenant) {
       try {
         assertMarket(request.tenant, row.countryCode);
+        await assertResourceSport(db, request.tenant, 'event', row.eventId);
       } catch {
         throw problems.notFound('Broadcast');
       }
