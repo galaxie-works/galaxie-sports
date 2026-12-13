@@ -22,7 +22,7 @@ import {
 } from '@/components/client/client-nav-shared';
 
 import { readClientContext, type ClientContext } from './session';
-import { decodeStaffReason, STAFF_REASON_COOKIE, type StaffReason } from './staff-reason';
+import { decodeStaffReason, STAFF_REASON_COOKIE, staffReasonSecret, type StaffReason } from './staff-reason';
 
 /** Ação da equipe sem motivo registrado: o servidor recusa. */
 export class StaffReasonError extends Error {
@@ -38,12 +38,10 @@ export const needsStaffReason = (
 ): ctx is ClientContext & { tenant: NonNullable<ClientContext['tenant']> } =>
   Boolean(ctx && isStaffRole(ctx.role) && ctx.tenant && !ctx.tenant.isGalaxie);
 
-const secret = () => process.env.BETTER_AUTH_SECRET ?? '';
-
 /** O motivo gravado para o tenant (cookie assinado), ou null (sem motivo, vencido, de outro tenant). */
 export async function readStaffReason(tenantId: string): Promise<StaffReason | null> {
   const value = (await cookies()).get(STAFF_REASON_COOKIE)?.value;
-  return decodeStaffReason(secret(), value, tenantId);
+  return decodeStaffReason(staffReasonSecret(), value, tenantId);
 }
 
 /** Tamanho máximo do pedido copiado no registro (o que passar disso fica cortado, marcado). */
