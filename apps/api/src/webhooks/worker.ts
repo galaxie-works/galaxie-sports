@@ -1,4 +1,5 @@
-import { entitlements, loadCatalog, type Catalog } from '@galaxie/billing';
+import { entitlements, loadCatalog, type Catalog, type Entitlements } from '@galaxie/billing';
+import { withoutClosedModules } from '../auth/authenticator.js';
 import { competitionCoverageIndex, type CompetitionCoverageIndex } from '../data-coverage/scope.js';
 import { and, asc, eq, gt, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import {
@@ -14,6 +15,7 @@ import {
   sealWebhookSecrets,
   reportWebhookWorker,
   WEBHOOK_CONTROLS_REFRESH_MS,
+  type ApiModule,
   type ApiPlan,
   type Database,
 } from '@galaxie/db';
@@ -72,6 +74,12 @@ export interface WebhookWorkerOptions {
    * pelo catálogo (`@galaxie/billing`) e o índice de competições, com memória de 60 s por tenant.
    */
   coveredCompetitions?: (tenantId: string) => Promise<ReadonlySet<string> | null>;
+  /**
+   * Módulos dos direitos do tenant (#1137, #2001): os mesmos que valem na API e no SSE (`withEntitlements`), sempre
+   * sem os módulos fechados. null = sem direitos resolvidos (valem as colunas do tenant). Padrão: direitos pelo
+   * catálogo (`@galaxie/billing`), com memória de 60 s por tenant.
+   */
+  tenantModules?: (tenantId: string) => Promise<readonly ApiModule[] | null>;
   /**
    * Circuit breaker (#360): o endpoint que passa este tempo só falhando (nenhuma entrega com sucesso desde a
    * primeira falha, e pelo menos `breakerMinDead` entregas na DLQ) é desativado, com o motivo no portal do cliente. Padrão 24 h; 0 desliga. Falha nossa (segredo
@@ -178,6 +186,40 @@ export class WebhookWorker {
 
   private readonly coverageMemo = new Map<string, { at: number; value: ReadonlySet<string> | null }>();
   private coverageIndex: CompetitionCoverageIndex | null = null;
+  private readonly entitlementsMemo = new Map<string, { at: number; value: Promise<Entitlements | null> }>();
+  private readonly modulesMemo = new Map<string, { at: number; value: readonly ApiModule[] | null }>();
+
+  /** Direitos do tenant pelo catálogo, com memória de 60 s (a cobertura e os módulos leem a mesma resposta). */
+  private rightsOf(tenantId: string): Promise<Entitlements | null> {
+    const hit = this.entitlementsMemo.get(tenantId);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    const catalog = (this.catalog ??= loadCatalog());
+    const value = entitlements({ db: this.db, catalog }, tenantId);
+    if (this.entitlementsMemo.size > 10_000) this.entitlementsMemo.clear();
+    this.entitlementsMemo.set(tenantId, { at: Date.now(), value });
+    // falha não fica na memória: a próxima leitura tenta de novo
+    value.catch(() => this.entitlementsMemo.delete(tenantId));
+    return value;
+  }
+
+  /**
+   * Módulos dos direitos do tenant (#2001), com memória curta; falha ou tenant sem direitos = null (valem as colunas,
+   * fail-open como a API). Os módulos fechados saem depois, sempre.
+   */
+  private async modulesFor(tenantId: string): Promise<readonly ApiModule[] | null> {
+    const hit = this.modulesMemo.get(tenantId);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    let value: readonly ApiModule[] | null = null;
+    try {
+      if (this.options.tenantModules) value = await this.options.tenantModules(tenantId);
+      else value = (await this.rightsOf(tenantId))?.modules ?? null;
+    } catch (err) {
+      this.options.logger?.warn({ err, tenantId }, 'webhooks: direitos do tenant indisponíveis');
+    }
+    if (this.modulesMemo.size > 10_000) this.modulesMemo.clear();
+    this.modulesMemo.set(tenantId, { at: Date.now(), value });
+    return value;
+  }
 
   /** Competições cobertas do tenant (#1763), com memória curta; falha = todas (fail-open, como os direitos na API). */
   private async coveredFor(tenantId: string): Promise<ReadonlySet<string> | null> {
@@ -187,9 +229,10 @@ export class WebhookWorker {
     try {
       if (this.options.coveredCompetitions) value = await this.options.coveredCompetitions(tenantId);
       else {
-        const catalog = (this.catalog ??= loadCatalog());
-        const ent = await entitlements({ db: this.db, catalog }, tenantId);
-        this.coverageIndex ??= competitionCoverageIndex(this.db, { catalog });
+        const ent = await this.rightsOf(tenantId);
+        this.coverageIndex ??= competitionCoverageIndex(this.db, {
+          catalog: (this.catalog ??= loadCatalog()),
+        });
         value = ent ? await this.coverageIndex.idsFor(ent.coverage) : null;
       }
     } catch (err) {
@@ -395,8 +438,18 @@ export class WebhookWorker {
                 notInArray(tenant.plan, [...PLANS_WITHOUT_REALTIME]),
               ),
             )
-        ).map(({ endpoint, tenant: t }) => {
-          const scope: TenantScope = { modules: t.modules, markets: t.markets, sports: t.sports };
+        ).map(({ endpoint, tenant: t }) => ({ endpoint, t }));
+        // módulos efetivos (#2001): os dos direitos (exceções do acordo) e nunca os fechados, como na API e no SSE
+        const modulesOf = new Map<string, readonly ApiModule[]>();
+        for (const { t } of list)
+          if (!modulesOf.has(t.id))
+            modulesOf.set(
+              t.id,
+              withoutClosedModules((await this.modulesFor(t.id)) ?? t.modules, t.slug, 'secret'),
+            );
+        const endpoints = list.map(({ endpoint, t }) => {
+          const modules = modulesOf.get(t.id)!;
+          const scope: TenantScope = { modules, markets: t.markets, sports: t.sports };
           // os tópicos de dados marcados (os de engajamento são vistos por engageEventMatches)
           const filter: ChangeFilter = {
             topics: new Set<string>(
@@ -408,7 +461,7 @@ export class WebhookWorker {
           };
           const engage: EngageEndpointScope = {
             tenantId: t.id,
-            modules: t.modules,
+            modules,
             topics: endpoint.topics,
           };
           return {
@@ -421,8 +474,8 @@ export class WebhookWorker {
             covered: null as ReadonlySet<string> | null,
           };
         });
-        for (const ep of list) if (ep.coverage) ep.covered = await this.coveredFor(ep.coverage);
-        return list;
+        for (const ep of endpoints) if (ep.coverage) ep.covered = await this.coveredFor(ep.coverage);
+        return endpoints;
       };
 
       let created = 0;
