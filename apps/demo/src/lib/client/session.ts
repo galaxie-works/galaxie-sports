@@ -63,8 +63,8 @@ export const readClientContext = cache(async (): Promise<ClientContext | null> =
     // o cliente de antes dos cargos (só `tenant_id` no usuário) vira Dono do tenant dele no primeiro acesso
     const legacyTenantId = (session.user as { tenantId?: string | null }).tenantId ?? null;
     const memberships = await listMemberships(session.user.id, legacyTenantId);
-    const all = await listTenantOptions();
-    const tenants = all.filter((t) => memberships.some((m) => m.tenantId === t.id));
+    // só as marcas em que a pessoa tem cargo, direto no banco (#2134)
+    const tenants = await listTenantOptions([...new Set(memberships.map((m) => m.tenantId))]);
     const member = memberships.find((m) => m.tenantId === chosen) ?? memberships[0] ?? null;
     const tenant = member ? await getTenantInfo(member.tenantId) : null;
     // permissões por cargo que o Dono mudou (cache curto); sem configuração, o `can()` usa a matriz padrão
