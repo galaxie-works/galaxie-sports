@@ -13,6 +13,9 @@ import {
   runMigrations,
   saveWidget,
   competition,
+  participant,
+  person,
+  roster,
   sport,
   type Database,
   type WidgetConfig,
@@ -174,6 +177,30 @@ describe('chave publicável', () => {
     const slugs = list.json().data.map((c: { slug: string }) => c.slug);
     expect(slugs).toContain('brasileirao-2000');
     expect(slugs).not.toContain('nba-2000');
+
+    // pessoa vale pelos esportes dos times (o cadastro dela não tem esporte)
+    const [lakers] = await db
+      .insert(participant)
+      .values({ sport: 'basketball', kind: 'club', name: 'Lakers 2000' })
+      .returning();
+    const [flu] = await db
+      .insert(participant)
+      .values({ sport: 'football', kind: 'club', name: 'Flu 2000' })
+      .returning();
+    const [lebron, fred] = await db
+      .insert(person)
+      .values([{ name: 'Jogador NBA 2000' }, { name: 'Jogador Flu 2000' }])
+      .returning();
+    await db.insert(roster).values([
+      { participantId: lakers!.id, personId: lebron!.id, role: 'player' },
+      { participantId: flu!.id, personId: fred!.id, role: 'player' },
+    ]);
+    const nbaPerson = await secretGet(`/v1/people/${lebron!.id}`);
+    expect(nbaPerson.statusCode).toBe(403);
+    expect(nbaPerson.json().code).toBe('MODULE_NOT_IN_PLAN');
+    // também no HIT do cache
+    expect((await secretGet(`/v1/people/${lebron!.id}`)).statusCode).toBe(403);
+    expect((await secretGet(`/v1/people/${fred!.id}`)).statusCode).toBe(200);
   });
 
   it('curinga de subdomínio e Referer (sem Origin) também valem', async () => {

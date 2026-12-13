@@ -38,7 +38,7 @@ export async function bracketRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .select({ id: competition.id, slug: competition.slug, sport: competition.sport })
           .from(competition)
           .where(UUID_RE.test(params.id) ? eq(competition.id, params.id) : eq(competition.slug, params.id))
-          .orderBy(sportPreferenceOrder(competition.sport))
+          .orderBy(sportPreferenceOrder(competition.sport, request.tenant?.sports))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db

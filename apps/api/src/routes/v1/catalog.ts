@@ -247,7 +247,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       vary: [locale],
       load: async () => {
         const db = requireDb(ctx);
-        const row = await findCompetition(db, params.id);
+        const row = await findCompetition(db, params.id, request.tenant?.sports);
         const [summary] = await toSummaries(db, [row], locale);
         const [profile] = await db
           .select({ trophy: competitionProfile.trophyNickname })
@@ -317,7 +317,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       vary: [locale, tz],
       load: async () => {
         const db = requireDb(ctx);
-        const row = await findCompetition(db, params.id);
+        const row = await findCompetition(db, params.id, request.tenant?.sports);
         const [s] = await db
           .select()
           .from(season)
@@ -509,11 +509,15 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   type CompetitionRow = Awaited<ReturnType<ReturnType<typeof selectCompetitions>['execute']>>[number];
 
-  async function findCompetition(db: Database, idOrSlug: string): Promise<CompetitionRow> {
+  async function findCompetition(
+    db: Database,
+    idOrSlug: string,
+    planned?: readonly string[],
+  ): Promise<CompetitionRow> {
     const where = UUID_RE.test(idOrSlug) ? eq(competition.id, idOrSlug) : eq(competition.slug, idOrSlug);
     const [row] = await selectCompetitions(db)
       .where(where)
-      .orderBy(sportPreferenceOrder(competition.sport))
+      .orderBy(sportPreferenceOrder(competition.sport, planned))
       .limit(1);
     if (!row) throw problems.notFound('Competition');
     return row;

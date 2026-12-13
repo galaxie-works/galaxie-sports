@@ -99,7 +99,7 @@ export async function contextRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .leftJoin(asset, eq(asset.id, competitionLogoId(ctx.logos.enabled())))
           .leftJoin(competitionProfile, competitionProfileJoin(bctx.minReview ?? 'approved'))
           .where(UUID_RE.test(params.id) ? eq(competition.id, params.id) : eq(competition.slug, params.id))
-          .orderBy(sportPreferenceOrder(competition.sport))
+          .orderBy(sportPreferenceOrder(competition.sport, request.tenant?.sports))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db

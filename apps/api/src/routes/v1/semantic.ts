@@ -1,5 +1,4 @@
 import { competitionScope } from '../../data-coverage/scope.js';
-import { assertSport } from '../../auth/authenticator.js';
 import { competitionsCond, sportScope } from '../../events/queries.js';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -57,6 +56,7 @@ import {
   sportOfKnowledgeFile,
 } from '@galaxie/knowledge';
 import { sendCached } from '../../cache/http.js';
+import { sportCheck } from './events.js';
 import { actuallyLiveCond, IN_PLAY } from '../../events/queries.js';
 import { CACHE_TTL } from '../../cache/policy.js';
 import { requireDb, type AppContext, type ReviewStatus } from '../../context.js';
@@ -390,13 +390,12 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
       // o retrospecto muda a cada clássico encerrado: TTL de tabela (1 h) + purge por evento
       ttl: CACHE_TTL.standings,
       vary: [locale, tz, min],
+      // esportes do plano (#2000): confere o esporte do clássico também no HIT
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const [row] = await db.select().from(derby).where(eq(derby.slug, params.slug)).limit(1);
         if (!row) throw problems.notFound('Derby');
-        // esportes do plano (#2000): a chave do cache já separa por esportes do tenant
-        const derbySport = sportOfDerby(row.sourceFile);
-        if (request.tenant && derbySport) assertSport(request.tenant, derbySport);
         if (!meetsReview(row.reviewStatus, min)) throw notPublished('Derby', min);
         // os dois perfis também passam pelo piso: clássico aprovado com perfil em rascunho não sai
         const [d] = await loadDerbies(db, min, row.id);
@@ -419,7 +418,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           all_time: allTimeOf(row.allTime, min),
           retrospect: retrospect(matches, resolved, a!.slug, b!.slug, tz),
         };
-        return { body, tags: [`derby:${row.id}`, 'event', 'team_profile'] };
+        return { body, tags: [`derby:${row.id}`, 'event', 'team_profile'], meta: sportMeta(row.sourceFile) };
       },
     });
   });
@@ -434,6 +433,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      // esportes do plano (#2000): o perfil aceita slug, que a guarda geral não resolve
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const p = await findProfile(db, params.id);
@@ -492,7 +493,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           sources: p.sources,
           review_status: p.reviewStatus,
         };
-        return { body, tags: [`team_profile:${p.slug}`, 'derby'] };
+        return { body, tags: [`team_profile:${p.slug}`, 'derby'], meta: sportMeta(p.sourceFile) };
       },
     });
   });
@@ -507,13 +508,19 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      // esportes do plano (#2000): o perfil aceita slug, que a guarda geral não resolve
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const p = await findProfile(db, params.id);
         if (!p) throw problems.notFound('Team semantic profile');
         if (!meetsReview(p.reviewStatus, min)) throw notPublished('Team semantic profile', min);
         const body: TeamRivals = { team: teamRef(p, locale), data: await rivalsOf(db, p, locale, min) };
-        return { body, tags: [`team_profile:${p.slug}`, 'team_profile', 'derby'] };
+        return {
+          body,
+          tags: [`team_profile:${p.slug}`, 'team_profile', 'derby'],
+          meta: sportMeta(p.sourceFile),
+        };
       },
     });
   });
@@ -539,6 +546,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const driver = await driverF1dbId(db, params.id);
@@ -553,7 +561,11 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         if (!found)
           throw below ? notPublished('Editorial profile', min) : problems.notFound('Editorial profile');
         const body: DriverEditorial = await editorialBody(db, found, driver.participantId, locale);
-        return { body, tags: ['f1_editorial', `team:${driver.participantId}`] };
+        return {
+          body,
+          tags: ['f1_editorial', `team:${driver.participantId}`],
+          meta: { sport: 'formula-1' },
+        };
       },
     });
   });
@@ -646,19 +658,25 @@ interface LoadedDerby {
   teams: (SemanticTeamRef & { countryCode: string; participantId: string | null; profile: ProfileRow })[];
 }
 
-/** Clássicos (com os dois perfis) acima do status mínimo, clássico e perfis; `id` restringe a um clássico. */
-/** Esporte do clássico pelo arquivo de onde ele veio (`data/knowledge/<esporte>/derbies/…`); null se o caminho não diz. */
-function sportOfDerby(sourceFile: string): string | null {
+/** Esporte pelo arquivo de onde o clássico ou o perfil veio (`data/knowledge/<esporte>/…`); null se o caminho não diz. */
+function sportOfSourceFile(sourceFile: string): string | null {
   return sportOfKnowledgeFile(sourceFile.replace(/^data\/knowledge\//, ''));
+}
+
+/** Metadado do cache para o `sportCheck` (#2000): sem esporte no caminho, nada a conferir. */
+function sportMeta(sourceFile: string): Record<string, string> {
+  const sport = sportOfSourceFile(sourceFile);
+  return sport ? { sport } : {};
 }
 
 /** O clássico é de um esporte do plano? Sem recorte (null) ou sem esporte no caminho: sim. */
 function inPlan(planned: string[] | null, sourceFile: string): boolean {
   if (!planned) return true;
-  const sport = sportOfDerby(sourceFile);
+  const sport = sportOfSourceFile(sourceFile);
   return !sport || planned.includes(sport);
 }
 
+/** Clássicos (com os dois perfis) acima do status mínimo, clássico e perfis; `id` restringe a um clássico. */
 async function loadDerbies(db: Database, min: ReviewStatus, id?: string): Promise<LoadedDerby[]> {
   const rows = await db
     .select({ d: derby, slug: derbyTeam.teamSlug })

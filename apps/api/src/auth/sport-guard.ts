@@ -37,24 +37,47 @@ const FIXED_SPORT_ROUTES: { route: RegExp; sport: (m: RegExpExecArray) => string
   { route: /^\/v1\/equestrian(\/|$)/, sport: () => 'equestrian' },
 ];
 
-const MULTISPORT_ROUTE = /^\/v1\/multisport(\/|$)/;
+const SPORT_QUERY_EXEMPT = /^\/v1\/(multisport(\/|$)|widgets\/:id\/channel-guide$)/;
 
 /** A rota está coberta pela guarda (item ou esporte fixo)? Usado pelo teste que percorre o registro de rotas. */
 export function sportGuardCovers(route: string): boolean {
   return ITEM_ROUTES.some((r) => r.route.test(route)) || FIXED_SPORT_ROUTES.some((r) => r.route.test(route));
 }
 
+/**
+ * Memória do esporte por recurso: o esporte de um id não muda, e as rotas de item mais consultadas (jogo ao vivo,
+ * presença) passam por aqui a cada requisição, inclusive no HIT do cache. O prazo cobre o slug de competição, cujo
+ * conjunto de esportes pode crescer quando entra outra competição com o mesmo slug. Recurso inexistente não fica.
+ */
+const SPORTS_MEMO_MS = 10 * 60_000;
+const SPORTS_MEMO_MAX = 5_000;
+const sportsMemo = new Map<string, { sports: string[]; until: number }>();
+
 /** Esportes dos recursos com este id (ou slug, na competição: o slug se repete entre esportes). */
 async function resourceSports(db: Database, table: Table, id: string, slug: boolean): Promise<string[]> {
   const isUuid = UUID_RE.test(id);
   if (!isUuid && !slug) return [];
+  const key = `${table}:${isUuid ? 'id' : 'slug'}:${id}`;
+  const now = Date.now();
+  const hit = sportsMemo.get(key);
+  if (hit && hit.until > now) return hit.sports;
   const rel = sql.raw(`core.${table}`);
   const rows = await db.execute<{ sport: string }>(
     isUuid
       ? sql`select sport from ${rel} where id = ${id}::uuid`
       : sql`select sport from ${rel} where slug = ${id}`,
   );
-  return [...rows].map((r) => r.sport);
+  const sports = [...rows].map((r) => r.sport);
+  if (sports.length) {
+    if (sportsMemo.size >= SPORTS_MEMO_MAX) sportsMemo.delete(sportsMemo.keys().next().value!);
+    sportsMemo.set(key, { sports, until: now + SPORTS_MEMO_MS });
+  } else sportsMemo.delete(key);
+  return sports;
+}
+
+/** Só para os testes: esquece a memória do esporte por recurso. */
+export function clearSportsMemo(): void {
+  sportsMemo.clear();
 }
 
 /**
@@ -92,8 +115,10 @@ export function sportGuard(db: Database) {
     const route = request.routeOptions?.url ?? '';
     if (!route.startsWith('/v1/')) return;
 
-    // no multiesporte, `?sport=` é a modalidade dos Jogos (código da disciplina), não um esporte do catálogo
-    if (!MULTISPORT_ROUTE.test(route)) for (const s of requestedSports(request.query)) assertSport(tenant, s);
+    // no multiesporte, `?sport=` é a modalidade dos Jogos (código da disciplina), não um esporte do catálogo; o guia de
+    // canais já recorta a lista pedida aos esportes do plano, sem erro
+    if (!SPORT_QUERY_EXEMPT.test(route))
+      for (const s of requestedSports(request.query)) assertSport(tenant, s);
 
     for (const { route: re, sport } of FIXED_SPORT_ROUTES) {
       const m = re.exec(route);
@@ -112,4 +137,31 @@ export function sportGuard(db: Database) {
       if (typeof v === 'string') await assertResourceSport(db, tenant, q.table, v);
     }
   };
+}
+
+/**
+ * `check` do cache para um recurso sem esporte próprio que pertence a vários (#2000): a pessoa, pelos esportes
+ * dos times em que jogou ou trabalhou (`meta.sports`, separados por vírgula). Passa se algum é do plano.
+ */
+export function anySportCheck(request: FastifyRequest) {
+  return (meta: Record<string, string>) => {
+    const tenant = request.tenant;
+    if (!tenant?.sports.length || !meta.sports) return;
+    const sports = meta.sports.split(',');
+    if (!sports.some((s) => tenant.sports.includes(s))) assertSport(tenant, sports[0]!);
+  };
+}
+
+/** Esportes distintos dos times (`core.participant`), em ordem, para o `meta.sports` do `anySportCheck`. */
+export async function sportsMeta(db: Database, teamIds: readonly string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(teamIds)].filter((id) => UUID_RE.test(id));
+  if (!ids.length) return {};
+  const rows = await db.execute<{ sport: string }>(
+    sql`select distinct sport from core.participant where id in (${sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )}) order by sport`,
+  );
+  const sports = [...rows].map((r) => r.sport);
+  return sports.length ? { sports: sports.join(',') } : {};
 }

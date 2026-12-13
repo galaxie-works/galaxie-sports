@@ -52,7 +52,7 @@ export async function leadersRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .select({ id: competition.id, sport: competition.sport })
           .from(competition)
           .where(where)
-          .orderBy(sportPreferenceOrder(competition.sport))
+          .orderBy(sportPreferenceOrder(competition.sport, request.tenant?.sports))
           .limit(1);
         if (!c) throw problems.notFound('Competition');
         const [s] = await db
