@@ -5,6 +5,8 @@
 import type { TenantRole } from '@galaxie/engage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LOCALES } from '@/lib/i18n/config';
+
 const readClientContext = vi.fn();
 const cosmos = {
   listPackages: vi.fn(),
@@ -107,9 +109,9 @@ describe('cosmos.manage: comprar, recarga automática, ligar e desligar', () => 
       expect.objectContaining({ tenantId: TENANT.id, userId: 'u-cliente' }),
     );
     // cada escrita revalida a Visão geral e a tela da equipe (#2139)
-    expect(revalidatePath.mock.calls.map(([p]) => p)).toEqual(
-      Array.from({ length: 3 }, () => ['/client/cosmos', '/settings/cosmos']).flat(),
-    );
+    // nos caminhos com o idioma, que são o destino da reescrita do proxy e onde o cache mora
+    const once = LOCALES.flatMap((l) => [`/${l}/client/cosmos`, `/${l}/settings/cosmos`]);
+    expect(revalidatePath.mock.calls.map(([p]) => p)).toEqual([...once, ...once, ...once]);
   });
 
   it('a equipe Galaxie passa por cima do cargo, com motivo e rastro (#1835)', async () => {
