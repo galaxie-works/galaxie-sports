@@ -157,7 +157,7 @@ export const DELIVERY_SKIPPED = {
   endpointDisabled: 'endpoint_disabled: the endpoint is disabled',
   tenantSuspended: 'tenant_suspended: the account is suspended',
   tenantTrial: 'tenant_trial: webhooks are not available during the trial',
-  tenantInactive: 'tenant_inactive: the account has no access',
+  tenantInactive: (state: string) => `tenant_inactive: the account has no access (state ${state})`,
   planWithoutWebhooks: 'plan_without_webhooks: the plan does not include webhooks',
 } as const;
 
@@ -635,7 +635,7 @@ export class WebhookWorker {
           ? DELIVERY_SKIPPED.tenantSuspended
           : d.tenant_state === 'trial'
             ? DELIVERY_SKIPPED.tenantTrial
-            : `${DELIVERY_SKIPPED.tenantInactive} (${d.tenant_state})`
+            : DELIVERY_SKIPPED.tenantInactive(d.tenant_state)
         : PLANS_WITHOUT_REALTIME.includes(d.tenant_plan)
           ? DELIVERY_SKIPPED.planWithoutWebhooks
           : null;

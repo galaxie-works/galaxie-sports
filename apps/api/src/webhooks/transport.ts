@@ -97,7 +97,7 @@ export function postWebhookResponse(url: string, post: WebhookPost): Promise<Web
         const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase();
         if (encoding && encoding !== 'identity') {
           res.destroy();
-          return resolve({ status, excerpt: `(corpo comprimido: ${encoding.slice(0, 20)})` });
+          return resolve({ status, excerpt: `(compressed body: ${encoding.slice(0, 20)})` });
         }
         const chunks: Buffer[] = [];
         let size = 0;

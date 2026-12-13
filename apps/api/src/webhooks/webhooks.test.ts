@@ -176,7 +176,7 @@ describe('transporte da entrega (auditoria API-15)', () => {
     });
     expect(await postWebhookResponse(`http://127.0.0.1:${port}/gzip`, opts)).toEqual({
       status: 500,
-      excerpt: '(corpo comprimido: gzip)',
+      excerpt: '(compressed body: gzip)',
     });
     const big = await postWebhookResponse(`http://127.0.0.1:${port}/grande`, opts);
     expect(big.status).toBe(500);
