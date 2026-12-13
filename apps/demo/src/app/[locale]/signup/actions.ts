@@ -11,13 +11,17 @@ import { headers } from 'next/headers';
 
 import { pool } from '@/lib/auth/db';
 import { auth } from '@/lib/auth/server';
+import { clientAddress } from '@/lib/cache/request-guard';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
-import { fill } from '@/lib/i18n/text';
 import { emailDomain, isFreeEmailDomain, normalizeEmail } from '@/lib/signup/email-domain';
 import { findTrialOrganizationForDomain } from '@/lib/signup/guards';
 import { normalizeName, PERSON_NAME_MAX } from '@/lib/signup/organization';
 import { readSignupSettings } from '@/lib/signup/settings-db';
+import { SignupLimiter } from '@/lib/signup/signup-limiter';
+
+/** Teto do cadastro novo por IP e por domínio, antes do usuário existir (#2115). */
+const limiter = new SignupLimiter();
 
 export interface StartSignupResult {
   ok: boolean;
@@ -38,10 +42,12 @@ export async function startSignup(input: { email: string; name: string }): Promi
   const { rows } = await pool.query<{ id: string }>('select id from "user" where lower(email) = $1', [email]);
   if (!rows[0]) {
     const domain = emailDomain(email);
-    if (!isFreeEmailDomain(domain)) {
-      const existing = await findTrialOrganizationForDomain(domain);
-      if (existing) return { ok: false, error: fill(e.domainInTrial, { organization: existing.name }) };
-    }
+    const company = !isFreeEmailDomain(domain);
+    // o teto vem antes da consulta do trial e do usuário novo (#2115): o do código só age depois do createUser
+    if (!limiter.take(clientAddress(await headers()), company ? domain : null))
+      return { ok: false, error: t.auth.errors.rateLimited };
+    // sem o nome da organização: a resposta não diz a quem não tem login qual empresa está em trial
+    if (company && (await findTrialOrganizationForDomain(domain))) return { ok: false, error: e.domainInTrial };
     // sem headers: chamada do servidor (o plugin admin só exige sessão de admin numa requisição)
     await auth.api.createUser({
       body: { email, name, role: 'client', data: { tenantId: null, accessExpiresAt: null, locale } },
