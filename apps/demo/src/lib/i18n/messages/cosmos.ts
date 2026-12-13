@@ -290,6 +290,10 @@ export default defineMessages(
       canceled: 'Você saiu do pagamento antes de concluir. Nada foi cobrado.',
       retry: 'Tentar de novo',
       close: 'Fechar',
+      timeoutTitle: 'O pagamento ainda não confirmou',
+      timeout:
+        'O Stripe ainda não avisou o resultado. Se você pagou, os créditos entram sozinhos assim que ele confirmar. Confira de novo daqui a pouco.',
+      recheck: 'Conferir de novo',
     },
     usage: {
       period: 'Período',
@@ -753,6 +757,10 @@ export default defineMessages(
         canceled: 'You left the payment before finishing. Nothing was charged.',
         retry: 'Try again',
         close: 'Close',
+        timeoutTitle: 'The payment has not been confirmed yet',
+        timeout:
+          'Stripe has not reported the result yet. If you paid, the credits arrive on their own as soon as it confirms. Check again in a little while.',
+        recheck: 'Check again',
       },
       usage: {
         period: 'Period',
@@ -1233,6 +1241,10 @@ export default defineMessages(
         canceled: 'Saliste del pago antes de terminar. No se cobró nada.',
         retry: 'Intentar de nuevo',
         close: 'Cerrar',
+        timeoutTitle: 'El pago todavía no se confirmó',
+        timeout:
+          'Stripe todavía no informó el resultado. Si pagaste, los créditos entran solos en cuanto confirme. Volvé a consultar en un rato.',
+        recheck: 'Volver a consultar',
       },
       usage: {
         period: 'Período',

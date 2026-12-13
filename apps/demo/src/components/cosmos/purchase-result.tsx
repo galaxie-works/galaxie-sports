@@ -9,12 +9,12 @@ import { cosmosPurchaseStatus } from '@/lib/cosmos/actions';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 
-type Phase = 'processing' | 'success' | 'failed' | 'canceled';
+type Phase = 'processing' | 'success' | 'failed' | 'canceled' | 'timeout';
 
 /** Intervalo da consulta enquanto o Stripe não confirma (o Pix pode levar minutos). */
 const POLL_MS = 3000;
-/** Desiste de esperar depois disto; o crédito continua entrando pelo webhook. */
-const POLL_LIMIT = 100;
+/** Desiste de esperar depois disto (~5 min) e diz que ainda não confirmou; o crédito continua entrando pelo webhook. */
+export const POLL_LIMIT = 100;
 
 /**
  * Volta do Checkout (`?purchase=<intenção>&status=success|canceled`): mostra "processando" e pergunta a
@@ -35,6 +35,8 @@ export function PurchaseResult({
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>(returned === 'canceled' ? 'canceled' : 'processing');
   const [credits, setCredits] = useState(0);
+  /** Cada rodada de consultas; "Conferir de novo" abre outra depois do prazo. */
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (returned === 'canceled') return;
@@ -56,13 +58,15 @@ export function PurchaseResult({
         return;
       }
       if (tries < POLL_LIMIT) timer = setTimeout(check, POLL_MS);
+      // sem resposta no prazo, não fica em "processando" para sempre (#2127)
+      else setPhase('timeout');
     };
     timer = setTimeout(check, 0);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [purchaseId, returned, router]);
+  }, [purchaseId, returned, router, round]);
 
   const dismiss = () => router.replace(pathname, { scroll: false });
   const n = new Intl.NumberFormat(locale);
@@ -71,6 +75,27 @@ export function PurchaseResult({
     return (
       <ActionNotice tone="info" title={T.processingTitle}>
         {T.processing}
+      </ActionNotice>
+    );
+  if (phase === 'timeout')
+    return (
+      <ActionNotice
+        tone="warning"
+        title={T.timeoutTitle}
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setPhase('processing');
+              setRound((r) => r + 1);
+            }}
+          >
+            {T.recheck}
+          </Button>
+        }
+      >
+        {T.timeout}
       </ActionNotice>
     );
   if (phase === 'success')
