@@ -163,7 +163,7 @@ export const broadcastPaths: ZodOpenApiPathsObject = {
       summary: 'Record your ID (or an industry ID) for a broadcast',
       description:
         'One ID per scheme and broadcast for your account: recording again replaces it. The same ID ' +
-        'cannot point to two broadcasts (409). Secret key only.',
+        'cannot point to two broadcasts (409). Live secret key only: test keys get 403 LIVE_KEY_REQUIRED.',
       tags: ['Where to watch'],
       requestParams: { path: BroadcastParams },
       requestBody: { content: json(BroadcastExternalIdBody) },

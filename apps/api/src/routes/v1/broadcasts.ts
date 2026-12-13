@@ -14,6 +14,7 @@ import {
 import { broadcastExternalId, matchChannel, type Database } from '@galaxie/db';
 import { assertMarket } from '../../auth/authenticator.js';
 import { requireDb, type AppContext } from '../../context.js';
+import { assertLiveKey } from '../../auth/live-key.js';
 import { problems } from '../../errors.js';
 import { formatInstant } from '../../i18n.js';
 import { parseInput } from '../../util.js';
@@ -163,6 +164,7 @@ export async function broadcastRoutes(app: FastifyInstance, ctx: AppContext): Pr
     const t = request.tenant;
     if (!t) throw problems.invalidKey();
     if (t.keyKind !== 'secret') throw problems.publishableKeyNotAllowed();
+    assertLiveKey(t);
     const params = parseInput(BroadcastParams, request.params);
     const body = parseInput(BroadcastExternalIdBody, request.body ?? {});
     const db = requireDb(ctx);

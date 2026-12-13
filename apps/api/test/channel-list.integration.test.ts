@@ -42,7 +42,7 @@ let db: Database;
 let redis: Redis;
 let app: FastifyInstance;
 let eventId: string;
-const keys = { main: '', praca: '', none: '', big: '' };
+const keys = { main: '', mainTest: '', praca: '', none: '', big: '' };
 const tenants = { main: '' };
 
 const req = (method: 'GET' | 'PUT' | 'POST', url: string, key: string, payload?: unknown) =>
@@ -120,7 +120,7 @@ beforeAll(async () => {
 
   const tenant = async (slug: string) => {
     const t = await upsertTenant(db, { slug, name: slug, plan: 'fan_experience', markets: [] });
-    return { id: t.id, key: (await createApiKey(db, t.id, { env: 'test' })).key };
+    return { id: t.id, key: (await createApiKey(db, t.id, { env: 'live' })).key };
   };
   const main = await tenant('lista-canais-principal');
   const praca = await tenant('lista-canais-pracas');
@@ -128,6 +128,7 @@ beforeAll(async () => {
   const big = await tenant('lista-canais-grande');
   Object.assign(keys, { main: main.key, praca: praca.key, none: none.key, big: big.key });
   tenants.main = main.id;
+  keys.mainTest = (await createApiKey(db, main.id, { env: 'test' })).key;
 
   app = buildServer({ db, redis, keyPrefix, usage: false, wtwConfig: config });
   await app.ready();
@@ -155,6 +156,19 @@ describe('PUT /v1/channel-list', () => {
     const bad = await req('PUT', '/v1/channel-list', keys.main, { content: 'GLOBO', default_country: 'US' });
     expect(bad.statusCode).toBe(400);
     expect((await req('GET', '/v1/channel-list', keys.main)).statusCode).toBe(404);
+  });
+
+  it('chave de teste lê, mas não envia, reprocessa nem confirma: a lista vale para os widgets no ar (#2015)', async () => {
+    for (const [method, url] of [
+      ['PUT', '/v1/channel-list'],
+      ['POST', '/v1/channel-list/reprocess'],
+      ['POST', '/v1/channel-list/confirm'],
+    ] as const) {
+      const res = await req(method, url, keys.mainTest, method === 'PUT' ? { content: 'GLOBO' } : undefined);
+      expect(res.statusCode, url).toBe(403);
+      expect(res.json().code).toBe('LIVE_KEY_REQUIRED');
+    }
+    expect((await req('GET', '/v1/channel-list', keys.mainTest)).statusCode).toBe(404);
   });
 
   it('lista acima de 5.000 canais: grava até o limite e informa o corte e os repetidos', async () => {
