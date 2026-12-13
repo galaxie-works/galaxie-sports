@@ -8,8 +8,8 @@
  * - nunca é devolvido, nem cifrado, nem vai para log ou mensagem de erro (só o nome do erro);
  * - no histórico vira a máscara: fica registrado quem trocou e quando.
  *
- * TODO(#1019): quando os cargos da equipe Galaxie chegarem à main, trocar chave de produção só com `staff` (não
- * `support`). Até lá, a mesma regra de Ajustes: `requireAdmin`.
+ * Quem troca: só o papel `admin` (o `staff` do desenho, PL17), por `requireAdmin`. O `support` vê Ajustes mas não
+ * troca chave de produção (#1019, #2141).
  */
 import {
   isPanelSecret,
