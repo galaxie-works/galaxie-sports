@@ -391,8 +391,8 @@ export async function streamRoutes(app: FastifyInstance, deps: StreamDeps): Prom
               reason: truncated,
               message:
                 truncated === 'retention'
-                  ? 'Parte das mudanças desde o Last-Event-ID já saiu da retenção do change feed; recarregue o estado pela API REST.'
-                  : 'Muitas mudanças desde o Last-Event-ID; recarregue o estado pela API REST.',
+                  ? 'Some changes since Last-Event-ID are past the change feed retention; reload the state from the REST API.'
+                  : 'Too many changes since Last-Event-ID; reload the state from the REST API.',
             }),
           );
         conn.write(formatSse('ready', { last_event_id: String(resumeFrom), topics }));
