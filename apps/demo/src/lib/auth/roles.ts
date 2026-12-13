@@ -41,6 +41,12 @@ export const matchesPrefix = (pathname: string, prefixes: readonly string[]) =>
 /** Abre a área de admin? (a equipe inteira: admin e support) */
 export const canAccessAdmin = (role: unknown) => isStaffRole(role);
 
+/**
+ * Vê a Operação (flags, credenciais configuradas, jobs, cota, gasto de IA)? Só o `admin`: a página (`requireAdmin`) e a
+ * rota JSON usam esta mesma regra, para a tela e a API não divergirem (#2117).
+ */
+export const canSeeOperations = (role: unknown) => roleOf(role) === 'admin';
+
 /** Abre o painel do cliente? (a equipe entra para acompanhar um tenant) */
 export const canAccessClientPanel = (role: unknown) => isStaffRole(role) || role === 'client';
 

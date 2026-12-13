@@ -4,6 +4,7 @@ import {
   accessPathname,
   canAccessAdmin,
   canAccessClientPanel,
+  canSeeOperations,
   isRole,
   needsTenant,
   roleOf,
@@ -105,5 +106,13 @@ describe('papéis da demo', () => {
     expect(accessPathname('/login/..%2Fsettings')).toBe('/settings');
     expect(accessPathname('/%73ettings%2Fusers')).toBe('/settings/users');
     expect(accessPathname('/%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('canSeeOperations (#2117)', () => {
+  it('só o admin vê a Operação, como a página', () => {
+    expect(canSeeOperations('admin')).toBe(true);
+    for (const role of ['support', 'client', 'user', undefined, 'x'])
+      expect(canSeeOperations(role)).toBe(false);
   });
 });
