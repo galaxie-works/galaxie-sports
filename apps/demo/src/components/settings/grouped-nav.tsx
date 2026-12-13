@@ -104,7 +104,7 @@ function Leaf({
 }
 
 /**
- * Menu agrupado do exemplo ReUI c-collapsible-9 (cópia fiel em `components/examples/c-collapsible-9.tsx`),
+ * Menu agrupado do exemplo ReUI c-collapsible-9 (original no registro `@reui`),
  * com os ajustes que o próprio ReUI aponta: cada folha é um link de verdade (`next/link`, com
  * `aria-current`), os grupos são botões que abrem e fecham pelo teclado, para o Tab chegar a todas as áreas.
  * Serve ao painel do cliente (#991) e a Ajustes (#1001, #1066): `pinned` são as folhas fixas no topo (Início),

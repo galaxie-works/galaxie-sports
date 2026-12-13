@@ -1,6 +1,6 @@
 /**
  * Esqueletos de carregamento do app, montados a partir dos exemplos ReUI c-skeleton-1 … c-skeleton-10
- * (cópia fiel em `components/examples/c-skeleton-*.tsx`). Cada um mantém a composição do exemplo e só
+ * (originais no registro `@reui`, `shadcn view @reui/c-skeleton-1`). Cada um mantém a composição do exemplo e só
  * ganha parâmetros (linhas, colunas, quantidade) para ficar com a forma da tela real: assim nada pula
  * quando os dados chegam.
  *
