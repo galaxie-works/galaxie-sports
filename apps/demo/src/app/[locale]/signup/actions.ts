@@ -47,7 +47,8 @@ export async function startSignup(input: { email: string; name: string }): Promi
     if (!limiter.take(clientAddress(await headers()), company ? domain : null))
       return { ok: false, error: t.auth.errors.rateLimited };
     // sem o nome da organização: a resposta não diz a quem não tem login qual empresa está em trial
-    if (company && (await findTrialOrganizationForDomain(domain))) return { ok: false, error: e.domainInTrial };
+    if (company && (await findTrialOrganizationForDomain(domain)))
+      return { ok: false, error: e.domainInTrial };
     // sem headers: chamada do servidor (o plugin admin só exige sessão de admin numa requisição)
     await auth.api.createUser({
       body: { email, name, role: 'client', data: { tenantId: null, accessExpiresAt: null, locale } },
