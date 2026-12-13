@@ -20,6 +20,8 @@ import type { OpsSetting, OpsSnapshot } from '@/lib/ops/types';
 
 const saveSetting = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
 const resetSetting = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
+type BatchOps = { save?: Record<string, string>; reset?: string[] };
+const saveSettings = vi.fn(async (_ops: BatchOps) => ({ ok: true }));
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -30,6 +32,7 @@ vi.mock('@/app/[locale]/(app)/settings/operations/actions', () => ({
   clearFeedbackToken: vi.fn(),
   saveFeedbackGithub: vi.fn(),
   saveSetting: (key: string, value: string) => saveSetting(key, value),
+  saveSettings: (ops: BatchOps) => saveSettings(ops),
 }));
 
 const saveSecret = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
@@ -83,6 +86,7 @@ beforeEach(() => {
   testSecret.mockClear();
   saveSetting.mockClear();
   resetSetting.mockClear();
+  saveSettings.mockClear();
   push.mockClear();
 });
 afterEach(cleanup);
@@ -315,17 +319,20 @@ describe('PostgameTable', () => {
     expect(container.querySelector('[data-sport="formula-1"]')).toBeNull();
   });
 
-  it('"Desligar todos" pede confirmação e grava off nas chaves ligadas, uma por vez', async () => {
+  it('"Desligar todos" pede confirmação e grava off nas chaves ligadas, todas numa ação só (#2125)', async () => {
     show(<PostgameTable settings={settings} />);
     fireEvent.click(screen.getByRole('button', { name: B.sports.turnAllOff }));
-    expect(saveSetting).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
     expect(screen.getByText(B.sports.allOffTitle)).toBeTruthy();
     const confirm = screen.getAllByRole('button', { name: B.sports.turnAllOff }).at(-1)!;
     await act(async () => {
       fireEvent.click(confirm);
     });
-    expect(saveSetting).toHaveBeenCalledTimes(9);
-    expect(saveSetting.mock.calls.every(([, v]) => v === 'off')).toBe(true);
+    expect(saveSettings).toHaveBeenCalledOnce();
+    const save = saveSettings.mock.calls[0]![0].save!;
+    expect(Object.keys(save)).toHaveLength(9);
+    expect(Object.values(save).every((v) => v === 'off')).toBe(true);
+    expect(saveSetting).not.toHaveBeenCalled();
   });
 
   it('com rascunho sem salvar, "Desligar/Ligar todos" ficam desligados e dizem por quê', () => {
@@ -358,12 +365,12 @@ describe('PostgameTable', () => {
     expect(row.textContent).toContain(B.invalid);
     fireEvent.click(screen.getByRole('button', { name: fill(B.rowMenu, { name: sport }) }));
     fireEvent.click(await screen.findByText(B.resetToEnv));
-    expect(resetSetting).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: T.ops.actions.confirm }));
     });
-    expect(resetSetting.mock.calls.map(([k]) => k)).toEqual([postgameModeKey(api), postgameIntervalKey(api)]);
-    expect(saveSetting).not.toHaveBeenCalled();
+    expect(saveSettings.mock.calls).toEqual([[{ reset: [postgameModeKey(api), postgameIntervalKey(api)] }]]);
+    expect(resetSetting).not.toHaveBeenCalled();
   });
 
   it('menu ⋮ da linha: "Ver no histórico" abre o histórico filtrado na chave da linha', async () => {
