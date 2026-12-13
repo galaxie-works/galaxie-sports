@@ -389,7 +389,7 @@ Conteúdo relacionado (migration 0014, [12 §6](12-conteudo-relacionado.md#6-mod
 | `ops.normalize_failure` | Respostas do raw que a normalização não levou ao core: tentativas, último erro, `poisoned_at` (o cursor seguiu sem ela) e `resolved_at` (§3.4) |
 | `ops.change_feed` | Mudanças publicadas (para SSE/webhooks e purge de cache/CDN) — gravadas por triggers (`core.event`, `core.event_incident`, `enrich.broadcast_option`, `enrich.event_context`) ou por `publishChange()`; ambos usam `ops.publish_change()`, que deduplica por transação e faz `pg_notify('ops_change_feed', id)` (docs/05 §5) |
 
-## 6.1 `api` — tenants, chaves e backfill do espelho
+## 6.1 `api` — tenants, chaves e a antiga fila do espelho
 
 | Tabela | Uso |
 |---|---|

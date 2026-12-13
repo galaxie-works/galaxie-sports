@@ -400,7 +400,7 @@ flowchart TB
 | LIVE | 45% | BOOTSTRAP, ADHOC |
 | DAILY | 40% | — |
 | BOOTSTRAP | 0% (dias sem live: até 85%) | — |
-| ADHOC (*miss* do espelho) | 0–5% | — |
+| ADHOC (fechamento pós-jogo, reconciliação do ao vivo) | 0–5% | — |
 | Reserva | produção 25%, dev ≥ 70% | produção: só LIVE; dev: ninguém |
 
 **Conta compartilhada (lote 3 do raio-X, 28/10/2026).** O dev (NAS) e a produção usam a mesma conta da api-sports, cada um com o seu banco. Por isso:

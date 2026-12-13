@@ -30,7 +30,7 @@ import {
 
 export * from '../engage-modules.js';
 
-/** Schema da API pública: tenants, chaves de acesso e fila de backfill do espelho (docs/05 §1–2). */
+/** Schema da API pública: tenants, chaves de acesso e a antiga fila de backfill do espelho (docs/05 §1–2). */
 export const api = pgSchema('api');
 
 /** Módulos vendáveis (docs/01 §pacotes). Cada rota da API exige um módulo. */
@@ -551,8 +551,8 @@ export const tenantMemberEvent = api.table(
 );
 
 /**
- * Combinações pedidas ao espelho que não existem no raw. O espelho nunca chama o fornecedor
- * em tempo real: a combinação entra aqui e o Quota Governor a busca com prioridade ADHOC.
+ * Combinações pedidas ao espelho que não existiam no raw. Sem uso desde #2003: nenhum serviço consumia a fila e o
+ * espelho deixou de gravar. A tabela sai num PR `contrair` (junto com infra/ops/mirror-prod-to-dev.*, que a citam).
  */
 export const backfillRequest = api.table(
   'backfill_request',

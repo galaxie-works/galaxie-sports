@@ -19,9 +19,10 @@ const KEY_ORDER = ['get', 'parameters', 'errors', 'results', 'paging', 'response
 const STALE_TTL_SEC = 60;
 /**
  * Miss também fica no cache, por pouco tempo (#2003): sem isso, cada repetição da mesma combinação voltava ao banco.
- * Um raw novo da combinação aparece no máximo depois desse prazo.
+ * Um raw novo da combinação aparece no máximo depois desse prazo; um evento novo no core (tag `event`, a mesma do
+ * caminho remontado) purga na hora.
  */
-export const MISS_TTL_SEC = 60;
+const MISS_TTL_SEC = 60;
 
 /** Rota `/mirror/:sport/*`: o endpoint (curinga) é validado com ENDPOINT_RE no handler. */
 const MirrorRouteParams = z.object({ sport: z.string().max(40), '*': z.string().max(200).default('') });
@@ -171,7 +172,7 @@ export async function mirrorRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
         return {
           body: emptyEnvelope(endpoint, params),
-          tags: [`api_response:${hash}`],
+          tags: [`api_response:${hash}`, 'event'],
           headers: { 'x-galaxie-source': 'miss', ...assetBase },
           ttl: Math.min(ttl, MISS_TTL_SEC),
         };
