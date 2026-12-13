@@ -24,6 +24,7 @@ import { withStaffAudit } from '@/lib/client/staff';
 import { readClientContext } from '@/lib/client/session';
 import { isUuid } from '@/lib/client/tenants';
 import { parseWebhookForm, webhookSecrets, type WebhookFormInput } from '@/lib/client/webhooks';
+import { WebhookActionLimiter } from '@/lib/client/webhook-limiter';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { fill } from '@/lib/i18n/text';
@@ -51,6 +52,9 @@ export interface DeliveryRow {
 }
 
 const PATH = '/client/webhooks';
+
+/** Teto de testes e reenvios por webhook (#2129). */
+const limiter = new WebhookActionLimiter();
 
 async function texts() {
   return getDictionary(await getRequestLocale()).webhooks;
@@ -159,6 +163,7 @@ export const sendWebhookTest = withStaffAudit(
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
     if (!isUuid(id)) return { ok: false, error: r.t.errors.notFound };
+    if (!limiter.take(r.tenant.id, id, 'test')) return { ok: false, error: r.t.errors.tooMany };
     const queued = await sendTenantWebhookTest(builderDb(), r.tenant.id, id);
     // null: não é do tenant ou está desativado (o painel só oferece o teste com o webhook ativo)
     if (queued == null) return { ok: false, error: r.t.errors.inactive };
@@ -173,6 +178,7 @@ export const replayWebhookDead = withStaffAudit(
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
     if (!isUuid(id)) return { ok: false, error: r.t.errors.notFound };
+    if (!limiter.take(r.tenant.id, id, 'replay')) return { ok: false, error: r.t.errors.tooMany };
     const count = await replayTenantWebhookDead(builderDb(), r.tenant.id, id);
     revalidatePath(PATH);
     return { ok: true, count };
