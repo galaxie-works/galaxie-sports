@@ -714,32 +714,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       accessError({ tenantId: tenant.tenantId, reason: 'module_not_in_plan', keyPrefix, detail: module });
     if (module) assertModule(tenant, module);
 
-    // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
-    // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
+    // sinal de visualização do widget (meterBeacon): balde próprio, fora da cota e do uso
     const beacon = request.routeOptions.config?.meterBeacon === true;
-    if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
-      const enforce = tenant.keyKind === 'secret';
-      try {
-        const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
-        reply
-          .header('x-galaxie-quota-limit', String(q.limit))
-          .header('x-galaxie-quota-remaining', String(Math.max(0, q.limit - q.used)));
-        if (q.level !== 'ok') {
-          reply.header('x-galaxie-quota-warning', `${Math.floor((q.used / q.limit) * 100)}%`);
-          quotaEvent(request, tenant, q.level, q.limit);
-        }
-        if (q.level === 'blocked') {
-          accessError({ tenantId: tenant.tenantId, reason: 'quota_exceeded', keyPrefix });
-          throw problems.quotaExceeded(q.limit, q.resetSec);
-        }
-      } catch (err) {
-        if (err instanceof ProblemError) throw err;
-        // contadores indisponíveis não derrubam a API (fail-open), como o rate limit
-        request.log.warn({ err }, 'cota diária indisponível');
-      }
-    }
-    // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
-    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
+    // rate limit primeiro (#2002): requisição recusada com 429 não soma no uso (cobrança, relatório) nem na cota
     // publicável: limite próprio por chave × IP (o tráfego vem de muitos torcedores, não do backend);
     // secreta de teste: balde próprio por rota, com limite fixo (não consome o da produção)
     // sinal de visualização do widget: balde próprio e apertado por chave × IP (uma página manda um ou dois por carga)
@@ -772,6 +749,31 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // rate limit indisponível não derruba a API (fail-open), mas fica registrado
       request.log.warn({ err }, 'rate limit indisponível');
     }
+    // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
+    // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
+    if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
+      const enforce = tenant.keyKind === 'secret';
+      try {
+        const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
+        reply
+          .header('x-galaxie-quota-limit', String(q.limit))
+          .header('x-galaxie-quota-remaining', String(Math.max(0, q.limit - q.used)));
+        if (q.level !== 'ok') {
+          reply.header('x-galaxie-quota-warning', `${Math.floor((q.used / q.limit) * 100)}%`);
+          quotaEvent(request, tenant, q.level, q.limit);
+        }
+        if (q.level === 'blocked') {
+          accessError({ tenantId: tenant.tenantId, reason: 'quota_exceeded', keyPrefix });
+          throw problems.quotaExceeded(q.limit, q.resetSec);
+        }
+      } catch (err) {
+        if (err instanceof ProblemError) throw err;
+        // contadores indisponíveis não derrubam a API (fail-open), como o rate limit
+        request.log.warn({ err }, 'cota diária indisponível');
+      }
+    }
+    // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
+    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
   });
 
   // Vivacidade: o processo responde. É o healthcheck do Docker, que decide se o Traefik manda tráfego e se o

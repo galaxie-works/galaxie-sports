@@ -923,6 +923,27 @@ describe('trial e auditoria (docs/politica-de-chaves.md §3 e §5)', () => {
     expect(await guard.check(otherId, 10)).toMatchObject({ used: 12, level: 'blocked' });
   });
 
+  it('pedido recusado pelo rate limit não conta no uso nem na cota (#2002)', async () => {
+    await awayFromUtcMidnight();
+    const res = await adminReq('POST', '/internal/admin/tenants', {
+      slug: 'rajada-2002',
+      name: 'Rajada',
+      plan: 'core_data',
+      dailyRequestQuota: 1000,
+      rateLimitPerMinute: 2,
+      key: { env: 'live' },
+    });
+    const tenantId = res.json().tenant.id as string;
+    const key = res.json().key.key as string;
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await tenantReq(key, 'GET', '/v1/countries')).statusCode);
+    expect(codes).toEqual([200, 200, 429, 429]);
+    await waitFlush();
+    expect(await usage.get(utcDay(), tenantId)).toMatchObject({ 'GET /v1/countries': 2 });
+    // a cota viu só as duas atendidas: a próxima conferência é a terceira
+    expect(await new QuotaGuard(usage, { db }).check(tenantId, 1000)).toMatchObject({ used: 3 });
+  });
+
   it('emissão, rotação e revogação ficam na auditoria (sem segredo)', async () => {
     const res = await adminReq('POST', '/internal/admin/tenants', {
       slug: 'auditado',
