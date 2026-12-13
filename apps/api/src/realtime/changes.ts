@@ -93,9 +93,9 @@ export function scopeChange(
 ): RealtimeChange | undefined {
   if (!filter.topics.has(change.topic)) return undefined;
   if (!tenant.modules.includes(TOPIC_MODULE[change.topic])) return undefined;
-  // tenant com recorte de esportes: mudança sem esporte não sai (#2011). Todos os tópicos públicos são de um evento; a
-  // linha sem esporte é a publicação do app fora da transação do trigger (ex.: correção editorial do onde assistir),
-  // e o trigger da mesma mudança publica a dele, com esporte
+  // tenant com recorte de esportes: mudança sem esporte não sai (#2011). Todos os tópicos públicos são de um evento e
+  // os produtores publicam o esporte dele (os triggers e, no app, o mesmo formato: `eventChangePayload` do onde
+  // assistir); sem esporte só sobra o que não se pode atribuir, e isso não vai para quem contratou esportes
   if (tenant.sports.length && !(change.sport && tenant.sports.includes(change.sport))) return undefined;
   if (covered && change.competition_id && !covered.has(change.competition_id)) return undefined;
   if (restricts(filter.events) && !filter.events.has(change.event_id)) return undefined;
