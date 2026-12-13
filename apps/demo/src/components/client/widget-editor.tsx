@@ -787,7 +787,7 @@ export function WidgetEditor({
                 onChange={(brandThemeId, theme) => setDraft((d) => ({ ...d, brandThemeId, theme }))}
                 onCreated={(item) =>
                   setBrandThemes((list) =>
-                    [...list, item].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+                    [...list, item].sort((a, b) => a.name.localeCompare(b.name, uiLocale)),
                   )
                 }
               />

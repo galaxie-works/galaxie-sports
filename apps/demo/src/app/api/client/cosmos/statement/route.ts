@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   return new Response(csv, {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="cosmos-extrato-${period.fromDay}.csv"`,
+      'content-disposition': `attachment; filename="cosmos-statement-${period.fromDay}.csv"`,
       'cache-control': 'no-store',
     },
   });

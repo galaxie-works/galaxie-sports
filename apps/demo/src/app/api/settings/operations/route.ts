@@ -28,6 +28,7 @@ export async function GET(request: Request) {
     return Response.json({ data }, { headers: { 'cache-control': 'no-store' } });
   } catch (err) {
     if (err instanceof OpsUnavailableError)
+      // código estável em inglês para o smoke e o monitoramento (não é texto de tela), igual em todos os idiomas
       return Response.json({ title: 'ops tables missing' }, { status: 503 });
     throw err;
   }
