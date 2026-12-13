@@ -20,6 +20,25 @@ Encrypt limita a 5 por semana por conjunto de domínios.
 | Routers das outras stacks | nos composes delas, fora deste repositório (não mexer) |
 | Firewall (`ufw`), SSH, Docker | [docs/runbooks/bootstrap-vps.md](../../docs/runbooks/bootstrap-vps.md) |
 
+## IP do cliente (`X-Forwarded-For`)
+
+Cada proxy acrescenta à **direita** do `X-Forwarded-For` o endereço que conectou nele; o que vem à esquerda foi
+escrito pelo próprio cliente e pode ser inventado. A cadeia hoje:
+
+1. **Traefik** (este `compose.yml`): sem `forwardedHeaders.trustedIPs` nos entrypoints, ele descarta o
+   `X-Forwarded-For` que chega de fora e grava só o endereço que conectou nele.
+2. **Demo (Next)**: grava o endereço do socket quando o header não veio. `clientAddress`
+   (`apps/demo/src/lib/cache/request-guard.ts`) usa o endereço mais à direita que não é o próprio host nem um dos
+   CIDRs de `DEMO_TRUSTED_PROXIES` (#2114). Ele alimenta o teto de organizações por IP do cadastro, o IP gravado no
+   aceite dos termos, o teto do painel do responsável e a porta loopback da revalidação.
+
+Se o domínio passar pelo proxy da Cloudflare (nuvem laranja), o endereço que o Traefik vê é o da borda da Cloudflare,
+e todo mundo divide poucos IPs nos tetos. Para valer o IP real nesse caso, os dois passos vão juntos:
+`--entrypoints.websecure.forwardedHeaders.trustedIPs=<faixas da Cloudflare>` aqui (reinicia a borda: precisa do OK do
+Wagner) e as mesmas faixas em `DEMO_TRUSTED_PROXIES` no `.env` da stack. As faixas oficiais estão em
+`https://www.cloudflare.com/ips-v4` e `ips-v6`. Só o `DEMO_TRUSTED_PROXIES`, sem o Traefik, não muda nada: o Traefik
+continua apagando o que a Cloudflare escreveu.
+
 ## Access log (precisa do OK do Wagner: reinicia a borda de todas as stacks)
 
 JSON na saída do contêiner (`docker compose logs traefik`), girado em 5 × 20 MB. Leva status, duração, router, serviço,
