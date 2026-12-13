@@ -30,6 +30,7 @@ import { auth } from '@/lib/auth/server';
 import { builderDb } from '@/lib/builder/store';
 import { catalog } from '@/lib/client/entitlements';
 import { getOrganization, updateOrganization } from '@/lib/client/organizations';
+import { roleOf } from '@/lib/auth/roles';
 import {
   BRAND_STATE_ACTION_NAMES,
   BRAND_STATE_ACTIONS,
@@ -241,7 +242,14 @@ export async function updateOrganizationAction(input: {
       return { ok: false, error: e.invalid };
     patch.reviewStatus = input.reviewStatus as ReviewStatus;
   }
-  if (input.isGalaxie !== undefined) patch.isGalaxie = input.isGalaxie === true;
+  if (input.isGalaxie !== undefined) {
+    const isGalaxie = input.isGalaxie === true;
+    // marcar a organização como da Galaxie tira o motivo e o rastro de toda escrita da equipe nela depois (#2116):
+    // só o admin troca a chave; o support segue editando o resto com motivo
+    if (roleOf(me.role) !== 'admin' && isGalaxie !== (await getOrganization(input.id))?.isGalaxie)
+      return { ok: false, error: e.galaxieAdminOnly };
+    patch.isGalaxie = isGalaxie;
+  }
   let issued: IssuedBrandKeys[] = [];
   try {
     const changed = await updateOrganization({ id: input.id, patch, actor: me.id, reason });
