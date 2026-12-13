@@ -159,6 +159,7 @@ export function composePrompt(input: {
     '',
     'Answer with JSON only, in this shape:',
     '{"widgets":[{"kind":"standings","name":"short name in the widget language","locale":"es","market":"BR",' +
+      // i18n-ignore-next-line: exemplo do prompt do modelo (nome próprio da competição)
       '"entity":{"type":"competition","query":"Brasileirão Série A"},"sport":null,"theme":"dark" or {"brand":"Name"},' +
       '"options":{},"standings":{"showLegend":true},"liveList":null,"why":"one sentence in the client language"}]}',
     'If nothing in the catalog fits, answer {"widgets":[]}.',
