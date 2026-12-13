@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/app-shell/page-header';
 import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { listDemoUsers } from '@/lib/auth/admin';
 import { getT, getTimeZone } from '@/lib/i18n/server';
+import { fill } from '@/lib/i18n/text';
 import { readOperatorDomains } from '@/lib/lineup/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,9 +18,25 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function Users() {
   // Fuso de quem vê (cookie): a tabela formata as datas nele, igual no servidor e na hidratação.
-  const [{ users, tenants }, timeZone] = await Promise.all([listDemoUsers(), getTimeZone()]);
+  const [{ users, tenants, total }, timeZone, t] = await Promise.all([
+    listDemoUsers(),
+    getTimeZone(),
+    getT(),
+  ]);
   const operatorDomains = await readOperatorDomains(tenants.map((x) => x.id));
-  return <UsersTable users={users} tenants={tenants} operatorDomains={operatorDomains} timeZone={timeZone} />;
+  const table = (
+    <UsersTable users={users} tenants={tenants} operatorDomains={operatorDomains} timeZone={timeZone} />
+  );
+  // a lista tem teto: quem passou dele não some em silêncio (#2133)
+  if (total <= users.length) return table;
+  return (
+    <>
+      <p role="status" className="text-muted-foreground rounded-md border px-3 py-2 text-sm">
+        {fill(t.admin.page.capped, { shown: String(users.length), total: String(total) })}
+      </p>
+      {table}
+    </>
+  );
 }
 
 export default async function UsersPage() {
