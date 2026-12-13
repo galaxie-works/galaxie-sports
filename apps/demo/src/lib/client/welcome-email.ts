@@ -10,6 +10,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import type { Database } from '@galaxie/db/client';
+import { referenceTimeZone } from '@galaxie/geo/country';
 import { tenant } from '@galaxie/db/schema';
 import {
   claimTenantNotification,
@@ -38,11 +39,17 @@ export interface WelcomeEmailResult {
   skipped?: 'already' | 'no_recipients' | 'not_found' | 'no_smtp';
 }
 
-/** Data longa no idioma da organização, no fuso do mercado dela (o e-mail não sabe o fuso de cada pessoa). */
-const longDate = (locale: Locale, date: Date) =>
+/** Fuso quando a organização não tem país conhecido na config geo (marca legada, sem organização). */
+const FALLBACK_TIME_ZONE = 'America/Sao_Paulo';
+
+/**
+ * Data longa no idioma da organização, no fuso de referência do país dela (`@galaxie/geo`, #2118): o e-mail não sabe
+ * o fuso de cada pessoa, e o idioma não diz o país (inglês não é Brasil, espanhol não é só Argentina).
+ */
+export const longDate = (locale: Locale, country: string | null | undefined, date: Date) =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'long',
-    timeZone: locale === 'es-AR' ? 'America/Argentina/Buenos_Aires' : 'America/Sao_Paulo',
+    timeZone: referenceTimeZone(country) ?? FALLBACK_TIME_ZONE,
   }).format(date);
 
 /**
@@ -71,7 +78,7 @@ export async function sendWelcomeEmail(
   const consoleUrl = input.consoleUrl ?? `${SITE_URL}/client`;
   const vars = { brand: audience.tenantName };
   const intro = row?.trialEndsAt
-    ? fill(t.intro, { ...vars, date: longDate(locale, row.trialEndsAt) })
+    ? fill(t.intro, { ...vars, date: longDate(locale, audience.country, row.trialEndsAt) })
     : fill(t.introNoDate, vars);
 
   const deliveredTo: string[] = [];

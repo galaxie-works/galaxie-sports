@@ -21,6 +21,7 @@ const audience: TenantNotificationAudience = {
   organizationId: 'o1',
   organizationName: 'Org',
   locale: 'pt-BR',
+  country: 'BR',
   recipients: [
     { email: 'dono@example.test', name: 'Ana Souza', role: 'owner' },
     { email: 'fin@example.test', name: null, role: 'billing' },
