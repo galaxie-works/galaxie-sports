@@ -49,7 +49,11 @@ describe('cliente zero só pelo admin (#2116)', () => {
   it('o support não desmarca a organização da Galaxie', async () => {
     h.role = 'support';
     h.current = { isGalaxie: true, reviewStatus: 'approved' };
-    const result = await updateOrganizationAction({ id: ORG, isGalaxie: false, reason: 'teste de permissão' });
+    const result = await updateOrganizationAction({
+      id: ORG,
+      isGalaxie: false,
+      reason: 'teste de permissão',
+    });
     expect(result).toEqual({ ok: false, error: errors.galaxieAdminOnly });
   });
 
