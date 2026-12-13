@@ -21,7 +21,8 @@ export class WebhookActionLimiter {
   /** Conta o pedido; `false` quando o webhook já passou do teto da ação na janela. */
   take(tenantId: string, endpointId: string, action: 'test' | 'replay', now = Date.now()): boolean {
     this.prune(now);
-    const key = `${tenantId}|${endpointId}|${action}`;
+    // o id chega como o navegador mandou: maiúsculas e minúsculas apontam o mesmo webhook no banco (uuid)
+    const key = `${tenantId}|${endpointId.toLowerCase()}|${action}`;
     const recent = this.hits.get(key) ?? [];
     if (recent.length >= this.max) return false;
     recent.push(now);

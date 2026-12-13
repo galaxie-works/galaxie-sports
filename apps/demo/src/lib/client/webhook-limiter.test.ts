@@ -23,4 +23,11 @@ describe('WebhookActionLimiter (#2129)', () => {
     expect(l.take('t', 'w2', 'test', 1)).toBe(true);
     expect(l.take('t2', 'w', 'test', 1)).toBe(true);
   });
+
+  it('o mesmo webhook com outra caixa no id gasta o mesmo teto', () => {
+    const l = new WebhookActionLimiter(1);
+    const id = '0b6f2a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
+    expect(l.take('t', id, 'test', 0)).toBe(true);
+    expect(l.take('t', id.toUpperCase(), 'test', 1)).toBe(false);
+  });
 });
