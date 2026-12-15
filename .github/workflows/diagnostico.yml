@@ -1,6 +1,7 @@
 name: Diagnóstico de alerta
 
-# Diagnóstico SÓ LEITURA da produção para um alerta, comentado na issue do alerta. Quem dispara é o
+# Diagnóstico SÓ LEITURA da produção para um alerta: o resumo (alertas e contêineres) vai comentado na issue do alerta
+# e o texto completo fica num artefato do run por 3 dias (o repositório é público; #2227). Quem dispara é o
 # infra/ops/alerta-issue.sh, ao abrir ou reabrir a issue (ou à mão / por uma sessão: gh workflow run diagnostico.yml
 # -f alerta="LiveEventStale sport=football" -f issue=513).
 #
@@ -57,7 +58,20 @@ jobs:
           # o comando é ignorado pelo servidor (o authorized_keys força o script); vai só como o pedido
           ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
             "$VPS" "$ALERTA" > diag.txt 2>&1 || echo "(o diagnóstico terminou com erro: $?)" >> diag.txt
-          cat diag.txt
+          # O repositório é público: o diagnóstico inteiro (resultado de SQL, logs, backups, trava do deploy) não vai
+          # para o log do job nem para a issue (#2227). Aqui fica só o tamanho; o resumo (as duas primeiras seções,
+          # alertas e contêineres) vai para a issue, e o texto completo para um artefato do run, que exige login no
+          # GitHub e some em 3 dias.
+          echo "diagnóstico com $(wc -l < diag.txt) linhas; completo no artefato do run"
+          awk '/^== /{n++} n<3' diag.txt > resumo.txt
+
+      - name: Guardar o diagnóstico completo (artefato, 3 dias)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostico-${{ github.run_id }}
+          path: diag.txt
+          retention-days: 3
+          if-no-files-found: error
 
       - name: Comentar na issue
         if: inputs.issue != ''
@@ -71,8 +85,10 @@ jobs:
             echo "### Diagnóstico automático (só leitura)"
             echo
             echo '```'
-            head -c 60000 diag.txt
+            head -c 8000 resumo.txt
             echo '```'
+            echo
+            echo "Resumo: alertas disparando e estado dos contêineres. O diagnóstico completo (SQL, logs, backup, trava do deploy) está no artefato \`diagnostico-$GITHUB_RUN_ID\` da [execução]($RUN_URL), por 3 dias e só com login; a issue é pública (#2227)."
             echo
             echo "Gerado por [diagnostico.yml]($RUN_URL). Nada foi alterado na produção."
           } > comment.md

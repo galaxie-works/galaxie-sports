@@ -219,12 +219,17 @@ O workflow precisa estar na `main` antes do passo 3: o Grafana dispara a versão
 - **Alerta que volta em até 24 h** reabre a issue fechada com a mesma fingerprint, em vez de abrir outra. Ele comenta
   "Disparou de novo" e conta as vezes no título (`(3×)`). Antes, um alerta que oscilava (ex.: `LiveEventStale` no fim
   de semana de 31/10) abria uma issue por ocorrência.
-- **Ao abrir ou reabrir**, o `alerta-issue.sh` dispara o workflow **Diagnóstico de alerta** (`diagnostico.yml`), que
-  comenta na issue um diagnóstico **só leitura** da produção, com estas seções:
+- **Ao abrir ou reabrir**, o `alerta-issue.sh` dispara o workflow **Diagnóstico de alerta** (`diagnostico.yml`), um
+  diagnóstico **só leitura** da produção, com estas seções:
   - alertas disparando;
   - contêineres e disco;
   - a parte específica do alerta: plano do ao vivo e jogos parados, SLO por janela, execuções do job, p95 por rota e
     consultas lentas, gasto de IA, cota, disco ou backup.
+
+  Como o repositório é público, só as duas primeiras seções vão para o comentário da issue. O texto completo (resultado
+  de SQL, linhas de log, nomes dos dumps, dono e SHA da trava de deploy) fica no artefato `diagnostico-<run>` da
+  execução, por 3 dias e só para quem está logado no GitHub; o log do job mostra só o número de linhas (#2227).
+  Para ler: Actions → a execução → Artifacts, ou `gh run download <run> -n diagnostico-<run>`.
 
 **Como a ponte funciona:**
 
