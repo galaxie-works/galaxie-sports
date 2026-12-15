@@ -1426,6 +1426,34 @@
     {
       "idx": 203,
       "version": "7",
+      "when": 1797363236315,
+      "tag": "0290_change_feed_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797364196399,
+      "tag": "0291_checks_estado",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797364201907,
+      "tag": "0292_punicao_por_caso",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797364207615,
+      "tag": "0293_validar_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
       "when": 1797372009688,
       "tag": "0294_screens",
       "breakpoints": true

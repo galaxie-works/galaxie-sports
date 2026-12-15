@@ -144,6 +144,23 @@ export class LivePoller {
     // Primeiro tudo o que vai ao fornecedor; depois a escrita, numa transação só (`atomic`): sem rede com a
     // transação aberta e sem meio-termo na troca de líder, em que o core muda e o gol não é publicado.
 
+    if (result.status === 'error' && result.error.kind === 'parse_error') {
+      // a fonte respondeu e a normalização falhou (#2027): é bug nosso, o placar não fica stale por isso
+      return {
+        at: input.now,
+        leagues: input.leagues,
+        outcome: 'error',
+        error: result.error,
+        calls,
+        events: 0,
+        changes: [],
+        published: 0,
+        staleMarked: 0,
+        vanished: [],
+        finalized: [],
+      };
+    }
+
     if (result.status === 'error') {
       // a fonte falhou: last-known-good (mantém o placar, marca stale) para o que estava em andamento
       const ids = inPlay.map((c) => c.providerEventId!);

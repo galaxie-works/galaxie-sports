@@ -219,3 +219,37 @@ describe('precedência entre provedores', () => {
     expect(canOverride(policy, current, incoming, now)).toBe(expected);
   });
 });
+
+describe('ApiSportsProvider: erro de normalização (#2027)', () => {
+  it('payload inesperado vira parse_error não retentável, com endpoint e hash, e não http_error', async () => {
+    const client = fakeClient({
+      // item cujo acesso estoura no normalizador, como um TypeError de payload fora do formato
+      '/fixtures': {
+        get: 'fixtures',
+        parameters: {},
+        errors: [],
+        results: 1,
+        response: [
+          {
+            get fixture(): never {
+              throw new TypeError('formato inesperado');
+            },
+          },
+        ],
+      },
+    });
+    const r = await new ApiSportsProvider(client).listLive('football');
+    expect(r.status).toBe('error');
+    if (r.status === 'error') {
+      expect(r.error.kind).toBe('parse_error');
+      expect(r.error.retryable).toBe(false);
+      expect(r.error.message).toContain('/fixtures (h)');
+    }
+  });
+
+  it('falha da chamada continua classificada pelo cliente', async () => {
+    const client = fakeClient({ '/fixtures': new QuotaExceededError('football', 'LIVE', 'sem cota') });
+    const r = await new ApiSportsProvider(client).listLive('football');
+    expect(r.status === 'error' && r.error.kind).toBe('quota');
+  });
+});

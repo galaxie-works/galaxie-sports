@@ -3,15 +3,10 @@ import { createdAt, updatedAt } from './_shared.js';
 import { api, tenant } from './api.js';
 
 /**
- * exato · feed_generico (pan-regional, sem o feed do país) · nome_divergente (mesma marca, outro
- * sufixo) · sem_canal_na_lista. Praça e afiliada não são modeladas: a geolocalização é da operadora.
+ * exact · generic_feed (pan-regional, sem o feed do país) · name_mismatch (mesma marca, outro
+ * sufixo) · not_in_list. Praça e afiliada não são modeladas: a geolocalização é da operadora.
  */
-export const CHANNEL_MATCH_KINDS = [
-  'exato',
-  'feed_generico',
-  'nome_divergente',
-  'sem_canal_na_lista',
-] as const;
+export const CHANNEL_MATCH_KINDS = ['exact', 'generic_feed', 'name_mismatch', 'not_in_list'] as const;
 export type ChannelMatchKind = (typeof CHANNEL_MATCH_KINDS)[number];
 
 export const CHANNEL_LIST_STATUSES = ['review', 'confirmed'] as const;
@@ -46,7 +41,7 @@ export interface StoredChannelMatch {
   access: 'linear' | 'streaming';
   match: ChannelMatchKind;
   channels: number[];
-  origin: 'codigo' | 'ia' | 'cliente';
+  origin: 'code' | 'ai' | 'client';
   note: string | null;
 }
 

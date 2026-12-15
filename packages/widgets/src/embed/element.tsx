@@ -43,7 +43,7 @@ import {
   FAN_STATUS_EVENT,
   FAN_TOKEN_CHANGED_EVENT,
   WIDGET_KINDS,
-  WIDGET_LOCALES,
+  normalizeLocale,
   parseLiveListOptions,
   parseStandingsOptions,
 } from '../core/model.js';
@@ -183,8 +183,6 @@ export function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> 
   return promise;
 }
 
-const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
-
 /** Aviso de widget indisponível no idioma do site (#2192): sem a configuração, não há o idioma salvo. */
 const UNAVAILABLE: Record<WidgetLocale, string> = {
   'pt-BR': 'Galaxie Sports: widget indisponível.',
@@ -196,7 +194,8 @@ const UNAVAILABLE: Record<WidgetLocale, string> = {
 /**
  * Idioma do aviso de erro: o atributo `locale` do elemento, senão o `lang` mais próximo (o do elemento, de um
  * ancestral, inclusive fora de um shadow root, ou do `<html>`). Idioma que o widget não fala cai no inglês;
- * página sem `lang` (ou `lang=""`, "desconhecido" no HTML), no português. `locale` só no formato exato.
+ * página sem `lang` (ou `lang=""`, "desconhecido" no HTML), no português. O atributo `locale` vai ao idioma
+ * base ou ao inglês, como no desenho do widget (#2485).
  */
 function inheritedLang(el: Element): string {
   // sobe também pelos shadow roots (widget dentro de um componente Lit/Stencil) até o <html>
@@ -211,8 +210,9 @@ function inheritedLang(el: Element): string {
 }
 
 export function unavailableLocale(el: Element): WidgetLocale {
-  const own = el.getAttribute('locale');
-  if (isLocale(own)) return own;
+  // o atributo segue o mesmo critério do desenho do widget (resolveEmbed): idioma base, senão inglês (#2485)
+  const own = el.getAttribute('locale')?.trim();
+  if (own) return normalizeLocale(own);
   const lang = inheritedLang(el).trim().toLowerCase();
   if (!lang) return 'pt-BR';
   const base = lang.split(/[-_]/)[0];
@@ -226,10 +226,14 @@ export function parseEmbedConfig(raw: unknown): EmbedConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Partial<EmbedConfig>;
   if (typeof c.id !== 'string' || !(WIDGET_KINDS as readonly unknown[]).includes(c.kind)) return null;
-  if (!c.theme || typeof c.theme !== 'object' || !isLocale(c.locale)) return null;
+  if (!c.theme || typeof c.theme !== 'object') return null;
+  if (c.locale != null && typeof c.locale !== 'string') return null;
   if (typeof c.market !== 'string' || typeof c.apiBaseUrl !== 'string') return null;
   return {
     ...c,
+    // locale salvo fora da lista (config antiga, valor cru) renderiza no idioma base ou em inglês, em vez de
+    // derrubar o widget com "indisponível" (#2485)
+    locale: normalizeLocale(c.locale),
     defaults: c.defaults && typeof c.defaults === 'object' ? c.defaults : {},
     standings: parseStandingsOptions(c.standings),
     liveList: parseLiveListOptions(c.liveList),
@@ -612,7 +616,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       }
       const ownLocale = this.getAttribute('locale');
       const ownMarket = this.getAttribute('market') ?? '';
-      const locale = isLocale(ownLocale) ? ownLocale : config.screen.locale;
+      const locale = ownLocale?.trim() ? normalizeLocale(ownLocale.trim()) : config.screen.locale;
       const market = (/^[A-Za-z]{2}$/.test(ownMarket) ? ownMarket : config.screen.market).toUpperCase();
       const eventId = this.getAttribute('event-id')?.trim() || null;
       this.root.render(

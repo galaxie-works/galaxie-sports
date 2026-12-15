@@ -146,7 +146,7 @@ describe('Onde assistir em React Native', () => {
         {
           index: 4,
           name: 'BR: GLOBO HD',
-          match: 'exato',
+          match: 'exact',
           operator_channel_id: 'globo.br',
           operator_channel_number: '505',
         },

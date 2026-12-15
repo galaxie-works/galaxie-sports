@@ -102,6 +102,20 @@ describe('rota pública /e/[id].json (embed HTML)', () => {
     expect(JSON.stringify(body)).not.toMatch(/SporTV|Globo/);
   });
 
+  it('locale salvo fora da lista vai ao idioma base ou ao inglês, sem 404 (#2485)', async () => {
+    for (const [saved, sent] of [
+      ['de', 'en'],
+      ['es-AR', 'es'],
+      ['pt-PT', 'pt-BR'],
+      [undefined, 'en'],
+    ] as const) {
+      getWidget.mockResolvedValue(widget({ config: { ...widget().config, locale: saved } }));
+      const res = await call(`${ID}.json`);
+      expect(res.status, String(saved)).toBe(200);
+      expect((await res.json()).locale, String(saved)).toBe(sent);
+    }
+  });
+
   it('widget arquivado, inexistente ou id fora do formato: 404', async () => {
     getWidget.mockResolvedValue(widget({ archivedAt: new Date() }));
     expect((await call(`${ID}.json`)).status).toBe(404);

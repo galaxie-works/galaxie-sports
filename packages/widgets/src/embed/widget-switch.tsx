@@ -9,7 +9,7 @@ import type {
   WidgetKind,
   WidgetLocale,
 } from '../core/model.js';
-import { WIDGET_LOCALES } from '../core/model.js';
+import { normalizeLocale } from '../core/model.js';
 import { optionProps, type WidgetOptions } from '../options.js';
 import { AiContext } from '../widgets/ai-context.js';
 import { AthleteProfile } from '../widgets/athlete-profile.js';
@@ -61,8 +61,6 @@ import { TeamSquad } from '../widgets/team-squad.js';
 import { UpcomingDerbies } from '../widgets/upcoming-derbies.js';
 import { WhereToWatch } from '../widgets/where-to-watch.js';
 
-const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
-
 export interface EmbedOverrides {
   locale?: string | null;
   market?: string | null;
@@ -77,7 +75,9 @@ export interface EmbedOverrides {
 
 /** Configuração salva + atributos do elemento → idioma, mercado e props do componente. */
 export function resolveEmbed(config: WidgetSlotConfig, overrides: EmbedOverrides = {}) {
-  const locale = isLocale(overrides.locale) ? overrides.locale : config.locale;
+  // atributo `locale` fora da lista vai ao idioma base ou ao inglês, nunca é descartado em silêncio (#2485)
+  const attr = typeof overrides.locale === 'string' ? overrides.locale.trim() : '';
+  const locale = attr ? normalizeLocale(attr) : config.locale;
   const market = (
     /^[A-Za-z]{2}$/.test(overrides.market ?? '') ? overrides.market! : config.market
   ).toUpperCase();

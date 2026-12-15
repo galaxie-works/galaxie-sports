@@ -119,6 +119,12 @@ export default defineMessages(
       no_policy: 'Há país sem ficha. Crie a ficha antes de marcar o país.',
       primary: 'Marque um, e só um, país principal.',
     },
+    tenantIssues: {
+      duplicate: 'país marcado duas vezes',
+      iso2: 'código de país com duas letras (ISO 3166-1)',
+      no_policy: 'país sem ficha',
+      harden_only: 'o cliente só pode deixar a regra mais protetiva',
+    },
   },
   {
     en: {
@@ -239,6 +245,12 @@ export default defineMessages(
         no_policy: 'A country has no rule sheet. Create it before selecting the country.',
         primary: 'Select one, and only one, primary country.',
       },
+      tenantIssues: {
+        duplicate: 'country selected twice',
+        iso2: 'two-letter country code (ISO 3166-1)',
+        no_policy: 'country without a rule sheet',
+        harden_only: 'the client can only make the rule more protective',
+      },
     },
     'es-AR': {
       meta: { title: 'Ficha por país · Ajustes' },
@@ -356,6 +368,12 @@ export default defineMessages(
         not_found: 'Ficha no encontrada.',
         no_policy: 'Hay un país sin ficha. Creá la ficha antes de marcar el país.',
         primary: 'Marcá un solo país principal.',
+      },
+      tenantIssues: {
+        duplicate: 'país marcado dos veces',
+        iso2: 'código de país de dos letras (ISO 3166-1)',
+        no_policy: 'país sin ficha',
+        harden_only: 'el cliente solo puede hacer la regla más protectora',
       },
     },
   },

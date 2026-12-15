@@ -53,7 +53,7 @@ export async function guideChannelChoices(tenantId: string): Promise<string[]> {
   if (!list) return [];
   const names = new Set<string>();
   for (const m of list.matches) {
-    if (m.match === 'sem_canal_na_lista') continue;
+    if (m.match === 'not_in_list') continue;
     for (const i of m.channels) {
       const name = list.channels[i]?.name.trim();
       if (name) names.add(name);

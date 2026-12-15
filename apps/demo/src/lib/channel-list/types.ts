@@ -4,7 +4,7 @@
  */
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 
-export const MATCH_KINDS = ['exato', 'feed_generico', 'nome_divergente', 'sem_canal_na_lista'] as const;
+export const MATCH_KINDS = ['exact', 'generic_feed', 'name_mismatch', 'not_in_list'] as const;
 export type MatchKind = (typeof MATCH_KINDS)[number];
 
 export interface ChannelView {
@@ -25,7 +25,7 @@ export interface RightView {
   access: 'linear' | 'streaming';
   match: MatchKind;
   channels: number[];
-  origin: 'codigo' | 'ia' | 'cliente';
+  origin: 'code' | 'ai' | 'client';
   note: string | null;
 }
 

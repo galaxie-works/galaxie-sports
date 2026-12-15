@@ -7,20 +7,20 @@ import type { AccessModel, BroadcastMedium, ChannelMatchKind } from '@galaxie/db
 import type { WtwCountry } from '../config/types.js';
 
 /**
- * Tipos de casamento (definidos em @galaxie/db): exato = o canal é a emissora no país (qualquer praça conta: a geolocalização é da operadora) ·
- * feed_generico = sinal pan-regional, sem feed do país na lista · nome_divergente = mesma marca com
- * sufixo diferente (ex.: "CHILEVISION SPORTS" para a Chilevisión) · sem_canal_na_lista.
+ * Tipos de casamento (definidos em @galaxie/db): exact = o canal é a emissora no país (qualquer praça conta: a geolocalização é da operadora) ·
+ * generic_feed = sinal pan-regional, sem feed do país na lista · name_mismatch = mesma marca com
+ * sufixo diferente (ex.: "CHILEVISION SPORTS" para a Chilevisión) · not_in_list.
  */
 export { CHANNEL_MATCH_KINDS, type ChannelMatchKind } from '@galaxie/db/schema';
 
 /** Casamento com canal (o que a API publica em `client_channels`). */
-export type ChannelLinkKind = Exclude<ChannelMatchKind, 'sem_canal_na_lista'>;
+export type ChannelLinkKind = Exclude<ChannelMatchKind, 'not_in_list'>;
 
 /** Linear (TV aberta, TV paga, rádio) ou só streaming (SVOD, gratuito, YouTube, app oficial). */
 export type RightAccess = 'linear' | 'streaming';
 
 /** Quem decidiu o casamento: o código, a IA (validada) ou o cliente no portal. */
-export type ChannelMatchOrigin = 'codigo' | 'ia' | 'cliente';
+export type ChannelMatchOrigin = 'code' | 'ai' | 'client';
 
 /** Canal como o cliente mandou (índice = posição na lista, a partir de 0). */
 export interface ClientChannel {
@@ -80,7 +80,7 @@ export interface RightMatch {
   name: string;
   access: RightAccess;
   match: ChannelMatchKind;
-  /** Índices dos canais do cliente (vazio em `sem_canal_na_lista`). */
+  /** Índices dos canais do cliente (vazio em `not_in_list`). */
   channels: number[];
   origin: ChannelMatchOrigin;
   /** Nota de auditoria (divergência de nome, violação do validador, correção do cliente). */

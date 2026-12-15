@@ -147,6 +147,23 @@ describe('LivePoller', () => {
     expect(q.calls).toBe(0);
   });
 
+  it('erro de normalização (#2027): é bug nosso, o placar não fica stale', async () => {
+    const { store, provider, poller, tracked } = setup([match]);
+    const t1 = new Date(kick + 30 * MIN);
+    provider.willReturn('listLive', batchAt([match], t1));
+    await poller.tick({ now: t1, leagues: ['71'], tracked: await tracked(t1), finalizeBudget: 0 });
+
+    const t2 = new Date(kick + 40 * MIN);
+    provider.willFail('listLive', { kind: 'parse_error', message: '/fixtures (h): x', retryable: false }, t2);
+    const r = await poller.tick({ now: t2, leagues: ['71'], tracked: await tracked(t2), finalizeBudget: 0 });
+    expect(r).toMatchObject({ outcome: 'error', staleMarked: 0, changes: [] });
+    expect(store.state('9101')).toMatchObject({
+      isStale: false,
+      status: 'live',
+      score: { home: 1, away: 0 },
+    });
+  });
+
   it('jogo que some do live é confirmado pelo detalhe (e só ele gasta a chamada extra)', async () => {
     const other = wednesdayNight()[4]!; // Bahia x Fortaleza, mesma liga, começa 4 min depois
     const { store, provider, poller, tracked, finishedIds } = setup([match, other]);

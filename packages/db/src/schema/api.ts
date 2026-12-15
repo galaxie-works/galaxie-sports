@@ -204,6 +204,15 @@ export const tenant = api.table(
     index('tenant_organization_idx').on(t.organizationId),
     // o job tenant.lifecycle varre por estado e tempo no estado
     index('tenant_state_idx').on(t.state, t.stateSince),
+    // campos do cliente (#2108)
+    check(
+      'tenant_privacy_url',
+      sql`${t.privacyUrl} is null or (${t.privacyUrl} like 'https://%' and length(${t.privacyUrl}) <= 2048)`,
+    ),
+    check(
+      'tenant_default_locale',
+      sql`${t.defaultLocale} is null or ${t.defaultLocale} ~ '^[a-z]{2}(-[A-Z]{2})?$'`,
+    ),
   ],
 );
 
@@ -668,6 +677,7 @@ export const webhookDelivery = api.table(
   (t) => [
     uniqueIndex('webhook_delivery_endpoint_change_uq').on(t.endpointId, t.changeId),
     index('webhook_delivery_due_idx').on(t.status, t.nextRetryAt),
+    check('webhook_delivery_status', sql`${t.status} in ('pending', 'delivered', 'dead')`),
   ],
 );
 
