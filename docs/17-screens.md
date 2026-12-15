@@ -1,6 +1,6 @@
 # 17 · Screens
 
-**Estado:** proposta. Nada aqui está no ar. O que depende do dono do produto está em §9.
+**Estado:** proposta aprovada, em desenvolvimento ([épico #2541](https://github.com/galaxie-works/galaxie-sports/issues/2541)). As decisões do dono do produto estão em §9.
 
 ## 1. O que é
 
@@ -137,14 +137,14 @@ O Builder ganha a área **Screens** ao lado de **Widgets**, com três partes: ca
 - A prévia escolhe um jogo real e mostra a Screen em painel lateral, página e celular.
 - Modelos prontos: **Jogo encerrado** (o exemplo de §1), **Ao vivo** e **Antes do jogo**. Um bloco de abas pronto traz os três widgets do exemplo já configurados.
 
-## 9. Decisões do dono do produto
+## 9. Decisões do dono do produto (15/12/2026)
 
-| # | Pergunta | Recomendação |
+| # | Pergunta | Decisão |
 |---|---|---|
-| 1 | Salvar já muda o que está no ar, ou existe rascunho e publicação? | Rascunho, botão Publicar e volta a versões anteriores. O modelo de §3 parte desta opção |
-| 2 | Quantas visualizações uma Screen conta na faixa de capacidade? | Uma por abertura, seja qual for o número de blocos |
-| 3 | Layout em blocos (colunas e abas) ou posição livre? | Blocos: funcionam em painel estreito e no celular sem um segundo desenho |
-| 4 | O que fazer com a aba que não tem dado naquele jogo? | Esconder a aba |
+| 1 | Salvar já muda o que está no ar, ou existe rascunho e publicação? | Rascunho, botão Publicar e volta a versões anteriores (§3) |
+| 2 | Quantas visualizações uma Screen conta na faixa de capacidade? | Uma por abertura, seja qual for o número de blocos ou de abas abertas |
+| 3 | Layout em blocos (colunas e abas) ou posição livre? | Blocos, colunas e abas |
+| 4 | O que fazer com a aba que não tem dado naquele jogo? | Esconder a aba. Se todas ficarem vazias, o grupo de abas some |
 
 Premissa, se não houver decisão contrária: Screens fazem parte do Builder em todos os planos, e quem limita o conteúdo são os módulos.
 
