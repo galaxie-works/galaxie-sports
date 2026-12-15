@@ -278,6 +278,7 @@ const REASONS: Record<AccessErrorReason, string> = {
   wrong_env: '401 INVALID_KEY: a test key used against live or a live key against test',
   tenant_inactive: '401: the account is suspended; only the platform team can reactivate it',
   origin_not_allowed:
+    // i18n-ignore-next-line: vai só no prompt do modelo; cita os valores antigos em português que a trilha ainda guarda
     '403 ORIGIN_NOT_ALLOWED: a publishable key used from a site that is not in its allowed origins (detail = the refused origin, or "(no origin)" when the request had no Origin/Referer; rows before 2026-12-14 may still read "(sem origem)" or "(origem inválida)" with the same meaning)',
   module_not_in_plan:
     '403 MODULE_NOT_IN_PLAN: the route (detail) needs a module that the plan does not include',
