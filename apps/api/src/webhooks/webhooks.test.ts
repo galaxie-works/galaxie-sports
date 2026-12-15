@@ -8,6 +8,7 @@ import { TOPIC_MODULE } from '../realtime/changes.js';
 import { parseTopics, validateWebhookUrl, WebhookInputError } from './admin.js';
 import { generateWebhookSecret, signWebhook, verifyWebhookSignature } from './signature.js';
 import { WebhookSecretBox, WebhookSecretError } from './secret-box.js';
+import { topicAllowed } from './worker.js';
 import {
   BlockedTargetError,
   isBlockedAddress,
@@ -309,5 +310,20 @@ describe('registro de tópicos', () => {
       'event.score_changed',
     ]);
     expect(() => parseTopics(['reward.triggered'])).toThrow(WebhookInputError);
+  });
+});
+
+describe('topicAllowed (#2016): o tópico ainda no contrato na hora de entregar', () => {
+  it('tópico de dados pelo módulo do tópico', () => {
+    expect(topicAllowed('where_to_watch.changed', ['core_data', 'where_to_watch'])).toBe(true);
+    expect(topicAllowed('where_to_watch.changed', ['core_data'])).toBe(false);
+    expect(topicAllowed('event.score_changed', ['core_data'])).toBe(true);
+  });
+  it('tópico de engajamento pelos módulos do registro', () => {
+    expect(topicAllowed('chat.room.opened', ['core_data', 'live_chat'])).toBe(true);
+    expect(topicAllowed('chat.room.opened', ['core_data'])).toBe(false);
+  });
+  it('tópico fora do registro passa (o enfileiramento já filtrou)', () => {
+    expect(topicAllowed('webhook.test', [])).toBe(true);
   });
 });
