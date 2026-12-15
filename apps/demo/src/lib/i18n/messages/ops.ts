@@ -60,7 +60,7 @@ export default defineMessages(
       noTest: 'Este provedor não tem teste.',
       testRejected: 'O provedor recusou a chave.',
       testUnreachable: 'O provedor não respondeu a tempo. Tente de novo.',
-      resealed: '{n} chave(s) recifrada(s) com a chave atual.',
+      resealed: '{n} {n|chave recifrada|chaves recifradas} com a chave atual.',
     },
     prices: {
       title: 'Planos e preços',
@@ -507,7 +507,7 @@ export default defineMessages(
         description:
           'Uma vez por dia, às 9h de Brasília, o app lê as colunas do projeto e os comentários /responder das issues e avisa quem enviou, na caixa de entrada.',
         never: 'Ainda não conferido.',
-        last: 'Última conferência {when}: {issues} sugestões lidas, {notices} avisos novos.',
+        last: 'Última conferência {when}: {issues} {issues|sugestão lida|sugestões lidas}, {notices} {notices|aviso novo|avisos novos}.',
         error: 'A última tentativa falhou {when}. O app tenta de novo em 2 horas.',
         run: 'Verificar agora',
         done: 'Andamento conferido.',
@@ -588,7 +588,7 @@ export default defineMessages(
       llmNone: 'Nenhuma chamada de IA hoje.',
       llmUsd: 'US$ {used} de US$ {budget}',
       llmUsdUnlimited: 'US$ {used} (sem limite)',
-      llmCalls: '{calls} chamadas · {searches} buscas',
+      llmCalls: '{calls} {calls|chamada|chamadas} · {searches} {searches|busca|buscas}',
       llmOverSearchCap: {
         one: '{count} chamada passou de {max} buscas',
         other: '{count} chamadas passaram de {max} buscas',
@@ -975,7 +975,7 @@ export default defineMessages(
         'Um frame por esporte, uma linha por tier. Cada switch liga ou desliga um módulo de dados naquele tier. Sem ledger ainda: o custo medido aparece depois das primeiras execuções.',
       plan: 'Plano {plan} · {limit} chamadas/dia',
       noPlan: 'Plano desconhecido',
-      measuredTotal: '{calls} chamadas/dia nos módulos',
+      measuredTotal: '{calls} {calls|chamada|chamadas}/dia nos módulos',
       measuredWindow: 'média dos últimos {days} dias',
       measuredApi: 'API inteira {calls}/dia',
       noLedger: 'sem medição',
@@ -1098,7 +1098,7 @@ export default defineMessages(
       budget: 'Orçamento: {budget} chamadas/dia ({percent}% de {limit})',
       budgetFree: 'Orçamento: {budget} chamadas/dia (plano free)',
       noPlan: 'Plano desconhecido: sem cota para comparar.',
-      estimate: 'Estimativa: {calls} chamadas/dia',
+      estimate: 'Estimativa: {calls} {calls|chamada|chamadas}/dia',
       overBudget:
         'A estimativa passa do orçamento: o rodízio renova primeiro os grupos de cima e os itens mais velhos, e o resto atrasa.',
       overFree: 'O orçamento passa da parte livre da cota ({free}%).',
@@ -1112,7 +1112,7 @@ export default defineMessages(
       save: 'Salvar períodos',
       saveTitle: 'Salvar os períodos de {api}?',
       saveBody:
-        'A estimativa passa a {calls} chamadas/dia (orçamento de {budget}). Vale na próxima execução do sync:mirror.',
+        'A estimativa passa a {calls} {calls|chamada|chamadas}/dia (orçamento de {budget}). Vale na próxima execução do sync:mirror.',
       discard: 'Descartar',
       reset: 'Voltar ao padrão',
       resetTitle: 'Voltar os períodos de {api} ao padrão?',
@@ -1328,7 +1328,7 @@ export default defineMessages(
       undo: 'Desfazer',
       save: 'Salvar',
       pendingCount: 'Alterações sem salvar: {count}',
-      saveTitle: 'Salvar {count} alterações?',
+      saveTitle: 'Salvar {count} {count|alteração|alterações}?',
       saveBody: '{changes}. Cada chave fica registrada no histórico.',
       sports: {
         postgameTitle: 'Pós-jogo por esporte',
@@ -1343,9 +1343,10 @@ export default defineMessages(
         turnAllOn: 'Ligar todos',
         allOffTitle: 'Desligar o pós-jogo de todos os esportes?',
         allOffBody:
-          'Os {count} esportes ligados passam a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
+          'Os {count} {count|esporte ligado passa|esportes ligados passam} a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
         allOnTitle: 'Ligar o pós-jogo de todos os esportes?',
-        allOnBody: 'Os {count} esportes desligados voltam ao modo do .env ou ao fechamento.',
+        allOnBody:
+          'Os {count} {count|esporte desligado volta|esportes desligados voltam} ao modo do .env ou ao fechamento.',
         planTitle: 'Plano por esporte',
         planDescription: 'Plano contratado de cada API. Sem plano próprio, o esporte herda o plano padrão.',
         planOf: 'Plano: {sport}',
@@ -1358,7 +1359,7 @@ export default defineMessages(
         title: 'Períodos por esporte',
         description:
           'Um esporte por linha: quantas chamadas por dia o espelho estima com os períodos gravados. Escolha o esporte para editar os períodos de cada endpoint.',
-        estimate: '~{calls} chamadas/dia',
+        estimate: '~{calls} {calls|chamada|chamadas}/dia',
         noInventory: 'sem inventário',
         edit: 'Editar períodos',
         editOf: 'Editar períodos: {sport}',
@@ -1389,7 +1390,7 @@ export default defineMessages(
       status: {
         configured: 'Configurada',
         missing: 'Faltando',
-        expiresIn: 'Vence em {days} dias',
+        expiresIn: 'Vence em {days} {days|dia|dias}',
         online: 'No ar',
         offline: 'Fora do ar',
         endsWith: 'termina em {hint}',
@@ -1450,9 +1451,9 @@ export default defineMessages(
         pricingChecked: 'Conferida em',
         pricingOk: 'Nenhum aviso: preços conferidos há menos de 60 dias e sem mudança nos próximos 30.',
         pricingStale:
-          'Preços de {provider} conferidos há {days} dias ({date}): confira a página oficial e atualize config/ai-pricing.yaml.',
+          'Preços de {provider} conferidos há {days} {days|dia|dias} ({date}): confira a página oficial e atualize config/ai-pricing.yaml.',
         pricingChange:
-          '{model} muda de preço em {date} (daqui a {days} dias): US$ {input}/{output} por 1 milhão de tokens. Entra sozinho no dia.',
+          '{model} muda de preço em {date} (daqui a {days} {days|dia|dias}): US$ {input}/{output} por 1 milhão de tokens. Entra sozinho no dia.',
         pricingUnpriced:
           '{model} está em uso sem preço próprio: o teto usa o preço mais caro do provedor. Inclua o preço em AI_MODEL_PRICES.',
         spendTitle: 'Gasto do dia',
@@ -2413,7 +2414,7 @@ export default defineMessages(
         noTest: 'This provider has no test.',
         testRejected: 'The provider rejected the key.',
         testUnreachable: 'The provider did not answer in time. Try again.',
-        resealed: '{n} key(s) re-encrypted with the current key.',
+        resealed: '{n} {n|key|keys} re-encrypted with the current key.',
       },
       prices: {
         title: 'Plans and pricing',
@@ -2850,7 +2851,7 @@ export default defineMessages(
           description:
             'Once a day, at 9 a.m. Brasília time, the app reads the project columns and the /responder comments on the issues and tells the sender in their inbox.',
           never: 'Not checked yet.',
-          last: 'Last check {when}: {issues} suggestions read, {notices} new notices.',
+          last: 'Last check {when}: {issues} {issues|suggestion|suggestions} read, {notices} new notices.',
           error: 'The last attempt failed {when}. The app tries again in 2 hours.',
           run: 'Check now',
           done: 'Progress checked.',
@@ -2931,7 +2932,7 @@ export default defineMessages(
         llmNone: 'No AI calls today.',
         llmUsd: 'US$ {used} of US$ {budget}',
         llmUsdUnlimited: 'US$ {used} (no limit)',
-        llmCalls: '{calls} calls · {searches} searches',
+        llmCalls: '{calls} {calls|call|calls} · {searches} {searches|search|searches}',
         llmOverSearchCap: {
           one: '{count} call went over {max} searches',
           other: '{count} calls went over {max} searches',
@@ -3304,7 +3305,7 @@ export default defineMessages(
           'One frame per sport, one row per tier. Each switch turns a data module on or off for that tier. No ledger yet: the measured cost shows up after the first runs.',
         plan: 'Plan {plan} · {limit} calls/day',
         noPlan: 'Unknown plan',
-        measuredTotal: '{calls} calls/day in the modules',
+        measuredTotal: '{calls} {calls|call|calls}/day in the modules',
         measuredWindow: 'average of the last {days} days',
         measuredApi: 'whole API {calls}/day',
         noLedger: 'not measured',
@@ -3426,7 +3427,7 @@ export default defineMessages(
         budget: 'Budget: {budget} calls/day ({percent}% of {limit})',
         budgetFree: 'Budget: {budget} calls/day (free plan)',
         noPlan: 'Unknown plan: no quota to compare.',
-        estimate: 'Estimate: {calls} calls/day',
+        estimate: 'Estimate: {calls} {calls|call|calls}/day',
         overBudget:
           'The estimate exceeds the budget: the rotation refreshes the top groups and the oldest items first, and the rest falls behind.',
         overFree: 'The budget exceeds the free share of the quota ({free}%).',
@@ -3440,7 +3441,7 @@ export default defineMessages(
         save: 'Save periods',
         saveTitle: 'Save the periods for {api}?',
         saveBody:
-          'The estimate becomes {calls} calls/day (budget of {budget}). It applies on the next sync:mirror run.',
+          'The estimate becomes {calls} {calls|call|calls}/day (budget of {budget}). It applies on the next sync:mirror run.',
         discard: 'Discard',
         reset: 'Back to default',
         resetTitle: 'Reset the periods for {api}?',
@@ -3659,7 +3660,7 @@ export default defineMessages(
         undo: 'Undo',
         save: 'Save',
         pendingCount: 'Unsaved changes: {count}',
-        saveTitle: 'Save {count} changes?',
+        saveTitle: 'Save {count} {count|change|changes}?',
         saveBody: '{changes}. Each key is recorded in the history.',
         sports: {
           postgameTitle: 'Post-match by sport',
@@ -3674,9 +3675,9 @@ export default defineMessages(
           turnAllOn: 'Turn all on',
           allOffTitle: 'Turn post-match off for every sport?',
           allOffBody:
-            'The {count} sports that are on will only get results with the next day schedule. Each sport is recorded in the history.',
+            'The {count} {count|sport|sports} that are on will only get results with the next day schedule. Each sport is recorded in the history.',
           allOnTitle: 'Turn post-match on for every sport?',
-          allOnBody: 'The {count} sports that are off go back to the .env mode or to closing.',
+          allOnBody: 'The {count} {count|sport|sports} that are off go back to the .env mode or to closing.',
           planTitle: 'Plan by sport',
           planDescription:
             'Contracted plan of each API. Without its own plan, the sport inherits the default plan.',
@@ -3690,7 +3691,7 @@ export default defineMessages(
           title: 'Periods by sport',
           description:
             'One sport per row: how many calls per day the mirror estimates with the saved periods. Pick a sport to edit the periods of each endpoint.',
-          estimate: '~{calls} calls/day',
+          estimate: '~{calls} {calls|call|calls}/day',
           noInventory: 'no inventory',
           edit: 'Edit periods',
           editOf: 'Edit periods: {sport}',
@@ -3721,7 +3722,7 @@ export default defineMessages(
         status: {
           configured: 'Set',
           missing: 'Missing',
-          expiresIn: 'Expires in {days} days',
+          expiresIn: 'Expires in {days} {days|day|days}',
           online: 'Up',
           offline: 'Down',
           endsWith: 'ends with {hint}',
@@ -3785,9 +3786,9 @@ export default defineMessages(
           pricingChecked: 'Checked on',
           pricingOk: 'No warnings: prices checked less than 60 days ago and no change in the next 30.',
           pricingStale:
-            '{provider} prices checked {days} days ago ({date}): check the official page and update config/ai-pricing.yaml.',
+            '{provider} prices checked {days} {days|day|days} ago ({date}): check the official page and update config/ai-pricing.yaml.',
           pricingChange:
-            '{model} changes price on {date} (in {days} days): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
+            '{model} {model|change|changes} price on {date} (in {days} {days|day|days}): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
           pricingUnpriced:
             '{model} is in use without its own price: the cap uses the provider’s most expensive price. Add the price in AI_MODEL_PRICES.',
           spendTitle: 'Spend today',
@@ -4749,7 +4750,7 @@ export default defineMessages(
         noTest: 'Este proveedor no tiene prueba.',
         testRejected: 'El proveedor rechazó la clave.',
         testUnreachable: 'El proveedor no respondió a tiempo. Probá de nuevo.',
-        resealed: '{n} clave(s) cifrada(s) de nuevo con la clave actual.',
+        resealed: '{n} {n|clave cifrada|claves cifradas} de nuevo con la clave actual.',
       },
       prices: {
         title: 'Planes y precios',
@@ -5195,7 +5196,7 @@ export default defineMessages(
           description:
             'Una vez por día, a las 9 h de Brasilia, la app lee las columnas del proyecto y los comentarios /responder de los issues y avisa a quien envió, en su bandeja de entrada.',
           never: 'Todavía sin comprobar.',
-          last: 'Última comprobación {when}: {issues} sugerencias leídas, {notices} avisos nuevos.',
+          last: 'Última comprobación {when}: {issues} {issues|sugerencia leída|sugerencias leídas}, {notices} {notices|aviso nuevo|avisos nuevos}.',
           error: 'El último intento falló {when}. La app vuelve a intentar en 2 horas.',
           run: 'Comprobar ahora',
           done: 'Avance comprobado.',
@@ -5278,7 +5279,7 @@ export default defineMessages(
         llmNone: 'Ninguna llamada de IA hoy.',
         llmUsd: 'US$ {used} de US$ {budget}',
         llmUsdUnlimited: 'US$ {used} (sin límite)',
-        llmCalls: '{calls} llamadas · {searches} búsquedas',
+        llmCalls: '{calls} {calls|llamada|llamadas} · {searches} {searches|búsqueda|búsquedas}',
         llmOverSearchCap: {
           one: '{count} llamada superó {max} búsquedas',
           other: '{count} llamadas superaron {max} búsquedas',
@@ -5659,7 +5660,7 @@ export default defineMessages(
           'Un marco por deporte, una fila por tier. Cada switch enciende o apaga un módulo de datos en ese tier. Sin ledger todavía: el costo medido aparece después de las primeras ejecuciones.',
         plan: 'Plan {plan} · {limit} llamadas/día',
         noPlan: 'Plan desconocido',
-        measuredTotal: '{calls} llamadas/día en los módulos',
+        measuredTotal: '{calls} {calls|llamada|llamadas}/día en los módulos',
         measuredWindow: 'promedio de los últimos {days} días',
         measuredApi: 'API entera {calls}/día',
         noLedger: 'sin medición',
@@ -5781,7 +5782,7 @@ export default defineMessages(
         budget: 'Presupuesto: {budget} llamadas/día ({percent}% de {limit})',
         budgetFree: 'Presupuesto: {budget} llamadas/día (plan free)',
         noPlan: 'Plan desconocido: sin cuota para comparar.',
-        estimate: 'Estimación: {calls} llamadas/día',
+        estimate: 'Estimación: {calls} {calls|llamada|llamadas}/día',
         overBudget:
           'La estimación supera el presupuesto: la rotación renueva primero los grupos de arriba y los ítems más viejos, y el resto se atrasa.',
         overFree: 'El presupuesto supera la parte libre de la cuota ({free}%).',
@@ -5795,7 +5796,7 @@ export default defineMessages(
         save: 'Guardar períodos',
         saveTitle: '¿Guardar los períodos de {api}?',
         saveBody:
-          'La estimación pasa a {calls} llamadas/día (presupuesto de {budget}). Vale en la próxima ejecución del sync:mirror.',
+          'La estimación pasa a {calls} {calls|llamada|llamadas}/día (presupuesto de {budget}). Vale en la próxima ejecución del sync:mirror.',
         discard: 'Descartar',
         reset: 'Volver al valor por defecto',
         resetTitle: '¿Volver los períodos de {api} al valor por defecto?',
@@ -6014,7 +6015,7 @@ export default defineMessages(
         undo: 'Deshacer',
         save: 'Guardar',
         pendingCount: 'Cambios sin guardar: {count}',
-        saveTitle: '¿Guardar {count} cambios?',
+        saveTitle: '¿Guardar {count} {count|cambio|cambios}?',
         saveBody: '{changes}. Cada clave queda registrada en el historial.',
         sports: {
           postgameTitle: 'Pospartido por deporte',
@@ -6029,9 +6030,10 @@ export default defineMessages(
           turnAllOn: 'Encender todos',
           allOffTitle: '¿Apagar el pospartido de todos los deportes?',
           allOffBody:
-            'Los {count} deportes encendidos tendrán el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
+            'Los {count} {count|deporte encendido tendrá|deportes encendidos tendrán} el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
           allOnTitle: '¿Encender el pospartido de todos los deportes?',
-          allOnBody: 'Los {count} deportes apagados vuelven al modo del .env o al cierre.',
+          allOnBody:
+            'Los {count} {count|deporte apagado vuelve|deportes apagados vuelven} al modo del .env o al cierre.',
           planTitle: 'Plan por deporte',
           planDescription:
             'Plan contratado de cada API. Sin plan propio, el deporte hereda el plan por defecto.',
@@ -6045,7 +6047,7 @@ export default defineMessages(
           title: 'Períodos por deporte',
           description:
             'Un deporte por fila: cuántas llamadas por día estima el espejo con los períodos guardados. Elegí el deporte para editar los períodos de cada endpoint.',
-          estimate: '~{calls} llamadas/día',
+          estimate: '~{calls} {calls|llamada|llamadas}/día',
           noInventory: 'sin inventario',
           edit: 'Editar períodos',
           editOf: 'Editar períodos: {sport}',
@@ -6076,7 +6078,7 @@ export default defineMessages(
         status: {
           configured: 'Configurada',
           missing: 'Falta',
-          expiresIn: 'Vence en {days} días',
+          expiresIn: 'Vence en {days} {days|día|días}',
           online: 'En línea',
           offline: 'Caído',
           endsWith: 'termina en {hint}',
@@ -6141,9 +6143,9 @@ export default defineMessages(
           pricingChecked: 'Revisada el',
           pricingOk: 'Sin avisos: precios revisados hace menos de 60 días y sin cambios en los próximos 30.',
           pricingStale:
-            'Precios de {provider} revisados hace {days} días ({date}): revisa la página oficial y actualiza config/ai-pricing.yaml.',
+            'Precios de {provider} revisados hace {days} {days|día|días} ({date}): revisa la página oficial y actualiza config/ai-pricing.yaml.',
           pricingChange:
-            '{model} cambia de precio el {date} (en {days} días): US$ {input}/{output} por 1 millón de tokens. Entra solo ese día.',
+            '{model} cambia de precio el {date} (en {days} {days|día|días}): US$ {input}/{output} por 1 millón de tokens. Entra solo ese día.',
           pricingUnpriced:
             '{model} está en uso sin precio propio: el tope usa el precio más caro del proveedor. Agrega el precio en AI_MODEL_PRICES.',
           spendTitle: 'Gasto del día',

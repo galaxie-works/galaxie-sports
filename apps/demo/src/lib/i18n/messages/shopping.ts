@@ -87,7 +87,7 @@ export default defineMessages(
       profileSaved: 'Ficha gravada.',
       anchorsHint:
         'Busque de {min} a {max} produtos oficiais (vendedor oficial ou marca fornecedora). Nunca réplica.',
-      approvedCount: '{count} aprovados e ativos',
+      approvedCount: '{count} {count|aprovado|aprovados} e ativos',
       noStores: 'Cadastre uma loja antes de curar produtos.',
     },
     lookup: {
@@ -194,7 +194,7 @@ export default defineMessages(
       title: 'Shopping',
       description:
         'Cliques no "Comprar" do widget do Shopping no seu site ou app, sem robôs. Pedidos, vendas e comissão aparecem aqui quando a conciliação com as lojas estiver ligada.',
-      total: '{count} cliques',
+      total: '{count} {count|clique|cliques}',
       allCompetitions: 'Todas as competições',
       allTeams: 'Todos os times',
       allStores: 'Todas as lojas',
@@ -268,10 +268,10 @@ export default defineMessages(
       disclosure: 'Links de parceiros: podemos receber comissão pelas compras feitas por eles.',
     },
     clicks: {
-      title: 'Cliques nos últimos {days} dias',
+      title: 'Cliques nos últimos {days} {days|dia|dias}',
       description:
         'Cliques no "Comprar" do site e do app Galaxie, sem robôs nem cliques acima do limite. Nenhum dado pessoal é guardado.',
-      total: '{count} cliques',
+      total: '{count} {count|clique|cliques}',
       byStore: 'Por loja',
       byDay: 'Por dia',
       topEvents: 'Jogos com mais cliques',
@@ -511,7 +511,7 @@ export default defineMessages(
         title: 'Shopping',
         description:
           'Clicks on "Buy" in the Shopping widget on your site or app, without bots. Orders, sales and commission show up here once store reconciliation is on.',
-        total: '{count} clicks',
+        total: '{count} {count|click|clicks}',
         allCompetitions: 'All competitions',
         allTeams: 'All teams',
         allStores: 'All stores',
@@ -583,10 +583,10 @@ export default defineMessages(
         disclosure: 'Partner links: we may earn a commission on purchases made through them.',
       },
       clicks: {
-        title: 'Clicks in the last {days} days',
+        title: 'Clicks in the last {days} {days|day|days}',
         description:
           'Clicks on "Buy" on the Galaxie site and app, without bots or clicks above the limit. No personal data is stored.',
-        total: '{count} clicks',
+        total: '{count} {count|click|clicks}',
         byStore: 'By store',
         byDay: 'By day',
         topEvents: 'Games with the most clicks',
@@ -717,7 +717,7 @@ export default defineMessages(
         profileSaved: 'Ficha guardada.',
         anchorsHint:
           'Buscá de {min} a {max} productos oficiales (vendedor oficial o marca proveedora). Nunca réplicas.',
-        approvedCount: '{count} aprobados y activos',
+        approvedCount: '{count} {count|aprobado|aprobados} y activos',
         noStores: 'Cargá una tienda antes de curar productos.',
       },
       lookup: {
@@ -824,7 +824,7 @@ export default defineMessages(
         title: 'Shopping',
         description:
           'Clics en "Comprar" del widget de Shopping en tu sitio o app, sin bots. Los pedidos, las ventas y la comisión aparecen aquí cuando la conciliación con las tiendas esté activa.',
-        total: '{count} clics',
+        total: '{count} {count|clic|clics}',
         allCompetitions: 'Todas las competiciones',
         allTeams: 'Todos los equipos',
         allStores: 'Todas las tiendas',
@@ -899,10 +899,10 @@ export default defineMessages(
         disclosure: 'Links de socios: podemos recibir una comisión por las compras hechas a través de ellos.',
       },
       clicks: {
-        title: 'Clics en los últimos {days} días',
+        title: 'Clics en los últimos {days} {days|día|días}',
         description:
           'Clics en "Comprar" del sitio y de la app Galaxie, sin robots ni clics por encima del límite. No se guarda ningún dato personal.',
-        total: '{count} clics',
+        total: '{count} {count|clic|clics}',
         byStore: 'Por tienda',
         byDay: 'Por día',
         topEvents: 'Partidos con más clics',

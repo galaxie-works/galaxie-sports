@@ -37,9 +37,9 @@ export default defineMessages(
     ruleBy: 'por {who} em {date}',
     clear: 'Limpar recusas',
     clearConfirm:
-      'Apagar as {count} recusas do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
-    saved: 'Canal atualizado. {events} jogos avisados.',
-    cleared: '{count} recusas apagadas.',
+      'Apagar as {count} {count|recusa|recusas} do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
+    saved: 'Canal atualizado. {events} {events|jogo avisado|jogos avisados}.',
+    cleared: '{count} {count|recusa apagada|recusas apagadas}.',
     empty: 'Nenhum canal com vídeos relacionados.',
     errors: {
       invalid: 'Canal inválido.',
@@ -82,9 +82,9 @@ export default defineMessages(
       ruleBy: 'by {who} on {date}',
       clear: 'Clear refusals',
       clearConfirm:
-        'Delete the {count} refusals of this channel? The videos return to the showcase and the automatic rule starts counting again.',
-      saved: 'Channel updated. {events} games notified.',
-      cleared: '{count} refusals deleted.',
+        'Delete the {count} {count|refusal|refusals} of this channel? The videos return to the showcase and the automatic rule starts counting again.',
+      saved: 'Channel updated. {events} {events|game|games} notified.',
+      cleared: '{count} {count|refusal|refusals} deleted.',
       empty: 'No channel with related videos.',
       errors: {
         invalid: 'Invalid channel.',
@@ -126,9 +126,9 @@ export default defineMessages(
       ruleBy: 'por {who} el {date}',
       clear: 'Borrar rechazos',
       clearConfirm:
-        '¿Borrar los {count} rechazos del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
-      saved: 'Canal actualizado. {events} partidos avisados.',
-      cleared: '{count} rechazos borrados.',
+        '¿Borrar los {count} {count|rechazo|rechazos} del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
+      saved: 'Canal actualizado. {events} {events|partido avisado|partidos avisados}.',
+      cleared: '{count} {count|rechazo borrado|rechazos borrados}.',
       empty: 'Ningún canal con videos relacionados.',
       errors: {
         invalid: 'Canal inválido.',
