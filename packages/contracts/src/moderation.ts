@@ -34,7 +34,7 @@ const Ref = z
   .trim()
   .min(1)
   .max(128)
-  .regex(/^[\w.:@|-]+$/, 'use só letras, números e . _ : @ | -');
+  .regex(/^[\w.:@|-]+$/, 'use only letters, digits and . _ : @ | -');
 
 /** Corpo de `POST /v1/moderation/reports`. */
 export const ModerationReportBody = z

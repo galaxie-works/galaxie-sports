@@ -142,7 +142,7 @@ export const CompetitionParams = z.object({
 export const StandingsParams = CompetitionParams.extend({
   season: z
     .string()
-    .regex(/^(\d{4}|current)$/, 'use o ano (ex.: 2026) ou "current"')
+    .regex(/^(\d{4}|current)$/, 'use the year (e.g. 2026) or "current"')
     .meta({ description: 'Season year or `current`.', example: '2026' }),
 });
 

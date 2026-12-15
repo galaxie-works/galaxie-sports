@@ -140,7 +140,7 @@ export const LocaleQuery = z.object({
     .enum(SUPPORTED_LOCALES)
     .optional()
     .meta({ description: 'Response locale (takes precedence over Accept-Language).', example: 'es-AR' }),
-  tz: z.string().refine(isTimeZone, 'fuso horário IANA inválido').optional().meta({
+  tz: z.string().refine(isTimeZone, 'invalid IANA time zone').optional().meta({
     description: 'IANA time zone for dates/times in the response (default UTC).',
     example: 'America/Sao_Paulo',
   }),

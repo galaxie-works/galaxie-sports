@@ -28,7 +28,7 @@ const ExternalId = z
   .trim()
   .min(1)
   .max(128)
-  .regex(/^[\w.:@|-]+$/, 'use só letras, números e . _ : @ | -');
+  .regex(/^[\w.:@|-]+$/, 'use only letters, digits and . _ : @ | -');
 
 const Country = z
   .string()
@@ -48,14 +48,14 @@ const Nickname = z
   .max(32)
   .refine(
     (s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127),
-    'sem caracteres de controle',
+    'no control characters',
   )
   .meta({ description: 'Nickname shown to other fans.', example: 'Tricolor_77' });
 
 const HttpsUrl = z
   .url()
   .max(500)
-  .refine((s) => s.startsWith('https://'), 'só https')
+  .refine((s) => s.startsWith('https://'), 'https only')
   .meta({ description: 'Avatar over https.' });
 
 /** Fuso IANA que o runtime conhece (o banco confere o formato; `UTC` vale). */
@@ -70,7 +70,7 @@ const FanTimeZone = z
     } catch {
       return false;
     }
-  }, 'fuso IANA desconhecido')
+  }, 'unknown IANA time zone')
   .meta({ example: 'America/Sao_Paulo' });
 
 /** Corpo de `POST /v1/fans/tokens`. Estrito: campo desconhecido é 400. */
@@ -108,9 +108,9 @@ export const FanTokenBody = z
           .trim()
           .min(1)
           .max(64)
-          .regex(/^[\w .:-]+$/, 'use só letras, números, espaço e . _ : -')
+          .regex(/^[\w .:-]+$/, 'use only letters, digits, spaces and . _ : -')
           // `galaxie:` é o prefixo da verificação feita pela Galaxie (#1109): o cliente não se passa por ela
-          .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'prefixo reservado: galaxie:')
+          .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'reserved prefix: galaxie:')
           .optional()
           .meta({ description: 'Who estimated or verified it. Never the ID document or the photo.' }),
       })
@@ -303,7 +303,7 @@ export const FanMePatchBody = z
       b.favoritePersonId !== undefined ||
       b.timeZone !== undefined ||
       b.visibility !== undefined,
-    'nada para mudar',
+    'nothing to change',
   )
   .meta({ id: 'FanMePatchBody' });
 export type FanMePatchBody = z.infer<typeof FanMePatchBody>;
@@ -429,7 +429,7 @@ export const AgeVerificationStartBody = z
     }),
   })
   .refine((b) => b.method === 'document' || b.consent !== undefined, {
-    message: 'consent é obrigatório no caminho do rosto',
+    message: 'consent is required for the face method',
     path: ['consent'],
   })
   .meta({ id: 'AgeVerificationStartBody' });
@@ -712,7 +712,7 @@ export const GuardianConsentVerifyBody = z
     }),
   })
   .refine((b) => b.method === 'document' || b.consent !== undefined, {
-    message: 'consent é obrigatório no caminho do rosto',
+    message: 'consent is required for the face method',
     path: ['consent'],
   })
   .meta({ id: 'GuardianConsentVerifyBody' });
