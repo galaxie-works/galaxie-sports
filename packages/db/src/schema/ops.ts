@@ -224,7 +224,12 @@ export const changeFeed = ops.table(
     payload: jsonb('payload'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('change_feed_created_idx').on(t.createdAt)],
+  (t) => [
+    index('change_feed_created_idx').on(t.createdAt),
+    // dedupe do publish_change (#2088): na transação o now() é fixo, e só o created_at fazia cada gatilho do lote
+    // reler todas as linhas que o lote já gravou (O(N²)); com a entidade no índice, a busca acha a linha direto
+    index('change_feed_dedupe_idx').on(t.createdAt, t.topic, t.entityType, t.entityId),
+  ],
 );
 
 /**
