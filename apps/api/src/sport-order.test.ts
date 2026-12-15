@@ -11,4 +11,15 @@ describe('sportPreferenceOrder (#1452)', () => {
     );
     expect(q.params).toEqual([]);
   });
+
+  it('com os esportes do plano (#2000), o plano vem antes e o resto segue a lista', () => {
+    const q = new PgDialect().sqlToQuery(
+      sportPreferenceOrder(sql`${sql.identifier('sport')}`, ['basketball', 'nba']),
+    );
+    expect(q.sql.startsWith('("sport"::text in ($1, $2)) desc, array_position(')).toBe(true);
+    expect(q.params).toEqual(['basketball', 'nba']);
+    expect(
+      new PgDialect().sqlToQuery(sportPreferenceOrder(sql`${sql.identifier('sport')}`, [])).params,
+    ).toEqual([]);
+  });
 });

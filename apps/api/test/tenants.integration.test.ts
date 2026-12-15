@@ -923,6 +923,50 @@ describe('trial e auditoria (docs/politica-de-chaves.md §3 e §5)', () => {
     expect(await guard.check(otherId, 10)).toMatchObject({ used: 12, level: 'blocked' });
   });
 
+  it('pedido recusado pelo rate limit não conta no uso nem na cota (#2002)', async () => {
+    await awayFromUtcMidnight();
+    const res = await adminReq('POST', '/internal/admin/tenants', {
+      slug: 'rajada-2002',
+      name: 'Rajada',
+      plan: 'core_data',
+      dailyRequestQuota: 1000,
+      rateLimitPerMinute: 2,
+      key: { env: 'live' },
+    });
+    const tenantId = res.json().tenant.id as string;
+    const key = res.json().key.key as string;
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await tenantReq(key, 'GET', '/v1/countries')).statusCode);
+    expect(codes).toEqual([200, 200, 429, 429]);
+    await waitFlush();
+    expect(await usage.get(utcDay(), tenantId)).toMatchObject({ 'GET /v1/countries': 2 });
+    // a cota viu só as duas atendidas: a próxima conferência é a terceira
+    expect(await new QuotaGuard(usage, { db }).check(tenantId, 1000)).toMatchObject({ used: 3 });
+
+    // e quem já está bloqueado pela cota não gasta o limite por minuto: sempre QUOTA_EXCEEDED, nunca RATE_LIMITED
+    const blocked = await adminReq('POST', '/internal/admin/tenants', {
+      slug: 'rajada-2002-bloqueada',
+      name: 'Rajada bloqueada',
+      plan: 'core_data',
+      dailyRequestQuota: 1,
+      rateLimitPerMinute: 2,
+      key: { env: 'live' },
+    });
+    const blockedKey = blocked.json().key.key as string;
+    const blockedCodes = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await tenantReq(blockedKey, 'GET', '/v1/countries');
+      blockedCodes.push(r.statusCode === 429 ? r.json().code : r.statusCode);
+    }
+    expect(blockedCodes).toEqual([
+      200,
+      'QUOTA_EXCEEDED',
+      'QUOTA_EXCEEDED',
+      'QUOTA_EXCEEDED',
+      'QUOTA_EXCEEDED',
+    ]);
+  });
+
   it('emissão, rotação e revogação ficam na auditoria (sem segredo)', async () => {
     const res = await adminReq('POST', '/internal/admin/tenants', {
       slug: 'auditado',

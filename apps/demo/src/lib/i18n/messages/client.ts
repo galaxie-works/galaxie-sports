@@ -1190,13 +1190,15 @@ export default defineMessages(
         invalidEmail: 'E-mail inválido.',
         nameRequired: 'Informe o nome.',
         roleNotAllowed: 'Você não pode dar ou tirar este cargo.',
-        otherAccount: 'Este e-mail já é de uma conta da equipe Galaxie ou de convidado. Fale com a Galaxie.',
+        // genérica: o painel do cliente não revela de quem é o e-mail (#2132)
+        otherAccount: 'Não dá para convidar este e-mail pelo painel. Fale com a Galaxie.',
         volunteerIsProfile: 'Voluntário é promovido entre os torcedores, não convidado ao painel.',
         notConfigurable: 'Esta permissão não muda para este cargo.',
       },
     },
     staff: {
       reasonRequired: 'Informe o motivo (ticket ou pedido do cliente) no seletor de tenant antes de agir.',
+      reasonUnavailable: 'O motivo não pode ser gravado: o segredo do login da demo não está configurado.',
       reasonTitle: 'Motivo para agir em {tenant}',
       reasonTitleShort: 'Motivo',
       reasonDescription:
@@ -2485,13 +2487,14 @@ export default defineMessages(
           invalidEmail: 'Invalid email.',
           nameRequired: 'Enter the name.',
           roleNotAllowed: 'You cannot grant or remove this role.',
-          otherAccount: 'This email already belongs to a Galaxie team or guest account. Talk to Galaxie.',
+          otherAccount: 'This email cannot be invited from the dashboard. Talk to Galaxie.',
           volunteerIsProfile: 'Volunteers are promoted among fans, not invited to the dashboard.',
           notConfigurable: 'This permission does not change for this role.',
         },
       },
       staff: {
         reasonRequired: 'Enter the reason (ticket or customer request) in the tenant selector before acting.',
+        reasonUnavailable: 'The reason cannot be saved: the demo sign-in secret is not configured.',
         reasonTitle: 'Reason to act on {tenant}',
         reasonTitleShort: 'Reason',
         reasonDescription:
@@ -3799,8 +3802,7 @@ export default defineMessages(
           invalidEmail: 'Correo inválido.',
           nameRequired: 'Ingresá el nombre.',
           roleNotAllowed: 'No podés dar ni quitar este rol.',
-          otherAccount:
-            'Este correo ya es de una cuenta del equipo Galaxie o de invitado. Hablá con Galaxie.',
+          otherAccount: 'Este correo no se puede invitar desde el panel. Habla con Galaxie.',
           volunteerIsProfile: 'Los Voluntarios se promueven entre los hinchas, no se invitan al panel.',
           notConfigurable: 'Este permiso no cambia para este rol.',
         },
@@ -3808,6 +3810,8 @@ export default defineMessages(
       staff: {
         reasonRequired:
           'Indique el motivo (ticket o pedido del cliente) en el selector de tenant antes de actuar.',
+        reasonUnavailable:
+          'El motivo no se puede guardar: el secreto del login de la demo no está configurado.',
         reasonTitle: 'Motivo para actuar en {tenant}',
         reasonTitleShort: 'Motivo',
         reasonDescription:

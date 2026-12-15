@@ -18,6 +18,7 @@ import {
 } from '@galaxie/cosmos';
 
 import { builderDb } from '@/lib/builder/store';
+import { BodyTooLargeError, readBodyWithLimit } from '@/lib/cache/request-guard';
 import { readClientContext } from '@/lib/client/session';
 import { stateBlocksWrite } from '@/lib/client/staff';
 import {
@@ -72,10 +73,21 @@ export async function POST(request: Request) {
   const denied = assistantAccessError(ctx);
   if (denied) return fail(denied);
   const tenantId = ctx.tenant!.id;
-  // corpo acima do que cabe (anexos no teto mais a pergunta) nem é lido
-  const size = Number(request.headers.get('content-length') ?? 0);
-  if (size > REQUEST_MAX_BYTES) return fail('attachment', 413);
-  const body: unknown = await request.json().catch(() => null);
+  // corpo acima do que cabe (anexos no teto mais a pergunta) é recusado: pelo content-length declarado e, sem ele
+  // (chunked), contando os bytes lidos, que param no teto (#2136)
+  let raw: string;
+  try {
+    raw = await readBodyWithLimit(request, REQUEST_MAX_BYTES);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) return fail('attachment', 413);
+    throw err;
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = null;
+  }
   const req = parseAssistantRequest(body);
   if (!req) return fail('bad_request');
   // anexos lidos e conferidos antes de qualquer reserva (#1065); ficam só na memória desta pergunta

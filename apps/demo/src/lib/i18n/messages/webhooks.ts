@@ -100,6 +100,7 @@ export default defineMessages(
       label: 'Descrição de até 120 caracteres.',
       notFound: 'Webhook não encontrado.',
       inactive: 'O teste só sai com o webhook ativo e a conta ativa, num plano com tempo real.',
+      tooMany: 'Muitos pedidos para este webhook. Espere um minuto e tente de novo.',
       generic: 'Não deu certo. Tente de novo.',
     },
   },
@@ -202,6 +203,7 @@ export default defineMessages(
         notFound: 'Webhook not found.',
         inactive:
           'Tests only go out with the webhook enabled and the account active, on a plan with real time.',
+        tooMany: 'Too many requests for this webhook. Wait a minute and try again.',
         generic: 'Something went wrong. Try again.',
       },
     },
@@ -303,6 +305,7 @@ export default defineMessages(
         label: 'Descripción de hasta 120 caracteres.',
         notFound: 'Webhook no encontrado.',
         inactive: 'La prueba solo sale con el webhook activo y la cuenta activa, en un plan con tiempo real.',
+        tooMany: 'Demasiados pedidos para este webhook. Esperá un minuto y probá de nuevo.',
         generic: 'No salió bien. Probá de nuevo.',
       },
     },

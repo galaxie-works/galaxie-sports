@@ -15,6 +15,7 @@ import {
   runMigrations,
   sport,
   tenant,
+  tenantOverride,
   webhookDelivery,
   webhookEndpoint,
   type Database,
@@ -422,6 +423,56 @@ describe('webhooks assinados', () => {
     });
   });
 
+  it('módulo tirado pelo acordo (#2001): o webhook não entrega o tópico, como a API e o SSE', async () => {
+    const { id: tenantId } = await upsertTenant(db, {
+      slug: 'portal-revogado',
+      name: 'Revogado',
+      plan: 'enterprise',
+    });
+    await db.insert(tenantOverride).values({
+      tenantId,
+      kind: 'module_revoke',
+      key: 'where_to_watch',
+      reason: 'teste #2001',
+      grantedBy: 'cli:teste',
+      validUntil: new Date(Date.now() + 86_400_000),
+    });
+    const id = await newEvent();
+    await create({
+      tenantSlug: 'portal-revogado',
+      url: `${base}/revogado`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
+    });
+    await create({
+      tenantSlug: 'portal',
+      url: `${base}/controle-2001`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
+    });
+    await db.insert(broadcastOption).values({
+      eventId: id,
+      countryCode: 'BR',
+      providerName: 'Canal Y',
+      medium: 'free_tv',
+      accessModel: 'free',
+      status: 'confirmed',
+      confidence: '0.97',
+      evidence: [],
+      producedBy: 'editorial:teste',
+    });
+    // o controle (mesmo lote, tenant com o módulo) recebe; o tenant com o módulo tirado, não
+    await expect.poll(() => hits('/controle-2001').length, { timeout: 5_000 }).toBe(1);
+    // os dois endpoints estão no mesmo lote: o controle entregue prova que o lote já foi enfileirado
+    const revoked = await db
+      .select({ id: webhookDelivery.id })
+      .from(webhookDelivery)
+      .innerJoin(webhookEndpoint, eq(webhookEndpoint.id, webhookDelivery.endpointId))
+      .where(eq(webhookEndpoint.url, `${base}/revogado`));
+    expect(revoked).toHaveLength(0);
+    expect(hits('/revogado')).toHaveLength(0);
+  });
+
   it('evento de engajamento (#1023): só para o tenant dele, com o módulo ligado, sem dado pessoal', async () => {
     const profileId = '0192c7e2-6c1f-7a33-9a51-5b3e0f7c2d10';
     const com = await upsertTenant(db, {
@@ -489,7 +540,7 @@ describe('webhooks assinados', () => {
     expect((await deliveries()).filter((d) => d.status === 'pending')).toHaveLength(0);
     expect(hits('/off')).toHaveLength(0);
     for (const d of await deliveries()) {
-      expect(d).toMatchObject({ status: 'dead', lastError: 'endpoint desativado' });
+      expect(d).toMatchObject({ status: 'dead', lastError: 'endpoint_disabled: the endpoint is disabled' });
     }
 
     await expect(create({ tenantSlug: 'portal', url: 'http://cliente.example/hook' })).rejects.toThrow(
@@ -610,7 +661,7 @@ describe('webhooks assinados', () => {
       .poll(async () => (await listDeadDeliveries(db, { endpointId: ep.id })).length, { timeout: 10_000 })
       .toBe(1);
     const [dead] = await listDeadDeliveries(db, { endpointId: ep.id });
-    expect(dead!.lastError).toMatch(/^WebhookSecretError: .*KEK/);
+    expect(dead!.lastError).toMatch(/^WebhookSecretError: secret_unavailable: /);
     expect(hits('/wrong-kek')).toHaveLength(0);
     // seal-secrets: a linha que não abre é reportada, sem abortar a migração das demais
     const legacySecret = generateWebhookSecret();
@@ -659,7 +710,7 @@ describe('webhooks assinados', () => {
       .poll(async () => (await db.select().from(webhookDelivery).where(eq(webhookDelivery.id, row!.id)))[0], {
         timeout: 5_000,
       })
-      .toMatchObject({ status: 'dead', lastError: 'tenant suspenso' });
+      .toMatchObject({ status: 'dead', lastError: 'tenant_suspended: the account is suspended' });
     expect(hits('/susp')).toHaveLength(0);
   });
 
@@ -685,7 +736,10 @@ describe('webhooks assinados', () => {
       .poll(async () => (await db.select().from(webhookDelivery).where(eq(webhookDelivery.id, row!.id)))[0], {
         timeout: 5_000,
       })
-      .toMatchObject({ status: 'dead', lastError: 'tenant em trial: sem webhooks' });
+      .toMatchObject({
+        status: 'dead',
+        lastError: 'tenant_trial: webhooks are not available during the trial',
+      });
     expect(hits('/trial-state')).toHaveLength(0);
   });
 
@@ -719,7 +773,10 @@ describe('webhooks assinados', () => {
             timeout: 5_000,
           },
         )
-        .toMatchObject({ status: 'dead', lastError: 'plano sem webhooks' });
+        .toMatchObject({
+          status: 'dead',
+          lastError: 'plan_without_webhooks: the plan does not include webhooks',
+        });
     expect(hits('/rebaixado')).toHaveLength(0);
   });
 

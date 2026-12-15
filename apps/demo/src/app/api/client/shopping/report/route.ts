@@ -53,7 +53,7 @@ export async function GET(request: Request) {
   return new Response(csv, {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="shopping-cliques-${period.fromDay}-${period.toDay}.csv"`,
+      'content-disposition': `attachment; filename="shopping-clicks-${period.fromDay}-${period.toDay}.csv"`,
       'cache-control': 'no-store',
     },
   });

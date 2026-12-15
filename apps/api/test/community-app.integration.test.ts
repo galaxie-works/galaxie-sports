@@ -9,6 +9,7 @@ import { loadPlans } from '../src/admin/plans.js';
 
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 
+import { createApiKey } from '../src/auth/admin.js';
 import { buildServer } from '../src/server.js';
 
 const APP_KEY = `gs_app_${randomBytes(32).toString('base64url')}`;
@@ -281,6 +282,20 @@ describe('App da Comunidade', () => {
     expect((await internal('sites/resolve', { host: `clube-k.${BASE}` })).json().data.publishable_key).toBe(
       good.key,
     );
+  });
+
+  it('chave de teste lê, mas não configura o site do app no ar (#2015)', async () => {
+    const t = await tenantKey('app-teste', ['communities']);
+    const testKey = (await createApiKey(db, t.id, { env: 'test' })).key;
+    const put = await site(testKey, 'clube-teste');
+    expect(put.statusCode).toBe(403);
+    expect(put.json().code).toBe('LIVE_KEY_REQUIRED');
+    const get = await app.inject({
+      method: 'GET',
+      url: '/v1/community-app/site',
+      headers: { 'x-galaxie-key': testKey },
+    });
+    expect(get.statusCode).toBe(200);
   });
 
   it('login_url: https; http só no localhost do desenvolvimento (#1808)', async () => {

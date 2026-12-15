@@ -111,6 +111,7 @@ export function publicUrl(url: string): string {
     const u = new URL(url);
     return `${u.origin}${u.pathname}`;
   } catch {
+    // i18n-ignore-next-line: vai só no prompt do modelo, não é texto de interface
     return '(endereço inválido)';
   }
 }

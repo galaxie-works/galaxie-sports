@@ -13,7 +13,9 @@ import {
 } from '@galaxie/contracts';
 import { broadcastExternalId, matchChannel, type Database } from '@galaxie/db';
 import { assertMarket } from '../../auth/authenticator.js';
+import { assertResourceSport } from '../../auth/sport-guard.js';
 import { requireDb, type AppContext } from '../../context.js';
+import { assertLiveKey } from '../../auth/live-key.js';
 import { problems } from '../../errors.js';
 import { formatInstant } from '../../i18n.js';
 import { parseInput } from '../../util.js';
@@ -147,10 +149,11 @@ export async function broadcastRoutes(app: FastifyInstance, ctx: AppContext): Pr
     const db = requireDb(ctx);
     const row = await resolve(db, params.id, tenantId);
     if (!row) throw problems.notFound('Broadcast');
-    // fora dos mercados do plano: 404, sem confirmar que a transmissão existe
+    // fora dos mercados ou dos esportes do plano (#2000): 404, sem confirmar que a transmissão existe
     if (request.tenant) {
       try {
         assertMarket(request.tenant, row.countryCode);
+        await assertResourceSport(db, request.tenant, 'event', row.eventId);
       } catch {
         throw problems.notFound('Broadcast');
       }
@@ -163,6 +166,7 @@ export async function broadcastRoutes(app: FastifyInstance, ctx: AppContext): Pr
     const t = request.tenant;
     if (!t) throw problems.invalidKey();
     if (t.keyKind !== 'secret') throw problems.publishableKeyNotAllowed();
+    assertLiveKey(t);
     const params = parseInput(BroadcastParams, request.params);
     const body = parseInput(BroadcastExternalIdBody, request.body ?? {});
     const db = requireDb(ctx);

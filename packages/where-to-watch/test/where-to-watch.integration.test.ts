@@ -638,6 +638,19 @@ describe('canal do jogo × opção publicada da mesma emissora', () => {
       researchId: null,
       now: NOW,
     });
+    // o aviso sai no formato do trigger: com esporte (#2011), competição e país
+    const [feed] = await db
+      .select({ payload: changeFeed.payload })
+      .from(changeFeed)
+      .where(and(eq(changeFeed.entityType, 'where_to_watch'), eq(changeFeed.entityId, eventId)))
+      .orderBy(sql`${changeFeed.id} desc`)
+      .limit(1);
+    expect(feed!.payload).toMatchObject({
+      event_id: eventId,
+      sport: 'football',
+      data: { countries: ['BR'] },
+      reason: 'match_channel',
+    });
     const pub = (await getPublicWhereToWatch(db, { eventId, country: 'BR' }, config))!;
     // uma opção só (a emissora já publicada), com o canal que a fonte do canal do jogo sustenta
     expect(pub.options.map((o) => [o.row.broadcasterId, o.row.channelName])).toEqual([['espn', 'ESPN 3']]);

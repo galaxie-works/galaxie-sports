@@ -124,7 +124,7 @@ export function guardedLookup(
           return fail(lookupError(`endereço não público: ${hostname}`, NOT_PUBLIC));
         const family = options.family === 'IPv4' ? 4 : options.family === 'IPv6' ? 6 : options.family;
         const wanted = family === 4 || family === 6 ? all.filter((a) => a.family === family) : all;
-        if (!wanted.length) return fail(lookupError(`sem endereço IPv${family}: ${hostname}`, 'ENOTFOUND'));
+        if (!wanted.length) return fail(lookupError(`no IPv${family} address: ${hostname}`, 'ENOTFOUND'));
         if (options.all) callback(null, wanted);
         else callback(null, wanted[0]!.address, wanted[0]!.family);
       },

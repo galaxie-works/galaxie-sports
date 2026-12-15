@@ -9,6 +9,8 @@ export default defineMessages(
     },
     page: {
       title: 'Usuários e convites',
+      capped:
+        'Mostrando os {shown} cadastros mais recentes de {total}. Os mais antigos não aparecem nesta lista.',
     },
     roles: {
       admin: 'Admin',
@@ -228,6 +230,7 @@ export default defineMessages(
       },
       page: {
         title: 'Users and invites',
+        capped: 'Showing the {shown} most recent of {total} accounts. Older ones are not listed here.',
       },
       roles: {
         admin: 'Admin',
@@ -446,6 +449,8 @@ export default defineMessages(
       },
       page: {
         title: 'Usuarios e invitaciones',
+        capped:
+          'Se muestran las {shown} cuentas más recientes de {total}. Las más antiguas no aparecen en esta lista.',
       },
       roles: {
         admin: 'Admin',

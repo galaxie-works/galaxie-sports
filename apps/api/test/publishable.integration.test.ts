@@ -12,6 +12,10 @@ import {
   revokePublishableKey,
   runMigrations,
   saveWidget,
+  competition,
+  participant,
+  person,
+  roster,
   sport,
   type Database,
   type WidgetConfig,
@@ -127,7 +131,8 @@ describe('chave publicável', () => {
   it('chave válida e origem certa → 200, com CORS só para essa origem e last_used_at', async () => {
     const res = await pkGet('/v1/sports', {}, pk);
     expect(res.statusCode).toBe(200);
-    expect(res.json().data.map((s: { slug: string }) => s.slug)).toEqual(['basketball', 'football']);
+    // só os esportes do plano do tenant (#2000)
+    expect(res.json().data.map((s: { slug: string }) => s.slug)).toEqual(['football']);
     expect(res.headers['access-control-allow-origin']).toBe(ORIGIN);
     expect(res.headers['access-control-allow-credentials']).toBeUndefined();
     expect(res.headers.vary).toContain('Origin');
@@ -144,6 +149,58 @@ describe('chave publicável', () => {
         return row?.at;
       })
       .toBeInstanceOf(Date);
+  });
+
+  // pela chave secreta: a publicável tem limite por IP baixo e os testes seguintes contam com ele
+  it('esportes do plano (#2000): item de outro esporte 403, `?sport=` fora 403, lista só com os do plano', async () => {
+    const secretGet = (url: string) =>
+      app.inject({ method: 'GET', url, headers: { 'x-galaxie-key': secret } });
+    const [nba] = await db
+      .insert(competition)
+      .values({ sport: 'basketball', slug: 'nba-2000', name: 'NBA', type: 'league', tier: 1 })
+      .returning();
+    const [br] = await db
+      .insert(competition)
+      .values({ sport: 'football', slug: 'brasileirao-2000', name: 'Brasileirão', type: 'league', tier: 1 })
+      .returning();
+    for (const url of [
+      `/v1/competitions/${nba!.id}`,
+      '/v1/competitions/nba-2000',
+      '/v1/competitions?sport=basketball',
+    ]) {
+      const res = await secretGet(url);
+      expect(res.statusCode, url).toBe(403);
+      expect(res.json().code, url).toBe('MODULE_NOT_IN_PLAN');
+    }
+    expect((await secretGet(`/v1/competitions/${br!.id}`)).statusCode).toBe(200);
+    const list = await secretGet('/v1/competitions?limit=100');
+    const slugs = list.json().data.map((c: { slug: string }) => c.slug);
+    expect(slugs).toContain('brasileirao-2000');
+    expect(slugs).not.toContain('nba-2000');
+
+    // pessoa vale pelos esportes dos times (o cadastro dela não tem esporte)
+    const [lakers] = await db
+      .insert(participant)
+      .values({ sport: 'basketball', kind: 'club', name: 'Lakers 2000' })
+      .returning();
+    const [flu] = await db
+      .insert(participant)
+      .values({ sport: 'football', kind: 'club', name: 'Flu 2000' })
+      .returning();
+    const [lebron, fred] = await db
+      .insert(person)
+      .values([{ name: 'Jogador NBA 2000' }, { name: 'Jogador Flu 2000' }])
+      .returning();
+    await db.insert(roster).values([
+      { participantId: lakers!.id, personId: lebron!.id, role: 'player' },
+      { participantId: flu!.id, personId: fred!.id, role: 'player' },
+    ]);
+    const nbaPerson = await secretGet(`/v1/people/${lebron!.id}`);
+    expect(nbaPerson.statusCode).toBe(403);
+    expect(nbaPerson.json().code).toBe('MODULE_NOT_IN_PLAN');
+    // também no HIT do cache
+    expect((await secretGet(`/v1/people/${lebron!.id}`)).statusCode).toBe(403);
+    expect((await secretGet(`/v1/people/${fred!.id}`)).statusCode).toBe(200);
   });
 
   it('curinga de subdomínio e Referer (sem Origin) também valem', async () => {

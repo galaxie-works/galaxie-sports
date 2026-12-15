@@ -1,4 +1,5 @@
 import { competitionScope } from '../../data-coverage/scope.js';
+import { sportScope } from '../../events/queries.js';
 import { and, asc, count, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { loadGeoConfig, type GeoConfig } from '@galaxie/geo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -118,6 +119,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
   app.get('/v1/sports', { config: MODULE }, async (request, reply) => {
     const query = parseInput(LocaleQuery, request.query);
     const locale = localeOf(request, query);
+    // esportes do plano (#2000): o que está fora some da lista
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -128,7 +131,12 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .select({ slug: sport.slug, name: sport.name, competitions: count(competition.id) })
           .from(sport)
           .leftJoin(competition, eq(competition.sport, sport.slug))
-          .where(notInArray(sport.slug, [...OFF_CATALOG_SPORTS]))
+          .where(
+            and(
+              notInArray(sport.slug, [...OFF_CATALOG_SPORTS]),
+              planned ? inArray(sport.slug, planned) : undefined,
+            ),
+          )
           .groupBy(sport.slug)
           .orderBy(asc(sport.slug));
         const data: Sport[] = rows.map((r) => ({
@@ -177,6 +185,8 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
     const cursor = query.cursor ? decodeCursor(CompetitionCursor, query.cursor) : undefined;
     // cobertura por pacotes (#1763): o que está fora some da lista, sem erro
     const covered = await competitionScope(request);
+    // esportes do plano (#2000): `?sport=` fora do plano já respondeu 403 (sportGuard); sem ele, só os do plano
+    const planned = sportScope(request, query.sport);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -186,6 +196,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
         const conds: SQL[] = [];
         if (covered) conds.push(sql`${competition.id} = any(${uuidArray(covered)})`);
         if (query.sport) conds.push(eq(competition.sport, query.sport));
+        else if (planned) conds.push(inArray(competition.sport, planned));
         if (query.country) conds.push(eq(competition.countryCode, query.country));
         if (query.tier) conds.push(eq(competition.tier, query.tier));
         if (query.q) {
@@ -236,7 +247,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       vary: [locale],
       load: async () => {
         const db = requireDb(ctx);
-        const row = await findCompetition(db, params.id);
+        const row = await findCompetition(db, params.id, request.tenant?.sports);
         const [summary] = await toSummaries(db, [row], locale);
         const [profile] = await db
           .select({ trophy: competitionProfile.trophyNickname })
@@ -306,7 +317,7 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
       vary: [locale, tz],
       load: async () => {
         const db = requireDb(ctx);
-        const row = await findCompetition(db, params.id);
+        const row = await findCompetition(db, params.id, request.tenant?.sports);
         const [s] = await db
           .select()
           .from(season)
@@ -498,11 +509,15 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   type CompetitionRow = Awaited<ReturnType<ReturnType<typeof selectCompetitions>['execute']>>[number];
 
-  async function findCompetition(db: Database, idOrSlug: string): Promise<CompetitionRow> {
+  async function findCompetition(
+    db: Database,
+    idOrSlug: string,
+    planned?: readonly string[],
+  ): Promise<CompetitionRow> {
     const where = UUID_RE.test(idOrSlug) ? eq(competition.id, idOrSlug) : eq(competition.slug, idOrSlug);
     const [row] = await selectCompetitions(db)
       .where(where)
-      .orderBy(sportPreferenceOrder(competition.sport))
+      .orderBy(sportPreferenceOrder(competition.sport, planned))
       .limit(1);
     if (!row) throw problems.notFound('Competition');
     return row;
