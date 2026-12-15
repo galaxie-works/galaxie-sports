@@ -7,13 +7,17 @@ import { buildOpenApiDocument } from './openapi.js';
  * Exemplos (`example`/`examples`) ficam de fora: trazem dado real, com nome de time e de
  * competição em qualquer idioma. Nomes próprios com acento ("Série A", "Copa do Brasil") passam,
  * porque a guarda procura palavras comuns do português, não acentos, e o que está entre aspas
- * duplas é exemplo de valor localizado ("Group A" → "Grupo A") e também não conta.
+ * duplas é exemplo de valor localizado ("Group A" → "Grupo A") e também não conta. Uma frase
+ * inteira em português entre aspas escapa da guarda: aspas são só para valor de exemplo.
  */
 const PORTUGUESE =
-  /\b(não|nao|são|está|estão|também|você|através|pelo|pela|pelos|pelas|para o|para a|torcedor(es)?|jogos?|partidas?|chaves?|obrigatóri[oa]s?|inválid[oa]s?|encontrad[oa]s?|modificad[oa]s?|sucesso|retorna|devolve|lista de|quando|depois|antes|ainda|sempre|nunca|sem|com o|com a|do time|da competição|competição|temporada|rodada|campeonato|usuário|perfil|conquista|pontos|nível|palpite|enquete)\b/i;
+  /(?<!\p{L})(não|nao|são|está|estão|também|você|através|pelo|pela|pelos|pelas|para o|para a|torcedor(es)?|jogos?|partidas?|chaves?|obrigatóri[oa]s?|inválid[oa]s?|encontrad[oa]s?|modificad[oa]s?|sucesso|retorna|devolve|lista de|quando|depois|antes|ainda|sempre|nunca|sem|com o|com a|do time|da competição|competições|competição|competições|temporada|rodada|campeonato|usuário|perfil|conquista|pontos|nível|palpite|enquete|erro|resposta|dados|requisição|classificação|seleção|ações)(?!\p{L})/iu;
 
-/** Tira os trechos entre aspas duplas (valores de exemplo, que podem estar em qualquer idioma). */
-const unquoted = (text: string) => text.replace(/"[^"]*"/g, '""');
+/**
+ * Tira os trechos entre aspas duplas (valores de exemplo, que podem estar em qualquer idioma) e entre
+ * crases (valores literais do contrato, como enums: trocar um deles é quebra de contrato, não texto).
+ */
+const unquoted = (text: string) => text.replace(/"[^"\n]*"|“[^”\n]*”|`[^`\n]*`/g, '""');
 
 const SKIP = new Set(['example', 'examples', 'enum', 'const', 'default']);
 
@@ -24,7 +28,9 @@ function collect(node: unknown, path: string, out: Array<[string, string]>): voi
   }
   if (!node || typeof node !== 'object') return;
   for (const [key, value] of Object.entries(node)) {
-    if (SKIP.has(key)) continue;
+    // Palavra-chave da spec, não nome de propriedade de schema nem `responses.default`.
+    const keyword = !path.endsWith('/properties') && !path.endsWith('/responses');
+    if (keyword && SKIP.has(key)) continue;
     if ((key === 'summary' || key === 'description' || key === 'title') && typeof value === 'string') {
       out.push([`${path}/${key}`, value]);
     } else {
