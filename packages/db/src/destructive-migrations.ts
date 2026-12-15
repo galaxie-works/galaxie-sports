@@ -158,3 +158,60 @@ export function destructiveStatements(text: string): DestructiveStatement[] {
   }
   return found.sort((a, b) => a.at - b.at).map(({ at: _at, ...rest }) => rest);
 }
+
+/**
+ * `CHECK` ou `FOREIGN KEY` acrescentado a uma tabela que já existe sem `NOT VALID` (#2099). Não contrai o schema,
+ * mas valida a tabela inteira segurando a trava: `ACCESS EXCLUSIVE` no CHECK, e no FK `SHARE ROW EXCLUSIVE` também
+ * na tabela referenciada (a escrita nela para). O padrão é a 0277: a migration acrescenta com `NOT VALID` e a
+ * seguinte, separada, faz o `VALIDATE CONSTRAINT`, que só pega `SHARE UPDATE EXCLUSIVE`. Tabela criada no mesmo
+ * arquivo não conta (está vazia). O CI só avisa: em tabela pequena a trava é curta, e a decisão fica na revisão.
+ */
+export function validatingConstraints(text: string): DestructiveStatement[] {
+  const masked = mask(text);
+  const name = (raw: string) =>
+    raw
+      .split('.')
+      .map((p) => p.replace(/^"|"$/g, ''))
+      .join('.')
+      .toLowerCase();
+  const tableRef = String.raw`(${IDENT}(?:\s*\.\s*${IDENT})?)`;
+  const created = new Set<string>();
+  for (const m of masked.matchAll(
+    new RegExp(String.raw`\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${tableRef}`, 'gi'),
+  )) {
+    const at = m.index + m[0].length - m[1]!.length;
+    created.add(name(text.slice(at, at + m[1]!.length).replace(/\s+/g, '')));
+  }
+  const found: DestructiveStatement[] = [];
+  let offset = 0;
+  for (const statement of masked.split(';')) {
+    const alter = new RegExp(
+      String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${tableRef}`,
+      'i',
+    ).exec(statement);
+    if (alter) {
+      const at = offset + alter.index + alter[0].length - alter[1]!.length;
+      const table = name(text.slice(at, at + alter[1]!.length).replace(/\s+/g, ''));
+      if (!created.has(table)) {
+        for (const m of statement.matchAll(
+          new RegExp(String.raw`\bADD\s+(?:CONSTRAINT\s+${IDENT}\s+)?(CHECK|FOREIGN\s+KEY)\b`, 'gi'),
+        )) {
+          const { full } = columnDefinition(statement, m.index + m[0].length);
+          if (/\bNOT\s+VALID\b/i.test(full)) continue;
+          const start = offset + m.index;
+          const excerpt = text
+            .slice(offset + alter.index, offset + m.index + m[0].length + full.length)
+            .replace(/\s+/g, ' ')
+            .trim();
+          found.push({
+            line: masked.slice(0, start).split('\n').length,
+            rule: `ADD ${m[1]!.toUpperCase().replace(/\s+/g, ' ')} sem NOT VALID`,
+            excerpt: excerpt.length > 100 ? `${excerpt.slice(0, 100)}…` : excerpt,
+          });
+        }
+      }
+    }
+    offset += statement.length + 1;
+  }
+  return found;
+}
