@@ -23,6 +23,7 @@ import {
 } from './assistant-attachments.js';
 import { creditsFor } from './credits.js';
 import { defaultModelFor, type CosmosProvider } from './models.js';
+import { escapeMarks } from './prompt-marks.js';
 
 /** Função do catálogo (`cosmos.function_def`) que o assistente reserva. */
 export const ASSISTANT_FUNCTION = 'assistant.ask';
@@ -141,8 +142,13 @@ export function buildPrompt(input: {
 }): AssistantPrompt {
   const attachments = input.attachments ?? [];
   const lang = LANGUAGE[input.locale] ?? LANGUAGE.en!;
-  const destinations = (input.context.destinations ?? []).map((d) => `- ${d.label}: ${d.href}`).join('\n');
-  const docs = input.docs.map((d) => `### ${d.title} (${d.href})\n${d.text}`).join('\n\n');
+  // tudo que vem da tela e da documentação entra escapado: `</tela>` escrito na página não fecha o bloco (#2065)
+  const destinations = (input.context.destinations ?? [])
+    .map((d) => `- ${escapeMarks(d.label)}: ${escapeMarks(d.href)}`)
+    .join('\n');
+  const docs = input.docs
+    .map((d) => `### ${escapeMarks(d.title)} (${escapeMarks(d.href)})\n${escapeMarks(d.text)}`)
+    .join('\n\n');
   const fixed = [
     COSMOS_PERSONA,
     `Responda em ${lang}, em Markdown simples (negrito, listas e links para rotas do painel). Use blocos de código com a linguagem quando mostrar código.`,
@@ -157,7 +163,7 @@ export function buildPrompt(input: {
     .join('\n\n');
   const screen = [
     // e-mail, telefone e documento que sobraram na tela não vão ao provedor (#2064)
-    `<tela>\nRota: ${input.context.route}\nTítulo: ${maskPersonalData(input.context.title)}\n${maskPersonalData(input.context.visible)}\n</tela>`,
+    `<tela>\nRota: ${escapeMarks(input.context.route)}\nTítulo: ${escapeMarks(maskPersonalData(input.context.title))}\n${escapeMarks(maskPersonalData(input.context.visible))}\n</tela>`,
     destinations ? `Destinos que você pode sugerir (cite a rota):\n${destinations}` : '',
   ]
     .filter(Boolean)
