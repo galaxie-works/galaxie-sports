@@ -87,10 +87,18 @@ export class ApiSportsProvider implements SportsDataProvider {
       priority: opts.priority ?? 'ADHOC',
       ...(opts.jobId ? { jobId: opts.jobId } : {}),
     };
+    // Só a chamada fica no try: erro de normalização é bug nosso, não falha da fonte (#2027). Antes ele virava
+    // http_error retentável, o ao vivo marcava o placar como stale e entrava no backoff.
+    let res: Awaited<ReturnType<ApiSportsGetter['get']>>;
     try {
-      const res = await this.client.get(req);
-      const stringParams = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)]));
-      const normalized =
+      res = await this.client.get(req);
+    } catch (err) {
+      return { status: 'error', error: classifyApiSportsError(err), fetchedAt: this.now() };
+    }
+    const stringParams = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)]));
+    let normalized: ReturnType<typeof normalizeFootballEnvelope>;
+    try {
+      normalized =
         endpoint === '/leagues'
           ? (() => {
               const items = Array.isArray(res.envelope.response)
@@ -99,12 +107,20 @@ export class ApiSportsProvider implements SportsDataProvider {
               return { batch: normalizeLeagues(items, res.fetchedAt), items: items.length };
             })()
           : normalizeFootballEnvelope(endpoint, res.envelope, res.fetchedAt, stringParams);
-      if (!normalized) throw new UnsupportedQueryError(this.id, endpoint);
-      return batchResult(normalized.batch, res.source, normalized.items);
     } catch (err) {
-      if (err instanceof UnsupportedQueryError) throw err;
-      return { status: 'error', error: classifyApiSportsError(err), fetchedAt: this.now() };
+      const message = err instanceof Error ? err.message : String(err);
+      return {
+        status: 'error',
+        error: {
+          kind: 'parse_error',
+          message: `${endpoint} (${res.requestHash}): ${message}`,
+          retryable: false,
+        },
+        fetchedAt: this.now(),
+      };
     }
+    if (!normalized) throw new UnsupportedQueryError(this.id, endpoint);
+    return batchResult(normalized.batch, res.source, normalized.items);
   }
 
   listCompetitions(sport: string, options?: CallOptions): Promise<ProviderResult> {
