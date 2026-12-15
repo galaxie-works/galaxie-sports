@@ -7,7 +7,7 @@ const isRealDay = (d: string) => {
   const t = Date.parse(`${d}T00:00:00Z`);
   return Number.isFinite(t) && utcDay(new Date(t)) === d;
 };
-const Day = z.string().refine(isRealDay, 'use uma data YYYY-MM-DD');
+const Day = z.string().refine(isRealDay, 'use a YYYY-MM-DD date');
 
 /** Maior intervalo consultável de uma vez (dias). */
 export const MAX_USAGE_RANGE_DAYS = 92;
