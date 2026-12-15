@@ -309,3 +309,26 @@ export * from './chat-visibility.js';
 export * from './chat-highlight.js';
 export * from './community-post-photo.js';
 export * from './community-staff.js';
+
+// Screens (docs/17): rascunho, publicação por versão e o que está no ar
+export {
+  archiveScreen,
+  createScreen,
+  getPublishedScreen,
+  getScreen,
+  getScreenVersion,
+  listScreens,
+  listScreenVersions,
+  MAX_SCREENS_PER_TENANT,
+  publishScreen,
+  restoreScreenVersion,
+  saveScreenDraft,
+  ScreenLimitError,
+  ScreenNotFoundError,
+  ScreenRevisionConflictError,
+  ScreenVersionNotFoundError,
+  type CreateScreenInput,
+  type SaveScreenDraftInput,
+  type Screen,
+  type ScreenVersion,
+} from './screens.js';
