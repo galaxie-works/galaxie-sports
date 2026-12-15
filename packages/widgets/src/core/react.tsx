@@ -62,6 +62,11 @@ import {
   displayScale,
   normalizeWidgetDisplay,
   type WidgetDisplay,
+  widgetAction,
+  type WidgetAction,
+  type WidgetActionDataMap,
+  type WidgetActionType,
+  type WidgetNavigation,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -109,6 +114,15 @@ export interface GalaxieWidgetProviderProps {
    * atualização e cor principal. Os mesmos nomes da URL da página hospedada e dos atributos do embed.
    */
   display?: WidgetDisplay | undefined;
+  /**
+   * Ações (#700): o widget avisa quando a pessoa escolhe um jogo, um canal ou um vídeo, quando carrega e quando dá
+   * erro. O app decide o que fazer (ir ao canal no guia da operadora, abrir o player dele).
+   */
+  onAction?: ((action: WidgetAction) => void) | undefined;
+  /** `app`: o widget só avisa e não abre link nenhum; `widget` (padrão): abre o link como hoje e avisa também. */
+  navigation?: WidgetNavigation | undefined;
+  /** Id do widget salvo no Builder, que vai nas ações (o embed e a página hospedada preenchem). */
+  widgetId?: string | undefined;
   children?: ReactNode;
 }
 
@@ -146,6 +160,13 @@ export interface GalaxieWidgetContextValue {
   guardianRequest: boolean;
   /** Parâmetros de exibição já conferidos (vazio = o padrão, como no site). */
   display: WidgetDisplay;
+  navigation: WidgetNavigation;
+  /** Manda uma ação ao `onAction` do provider (sem `onAction`, não faz nada). */
+  emitAction: <T extends WidgetActionType>(
+    type: T,
+    data: WidgetActionDataMap[T],
+    kind?: WidgetKind | null,
+  ) => void;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -171,8 +192,27 @@ export function GalaxieWidgetProvider({
   onFanSignIn,
   guardianRequest = false,
   display: rawDisplay,
+  onAction,
+  navigation = 'widget',
+  widgetId,
   children,
 }: GalaxieWidgetProviderProps) {
+  // o callback mais novo sem refazer o contexto a cada render do pai
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
+  const emitAction = useCallback<GalaxieWidgetContextValue['emitAction']>(
+    (type, data, kind) => {
+      const handler = onActionRef.current;
+      if (!handler) return;
+      try {
+        handler(widgetAction(type, data, { id: widgetId, kind }));
+      } catch (err) {
+        // erro no código do app não quebra o widget
+        console.error('[galaxie-widgets] onAction lançou', err);
+      }
+    },
+    [widgetId],
+  );
   const fan = useFanSessionState({
     baseUrl: baseUrl.replace(/\/+$/, ''),
     publishableKey,
@@ -204,6 +244,8 @@ export function GalaxieWidgetProvider({
       fan,
       guardianRequest,
       display,
+      navigation,
+      emitAction,
     }),
     [
       baseUrl,
@@ -216,6 +258,8 @@ export function GalaxieWidgetProvider({
       fan,
       guardianRequest,
       display,
+      navigation,
+      emitAction,
     ],
   );
   const scale = displayScale(display);
@@ -1683,6 +1727,32 @@ export function reportWidgetView(
   }
 }
 
+/** Tipo do widget em volta (dentro da `WidgetFrame`), para as ações saírem com ele. */
+const WidgetKindContext = createContext<WidgetKind | null>(null);
+
+/**
+ * Ação do widget em volta (#700). `select(type, data, event?)`: avisa o app e, com `navigation="app"`, cancela o
+ * clique (o link não abre). Devolve `appNavigates` para o widget trocar link por botão quando o app decide.
+ */
+export function useWidgetAction() {
+  const ctx = useContext(GalaxieWidgetContext);
+  const kind = useContext(WidgetKindContext);
+  const emit = ctx?.emitAction;
+  const appNavigates = ctx?.navigation === 'app';
+  const select = useCallback(
+    <T extends WidgetActionType>(
+      type: T,
+      data: WidgetActionDataMap[T],
+      event?: { preventDefault(): void } | null,
+    ) => {
+      if (appNavigates) event?.preventDefault();
+      emit?.(type, data, kind);
+    },
+    [emit, kind, appNavigates],
+  );
+  return { select, appNavigates };
+}
+
 /** Moldura do widget (o cartão com borda e fundo do tema). Conta a visualização quando o widget termina de carregar. */
 export function WidgetFrame({
   kind,
@@ -1699,11 +1769,14 @@ export function WidgetFrame({
     if (busy || counted.current || !ctx) return;
     counted.current = true;
     reportWidgetView(ctx, kind);
+    ctx.emitAction('loaded', {}, kind);
   }, [busy, ctx, kind]);
   return (
-    <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
-      {children}
-    </section>
+    <WidgetKindContext.Provider value={kind}>
+      <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
+        {children}
+      </section>
+    </WidgetKindContext.Provider>
   );
 }
 
@@ -1811,7 +1884,13 @@ export function LoadingState({ lines = 3 }: { lines?: number }) {
 }
 
 export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | null; onRetry: () => void }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, emitAction } = useGalaxieWidget();
+  const kind = useContext(WidgetKindContext);
+  const status = error?.status ?? 0;
+  const code = error?.message ?? 'error';
+  useEffect(() => {
+    emitAction('error', { status, code }, kind);
+  }, [emitAction, kind, status, code]);
   const message =
     error?.message === 'missing_key'
       ? texts.missingKey

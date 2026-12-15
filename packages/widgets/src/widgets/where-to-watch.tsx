@@ -1,9 +1,12 @@
 'use client';
 
+import { createContext, useContext } from 'react';
+
 import {
   addonText,
   intlLocale,
   matchChannelNotice,
+  operatorChannels,
   safeLink,
   watchLogo,
   whereToWatchByMedium,
@@ -11,6 +14,7 @@ import {
   whereToWatchGroups,
   type GsAvailabilityLogo,
   type GsBroadcastMedium,
+  type GsOperatorChannel,
   type GsEvent,
   type GsPlatformAvailability,
   type GsWatchOption,
@@ -28,7 +32,38 @@ import {
   WidgetFrame,
   useGalaxieQuery,
   useGalaxieWidget,
+  useWidgetAction,
 } from '../core/react.js';
+
+/** Jogo e canais da operadora, para a ação `channel_selected` (#700) sair com o canal do guia do cliente. */
+const ChannelActionContext = createContext<{
+  eventId: string;
+  operator: Map<string, GsOperatorChannel>;
+}>({ eventId: '', operator: new Map() });
+
+/** Avisa o app do canal escolhido; com `navigation="app"`, o link não abre. */
+function useChooseChannel() {
+  const { eventId, operator } = useContext(ChannelActionContext);
+  const { select, appNavigates } = useWidgetAction();
+  const choose =
+    (
+      channel: { id: string | null | undefined; name: string; url: string | null },
+      own?: GsOperatorChannel | null,
+    ) =>
+    (e: { preventDefault(): void }) =>
+      select(
+        'channel_selected',
+        {
+          event_id: eventId || null,
+          channel_id: channel.id ?? null,
+          channel_name: channel.name,
+          operator_channel: own ?? (channel.id ? (operator.get(channel.id) ?? null) : null),
+          url: channel.url,
+        },
+        e,
+      );
+  return { choose, appNavigates };
+}
 
 export interface WhereToWatchProps {
   /** Id do evento na API Galaxie. */
@@ -89,12 +124,15 @@ export function WhereToWatch({
   const dark = theme.mode === 'dark';
   const logoOf = (o: LogoPair) => watchLogo(o, dark);
   const groups = availability ? whereToWatchGroups(data, availability) : null;
+  const channelAction = { eventId, operator: operatorChannels(query.data) };
 
   if (groups && groups.count > 0) {
     return (
       <WidgetFrame kind="where_to_watch">
         <h3 className="gs-title">{texts.whereToWatch}</h3>
-        <Groups groups={groups} logoOf={logoOf} />
+        <ChannelActionContext.Provider value={channelAction}>
+          <Groups groups={groups} logoOf={logoOf} />
+        </ChannelActionContext.Provider>
         {calendar}
       </WidgetFrame>
     );
@@ -104,31 +142,33 @@ export function WhereToWatch({
 
   return (
     <WidgetFrame kind="where_to_watch">
-      <h3 className="gs-title">{texts.whereToWatch}</h3>
-      {byMedium.length === 0 && toConfirm.length === 0 ? (
-        <EmptyState>{message ?? texts.emptyWatch}</EmptyState>
-      ) : null}
-      {byMedium.map(([medium, list]) => (
-        <div key={medium} className="gs-group" data-gs-medium={medium}>
-          <div className="gs-group-title">{texts.media[medium]}</div>
-          <ul className="gs-list">
-            {list.map((option) => (
-              <OptionRow key={option.id} option={option} logo={logoOf(option)} />
-            ))}
-          </ul>
-        </div>
-      ))}
-      {toConfirm.length > 0 ? (
-        <div className="gs-group">
-          <div className="gs-group-title">{texts.toConfirm}</div>
-          <ul className="gs-list">
-            {toConfirm.map((item) => (
-              <ToConfirmRow key={`${item.provider}-${item.medium}`} item={item} logo={logoOf(item)} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {calendar}
+      <ChannelActionContext.Provider value={channelAction}>
+        <h3 className="gs-title">{texts.whereToWatch}</h3>
+        {byMedium.length === 0 && toConfirm.length === 0 ? (
+          <EmptyState>{message ?? texts.emptyWatch}</EmptyState>
+        ) : null}
+        {byMedium.map(([medium, list]) => (
+          <div key={medium} className="gs-group" data-gs-medium={medium}>
+            <div className="gs-group-title">{texts.media[medium]}</div>
+            <ul className="gs-list">
+              {list.map((option) => (
+                <OptionRow key={option.id} option={option} logo={logoOf(option)} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        {toConfirm.length > 0 ? (
+          <div className="gs-group">
+            <div className="gs-group-title">{texts.toConfirm}</div>
+            <ul className="gs-list">
+              {toConfirm.map((item) => (
+                <ToConfirmRow key={`${item.provider}-${item.medium}`} item={item} logo={logoOf(item)} />
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {calendar}
+      </ChannelActionContext.Provider>
     </WidgetFrame>
   );
 }
@@ -217,6 +257,8 @@ function Groups({ groups, logoOf }: { groups: Groups; logoOf: (o: LogoPair) => s
 
 function TileItem({ item, logo, toConfirm }: { item: WatchTile; logo: string | null; toConfirm: boolean }) {
   const { texts } = useGalaxieWidget();
+  const { choose, appNavigates } = useChooseChannel();
+  const onChoose = choose({ id: item.id, name: item.name, url: item.href });
   const body = (
     <>
       <Crest decorative src={logo} name={item.name} className="gs-logo" />
@@ -229,9 +271,20 @@ function TileItem({ item, logo, toConfirm }: { item: WatchTile; logo: string | n
   return (
     <li>
       {item.href ? (
-        <a className="gs-tile" href={item.href} target="_blank" rel="noopener noreferrer" {...marks}>
+        <a
+          className="gs-tile"
+          href={item.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onChoose}
+          {...marks}
+        >
           {body}
         </a>
+      ) : appNavigates ? (
+        <button type="button" className="gs-tile" onClick={onChoose} {...marks}>
+          {body}
+        </button>
       ) : (
         <div className="gs-tile" {...marks}>
           {body}
@@ -356,6 +409,11 @@ function AccessText({
 function OptionRow({ option, logo }: { option: GsWatchOption; logo: string | null }) {
   const { texts } = useGalaxieWidget();
   const name = option.channel && option.channel !== option.provider ? option.channel : option.provider;
+  const { choose, appNavigates } = useChooseChannel();
+  const onChoose = choose(
+    { id: option.provider_id, name, url: option.watch_url },
+    option.operator_channel ?? null,
+  );
   return (
     <li className="gs-watch" data-gs-provider={option.provider}>
       <Crest src={logo} name={option.provider} className="gs-logo" />
@@ -367,9 +425,19 @@ function OptionRow({ option, logo }: { option: GsWatchOption; logo: string | nul
         <AccessText medium={option.medium} access={option.access_model} />
       </div>
       {option.watch_url && /^https?:\/\//i.test(option.watch_url) ? (
-        <a className="gs-link" href={option.watch_url} target="_blank" rel="noopener noreferrer">
+        <a
+          className="gs-link"
+          href={option.watch_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onChoose}
+        >
           {texts.watch}
         </a>
+      ) : appNavigates ? (
+        <button type="button" className="gs-link" onClick={onChoose}>
+          {texts.watch}
+        </button>
       ) : null}
     </li>
   );

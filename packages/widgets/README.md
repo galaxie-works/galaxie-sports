@@ -131,6 +131,40 @@ multiplica com o zoom: quem já usava `--gs-scale: 1.7` deve voltar a 1 ao passa
 placares segue a largura (`cqw`) e pode crescer menos que 1,7× entre os limites de 16 e 44 px; confira na TV. `display=tv`
 não liga o chat de TV: para ele, continue usando `mode="tv"` (#983).
 
+## Ações para o app (#700)
+
+O widget avisa quando a pessoa escolhe algo. Nomes fixos: `game_selected`, `channel_selected`, `video_selected`,
+`loaded` e `error`. Cada mensagem é um objeto:
+
+```json
+{
+  "source": "galaxie-sports",
+  "version": 1,
+  "type": "channel_selected",
+  "widget": { "id": "<id do widget>", "kind": "where_to_watch" },
+  "data": {
+    "event_id": "…",
+    "channel_id": "…",
+    "channel_name": "SporTV",
+    "operator_channel": { "id": "sportv-hd", "number": "39" },
+    "url": null
+  }
+}
+```
+
+`operator_channel` é o canal na grade da operadora (lista de canais confirmada, #702), para o app ir direto ao canal no
+guia dele. `game_selected` traz o jogo, os times, o horário e o campeonato; `video_selected`, o id, o título e o link.
+
+- **React:** `onAction={(action) => …}` no `GalaxieWidgetProvider`.
+- **Embed:** evento DOM `galaxie:action` no `<galaxie-widget>` (sobe até o documento), com a ação no `detail`.
+- **Página hospedada em WebView ou iframe:** `deliverWidgetAction` manda por `postMessage` ao pai,
+  `window.GalaxieBridge.postMessage(json)` (Android, `@JavascriptInterface`),
+  `window.webkit.messageHandlers.galaxie.postMessage(obj)` (iOS) e `window.ReactNativeWebView.postMessage(json)`.
+
+`navigation="app"` (atributo) ou `navigation: 'app'` (prop) faz o widget só avisar: nenhum link abre, o vídeo não toca
+dentro do widget, e jogos e canais sem link viram botões que dá para escolher. O padrão, `widget`, abre o link como hoje e
+avisa também.
+
 ## Tema
 
 `WidgetTheme = { primary, background, surface, foreground, mutedForeground, border, radius, fontFamily, density, mode }`.
