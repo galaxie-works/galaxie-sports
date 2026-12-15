@@ -179,6 +179,11 @@ describe('CHECK e FK em tabela existente sem NOT VALID (#2099)', () => {
     ['ALTER TABLE "a"."t" ADD CONSTRAINT "t_uq" UNIQUE ("x");', 'ADD UNIQUE sem USING INDEX'],
     // "T" entre aspas não é o t sem aspas
     ['CREATE TABLE "a"."T" ("id" int);\nALTER TABLE a.t ADD CHECK (id > 0);', 'ADD CHECK sem NOT VALID'],
+    // IF NOT EXISTS não prova que a tabela é nova: ela pode já ter linhas
+    [
+      'CREATE TABLE IF NOT EXISTS "fan"."profile" ("id" int);\nALTER TABLE "fan"."profile" ADD CONSTRAINT "c" CHECK ("id" > 0);',
+      'ADD CHECK sem NOT VALID',
+    ],
   ])('avisa: %s', (sql, rule) => {
     expect(found(sql)).toEqual([rule]);
   });

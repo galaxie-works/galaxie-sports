@@ -177,12 +177,15 @@ export function validatingConstraints(text: string): DestructiveStatement[] {
     return (parts.length === 1 ? ['public', ...parts] : parts).join('.');
   };
   const tableRef = String.raw`(${IDENT}(?:\s*\.\s*${IDENT})?)`;
+  // `CREATE TABLE IF NOT EXISTS` não prova que a tabela é nova: se ela já existe, o comando não faz nada e o
+  // CHECK seguinte varre as linhas antigas. Só o `CREATE TABLE` sem a condição libera o aviso.
   const created = new Set<string>();
   for (const m of masked.matchAll(
-    new RegExp(String.raw`\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${tableRef}`, 'gi'),
+    new RegExp(String.raw`\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(IF\s+NOT\s+EXISTS\s+)?${tableRef}`, 'gi'),
   )) {
-    const at = m.index + m[0].length - m[1]!.length;
-    created.add(name(text.slice(at, at + m[1]!.length)));
+    if (m[1]) continue;
+    const at = m.index + m[0].length - m[2]!.length;
+    created.add(name(text.slice(at, at + m[2]!.length)));
   }
   const found: DestructiveStatement[] = [];
   let offset = 0;
