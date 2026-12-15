@@ -1429,6 +1429,13 @@
       "when": 1797375885221,
       "tag": "0295_quota_ledger_indices",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797376050389,
+      "tag": "0296_asset_ref_indices",
+      "breakpoints": true
     }
   ]
 }
