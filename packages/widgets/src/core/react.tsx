@@ -1587,7 +1587,9 @@ export function useGalaxieQuery<T>(
           error.status === 401 || error.status === 403 || error.status === 404 || error.status === 410;
         if (permanent && !hasData.current) return;
         failures += 1;
-        schedule(queryRetryMs(failures, error.retryAfter));
+        // `refresh` em segundos também é piso da nova tentativa (#699); `off` não desliga a recuperação de erro
+        const retry = queryRetryMs(failures, error.retryAfter);
+        schedule(typeof refreshParam === 'number' ? Math.max(retry, refreshParam * 1000) : retry);
       }
     };
 

@@ -126,7 +126,10 @@ Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `di
 
 A escala usa `zoom` na raiz `.gs-root` (vale para todas as medidas). O modo de tela se chama `display`, e não
 `screen`, porque `<galaxie-screen screen="<id>">` usa esse nome para o id da Screen. A variável `--gs-scale` dos
-widgets de TV (faixa de placares, contagem regressiva, grade) continua valendo como ajuste próprio deles.
+widgets de TV (faixa de placares, contagem regressiva, grade) continua valendo como ajuste próprio deles e se
+multiplica com o zoom: quem já usava `--gs-scale: 1.7` deve voltar a 1 ao passar para `display=tv`. A letra da faixa de
+placares segue a largura (`cqw`) e pode crescer menos que 1,7× entre os limites de 16 e 44 px; confira na TV. `display=tv`
+não liga o chat de TV: para ele, continue usando `mode="tv"` (#983).
 
 ## Tema
 

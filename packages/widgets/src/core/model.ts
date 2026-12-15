@@ -10371,7 +10371,10 @@ export function normalizeWidgetDisplay(display: WidgetDisplay | undefined): Widg
       case 'transparent':
         return display.transparent === undefined ? null : String(display.transparent);
       case 'refresh':
-        return display.refresh === undefined ? null : String(display.refresh);
+        // segundos fracionários vindos de código (30.5) arredondam em vez de sumir
+        return display.refresh === undefined
+          ? null
+          : String(typeof display.refresh === 'number' ? Math.round(display.refresh) : display.refresh);
       case 'primary-color':
         return display.primaryColor;
     }
