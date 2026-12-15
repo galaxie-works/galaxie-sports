@@ -391,6 +391,7 @@ describe('parseEmbedConfig', () => {
     expect(parseEmbedConfig({ ...config(), locale: 'pt-PT' })).toMatchObject({ locale: 'pt-BR' });
     expect(parseEmbedConfig({ ...config(), locale: undefined })).toMatchObject({ locale: 'en' });
     expect(parseEmbedConfig({ ...config(), locale: 42 })).toBeNull();
+    expect(parseEmbedConfig({ ...config(), locale: null })).toMatchObject({ locale: 'en' });
     // francês do Québec (#1113)
     expect(parseEmbedConfig({ ...config(), locale: 'fr' })).toMatchObject({ locale: 'fr' });
     expect(parseEmbedConfig(null)).toBeNull();
@@ -440,6 +441,9 @@ describe('aviso de widget indisponível no idioma do site (#2192)', () => {
 
   it('atributo locale, lang mais próximo, html lang; idioma desconhecido cai no inglês', () => {
     expect(unavailableLocale(el('<x-probe locale="es"></x-probe>'))).toBe('es');
+    // atributo fora do formato exato segue o critério do desenho (#2485)
+    expect(unavailableLocale(el('<div lang="pt-BR"><x-probe locale="es-MX"></x-probe></div>'))).toBe('es');
+    expect(unavailableLocale(el('<div lang="pt-BR"><x-probe locale="de"></x-probe></div>'))).toBe('en');
     expect(unavailableLocale(el('<div lang="en-GB"><x-probe></x-probe></div>'))).toBe('en');
     expect(unavailableLocale(el('<x-probe lang="fr-CA"></x-probe>'))).toBe('fr');
     expect(unavailableLocale(el('<x-probe></x-probe>'))).toBe('pt-BR');

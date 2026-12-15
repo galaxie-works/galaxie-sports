@@ -43,7 +43,6 @@ import {
   FAN_STATUS_EVENT,
   FAN_TOKEN_CHANGED_EVENT,
   WIDGET_KINDS,
-  WIDGET_LOCALES,
   normalizeLocale,
   parseLiveListOptions,
   parseStandingsOptions,
@@ -203,8 +202,6 @@ export interface EmbedOverrides {
   joinUrl?: string | null;
 }
 
-const isLocale = (v: unknown): v is WidgetLocale => (WIDGET_LOCALES as readonly unknown[]).includes(v);
-
 /** Aviso de widget indisponível no idioma do site (#2192): sem a configuração, não há o idioma salvo. */
 const UNAVAILABLE: Record<WidgetLocale, string> = {
   'pt-BR': 'Galaxie Sports: widget indisponível.',
@@ -216,7 +213,8 @@ const UNAVAILABLE: Record<WidgetLocale, string> = {
 /**
  * Idioma do aviso de erro: o atributo `locale` do elemento, senão o `lang` mais próximo (o do elemento, de um
  * ancestral, inclusive fora de um shadow root, ou do `<html>`). Idioma que o widget não fala cai no inglês;
- * página sem `lang` (ou `lang=""`, "desconhecido" no HTML), no português. `locale` só no formato exato.
+ * página sem `lang` (ou `lang=""`, "desconhecido" no HTML), no português. O atributo `locale` vai ao idioma
+ * base ou ao inglês, como no desenho do widget (#2485).
  */
 function inheritedLang(el: Element): string {
   // sobe também pelos shadow roots (widget dentro de um componente Lit/Stencil) até o <html>
@@ -231,8 +229,9 @@ function inheritedLang(el: Element): string {
 }
 
 export function unavailableLocale(el: Element): WidgetLocale {
-  const own = el.getAttribute('locale');
-  if (isLocale(own)) return own;
+  // o atributo segue o mesmo critério do desenho do widget (resolveEmbed): idioma base, senão inglês (#2485)
+  const own = el.getAttribute('locale')?.trim();
+  if (own) return normalizeLocale(own);
   const lang = inheritedLang(el).trim().toLowerCase();
   if (!lang) return 'pt-BR';
   const base = lang.split(/[-_]/)[0];
@@ -262,7 +261,7 @@ export function parseEmbedConfig(raw: unknown): EmbedConfig | null {
   const c = raw as Partial<EmbedConfig>;
   if (typeof c.id !== 'string' || !(WIDGET_KINDS as readonly unknown[]).includes(c.kind)) return null;
   if (!c.theme || typeof c.theme !== 'object') return null;
-  if (c.locale !== undefined && typeof c.locale !== 'string') return null;
+  if (c.locale != null && typeof c.locale !== 'string') return null;
   if (typeof c.market !== 'string' || typeof c.apiBaseUrl !== 'string') return null;
   return {
     ...c,
