@@ -58,7 +58,7 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
 const COUNT_VARS =
   'count|n|days|hours|minutes|seconds|months|credits|matches|draws|laps|calls|searches|issues|notices|events|likes|comments|created|reactivated|archived|rooms';
 const COUNT_THEN_WORD = new RegExp(
-  `\\{(${COUNT_VARS})\\} +(?!(?:h|s|min|px|pts|d|de|a|até|no|na|em|por|e|com|con|with|of|da|do|in|at|on|to|from|esperando|awaiting|previsto|expected|held|new|approved|created|reactivated|archived|left|likes|me|waiting|past|decided|da|del|ao|en|more|más|live|vivo|desde|since|queued)\\b)[\\p{L}]`,
+  `\\{(${COUNT_VARS})\\} +(?!(?:h|s|min|px|pts|d|de|a|até|no|na|em|por|e|com|con|with|of|da|do|in|at|on|to|from|esperando|awaiting|previsto|expected|held|new|approved|created|reactivated|archived|left|likes|me|waiting|past|decided|del|ao|en|more|más|live|vivo|desde|since|queued)(?![\\p{L}\\p{N}]))[\\p{L}]`,
   'gu',
 );
 /** Números de configuração (nunca 1) e textos longos em que a contagem é exemplo. */

@@ -37,7 +37,7 @@ export default defineMessages(
     ruleBy: 'por {who} em {date}',
     clear: 'Limpar recusas',
     clearConfirm:
-      'Apagar as {count} {count|recusa|recusas} do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
+      'Apagar {count|a|as} {count} {count|recusa|recusas} do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
     saved: 'Canal atualizado. {events} {events|jogo avisado|jogos avisados}.',
     cleared: '{count} {count|recusa apagada|recusas apagadas}.',
     empty: 'Nenhum canal com vídeos relacionados.',
@@ -126,7 +126,7 @@ export default defineMessages(
       ruleBy: 'por {who} el {date}',
       clear: 'Borrar rechazos',
       clearConfirm:
-        '¿Borrar los {count} {count|rechazo|rechazos} del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
+        '¿Borrar {count|el|los} {count} {count|rechazo|rechazos} del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
       saved: 'Canal actualizado. {events} {events|partido avisado|partidos avisados}.',
       cleared: '{count} {count|rechazo borrado|rechazos borrados}.',
       empty: 'Ningún canal con videos relacionados.',

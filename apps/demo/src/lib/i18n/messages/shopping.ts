@@ -87,7 +87,7 @@ export default defineMessages(
       profileSaved: 'Ficha gravada.',
       anchorsHint:
         'Busque de {min} a {max} produtos oficiais (vendedor oficial ou marca fornecedora). Nunca réplica.',
-      approvedCount: '{count} {count|aprovado|aprovados} e ativos',
+      approvedCount: '{count} {count|aprovado e ativo|aprovados e ativos}',
       noStores: 'Cadastre uma loja antes de curar produtos.',
     },
     lookup: {
@@ -717,7 +717,7 @@ export default defineMessages(
         profileSaved: 'Ficha guardada.',
         anchorsHint:
           'Buscá de {min} a {max} productos oficiales (vendedor oficial o marca proveedora). Nunca réplicas.',
-        approvedCount: '{count} {count|aprobado|aprobados} y activos',
+        approvedCount: '{count} {count|aprobado y activo|aprobados y activos}',
         noStores: 'Cargá una tienda antes de curar productos.',
       },
       lookup: {

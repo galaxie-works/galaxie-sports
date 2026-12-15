@@ -481,7 +481,8 @@ export default defineMessages(
       created: 'Tema criado',
       preview: 'Prévia',
       previewNote: 'Assim o tema aparece nos widgets (dados de exemplo).',
-      linkedNote: 'Ao salvar, os {n} {n|widget|widgets} que usam este tema mudam juntos.',
+      linkedNote:
+        'Ao salvar, {n|o|os} {n} {n|widget que usa|widgets que usam} este tema {n|muda junto|mudam juntos}.',
       delete: 'Apagar tema',
       deleteTitle: 'Apagar o tema "{name}"?',
       deleteBody: 'Os widgets que usam este tema continuam com o visual de hoje e passam a ter tema próprio.',
@@ -513,7 +514,7 @@ export default defineMessages(
         confirm: 'Criar tema',
         cancel: 'Cancelar',
         creating: 'A Cosmos está lendo o brandbook. Pode levar alguns minutos.',
-        charged: 'Tema montado. Foram usados {credits} {credits|crédito|créditos}.',
+        charged: 'Tema montado. {credits|Foi usado|Foram usados} {credits} {credits|crédito|créditos}.',
         staffCost:
           'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} {credits|crédito|créditos}; páginas: {pages}).',
         staffCharged: 'Tema montado. A leitura foi lançada na conta da Galaxie; o cliente não pagou nada.',
@@ -1773,7 +1774,7 @@ export default defineMessages(
         created: 'Theme created',
         preview: 'Preview',
         previewNote: 'How the theme looks in the widgets (sample data).',
-        linkedNote: 'When you save, the {n} {n|widget|widgets} using this theme change too.',
+        linkedNote: 'When you save, the {n} {n|widget|widgets} using this theme {n|changes|change} too.',
         delete: 'Delete theme',
         deleteTitle: 'Delete the theme "{name}"?',
         deleteBody: 'Widgets using this theme keep their current look and get their own theme.',
@@ -1805,7 +1806,7 @@ export default defineMessages(
           confirm: 'Create theme',
           cancel: 'Cancel',
           creating: 'Cosmos is reading the brandbook. This can take a few minutes.',
-          charged: 'Theme ready. {credits} {credits|credit|credits} were used.',
+          charged: 'Theme ready. {credits} {credits|credit was|credits were} used.',
           staffCost:
             "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} {credits|credit|credits}; pages: {pages}).",
           staffCharged: "Theme ready. The reading was billed to Galaxie's account; the client paid nothing.",
@@ -3074,7 +3075,8 @@ export default defineMessages(
         created: 'Tema creado',
         preview: 'Vista previa',
         previewNote: 'Así se ve el tema en los widgets (datos de ejemplo).',
-        linkedNote: 'Al guardar, los {n} {n|widget|widgets} que usan este tema cambian juntos.',
+        linkedNote:
+          'Al guardar, {n|el|los} {n} {n|widget que usa|widgets que usan} este tema {n|cambia junto|cambian juntos}.',
         delete: 'Borrar tema',
         deleteTitle: '¿Borrar el tema "{name}"?',
         deleteBody: 'Los widgets que usan este tema mantienen su aspecto actual y pasan a tener tema propio.',
@@ -3106,7 +3108,7 @@ export default defineMessages(
           confirm: 'Crear tema',
           cancel: 'Cancelar',
           creating: 'Cosmos está leyendo el brandbook. Puede tardar unos minutos.',
-          charged: 'Tema listo. Se usaron {credits} {credits|crédito|créditos}.',
+          charged: 'Tema listo. {credits|Se usó|Se usaron} {credits} {credits|crédito|créditos}.',
           staffCost:
             'Equipo Galaxie: la lectura se carga a la cuenta de Galaxie, no a los créditos del cliente (equivale a unos {credits} {credits|crédito|créditos}; páginas: {pages}).',
           staffCharged: 'Tema listo. La lectura se cargó a la cuenta de Galaxie; el cliente no pagó nada.',

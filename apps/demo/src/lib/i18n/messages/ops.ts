@@ -1343,10 +1343,10 @@ export default defineMessages(
         turnAllOn: 'Ligar todos',
         allOffTitle: 'Desligar o pós-jogo de todos os esportes?',
         allOffBody:
-          'Os {count} {count|esporte ligado passa|esportes ligados passam} a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
+          '{count|O|Os} {count} {count|esporte ligado passa|esportes ligados passam} a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
         allOnTitle: 'Ligar o pós-jogo de todos os esportes?',
         allOnBody:
-          'Os {count} {count|esporte desligado volta|esportes desligados voltam} ao modo do .env ou ao fechamento.',
+          '{count|O|Os} {count} {count|esporte desligado volta|esportes desligados voltam} ao modo do .env ou ao fechamento.',
         planTitle: 'Plano por esporte',
         planDescription: 'Plano contratado de cada API. Sem plano próprio, o esporte herda o plano padrão.',
         planOf: 'Plano: {sport}',
@@ -2851,7 +2851,7 @@ export default defineMessages(
           description:
             'Once a day, at 9 a.m. Brasília time, the app reads the project columns and the /responder comments on the issues and tells the sender in their inbox.',
           never: 'Not checked yet.',
-          last: 'Last check {when}: {issues} {issues|suggestion|suggestions} read, {notices} new notices.',
+          last: 'Last check {when}: {issues} {issues|suggestion|suggestions} read, {notices} new {notices|notice|notices}.',
           error: 'The last attempt failed {when}. The app tries again in 2 hours.',
           run: 'Check now',
           done: 'Progress checked.',
@@ -3675,9 +3675,10 @@ export default defineMessages(
           turnAllOn: 'Turn all on',
           allOffTitle: 'Turn post-match off for every sport?',
           allOffBody:
-            'The {count} {count|sport|sports} that are on will only get results with the next day schedule. Each sport is recorded in the history.',
+            'The {count} {count|sport that is|sports that are} on will only get results with the next day schedule. Each sport is recorded in the history.',
           allOnTitle: 'Turn post-match on for every sport?',
-          allOnBody: 'The {count} {count|sport|sports} that are off go back to the .env mode or to closing.',
+          allOnBody:
+            'The {count} {count|sport that is off goes|sports that are off go} back to the .env mode or to closing.',
           planTitle: 'Plan by sport',
           planDescription:
             'Contracted plan of each API. Without its own plan, the sport inherits the default plan.',
@@ -3788,7 +3789,7 @@ export default defineMessages(
           pricingStale:
             '{provider} prices checked {days} {days|day|days} ago ({date}): check the official page and update config/ai-pricing.yaml.',
           pricingChange:
-            '{model} {model|change|changes} price on {date} (in {days} {days|day|days}): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
+            '{model} changes price on {date} (in {days} {days|day|days}): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
           pricingUnpriced:
             '{model} is in use without its own price: the cap uses the provider’s most expensive price. Add the price in AI_MODEL_PRICES.',
           spendTitle: 'Spend today',
@@ -6030,10 +6031,10 @@ export default defineMessages(
           turnAllOn: 'Encender todos',
           allOffTitle: '¿Apagar el pospartido de todos los deportes?',
           allOffBody:
-            'Los {count} {count|deporte encendido tendrá|deportes encendidos tendrán} el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
+            '{count|El|Los} {count} {count|deporte encendido tendrá|deportes encendidos tendrán} el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
           allOnTitle: '¿Encender el pospartido de todos los deportes?',
           allOnBody:
-            'Los {count} {count|deporte apagado vuelve|deportes apagados vuelven} al modo del .env o al cierre.',
+            '{count|El|Los} {count} {count|deporte apagado vuelve|deportes apagados vuelven} al modo del .env o al cierre.',
           planTitle: 'Plan por deporte',
           planDescription:
             'Plan contratado de cada API. Sin plan propio, el deporte hereda el plan por defecto.',

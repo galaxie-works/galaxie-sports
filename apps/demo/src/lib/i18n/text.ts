@@ -20,9 +20,12 @@ export interface Plural {
   other: string;
 }
 
-/** O valor conta como 1 (número ou texto já formatado, com sinal ou não). */
+/**
+ * O valor conta como 1 (número ou texto já formatado, com sinal ou não). Diferente do `plural()`,
+ * que segue o CLDR (no pt-BR, 0 e 1,5 são `one`), aqui só o 1 é singular: "0 dias".
+ */
 function isOne(value: string | number): boolean {
-  return typeof value === 'number' ? Math.abs(value) === 1 : /^[+\-−]?1$/.test(value.trim());
+  return typeof value === 'number' ? Math.abs(value) === 1 : /^[+\-−]?1$/.test(String(value).trim());
 }
 
 export function fill(template: string, vars: Vars = {}): string {

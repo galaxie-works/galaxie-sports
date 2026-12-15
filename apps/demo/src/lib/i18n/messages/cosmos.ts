@@ -234,7 +234,7 @@ export default defineMessages(
       notices: {
         trialTitle: 'Créditos de teste',
         trial:
-          'Restam {credits} {credits|crédito|créditos} de teste, válidos até {date}. Os créditos comprados não vencem.',
+          '{credits|Resta|Restam} {credits} {credits|crédito|créditos} de teste, {credits|válido|válidos} até {date}. Os créditos comprados não vencem.',
         lowTitle: 'Saldo acabando',
         low80: 'Você já usou 80% dos créditos desta recarga.',
         low90: 'Você já usou 90% dos créditos desta recarga. Recarregue para a Cosmos não parar.',
@@ -1185,7 +1185,7 @@ export default defineMessages(
         notices: {
           trialTitle: 'Créditos de prueba',
           trial:
-            'Quedan {credits} {credits|crédito|créditos} de prueba, válidos hasta {date}. Los créditos comprados no vencen.',
+            '{credits|Queda|Quedan} {credits} {credits|crédito|créditos} de prueba, {credits|válido|válidos} hasta {date}. Los créditos comprados no vencen.',
           lowTitle: 'Saldo por terminarse',
           low80: 'Ya usaste el 80% de los créditos de esta recarga.',
           low90: 'Ya usaste el 90% de los créditos de esta recarga. Recargá para que Cosmos no se detenga.',
