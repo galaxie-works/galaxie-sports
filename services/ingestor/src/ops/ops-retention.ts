@@ -101,7 +101,12 @@ interface Target {
   key: OpsRetentionKey;
   table: string;
   pk: string;
-  victims: (cutoff: Date) => SQL;
+  /**
+   * Ids que nunca saem, calculados uma vez por execução (não a cada lote): o conjunto é pequeno e a consulta que o
+   * acha é a parte cara.
+   */
+  keep?: SQL;
+  victims: (cutoff: Date, keep: string[]) => SQL;
 }
 
 const iso = (d: Date) => sql`${d.toISOString()}::timestamptz`;
@@ -111,12 +116,28 @@ const TARGETS: Target[] = [
     key: 'jobRun',
     table: 'ops.job_run',
     pk: 'id',
-    victims: (cutoff) => sql`
+    // a última execução de cada job e a última que deu certo ficam, por mais velhas (#2089): os jobs são poucos, então
+    // a busca pula de job em job pelo job_run_job_started_idx (CTE recursiva) em vez de ordenar a tabela inteira, e
+    // roda uma vez por execução
+    keep: sql`
+      with recursive jobs(job) as (
+        (select job from ops.job_run order by job limit 1)
+        union all
+        select (select r.job from ops.job_run r where r.job > jobs.job order by r.job limit 1)
+          from jobs where jobs.job is not null
+      )
+      select k.id::text as id from jobs
+      cross join lateral (
+        (select r.id from ops.job_run r where r.job = jobs.job order by r.started_at desc limit 1)
+        union all
+        (select r.id from ops.job_run r
+          where r.job = jobs.job and r.status in ('ok', 'budget_skipped') order by r.started_at desc limit 1)
+      ) k
+       where jobs.job is not null`,
+    victims: (cutoff, keep) => sql`
       select j.id from ops.job_run j
        where j.started_at < ${iso(cutoff)}
-         and j.id not in (select distinct on (job) id from ops.job_run order by job, started_at desc)
-         and j.id not in (select distinct on (job) id from ops.job_run
-                           where status in ('ok', 'budget_skipped') order by job, started_at desc)`,
+         and not (j.id = any(${`{${keep.join(',')}}`}::uuid[]))`,
   },
   {
     key: 'quotaLedger',
@@ -330,7 +351,8 @@ export async function pruneOpsTables(
 
   for (const t of TARGETS) {
     const cutoff = cutoffOf(now, daysOf(t.key));
-    const victims = t.victims(cutoff);
+    const keep = t.keep ? (await db.execute<{ id: string }>(t.keep)).map((r) => r.id) : [];
+    const victims = t.victims(cutoff, keep);
     let deleted = 0;
     if (dryRun) {
       const [r] = await db.execute<{ n: number }>(sql`select count(*)::int as n from (${victims}) v`);
