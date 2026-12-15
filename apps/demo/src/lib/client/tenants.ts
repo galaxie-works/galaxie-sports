@@ -84,11 +84,19 @@ async function rows<T extends object>(sql: string, params: unknown[] = []): Prom
   }
 }
 
-export async function listTenantOptions(): Promise<TenantOption[]> {
+/**
+ * Tenants para escolher no painel, por nome. Com `ids`, só esses (o cliente lê só as marcas em que tem cargo, sem
+ * trazer a base inteira a cada requisição, #2134); sem `ids`, todos (a equipe Galaxie).
+ */
+export async function listTenantOptions(ids?: readonly string[]): Promise<TenantOption[]> {
+  const only = ids?.filter(isUuid);
+  if (only && !only.length) return [];
   return rows<TenantOption>(
     `select t.id::text, t.slug, t.name, t.status::text as status, coalesce(o.is_galaxie, false) as "isGalaxie"
        from api.tenant t left join billing.organization o on o.id = t.organization_id
+      ${only ? 'where t.id = any($1::uuid[])' : ''}
       order by t.name, t.slug`,
+    only ? [only] : [],
   );
 }
 

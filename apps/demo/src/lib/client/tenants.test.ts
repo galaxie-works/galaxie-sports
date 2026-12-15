@@ -11,7 +11,7 @@ import { sectionsForState } from '@/components/client/client-nav-shared';
 const query = vi.fn();
 vi.mock('@/lib/auth/db', () => ({ pool: { query: (...a: unknown[]) => query(...a) } }));
 
-const { getTenantInfo } = await import('./tenants');
+const { getTenantInfo, listTenantOptions } = await import('./tenants');
 
 const T = '01a16029-0000-7000-8000-000000000001';
 const row = (over: Record<string, unknown>) => ({
@@ -57,5 +57,28 @@ describe('getTenantInfo: estado efetivo', () => {
     expect(await getTenantInfo('nope')).toBeNull();
     query.mockResolvedValue({ rows: [] });
     expect(await getTenantInfo(T)).toBeNull();
+  });
+});
+
+describe('listTenantOptions: só as marcas pedidas (#2134)', () => {
+  it('com ids, filtra no banco e não lê a base inteira', async () => {
+    query.mockResolvedValue({ rows: [] });
+    await listTenantOptions([T, 'não-é-uuid']);
+    const [sql, params] = query.mock.calls[0]!;
+    expect(sql).toContain('where t.id = any($1::uuid[])');
+    expect(params).toEqual([[T]]);
+  });
+
+  it('lista vazia não vai ao banco', async () => {
+    expect(await listTenantOptions([])).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('sem ids, a equipe vê todos', async () => {
+    query.mockResolvedValue({ rows: [] });
+    await listTenantOptions();
+    const [sql, params] = query.mock.calls[0]!;
+    expect(sql).not.toContain('where');
+    expect(params).toEqual([]);
   });
 });
