@@ -18,7 +18,7 @@ export function isBlockedAddress(address: string): boolean {
 /** O endereço resolvido não entra na mensagem (ela vai para `last_error`, que o operador e o cliente veem). */
 export class BlockedTargetError extends Error {
   constructor(host: string) {
-    super(`destino ${host} interno ou em rede privada ou reservada`);
+    super(`target_blocked: ${host} resolves to an internal, private or reserved address`);
     this.name = 'BlockedTargetError';
   }
 }
@@ -97,7 +97,7 @@ export function postWebhookResponse(url: string, post: WebhookPost): Promise<Web
         const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase();
         if (encoding && encoding !== 'identity') {
           res.destroy();
-          return resolve({ status, excerpt: `(corpo comprimido: ${encoding.slice(0, 20)})` });
+          return resolve({ status, excerpt: `(compressed body: ${encoding.slice(0, 20)})` });
         }
         const chunks: Buffer[] = [];
         let size = 0;
