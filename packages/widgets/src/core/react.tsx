@@ -1648,7 +1648,8 @@ let flushOnHide = false;
  */
 export function reportWidgetView(
   ctx: Pick<GalaxieWidgetContextValue, 'baseUrl' | 'publishableKey' | 'fetchImpl'>,
-  kind: WidgetKind,
+  /** `screen`: a Screen aberta conta uma visualização inteira, não uma por widget dentro dela (docs/17 §7). */
+  kind: WidgetKind | 'screen',
 ): void {
   if (ctx.fetchImpl || typeof window === 'undefined' || typeof globalThis.fetch !== 'function') return;
   const id = `${ctx.baseUrl} ${ctx.publishableKey}`;

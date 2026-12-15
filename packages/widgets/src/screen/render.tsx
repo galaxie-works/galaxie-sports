@@ -26,6 +26,7 @@ import {
   GalaxieWidgetError,
   LoadingState,
   ScreenSlotContext,
+  reportWidgetView,
   useGalaxieQuery,
   useGalaxieWidget,
   type ScreenSlotValue,
@@ -281,7 +282,8 @@ export interface ScreenViewProps {
 
 /** A Screen inteira para um jogo, dentro de um `GalaxieWidgetProvider`. */
 export function ScreenView({ screen, eventId, refKinds = {}, onTabChange, onStatus }: ScreenViewProps) {
-  const { locale } = useGalaxieWidget();
+  const widgetCtx = useGalaxieWidget();
+  const { locale } = widgetCtx;
   const id = eventId?.trim() || null;
   const { data, error, loading, retry } = useGalaxieQuery<GsEvent>(
     id ? `/v1/events/${encodeURIComponent(id)}` : null,
@@ -304,6 +306,13 @@ export function ScreenView({ screen, eventId, refKinds = {}, onTabChange, onStat
   useEffect(() => {
     if (status) onStatusRef.current?.(status);
   }, [status, id]);
+  // uma visualização por Screen aberta para um jogo (decisão do dono de 15/12/2026): os widgets dentro não contam
+  const counted = useRef<string | null>(null);
+  useEffect(() => {
+    if (status !== 'ok' || !id || counted.current === id) return;
+    counted.current = id;
+    reportWidgetView(widgetCtx, 'screen');
+  }, [status, id, widgetCtx]);
 
   const ctx = useMemo(() => screenEventContext(id ?? '', data), [id, data]);
   const skipped = useMemo(() => {

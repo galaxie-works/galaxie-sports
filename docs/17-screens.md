@@ -121,7 +121,8 @@ O primeiro contexto é `event`. `competition`, `team` e `none` (por exemplo, uma
 ## 7. Desempenho, uso e segurança
 
 - Um Shadow DOM, um provedor e um tema para a Screen inteira.
-- Só a aba aberta monta os blocos e consulta a API. Sair da aba para a atualização automática dela; voltar usa a resposta guardada enquanto o `max-age` dela valer.
+- Todas as abas montam ao abrir a Screen, para saber quais têm dado (aba vazia some). As fechadas consultam a API uma vez e não se atualizam sozinhas; a atualização automática vale só para a aba aberta e volta ao abrir outra aba. Pedidos iguais entre blocos saem uma vez só.
+- **Visualização:** a Screen aberta para um jogo conta uma visualização (`screen:1` no sinal de `/v1/widgets/views`, no `core_data`). Os widgets dentro dela não contam; trocar de jogo conta outra.
 - Abas seguem o padrão de acessibilidade: setas, Home e End, foco visível e rótulos.
 - Erro num bloco fica no bloco; o resto da Screen continua.
 - **Módulos:** a Screen não dá acesso novo. Cada rota confere o plano como hoje. O Builder avisa ao colocar um bloco de módulo que o plano não tem.
@@ -160,7 +161,7 @@ Premissa, se não houver decisão contrária: Screens fazem parte do Builder em 
 
 | Risco | Como tratar |
 |---|---|
-| Muitos blocos visíveis geram muitas chamadas por abertura | Montar só a aba aberta, juntar pedidos iguais e medir as chamadas por abertura no teste do modelo "Jogo encerrado" |
+| Muitos blocos visíveis geram muitas chamadas por abertura | Abas fechadas sem atualização automática, juntar pedidos iguais e medir as chamadas por abertura no teste do modelo "Jogo encerrado" |
 | `embed.js` cresce para todos, inclusive quem só usa widget | Medir no PR; se pesar, carregar a parte de Screens só quando houver `<galaxie-screen>` na página |
 | Esporte do jogo diferente do da Screen | Bloco que não vale para o esporte não é montado (`WIDGET_CATALOG[kind].sports`) |
 | Mudança de formato do documento | Campo `schema`, com conversão na leitura |

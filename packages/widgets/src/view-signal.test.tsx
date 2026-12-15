@@ -1,8 +1,11 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_THEMES } from './core/model.js';
 import { GalaxieWidgetProvider, WidgetFrame, reportWidgetView } from './core/react.js';
+import { PREVIEW_IDS, createPreviewFetch } from './fixtures.js';
+import { parseScreen } from './screen/document.js';
+import { ScreenView } from './screen/render.js';
 
 afterEach(() => {
   cleanup();
@@ -58,5 +61,52 @@ describe('sinal de visualização do widget (#1138)', () => {
     render(tree(false, vi.fn() as unknown as typeof globalThis.fetch));
     vi.advanceTimersByTime(3_000);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('Screen aberta conta uma visualização só, não uma por widget dentro dela (#2534)', async () => {
+    const preview = createPreviewFetch();
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/v1/widgets/views')
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : preview(input, init),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const parsed = parseScreen({
+      schema: 1,
+      context: 'event',
+      sport: null,
+      locale: 'pt-BR',
+      market: 'BR',
+      blocks: [
+        { id: 'b1', type: 'widget', kind: 'match_card' },
+        { id: 'b2', type: 'widget', kind: 'match_timeline' },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.code);
+    const view = render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api3.test"
+        publishableKey="pk_z"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+      >
+        <ScreenView screen={parsed.screen} eventId={PREVIEW_IDS.finishedEvent} />
+      </GalaxieWidgetProvider>,
+    );
+    const views = () => fetch.mock.calls.filter(([u]) => String(u).includes('/v1/widgets/views'));
+    await waitFor(() => expect(views()).toHaveLength(1), { timeout: 5_000 });
+    expect(decodeURIComponent(String(views()[0]![0]))).toBe('https://api3.test/v1/widgets/views?v=screen:1');
+    view.rerender(
+      <GalaxieWidgetProvider
+        baseUrl="https://api3.test"
+        publishableKey="pk_z"
+        theme={DEFAULT_THEMES.light}
+        locale="pt-BR"
+      >
+        <ScreenView screen={parsed.screen} eventId={PREVIEW_IDS.finishedEvent} />
+      </GalaxieWidgetProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 2_500));
+    expect(views()).toHaveLength(1);
   });
 });
