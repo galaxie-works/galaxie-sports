@@ -25,13 +25,13 @@ A saída é dividir toda mudança destrutiva em duas: **expandir** primeiro (o s
 |---|---|
 | `CREATE TABLE` | `DROP TABLE`, `DROP SCHEMA`, `DROP TYPE`, `DROP VIEW` |
 | `ADD COLUMN` opcional (`NULL`) ou com `DEFAULT` | `DROP COLUMN` |
-| `CREATE INDEX` (em tabela grande, `-- galaxie:concurrently`, ver abaixo) | `DROP INDEX` (mesmo o trocado por outro), `DROP CONSTRAINT` |
+| `CREATE INDEX` (em tabela que já existe, `-- galaxie:concurrently`, ver abaixo) | `DROP INDEX` (mesmo o trocado por outro), `DROP CONSTRAINT` |
 | tabela ou coluna nova que o código novo lê e o antigo ignora | `RENAME` de tabela, coluna, constraint, índice ou valor de enum |
 | `ALTER COLUMN … SET DEFAULT`, `DROP DEFAULT`, `DROP NOT NULL` | `ALTER COLUMN … TYPE`, `SET NOT NULL` |
 | `ADD VALUE` em enum | `ADD COLUMN … NOT NULL` sem `DEFAULT`, `TRUNCATE` |
 
 O PR `contrair` só é aberto **depois do deploy que parou de usar** o que sai: o código que lia a coluna já foi
-trocado, o deploy dele está no ar e estável. Ele leva só a migration, nada de código de produto. A coluna ou a
+trocado, o deploy dele está no ar e estável. Ele leva só a migration, nada de código de produto (exceção: alargar um CHECK, ver abaixo). A coluna ou a
 tabela já saiu de `packages/db/src/schema` no PR anterior (ver "Remover coluna ou tabela").
 
 ## Receitas
@@ -73,30 +73,39 @@ B, que a tira do schema e leva o `DROP TABLE`. O cuidado do insert é só com co
 antiga ainda pode depender do índice (num índice único, é o alvo do `ON CONFLICT` do código velho). Por isso o
 `DROP INDEX` conta sempre, até o `DROP INDEX CONCURRENTLY IF EXISTS` de um índice substituído.
 
-**Índice novo em tabela grande.** Migration só de `CREATE [UNIQUE] INDEX IF NOT EXISTS`, começando por
-`-- galaxie:concurrently` (`packages/db/src/concurrent-indexes.ts`): o migrate cria o índice com `CONCURRENTLY`, sem
-travar a escrita. O mesmo check do CI confere que o arquivo marcado só tem isso.
+**Índice novo em tabela que já existe** (#2110). Sempre `-- galaxie:concurrently`, mesmo quando a tabela é pequena
+hoje: o `CREATE INDEX` comum trava a escrita até terminar, e tabela de torcedor (`fan.*`, `chat.*`, `game.*`) cresce
+sem aviso. O arquivo marcado começa pelo marcador e só tem `CREATE [UNIQUE] INDEX IF NOT EXISTS "nome" ON
+"schema"."tabela" (…)` (`packages/db/src/concurrent-indexes.ts`; o mesmo check do CI confere): o migrate cria o
+índice com `CONCURRENTLY`, sem travar a escrita. O `drizzle-kit generate` põe o índice sem `IF NOT EXISTS` no meio
+dos outros comandos, então tire-o do `.sql` gerado e crie o arquivo com `pnpm db:generate --custom --name=<nome>`,
+como na 0286 e na 0290. Coluna nova com índice: a coluna vai na migration anterior. Índice de tabela criada no mesmo
+PR (ainda não aplicada na produção) pode ficar no arquivo comum.
 
-**Índice em tabela que já existe é sempre `-- galaxie:concurrently`** (#2110), mesmo quando ela é pequena hoje: o
-`CREATE INDEX` comum trava a escrita até terminar, e tabela de torcedor (`fan.*`, `fan.age_verification`, `chat.*`,
-`game.*`) cresce sem aviso. Só o índice de tabela criada na mesma migration fica no arquivo comum.
+**Alargar um CHECK** (aceitar um valor a mais, #2106). O padrão é não fazer `DROP CONSTRAINT` + `ADD CONSTRAINT`
+com o mesmo nome no PR de produto: o `DROP` é contração. Também não basta pôr o `VALIDATE` numa migration seguinte
+do mesmo PR, porque hoje as pendentes de um deploy rodam na mesma transação e o `ADD` seguraria a trava da
+tabela durante a varredura. Só um arquivo `-- galaxie:concurrently` no meio faz o commit antes (é o que a 0292 faz
+entre a 0291 e a 0293). Quando cada migration rodar na sua transação (#2086), esta receita pode ser revista.
 
-**Alargar um CHECK** (aceitar um valor a mais, #2106). Nunca `DROP CONSTRAINT` + `ADD CONSTRAINT` com o mesmo nome
-no PR de produto: o `DROP` é contração, e o PR inteiro precisaria do rótulo. Como na 0277:
-1. PR A (produto): `ADD CONSTRAINT <nome_novo> CHECK (…lista nova…) NOT VALID`, e numa migration seguinte do mesmo
-   PR o `VALIDATE CONSTRAINT <nome_novo>`. Enquanto o antigo existe, ele ainda barra o valor novo: o código que grava
-   o valor novo só liga depois do passo 3.
+1. PR A (expandir): `ADD CONSTRAINT <nome_novo> CHECK (…lista nova…) NOT VALID`. O `NOT VALID` não existe no schema
+   do drizzle: ponha à mão no `.sql` gerado. O CHECK antigo continua no schema e ainda barra o valor novo.
 2. Deploy.
-3. PR B, rótulo `contrair`, só a migration: `DROP CONSTRAINT <nome_antigo>`. Deploy, e aí o código passa a gravar o
-   valor novo.
-Se o valor novo precisa entrar no mesmo deploy, o PR de produto vai inteiro com o rótulo `contrair` e a revisão
-confere que o código no ar não depende do CHECK antigo (exceção da 0222/0245; não é o padrão).
+3. PR B, rótulo `contrair`, só migration: `VALIDATE CONSTRAINT <nome_novo>` (trava leve, sem parar a escrita) e
+   `DROP CONSTRAINT <nome_antigo>`, que sai do schema no mesmo PR.
+4. Deploy. O código que grava o valor novo vem num PR depois desse deploy.
 
-**Correção de dado** (#2105). Migration não depende de dado que só existe na produção nem grava nome de pessoa:
-`UPDATE … WHERE slug = 'x'` com o slug de um cliente quebra no banco novo e no de dev, e `created_by = '<nome>'`
-fica para sempre em campo de auditoria. Correção pontual entra pela tela de correções manuais de evento em Ajustes (#1690) ou por
-seed/CLI idempotente; quando precisar mesmo de migration, `created_by` neutro (`'migration'`) e sem depender de
-linha que pode não existir. A 0215 fica como está (já aplicada).
+Se o valor novo precisa entrar no mesmo deploy, o PR de produto vai inteiro com o rótulo `contrair` (exceção à regra
+de "só a migration": tirar um CHECK que só alarga não quebra a versão no ar). A revisão confere que o código no ar
+não depende do CHECK antigo. Foi o caso da 0222 e da 0245; a 0277 também troca com o mesmo nome e deixa o CHECK
+`NOT VALID` sem validar. Não é o padrão.
+
+**Correção de dado** (#2105). Migration não depende de dado que só existe na produção nem grava nome de pessoa.
+`UPDATE … WHERE slug = 'x'` com o slug de um cliente não faz nada, em silêncio, no banco novo e no de dev, e o dev
+passa a divergir da produção; `created_by = '<nome>'` fica para sempre em campo de auditoria. Status e placar de
+jogo se corrigem pela tela Ajustes → Dados → Correções de jogos (#1690); o resto, por seed ou CLI idempotente.
+Quando precisar mesmo de migration, `created_by` neutro (`'migration'`) e sem depender de linha que pode não existir.
+A 0215 fica como está (já aplicada).
 
 ## O check do CI
 
@@ -129,7 +138,7 @@ lido da API na hora, não do evento original). Colocar o rótulo sozinho não di
   `CREATE OR REPLACE` quando existir.
 - O check é de **texto**: não sabe se a coluna ainda é usada pelo código. Quem abre o PR `contrair` atesta que não é.
 - O que ele **não pega**, e a revisão tem que olhar: `ADD CONSTRAINT` (FK, `UNIQUE`, `CHECK` novos podem rejeitar o
-  `INSERT` da versão antiga), `UPDATE`/`DELETE` de dados, e `CREATE INDEX` sem `CONCURRENTLY` em tabela grande.
+  `INSERT` da versão antiga), `UPDATE`/`DELETE` de dados, e `CREATE INDEX` sem `CONCURRENTLY` em tabela que já existe.
 
 ## Rollback
 
@@ -149,7 +158,7 @@ Por isso o `contrair` espera o deploy anterior estar estável: depois dele, o c�
 - [ ] A migration só expande? Então segue sem rótulo.
 - [ ] Contrai? PR próprio, rótulo `contrair`, e o deploy que parou de usar já está no ar.
 - [ ] Coluna nova obrigatória tem `DEFAULT`; índice em tabela que já existe é `-- galaxie:concurrently`.
-- [ ] Alargou um CHECK? Nome novo com `NOT VALID` e `VALIDATE`; o `DROP` do antigo num `contrair` depois.
+- [ ] Alargou um CHECK? Nome novo com `NOT VALID`; `VALIDATE` e `DROP` do antigo num `contrair` depois do deploy.
 - [ ] Sem dado da produção nem nome de pessoa na migration (correção pela tela ou seed).
 - [ ] `pnpm db:generate` rodado e `drizzle/` commitada (o CI confere drift e a ordem do journal).
 - [ ] Número conferido contra os PRs abertos (comando no [CONTRIBUTING](../../CONTRIBUTING.md), regra 11) e sem encaixe no meio da pilha de outra frente; quem entra depois renumera contra a `main`.
