@@ -304,8 +304,12 @@ describe('folha da tarefa (#2128)', () => {
     expect([...pending.keys()]).toEqual(['a', 'b']);
 
     // a segunda chega primeiro; depois chega a primeira, atrasada
-    await act(async () => pending.get('b')!({ task: detail({ id: 'b', params: { mensagem: 'tarefa-b' } }) }));
-    await act(async () => pending.get('a')!({ task: detail({ id: 'a', params: { mensagem: 'tarefa-a' } }) }));
+    await act(async () =>
+      pending.get('b')!({ ok: true, task: detail({ id: 'b', params: { mensagem: 'tarefa-b' } }) }),
+    );
+    await act(async () =>
+      pending.get('a')!({ ok: true, task: detail({ id: 'a', params: { mensagem: 'tarefa-a' } }) }),
+    );
 
     const sheet = screen.getByRole('dialog');
     expect(sheet.textContent).toContain('tarefa-b');
