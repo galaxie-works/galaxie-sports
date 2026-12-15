@@ -20,7 +20,7 @@ export const WhereToWatchParams = z.object({ id: z.uuid().meta({ description: 'E
 export const WhereToWatchQuery = LocaleQuery.extend({
   country: z
     .string()
-    .regex(/^[A-Za-z]{2}$/, 'use o código ISO 3166-1 alpha-2 (ex.: BR)')
+    .regex(/^[A-Za-z]{2}$/, 'use an ISO 3166-1 alpha-2 code (e.g. BR)')
     .transform((s) => s.toUpperCase())
     .meta({ description: 'Country (ISO 3166-1 alpha-2).', example: 'BR' }),
   region: z.string().trim().min(1).max(40).optional().meta({
@@ -428,7 +428,7 @@ export type Broadcaster = z.infer<typeof Broadcaster>;
 export const BroadcastersQuery = LocaleQuery.extend({
   country: z
     .string()
-    .regex(/^[A-Za-z]{2}$/, 'use o código ISO 3166-1 alpha-2 (ex.: BR)')
+    .regex(/^[A-Za-z]{2}$/, 'use an ISO 3166-1 alpha-2 code (e.g. BR)')
     .transform((s) => s.toUpperCase())
     .optional()
     .meta({ description: 'Only broadcasters present in the country.', example: 'BR' }),

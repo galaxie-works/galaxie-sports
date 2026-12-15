@@ -28,7 +28,7 @@ const ExternalId = z
   .trim()
   .min(1)
   .max(128)
-  .regex(/^[\w.:@|-]+$/, 'use só letras, números e . _ : @ | -');
+  .regex(/^[\w.:@|-]+$/, 'use only letters, digits and . _ : @ | -');
 
 const Country = z
   .string()
@@ -55,7 +55,7 @@ const Nickname = z
 const HttpsUrl = z
   .url()
   .max(500)
-  .refine((s) => s.startsWith('https://'), 'só https')
+  .refine((s) => s.startsWith('https://'), 'https only')
   .meta({ description: 'Avatar over https.' });
 
 /** Fuso IANA que o runtime conhece (o banco confere o formato; `UTC` vale). */
@@ -108,7 +108,7 @@ export const FanTokenBody = z
           .trim()
           .min(1)
           .max(64)
-          .regex(/^[\w .:-]+$/, 'use só letras, números, espaço e . _ : -')
+          .regex(/^[\w .:-]+$/, 'use only letters, digits, spaces and . _ : -')
           // `galaxie:` é o prefixo da verificação feita pela Galaxie (#1109): o cliente não se passa por ela
           .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'prefixo reservado: galaxie:')
           .optional()
@@ -429,7 +429,7 @@ export const AgeVerificationStartBody = z
     }),
   })
   .refine((b) => b.method === 'document' || b.consent !== undefined, {
-    message: 'consent é obrigatório no caminho do rosto',
+    message: 'consent is required for the face method',
     path: ['consent'],
   })
   .meta({ id: 'AgeVerificationStartBody' });
@@ -712,7 +712,7 @@ export const GuardianConsentVerifyBody = z
     }),
   })
   .refine((b) => b.method === 'document' || b.consent !== undefined, {
-    message: 'consent é obrigatório no caminho do rosto',
+    message: 'consent is required for the face method',
     path: ['consent'],
   })
   .meta({ id: 'GuardianConsentVerifyBody' });

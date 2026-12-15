@@ -128,7 +128,7 @@ export const OddsQuery = LocaleQuery.extend({
         .filter(Boolean);
       const bad = list.filter((s) => !isMarket(s));
       if (bad.length) {
-        ctx.addIssue({ code: 'custom', message: `mercado(s) inválido(s): ${bad.join(', ')}` });
+        ctx.addIssue({ code: 'custom', message: `invalid market(s): ${bad.join(', ')}` });
         return z.NEVER;
       }
       return [...new Set(list)] as OddsMarketKey[];

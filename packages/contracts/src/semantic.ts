@@ -225,7 +225,7 @@ export type Derby = z.infer<typeof Derby>;
 export const DerbyParams = z.object({
   slug: z
     .string()
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug inválido')
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'invalid slug')
     .max(80)
     .meta({ example: 'choque-rei' }),
 });

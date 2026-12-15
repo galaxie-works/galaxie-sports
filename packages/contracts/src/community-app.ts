@@ -31,13 +31,13 @@ export function isLoginUrl(value: string): boolean {
 
 export const COMMUNITY_APP_LOCALES = ['pt-BR', 'es', 'en'] as const;
 
-const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'use a cor em hexadecimal, como #0B5FFF');
+const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'use a hex color, such as #0B5FFF');
 
 export const CommunityAppSiteBody = z
   .strictObject({
     slug: z
       .string()
-      .regex(/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/, 'use de 3 a 40 letras minúsculas, dígitos e hífen')
+      .regex(/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/, 'use 3 to 40 lowercase letters, digits and hyphens')
       .meta({
         description: 'App subdomain: `<slug>.community.galaxiesports.com`.',
         example: 'meuclube',
@@ -117,7 +117,7 @@ export const CommunityAppHandoffBody = z
     return_to: z
       .string()
       .max(500)
-      .refine(isCommunityAppPath, 'use um caminho do app, começando com /')
+      .refine(isCommunityAppPath, 'use an app path starting with /')
       .optional()
       .meta({ description: 'App path to open after sign-in (the `return_to` the app sent).' }),
   })
