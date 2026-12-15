@@ -67,7 +67,8 @@ export async function PlansPanel({
     { id: 'data', title: p.data, items: store.items.filter((i) => i.kind === 'data') },
     { id: 'engage', title: p.engage, items: store.items.filter((i) => i.kind === 'engage') },
   ];
-  // módulo fora do catálogo (link antigo ou digitado): sem destaque nem aviso
+  // módulo fora do catálogo (link antigo ou digitado): sem destaque nem aviso; conta sem acesso (`blocked`): só o
+  // destaque, o aviso de conta bloqueada acima já explica
   const focused = focusModule ? store.items.find((i) => i.module === focusModule) : undefined;
   const contractHref = (item: StoreItem) =>
     `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(fill(p.contractSubject, { module: moduleName(item), tenant: tenant.name }))}`;
@@ -89,7 +90,7 @@ export async function PlansPanel({
               {p.blockedNotice}
             </p>
           ) : null}
-          {focused ? (
+          {focused && focused.state !== 'blocked' ? (
             <p role="status" className="text-sm">
               {fill(
                 focused.state === 'included' || focused.state === 'trial' ? p.focusIncluded : p.focusNotice,
