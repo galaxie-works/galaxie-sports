@@ -142,6 +142,10 @@ export const problems = {
         ? `The origin ${origin} is not among the key's allowed origins.`
         : 'Request without Origin or Referer: the publishable key only works from an authorized page.',
     ),
+  /** Chave secreta de teste numa escrita que muda o que os widgets servem em produção (#2015). */
+  liveKeyRequired: (
+    detail = 'Test keys use the same data as production, so they cannot change what your live widgets serve. Use the live secret key.',
+  ) => new ProblemError(403, 'LIVE_KEY_REQUIRED', 'Route requires a live key', detail),
   publishableKeyNotAllowed: (
     detail = 'The publishable key only allows reads (GET) on the /v1 API. Use the secret key on your backend.',
   ) =>

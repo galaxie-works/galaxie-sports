@@ -121,8 +121,11 @@ export function SpendPanel({
   day: { start: string; timeZone: string };
   money: (v: number) => string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const B = t.ops.blocks.ai;
+  // valor em dólar com o símbolo e a ordem do idioma de quem vê (US$ 1,50 / $1.50)
+  const usd = (v: number) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(v);
   const pct = capPercent(spent, cap);
   const { parts, others } = spendParts(agents);
   return (
@@ -135,7 +138,7 @@ export function SpendPanel({
       </FrameHeader>
       <FramePanel className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-3xl font-semibold tracking-tight tabular-nums">US$ {money(spent)}</span>
+          <span className="text-3xl font-semibold tracking-tight tabular-nums">{usd(spent)}</span>
           <span className="text-muted-foreground text-xs">
             {pct === null
               ? fill(B.noCapTurn, day)
@@ -148,13 +151,13 @@ export function SpendPanel({
             {parts.map((p) => (
               <li key={p.agent} className="flex items-center justify-between gap-2 py-1.5">
                 <span className="truncate font-mono text-xs">{p.agent}</span>
-                <span className="tabular-nums">US$ {money(p.costUsd)}</span>
+                <span className="tabular-nums">{usd(p.costUsd)}</span>
               </li>
             ))}
             {others > 0 ? (
               <li className="flex items-center justify-between gap-2 py-1.5">
                 <span>{B.others}</span>
-                <span className="tabular-nums">US$ {money(others)}</span>
+                <span className="tabular-nums">{usd(others)}</span>
               </li>
             ) : null}
           </ul>

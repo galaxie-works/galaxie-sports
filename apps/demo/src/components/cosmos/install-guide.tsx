@@ -114,7 +114,7 @@ export function InstallGuide({
           <Input
             id={`${ids}-origin`}
             value={origin}
-            placeholder="https://app.exemplo.com"
+            placeholder="https://app.example.com"
             aria-invalid={!appOrigin.ok || undefined}
             onChange={(e) => setOrigin(e.target.value)}
           />

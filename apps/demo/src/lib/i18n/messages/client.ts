@@ -1198,6 +1198,7 @@ export default defineMessages(
     },
     staff: {
       reasonRequired: 'Informe o motivo (ticket ou pedido do cliente) no seletor de tenant antes de agir.',
+      reasonUnavailable: 'O motivo não pode ser gravado: o segredo do login da demo não está configurado.',
       reasonTitle: 'Motivo para agir em {tenant}',
       reasonTitleShort: 'Motivo',
       reasonDescription:
@@ -2493,6 +2494,7 @@ export default defineMessages(
       },
       staff: {
         reasonRequired: 'Enter the reason (ticket or customer request) in the tenant selector before acting.',
+        reasonUnavailable: 'The reason cannot be saved: the demo sign-in secret is not configured.',
         reasonTitle: 'Reason to act on {tenant}',
         reasonTitleShort: 'Reason',
         reasonDescription:
@@ -3808,6 +3810,8 @@ export default defineMessages(
       staff: {
         reasonRequired:
           'Indique el motivo (ticket o pedido del cliente) en el selector de tenant antes de actuar.',
+        reasonUnavailable:
+          'El motivo no se puede guardar: el secreto del login de la demo no está configurado.',
         reasonTitle: 'Motivo para actuar en {tenant}',
         reasonTitleShort: 'Motivo',
         reasonDescription:

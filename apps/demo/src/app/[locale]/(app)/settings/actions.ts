@@ -232,7 +232,7 @@ export async function setDisabled(userId: string, disabled: boolean): Promise<Ac
   if (userId === me.id) return fail('selfDisable');
   try {
     const h = await headers();
-    if (disabled) await auth.api.banUser({ headers: h, body: { userId, banReason: 'Desativado no painel' } });
+    if (disabled) await auth.api.banUser({ headers: h, body: { userId, banReason: 'panel_disabled' } });
     else await auth.api.unbanUser({ headers: h, body: { userId } });
     revalidatePath(`/settings/users/${userId}`);
     revalidatePath('/settings/users');

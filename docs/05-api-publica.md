@@ -211,7 +211,7 @@ Esportes do espelho:
 | ![](images/sports/rugby.png) Rúgbi | `/mirror/rugby` | `v1.rugby.api-sports.io` |
 | ![](images/sports/volleyball.png) Vôlei | `/mirror/volleyball` | `v1.volleyball.api-sports.io` |
 
-> O espelho **nunca** repassa a requisição ao fornecedor em tempo real. Se a combinação de parâmetros não existir no `raw` nem puder ser remontada do `core`, a resposta é `results: 0` com `x-galaxie-source: miss` e a combinação entra na fila de *backfill* do Quota Governor (prioridade ADHOC).
+> O espelho **nunca** repassa a requisição ao fornecedor em tempo real. Se a combinação de parâmetros não existir no `raw` nem puder ser remontada do `core`, a resposta é `results: 0` com `x-galaxie-source: miss`. Nada é agendado (#2003): a combinação só passa a existir quando a ingestão regular a buscar.
 
 Como funciona hoje (`apps/api/src/routes/mirror.ts`):
 
@@ -225,7 +225,7 @@ Como funciona hoje (`apps/api/src/routes/mirror.ts`):
 
    `timezone` converte `fixture.date` para o fuso (como o fornecedor). Outros parâmetros (`venue`, `next`, `last` fora do h2h…) e demais endpoints/esportes não são remontados. Remontagem sem nenhuma partida conta como *miss*.
 4. **Last-known-good** (`x-galaxie-source: stale`): raw fora do frescor e nada mais novo no `core` — serve o raw com `x-galaxie-fetched-at` e fica no cache por no máximo 60 s.
-5. **Miss** (`x-galaxie-source: miss`): envelope vazio (`parameters: []` quando não há parâmetros, como o fornecedor) e upsert em **`api.backfill_request`** (`request_hash` único; repetições somam `hits`; `status` `pending → done/failed/skipped`, a cargo do ingestor). Respostas *miss* não entram no cache.
+5. **Miss** (`x-galaxie-source: miss`): envelope vazio (`parameters: []` quando não há parâmetros, como o fornecedor), em cache por 60 s para a repetição não voltar ao banco (o cliente pode guardar até ~2 min, com o `stale-while-revalidate`; um evento novo no core purga na hora). Antes do #2003 o miss gravava em `api.backfill_request`, mas nenhum serviço consumia essa fila; a gravação saiu.
 6. Cache: TTL igual ao frescor do endpoint no cliente da api-sports (`ttlFor`, entre 15 s e 24 h); tags de purge `api_response:<request_hash>` (e `event` nas remontadas).
 7. **Mídia**: com `ASSETS_PUBLIC_BASE_URL`, toda URL `media(-N).api-sports.io` do corpo é reescrita para o nosso CDN (`rewriteMediaUrls` de `@galaxie/apisports-client`: `<base>/api-sports/<caminho original>`, chave determinística do Asset Mirror) e `x-galaxie-asset-base` traz a base. URLs da lista de bloqueio (`config/assets/denylist.yaml`, ou `MEDIA_DENYLIST_PATH`) viram `null`; URLs fora da CDN do fornecedor ficam intactas.
 8. Erros de autenticação/plano do espelho também saem em `application/problem+json` (§6), e não no formato de erro da api-sports.
@@ -765,7 +765,7 @@ O casamento é feito contra **todas as emissoras dos mercados do tenant** (cada 
 | `POST /v1/channel-list/reprocess` | Refaz o casamento com o dicionário de emissoras e os mercados atuais (mesma lista, mesmas correções). Sem mudança, a confirmação continua |
 | `POST /v1/channel-list/confirm` | O casamento proposto passa a ser o servido em `client_channels` |
 
-Respostas com `Cache-Control: no-store`; a chave publicável não acessa (403 `PUBLISHABLE_KEY_NOT_ALLOWED`). A versão confirmada continua servida até a próxima confirmação, mesmo com a lista em revisão. Tabela `api.tenant_channel_list` (uma linha por tenant, migration `0033_lista_canais_cliente`); funções em `@galaxie/db/channel-lists`.
+Respostas com `Cache-Control: no-store`; a chave publicável não acessa (403 `PUBLISHABLE_KEY_NOT_ALLOWED`), e a secreta de teste só lê: enviar, reprocessar e confirmar respondem 403 `LIVE_KEY_REQUIRED`, porque a lista vale para os widgets no ar (#2015). A versão confirmada continua servida até a próxima confirmação, mesmo com a lista em revisão. Tabela `api.tenant_channel_list` (uma linha por tenant, migration `0033_lista_canais_cliente`); funções em `@galaxie/db/channel-lists`.
 
 ### 4.2 Rotas internas (correção editorial, auditoria e métricas)
 
@@ -943,7 +943,7 @@ pnpm --filter @galaxie/api webhook replay --id <endpoint> | --deliveries <ids>
 pnpm --filter @galaxie/api webhook seal-secrets   # cifra segredos legados / recifra após rotacionar a KEK
 ```
 
-URL: `https://` (http só para `localhost`, ou com `--allow-http`), sem credenciais, sem IP privado/link-local/reservado. Na entrega, destino cujo DNS resolve para rede privada, loopback ou link-local (metadata) falha a tentativa (`BlockedTargetError`; `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` só em desenvolvimento). Sem `--topics`, o endpoint recebe todos os tópicos do plano; filtros e contrato do tenant valem como no SSE, inclusive a cobertura de dados: `--competitions` de fora da cobertura é aceito no cadastro, mas nada dele é entregue (§1.1, Cobertura). Endpoint desativado ou tenant suspenso: as entregas pendentes vão para a DLQ sem envio (`endpoint desativado` / `tenant suspenso`).
+URL: `https://` (http só para `localhost`, ou com `--allow-http`), sem credenciais, sem IP privado/link-local/reservado. Na entrega, destino cujo DNS resolve para rede privada, loopback ou link-local (metadata) falha a tentativa (`BlockedTargetError`; `WEBHOOK_ALLOW_PRIVATE_TARGETS=true` só em desenvolvimento). Sem `--topics`, o endpoint recebe todos os tópicos do plano; filtros e contrato do tenant valem como no SSE, inclusive a cobertura de dados: `--competitions` de fora da cobertura é aceito no cadastro, mas nada dele é entregue (§1.1, Cobertura). Endpoint desativado, tenant fora dos estados que entregam ou plano sem webhooks: as entregas pendentes vão para a DLQ sem envio, com `last_error` em código estável e frase em inglês (#2004): `endpoint_disabled`, `tenant_suspended`, `tenant_trial`, `tenant_inactive` (com o estado no fim da frase) ou `plan_without_webhooks`. Destino bloqueado na entrega: `BlockedTargetError: target_blocked: …`; segredo que não abre do nosso lado: `WebhookSecretError: secret_unavailable: …` (não conta para o circuit breaker).
 
 **Requisição** — `POST` com o corpo `RealtimeChange` (acima) e os headers:
 
@@ -1007,6 +1007,7 @@ Formato RFC 9457 (`application/problem+json`):
 | 403 `COMPETITION_NOT_IN_PLAN` | Competição (ou evento dela) fora da cobertura de dados do plano e dos pacotes (§1.1, Cobertura); listas não dão erro, só filtram |
 | 403 `ORIGIN_NOT_ALLOWED` | Chave publicável usada de uma origem fora da lista dela (ou sem `Origin`/`Referer`), §1.3 |
 | 403 `PUBLISHABLE_KEY_NOT_ALLOWED` | Chave publicável em rota que ela não alcança (escrita, `/v1/account`, SSE, espelho), §1.3 |
+| 403 `LIVE_KEY_REQUIRED` | Chave secreta de teste numa escrita de configuração que vale no ar: lista de canais, ID externo de transmissão, `PUT /v1/chat/config`, `PATCH /v1/chat/rooms/{jogo}`, `PUT /v1/community-app/site` (#2015). Conteúdo (enquetes, trivia, bolões) segue aceitando a chave de teste |
 | 403 `FAN_AGE_RESTRICTED` | O portão de idade recusou a ação (faixa, comprovação ou responsável contra a ficha do país); o motivo vem em `age_gate`, §9 |
 | 404 `NOT_FOUND` | Entidade inexistente |
 | 409 `CONFLICT` | Conflito com o estado atual (ex.: slug de tenant já existente; rotas internas de correção quando a versão corrigida não é mais a vigente) |
@@ -1320,7 +1321,7 @@ A Sala do Jogo (#915, #959): uma sala por jogo e por cliente, criada no primeiro
 
 **Enviar.** `POST /v1/chat/rooms/{jogo}/messages` com o token `gft_`. Só `18plus` escreve; `13_17` e `under13` recebem 403 `FAN_AGE_RESTRICTED`. Sala fora de `open` ou punição ativa (Silenciar na sala, Suspensão, Banimento) responde 409 com o motivo em `errors` (`path: refusal`). A mensagem passa pela base de regras (#969): link de fora, dado pessoal e aposta voltam com 400 e o aviso no idioma do torcedor; abuso e Silêncio oculto ficam só para o autor (`status: held`). Modo lento: 429 com `Retry-After`. O texto é apagado pelo relógio de conteúdo da ficha do país (#954).
 
-**Ajustes.** Com a chave secreta: `PATCH /v1/chat/rooms/{jogo}` congela, reabre e muda modo lento e rigor da sala; `GET`/`PUT /v1/chat/config` mudam o padrão do cliente (janela, modo lento, rigor) dentro do teto da Galaxie. `null` volta ao padrão. Rigor `strict` recusa também o palavrão leve.
+**Ajustes.** Com a chave secreta de produção (a de teste recebe 403 `LIVE_KEY_REQUIRED`): `PATCH /v1/chat/rooms/{jogo}` congela, reabre e muda modo lento e rigor da sala; `GET`/`PUT /v1/chat/config` mudam o padrão do cliente (janela, modo lento, rigor) dentro do teto da Galaxie. `null` volta ao padrão. Rigor `strict` recusa também o palavrão leve.
 
 **Anti-flood.** Vale por torcedor, em todas as salas do cliente. Quem passa de 10 mensagens em 60 s, ou manda a mesma mensagem 3 vezes em 60 s (sem contar caixa e espaços; texto com menos de 12 caracteres, como "GOL", não entra na repetição), fica 3 min sem enviar (só conta a mensagem que passou do modo lento e do filtro): `429` com `retry-after` em segundos, `refusal: flood` e o aviso no idioma do torcedor. O cliente muda os dois números em `PUT /v1/chat/config` (`floodMaxPerMinute` de 3 a 60, `floodBlockSeconds` de 30 a 1800; `null` volta ao padrão da Galaxie). Não há modo escudo: torcida organizada escreve normalmente, e o que se barra é a enxurrada.
 

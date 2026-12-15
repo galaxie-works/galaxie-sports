@@ -18,7 +18,7 @@ export function formatPrice(locale: string, cents: number, currency: string): st
 
 /**
  * Compra de créditos em janela com passos: escolher o pacote (cartões de opção do exemplo ReUI
- * c-radio-group-17, cópia fiel em `components/examples/c-radio-group-17.tsx`) e ir para o Checkout do
+ * c-radio-group-17, original no registro `@reui`) e ir para o Checkout do
  * Stripe. O crédito entra pelo webhook; a volta para a página mostra o resultado (`PurchaseResult`).
  */
 export function PurchaseDialog({

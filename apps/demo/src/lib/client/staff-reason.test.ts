@@ -5,6 +5,7 @@ import {
   encodeStaffReason,
   normalizeStaffReason,
   STAFF_REASON_TTL_S,
+  staffReasonSecret,
 } from './staff-reason';
 
 const SECRET = 'segredo-de-teste';
@@ -23,7 +24,7 @@ describe('motivo da equipe (cookie assinado)', () => {
   });
 
   it('vencido, de outro tenant, com outro segredo ou adulterado não vale', () => {
-    const value = encodeStaffReason(SECRET, { tenantId: T, reason: 'ticket 123' }, NOW);
+    const value = encodeStaffReason(SECRET, { tenantId: T, reason: 'ticket 123' }, NOW)!;
     expect(decodeStaffReason(SECRET, value, T, NOW + STAFF_REASON_TTL_S)).toBeNull();
     expect(decodeStaffReason(SECRET, value, '01a16029-0000-7000-8000-000000000002', NOW)).toBeNull();
     expect(decodeStaffReason('outro', value, T, NOW)).toBeNull();
@@ -41,5 +42,22 @@ describe('motivo da equipe (cookie assinado)', () => {
     expect(normalizeStaffReason('    ')).toBeNull();
     expect(normalizeStaffReason(42)).toBeNull();
     expect(normalizeStaffReason('a'.repeat(600))!.length).toBe(500);
+  });
+});
+
+describe('sem segredo, falha fechado (#2123)', () => {
+  it('não assina nem aceita cookie com segredo vazio', () => {
+    expect(encodeStaffReason('', { tenantId: T, reason: 'ticket 123' }, NOW)).toBeNull();
+    expect(encodeStaffReason(null, { tenantId: T, reason: 'ticket 123' }, NOW)).toBeNull();
+    // um cookie que seria válido com chave vazia não passa
+    const forged = encodeStaffReason(SECRET, { tenantId: T, reason: 'ticket 123' }, NOW);
+    expect(decodeStaffReason('', forged, T, NOW)).toBeNull();
+    expect(decodeStaffReason(null, forged, T, NOW)).toBeNull();
+  });
+
+  it('segredo só com espaços conta como ausente', () => {
+    expect(staffReasonSecret({ BETTER_AUTH_SECRET: '   ' })).toBeNull();
+    expect(staffReasonSecret({})).toBeNull();
+    expect(staffReasonSecret({ BETTER_AUTH_SECRET: ' abc ' })).toBe('abc');
   });
 });

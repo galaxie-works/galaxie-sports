@@ -170,9 +170,17 @@ jobs:
     env:
       SHA: ${{ needs.gate.outputs.sha }}
       # alvo e pasta da stack na VPS: só pelas vars do ambiente producao (Settings › Environments › producao), sem reserva no código
-      VPS: ${{ vars.VPS_SSH_TARGET }}
+      VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
       VPS_DIR: ${{ vars.VPS_DIR }}
     steps:
+      # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
+      # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
+      # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
+      - name: Mascarar o alvo da VPS no log
+        run: |
+          # o secret já sai como *** em todo lugar; isto cobre o host solto que o ssh imprime na queda ("connect to host <ip>")
+          [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
+
       # O roteiro vem da main de agora (o checkout padrão); a versão publicada, de um checkout separado no SHA. Voltar
       # para um SHA anterior ao deploy-gh.sh também funciona: só o compose.yml, o env.example e o smoke são dele.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
