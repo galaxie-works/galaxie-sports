@@ -32,6 +32,10 @@ const brand = () => JSON.parse(seeded('E2E_WIDGET')) as WidgetSeed;
 const sports = () => JSON.parse(seeded('E2E_SPORTS')) as SportsSeed;
 
 const PORTAL_HTML = readFileSync(new URL('../../fixtures/portal.html', import.meta.url), 'utf8');
+const PORTAL_SCREEN_HTML = readFileSync(
+  new URL('../../fixtures/portal-screen.html', import.meta.url),
+  'utf8',
+);
 /** Outra origem da máquina, fora da lista da chave. */
 const FOREIGN_ORIGIN = 'http://127.0.0.1:4556';
 const OWNER_STATE = join(tmpdir(), `galaxie-e2e-widget-owner-${process.pid}.json`);
@@ -60,20 +64,29 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 let servers: Server[] = [];
 
-/** Serve o portal nas duas origens (a permitida e a de fora); o `widget` da página vem na query `?w=`. */
+/**
+ * Serve o portal nas duas origens (a permitida e a de fora); o `widget` da página vem na query `?w=`. Com `?s=` e `?e=`,
+ * a página é o painel lateral com a Screen do jogo (#2538).
+ */
 async function startPortals() {
   const render = (widgetId: string) =>
     PORTAL_HTML.replaceAll('__DEMO_URL__', DEMO_URL)
       .replaceAll('__WIDGET_ID__', widgetId)
+      .replaceAll('__KEY__', brand().publishableKey);
+  const renderScreen = (screenId: string, eventId: string) =>
+    PORTAL_SCREEN_HTML.replaceAll('__DEMO_URL__', DEMO_URL)
+      .replaceAll('__SCREEN_ID__', screenId)
+      .replaceAll('__EVENT_ID__', eventId)
       .replaceAll('__KEY__', brand().publishableKey);
   servers = await Promise.all(
     [brand().portalOrigin, FOREIGN_ORIGIN].map(
       (origin) =>
         new Promise<Server>((resolve, reject) => {
           const server = createServer((req, res) => {
-            const id = new URL(req.url ?? '/', origin).searchParams.get('w') ?? '';
+            const q = new URL(req.url ?? '/', origin).searchParams;
+            const screen = q.get('s');
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-            res.end(render(id));
+            res.end(screen ? renderScreen(screen, q.get('e') ?? '') : render(q.get('w') ?? ''));
           });
           const { hostname, port } = new URL(origin);
           server.once('error', reject);
@@ -257,5 +270,94 @@ test('arquivar o widget no Builder: /e/<id>.json responde 404 e o portal mostra 
   );
   await openPortal(page, brand().portalOrigin, widgetId);
   await expect(widget(page).getByText('Galaxie Sports: widget indisponível.')).toBeVisible();
+  await expect(page.locator('#depois')).toBeVisible();
+});
+
+// ─── Screens (#2538): a operadora monta a tela no Builder e o portal mostra o jogo pelo event-id ───────────────────
+
+let screenId = '';
+
+/** Arrasta com o ponteiro, em passos: o sensor do arrastar e soltar só começa depois de 5 px de movimento. */
+async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>) {
+  const a = (await from.boundingBox())!;
+  const b = (await to.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 5 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 15 });
+  await page.mouse.up();
+}
+
+test('Screens: o Dono monta a tela com o placar e abas, arrasta um widget para a aba e publica', async ({
+  owner,
+}) => {
+  await owner.goto('/client/builder/screens');
+  await owner.getByRole('textbox', { name: 'Nome' }).fill('Painel do jogo');
+  await owner.getByRole('button', { name: 'Nova Screen' }).click();
+  await owner.waitForURL(/\/client\/builder\/screens\/[0-9a-f-]{36}$/);
+  screenId = new URL(owner.url()).pathname.split('/').pop()!;
+
+  // o placar no topo e um grupo de abas, pelos botões +
+  await owner.getByRole('button', { name: '+ Placar do jogo' }).click();
+  await owner.getByRole('button', { name: '+ Grupo de abas' }).click();
+  await owner.getByRole('textbox', { name: 'Nome da aba' }).fill('Minuto a minuto');
+  // o lance a lance entra na aba arrastando da paleta
+  await drag(
+    owner,
+    owner.getByRole('button', { name: 'Lance a lance', exact: true }),
+    owner.getByText('Arraste widgets para esta aba.'),
+  );
+  await expect(owner.getByText('2 de 30 widgets')).toBeVisible();
+
+  await owner.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await expect(owner.getByText('Rascunho salvo').first()).toBeVisible();
+  // a prévia desenha a Screen com o jogo de exemplo, com a aba
+  await expect(owner.getByRole('tab', { name: 'Minuto a minuto' }).last()).toBeVisible();
+
+  await owner.getByRole('button', { name: 'Publicar' }).click();
+  await expect(owner.getByText('Versão 1 publicada').first()).toBeVisible();
+  await expect(owner.getByText(/<galaxie-screen screen="/)).toBeVisible();
+});
+
+test('Screens: /s/<id>.json traz só a versão publicada, e o portal desenha o jogo do event-id', async ({
+  page,
+  request,
+}) => {
+  test.skip(!screenId, 'depende da Screen do teste anterior');
+  const config = await request.get(`${DEMO_URL}/s/${screenId}.json`);
+  expect(config.status()).toBe(200);
+  const body = (await config.json()) as { version: number; screen: { blocks: { type: string }[] } };
+  expect(body.version).toBe(1);
+  expect(body.screen.blocks.map((b) => b.type)).toEqual(['widget', 'tabs']);
+  expect(JSON.stringify(body)).not.toMatch(/tenant|createdBy/);
+
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${brand().portalOrigin}/portal?s=${screenId}&e=${sports().finishedEventId}`);
+  const screen = page.locator('galaxie-screen');
+  await expect(screen.getByRole('img', { name: SEED_HOME_TEAM, exact: true }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(screen.getByRole('tab', { name: 'Minuto a minuto' })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (globalThis as unknown as { screenEvents: { name: string }[] }).screenEvents),
+    )
+    .toContainEqual(expect.objectContaining({ name: 'galaxie:screen-ready' }));
+  await expect(page.locator('#depois')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Screens: jogo inexistente mostra o aviso na Screen e a página segue de pé', async ({ page }) => {
+  test.skip(!screenId, 'depende da Screen do primeiro teste');
+  await page.goto(`${brand().portalOrigin}/portal?s=${screenId}&e=00000000-0000-7000-8000-000000000000`);
+  await expect
+    .poll(
+      () => page.evaluate(() => (globalThis as unknown as { screenEvents: { name: string }[] }).screenEvents),
+      {
+        timeout: 20_000,
+      },
+    )
+    .toContainEqual(expect.objectContaining({ name: 'galaxie:screen-error' }));
   await expect(page.locator('#depois')).toBeVisible();
 });

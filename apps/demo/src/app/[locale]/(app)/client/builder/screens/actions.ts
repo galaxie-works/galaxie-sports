@@ -1,0 +1,205 @@
+'use server';
+
+/**
+ * Ações das Screens no Builder (docs/17 §8). Como as dos widgets: o tenant vem da sessão, nunca do navegador, e a
+ * ação pede `builder.manage`. O rascunho pode ficar incompleto (aba vazia ou sem nome) enquanto a pessoa monta;
+ * publicar exige o documento inteiro válido pelo `parseScreen`, o mesmo que a rota pública usa.
+ */
+import { parseScreen, SCREEN_LIMITS, type ScreenProblemCode } from '@galaxie/widgets';
+import { revalidatePath } from 'next/cache';
+
+import { NAME_MAX, WIDGET_LOCALES, type WidgetLocale } from '@/lib/builder/config';
+import {
+  archiveScreen,
+  builderDb,
+  createScreen,
+  getScreen,
+  MAX_SCREENS_PER_TENANT,
+  publishScreen,
+  restoreScreenVersion,
+  saveScreenDraft,
+  ScreenLimitError,
+  ScreenNotFoundError,
+  ScreenRevisionConflictError,
+  ScreenVersionNotFoundError,
+  type ScreenDocumentJson,
+} from '@/lib/builder/store';
+import { emptyScreen } from '@/lib/builder/screens';
+import { can } from '@/lib/client/permissions';
+import { readClientContext } from '@/lib/client/session';
+import { withStaffAudit } from '@/lib/client/staff';
+import { isUuid } from '@/lib/client/tenants';
+import { getDictionary } from '@/lib/i18n/dictionary';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { fill } from '@/lib/i18n/text';
+
+export interface ScreenActionResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+  revision?: number;
+  version?: number;
+}
+
+/** Problemas que um rascunho pode ter enquanto a pessoa monta; os outros impedem até de salvar. */
+const DRAFT_TOLERATED: readonly ScreenProblemCode[] = ['empty_tab', 'tab_label'];
+
+async function texts() {
+  return getDictionary(await getRequestLocale());
+}
+
+async function tenantOrError() {
+  const ctx = await readClientContext();
+  const t = (await texts()).client;
+  if (!ctx) return { error: t.errors.forbidden } as const;
+  if (!ctx.tenant) return { error: t.errors.noTenant } as const;
+  if (!can(ctx, 'builder.manage')) return { error: t.errors.role } as const;
+  return { ctx, tenant: ctx.tenant } as const;
+}
+
+const revalidate = () => revalidatePath('/client/builder', 'layout');
+
+function cleanName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.trim().replace(/\s+/g, ' ');
+  return name.length >= 1 && name.length <= NAME_MAX ? name : null;
+}
+
+/** Cria uma Screen vazia no idioma e no mercado padrão da marca; devolve o id para abrir o editor. */
+export const createScreenAction = withStaffAudit(
+  'builder.screen.create',
+  async (input: { name: unknown; locale: string; market: string }): Promise<ScreenActionResult> => {
+    const t = (await texts()).screens;
+    const r = await tenantOrError();
+    if ('error' in r) return { ok: false, error: r.error };
+    const name = cleanName(input.name);
+    if (!name) return { ok: false, error: t.errors.name };
+    const locale = (WIDGET_LOCALES as readonly string[]).includes(input.locale)
+      ? (input.locale as WidgetLocale)
+      : 'pt-BR';
+    const doc = emptyScreen(locale, /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR');
+    try {
+      const screen = await createScreen(builderDb(), {
+        tenantId: r.tenant.id,
+        name,
+        draft: doc as unknown as ScreenDocumentJson,
+        createdBy: r.ctx.userId,
+      });
+      revalidate();
+      return { ok: true, id: screen.id, revision: screen.draftRevision };
+    } catch (err) {
+      if (err instanceof ScreenLimitError)
+        return { ok: false, error: fill(t.errors.limit, { max: MAX_SCREENS_PER_TENANT }) };
+      return { ok: false, error: t.errors.generic };
+    }
+  },
+);
+
+/** Grava o rascunho se ninguém gravou desde a revisão que o editor leu. */
+export const saveScreenDraftAction = withStaffAudit(
+  'builder.screen.save',
+  async (input: {
+    id: string;
+    revision: number;
+    name: unknown;
+    draft: unknown;
+  }): Promise<ScreenActionResult> => {
+    const t = (await texts()).screens;
+    const r = await tenantOrError();
+    if ('error' in r) return { ok: false, error: r.error };
+    if (!isUuid(input.id) || !Number.isInteger(input.revision))
+      return { ok: false, error: t.errors.notFound };
+    const name = cleanName(input.name);
+    if (!name) return { ok: false, error: t.errors.name };
+    const json = JSON.stringify(input.draft ?? null);
+    if (json.length > SCREEN_LIMITS.bytes)
+      return { ok: false, error: fill(t.errors.invalid, { reason: t.editor.problems.too_large }) };
+    const parsed = parseScreen(input.draft);
+    if (!parsed.ok && !DRAFT_TOLERATED.includes(parsed.code))
+      return { ok: false, error: fill(t.errors.invalid, { reason: t.editor.problems[parsed.code] }) };
+    try {
+      const screen = await saveScreenDraft(builderDb(), {
+        tenantId: r.tenant.id,
+        id: input.id,
+        revision: input.revision,
+        name,
+        // documento válido vai normalizado; o incompleto vai como está (só o formato do JSON foi conferido)
+        draft: (parsed.ok ? parsed.screen : JSON.parse(json)) as ScreenDocumentJson,
+      });
+      revalidate();
+      return { ok: true, id: screen.id, revision: screen.draftRevision };
+    } catch (err) {
+      if (err instanceof ScreenRevisionConflictError) return { ok: false, error: t.errors.conflict };
+      if (err instanceof ScreenNotFoundError) return { ok: false, error: t.errors.notFound };
+      return { ok: false, error: t.errors.generic };
+    }
+  },
+);
+
+/** Publica o rascunho salvo como versão nova; precisa estar inteiro e ser o que o editor mostrou. */
+export const publishScreenAction = withStaffAudit(
+  'builder.screen.publish',
+  async (input: { id: string; revision: number }): Promise<ScreenActionResult> => {
+    const t = (await texts()).screens;
+    const r = await tenantOrError();
+    if ('error' in r) return { ok: false, error: r.error };
+    const current = isUuid(input.id) ? await getScreen(builderDb(), input.id) : null;
+    if (!current || current.tenantId !== r.tenant.id || current.archivedAt)
+      return { ok: false, error: t.errors.notFound };
+    const parsed = parseScreen(current.draft);
+    if (!parsed.ok)
+      return { ok: false, error: fill(t.errors.publishInvalid, { reason: t.editor.problems[parsed.code] }) };
+    try {
+      const { screen, version } = await publishScreen(builderDb(), {
+        tenantId: r.tenant.id,
+        id: input.id,
+        publishedBy: r.ctx.userId,
+        revision: input.revision,
+      });
+      revalidate();
+      return { ok: true, id: screen.id, revision: screen.draftRevision, version: version.version };
+    } catch (err) {
+      if (err instanceof ScreenRevisionConflictError) return { ok: false, error: t.errors.conflict };
+      if (err instanceof ScreenNotFoundError) return { ok: false, error: t.errors.notFound };
+      return { ok: false, error: t.errors.generic };
+    }
+  },
+);
+
+/** Volta a uma versão: publica uma cópia dela e põe a mesma cópia no rascunho. */
+export const restoreScreenVersionAction = withStaffAudit(
+  'builder.screen.restore',
+  async (input: { id: string; version: number }): Promise<ScreenActionResult> => {
+    const t = (await texts()).screens;
+    const r = await tenantOrError();
+    if ('error' in r) return { ok: false, error: r.error };
+    if (!isUuid(input.id) || !Number.isInteger(input.version)) return { ok: false, error: t.errors.notFound };
+    try {
+      const { screen, version } = await restoreScreenVersion(builderDb(), {
+        tenantId: r.tenant.id,
+        id: input.id,
+        version: input.version,
+        publishedBy: r.ctx.userId,
+      });
+      revalidate();
+      return { ok: true, id: screen.id, revision: screen.draftRevision, version: version.version };
+    } catch (err) {
+      if (err instanceof ScreenNotFoundError || err instanceof ScreenVersionNotFoundError)
+        return { ok: false, error: t.errors.notFound };
+      return { ok: false, error: t.errors.generic };
+    }
+  },
+);
+
+export const archiveScreenAction = withStaffAudit(
+  'builder.screen.archive',
+  async (id: string): Promise<ScreenActionResult> => {
+    const t = (await texts()).screens;
+    const r = await tenantOrError();
+    if ('error' in r) return { ok: false, error: r.error };
+    if (!isUuid(id) || !(await archiveScreen(builderDb(), r.tenant.id, id)))
+      return { ok: false, error: t.errors.notFound };
+    revalidate();
+    return { ok: true };
+  },
+);

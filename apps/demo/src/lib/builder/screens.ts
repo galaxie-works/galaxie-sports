@@ -5,6 +5,7 @@
  * exemplo) enquanto a pessoa monta.
  */
 import {
+  parseScreen,
   SCREEN_LIMITS,
   SCREEN_SCHEMA,
   type ScreenBinding,
@@ -272,4 +273,28 @@ export function screenSnippet(id: string, base: string): string {
     `<script src="${base}/embed.js" async></script>`,
     `<galaxie-screen screen="${id}" event-id="ID_DO_JOGO" key="gs_pk_live_…"></galaxie-screen>`,
   ].join('\n');
+}
+
+/**
+ * O rascunho é igual à versão publicada? Compara a forma normalizada (o que o `parseScreen` aceita), sem depender da
+ * ordem das chaves no JSON. `undefined` quando não há versão publicada para comparar.
+ */
+export function sameDocument(draft: unknown, published: unknown): boolean | undefined {
+  if (published === undefined || published === null) return undefined;
+  const norm = (v: unknown) => {
+    const r = parseScreen(v);
+    return stable(r.ok ? r.screen : v);
+  };
+  return norm(draft) === norm(published);
+}
+
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  if (v && typeof v === 'object')
+    return `{${Object.keys(v)
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  return JSON.stringify(v);
 }
