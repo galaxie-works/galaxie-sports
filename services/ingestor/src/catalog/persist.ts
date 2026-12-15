@@ -376,5 +376,7 @@ export async function upsertCatalog(
 
 /** Tira do SET os campos nulos: no UPDATE, ausente equivale a `coalesce(novo, atual)` (#2025). */
 export function withoutNulls<T extends Record<string, unknown>>(values: T): Partial<T> {
-  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined)) as Partial<T>;
+  return Object.fromEntries(
+    Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
+  ) as Partial<T>;
 }
