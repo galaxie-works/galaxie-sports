@@ -36,6 +36,20 @@ describe('QuotaGuard (cota diária, docs/politica-de-chaves.md §4)', () => {
     expect(await guard.check('t', 10)).toMatchObject({ used: 12, level: 'blocked' });
   });
 
+  it('release devolve a vaga de quem outra regra recusou (rate limit, #2002); nunca abaixo do lido', async () => {
+    const backend = new MemoryUsageBackend();
+    const now = new Date('2026-10-26T12:00:00Z');
+    await backend.incr([{ day: '2026-10-26', tenantId: 't', route: 'GET /v1/sports', n: 3 }]);
+    const guard = new QuotaGuard(backend, { now: () => now, refreshMs: 60_000 });
+    expect((await guard.check('t', 100)).used).toBe(4);
+    guard.release('t');
+    expect((await guard.check('t', 100)).used).toBe(4);
+    guard.release('t');
+    guard.release('t');
+    guard.release('outro');
+    expect((await guard.check('t', 100)).used).toBe(4);
+  });
+
   it('sem bloquear (chave publicável, #1137): acima da cota passa e conta como excedente', async () => {
     const backend = new MemoryUsageBackend();
     const now = new Date('2026-10-26T12:00:00Z');

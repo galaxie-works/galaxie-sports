@@ -96,7 +96,8 @@ anômalo (§5).
   - secreta: `rate_limit_per_minute` do plano, por tenant × rota;
   - secreta de teste: 60 por rota, em balde próprio;
   - publicável: 60 por chave × IP;
-  - ao estourar: 429 `RATE_LIMITED` com `retry-after` e `x-ratelimit-*`.
+  - ao estourar: 429 `RATE_LIMITED` com `retry-after` e `x-ratelimit-*`. A requisição recusada não conta no uso nem na
+    cota (#2002); a recusada pela cota não gasta o limite por minuto.
 - **Tentativas de autenticação fora do cache:** 60 por minuto por IP e por prefixo (`AUTH_ATTEMPTS_PER_MINUTE`).
 - **Cota diária** (`api.tenant.daily_request_quota`; `QuotaGuard` em `apps/api/src/usage/quota.ts`):
   - toda resposta de chave de produção com cota traz `x-galaxie-quota-limit` e `x-galaxie-quota-remaining`;

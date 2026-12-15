@@ -92,6 +92,15 @@ export class QuotaGuard {
     return { limit, used, level, resetSec };
   }
 
+  /**
+   * Devolve a vaga de uma requisição que `check` contou e que outra regra recusou depois (o rate limit, #2002):
+   * requisição recusada não conta. Na virada do dia ou sem entrada, nada a devolver.
+   */
+  release(tenantId: string): void {
+    const entry = this.cache.get(tenantId);
+    if (entry && entry.day === utcDay(this.now()) && entry.seen > 0) entry.seen -= 1;
+  }
+
   /** Relê o total do dia; quem chega com a releitura em voo recebe a mesma entrada. */
   private refresh(tenantId: string, day: string, now: Date): Promise<QuotaEntry> {
     const key = `${tenantId}|${day}`;
