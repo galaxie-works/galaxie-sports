@@ -22,6 +22,7 @@ import {
 } from '@galaxie/cosmos';
 
 import { builderDb } from '@/lib/builder/store';
+import { revalidateCosmos } from '@/lib/cosmos/revalidate';
 import { readClientContext, type ClientContext } from '@/lib/client/session';
 import { isUuid } from '@/lib/client/tenants';
 import { getDictionary } from '@/lib/i18n/dictionary';
@@ -159,6 +160,7 @@ export const enableCosmosAction = withStaffAudit(
     if ('error' in g) return { ok: false, error: g.error };
     try {
       const r = await enableCosmos(builderDb(), g.ctx.tenant.id, { userId: g.ctx.userId });
+      revalidateCosmos();
       return { ok: true, granted: r.trialGranted, wallet: toClientWallet(r.wallet) };
     } catch (err) {
       console.error('[cosmos] ligar a Cosmos falhou', err);
@@ -175,6 +177,7 @@ export const disableCosmosAction = withStaffAudit(
     if ('error' in g) return { ok: false, error: g.error };
     try {
       await disableCosmos(builderDb(), g.ctx.tenant.id);
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       console.error('[cosmos] desligar a Cosmos falhou', err);
@@ -210,6 +213,7 @@ export const saveAutoRecharge = withStaffAudit(
         userId: g.ctx.userId,
         market: packageMarket(g.ctx.tenant.markets),
       });
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       if (isCosmosError(err, 'consent_required')) return { ok: false, error: t.errors.consentRequired };
