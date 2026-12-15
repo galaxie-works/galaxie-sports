@@ -150,6 +150,11 @@ export interface ScreenSlotValue {
 }
 export const ScreenSlotContext = createContext<ScreenSlotValue | null>(null);
 
+/** O widget está numa aba fechada da Screen? Conexões abertas (stream, polling próprio) fecham enquanto estiver. */
+export function useScreenInactive(): boolean {
+  return useContext(ScreenSlotContext)?.inactive ?? false;
+}
+
 /** Avisa a Screen, enquanto montado, que o bloco está sem dado (só dentro de uma Screen). */
 function useReportEmpty(empty: boolean): void {
   const slot = useContext(ScreenSlotContext);

@@ -5,6 +5,7 @@ import {
   ROOT,
   SCREEN_PALETTE_KINDS,
   addTab,
+  checkDraft,
   bindingChoices,
   columnContainer,
   columnsBlock,
@@ -110,5 +111,19 @@ describe('editor de Screens (#2535)', () => {
     const s = screenSnippet('01a16029-9283-77d0-b2e5-1d89336b2e01', 'https://sports.exemplo.test');
     expect(s).toContain('<galaxie-screen screen="01a16029-9283-77d0-b2e5-1d89336b2e01" event-id=');
     expect(s).toContain('https://sports.exemplo.test/embed.js');
+  });
+
+  it('rascunho incompleto salva, mas o resto do documento é conferido depois da aba vazia', () => {
+    const doc = finalDoc();
+    expect(checkDraft(doc)).toEqual({ ok: true, incomplete: true });
+    expect(checkDraft(removeTab(doc, 'g', 't2'))).toEqual({ ok: true, incomplete: false });
+    // aba vazia primeiro, abas dentro de abas depois: o parseScreen parava na primeira
+    const nested = structuredClone(doc) as unknown as { blocks: { tabs?: { blocks: unknown[] }[] }[] };
+    nested.blocks[1]!.tabs![0]!.blocks = [];
+    nested.blocks[1]!.tabs![1]!.blocks = [{ id: 'x', type: 'tabs', tabs: [] }];
+    expect(checkDraft(nested)).toMatchObject({ ok: false });
+    const dup = structuredClone(doc);
+    dup.blocks.push(w('card'));
+    expect(checkDraft(dup)).toEqual({ ok: false, code: 'duplicate_id' });
   });
 });

@@ -506,7 +506,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                       {published?.version === v.version ? (
                         <Badge variant="success-light">{e.versions.current}</Badge>
                       ) : (
-                        <RestoreButton id={id} version={v.version} disabled={pending} />
+                        <RestoreButton id={id} version={v.version} revision={revision} disabled={pending} />
                       )}
                     </li>
                   ))}
@@ -801,7 +801,17 @@ function BlockCard({
   );
 }
 
-function RestoreButton({ id, version, disabled }: { id: string; version: number; disabled: boolean }) {
+function RestoreButton({
+  id,
+  version,
+  revision,
+  disabled,
+}: {
+  id: string;
+  version: number;
+  revision: number;
+  disabled: boolean;
+}) {
   const router = useRouter();
   const { t } = useI18n();
   const v = t.screens.editor.versions;
@@ -822,7 +832,7 @@ function RestoreButton({ id, version, disabled }: { id: string; version: number;
           <AlertDialogAction
             onClick={() =>
               startTransition(async () => {
-                const res = await restoreScreenVersionAction({ id, version });
+                const res = await restoreScreenVersionAction({ id, version, revision });
                 if (!res.ok) return void toast.error(res.error ?? t.screens.errors.generic);
                 toast.success(fill(v.restoredToast, { version }));
                 router.refresh();

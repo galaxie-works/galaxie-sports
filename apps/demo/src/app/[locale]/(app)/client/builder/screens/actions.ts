@@ -5,7 +5,7 @@
  * ação pede `builder.manage`. O rascunho pode ficar incompleto (aba vazia ou sem nome) enquanto a pessoa monta;
  * publicar exige o documento inteiro válido pelo `parseScreen`, o mesmo que a rota pública usa.
  */
-import { parseScreen, SCREEN_LIMITS, type ScreenProblemCode } from '@galaxie/widgets';
+import { parseScreen, SCREEN_LIMITS } from '@galaxie/widgets';
 import { revalidatePath } from 'next/cache';
 
 import { NAME_MAX, WIDGET_LOCALES, type WidgetLocale } from '@/lib/builder/config';
@@ -24,7 +24,7 @@ import {
   ScreenVersionNotFoundError,
   type ScreenDocumentJson,
 } from '@/lib/builder/store';
-import { emptyScreen } from '@/lib/builder/screens';
+import { checkDraft, emptyScreen } from '@/lib/builder/screens';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -40,9 +40,6 @@ export interface ScreenActionResult {
   revision?: number;
   version?: number;
 }
-
-/** Problemas que um rascunho pode ter enquanto a pessoa monta; os outros impedem até de salvar. */
-const DRAFT_TOLERATED: readonly ScreenProblemCode[] = ['empty_tab', 'tab_label'];
 
 async function texts() {
   return getDictionary(await getRequestLocale());
@@ -114,9 +111,10 @@ export const saveScreenDraftAction = withStaffAudit(
     const json = JSON.stringify(input.draft ?? null);
     if (json.length > SCREEN_LIMITS.bytes)
       return { ok: false, error: fill(t.errors.invalid, { reason: t.editor.problems.too_large }) };
+    const checked = checkDraft(input.draft);
+    if (!checked.ok)
+      return { ok: false, error: fill(t.errors.invalid, { reason: t.editor.problems[checked.code] }) };
     const parsed = parseScreen(input.draft);
-    if (!parsed.ok && !DRAFT_TOLERATED.includes(parsed.code))
-      return { ok: false, error: fill(t.errors.invalid, { reason: t.editor.problems[parsed.code] }) };
     try {
       const screen = await saveScreenDraft(builderDb(), {
         tenantId: r.tenant.id,
@@ -143,9 +141,13 @@ export const publishScreenAction = withStaffAudit(
     const t = (await texts()).screens;
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
-    const current = isUuid(input.id) ? await getScreen(builderDb(), input.id) : null;
+    if (!isUuid(input.id) || !Number.isInteger(input.revision))
+      return { ok: false, error: t.errors.notFound };
+    const current = await getScreen(builderDb(), input.id);
     if (!current || current.tenantId !== r.tenant.id || current.archivedAt)
       return { ok: false, error: t.errors.notFound };
+    // o que vai ao ar é o rascunho conferido aqui: a revisão casa com a do editor, e a publicação confere de novo
+    if (current.draftRevision !== input.revision) return { ok: false, error: t.errors.conflict };
     const parsed = parseScreen(current.draft);
     if (!parsed.ok)
       return { ok: false, error: fill(t.errors.publishInvalid, { reason: t.editor.problems[parsed.code] }) };
@@ -169,21 +171,24 @@ export const publishScreenAction = withStaffAudit(
 /** Volta a uma versão: publica uma cópia dela e põe a mesma cópia no rascunho. */
 export const restoreScreenVersionAction = withStaffAudit(
   'builder.screen.restore',
-  async (input: { id: string; version: number }): Promise<ScreenActionResult> => {
+  async (input: { id: string; version: number; revision: number }): Promise<ScreenActionResult> => {
     const t = (await texts()).screens;
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
-    if (!isUuid(input.id) || !Number.isInteger(input.version)) return { ok: false, error: t.errors.notFound };
+    if (!isUuid(input.id) || !Number.isInteger(input.version) || !Number.isInteger(input.revision))
+      return { ok: false, error: t.errors.notFound };
     try {
       const { screen, version } = await restoreScreenVersion(builderDb(), {
         tenantId: r.tenant.id,
         id: input.id,
         version: input.version,
         publishedBy: r.ctx.userId,
+        revision: input.revision,
       });
       revalidate();
       return { ok: true, id: screen.id, revision: screen.draftRevision, version: version.version };
     } catch (err) {
+      if (err instanceof ScreenRevisionConflictError) return { ok: false, error: t.errors.conflict };
       if (err instanceof ScreenNotFoundError || err instanceof ScreenVersionNotFoundError)
         return { ok: false, error: t.errors.notFound };
       return { ok: false, error: t.errors.generic };

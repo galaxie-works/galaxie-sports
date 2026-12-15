@@ -151,7 +151,17 @@ describe('screens', () => {
     });
     await publishScreen(db, { tenantId: tenantA, id: s.id, publishedBy: 'u1' });
 
-    const r = await restoreScreenVersion(db, { tenantId: tenantA, id: s.id, version: 1, publishedBy: 'u3' });
+    // revisão velha (o editor leu antes do último rascunho): não troca o rascunho de ninguém
+    await expect(
+      restoreScreenVersion(db, { tenantId: tenantA, id: s.id, version: 1, publishedBy: 'u3', revision: 1 }),
+    ).rejects.toBeInstanceOf(ScreenRevisionConflictError);
+    const r = await restoreScreenVersion(db, {
+      tenantId: tenantA,
+      id: s.id,
+      version: 1,
+      publishedBy: 'u3',
+      revision: 2,
+    });
     expect(r.version).toMatchObject({ version: 3, restoredFrom: 1 });
     expect(r.screen).toMatchObject({ publishedVersion: 3, draftRevision: 3 });
     expect(r.screen.draft.blocks).toEqual(doc('countdown').blocks);

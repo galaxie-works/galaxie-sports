@@ -298,3 +298,35 @@ function stable(v: unknown): string {
       .join(',')}}`;
   return JSON.stringify(v);
 }
+
+/**
+ * Confere um rascunho que ainda pode estar incompleto. O `parseScreen` para no primeiro problema; aqui as abas vazias
+ * ou sem nome são preenchidas numa cópia antes de conferir, para o resto do documento (abas dentro de abas, ids
+ * repetidos, colunas fora do formato) ser conferido também. `ok` com `incomplete` = pode salvar, não pode publicar.
+ */
+export function checkDraft(
+  raw: unknown,
+):
+  | { ok: true; incomplete: boolean }
+  | { ok: false; code: Exclude<ReturnType<typeof parseScreen>, { ok: true }>['code'] } {
+  const direct = parseScreen(raw);
+  if (direct.ok) return { ok: true, incomplete: false };
+  if (direct.code !== 'empty_tab' && direct.code !== 'tab_label') return { ok: false, code: direct.code };
+  const copy = structuredClone(raw) as { locale?: unknown; blocks?: unknown };
+  const locale = typeof copy.locale === 'string' ? copy.locale : 'pt-BR';
+  let n = 0;
+  if (Array.isArray(copy.blocks))
+    for (const b of copy.blocks as Record<string, unknown>[]) {
+      if (!b || b.type !== 'tabs' || !Array.isArray(b.tabs)) continue;
+      for (const tab of b.tabs as Record<string, unknown>[]) {
+        if (!tab || typeof tab !== 'object') continue;
+        if (Array.isArray(tab.blocks) && tab.blocks.length === 0)
+          tab.blocks = [{ id: `zzcheck${n++}`, type: 'widget', kind: 'match_card' }];
+        const label = tab.label as Record<string, unknown> | undefined;
+        const named = label && Object.values(label).some((v) => typeof v === 'string' && v.trim());
+        if (!named) tab.label = { [locale]: 'x' };
+      }
+    }
+  const filled = parseScreen(copy);
+  return filled.ok ? { ok: true, incomplete: true } : { ok: false, code: filled.code };
+}

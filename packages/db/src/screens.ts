@@ -191,13 +191,16 @@ export async function publishScreen(
  */
 export async function restoreScreenVersion(
   db: Database,
-  input: { tenantId: string; id: string; version: number; publishedBy: string },
+  input: { tenantId: string; id: string; version: number; publishedBy: string; revision?: number },
 ): Promise<{ screen: Screen; version: ScreenVersion }> {
   return publishDocument(
     db,
     input.tenantId,
     input.id,
-    async (_s, tx) => {
+    async (s, tx) => {
+      // o rascunho vai ser trocado pela versão: só se ninguém salvou depois do que o editor leu
+      if (input.revision !== undefined && s.draftRevision !== input.revision)
+        throw new ScreenRevisionConflictError(s.draftRevision);
       const [old] = await tx
         .select()
         .from(screenVersion)
