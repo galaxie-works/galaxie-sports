@@ -362,6 +362,11 @@ deploy() { # deploy <sha> [VAR=valor...]: o roteiro de verdade, do checkout atua
   (cd "$REPO_T" && env PATH="$BIN:$PATH" SHA="$sha" VPS=vps-falsa VPS_DIR="$VPS_D" IMAGE_PREFIX="$P" \
     GITHUB_OUTPUT="$WORK/github_output" "$@" bash infra/vps-telemetry/deploy-gh.sh) > "$LAST_OUT" 2>&1 || LAST_RC=$?
   sed 's/^/      /' "$LAST_OUT"
+  # nenhuma mensagem do roteiro (FAIL/WARN/PASS/INFO) pode expandir o alvo: o log do Actions é público e a var não é
+  # mascarada; as linhas devem escrever `ssh "$VPS"` literal (#2226). O que o ssh falso imprime sozinho não conta.
+  if grep -E '^(FAIL|WARN|PASS|INFO) ' "$LAST_OUT" | grep -q 'vps-falsa'; then
+    echo "FAIL  mensagem do roteiro com o alvo SSH expandido:"; grep -E '^(FAIL|WARN|PASS|INFO) ' "$LAST_OUT" | grep 'vps-falsa' | sed 's/^/      /'; fail=1
+  fi
 }
 migrar() { # migrar <passo>
   LAST_RC=0

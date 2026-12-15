@@ -31,7 +31,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: producao
+    env:
+      # no env do job, não do passo: o runner imprime o `env:` de cada passo no log antes de rodá-lo, e isso sairia
+      # antes do add-mask abaixo; o env do job não é impresso
+      VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
     steps:
+      # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
+      # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
+      # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
+      - name: Mascarar o alvo da VPS no log
+        run: |
+          # o secret já sai como *** em todo lugar; isto cobre o host solto que o ssh imprime na queda ("connect to host <ip>")
+          [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
+
       - name: Pedido válido
         env:
           ALERTA: ${{ inputs.alerta }}
@@ -45,7 +57,6 @@ jobs:
           SSH_KEY: ${{ secrets.VPS_DIAG_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           ALERTA: ${{ inputs.alerta }}
-          VPS: ${{ vars.VPS_SSH_TARGET }}
         run: |
           [ -n "$VPS" ] || { echo "::error::var VPS_SSH_TARGET do ambiente producao não configurada"; exit 1; }
           if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
