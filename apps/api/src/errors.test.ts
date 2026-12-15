@@ -24,6 +24,7 @@ const SAMPLES: Record<keyof typeof problems, ProblemError[]> = {
   competitionNotInPlan: [problems.competitionNotInPlan('primeira-liga')],
   originNotAllowed: [problems.originNotAllowed('https://example.com'), problems.originNotAllowed(undefined)],
   publishableKeyNotAllowed: [problems.publishableKeyNotAllowed()],
+  liveKeyRequired: [problems.liveKeyRequired()],
   fanAgeRestricted: [problems.fanAgeRestricted('detail')],
   invalidFanToken: [problems.invalidFanToken()],
   notFound: [problems.notFound()],

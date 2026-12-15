@@ -10,7 +10,7 @@ anômalo (§5).
 
 | # | Decisão | Por quê |
 |---|---|---|
-| 1 | Chave de teste: mesmo dado da produção, limite de 60 req/min por rota (nunca acima do limite do tenant) e uso contado à parte | Não existe sandbox de dados esportivos; o que o cliente precisa é separar o tráfego de desenvolvimento, como o modo teste da Stripe |
+| 1 | Chave de teste: mesmo dado da produção, limite de 60 req/min por rota (nunca acima do limite do tenant) e uso contado à parte. Lê tudo, mas não muda a configuração que vale no ar (#2015) | Não existe sandbox de dados esportivos; o que o cliente precisa é separar o tráfego de desenvolvimento, como o modo teste da Stripe |
 | 2 | Publicável de teste `gs_pk_test_`, aceita só em `localhost`/`127.0.0.1`/`[::1]` | A chave de produção nunca precisa listar `localhost`, que qualquer um roda na própria máquina |
 | 3 | Teto por tenant: 5 secretas por ambiente e 20 publicáveis, contando as em período de graça | Basta para rotação e um serviço por chave; um teto baixo limita o estrago de uma conta comprometida |
 | 4 | Trial de 30 dias (`TRIAL_DAYS`), e o acesso de toda chave decidido pelo estado do tenant (`api.tenant.state`) | Avaliação com prazo e custo previsíveis; o fim do trial, a suspensão e o cancelamento valem para todas as chaves do tenant, com o código do motivo ([ciclo de vida](runbooks/ciclo-de-vida-do-tenant.md)) |
@@ -34,7 +34,12 @@ anômalo (§5).
   - O formato antigo (sem checksum) é lido só para as chaves emitidas antes (`api_key.key_format = 1`), até a migração.
 - **Chave secreta de teste:**
   - balde de rate limit próprio (`test:<tenant>:<rota>`), com 60 por minuto, sem consumir o da produção;
-  - uso gravado como `test:<rota>` (`apps/api/src/server.ts`), separado do de produção e fora da cota.
+  - uso gravado como `test:<rota>` (`apps/api/src/server.ts`), separado do de produção e fora da cota;
+  - lê o mesmo que a de produção, mas não muda a configuração que os widgets e as salas servem no ar: enviar,
+    reprocessar ou confirmar a lista de canais, gravar ID externo de transmissão, `PUT /v1/chat/config` e
+    `PATCH /v1/chat/rooms/{jogo}` e `PUT /v1/community-app/site` respondem 403 `LIVE_KEY_REQUIRED` (#2015; `assertLiveKey` em
+    `apps/api/src/auth/live-key.ts`). Como não há dado separado de teste, uma escrita de homologação trocaria o que o
+    torcedor vê em produção.
 - **Publicável de teste:**
   - criada com `env: 'test'` (`ops.publishable_key.env`);
   - a criação recusa origens fora de `localhost`;

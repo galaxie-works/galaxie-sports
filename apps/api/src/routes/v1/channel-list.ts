@@ -12,6 +12,7 @@ import {
 import type { TenantContext } from '../../auth/authenticator.js';
 import { channelListDto, storeChannelList } from '../../channel-list/lists.js';
 import { requireDb, type AppContext } from '../../context.js';
+import { assertLiveKey } from '../../auth/live-key.js';
 import { problems } from '../../errors.js';
 import { formatInstant } from '../../i18n.js';
 import { parseInput } from '../../util.js';
@@ -23,6 +24,13 @@ function secretTenant(request: FastifyRequest): TenantContext {
   const t = request.tenant;
   if (!t) throw problems.invalidKey();
   if (t.keyKind !== 'secret') throw problems.publishableKeyNotAllowed();
+  return t;
+}
+
+/** Mudar a lista vale para os widgets no ar: só a chave secreta de produção (#2015). */
+function liveSecretTenant(request: FastifyRequest): TenantContext {
+  const t = secretTenant(request);
+  assertLiveKey(t);
   return t;
 }
 
@@ -59,7 +67,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
     '/v1/channel-list',
     { config: MODULE, bodyLimit: CHANNEL_LIST_MAX_BYTES + 64 * 1024, ...noStore },
     async (request) => {
-      const t = secretTenant(request);
+      const t = liveSecretTenant(request);
       const body = parseInput(ChannelListBody.strict(), request.body ?? {});
       if (body.default_country && !isCountry(body.default_country))
         throw problems.invalidParams([
@@ -99,7 +107,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
   );
 
   app.post('/v1/channel-list/reprocess', { config: MODULE, ...noStore }, async (request) => {
-    const t = secretTenant(request);
+    const t = liveSecretTenant(request);
     const db = requireDb(ctx);
     const current = await getChannelList(db, t.tenantId);
     if (!current) throw problems.notFound('Channel list');
@@ -115,7 +123,7 @@ export async function channelListRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   app.post('/v1/channel-list/confirm', { config: MODULE, ...noStore }, async (request) => {
-    const t = secretTenant(request);
+    const t = liveSecretTenant(request);
     const db = requireDb(ctx);
     const row = await confirmChannelList(db, t.tenantId, `api:${t.keyId}`);
     if (!row) throw problems.notFound('Channel list');

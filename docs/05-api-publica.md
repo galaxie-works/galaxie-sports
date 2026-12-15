@@ -765,7 +765,7 @@ O casamento é feito contra **todas as emissoras dos mercados do tenant** (cada 
 | `POST /v1/channel-list/reprocess` | Refaz o casamento com o dicionário de emissoras e os mercados atuais (mesma lista, mesmas correções). Sem mudança, a confirmação continua |
 | `POST /v1/channel-list/confirm` | O casamento proposto passa a ser o servido em `client_channels` |
 
-Respostas com `Cache-Control: no-store`; a chave publicável não acessa (403 `PUBLISHABLE_KEY_NOT_ALLOWED`). A versão confirmada continua servida até a próxima confirmação, mesmo com a lista em revisão. Tabela `api.tenant_channel_list` (uma linha por tenant, migration `0033_lista_canais_cliente`); funções em `@galaxie/db/channel-lists`.
+Respostas com `Cache-Control: no-store`; a chave publicável não acessa (403 `PUBLISHABLE_KEY_NOT_ALLOWED`), e a secreta de teste só lê: enviar, reprocessar e confirmar respondem 403 `LIVE_KEY_REQUIRED`, porque a lista vale para os widgets no ar (#2015). A versão confirmada continua servida até a próxima confirmação, mesmo com a lista em revisão. Tabela `api.tenant_channel_list` (uma linha por tenant, migration `0033_lista_canais_cliente`); funções em `@galaxie/db/channel-lists`.
 
 ### 4.2 Rotas internas (correção editorial, auditoria e métricas)
 
@@ -1007,6 +1007,7 @@ Formato RFC 9457 (`application/problem+json`):
 | 403 `COMPETITION_NOT_IN_PLAN` | Competição (ou evento dela) fora da cobertura de dados do plano e dos pacotes (§1.1, Cobertura); listas não dão erro, só filtram |
 | 403 `ORIGIN_NOT_ALLOWED` | Chave publicável usada de uma origem fora da lista dela (ou sem `Origin`/`Referer`), §1.3 |
 | 403 `PUBLISHABLE_KEY_NOT_ALLOWED` | Chave publicável em rota que ela não alcança (escrita, `/v1/account`, SSE, espelho), §1.3 |
+| 403 `LIVE_KEY_REQUIRED` | Chave secreta de teste numa escrita de configuração que vale no ar: lista de canais, ID externo de transmissão, `PUT /v1/chat/config`, `PATCH /v1/chat/rooms/{jogo}`, `PUT /v1/community-app/site` (#2015). Conteúdo (enquetes, trivia, bolões) segue aceitando a chave de teste |
 | 403 `FAN_AGE_RESTRICTED` | O portão de idade recusou a ação (faixa, comprovação ou responsável contra a ficha do país); o motivo vem em `age_gate`, §9 |
 | 404 `NOT_FOUND` | Entidade inexistente |
 | 409 `CONFLICT` | Conflito com o estado atual (ex.: slug de tenant já existente; rotas internas de correção quando a versão corrigida não é mais a vigente) |
@@ -1320,7 +1321,7 @@ A Sala do Jogo (#915, #959): uma sala por jogo e por cliente, criada no primeiro
 
 **Enviar.** `POST /v1/chat/rooms/{jogo}/messages` com o token `gft_`. Só `18plus` escreve; `13_17` e `under13` recebem 403 `FAN_AGE_RESTRICTED`. Sala fora de `open` ou punição ativa (Silenciar na sala, Suspensão, Banimento) responde 409 com o motivo em `errors` (`path: refusal`). A mensagem passa pela base de regras (#969): link de fora, dado pessoal e aposta voltam com 400 e o aviso no idioma do torcedor; abuso e Silêncio oculto ficam só para o autor (`status: held`). Modo lento: 429 com `Retry-After`. O texto é apagado pelo relógio de conteúdo da ficha do país (#954).
 
-**Ajustes.** Com a chave secreta: `PATCH /v1/chat/rooms/{jogo}` congela, reabre e muda modo lento e rigor da sala; `GET`/`PUT /v1/chat/config` mudam o padrão do cliente (janela, modo lento, rigor) dentro do teto da Galaxie. `null` volta ao padrão. Rigor `strict` recusa também o palavrão leve.
+**Ajustes.** Com a chave secreta de produção (a de teste recebe 403 `LIVE_KEY_REQUIRED`): `PATCH /v1/chat/rooms/{jogo}` congela, reabre e muda modo lento e rigor da sala; `GET`/`PUT /v1/chat/config` mudam o padrão do cliente (janela, modo lento, rigor) dentro do teto da Galaxie. `null` volta ao padrão. Rigor `strict` recusa também o palavrão leve.
 
 **Anti-flood.** Vale por torcedor, em todas as salas do cliente. Quem passa de 10 mensagens em 60 s, ou manda a mesma mensagem 3 vezes em 60 s (sem contar caixa e espaços; texto com menos de 12 caracteres, como "GOL", não entra na repetição), fica 3 min sem enviar (só conta a mensagem que passou do modo lento e do filtro): `429` com `retry-after` em segundos, `refusal: flood` e o aviso no idioma do torcedor. O cliente muda os dois números em `PUT /v1/chat/config` (`floodMaxPerMinute` de 3 a 60, `floodBlockSeconds` de 30 a 1800; `null` volta ao padrão da Galaxie). Não há modo escudo: torcida organizada escreve normalmente, e o que se barra é a enxurrada.
 

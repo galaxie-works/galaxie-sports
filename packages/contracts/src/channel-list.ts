@@ -169,9 +169,18 @@ const problem = (description: string) => ({
 const common = {
   '401': problem('Missing or invalid key (INVALID_KEY)'),
   '403': problem(
-    '`where_to_watch` module not in your plan, or publishable key (MODULE_NOT_IN_PLAN / FORBIDDEN)',
+    '`where_to_watch` module not in your plan, or publishable key (MODULE_NOT_IN_PLAN / ' +
+      'PUBLISHABLE_KEY_NOT_ALLOWED)',
   ),
   '429': problem('Account rate limit reached (RATE_LIMITED)'),
+};
+/** Escritas: a lista vale para os widgets no ar, então a chave de teste também fica de fora (#2015). */
+const writeErrors = {
+  ...common,
+  '403': problem(
+    '`where_to_watch` module not in your plan, publishable key, or test key (MODULE_NOT_IN_PLAN / ' +
+      'PUBLISHABLE_KEY_NOT_ALLOWED / LIVE_KEY_REQUIRED)',
+  ),
 };
 
 export const channelListPaths: ZodOpenApiPathsObject = {
@@ -196,13 +205,13 @@ export const channelListPaths: ZodOpenApiPathsObject = {
         'happens immediately (`status: review`); leftovers go to AI review (`ai_status: pending`). ' +
         'Corrections made in the portal keep applying to channels with the same name. Up to 5,000 ' +
         'channels: duplicates and channels over the limit are left out and counted in `duplicates` and ' +
-        '`truncated`. Secret key only.',
+        '`truncated`. Live secret key only: the list applies to your live widgets.',
       tags: ['Where to watch'],
       requestBody: { content: json(ChannelListBody) },
       responses: {
         '200': { description: 'List saved', content: json(ChannelListUpload) },
         '400': problem('Empty list, no names, or over the limit (INVALID_PARAMS)'),
-        ...common,
+        ...writeErrors,
       },
     },
   },
@@ -212,12 +221,12 @@ export const channelListPaths: ZodOpenApiPathsObject = {
       description:
         'Redoes the code-based matching (the dictionary and markets may have changed) and queues the ' +
         'leftovers for AI review again. Your corrections are kept; the confirmed version stays served ' +
-        'until the next confirmation. Secret key only.',
+        'until the next confirmation. Live secret key only.',
       tags: ['Where to watch'],
       responses: {
         '200': { description: 'Reprocessed', content: json(ChannelList) },
         '404': problem('No channel list for your account (NOT_FOUND)'),
-        ...common,
+        ...writeErrors,
       },
     },
   },
@@ -225,12 +234,12 @@ export const channelListPaths: ZodOpenApiPathsObject = {
     post: {
       summary: 'Confirm the proposed match',
       description:
-        'The current match starts being served in `client_channels` in where to watch. Secret key only.',
+        'The current match starts being served in `client_channels` in where to watch. Live secret key only.',
       tags: ['Where to watch'],
       responses: {
         '200': { description: 'Confirmed', content: json(ChannelList) },
         '404': problem('No channel list for your account (NOT_FOUND)'),
-        ...common,
+        ...writeErrors,
       },
     },
   },
