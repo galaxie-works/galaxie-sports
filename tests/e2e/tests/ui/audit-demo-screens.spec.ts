@@ -2,17 +2,16 @@
  * Auditoria da demo (#2112, épico #1998), segunda parte: as correções que mudam o que alguém vê no painel, conferidas
  * no build de produção. A primeira parte, de permissões e textos, fica em `audit-demo.spec.ts`.
  *
- * - #2128: na aba de tarefas, a resposta atrasada da tarefa anterior não toma o lugar da que está aberta.
  * - #2133: Ajustes → Usuários avisa quando a lista passa do teto (1.000), em vez de esconder os mais antigos.
  * - #2127: a volta do Checkout da Cosmos sai de "processando" quando o prazo de consulta acaba.
  * - #2139: ligar ou desligar a Cosmos numa aba aparece nas outras ao recarregar (as telas são revalidadas no servidor).
  *
- * A data do e-mail de boas-vindas no fuso do país (#2118) fica no `signup.spec.ts`, que faz o cadastro.
+ * A data do e-mail de boas-vindas no fuso do país (#2118) fica no `signup.spec.ts`, que faz o cadastro. A troca rápida
+ * de tarefa (#2128) fica no teste de unidade da aba (`tasks-tab.test.tsx`): o Next.js enfileira as ações de servidor de
+ * uma página, então pelo navegador a resposta da primeira tarefa nunca chega depois da segunda.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { closeDb, createDb } from '@galaxie/db';
-import { enqueue } from '@galaxie/db/queue';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import postgres from 'postgres';
 
@@ -23,49 +22,6 @@ const contextFor = (browser: Browser, storageState: string) =>
   browser.newContext({ baseURL: DEMO_URL, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', storageState });
 
 test.describe.configure({ mode: 'serial' });
-
-test('#2128: trocar de tarefa rápido não mostra a resposta atrasada da anterior', async ({ browser }) => {
-  const run = randomBytes(4).toString('hex');
-  const marks = { first: `tarefa-a-${run}`, second: `tarefa-b-${run}` };
-  const db = createDb(seeded('E2E_DATABASE_URL'), { profile: 'job', applicationName: 'galaxie-e2e-audit' });
-  const ids: Record<keyof typeof marks, string> = { first: '', second: '' };
-  try {
-    // tarefas paradas na fila (o e2e não sobe worker): só o painel lê
-    for (const key of Object.keys(marks) as (keyof typeof marks)[]) {
-      const r = await enqueue(db, {
-        type: 'example.echo',
-        params: { mensagem: marks[key], repeticoes: 1 },
-        requestedBy: 'e2e',
-      });
-      ids[key] = r.id;
-    }
-  } finally {
-    await closeDb(db);
-  }
-
-  const ctx = await contextFor(browser, ADMIN_STATE);
-  const page = await ctx.newPage();
-  // a leitura da primeira tarefa (ação de servidor com o id no corpo) volta 3 s depois
-  await page.route('**/settings/tasks**', async (route) => {
-    const req = route.request();
-    if (req.method() === 'POST' && req.headers()['next-action'] && (req.postData() ?? '').includes(ids.first))
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-    await route.continue();
-  });
-  await page.goto('/settings/tasks');
-  const row = (id: string) => page.locator(`tr[data-task="${id}"]`);
-  await row(ids.first).getByRole('button', { name: 'Ver' }).click();
-  await page.keyboard.press('Escape');
-  await row(ids.second).getByRole('button', { name: 'Ver' }).click();
-
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText(marks.second).first()).toBeVisible();
-  // a resposta da primeira chega depois: a folha continua na segunda
-  await page.waitForTimeout(4_000);
-  await expect(sheet.getByText(marks.second).first()).toBeVisible();
-  await expect(sheet.getByText(marks.first)).toHaveCount(0);
-  await ctx.close();
-});
 
 test('#2133: com mais usuários que o teto, Ajustes → Usuários avisa quantos ficaram de fora', async ({
   browser,

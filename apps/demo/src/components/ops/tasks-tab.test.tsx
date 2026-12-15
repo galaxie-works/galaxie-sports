@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '@/lib/i18n/client';
@@ -19,6 +19,7 @@ vi.mock('@/components/reui/code-block/code-block', () => ({
 }));
 
 const { TasksTab, TaskDetailBody, matchesFilter, WorkersPanel } = await import('./tasks-tab');
+const { loadTask } = await import('@/app/[locale]/(app)/settings/operations/task-actions');
 
 afterEach(cleanup);
 
@@ -276,5 +277,38 @@ describe('workers da fila', () => {
   it('sem worker nas últimas 24 h, diz onde conferir', () => {
     const { container } = wrap(<WorkersPanel timeZone="UTC" now={NOW} workers={[]} />);
     expect(container.textContent).toContain('Nenhum worker tomou tarefa nas últimas 24 h');
+  });
+});
+
+describe('folha da tarefa (#2128)', () => {
+  it('troca rápida: a resposta atrasada da tarefa anterior não toma o lugar da aberta', async () => {
+    // cada leitura fica pendente até o teste resolver: aqui a ordem de chegada é controlada
+    const pending = new Map<string, (v: Awaited<ReturnType<typeof loadTask>>) => void>();
+    vi.mocked(loadTask).mockImplementation(
+      (id: string) => new Promise((resolve) => pending.set(id, resolve)),
+    );
+    const tasks: OpsTasks = {
+      types: TYPES,
+      workers: [],
+      items: [item({ id: 'a' }), item({ id: 'b' })],
+    };
+    const { container } = wrap(<TasksTab tasks={tasks} timeZone="America/Sao_Paulo" now={NOW} />);
+    const open = (id: string) =>
+      fireEvent.click(
+        within(container.querySelector(`tr[data-task="${id}"]`)! as HTMLElement).getAllByRole('button')[0]!,
+      );
+
+    open('a');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    open('b');
+    expect([...pending.keys()]).toEqual(['a', 'b']);
+
+    // a segunda chega primeiro; depois chega a primeira, atrasada
+    await act(async () => pending.get('b')!({ task: detail({ id: 'b', params: { mensagem: 'tarefa-b' } }) }));
+    await act(async () => pending.get('a')!({ task: detail({ id: 'a', params: { mensagem: 'tarefa-a' } }) }));
+
+    const sheet = screen.getByRole('dialog');
+    expect(sheet.textContent).toContain('tarefa-b');
+    expect(sheet.textContent).not.toContain('tarefa-a');
   });
 });
