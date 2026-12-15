@@ -77,7 +77,7 @@ let apiPromise: Promise<YtNamespace> | null = null;
 /** Carrega a IFrame Player API só quando o painel abre (nada do YouTube antes do clique). */
 function loadYoutubeApi(): Promise<YtNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
-  apiPromise ??= new Promise((resolve) => {
+  apiPromise ??= new Promise((resolve, reject) => {
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       previous?.();
@@ -86,6 +86,12 @@ function loadYoutubeApi(): Promise<YtNamespace> {
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
     s.async = true;
+    // bloqueado (bloqueador de anúncio, rede): rejeita em vez de ficar pendente, e a próxima abertura tenta de novo
+    s.onerror = () => {
+      apiPromise = null;
+      s.remove();
+      reject(new Error('IFrame Player API do YouTube não carregou'));
+    };
     document.head.appendChild(s);
   });
   return apiPromise;
@@ -146,50 +152,62 @@ function YoutubeEmbed({
     let player: YtPlayer | undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    void loadYoutubeApi().then((YT) => {
-      if (cancelled || !host.current) return;
-      const el = document.createElement('div');
-      host.current.replaceChildren(el);
-      player = new YT.Player(el, {
-        host: 'https://www.youtube-nocookie.com',
-        videoId,
-        width: '100%',
-        height: '100%',
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
-        events: {
-          onReady: ({ target }) => {
-            target.playVideo();
-            // O navegador pode recusar o autoplay com som (a política de autoplay não é nossa):
-            // sem reprodução — ou se o próprio player silenciou — toca mudo e oferece ativar o som.
-            timer = setTimeout(() => {
-              if (cancelled) return;
-              const state = target.getPlayerState();
-              const started = state === YT_PLAYING || state === YT_BUFFERING;
-              if (!started || target.isMuted()) {
-                target.mute();
-                target.playVideo();
-                setMutedFallback(true);
-                // os comandos chegam ao iframe de forma assíncrona: se o play saiu antes do mute valer,
-                // tenta de novo (mudo, o autoplay é sempre permitido)
-                timer = setTimeout(() => {
-                  const s = target.getPlayerState();
-                  if (!cancelled && s !== YT_PLAYING && s !== YT_BUFFERING) target.playVideo();
-                }, 500);
-              }
-            }, AUTOPLAY_FALLBACK_MS);
+    void loadYoutubeApi().then(
+      (YT) => {
+        if (cancelled || !host.current) return;
+        const el = document.createElement('div');
+        host.current.replaceChildren(el);
+        player = new YT.Player(el, {
+          host: 'https://www.youtube-nocookie.com',
+          videoId,
+          width: '100%',
+          height: '100%',
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: ({ target }) => {
+              target.playVideo();
+              // O navegador pode recusar o autoplay com som (a política de autoplay não é nossa):
+              // sem reprodução — ou se o próprio player silenciou — toca mudo e oferece ativar o som.
+              timer = setTimeout(() => {
+                if (cancelled) return;
+                const state = target.getPlayerState();
+                const started = state === YT_PLAYING || state === YT_BUFFERING;
+                if (!started || target.isMuted()) {
+                  target.mute();
+                  target.playVideo();
+                  setMutedFallback(true);
+                  // os comandos chegam ao iframe de forma assíncrona: se o play saiu antes do mute valer,
+                  // tenta de novo (mudo, o autoplay é sempre permitido)
+                  timer = setTimeout(() => {
+                    const s = target.getPlayerState();
+                    if (!cancelled && s !== YT_PLAYING && s !== YT_BUFFERING) target.playVideo();
+                  }, 500);
+                }
+              }, AUTOPLAY_FALLBACK_MS);
+            },
+            onStateChange: ({ data }) => {
+              if (data === YT_ENDED) ended.current?.();
+            },
+            onError: ({ data }) => {
+              if (timer) clearTimeout(timer);
+              unplayable.current?.(data);
+            },
           },
-          onStateChange: ({ data }) => {
-            if (data === YT_ENDED) ended.current?.();
-          },
-          onError: ({ data }) => {
-            if (timer) clearTimeout(timer);
-            unplayable.current?.(data);
-          },
-        },
-      });
-      playerRef.current = player;
-      host.current.querySelector('iframe')?.setAttribute('title', title);
-    });
+        });
+        playerRef.current = player;
+        host.current.querySelector('iframe')?.setAttribute('title', title);
+      },
+      (err: unknown) => {
+        // sem a API (#2164): o embed simples toca o vídeo, só sem passar sozinho para o próximo
+        console.warn('[related-player] API do YouTube indisponível, embed simples', err);
+        if (cancelled || !host.current) return;
+        const frame = document.createElement('iframe');
+        frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0`;
+        frame.title = title;
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        host.current.replaceChildren(frame);
+      },
+    );
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);

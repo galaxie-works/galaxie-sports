@@ -716,7 +716,7 @@ export async function getShop(
   cacheLife('minutes');
   cacheTag(`shop:${kind}:${id}`);
   try {
-    return await galaxieGet<ShopEntity>(`/v1/shop/${kind}/${id}`, {
+    return await galaxieGet<ShopEntity>(`/v1/shop/${kind}/${encodeURIComponent(id)}`, {
       country,
       origin: 'site',
       lang: apiLocale(locale),

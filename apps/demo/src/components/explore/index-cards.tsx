@@ -50,10 +50,16 @@ export function FamilyCard({ stats, t, locale }: { stats: FamilyStats; t: Dictio
             {stats.sports.map((s) => (
               <li key={s.slug} className="flex items-center justify-between gap-2">
                 <span className="text-foreground/90 truncate">{t.nav.sports[s.slug]}</span>
+                {/* sem os números do esporte, um traço em vez de "0 competições" (#2163) */}
                 <span className="shrink-0 tabular-nums">
-                  {s.data?.competitions ?? 0}{' '}
-                  {plural(locale, s.data?.competitions ?? 0, te.units.competitions)} · {s.data?.upcoming ?? 0}{' '}
-                  {plural(locale, s.data?.upcoming ?? 0, te.units.games)}
+                  {s.data ? (
+                    <>
+                      {s.data.competitions} {plural(locale, s.data.competitions, te.units.competitions)} ·{' '}
+                      {s.data.upcoming} {plural(locale, s.data.upcoming, te.units.games)}
+                    </>
+                  ) : (
+                    '–'
+                  )}
                 </span>
               </li>
             ))}
