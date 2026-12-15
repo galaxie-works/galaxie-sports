@@ -208,12 +208,12 @@ export class PublishableAuthenticator {
 
 /** Origem recusada no formato de origem (esquema, host, porta), ou um marcador: o header vem de fora. */
 export function originDetail(origin: string | undefined): string {
-  if (!origin) return '(sem origem)';
+  if (!origin) return '(no origin)';
   try {
     const o = new URL(origin).origin;
-    return o && o !== 'null' ? o : '(origem inválida)';
+    return o && o !== 'null' ? o : '(invalid origin)';
   } catch {
-    return '(origem inválida)';
+    return '(invalid origin)';
   }
 }
 
