@@ -1,12 +1,13 @@
 /**
  * Nenhum texto de interface escrito direto no código: tudo passa pelos dicionários (`lib/i18n/messages`).
- * Varredura simples do fonte (não é um parser): texto entre tags JSX, atributos de texto visível com
+ * Varredura do fonte (os comentários saem pelo parser do TypeScript): texto entre tags JSX, atributos de texto visível com
  * valor literal e strings com letras do português (ã, ç, é…) fora de comentários. Os componentes gerados
  * pelo shadcn/ReUI ficam de fora.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..', '..');
@@ -22,10 +23,23 @@ const ALLOWED = new Set([
   'Português (Brasil)',
   // francês só no widget (#1113): o seletor do Builder mostra o nome no próprio idioma
   'Français (Canada)',
+  // formato da chave, código de país e domínio reservado para exemplos (RFC 2606): iguais em todos os idiomas
+  'gs_pk_live_…',
+  'BR',
+  'https://app.example.com',
 ]);
 
+/** Pendências conhecidas, cada uma com a issue que a resolve: `arquivo:texto`. Não crescer esta lista. */
+const PENDING = new Set([
+  'lib/engage/country-policies.ts:país repetido', // #2513
+  'lib/engage/country-policies.ts:só pode endurecer', // #2513
+]);
+
+/** Marca, no comentário da linha de cima, texto que não é interface (prompt do modelo, por exemplo). */
+const IGNORE_NEXT_LINE = 'i18n-ignore-next-line';
+
 /** Linhas que não são interface: logs, erros internos e os tipos da trilha (identificadores). */
-const IGNORED_LINE = /console\.(info|warn|error|log)|new Error\(|\bkind[=:]\s*['"{]|^\s*\|\s*'/;
+const IGNORED_LINE = /console\.(info|warn|error|log)|new Error\(|\bkind[=:]\s*['"{]|^\s*\|\s*'|\{ pt: '/;
 
 const USER_FACING_ATTR =
   /\b(title|placeholder|aria-label|alt|label|description|tooltip|subtitle)="([^"]*[A-Za-zÀ-ú]{2,}[^"]*)"/g;
@@ -47,29 +61,61 @@ const HTTP_STATUS = /^\d{3}( [A-Za-z_ ]+)?$/;
 
 /**
  * Troca comentários e strings de várias linhas (exemplos de JSON e de código nas docs, com dados reais
- * da API) por espaços, mantendo as linhas no lugar.
+ * da API) por espaços, mantendo as linhas no lugar. Os comentários vêm do parser do TypeScript: um `//` ou
+ * `/*` dentro de uma string (o código de exemplo entregue ao cliente) não é comentário e segue varrido (#2122).
  */
-const stripComments = (code: string) =>
-  code
-    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, (c) => c.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
-    .replace(/`[^`]*\n[^`]*`/g, (c) => c.replace(/[^\n]/g, ' '));
+function stripComments(code: string, path: string): string {
+  // comentário JSX (`{/* … */}`): o parser não devolve como trivia de nenhum token
+  code = code.replace(/\{\/\*[\s\S]*?\*\/\}/g, (c) => c.replace(/[^\n]/g, ' '));
+  const sf = ts.createSourceFile(
+    path,
+    code,
+    ts.ScriptTarget.Latest,
+    false,
+    path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const ranges = new Map<number, number>();
+  const collect = (r: ts.CommentRange) => void ranges.set(r.pos, r.end);
+  const visit = (node: ts.Node) => {
+    // o texto JSX não tem trivia: um "// …" ali é texto da tela
+    if (node.kind !== ts.SyntaxKind.JsxText)
+      ts.forEachLeadingCommentRange(code, node.pos, (pos, end) =>
+        collect({ pos, end, kind: ts.SyntaxKind.SingleLineCommentTrivia }),
+      );
+    // log de console (mesmo quebrado em várias linhas): não é interface
+    if (ts.isCallExpression(node) && /^console\.(info|warn|error|log)$/.test(node.expression.getText(sf)))
+      ranges.set(node.getStart(sf), node.end);
+    // template de várias linhas (exemplo de JSON ou de código com dados reais da API): fora da varredura
+    if (
+      (ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) &&
+      node.getText(sf).includes('\n')
+    )
+      ranges.set(node.getStart(sf), node.end);
+    for (const child of node.getChildren(sf)) visit(child);
+  };
+  visit(sf);
+  const chars = code.split('');
+  for (const [pos, end] of ranges) for (let i = pos; i < end; i++) if (chars[i] !== '\n') chars[i] = ' ';
+  return chars.join('');
+}
 
 function findHardcoded(path: string): string[] {
   const rel = relative(SRC, path).replace(/\\/g, '/');
-  const lines = stripComments(readFileSync(path, 'utf8')).split('\n');
+  const raw = readFileSync(path, 'utf8');
+  const rawLines = raw.split('\n');
+  const lines = stripComments(raw, path).split('\n');
   const tsx = rel.endsWith('.tsx');
   const found: string[] = [];
   lines.forEach((line, i) => {
-    if (IGNORED_LINE.test(line)) return;
+    if (IGNORED_LINE.test(line) || rawLines[i - 1]?.includes(IGNORE_NEXT_LINE)) return;
     const texts = [
       ...(tsx ? [...line.matchAll(JSX_TEXT)].map((m) => m[1]!.trim()) : []),
       ...(tsx ? [...line.matchAll(USER_FACING_ATTR)].map((m) => m[2]!) : []),
       ...[...line.matchAll(PORTUGUESE_STRING)].map((m) => m[2]!),
     ];
     for (const text of new Set(texts))
-      if (!ALLOWED.has(text) && !HTTP_STATUS.test(text)) found.push(`${rel}:${i + 1}  ${text}`);
+      if (!ALLOWED.has(text) && !HTTP_STATUS.test(text) && !PENDING.has(`${rel}:${text}`))
+        found.push(`${rel}:${i + 1}  ${text}`);
   });
   return found;
 }
