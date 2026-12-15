@@ -28,6 +28,7 @@ import {
   type ModerationConfig,
   type ModerationFeature,
 } from './moderation-rules.js';
+import { escapeMarks } from './prompt-marks.js';
 
 /** Função do catálogo da Cosmos (mínimo, provedor e modelo na tela Funções). */
 export const MODERATION_FUNCTION = 'moderation.batch';
@@ -235,8 +236,6 @@ export function excerpt(text: string): string {
 /** Texto cortado: o modelo não viu o meio, então "liberado" não vale para ele. */
 export const isTruncated = (text: string) => text.trim().length > ENGINE_LIMITS.itemChars;
 
-/** O torcedor não abre nem fecha marca: `<` e `>` viram aspas angulares (nenhuma marca sobrevive, nem aninhada). */
-const escapeMarks = (text: string) => text.replace(/</g, '‹').replace(/>/g, '›');
 
 /** Lê a resposta do lote: um veredito por item, ou null para o item que veio fora do formato (ou faltou). */
 export function parseModerationResult(text: string, count: number): (Verdict | null)[] {
