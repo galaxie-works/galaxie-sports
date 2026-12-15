@@ -229,6 +229,8 @@ O workflow precisa estar na `main` antes do passo 3: o Grafana dispara a versão
 **Como a ponte funciona:**
 
 - O workflow roda no ambiente `producao` com a chave `VPS_DIAG_SSH_KEY`.
+- O script roda o SQL como `galaxie_diag` (`set role`; só leitura em `ops` e `core`, `pg_monitor`), nunca como
+  superusuário, e cada chamada ao `docker compose` tem teto de 120 s: se o cliente cair, nada fica órfão (#2271).
 - No `authorized_keys` da VPS, essa chave só roda `/docker/galaxie-sports/diagnostico.sh`
   (`command="…",restrict`: sem shell, sem PTY e sem túnel). O script é o `infra/vps-telemetry/diagnostico.sh`, e o
   deploy grava a versão do SHA publicado.

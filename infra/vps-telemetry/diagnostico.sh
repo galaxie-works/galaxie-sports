@@ -9,7 +9,8 @@
 # escolhe um bloco de consultas fixas (case abaixo) e os valores só entram como texto já validado.
 #
 # Regras do script (não afrouxar):
-# - SQL sempre em transação somente leitura (`set default_transaction_read_only = on`), com timeout;
+# - SQL sempre como o papel `galaxie_diag` (só leitura em ops e core, pg_monitor), em transação somente leitura
+#   (`set default_transaction_read_only = on`), com timeout; cada chamada ao docker compose tem teto de 120 s;
 # - nunca imprime o .env nem segredo: só o que as consultas e os logs mostram;
 # - nada de docker compose up/restart/exec que escreva; o exec só roda psql de leitura e wget no Prometheus.
 set -uo pipefail
@@ -31,12 +32,14 @@ SPORT="$(label sport)"
 SLO="$(label slo)"
 
 # sem stdin (o exec do docker compose consumiria o resto); o sql() abaixo usa o stdin de propósito
-dc() { docker compose "$@" </dev/null; }
+# teto de 120 s por chamada: quando o cliente da chave de diagnóstico cai, nada fica órfão segurando conexão (#2271)
+dc() { timeout 120 docker compose "$@" </dev/null; }
 # Postgres e Prometheus estão nos projetos `dados` e `obs`; antes da transição, neste
 dados() { if [ -f compose.dados.yml ]; then dc -f compose.dados.yml "$@"; else dc "$@"; fi; }
 obs() { if [ -f compose.obs.yml ]; then dc -f compose.obs.yml "$@"; else dc "$@"; fi; }
 sql() {
-  { echo "set default_transaction_read_only = on; set statement_timeout = '20s';"; cat; } |
+  # set role galaxie_diag: leitura em ops e core e pg_monitor, nunca superusuário (packages/db/src/roles.ts, #2271)
+  { echo "set role galaxie_diag; set default_transaction_read_only = on; set statement_timeout = '20s';"; cat; } |
     dados exec -T postgres sh -c 'psql -X -q -P pager=off -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' 2>&1 | head -80
 }
 # PromQL instantânea: imprime "rótulos = valor" por série
