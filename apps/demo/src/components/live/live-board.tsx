@@ -72,7 +72,8 @@ const FINISHED_FETCH_LIMIT_ONE_SPORT = 60;
  * Os encerrados são refeitos a cada minuto enquanto a seção está aberta: o jogo que acaba de terminar sai do
  * ao vivo e entra aqui, e o que passou da janela sai (o início da janela é recalculado a cada busca).
  */
-const FINISHED_REFRESH_MS = 60_000;
+// jogo encerrado não muda: 5 min bastam para a lista pegar os que acabaram (uma query por esporte, #2162)
+const FINISHED_REFRESH_MS = 5 * 60_000;
 
 interface CompetitionGroup {
   key: string;
@@ -276,7 +277,7 @@ function useUpcoming(locale: Locale, filters: LiveFilters) {
     [filters, sports],
   );
   const query = (scope: UpcomingScope) => ({
-    queryKey: upcomingKey(scope),
+    queryKey: upcomingKey(scope, locale, UPCOMING_FETCH_LIMIT),
     queryFn: () => fetchUpcoming(locale, scope, UPCOMING_FETCH_LIMIT),
     staleTime: UPCOMING_STALE_MS,
   });
@@ -316,7 +317,7 @@ function useFinished(locale: Locale, filters: LiveFilters, agendaSports: string[
   );
   const limit = filters.sport.length === 1 ? FINISHED_FETCH_LIMIT_ONE_SPORT : FINISHED_FETCH_LIMIT;
   const query = (scope: UpcomingScope) => ({
-    queryKey: [...finishedKey(scope, hours), limit],
+    queryKey: finishedKey(scope, hours, locale, limit),
     queryFn: () => fetchFinished(locale, scope, hours, limit),
     staleTime: FINISHED_REFRESH_MS,
     refetchInterval: FINISHED_REFRESH_MS,
