@@ -89,7 +89,7 @@ jobs:
       # Integração e E2E não entram: test:integration é cache: false. A chave por SHA grava o cache novo a cada execução;
       # o restore-keys pega o mais recente (no PR, também o da main).
       - name: Cache do turbo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-checks-pg${{ matrix.postgres }}-${{ github.sha }}
@@ -295,11 +295,18 @@ jobs:
       - name: Testes de integração (Postgres)
         run: pnpm test:integration $AFFECTED
 
-      # Poda: o cache é salvo com chave nova a cada SHA e cresceria sem fim (limite de 10 GB do repositório). O tar
-      # do actions/cache preserva a data dos arquivos: sai o que não foi regravado nos últimos 3 dias.
+      # Poda: sai do cache o que nenhum build leu nos últimos 3 dias (o turbo lê o arquivo ao reaproveitar, o que
+      # renova o atime), para o cache não crescer sem fim. Só o push para a main salva: os PRs só restauram.
       - name: Poda do cache do turbo
-        if: always()
-        run: find .turbo/cache -type f -mtime +3 -delete 2>/dev/null || true
+        if: success() && github.event_name == 'push'
+        run: find .turbo/cache -type f -atime +3 -delete 2>/dev/null || true
+
+      - name: Salvar o cache do turbo
+        if: success() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-checks-pg${{ matrix.postgres }}-${{ github.sha }}
 
   # E2E no navegador (docs/qa/README.md, onda 0 #1317): a API e a demo em build de produção (`next start`, APP_ROLE
   # vazio) contra um banco descartável, login de verdade por código lido de um SMTP falso (Mailpit) e o Playwright com
@@ -371,7 +378,7 @@ jobs:
       # Integração e E2E não entram: test:integration é cache: false. A chave por SHA grava o cache novo a cada execução;
       # o restore-keys pega o mais recente (no PR, também o da main).
       - name: Cache do turbo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-e2e-${{ github.sha }}
@@ -470,11 +477,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # Poda: o cache é salvo com chave nova a cada SHA e cresceria sem fim (limite de 10 GB do repositório). O tar
-      # do actions/cache preserva a data dos arquivos: sai o que não foi regravado nos últimos 3 dias.
+      # Poda: sai do cache o que nenhum build leu nos últimos 3 dias (o turbo lê o arquivo ao reaproveitar, o que
+      # renova o atime), para o cache não crescer sem fim. Só o push para a main salva: os PRs só restauram.
       - name: Poda do cache do turbo
-        if: always()
-        run: find .turbo/cache -type f -mtime +3 -delete 2>/dev/null || true
+        if: success() && github.event_name == 'push'
+        run: find .turbo/cache -type f -atime +3 -delete 2>/dev/null || true
+
+      - name: Salvar o cache do turbo
+        if: success() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ github.sha }}
 
   # Teste visual (#1325): as capturas das telas principais contra as referências de tests/e2e/visual/__screenshots__.
   # Roda dentro da imagem oficial do Playwright, na mesma versão e no mesmo digest do lineup-render (fontes e Chromium

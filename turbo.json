@@ -8,7 +8,9 @@
     ".github/workflows/ci.yml",
     "config/**",
     "data/**",
-    "docs/rules/**"
+    "docs/rules/**",
+    "docs/gamificacao/**",
+    "infra/**"
   ],
   "globalEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV"],
   "tasks": {
