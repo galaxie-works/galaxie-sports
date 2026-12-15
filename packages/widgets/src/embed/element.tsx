@@ -38,7 +38,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import type { WidgetKind, WidgetLocale, WidgetTheme } from '../core/model.js';
 import { FAN_TOKEN_TIMEOUT_MS } from '../core/model.js';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   FAN_STATUS_EVENT,
   FAN_TOKEN_CHANGED_EVENT,
@@ -49,11 +49,62 @@ import {
 } from '../core/model.js';
 import { GalaxieWidgetProvider, useFanSession } from '../core/react.js';
 import { parseWidgetOptions } from '../options.js';
+import { parseScreen, type ScreenDocument } from '../screen/document.js';
+import { ScreenView } from '../screen/render.js';
 import { EmbeddedWidget, resolveEmbed, type EmbedOverrides, type WidgetSlotConfig } from './widget-switch.js';
 
 export { EmbeddedWidget, resolveEmbed, type EmbedOverrides, type WidgetSlotConfig } from './widget-switch.js';
 
 export const EMBED_TAG = 'galaxie-widget';
+/** Elemento da Screen (docs/17 §6): `<galaxie-screen screen="<id>" event-id="<jogo>" key="…">`. */
+export const SCREEN_TAG = 'galaxie-screen';
+/** Atributos da Screen: os do widget que valem para ela e o `screen`. */
+export const SCREEN_ATTRIBUTES = [
+  'screen',
+  'key',
+  'locale',
+  'market',
+  'event-id',
+  'fan-token',
+  'guardian-request',
+] as const;
+/** Eventos da Screen para a página (sobem até o documento, atravessando o Shadow DOM). */
+export const SCREEN_READY_EVENT = 'galaxie:screen-ready';
+export const SCREEN_TAB_EVENT = 'galaxie:screen-tab';
+export const SCREEN_ERROR_EVENT = 'galaxie:screen-error';
+
+/** O que `/s/<id>.json` devolve: a versão publicada da Screen, sem segredo. */
+export interface ScreenEmbedConfig {
+  id: string;
+  version: number;
+  theme: WidgetTheme;
+  /** Tipo de cada widget salvo que a Screen referencia (Shopping, grade nos canais). */
+  refKinds: Record<string, WidgetKind>;
+  screen: ScreenDocument;
+  apiBaseUrl: string;
+}
+
+/** Lê e confere a resposta de `/s/<id>.json` (vem da rede: o documento passa por `parseScreen`). */
+export function parseScreenEmbedConfig(raw: unknown): ScreenEmbedConfig | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  if (typeof c.id !== 'string' || typeof c.apiBaseUrl !== 'string' || !c.theme || typeof c.theme !== 'object')
+    return null;
+  const parsed = parseScreen(c.screen);
+  if (!parsed.ok) return null;
+  const refKinds: Record<string, WidgetKind> = {};
+  if (c.refKinds && typeof c.refKinds === 'object')
+    for (const [id, kind] of Object.entries(c.refKinds as Record<string, unknown>))
+      if ((WIDGET_KINDS as readonly unknown[]).includes(kind)) refKinds[id] = kind as WidgetKind;
+  return {
+    id: c.id,
+    version: typeof c.version === 'number' ? c.version : 0,
+    theme: c.theme as WidgetTheme,
+    refKinds,
+    screen: parsed.screen,
+    apiBaseUrl: c.apiBaseUrl,
+  };
+}
 
 /** O que `/e/<id>.json` devolve: a configuração pública do widget salvo. */
 export interface EmbedConfig extends WidgetSlotConfig {
@@ -346,6 +397,22 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
   // vários elementos com o mesmo widget na página: uma leitura da configuração por CONFIG_TTL_MS (o mesmo
   // cache da rota), para um widget salvo de novo chegar a páginas abertas há muito tempo; falha não fica
   const configs = new Map<string, { pending: Promise<EmbedConfig | null>; expiresAt: number }>();
+  const screens = new Map<string, { pending: Promise<ScreenEmbedConfig | null>; expiresAt: number }>();
+  const loadScreen = (id: string) => {
+    const cached = screens.get(id);
+    if (cached && cached.expiresAt > Date.now()) return cached.pending;
+    const pending = fetchImpl(`${baseOrigin}/s/${encodeURIComponent(id)}.json`, { credentials: 'omit' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(parseScreenEmbedConfig)
+      .then((config) => (config && trustedApiBase(config.apiBaseUrl, baseOrigin) ? config : null))
+      .catch(() => null)
+      .then((config) => {
+        if (!config) screens.delete(id);
+        return config;
+      });
+    screens.set(id, { pending, expiresAt: Date.now() + CONFIG_TTL_MS });
+    return pending;
+  };
   const loadConfig = (id: string) => {
     const cached = configs.get(id);
     if (cached && cached.expiresAt > Date.now()) return cached.pending;
@@ -364,10 +431,10 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
   };
 
   class GalaxieWidgetElement extends HTMLElement {
-    static observedAttributes = [...EMBED_ATTRIBUTES];
-    private root: Root | null = null;
+    static observedAttributes: readonly string[] = [...EMBED_ATTRIBUTES];
+    protected root: Root | null = null;
     private mount: HTMLDivElement | null = null;
-    private renderId = 0;
+    protected renderId = 0;
     private fanGetter: FanTokenGetter | undefined;
     /** O token entregue pelo atributo ou pela propriedade (o atributo fica vazio logo depois de lido, #2201). */
     private fanTokenValue: string | null = null;
@@ -405,7 +472,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
      * O token na hora do pedido: a função do elemento, a da página (lida agora, então `window.galaxieSports`
      * pode vir depois do embed.js) ou o atributo `fan-token`.
      */
-    private readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
+    protected readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
       if (this.fanGetter) return this.fanGetter();
       const page = pageFanTokenGetter();
       return page ? sharedPageToken(page) : this.fanTokenValue;
@@ -465,7 +532,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       if (this.root) void this.update();
     }
 
-    private async update() {
+    protected async update() {
       const id = this.getAttribute('widget')?.trim();
       const ticket = ++this.renderId;
       const config = id ? await loadConfig(id) : null;
@@ -486,12 +553,25 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       };
       const { locale, market } = resolveEmbed(config, overrides);
       this.root.render(
+        this.provide(
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market },
+          <EmbeddedWidget config={config} overrides={overrides} />,
+        ),
+      );
+    }
+
+    /** O provider com a chave, o tema, o idioma e a sessão do torcedor deste elemento, em volta do conteúdo. */
+    protected provide(
+      base: { apiBaseUrl: string; theme: WidgetTheme; locale: WidgetLocale; market: string },
+      children: ReactNode,
+    ) {
+      return (
         <GalaxieWidgetProvider
-          baseUrl={config.apiBaseUrl}
+          baseUrl={base.apiBaseUrl}
           publishableKey={this.getAttribute('key')?.trim() ?? ''}
-          theme={config.theme}
-          locale={locale}
-          market={market}
+          theme={base.theme}
+          locale={base.locale}
+          market={base.market}
           fetch={options.fetch}
           fanToken={this.fanTokenValue}
           getFanToken={this.currentFanToken}
@@ -503,11 +583,58 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           }
         >
           <FanStatusMirror host={this} />
-          <EmbeddedWidget config={config} overrides={overrides} />
-        </GalaxieWidgetProvider>,
+          {children}
+        </GalaxieWidgetProvider>
+      );
+    }
+  }
+
+  /**
+   * A Screen publicada para o jogo do `event-id` (docs/17 §6). Mesma sessão do torcedor e mesmos cuidados com a
+   * chave e a base da API do widget; trocar `event-id` atualiza sem recarregar a página.
+   */
+  class GalaxieScreenElement extends GalaxieWidgetElement {
+    static override observedAttributes: readonly string[] = [...SCREEN_ATTRIBUTES];
+
+    private emit(name: string, detail: Record<string, unknown>) {
+      this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
+    }
+
+    protected override async update() {
+      const id = this.getAttribute('screen')?.trim();
+      const ticket = ++this.renderId;
+      const config = id ? await loadScreen(id) : null;
+      if (ticket !== this.renderId || !this.root) return;
+      if (!config) {
+        this.root.render(<p className="gs-embed-error">{UNAVAILABLE[unavailableLocale(this)]}</p>);
+        this.emit(SCREEN_ERROR_EVENT, { screen: id ?? null, reason: 'screen_unavailable' });
+        return;
+      }
+      const ownLocale = this.getAttribute('locale');
+      const ownMarket = this.getAttribute('market') ?? '';
+      const locale = isLocale(ownLocale) ? ownLocale : config.screen.locale;
+      const market = (/^[A-Za-z]{2}$/.test(ownMarket) ? ownMarket : config.screen.market).toUpperCase();
+      const eventId = this.getAttribute('event-id')?.trim() || null;
+      this.root.render(
+        this.provide(
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market },
+          <ScreenView
+            key={eventId ?? ''}
+            screen={config.screen}
+            eventId={eventId}
+            refKinds={config.refKinds}
+            onTabChange={(tab) => this.emit(SCREEN_TAB_EVENT, { screen: config.id, eventId, tab })}
+            onStatus={(status) =>
+              status === 'ok'
+                ? this.emit(SCREEN_READY_EVENT, { screen: config.id, version: config.version, eventId })
+                : this.emit(SCREEN_ERROR_EVENT, { screen: config.id, eventId, reason: 'event_not_found' })
+            }
+          />,
+        ),
       );
     }
   }
 
   customElements.define(EMBED_TAG, GalaxieWidgetElement);
+  if (!customElements.get(SCREEN_TAG)) customElements.define(SCREEN_TAG, GalaxieScreenElement);
 }

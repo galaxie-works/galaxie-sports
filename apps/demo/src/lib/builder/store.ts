@@ -31,6 +31,7 @@ export {
   setTenantPrivacyUrl,
   type PublishableKeyEnv,
 } from '@galaxie/db/widgets';
+export { getPublishedScreen } from '@galaxie/db/screens';
 
 declare global {
   var __galaxieBuilderDb: Database | undefined;
