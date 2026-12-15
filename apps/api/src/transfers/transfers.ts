@@ -266,7 +266,7 @@ async function competitionTeams(db: Database, competitionId: string): Promise<st
 export async function loadCompetitionTransfers(
   db: Database,
   idOrSlug: string,
-  opts: TransfersOptions & { locale: string },
+  opts: TransfersOptions & { locale: string; planned?: readonly string[] | undefined },
 ) {
   const [row] = await db
     .select({
@@ -283,7 +283,7 @@ export async function loadCompetitionTransfers(
     .leftJoin(competitionProfile, competitionProfileJoin(opts.minReview))
     .leftJoin(asset, eq(asset.id, competitionLogoId(opts.customLogos)))
     .where(UUID_RE.test(idOrSlug) ? eq(competition.id, idOrSlug) : eq(competition.slug, idOrSlug))
-    .orderBy(sportPreferenceOrder(competition.sport))
+    .orderBy(sportPreferenceOrder(competition.sport, opts.planned))
     .limit(1);
   if (!row) throw problems.notFound('Competition');
   const labels = { ...(row.labels ?? {}), ...(row.profileLabels ?? {}) } as Record<string, string>;

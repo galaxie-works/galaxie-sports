@@ -72,6 +72,7 @@ import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
 import { configureFanTenantAccess, fanTenantAccess } from './engage/fan-tenant.js';
 import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
+import { sportGuard } from './auth/sport-guard.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
 import {
@@ -434,6 +435,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.decorate('competitionCoverage', competitionCoverageIndex(options.db));
     app.addHook('preHandler', guardCoverageItem);
   }
+  // esportes do plano (#2000): `?sport=`, item de competição, time ou evento e rota de esporte fixo fora do plano → 403
+  if (options.db) app.addHook('preHandler', sportGuard(options.db));
   const authenticator = store
     ? new Authenticator(store, {
         ...(throttle ? { throttle } : {}),

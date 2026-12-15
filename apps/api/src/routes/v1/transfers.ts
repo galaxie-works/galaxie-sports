@@ -64,6 +64,7 @@ export async function transferRoutes(app: FastifyInstance, ctx: AppContext): Pro
         const r = await loadCompetitionTransfers(requireDb(ctx), params.id, {
           ...options(locale, query),
           locale,
+          planned: request.tenant?.sports,
         });
         return {
           body: r.body,
