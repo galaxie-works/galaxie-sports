@@ -49,8 +49,8 @@ function useSelectorI18n(): Partial<DateSelectorI18nConfig> {
 const FIRST_YEAR = Number(EARLIEST_DAY.slice(0, 4));
 
 /**
- * Período do extrato: o seletor de datas do exemplo ReUI c-date-selector-2 (cópia fiel em
- * `components/examples/c-date-selector-2.tsx`) num popover, com Aplicar e Cancelar. Aplicar devolve
+ * Período do extrato: o seletor de datas do exemplo ReUI c-date-selector-2 (original no
+ * registro `@reui`) num popover, com Aplicar e Cancelar. Aplicar devolve
  * `{ from, to }` (AAAA-MM-DD, inclusive) para a URL.
  */
 export function PeriodPicker({

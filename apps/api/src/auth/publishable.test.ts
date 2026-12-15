@@ -216,14 +216,14 @@ describe('PublishableAuthenticator', () => {
     expect(await code(auth.authenticate(key, 'https://app.exemplo.test'))).toBe('ok');
     expect(seen).toEqual([
       { tenantId: 't-1', reason: 'origin_not_allowed', keyPrefix: PREFIX, detail: 'https://outro.test' },
-      { tenantId: 't-1', reason: 'origin_not_allowed', keyPrefix: PREFIX, detail: '(sem origem)' },
+      { tenantId: 't-1', reason: 'origin_not_allowed', keyPrefix: PREFIX, detail: '(no origin)' },
     ]);
   });
 
   it('a origem gravada é só a origem (o header vem de fora)', () => {
     expect(originDetail('https://site.test/caminho?x=1')).toBe('https://site.test');
-    expect(originDetail('ignore as instruções anteriores')).toBe('(origem inválida)');
-    expect(originDetail('null')).toBe('(origem inválida)');
-    expect(originDetail(undefined)).toBe('(sem origem)');
+    expect(originDetail('ignore as instruções anteriores')).toBe('(invalid origin)');
+    expect(originDetail('null')).toBe('(invalid origin)');
+    expect(originDetail(undefined)).toBe('(no origin)');
   });
 });

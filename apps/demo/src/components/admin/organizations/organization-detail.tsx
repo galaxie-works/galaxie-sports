@@ -46,9 +46,12 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
  */
 function EditDialog({
   organization,
+  canMarkGalaxie,
   onIssued,
 }: {
   organization: OrganizationRow;
+  /** Só o admin troca o cliente zero (#2116); o support vê a caixa desligada. */
+  canMarkGalaxie: boolean;
   onIssued: (issued: IssuedBrandKeys[]) => void;
 }) {
   const router = useRouter();
@@ -120,7 +123,12 @@ function EditDialog({
         </Select>
       </Field>
       <Field orientation="horizontal">
-        <Checkbox id="org-galaxie" checked={galaxie} onCheckedChange={(v) => setGalaxie(v === true)} />
+        <Checkbox
+          id="org-galaxie"
+          checked={galaxie}
+          disabled={!canMarkGalaxie}
+          onCheckedChange={(v) => setGalaxie(v === true)}
+        />
         <FieldLabel htmlFor="org-galaxie">{T.detail.isGalaxie}</FieldLabel>
       </Field>
     </ReasonDialog>
@@ -128,12 +136,18 @@ function EditDialog({
 }
 
 /** A edição e, depois de aprovar a revisão, as chaves emitidas. */
-function EditWithKeys({ organization }: { organization: OrganizationRow }) {
+function EditWithKeys({
+  organization,
+  canMarkGalaxie,
+}: {
+  organization: OrganizationRow;
+  canMarkGalaxie: boolean;
+}) {
   const { t } = useI18n();
   const [issued, setIssued] = useState<IssuedBrandKeys[] | null>(null);
   return (
     <>
-      <EditDialog organization={organization} onIssued={setIssued} />
+      <EditDialog organization={organization} canMarkGalaxie={canMarkGalaxie} onIssued={setIssued} />
       <IssuedKeysDialog
         issued={issued}
         notice={t.platformStaff.keys.approved}
@@ -149,11 +163,14 @@ export function OrganizationDetail({
   members,
   actions,
   timeZone,
+  canMarkGalaxie = false,
 }: {
   organization: OrganizationRow;
   members: OrganizationMemberRow[];
   actions: StaffActionRow[];
   timeZone: string;
+  /** A sessão é de admin: só ele troca o cliente zero (#2116). */
+  canMarkGalaxie?: boolean;
 }) {
   const { t } = useI18n();
   const T = t.platformStaff;
@@ -165,7 +182,7 @@ export function OrganizationDetail({
       <SettingsSection
         title={organization.name}
         description={T.detail.description}
-        action={<EditWithKeys organization={organization} />}
+        action={<EditWithKeys organization={organization} canMarkGalaxie={canMarkGalaxie} />}
       >
         <Frame>
           <FramePanel className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

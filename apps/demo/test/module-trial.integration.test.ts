@@ -65,6 +65,8 @@ function catalogWithLiveChatAvailable(): string {
 }
 
 beforeAll(async () => {
+  // o cookie do motivo da equipe só é assinado e aceito com o segredo configurado (#2123)
+  vi.stubEnv('BETTER_AUTH_SECRET', process.env.BETTER_AUTH_SECRET || 'segredo-de-teste');
   process.env.CATALOG_DIR = catalogWithLiveChatAvailable();
   db = await createAuthTestDb();
   const { runMigrations } = await import('@galaxie/db');
@@ -186,7 +188,7 @@ describe('startModuleTrialAction', () => {
         tenantId: ids.active,
         reason: 'ticket 77',
       },
-    );
+    )!;
     expect(await actions.startModuleTrialAction({ module: 'communities' })).toEqual({
       ok: false,
       error: 'Este módulo não está disponível para teste agora.',

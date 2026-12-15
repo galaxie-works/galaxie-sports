@@ -403,6 +403,14 @@ const keyErrors = {
   ),
   '429': problem('Rate limit reached (RATE_LIMITED)'),
 };
+/** Ajustes que valem para as salas no ar: a chave de teste também fica de fora (#2015). */
+const liveWriteErrors = {
+  ...keyErrors,
+  '403': problem(
+    '`live_chat` module not in your plan (MODULE_NOT_IN_PLAN), publishable key used outside reads ' +
+      '(PUBLISHABLE_KEY_NOT_ALLOWED) or test key on a live setting (LIVE_KEY_REQUIRED)',
+  ),
+};
 
 /** Paths do Chat ao vivo para o documento OpenAPI. */
 export const chatPaths: ZodOpenApiPathsObject = {
@@ -426,7 +434,8 @@ export const chatPaths: ZodOpenApiPathsObject = {
       summary: 'Freeze, reopen or adjust a room',
       description:
         'Called by your server, with the secret key. Freezing makes the room read-only until it is ' +
-        'reopened. Slow mode and strictness apply only to this room; `null` reverts to your default.',
+        'reopened. Slow mode and strictness apply only to this room; `null` reverts to your default. ' +
+        'Live secret key only: test keys get 403 LIVE_KEY_REQUIRED.',
       tags: [TAG],
       requestParams: { path: ChatRoomParams },
       requestBody: { content: json(ChatRoomPatchBody) },
@@ -434,7 +443,7 @@ export const chatPaths: ZodOpenApiPathsObject = {
         '200': { description: 'Room adjusted', content: json(ChatRoom) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
         '404': problem('Match not found (NOT_FOUND)'),
-        ...keyErrors,
+        ...liveWriteErrors,
       },
     },
   },
@@ -638,13 +647,13 @@ export const chatPaths: ZodOpenApiPathsObject = {
       summary: 'Change your default room settings',
       description:
         'Opening and closing window, slow mode and strictness, within the Galaxie limits. `null` reverts ' +
-        'to the Galaxie default. Secret key.',
+        'to the Galaxie default. Live secret key: test keys get 403 LIVE_KEY_REQUIRED.',
       tags: [TAG],
       requestBody: { content: json(ChatConfigBody) },
       responses: {
         '200': { description: 'OK', content: json(ChatConfig) },
         '400': problem('Invalid field (INVALID_PARAMS)'),
-        ...keyErrors,
+        ...liveWriteErrors,
       },
     },
   },

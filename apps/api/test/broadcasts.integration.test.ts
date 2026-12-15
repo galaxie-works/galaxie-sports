@@ -39,7 +39,7 @@ let redis: Redis;
 let app: FastifyInstance;
 let eventId: string;
 const ids = { globo: '', sportv: '', retracted: '' };
-const keys = { a: '', b: '', ar: '', pk: '' };
+const keys = { a: '', aTest: '', b: '', ar: '', pk: '' };
 const ORIGIN = 'https://portal.exemplo.test';
 
 const req = (method: 'GET' | 'PUT', url: string, key: string, payload?: unknown) =>
@@ -107,7 +107,7 @@ beforeAll(async () => {
 
   const tenant = async (slug: string) => {
     const t = await upsertTenant(db, { slug, name: slug, plan: 'fan_experience', markets: [] });
-    return (await createApiKey(db, t.id, { env: 'test' })).key;
+    return (await createApiKey(db, t.id, { env: 'live' })).key;
   };
   const ta = await upsertTenant(db, {
     slug: 'transmissoes-a',
@@ -115,7 +115,8 @@ beforeAll(async () => {
     plan: 'fan_experience',
     markets: [],
   });
-  keys.a = (await createApiKey(db, ta.id, { env: 'test' })).key;
+  keys.a = (await createApiKey(db, ta.id, { env: 'live' })).key;
+  keys.aTest = (await createApiKey(db, ta.id, { env: 'test' })).key;
   keys.pk = (
     await createPublishableKey(db, { tenantId: ta.id, name: 'Portal', allowedOrigins: [ORIGIN] })
   ).key;
@@ -125,7 +126,7 @@ beforeAll(async () => {
     plan: 'fan_experience',
     markets: ['AR'],
   });
-  keys.ar = (await createApiKey(db, tar.id, { env: 'test' })).key;
+  keys.ar = (await createApiKey(db, tar.id, { env: 'live' })).key;
   keys.b = await tenant('transmissoes-b');
 
   app = buildServer({ db, redis, keyPrefix, usage: false });
@@ -261,6 +262,16 @@ describe('chave publicável e mercados', () => {
     });
     expect(put.statusCode).toBe(403);
     expect(put.json().code).toBe('PUBLISHABLE_KEY_NOT_ALLOWED');
+  });
+
+  it('chave de teste lê, mas não grava ID externo (#2015)', async () => {
+    const put = await req('PUT', `/v1/broadcasts/${gsb(ids.globo)}/external-ids`, keys.aTest, {
+      scheme: 'tenant',
+      value: 'EP-TESTE',
+    });
+    expect(put.statusCode).toBe(403);
+    expect(put.json().code).toBe('LIVE_KEY_REQUIRED');
+    expect((await req('GET', `/v1/broadcasts/${gsb(ids.globo)}`, keys.aTest)).statusCode).toBe(200);
   });
 
   it('país fora do plano: 403 na lista e 404 no ID', async () => {

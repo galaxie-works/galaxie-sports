@@ -39,7 +39,7 @@ export default defineMessages(
       invalidEmail: 'Informe um e-mail válido.',
       nameRequired: 'Informe seu nome.',
       domainInTrial:
-        'Sua empresa já tem uma conta na Galaxie Sports ({organization}). Peça um convite ao Dono da conta em vez de abrir outro trial.',
+        'Sua empresa já tem uma conta na Galaxie Sports. Peça um convite a quem cuida da conta em vez de abrir outro trial.',
       noSession: 'Entre com o código de acesso para continuar.',
       hasMembership: 'Você já tem cargo em uma marca: o painel está em /client.',
       staffAccount:
@@ -191,7 +191,7 @@ export default defineMessages(
         invalidEmail: 'Enter a valid email.',
         nameRequired: 'Enter your name.',
         domainInTrial:
-          'Your company already has a Galaxie Sports account ({organization}). Ask the account Owner for an invitation instead of opening another trial.',
+          'Your company already has a Galaxie Sports account. Ask whoever manages it for an invitation instead of opening another trial.',
         noSession: 'Sign in with the access code to continue.',
         hasMembership: 'You already have a role in a brand: the panel is at /client.',
         staffAccount:
@@ -343,7 +343,7 @@ export default defineMessages(
         invalidEmail: 'Indique un e-mail válido.',
         nameRequired: 'Indique su nombre.',
         domainInTrial:
-          'Su empresa ya tiene una cuenta en Galaxie Sports ({organization}). Pida una invitación al Dueño de la cuenta en vez de abrir otra prueba.',
+          'Su empresa ya tiene una cuenta en Galaxie Sports. Pida una invitación a quien administra la cuenta en vez de abrir otra prueba.',
         noSession: 'Entre con el código de acceso para continuar.',
         hasMembership: 'Usted ya tiene un cargo en una marca: el panel está en /client.',
         staffAccount:

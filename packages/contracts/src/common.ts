@@ -55,6 +55,8 @@ export const ERROR_CODES = [
   'ORIGIN_NOT_ALLOWED',
   /** Chave publicável em rota que ela não alcança (escrita, conta, admin, SSE, espelho). */
   'PUBLISHABLE_KEY_NOT_ALLOWED',
+  /** Chave secreta de teste numa escrita de configuração que vale em produção (lista de canais, IDs externos, chat). */
+  'LIVE_KEY_REQUIRED',
   'NOT_FOUND',
   /** A faixa etária do Perfil do torcedor não permite a ação (ex.: `13_17` escrevendo, `under13` em rota social). */
   'FAN_AGE_RESTRICTED',

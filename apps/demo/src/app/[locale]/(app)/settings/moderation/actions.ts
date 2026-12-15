@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { ModerationListError, compiledBaseLists, saveBaseList } from '@/lib/engage/moderation-lists';
+import { DEFAULT_LOCALE } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 
@@ -63,7 +64,7 @@ export async function testScreenAction(input: {
     ? (input.kind as ScreenKind)
     : 'chat_message';
   const text = String(input?.text ?? '').slice(0, 5000);
-  const locale = String(input?.locale ?? 'pt-BR').slice(0, 10);
+  const locale = String(input?.locale ?? DEFAULT_LOCALE).slice(0, 10);
   try {
     const r = screen(text, { kind, locale }, await compiledBaseLists());
     return { ...r, notice: screenNotice(r, locale) };

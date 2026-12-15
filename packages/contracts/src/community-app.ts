@@ -166,7 +166,8 @@ export const communityAppPaths: ZodOpenApiPathsObject = {
     put: {
       summary: 'Configure the Community App site',
       description:
-        'Secret key, `communities` module. Saves the subdomain, branding and your login page. The app is served ' +
+        'Live secret key (test keys get 403 LIVE_KEY_REQUIRED), `communities` module. Saves the subdomain, ' +
+        'branding and your login page. The app is served ' +
         'only at `<slug>.community.galaxiesports.com`.',
       tags: [TAG],
       security: secret,
