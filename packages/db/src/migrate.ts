@@ -10,7 +10,6 @@ import {
   buildConcurrentIndexes,
   readConcurrentIndexes,
   type BuildConcurrentOptions,
-  type ConcurrentIndex,
 } from './concurrent-indexes.js';
 import type { Journal } from './journal.js';
 
@@ -69,35 +68,36 @@ function folderUpTo(folder: string, journal: Journal, count: number): string {
 /**
  * Aplica todas as migrations pendentes. Idempotente: rodar de novo não altera nada.
  *
- * O drizzle aplica as pendentes numa transação só: se uma delas esbarra no lock_timeout (um job segurando a
- * tabela), nada fica aplicado pela metade e dá para tentar de novo logo depois. Uma pendente marcada com
- * `-- galaxie:concurrently` divide a aplicação: as anteriores entram, os índices dela são criados com
- * CONCURRENTLY (concurrent-indexes.ts) e só então o resto.
+ * Num banco que já tem migrations, cada pendente entra na sua própria transação (#2086): o drizzle aplicaria todas
+ * numa só, e as travas `ACCESS EXCLUSIVE` de cada `ALTER TABLE` ficariam presas até o COMMIT do lote inteiro, com a
+ * API esperando atrás delas enquanto as migrations seguintes rodam. Como as migrations só expandem, cada uma é segura
+ * sozinha. Se uma esbarra no lock_timeout (um job segurando a tabela), só ela volta, e as anteriores ficam aplicadas;
+ * a próxima tentativa continua dela.
+ *
+ * Uma pendente marcada com `-- galaxie:concurrently` tem os índices criados com CONCURRENTLY
+ * (concurrent-indexes.ts) logo antes dela, com as anteriores já aplicadas. Banco vazio (CI, desenvolvimento): um lote
+ * só, porque as tabelas nascem na mesma transação e não há quem esperar.
  */
 export async function runMigrations(url: string, options: RunMigrationsOptions = {}): Promise<void> {
   const folder = options.folder ?? migrationsFolder;
   const migrationsSchema = options.migrationsSchema ?? 'drizzle';
   const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as Journal;
   const last = await lastAppliedWhen(url, migrationsSchema);
-  // banco vazio: as tabelas nascem na mesma transação, o índice comum é instantâneo
-  const marked: { position: number; indexes: ConcurrentIndex[] }[] = [];
-  if (last !== null)
-    journal.entries.forEach((e, position) => {
-      if (e.when <= last) return;
-      const indexes = readConcurrentIndexes(join(folder, `${e.tag}.sql`));
-      if (indexes) marked.push({ position, indexes });
-    });
-
-  for (const { position, indexes } of marked) {
-    const partial = folderUpTo(folder, journal, position);
-    try {
-      await migrateWithRetry(url, partial, migrationsSchema, options);
-    } finally {
-      rmSync(partial, { recursive: true, force: true });
-    }
-    await buildConcurrentIndexes(url, indexes, options.concurrent);
+  if (last === null) {
+    await migrateWithRetry(url, folder, migrationsSchema, options);
+    return;
   }
-  await migrateWithRetry(url, folder, migrationsSchema, options);
+  for (const [position, entry] of journal.entries.entries()) {
+    if (entry.when <= last) continue;
+    const indexes = readConcurrentIndexes(join(folder, `${entry.tag}.sql`));
+    if (indexes) await buildConcurrentIndexes(url, indexes, options.concurrent);
+    const upTo = folderUpTo(folder, journal, position + 1);
+    try {
+      await migrateWithRetry(url, upTo, migrationsSchema, options);
+    } finally {
+      rmSync(upTo, { recursive: true, force: true });
+    }
+  }
 }
 
 async function migrateWithRetry(
