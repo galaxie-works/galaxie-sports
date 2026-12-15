@@ -698,7 +698,7 @@ const statusList = z
     ];
     for (const s of items) {
       if (!(EVENT_STATUSES as readonly string[]).includes(s)) {
-        ctx.addIssue({ code: 'custom', message: `status desconhecido: ${s}` });
+        ctx.addIssue({ code: 'custom', message: `unknown status: ${s}` });
         return z.NEVER;
       }
     }
@@ -720,7 +720,7 @@ export const StakesParam = z
 /** Mercado da relevância (ISO 3166-1 alfa-2, qualquer caixa). Sem ele vale o único mercado do plano. */
 export const MarketParam = z
   .string()
-  .regex(/^[A-Za-z]{2}$/, 'use o código ISO de 2 letras do país')
+  .regex(/^[A-Za-z]{2}$/, 'use the 2-letter ISO country code')
   .transform((v) => v.toUpperCase())
   .meta({ description: 'Market (ISO2 country) for relevance: `relevance` on the event.', example: 'BR' });
 
@@ -759,8 +759,8 @@ const IncludeParam = z
 export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
   date: z
     .string()
-    .regex(DATE_RE, 'use AAAA-MM-DD')
-    .refine(isCalendarDate, 'data inexistente')
+    .regex(DATE_RE, 'use YYYY-MM-DD')
+    .refine(isCalendarDate, 'date does not exist')
     .optional()
     .meta({
       description: 'Calendar day in the `tz` time zone (takes precedence over from/to).',
@@ -768,12 +768,12 @@ export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
     }),
   from: z
     .string()
-    .refine(isDateOrInstant, 'use AAAA-MM-DD ou ISO 8601')
+    .refine(isDateOrInstant, 'use YYYY-MM-DD or ISO 8601')
     .optional()
     .meta({ description: 'Start (day in the `tz` time zone or ISO 8601 instant). Default: today.' }),
   to: z
     .string()
-    .refine(isDateOrInstant, 'use AAAA-MM-DD ou ISO 8601')
+    .refine(isDateOrInstant, 'use YYYY-MM-DD or ISO 8601')
     .optional()
     .meta({ description: 'Inclusive end (day in the `tz` time zone or ISO 8601 instant).' }),
   sport: z.string().max(40).optional().meta({ example: 'football' }),

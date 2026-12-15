@@ -232,6 +232,8 @@ describe('pruneOpsTables', () => {
         { job: 'old-job', status: 'ok', startedAt: daysAgo(300) },
         { job: 'old-job', status: 'error', startedAt: daysAgo(250) },
         { job: 'old-job', status: 'error', startedAt: daysAgo(200) },
+        // execução única, velha e de sucesso: é a última e o último sucesso ao mesmo tempo, e fica
+        { job: 'lonely-job', status: 'ok', startedAt: daysAgo(400) },
       ])
       .returning();
     await db.insert(quotaLedger).values([
@@ -317,6 +319,7 @@ describe('pruneOpsTables', () => {
     const runs = await db.select().from(jobRun).orderBy(jobRun.job, jobRun.startedAt);
     expect(runs.map((r) => [r.job, r.status])).toEqual([
       ['events-clock', 'ok'],
+      ['lonely-job', 'ok'],
       ['old-job', 'ok'],
       ['old-job', 'error'],
     ]);

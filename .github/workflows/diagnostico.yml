@@ -1,6 +1,7 @@
 name: Diagnóstico de alerta
 
-# Diagnóstico SÓ LEITURA da produção para um alerta, comentado na issue do alerta. Quem dispara é o
+# Diagnóstico SÓ LEITURA da produção para um alerta: o resumo (alertas e contêineres) vai comentado na issue do alerta
+# e o texto completo fica só na VPS, em diagnosticos/ na pasta da stack (o repositório é público; #2227). Quem dispara é o
 # infra/ops/alerta-issue.sh, ao abrir ou reabrir a issue (ou à mão / por uma sessão: gh workflow run diagnostico.yml
 # -f alerta="LiveEventStale sport=football" -f issue=513).
 #
@@ -14,7 +15,7 @@ on:
         description: 'Alerta e rótulos (ex.: "JobFailingRepeatedly job=recap-run")'
         required: true
       issue:
-        description: Issue onde comentar (vazio = só no log)
+        description: Issue onde comentar o resumo (vazio = só a cópia na VPS)
         required: false
 
 permissions:
@@ -31,7 +32,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: producao
+    env:
+      # no env do job, não do passo: o runner imprime o `env:` de cada passo no log antes de rodá-lo, e isso sairia
+      # antes do add-mask abaixo; o env do job não é impresso
+      VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
     steps:
+      # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
+      # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
+      # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
+      - name: Mascarar o alvo da VPS no log
+        run: |
+          # o secret já sai como *** em todo lugar; isto cobre o host solto que o ssh imprime na queda ("connect to host <ip>")
+          [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
+
       - name: Pedido válido
         env:
           ALERTA: ${{ inputs.alerta }}
@@ -45,7 +58,6 @@ jobs:
           SSH_KEY: ${{ secrets.VPS_DIAG_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           ALERTA: ${{ inputs.alerta }}
-          VPS: ${{ vars.VPS_SSH_TARGET }}
         run: |
           [ -n "$VPS" ] || { echo "::error::var VPS_SSH_TARGET do ambiente producao não configurada"; exit 1; }
           if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
@@ -57,7 +69,17 @@ jobs:
           # o comando é ignorado pelo servidor (o authorized_keys força o script); vai só como o pedido
           ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
             "$VPS" "$ALERTA" > diag.txt 2>&1 || echo "(o diagnóstico terminou com erro: $?)" >> diag.txt
-          cat diag.txt
+          # O repositório é público: o diagnóstico inteiro (resultado de SQL, logs, backups, trava do deploy) não vai
+          # para o log do job, para a issue nem para um artefato (artefato de repositório público qualquer conta
+          # baixa) (#2227). Aqui fica só o tamanho; o resumo (as duas primeiras seções, alertas e contêineres) vai para
+          # a issue; a cópia completa fica na VPS, em $VPS_DIR/diagnosticos/, gravada pelo próprio diagnostico.sh.
+          echo "diagnóstico com $(wc -l < diag.txt) linhas; cópia completa na VPS (diagnosticos/)"
+          # sem nenhuma seção (ssh caiu, pedido recusado), o texto é a mensagem de erro, e ela pode trazer o alvo: não vai
+          if grep -q '^== ' diag.txt; then
+            awk '/^== /{n++} n<3' diag.txt > resumo.txt
+          else
+            echo "(o diagnóstico não rodou: o ssh não chegou à VPS ou o pedido foi recusado; veja o log do job)" > resumo.txt
+          fi
 
       - name: Comentar na issue
         if: inputs.issue != ''
@@ -71,8 +93,10 @@ jobs:
             echo "### Diagnóstico automático (só leitura)"
             echo
             echo '```'
-            head -c 60000 diag.txt
+            head -c 8000 resumo.txt
             echo '```'
+            echo
+            echo "Resumo: alertas disparando e estado dos contêineres. O diagnóstico completo (SQL, logs, backup, trava do deploy) fica só na VPS, em \`diagnosticos/\` na pasta da stack (a linha \"cópia completa\" acima diz o arquivo); a issue é pública (#2227)."
             echo
             echo "Gerado por [diagnostico.yml]($RUN_URL). Nada foi alterado na produção."
           } > comment.md

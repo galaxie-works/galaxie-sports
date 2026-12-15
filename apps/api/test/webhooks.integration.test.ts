@@ -780,6 +780,49 @@ describe('webhooks assinados', () => {
     expect(hits('/rebaixado')).toHaveLength(0);
   });
 
+  it('módulo tirado depois do enfileiramento (#2016): a entrega pendente vai para a DLQ, sem envio', async () => {
+    const id = await newEvent();
+    const { id: tenantId } = await upsertTenant(db, {
+      slug: 'portal-perdeu-modulo',
+      name: 'Perdeu módulo',
+      plan: 'enterprise',
+    });
+    const ep = await create({
+      tenantSlug: 'portal-perdeu-modulo',
+      url: `${base}/perdeu-modulo`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
+    });
+    // o acordo tira o módulo; a entrega já estava na fila, com o payload congelado no enfileiramento
+    await db.insert(tenantOverride).values({
+      tenantId,
+      kind: 'module_revoke',
+      key: 'where_to_watch',
+      reason: 'teste #2016',
+      grantedBy: 'cli:teste',
+      validUntil: new Date(Date.now() + 86_400_000),
+    });
+    const [row] = await db
+      .insert(webhookDelivery)
+      .values({
+        endpointId: ep.id,
+        changeId: 3,
+        topic: 'where_to_watch.changed',
+        payload: { id: '3' },
+        attempts: 1,
+      })
+      .returning();
+    await expect
+      .poll(async () => (await db.select().from(webhookDelivery).where(eq(webhookDelivery.id, row!.id)))[0], {
+        timeout: 5_000,
+      })
+      .toMatchObject({
+        status: 'dead',
+        lastError: 'module_not_in_plan: the plan no longer includes the module of where_to_watch.changed',
+      });
+    expect(hits('/perdeu-modulo')).toHaveLength(0);
+  });
+
   it('endpoint cadastrado durante um enfileiramento recebe a mudança commitada depois dele', async () => {
     // Reproduz de forma determinística a corrida que, sob carga, deixava os testes acima com 0 entregas:
     // o cadastro do endpoint e a mudança commitam enquanto um enfileiramento está em andamento, logo antes

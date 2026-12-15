@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { destructiveStatements } from './destructive-migrations.js';
+import { destructiveStatements, validatingConstraints } from './destructive-migrations.js';
 
 const rules = (sql: string) => destructiveStatements(sql).map((s) => s.rule);
 
@@ -161,5 +161,52 @@ ALTER TABLE "core"."event" DROP COLUMN "c";
       const text = readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8');
       expect(destructiveStatements(text), name).toEqual([]);
     }
+  });
+});
+
+describe('CHECK e FK em tabela existente sem NOT VALID (#2099)', () => {
+  const found = (sql: string) => validatingConstraints(sql).map((s) => s.rule);
+  it.each([
+    ['ALTER TABLE "fan"."profile" ADD CONSTRAINT "p_tz" CHECK ("tz" <> \'\');', 'ADD CHECK sem NOT VALID'],
+    ["alter table fan.profile add check (tz <> '');", 'ADD CHECK sem NOT VALID'],
+    [
+      'ALTER TABLE "game"."card" ADD CONSTRAINT "card_asset_fk" FOREIGN KEY ("asset_id") REFERENCES "core"."asset"("id") ON DELETE set null;',
+      'ADD FOREIGN KEY sem NOT VALID',
+    ],
+    ['ALTER TABLE "a"."t" ADD COLUMN "x" int REFERENCES "b"("id");', 'ADD COLUMN com REFERENCES'],
+    ['alter table a.t add x int check (x > 0);', 'ADD COLUMN com CHECK'],
+    ['ALTER TABLE "a"."t" ADD CONSTRAINT "t_pk" PRIMARY KEY ("id");', 'ADD PRIMARY KEY sem USING INDEX'],
+    ['ALTER TABLE "a"."t" ADD CONSTRAINT "t_uq" UNIQUE ("x");', 'ADD UNIQUE sem USING INDEX'],
+    // "T" entre aspas não é o t sem aspas
+    ['CREATE TABLE "a"."T" ("id" int);\nALTER TABLE a.t ADD CHECK (id > 0);', 'ADD CHECK sem NOT VALID'],
+    // IF NOT EXISTS não prova que a tabela é nova: ela pode já ter linhas
+    [
+      'CREATE TABLE IF NOT EXISTS "fan"."profile" ("id" int);\nALTER TABLE "fan"."profile" ADD CONSTRAINT "c" CHECK ("id" > 0);',
+      'ADD CHECK sem NOT VALID',
+    ],
+  ])('avisa: %s', (sql, rule) => {
+    expect(found(sql)).toEqual([rule]);
+  });
+
+  it.each([
+    'ALTER TABLE "fan"."profile" ADD CONSTRAINT "p_tz" CHECK ("tz" <> \'\') NOT VALID;',
+    'ALTER TABLE "game"."card" ADD CONSTRAINT "f" FOREIGN KEY ("a") REFERENCES "core"."asset"("id") NOT VALID;',
+    'ALTER TABLE "fan"."profile" VALIDATE CONSTRAINT "p_tz";',
+    'ALTER TABLE "fan"."profile" ADD COLUMN "x" integer;',
+    'ALTER TABLE "fan"."profile" ADD CONSTRAINT "u" UNIQUE USING INDEX "u_idx";',
+    'ALTER TABLE "fan"."profile" ADD COLUMN "y" integer DEFAULT 0;',
+    // sem schema é o public
+    'CREATE TABLE "t" ("id" int);\nALTER TABLE "public"."t" ADD CHECK ("id" > 0);',
+    // tabela criada no mesmo arquivo está vazia
+    'CREATE TABLE "game"."novo" ("id" int);--> statement-breakpoint\nALTER TABLE "game"."novo" ADD CONSTRAINT "c" CHECK ("id" > 0);',
+    '-- ALTER TABLE x ADD CHECK (a > 0);',
+  ])('não avisa: %s', (sql) => {
+    expect(found(sql)).toEqual([]);
+  });
+
+  it('acha os casos da auditoria na 0216 e na 0270', () => {
+    const read = (f: string) => readFileSync(new URL(`../drizzle/${f}`, import.meta.url), 'utf8');
+    expect(found(read('0216_fan_pessoa_fuso.sql'))).toEqual(['ADD CHECK sem NOT VALID']);
+    expect(found(read('0270_game_arte_cartas.sql'))).toEqual(['ADD FOREIGN KEY sem NOT VALID']);
   });
 });

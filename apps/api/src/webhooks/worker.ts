@@ -21,8 +21,11 @@ import {
   type Database,
 } from '@galaxie/db';
 import type { ChangeTopic } from '@galaxie/contracts';
+import { webhookTopic, webhookTopicEnabled } from '@galaxie/contracts';
 import {
+  isChangeTopic,
   scopeChange,
+  TOPIC_MODULE,
   toRealtimeChange,
   topicsForTenant,
   type ChangeFilter,
@@ -142,7 +145,19 @@ type ClaimedDelivery = {
   /** `api.tenant.state` na hora da reivindicação (F3): só trial, active e past_due recebem. */
   tenant_state: string;
   tenant_plan: ApiPlan;
+  tenant_id: string;
+  tenant_slug: string;
 };
+
+/**
+ * O tópico ainda está no contrato do tenant (#2016)? Data topics pelo módulo do tópico (`TOPIC_MODULE`), os de
+ * engajamento pelos módulos do registro. Tópico desconhecido passa: o enfileiramento já o filtrou.
+ */
+export function topicAllowed(topic: string, modules: readonly string[]): boolean {
+  if (isChangeTopic(topic)) return modules.includes(TOPIC_MODULE[topic]);
+  const def = webhookTopic(topic);
+  return def ? webhookTopicEnabled(def, modules) : true;
+}
 
 /** Atraso exponencial com jitter de ±20%. */
 export function retryDelayMs(attempt: number, baseMs: number, maxMs: number, random = Math.random): number {
@@ -172,6 +187,8 @@ export const DELIVERY_SKIPPED = {
   tenantTrial: 'tenant_trial: webhooks are not available during the trial',
   tenantInactive: (state: string) => `tenant_inactive: the account has no access (state ${state})`,
   planWithoutWebhooks: 'plan_without_webhooks: the plan does not include webhooks',
+  moduleNotInPlan: (topic: string) =>
+    `module_not_in_plan: the plan no longer includes the module of ${topic}`,
 } as const;
 
 /** Falha nossa ao abrir o segredo do endpoint (#2004): o detalhe interno fica no log, não no `last_error`. */
@@ -230,6 +247,17 @@ export class WebhookWorker {
       this.options.logger?.warn({ err, tenantId }, 'webhooks: direitos do tenant indisponíveis');
       return null;
     }
+  }
+
+  /**
+   * Módulos do tenant na hora de entregar (#2016): o payload foi congelado no enfileiramento, e o tenant pode ter
+   * perdido o módulo desde então (retentativas duram horas). Só a resposta dos direitos vale aqui: sem ela (erro ou
+   * demora), null e a entrega segue. Cair para as colunas mataria na DLQ uma entrega válida de módulo dado por
+   * exceção do acordo (`module_grant`), que as colunas não têm. Os módulos fechados nunca valem.
+   */
+  private async currentModules(d: ClaimedDelivery): Promise<readonly ApiModule[] | null> {
+    const modules = await this.modulesFor(d.tenant_id);
+    return modules ? withoutClosedModules(modules, d.tenant_slug, 'secret') : null;
   }
 
   /** Competições cobertas do tenant (#1763), com memória curta; falha = todas (fail-open, como os direitos na API). */
@@ -577,7 +605,8 @@ export class WebhookWorker {
             limit ${this.batchSize}
             for update skip locked)
       returning d.id::text, d.endpoint_id, d.change_id::text, d.topic, d.payload, d.attempts,
-                e.url, e.secret, e.active, t.state::text as tenant_state, t.plan::text as tenant_plan`);
+                e.url, e.secret, e.active, t.state::text as tenant_state, t.plan::text as tenant_plan,
+                t.id::text as tenant_id, t.slug as tenant_slug`);
     const stats: DeliveryStats = { delivered: 0, failed: 0, dead: 0, deferred: 0 };
     // o que passa do teto dentro do lote volta à fila de uma vez, sem gastar tentativa; a próxima reivindicação já
     // deixa o endpoint de fora até a janela virar
@@ -594,9 +623,18 @@ export class WebhookWorker {
         .where(inArray(webhookDelivery.id, over));
       stats.deferred += over.length;
     }
+    // módulos de cada tenant do lote (#2016), uma vez por tenant e com o mesmo teto de paralelismo do enfileiramento
+    const modulesOf = new Map<string, readonly ApiModule[] | null>();
+    const tenants = [...new Map(queue.map((d) => [d.tenant_id, d])).values()];
+    for (let i = 0; i < tenants.length; i += RIGHTS_PARALLEL)
+      await Promise.all(
+        tenants.slice(i, i + RIGHTS_PARALLEL).map(async (d) => {
+          modulesOf.set(d.tenant_id, await this.currentModules(d));
+        }),
+      );
     const work = async () => {
       for (let d = queue.shift(); d; d = queue.shift()) {
-        const outcome = await this.deliver(d);
+        const outcome = await this.deliver(d, modulesOf.get(d.tenant_id) ?? null);
         stats[outcome] += 1;
       }
     };
@@ -670,7 +708,11 @@ export class WebhookWorker {
     return tripped;
   }
 
-  private async deliver(d: ClaimedDelivery): Promise<keyof DeliveryStats> {
+  private async deliver(
+    d: ClaimedDelivery,
+    /** Módulos efetivos do tenant agora; null = direitos indisponíveis, e a entrega segue (fail-open). */
+    modules: readonly ApiModule[] | null = null,
+  ): Promise<keyof DeliveryStats> {
     const id = Number(d.id);
     const attempts = d.attempts + 1;
     // endpoint desativado, tenant fora dos estados que entregam (em trial, suspenso, trial vencido, cancelado…) ou
@@ -686,7 +728,9 @@ export class WebhookWorker {
             : DELIVERY_SKIPPED.tenantInactive(d.tenant_state)
         : PLANS_WITHOUT_REALTIME.includes(d.tenant_plan)
           ? DELIVERY_SKIPPED.planWithoutWebhooks
-          : null;
+          : modules && !topicAllowed(d.topic, modules)
+            ? DELIVERY_SKIPPED.moduleNotInPlan(d.topic)
+            : null;
     if (off) {
       await this.db
         .update(webhookDelivery)

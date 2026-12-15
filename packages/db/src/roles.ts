@@ -67,6 +67,29 @@ export const PRIVATE_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>>
   'chat.access_log': ['legal_hold_until'],
 };
 
+/**
+ * Históricos e auditoria que moram em schema que o papel escreve inteiro (#2098). O GRANT do schema daria UPDATE e
+ * DELETE; aqui eles saem de todo papel, e a leitura e o INSERT continuam vindo do schema. Só volta o que o papel cita
+ * pelo nome: `prune` devolve o DELETE (poda por relógio) e `update`/`modify`/`write` devolvem o UPDATE, limitado às
+ * colunas de HISTORY_UPDATE_COLUMNS quando a tabela tem entrada lá. Assim uma falha ou injeção na API ou no painel não
+ * reescreve o histórico da moderação, das listas, das fichas por país, dos ajustes e da equipe do cliente.
+ */
+export const HISTORY_TABLES: readonly string[] = [
+  'engage.moderation_audit',
+  'engage.moderation_list_log',
+  'engage.country_policy_log',
+  'ops.runtime_setting_log',
+  'api.tenant_member_event',
+];
+
+/**
+ * Colunas que o UPDATE alcança num histórico: na auditoria da moderação, só apagar o conteúdo (expurgo por relógio e
+ * exclusão do torcedor; o gatilho da 0095, refeito na 0197, confere o resto). Quem fez, o quê e quando nunca mudam.
+ */
+export const HISTORY_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'engage.moderation_audit': ['content'],
+};
+
 /** Tabelas do schema `game` que a API escreve; `game.audit_log` fica fora (só acréscimo). */
 const GAME_API_WRITE = [
   'game.program',
@@ -104,7 +127,7 @@ export const DEMO_AUTH_SCHEMA = 'demo_auth';
 /** Cursor do change feed da demo, lido pelo /metrics da API (packages/observability). */
 const DEMO_FEED_CURSOR = 'cache_feed_cursor';
 
-export type RoleService = 'api' | 'demo' | 'ingestor' | 'agents' | 'live' | 'backup';
+export type RoleService = 'api' | 'demo' | 'ingestor' | 'agents' | 'live' | 'backup' | 'diag';
 
 export interface RoleGrants {
   /** Schemas (ou `schema.tabela`) só de leitura. */
@@ -158,7 +181,13 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
     ],
     // a compra e a recarga automática já existem quando o pagamento chega: a API só muda o estado. F4: o webhook
     // grava a faixa de capacidade assinada e o cliente do Stripe na organização
-    update: ['cosmos.purchase_intent', 'cosmos.auto_recharge', 'billing.organization'],
+    update: [
+      'cosmos.purchase_intent',
+      'cosmos.auto_recharge',
+      'billing.organization',
+      // auditoria da moderação (#2098): só a coluna do conteúdo (HISTORY_UPDATE_COLUMNS), no expurgo e na exclusão
+      'engage.moderation_audit',
+    ],
     // lançamento negativo (estorno) passa por evaluateBalance, que grava alerta e abre tentativa de recarga
     append: [
       'cosmos.ledger',
@@ -172,8 +201,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // registro de acesso do chat (#975): o envio grava, ninguém muda
       'chat.access_log',
     ],
-    // o apagamento automático (moderation-purge) tira o registro de acesso vencido
-    prune: ['chat.access_log'],
+    // o apagamento automático (moderation-purge) tira o registro de acesso vencido e a auditoria da moderação vencida
+    prune: ['chat.access_log', 'engage.moderation_audit'],
   },
   // demo (painel de Ajustes): revisão semântica, grades e logos, escudos de time e competição, vídeos,
   // operação, widgets e chaves
@@ -384,6 +413,11 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   // pg_dump lê tudo pelo pg_read_all_data (inclusive demo_auth e drizzle); grava o próprio ops.job_run e
   // cria/apaga o banco do ensaio de restauração (CREATEDB)
   backup: { read: [], write: ['ops.job_run'] },
+  // diagnóstico de alerta (infra/vps-telemetry/diagnostico.sh, #2271): só leitura em `ops` e `core` (execuções de
+  // jobs, cursores, ajustes, jogos) e pg_monitor (query e state das sessões alheias em pg_stat_activity); sem URL,
+  // então sem login (o limite de conexões abaixo só valeria com login; fica pelo padrão da matriz): o script
+  // entra como dono e faz `set role` para cá, e assim nenhuma consulta do diagnóstico roda como superusuário
+  diag: { read: ['ops', 'core'], write: [] },
 };
 
 export const ROLE_SERVICES = Object.keys(ROLE_GRANTS) as RoleService[];
@@ -396,6 +430,7 @@ export const ROLE_URL_ENV: Record<RoleService, string> = {
   agents: 'DB_URL_AGENTS',
   live: 'DB_URL_LIVE',
   backup: 'DB_URL_BACKUP',
+  diag: 'DB_URL_DIAG',
 };
 
 /**
@@ -421,6 +456,7 @@ export const ROLE_URL_ENV: Record<RoleService, string> = {
  *   + trava `live:leader`) = 8; `live-reconcile` e `events-clock` (4 + 1 cada) rodam numa cópia por vez em todo o
  *   banco: 3 × 8 + 10 = 34, mais as travas tentadas e soltas na hora e folga: 45;
  * - backup: pg_dump 1, ensaio de restauração 1, psql da verificação 1: 6 com folga.
+ * - diag: o psql do diagnóstico, um por execução do workflow (concorrência por alerta): 3.
  * O dono do banco (migrate, CLI de manutenção, sincronização) é superusuário e não tem limite.
  */
 export const ROLE_CONNECTION_LIMITS: Record<RoleService, number> = {
@@ -430,6 +466,7 @@ export const ROLE_CONNECTION_LIMITS: Record<RoleService, number> = {
   agents: 25,
   live: 45,
   backup: 6,
+  diag: 3,
 };
 
 export const roleName = (service: RoleService, prefix = 'galaxie_'): string => `${prefix}${service}`;
@@ -529,6 +566,7 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
       await sql`alter role ${role(service)} ${sql.unsafe(service === 'backup' ? 'createdb' : 'nocreatedb')}`;
     }
     await sql`grant pg_read_all_data to ${role('backup')}`;
+    await sql`grant pg_monitor to ${role('diag')}`;
 
     const existing = new Set(
       (
@@ -661,6 +699,20 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
           if (tableWide.length) await grantTable(schema, table!, tableWide.join(', '));
           if (columns && privileges.includes('update'))
             await tx`grant update (${tx(columns as string[])}) on ${tx(schema)}.${tx(table!)} to ${r}`;
+        }
+        // histórico (#2098): tira o UPDATE e o DELETE que vieram pelo schema e devolve só o que o papel cita pelo nome
+        for (const scope of HISTORY_TABLES) {
+          const { schema, table } = splitScope(scope);
+          const exists = await tx<{ ok: boolean }[]>`select to_regclass(${scope}) is not null as ok`;
+          if (!exists[0]!.ok) continue;
+          await tx`revoke update, delete, truncate on ${tx(schema)}.${tx(table!)} from ${r}`;
+          const named = privateTablePrivileges(ROLE_GRANTS[service], scope);
+          if (named.includes('delete')) await tx`grant delete on ${tx(schema)}.${tx(table!)} to ${r}`;
+          if (!named.includes('update')) continue;
+          const columns = HISTORY_UPDATE_COLUMNS[scope];
+          if (columns)
+            await tx`grant update (${tx(columns as string[])}) on ${tx(schema)}.${tx(table!)} to ${r}`;
+          else await tx`grant update on ${tx(schema)}.${tx(table!)} to ${r}`;
         }
       }
       // tabela que a demo criar depois no demo_auth: o cursor do change feed já foi criado acima

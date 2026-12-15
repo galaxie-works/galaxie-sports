@@ -30,7 +30,7 @@ const typeList = z
 
 const nocCode = z
   .string()
-  .regex(/^[A-Za-z0-9]{3}$/, 'código COI de 3 caracteres')
+  .regex(/^[A-Za-z0-9]{3}$/, '3-character IOC code')
   .transform((v) => v.toUpperCase())
   .meta({ example: 'BRA' });
 
@@ -45,7 +45,7 @@ const nocList = z
   )
   .pipe(
     z
-      .array(z.string().regex(/^[A-Z0-9]{3}$/, 'código COI de 3 caracteres'))
+      .array(z.string().regex(/^[A-Z0-9]{3}$/, '3-character IOC code'))
       .min(1)
       .max(50),
   )
@@ -124,7 +124,7 @@ export type GamesListQuery = z.input<typeof GamesListQuery>;
 export const GamesParams = z.object({
   slug: z
     .string()
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug inválido')
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'invalid slug')
     .max(60)
     .meta({ example: 'og-summer-2024' }),
 });

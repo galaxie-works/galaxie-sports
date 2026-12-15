@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Imagem da API pública. Build a partir da raiz do monorepo:
 #   docker build -f apps/api/Dockerfile -t galaxie-sports-api .
-ARG NODE_IMAGE=node:24.22.1-alpine
+ARG NODE_IMAGE=node:24.24.0-alpine
 
 # ── build: instala o workspace, compila a API e as dependências internas, isola só o necessário ──
 FROM ${NODE_IMAGE} AS build

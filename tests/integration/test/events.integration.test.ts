@@ -628,7 +628,7 @@ describe('/v1/events — agenda e ao vivo', () => {
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toMatchObject({
       code: 'INVALID_PARAMS',
-      errors: [{ path: 'date', message: 'data inexistente' }],
+      errors: [{ path: 'date', message: 'date does not exist' }],
     });
     expect((await get('/v1/events?from=2026-02-30')).statusCode).toBe(400);
     expect((await get('/v1/events?from=2026-04-01&to=2026-04-31T10:00:00Z')).statusCode).toBe(400);

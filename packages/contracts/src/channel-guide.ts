@@ -17,14 +17,14 @@ export const ChannelGuideParams = z.object({
 export const ChannelGuideQuery = LocaleQuery.extend({
   date: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
-    .refine(isCalendarDate, 'data inexistente')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD')
+    .refine(isCalendarDate, 'date does not exist')
     .optional()
     .meta({ description: 'Calendar day in the `tz` time zone. Default: today.', example: '2026-11-08' }),
   sport: z
     .string()
     .max(400)
-    .regex(/^[a-z0-9-]+(,[a-z0-9-]+)*$/, 'esportes separados por vírgula')
+    .regex(/^[a-z0-9-]+(,[a-z0-9-]+)*$/, 'comma-separated sports')
     .optional()
     .meta({
       description: 'Only these sports (comma-separated). Default: the sport saved in the widget, or all.',
