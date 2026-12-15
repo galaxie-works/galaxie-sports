@@ -7,8 +7,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { useI18n } from '@/lib/i18n/client';
 
 /**
- * Créditos usados por dia: o gráfico de barras do exemplo ReUI c-chart-1 (cópia fiel em
- * `components/examples/c-chart-1.tsx`), com os dados da carteira no lugar da receita de exemplo. O dia vem
+ * Créditos usados por dia: o gráfico de barras do exemplo ReUI c-chart-1 (original no registro
+ * `@reui`), com os dados da carteira no lugar da receita de exemplo. O dia vem
  * em UTC (AAAA-MM-DD); o rótulo sai no idioma da tela.
  */
 export function UsageChart({
