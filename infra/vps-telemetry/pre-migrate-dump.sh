@@ -57,8 +57,17 @@ mkdir -p "$dir"
 rm -f "$dir"/*.partial
 db_bytes=$(psql -X -q -t -A -d "$PGDATABASE" -c "select pg_database_size(current_database())")
 free_bytes=$(($(df -Pk "$dir" | awk "NR == 2 { print \$4 }") * 1024))
-if [ "$free_bytes" -lt "$((db_bytes / 2))" ]; then
-  echo "FAIL  pouco espaço para o dump: $((free_bytes / 1048576)) MB livres, banco com $((db_bytes / 1048576)) MB"
+total_bytes=$(($(df -Pk "$dir" | awk "NR == 2 { print \$2 }") * 1024))
+# Piso real (#2232): depois do dump, o disco precisa guardar max(10% do disco, 5 GB) livres para o próprio Postgres
+# (WAL do slot do NAS, temporários). Sem isso, um dump que enche o disco derruba o banco em PANIC no meio do deploy.
+# O tamanho do dump vem do último dump gravado (pré-migrate ou diário); sem nenhum, metade do banco.
+last=$(ls -1t "$dir"/*.dump "$dir"/*.dump.age "$BACKUP_DIR"/*.dump "$BACKUP_DIR"/*.dump.age 2>/dev/null | head -n 1 || true)
+if [ -n "$last" ]; then dump_bytes=$(wc -c <"$last"); else dump_bytes=$((db_bytes / 2)); fi
+reserve_bytes=$((total_bytes / 10))
+[ "$reserve_bytes" -ge 5368709120 ] || reserve_bytes=5368709120
+if [ "$((free_bytes - dump_bytes))" -lt "$reserve_bytes" ]; then
+  echo "FAIL  pouco espaço para o dump: $((free_bytes / 1048576)) MB livres, dump estimado em $((dump_bytes / 1048576)) MB e o Postgres precisa de $((reserve_bytes / 1048576)) MB sobrando (max(10% do disco, 5 GB))"
+  echo "FAIL  libere disco (dumps antigos em /backups, imagens paradas) ou use o dump do NAS (DUMP_MODE=nas); nada foi tocado"
   exit 1
 fi
 name="${PGDATABASE}_pre-migrate_$(date -u +%Y%m%dT%H%M%SZ)_$1.dump"
