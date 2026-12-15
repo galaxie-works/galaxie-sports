@@ -17,6 +17,7 @@ import { SoccerBall } from '@/components/icons/soccer-ball';
 import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { hourOptions } from '@/lib/i18n/format';
 import { fill, plural } from '@/lib/i18n/text';
 import { showcase, ZONES, type TimelineEntry } from '@/lib/showcase';
 import { cn } from '@/lib/utils';
@@ -432,7 +433,7 @@ function ScheduleWidget({ locale }: { locale: Locale }) {
           timeZone: z.timeZone,
           hour: 'numeric',
           minute: '2-digit',
-          hourCycle: locale === 'en' ? 'h12' : 'h23',
+          ...hourOptions(locale),
         }).format(start);
         const day = new Intl.DateTimeFormat(locale, {
           timeZone: z.timeZone,

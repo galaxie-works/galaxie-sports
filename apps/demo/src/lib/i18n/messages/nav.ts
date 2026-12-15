@@ -53,6 +53,13 @@ export default defineMessages(
       FR: 'França',
       PT: 'Portugal',
     },
+    /** Nações do Reino Unido no futebol (códigos da API), que o `Intl.DisplayNames` não conhece (#2168). */
+    ukNations: {
+      'GB-ENG': 'Inglaterra',
+      'GB-SCT': 'Escócia',
+      'GB-WLS': 'País de Gales',
+      'GB-NIR': 'Irlanda do Norte',
+    },
     groups: {
       CONMEBOL: 'América do Sul',
       CONCACAF: 'América do Norte',
@@ -185,6 +192,12 @@ export default defineMessages(
         DE: 'Germany',
         FR: 'France',
         PT: 'Portugal',
+      },
+      ukNations: {
+        'GB-ENG': 'England',
+        'GB-SCT': 'Scotland',
+        'GB-WLS': 'Wales',
+        'GB-NIR': 'Northern Ireland',
       },
       groups: {
         CONMEBOL: 'South America',
@@ -319,6 +332,12 @@ export default defineMessages(
         DE: 'Alemania',
         FR: 'Francia',
         PT: 'Portugal',
+      },
+      ukNations: {
+        'GB-ENG': 'Inglaterra',
+        'GB-SCT': 'Escocia',
+        'GB-WLS': 'Gales',
+        'GB-NIR': 'Irlanda del Norte',
       },
       groups: {
         CONMEBOL: 'Sudamérica',

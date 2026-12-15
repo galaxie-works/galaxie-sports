@@ -131,7 +131,7 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
         <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-2 text-sm">
           {event.competition ? (
             <Link
-              href={eventCompetitionHref(event)!}
+              href={eventCompetitionHref(event, f.timeZone)!}
               className="text-foreground flex items-center gap-2 hover:underline"
             >
               <Crest src={event.competition.logo} name={event.competition.name} size="xs" />
@@ -552,7 +552,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
   );
   const tx = t.event.context;
   // a trilha: esporte › competição › rodada
-  const parents = eventParents(event, t);
+  const parents = eventParents(event, t, f.timeZone);
 
   return (
     <>

@@ -318,6 +318,7 @@ export default defineMessages(
         'Uso consolidado pela API em lotes: as últimas requisições podem levar alguns minutos para aparecer.',
       noUsage: 'Nenhum uso registrado nos últimos 30 dias.',
       dayUsage: '{day}: {n} requisições',
+      utcDayNote: 'Os dias e a cota seguem o dia UTC: a cota renova às {time}, no seu horário.',
       tiers: {
         title: 'Faixas do mês',
         description:
@@ -1609,6 +1610,7 @@ export default defineMessages(
           'Usage is consolidated by the API in batches: the latest requests can take a few minutes to show up.',
         noUsage: 'No usage recorded in the last 30 days.',
         dayUsage: '{day}: {n} requests',
+        utcDayNote: 'Days and the quota follow the UTC day: the quota renews at {time}, your time.',
         tiers: {
           title: 'Monthly tiers',
           description:
@@ -2905,6 +2907,7 @@ export default defineMessages(
           'La API consolida el uso por lotes: las últimas solicitudes pueden tardar unos minutos en aparecer.',
         noUsage: 'Sin uso registrado en los últimos 30 días.',
         dayUsage: '{day}: {n} solicitudes',
+        utcDayNote: 'Los días y la cuota siguen el día UTC: la cuota se renueva a las {time}, en tu horario.',
         tiers: {
           title: 'Franjas del mes',
           description:
