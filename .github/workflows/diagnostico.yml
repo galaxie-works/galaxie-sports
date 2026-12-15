@@ -15,7 +15,7 @@ on:
         description: 'Alerta e rótulos (ex.: "JobFailingRepeatedly job=recap-run")'
         required: true
       issue:
-        description: Issue onde comentar (vazio = só no log)
+        description: Issue onde comentar o resumo (vazio = só o artefato do run)
         required: false
 
 permissions:
@@ -63,7 +63,12 @@ jobs:
           # alertas e contêineres) vai para a issue, e o texto completo para um artefato do run, que exige login no
           # GitHub e some em 3 dias.
           echo "diagnóstico com $(wc -l < diag.txt) linhas; completo no artefato do run"
-          awk '/^== /{n++} n<3' diag.txt > resumo.txt
+          # sem nenhuma seção (ssh caiu, pedido recusado), o texto é a mensagem de erro, e ela pode trazer o alvo: não vai
+          if grep -q '^== ' diag.txt; then
+            awk '/^== /{n++} n<3' diag.txt > resumo.txt
+          else
+            echo "(o diagnóstico não rodou; a mensagem de erro está no artefato do run)" > resumo.txt
+          fi
 
       - name: Guardar o diagnóstico completo (artefato, 3 dias)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -88,7 +93,7 @@ jobs:
             head -c 8000 resumo.txt
             echo '```'
             echo
-            echo "Resumo: alertas disparando e estado dos contêineres. O diagnóstico completo (SQL, logs, backup, trava do deploy) está no artefato \`diagnostico-$GITHUB_RUN_ID\` da [execução]($RUN_URL), por 3 dias e só com login; a issue é pública (#2227)."
+            echo "Resumo: alertas disparando e estado dos contêineres. O diagnóstico completo (SQL, logs, backup, trava do deploy) está no artefato \`diagnostico-$GITHUB_RUN_ID\` da [execução]($RUN_URL), por 3 dias; baixar exige uma conta do GitHub, o que é pouco num repositório público, por isso ele não vem para cá (#2227)."
             echo
             echo "Gerado por [diagnostico.yml]($RUN_URL). Nada foi alterado na produção."
           } > comment.md

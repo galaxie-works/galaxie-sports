@@ -84,7 +84,8 @@ obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null
   python3 -c 'import json,sys
 a=[x for x in json.load(sys.stdin)["data"]["alerts"] if x["state"]=="firing"]
 for x in a[:20]:
-  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity")}
+  # instance e job ficam de fora, como no prom(): são host:porta e nome interno, e o resumo vai para a issue pública
+  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity","instance","job","service")}
   print("  ", l.get("alertname"), l.get("severity",""), extra or "", "desde", x.get("activeAt","")[:16])
 if not a: print("   nenhum")'
 

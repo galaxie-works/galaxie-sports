@@ -226,10 +226,12 @@ O workflow precisa estar na `main` antes do passo 3: o Grafana dispara a versão
   - a parte específica do alerta: plano do ao vivo e jogos parados, SLO por janela, execuções do job, p95 por rota e
     consultas lentas, gasto de IA, cota, disco ou backup.
 
-  Como o repositório é público, só as duas primeiras seções vão para o comentário da issue. O texto completo (resultado
-  de SQL, linhas de log, nomes dos dumps, dono e SHA da trava de deploy) fica no artefato `diagnostico-<run>` da
-  execução, por 3 dias e só para quem está logado no GitHub; o log do job mostra só o número de linhas (#2227).
-  Para ler: Actions → a execução → Artifacts, ou `gh run download <run> -n diagnostico-<run>`.
+  Como o repositório é público, só as duas primeiras seções vão para o comentário da issue (e, se o ssh falhar, nem
+  elas: a mensagem de erro fica só no artefato). O texto completo (resultado de SQL, linhas de log, nomes dos dumps,
+  dono e SHA da trava de deploy) fica no artefato `diagnostico-<run>` da execução, por 3 dias; o log do job mostra só o
+  número de linhas. Para ler: Actions → a execução → Artifacts, ou `gh run download <run> -n diagnostico-<run>`.
+  É uma mitigação: baixar um artefato de repositório público exige só uma conta do GitHub, qualquer uma. O destino
+  definitivo (a repo interna privada ou o ntfy) precisa de um token que só o dono cria; a #2227 fica aberta até lá.
 
 **Como a ponte funciona:**
 
@@ -294,8 +296,8 @@ Sem o secret, fica a issue e o e-mail do GitHub. Como não passa pelo Grafana, n
 3. **`DEPLOY_AUTO`:** `gh variable list`. Sem `DEPLOY_AUTO=on` o deploy automático não roda (plano B ligado).
 4. **A trava da VPS:** `ssh "$VPS" 'cat /docker/galaxie-sports/.deploy.lock/owner'`. Trava de deploy morto
    com mais de 90 min é tomada pelo próximo deploy; antes disso, o [runbook do deploy](deploy-pelo-github.md#plano-b-contingência)
-   diz como liberar. O diagnóstico automático da issue já traz a trava e a imagem de cada serviço (depois do primeiro
-   deploy que gravar o `diagnostico.sh` novo).
+   diz como liberar. O diagnóstico automático traz a trava e a imagem de cada serviço no artefato completo do run (não
+   no comentário da issue, que é público).
 5. **O que roda de fato:** `ssh "$VPS" 'cd /docker/galaxie-sports && docker compose ps -a --format "{{.Service}}: {{.Image}} ({{.Status}})"'`.
    Compare com o `image_hash` do `/version`. Contêiner com tag antiga e deploy verde: o swap falhou, ver o log do passo.
 6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1`). A issue fecha na checagem
