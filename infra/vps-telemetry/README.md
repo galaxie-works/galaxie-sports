@@ -1,6 +1,6 @@
 # Staging na VPS "telemetry" (Traefik)
 
-> `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`).
+> `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`). Nos workflows o mesmo valor vem do secret `VPS_SSH_TARGET` do ambiente, com a var como reserva (#2226).
 
 Stack em [`compose.yml`](compose.yml), derivada da antiga stack do Portainer (aposentada em 30/10/2026) para uma VPS que
 **já tem Traefik v3 em produção** (`network_mode: host`, provider Docker com `exposedByDefault=false`,

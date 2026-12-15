@@ -219,12 +219,20 @@ O workflow precisa estar na `main` antes do passo 3: o Grafana dispara a versão
 - **Alerta que volta em até 24 h** reabre a issue fechada com a mesma fingerprint, em vez de abrir outra. Ele comenta
   "Disparou de novo" e conta as vezes no título (`(3×)`). Antes, um alerta que oscilava (ex.: `LiveEventStale` no fim
   de semana de 31/10) abria uma issue por ocorrência.
-- **Ao abrir ou reabrir**, o `alerta-issue.sh` dispara o workflow **Diagnóstico de alerta** (`diagnostico.yml`), que
-  comenta na issue um diagnóstico **só leitura** da produção, com estas seções:
+- **Ao abrir ou reabrir**, o `alerta-issue.sh` dispara o workflow **Diagnóstico de alerta** (`diagnostico.yml`), um
+  diagnóstico **só leitura** da produção, com estas seções:
   - alertas disparando;
   - contêineres e disco;
   - a parte específica do alerta: plano do ao vivo e jogos parados, SLO por janela, execuções do job, p95 por rota e
     consultas lentas, gasto de IA, cota, disco ou backup.
+
+  Como o repositório é público, só as duas primeiras seções vão para o comentário da issue (e, se o ssh falhar, nem
+  elas: só um aviso). O texto completo (resultado de SQL, linhas de log, nomes dos dumps, dono e SHA da trava de
+  deploy) não sai da VPS: o próprio `diagnostico.sh` grava uma cópia em `diagnosticos/<data>-<alerta>.txt` na pasta
+  da stack (as 30 últimas) e a linha "cópia completa" do resumo diz qual. O log do job mostra só o número de linhas;
+  não há artefato (artefato de repositório público qualquer conta do GitHub baixa). Para ler:
+  `ssh "$VPS" 'ls -t /docker/galaxie-sports/diagnosticos | head'` e `cat` do arquivo. Mandar a cópia para a repo
+  interna privada ou para o ntfy precisa de um token que só o dono cria; a #2227 registra essa opção.
 
 **Como a ponte funciona:**
 
@@ -289,8 +297,8 @@ Sem o secret, fica a issue e o e-mail do GitHub. Como não passa pelo Grafana, n
 3. **`DEPLOY_AUTO`:** `gh variable list`. Sem `DEPLOY_AUTO=on` o deploy automático não roda (plano B ligado).
 4. **A trava da VPS:** `ssh "$VPS" 'cat /docker/galaxie-sports/.deploy.lock/owner'`. Trava de deploy morto
    com mais de 90 min é tomada pelo próximo deploy; antes disso, o [runbook do deploy](deploy-pelo-github.md#plano-b-contingência)
-   diz como liberar. O diagnóstico automático da issue já traz a trava e a imagem de cada serviço (depois do primeiro
-   deploy que gravar o `diagnostico.sh` novo).
+   diz como liberar. O diagnóstico automático traz a trava e a imagem de cada serviço na cópia completa que fica na VPS
+   (`diagnosticos/` na pasta da stack), não no comentário da issue, que é público.
 5. **O que roda de fato:** `ssh "$VPS" 'cd /docker/galaxie-sports && docker compose ps -a --format "{{.Service}}: {{.Image}} ({{.Status}})"'`.
    Compare com o `image_hash` do `/version`. Contêiner com tag antiga e deploy verde: o swap falhou, ver o log do passo.
 6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1`). A issue fecha na checagem
