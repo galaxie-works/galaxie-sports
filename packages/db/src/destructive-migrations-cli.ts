@@ -8,11 +8,12 @@
  * aparecer no PR e não no migrate do deploy.
  * Com `--schema-dir` (o `packages/db/src/schema` da base do PR), um `DROP COLUMN` de coluna que esse schema ainda
  * declara também é erro, com ou sem o rótulo: o insert do drizzle da versão antiga nomeia a coluna (dropped-columns.ts).
+ * `CHECK`/`FOREIGN KEY` em tabela existente sem `NOT VALID` só gera aviso, em qualquer modo (#2099).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { concurrentIndexesOf, isConcurrentMigration } from './concurrent-indexes.js';
-import { destructiveStatements } from './destructive-migrations.js';
+import { destructiveStatements, validatingConstraints } from './destructive-migrations.js';
 import { droppedColumns, stillDeclared, type SchemaSource } from './dropped-columns.js';
 
 const RULE =
@@ -24,6 +25,10 @@ const SCHEMA_RULE =
   'A coluna ainda está no schema do drizzle da base, e o insert do drizzle nomeia toda coluna declarada: nos segundos ' +
   'entre o migrate e a troca, a versão antiga falha ao inserir na tabela. Tire a coluna de packages/db/src/schema ' +
   'num PR anterior (sem migration), faça o deploy dele e só então o `contrair` (docs/runbooks/migrations.md).';
+
+const VALIDATE_RULE =
+  'valida a tabela inteira segurando a trava (no FK, também a escrita na tabela referenciada). Acrescente com ' +
+  '`NOT VALID` e faça o `VALIDATE CONSTRAINT` numa migration seguinte, como a 0277 (docs/runbooks/migrations.md).';
 
 const args = process.argv.slice(2);
 const schemaArg = args.find((a) => a.startsWith('--schema-dir='));
@@ -67,6 +72,8 @@ for (const file of files) {
     destructive += 1;
     report(file, s.line, `${s.rule}: ${s.excerpt}`);
   }
+  for (const v of validatingConstraints(text))
+    report(file, v.line, `${v.rule}: ${v.excerpt}. ${VALIDATE_RULE}`, 'warning');
   for (const d of stillDeclared(droppedColumns(text), sources)) {
     declared += 1;
     report(
