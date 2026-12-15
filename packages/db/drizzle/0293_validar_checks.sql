@@ -1,8 +1,8 @@
 -- Valida os CHECKs da 0291 nas linhas que já existem (#2099: VALIDATE pega só SHARE UPDATE EXCLUSIVE, sem parar a
 -- escrita). Uma linha antiga fora da regra não derruba o deploy: o CHECK fica NOT VALID (a linha nova segue conferida).
--- O RAISE WARNING não aparece no log do migrate (o cliente descarta notices), então a conferência pós-deploy é
--- `select conrelid::regclass, conname from pg_constraint where not convalidated and contype = 'c'`; o que sair ali
--- tem o dado corrigido numa migration própria e o VALIDATE repetido.
+-- O RAISE WARNING some (o cliente descarta notices); quem avisa é o fim do migrate, que lista no log os CHECKs e FKs
+-- que ficaram NOT VALID (src/unvalidated-constraints.ts). O que aparecer ali tem o dado corrigido numa migration
+-- própria e o VALIDATE repetido.
 DO $$
 BEGIN
   ALTER TABLE "ops"."job_request" VALIDATE CONSTRAINT "job_request_status";
