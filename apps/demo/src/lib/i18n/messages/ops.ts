@@ -3828,7 +3828,7 @@ export default defineMessages(
           p0: {
             label: 'P0 · LATAM football',
             description:
-              'Competitions above the audience cut in a market of the region (Brazil Serie A, Libertadores, Liga MX…).',
+              'Competitions above the audience cut in a market of the region (Brasileirão, Libertadores, Liga MX…).',
           },
           reserve: {
             label: 'P0 reserve',
@@ -6186,7 +6186,7 @@ export default defineMessages(
           p0: {
             label: 'P0 · fútbol LATAM',
             description:
-              'Competiciones con audiencia por encima del corte en un mercado de la región (Serie A de Brasil, Libertadores, Liga MX…).',
+              'Competiciones con audiencia por encima del corte en un mercado de la región (Brasileirão, Libertadores, Liga MX…).',
           },
           reserve: {
             label: 'Reserva de la P0',

@@ -903,11 +903,11 @@ const channelMatch = {
   provider_id: premiere.id,
   provider: 'Premiere',
   access: 'linear' as const,
-  match: 'exato' as const,
+  match: 'exact' as const,
   channels: [
     { index: 12, name: 'Premiere FC HD', operator_channel_id: 'premiere.fc', operator_channel_number: '121' },
   ],
-  origin: 'codigo' as const,
+  origin: 'code' as const,
   note: null,
 };
 const shopEntity = {

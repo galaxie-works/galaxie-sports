@@ -5,9 +5,10 @@
  * (`/r/<id>.json`): não há segredo aqui, o id é opaco e a chave publicável fica no atributo `key` da página,
  * presa às origens permitidas. Widget arquivado ou inexistente = 404.
  */
+import { normalizeLocale } from '@galaxie/widgets';
 import { publicWidgetOptions } from '@galaxie/widgets/registry';
 
-import { isWidgetLocale, parseRegistryParam } from '@/lib/builder/config';
+import { parseRegistryParam } from '@/lib/builder/config';
 import { builderDb, getWidget } from '@/lib/builder/store';
 import { PUBLIC_API_URL } from '@/lib/galaxie/request';
 
@@ -20,7 +21,7 @@ const HEADERS = {
 export async function GET(_request: Request, ctx: RouteContext<'/e/[id]'>) {
   const id = parseRegistryParam((await ctx.params).id);
   const widget = id ? await getWidget(builderDb(), id) : null;
-  if (!widget || widget.archivedAt || !isWidgetLocale(widget.config.locale))
+  if (!widget || widget.archivedAt)
     return Response.json(
       { error: 'not_found' },
       { status: 404, headers: { ...HEADERS, 'cache-control': 'no-store' } },
@@ -34,7 +35,9 @@ export async function GET(_request: Request, ctx: RouteContext<'/e/[id]'>) {
       kind: widget.kind,
       version: widget.version,
       theme,
-      locale,
+      // locale salvo fora da lista (config antiga, BCP 47 como es-AR) vai ao idioma base ou ao inglês, em vez de
+      // 404 e "widget indisponível" no embed (#2485)
+      locale: normalizeLocale(locale),
       market,
       defaults: defaults ?? {},
       ...(widget.kind === 'standings' && standings ? { standings } : {}),

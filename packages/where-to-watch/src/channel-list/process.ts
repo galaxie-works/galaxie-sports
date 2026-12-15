@@ -44,7 +44,7 @@ export interface ProcessResult {
   violations: string[];
 }
 
-/** Aplica as correções do cliente: os canais escolhidos, `exato` no país e `feed_generico` fora dele. */
+/** Aplica as correções do cliente: os canais escolhidos, `exact` no país e `generic_feed` fora dele. */
 function overrideMatches(
   rights: ChannelRight[],
   resolved: ResolvedChannel[],
@@ -60,14 +60,14 @@ function overrideMatches(
     const r = rightsByKey.get(rightKey(o));
     if (!r) return [];
     const chosen = o.channelKeys.flatMap((k) => byKey.get(k) ?? []);
-    if (!chosen.length) return [noChannel(r, 'cliente', 'Sem canal na lista, pelo cliente.')];
+    if (!chosen.length) return [noChannel(r, 'client', 'Sem canal na lista, pelo cliente.')];
     const sameCountry = chosen.every((c) => c.country === r.country);
     return [
       {
         ...matchBase(r),
-        match: sameCountry ? ('exato' as const) : ('feed_generico' as const),
+        match: sameCountry ? ('exact' as const) : ('generic_feed' as const),
         channels: chosen.map((c) => c.facts.idx),
-        origin: 'cliente' as const,
+        origin: 'client' as const,
         note: 'Corrigido pelo cliente.',
       },
     ];
@@ -75,7 +75,7 @@ function overrideMatches(
 }
 
 /**
- * Casamento da lista. Sem `ai`, as sobras ficam `sem_canal_na_lista` e `batches` diz o que a IA ainda
+ * Casamento da lista. Sem `ai`, as sobras ficam `not_in_list` e `batches` diz o que a IA ainda
  * tem a conferir; com `ai`, cada pedido é validado antes de entrar. Correções do cliente vencem tudo e
  * não vão para a IA.
  */

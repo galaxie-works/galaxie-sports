@@ -96,6 +96,29 @@ test('esporte fora do plano: 403 MODULE_NOT_IN_PLAN', async ({ request }) => {
   await expectProblem(res, 403, 'MODULE_NOT_IN_PLAN');
 });
 
+// #2000: a guarda de esportes vale também nas rotas de catálogo e nas de esporte fixo, antes do cache
+for (const path of [
+  '/v1/competitions?sport=basketball',
+  '/v1/navigation?sport=basketball',
+  '/v1/sports/formula-1/legends',
+])
+  test(`esporte fora do plano em ${path}: 403 MODULE_NOT_IN_PLAN`, async ({ request }) => {
+    const res = await request.get(`${API_URL}${path}`, {
+      headers: secret(seeded('E2E_FOOTBALL_ONLY_API_KEY')),
+    });
+    await expectProblem(res, 403, 'MODULE_NOT_IN_PLAN');
+  });
+
+test('a lista de esportes da chave só de futebol traz só o futebol (#2000)', async ({ request }) => {
+  const res = await request.get(`${API_URL}/v1/sports`, {
+    headers: secret(seeded('E2E_FOOTBALL_ONLY_API_KEY')),
+  });
+  expect(res.status()).toBe(200);
+  const body = (await res.json()) as { data: { slug?: string; id?: string; key?: string }[] };
+  const sports = body.data.map((s) => s.slug ?? s.key ?? s.id);
+  expect(sports).toEqual(['football']);
+});
+
 test.describe('chave que não autentica: 401 INVALID_KEY', () => {
   const account = `${API_URL}/v1/account`;
 

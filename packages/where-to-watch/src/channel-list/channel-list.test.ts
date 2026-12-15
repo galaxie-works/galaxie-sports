@@ -24,7 +24,7 @@ const geminiLike = async (batch: AiBatch) => ({
   transmissores: batch.rights.map((_, i) => ({
     direito_idx: i,
     canal_cliente_idx: null,
-    casamento: 'sem_canal_na_lista',
+    casamento: 'not_in_list',
     nota_auditoria: null,
   })),
 });
@@ -210,9 +210,9 @@ describe('exemplo de referência: Palmeiras × Fluminense', () => {
     const res = await processChannelList({ channels: fixtureChannels(), rights, dict });
     expect(res.batches).toEqual([]);
     const origins = byKey(res.matches);
-    expect(origins.get('BR:globo')!.origin).toBe('codigo');
-    expect(origins.get('CL:espn')!.origin).toBe('codigo');
-    expect(origins.get('MX:hbo_max')).toMatchObject({ match: 'sem_canal_na_lista', origin: 'codigo' });
+    expect(origins.get('BR:globo')!.origin).toBe('code');
+    expect(origins.get('CL:espn')!.origin).toBe('code');
+    expect(origins.get('MX:hbo_max')).toMatchObject({ match: 'not_in_list', origin: 'code' });
   });
 
   it('a IA só vê os pares com palavra de marca em comum, sem VOD nem canal de outra emissora', async () => {
@@ -223,7 +223,7 @@ describe('exemplo de referência: Palmeiras × Fluminense', () => {
     ];
     const res = await processChannelList({ channels, rights, dict });
     const origins = byKey(res.matches);
-    expect(origins.get('BR:globo')!.origin).toBe('codigo');
+    expect(origins.get('BR:globo')!.origin).toBe('code');
     const sent = res.batches.flatMap((b) => b.rights.map((r) => rightKey(r))).sort();
     expect(sent).toEqual(['MX:hbo_max']);
     const sentChannels = res.batches.flatMap((b) => b.channels.map((c) => c.facts.idx));
@@ -263,7 +263,7 @@ describe('praça não é modelada', () => {
       expect.objectContaining({
         country: 'BR',
         broadcasterId: 'globo',
-        match: 'exato',
+        match: 'exact',
         channels: [0, 1, 2, 3],
       }),
     ]);
@@ -294,26 +294,22 @@ describe('validador depois da IA', () => {
     nota_auditoria: nota,
   });
 
-  it('cada violação vira sem_canal_na_lista com nota', () => {
+  it('cada violação vira not_in_list com nota', () => {
     // CL: 0 = chilevision, 1 = espn, 2 = paramount_plus
     const { matches, violations } = validateAiMatches(
       cl,
       {
         transmissores: [
-          item(0, 99, 'exato'), // índice fora da lista
-          item(1, 3, 'exato'), // canal da Argentina como exato
-          item(1, 5, 'feed_generico'), // e o direito voltou duas vezes
-          item(2, 4, 'exato'), // streaming exato com canal linear
+          item(0, 99, 'exact'), // índice fora da lista
+          item(1, 3, 'exact'), // canal da Argentina como exato
+          item(1, 5, 'generic_feed'), // e o direito voltou duas vezes
+          item(2, 4, 'exact'), // streaming exato com canal linear
         ],
       },
       dict,
     );
-    expect(matches.map((m) => m.match)).toEqual([
-      'sem_canal_na_lista',
-      'sem_canal_na_lista',
-      'sem_canal_na_lista',
-    ]);
-    expect(matches.every((m) => m.origin === 'ia' && m.note?.startsWith('Validador:'))).toBe(true);
+    expect(matches.map((m) => m.match)).toEqual(['not_in_list', 'not_in_list', 'not_in_list']);
+    expect(matches.every((m) => m.origin === 'ai' && m.note?.startsWith('Validador:'))).toBe(true);
     expect(violations.join('\n')).toMatch(/fora da lista/);
     expect(violations.join('\n')).toMatch(/voltou 2 vezes/);
     expect(violations.join('\n')).toMatch(/streaming/);
@@ -322,14 +318,10 @@ describe('validador depois da IA', () => {
   it('VOD, outra emissora e direito ausente também são recusados', () => {
     const { matches, violations } = validateAiMatches(
       cl,
-      { transmissores: [item(0, 6, 'nome_divergente', 'x'), item(1, 7, 'feed_generico')] },
+      { transmissores: [item(0, 6, 'name_mismatch', 'x'), item(1, 7, 'generic_feed')] },
       dict,
     );
-    expect(matches.map((m) => m.match)).toEqual([
-      'sem_canal_na_lista',
-      'sem_canal_na_lista',
-      'sem_canal_na_lista',
-    ]);
+    expect(matches.map((m) => m.match)).toEqual(['not_in_list', 'not_in_list', 'not_in_list']);
     expect(violations.join('\n')).toMatch(/VOD/);
     expect(violations.join('\n')).toMatch(/outra emissora \(tnt_sports\)/);
     expect(violations.join('\n')).toMatch(/não voltou/);
@@ -340,24 +332,24 @@ describe('validador depois da IA', () => {
       cl,
       {
         transmissores: [
-          item(0, 4, 'nome_divergente', '  Sufixo  SPORTS  '),
-          item(1, 5, 'feed_generico', 'ignorada'),
-          item(2, null, 'sem_canal_na_lista'),
+          item(0, 4, 'name_mismatch', '  Sufixo  SPORTS  '),
+          item(1, 5, 'generic_feed', 'ignorada'),
+          item(2, null, 'not_in_list'),
         ],
       },
       dict,
     );
     expect(violations).toEqual([]);
     expect(matches.map((m) => [m.match, m.channels, m.note])).toEqual([
-      ['nome_divergente', [4], 'Sufixo SPORTS'],
-      ['feed_generico', [5], 'ignorada'],
-      ['sem_canal_na_lista', [], null],
+      ['name_mismatch', [4], 'Sufixo SPORTS'],
+      ['generic_feed', [5], 'ignorada'],
+      ['not_in_list', [], null],
     ]);
   });
 
   it('texto livre no lugar do enum não passa ("Paramount并发")', () => {
     const { matches } = validateAiMatches(cl, { transmissores: [item(2, 4, 'Paramount并发')] }, dict);
-    expect(matches[2]!.match).toBe('sem_canal_na_lista');
+    expect(matches[2]!.match).toBe('not_in_list');
   });
 });
 
@@ -379,9 +371,9 @@ describe('correções do cliente', () => {
       ],
     });
     const got = byKey(res.matches);
-    expect(got.get('CL:chilevision')).toMatchObject({ match: 'exato', channels: [4], origin: 'cliente' });
-    expect(got.get('BR:globo')).toMatchObject({ match: 'sem_canal_na_lista', origin: 'cliente' });
-    expect(got.get('MX:hbo_max')).toMatchObject({ match: 'feed_generico', channels: [5], origin: 'cliente' });
+    expect(got.get('CL:chilevision')).toMatchObject({ match: 'exact', channels: [4], origin: 'client' });
+    expect(got.get('BR:globo')).toMatchObject({ match: 'not_in_list', origin: 'client' });
+    expect(got.get('MX:hbo_max')).toMatchObject({ match: 'generic_feed', channels: [5], origin: 'client' });
     expect(res.batches.flatMap((b) => b.rights.map(rightKey))).not.toContain('MX:hbo_max');
   });
 });

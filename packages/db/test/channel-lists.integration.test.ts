@@ -39,9 +39,9 @@ const match = (over: Partial<StoredChannelMatch> = {}): StoredChannelMatch => ({
   broadcasterId: 'canal-exemplo',
   name: 'Canal Exemplo',
   access: 'linear',
-  match: 'sem_canal_na_lista',
+  match: 'not_in_list',
   channels: [],
-  origin: 'codigo',
+  origin: 'code',
   note: null,
   ...over,
 });
@@ -92,8 +92,8 @@ describe('saveChannelListAi × correção do cliente', () => {
     // ...o cliente corrige no portal enquanto o modelo pensa...
     const fixed = match({
       channels: [0],
-      match: 'exato',
-      origin: 'cliente',
+      match: 'exact',
+      origin: 'client',
       note: 'Corrigido pelo cliente.',
     });
     const corrected = await setChannelListOverrides(db, id, {
@@ -105,7 +105,7 @@ describe('saveChannelListAi × correção do cliente', () => {
     const saved = await saveChannelListAi(db, id, {
       processedAt: read.processedAt,
       revision: read.revision,
-      proposed: [match({ channels: [1], match: 'nome_divergente', origin: 'ia', note: 'IA.' })],
+      proposed: [match({ channels: [1], match: 'name_mismatch', origin: 'ai', note: 'IA.' })],
       aiStatus: 'done',
       aiNote: null,
     });
