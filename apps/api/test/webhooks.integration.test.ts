@@ -15,6 +15,7 @@ import {
   runMigrations,
   sport,
   tenant,
+  tenantOverride,
   webhookDelivery,
   webhookEndpoint,
   type Database,
@@ -420,6 +421,56 @@ describe('webhooks assinados', () => {
       topic: 'where_to_watch.changed',
       data: { countries: ['AR'] },
     });
+  });
+
+  it('módulo tirado pelo acordo (#2001): o webhook não entrega o tópico, como a API e o SSE', async () => {
+    const { id: tenantId } = await upsertTenant(db, {
+      slug: 'portal-revogado',
+      name: 'Revogado',
+      plan: 'enterprise',
+    });
+    await db.insert(tenantOverride).values({
+      tenantId,
+      kind: 'module_revoke',
+      key: 'where_to_watch',
+      reason: 'teste #2001',
+      grantedBy: 'cli:teste',
+      validUntil: new Date(Date.now() + 86_400_000),
+    });
+    const id = await newEvent();
+    await create({
+      tenantSlug: 'portal-revogado',
+      url: `${base}/revogado`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
+    });
+    await create({
+      tenantSlug: 'portal',
+      url: `${base}/controle-2001`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
+    });
+    await db.insert(broadcastOption).values({
+      eventId: id,
+      countryCode: 'BR',
+      providerName: 'Canal Y',
+      medium: 'free_tv',
+      accessModel: 'free',
+      status: 'confirmed',
+      confidence: '0.97',
+      evidence: [],
+      producedBy: 'editorial:teste',
+    });
+    // o controle (mesmo lote, tenant com o módulo) recebe; o tenant com o módulo tirado, não
+    await expect.poll(() => hits('/controle-2001').length, { timeout: 5_000 }).toBe(1);
+    // os dois endpoints estão no mesmo lote: o controle entregue prova que o lote já foi enfileirado
+    const revoked = await db
+      .select({ id: webhookDelivery.id })
+      .from(webhookDelivery)
+      .innerJoin(webhookEndpoint, eq(webhookEndpoint.id, webhookDelivery.endpointId))
+      .where(eq(webhookEndpoint.url, `${base}/revogado`));
+    expect(revoked).toHaveLength(0);
+    expect(hits('/revogado')).toHaveLength(0);
   });
 
   it('evento de engajamento (#1023): só para o tenant dele, com o módulo ligado, sem dado pessoal', async () => {
