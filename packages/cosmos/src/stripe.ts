@@ -44,6 +44,7 @@ export interface CheckoutInput {
   successUrl: string;
   cancelUrl: string;
   locale?: string;
+  /** E-mail de quem compra, para o recibo: exceção registrada na regra 6 do CONTRIBUTING (processador de pagamento). */
   customerEmail?: string;
   /**
    * Recarga automática ligada (com aceite): salva o cartão para cobranças fora da sessão. Só cartão, porque o
