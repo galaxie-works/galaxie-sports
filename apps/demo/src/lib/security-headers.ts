@@ -43,6 +43,39 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+/**
+ * Página hospedada dos widgets (`/w/<id>`, #696): abre em WebView e em iframe de parceiros de qualquer origem, então
+ * sem `X-Frame-Options` e com `frame-ancestors *`. O widget chama a API direto do navegador (a chave publicável confere
+ * a origem), por isso o `connect-src` aceita https. Só o embed e o script inline das ações rodam nela.
+ */
+export const HOSTED_PAGE_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https:",
+  'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  'frame-ancestors *',
+].join('; ');
+
+export function hostedPageHeaders({ production }: SecurityHeadersOptions): { key: string; value: string }[] {
+  return [
+    // em dev, só o frame-ancestors (o Next precisa de eval e do websocket do HMR)
+    { key: 'Content-Security-Policy', value: production ? HOSTED_PAGE_CSP : 'frame-ancestors *' },
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'Referrer-Policy', value: 'no-referrer' },
+    ...(production ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
+  ];
+}
+
+/** Caminhos com os cabeçalhos da página hospedada; o resto do app leva `securityHeaders`. */
+export const HOSTED_PAGE_SOURCE = '/w/:path*';
+export const APP_PAGES_SOURCE = '/:path((?!w/).*)';
+
 export function securityHeaders({ production }: SecurityHeadersOptions): { key: string; value: string }[] {
   return [
     // produção: a CSP completa (inclui o frame-ancestors); dev: só o frame-ancestors

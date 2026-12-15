@@ -57,6 +57,8 @@ const REGISTRY_ITEM = /^\/r\/[^/]+\.json$/;
  */
 const EMBED_SCRIPT = '/embed.js';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
+/** Página hospedada de um widget (`/w/<id>`, #696): abre em WebView e iframe de parceiros, sem sessão. */
+const HOSTED_WIDGET = /^\/w\/[^/]+$/;
 
 /**
  * Imagem anexada a uma sugestão do app (`app/api/feedback/attachment/[...key]/route.ts`): o GitHub a busca sem sessão para
@@ -79,6 +81,7 @@ export function isPublicPath(pathname: string): boolean {
     REGISTRY_ITEM.test(pathname) ||
     pathname === EMBED_SCRIPT ||
     EMBED_CONFIG.test(pathname) ||
+    HOSTED_WIDGET.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)
   );
 }
