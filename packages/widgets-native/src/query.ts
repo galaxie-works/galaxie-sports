@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
-import { PUBLISHABLE_KEY_HEADER, apiLocale, localTimeZone } from '@galaxie/widgets/model';
+import { PUBLISHABLE_KEY_HEADER, apiLocale, localTimeZone, queryTimeZone } from '@galaxie/widgets/model';
 
 import { useGalaxieNative } from './provider.js';
 
@@ -43,7 +43,11 @@ export function useGalaxieQuery<T>(
 ): GalaxieNativeQueryState<T> {
   const { baseUrl, publishableKey, origin, fetchImpl, locale, market, timeZone } = useGalaxieNative();
   const query = new URLSearchParams();
-  const all: QueryParams = { locale: apiLocale(locale, market), tz: timeZone ?? localTimeZone(), ...params };
+  const all: QueryParams = {
+    locale: apiLocale(locale, market),
+    tz: path ? queryTimeZone(path, timeZone ?? localTimeZone()) : undefined,
+    ...params,
+  };
   for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== '') query.set(k, String(v));
   const qs = query.toString();
   const url = path ? `${baseUrl}${path}${qs ? `?${qs}` : ''}` : null;

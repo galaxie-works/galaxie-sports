@@ -8,6 +8,7 @@ import {
   intlLocale,
   normalizeLocale,
   ordinal,
+  queryTimeZone,
   textsFor,
   type WidgetLocale,
 } from './core/model.js';
@@ -162,5 +163,41 @@ describe('francês do Québec (#1113)', () => {
   it('o catálogo segue nos idiomas do Builder; o francês usa o inglês ali', () => {
     expect(builderLocale('fr')).toBe('en');
     expect(builderLocale('es')).toBe('es');
+  });
+});
+
+describe('queryTimeZone (#2177)', () => {
+  const tz = 'America/Sao_Paulo';
+
+  it('rota que não lê o fuso não recebe o tz', () => {
+    for (const path of [
+      '/v1/teams/t1',
+      '/v1/teams/t1/squad',
+      '/v1/teams/t1/statistics',
+      '/v1/events/e1/sidelined',
+      '/v1/people/p1',
+      '/v1/competitions/c1/champions',
+      '/v1/equestrian/rankings',
+      '/v1/multisport/games/paris-2024/medals',
+      '/v1/widgets/w1/shop',
+    ])
+      expect(queryTimeZone(path, tz), path).toBeUndefined();
+  });
+
+  it('rota que lê o fuso, ou fora da lista, continua recebendo', () => {
+    for (const path of [
+      '/v1/events',
+      '/v1/events/e1',
+      '/v1/teams/t1/events',
+      '/v1/teams/t1/overview',
+      '/v1/people/p1/overview',
+      '/v1/multisport/games/paris-2024/schedule',
+      '/v1/rankings/k1?limit=5',
+    ])
+      expect(queryTimeZone(path, tz), path).toBe(tz);
+  });
+
+  it('ignora a query do caminho', () => {
+    expect(queryTimeZone('/v1/teams/t1/squad?season=2026', tz)).toBeUndefined();
   });
 });

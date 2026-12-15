@@ -44,6 +44,7 @@ import {
   sidesOf,
   localTimeZone,
   normalizeLocale,
+  queryTimeZone,
   textsFor,
   themeToCssVars,
   type FanCapability,
@@ -1453,7 +1454,11 @@ export function useGalaxieQuery<T>(
 ): GalaxieQueryState<T> {
   const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone } = useGalaxieWidget();
   const query = new URLSearchParams();
-  const all: QueryParams = { locale: apiLocale(locale, market), tz: timeZone ?? localTimeZone(), ...params };
+  const all: QueryParams = {
+    locale: apiLocale(locale, market),
+    tz: path ? queryTimeZone(path, timeZone ?? localTimeZone()) : undefined,
+    ...params,
+  };
   for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== '') query.set(k, String(v));
   const url = path ? `${baseUrl}${path}${query.size ? `?${query}` : ''}` : null;
 

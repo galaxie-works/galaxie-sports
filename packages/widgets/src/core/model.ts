@@ -7264,6 +7264,29 @@ export function intlLocale(raw: WidgetLocale, market?: string | undefined): stri
   return locale === 'es' ? apiLocale(locale, market) : locale;
 }
 
+/**
+ * Rotas da API que não leem o `tz` (#2177): nelas o fuso não muda a resposta, só fragmenta a chave da borda e a
+ * do Valkey (um fuso por cópia). Lista conferida contra os handlers de apps/api/src/routes/v1; rota fora dela
+ * continua recebendo o `tz` (o seguro é mandar a mais). Ao fazer uma rota dessas ler o `tz`, tire-a daqui.
+ */
+const TZ_FREE_PATHS: readonly RegExp[] = [
+  /^\/v1\/teams\/[^/]+$/,
+  /^\/v1\/teams\/[^/]+\/(?:statistics|squad|career|sidelined|transfers|photos|traits|semantic|rivals|editorial)$/,
+  /^\/v1\/events\/[^/]+\/sidelined$/,
+  /^\/v1\/people\/[^/]+$/,
+  /^\/v1\/competitions\/[^/]+\/(?:champions|transfers)$/,
+  /^\/v1\/equestrian(?:\/|$)/,
+  /^\/v1\/multisport\/games(?:\/[^/]+(?:\/medals|\/nocs\/[^/]+\/athletes)?)?$/,
+  /^\/v1\/multisport\/history\/medals$/,
+  /^\/v1\/widgets\/[^/]+\/shop$/,
+];
+
+/** O `tz` a mandar para `path`: o fuso do widget, ou nada se a rota não o lê (#2177). */
+export function queryTimeZone(path: string, timeZone: string | undefined): string | undefined {
+  const pathname = path.split('?')[0] ?? path;
+  return TZ_FREE_PATHS.some((re) => re.test(pathname)) ? undefined : timeZone;
+}
+
 /** Fuso do navegador (IANA); undefined fora do navegador. */
 export function localTimeZone(): string | undefined {
   try {
