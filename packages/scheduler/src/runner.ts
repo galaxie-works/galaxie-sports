@@ -85,6 +85,8 @@ export interface RunResult {
    * job gravou a saída determinística porque o orçamento de IA recusou (saída EXIT_BUDGET_SKIPPED).
    */
   status: 'ok' | 'error' | 'skipped' | 'budget_skipped';
+  /** Por que pulou: `already_running` (trava ocupada) ou `lock_error` (não deu para obter a trava). */
+  skipReason?: 'already_running' | 'lock_error';
   exitCode: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
@@ -128,10 +130,11 @@ export async function runJob(job: ScheduledJob, options: RunOptions): Promise<Ru
   const startedAt = Date.now();
   const instance = options.instance ?? schedulerInstance();
   let lock: JobLock | null | undefined;
-  const skipped = (): RunResult => ({
+  const skipped = (skipReason: NonNullable<RunResult['skipReason']>): RunResult => ({
     job: job.name,
     runId: undefined,
     status: 'skipped',
+    skipReason,
     exitCode: null,
     signal: null,
     timedOut: false,
@@ -147,14 +150,14 @@ export async function runJob(job: ScheduledJob, options: RunOptions): Promise<Ru
         { err, job: job.name, trigger: options.trigger },
         'não foi possível obter a trava do job; pulando esta execução',
       );
-      return skipped();
+      return skipped('lock_error');
     }
     if (lock === null) {
       options.logger.warn(
         { job: job.name, trigger: options.trigger },
         'job já em execução em outro processo; pulando',
       );
-      return skipped();
+      return skipped('already_running');
     }
   }
   try {

@@ -157,7 +157,12 @@ describe('runJob', () => {
       trigger: 'manual',
       lock: async () => null,
     });
-    expect(result).toMatchObject({ status: 'skipped', runId: undefined, exitCode: null });
+    expect(result).toMatchObject({
+      status: 'skipped',
+      skipReason: 'already_running',
+      runId: undefined,
+      exitCode: null,
+    });
     expect(recorder.rows.size).toBe(0);
   });
 
@@ -182,7 +187,7 @@ describe('runJob', () => {
         throw new Error('banco fora');
       },
     });
-    expect(offline).toMatchObject({ status: 'skipped', runId: undefined, exitCode: null });
+    expect(offline).toMatchObject({ status: 'skipped', skipReason: 'lock_error', runId: undefined });
     expect(recorder.rows.size).toBe(1);
   });
 

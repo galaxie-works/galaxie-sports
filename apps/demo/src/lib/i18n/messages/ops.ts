@@ -828,6 +828,7 @@ export default defineMessages(
       requestDetail: {
         not_allowed: 'job não liberado para o painel',
         already_running: 'já estava rodando',
+        lock_error: 'trava do banco não respondeu; tente de novo',
         budget_skipped: 'texto determinístico: orçamento de IA recusou',
       },
     },
@@ -3161,6 +3162,7 @@ export default defineMessages(
         requestDetail: {
           not_allowed: 'job not allowed from the panel',
           already_running: 'was already running',
+          lock_error: 'database lock did not respond; try again',
           budget_skipped: 'deterministic text: AI budget refused',
         },
       },
@@ -5514,6 +5516,7 @@ export default defineMessages(
         requestDetail: {
           not_allowed: 'job no habilitado para el panel',
           already_running: 'ya estaba corriendo',
+          lock_error: 'el bloqueo de la base no respondió; inténtalo de nuevo',
           budget_skipped: 'texto determinístico: el presupuesto de IA rechazó',
         },
       },
