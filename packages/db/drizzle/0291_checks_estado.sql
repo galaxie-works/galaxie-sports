@@ -1,0 +1,19 @@
+-- Auditoria do banco (#2102, #2103, #2108, #2109): CHECKs em colunas de estado, no Catálogo, nos campos do cliente
+-- e o locale da lista de moderação por formato. Tudo NOT VALID: a linha nova já é conferida, e a validação das linhas
+-- que existem (que varre a tabela) fica na 0293, com trava mais leve. O moderation_list_locale antigo (lista fixa) sai
+-- num `contrair` depois do deploy.
+ALTER TABLE "ops"."job_request" ADD CONSTRAINT "job_request_status" CHECK ("ops"."job_request"."status" in ('pending', 'running', 'done', 'error', 'skipped', 'expired', 'canceled')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "ops"."job_run" ADD CONSTRAINT "job_run_status" CHECK ("ops"."job_run"."status" in ('running', 'ok', 'error', 'partial', 'budget_skipped', 'interrupted')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "api"."tenant" ADD CONSTRAINT "tenant_privacy_url" CHECK ("api"."tenant"."privacy_url" is null or ("api"."tenant"."privacy_url" like 'https://%' and length("api"."tenant"."privacy_url") <= 2048)) NOT VALID;--> statement-breakpoint
+ALTER TABLE "api"."tenant" ADD CONSTRAINT "tenant_default_locale" CHECK ("api"."tenant"."default_locale" is null or "api"."tenant"."default_locale" ~ '^[a-z]{2}(-[A-Z]{2})?$') NOT VALID;--> statement-breakpoint
+ALTER TABLE "api"."webhook_delivery" ADD CONSTRAINT "webhook_delivery_status" CHECK ("api"."webhook_delivery"."status" in ('pending', 'delivered', 'dead')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "ops"."publishable_key" ADD CONSTRAINT "publishable_key_default_locale" CHECK ("ops"."publishable_key"."default_locale" is null or "ops"."publishable_key"."default_locale" ~ '^[a-z]{2}(-[A-Z]{2})?$') NOT VALID;--> statement-breakpoint
+ALTER TABLE "engage"."moderation_list" ADD CONSTRAINT "moderation_list_locale_format" CHECK ("engage"."moderation_list"."locale" = 'all' or "engage"."moderation_list"."locale" ~ '^[a-z]{2}(-[A-Z]{2})?$') NOT VALID;--> statement-breakpoint
+ALTER TABLE "engage"."moderation_appeal" ADD CONSTRAINT "moderation_appeal_decision_note" CHECK ("engage"."moderation_appeal"."decision_note" is null or length("engage"."moderation_appeal"."decision_note") <= 2000) NOT VALID;--> statement-breakpoint
+ALTER TABLE "engage"."moderation_report" ADD CONSTRAINT "moderation_report_target" CHECK ("engage"."moderation_report"."target_type" in ('message', 'comment', 'post', 'profile', 'community_name', 'league_name', 'behavior')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "game"."catalog_achievement" ADD CONSTRAINT "catalog_achievement_active_source" CHECK (not "game"."catalog_achievement"."active" or "game"."catalog_achievement"."inactive_source" is null) NOT VALID;--> statement-breakpoint
+ALTER TABLE "game"."fraud_signal" ADD CONSTRAINT "fraud_signal_kind" CHECK ("game"."fraud_signal"."kind" in ('prediction_burst', 'simultaneous_presence', 'new_profiles_burst')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "community"."app_site" ADD CONSTRAINT "app_site_brand_name" CHECK (length("community"."app_site"."brand_name") between 1 and 120) NOT VALID;--> statement-breakpoint
+ALTER TABLE "community"."app_site" ADD CONSTRAINT "app_site_logo_url" CHECK ("community"."app_site"."logo_url" is null or ("community"."app_site"."logo_url" like 'https://%' and length("community"."app_site"."logo_url") <= 2048)) NOT VALID;--> statement-breakpoint
+ALTER TABLE "community"."poll" ADD CONSTRAINT "poll_auto_kind" CHECK ("community"."poll"."auto_kind" is null or "community"."poll"."auto_kind" in ('first_scorer', 'man_of_match', 'cosmos:winner') or "community"."poll"."auto_kind" like 'cosmos:next_goal:%' or "community"."poll"."auto_kind" like 'cosmos:after_break:%') NOT VALID;--> statement-breakpoint
+ALTER TABLE "community"."post" ADD CONSTRAINT "post_auto_kind" CHECK ("community"."post"."auto_kind" is null or "community"."post"."auto_kind" in ('upcoming', 'kickoff', 'full_time') or "community"."post"."auto_kind" like 'goal:%') NOT VALID;
