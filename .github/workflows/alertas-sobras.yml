@@ -33,9 +33,10 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.VPS_DIAG_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS: ${{ vars.VPS_SSH_TARGET }}
+          VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
         run: |
-          [ -n "$VPS" ] || { echo "::error::var VPS_SSH_TARGET do ambiente producao não configurada"; exit 1; }
+          [ -n "$VPS" ] || { echo "::error::VPS_SSH_TARGET (secret ou var) do ambiente producao não configurado"; exit 1; }
+          echo "::add-mask::${VPS#*@}"  # o host solto que o ssh imprime na queda; o secret inteiro já sai como *** (#2226)
           if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
             echo "::error::secrets VPS_DIAG_SSH_KEY e VPS_KNOWN_HOSTS do ambiente producao não configurados"
             exit 1
