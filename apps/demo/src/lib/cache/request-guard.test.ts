@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { BodyTooLargeError, clientAddress, isLoopback, readBodyWithLimit } from './request-guard';
+import {
+  BodyTooLargeError,
+  clientAddress,
+  isLoopback,
+  readBodyWithLimit,
+  trustedProxiesFrom,
+} from './request-guard';
 
 describe('isLoopback / clientAddress', () => {
   it('só o próprio host', () => {
@@ -12,8 +18,21 @@ describe('isLoopback / clientAddress', () => {
     expect(isLoopback(null)).toBe(false);
   });
 
-  it('a origem é o primeiro endereço do x-forwarded-for', () => {
-    expect(clientAddress(new Headers({ 'x-forwarded-for': '203.0.113.9, 127.0.0.1' }))).toBe('203.0.113.9');
+  it('a origem é o endereço mais à direita que não é proxy confiável (#2114)', () => {
+    const xff = (v: string, raw = '') =>
+      clientAddress(new Headers({ 'x-forwarded-for': v }), trustedProxiesFrom(raw));
+    // o próprio host é sempre confiável
+    expect(xff('203.0.113.9, 127.0.0.1')).toBe('203.0.113.9');
+    // o que o cliente inventa fica à esquerda e não vale
+    expect(xff('127.0.0.1, 198.51.100.4')).toBe('198.51.100.4');
+    expect(xff('1.2.3.4, 198.51.100.4')).toBe('198.51.100.4');
+    // atrás de um proxy confiável (ex.: Cloudflare), vale o endereço que ele acrescentou
+    expect(xff('1.2.3.4, 198.51.100.4, 173.245.48.10', '173.245.48.0/20, 2400:cb00::/32')).toBe(
+      '198.51.100.4',
+    );
+    expect(xff('2001:db8::1, 2400:cb00::5', '2400:cb00::/32')).toBe('2001:db8::1');
+    // chamada local: tudo confiável, fica o primeiro
+    expect(xff('::ffff:127.0.0.1')).toBe('::ffff:127.0.0.1');
     expect(clientAddress(new Headers())).toBeNull();
   });
 });
