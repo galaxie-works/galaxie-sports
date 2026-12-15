@@ -32,8 +32,8 @@ describe('validateKnowledge — base real', () => {
     const report = await validateKnowledge(await loadKnowledge());
     expect(report.errors).toEqual([]);
     // futebol 187 times/seleções e 82 clássicos + basquete, vôlei e F1 (issue #44)
-    expect(report.counts.teams).toBe(265);
-    expect(report.counts.derbies).toBe(97);
+    expect(report.counts.teams).toBe(401);
+    expect(report.counts.derbies).toBe(105);
     expect(report.counts.competitions).toBe(58);
     expect(report.counts.copyTemplates).toBeGreaterThanOrEqual(8 * 24);
     expect(report.counts.glossaryTerms).toBeGreaterThanOrEqual(8 * 3);
