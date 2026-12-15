@@ -6,6 +6,8 @@ import {
   DEMO_AUTH_SCHEMA,
   PRIVATE_TABLES,
   PRIVATE_UPDATE_COLUMNS,
+  HISTORY_TABLES,
+  HISTORY_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
   ROLE_GRANTS,
   ROLE_SERVICES,
@@ -125,9 +127,15 @@ describe('papéis por serviço', () => {
         const name = `${t.schema}.${t.name}`;
         const w = covers(write, t);
         // UPDATE só de coluna (PRIVATE_UPDATE_COLUMNS) não aparece como UPDATE da tabela: conferido no teste dela
-        const u = (w || modify.includes(name) || update.includes(name)) && !PRIVATE_UPDATE_COLUMNS[name];
+        // histórico (#2098): UPDATE e DELETE só pelo nome, nunca pelo schema; UPDATE de coluna conferido no teste dele
+        const hist = HISTORY_TABLES.includes(name);
+        const wu = hist ? write.includes(name) : w;
+        const u =
+          (wu || modify.includes(name) || update.includes(name)) &&
+          !PRIVATE_UPDATE_COLUMNS[name] &&
+          !HISTORY_UPDATE_COLUMNS[name];
         const i = w || modify.includes(name) || append.includes(name);
-        const d = w || prune.includes(name);
+        const d = wu || prune.includes(name);
         // `update` também dá SELECT (o UPDATE com WHERE lê a linha), mesmo fora dos schemas de leitura
         const r = i || d || update.includes(name) || covers(read, t);
         if (p!.sel !== r || p!.ins !== i || p!.upd !== u || p!.del !== d || p!.trunc)
@@ -173,6 +181,53 @@ describe('papéis por serviço', () => {
     expect(await priv('demo', 'delete')).toBe(false);
     for (const service of ['agents', 'ingestor', 'live'] as const)
       expect(await priv(service, 'select')).toBe(false);
+  });
+
+  it('históricos e auditoria (#2098): ninguém reescreve; a API poda e apaga só o conteúdo da auditoria da moderação', async () => {
+    const priv = async (service: (typeof ROLE_SERVICES)[number], table: string, p: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_table_privilege(${roleName(service, prefix)}, ${table}, ${p}) as ok`;
+      return row!.ok;
+    };
+    const col = async (service: (typeof ROLE_SERVICES)[number], table: string, column: string) => {
+      const [row] = await owner<{ ok: boolean }[]>`
+        select has_column_privilege(${roleName(service, prefix)}, ${table}, ${column}, 'update') as ok`;
+      return row!.ok;
+    };
+    for (const table of HISTORY_TABLES) {
+      for (const service of ['api', 'demo', 'ingestor', 'agents'] as const) {
+        expect({ service, table, update: await priv(service, table, 'update') }).toEqual({
+          service,
+          table,
+          update: false,
+        });
+        if (table !== 'engage.moderation_audit' || service !== 'api')
+          expect({ service, table, del: await priv(service, table, 'delete') }).toEqual({
+            service,
+            table,
+            del: false,
+          });
+      }
+    }
+    // quem grava continua gravando (o schema dá o INSERT)
+    expect(await priv('demo', 'engage.moderation_list_log', 'insert')).toBe(true);
+    expect(await priv('demo', 'engage.country_policy_log', 'insert')).toBe(true);
+    expect(await priv('demo', 'ops.runtime_setting_log', 'insert')).toBe(true);
+    expect(await priv('demo', 'api.tenant_member_event', 'insert')).toBe(true);
+    expect(await priv('api', 'engage.moderation_audit', 'insert')).toBe(true);
+    expect(await priv('demo', 'engage.moderation_audit', 'insert')).toBe(true);
+    // e quem lê continua lendo (agentes leem o histórico dos ajustes no readRuntimeOverrides)
+    expect(await priv('agents', 'ops.runtime_setting_log', 'select')).toBe(true);
+    expect(await priv('demo', 'engage.moderation_audit', 'select')).toBe(true);
+    // a API poda a auditoria vencida e apaga só o conteúdo
+    expect(await priv('api', 'engage.moderation_audit', 'delete')).toBe(true);
+    expect(await col('api', 'engage.moderation_audit', 'content')).toBe(true);
+    for (const column of ['action', 'actor', 'created_at', 'purge_at', 'rules'])
+      expect({ column, ok: await col('api', 'engage.moderation_audit', column) }).toEqual({
+        column,
+        ok: false,
+      });
+    expect(await col('demo', 'engage.moderation_audit', 'content')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {
