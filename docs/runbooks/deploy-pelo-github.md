@@ -315,6 +315,19 @@ quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sob
 
 - Nenhum segredo nos workflows nem nos logs. A chave SSH e o `known_hosts` ficam no ambiente `producao` (o GitHub
   mascara os valores no log). O token do GHCR é o do job e chega à VPS pelo stdin.
+- O alvo SSH (`root@<ip>`) precisa ser **secret** do ambiente `producao`, não variável: o runner imprime o `env:` do
+  job e do passo no cabeçalho de cada passo, em todo run (com sucesso ou não), e só secret sai como `***`. Os
+  workflows que falam com a VPS (`deploy.yml`, `dados-backup.yml`, `diagnostico.yml`, `alertas-sobras.yml`) leem
+  `secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET`: enquanto só a var existir, o valor continua no cabeçalho, como
+  antes; ao criar o secret (`gh secret set VPS_SSH_TARGET --env producao`, mesmo valor da var), ele some de todos os
+  logs novos. Por cima disso, os jobs fazem `::add-mask::` do host (o `ssh` imprime "connect to host <ip>" sem o
+  `root@`), e as mensagens FAIL/WARN do `deploy-gh.sh` escrevem `ssh "$VPS"` literal, nunca o valor (#2226). A var
+  pode ficar para as ferramentas locais que a leem pelo `gh` (`deploy.sh`, `infra/ops/sync/hosts.sh`); secret não se
+  lê pelo `gh`.
+- Os logs de **todos** os runs anteriores desses workflows trazem o endereço no cabeçalho dos passos, não só os que
+  falharam; apagar run a run (`gh api -X DELETE repos/<owner>/<repo>/actions/runs/<id>/logs`) não resolve. O
+  endereço deve ser tratado como conhecido: a proteção real é fechar a origem às faixas da Cloudflare, ou trocar o
+  IP (#2231).
 - O smoke test imprime só nome, nível e detalhe de cada checagem. A checagem do painel de Operação confere que nenhum
   segredo aparece na resposta, e não imprime o valor.
 - As imagens não levam `.env`: o `.dockerignore` exclui `**/.env*` (só fica o `.env.example`), e os segredos entram
