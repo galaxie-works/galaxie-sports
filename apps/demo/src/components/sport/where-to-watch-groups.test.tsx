@@ -437,8 +437,8 @@ describe('onde assistir agrupado (página do jogo)', () => {
           ? {
               ...o,
               client_channels: [
-                { index: 0, name: 'BR: |SP| CANAL ABERTO HD', match: 'exato' },
-                { index: 1, name: 'CANAL ABERTO RJ', match: 'exato' },
+                { index: 0, name: 'BR: |SP| CANAL ABERTO HD', match: 'exact' },
+                { index: 1, name: 'CANAL ABERTO RJ', match: 'exact' },
               ],
             }
           : { ...o, client_channels: [] },

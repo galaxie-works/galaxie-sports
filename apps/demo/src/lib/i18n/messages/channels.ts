@@ -69,7 +69,7 @@ export default defineMessages(
       name_mismatch: 'Mesma marca com sufixo diferente: confira se é o mesmo sinal.',
       not_in_list: 'Nenhum canal da sua lista leva esta emissora.',
     },
-    origin: { codigo: 'Dicionário', ia: 'IA (validada)', cliente: 'Sua correção' },
+    origin: { code: 'Dicionário', ai: 'IA (validada)', client: 'Sua correção' },
     table: {
       broadcaster: 'Emissora',
       match: 'Casamento',
@@ -179,7 +179,7 @@ export default defineMessages(
         name_mismatch: 'Same brand with a different suffix: check it is the same signal.',
         not_in_list: 'No channel in your list carries this broadcaster.',
       },
-      origin: { codigo: 'Dictionary', ia: 'AI (validated)', cliente: 'Your fix' },
+      origin: { code: 'Dictionary', ai: 'AI (validated)', client: 'Your fix' },
       table: {
         broadcaster: 'Broadcaster',
         match: 'Match',
@@ -300,7 +300,7 @@ export default defineMessages(
         name_mismatch: 'Misma marca con otro sufijo: revisá que sea la misma señal.',
         not_in_list: 'Ningún canal de tu lista lleva esta señal.',
       },
-      origin: { codigo: 'Diccionario', ia: 'IA (validada)', cliente: 'Tu corrección' },
+      origin: { code: 'Diccionario', ai: 'IA (validada)', client: 'Tu corrección' },
       table: {
         broadcaster: 'Señal',
         match: 'Cruce',

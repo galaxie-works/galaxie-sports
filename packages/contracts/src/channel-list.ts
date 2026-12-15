@@ -112,7 +112,7 @@ export const ChannelListMatch = z
     ),
     origin: z.enum(['code', 'ai', 'client']).meta({
       description:
-        '`codigo` = broadcaster dictionary · `ia` = leftovers, checked by the validator · `cliente` = ' +
+        '`code` = broadcaster dictionary · `ai` = leftovers, checked by the validator · `client` = ' +
         'correction made in the portal.',
     }),
     note: z.string().nullable().meta({ description: 'Audit note (mismatch, validator, correction).' }),

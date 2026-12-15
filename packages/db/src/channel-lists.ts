@@ -42,8 +42,9 @@ export function sameMatches(a: StoredChannelMatch[], b: StoredChannelMatch[]): b
 }
 
 /**
- * Valores em português gravados antes do #2566 (a migration 0295 os reescreve no deploy). A leitura
- * aceita os dois formatos até lá; depois do deploy, este mapa e `normalizeRow` podem sair.
+ * Valores em português gravados antes do #2566. A leitura converte para os atuais; a reescrita do
+ * jsonb vai num `contrair` depois do deploy (o código antigo, ainda no ar durante o migrate, só lê
+ * os valores antigos). Este mapa e `normalizeRow` só saem depois desse UPDATE.
  */
 const LEGACY_MATCH: Record<string, StoredChannelMatch['match']> = {
   exato: 'exact',
