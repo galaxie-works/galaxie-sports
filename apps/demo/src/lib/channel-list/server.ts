@@ -161,10 +161,10 @@ export async function overrideChannels(
   });
   // as decisões da IA já gravadas continuam nas emissoras que o cliente não mexeu
   const fromAi = new Map(
-    current.proposed.filter((m) => m.origin === 'ia').map((m) => [`${m.country}:${m.broadcasterId}`, m]),
+    current.proposed.filter((m) => m.origin === 'ai').map((m) => [`${m.country}:${m.broadcasterId}`, m]),
   );
   const proposed = matches.map((m) =>
-    m.origin === 'cliente' ? m : (fromAi.get(`${m.country}:${m.broadcasterId}`) ?? m),
+    m.origin === 'client' ? m : (fromAi.get(`${m.country}:${m.broadcasterId}`) ?? m),
   );
   // sobra que a IA ainda não conferiu (ex.: desfez a correção de uma emissora): volta para o job
   const aiPending = aiRights.some((k) => !fromAi.has(k));

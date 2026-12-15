@@ -894,7 +894,7 @@ describe('Conquistas de momento no futebol (#1277)', () => {
         ids.map((i) => sql`${i}`),
         sql`, `,
       )})`);
-    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null, inactive_source = null
                           where id in (${sql.join(
                             ids.map((i) => sql`${i}`),
                             sql`, `,
@@ -1125,7 +1125,7 @@ describe('Conquistas de momento fora do futebol (#1278)', () => {
         ids.map((i) => sql`${i}`),
         sql`, `,
       )})`);
-    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null, inactive_source = null
                           where id in (${sql.join(
                             ids.map((i) => sql`${i}`),
                             sql`, `,
@@ -1255,14 +1255,14 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
     );
     expect(old.length).toBe(2);
     // a regra nova entra junto com a conferência contra jogos reais (#1276); o teste liga as duas só aqui
-    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null,
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null, inactive_source = null,
       rule = ${JSON.stringify({
         input: 'moment',
         fact: 'football.team_stat',
         params: { team: 'favorite', stat: 'saves', min: 5, clean_sheet: true },
         presence: 'game',
       })}::jsonb where id = 'football.moments.keeper_wall'`);
-    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null,
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null, inactive_source = null,
       rule = ${JSON.stringify({
         input: 'moment',
         fact: 'football.player_stat',
@@ -1464,7 +1464,7 @@ describe('Linguagem de regras, rodada 2 (#1284)', () => {
         presence: 'game',
       },
     });
-    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null
+    await db.execute(sql`update game.catalog_achievement set active = true, inactive_reason = null, inactive_source = null
                           where id in (${sql.join(
                             ids.map((i) => sql`${i}`),
                             sql`, `,

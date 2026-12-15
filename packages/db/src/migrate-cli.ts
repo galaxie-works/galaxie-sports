@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Journal } from './journal.js';
 import { applyRoles, rolePasswordsFromEnv } from './roles.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
+import { unvalidatedConstraints } from './unvalidated-constraints.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -30,6 +31,15 @@ const journal = JSON.parse(readFileSync(join(migrationsFolder, 'meta', '_journal
 console.log(
   `Migrations aplicadas: esquema na ${journal.entries.at(-1)?.tag ?? 'nenhuma'} (${journal.entries.length} no journal da imagem).`,
 );
+
+// CHECK/FK `NOT VALID` não derrubam o deploy (a linha nova segue conferida), mas cada um é uma correção de dado
+// pendente: o log do deploy lista o que ficou para a validação pós-deploy (#2108).
+const pending = await unvalidatedConstraints(url);
+if (pending.length) {
+  console.warn(
+    `Constraints ainda NOT VALID (${pending.length}): ${pending.map((c) => `${c.table}.${c.name}`).join(', ')}.`,
+  );
+}
 
 // Papéis por serviço e GRANTs (roles.ts); DB_ROLES=off pula (banco sem o dono superusuário, por exemplo).
 if (process.env.DB_ROLES?.trim().toLowerCase() === 'off') {

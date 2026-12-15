@@ -113,7 +113,7 @@ export class ConfirmedChannels {
   forBroadcaster(country: string, broadcasterId: string | null, channel?: string | null): ClientChannelRef[] {
     if (!broadcasterId) return [];
     const m = this.by.get(`${country.toUpperCase()}:${broadcasterId}`);
-    if (!m || m.match === 'sem_canal_na_lista') return [];
+    if (!m || m.match === 'not_in_list') return [];
     const match = m.match;
     const refs = m.channels.flatMap((i) =>
       this.channels[i]

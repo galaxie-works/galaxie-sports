@@ -7,7 +7,7 @@
  * Opções: --max N (padrão 10), --tenant <id> (repetível), --repetir-falhas (inclui as que falharam).
  * O provedor sai de AI_CHANNELS_PROVIDER (padrão gemini, com GEMINI_API_KEY) e AI_CHANNELS_MODEL; o
  * custo vai para ops.llm_usage, dentro do AI_DAILY_TOKEN_BUDGET. O falso responde
- * `sem_canal_na_lista` para todo direito: serve para conferir o fluxo e o portal no dev.
+ * `not_in_list` para todo direito: serve para conferir o fluxo e o portal no dev.
  */
 import { parseArgs } from 'node:util';
 import { closeDb } from '@galaxie/db/client';
@@ -28,7 +28,7 @@ async function fakeMatcher(): Promise<LlmClient> {
       transmissores: Array.from({ length: count }, (_, i) => ({
         direito_idx: i,
         canal_cliente_idx: null,
-        casamento: 'sem_canal_na_lista',
+        casamento: 'not_in_list',
         nota_auditoria: null,
       })),
     };
