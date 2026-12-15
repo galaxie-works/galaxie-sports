@@ -15,7 +15,7 @@ import type { Actor, TenantRole } from '@galaxie/engage';
 
 import { listMemberships, type MembershipSource } from './members';
 import { loadRoleOverrides } from './role-permissions';
-import { decodeStaffReason, STAFF_REASON_COOKIE } from './staff-reason';
+import { decodeStaffReason, STAFF_REASON_COOKIE, staffReasonSecret } from './staff-reason';
 import { getTenantInfo, listTenantOptions, type TenantInfo, type TenantOption } from './tenants';
 
 /** Tenant que o admin está acompanhando no painel do cliente. */
@@ -97,11 +97,8 @@ export const readClientContext = cache(async (): Promise<ClientContext | null> =
   const tenant = id ? await getTenantInfo(id) : null;
   const staffReason =
     tenant && !tenant.isGalaxie
-      ? (decodeStaffReason(
-          process.env.BETTER_AUTH_SECRET ?? '',
-          (await cookies()).get(STAFF_REASON_COOKIE)?.value,
-          tenant.id,
-        )?.reason ?? null)
+      ? (decodeStaffReason(staffReasonSecret(), (await cookies()).get(STAFF_REASON_COOKIE)?.value, tenant.id)
+          ?.reason ?? null)
       : null;
   return {
     ...base,

@@ -50,6 +50,7 @@ import {
   normalizeStaffReason,
   STAFF_REASON_COOKIE,
   STAFF_REASON_TTL_S,
+  staffReasonSecret,
 } from '@/lib/client/staff-reason';
 import { isUuid } from '@/lib/client/tenants';
 import { COOKIE_MAX_AGE } from '@/lib/i18n/config';
@@ -99,16 +100,14 @@ export async function selectTenant(tenantId: string, reason?: string): Promise<C
     else {
       const normalized = normalizeStaffReason(reason);
       if (!normalized) return { ok: false, error: t.staff.reasonRequired };
-      jar.set(
-        STAFF_REASON_COOKIE,
-        encodeStaffReason(process.env.BETTER_AUTH_SECRET ?? '', { tenantId, reason: normalized }),
-        {
-          path: '/',
-          maxAge: STAFF_REASON_TTL_S,
-          sameSite: 'lax',
-          httpOnly: true,
-        },
-      );
+      const cookie = encodeStaffReason(staffReasonSecret(), { tenantId, reason: normalized });
+      if (!cookie) return { ok: false, error: t.staff.reasonUnavailable };
+      jar.set(STAFF_REASON_COOKIE, cookie, {
+        path: '/',
+        maxAge: STAFF_REASON_TTL_S,
+        sameSite: 'lax',
+        httpOnly: true,
+      });
     }
   }
   jar.set(TENANT_COOKIE, tenantId, {
