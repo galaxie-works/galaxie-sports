@@ -34,7 +34,7 @@ describe('IA nas sobras da lista de canais', () => {
           direito_idx: Number(idx),
           // a IA tenta casar o streaming com o canal linear como exato: o validador recusa
           canal_cliente_idx: id === 'disney_plus' ? 11 : null,
-          casamento: id === 'disney_plus' ? 'exato' : 'sem_canal_na_lista',
+          casamento: id === 'disney_plus' ? 'exact' : 'not_in_list',
           nota_auditoria: null,
         })),
       };
@@ -52,7 +52,7 @@ describe('IA nas sobras da lista de canais', () => {
     }
     const by = new Map(res.matches.map((m) => [rightKey(m), m]));
     for (const [key, exp] of Object.entries(FIXTURE_EXPECTED)) expect(by.get(key)?.match).toBe(exp.match);
-    expect(by.get('CO:disney_plus')).toMatchObject({ match: 'sem_canal_na_lista', origin: 'ia' });
+    expect(by.get('CO:disney_plus')).toMatchObject({ match: 'not_in_list', origin: 'ai' });
     expect(res.violations.join('\n')).toMatch(/streaming/);
   });
 
@@ -60,7 +60,7 @@ describe('IA nas sobras da lista de canais', () => {
     const llm = new FakeLlmClient(() => ({
       data: {
         transmissores: [
-          { direito_idx: 0, canal_cliente_idx: 'Paramount并发', casamento: 'exato', nota_auditoria: null },
+          { direito_idx: 0, canal_cliente_idx: 'Paramount并发', casamento: 'exact', nota_auditoria: null },
         ],
       },
     }));

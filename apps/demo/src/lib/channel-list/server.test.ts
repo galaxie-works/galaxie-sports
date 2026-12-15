@@ -43,7 +43,7 @@ async function aiDone(overrides: ChannelOverride[]) {
       transmissores: batch.rights.map((_, i) => ({
         direito_idx: i,
         canal_cliente_idx: null,
-        casamento: 'sem_canal_na_lista',
+        casamento: 'not_in_list',
         nota_auditoria: null,
       })),
     }),
@@ -87,6 +87,6 @@ describe('overrideChannels', () => {
         (m: { country: string; broadcasterId: string }) =>
           m.country === 'CO' && m.broadcasterId === 'disney_plus',
       ),
-    ).toMatchObject({ origin: 'ia' });
+    ).toMatchObject({ origin: 'ai' });
   });
 });

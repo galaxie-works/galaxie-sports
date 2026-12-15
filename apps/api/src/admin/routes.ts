@@ -54,10 +54,12 @@ export interface AdminRoutesOptions {
 }
 
 // ─── Schemas de entrada (todas as rotas validam params, query e corpo com Zod) ────────────────────
-const Slug = z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, 'slug: minúsculas, números e hífen (2–63)');
+const Slug = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{1,62}$/, 'slug: lowercase letters, digits and hyphen (2–63)');
 const Modules = z.array(z.enum(API_MODULES)).min(1).max(API_MODULES.length);
-const Markets = z.array(z.string().regex(/^[A-Za-z]{2}$/, 'país ISO2')).max(60);
-const Sports = z.array(z.string().regex(/^[a-z0-9-]{2,40}$/, 'slug de esporte')).max(40);
+const Markets = z.array(z.string().regex(/^[A-Za-z]{2}$/, 'ISO2 country')).max(60);
+const Sports = z.array(z.string().regex(/^[a-z0-9-]{2,40}$/, 'sport slug')).max(40);
 const RateLimit = z.number().int().min(1).max(1_000_000_000);
 const Quota = z.number().int().min(1).max(2_000_000_000).nullable();
 const Label = z.string().trim().min(1).max(80);
@@ -65,7 +67,7 @@ const KeyEnv = z.enum(['live', 'test']);
 const FutureDate = z.iso
   .datetime({ offset: true })
   .transform((s) => new Date(s))
-  .refine((d) => d.getTime() > Date.now(), 'expiresAt deve estar no futuro');
+  .refine((d) => d.getTime() > Date.now(), 'expiresAt must be in the future');
 
 const NewKey = z
   .object({
@@ -77,7 +79,7 @@ const NewKey = z
   .strict();
 
 /** Plano: chave do `plans.yaml` (#1447); que ele existe no catálogo carregado, a rota confere (`knownPlan`). */
-const PlanId = z.string().regex(PLAN_ID_RE, 'chave de plano em snake_case').max(80);
+const PlanId = z.string().regex(PLAN_ID_RE, 'plan key in snake_case').max(80);
 
 const CreateTenantBody = z
   .object({
@@ -108,7 +110,7 @@ const PatchTenantBody = z
     status: z.enum(['active', 'suspended']).optional(),
   })
   .strict()
-  .refine((b) => Object.keys(b).length > 0, 'informe ao menos um campo');
+  .refine((b) => Object.keys(b).length > 0, 'send at least one field');
 
 const ListTenantsQuery = z.object({
   status: z.enum(['active', 'suspended']).optional(),
@@ -127,11 +129,11 @@ const RotateBody = z
 const ModuleLimitsBody = z
   .object({ limits: z.record(z.string().max(80), z.number().int().nullable()) })
   .strict()
-  .refine((b) => Object.keys(b.limits).length > 0, 'informe ao menos uma faixa');
+  .refine((b) => Object.keys(b.limits).length > 0, 'send at least one tier');
 const MonthQuery = z.object({
   month: z
     .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'mês YYYY-MM')
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month YYYY-MM')
     .optional(),
 });
 
@@ -199,7 +201,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
   const knownPlan = (plan: string | undefined): void => {
     if (plan !== undefined && !isPlan(plans, plan))
       throw problems.invalidParams([
-        { path: 'plan', message: `plano desconhecido; use ${Object.keys(plans).join(', ')}` },
+        { path: 'plan', message: `unknown plan; use ${Object.keys(plans).join(', ')}` },
       ]);
   };
 

@@ -62,12 +62,12 @@ interface Props {
 
 const AUTO = '__auto';
 const KIND_BADGE: Record<MatchKind, 'success-light' | 'info-light' | 'warning-light' | 'outline'> = {
-  exato: 'success-light',
-  feed_generico: 'info-light',
-  nome_divergente: 'warning-light',
-  sem_canal_na_lista: 'outline',
+  exact: 'success-light',
+  generic_feed: 'info-light',
+  name_mismatch: 'warning-light',
+  not_in_list: 'outline',
 };
-const KIND_ORDER: MatchKind[] = ['exato', 'nome_divergente', 'feed_generico', 'sem_canal_na_lista'];
+const KIND_ORDER: MatchKind[] = ['exact', 'name_mismatch', 'generic_feed', 'not_in_list'];
 
 function useCountryName() {
   const { locale } = useI18n();
@@ -302,7 +302,7 @@ function CorrectDialog({ right, view }: { right: RightView; view: ChannelListVie
         </p>
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
           <div className="flex gap-2">
-            {right.origin === 'cliente' ? (
+            {right.origin === 'client' ? (
               <Button variant="ghost" size="sm" disabled={pending} onClick={() => save(null)}>
                 {C.undo}
               </Button>
@@ -336,8 +336,8 @@ function CountryTable({ rights, view }: { rights: RightView[]; view: ChannelList
   const { t, locale } = useI18n();
   const T = t.channels.table;
   const [showAll, setShowAll] = useState(false);
-  const withChannel = rights.filter((r) => r.match !== 'sem_canal_na_lista');
-  const without = rights.filter((r) => r.match === 'sem_canal_na_lista');
+  const withChannel = rights.filter((r) => r.match !== 'not_in_list');
+  const without = rights.filter((r) => r.match === 'not_in_list');
   const rows = showAll ? [...withChannel, ...without] : withChannel;
   return (
     <div className="flex flex-col gap-2">

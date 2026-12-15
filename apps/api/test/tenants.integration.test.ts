@@ -209,7 +209,7 @@ describe('onboarding de tenant', () => {
     });
     expect(create.statusCode).toBe(400);
     expect(create.json().errors).toEqual([
-      { path: 'plan', message: expect.stringContaining('plano desconhecido; use trial, core_data') },
+      { path: 'plan', message: expect.stringContaining('unknown plan; use trial, core_data') },
     ]);
     const patch = await adminReq('PATCH', `/internal/admin/tenants/${tenantId}`, { plan: 'platinum' });
     expect(patch.statusCode).toBe(400);

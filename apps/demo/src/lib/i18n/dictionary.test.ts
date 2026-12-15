@@ -43,11 +43,14 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
 
   it.each(translations)('%s não ficou em português (sem ã, õ, ç)', (locale) => {
     const leftovers = [...leaves(messages[locale])]
-      .filter(([, text]) => /[ãõçÃÕÇ]/.test(text))
+      .filter(([, text]) => /[ãõçÃÕÇ]/.test(text.replace(PROPER_NAMES, '')))
       .map(([key, text]) => `${key}: ${text}`);
     expect(leftovers).toEqual([]);
   });
 });
+
+// Nomes próprios que se escrevem igual em todo idioma (o campeonato chama Brasileirão em inglês e espanhol).
+const PROPER_NAMES = /Brasileirão/g;
 
 describe('vereditos do VAR (#641)', () => {
   it.each(LOCALES)('%s traduz todo detail de VAR que a api-sports manda', (locale) => {

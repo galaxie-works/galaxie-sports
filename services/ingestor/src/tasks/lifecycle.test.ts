@@ -150,7 +150,7 @@ describe('runTenantLifecycle e a tarefa', () => {
     ]);
     expect(w.transitions.map((t) => t.to)).toEqual(['trial_expired', 'suspended']);
     expect(report.refused).toEqual([
-      { tenant: 'recusa', error: expect.stringContaining('Transição inválida') },
+      { tenant: 'recusa', error: expect.stringContaining('Invalid transition') },
     ]);
     expect(report.retentionExpired).toHaveLength(1);
     // dedupe: o mesmo domínio duas vezes só entra uma

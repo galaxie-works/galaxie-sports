@@ -39,12 +39,12 @@ export class TenantStateError extends Error {
   ) {
     super(
       code === 'not_found'
-        ? `Tenant ${tenantId} não existe.`
+        ? `Tenant ${tenantId} does not exist.`
         : code === 'invalid_state'
-          ? `Estado desconhecido para o tenant ${tenantId}: ${String(to)}.`
+          ? `Unknown state for tenant ${tenantId}: ${String(to)}.`
           : code === 'wrong_state'
-            ? `Tenant ${tenantId} está em ${String(from)}; esta ação só vale em ${String(to)}.`
-            : `Transição inválida para o tenant ${tenantId}: ${String(from)} → ${String(to)}.`,
+            ? `Tenant ${tenantId} is ${String(from)}; this action only applies to ${String(to)}.`
+            : `Invalid transition for tenant ${tenantId}: ${String(from)} → ${String(to)}.`,
     );
     this.name = 'TenantStateError';
   }
