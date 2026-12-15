@@ -128,10 +128,10 @@ const TARGETS: Target[] = [
       )
       select k.id::text as id from jobs
       cross join lateral (
-        (select r.id from ops.job_run r where r.job = jobs.job order by r.started_at desc limit 1)
+        (select r.id from ops.job_run r where r.job = jobs.job order by r.started_at desc, r.id desc limit 1)
         union all
         (select r.id from ops.job_run r
-          where r.job = jobs.job and r.status in ('ok', 'budget_skipped') order by r.started_at desc limit 1)
+          where r.job = jobs.job and r.status in ('ok', 'budget_skipped') order by r.started_at desc, r.id desc limit 1)
       ) k
        where jobs.job is not null`,
     victims: (cutoff, keep) => sql`
