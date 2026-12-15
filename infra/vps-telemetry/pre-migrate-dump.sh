@@ -63,6 +63,8 @@ total_bytes=$(($(df -Pk "$dir" | awk "NR == 2 { print \$2 }") * 1024))
 # O tamanho do dump vem do último dump gravado (pré-migrate ou diário); sem nenhum, metade do banco.
 last=$(ls -1t "$dir"/*.dump "$dir"/*.dump.age "$BACKUP_DIR"/*.dump "$BACKUP_DIR"/*.dump.age 2>/dev/null | head -n 1 || true)
 if [ -n "$last" ]; then dump_bytes=$(wc -c <"$last"); else dump_bytes=$((db_bytes / 2)); fi
+# cifrado, o .partial em claro e o .age convivem no volume até o rm: o pico é o dobro
+if type age_enabled >/dev/null 2>&1 && age_enabled; then dump_bytes=$((dump_bytes * 2)); fi
 reserve_bytes=$((total_bytes / 10))
 [ "$reserve_bytes" -ge 5368709120 ] || reserve_bytes=5368709120
 if [ "$((free_bytes - dump_bytes))" -lt "$reserve_bytes" ]; then
