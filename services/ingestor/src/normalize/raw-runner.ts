@@ -88,16 +88,28 @@ export async function latestSuccessfulResponses(
         sql`, `,
       )})`
     : sql``;
+  const endpoints = sql.join(
+    options.endpoints.map((e) => sql`${e}`),
+    sql`, `,
+  );
+  // Incremental (#2024): o `distinct on` roda só sobre os hashes que ganharam linha depois do cursor (pela PK)
+  // ou que foram pedidos de novo, e não sobre o raw inteiro do esporte a cada execução.
+  const changed =
+    options.afterId > 0
+      ? sql` and request_hash in (
+          select request_hash from ${apiResponse}
+          where (id > ${options.afterId}${include})
+            and provider = ${options.provider}
+            and sport = ${options.sport}
+            and endpoint in (${endpoints}))`
+      : sql``;
   return db.execute<LatestRow>(sql`
     select id, endpoint, params, fetched_at from (
       select distinct on (request_hash) id, endpoint, params, fetched_at
       from ${apiResponse}
       where provider = ${options.provider}
         and sport = ${options.sport}
-        and endpoint in (${sql.join(
-          options.endpoints.map((e) => sql`${e}`),
-          sql`, `,
-        )})
+        and endpoint in (${endpoints})${changed}
         and status_code between 200 and 299
         and (errors is null or errors in ('[]'::jsonb, '{}'::jsonb))
       order by request_hash, fetched_at desc, id desc
