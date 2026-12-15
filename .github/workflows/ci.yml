@@ -295,6 +295,12 @@ jobs:
       - name: Testes de integração (Postgres)
         run: pnpm test:integration $AFFECTED
 
+      # Poda: o cache é salvo com chave nova a cada SHA e cresceria sem fim (limite de 10 GB do repositório). O tar
+      # do actions/cache preserva a data dos arquivos: sai o que não foi regravado nos últimos 3 dias.
+      - name: Poda do cache do turbo
+        if: always()
+        run: find .turbo/cache -type f -mtime +3 -delete 2>/dev/null || true
+
   # E2E no navegador (docs/qa/README.md, onda 0 #1317): a API e a demo em build de produção (`next start`, APP_ROLE
   # vazio) contra um banco descartável, login de verdade por código lido de um SMTP falso (Mailpit) e o Playwright com
   # Chromium. No PR só roda quando a mudança alcança a API, a demo ou o próprio tests/e2e (o recorte do `turbo
@@ -463,6 +469,12 @@ jobs:
             tests/e2e/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+      # Poda: o cache é salvo com chave nova a cada SHA e cresceria sem fim (limite de 10 GB do repositório). O tar
+      # do actions/cache preserva a data dos arquivos: sai o que não foi regravado nos últimos 3 dias.
+      - name: Poda do cache do turbo
+        if: always()
+        run: find .turbo/cache -type f -mtime +3 -delete 2>/dev/null || true
 
   # Teste visual (#1325): as capturas das telas principais contra as referências de tests/e2e/visual/__screenshots__.
   # Roda dentro da imagem oficial do Playwright, na mesma versão e no mesmo digest do lineup-render (fontes e Chromium
