@@ -240,3 +240,10 @@ export {
   type ScreenWidgetBlock,
   type ScreenWidgetRefBlock,
 } from './screen/document.js';
+export {
+  ScreenView,
+  blockConfig,
+  screenEventContext,
+  type ScreenEventContext,
+  type ScreenViewProps,
+} from './screen/render.js';
