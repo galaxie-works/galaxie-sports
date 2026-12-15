@@ -344,6 +344,8 @@ export const gameCatalogAchievement = game.table(
     check('catalog_achievement_id', sql`${t.id} ~ '^[a-z0-9_]+(\\.[a-z0-9_]+)+$' and length(${t.id}) <= 80`),
     check('catalog_achievement_category', inList('category', GAME_ACHIEVEMENT_CATEGORIES)),
     check('catalog_achievement_inactive', sql`${t.active} or ${t.inactiveReason} is not null`),
+    // Conquista ligada não tem origem de inativa (#2103; a 0275 corrigiu as que a 0246 e a 0249 deixaram)
+    check('catalog_achievement_active_source', sql`not ${t.active} or ${t.inactiveSource} is null`),
   ],
 );
 
@@ -944,6 +946,10 @@ export const gameFraudSignal = game.table(
     index('fraud_signal_open_idx').on(t.tenantId, t.programCountry, t.status, t.createdAt),
     check('fraud_signal_status', sql`${t.status} in ('open', 'dismissed', 'confirmed')`),
     check('fraud_signal_target', sql`${t.accountId} is not null or ${t.profileId} is not null`),
+    check(
+      'fraud_signal_kind',
+      sql`${t.kind} in ('prediction_burst', 'simultaneous_presence', 'new_profiles_burst')`,
+    ),
   ],
 );
 

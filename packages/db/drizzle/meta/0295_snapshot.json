@@ -1,6 +1,6 @@
 {
-  "id": "240344a8-08d0-43ba-a04e-a925ef807052",
-  "prevId": "62bb09d0-4ad8-42b9-9daf-36fb386b251a",
+  "id": "f946fae4-936c-4a8b-bd3d-347229cb370e",
+  "prevId": "9386ef86-5f45-4eea-8a7f-af76a71f0906",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9552,6 +9552,39 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "change_feed_dedupe_idx": {
+          "name": "change_feed_dedupe_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "topic",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -9795,7 +9828,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "job_request_status": {
+          "name": "job_request_status",
+          "value": "\"ops\".\"job_request\".\"status\" in ('pending', 'running', 'done', 'error', 'skipped', 'expired', 'canceled')"
+        }
+      },
       "isRLSEnabled": false
     },
     "ops.job_run": {
@@ -9915,7 +9953,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "job_run_status": {
+          "name": "job_run_status",
+          "value": "\"ops\".\"job_run\".\"status\" in ('running', 'ok', 'error', 'partial', 'budget_skipped', 'interrupted')"
+        }
+      },
       "isRLSEnabled": false
     },
     "ops.llm_usage": {
@@ -16425,6 +16468,14 @@
         "tenant_state": {
           "name": "tenant_state",
           "value": "\"api\".\"tenant\".\"state\" in ('draft', 'pending_review', 'rejected', 'trial', 'trial_expired', 'active', 'past_due', 'suspended', 'cancelled')"
+        },
+        "tenant_privacy_url": {
+          "name": "tenant_privacy_url",
+          "value": "\"api\".\"tenant\".\"privacy_url\" is null or (\"api\".\"tenant\".\"privacy_url\" like 'https://%' and length(\"api\".\"tenant\".\"privacy_url\") <= 2048)"
+        },
+        "tenant_default_locale": {
+          "name": "tenant_default_locale",
+          "value": "\"api\".\"tenant\".\"default_locale\" is null or \"api\".\"tenant\".\"default_locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'"
         }
       },
       "isRLSEnabled": false
@@ -17217,7 +17268,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "webhook_delivery_status": {
+          "name": "webhook_delivery_status",
+          "value": "\"api\".\"webhook_delivery\".\"status\" in ('pending', 'delivered', 'dead')"
+        }
+      },
       "isRLSEnabled": false
     },
     "api.webhook_endpoint": {
@@ -17499,7 +17555,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "publishable_key_default_locale": {
+          "name": "publishable_key_default_locale",
+          "value": "\"ops\".\"publishable_key\".\"default_locale\" is null or \"ops\".\"publishable_key\".\"default_locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "ops.widget": {
@@ -20863,6 +20924,10 @@
         "moderation_list_size": {
           "name": "moderation_list_size",
           "value": "cardinality(\"engage\".\"moderation_list\".\"terms\") <= 5000"
+        },
+        "moderation_list_locale_format": {
+          "name": "moderation_list_locale_format",
+          "value": "\"engage\".\"moderation_list\".\"locale\" = 'all' or \"engage\".\"moderation_list\".\"locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'"
         }
       },
       "isRLSEnabled": false
@@ -24258,6 +24323,10 @@
         "moderation_appeal_decided": {
           "name": "moderation_appeal_decided",
           "value": "(\"engage\".\"moderation_appeal\".\"status\" = 'pending') = (\"engage\".\"moderation_appeal\".\"decided_at\" is null) and (\"engage\".\"moderation_appeal\".\"status\" = 'pending') = (\"engage\".\"moderation_appeal\".\"decided_by\" is null)"
+        },
+        "moderation_appeal_decision_note": {
+          "name": "moderation_appeal_decision_note",
+          "value": "\"engage\".\"moderation_appeal\".\"decision_note\" is null or length(\"engage\".\"moderation_appeal\".\"decision_note\") <= 2000"
         }
       },
       "isRLSEnabled": false
@@ -25238,6 +25307,10 @@
         "moderation_report_note": {
           "name": "moderation_report_note",
           "value": "\"engage\".\"moderation_report\".\"note\" is null or length(\"engage\".\"moderation_report\".\"note\") <= 500"
+        },
+        "moderation_report_target": {
+          "name": "moderation_report_target",
+          "value": "\"engage\".\"moderation_report\".\"target_type\" in ('message', 'comment', 'post', 'profile', 'community_name', 'league_name', 'behavior')"
         }
       },
       "isRLSEnabled": false
@@ -25441,6 +25514,28 @@
           ],
           "isUnique": false,
           "where": "\"engage\".\"moderation_sanction\".\"account_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "moderation_sanction_case_idx": {
+          "name": "moderation_sanction_case_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"engage\".\"moderation_sanction\".\"case_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -31468,6 +31563,10 @@
         "catalog_achievement_inactive": {
           "name": "catalog_achievement_inactive",
           "value": "\"game\".\"catalog_achievement\".\"active\" or \"game\".\"catalog_achievement\".\"inactive_reason\" is not null"
+        },
+        "catalog_achievement_active_source": {
+          "name": "catalog_achievement_active_source",
+          "value": "not \"game\".\"catalog_achievement\".\"active\" or \"game\".\"catalog_achievement\".\"inactive_source\" is null"
         }
       },
       "isRLSEnabled": false
@@ -32483,6 +32582,10 @@
         "fraud_signal_target": {
           "name": "fraud_signal_target",
           "value": "\"game\".\"fraud_signal\".\"account_id\" is not null or \"game\".\"fraud_signal\".\"profile_id\" is not null"
+        },
+        "fraud_signal_kind": {
+          "name": "fraud_signal_kind",
+          "value": "\"game\".\"fraud_signal\".\"kind\" in ('prediction_burst', 'simultaneous_presence', 'new_profiles_burst')"
         }
       },
       "isRLSEnabled": false
@@ -35476,6 +35579,14 @@
         "app_site_login_url_ck": {
           "name": "app_site_login_url_ck",
           "value": "\"community\".\"app_site\".\"login_url\" like 'https://%' or \"community\".\"app_site\".\"login_url\" ~ '^http://([a-z0-9-]+\\.)*localhost(:[0-9]{1,5})?([/?#]|$)'"
+        },
+        "app_site_brand_name": {
+          "name": "app_site_brand_name",
+          "value": "length(\"community\".\"app_site\".\"brand_name\") between 1 and 120"
+        },
+        "app_site_logo_url": {
+          "name": "app_site_logo_url",
+          "value": "\"community\".\"app_site\".\"logo_url\" is null or (lower(\"community\".\"app_site\".\"logo_url\") like 'https://%' and length(\"community\".\"app_site\".\"logo_url\") <= 2048)"
         }
       },
       "isRLSEnabled": false
@@ -37053,6 +37164,10 @@
         "poll_question_len": {
           "name": "poll_question_len",
           "value": "\"community\".\"poll\".\"question\" is null or length(\"community\".\"poll\".\"question\") between 1 and 200"
+        },
+        "poll_auto_kind": {
+          "name": "poll_auto_kind",
+          "value": "\"community\".\"poll\".\"auto_kind\" is null or \"community\".\"poll\".\"auto_kind\" in ('first_scorer', 'man_of_match', 'cosmos:winner') or \"community\".\"poll\".\"auto_kind\" like 'cosmos:next_goal:%' or \"community\".\"poll\".\"auto_kind\" like 'cosmos:after_break:%'"
         }
       },
       "isRLSEnabled": false
@@ -37681,6 +37796,10 @@
         "post_body_len": {
           "name": "post_body_len",
           "value": "\"community\".\"post\".\"body\" is null or length(\"community\".\"post\".\"body\") between 1 and 5000"
+        },
+        "post_auto_kind": {
+          "name": "post_auto_kind",
+          "value": "\"community\".\"post\".\"auto_kind\" is null or \"community\".\"post\".\"auto_kind\" in ('upcoming', 'kickoff', 'full_time') or \"community\".\"post\".\"auto_kind\" like 'goal:%'"
         }
       },
       "isRLSEnabled": false

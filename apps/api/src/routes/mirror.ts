@@ -34,10 +34,10 @@ const MirrorRouteParams = z.object({ sport: z.string().max(40), '*': z.string().
  */
 const MirrorQuery = z
   .record(
-    z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'nome de parâmetro inválido'),
+    z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'invalid parameter name'),
     z.union([z.string().max(200), z.array(z.string().max(200)).max(5)]),
   )
-  .refine((q) => Object.keys(q).length <= 20, 'no máximo 20 parâmetros');
+  .refine((q) => Object.keys(q).length <= 20, 'at most 20 parameters');
 
 /** TTL do espelho: o mesmo frescor que o cliente da api-sports usa para o endpoint, entre 15 s e 24 h. */
 export function mirrorTtlSec(endpoint: string, params: Record<string, string>, now = new Date()): number {

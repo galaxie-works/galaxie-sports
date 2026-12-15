@@ -1,6 +1,6 @@
 /**
  * Casamento determinístico da lista do cliente com os direitos (antes de qualquer IA): o dicionário de
- * emissoras e os apelidos (config/broadcasters) decidem `exato`, `feed_generico` e `nome_divergente`;
+ * emissoras e os apelidos (config/broadcasters) decidem `exact`, `generic_feed` e `name_mismatch`;
  * o que sobra (direito sem candidato e canal sem uso) vai para a IA, que só escolhe índices.
  */
 import type { WtwConfig } from '../config/directory.js';
@@ -133,16 +133,16 @@ export function resolveChannels(channels: ChannelFacts[], dict: ChannelDictionar
 export interface DeterministicResult {
   /** Direitos decididos pelo código (com canal). */
   decided: RightMatch[];
-  /** Direitos sem candidato: vão para a IA (ou ficam `sem_canal_na_lista`). */
+  /** Direitos sem candidato: vão para a IA (ou ficam `not_in_list`). */
   leftoverRights: ChannelRight[];
   /** Canais ao vivo sem uso: candidatos da IA. */
   leftoverChannels: ResolvedChannel[];
 }
 
 /**
- * Para cada direito linear: canais do país com o nome da emissora → `exato` (todas as praças entram);
- * senão, canal pan-regional com o nome → `feed_generico`; senão, mesma marca com sufixo →
- * `nome_divergente`. Direito só de streaming nunca casa aqui (canal da lista é linear). VOD nunca casa.
+ * Para cada direito linear: canais do país com o nome da emissora → `exact` (todas as praças entram);
+ * senão, canal pan-regional com o nome → `generic_feed`; senão, mesma marca com sufixo →
+ * `name_mismatch`. Direito só de streaming nunca casa aqui (canal da lista é linear). VOD nunca casa.
  */
 export function matchDeterministic(
   rights: ChannelRight[],
@@ -165,9 +165,9 @@ export function matchDeterministic(
     if (exact.length) {
       decided.push({
         ...base(r),
-        match: 'exato',
+        match: 'exact',
         channels: exact.map((c) => c.facts.idx),
-        origin: 'codigo',
+        origin: 'code',
         note: null,
       });
       exact.forEach((c) => used.add(c.facts.idx));
@@ -177,9 +177,9 @@ export function matchDeterministic(
     if (generic.length) {
       decided.push({
         ...base(r),
-        match: 'feed_generico',
+        match: 'generic_feed',
         channels: generic.map((c) => c.facts.idx),
-        origin: 'codigo',
+        origin: 'code',
         note: null,
       });
       generic.forEach((c) => used.add(c.facts.idx));
@@ -193,9 +193,9 @@ export function matchDeterministic(
       const suffixes = [...new Set(divergent.map((x) => x.p!.suffix))];
       decided.push({
         ...base(r),
-        match: 'nome_divergente',
+        match: 'name_mismatch',
         channels: divergent.map((x) => x.c.facts.idx),
-        origin: 'codigo',
+        origin: 'code',
         note: `Mesma marca com sufixo diferente (${suffixes.map((s) => `"${s}"`).join(', ')}): confirme se é o sinal de ${r.name}.`,
       });
       divergent.forEach((x) => used.add(x.c.facts.idx));
@@ -210,13 +210,13 @@ export function matchDeterministic(
   };
 }
 
-/** `sem_canal_na_lista` para os direitos que ninguém casou. */
+/** `not_in_list` para os direitos que ninguém casou. */
 export function noChannel(
   r: ChannelRight,
-  origin: RightMatch['origin'] = 'codigo',
+  origin: RightMatch['origin'] = 'code',
   note: string | null = null,
 ): RightMatch {
-  return { ...matchBase(r), match: 'sem_canal_na_lista', channels: [], origin, note };
+  return { ...matchBase(r), match: 'not_in_list', channels: [], origin, note };
 }
 
 /** Junta as decisões (as posteriores vencem) na ordem dos direitos. */

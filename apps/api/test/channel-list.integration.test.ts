@@ -243,16 +243,16 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe('confirmed');
 
-    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exato', 'x0')]);
+    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exact', 'x0')]);
     expect(await channelsOf('AR', 'fox_sports', keys.main)).toEqual([
-      ref(3, 'AR: FOX SPORTS 1 HD', 'exato', 'x3'),
+      ref(3, 'AR: FOX SPORTS 1 HD', 'exact', 'x3'),
     ]);
     expect(await channelsOf('CL', 'chilevision', keys.main)).toEqual([
-      ref(4, 'CL: CHILEVISION SPORTS', 'nome_divergente', 'x4'),
+      ref(4, 'CL: CHILEVISION SPORTS', 'name_mismatch', 'x4'),
     ]);
     for (const country of ['CL', 'CO'])
       expect(await channelsOf(country, 'espn', keys.main)).toEqual([
-        ref(5, 'ESPN 2 LATAM', 'feed_generico', 'x5'),
+        ref(5, 'ESPN 2 LATAM', 'generic_feed', 'x5'),
       ]);
     expect(await channelsOf('BR', 'paramount_plus', keys.main)).toEqual([]);
     expect(await channelsOf('CL', 'disney_plus', keys.main)).toEqual([]);
@@ -268,8 +268,8 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     await req('PUT', '/v1/channel-list', keys.praca, { content: 'BR: |SP| GLOBO HD\nGLOBO RJ\nESPN HD' });
     await req('POST', '/v1/channel-list/confirm', keys.praca);
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
-      ref(0, 'BR: |SP| GLOBO HD', 'exato'),
-      ref(1, 'GLOBO RJ', 'exato'),
+      ref(0, 'BR: |SP| GLOBO HD', 'exact'),
+      ref(1, 'GLOBO RJ', 'exact'),
     ]);
   });
 
@@ -282,7 +282,7 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(changed.json()).toMatchObject({ status: 'review' });
     expect(changed.json().confirmed_matches).not.toBeNull();
     // a API segue com a versão confirmada até a próxima confirmação
-    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exato', 'x0')]);
+    expect(await channelsOf('BR', 'globo', keys.main)).toEqual([ref(0, 'BR: |SP| GLOBO HD', 'exact', 'x0')]);
   });
 
   it('CSV com id e número: só mudar o número já volta para revisão; confirmado, vai no onde assistir (#702)', async () => {
@@ -291,17 +291,17 @@ describe('POST /v1/channel-list/confirm → client_channels no onde assistir', (
     expect(put.json()).toMatchObject({ source: 'text', status: 'review' });
     await req('POST', '/v1/channel-list/confirm', keys.praca);
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
-      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '5'),
+      ref(0, 'BR: |SP| GLOBO HD', 'exact', 'globo.sp', '5'),
     ]);
     // mesmos nomes, número novo: a confirmação não se mantém sozinha
     const moved = await req('PUT', '/v1/channel-list', keys.praca, { content: csv('505') });
     expect(moved.json()).toMatchObject({ status: 'review' });
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
-      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '5'),
+      ref(0, 'BR: |SP| GLOBO HD', 'exact', 'globo.sp', '5'),
     ]);
     await req('POST', '/v1/channel-list/confirm', keys.praca);
     expect(await channelsOf('BR', 'globo', keys.praca)).toEqual([
-      ref(0, 'BR: |SP| GLOBO HD', 'exato', 'globo.sp', '505'),
+      ref(0, 'BR: |SP| GLOBO HD', 'exact', 'globo.sp', '505'),
     ]);
     // e o canal da operadora que passa a opção, para o app sintonizar
     const globo = (await wtw('BR', keys.praca)).options.find((o) => o.provider_id === 'globo');

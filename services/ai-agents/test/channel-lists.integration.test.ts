@@ -36,7 +36,7 @@ const noChannel = (req: LlmJsonRequest) => {
     transmissores: Array.from({ length: count }, (_, i) => ({
       direito_idx: i,
       canal_cliente_idx: null,
-      casamento: 'sem_canal_na_lista',
+      casamento: 'not_in_list',
       nota_auditoria: null,
     })),
   };
@@ -90,7 +90,7 @@ describe('runChannelLists', () => {
     let row = (await getChannelList(db, tenantId))!;
     expect(row.aiStatus).toBe('pending');
     expect(row.aiNote).toMatch(/1 pedido\(s\) para a próxima rodada/);
-    const decided = row.proposed.filter((m) => m.origin === 'ia').map(rightKey);
+    const decided = row.proposed.filter((m) => m.origin === 'ai').map(rightKey);
     expect(decided).toHaveLength(1);
 
     const second = await runChannelLists({ db, llm, config, maxBatches: 1 });
@@ -99,7 +99,7 @@ describe('runChannelLists', () => {
     expect(row.aiStatus).toBe('done');
     expect(await hasPendingChannelLists(db)).toBe(false);
     // a decisão da primeira rodada continua, e a segunda decidiu o outro lote
-    const all = row.proposed.filter((m) => m.origin === 'ia').map(rightKey);
+    const all = row.proposed.filter((m) => m.origin === 'ai').map(rightKey);
     expect(all).toEqual(expect.arrayContaining([...decided]));
     expect(all.sort()).toEqual(['CO:disney_plus', 'MX:paramount_plus']);
 
@@ -125,8 +125,8 @@ describe('runChannelLists', () => {
     expect(row.aiNote).toMatch(/^IA indisponível: provedor fora do ar/);
     // a decisão do lote que respondeu ficou gravada; o outro direito segue com o casamento por código
     const byKey = new Map(row.proposed.map((m) => [rightKey(m), m]));
-    expect(byKey.get('MX:paramount_plus')).toMatchObject({ origin: 'ia' });
-    expect(byKey.get('CO:disney_plus')).toMatchObject({ origin: 'codigo' });
+    expect(byKey.get('MX:paramount_plus')).toMatchObject({ origin: 'ai' });
+    expect(byKey.get('CO:disney_plus')).toMatchObject({ origin: 'code' });
 
     // na próxima tentativa, só o lote que faltou vai ao modelo
     const retry = new FakeLlmClient(noChannel);

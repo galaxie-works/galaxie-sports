@@ -395,6 +395,11 @@ export const communityPost = community.table(
     check('post_member_photo', sql`${t.author} = 'staff' or ${t.photoUrl} is null`),
     check('post_content', sql`${t.body} is not null or ${t.autoKind} is not null`),
     check('post_body_len', sql`${t.body} is null or length(${t.body}) between 1 and 5000`),
+    // post automático (#2102): três momentos fixos e o gol, com a chave da origem depois de `goal:`
+    check(
+      'post_auto_kind',
+      sql`${t.autoKind} is null or ${t.autoKind} in ('upcoming', 'kickoff', 'full_time') or ${t.autoKind} like 'goal:%'`,
+    ),
   ],
 );
 
@@ -572,6 +577,11 @@ export const communityPoll = community.table(
     check('poll_mom_event', sql`${t.kind} <> 'man_of_match' or ${t.eventId} is not null`),
     check('poll_question', sql`${t.kind} = 'man_of_match' or ${t.question} is not null`),
     check('poll_question_len', sql`${t.question} is null or length(${t.question}) between 1 and 200`),
+    // enquete automática (#2102): as do jogo e as da Cosmos, que levam a chave da origem
+    check(
+      'poll_auto_kind',
+      sql`${t.autoKind} is null or ${t.autoKind} in ('first_scorer', 'man_of_match', 'cosmos:winner') or ${t.autoKind} like 'cosmos:next_goal:%' or ${t.autoKind} like 'cosmos:after_break:%'`,
+    ),
   ],
 );
 
@@ -684,6 +694,12 @@ export const communityAppSite = community.table(
     check(
       'app_site_login_url_ck',
       sql`${t.loginUrl} like 'https://%' or ${t.loginUrl} ~ '^http://([a-z0-9-]+\\.)*localhost(:[0-9]{1,5})?([/?#]|$)'`,
+    ),
+    // campos do cliente (#2108): limite no banco também, para quem escrever sem passar pelo contrato
+    check('app_site_brand_name', sql`length(${t.brandName}) between 1 and 120`),
+    check(
+      'app_site_logo_url',
+      sql`${t.logoUrl} is null or (lower(${t.logoUrl}) like 'https://%' and length(${t.logoUrl}) <= 2048)`,
     ),
   ],
 );

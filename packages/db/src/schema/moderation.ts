@@ -198,6 +198,8 @@ export const moderationReport = engage.table(
     index('moderation_report_created_idx').on(t.tenantId, t.createdAt),
     check('moderation_report_reason', inList(t.reason, MODERATION_REASONS)),
     check('moderation_report_note', sql`${t.note} is null or length(${t.note}) <= 500`),
+    // a mesma lista do moderation_case (#2102)
+    check('moderation_report_target', inList(t.targetType, MODERATION_TARGETS)),
   ],
 );
 
@@ -284,6 +286,10 @@ export const moderationSanction = engage.table(
     check('moderation_sanction_hidden_person', sql`not ${t.hidden} or ${t.decidedByKind} = 'person'`),
     check('moderation_sanction_reason', sql`length(${t.reason}) between 1 and 500`),
     check('moderation_sanction_dates', sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`),
+    // a poda procura a punição do caso (#2101)
+    index('moderation_sanction_case_idx')
+      .on(t.tenantId, t.caseId)
+      .where(sql`${t.caseId} is not null`),
   ],
 );
 
@@ -337,6 +343,10 @@ export const moderationAppeal = engage.table(
     check(
       'moderation_appeal_decided',
       sql`(${t.status} = 'pending') = (${t.decidedAt} is null) and (${t.status} = 'pending') = (${t.decidedBy} is null)`,
+    ),
+    check(
+      'moderation_appeal_decision_note',
+      sql`${t.decisionNote} is null or length(${t.decisionNote}) <= 2000`,
     ),
   ],
 );
