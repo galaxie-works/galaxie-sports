@@ -161,7 +161,7 @@ describe('runJob', () => {
     expect(recorder.rows.size).toBe(0);
   });
 
-  it('solta a trava ao terminar (também em falha) e segue sem ela se o banco não responder', async () => {
+  it('solta a trava ao terminar (também em falha) e pula a execução se a trava não responder', async () => {
     const released: string[] = [];
     const lock = async (name: string) => ({
       release: async () => {
@@ -182,7 +182,8 @@ describe('runJob', () => {
         throw new Error('banco fora');
       },
     });
-    expect(offline.status).toBe('ok');
+    expect(offline).toMatchObject({ status: 'skipped', runId: undefined, exitCode: null });
+    expect(recorder.rows.size).toBe(1);
   });
 
   it('trava por cópia: o nome leva a cópia do scheduler, que fica na execução (a outra cópia confere a órfã por ela)', async () => {

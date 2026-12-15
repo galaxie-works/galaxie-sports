@@ -128,27 +128,33 @@ export async function runJob(job: ScheduledJob, options: RunOptions): Promise<Ru
   const startedAt = Date.now();
   const instance = options.instance ?? schedulerInstance();
   let lock: JobLock | null | undefined;
+  const skipped = (): RunResult => ({
+    job: job.name,
+    runId: undefined,
+    status: 'skipped',
+    exitCode: null,
+    signal: null,
+    timedOut: false,
+    durationMs: Date.now() - startedAt,
+  });
   if (options.lock) {
     try {
       lock = await options.lock(jobLockName(job, instance));
     } catch (err) {
-      // banco fora: segue sem a trava (o job também depende do banco e falha por conta própria)
-      options.logger.warn({ err, job: job.name }, 'não foi possível obter a trava do job; seguindo sem ela');
+      // sem saber se outro processo roda o job, não roda: duas cópias ao mesmo tempo gastam cota em dobro
+      // e escrevem por cima uma da outra. O próximo horário tenta de novo.
+      options.logger.warn(
+        { err, job: job.name, trigger: options.trigger },
+        'não foi possível obter a trava do job; pulando esta execução',
+      );
+      return skipped();
     }
     if (lock === null) {
       options.logger.warn(
         { job: job.name, trigger: options.trigger },
         'job já em execução em outro processo; pulando',
       );
-      return {
-        job: job.name,
-        runId: undefined,
-        status: 'skipped',
-        exitCode: null,
-        signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startedAt,
-      };
+      return skipped();
     }
   }
   try {
