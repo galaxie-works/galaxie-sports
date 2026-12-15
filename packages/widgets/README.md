@@ -103,6 +103,31 @@ import { DEFAULT_THEMES, GalaxieWidgetProvider, MatchCard, createPreviewFetch } 
 
 `WIDGET_CATALOG[kind]` traz nome e descrição em pt/es/en, props obrigatórias e opcionais e as props de exemplo.
 
+## Exibição: TV, celular e site (#697, #699)
+
+Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `display` do `GalaxieWidgetProvider` e
+(em breve) a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
+
+| Atributo / URL  | Prop `display`  | Valores                           | Efeito                                                   |
+| --------------- | --------------- | --------------------------------- | -------------------------------------------------------- |
+| `display`       | `screen`        | `web` (padrão), `mobile`, `tv`    | Preset de tela; `tv` aumenta tudo 1,7× (leitura a 3 m).  |
+| `scale`         | `scale`         | 0.5 a 4                           | Ajuste fino do tamanho; vale mais que o do preset.       |
+| `transparent`   | `transparent`   | presente, `true`, `false`         | Cartão sem fundo nem borda, sobre o fundo/vídeo do app.  |
+| `refresh`       | `refresh`       | `auto`, `off` ou segundos (≥ 10)  | `off` para a atualização; número é o intervalo mínimo.   |
+| `primary-color` | `primaryColor`  | `#rrggbb`                         | Só a cor principal, por cima do tema.                    |
+
+```html
+<galaxie-widget widget="<id>" key="gs_pk_live_..." display="tv" transparent refresh="60"></galaxie-widget>
+```
+
+```tsx
+<GalaxieWidgetProvider baseUrl={api} publishableKey={key} theme={theme} locale="pt-BR" display={{ screen: 'tv' }}>
+```
+
+A escala usa `zoom` na raiz `.gs-root` (vale para todas as medidas). O modo de tela se chama `display`, e não
+`screen`, porque `<galaxie-screen screen="<id>">` usa esse nome para o id da Screen. A variável `--gs-scale` dos
+widgets de TV (faixa de placares, contagem regressiva, grade) continua valendo como ajuste próprio deles.
+
 ## Tema
 
 `WidgetTheme = { primary, background, surface, foreground, mutedForeground, border, radius, fontFamily, density, mode }`.
