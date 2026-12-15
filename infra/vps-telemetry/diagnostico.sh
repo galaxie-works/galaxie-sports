@@ -9,7 +9,8 @@
 # escolhe um bloco de consultas fixas (case abaixo) e os valores só entram como texto já validado.
 #
 # Regras do script (não afrouxar):
-# - SQL sempre em transação somente leitura (`set default_transaction_read_only = on`), com timeout;
+# - SQL sempre como o papel `galaxie_diag` (só leitura em ops e core, pg_monitor), em transação somente leitura
+#   (`set default_transaction_read_only = on`), com timeout; cada docker compose, docker run e du tem teto de 120 s;
 # - nunca imprime o .env nem segredo: só o que as consultas e os logs mostram;
 # - nada de docker compose up/restart/exec que escreva; o exec só roda psql de leitura e wget no Prometheus.
 set -uo pipefail
@@ -31,13 +32,20 @@ SPORT="$(label sport)"
 SLO="$(label slo)"
 
 # sem stdin (o exec do docker compose consumiria o resto); o sql() abaixo usa o stdin de propósito
-dc() { docker compose "$@" </dev/null; }
+# teto de 120 s por comando (e SIGKILL 10 s depois, se o compose segurar o SIGTERM): quando o cliente da chave de
+# diagnóstico cai, nada fica órfão segurando conexão (#2271)
+t() { timeout -k 10 120 "$@"; }
+dc() { t docker compose "$@" </dev/null; }
 # Postgres e Prometheus estão nos projetos `dados` e `obs`; antes da transição, neste
 dados() { if [ -f compose.dados.yml ]; then dc -f compose.dados.yml "$@"; else dc "$@"; fi; }
 obs() { if [ -f compose.obs.yml ]; then dc -f compose.obs.yml "$@"; else dc "$@"; fi; }
+# o psql lê o SQL do stdin, então aqui NÃO passa pelo dc(): o </dev/null dele deixava o psql sem entrada e todo bloco
+# sql <<SQL saía vazio (defeito desde #574, achado na revisão do #2271)
+dados_stdin() { if [ -f compose.dados.yml ]; then t docker compose -f compose.dados.yml "$@"; else t docker compose "$@"; fi; }
 sql() {
-  { echo "set default_transaction_read_only = on; set statement_timeout = '20s';"; cat; } |
-    dados exec -T postgres sh -c 'psql -X -q -P pager=off -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' 2>&1 | head -80
+  # set role galaxie_diag: leitura em ops e core e pg_monitor, nunca superusuário (packages/db/src/roles.ts, #2271)
+  { echo "set role galaxie_diag; set default_transaction_read_only = on; set statement_timeout = '20s';"; cat; } |
+    dados_stdin exec -T postgres sh -c 'psql -X -q -P pager=off -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' 2>&1 | head -80
 }
 # PromQL instantânea: imprime "rótulos = valor" por série
 prom() {
@@ -190,9 +198,9 @@ SQL
 
 disk_block() {
   section "Disco: uso do Docker e maiores volumes"
-  docker system df 2>/dev/null | sed 's/^/   /'
-  du -xsh /var/lib/docker/volumes/galaxie-sports_* 2>/dev/null | sort -h | tail -6 | sed 's/^/   /'
-  du -xsh /var/log /root /tmp 2>/dev/null | sed 's/^/   /'
+  t docker system df 2>/dev/null | sed 's/^/   /'
+  t du -xsh /var/lib/docker/volumes/galaxie-sports_* 2>/dev/null | sort -h | tail -6 | sed 's/^/   /'
+  t du -xsh /var/log /root /tmp 2>/dev/null | sed 's/^/   /'
   # o volume de backups por pasta (dumps diários na raiz, pre-migrate/, cópia dos assets em s3/) e os maiores arquivos:
   # mostra o que a retenção (BACKUP_KEEP_DAILY, PRE_MIGRATE_KEEP) e o sync dos assets ocupam (#1229)
   section "Disco: volume de backups por pasta e maiores arquivos"
@@ -209,7 +217,7 @@ disk_block() {
 
 backup_block() {
   section "Backup: dumps mais recentes e serviço"
-  docker run --rm -v galaxie-sports_backups:/b:ro alpine:3 ls -lt /b 2>/dev/null | head -6 | sed 's/^/   /'
+  t docker run --rm -v galaxie-sports_backups:/b:ro alpine:3 ls -lt /b 2>/dev/null | head -6 | sed 's/^/   /'
   logs backup 26h | grep -E '"level":"(error|warn)"|FAIL|falh' | tail -5 | cut -c1-200 | sed 's/^/   /'
 }
 

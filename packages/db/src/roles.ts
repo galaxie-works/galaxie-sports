@@ -104,7 +104,7 @@ export const DEMO_AUTH_SCHEMA = 'demo_auth';
 /** Cursor do change feed da demo, lido pelo /metrics da API (packages/observability). */
 const DEMO_FEED_CURSOR = 'cache_feed_cursor';
 
-export type RoleService = 'api' | 'demo' | 'ingestor' | 'agents' | 'live' | 'backup';
+export type RoleService = 'api' | 'demo' | 'ingestor' | 'agents' | 'live' | 'backup' | 'diag';
 
 export interface RoleGrants {
   /** Schemas (ou `schema.tabela`) só de leitura. */
@@ -384,6 +384,11 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   // pg_dump lê tudo pelo pg_read_all_data (inclusive demo_auth e drizzle); grava o próprio ops.job_run e
   // cria/apaga o banco do ensaio de restauração (CREATEDB)
   backup: { read: [], write: ['ops.job_run'] },
+  // diagnóstico de alerta (infra/vps-telemetry/diagnostico.sh, #2271): só leitura em `ops` e `core` (execuções de
+  // jobs, cursores, ajustes, jogos) e pg_monitor (query e state das sessões alheias em pg_stat_activity); sem URL,
+  // então sem login (o limite de conexões abaixo só valeria com login; fica pelo padrão da matriz): o script
+  // entra como dono e faz `set role` para cá, e assim nenhuma consulta do diagnóstico roda como superusuário
+  diag: { read: ['ops', 'core'], write: [] },
 };
 
 export const ROLE_SERVICES = Object.keys(ROLE_GRANTS) as RoleService[];
@@ -396,6 +401,7 @@ export const ROLE_URL_ENV: Record<RoleService, string> = {
   agents: 'DB_URL_AGENTS',
   live: 'DB_URL_LIVE',
   backup: 'DB_URL_BACKUP',
+  diag: 'DB_URL_DIAG',
 };
 
 /**
@@ -421,6 +427,7 @@ export const ROLE_URL_ENV: Record<RoleService, string> = {
  *   + trava `live:leader`) = 8; `live-reconcile` e `events-clock` (4 + 1 cada) rodam numa cópia por vez em todo o
  *   banco: 3 × 8 + 10 = 34, mais as travas tentadas e soltas na hora e folga: 45;
  * - backup: pg_dump 1, ensaio de restauração 1, psql da verificação 1: 6 com folga.
+ * - diag: o psql do diagnóstico, um por execução do workflow (concorrência por alerta): 3.
  * O dono do banco (migrate, CLI de manutenção, sincronização) é superusuário e não tem limite.
  */
 export const ROLE_CONNECTION_LIMITS: Record<RoleService, number> = {
@@ -430,6 +437,7 @@ export const ROLE_CONNECTION_LIMITS: Record<RoleService, number> = {
   agents: 25,
   live: 45,
   backup: 6,
+  diag: 3,
 };
 
 export const roleName = (service: RoleService, prefix = 'galaxie_'): string => `${prefix}${service}`;
@@ -529,6 +537,7 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
       await sql`alter role ${role(service)} ${sql.unsafe(service === 'backup' ? 'createdb' : 'nocreatedb')}`;
     }
     await sql`grant pg_read_all_data to ${role('backup')}`;
+    await sql`grant pg_monitor to ${role('diag')}`;
 
     const existing = new Set(
       (
