@@ -318,7 +318,8 @@ export class PgQuotaGovernor implements QuotaGovernor {
       await this.writeSnapshot(tx, api, dayUtc, {
         providerUsed: Math.max(baseline, providerUsed),
         providerLimit,
-        plan: plan ?? null,
+        // sem plano na leitura, mantém o que já estava gravado
+        ...(plan ? { plan } : {}),
         capturedAt: this.now(),
       });
     });

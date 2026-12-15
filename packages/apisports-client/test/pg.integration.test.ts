@@ -504,6 +504,15 @@ describe('conta compartilhada entre dev e produção', () => {
         .where(and(eq(quotaSnapshot.api, api), eq(quotaSnapshot.dayUtc, day)))
     )[0];
 
+  it('reconcile sem plano mantém o plano já lido do /status', async () => {
+    const { make, advance } = governorAt('2026-11-03T12:00:00Z');
+    const gov = make();
+    await gov.reconcile('football', 100, 75_000, 'Ultra');
+    advance(1000);
+    await gov.reconcile('football', 120, 75_000);
+    expect(await snapshotOf('football', '2026-11-03')).toMatchObject({ providerUsed: 120, plan: 'Ultra' });
+  });
+
   it('o header de cota de cada resposta vira piso em ops.quota_snapshot, sem apagar o plano do /status', async () => {
     const { make, advance } = governorAt('2026-11-02T12:00:00Z');
     const gov = make();
