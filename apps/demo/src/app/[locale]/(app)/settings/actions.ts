@@ -191,13 +191,15 @@ export async function updateAccess(
     const previous = before[0]?.tenant_id ?? null;
     if (previous && previous !== tenant.tenantId)
       await removeMembershipsOf(userId, `galaxie:${me.id}`, previous);
-    const h = await headers();
-    await auth.api.setRole({ headers: h, body: { userId, role: input.role } });
+    // papel, prazo e tenant numa escrita só (#2124): com `setRole` e depois `adminUpdateUser`, uma falha no meio
+    // deixava o papel novo com o tenant e o prazo antigos. O `adminUpdateUser` confere a permissão `set-role` e o
+    // papel no registro como o `setRole`.
     await auth.api.adminUpdateUser({
-      headers: h,
+      headers: await headers(),
       body: {
         userId,
         data: {
+          role: input.role,
           accessExpiresAt: isStaffRole(input.role) ? null : input.accessExpiresAt,
           tenantId: tenant.tenantId,
         },
