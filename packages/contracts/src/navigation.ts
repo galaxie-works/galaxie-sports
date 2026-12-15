@@ -19,7 +19,7 @@ export type CompetitionScope = (typeof COMPETITION_SCOPES)[number];
 export const CountryParams = z.object({
   code: z
     .string()
-    .regex(/^[A-Za-z]{2}(-[A-Za-z]{3})?$/, 'código de país (ISO2 ou extensão como GB-ENG)')
+    .regex(/^[A-Za-z]{2}(-[A-Za-z]{3})?$/, 'country code (ISO2 or an extension such as GB-ENG)')
     .transform((v) => v.toUpperCase())
     .meta({ description: 'Country code (ISO2 or an extended code, e.g. GB-ENG).', example: 'BR' }),
 });

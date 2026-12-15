@@ -49,12 +49,12 @@ const csv = (max: number, item: z.ZodType<string, string>, description: string) 
     .meta({ description });
 
 export const StreamQuery = z.object({
-  events: csv(200, z.string().regex(UUID, 'id de evento inválido'), 'Event IDs (up to 200).'),
-  competitions: csv(50, z.string().regex(UUID, 'id de competição inválido'), 'Competition IDs (up to 50).'),
+  events: csv(200, z.string().regex(UUID, 'invalid event id'), 'Event IDs (up to 200).'),
+  competitions: csv(50, z.string().regex(UUID, 'invalid competition id'), 'Competition IDs (up to 50).'),
   sports: csv(20, z.string().min(1).max(40), 'Sports (slug), e.g. `football,basketball`.'),
   topics: csv(
     10,
-    z.string().refine((t) => resolveTopic(t) !== undefined, 'tópico desconhecido'),
+    z.string().refine((t) => resolveTopic(t) !== undefined, 'unknown topic'),
     'Topics: `score,status,incidents,where_to_watch,context` (or the full name). Default: all topics ' +
       'in your plan.',
   ),

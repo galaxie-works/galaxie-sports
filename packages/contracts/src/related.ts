@@ -42,7 +42,7 @@ export const RelatedQuery = LocaleQuery.extend({
         .filter(Boolean);
       const bad = list.filter((s) => !isType(s));
       if (bad.length) {
-        ctx.addIssue({ code: 'custom', message: `tipo(s) inválido(s): ${bad.join(', ')}` });
+        ctx.addIssue({ code: 'custom', message: `invalid type(s): ${bad.join(', ')}` });
         return z.NEVER;
       }
       return [...new Set(list)] as RelatedContentTypeName[];
@@ -66,7 +66,7 @@ export const RelatedQuery = LocaleQuery.extend({
         .filter(Boolean);
       const bad = list.filter((s) => !isAspect(s));
       if (bad.length) {
-        ctx.addIssue({ code: 'custom', message: `proporção(ões) inválida(s): ${bad.join(', ')}` });
+        ctx.addIssue({ code: 'custom', message: `invalid aspect ratio(s): ${bad.join(', ')}` });
         return z.NEVER;
       }
       return [...new Set(list)] as RelatedAspectRatioName[];
@@ -78,7 +78,7 @@ export const RelatedQuery = LocaleQuery.extend({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   country: z
     .string()
-    .regex(/^[A-Za-z]{2}$/, 'use o código ISO 3166-1 alpha-2 (ex.: AR)')
+    .regex(/^[A-Za-z]{2}$/, 'use an ISO 3166-1 alpha-2 code (e.g. AR)')
     .transform((s) => s.toUpperCase())
     .optional()
     .meta({
@@ -128,7 +128,7 @@ export const RelatedItem = z
     language: z.string().nullable(),
     channel: RelatedChannel,
     views: z.number().int().nullable(),
-    confidence: z.number().min(0).max(1).meta({ description: 'Confiança da classificação do tipo.' }),
+    confidence: z.number().min(0).max(1).meta({ description: 'Confidence of the type classification.' }),
     classified_by: z.string().meta({ description: '`llm:<modelo>` ou `rules@v1`.' }),
     last_checked_at: z.string(),
   })
@@ -162,7 +162,7 @@ export const RelatedPlaybackErrorBody = z
       .number()
       .int()
       .refine((c) => (RELATED_PLAYBACK_BLOCK_CODES as readonly number[]).includes(c), {
-        message: 'use o código do onError do player: 100, 101 ou 150',
+        message: 'use the player onError code: 100, 101 or 150',
       })
       .meta({
         description:

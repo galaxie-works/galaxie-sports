@@ -45,7 +45,7 @@ const typeList = z
     ];
     for (const s of items) {
       if (!(SEARCH_TYPES as readonly string[]).includes(s)) {
-        ctx.addIssue({ code: 'custom', message: `tipo desconhecido: ${s}` });
+        ctx.addIssue({ code: 'custom', message: `unknown type: ${s}` });
         return z.NEVER;
       }
     }
