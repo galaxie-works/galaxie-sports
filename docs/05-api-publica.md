@@ -751,10 +751,10 @@ O casamento é feito contra **todas as emissoras dos mercados do tenant** (cada 
 
 | `match` | Quando |
 |---|---|
-| `exato` | O canal é a emissora no país. Praça e afiliada não são modeladas (a geolocalização é da operadora): "BR: \|SP\| GLOBO HD", "GLOBO RJ" e "RBS TV" casam todos como `exato` com a Globo, e **todos entram** |
-| `feed_generico` | Sinal pan-regional (ou de outro país) da emissora, sem o feed do país na lista — ex.: "ESPN HD" sem prefixo para a ESPN do Chile e da Colômbia |
-| `nome_divergente` | Mesma marca com sufixo diferente — ex.: "CL: CHILEVISION SPORTS" para o sinal aberto Chilevisión (marca de praça não conta como sufixo); vem com `note` para o cliente conferir |
-| `sem_canal_na_lista` | Nenhum canal da lista leva a emissora (direito só de streaming nunca casa `exato` com canal linear; canal "VOD" nunca casa) |
+| `exact` | O canal é a emissora no país. Praça e afiliada não são modeladas (a geolocalização é da operadora): "BR: \|SP\| GLOBO HD", "GLOBO RJ" e "RBS TV" casam todos como `exact` com a Globo, e **todos entram** |
+| `generic_feed` | Sinal pan-regional (ou de outro país) da emissora, sem o feed do país na lista — ex.: "ESPN HD" sem prefixo para a ESPN do Chile e da Colômbia |
+| `name_mismatch` | Mesma marca com sufixo diferente — ex.: "CL: CHILEVISION SPORTS" para o sinal aberto Chilevisión (marca de praça não conta como sufixo); vem com `note` para o cliente conferir |
+| `not_in_list` | Nenhum canal da lista leva a emissora (direito só de streaming nunca casa `exact` com canal linear; canal "VOD" nunca casa) |
 
 **No onde assistir:** com a lista do tenant **confirmada**, cada item de `options[]` e de `to_confirm[]` ganha `client_channels: [{index, name, match}]` — os canais da lista (posição e nome como o cliente mandou) que levam aquela emissora no país do pedido. `[]` = a emissora tem o jogo, mas não está na lista; sem lista confirmada, o campo não vem. Quando a opção tem canal com número de feed ("ESPN 2"), os canais da lista com o mesmo feed vêm primeiro. A lista confirmada entra no `vary` do cache (por tenant e confirmação).
 

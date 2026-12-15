@@ -9,18 +9,13 @@ import { Problem } from './common.js';
  * do EPG (licenciada ao cliente pelo fornecedor dele).
  */
 
-export const CHANNEL_MATCH_KINDS = [
-  'exato',
-  'feed_generico',
-  'nome_divergente',
-  'sem_canal_na_lista',
-] as const;
-export const CHANNEL_LINK_KINDS = ['exato', 'feed_generico', 'nome_divergente'] as const;
+export const CHANNEL_MATCH_KINDS = ['exact', 'generic_feed', 'name_mismatch', 'not_in_list'] as const;
+export const CHANNEL_LINK_KINDS = ['exact', 'generic_feed', 'name_mismatch'] as const;
 
 const MATCH_DESCRIPTION =
-  '`exato` = the channel is the broadcaster in the country (any region: geolocation is up to the ' +
-  "operator) · `feed_generico` = pan-regional or another country's feed, with no feed for the country in " +
-  'the list · `nome_divergente` = same brand with a different suffix (check it) · `sem_canal_na_lista`.';
+  '`exact` = the channel is the broadcaster in the country (any region: geolocation is up to the ' +
+  "operator) · `generic_feed` = pan-regional or another country's feed, with no feed for the country in " +
+  'the list · `name_mismatch` = same brand with a different suffix (check it) · `not_in_list`.';
 
 const operatorChannelId = z
   .string()
@@ -115,7 +110,7 @@ export const ChannelListMatch = z
         operator_channel_number: operatorChannelNumber,
       }),
     ),
-    origin: z.enum(['codigo', 'ia', 'cliente']).meta({
+    origin: z.enum(['code', 'ai', 'client']).meta({
       description:
         '`codigo` = broadcaster dictionary · `ia` = leftovers, checked by the validator · `cliente` = ' +
         'correction made in the portal.',

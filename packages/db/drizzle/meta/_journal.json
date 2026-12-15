@@ -1422,6 +1422,13 @@
       "when": 1797005926839,
       "tag": "0288_canal_ids_externos",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797373306481,
+      "tag": "0295_lista_canais_valores_ingles",
+      "breakpoints": true
     }
   ]
 }
