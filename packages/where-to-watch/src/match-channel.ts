@@ -32,7 +32,7 @@ import {
 import type { CountryDirectory } from './config/directory.js';
 import type { BroadcasterEntry, RightsEntry } from './config/types.js';
 import { clipExcerpt, hostOf, isHttpUrl, normalizeName, registrableDomain } from './normalize.js';
-import { notifyChange } from './store.js';
+import { eventChangePayload, notifyChange } from './store.js';
 
 export type MatchChannelRow = typeof matchChannel.$inferSelect;
 
@@ -660,6 +660,7 @@ export async function applyMatchChannels(
     }
     if (result.changed)
       await notifyChange(tx as unknown as Database, input.eventId, country, {
+        ...(await eventChangePayload(tx as unknown as Database, input.eventId, country)),
         reason: 'match_channel',
         window: input.window,
       });

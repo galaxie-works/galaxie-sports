@@ -159,6 +159,11 @@ describe('toRealtimeChange e scopeChange', () => {
     ]);
     expect(scopeChange(wtw, all, coreOnly)).toBeUndefined();
     expect(scopeChange(score, all, { ...enterprise, sports: ['basketball'] })).toBeUndefined();
+    expect(scopeChange(score, all, { ...enterprise, sports: ['football'] })).toBe(score);
+    // sem esporte (#2011): sai para quem não tem recorte, não para quem tem
+    const noSport = toRealtimeChange(row('where_to_watch.changed', { event_id: 'e1', data: {} }))!;
+    expect(scopeChange(noSport, all, enterprise)).toBe(noSport);
+    expect(scopeChange(noSport, all, { ...enterprise, sports: ['football'] })).toBeUndefined();
     const br = scopeChange(wtw, all, { ...enterprise, markets: ['BR'] });
     expect(br?.data.countries).toEqual(['BR']);
     expect(scopeChange(wtw, all, { ...enterprise, markets: ['MX'] })).toBeUndefined();
