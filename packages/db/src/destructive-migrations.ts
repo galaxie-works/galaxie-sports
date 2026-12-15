@@ -163,24 +163,26 @@ export function destructiveStatements(text: string): DestructiveStatement[] {
  * `CHECK` ou `FOREIGN KEY` acrescentado a uma tabela que já existe sem `NOT VALID` (#2099). Não contrai o schema,
  * mas valida a tabela inteira segurando a trava: `ACCESS EXCLUSIVE` no CHECK, e no FK `SHARE ROW EXCLUSIVE` também
  * na tabela referenciada (a escrita nela para). O padrão é a 0277: a migration acrescenta com `NOT VALID` e a
- * seguinte, separada, faz o `VALIDATE CONSTRAINT`, que só pega `SHARE UPDATE EXCLUSIVE`. Tabela criada no mesmo
- * arquivo não conta (está vazia). O CI só avisa: em tabela pequena a trava é curta, e a decisão fica na revisão.
+ * seguinte, separada, faz o `VALIDATE CONSTRAINT`, que só pega `SHARE UPDATE EXCLUSIVE`. Coluna nova com
+ * `REFERENCES`/`CHECK` na definição valida do mesmo jeito (separe em `ADD COLUMN` e `ADD CONSTRAINT … NOT VALID`).
+ * `PRIMARY KEY`/`UNIQUE` sem `USING INDEX` constroem o índice com `ACCESS EXCLUSIVE`. Tabela criada no mesmo
+ * arquivo não conta (está vazia). O corpo `$$…$$` de função não é mascarado e pode dar aviso a mais. O CI só
+ * avisa: em tabela pequena a trava é curta, e a decisão fica na revisão.
  */
 export function validatingConstraints(text: string): DestructiveStatement[] {
   const masked = mask(text);
-  const name = (raw: string) =>
-    raw
-      .split('.')
-      .map((p) => p.replace(/^"|"$/g, ''))
-      .join('.')
-      .toLowerCase();
+  // nome como o Postgres o lê: entre aspas fica como está, sem aspas vai para minúsculas; sem schema, vale o `public`
+  const name = (raw: string) => {
+    const parts = [...raw.matchAll(/"([^"]*)"|(\w+)/g)].map((p) => p[1] ?? p[2]!.toLowerCase());
+    return (parts.length === 1 ? ['public', ...parts] : parts).join('.');
+  };
   const tableRef = String.raw`(${IDENT}(?:\s*\.\s*${IDENT})?)`;
   const created = new Set<string>();
   for (const m of masked.matchAll(
     new RegExp(String.raw`\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${tableRef}`, 'gi'),
   )) {
     const at = m.index + m[0].length - m[1]!.length;
-    created.add(name(text.slice(at, at + m[1]!.length).replace(/\s+/g, '')));
+    created.add(name(text.slice(at, at + m[1]!.length)));
   }
   const found: DestructiveStatement[] = [];
   let offset = 0;
@@ -191,23 +193,45 @@ export function validatingConstraints(text: string): DestructiveStatement[] {
     ).exec(statement);
     if (alter) {
       const at = offset + alter.index + alter[0].length - alter[1]!.length;
-      const table = name(text.slice(at, at + alter[1]!.length).replace(/\s+/g, ''));
+      const table = name(text.slice(at, at + alter[1]!.length));
       if (!created.has(table)) {
-        for (const m of statement.matchAll(
-          new RegExp(String.raw`\bADD\s+(?:CONSTRAINT\s+${IDENT}\s+)?(CHECK|FOREIGN\s+KEY)\b`, 'gi'),
-        )) {
-          const { full } = columnDefinition(statement, m.index + m[0].length);
-          if (/\bNOT\s+VALID\b/i.test(full)) continue;
-          const start = offset + m.index;
+        const push = (index: number, length: number, rule: string) => {
           const excerpt = text
-            .slice(offset + alter.index, offset + m.index + m[0].length + full.length)
+            .slice(offset + alter.index, offset + index + length)
             .replace(/\s+/g, ' ')
             .trim();
           found.push({
-            line: masked.slice(0, start).split('\n').length,
-            rule: `ADD ${m[1]!.toUpperCase().replace(/\s+/g, ' ')} sem NOT VALID`,
+            line: masked.slice(0, offset + index).split('\n').length,
+            rule,
             excerpt: excerpt.length > 100 ? `${excerpt.slice(0, 100)}…` : excerpt,
           });
+        };
+        for (const m of statement.matchAll(
+          new RegExp(
+            String.raw`\bADD\s+(?:CONSTRAINT\s+${IDENT}\s+)?(CHECK|FOREIGN\s+KEY|PRIMARY\s+KEY|UNIQUE)\b`,
+            'gi',
+          ),
+        )) {
+          const kind = m[1]!.toUpperCase().replace(/\s+/g, ' ');
+          const { full, top } = columnDefinition(statement, m.index + m[0].length);
+          if (kind === 'PRIMARY KEY' || kind === 'UNIQUE') {
+            // constrói o índice com ACCESS EXCLUSIVE (nem a leitura passa); o seguro é o índice concurrently antes e
+            // `ADD CONSTRAINT … USING INDEX`
+            if (!/\bUSING\s+INDEX\b/i.test(top))
+              push(m.index, m[0].length + full.length, `ADD ${kind} sem USING INDEX`);
+            continue;
+          }
+          if (/\bNOT\s+VALID\b/i.test(full)) continue;
+          push(m.index, m[0].length + full.length, `ADD ${kind} sem NOT VALID`);
+        }
+        // coluna nova com REFERENCES ou CHECK na própria definição: valida igual, e não aceita NOT VALID ali
+        for (const m of statement.matchAll(
+          new RegExp(String.raw`\bADD\s+(COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(${IDENT})`, 'gi'),
+        )) {
+          if (!m[1] && NOT_A_COLUMN.has(m[2]!.toUpperCase())) continue;
+          const { full, top } = columnDefinition(statement, m.index + m[0].length);
+          const inline = /\bREFERENCES\b/i.test(top) ? 'REFERENCES' : /\bCHECK\b/i.test(top) ? 'CHECK' : null;
+          if (inline) push(m.index, m[0].length + full.length, `ADD COLUMN com ${inline}`);
         }
       }
     }

@@ -173,6 +173,12 @@ describe('CHECK e FK em tabela existente sem NOT VALID (#2099)', () => {
       'ALTER TABLE "game"."card" ADD CONSTRAINT "card_asset_fk" FOREIGN KEY ("asset_id") REFERENCES "core"."asset"("id") ON DELETE set null;',
       'ADD FOREIGN KEY sem NOT VALID',
     ],
+    ['ALTER TABLE "a"."t" ADD COLUMN "x" int REFERENCES "b"("id");', 'ADD COLUMN com REFERENCES'],
+    ['alter table a.t add x int check (x > 0);', 'ADD COLUMN com CHECK'],
+    ['ALTER TABLE "a"."t" ADD CONSTRAINT "t_pk" PRIMARY KEY ("id");', 'ADD PRIMARY KEY sem USING INDEX'],
+    ['ALTER TABLE "a"."t" ADD CONSTRAINT "t_uq" UNIQUE ("x");', 'ADD UNIQUE sem USING INDEX'],
+    // "T" entre aspas não é o t sem aspas
+    ['CREATE TABLE "a"."T" ("id" int);\nALTER TABLE a.t ADD CHECK (id > 0);', 'ADD CHECK sem NOT VALID'],
   ])('avisa: %s', (sql, rule) => {
     expect(found(sql)).toEqual([rule]);
   });
@@ -182,7 +188,10 @@ describe('CHECK e FK em tabela existente sem NOT VALID (#2099)', () => {
     'ALTER TABLE "game"."card" ADD CONSTRAINT "f" FOREIGN KEY ("a") REFERENCES "core"."asset"("id") NOT VALID;',
     'ALTER TABLE "fan"."profile" VALIDATE CONSTRAINT "p_tz";',
     'ALTER TABLE "fan"."profile" ADD COLUMN "x" integer;',
-    'ALTER TABLE "fan"."profile" ADD CONSTRAINT "u" UNIQUE ("x");',
+    'ALTER TABLE "fan"."profile" ADD CONSTRAINT "u" UNIQUE USING INDEX "u_idx";',
+    'ALTER TABLE "fan"."profile" ADD COLUMN "y" integer DEFAULT 0;',
+    // sem schema é o public
+    'CREATE TABLE "t" ("id" int);\nALTER TABLE "public"."t" ADD CHECK ("id" > 0);',
     // tabela criada no mesmo arquivo está vazia
     'CREATE TABLE "game"."novo" ("id" int);--> statement-breakpoint\nALTER TABLE "game"."novo" ADD CONSTRAINT "c" CHECK ("id" > 0);',
     '-- ALTER TABLE x ADD CHECK (a > 0);',
